@@ -75,6 +75,7 @@ yet.
 | `Member` | `id: u32` (not `0`), `handle: Option<Handle>`, `tags: Tags`, `appearance: Option<WireAppearance>` | Hub worlds only, in place of `Appearances`, `Handles` and `Tags`: who holds fighter id `id`, from their ticket and `Hello`. Sent for everyone present when a connection is welcomed and to everyone for each arrival, before the snapshot that first shows them; keyed by id, so a slot reused by someone new is never shown with the leaver's name or look. Training enemies have none. |
 | `MemberLeft` | `id: u32` (not `0`) | Hub worlds only: fighter id `id` left; its slot may show someone else, with a new id, from the next snapshot. |
 | `WorldDelta` | `base: u64`, `body: bytes` (not empty) | Hub worlds only: the next snapshot as `delta::SnapshotDelta` bytes (per-field changes, timers predicted to count down, the roster when it changed, events) against the snapshot of tick `base` this connection was sent last. A client rebuilds it from its last snapshot (full or rebuilt) with `WorldDelta::apply`, checked as strictly as a full one, and ignores a delta whose base it does not have; a full snapshot comes at least once a second, after any frame the connection could not take, and whenever the world's roster changed length. |
+| `Countdown` | `ticks: u16` (`1..=1800`, a minute) | Matches only: every seat has joined and the round starts in `ticks` server ticks ([ADR 0061](decisions/0061-pre-round-countdown.md)). Until then the match still waits: snapshots stay at tick 0 and inputs are acknowledged but never act, so nobody moves, casts or is predicted. Sent to every connection when the countdown starts and to each connection (seat or spectator) that attaches during it, with the ticks left. The world server counts down `--countdown-seconds` (default 5; `0` starts at once). |
 
 Snapshots go out every tick to start with. Live `PROTOCOL_VERSION = 3` combat
 measurements ([netcode-measurements-2026-11-21.md](research/netcode-measurements-2026-11-21.md))
@@ -116,7 +117,7 @@ connection, which can discard the `Error` before the client reads it.
 
 ## Versioning
 
-`PROTOCOL_VERSION` (currently 13: `WorldDelta`; 12: hub worlds, `Welcome.hub`, `Snapshot.roster`, `Member` and `MemberLeft`, [ADR 0057](decisions/0057-hub-on-the-world-server.md); 11: `InputFrame.cast_buffer` and `FighterState.buffered_cast`, [ADR 0058](decisions/0058-cast-buffer.md); 10 added `ServerMessage::Tags`; 9 added `ServerMessage::Handles`; 8 gave `WireAppearance` `facial_hair_color` and 24 part groups for the armour slots, [ADR 0053](decisions/0053-finished-character-kits.md)) changes with any
+`PROTOCOL_VERSION` (currently 14: `Countdown`, [ADR 0061](decisions/0061-pre-round-countdown.md); 13: `WorldDelta`; 12: hub worlds, `Welcome.hub`, `Snapshot.roster`, `Member` and `MemberLeft`, [ADR 0057](decisions/0057-hub-on-the-world-server.md); 11: `InputFrame.cast_buffer` and `FighterState.buffered_cast`, [ADR 0058](decisions/0058-cast-buffer.md); 10 added `ServerMessage::Tags`; 9 added `ServerMessage::Handles`; 8 gave `WireAppearance` `facial_hair_color` and 24 part groups for the armour slots, [ADR 0053](decisions/0053-finished-character-kits.md)) changes with any
 incompatible layout change; the golden-frame test fails until it is bumped
 deliberately.
 `RULES_VERSION` (currently 8: cast intents shortly before the GCD or a cast ends

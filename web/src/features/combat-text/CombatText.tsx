@@ -1,5 +1,12 @@
+import { useRef } from "react";
 import type { Snapshot } from "../../bridge/snapshot";
-import { type CombatTextProjection, ownOutgoingText } from "../../domain/units/combat-text";
+import {
+  type CombatTextProjection,
+  assignLanes,
+  laneOffset,
+  ownOutgoingText,
+} from "../../domain/units/combat-text";
+import { useConfigSelector } from "../../state/config";
 import { error, nameplateScene } from "../../state/session";
 import { useStore } from "../../state/store";
 
@@ -16,23 +23,41 @@ function selectCombatText(scene: Snapshot | null): CombatTextProjection[] | null
 export function CombatText() {
   const entries = useStore(nameplateScene, selectCombatText);
   const failure = useStore(error, (s) => s);
-  if (!entries || failure) return null;
+  const scale = useConfigSelector((c) => c.uiScale);
+  // Each number's lane, kept for its life (`assignLanes`).
+  const lanes = useRef<Map<number, number>>(new Map());
+  if (!entries || failure) {
+    // A new round or session numbers its texts afresh.
+    lanes.current = new Map();
+    return null;
+  }
+  const shown = ownOutgoingText(entries);
+  lanes.current = assignLanes(shown, lanes.current, {
+    width: window.innerWidth,
+    height: window.innerHeight,
+    scale: scale ?? 1,
+  });
   return (
     <div className="floating-combat-text" aria-hidden="true">
-      {ownOutgoingText(entries).map((entry) => (
-        <span
-          key={entry.id}
-          className={entry.delta > 0 ? "healing" : "damage"}
-          style={{
-            left: `${entry.x * 100}%`,
-            top: `${entry.y * 100}%`,
-            opacity: Math.min(1, (1 - entry.progress) * 3),
-          }}
-        >
-          {entry.delta > 0 ? "+" : ""}
-          {Math.abs(entry.delta)}
-        </span>
-      ))}
+      {shown.map((entry) => {
+        const offset = laneOffset(lanes.current.get(entry.id) ?? 0);
+        return (
+          <span
+            key={entry.id}
+            className={entry.delta > 0 ? "healing" : "damage"}
+            style={{
+              left: `${entry.x * 100}%`,
+              top: `${entry.y * 100}%`,
+              opacity: Math.min(1, (1 - entry.progress) * 3),
+              ["--lane-x" as string]: `${offset.x}px`,
+              ["--lane-y" as string]: `${offset.y}px`,
+            }}
+          >
+            {entry.delta > 0 ? "+" : ""}
+            {Math.abs(entry.delta)}
+          </span>
+        );
+      })}
     </div>
   );
 }
