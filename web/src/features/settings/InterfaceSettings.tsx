@@ -2,10 +2,7 @@ import { UI_SCALE } from "../../domain/preferences/schema";
 import { updateConfig, useConfigSelector } from "../../state/config";
 import { Fragment } from "react";
 import type { BarTextStyle } from "../../domain/units/bar-text";
-import {
-  COOLDOWN_NUMBER_SECONDS,
-  type CooldownNumbers,
-} from "../../domain/abilities/cooldown-presentation";
+import { type CooldownNumbers } from "../../domain/abilities/cooldown-presentation";
 import { ALERT_THRESHOLD, type Alert, type AlertPreferences } from "../../domain/units/alerts";
 import { Check, Group, Row } from "./controls";
 
@@ -109,22 +106,6 @@ export function InterfaceSettings() {
           checked={numbers.enabled}
           onChange={(enabled) => setNumbers({ enabled })}
         />
-        <Row
-          label="Only for cooldowns longer than"
-          hint="Judged by each cooldown's full length, not the time left: shorter ones show the sweep alone. 0 numbers every cooldown."
-          value={`${numbers.minSeconds} s`}
-        >
-          <input
-            type="range"
-            min={COOLDOWN_NUMBER_SECONDS.min}
-            max={COOLDOWN_NUMBER_SECONDS.max}
-            step={COOLDOWN_NUMBER_SECONDS.step}
-            disabled={!numbers.enabled}
-            value={numbers.minSeconds}
-            aria-valuetext={`${numbers.minSeconds} seconds`}
-            onChange={(e) => setNumbers({ minSeconds: Number(e.target.value) })}
-          />
-        </Row>
       </Group>
     </div>
   );

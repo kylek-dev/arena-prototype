@@ -23,7 +23,7 @@ describe("cooldown presentation timeline", () => {
     timeline.observe({ tick: 4, remaining: 0.25, duration: 1 }, 750);
     expect(timeline.visual(750).sweep).toBe(270);
     timeline.observe({ tick: 5, remaining: 0, duration: 1 }, 1000);
-    expect(timeline.visual(1000)).toEqual({ active: false, sweep: 360, label: "", duration: 0 });
+    expect(timeline.visual(1000)).toEqual({ active: false, sweep: 360, label: "" });
   });
 
   it("interpolates every frame and does not restart on repeated tick snapshots", () => {
@@ -122,31 +122,25 @@ it("shares one animation loop across slots and never mutates combat readiness", 
 });
 
 describe("cooldown numbers", () => {
-  const running = (duration: number) => ({ active: true, sweep: 90, label: "1.5", duration });
-  it("shows the number unless turned off or the cooldown is no longer than the threshold", () => {
-    expect(cooldownNumber(running(1), { enabled: true, minSeconds: 0 })).toBe("1.5");
-    expect(cooldownNumber(running(1), { enabled: false, minSeconds: 0 })).toBe("");
-    expect(cooldownNumber(running(1), { enabled: true, minSeconds: 1 })).toBe("");
-    expect(cooldownNumber(running(6), { enabled: true, minSeconds: 2.5 })).toBe("1.5");
-    expect(
-      cooldownNumber(
-        { active: false, sweep: 360, label: "", duration: 0 },
-        DEFAULT_COOLDOWN_NUMBERS,
-      ),
-    ).toBe("");
+  const running = { active: true, sweep: 90, label: "1.5" };
+  it("shows the number of a running cooldown unless turned off", () => {
+    expect(cooldownNumber(running, { enabled: true })).toBe("1.5");
+    expect(cooldownNumber(running, { enabled: false })).toBe("");
+    expect(cooldownNumber({ active: false, sweep: 360, label: "" }, DEFAULT_COOLDOWN_NUMBERS)).toBe(
+      "",
+    );
   });
 
-  it("defaults to every number and cleans saved settings", () => {
-    expect(defaultConfig().cooldownNumbers).toEqual({ enabled: true, minSeconds: 0 });
+  it("defaults to shown and cleans saved settings, dropping an old threshold", () => {
+    expect(defaultConfig().cooldownNumbers).toEqual({ enabled: true });
     const { cooldownNumbers: _, ...old } = defaultConfig();
-    expect(validateConfig(old).cooldownNumbers).toEqual({ enabled: true, minSeconds: 0 });
+    expect(validateConfig(old).cooldownNumbers).toEqual({ enabled: true });
     expect(
-      validateConfig({ ...old, cooldownNumbers: { enabled: false, minSeconds: 2.3 } })
+      validateConfig({ ...old, cooldownNumbers: { enabled: false, minSeconds: 2 } })
         .cooldownNumbers,
-    ).toEqual({ enabled: false, minSeconds: 2.5 });
-    expect(
-      validateConfig({ ...old, cooldownNumbers: { enabled: "no", minSeconds: 99 } })
-        .cooldownNumbers,
-    ).toEqual({ enabled: true, minSeconds: 30 });
+    ).toEqual({ enabled: false });
+    expect(validateConfig({ ...old, cooldownNumbers: { enabled: "no" } }).cooldownNumbers).toEqual({
+      enabled: true,
+    });
   });
 });

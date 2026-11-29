@@ -1235,7 +1235,7 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Learnings:** jsdom normalises `calc(49.9% + -37px)` to `calc(49.9% - 37px)` when read back from `style.top`.
 - **Next Recommended Slice:** cooldown number settings (stacked).
 
-## 2026-11-29 — Cooldown numbers: on/off and a length threshold
+## 2026-11-29 — Cooldown numbers on or off
 - **Branch / Commit:** `auto/cooldown-numbers`
 - **Base / PR:** `auto/nameplate-settings`, stacked
 - **Lane:** B (pending human review)
@@ -1244,6 +1244,7 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Checks Observed:** see PR.
 - **Fresh-Eyes Review:** no Critical or Important; the cooldown-length reading of the threshold was judged reasonable (it also hides numbers on the global cooldown at or above its length). Minor (fixed): the hint says the length is judged, not the time left; a stale comment.
 - **Next Recommended Slice:** the layout editor's grid and snapping (stacked).
+- **Update (same day):** the user asked to remove the threshold; cooldown numbers are on/off only (`CooldownNumbers = { enabled }`, `CooldownVisual.duration` dropped, a saved `minSeconds` is ignored).
 
 ## 2026-11-29 — Layout editor grid and snapping
 - **Branch / Commit:** `auto/layout-grid`
