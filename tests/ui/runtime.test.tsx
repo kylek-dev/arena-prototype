@@ -321,7 +321,8 @@ describe("production input routing", () => {
     expect(router.sample()[1]).toBe(0);
   });
 
-  it("Shift+Tab leaves the canvas and browser shortcuts remain untouched", () => {
+  it("an unbound Shift+Tab leaves the canvas and browser shortcuts remain untouched", () => {
+    updateConfig((c) => ({ ...c, bindings: bind(c.bindings, "previousTarget", 0, null) }));
     expect(key("Tab", { shiftKey: true }).defaultPrevented).toBe(true);
     expect(document.activeElement?.id).toBe("menu-access");
     canvas.focus();

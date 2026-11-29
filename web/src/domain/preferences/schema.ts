@@ -211,7 +211,12 @@ export function validateConfig(value: unknown): Config {
     }
   }
   // Newly introduced defaults must not steal existing custom chords.
-  for (const action of ["toggleEnemyNameplates", "toggleFriendlyNameplates", "toggleSheath"]) {
+  for (const action of [
+    "toggleEnemyNameplates",
+    "toggleFriendlyNameplates",
+    "toggleSheath",
+    "previousTarget",
+  ]) {
     if (
       !(action in rawBindings) &&
       Object.values(rawBindings).some(

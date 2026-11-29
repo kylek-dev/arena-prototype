@@ -111,6 +111,7 @@ export function App() {
             <button id="menu-access" className="menu-access" onClick={() => setPanel("menu")}>
               Open game menu
             </button>
+            {/* Without a menu key, Shift+Tab always leaves for the menu button. */}
             <span className="menu-hint">{menuKey ? label(menuKey) : "Shift+Tab"} · Menu</span>
             <Nameplates />
             <CombatText />

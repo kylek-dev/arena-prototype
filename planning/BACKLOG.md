@@ -15,6 +15,19 @@ after jumping near pillars." or "(Lane A) Reconnecting twice within 5s leaves
 opponent nameplate stuck greyed out." (illustrations only, not reported bugs).
 -->
 
+Playtest notes from the user, 2026-11-29 (a stack of PRs on `feat/stone-unit-frames`, #148):
+
+- [x] (Lane A + B) Tab targeting must not just cycle through every enemy. It looks for enemies inside a cone in front of the camera (turning or moving the camera changes which are in it); Tab again steps to the next one, Shift+Tab steps back; holding Tab while turning the camera moves the target onto the unit nearest the middle, and releasing keeps it. Both keys are bindable. — `auto/tab-cone-targeting` ([ADR 0062](../docs/decisions/0062-tab-targeting-cone.md), proposed): the engine reports each roster unit's ground position; `stepTarget`/`centredTarget` in `domain/units/tab-targeting.ts` pick within 45° and 40 m, nearest first; `previousTarget` defaults to Shift+Tab, which still leaves the canvas when unbound, while the menu key is unbound or while loading; a hold follows the camera only after 250 ms and a 3° turn; pending human review. Follow-up if it matters in play: line of sight is not considered.
+- [ ] (Lane B) Cast bars need a gradient, and the fill is not inset exactly inside the art's trough.
+- [ ] (Lane B) Smaller "sparks" at the leading end of every status bar (health, resource, casting).
+- [ ] (Lane B) Settings redesign: every section, the Keybindings section above all (its layout is bad); places for the new settings below; the settings panel scrolls outside its border frame.
+- [ ] (Lane B) Health and resource bar text in two styles, percentage (100%) or actual (3232/3232), with an option to hide it and show it only on hover: one setting for every frame, in Interface settings.
+- [ ] (Lane B) The low health alert becomes a setting in Interface settings.
+- [ ] (Lane B) A similar, configurable alert for low resource.
+- [ ] (Lane B) A Nameplates section in Interface settings with options such as scale, overlap behaviour (stacking), colours and the target highlight.
+- [ ] (Lane B) Cooldown numbers configurable in Interface settings: on/off, and a threshold (show the number only for more than X seconds).
+- [ ] (Lane B) Edit layout mode needs a grid and a toggle for snapping into alignment.
+
 Playtest notes from the user, 2026-11-28 (after testing PRs #137–#141 locally; everything else approved):
 
 - [x] (Lane B) Unit frames in the user's dark stone art (requested and approved 2026-11-29), sharp in game, with a small drop shadow and the portrait colour blended normally. — `feat/stone-unit-frames`: masters cut out with edge cracks kept opaque, part boxes measured by hand, pre-shrunk sharpened sizes picked per frame by its drawn size (`useFrameArt`). A bevelled action button and inset icon shading were tried and withdrawn.

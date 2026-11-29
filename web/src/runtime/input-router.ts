@@ -20,6 +20,7 @@ import { isEngineReady } from "../domain/abilities/catalog";
 import { escapeStopsCast } from "../domain/bindings/escape";
 import { dispatch, input, isCasting, stopCasting, stopRecentlyRequested } from "./commands";
 import { installFocusPolicy, isTextEntry } from "./focus";
+import { holdTab, stopTabHold } from "./tab-targeting";
 import { chatShown, requestChat } from "../state/chat";
 import { closeLauncherWindows } from "../state/windows";
 import { popupMenu } from "../state/popup-menu";
@@ -39,6 +40,7 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
   const events = new AbortController(),
     options = { signal: events.signal };
   const cancel = () => {
+    stopTabHold();
     resolver.clear();
     syncHeldSlots();
     input.cancel();
@@ -233,7 +235,17 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
         return;
       }
     }
-    if (e.code === "Tab" && e.shiftKey) {
+    // Shift+Tab leaves the game for the page's controls (ADR 0062) unless it
+    // is bound (by default to the previous target). It always leaves while
+    // the menu key is unbound or the game is loading, so the keyboard is
+    // never trapped in the canvas.
+    if (
+      e.code === "Tab" &&
+      e.shiftKey &&
+      (!Object.values(config().bindings).some((pair) => pair.some((c) => same(c, chord(e)))) ||
+        !config().bindings.menu?.some(Boolean) ||
+        !isEngineReady(engine.get()))
+    ) {
       cancel();
       focusPolicy.leave();
       e.preventDefault();
@@ -254,6 +266,9 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
     e.preventDefault();
     syncHeldSlots();
     dispatch(action);
+    // Holding Tab while turning the camera moves the target (tab-targeting.ts).
+    if (action === "nextTarget" || action === "previousTarget")
+      holdTab(() => resolver.active(action));
   }
   window.addEventListener("keydown", keydown, { ...options, capture: true });
   window.addEventListener(

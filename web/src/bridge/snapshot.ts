@@ -13,7 +13,9 @@ import {
 } from "../domain/scoreboard";
 import type { Entity } from "../domain/units/selection";
 import type { UnitTag } from "../domain/units/tags";
-export type RosterEntry = Entity & { actor: number; tag: UnitTag };
+/** `x`/`z`: the unit's ground position in millimetres (the engine's rule
+ * units), for tab targeting; absent from older clients. */
+export type RosterEntry = Entity & { actor: number; tag: UnitTag; x?: number; z?: number };
 import type { NameplateProjection } from "../domain/units/nameplates";
 import { validCombatText, type CombatTextProjection } from "../domain/units/combat-text";
 export type RoundResult = "won" | "lost" | "draw" | "time_limit_draw";
@@ -116,6 +118,14 @@ function validStartup(value: unknown): value is StartupState {
     s.pending >= 0 &&
     typeof s.timedOut === "boolean"
   );
+}
+
+/** A roster unit's optional ground position: both integers or neither. */
+function validatePosition(unit: { x?: unknown; z?: unknown }): { x?: number; z?: number } {
+  if (unit.x === undefined && unit.z === undefined) return {};
+  if (!Number.isSafeInteger(unit.x) || !Number.isSafeInteger(unit.z))
+    throw new Error("Invalid unit position");
+  return { x: unit.x as number, z: unit.z as number };
 }
 
 function validateCombatFields(
@@ -299,6 +309,7 @@ function worldRoster(
       health: unit.health,
       maxHealth,
       ...validateCombatFields(unit, maxResource),
+      ...validatePosition(unit),
       id: actor === 0 ? "practice-player" : `world-actor-${actor}`,
       // Players are named by the relayed handles (`withHandles`).
       name:
@@ -506,6 +517,7 @@ export function adaptSnapshot(raw: unknown): Snapshot {
         health: unit.health,
         maxHealth,
         ...combat,
+        ...validatePosition(unit as { x?: unknown; z?: unknown }),
         id:
           actor === 0
             ? "practice-player"

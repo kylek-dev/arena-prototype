@@ -9,6 +9,8 @@ const actionName = (action: string) =>
   ({
     spellbook: "Spells",
     stopCasting: "Stop casting",
+    nextTarget: "Next enemy (in front)",
+    previousTarget: "Previous enemy (in front)",
     toggleSheath: "Sheathe / draw weapon",
     toggleEnemyNameplates: "Toggle enemy nameplates",
     toggleFriendlyNameplates: "Toggle friendly nameplates",
@@ -71,9 +73,9 @@ export function BindingsEditor() {
     <div className="stack">
       <p>
         Physical keyboard codes are independent of printed letters; labels may differ on non-US
-        layouts. Unmodified and Shift chords are supported. Ctrl, Alt, Meta, function keys and
-        Shift+Tab remain browser/OS shortcuts. Escape cancels capture; clear a binding with its
-        Clear button.
+        layouts. Unmodified and Shift chords are supported. Ctrl, Alt, Meta and function keys remain
+        browser/OS shortcuts; an unbound Shift+Tab leaves the game for the page. Escape cancels
+        capture; clear a binding with its Clear button.
       </p>
       <label>
         Search actions
