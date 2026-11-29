@@ -1111,3 +1111,13 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): the glow faded in but vanished at once (the copy's filter now transitions too); spectator team lists gain room below each frame for the hanging cast bar; the nameplate's cast bar widens by the inset so its fill still lines up with the health bar; tighter test patterns. Minor (left): greyed frames (disconnected, party members away) still `grayscale` the whole frame, so they may blur when scaled the same way; a partly transparent edge in the art could let the lit copy show through (not seen in the render).
 - **Learnings:** Playwright's own Chromium lacks system libraries in this WSL (needs sudo); Windows `chrome.exe --headless=new --screenshot` with `--user-data-dir` in the scratchpad, `--virtual-time-budget` (or images are missing) and `file://wsl.localhost/...` stylesheet URLs renders page CSS for a look.
 - **Next Recommended Slice:** the practice flash before the hub.
+
+## 2026-11-28 — No practice arena before the hub
+- **Branch / Commit:** `auto/hub-cover`
+- **Base / PR:** `auto/hud-cast-bars` (stacked on PR #143)
+- **Lane:** B (pending human review)
+- **Task:** [BACKLOG](BACKLOG.md) — playtest note 2026-11-28: practice shows before the hub after a match or on entering.
+- **Changes:** `enteringHub(hub status, link)` in `domain/hub.ts` (joining; or placed and the world link starting, connecting, or open without its first status); `features/hub/HubCover.tsx` (z-index 8, over the HUD, under loading, the launcher page and the center panel) mounted in `App.tsx`; tests in `tests/domain/hub-cover.test.ts` and `tests/ui/hub.test.tsx`.
+- **Checks Observed:** see PR.
+- **Fresh-Eyes Review:** no Critical. Important (fixed): the cover lifted at the world's `Welcome` (status `waiting`), before any world snapshot was drawn, so practice could still flash; it now lifts only when the HUD snapshot's `hub` flag shows the world drawn. Minor (fixed): a branch covering a placed page with an idle link could have stuck forever (removed). Minor (left): a world server that opens the socket and never welcomes keeps the cover until the door's `hub_left`; the game menu (Shift+Tab) stays reachable above it.
+- **Next Recommended Slice:** the pre-round countdown (rules and server first, then the HUD).

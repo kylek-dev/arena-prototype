@@ -28,6 +28,7 @@ import { CenterPanel } from "../features/center/CenterPanel";
 import { WindowDock } from "../features/launcher/WindowDock";
 import { QueueBar } from "../features/queue/QueueBar";
 import { Loading } from "../features/loading/Loading";
+import { HubCover } from "../features/hub/HubCover";
 import { Diagnostics } from "../features/diagnostics/Diagnostics";
 import { MapEditor } from "../features/map-editor/MapEditor";
 import { Customizer } from "../features/customizer/Customizer";
@@ -138,6 +139,7 @@ export function App() {
             <ChatBox />
           </>
         )}
+        <HubCover />
         <Diagnostics />
         <Scoreboard />
         <CustomLobby />
