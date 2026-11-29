@@ -8,6 +8,8 @@ before editing code so context compounds on disk instead of decaying in long cha
 
 Reusable repo invariants, canonical helpers, and CI traps promoted across iterations:
 
+- **The world server (renamed 2026-11-28):** the match and hub server is `crates/arena-world` (`-p arena-world`, library `arena_world`, binaries `arena-world` and `arena-door`); older entries below say `arena-server`.
+- **Protocol bumps reach the page:** the page encodes `Hello` itself (`PROTOCOL_VERSION` in `web/src/domain/network.ts`, golden bytes in `tests/domain/network.test.ts`); bump it with `arena_protocol::PROTOCOL_VERSION` and its pinned frames (`the_wire_layout_is_pinned`), or every browser join is refused as a version mismatch while all Rust tests pass. A new `ServerMessage` variant also needs the exhaustive fuzz match in `crates/arena-protocol/src/tests.rs` and the bots' match arms.
 - **Simulation purity:** `arena-sim` must stay pure, fixed-tick, integer-based, and deterministic (no graphics, OS clocks, network I/O, or runtime LLM calls).
 - **Focus-policy tests:** widgets that close on blur inside windows that do not own the keyboard must be tested with `installInput` and `userEvent` (real focus); `fireEvent` never moves focus, so the focus policy handing keys back to the game goes unseen.
 - **Radix trigger stacking:** `Tooltip.Trigger asChild` overrides its child's `data-state`; put tooltips inside tab/toggle triggers, never around them, or the active style disappears (tests on `aria-selected` still pass, so assert `data-state` too).
@@ -1078,3 +1080,83 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Checks Observed:** see PR. Tests: `tests/ui/challenge.test.tsx` (5), `tests/domain/challenge.test.ts` (3), unit menu tests updated for the new label.
 - **Fresh-Eyes Review:** no Critical. Important (fixed): cards outlived the door's closing of a player's challenges (it tells only the other player): `match`, `hub_left` and `leaveHub` now forget them all; challenges both ways were misread (`challenge_ended` now follows which side each reason reaches, and `expired` picks the challenge due first by deadline); refusal attribution (replayed ignores' refusals checked first, challenge-only codes attributed even after another request, the pending request reset when the connection ends, and a challenge still on its way no longer greys the item for good). Minor (fixed): copy for one's own refused challenge, a clearer notice label. Minor (left): no countdown on the cards.
 - **Next Recommended Slice:** rename the match server to the world server.
+
+## 2026-11-28 — The match server is the world server (rename)
+- **Branch / Commit:** `auto/world-server-rename`
+- **Base / PR:** `auto/challenge-ui` (stacked on PR #140)
+- **Lane:** B (deploy files to run on the user's stack; no rendered change)
+- **Task:** [BACKLOG](BACKLOG.md) — rename the match server to the world server, as ADR 0057 names it.
+- **Changes:** `crates/arena-server` → `crates/arena-world` (package, library and server binary `arena-world`; `arena-door` unchanged); `DoorConfig::{world_server, world_status}` and `--world-server` / `--world-status` (`--match-*` still accepted); Compose service `world`, image `arena-world:local`, Caddy and Alloy upstreams, scrape job and alerts `arena-world`, `world-server-health.json`; CI, `scripts/`, the iteration skill, AGENTS.md and the living docs; ADR 0057 records the rename, DEPLOYMENT.md the one-time `--remove-orphans`. Metric names unchanged.
+- **Checks Observed:** see PR.
+- **Fresh-Eyes Review:** no Critical. Important (fixed): Grafana keeps a provisioned alert rule that leaves the file, so the old `arena-server-down` rule would have fired forever on an existing stack; `alerts.yaml` now deletes it (`deleteRules`). Minor (fixed): a doubled "world server" in ARCHITECTURE.md; the migration note drains the old container first (`stop -t 1230 server`); the roadmap's current row and `issues.json` title. Minor (left): the `--match-*` aliases have no unit test (observed: `arena-door --match-server … --match-status … --help` exits 0, an unknown flag fails); dated issue specs keep the old name.
+- **Learnings:** a case-insensitive "match server" sweep also hits Rust `match server.…` expressions; review code lines (not comments) after any prose sed over source files.
+- **Next Recommended Slice:** Inspect from the unit menu (left out of this run at the user's request), or a critic audit.
+
+## 2026-11-28 — Challenge to a 1v1 in the Friends list
+- **Branch / Commit:** `auto/friends-challenge` (with `docs/approve-challenges`: the user's approval of PRs #137–#141 and their notes)
+- **Base / PR:** `auto/world-server-rename` (stacked on PR #141)
+- **Lane:** B (pending human review)
+- **Task:** [BACKLOG](BACKLOG.md) — playtest note 2026-11-28: Challenge to a 1v1 in the Friends list.
+- **Changes:** `Friends.tsx` `friendActions` takes `challengeable` (the friend's handle in the engine's hub roster, this page placed in a world, idle, no lobby, not already waiting on them); test in `tests/ui/challenge.test.tsx`; ADR 0060, UI-REVIEW.
+- **Checks Observed:** see PR.
+- **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): the list subscribed to every HUD snapshot (now a string of the world's handles, so it renders only when they change); disconnected players are not offered; a test of the searching gate; merged imports.
+- **Next Recommended Slice:** the HUD notes (cast bar inset, wider unit-frame cast bars, blurry training-dummy frames).
+
+## 2026-11-28 — HUD notes: cast bar inset, wider frame cast bars, sharp glows
+- **Branch / Commit:** `auto/hud-cast-bars`
+- **Base / PR:** `auto/friends-challenge` (stacked on PR #142)
+- **Lane:** B (pending human review)
+- **Task:** [BACKLOG](BACKLOG.md) — playtest notes 2026-11-28 (blurry dummy frames on hover, cast bar not inset, wider frame cast bars).
+- **Changes:** `unit-frames.css`: the glow layer `.unit-frame::after` (a copy of the art at `z-index: -1`, lit by opacity and filtered alone; mirrored and bare variants), `--cast-trough-inset` padding on every cast track, `--cast-x`/`--cast-w` for frame cast bars; `spectator.css` glows moved to `::after`; ADR 0059 note; `tests/unit/hud-css.test.mjs` (2 tests, observed failing on the old stylesheets).
+- **Checks Observed:** see PR. A static harness of the real stylesheets rendered in Windows headless Chrome (isolated profile) showed the fill inside the rim, the wider bar and the glow; not the game.
+- **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): the glow faded in but vanished at once (the copy's filter now transitions too); spectator team lists gain room below each frame for the hanging cast bar; the nameplate's cast bar widens by the inset so its fill still lines up with the health bar; tighter test patterns. Minor (left): greyed frames (disconnected, party members away) still `grayscale` the whole frame, so they may blur when scaled the same way; a partly transparent edge in the art could let the lit copy show through (not seen in the render).
+- **Learnings:** Playwright's own Chromium lacks system libraries in this WSL (needs sudo); Windows `chrome.exe --headless=new --screenshot` with `--user-data-dir` in the scratchpad, `--virtual-time-budget` (or images are missing) and `file://wsl.localhost/...` stylesheet URLs renders page CSS for a look.
+- **Next Recommended Slice:** the practice flash before the hub.
+
+## 2026-11-28 — No practice arena before the hub
+- **Branch / Commit:** `auto/hub-cover`
+- **Base / PR:** `auto/hud-cast-bars` (stacked on PR #143)
+- **Lane:** B (pending human review)
+- **Task:** [BACKLOG](BACKLOG.md) — playtest note 2026-11-28: practice shows before the hub after a match or on entering.
+- **Changes:** `enteringHub(hub status, link)` in `domain/hub.ts` (joining; or placed and the world link starting, connecting, or open without its first status); `features/hub/HubCover.tsx` (z-index 8, over the HUD, under loading, the launcher page and the center panel) mounted in `App.tsx`; tests in `tests/domain/hub-cover.test.ts` and `tests/ui/hub.test.tsx`.
+- **Checks Observed:** see PR.
+- **Fresh-Eyes Review:** no Critical. Important (fixed): the cover lifted at the world's `Welcome` (status `waiting`), before any world snapshot was drawn, so practice could still flash; it now lifts only when the HUD snapshot's `hub` flag shows the world drawn. Minor (fixed): a branch covering a placed page with an idle link could have stuck forever (removed). Minor (left): a world server that opens the socket and never welcomes keeps the cover until the door's `hub_left`; the game menu (Shift+Tab) stays reachable above it.
+- **Next Recommended Slice:** the pre-round countdown (rules and server first, then the HUD).
+
+## 2026-11-28 — Pre-round countdown: server, protocol, client (ADR 0061, Lane A)
+- **Branch / Commit:** `auto/round-countdown`
+- **Base / PR:** `auto/hub-cover` (stacked on PR #144)
+- **Lane:** A (machine-verified)
+- **Task:** [BACKLOG](BACKLOG.md) — playtest note 2026-11-28: no countdown before matches.
+- **Changes:** `Limits::countdown` (default 0) and `Session.starts_at`: the waiting phase holds a full match that many ticks; `ServerMessage::Countdown { ticks }` (variant 10, `MAX_COUNTDOWN_TICKS` a minute, protocol 14) to everyone at the start and to seats or spectators attaching during it (both tick paths); `arena-world --countdown-seconds` (0–60, default 5); the client's `countdown_ends` and `countdownMs` in its status; `parseStatus` validates it; bots ignore it; the smoke runs with 0; ADR 0061, PROTOCOL.md.
+- **Checks Observed:** see PR. Tests: 2 session, 1 WebSocket, 1 protocol, 1 client.
+- **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): the rules first moved one tick after the countdown announced (the phase turns on a waiting tick), now exactly on it; spectators' countdown adds their snapshot delay; the page's frame queue keeps a `Countdown` frame when it overflows (`isCountdown`); backlog wording. Found by the gates: the page's own `PROTOCOL_VERSION` (it encodes `Hello`) and the pinned golden frames also needed 14. Minor (left, for the display): `countdownMs` comes four times a second, so the page should count down locally from each value.
+- **Learnings:** the match's waiting phase already holds everyone without touching the rules (snapshots at tick 0, inputs acknowledged and dropped, nothing predicted), so a countdown there needs no `RULES_VERSION` change.
+- **Next Recommended Slice:** the page's countdown display (Lane B).
+
+## 2026-11-28 — Pre-round countdown: the page (ADR 0061, Lane B)
+- **Branch / Commit:** `auto/countdown-hud`
+- **Base / PR:** `auto/round-countdown` (stacked on PR #145)
+- **Lane:** B (pending human review)
+- **Task:** [BACKLOG](BACKLOG.md) — playtest note 2026-11-28: no countdown before matches (display half).
+- **Changes:** `countdownDeadline` (re-anchors only past half a second, so the count never steps back up) and `countdownSeconds` in `domain/network.ts`; the waiting banner during a countdown; `features/round-clock/MatchCountdown.tsx` (z-index 7, no pointer, 100 ms local tick) mounted beside the round clock; BROWSER.md scenario 37; tests in `tests/domain/countdown.test.ts` and `tests/ui/countdown.test.tsx`.
+- **Checks Observed:** see PR.
+- **Fresh-Eyes Review:** no Critical. Important (fixed): spectators' banner still said "waiting for every player to join" under the countdown. Minor (fixed): the local tick stops at the deadline; the number hides at once when the countdown ends; hidden in the same exclusive modes as the round clock; `aria-live="off"`; the UI test steps a fake clock through 5…1, the no-step-back rule and the run-out.
+- **Next Recommended Slice:** Inspect from the unit menu (the only open playtest item), or a critic audit.
+
+## 2026-11-28 — Floating combat numbers do not overlap
+- **Branch / Commit:** `auto/combat-text-stack`
+- **Base / PR:** `auto/countdown-hud` (stacked on PR #146)
+- **Lane:** B (pending human review)
+- **Task:** the user's request of 2026-11-28: numbers that happen at the same time must not overlap.
+- **Changes:** `assignLanes(entries, lanes, view)` (a new number's lowest lane, up to `MAX_LANES` = 6, whose screen box clears every number on screen; else the least covered; kept per id) and `laneOffset` in `domain/units/combat-text.ts`; `CombatText.tsx` keeps lanes in a ref (reset when no text shows) and sets `--lane-x`/`--lane-y`; `combat-text.css` translates by them and sizes the text by `--ui-scale`; tests in `tests/domain/combat-text-lanes.test.ts` and `tests/ui/combat-text.test.tsx`.
+- **Checks Observed:** see PR.
+- **Fresh-Eyes Review:** no Critical. Important (fixed): lanes were first chosen by timing alone, so a number could land on one an earlier hit had already lifted, and on-screen rise depends on camera distance; lanes are now chosen by screen boxes against every number on screen; the text now scales with the interface scale like its lane spacing. Minor (fixed): a lane cap; lanes reset when no text shows.
+- **Next Recommended Slice:** Inspect from the unit menu, or a critic audit.
+
+## 2026-11-28 — The user approves PRs #142–#147
+- **Branch / Commit:** `auto/combat-text-stack` (PR #147)
+- **Lane:** docs
+- **Task:** record the user's approval after their local playtest ("perfect all that checks out and passes").
+- **Changes:** `docs/UI-REVIEW.md` approval entry; scenario 37 in `docs/BROWSER.md` marked approved.
+- **Next Recommended Slice:** Inspect from the unit menu (the only open playtest item), or a critic audit.

@@ -96,3 +96,46 @@
 .round-result.time-limit .round-result-label {
   color: var(--pal-gold-5);
 }
+
+/* The pre-round countdown (MatchCountdown.tsx, ADR 0061): one large number
+   in the middle of the arena, each second scaling in. */
+.match-countdown {
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.match-countdown-number {
+  font-size: calc(112px * var(--ui-scale, 1));
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--pal-gold-6);
+  text-shadow:
+    0 2px 0 var(--pal-obsidian-1),
+    0 0 24px color-mix(in srgb, var(--pal-gold-4) 55%, transparent);
+  animation: match-countdown-tick 1s ease-out;
+}
+@keyframes match-countdown-tick {
+  0% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .match-countdown-number {
+    animation: none;
+  }
+}
