@@ -26,7 +26,7 @@ Playtest notes from the user, 2026-11-29 (a stack of PRs on `feat/stone-unit-fra
 - [x] (Lane B) A similar, configurable alert for low resource. — `auto/low-alerts`: **Low resource alert** and **Low resource below** (default on, 20%): a living unit's resource bar edge pulses a cold blue, slower than the health heartbeat (`isLowResource`, `.unit-frame.low-resource`); units without a resource never alert; stops for reduced motion; pending human review.
 - [x] (Lane B) A Nameplates section in Interface settings with options such as scale, overlap behaviour (stacking), colours and the target highlight. — `auto/nameplate-settings`: Settings → Interface → Nameplates: **Nameplate scale** (60–160% on top of the interface scale); **When nameplates overlap**: Overlap, or Stack (plates that would overlap move up past each other in screen pixels, the lowest on screen keeping its place; `stackPlates` in `domain/units/nameplate-style.ts`, stable by tag); **Enemy bars** red/orange/purple and **Friendly bars** green/blue/teal (palette colours, low health still ember); **Target highlight** orbiting light/steady glow/none, **Enlarge the target's nameplate** (120%, drawn above the others) and **Fade other nameplates while you have a target**; saved as `nameplateStyle`; pending human review.
 - [x] (Lane B) Cooldown numbers configurable in Interface settings: on/off, and a threshold (show the number only for more than X seconds). — `auto/cooldown-numbers`: Settings → Interface → General → Cooldowns: **Show cooldown numbers** and **Only for cooldowns longer than** 0–30 s in half seconds (defaults: on, 0, as before); the threshold is the cooldown's whole length (so 1 s hides Pulse's numbers but keeps Quell's), the sweep always runs (`cooldownNumber` in `domain/abilities/cooldown-presentation.ts`, saved as `cooldownNumbers`); pending human review. If the user meant the time left (numbers appear only while more than X s remain), it is a one-line change.
-- [ ] (Lane B) Edit layout mode needs a grid and a toggle for snapping into alignment.
+- [x] (Lane B) Edit layout mode needs a grid and a toggle for snapping into alignment. — `auto/layout-grid`: while editing, a grid is drawn under the frames (faint lines every step from the screen's corner, every fourth stronger, the screen's centre lines in gold; `LayoutGrid.tsx`); Settings → Layout (and the layout editor window) → Grid: **Show grid while editing**, **Snap to grid** (a dragged frame's corner lands on the grid lines, a frame whose centre comes within half a step of the middle is centred, arrow keys move a whole step; `snapPoint` in `domain/layout/model.ts`, applied in `useMovable` for HUD frames only, not the editor window) and **Grid size** 8–64 px (defaults: shown, snapping, 32 px; saved as `layoutGrid`); pending human review.
 
 Playtest notes from the user, 2026-11-28 (after testing PRs #137–#141 locally; everything else approved):
 
@@ -93,7 +93,10 @@ _Empty: every item was completed on 2026-11-25 (see "Completed by Loop"). Next w
 
 Agent implements on a branch, runs automated checks + WASM build, and appends a `pending human review` entry to [docs/UI-REVIEW.md](../docs/UI-REVIEW.md):
 
-_Empty: every item was completed on 2026-11-25 as a stack of PRs (`auto/account-ui` → `auto/handles-ui` → `auto/friends-ui` → `auto/admin-ui` → `auto/chat-box` → `auto/chat-commands`), each pending human review in [docs/UI-REVIEW.md](../docs/UI-REVIEW.md)._
+Follow-ups from the 2026-11-29 stack (#149 onward), if they matter in play:
+
+- [ ] (Lane A + B) Tab targeting ignores line of sight (ADR 0062): an enemy behind a pillar in the cone can be selected, and a cast at it then fails as before. The engine could report a per-unit line-of-sight flag beside the positions.
+- [ ] (Lane B) Nameplates hide while Settings is open, so nameplate setting changes show only once it closes; a live preview behind the settings window would help.
 
 ## Completed by Loop
 

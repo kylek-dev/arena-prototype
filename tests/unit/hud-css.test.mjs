@@ -228,3 +228,15 @@ test('nameplate settings reach the plates through the layer: scale, colours, tar
   // Low health still overrides any chosen colour.
   assert.match(css, /\.nameplate\.low-health \.nameplate-fill\s*\{[^}]*--bar-color:\s*var\(--pal-ember-3\)/);
 });
+
+test('the layout grid lies under the frames being edited and never takes the pointer', () => {
+  const css = readFileSync(new URL('../../web/src/ui/placement.css', import.meta.url), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+  const grid = css.match(/\.layout-grid\s*\{([^}]*)\}/)[1];
+  const editing = css.match(/\.placed\.editing\s*\{([^}]*)\}/)[1];
+  assert.match(grid, /pointer-events:\s*none/);
+  const z = (body) => Number(body.match(/z-index:\s*(\d+)/)[1]);
+  assert.ok(z(grid) < z(editing));
+});
