@@ -90,3 +90,23 @@ it("announces friendly/enemy toggles in yellow alongside errors, expires and res
   act(() => vi.advanceTimersByTime(1500));
   expect(container.querySelector(".nameplate-notice")).toBeNull();
 });
+
+it("offsets numbers that land together so they do not overlap", () => {
+  const entry = {
+    id: 1,
+    source: "Player",
+    target: "Opponent1",
+    delta: -25,
+    x: 0.4,
+    y: 0.3,
+    progress: 0,
+  };
+  error.set("");
+  nameplateScene.set(snapshot({ combatText: [entry, { ...entry, id: 2, delta: -12 }] }));
+  render(<CombatText />);
+  const first = screen.getByText("25") as HTMLElement;
+  const second = screen.getByText("12") as HTMLElement;
+  expect(first.style.getPropertyValue("--lane-y")).toBe("0px");
+  expect(second.style.getPropertyValue("--lane-y")).toBe("-26px");
+  expect(second.style.getPropertyValue("--lane-x")).toBe("14px");
+});
