@@ -1224,3 +1224,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical. Important (fixed): with reduced motion the low resource pulse stopped and left no cue; it now keeps a steady blue edge. Minor (fixed): the frame-effects test reads the default threshold from its source.
 - **Next Recommended Slice:** nameplate settings (stacked).
 
+## 2026-11-29 — Nameplate settings: scale, stacking, colours, target highlight
+- **Branch / Commit:** `auto/nameplate-settings`
+- **Base / PR:** `auto/low-alerts`, stacked
+- **Lane:** B (pending human review)
+- **Task:** the user's note: a Nameplates section in Interface settings with options such as scale, overlap behaviour/stacking, colours and the target highlight.
+- **Changes:** `domain/units/nameplate-style.ts` (`NameplateStyle`, palette colour choices, pure `stackPlates`); `Config.nameplateStyle` with validation (kept apart from `nameplates`, whose visibility toggles keep held movement); `Nameplates.tsx` sets the layer's CSS variables, classes and `data-highlight`, and lifts stacked plates; `nameplates.css` scale, colour, highlight, enlarge and fade rules; Settings → Nameplates groups.
+- **Checks Observed:** see PR.
+- **Fresh-Eyes Review:** no Critical. Important (fixed): stacking sized every plate as its bar and name only, so a pushed-up plate's cast bar covered the plate below (each plate now has its own box, with what hangs under it); plates at about the same depth traded places every frame (the order now carries over between frames, changing only past an 8 px dead band). Minor (fixed): only the target's box grows when enlarged; the fade check reused each plate's own `pressed` (free camera faded everything); plates never pushed past the top; the steady glow moved to the light's own layer so the low health pulse cannot override it; the scale slider's value text. Minor (kept): nameplates still hide while Settings is open, so their changes show once it closes.
+- **Learnings:** jsdom normalises `calc(49.9% + -37px)` to `calc(49.9% - 37px)` when read back from `style.top`.
+- **Next Recommended Slice:** cooldown number settings (stacked).
+

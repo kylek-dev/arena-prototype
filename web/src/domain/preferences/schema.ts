@@ -17,6 +17,11 @@ import {
 import { barLayout, clamp, layout, unitFrameLayout, type Layout } from "../layout/model";
 import { DEFAULT_BAR_TEXT, type BarTextPreferences } from "../units/bar-text";
 import {
+  DEFAULT_NAMEPLATE_STYLE,
+  NAMEPLATE_SCALE,
+  type NameplateStyle,
+} from "../units/nameplate-style";
+import {
   ALERT_THRESHOLD,
   DEFAULT_ALERTS,
   type Alert,
@@ -64,6 +69,8 @@ export type Config = {
   barText: BarTextPreferences;
   /** Low health and low resource alerts on the frames and nameplates. */
   alerts: AlertPreferences;
+  /** How nameplates look and stack (their visibility is `nameplates`). */
+  nameplateStyle: NameplateStyle;
 };
 /** The interface scale setting's range. */
 export const UI_SCALE = { min: 0.6, max: 1.6, step: 0.05, initial: 1 } as const;
@@ -123,6 +130,7 @@ export function defaultConfig(): Config {
     uiScale: UI_SCALE.initial,
     barText: { ...DEFAULT_BAR_TEXT },
     alerts: structuredClone(DEFAULT_ALERTS),
+    nameplateStyle: { ...DEFAULT_NAMEPLATE_STYLE },
   };
 }
 export function initial(): Preferences {
@@ -140,6 +148,18 @@ const bool = (v: unknown, fallback: boolean) => (typeof v === "boolean" ? v : fa
 const oneOf = <T extends string>(v: unknown, values: readonly T[], fallback: T): T =>
   values.includes(v as T) ? (v as T) : fallback;
 const id = (v: unknown) => (typeof v === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(v) ? v : null);
+function cleanNameplateStyle(r: Record<string, unknown>): NameplateStyle {
+  const d = DEFAULT_NAMEPLATE_STYLE;
+  return {
+    scale: num(r.scale, d.scale, NAMEPLATE_SCALE.min, NAMEPLATE_SCALE.max),
+    stacking: oneOf(r.stacking, ["overlap", "stack"], d.stacking),
+    enemyColor: oneOf(r.enemyColor, ["red", "orange", "purple"], d.enemyColor),
+    friendlyColor: oneOf(r.friendlyColor, ["green", "blue", "teal"], d.friendlyColor),
+    target: oneOf(r.target, ["orbit", "glow", "none"], d.target),
+    enlargeTarget: bool(r.enlargeTarget, d.enlargeTarget),
+    fadeOthers: bool(r.fadeOthers, d.fadeOthers),
+  };
+}
 function cleanAlert(v: unknown, d: Alert): Alert {
   const r = record(v);
   const t = num(r.threshold, d.threshold, ALERT_THRESHOLD.min, ALERT_THRESHOLD.max);
@@ -365,6 +385,7 @@ export function validateConfig(value: unknown): Config {
       lowHealth: cleanAlert(record(r.alerts).lowHealth, DEFAULT_ALERTS.lowHealth),
       lowResource: cleanAlert(record(r.alerts).lowResource, DEFAULT_ALERTS.lowResource),
     },
+    nameplateStyle: cleanNameplateStyle(record(r.nameplateStyle)),
   };
 }
 export function parsePreferences(text: string): Preferences {

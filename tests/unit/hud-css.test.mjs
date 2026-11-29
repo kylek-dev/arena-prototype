@@ -201,6 +201,7 @@ test('bar text set to show on mouseover hides until the frame is hovered or focu
   assert.match(shown, /\.unit-frame\.bar-text-hover:hover \.bar-value/);
   assert.match(shown, /:is\(\.unit-entry, \.spectator-unit-entry\):is\(:hover, :focus-visible\)/);
 });
+
 test('low resource keeps a steady cue when motion is reduced', () => {
   const css = readFileSync(
     new URL('../../web/src/features/unit-frames/unit-frames.css', import.meta.url),
@@ -208,4 +209,22 @@ test('low resource keeps a steady cue when motion is reduced', () => {
   ).replace(/\/\*[\s\S]*?\*\//g, '');
   const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
   assert.match(reduced, /\.unit-frame\.low-resource \.resource-track\s*\{[^}]*border-color:\s*var\(--pal-sky-5\)/);
+});
+
+test('nameplate settings reach the plates through the layer: scale, colours, target marks', () => {
+  const css = readFileSync(
+    new URL('../../web/src/features/nameplates/nameplates.css', import.meta.url),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /scale\(calc\(var\(--ui-scale, 1\) \* var\(--plate-scale, 1\) \* var\(--plate-target-scale\)\)\)/);
+  assert.match(css, /\.nameplate-fill\s*\{[^}]*--bar-color:\s*var\(--plate-enemy, var\(--pal-ember-3\)\)/);
+  assert.match(css, /\.nameplate\.friendly \.nameplate-fill\s*\{[^}]*--bar-color:\s*var\(--plate-friendly,/);
+  assert.match(css, /\.nameplates\[data-highlight="none"\] button\.nameplate\[aria-pressed="true"\]::before\s*\{[^}]*display:\s*none/);
+  const glow = css.match(/\.nameplates\[data-highlight="glow"\] button\.nameplate\[aria-pressed="true"\]::before\s*\{([^}]*)\}/)[1];
+  assert.match(glow, /animation:\s*none/);
+  assert.match(glow, /box-shadow:/);
+  assert.match(css, /\.nameplates\.enlarge-target button\.nameplate\[aria-pressed="true"\]\s*\{[^}]*--plate-target-scale:\s*1\.2/);
+  assert.match(css, /\.nameplates\.fade-others button\.nameplate:not\(\[aria-pressed="true"\]\)\s*\{[^}]*opacity/);
+  // Low health still overrides any chosen colour.
+  assert.match(css, /\.nameplate\.low-health \.nameplate-fill\s*\{[^}]*--bar-color:\s*var\(--pal-ember-3\)/);
 });
