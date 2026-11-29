@@ -1,6 +1,9 @@
 //! `arena-world [--bind ADDR] [--dev] [--debug-json] [--drain-seconds N]
 //!  [--allow-origin URL]... [--any-origin] [--trusted-proxy CIDR]...
-//!  [--connections-per-address N]`
+//!  [--connections-per-address N] [--countdown-seconds N]`
+//!
+//! A match counts down `--countdown-seconds` (default 5, `0` to `60`) once
+//! every seat has joined before its round starts (ADR 0061).
 //!
 //! The signing key comes from `ARENA_TICKET_KEY` (hex, at least 32 bytes),
 //! shared with whatever issues tickets (the front door, `arena-door`). With
@@ -35,7 +38,9 @@ use tracing::Instrument;
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 const USAGE: &str = "usage: arena-world [--bind ADDR] [--dev] [--debug-json] [--drain-seconds N] \
 [--round-seconds N] [--spectator-delay-seconds N] [--max-spectators N] [--allow-origin URL]... \
-[--any-origin] [--trusted-proxy CIDR]... [--connections-per-address N]";
+[--any-origin] [--trusted-proxy CIDR]... [--connections-per-address N] [--countdown-seconds N]";
+/// The pre-round countdown when `--countdown-seconds` is not given.
+const DEFAULT_COUNTDOWN_SECONDS: u64 = 5;
 /// How often a drain reports the matches it is waiting for.
 const DRAIN_REPORT: Duration = Duration::from_secs(10);
 
@@ -114,6 +119,7 @@ async fn run() -> Result<(), String> {
     let mut drain_seconds = None;
     let mut round_seconds = None;
     let mut spectator_delay_seconds: Option<u64> = None;
+    let mut countdown_seconds = DEFAULT_COUNTDOWN_SECONDS;
     let mut max_spectators: Option<usize> = None;
     let mut allowed = Vec::new();
     let mut any_origin = false;
@@ -155,6 +161,17 @@ async fn run() -> Result<(), String> {
                     return Err("--spectator-delay-seconds must be between 0 and 60".into());
                 }
                 spectator_delay_seconds = Some(parsed);
+            }
+            "--countdown-seconds" => {
+                let value = args.next().ok_or(USAGE)?;
+                countdown_seconds =
+                    value
+                        .parse()
+                        .ok()
+                        .filter(|seconds| *seconds <= 60)
+                        .ok_or(format!(
+                            "invalid --countdown-seconds {value}: expected 0 to 60"
+                        ))?;
             }
             "--max-spectators" => {
                 let value = args.next().ok_or(USAGE)?;
@@ -212,6 +229,7 @@ async fn run() -> Result<(), String> {
     if let Some(delay) = spectator_delay_seconds {
         config.limits.spectator_delay = delay * TICKS_PER_SECOND;
     }
+    config.limits.countdown = countdown_seconds * TICKS_PER_SECOND;
     if let Some(cap) = max_spectators {
         config.limits.max_spectators = cap;
     }

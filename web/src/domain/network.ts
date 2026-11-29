@@ -52,6 +52,9 @@ export type NetworkStatus = {
   sentPerSecond: number;
   /** Server ticks per second measured on this browser's clock. */
   tickRate: number | null;
+  /** Milliseconds left before a counting-down match starts (ADR 0061);
+   * `null` (or absent, from older clients) when none is running. */
+  countdownMs?: number | null;
 };
 
 export type LinkPhase = "idle" | "connecting" | "open" | "reconnecting" | "ended";
@@ -198,7 +201,7 @@ export function endsLink(error: string | null) {
 // same bytes; everything else is decoded by the engine.
 
 /** Must match `arena_protocol::PROTOCOL_VERSION`. */
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 14;
 /** `ServerMessage::Error` codes in declaration order (`[3, index]`). */
 export const ERROR_CODES = [
   "VersionMismatch",
@@ -299,6 +302,11 @@ export function isHandles(frame: Uint8Array) {
 export function isTags(frame: Uint8Array) {
   return frame.length > 0 && frame[0] === 6;
 }
+/** A match's pre-round countdown (`ServerMessage::Countdown`, variant 10,
+ * ADR 0061): kept when the queue overflows, as it is sent once. */
+export function isCountdown(frame: Uint8Array) {
+  return frame.length > 0 && frame[0] === 10;
+}
 
 /** `ServerMessage::Member` (variant 7) or `MemberLeft` (8): a hub world's
  * relay of who holds each fighter id. Each adds to what came before, so
@@ -389,7 +397,8 @@ export function parseStatus(value: unknown): NetworkStatus | null {
     !count(v.skippedInputs) ||
     !count(v.stepsPerSecond) ||
     !count(v.sentPerSecond) ||
-    !optionalNumber(v.tickRate)
+    !optionalNumber(v.tickRate) ||
+    !(v.countdownMs === undefined || v.countdownMs === null || count(v.countdownMs))
   )
     return null;
   return v;

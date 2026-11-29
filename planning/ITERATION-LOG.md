@@ -9,6 +9,7 @@ before editing code so context compounds on disk instead of decaying in long cha
 Reusable repo invariants, canonical helpers, and CI traps promoted across iterations:
 
 - **The world server (renamed 2026-11-28):** the match and hub server is `crates/arena-world` (`-p arena-world`, library `arena_world`, binaries `arena-world` and `arena-door`); older entries below say `arena-server`.
+- **Protocol bumps reach the page:** the page encodes `Hello` itself (`PROTOCOL_VERSION` in `web/src/domain/network.ts`, golden bytes in `tests/domain/network.test.ts`); bump it with `arena_protocol::PROTOCOL_VERSION` and its pinned frames (`the_wire_layout_is_pinned`), or every browser join is refused as a version mismatch while all Rust tests pass. A new `ServerMessage` variant also needs the exhaustive fuzz match in `crates/arena-protocol/src/tests.rs` and the bots' match arms.
 - **Simulation purity:** `arena-sim` must stay pure, fixed-tick, integer-based, and deterministic (no graphics, OS clocks, network I/O, or runtime LLM calls).
 - **Focus-policy tests:** widgets that close on blur inside windows that do not own the keyboard must be tested with `installInput` and `userEvent` (real focus); `fireEvent` never moves focus, so the focus policy handing keys back to the game goes unseen.
 - **Radix trigger stacking:** `Tooltip.Trigger asChild` overrides its child's `data-state`; put tooltips inside tab/toggle triggers, never around them, or the active style disappears (tests on `aria-selected` still pass, so assert `data-state` too).
@@ -1121,3 +1122,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Checks Observed:** see PR.
 - **Fresh-Eyes Review:** no Critical. Important (fixed): the cover lifted at the world's `Welcome` (status `waiting`), before any world snapshot was drawn, so practice could still flash; it now lifts only when the HUD snapshot's `hub` flag shows the world drawn. Minor (fixed): a branch covering a placed page with an idle link could have stuck forever (removed). Minor (left): a world server that opens the socket and never welcomes keeps the cover until the door's `hub_left`; the game menu (Shift+Tab) stays reachable above it.
 - **Next Recommended Slice:** the pre-round countdown (rules and server first, then the HUD).
+
+## 2026-11-28 — Pre-round countdown: server, protocol, client (ADR 0061, Lane A)
+- **Branch / Commit:** `auto/round-countdown`
+- **Base / PR:** `auto/hub-cover` (stacked on PR #144)
+- **Lane:** A (machine-verified)
+- **Task:** [BACKLOG](BACKLOG.md) — playtest note 2026-11-28: no countdown before matches.
+- **Changes:** `Limits::countdown` (default 0) and `Session.starts_at`: the waiting phase holds a full match that many ticks; `ServerMessage::Countdown { ticks }` (variant 10, `MAX_COUNTDOWN_TICKS` a minute, protocol 14) to everyone at the start and to seats or spectators attaching during it (both tick paths); `arena-world --countdown-seconds` (0–60, default 5); the client's `countdown_ends` and `countdownMs` in its status; `parseStatus` validates it; bots ignore it; the smoke runs with 0; ADR 0061, PROTOCOL.md.
+- **Checks Observed:** see PR. Tests: 2 session, 1 WebSocket, 1 protocol, 1 client.
+- **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): the rules first moved one tick after the countdown announced (the phase turns on a waiting tick), now exactly on it; spectators' countdown adds their snapshot delay; the page's frame queue keeps a `Countdown` frame when it overflows (`isCountdown`); backlog wording. Found by the gates: the page's own `PROTOCOL_VERSION` (it encodes `Hello`) and the pinned golden frames also needed 14. Minor (left, for the display): `countdownMs` comes four times a second, so the page should count down locally from each value.
+- **Learnings:** the match's waiting phase already holds everyone without touching the rules (snapshots at tick 0, inputs acknowledged and dropped, nothing predicted), so a countdown there needs no `RULES_VERSION` change.
+- **Next Recommended Slice:** the page's countdown display (Lane B).

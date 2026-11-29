@@ -14,9 +14,9 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use arena_protocol::{
-    EncodedSnapshotBody, ErrorCode, FighterScore, FighterState, Handle, InputFrame, MAX_FIGHTERS,
-    PROTOCOL_VERSION, RULES_VERSION, ServerMessage, Snapshot, Tags, TickEvent, Welcome, WireAction,
-    WireAppearance, WireEvent, WireResult,
+    EncodedSnapshotBody, ErrorCode, FighterScore, FighterState, Handle, InputFrame,
+    MAX_COUNTDOWN_TICKS, MAX_FIGHTERS, PROTOCOL_VERSION, RULES_VERSION, ServerMessage, Snapshot,
+    Tags, TickEvent, Welcome, WireAction, WireAppearance, WireEvent, WireResult,
 };
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{ActorInput, Arena, ArenaEvent, MAX_LAG_COMP_TICKS};
@@ -54,6 +54,10 @@ pub struct Limits {
     pub spectator_delay: u64,
     /// Maximum concurrent watch-only spectator connections per match.
     pub max_spectators: usize,
+    /// Ticks the match holds everyone once every seat has joined, before
+    /// the round starts (ADR 0061); `0` starts at once. At most
+    /// `MAX_COUNTDOWN_TICKS`.
+    pub countdown: u64,
 }
 impl Default for Limits {
     fn default() -> Self {
@@ -65,6 +69,7 @@ impl Default for Limits {
             linger: 5 * TICKS_PER_SECOND,
             spectator_delay: DEFAULT_SPECTATOR_DELAY,
             max_spectators: DEFAULT_MAX_SPECTATORS,
+            countdown: 0,
         }
     }
 }
@@ -187,6 +192,11 @@ pub struct Session {
     phase: Phase,
     /// Session ticks, which keep counting while the rules wait or linger.
     clock: u64,
+    /// The clock at which a counting-down match starts (ADR 0061); `None`
+    /// until every seat has joined.
+    starts_at: Option<u64>,
+    /// The countdown has just started: tell every connection.
+    announce_countdown: bool,
     map: u64,
     limits: Limits,
     metrics: Arc<Metrics>,
@@ -206,6 +216,8 @@ impl Session {
             seats_closed: false,
             phase: Phase::Waiting,
             clock: 0,
+            starts_at: None,
+            announce_countdown: false,
             map,
             limits,
             metrics,
@@ -397,6 +409,9 @@ impl Session {
                 &self.connected(),
             )),
         });
+        if let Some(message) = self.countdown_left(0) {
+            out.push(Out::Send { conn, message });
+        }
         let looks = self.appearances();
         if looks.iter().any(Option::is_some) {
             if locked_new_look {
@@ -492,6 +507,9 @@ impl Session {
                         &self.connected(),
                     )),
                 });
+                if let Some(message) = self.countdown_left(self.limits.spectator_delay) {
+                    out.push(Out::Send { conn, message });
+                }
             }
             Phase::Running if self.limits.spectator_delay == 0 => {
                 out.push(Out::Send {
@@ -522,6 +540,47 @@ impl Session {
             });
         }
         out
+    }
+
+    /// The ticks until the rules first move, while a match counts down to
+    /// its start (ADR 0061), plus `extra` (a spectator's delay, since their
+    /// snapshots come that much later).
+    fn countdown_left(&self, extra: u64) -> Option<ServerMessage> {
+        let at = self.starts_at.filter(|_| self.phase == Phase::Waiting)?;
+        let ticks = (at + 1).saturating_sub(self.clock);
+        (ticks > 0).then(|| ServerMessage::Countdown {
+            ticks: ticks
+                .saturating_add(extra)
+                .min(u64::from(MAX_COUNTDOWN_TICKS)) as u16,
+        })
+    }
+
+    /// The countdown's announcement, once, when it has just started: for
+    /// seats, and for spectators (who see the start their delay later).
+    fn take_countdown_announcement(&mut self) -> Option<(ServerMessage, ServerMessage)> {
+        if !std::mem::take(&mut self.announce_countdown) {
+            return None;
+        }
+        Some((
+            self.countdown_left(0)?,
+            self.countdown_left(self.limits.spectator_delay)?,
+        ))
+    }
+
+    /// Who hears which countdown message: seats `seated`, spectators `watching`.
+    fn countdown_recipients<'a>(
+        &'a self,
+        seated: &'a ServerMessage,
+        watching: &'a ServerMessage,
+    ) -> impl Iterator<Item = (ConnId, &'a ServerMessage)> + 'a {
+        self.seats
+            .iter()
+            .filter_map(move |seat| seat.conn.map(|conn| (conn, seated)))
+            .chain(
+                self.spectators
+                    .iter()
+                    .map(move |spec| (spec.conn, watching)),
+            )
     }
 
     /// Removes a watch-only spectator connection if still attached.
@@ -581,6 +640,14 @@ impl Session {
     pub fn tick(&mut self) -> Vec<Out> {
         let outcome = self.advance_tick();
         let mut out = Vec::new();
+        if let Some((seated, watching)) = self.take_countdown_announcement() {
+            for (conn, message) in self.countdown_recipients(&seated, &watching) {
+                out.push(Out::Send {
+                    conn,
+                    message: message.clone(),
+                });
+            }
+        }
         match outcome {
             TickOutcome::None => {}
             TickOutcome::Snapshots { tick, events } => {
@@ -605,7 +672,23 @@ impl Session {
     /// encoding the shared fighter state once per tick rather than once per
     /// connected seat or spectator.
     pub(crate) fn tick_encoded(&mut self, mut emit: impl FnMut(EncodedOut)) {
-        match self.advance_tick() {
+        let outcome = self.advance_tick();
+        if let Some((seated, watching)) = self.take_countdown_announcement() {
+            let seated_frame: Arc<[u8]> = Arc::from(seated.encode());
+            let watching_frame: Arc<[u8]> = Arc::from(watching.encode());
+            for (conn, message) in self.countdown_recipients(&seated, &watching) {
+                let frame = if std::ptr::eq(message, &seated) {
+                    &seated_frame
+                } else {
+                    &watching_frame
+                };
+                emit(EncodedOut::SharedFrame {
+                    conn,
+                    frame: frame.clone(),
+                });
+            }
+        }
+        match outcome {
             TickOutcome::None => {}
             TickOutcome::Close(out) => {
                 self.flush_spectator_queue_encoded(&mut emit);
@@ -770,7 +853,25 @@ impl Session {
                     }
                 }
                 if self.seats.iter().all(|seat| seat.joined) {
-                    self.phase = Phase::Running;
+                    // Everyone is in: count down, then start (ADR 0061).
+                    let countdown = self.limits.countdown.min(u64::from(MAX_COUNTDOWN_TICKS));
+                    match self.starts_at {
+                        _ if countdown == 0 => self.phase = Phase::Running,
+                        None => {
+                            // The phase turns on tick `at` (still a waiting
+                            // snapshot); the rules first move on the next,
+                            // `countdown` ticks after this one.
+                            let at = self.clock + countdown - 1;
+                            if at <= self.clock {
+                                self.phase = Phase::Running;
+                            } else {
+                                self.starts_at = Some(at);
+                                self.announce_countdown = true;
+                            }
+                        }
+                        Some(at) if self.clock >= at => self.phase = Phase::Running,
+                        Some(_) => {}
+                    }
                 } else if self.clock >= self.limits.start_timeout {
                     return TickOutcome::Close(self.end(Some(ErrorCode::MatchOver)));
                 }

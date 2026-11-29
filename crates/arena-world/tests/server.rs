@@ -1706,3 +1706,33 @@ async fn the_door_can_ask_whether_a_match_is_live() {
     assert!(body.contains(r#"{"state":"live"}"#), "{body}");
     running.shut_down(Duration::ZERO).await.unwrap();
 }
+
+#[tokio::test]
+async fn a_full_match_counts_down_over_websockets_before_it_starts() {
+    let mut counting = config(true);
+    counting.limits.countdown = 20;
+    let running = start(counting).await.unwrap();
+    let addr = running.addr;
+    let created = new_match(addr, 1).await;
+    let (mut first, _) = Client::join(addr, &created.tickets[0]).await;
+    let (mut second, _) = Client::join(addr, &created.tickets[1]).await;
+    for client in [&mut first, &mut second] {
+        let mut waiting_snapshots = 0;
+        let ticks = loop {
+            match tokio::time::timeout(WAIT, client.next()).await.unwrap() {
+                Some(ServerMessage::Countdown { ticks }) => break ticks,
+                Some(ServerMessage::Snapshot(snapshot)) => {
+                    assert_eq!(snapshot.tick, 0, "nothing moves before the countdown");
+                    waiting_snapshots += 1;
+                }
+                Some(_) => {}
+                None => panic!("closed"),
+            }
+        };
+        assert_eq!(ticks, 20);
+        assert!(waiting_snapshots >= 1);
+    }
+    // Then the round runs.
+    let started = first.snapshot_until(|snapshot| snapshot.tick > 0).await;
+    assert_eq!(started.tick, 1);
+}
