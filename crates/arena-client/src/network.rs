@@ -1,4 +1,4 @@
-//! Networked play against `arena-server` (ADR 0044, Phase 5).
+//! Networked play against `arena-world` (ADR 0044, Phase 5).
 //!
 //! The browser's TypeScript runtime owns the WebSocket and greets the server
 //! itself on every new socket, so a background tab (whose engine is paused
@@ -220,6 +220,8 @@ pub struct Session {
     order: Vec<usize>,
     map: Option<u64>,
     round_ticks: Option<u64>,
+    /// When a counting-down match starts, on the `receive` clock (ADR 0061).
+    countdown_ends: Option<f64>,
     snapshots: VecDeque<Received>,
     newest_at: f64,
     view_tick: Option<f64>,
@@ -486,6 +488,7 @@ impl Session {
                     self.map = Some(welcome.map);
                     self.round_ticks = Some(welcome.round_ticks);
                     self.predictor.set_round_limit(welcome.round_ticks);
+                    self.countdown_ends = None;
                     self.phase = Phase::Waiting;
                 }
                 ServerMessage::Welcome(welcome) => {
@@ -544,6 +547,7 @@ impl Session {
                     self.map = Some(welcome.map);
                     self.round_ticks = Some(welcome.round_ticks);
                     self.predictor.set_round_limit(welcome.round_ticks);
+                    self.countdown_ends = None;
                     self.phase = Phase::Waiting;
                 }
                 ServerMessage::Snapshot(snapshot) if self.hub => {
@@ -746,9 +750,14 @@ impl Session {
                     self.members.remove(&id);
                     self.relay_members();
                 }
+                ServerMessage::Countdown { ticks } if !self.hub => {
+                    self.countdown_ends =
+                        Some(now + f64::from(ticks) / arena_sim::TICKS_PER_SECOND as f64);
+                }
                 ServerMessage::Member(_)
                 | ServerMessage::MemberLeft { .. }
-                | ServerMessage::WorldDelta(_) => {}
+                | ServerMessage::WorldDelta(_)
+                | ServerMessage::Countdown { .. } => {}
             }
         }
         self.tick_rate
@@ -1273,6 +1282,8 @@ impl Session {
         }
         self.stats.snapshots += 1;
         self.phase = if snapshot.tick > 0 {
+            // Started: the countdown is over.
+            self.countdown_ends = None;
             Phase::Playing
         } else {
             Phase::Waiting
@@ -1359,7 +1370,7 @@ impl Session {
         };
         let number = |value: Option<f64>| value.map_or("null".into(), |v| format!("{v:.1}"));
         format!(
-            r#"{{"phase":"{phase}","error":{},"seat":{},"spectator":{},"mapDiffers":{},"rttMs":{},"inputMs":{},"delayMs":{:.1},"snapshots":{},"underruns":{},"hashMismatches":{},"predictedTicks":{},"corrections":{},"lastCorrectionMm":{},"queued":{},"queuedMin":{},"pace":{:.3},"skippedInputs":{},"stepsPerSecond":{},"sentPerSecond":{},"tickRate":{}}}"#,
+            r#"{{"phase":"{phase}","error":{},"seat":{},"spectator":{},"mapDiffers":{},"rttMs":{},"inputMs":{},"delayMs":{:.1},"snapshots":{},"underruns":{},"hashMismatches":{},"predictedTicks":{},"corrections":{},"lastCorrectionMm":{},"queued":{},"queuedMin":{},"pace":{:.3},"skippedInputs":{},"stepsPerSecond":{},"sentPerSecond":{},"tickRate":{},"countdownMs":{}}}"#,
             error.map_or("null".into(), |code| format!("\"{code:?}\"")),
             self.seat.map_or("null".into(), |seat| seat.to_string()),
             self.spectator,
@@ -1384,6 +1395,13 @@ impl Session {
             self.stats.steps_per_second,
             self.stats.sent_per_second,
             number(self.tick_rate.measured()),
+            // Time left before a counting-down match starts, as of the
+            // newest snapshot (ADR 0061).
+            self.countdown_ends
+                .filter(|_| self.phase == Phase::Waiting)
+                .map_or("null".into(), |ends| {
+                    (((ends - self.newest_at) * 1000.0).max(0.0) as u64).to_string()
+                }),
         )
     }
 }

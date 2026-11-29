@@ -4,6 +4,7 @@
 // the look as it goes on the wire. Pure, so it is unit tested without sockets.
 
 import { parseAppearance, type Appearance } from "./appearance";
+import type { LinkState } from "./network";
 
 const WIRE_ID = /^[A-Za-z0-9_-]{1,32}$/;
 const MAX_GROUPS = 24;
@@ -146,4 +147,27 @@ export function hubNoticeText(code: string | null): string | null {
     default:
       return null;
   }
+}
+
+/** Whether the page is on its way into a hub world and the scene behind it
+ * is not that world yet: the door is placing the page (`joining`), or the
+ * world link is connecting or open while the renderer does not draw the
+ * world yet (`sceneIsHub`: the HUD snapshot's `hub` flag, set from the first
+ * world snapshot drawn, not the world's `Welcome`). Until then the renderer
+ * shows whatever it last had (practice, or the arena of the match just
+ * left), which the page covers (the user's note of 2026-11-28). A world
+ * connection that ended or is reconnecting is not covered: the door's
+ * `hub_left` or the reconnect banner speaks for it. */
+export function enteringHub(
+  hub: HubState["status"],
+  link: Pick<LinkState, "phase" | "world"> | null,
+  sceneIsHub: boolean,
+): boolean {
+  if (hub === "joining") return true;
+  return (
+    hub === "in" &&
+    !!link?.world &&
+    (link.phase === "connecting" || link.phase === "open") &&
+    !sceneIsHub
+  );
 }

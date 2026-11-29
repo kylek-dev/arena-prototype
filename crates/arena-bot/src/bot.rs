@@ -453,7 +453,8 @@ async fn session(
                         | ServerMessage::Tags(_)
                         | ServerMessage::Member(_)
                         | ServerMessage::MemberLeft { .. }
-                        | ServerMessage::WorldDelta(_) => {}
+                        | ServerMessage::WorldDelta(_)
+                        | ServerMessage::Countdown { .. } => {}
                     }
                 }
                 if !frame_ticks.is_empty() {
