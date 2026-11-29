@@ -5,6 +5,8 @@ import { UnitCast } from "../cast-bar/UnitCast";
 import { isLowHealth, Spark, useHealthChanges } from "./health-effects";
 import type { Entity } from "../../domain/units/selection";
 import type { FrameRole } from "../../domain/preferences/schema";
+import { barText } from "../../domain/units/bar-text";
+import { useConfigSelector } from "../../state/config";
 
 /** Frames drawn mirrored, the art's socket on the right: the units you face. */
 const MIRRORED = new Set(["target", "focus", "opponent"]);
@@ -26,6 +28,7 @@ export function UnitFrame({
    * setting); the status then sits in the name plaque. */
   portrait?: boolean;
 }) {
+  const text = useConfigSelector((c) => c.barText);
   const hasResource = unit !== null && typeof unit.resource === "number";
   const maxResource = unit?.maxResource ?? 100;
   const resourceValue = hasResource ? (unit.resource as number) : unit ? 100 : 0;
@@ -50,7 +53,7 @@ export function UnitFrame({
     <section
       ref={frame}
       style={art ? ({ "--frame-art": `url("${art}")` } as CSSProperties) : undefined}
-      className={`unit-frame ${role}${MIRRORED.has(role) ? " mirrored" : ""}${portrait ? "" : " bare"}${unit?.disconnected ? " disconnected" : ""}${low ? " low-health" : ""}${heal !== null ? " healing" : ""}`}
+      className={`unit-frame ${role}${MIRRORED.has(role) ? " mirrored" : ""}${portrait ? "" : " bare"}${unit?.disconnected ? " disconnected" : ""}${low ? " low-health" : ""}${heal !== null ? " healing" : ""}${text.show === "hover" ? " bar-text-hover" : ""}`}
       aria-label={`${role} status`}
     >
       <div className="unit-heading">
@@ -69,6 +72,7 @@ export function UnitFrame({
         aria-valuemin={0}
         aria-valuemax={unit?.maxHealth ?? 100}
         aria-valuenow={unit?.health ?? 0}
+        aria-valuetext={unit ? barText(unit.health, unit.maxHealth, text.style) : undefined}
       >
         <div className="health-fill" style={{ width: `${healthWidth}%` }}>
           {heal !== null && <span key={heal} className="health-heal-wave" />}
@@ -82,7 +86,9 @@ export function UnitFrame({
             onAnimationEnd={endTrail}
           />
         )}
-        <span className="bar-value">{unit ? `${unit.health}/${unit.maxHealth}` : "—"}</span>
+        <span className="bar-value">
+          {unit ? barText(unit.health, unit.maxHealth, text.style) : "—"}
+        </span>
       </div>
       <div
         className="resource-track"
@@ -93,14 +99,16 @@ export function UnitFrame({
         aria-valuenow={resourceValue}
         aria-valuetext={
           hasResource
-            ? `${resourceValue}/${maxResource}`
+            ? barText(resourceValue, maxResource, text.style)
             : "Placeholder · resources are not implemented"
         }
       >
         <div className="resource-fill" style={{ width: `${resourceWidth}%` }}>
           <Spark percent={resourceWidth} />
         </div>
-        <span className="bar-value">{unit ? `${resourceValue}/${maxResource}` : "—"}</span>
+        <span className="bar-value">
+          {unit ? barText(resourceValue, maxResource, text.style) : "—"}
+        </span>
       </div>
       {showCast && (
         <UnitCast

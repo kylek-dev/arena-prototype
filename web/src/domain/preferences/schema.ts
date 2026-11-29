@@ -15,6 +15,7 @@ import {
   type Chord,
 } from "../bindings/model";
 import { barLayout, clamp, layout, unitFrameLayout, type Layout } from "../layout/model";
+import { DEFAULT_BAR_TEXT, type BarTextPreferences } from "../units/bar-text";
 export type FrameRole =
   | "player"
   | "target"
@@ -53,6 +54,8 @@ export type Config = {
   /** The whole interface's size: every HUD frame's own scale is
    * multiplied by it, and nameplates and windows follow it. */
   uiScale: number;
+  /** How every frame's health and resource bars write their value. */
+  barText: BarTextPreferences;
 };
 /** The interface scale setting's range. */
 export const UI_SCALE = { min: 0.6, max: 1.6, step: 0.05, initial: 1 } as const;
@@ -110,6 +113,7 @@ export function defaultConfig(): Config {
     castBufferMs: CAST_BUFFER_MS.initial,
     nameplates: { friendly: true, enemy: true },
     uiScale: UI_SCALE.initial,
+    barText: { ...DEFAULT_BAR_TEXT },
   };
 }
 export function initial(): Preferences {
@@ -124,6 +128,8 @@ const record = (v: unknown): Record<string, unknown> =>
 const num = (v: unknown, fallback: number, min: number, max: number) =>
   typeof v === "number" && Number.isFinite(v) ? clamp(v, min, max) : fallback;
 const bool = (v: unknown, fallback: boolean) => (typeof v === "boolean" ? v : fallback);
+const oneOf = <T extends string>(v: unknown, values: readonly T[], fallback: T): T =>
+  values.includes(v as T) ? (v as T) : fallback;
 const id = (v: unknown) => (typeof v === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(v) ? v : null);
 function cleanLayout(v: unknown, d: Layout): Layout {
   const r = record(v);
@@ -334,6 +340,10 @@ export function validateConfig(value: unknown): Config {
       enemy: bool(record(r.nameplates).enemy, true),
     },
     uiScale: num(r.uiScale, UI_SCALE.initial, UI_SCALE.min, UI_SCALE.max),
+    barText: {
+      style: oneOf(record(r.barText).style, ["actual", "percent"], DEFAULT_BAR_TEXT.style),
+      show: oneOf(record(r.barText).show, ["always", "hover"], DEFAULT_BAR_TEXT.show),
+    },
   };
 }
 export function parsePreferences(text: string): Preferences {

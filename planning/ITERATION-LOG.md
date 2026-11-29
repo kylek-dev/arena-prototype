@@ -1204,3 +1204,13 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Learnings:** a box drawn with a `::before` frame at `inset: 0` must never be the scroll container: the pseudo-element scrolls away with the content. Scroll an inner body instead. Radix `Dialog.Portal` reads its container at render, so a dialog rendered in the same pass as its `Theme` portals outside the theme (only matters for previews; the app opens dialogs later).
 - **Next Recommended Slice:** health/resource text styles (stacked).
 
+## 2026-11-29 — Health and resource text: actual, percentage, or on mouseover
+- **Branch / Commit:** `auto/bar-text-style`
+- **Base / PR:** `auto/settings-redesign`, stacked
+- **Lane:** B (pending human review)
+- **Task:** the user's note: two text styles for health and resource bars and a hover-only option, one setting for every frame, in Interface settings.
+- **Changes:** `domain/units/bar-text.ts` (`barText`, preferences type and default); `Config.barText` with its validation; `UnitFrame` writes both bars with it and marks the frame `bar-text-hover`; CSS hides the values until the frame (or its entry button) is hovered or focused; Interface → General → Unit frames.
+- **Checks Observed:** see PR.
+- **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): the unit tooltip now writes health and resource in the chosen style; the meters' value text matches what is shown; touch screens (no hover) keep the values.
+- **Next Recommended Slice:** low health and low resource alerts as settings (stacked).
+

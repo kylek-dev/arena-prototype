@@ -190,3 +190,14 @@ test('dialogs and movable windows scroll their body, never their framed box', ()
   assert.match(rule(settings, '.settings-dialog .dialog-body'), /overflow:\s*hidden/);
   assert.match(rule(settings, '.settings-scroll'), /overflow:\s*auto/);
 });
+
+test('bar text set to show on mouseover hides until the frame is hovered or focused', () => {
+  const css = readFileSync(
+    new URL('../../web/src/features/unit-frames/unit-frames.css', import.meta.url),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /\.unit-frame\.bar-text-hover \.bar-value\s*\{[^}]*opacity:\s*0/);
+  const shown = css.match(/([^{}]*)\{\s*opacity:\s*1;\s*\}/g).join('\n');
+  assert.match(shown, /\.unit-frame\.bar-text-hover:hover \.bar-value/);
+  assert.match(shown, /:is\(\.unit-entry, \.spectator-unit-entry\):is\(:hover, :focus-visible\)/);
+});

@@ -274,6 +274,24 @@
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 2px var(--pal-night-1);
 }
+/* Bar text shown only on mouseover (Settings → Interface): hidden until
+   the pointer or the keyboard is on the frame. */
+.unit-frame.bar-text-hover .bar-value {
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+.unit-frame.bar-text-hover:hover .bar-value,
+:is(.unit-entry, .spectator-unit-entry):is(:hover, :focus-visible)
+  .unit-frame.bar-text-hover
+  .bar-value {
+  opacity: 1;
+}
+/* Touch screens cannot hover: the values stay. */
+@media (hover: none) {
+  .unit-frame.bar-text-hover .bar-value {
+    opacity: 1;
+  }
+}
 /* A top-to-bottom gradient around the bar's own colour, a thin highlight
    on top, and a sand grain overlaid on the fill. */
 .health-fill,
