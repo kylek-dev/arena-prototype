@@ -160,7 +160,15 @@ export function matchMessage(
         return { text: "Joining the match…", tone: "info", action: null };
       if (state.status.phase === "waiting") {
         const count = attendance ? ` (${attendance.joined} of ${attendance.seats} joined)` : "";
+        const counting =
+          state.status.countdownMs !== null && state.status.countdownMs !== undefined;
         if (state.status.spectator) {
+          if (counting)
+            return {
+              text: "Spectating · every player has joined · the match is about to begin.",
+              tone: "info",
+              action: null,
+            };
           return {
             text: `Spectating · waiting for every player to join${count}…`,
             tone: "info",
@@ -168,6 +176,13 @@ export function matchMessage(
           };
         }
         const seat = state.status.seat === null ? "" : ` · you are seat ${state.status.seat + 1}`;
+        // Everyone is in and the countdown runs (ADR 0061).
+        if (counting)
+          return {
+            text: `Every player has joined · the match is about to begin${seat}.`,
+            tone: "info",
+            action: null,
+          };
         return {
           text: `Waiting for every player to join${count}${seat}…`,
           tone: "info",
@@ -199,6 +214,28 @@ export function endsLink(error: string | null) {
 // itself, so a background tab (whose engine the browser pauses) still joins
 // and still notices a final error. arena-protocol's golden tests pin the
 // same bytes; everything else is decoded by the engine.
+
+/** Where a pre-round countdown ends on the page's clock (ADR 0061), from
+ * the client's latest `countdownMs` read at `now`. The client reports it
+ * four times a second, measured at its newest snapshot, so a reading within
+ * half a second of the current deadline keeps it: the count never steps
+ * back up. `null` when no countdown runs. */
+export function countdownDeadline(
+  previous: number | null,
+  countdownMs: number | null | undefined,
+  now: number,
+): number | null {
+  if (countdownMs === null || countdownMs === undefined) return null;
+  const next = now + countdownMs;
+  return previous !== null && Math.abs(previous - next) < 500 ? previous : next;
+}
+
+/** The whole seconds shown for a countdown ending at `deadline`: 5, 4 … 1;
+ * `null` once it has run out. */
+export function countdownSeconds(deadline: number | null, now: number): number | null {
+  if (deadline === null || now >= deadline) return null;
+  return Math.ceil((deadline - now) / 1000);
+}
 
 /** Must match `arena_protocol::PROTOCOL_VERSION`. */
 export const PROTOCOL_VERSION = 14;

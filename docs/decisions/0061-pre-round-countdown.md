@@ -43,7 +43,10 @@ page never says the fight is about to begin.
   apply).
 - A client that misses the message (a frame lost) simply shows waiting until
   the round starts.
-- The page's display is a separate, human-reviewed change.
+- The page shows the seconds left large in the middle of the arena
+  (`MatchCountdown`), anchored on each `countdownMs` and counted down
+  locally, and the waiting banner says every player has joined; pending
+  human review.
 
 ## Alternatives considered
 
