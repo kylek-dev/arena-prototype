@@ -63,3 +63,12 @@ feedback line.
   behind it instead of filtering the art (a filter blurred scaled frames);
   cast fills sit inside the trough's rim; frame cast bars span from the
   portrait to the bars' end.
+- 2026-11-29, the user's choice after a local trial: the unit frames wear
+  dark stone art instead of the gold (`assets/README.md`). Because the
+  browser blurs art it shrinks much (the 840 px art drew about 272 px wide),
+  the prepare script also makes pre-shrunk, lightly sharpened sizes, and
+  each frame draws the narrowest at least as wide as it appears in device
+  pixels (`useFrameArt`). Frames cast a small dark drop shadow (from the
+  art's copy behind them, like the glow), and the portrait's side colour
+  blends normally instead of screen. A bevelled steel action button and an
+  inset-icon shading were tried and withdrawn.

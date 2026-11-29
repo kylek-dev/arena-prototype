@@ -3,38 +3,38 @@
 /* Where the unit frame art's parts sit, as fractions of the art: with
    the portrait, and without it (`.bare`, narrower by --art-share). */
 .unit-frame {
-  --art-ratio: 957 / 343;
+  --art-ratio: 1112 / 390;
   --art-share: 1;
-  --health-x: 33.438%;
-  --health-y: 34.985%;
-  --health-w: 59.875%;
-  --health-h: 16.327%;
-  --resource-x: 33.124%;
-  --resource-y: 66.181%;
-  --resource-w: 60.502%;
-  --resource-h: 13.411%;
-  --plaque-x: 38.454%;
-  --plaque-y: 5.539%;
-  --plaque-w: 49.739%;
-  --plaque-h: 16.327%;
-  --socket-x: 4.911%;
-  --socket-y: 23.324%;
-  --socket-w: 19.854%;
-  --socket-h: 58.309%;
+  --health-x: 32.824%;
+  --health-y: 35.641%;
+  --health-w: 60.522%;
+  --health-h: 16.923%;
+  --resource-x: 32.554%;
+  --resource-y: 67.949%;
+  --resource-w: 60.791%;
+  --resource-h: 13.846%;
+  --plaque-x: 36.871%;
+  --plaque-y: 4.359%;
+  --plaque-w: 51.799%;
+  --plaque-h: 17.179%;
+  --socket-x: 3.957%;
+  --socket-y: 22.051%;
+  --socket-w: 20.773%;
+  --socket-h: 63.590%;
 }
 .unit-frame.bare {
-  --art-ratio: 707 / 329;
-  --art-share: 0.7388;
-  --health-x: 9.760%;
-  --health-y: 36.474%;
-  --health-w: 81.047%;
-  --health-h: 17.021%;
-  --resource-x: 9.335%;
-  --resource-y: 68.997%;
-  --resource-w: 81.895%;
-  --resource-h: 14.286%;
-  --plaque-x: 13.154%;
-  --plaque-y: 5.775%;
-  --plaque-w: 72.984%;
-  --plaque-h: 17.021%;
+  --art-ratio: 972 / 377;
+  --art-share: 0.8013;
+  --health-x: 8.333%;
+  --health-y: 28.912%;
+  --health-w: 83.230%;
+  --health-h: 19.098%;
+  --resource-x: 8.025%;
+  --resource-y: 65.517%;
+  --resource-w: 83.951%;
+  --resource-h: 15.915%;
+  --plaque-x: 20.679%;
+  --plaque-y: 3.714%;
+  --plaque-w: 57.613%;
+  --plaque-h: 14.324%;
 }

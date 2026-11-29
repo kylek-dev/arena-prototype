@@ -1,4 +1,6 @@
+import { type CSSProperties, useRef } from "react";
 import { resourcePercent } from "../../domain/casting";
+import { useFrameArt } from "./frame-art";
 import { UnitCast } from "../cast-bar/UnitCast";
 import { isLowHealth, Spark, useHealthChanges } from "./health-effects";
 import type { Entity } from "../../domain/units/selection";
@@ -36,6 +38,9 @@ export function UnitFrame({
   const lockedOut = !unit?.disconnected && (unit?.lockoutRemaining ?? 0) > 0;
   const low = isLowHealth(unit);
   const { trail, heal, endTrail } = useHealthChanges(unit);
+  // The art pre-shrunk to about the size this frame is drawn (frame-art.ts).
+  const frame = useRef<HTMLElement>(null);
+  const art = useFrameArt(frame, !portrait);
   const status = unit?.disconnected ? (
     <span className="unit-status">Disconnected</span>
   ) : lockedOut ? (
@@ -43,6 +48,8 @@ export function UnitFrame({
   ) : null;
   return (
     <section
+      ref={frame}
+      style={art ? ({ "--frame-art": `url("${art}")` } as CSSProperties) : undefined}
       className={`unit-frame ${role}${MIRRORED.has(role) ? " mirrored" : ""}${portrait ? "" : " bare"}${unit?.disconnected ? " disconnected" : ""}${low ? " low-health" : ""}${heal !== null ? " healing" : ""}`}
       aria-label={`${role} status`}
     >

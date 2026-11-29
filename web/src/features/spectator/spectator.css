@@ -68,14 +68,12 @@
 /* Like the player's own lists: the frame art's outline lights up. */
 .spectator-unit-entry:hover .unit-frame::after,
 .spectator-unit-entry:focus-visible .unit-frame::after {
-  opacity: 1;
-  filter: drop-shadow(0 0 3px var(--accent-9));
+  filter: var(--frame-shadow) drop-shadow(0 0 3px var(--accent-9));
 }
 
 .spectator-unit-entry.following .unit-frame::after,
 .spectator-unit-entry[aria-pressed="true"] .unit-frame::after {
-  opacity: 1;
-  filter: drop-shadow(0 0 2px var(--pal-gold-4))
+  filter: var(--frame-shadow) drop-shadow(0 0 2px var(--pal-gold-4))
     drop-shadow(0 0 6px color-mix(in srgb, var(--pal-gold-4) 60%, transparent));
 }
 

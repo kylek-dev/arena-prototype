@@ -31,7 +31,7 @@ from collections import deque
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "assets/ui/source"
@@ -40,28 +40,47 @@ STYLES = ROOT / "web/src/features/unit-frames"
 QUALITY = 90
 BACKGROUND = 8  # max channel value that is the black ground
 EDGE = 2  # px band around the ground un-blended from black
+CRACK = 6  # px: in the dark stone unit frames, edge openings up to twice this wide stay art
 
 UNIT_FRAME = {
-    # The frame with its round portrait socket, and the same frame without
-    # it: one canvas, the body in the same place in both.
+    # The frame with its round portrait socket, and the frame without it.
+    # Each may be painted on its own canvas: the frame without the portrait
+    # is scaled so its health trough is as tall as the portrait frame's.
     "master": "unit-frame.png",
     "bare": "unit-frame-bare.png",
     # Shown at 336 CSS px wide (272 in lists) with the portrait: 2.5x for
     # sharp high-DPI screens. The bare frame keeps the same pixel density.
     "width": 840,
-    # The troughs: a seed inside each (master pixels) and the brightness that
-    # bounds its dark inside.
-    "parts": {"health": ((630, 192), 30), "resource": ((630, 296), 30)},
-    # Painted parts whose stone is as bright as their bevels, measured by hand
-    # from brightness profiles of each master (x0, y0, x1, y1): the plaque
-    # is drawn a little shorter in the portrait frame.
+    # Troughs found by flooding their dark inside from a seed (master
+    # pixels) up to a brightness; none for the dark stone frame, whose
+    # troughs are hardly darker than its stone.
+    "parts": {},
+    # Each part's inside (x0, y0, x1, y1), measured from brightness profiles
+    # of each master: the troughs and plaque between their bright bevels
+    # (the plaque's chamfered right end by hand).
     "boxes": {
-        "master": {"plaque": (396, 64, 872, 120)},
-        "bare": {"plaque": (372, 64, 888, 120)},
+        "master": {
+            "health": (407, 194, 1080, 260),
+            "resource": (404, 320, 1080, 374),
+            "plaque": (452, 72, 1028, 139),
+        },
+        "bare": {
+            "health": (95, 121, 904, 193),
+            "resource": (92, 259, 908, 319),
+            "plaque": (215, 26, 775, 80),
+        },
     },
     # The portrait's dark socket, inside its ring (portrait frame only).
-    "socket": (75, 125, 265, 325),
+    "socket": (86, 141, 317, 389),
+    # Pre-shrunk sizes (portrait frame widths; the bare frame in step): the
+    # page picks the smallest at least as wide as a frame is drawn, in
+    # device pixels, so the browser never shrinks the art much (its quick
+    # filter blurs fine detail), and each is lightly sharpened after its
+    # high-quality shrink.
+    "ladder": (272, 340, 408, 544, 680, 840),
 }
+# The sharpening each pre-shrunk size gets (Pillow's UnsharpMask).
+SHARPEN = ImageFilter.UnsharpMask(radius=0.8, percent=60, threshold=2)
 CAST_BAR = {
     "master": "cast-bar.png",
     # Its slices are drawn a few CSS px thick: half size keeps them sharp.
@@ -105,14 +124,24 @@ def bbox(mask):
     return xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
 
 
-def cut_out(name):
-    """The master on a transparent ground: (rgb, lum, alpha)."""
+def cut_out(name, crack=0):
+    """The master on a transparent ground: (rgb, lum, alpha). With `crack`,
+    openings in the art's edge up to twice that many px wide stay art."""
     rgb = np.asarray(Image.open(SOURCE / name).convert("RGB"), dtype=np.float64)
     lum = rgb.max(axis=2)
     h, w = lum.shape
     border = [(x, 0) for x in range(w)] + [(x, h - 1) for x in range(w)]
     border += [(0, y) for y in range(h)] + [(w - 1, y) for y in range(h)]
     ground = flood(lum, border, BACKGROUND)
+    # Dark cracks painted into a dark frame's edge reach the black ground
+    # and would flood with it, showing the scene through them: only ground
+    # wider than a crack is outside. Closing the art's silhouette bridges
+    # openings up to 2 x `crack` px wide. Only for masters that need it: it
+    # would fill the gaps in gold ornaments too.
+    if crack:
+        art = ~ground
+        closed = ~grow(~grow(art, crack), crack)
+        ground &= ~closed
     alpha = np.where(ground, 0.0, 1.0)
     # Anti-aliased edge pixels were blended over black: recover their alpha
     # from brightness against their opaque neighbours, and un-blend colour.
@@ -134,13 +163,15 @@ def part_box(lum, seed, limit, name):
     return bbox(part)
 
 
-def save(color, alpha, crop, width, out):
+def save(color, alpha, crop, width, out, sharpen=False):
     x0, y0, x1, y1 = crop
     rgba = np.dstack([color, alpha * 255])[y0:y1, x0:x1]
     height = round(width * (y1 - y0) / (x1 - x0))
     image = Image.fromarray(np.round(rgba).astype(np.uint8), "RGBA").resize(
         (width, height), Image.LANCZOS
     )
+    if sharpen:
+        image = image.filter(SHARPEN)
     image.save(out, "WEBP", quality=QUALITY, method=6, alpha_quality=100)
     print(f"{out.relative_to(ROOT)}: {width}x{height}, {out.stat().st_size:,} bytes")
     return width / (x1 - x0)
@@ -159,14 +190,34 @@ def unit_frame():
     spec = UNIT_FRAME
     frames = {}
     for name in ("master", "bare"):
-        color, lum, alpha = cut_out(spec[name])
+        color, lum, alpha = cut_out(spec[name], crack=CRACK)
         boxes = {n: part_box(lum, seed, limit, n) for n, (seed, limit) in spec["parts"].items()}
         frames[name] = (color, alpha, bbox(alpha > 0), {**boxes, **spec["boxes"][name]})
     color, alpha, full, boxes = frames["master"]
     save(color, alpha, full, spec["width"], OUT / "unit-frame.webp")
     bare_color, bare_alpha, bare, bare_boxes = frames["bare"]
-    share = (bare[2] - bare[0]) / (full[2] - full[0])
+    # The bare frame in the portrait frame's pixels: its troughs as tall.
+    def trough_height(parts):
+        return parts["health"][3] - parts["health"][1]
+
+    to_master = trough_height(boxes) / trough_height(bare_boxes)
+    share = (bare[2] - bare[0]) * to_master / (full[2] - full[0])
     save(bare_color, bare_alpha, bare, round(spec["width"] * share), OUT / "unit-frame-bare.webp")
+    # The pre-shrunk ladder (`useFrameArt` in the page picks one per frame).
+    ladder = OUT / "frame"
+    ladder.mkdir(exist_ok=True)
+    for old in ladder.glob("unit-frame*.webp"):
+        old.unlink()
+    for width in spec["ladder"]:
+        save(color, alpha, full, width, ladder / f"unit-frame-{width}.webp", sharpen=True)
+        save(
+            bare_color,
+            bare_alpha,
+            bare,
+            round(width * share),
+            ladder / f"unit-frame-bare-{width}.webp",
+            sharpen=True,
+        )
 
     def pct(value, total):
         return f"{100 * value / total:.3f}%"

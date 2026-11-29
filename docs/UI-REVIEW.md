@@ -246,3 +246,7 @@ This approves every entry above still marked **pending human review** after the 
 2026-11-28: **approved by the user.** After testing the local Compose stack built from `auto/combat-text-stack` (the top of the stack, PRs #137–#147), the user confirmed: "perfect all that checks out and passes". This approves every entry above still marked **pending human review**: Challenge to a 1v1 in the Friends list (#142), sharp frame glows, cast fills inside the trough and wider frame cast bars (#143), the cover while entering the hub (#144), the pre-round countdown and its display (#145, #146, scenario 37), and floating combat numbers that no longer overlap (#147).
 
 **Evidence:** the user's confirmation in this conversation, after their own local browser playtest; not an agent-run browser session.
+
+2026-11-29: **approved by the user.** The dark stone unit frames, tried on a local branch and approved ("cool approved") after the user's own local browser checks: the new frame art with and without the portrait (edge cracks kept opaque when cut out), pre-shrunk sharpened sizes picked per frame so the art is not blurred by the browser's downscale, a small dark drop shadow under each frame, and the portrait's side colour blended normally (was screen). The bevelled steel action buttons and the inset icon shading were tried and withdrawn at the user's request.
+
+**Evidence:** the user's confirmation in this conversation, after their own local browser checks; not an agent-run browser session.

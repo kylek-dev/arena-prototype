@@ -1160,3 +1160,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Task:** record the user's approval after their local playtest ("perfect all that checks out and passes").
 - **Changes:** `docs/UI-REVIEW.md` approval entry; scenario 37 in `docs/BROWSER.md` marked approved.
 - **Next Recommended Slice:** Inspect from the unit menu (the only open playtest item), or a critic audit.
+
+## 2026-11-29 — Dark stone unit frames, sharp in game
+- **Branch / Commit:** `feat/stone-unit-frames` (from the local trial branch `test/stone-unit-frame`)
+- **Base / PR:** `main`
+- **Lane:** B (approved by the user)
+- **Task:** the user's new unit frame art, tried locally and approved.
+- **Changes:** `prepare_ui_art.py` (hand-measured part boxes; a bare frame on its own canvas scaled to the portrait frame's trough height; `CRACK` closing so dark edge cracks stay opaque; a pre-shrunk sharpened ladder in `assets/ui/frame/`); `useFrameArt` and `pickFrameArt` (per-frame art by drawn device pixels, measured at most twice a second and on resize); `--frame-art` in the frame CSS; a drop shadow from the art's copy behind the frame (`--frame-shadow`), spectator glows keeping it; the portrait's side colour blended normally; provenance in `assets/README.md`.
+- **Checks Observed:** see PR.
+- **Fresh-Eyes Review:** Critical (fixed): the user's scratch `test.html` had been staged by a broad `git add`; unstaged, left on disk. Important (fixed): the crack closing applied to every master, so rerunning the script would have filled gaps in the cast bar's and window frame's ornaments; it is now the unit frames' option only, and a full rerun reproduces every committed asset byte for byte. Minor (fixed): a measurement skipped by the throttle runs at the end of its window; a screen-density change is watched directly. Minor (left): no preload of a newly picked size (a frame may show its default art for a moment on the first switch).
+- **Learnings:** browsers shrink large CSS background art with a fast filter that blurs fine detail (840 px drawn about 272 px); pre-shrinking with Lanczos and a light unsharp mask to about the drawn size is visibly sharper. A flood from the border of a dark master leaks into cracks that reach its edge; close the silhouette first. Windows `chrome.exe --headless=new --screenshot` renders the real stylesheets for a look from WSL.
+- **Next Recommended Slice:** the same pre-shrunk ladder for the cast bar and window art, if the user wants them matched; Inspect.

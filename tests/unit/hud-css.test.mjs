@@ -116,11 +116,15 @@ test('frame glows never filter the visible frame art (a filter blurs a scaled fr
     }
   }
   const css = read('../../web/src/features/unit-frames/unit-frames.css');
-  // The glow copy sits behind the art and shows only when lit.
+  // The copy sits behind the art: always a drop shadow, a glow on top when lit.
   const glow = css.match(/\.unit-frame::after\s*\{([^}]*)\}/)[1];
   assert.match(glow, /z-index:\s*-1/);
-  assert.match(glow, /opacity:\s*0/);
-  assert.match(css, /\.unit-entry:hover \.unit-frame::after,[^{]*\{[^}]*opacity:\s*1;[^}]*filter:/);
+  assert.match(glow, /filter:\s*var\(--frame-shadow\)/);
+  assert.match(css, /--frame-shadow:\s*drop-shadow\(/);
+  assert.match(
+    css,
+    /\.unit-entry:hover \.unit-frame::after,[^{]*\{[^}]*filter:\s*var\(--frame-shadow\) drop-shadow\(/,
+  );
 });
 
 test('cast fills sit inside the trough, and frame cast bars span the frame', () => {
