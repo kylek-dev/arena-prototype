@@ -133,10 +133,39 @@ test('cast fills sit inside the trough, and frame cast bars span the frame', () 
     'utf8',
   ).replace(/\/\*[\s\S]*?\*\//g, '');
   const track = css.match(/\.cast-track,\s*\.nameplate-cast\s*\{([^}]*)\}/)[1];
-  assert.match(track, /--cast-trough-inset:\s*\d+/);
-  assert.match(track, /padding:\s*calc\(var\(--cast-s\) \* var\(--cast-trough-inset\)\)/);
+  // Each side's own inset: the art's trough has a lip inside the slice at
+  // the top and left only, so equal insets left the fill off centre.
+  const inset = (side) => Number(track.match(new RegExp(`--cast-trough-${side}:\\s*(\\d+)`))[1]);
+  assert.ok(inset('top') > inset('bottom') && inset('left') > inset('right'));
+  assert.equal(inset('top') - inset('bottom'), inset('left') - inset('right'));
+  assert.match(
+    track,
+    /padding:\s*calc\(var\(--cast-s\) \* var\(--cast-trough-top\)\)\s*calc\(var\(--cast-s\) \* var\(--cast-trough-right\)\)\s*calc\(var\(--cast-s\) \* var\(--cast-trough-bottom\)\)\s*calc\(var\(--cast-s\) \* var\(--cast-trough-left\)\)/,
+  );
   const hanging = css.match(/\.unit-frame > :is\(\.cast-track, \.cast-ending\)\s*\{([^}]*)\}/)[1];
   // From the portrait's outer edge to the bars' far end, not the bars' width.
   assert.match(hanging, /--cast-x:\s*var\(--socket-x\)/);
   assert.match(hanging, /--cast-w:\s*calc\(var\(--health-x\) \+ var\(--health-w\) - var\(--socket-x\)\)/);
+});
+
+test('cast fills run a horizontal gradient, and bar sparks stay small', () => {
+  const css = readFileSync(
+    new URL('../../web/src/features/unit-frames/unit-frames.css', import.meta.url),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  const fill = css.match(
+    /:is\(\.cast-track, \.nameplate-cast\) :is\(\.cast-fill, \.nameplate-cast-fill\)\s*\{([^}]*)\}/,
+  )[1];
+  assert.match(fill, /linear-gradient\(\s*90deg,\s*var\(--pal-gold-2\)[\s\S]*var\(--pal-gold-5\) 100%/);
+  const px = (rule, prop) => Number(css.match(new RegExp(`${rule}\\s*\\{[^}]*${prop}:\\s*([\\d.]+)px`))[1]);
+  assert.ok(px('\\.bar-spark', 'width') <= 32);
+  assert.ok(px('\\.cast-fill \\.bar-spark', 'width') <= 22);
+  const spike = css.match(/\.bar-spark::after\s*\{[^}]*height:\s*calc\(100% \+ (\d+)px\)/)[1];
+  assert.ok(Number(spike) <= 4);
+  const plates = readFileSync(
+    new URL('../../web/src/features/nameplates/nameplates.css', import.meta.url),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  const plate = plates.match(/\.nameplate \.bar-spark\s*\{[^}]*width:\s*([\d.]+)px/)[1];
+  assert.ok(Number(plate) <= 16);
 });

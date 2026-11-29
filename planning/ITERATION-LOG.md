@@ -1183,3 +1183,13 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Learnings:** the camera's ground forward is (−sin yaw, −cos yaw), the same convention as character facing (`spawn_facings`); the page's engine store updates at most every 80 ms, so a hold is re-evaluated at about 12 Hz.
 - **Next Recommended Slice:** the cast bar gradient and smaller bar sparks (stacked).
 
+## 2026-11-29 — Cast bar gradient, trough-centred fill, smaller sparks
+- **Branch / Commit:** `auto/bar-sparks-cast-gradient`
+- **Base / PR:** `auto/tab-cone-targeting` (PR #149), stacked
+- **Lane:** B (pending human review)
+- **Task:** the user's notes: cast bars need a gradient and are not inset exactly in the trough; smaller sparks on every status bar.
+- **Changes:** `unit-frames.css` (per-side `--cast-trough-*` insets; a 90° amber→gold gradient under the shared light/shade on `.cast-fill` and `.nameplate-cast-fill`; smaller `.bar-spark`), `nameplates.css` (smaller nameplate sparks; the nameplate cast bar's ends from the per-side insets); `tests/unit/hud-css.test.mjs` pins all three.
+- **Checks Observed:** see PR.
+- **Learnings:** the cast bar art's 9-slice edge (from `prepare_ui_art.py`'s trough flood) is not the trough's visible dark edge: a lit lip sits inside the slice on the lit sides only, so an even inset reads as off centre. Measure the art's luminance across the trough before choosing insets.
+- **Next Recommended Slice:** the settings redesign (stacked).
+

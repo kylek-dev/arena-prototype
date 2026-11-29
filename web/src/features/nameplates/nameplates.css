@@ -138,14 +138,14 @@ button.nameplate[aria-pressed="true"]::before {
 
 /* A smaller spark for the small bars. */
 .nameplate .bar-spark {
-  width: 28px;
+  width: 16px;
 }
 .nameplate .bar-spark::before {
-  height: 1.5px;
+  height: 1px;
 }
 .nameplate .bar-spark::after {
   width: 1px;
-  height: calc(100% + 6px);
+  height: calc(100% + 2px);
 }
 
 /* The cast bar art's frame (unit-frames.css), a little wider than the
@@ -153,8 +153,9 @@ button.nameplate[aria-pressed="true"]::before {
 button.nameplate .nameplate-cast {
   --cast-h: 19px;
   position: absolute;
-  left: calc(-5px - var(--cast-s) * var(--cast-trough-inset));
-  right: calc(-6px - var(--cast-s) * var(--cast-trough-inset));
+  /* Its fill's ends line up with the plate's. */
+  left: calc(-1 * var(--cast-s) * (var(--cast-art-left) + var(--cast-trough-left)));
+  right: calc(-1 * var(--cast-s) * (var(--cast-art-right) + var(--cast-trough-right)));
   top: calc(100% + 2px);
   pointer-events: none;
 }
