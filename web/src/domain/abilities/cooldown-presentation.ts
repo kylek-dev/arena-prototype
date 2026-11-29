@@ -1,24 +1,14 @@
 export type CooldownSample = { tick: number; remaining: number; duration: number };
-export type CooldownVisual = {
-  active: boolean;
-  sweep: number;
-  label: string;
-  /** The cooldown's whole length (s); 0 when none runs. */
-  duration: number;
-};
+export type CooldownVisual = { active: boolean; sweep: number; label: string };
 
 /** Cooldown numbers on the action buttons (Settings → Interface → General
- * → Cooldowns): shown
- * at all, and only for cooldowns longer than `minSeconds`. */
-export type CooldownNumbers = { enabled: boolean; minSeconds: number };
-export const COOLDOWN_NUMBER_SECONDS = { min: 0, max: 30, step: 0.5 } as const;
-export const DEFAULT_COOLDOWN_NUMBERS: CooldownNumbers = { enabled: true, minSeconds: 0 };
+ * → Cooldowns): shown or not. */
+export type CooldownNumbers = { enabled: boolean };
+export const DEFAULT_COOLDOWN_NUMBERS: CooldownNumbers = { enabled: true };
 
 /** The number a button shows over its cooldown sweep, or "" for none. */
 export function cooldownNumber(visual: CooldownVisual, numbers: CooldownNumbers) {
-  return visual.active && numbers.enabled && visual.duration > numbers.minSeconds
-    ? visual.label
-    : "";
+  return visual.active && numbers.enabled ? visual.label : "";
 }
 
 // Presentation only: callers supply timestamps explicitly. This never changes
@@ -64,7 +54,7 @@ export class CooldownTimeline {
 
   visual(now: number): CooldownVisual {
     if (!this.sample || this.sample.remaining <= 0) {
-      return { active: false, sweep: 360, label: "", duration: 0 };
+      return { active: false, sweep: 360, label: "" };
     }
     const remaining = Math.max(0.001, this.estimate(now));
     const fraction = Math.min(1, remaining / this.sample.duration);
@@ -73,7 +63,6 @@ export class CooldownTimeline {
       // Reveal clockwise from twelve o'clock; leave a sliver until Rust says 0.
       sweep: (1 - fraction) * 360,
       label: Math.max(0.1, remaining).toFixed(1),
-      duration: this.sample.duration,
     };
   }
 }

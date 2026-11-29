@@ -15,11 +15,7 @@ import {
   type Chord,
 } from "../bindings/model";
 import { barLayout, clamp, layout, unitFrameLayout, type Layout } from "../layout/model";
-import {
-  COOLDOWN_NUMBER_SECONDS,
-  DEFAULT_COOLDOWN_NUMBERS,
-  type CooldownNumbers,
-} from "../abilities/cooldown-presentation";
+import { DEFAULT_COOLDOWN_NUMBERS, type CooldownNumbers } from "../abilities/cooldown-presentation";
 import { DEFAULT_BAR_TEXT, type BarTextPreferences } from "../units/bar-text";
 import {
   DEFAULT_NAMEPLATE_STYLE,
@@ -396,15 +392,6 @@ export function validateConfig(value: unknown): Config {
     nameplateStyle: cleanNameplateStyle(record(r.nameplateStyle)),
     cooldownNumbers: {
       enabled: bool(record(r.cooldownNumbers).enabled, DEFAULT_COOLDOWN_NUMBERS.enabled),
-      minSeconds:
-        Math.round(
-          num(
-            record(r.cooldownNumbers).minSeconds,
-            DEFAULT_COOLDOWN_NUMBERS.minSeconds,
-            COOLDOWN_NUMBER_SECONDS.min,
-            COOLDOWN_NUMBER_SECONDS.max,
-          ) / COOLDOWN_NUMBER_SECONDS.step,
-        ) * COOLDOWN_NUMBER_SECONDS.step,
     },
   };
 }

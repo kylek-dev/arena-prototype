@@ -64,7 +64,7 @@ it("paints synchronized clockwise progress between snapshots without rerendering
   expect(frames.size).toBe(0);
 });
 
-it("numbers the cooldown only when shown and longer than the chosen threshold", () => {
+it("numbers the cooldown only when cooldown numbers are shown; the sweep runs either way", () => {
   preferences.set(initial());
   const { container } = render(
     <Tooltip.Provider>
@@ -81,16 +81,12 @@ it("numbers the cooldown only when shown and longer than the chosen threshold", 
     });
   step();
   expect(layer.textContent).toBe("1.0");
-  // Pulse's cooldown is 1 s: a threshold of 1 s hides its number, the sweep runs on.
-  act(() => updateConfig((c) => ({ ...c, cooldownNumbers: { enabled: true, minSeconds: 1 } })));
+  act(() => updateConfig((c) => ({ ...c, cooldownNumbers: { enabled: false } })));
   step();
   expect(layer.textContent).toBe("");
   expect(layer.hidden).toBe(false);
-  act(() => updateConfig((c) => ({ ...c, cooldownNumbers: { enabled: true, minSeconds: 0.5 } })));
+  act(() => updateConfig((c) => ({ ...c, cooldownNumbers: { enabled: true } })));
   step();
   expect(layer.textContent).not.toBe("");
-  act(() => updateConfig((c) => ({ ...c, cooldownNumbers: { enabled: false, minSeconds: 0 } })));
-  step();
-  expect(layer.textContent).toBe("");
   clearTimeout(persistence.timer);
 });
