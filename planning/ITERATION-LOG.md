@@ -1153,3 +1153,10 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Checks Observed:** see PR.
 - **Fresh-Eyes Review:** no Critical. Important (fixed): lanes were first chosen by timing alone, so a number could land on one an earlier hit had already lifted, and on-screen rise depends on camera distance; lanes are now chosen by screen boxes against every number on screen; the text now scales with the interface scale like its lane spacing. Minor (fixed): a lane cap; lanes reset when no text shows.
 - **Next Recommended Slice:** Inspect from the unit menu, or a critic audit.
+
+## 2026-11-28 — The user approves PRs #142–#147
+- **Branch / Commit:** `auto/combat-text-stack` (PR #147)
+- **Lane:** docs
+- **Task:** record the user's approval after their local playtest ("perfect all that checks out and passes").
+- **Changes:** `docs/UI-REVIEW.md` approval entry; scenario 37 in `docs/BROWSER.md` marked approved.
+- **Next Recommended Slice:** Inspect from the unit menu (the only open playtest item), or a critic audit.
