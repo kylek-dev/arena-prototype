@@ -20,7 +20,7 @@ Playtest notes from the user, 2026-11-28 (after testing PRs #137–#141 locally;
 - [ ] (Lane B) After leaving an arena match, or after logging into the game, the practice arena sometimes shows before the page takes the player to the hub.
 - [ ] (Lane A + B) Matches have no pre-round countdown: they start the moment both teams are in. Add one (the rules hold everyone until it ends; the HUD shows it). ADR 0060 had wrongly said a 1v1 already had one (corrected).
 - [ ] (Lane B) Training dummy unit frames look blurry while the pointer is over them.
-- [ ] (Lane B) **Challenge to a 1v1** in the Friends list too (the ⋮ menu), as in the unit menu (ADR 0060; only for a friend in the same hub world).
+- [x] (Lane B) **Challenge to a 1v1** in the Friends list too (the ⋮ menu), as in the unit menu (ADR 0060; only for a friend in the same hub world). — `auto/friends-challenge`: the **F** window's ⋮ menu offers it for a friend in this player's hub world while neither searching nor in a custom lobby, and not for one already waiting on this player's challenge (menus there list only what can be done); pending human review.
 - [ ] (Lane B) The cast bar is not inset in its frame texture (ADR 0059).
 - [ ] (Lane B) The cast bars on unit frames need to be wider.
 

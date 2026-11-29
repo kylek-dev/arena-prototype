@@ -70,6 +70,7 @@ the world server does not keep.
   recorded separately; a later ranking or record can tell them apart by
   adding the source to the ticket.
 - The page offers **Challenge to a 1v1** in the unit menu (in the hub only)
+  and in the Friends list's ⋮ menu (for a friend in the same world)
   and shows challenges with the invitation cards: Accept and Decline for one
   received, Withdraw for one's own, and a notice of how either ended
   (`challengeText` in `web/src/domain/matchmaking.ts`); pending human review.

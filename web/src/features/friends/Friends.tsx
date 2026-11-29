@@ -1,5 +1,5 @@
 import { Button } from "@radix-ui/themes";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   friendErrorText,
   groupFriends,
@@ -16,12 +16,16 @@ import { accountService, friendsService } from "../../state/account";
 import { matchQueue } from "../../state/network";
 import { requestChat } from "../../state/chat";
 import { holdPopupMenu } from "../../state/popup-menu";
+import { engine } from "../../state/session";
 import { createStore, useStore } from "../../state/store";
+import { OUT_OF_HUB } from "../../domain/hub";
 import "./friends.css";
 
 const NO_ACCOUNT = createStore(LOADING_ACCOUNT);
 const NO_LIST = createStore(NO_FRIENDS);
 const NO_QUEUE = createStore(IDLE_QUEUE);
+const NO_HUB = createStore(OUT_OF_HUB);
+const NOBODY: ReadonlySet<string> = new Set();
 /** Refusals of an invitation sent from this list. */
 const INVITE_REFUSALS = new Set(["no_such_friend", "offline", "unavailable", "not_logged_in"]);
 /** How often the shown list is read again for presence. */
@@ -237,6 +241,9 @@ function friendActions(
   friends: FriendsService,
   queue: Queue | null,
   inviting: boolean,
+  /** Whether this friend may be challenged now: in this player's hub world
+   * and neither of them busy (ADR 0060). */
+  challengeable: boolean,
 ): Action[] {
   const act = (action: Parameters<FriendsService["act"]>[0]) => () =>
     void friends.act(action, friend.handle);
@@ -253,13 +260,17 @@ function friendActions(
           },
         ]
       : []),
+    ...(queue && challengeable
+      ? [{ label: "Challenge to a 1v1", run: () => queue.challenge(friend.handle) }]
+      : []),
     { label: "Remove friend", run: act("remove"), danger: true, confirm: "Confirm removal" },
     { label: "Block", run: act("block"), danger: true, confirm: "Confirm block" },
   ];
 }
 
 /** The friends list (the F window; social-identity step 4): requests to
- * answer, friends with presence (Invite to group, Whisper, Remove, Block),
+ * answer, friends with presence (Invite to group, Whisper, Challenge to a
+ * 1v1 for one in this hub world, Remove, Block),
  * requests sent and blocked players, each with its actions in a ⋮ menu, and
  * Add at the bottom. Logged-in players only. */
 export function Friends() {
@@ -269,6 +280,21 @@ export function Friends() {
   const state = useStore(friends?.state ?? NO_LIST, (s) => s);
   const queue = useStore(matchQueue, (q) => q);
   const queueState = useStore(queue?.state ?? NO_QUEUE, (s) => s);
+  const placed = useStore(queue?.hub ?? NO_HUB, (h) => h.status === "in");
+  // Who is in this player's hub world (connected), as one string of
+  // lowercase handles: it changes only when they do, not every snapshot.
+  const here = useStore(engine, (e) =>
+    e?.hub && e.roster
+      ? e.roster
+          .filter((unit) => unit.tag !== "Player" && !!unit.handle && !unit.disconnected)
+          .map((unit) => (unit.handle as string).toLowerCase())
+          .join("\n")
+      : "",
+  );
+  const inWorld = useMemo<ReadonlySet<string>>(
+    () => (placed && here ? new Set(here.split("\n")) : NOBODY),
+    [placed, here],
+  );
   const [adding, setAdding] = useState(false);
   const loggedIn = !!me?.account;
   // Presence changes are not pushed: read the list when it shows and every
@@ -287,6 +313,13 @@ export function Friends() {
       </div>
     );
   const busy = !!state.busy;
+  // As the unit menu: not while searching, in a lobby, or already waiting
+  // on that friend.
+  const free = queueState.phase === "idle" && !queueState.lobby;
+  const challengeable = (handle: string) =>
+    free &&
+    inWorld.has(handle.toLowerCase()) &&
+    queueState.challenging?.to.toLowerCase() !== handle.toLowerCase();
   const groups = state.list ? groupFriends(state.list) : null;
   // A refused invitation is answered in either list (sent only from the
   // launcher page's; the in-game window may show its answer after entering).
@@ -358,7 +391,13 @@ export function Friends() {
             >
               <RowMenu
                 handle={friend.handle}
-                actions={friendActions(friend, friends, queue, !!queueState.inviting)}
+                actions={friendActions(
+                  friend,
+                  friends,
+                  queue,
+                  !!queueState.inviting,
+                  challengeable(friend.handle),
+                )}
               />
             </Row>
           ))}

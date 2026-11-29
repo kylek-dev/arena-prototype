@@ -1090,3 +1090,13 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical. Important (fixed): Grafana keeps a provisioned alert rule that leaves the file, so the old `arena-server-down` rule would have fired forever on an existing stack; `alerts.yaml` now deletes it (`deleteRules`). Minor (fixed): a doubled "world server" in ARCHITECTURE.md; the migration note drains the old container first (`stop -t 1230 server`); the roadmap's current row and `issues.json` title. Minor (left): the `--match-*` aliases have no unit test (observed: `arena-door --match-server … --match-status … --help` exits 0, an unknown flag fails); dated issue specs keep the old name.
 - **Learnings:** a case-insensitive "match server" sweep also hits Rust `match server.…` expressions; review code lines (not comments) after any prose sed over source files.
 - **Next Recommended Slice:** Inspect from the unit menu (left out of this run at the user's request), or a critic audit.
+
+## 2026-11-28 — Challenge to a 1v1 in the Friends list
+- **Branch / Commit:** `auto/friends-challenge` (with `docs/approve-challenges`: the user's approval of PRs #137–#141 and their notes)
+- **Base / PR:** `auto/world-server-rename` (stacked on PR #141)
+- **Lane:** B (pending human review)
+- **Task:** [BACKLOG](BACKLOG.md) — playtest note 2026-11-28: Challenge to a 1v1 in the Friends list.
+- **Changes:** `Friends.tsx` `friendActions` takes `challengeable` (the friend's handle in the engine's hub roster, this page placed in a world, idle, no lobby, not already waiting on them); test in `tests/ui/challenge.test.tsx`; ADR 0060, UI-REVIEW.
+- **Checks Observed:** see PR.
+- **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): the list subscribed to every HUD snapshot (now a string of the world's handles, so it renders only when they change); disconnected players are not offered; a test of the searching gate; merged imports.
+- **Next Recommended Slice:** the HUD notes (cast bar inset, wider unit-frame cast bars, blurry training-dummy frames).
