@@ -149,12 +149,12 @@ button.nameplate[aria-pressed="true"]::before {
 }
 
 /* The cast bar art's frame (unit-frames.css), a little wider than the
-   plate so its trough lines up with the health bar. */
+   plate so its fill (inside the trough's rim) lines up with the health bar. */
 button.nameplate .nameplate-cast {
   --cast-h: 19px;
   position: absolute;
-  left: -5px;
-  right: -6px;
+  left: calc(-5px - var(--cast-s) * var(--cast-trough-inset));
+  right: calc(-6px - var(--cast-s) * var(--cast-trough-inset));
   top: calc(100% + 2px);
   pointer-events: none;
 }

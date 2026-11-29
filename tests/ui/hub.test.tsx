@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { Snapshot } from "../../web/src/bridge/snapshot";
+import { HubCover } from "../../web/src/features/hub/HubCover";
 import { HubWindow } from "../../web/src/features/hub/HubWindow";
 import { PlayWindow } from "../../web/src/features/launcher/PlayWindow";
 import { createAccount } from "../../web/src/runtime/account";
@@ -276,4 +277,17 @@ it("keeps the Play window and the game menu open to the hub (not a match)", asyn
   expect(fake.sent().at(-1)).toEqual({ type: "world_leave" });
   expect(leave.count).toBe(1);
   networkLink.set(null);
+});
+
+it("covers the scene while entering the hub, and not once out of it", () => {
+  render(<HubCover />);
+  expect(screen.queryByText("Entering the hub…")).toBeNull();
+  act(() => {
+    fake.queue.joinHub();
+  });
+  fake.open();
+  expect(screen.getByRole("status").textContent).toBe("Entering the hub…");
+  // Refused: practice shows again, with the hub's notice elsewhere.
+  fake.say({ type: "refused", code: "hub_full" });
+  expect(screen.queryByText("Entering the hub…")).toBeNull();
 });

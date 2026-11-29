@@ -36,7 +36,9 @@ use serde::{Deserialize, Serialize};
 ///     `Member`/`MemberLeft` relay of who holds each fighter id.
 /// 13: `ServerMessage::WorldDelta`: hub world snapshots as deltas against
 ///     the previous one sent on the connection (ADR 0057's last step).
-pub const PROTOCOL_VERSION: u16 = 13;
+/// 14: `ServerMessage::Countdown`: a match holds everyone for a countdown
+///     once every seat has joined (ADR 0061).
+pub const PROTOCOL_VERSION: u16 = 14;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -52,6 +54,8 @@ pub const MAX_CLIENT_FRAME: usize = 1024;
 pub const MAX_SERVER_FRAME: usize = 16 * 1024;
 /// Largest join ticket accepted in `Hello`.
 pub const MAX_TICKET: usize = 512;
+/// Longest pre-round countdown a server announces: a minute.
+pub const MAX_COUNTDOWN_TICKS: u16 = 60 * arena_sim::TICKS_PER_SECOND as u16;
 /// Most fighters a match snapshot may describe (3v3).
 pub const MAX_FIGHTERS: usize = 6;
 const _: () = assert!(MAX_FIGHTERS == arena_sim::map::MAX_TEAM * 2);
@@ -359,6 +363,14 @@ pub enum ServerMessage {
     /// sent last. A client without that snapshot ignores it until the next
     /// full one (sent at least once a second).
     WorldDelta(Box<WorldDelta>),
+    /// Matches: every seat has joined, and the round starts in `ticks`
+    /// server ticks (`1..=MAX_COUNTDOWN_TICKS`); until then the match is
+    /// still waiting (snapshots at tick 0, inputs never act). Sent to
+    /// everyone when the countdown starts, and to each connection that
+    /// attaches during it, with the ticks left (ADR 0061).
+    Countdown {
+        ticks: u16,
+    },
 }
 
 /// A hub world snapshot as a delta (`ServerMessage::WorldDelta`).
@@ -1163,6 +1175,9 @@ impl ServerMessage {
             Self::Member(member) if !member.is_valid() => Err(DecodeError::OverLimit),
             Self::MemberLeft { id: 0 } => Err(DecodeError::OverLimit),
             Self::WorldDelta(delta) if delta.body.is_empty() => Err(DecodeError::OverLimit),
+            Self::Countdown { ticks } if !(1..=MAX_COUNTDOWN_TICKS).contains(ticks) => {
+                Err(DecodeError::OverLimit)
+            }
             _ => Ok(message),
         }
     }
