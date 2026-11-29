@@ -1143,3 +1143,13 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Checks Observed:** see PR.
 - **Fresh-Eyes Review:** no Critical. Important (fixed): spectators' banner still said "waiting for every player to join" under the countdown. Minor (fixed): the local tick stops at the deadline; the number hides at once when the countdown ends; hidden in the same exclusive modes as the round clock; `aria-live="off"`; the UI test steps a fake clock through 5…1, the no-step-back rule and the run-out.
 - **Next Recommended Slice:** Inspect from the unit menu (the only open playtest item), or a critic audit.
+
+## 2026-11-28 — Floating combat numbers do not overlap
+- **Branch / Commit:** `auto/combat-text-stack`
+- **Base / PR:** `auto/countdown-hud` (stacked on PR #146)
+- **Lane:** B (pending human review)
+- **Task:** the user's request of 2026-11-28: numbers that happen at the same time must not overlap.
+- **Changes:** `assignLanes(entries, lanes, view)` (a new number's lowest lane, up to `MAX_LANES` = 6, whose screen box clears every number on screen; else the least covered; kept per id) and `laneOffset` in `domain/units/combat-text.ts`; `CombatText.tsx` keeps lanes in a ref (reset when no text shows) and sets `--lane-x`/`--lane-y`; `combat-text.css` translates by them and sizes the text by `--ui-scale`; tests in `tests/domain/combat-text-lanes.test.ts` and `tests/ui/combat-text.test.tsx`.
+- **Checks Observed:** see PR.
+- **Fresh-Eyes Review:** no Critical. Important (fixed): lanes were first chosen by timing alone, so a number could land on one an earlier hit had already lifted, and on-screen rise depends on camera distance; lanes are now chosen by screen boxes against every number on screen; the text now scales with the interface scale like its lane spacing. Minor (fixed): a lane cap; lanes reset when no text shows.
+- **Next Recommended Slice:** Inspect from the unit menu, or a critic audit.
