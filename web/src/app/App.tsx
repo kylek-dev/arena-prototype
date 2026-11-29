@@ -162,7 +162,7 @@ export function App() {
             key={mode.panel}
             title={title}
             modal
-            className={mode.panel === "menu" ? "menu-dialog" : ""}
+            className={mode.panel === "menu" ? "menu-dialog" : "settings-dialog"}
             escapeBlocked={!!mode.capture || !!pending}
             close={() => setPanel(null)}
           >

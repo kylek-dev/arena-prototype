@@ -169,3 +169,24 @@ test('cast fills run a horizontal gradient, and bar sparks stay small', () => {
   const plate = plates.match(/\.nameplate \.bar-spark\s*\{[^}]*width:\s*([\d.]+)px/)[1];
   assert.ok(Number(plate) <= 16);
 });
+
+test('dialogs and movable windows scroll their body, never their framed box', () => {
+  const read = (path) =>
+    readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const panels = read('../../web/src/ui/panels.css');
+  const rule = (css, selector) =>
+    css.match(new RegExp(`(?:^|\\n)${selector.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`))[1];
+  // The stone frame is the box's ::before (inset 0): a scrolling box would
+  // carry it away with its content.
+  for (const box of ['.dialog', '.movable-window']) {
+    assert.match(rule(panels, box), /overflow:\s*hidden/, box);
+    assert.match(rule(panels, box), /flex-direction:\s*column/, box);
+  }
+  for (const body of ['.dialog-body', '.window-body']) {
+    assert.match(rule(panels, body), /overflow:\s*auto/, body);
+    assert.match(rule(panels, body), /min-height:\s*0/, body);
+  }
+  const settings = read('../../web/src/features/settings/settings.css');
+  assert.match(rule(settings, '.settings-dialog .dialog-body'), /overflow:\s*hidden/);
+  assert.match(rule(settings, '.settings-scroll'), /overflow:\s*auto/);
+});

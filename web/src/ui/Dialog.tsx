@@ -59,7 +59,9 @@ export function Modal({
             </Dialog.Close>
           </div>
           {description && <Dialog.Description>{description}</Dialog.Description>}
-          {children}
+          {/* Only the body scrolls: the dialog keeps its stone frame (drawn
+              by its ::before, which would scroll away with the content). */}
+          <div className="dialog-body">{children}</div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

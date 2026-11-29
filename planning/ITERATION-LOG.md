@@ -1193,3 +1193,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Learnings:** the cast bar art's 9-slice edge (from `prepare_ui_art.py`'s trough flood) is not the trough's visible dark edge: a lit lip sits inside the slice on the lit sides only, so an even inset reads as off centre. Measure the art's luminance across the trough before choosing insets.
 - **Next Recommended Slice:** the settings redesign (stacked).
 
+## 2026-11-29 — Settings redesign
+- **Branch / Commit:** `auto/settings-redesign`
+- **Base / PR:** `auto/bar-sparks-cast-gradient` (PR #150), stacked
+- **Lane:** B (pending human review)
+- **Task:** the user's note: redesign every settings section, the Keybindings layout above all; places for the new interface settings; the panel scrolls outside its border frame.
+- **Changes:** `Settings.tsx` (grouped vertical tabs, section heading, scrolling body, the last section remembered), `controls.tsx` (`Group`, `Row`, `Check`), `InterfaceSettings.tsx` (Interface → General: interface scale, the home for the settings that follow), every section rebuilt on them, `BindingsEditor.tsx` rebuilt as a grouped table, `settings.css`; `Modal` and `MovableWindow` scroll an inner body; the old `.binding-list` styles removed.
+- **Checks Observed:** see PR.
+- **Fresh-Eyes Review:** no Critical. Important (fixed): the new scrolling bodies clipped focus rings at their edges (the game menu's full-width buttons above all); the bodies now keep a 4 px inner margin. Minor (fixed): the map editor's own scroll inside the window body; base button hover rules beating the keycap and segmented hover styles; the bindings table's group titles as column headers (now a cell with a heading) and the empty message inside the table; the clear buttons unreachable on touch and under 24 px; four one-tab tablists (now plain navigation buttons with `aria-current`); every group a labelled region; slider values announced live; hard-coded V/Shift+V; the removed bar named by id; the lost bar limits; dead `.tabs`/`.layout-settings`.
+- **Learnings:** a box drawn with a `::before` frame at `inset: 0` must never be the scroll container: the pseudo-element scrolls away with the content. Scroll an inner body instead. Radix `Dialog.Portal` reads its container at render, so a dialog rendered in the same pass as its `Theme` portals outside the theme (only matters for previews; the app opens dialogs later).
+- **Next Recommended Slice:** health/resource text styles (stacked).
+

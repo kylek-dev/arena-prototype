@@ -336,7 +336,7 @@ it("previews the attached bar in the player frame and drops a stale castBar sele
       <LayoutSettings />
     </>,
   );
-  expect(screen.getByText("Editing castBar")).toBeTruthy();
+  expect(screen.getByText("Selected: Cast bar")).toBeTruthy();
   fireEvent.click(screen.getByLabelText("Attach player cast bar to the player frame"));
   expect(selectedLayout.get()).toBeNull();
   expect(document.querySelector(".player-cast-bar")).toBeNull();
