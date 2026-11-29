@@ -1214,3 +1214,13 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): the unit tooltip now writes health and resource in the chosen style; the meters' value text matches what is shown; touch screens (no hover) keep the values.
 - **Next Recommended Slice:** low health and low resource alerts as settings (stacked).
 
+## 2026-11-29 — Low health and low resource alerts as settings
+- **Branch / Commit:** `auto/low-alerts`
+- **Base / PR:** `auto/bar-text-style`, stacked
+- **Lane:** B (pending human review)
+- **Task:** the user's notes: the low health alert as a setting in Interface settings; a similar, configurable low resource alert.
+- **Changes:** `domain/units/alerts.ts` (`isLowHealth`/`isLowResource` with an `Alert` of enabled + threshold; moved from `health-effects.tsx`, whose fixed `LOW_HEALTH` is gone); `Config.alerts` with validation (thresholds clamped to 5–50, snapped to 5); `UnitFrame` and `Nameplates` read it; `.unit-frame.low-resource` pulse; Interface → General → Alerts.
+- **Checks Observed:** see PR.
+- **Fresh-Eyes Review:** no Critical. Important (fixed): with reduced motion the low resource pulse stopped and left no cue; it now keeps a steady blue edge. Minor (fixed): the frame-effects test reads the default threshold from its source.
+- **Next Recommended Slice:** nameplate settings (stacked).
+

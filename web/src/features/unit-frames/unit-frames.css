@@ -471,6 +471,27 @@
   }
 }
 
+/* Low resource (an alert in Settings → Interface): the resource bar's edge
+   pulses a cold blue, slower than low health's heartbeat. */
+.unit-frame.low-resource .resource-track {
+  animation: resource-low-pulse 1.6s ease-in-out infinite;
+}
+@keyframes resource-low-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+    border-color: var(--pal-night-1);
+  }
+  20% {
+    box-shadow: 0 0 10px 1px color-mix(in srgb, var(--pal-sky-5) 70%, transparent);
+    border-color: var(--pal-sky-5);
+  }
+  45% {
+    box-shadow: 0 0 4px 0 color-mix(in srgb, var(--pal-sky-5) 35%, transparent);
+    border-color: var(--pal-sky-3);
+  }
+}
+
 /* Every cast bar wears the cast bar art (assets/ui/cast-bar.webp, its
    slices generated into cast-bar-art.css) as a 9-slice border. Its
    ornate ends and edges keep their shape, its middle stretches to the bar's
@@ -766,8 +787,14 @@
 @media (prefers-reduced-motion: reduce) {
   .bar-spark,
   .unit-frame.low-health :is(.health-track, .unit-socket),
+  .unit-frame.low-resource .resource-track,
   .unit-entry[aria-pressed="true"] .unit-frame:is(.teammate, .opponent)::after {
     animation: none;
+  }
+  /* Without the pulse, low resource keeps a steady blue edge. */
+  .unit-frame.low-resource .resource-track {
+    border-color: var(--pal-sky-5);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--pal-sky-5) 50%, transparent);
   }
 }
 .placed > div > .rt-Button,

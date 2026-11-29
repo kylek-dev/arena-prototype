@@ -201,3 +201,11 @@ test('bar text set to show on mouseover hides until the frame is hovered or focu
   assert.match(shown, /\.unit-frame\.bar-text-hover:hover \.bar-value/);
   assert.match(shown, /:is\(\.unit-entry, \.spectator-unit-entry\):is\(:hover, :focus-visible\)/);
 });
+test('low resource keeps a steady cue when motion is reduced', () => {
+  const css = readFileSync(
+    new URL('../../web/src/features/unit-frames/unit-frames.css', import.meta.url),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(reduced, /\.unit-frame\.low-resource \.resource-track\s*\{[^}]*border-color:\s*var\(--pal-sky-5\)/);
+});

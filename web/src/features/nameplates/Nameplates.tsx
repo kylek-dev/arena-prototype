@@ -1,7 +1,8 @@
 import { useRef, type RefObject } from "react";
 import { spellLabel } from "../../domain/casting";
 import { UnitCast } from "../cast-bar/UnitCast";
-import { isLowHealth, Spark, useHealthChanges } from "../unit-frames/health-effects";
+import { Spark, useHealthChanges } from "../unit-frames/health-effects";
+import { isLowHealth } from "../../domain/units/alerts";
 import { castEndings } from "../../runtime/cast-endings";
 import { visibleNameplates } from "../../domain/units/nameplates";
 import type { UnitTag } from "../../domain/units/tags";
@@ -93,10 +94,11 @@ function Nameplate({
     !unit.disconnected && !activeCast && !ending && (unit.lockoutRemaining ?? 0) > 0;
   const health = Math.min(100, Math.max(0, (unit.health / unit.maxHealth) * 100));
   const { trail, heal, endTrail } = useHealthChanges(unit);
+  const lowHealth = useConfigSelector((c) => c.alerts.lowHealth);
   return (
     <button
       type="button"
-      className={`nameplate ${friendly ? "friendly" : "enemy"}${unit.disconnected ? " disconnected" : ""}${isLowHealth(unit) ? " low-health" : ""}${heal !== null ? " healing" : ""}`}
+      className={`nameplate ${friendly ? "friendly" : "enemy"}${unit.disconnected ? " disconnected" : ""}${isLowHealth(unit, lowHealth) ? " low-health" : ""}${heal !== null ? " healing" : ""}`}
       style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
       aria-label={`${unit.name}${unit.disconnected ? " (disconnected)" : ""} health ${unit.health}/${unit.maxHealth}${activeCast ? `, casting ${spellLabel(activeCast.spell)}` : ""}. ${spectating ? "Follow fighter" : friendly ? "Target; more options on right-click" : "Target; focus on right-click"}`}
       aria-pressed={pressed}

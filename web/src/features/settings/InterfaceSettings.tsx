@@ -1,6 +1,8 @@
 import { UI_SCALE } from "../../domain/preferences/schema";
 import { updateConfig, useConfigSelector } from "../../state/config";
+import { Fragment } from "react";
 import type { BarTextStyle } from "../../domain/units/bar-text";
+import { ALERT_THRESHOLD, type Alert, type AlertPreferences } from "../../domain/units/alerts";
 import { Check, Group, Row } from "./controls";
 
 /** Settings → Interface → General: what the whole interface shows. Saved
@@ -8,6 +10,12 @@ import { Check, Group, Row } from "./controls";
 export function InterfaceSettings() {
   const uiScale = useConfigSelector((c) => c.uiScale);
   const text = useConfigSelector((c) => c.barText);
+  const alerts = useConfigSelector((c) => c.alerts);
+  const setAlert = (which: keyof AlertPreferences, next: Partial<Alert>) =>
+    updateConfig((c) => ({
+      ...c,
+      alerts: { ...c.alerts, [which]: { ...c.alerts[which], ...next } },
+    }));
   return (
     <div className="settings-stack">
       <Group title="Size">
@@ -55,6 +63,37 @@ export function InterfaceSettings() {
             }))
           }
         />
+      </Group>
+      <Group
+        title="Alerts"
+        description="A frame pulses while its unit runs low: the health bar and nameplate in ember, the resource bar in blue."
+      >
+        {(
+          [
+            ["lowHealth", "Low health alert", "Low health below"],
+            ["lowResource", "Low resource alert", "Low resource below"],
+          ] as const
+        ).map(([which, name, below]) => (
+          <Fragment key={which}>
+            <Check
+              label={name}
+              checked={alerts[which].enabled}
+              onChange={(enabled) => setAlert(which, { enabled })}
+            />
+            <Row label={below} value={`${alerts[which].threshold}%`}>
+              <input
+                type="range"
+                min={ALERT_THRESHOLD.min}
+                max={ALERT_THRESHOLD.max}
+                step={ALERT_THRESHOLD.step}
+                disabled={!alerts[which].enabled}
+                value={alerts[which].threshold}
+                aria-valuetext={`${alerts[which].threshold} percent`}
+                onChange={(e) => setAlert(which, { threshold: Number(e.target.value) })}
+              />
+            </Row>
+          </Fragment>
+        ))}
       </Group>
     </div>
   );

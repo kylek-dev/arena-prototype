@@ -2,7 +2,8 @@ import { type CSSProperties, useRef } from "react";
 import { resourcePercent } from "../../domain/casting";
 import { useFrameArt } from "./frame-art";
 import { UnitCast } from "../cast-bar/UnitCast";
-import { isLowHealth, Spark, useHealthChanges } from "./health-effects";
+import { Spark, useHealthChanges } from "./health-effects";
+import { isLowHealth, isLowResource } from "../../domain/units/alerts";
 import type { Entity } from "../../domain/units/selection";
 import type { FrameRole } from "../../domain/preferences/schema";
 import { barText } from "../../domain/units/bar-text";
@@ -29,6 +30,7 @@ export function UnitFrame({
   portrait?: boolean;
 }) {
   const text = useConfigSelector((c) => c.barText);
+  const alerts = useConfigSelector((c) => c.alerts);
   const hasResource = unit !== null && typeof unit.resource === "number";
   const maxResource = unit?.maxResource ?? 100;
   const resourceValue = hasResource ? (unit.resource as number) : unit ? 100 : 0;
@@ -39,7 +41,8 @@ export function UnitFrame({
       : 0;
   const healthWidth = unit ? Math.min(100, Math.max(0, (unit.health / unit.maxHealth) * 100)) : 0;
   const lockedOut = !unit?.disconnected && (unit?.lockoutRemaining ?? 0) > 0;
-  const low = isLowHealth(unit);
+  const low = isLowHealth(unit, alerts.lowHealth);
+  const lowResource = isLowResource(unit, alerts.lowResource);
   const { trail, heal, endTrail } = useHealthChanges(unit);
   // The art pre-shrunk to about the size this frame is drawn (frame-art.ts).
   const frame = useRef<HTMLElement>(null);
@@ -53,7 +56,7 @@ export function UnitFrame({
     <section
       ref={frame}
       style={art ? ({ "--frame-art": `url("${art}")` } as CSSProperties) : undefined}
-      className={`unit-frame ${role}${MIRRORED.has(role) ? " mirrored" : ""}${portrait ? "" : " bare"}${unit?.disconnected ? " disconnected" : ""}${low ? " low-health" : ""}${heal !== null ? " healing" : ""}${text.show === "hover" ? " bar-text-hover" : ""}`}
+      className={`unit-frame ${role}${MIRRORED.has(role) ? " mirrored" : ""}${portrait ? "" : " bare"}${unit?.disconnected ? " disconnected" : ""}${low ? " low-health" : ""}${lowResource ? " low-resource" : ""}${heal !== null ? " healing" : ""}${text.show === "hover" ? " bar-text-hover" : ""}`}
       aria-label={`${role} status`}
     >
       <div className="unit-heading">

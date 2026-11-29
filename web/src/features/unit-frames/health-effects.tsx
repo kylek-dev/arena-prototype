@@ -3,8 +3,6 @@ import type { Entity } from "../../domain/units/selection";
 
 // Health reactions shared by the unit frames and the nameplates.
 
-/** At or below this share of its health a living unit's frame pulses ember. */
-export const LOW_HEALTH = 0.25;
 /** How long a heal's growth and wave play (ms); see unit-frames.css. */
 const HEAL_MS = 700;
 
@@ -54,11 +52,4 @@ export function useHealthChanges(unit: Entity | null) {
 /** The spark on a fill's leading edge: not on an empty or full bar. */
 export function Spark({ percent }: { percent: number }) {
   return percent > 0 && percent < 100 ? <span className="bar-spark" aria-hidden="true" /> : null;
-}
-
-/** A living, connected unit at or below `LOW_HEALTH` of its health. */
-export function isLowHealth(unit: Entity | null) {
-  return (
-    !!unit && !unit.disconnected && unit.health > 0 && unit.health / unit.maxHealth <= LOW_HEALTH
-  );
 }

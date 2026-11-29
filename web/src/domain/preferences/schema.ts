@@ -16,6 +16,12 @@ import {
 } from "../bindings/model";
 import { barLayout, clamp, layout, unitFrameLayout, type Layout } from "../layout/model";
 import { DEFAULT_BAR_TEXT, type BarTextPreferences } from "../units/bar-text";
+import {
+  ALERT_THRESHOLD,
+  DEFAULT_ALERTS,
+  type Alert,
+  type AlertPreferences,
+} from "../units/alerts";
 export type FrameRole =
   | "player"
   | "target"
@@ -56,6 +62,8 @@ export type Config = {
   uiScale: number;
   /** How every frame's health and resource bars write their value. */
   barText: BarTextPreferences;
+  /** Low health and low resource alerts on the frames and nameplates. */
+  alerts: AlertPreferences;
 };
 /** The interface scale setting's range. */
 export const UI_SCALE = { min: 0.6, max: 1.6, step: 0.05, initial: 1 } as const;
@@ -114,6 +122,7 @@ export function defaultConfig(): Config {
     nameplates: { friendly: true, enemy: true },
     uiScale: UI_SCALE.initial,
     barText: { ...DEFAULT_BAR_TEXT },
+    alerts: structuredClone(DEFAULT_ALERTS),
   };
 }
 export function initial(): Preferences {
@@ -131,6 +140,14 @@ const bool = (v: unknown, fallback: boolean) => (typeof v === "boolean" ? v : fa
 const oneOf = <T extends string>(v: unknown, values: readonly T[], fallback: T): T =>
   values.includes(v as T) ? (v as T) : fallback;
 const id = (v: unknown) => (typeof v === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(v) ? v : null);
+function cleanAlert(v: unknown, d: Alert): Alert {
+  const r = record(v);
+  const t = num(r.threshold, d.threshold, ALERT_THRESHOLD.min, ALERT_THRESHOLD.max);
+  return {
+    enabled: bool(r.enabled, d.enabled),
+    threshold: Math.round(t / ALERT_THRESHOLD.step) * ALERT_THRESHOLD.step,
+  };
+}
 function cleanLayout(v: unknown, d: Layout): Layout {
   const r = record(v);
   const l: Layout = {
@@ -343,6 +360,10 @@ export function validateConfig(value: unknown): Config {
     barText: {
       style: oneOf(record(r.barText).style, ["actual", "percent"], DEFAULT_BAR_TEXT.style),
       show: oneOf(record(r.barText).show, ["always", "hover"], DEFAULT_BAR_TEXT.show),
+    },
+    alerts: {
+      lowHealth: cleanAlert(record(r.alerts).lowHealth, DEFAULT_ALERTS.lowHealth),
+      lowResource: cleanAlert(record(r.alerts).lowResource, DEFAULT_ALERTS.lowResource),
     },
   };
 }
