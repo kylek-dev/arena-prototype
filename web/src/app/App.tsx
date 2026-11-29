@@ -17,6 +17,7 @@ import { LayoutToolbar } from "../features/layout-editor/LayoutSettings";
 import { CombatErrors } from "../features/combat-errors/CombatErrors";
 import { MatchStatus } from "../features/match-status/MatchStatus";
 import { RoundClock } from "../features/round-clock/RoundClock";
+import { MatchCountdown } from "../features/round-clock/MatchCountdown";
 import { Scoreboard } from "../features/scoreboard/Scoreboard";
 import { CustomLobby } from "../features/custom-lobby/CustomLobby";
 import { SpectatorHud } from "../features/spectator/SpectatorHud";
@@ -28,6 +29,7 @@ import { CenterPanel } from "../features/center/CenterPanel";
 import { WindowDock } from "../features/launcher/WindowDock";
 import { QueueBar } from "../features/queue/QueueBar";
 import { Loading } from "../features/loading/Loading";
+import { HubCover } from "../features/hub/HubCover";
 import { Diagnostics } from "../features/diagnostics/Diagnostics";
 import { MapEditor } from "../features/map-editor/MapEditor";
 import { Customizer } from "../features/customizer/Customizer";
@@ -130,6 +132,7 @@ export function App() {
             {!inHub && (
               <>
                 <RoundClock />
+                <MatchCountdown />
                 <MatchStatus />
               </>
             )}
@@ -138,6 +141,7 @@ export function App() {
             <ChatBox />
           </>
         )}
+        <HubCover />
         <Diagnostics />
         <Scoreboard />
         <CustomLobby />

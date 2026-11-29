@@ -29,3 +29,84 @@ export function ownOutgoingText(entries: CombatTextProjection[]) {
       /^(Opponent|Team)([1-9]|[1-3]\d|4[0-3])$/.test(entry.target),
   );
 }
+
+/** How far apart lanes are drawn, in CSS pixels at 100% interface scale:
+ * up by one line, and alternately right and left. */
+export const LANE_STEP_Y = 26;
+export const LANE_STEP_X = 14;
+/** Lanes a number may take; past them the least crowded is reused. */
+export const MAX_LANES = 6;
+/** A number's drawn size at 100% interface scale (24 px bold digits). */
+const TEXT_HEIGHT = 26;
+const DIGIT_WIDTH = 15;
+
+/** The screen, in CSS pixels, and the interface scale, for placing numbers. */
+export type TextView = { width: number; height: number; scale: number };
+
+/** A lane's offset from the number's anchor, in CSS pixels at 100% scale:
+ * lane 0 sits on it, then each lane a line higher, alternately right and
+ * left. */
+export function laneOffset(lane: number): { x: number; y: number } {
+  if (lane === 0) return { x: 0, y: 0 };
+  return { x: (lane % 2 === 1 ? 1 : -1) * LANE_STEP_X, y: -lane * LANE_STEP_Y };
+}
+
+/** Where a number in `lane` is drawn now: its box's centre and size. */
+function box(entry: CombatTextProjection, lane: number, view: TextView) {
+  const offset = laneOffset(lane);
+  const chars = String(Math.abs(entry.delta)).length + (entry.delta > 0 ? 1 : 0);
+  return {
+    x: entry.x * view.width + offset.x * view.scale,
+    // Drawn above its anchor (translate -100%): the box's centre.
+    y: entry.y * view.height + (offset.y - TEXT_HEIGHT / 2) * view.scale,
+    width: chars * DIGIT_WIDTH * view.scale,
+    height: TEXT_HEIGHT * view.scale,
+  };
+}
+
+function overlap(a: ReturnType<typeof box>, b: ReturnType<typeof box>) {
+  const x = (a.width + b.width) / 2 - Math.abs(a.x - b.x);
+  const y = (a.height + b.height) / 2 - Math.abs(a.y - b.y);
+  return x > 0 && y > 0 ? x * y : 0;
+}
+
+/** Keeps floating numbers from covering each other (the user's request of
+ * 2026-11-28): each new number takes the lowest lane whose box, where it
+ * appears, clears every number already on screen, judged in screen pixels
+ * so camera distance does not matter; past `MAX_LANES` the least covered
+ * lane. A number keeps its lane for its life, so nothing jumps; numbers on
+ * one unit then rise together. `lanes` is the previous call's result (ids
+ * of numbers gone are dropped). */
+export function assignLanes(
+  entries: readonly CombatTextProjection[],
+  lanes: ReadonlyMap<number, number>,
+  view: TextView,
+): Map<number, number> {
+  const next = new Map<number, number>();
+  for (const entry of entries) {
+    const lane = lanes.get(entry.id);
+    if (lane !== undefined) next.set(entry.id, lane);
+  }
+  for (const entry of [...entries].sort((a, b) => a.id - b.id)) {
+    if (next.has(entry.id)) continue;
+    const placed = entries
+      .filter((other) => next.has(other.id))
+      .map((other) => box(other, next.get(other.id) as number, view));
+    let best = 0;
+    let least = Number.POSITIVE_INFINITY;
+    for (let lane = 0; lane < MAX_LANES; lane += 1) {
+      const mine = box(entry, lane, view);
+      const covered = placed.reduce((sum, other) => sum + overlap(mine, other), 0);
+      if (covered === 0) {
+        best = lane;
+        break;
+      }
+      if (covered < least) {
+        least = covered;
+        best = lane;
+      }
+    }
+    next.set(entry.id, best);
+  }
+  return next;
+}

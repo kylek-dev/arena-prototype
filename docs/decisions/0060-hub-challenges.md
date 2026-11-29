@@ -16,8 +16,9 @@ who meet in the hub want to fight each other directly, with a proper start,
 end and result, without forming a custom lobby or queueing and hoping to be
 matched.
 
-A 1v1 match already has all of that: a countdown, the round clock, a result
-and the scoreboard, and the page returns players to the hub afterwards. Hub
+A 1v1 match already has all of that: the round clock, a result and the
+scoreboard (there is no pre-round countdown: a match starts as soon as both
+players are in; see the backlog, 2026-11-28), and the page returns players to the hub afterwards. Hub
 worlds themselves are friendly (ADR 0057); fighting inside one would need new
 rules for who may hurt whom, an arena space inside the plaza, and a result
 the world server does not keep.
@@ -68,8 +69,11 @@ the world server does not keep.
 - The result is a normal match result. Challenge matches are not rated or
   recorded separately; a later ranking or record can tell them apart by
   adding the source to the ticket.
-- The page work (the unit menu item and the Accept/Decline cards) is a
-  separate, human-reviewed change.
+- The page offers **Challenge to a 1v1** in the unit menu (in the hub only)
+  and in the Friends list's ⋮ menu (for a friend in the same world)
+  and shows challenges with the invitation cards: Accept and Decline for one
+  received, Withdraw for one's own, and a notice of how either ended
+  (`challengeText` in `web/src/domain/matchmaking.ts`); pending human review.
 - A party-mate may still queue the party while one member plays a challenge,
   as they already may during a custom match; the ready check then reaches
   the player in the match.

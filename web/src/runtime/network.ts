@@ -20,6 +20,7 @@ import {
   isExpired,
   isHandles,
   isTags,
+  isCountdown,
   isWelcome,
   parseJoinFragment,
   parseStatus,
@@ -185,6 +186,7 @@ export function createLink(deps: LinkDeps) {
             !isAppearances(queued) &&
             !isHandles(queued) &&
             !isTags(queued) &&
+            !isCountdown(queued) &&
             !isMemberRelay(queued),
         );
         // When every queued frame must be kept, none is dropped.
