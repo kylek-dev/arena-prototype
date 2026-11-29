@@ -1100,3 +1100,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Checks Observed:** see PR.
 - **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): the list subscribed to every HUD snapshot (now a string of the world's handles, so it renders only when they change); disconnected players are not offered; a test of the searching gate; merged imports.
 - **Next Recommended Slice:** the HUD notes (cast bar inset, wider unit-frame cast bars, blurry training-dummy frames).
+
+## 2026-11-28 — HUD notes: cast bar inset, wider frame cast bars, sharp glows
+- **Branch / Commit:** `auto/hud-cast-bars`
+- **Base / PR:** `auto/friends-challenge` (stacked on PR #142)
+- **Lane:** B (pending human review)
+- **Task:** [BACKLOG](BACKLOG.md) — playtest notes 2026-11-28 (blurry dummy frames on hover, cast bar not inset, wider frame cast bars).
+- **Changes:** `unit-frames.css`: the glow layer `.unit-frame::after` (a copy of the art at `z-index: -1`, lit by opacity and filtered alone; mirrored and bare variants), `--cast-trough-inset` padding on every cast track, `--cast-x`/`--cast-w` for frame cast bars; `spectator.css` glows moved to `::after`; ADR 0059 note; `tests/unit/hud-css.test.mjs` (2 tests, observed failing on the old stylesheets).
+- **Checks Observed:** see PR. A static harness of the real stylesheets rendered in Windows headless Chrome (isolated profile) showed the fill inside the rim, the wider bar and the glow; not the game.
+- **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): the glow faded in but vanished at once (the copy's filter now transitions too); spectator team lists gain room below each frame for the hanging cast bar; the nameplate's cast bar widens by the inset so its fill still lines up with the health bar; tighter test patterns. Minor (left): greyed frames (disconnected, party members away) still `grayscale` the whole frame, so they may blur when scaled the same way; a partly transparent edge in the art could let the lit copy show through (not seen in the render).
+- **Learnings:** Playwright's own Chromium lacks system libraries in this WSL (needs sudo); Windows `chrome.exe --headless=new --screenshot` with `--user-data-dir` in the scratchpad, `--virtual-time-budget` (or images are missing) and `file://wsl.localhost/...` stylesheet URLs renders page CSS for a look.
+- **Next Recommended Slice:** the practice flash before the hub.
