@@ -49,6 +49,10 @@
   flex-direction: column;
   gap: 8px;
 }
+/* Room below each frame for its hanging cast bar, as in the opponent list. */
+.spectator-team-list .unit-frame {
+  margin-bottom: 33px;
+}
 
 .spectator-unit-entry {
   padding: 0;
@@ -61,15 +65,18 @@
   border-radius: var(--radius-3);
 }
 
-.spectator-unit-entry:hover .unit-frame,
-.spectator-unit-entry:focus-visible .unit-frame {
-  border-color: var(--accent-9);
+/* Like the player's own lists: the frame art's outline lights up. */
+.spectator-unit-entry:hover .unit-frame::after,
+.spectator-unit-entry:focus-visible .unit-frame::after {
+  opacity: 1;
+  filter: drop-shadow(0 0 3px var(--accent-9));
 }
 
-.spectator-unit-entry.following .unit-frame,
-.spectator-unit-entry[aria-pressed="true"] .unit-frame {
-  border-color: var(--pal-gold-4);
-  box-shadow: 0 0 0 1px var(--pal-gold-4);
+.spectator-unit-entry.following .unit-frame::after,
+.spectator-unit-entry[aria-pressed="true"] .unit-frame::after {
+  opacity: 1;
+  filter: drop-shadow(0 0 2px var(--pal-gold-4))
+    drop-shadow(0 0 6px color-mix(in srgb, var(--pal-gold-4) 60%, transparent));
 }
 
 .spectator-bar {

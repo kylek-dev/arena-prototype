@@ -26,10 +26,11 @@ test('dock windows share one size and open at the left middle, side by side', ()
   assert.doesNotMatch(rule('.dock-window'), /transform:/);
   assert.doesNotMatch(rule('.dock-window-body'), /transform:/);
   const window = rule('.dock-window');
-  assert.match(window, /width:\s*320px/);
-  assert.match(window, /height:\s*min\(460px/);
+  // 400 × 680 px at 100% interface scale.
+  assert.match(window, /width:\s*calc\(400px \* var\(--ui-scale, 1\)\)/);
+  assert.match(window, /height:\s*min\(calc\(680px \* var\(--ui-scale, 1\)\)/);
   // Several open windows shrink to fit instead of overlapping.
-  assert.match(window, /flex:\s*0 1 320px/);
+  assert.match(window, /flex:\s*0 1 calc\(400px \* var\(--ui-scale, 1\)\)/);
 });
 
 test('the Queue tab stacks full-width bracket buttons', () => {
@@ -84,3 +85,54 @@ test('no stylesheet styles a bare chat channel class, which every chat line carr
   }
 });
 
+
+test('a unit frame keeps its size when a cast bar appears, so it never moves', () => {
+  // Placement is a fraction of the free space, which depends on the frame's
+  // size: the cast bar hangs outside the box and nothing resizes for it.
+  const css = readFileSync(
+    new URL('../../web/src/features/unit-frames/unit-frames.css', import.meta.url),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(css, /\.unit-frame:has\([^)]*cast/);
+  const hung = css.match(/\.unit-frame > :is\(\.cast-track, \.cast-ending\)\s*\{([^}]*)\}/)[1];
+  assert.match(hung, /position:\s*absolute/);
+  assert.match(hung, /top:\s*calc\(100% \+ 2px\)/);
+});
+
+test('frame glows never filter the visible frame art (a filter blurs a scaled frame)', () => {
+  const read = (path) =>
+    readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const path of [
+    '../../web/src/features/unit-frames/unit-frames.css',
+    '../../web/src/features/spectator/spectator.css',
+  ]) {
+    const css = read(path);
+    // No rule on the art layer (::before) sets a filter or animates one.
+    for (const [, selector, body] of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+      // The art layer itself: `.unit-frame` with classes or states, then ::before.
+      if (/\.unit-frame(?:[.:][\w-]+|\([^)]*\))*::before\b/.test(selector)) {
+        assert.doesNotMatch(body, /(^|[;\s])(filter|animation):/, `${path}: ${selector.trim()}`);
+      }
+    }
+  }
+  const css = read('../../web/src/features/unit-frames/unit-frames.css');
+  // The glow copy sits behind the art and shows only when lit.
+  const glow = css.match(/\.unit-frame::after\s*\{([^}]*)\}/)[1];
+  assert.match(glow, /z-index:\s*-1/);
+  assert.match(glow, /opacity:\s*0/);
+  assert.match(css, /\.unit-entry:hover \.unit-frame::after,[^{]*\{[^}]*opacity:\s*1;[^}]*filter:/);
+});
+
+test('cast fills sit inside the trough, and frame cast bars span the frame', () => {
+  const css = readFileSync(
+    new URL('../../web/src/features/unit-frames/unit-frames.css', import.meta.url),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  const track = css.match(/\.cast-track,\s*\.nameplate-cast\s*\{([^}]*)\}/)[1];
+  assert.match(track, /--cast-trough-inset:\s*\d+/);
+  assert.match(track, /padding:\s*calc\(var\(--cast-s\) \* var\(--cast-trough-inset\)\)/);
+  const hanging = css.match(/\.unit-frame > :is\(\.cast-track, \.cast-ending\)\s*\{([^}]*)\}/)[1];
+  // From the portrait's outer edge to the bars' far end, not the bars' width.
+  assert.match(hanging, /--cast-x:\s*var\(--socket-x\)/);
+  assert.match(hanging, /--cast-w:\s*calc\(var\(--health-x\) \+ var\(--health-w\) - var\(--socket-x\)\)/);
+});
