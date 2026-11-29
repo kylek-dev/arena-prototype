@@ -15,6 +15,11 @@ import {
   type Chord,
 } from "../bindings/model";
 import { barLayout, clamp, layout, unitFrameLayout, type Layout } from "../layout/model";
+import {
+  COOLDOWN_NUMBER_SECONDS,
+  DEFAULT_COOLDOWN_NUMBERS,
+  type CooldownNumbers,
+} from "../abilities/cooldown-presentation";
 import { DEFAULT_BAR_TEXT, type BarTextPreferences } from "../units/bar-text";
 import {
   DEFAULT_NAMEPLATE_STYLE,
@@ -71,6 +76,8 @@ export type Config = {
   alerts: AlertPreferences;
   /** How nameplates look and stack (their visibility is `nameplates`). */
   nameplateStyle: NameplateStyle;
+  /** Numbers over the action buttons' cooldown sweeps. */
+  cooldownNumbers: CooldownNumbers;
 };
 /** The interface scale setting's range. */
 export const UI_SCALE = { min: 0.6, max: 1.6, step: 0.05, initial: 1 } as const;
@@ -131,6 +138,7 @@ export function defaultConfig(): Config {
     barText: { ...DEFAULT_BAR_TEXT },
     alerts: structuredClone(DEFAULT_ALERTS),
     nameplateStyle: { ...DEFAULT_NAMEPLATE_STYLE },
+    cooldownNumbers: { ...DEFAULT_COOLDOWN_NUMBERS },
   };
 }
 export function initial(): Preferences {
@@ -386,6 +394,18 @@ export function validateConfig(value: unknown): Config {
       lowResource: cleanAlert(record(r.alerts).lowResource, DEFAULT_ALERTS.lowResource),
     },
     nameplateStyle: cleanNameplateStyle(record(r.nameplateStyle)),
+    cooldownNumbers: {
+      enabled: bool(record(r.cooldownNumbers).enabled, DEFAULT_COOLDOWN_NUMBERS.enabled),
+      minSeconds:
+        Math.round(
+          num(
+            record(r.cooldownNumbers).minSeconds,
+            DEFAULT_COOLDOWN_NUMBERS.minSeconds,
+            COOLDOWN_NUMBER_SECONDS.min,
+            COOLDOWN_NUMBER_SECONDS.max,
+          ) / COOLDOWN_NUMBER_SECONDS.step,
+        ) * COOLDOWN_NUMBER_SECONDS.step,
+    },
   };
 }
 export function parsePreferences(text: string): Preferences {

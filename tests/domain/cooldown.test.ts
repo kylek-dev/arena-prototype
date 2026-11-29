@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { CooldownTimeline } from "../../web/src/domain/abilities/cooldown-presentation";
+import {
+  cooldownNumber,
+  CooldownTimeline,
+  DEFAULT_COOLDOWN_NUMBERS,
+} from "../../web/src/domain/abilities/cooldown-presentation";
+import { defaultConfig, validateConfig } from "../../web/src/domain/preferences/schema";
 import { needsImmediateDelivery } from "../../web/src/bridge/snapshot";
 import { createCooldownAnimator } from "../../web/src/runtime/cooldown-animation";
 import { createStore } from "../../web/src/state/store";
@@ -18,7 +23,7 @@ describe("cooldown presentation timeline", () => {
     timeline.observe({ tick: 4, remaining: 0.25, duration: 1 }, 750);
     expect(timeline.visual(750).sweep).toBe(270);
     timeline.observe({ tick: 5, remaining: 0, duration: 1 }, 1000);
-    expect(timeline.visual(1000)).toEqual({ active: false, sweep: 360, label: "" });
+    expect(timeline.visual(1000)).toEqual({ active: false, sweep: 360, label: "", duration: 0 });
   });
 
   it("interpolates every frame and does not restart on repeated tick snapshots", () => {
@@ -114,4 +119,34 @@ it("shares one animation loop across slots and never mutates combat readiness", 
   expect(frames.size).toBe(1);
   stopSecond();
   expect(frames.size).toBe(0);
+});
+
+describe("cooldown numbers", () => {
+  const running = (duration: number) => ({ active: true, sweep: 90, label: "1.5", duration });
+  it("shows the number unless turned off or the cooldown is no longer than the threshold", () => {
+    expect(cooldownNumber(running(1), { enabled: true, minSeconds: 0 })).toBe("1.5");
+    expect(cooldownNumber(running(1), { enabled: false, minSeconds: 0 })).toBe("");
+    expect(cooldownNumber(running(1), { enabled: true, minSeconds: 1 })).toBe("");
+    expect(cooldownNumber(running(6), { enabled: true, minSeconds: 2.5 })).toBe("1.5");
+    expect(
+      cooldownNumber(
+        { active: false, sweep: 360, label: "", duration: 0 },
+        DEFAULT_COOLDOWN_NUMBERS,
+      ),
+    ).toBe("");
+  });
+
+  it("defaults to every number and cleans saved settings", () => {
+    expect(defaultConfig().cooldownNumbers).toEqual({ enabled: true, minSeconds: 0 });
+    const { cooldownNumbers: _, ...old } = defaultConfig();
+    expect(validateConfig(old).cooldownNumbers).toEqual({ enabled: true, minSeconds: 0 });
+    expect(
+      validateConfig({ ...old, cooldownNumbers: { enabled: false, minSeconds: 2.3 } })
+        .cooldownNumbers,
+    ).toEqual({ enabled: false, minSeconds: 2.5 });
+    expect(
+      validateConfig({ ...old, cooldownNumbers: { enabled: "no", minSeconds: 99 } })
+        .cooldownNumbers,
+    ).toEqual({ enabled: true, minSeconds: 30 });
+  });
 });

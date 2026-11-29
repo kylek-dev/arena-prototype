@@ -4,6 +4,8 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ActionSlot } from "../../web/src/features/action-bars/ActionSlot";
 import { engine, interaction } from "../../web/src/state/session";
+import { initial } from "../../web/src/domain/preferences/schema";
+import { persistence, preferences, updateConfig } from "../../web/src/state/config";
 import { snapshot } from "./fixtures";
 
 const frames = new Map<number, FrameRequestCallback>();
@@ -60,4 +62,35 @@ it("paints synchronized clockwise progress between snapshots without rerendering
   });
   expect(container.querySelector(".cooldown")).toBeNull();
   expect(frames.size).toBe(0);
+});
+
+it("numbers the cooldown only when shown and longer than the chosen threshold", () => {
+  preferences.set(initial());
+  const { container } = render(
+    <Tooltip.Provider>
+      <ActionSlot slot={{ id: "bar-1-s1", ability: "pulse" }} number={1} />
+    </Tooltip.Provider>,
+  );
+  const layer = container.querySelector<HTMLElement>(".cooldown")!;
+  const step = () =>
+    act(() => {
+      now += 16;
+      const callbacks = [...frames.values()];
+      frames.clear();
+      for (const callback of callbacks) callback(now);
+    });
+  step();
+  expect(layer.textContent).toBe("1.0");
+  // Pulse's cooldown is 1 s: a threshold of 1 s hides its number, the sweep runs on.
+  act(() => updateConfig((c) => ({ ...c, cooldownNumbers: { enabled: true, minSeconds: 1 } })));
+  step();
+  expect(layer.textContent).toBe("");
+  expect(layer.hidden).toBe(false);
+  act(() => updateConfig((c) => ({ ...c, cooldownNumbers: { enabled: true, minSeconds: 0.5 } })));
+  step();
+  expect(layer.textContent).not.toBe("");
+  act(() => updateConfig((c) => ({ ...c, cooldownNumbers: { enabled: false, minSeconds: 0 } })));
+  step();
+  expect(layer.textContent).toBe("");
+  clearTimeout(persistence.timer);
 });

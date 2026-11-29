@@ -1235,3 +1235,12 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Learnings:** jsdom normalises `calc(49.9% + -37px)` to `calc(49.9% - 37px)` when read back from `style.top`.
 - **Next Recommended Slice:** cooldown number settings (stacked).
 
+## 2026-11-29 — Cooldown numbers: on/off and a length threshold
+- **Branch / Commit:** `auto/cooldown-numbers`
+- **Base / PR:** `auto/nameplate-settings`, stacked
+- **Lane:** B (pending human review)
+- **Task:** the user's note: cooldown numbers configurable in interface settings, on/off and a threshold (show the number if it is more than X seconds).
+- **Changes:** `CooldownVisual.duration`; `cooldownNumber` and `CooldownNumbers` in `domain/abilities/cooldown-presentation.ts`; `Config.cooldownNumbers` with validation (0–30 s, half-second steps); `Cooldown.tsx` reads it through a ref so the per-frame paint never resubscribes; Interface → General → Cooldowns.
+- **Checks Observed:** see PR.
+- **Next Recommended Slice:** the layout editor's grid and snapping (stacked).
+
