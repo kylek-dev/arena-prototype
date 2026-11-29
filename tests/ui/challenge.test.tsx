@@ -1,7 +1,11 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { Snapshot } from "../../web/src/bridge/snapshot";
+import { Friends } from "../../web/src/features/friends/Friends";
 import { InvitePrompt } from "../../web/src/features/friends/InvitePrompt";
+import { createAccount } from "../../web/src/runtime/account";
+import { createFriends } from "../../web/src/runtime/friends";
+import { accountService, friendsService } from "../../web/src/state/account";
 import { UnitMenu } from "../../web/src/features/unit-frames/UnitMenu";
 import { matchQueue } from "../../web/src/state/network";
 import { engine, focus } from "../../web/src/state/session";
@@ -23,6 +27,8 @@ afterEach(() => {
   closeUnitMenu();
   matchQueue.set(null);
   engine.set(null);
+  accountService.set(null);
+  friendsService.set(null);
 });
 
 const unit = (actor: number, tag: string, handle?: string) => ({
@@ -237,4 +243,57 @@ it("tells challenges both ways apart, and forgets them out of the hub or after a
     expires: 2_000_000_000,
   });
   expect(screen.queryByRole("group", { name: /Challenge/ })).toBeNull();
+});
+
+/** Logged in as Rook with friends Zed (in this world) and Ash (online elsewhere). */
+async function logIn() {
+  const fetch = async (url: string) => ({
+    ok: true,
+    status: 200,
+    json: async () =>
+      url === "/api/auth/me"
+        ? { account: "00112233445566ff", admin: false, login: true, handle: "Rook#0042" }
+        : {
+            friends: [
+              { handle: "Zed#0001", relation: "friend", presence: "online" },
+              { handle: "Ash#1000", relation: "friend", presence: "online" },
+            ],
+            blocked: [],
+          },
+  });
+  const account = createAccount({ fetch, navigate: () => {}, pageProtocol: "https:" });
+  await account.refresh();
+  accountService.set(account);
+  const friends = createFriends({ fetch, now: () => 0, later: () => () => {} });
+  friendsService.set(friends);
+  await friends.refresh();
+}
+
+it("offers the challenge in the Friends list for a friend in this hub world", async () => {
+  await logIn();
+  inHub();
+  render(<Friends />);
+  const menuOf = (handle: string) => {
+    fireEvent.click(screen.getByRole("button", { name: `Actions for ${handle}` }));
+    return within(screen.getByRole("menu", { name: `Actions for ${handle}` }));
+  };
+  // Ash is elsewhere: no challenge.
+  expect(menuOf("Ash#1000").queryByRole("menuitem", { name: "Challenge to a 1v1" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Actions for Ash#1000" }));
+  fireEvent.click(menuOf("Zed#0001").getByRole("menuitem", { name: "Challenge to a 1v1" }));
+  expect(fake.sent().at(-1)).toEqual({ type: "challenge", handle: "Zed#0001" });
+  // Waiting on Zed: not offered again.
+  fake.say({ type: "challenge_sent", to: "Zed#0001" });
+  expect(menuOf("Zed#0001").queryByRole("menuitem", { name: "Challenge to a 1v1" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Actions for Zed#0001" }));
+  // Declined, so offered again; but not while searching for a match.
+  fake.say({ type: "challenge_ended", with: "Zed#0001", reason: "declined" });
+  expect(menuOf("Zed#0001").getByRole("menuitem", { name: "Challenge to a 1v1" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Actions for Zed#0001" }));
+  fake.say({ type: "queued", mode: "2v2", waiting: 1, waited_ms: 0, expected_ms: null });
+  expect(menuOf("Zed#0001").queryByRole("menuitem", { name: "Challenge to a 1v1" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Actions for Zed#0001" }));
+  // Out of the hub: not offered.
+  fake.say({ type: "hub_left", reason: "left" });
+  expect(menuOf("Zed#0001").queryByRole("menuitem", { name: "Challenge to a 1v1" })).toBeNull();
 });

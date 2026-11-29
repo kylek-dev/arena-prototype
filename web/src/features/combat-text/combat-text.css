@@ -6,8 +6,13 @@
 }
 .floating-combat-text span {
   position: absolute;
-  transform: translate(-50%, -100%);
-  font-size: 24px;
+  /* Numbers that land together take lanes (CombatText.tsx), offset by the
+     interface scale. */
+  transform: translate(
+    calc(-50% + var(--lane-x, 0px) * var(--ui-scale, 1)),
+    calc(-100% + var(--lane-y, 0px) * var(--ui-scale, 1))
+  );
+  font-size: calc(24px * var(--ui-scale, 1));
   font-weight: 800;
   text-shadow:
     0 2px 3px var(--pal-night-1),

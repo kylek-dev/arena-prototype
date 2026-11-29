@@ -59,3 +59,7 @@ feedback line.
 - The style lab (`web/dev/unit-frames.html`) predates the painted frames; its
   copied CSS no longer matches them.
 - Rendered review is the user's, in the browser (`docs/BROWSER.md`).
+- 2026-11-28, after the user's review: frame glows light a copy of the art
+  behind it instead of filtering the art (a filter blurred scaled frames);
+  cast fills sit inside the trough's rim; frame cast bars span from the
+  portrait to the bars' end.

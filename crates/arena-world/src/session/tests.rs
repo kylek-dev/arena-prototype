@@ -9,6 +9,7 @@ const LIMITS: Limits = Limits {
     linger: 3,
     spectator_delay: DEFAULT_SPECTATOR_DELAY,
     max_spectators: DEFAULT_MAX_SPECTATORS,
+    countdown: 0,
 };
 
 fn arena(team_size: usize) -> Arena {
@@ -2153,4 +2154,77 @@ fn idle_seats_keep_regenerating_on_the_servers_clock() {
     let expected = start_resource + 30 * RESOURCE_REGEN_AMOUNT;
     assert_eq!(session.arena.fighters()[0].resource, expected);
     assert_eq!(last.unwrap().fighters[0].resource, expected);
+}
+
+fn countdowns(out: &[Out]) -> Vec<(ConnId, u16)> {
+    out.iter()
+        .filter_map(|out| match out {
+            Out::Send {
+                conn,
+                message: ServerMessage::Countdown { ticks },
+            } => Some((*conn, *ticks)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_full_match_counts_down_before_the_rules_advance() {
+    let mut session = Session::new(
+        arena(1),
+        42,
+        Limits {
+            countdown: 4,
+            ..LIMITS
+        },
+        Arc::default(),
+    );
+    session.attach(0, conn(0));
+    // Not everyone is in: no countdown yet.
+    assert!(countdowns(&session.tick()).is_empty());
+    session.attach(1, conn(1));
+    // Everyone is in: both are told, once.
+    let out = session.tick();
+    assert_eq!(countdowns(&out), vec![(conn(0), 4), (conn(1), 4)]);
+    assert_eq!(session.phase(), Phase::Waiting);
+    // Held: inputs never act and snapshots stay at tick 0.
+    session.receive(0, conn(0), frame(1));
+    let out = session.tick();
+    assert!(countdowns(&out).is_empty());
+    assert_eq!(snapshot(&out, conn(0)).unwrap().tick, 0);
+    assert_eq!(snapshot(&out, conn(0)).unwrap().ack, 1);
+    let still = session.arena().fighters()[0].position;
+    // A reconnect during the countdown hears what is left.
+    let out = session.attach(1, conn(7));
+    assert_eq!(countdowns(&out), vec![(conn(7), 3)]);
+    // A spectator too, plus their delay (their snapshots come that much later).
+    let out = session.attach_spectator(9, conn(8));
+    assert_eq!(
+        countdowns(&out),
+        vec![(conn(8), 3 + LIMITS.spectator_delay as u16)]
+    );
+    session.tick();
+    assert_eq!(session.phase(), Phase::Waiting);
+    session.tick();
+    assert_eq!(
+        session.phase(),
+        Phase::Running,
+        "the last waiting tick: the rules move on the next, four after the announcement"
+    );
+    assert_eq!(session.arena().fighters()[0].position, still);
+    // Running: the next tick advances the rules, and nobody hears a countdown.
+    let out = session.tick();
+    assert_eq!(snapshot(&out, conn(0)).unwrap().tick, 1);
+    assert!(countdowns(&out).is_empty());
+    assert!(countdowns(&session.attach(1, conn(1))).is_empty());
+}
+
+#[test]
+fn without_a_countdown_a_full_match_starts_at_once() {
+    let mut session = session_with(arena(1));
+    session.attach(0, conn(0));
+    session.attach(1, conn(1));
+    let out = session.tick();
+    assert!(countdowns(&out).is_empty());
+    assert_eq!(session.phase(), Phase::Running);
 }

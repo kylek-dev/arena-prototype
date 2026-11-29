@@ -1416,3 +1416,41 @@ fn world_deltas_apply_to_the_last_snapshot_and_wait_for_a_full_one_otherwise() {
     );
     assert_eq!(session.stats.skipped_deltas, 1);
 }
+
+#[test]
+fn a_countdown_is_reported_while_waiting_and_cleared_at_the_start() {
+    let countdown_ms = |session: &Session| {
+        serde_json::from_str::<serde_json::Value>(&session.status_json()).unwrap()["countdownMs"]
+            .as_u64()
+    };
+    let mut session = joined(0, 1);
+    let mut server = Arena::practice(layout(), 1).unwrap();
+    let waiting = snapshot(&server, 0, vec![], &[true, true]);
+    assert_eq!(countdown_ms(&session), None);
+    // Five seconds announced at t = 1 s; a snapshot at t = 2 s leaves four.
+    session.receive(
+        &feed(1, vec![ServerMessage::Countdown { ticks: 150 }.encode()]),
+        1.0,
+        &layout(),
+    );
+    session.receive(&feed(1, vec![waiting]), 2.0, &layout());
+    assert_eq!(countdown_ms(&session), Some(4000));
+    // The first tick: playing, and no countdown.
+    server.advance(&[ActorInput::default(), ActorInput::default()]);
+    session.receive(
+        &feed(1, vec![snapshot(&server, 0, vec![], &[true, true])]),
+        6.0,
+        &layout(),
+    );
+    assert_eq!(session.phase, Phase::Playing);
+    assert_eq!(countdown_ms(&session), None);
+    // A new match's Welcome forgets an old countdown.
+    let mut again = joined(0, 1);
+    again.receive(
+        &feed(1, vec![ServerMessage::Countdown { ticks: 30 }.encode()]),
+        0.0,
+        &layout(),
+    );
+    again.receive(&feed(1, vec![welcome(0, 1)]), 0.5, &layout());
+    assert_eq!(countdown_ms(&again), None);
+}
