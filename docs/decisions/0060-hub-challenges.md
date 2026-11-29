@@ -16,8 +16,9 @@ who meet in the hub want to fight each other directly, with a proper start,
 end and result, without forming a custom lobby or queueing and hoping to be
 matched.
 
-A 1v1 match already has all of that: a countdown, the round clock, a result
-and the scoreboard, and the page returns players to the hub afterwards. Hub
+A 1v1 match already has all of that: the round clock, a result and the
+scoreboard (there is no pre-round countdown: a match starts as soon as both
+players are in; see the backlog, 2026-11-28), and the page returns players to the hub afterwards. Hub
 worlds themselves are friendly (ADR 0057); fighting inside one would need new
 rules for who may hurt whom, an arena space inside the plaza, and a result
 the world server does not keep.

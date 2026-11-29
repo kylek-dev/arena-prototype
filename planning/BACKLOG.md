@@ -15,6 +15,15 @@ after jumping near pillars." or "(Lane A) Reconnecting twice within 5s leaves
 opponent nameplate stuck greyed out." (illustrations only, not reported bugs).
 -->
 
+Playtest notes from the user, 2026-11-28 (after testing PRs #137–#141 locally; everything else approved):
+
+- [ ] (Lane B) After leaving an arena match, or after logging into the game, the practice arena sometimes shows before the page takes the player to the hub.
+- [ ] (Lane A + B) Matches have no pre-round countdown: they start the moment both teams are in. Add one (the rules hold everyone until it ends; the HUD shows it). ADR 0060 had wrongly said a 1v1 already had one (corrected).
+- [ ] (Lane B) Training dummy unit frames look blurry while the pointer is over them.
+- [ ] (Lane B) **Challenge to a 1v1** in the Friends list too (the ⋮ menu), as in the unit menu (ADR 0060; only for a friend in the same hub world).
+- [ ] (Lane B) The cast bar is not inset in its frame texture (ADR 0059).
+- [ ] (Lane B) The cast bars on unit frames need to be wider.
+
 Playtest notes and decisions from the user, 2026-11-26:
 
 - [x] (Decision) Every pending UI review through PR #124 is approved (2026-11-26), and the Hub window's Invite to group stays.
