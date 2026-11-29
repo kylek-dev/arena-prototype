@@ -235,6 +235,7 @@ fn server_samples() -> Vec<ServerMessage> {
         )),
         ServerMessage::Snapshot(busy_snapshot()),
         ServerMessage::Pong { nonce: 1 },
+        ServerMessage::Countdown { ticks: 150 },
         ServerMessage::Error(ErrorCode::VersionMismatch),
         ServerMessage::Error(ErrorCode::ServerShutdown),
         ServerMessage::Appearances(vec![Some(sample_appearance()), None]),
@@ -291,15 +292,20 @@ fn ordinary_traffic_is_small() {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 13);
+    assert_eq!(PROTOCOL_VERSION, 14);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 13,
+            protocol: 14,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 13, 2, 0xAB, 0xCD, 0]
+        [0, 14, 2, 0xAB, 0xCD, 0]
+    );
+    // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
+    assert_eq!(
+        ServerMessage::Countdown { ticks: 150 }.encode(),
+        [10, 0x96, 0x01]
     );
     let compact = WireAppearance {
         ancestry: "elf".into(),
@@ -314,13 +320,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 13,
+            protocol: 14,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 13, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 13, ticket, Some
+            0, 14, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 14, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -1704,6 +1710,9 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                 ServerMessage::Member(member) => assert!(member.is_valid()),
                 ServerMessage::MemberLeft { id } => assert_ne!(*id, 0),
                 ServerMessage::WorldDelta(delta) => assert!(!delta.body.is_empty()),
+                ServerMessage::Countdown { ticks } => {
+                    assert!((1..=MAX_COUNTDOWN_TICKS).contains(ticks));
+                }
                 ServerMessage::Handles(handles) => {
                     let count = handles.len();
                     assert!((2..=MAX_FIGHTERS).contains(&count) && count.is_multiple_of(2));
