@@ -1133,3 +1133,13 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): the rules first moved one tick after the countdown announced (the phase turns on a waiting tick), now exactly on it; spectators' countdown adds their snapshot delay; the page's frame queue keeps a `Countdown` frame when it overflows (`isCountdown`); backlog wording. Found by the gates: the page's own `PROTOCOL_VERSION` (it encodes `Hello`) and the pinned golden frames also needed 14. Minor (left, for the display): `countdownMs` comes four times a second, so the page should count down locally from each value.
 - **Learnings:** the match's waiting phase already holds everyone without touching the rules (snapshots at tick 0, inputs acknowledged and dropped, nothing predicted), so a countdown there needs no `RULES_VERSION` change.
 - **Next Recommended Slice:** the page's countdown display (Lane B).
+
+## 2026-11-28 — Pre-round countdown: the page (ADR 0061, Lane B)
+- **Branch / Commit:** `auto/countdown-hud`
+- **Base / PR:** `auto/round-countdown` (stacked on PR #145)
+- **Lane:** B (pending human review)
+- **Task:** [BACKLOG](BACKLOG.md) — playtest note 2026-11-28: no countdown before matches (display half).
+- **Changes:** `countdownDeadline` (re-anchors only past half a second, so the count never steps back up) and `countdownSeconds` in `domain/network.ts`; the waiting banner during a countdown; `features/round-clock/MatchCountdown.tsx` (z-index 7, no pointer, 100 ms local tick) mounted beside the round clock; BROWSER.md scenario 37; tests in `tests/domain/countdown.test.ts` and `tests/ui/countdown.test.tsx`.
+- **Checks Observed:** see PR.
+- **Fresh-Eyes Review:** no Critical. Important (fixed): spectators' banner still said "waiting for every player to join" under the countdown. Minor (fixed): the local tick stops at the deadline; the number hides at once when the countdown ends; hidden in the same exclusive modes as the round clock; `aria-live="off"`; the UI test steps a fake clock through 5…1, the no-step-back rule and the run-out.
+- **Next Recommended Slice:** Inspect from the unit menu (the only open playtest item), or a critic audit.
