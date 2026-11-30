@@ -815,8 +815,10 @@ fn resolve_cast_target(arena: &Arena, spell: SpellId, selected: Option<usize>) -
             }
             _ => Some(0),
         },
-        // The rules aim these at the caster themselves.
-        SpellTarget::SelfTarget | SpellTarget::NoTarget => None,
+        // Self buffs (Quicken, Fervor) go to the player whoever is
+        // selected; the rules aim them at the caster anyway. `None` would
+        // read as "no target" and the press would never be sent.
+        SpellTarget::SelfTarget | SpellTarget::NoTarget => Some(0),
         SpellTarget::Enemy => selected,
     }
 }
@@ -2731,6 +2733,39 @@ mod tests {
         assert_eq!(count(&mut app), 10);
         app.update();
         assert_eq!(count(&mut app), 10, "built once");
+    }
+
+    #[test]
+    fn self_buffs_are_ready_and_cast_on_oneself_with_any_target_or_none() {
+        let mut practice = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
+        for spell in [SpellId::Quicken, SpellId::Fervor] {
+            for selected in [None, Some(0), Some(1)] {
+                assert_eq!(resolve_cast_target(&practice, spell, selected), Some(0));
+                assert_eq!(
+                    spell_status(&practice, spell, selected),
+                    "Ready",
+                    "{spell:?}"
+                );
+            }
+        }
+        let target = resolve_cast_target(&practice, SpellId::Quicken, Some(1));
+        let events = practice.step(&[ArenaCommand::Cast {
+            actor: 0,
+            spell: SpellId::Quicken,
+            target,
+        }]);
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, ArenaEvent::Rejected { .. })),
+            "{events:?}"
+        );
+        assert!(
+            practice.fighters()[0]
+                .auras
+                .iter()
+                .any(|aura| aura.spell == SpellId::Quicken)
+        );
     }
 
     #[test]
