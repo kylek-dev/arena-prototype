@@ -91,3 +91,40 @@ export function besideLauncher(
     width: barLeft !== null ? (right - left) / scale : null,
   };
 }
+
+/** The layout editor's grid (Settings → Layout): drawn while editing, and
+ * whether dragged frames snap to it. `size` is the spacing in px. */
+export type LayoutGrid = { show: boolean; snap: boolean; size: number };
+export const GRID_SIZE = { min: 8, max: 64, step: 4 } as const;
+export const DEFAULT_LAYOUT_GRID: LayoutGrid = { show: true, snap: true, size: 32 };
+
+/** Frames sit this far in from the screen's edges (px); the grid's lines
+ * start there, so a frame pushed to an edge still sits on a line. */
+export const GRID_INSET = 12;
+
+/**
+ * Snapping a frame being moved: its top-left corner (viewport px) goes to
+ * the nearest grid lines (every `grid` px from {@link GRID_INSET}), and a
+ * frame whose centre comes within half a grid step of the screen's centre
+ * line (either axis) is centred on it instead, so bars and cast bars line
+ * up in the middle. `width`/`height` are its drawn size.
+ */
+export function snapPoint(
+  left: number,
+  top: number,
+  size: { width: number; height: number },
+  grid: number,
+  viewport: { width: number; height: number },
+) {
+  const step = Math.max(1, grid);
+  const axis = (start: number, length: number, screen: number) => {
+    const middle = screen / 2;
+    return Math.abs(start + length / 2 - middle) <= step / 2
+      ? middle - length / 2
+      : GRID_INSET + Math.round((start - GRID_INSET) / step) * step;
+  };
+  return {
+    left: axis(left, size.width, viewport.width),
+    top: axis(top, size.height, viewport.height),
+  };
+}

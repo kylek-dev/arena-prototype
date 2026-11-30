@@ -1,5 +1,5 @@
 import { Button } from "@radix-ui/themes";
-import { barLayout, type Layout } from "../../domain/layout/model";
+import { barLayout, GRID_SIZE, type Layout, type LayoutGrid } from "../../domain/layout/model";
 import {
   UI_SCALE,
   CHAT_SIZE,
@@ -20,6 +20,9 @@ export function LayoutSettings() {
   const chatSize = useConfigSelector((c) => c.chatSize);
   const chatAttached = useConfigSelector((c) => c.chatAttached);
   const uiScale = useConfigSelector((c) => c.uiScale);
+  const grid = useConfigSelector((c) => c.layoutGrid);
+  const setGrid = (next: Partial<LayoutGrid>) =>
+    updateConfig((c) => ({ ...c, layoutGrid: { ...c.layoutGrid, ...next } }));
   const resizeChat = (next: ChatSize) =>
     updateConfig((c) => ({
       ...c,
@@ -144,6 +147,29 @@ export function LayoutSettings() {
       ) : (
         editing && <p className="setting-hint">No frame selected.</p>
       )}
+      <Group title="Grid">
+        <Check
+          label="Show grid while editing"
+          checked={grid.show}
+          onChange={(show) => setGrid({ show })}
+        />
+        <Check
+          label="Snap to grid"
+          hint="A moved frame's corner lands on the grid, and a frame near the middle centres on it. Arrow keys move a whole step. Snapping works with the grid hidden too."
+          checked={grid.snap}
+          onChange={(snap) => setGrid({ snap })}
+        />
+        <Row label="Grid size" value={`${grid.size} px`}>
+          <input
+            type="range"
+            min={GRID_SIZE.min}
+            max={GRID_SIZE.max}
+            step={GRID_SIZE.step}
+            value={grid.size}
+            onChange={(e) => setGrid({ size: Number(e.target.value) })}
+          />
+        </Row>
+      </Group>
       <Group title="Whole layout">
         <Row label="Interface scale" value={`${Math.round(uiScale * 100)}%`}>
           <input

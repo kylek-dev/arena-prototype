@@ -20,3 +20,50 @@
 .placed.preview {
   opacity: 0.6;
 }
+/* The layout editor's grid (LayoutGrid.tsx): faint lines every --grid px
+   from the screen's corner, every fourth a little stronger, and the
+   screen's centre lines, under the frames being edited. */
+.layout-grid {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  /* Lines start where frames do: 12 px in (GRID_INSET). */
+  background-position:
+    0 0,
+    0 0,
+    12px 12px,
+    12px 12px,
+    12px 12px,
+    12px 12px;
+  --grid-line: color-mix(in srgb, var(--pal-night-12) 7%, transparent);
+  --grid-major: color-mix(in srgb, var(--pal-night-12) 13%, transparent);
+  --grid-centre: color-mix(in srgb, var(--pal-gold-4) 45%, transparent);
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent calc(50% - 0.5px),
+      var(--grid-centre) 0 calc(50% + 0.5px),
+      transparent 0
+    ),
+    linear-gradient(
+      180deg,
+      transparent calc(50% - 0.5px),
+      var(--grid-centre) 0 calc(50% + 0.5px),
+      transparent 0
+    ),
+    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(180deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(180deg, var(--grid-line) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    100% 100%,
+    calc(var(--grid) * 4) calc(var(--grid) * 4),
+    calc(var(--grid) * 4) calc(var(--grid) * 4),
+    var(--grid) var(--grid),
+    var(--grid) var(--grid);
+}
+.layout-grid:not(.snapping) {
+  opacity: 0.6;
+}
