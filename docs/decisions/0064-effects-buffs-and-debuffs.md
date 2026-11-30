@@ -148,10 +148,15 @@ Built in the later branches of the stack:
   delivers a snapshot at once when a unit gains or loses one. It shows
   `(remainingTicks + 1) / tickRate` seconds. Debuffs sort crowd control
   first, by severity: stun, incapacitate, fear, silence, disarm, root.
-- The player's buffs and debuffs are two movable HUD frames.
-- Target, focus, party and arena frames carry buff and debuff rows.
-- Crowd control is highlighted on portraits.
-- A crowd control alert shows on the player's HUD.
+- The player's buffs and debuffs are two movable HUD frames (`playerBuffs`,
+  `playerDebuffs`).
+- Target, focus, party and arena frames carry buff and debuff rows, outside
+  each frame's box so a frame never moves.
+- Crowd control is highlighted on portraits: the most severe crowd control
+  shows in every frame's portrait socket.
+- A crowd control alert shows on the player's HUD: a movable panel naming
+  the most severe crowd control holding the player, with its time. It can be
+  turned off, or limited to losing control (stun, incapacitate, fear).
 
 Each branch records its own rendered-review status in `docs/UI-REVIEW.md`.
 

@@ -32,7 +32,13 @@ export function UnitFrame({
   role:
     | Exclude<
         FrameRole,
-        "opponents" | "team" | "unitTooltip" | "castBar" | "playerBuffs" | "playerDebuffs"
+        | "opponents"
+        | "team"
+        | "unitTooltip"
+        | "castBar"
+        | "playerBuffs"
+        | "playerDebuffs"
+        | "controlAlert"
       >
     | "opponent"
     | "teammate";

@@ -34,6 +34,7 @@ import {
   NAMEPLATE_SCALE,
   type NameplateStyle,
 } from "../units/nameplate-style";
+import { type ControlAlertPreferences, DEFAULT_CONTROL_ALERT } from "../units/auras";
 import {
   ALERT_THRESHOLD,
   DEFAULT_ALERTS,
@@ -50,6 +51,7 @@ export type FrameRole =
   | "castBar"
   | "playerBuffs"
   | "playerDebuffs"
+  | "controlAlert"
   | "chat"
   | "launcher";
 export type Config = {
@@ -84,6 +86,8 @@ export type Config = {
   barText: BarTextPreferences;
   /** Low health and low resource alerts on the frames and nameplates. */
   alerts: AlertPreferences;
+  /** The crowd control alert on the player's HUD (ADR 0064). */
+  controlAlert: ControlAlertPreferences;
   /** How nameplates look and stack (their visibility is `nameplates`). */
   nameplateStyle: NameplateStyle;
   /** Numbers over the action buttons' cooldown sweeps. */
@@ -144,6 +148,9 @@ export function defaultConfig(): Config {
       // growing from the right (ADR 0064).
       playerBuffs: layout(0.985, 0.02),
       playerDebuffs: layout(0.985, 0.15),
+      // Centred, about a third of the way down: in sight while fighting,
+      // below the top-centre messages down to 800×600.
+      controlAlert: layout(0.5, 0.36),
     },
     castBarAttached: false,
     chatSize: { ...CHAT_SIZE.initial },
@@ -157,6 +164,7 @@ export function defaultConfig(): Config {
     uiScale: UI_SCALE.initial,
     barText: { ...DEFAULT_BAR_TEXT },
     alerts: structuredClone(DEFAULT_ALERTS),
+    controlAlert: { ...DEFAULT_CONTROL_ALERT },
     nameplateStyle: { ...DEFAULT_NAMEPLATE_STYLE },
     cooldownNumbers: { ...DEFAULT_COOLDOWN_NUMBERS },
     layoutGrid: { ...DEFAULT_LAYOUT_GRID },
@@ -396,6 +404,7 @@ export function validateConfig(value: unknown): Config {
       ),
       playerBuffs: cleanLayout(frames.playerBuffs, d.frames.playerBuffs),
       playerDebuffs: cleanLayout(frames.playerDebuffs, d.frames.playerDebuffs),
+      controlAlert: cleanLayout(frames.controlAlert, d.frames.controlAlert),
     },
     castBarAttached: bool(r.castBarAttached, false),
     chatSize: newDefaultChatSize(cleanChatSize(r.chatSize), bool(r.chatSizeCustom, false)),
@@ -422,6 +431,14 @@ export function validateConfig(value: unknown): Config {
     barText: {
       style: oneOf(record(r.barText).style, ["actual", "percent"], DEFAULT_BAR_TEXT.style),
       show: oneOf(record(r.barText).show, ["always", "hover"], DEFAULT_BAR_TEXT.show),
+    },
+    controlAlert: {
+      enabled: bool(record(r.controlAlert).enabled, DEFAULT_CONTROL_ALERT.enabled),
+      scope: oneOf(
+        record(r.controlAlert).scope,
+        ["all", "lossOfControl"],
+        DEFAULT_CONTROL_ALERT.scope,
+      ),
     },
     alerts: {
       lowHealth: cleanAlert(record(r.alerts).lowHealth, DEFAULT_ALERTS.lowHealth),

@@ -1319,3 +1319,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** Important (fixed): the target's cast bar covered the rows; rows in flow changed the measured frame size, so frames moved as auras came and went. Minor (fixed): crowd control outranks the low health socket pulse explicitly, a long "Incapacitated" wraps, screen readers hear the crowd control on the frame's button, spectator note, tests (disconnected units, button label, rows out of flow).
 - **Learnings:** anything added to a `Placed` frame's flow changes its measured size and with it its position (placement is a fraction of the free space); hang extras outside the box as the cast bar does.
 - **Next Recommended Slice:** the crowd control alert on the player's HUD (`auto/effects-cc-alert`).
+
+## 2026-11-30 — Crowd control alert on the player's HUD
+- **Branch / Commit:** `auto/effects-cc-alert`
+- **Base / PR:** `auto/effects-frame-auras` (#163), stacked (last of the `auto/effects-*` stack of six)
+- **Lane:** B (pending human review)
+- **Task:** the user's request of 2026-11-30 (ADR 0064): a crowd control alert for the player UI.
+- **Changes:** `ControlAlert` (movable frame `controlAlert`, centred at y 0.36; symbol, label, time, draining bar; arcane for losing control, ember otherwise; one always-mounted assertive live region); `alertControl`, `ControlAlertPreferences` and `Config.controlAlert` (on/off, any or losing control only) in Interface → General → Alerts.
+- **Checks Observed:** `./scripts/check.sh` pass (630 Rust, 58 Python, 84 Vitest files / 613 tests); headless winner 0; `npm run build` and `./scripts/build-web.sh` pass; WASM clippy and server smoke not applicable (no Rust change).
+- **Fresh-Eyes Review:** Important (fixed): a live region mounted already filled is often not read, so the first stun could go unannounced; the region now stays mounted and only its text changes (a plain `aria-live` span, since the chat's refusals already use `role="alert"`). Minor (fixed): default lowered to clear the top-centre messages at 800×600, `losesControl` reused.
+- **Learnings:** a page-wide test querying `getByRole("alert")` breaks when another always-mounted alert region exists; prefer `aria-live` without a role for regions that stay mounted.
+- **Next Recommended Slice:** the user's browser review of the stack (scenarios 47–50); follow-ups in the backlog (diminishing returns, dispels, immunities, icons for the test spells).
