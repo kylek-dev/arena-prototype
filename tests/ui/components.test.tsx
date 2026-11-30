@@ -192,8 +192,8 @@ it("searches bindings, opens capture, clears alternate entries and cancels confl
     </>,
   );
   await user.type(screen.getByLabelText("Search actions"), "forward");
-  expect(screen.queryByRole("button", { name: "Bind back primary" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Bind forward secondary" }));
+  expect(screen.queryByRole("button", { name: "Bind Move backward primary" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Bind Move forward secondary" }));
   expect(interaction.get().capture).toEqual({ action: "forward", entry: 1 });
   await user.click(screen.getByRole("button", { name: "Cancel capture" }));
   act(() => acceptBinding("back", 1, chord({ code: "KeyW" })));
@@ -224,7 +224,7 @@ it("adds and removes bounded bars and cleans stale bindings", async () => {
     null,
     null,
   ]);
-  await user.click(screen.getAllByRole("button", { name: "Remove bar" })[1]);
+  await user.click(screen.getByRole("button", { name: "Remove bar 2" }));
   expect(preferences.get().profiles[0].config.bindings[`slot:${bar.slots[0].id}`]).toBeUndefined();
 });
 

@@ -43,7 +43,40 @@ gives its slices.
   with lossless alpha. Colours as generated, not remapped to the palette.
 - **Status:** in use for review; not yet accepted in the browser.
 
-## Unit frame art (2026-11-28)
+## Unit frame art: dark stone (2026-11-29)
+
+`assets/ui/unit-frame.webp`, `assets/ui/unit-frame-bare.webp` and the
+pre-shrunk sizes in `assets/ui/frame/` (`unit-frame-<width>.webp` and
+`unit-frame-bare-<width>.webp`, 272 to 840 px wide, named by the portrait
+frame's width): the frame every unit frame wears, with and without its
+round portrait socket, replacing the gold frame below (which stays in Git
+history; its masters are kept, out of Git, in `assets/ui/source/gold/`).
+`web/src/features/unit-frames/unit-frame-art.css` gives where each one's
+plaque, socket and bar troughs sit.
+
+- **Generated** by the user with Google Gemini (model and plan not
+  recorded), as the earlier frames were, and supplied on 2026-11-28 as two
+  images (the portrait frame and the frame without it): dark grey stone with
+  bevelled troughs, plaque and portrait ring, no gold or gems. Gemini output
+  carries Google's invisible SynthID watermark. AI assistance does not
+  establish exclusive rights.
+- **Masters** (1200 × 500 and 1000 × 400 PNGs on black, each on its own
+  canvas, in the gitignored `assets/ui/source/`), SHA-256:
+  `unit-frame.png` `ae84fb2bab78e6ea9e45744115b907eb64a85971ae2113e822d7d27257339dbc`,
+  `unit-frame-bare.png` `68c9b1882610af1d2cf2411edfcc4effd6f06a8ec09fea6dbd21d95c32a79c9b`.
+- **Prepared** by `scripts/prepare_ui_art.py`: the black ground made
+  transparent, with dark cracks in the frame's edge kept opaque (openings up
+  to 12 px are art, not ground); the troughs, plaque and socket measured by
+  hand from brightness profiles (the stone is too dark for the flood fill);
+  the bare frame scaled so its troughs are as tall as the portrait frame's;
+  Lanczos downscale to 840 px wide with the portrait (bare 673 px), and the
+  pre-shrunk sizes each lightly sharpened (unsharp mask 0.8 px, 60%); WebP
+  quality 90 with lossless alpha. The page draws, per frame, the narrowest
+  size at least as wide as the frame appears in device pixels. Colours as
+  painted, not remapped to the palette.
+- **Status:** accepted by the user in the browser on 2026-11-29.
+
+## Unit frame art: gold (2026-11-28, replaced 2026-11-29)
 
 `assets/ui/unit-frame.webp` and `assets/ui/unit-frame-bare.webp`: the frame
 every unit frame wears, with and without its round portrait socket (a

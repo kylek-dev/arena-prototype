@@ -16,6 +16,7 @@
 @import "../features/custom-lobby/custom-lobby.css";
 @import "../features/spectator/spectator.css";
 @import "../ui/panels.css";
+@import "../features/settings/settings.css";
 @import "../ui/tooltip.css";
 @import "../features/diagnostics/diagnostics.css";
 @import "../features/loading/loading.css";

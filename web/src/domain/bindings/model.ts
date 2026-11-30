@@ -9,6 +9,7 @@ export const actions = [
   "toggleSheath",
   "stopCasting",
   "nextTarget",
+  "previousTarget",
   "menu",
   "clearTarget",
   "setFocus",
@@ -44,8 +45,8 @@ export function chord(e: {
 }
 export function unsupported(c: Chord): string | null {
   if (!codes.test(c.code)) return "Press a supported physical key, not a modifier alone.";
-  if (c.meta || c.ctrl || c.alt || /^F/.test(c.code) || (c.code === "Tab" && c.shift))
-    return "Reserved browser/OS shortcut. Use an unmodified key or Shift chord (not Shift+Tab).";
+  if (c.meta || c.ctrl || c.alt || /^F/.test(c.code))
+    return "Reserved browser/OS shortcut. Use an unmodified key or a Shift chord.";
   return null;
 }
 export const same = (a: Chord | null, b: Chord | null) =>
@@ -81,6 +82,7 @@ export function defaults(bars: Bar[]): Bindings {
     result[action] = [chord({ code }), null];
   result.autorun = [chord({ code: "NumLock" }), chord({ code: "Backquote" })];
   result.clearTarget = [chord({ code: "Escape", shiftKey: true }), null];
+  result.previousTarget = [chord({ code: "Tab", shiftKey: true }), null];
   result.toggleFriendlyNameplates = [chord({ code: "KeyV", shiftKey: true }), null];
   for (const [index, code] of (["Digit1", "Digit2", "Digit3", "Digit4"] as const).entries()) {
     const slot = bars[0]?.slots[index];

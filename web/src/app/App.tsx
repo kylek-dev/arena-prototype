@@ -14,6 +14,7 @@ import { GameMenu } from "../features/menu/GameMenu";
 import { QuickBinding } from "../features/keybindings/QuickBinding";
 import { BindingConflict } from "../features/keybindings/BindingsEditor";
 import { LayoutToolbar } from "../features/layout-editor/LayoutSettings";
+import { LayoutGrid } from "../features/layout-editor/LayoutGrid";
 import { CombatErrors } from "../features/combat-errors/CombatErrors";
 import { MatchStatus } from "../features/match-status/MatchStatus";
 import { RoundClock } from "../features/round-clock/RoundClock";
@@ -111,6 +112,7 @@ export function App() {
             <button id="menu-access" className="menu-access" onClick={() => setPanel("menu")}>
               Open game menu
             </button>
+            {/* Without a menu key, Shift+Tab always leaves for the menu button. */}
             <span className="menu-hint">{menuKey ? label(menuKey) : "Shift+Tab"} · Menu</span>
             <Nameplates />
             <CombatText />
@@ -126,6 +128,7 @@ export function App() {
                 <SpellDragPreview />
                 <CombatErrors />
                 <QuickBinding />
+                <LayoutGrid />
                 <LayoutToolbar />
               </>
             )}
@@ -161,7 +164,7 @@ export function App() {
             key={mode.panel}
             title={title}
             modal
-            className={mode.panel === "menu" ? "menu-dialog" : ""}
+            className={mode.panel === "menu" ? "menu-dialog" : "settings-dialog"}
             escapeBlocked={!!mode.capture || !!pending}
             close={() => setPanel(null)}
           >

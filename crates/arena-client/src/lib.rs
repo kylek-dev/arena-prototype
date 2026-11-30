@@ -1651,9 +1651,12 @@ fn publish(
         first_unit = false;
         let _ = write!(
             json,
-            r#"{{"actor":{},"tag":"{}","health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"cast":"#,
+            r#"{{"actor":{},"tag":"{}","x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"cast":"#,
             actor,
             tags[actor],
+            // Ground position (mm), for the page's tab targeting cone.
+            fighter.position.x,
+            fighter.position.z,
             fighter.health,
             fighter.resource,
             fighter.gcd_remaining,
