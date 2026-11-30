@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { CooldownTimeline } from "../../web/src/domain/abilities/cooldown-presentation";
+import {
+  cooldownNumber,
+  CooldownTimeline,
+  DEFAULT_COOLDOWN_NUMBERS,
+} from "../../web/src/domain/abilities/cooldown-presentation";
+import { defaultConfig, validateConfig } from "../../web/src/domain/preferences/schema";
 import { needsImmediateDelivery } from "../../web/src/bridge/snapshot";
 import { createCooldownAnimator } from "../../web/src/runtime/cooldown-animation";
 import { createStore } from "../../web/src/state/store";
@@ -114,4 +119,28 @@ it("shares one animation loop across slots and never mutates combat readiness", 
   expect(frames.size).toBe(1);
   stopSecond();
   expect(frames.size).toBe(0);
+});
+
+describe("cooldown numbers", () => {
+  const running = { active: true, sweep: 90, label: "1.5" };
+  it("shows the number of a running cooldown unless turned off", () => {
+    expect(cooldownNumber(running, { enabled: true })).toBe("1.5");
+    expect(cooldownNumber(running, { enabled: false })).toBe("");
+    expect(cooldownNumber({ active: false, sweep: 360, label: "" }, DEFAULT_COOLDOWN_NUMBERS)).toBe(
+      "",
+    );
+  });
+
+  it("defaults to shown and cleans saved settings, dropping an old threshold", () => {
+    expect(defaultConfig().cooldownNumbers).toEqual({ enabled: true });
+    const { cooldownNumbers: _, ...old } = defaultConfig();
+    expect(validateConfig(old).cooldownNumbers).toEqual({ enabled: true });
+    expect(
+      validateConfig({ ...old, cooldownNumbers: { enabled: false, minSeconds: 2 } })
+        .cooldownNumbers,
+    ).toEqual({ enabled: false });
+    expect(validateConfig({ ...old, cooldownNumbers: { enabled: "no" } }).cooldownNumbers).toEqual({
+      enabled: true,
+    });
+  });
 });

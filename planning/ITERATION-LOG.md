@@ -1235,3 +1235,33 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Learnings:** jsdom normalises `calc(49.9% + -37px)` to `calc(49.9% - 37px)` when read back from `style.top`.
 - **Next Recommended Slice:** cooldown number settings (stacked).
 
+## 2026-11-29 — Cooldown numbers on or off
+- **Branch / Commit:** `auto/cooldown-numbers`
+- **Base / PR:** `auto/nameplate-settings`, stacked
+- **Lane:** B (pending human review)
+- **Task:** the user's note: cooldown numbers configurable in interface settings, on/off and a threshold (show the number if it is more than X seconds).
+- **Changes:** `CooldownVisual.duration`; `cooldownNumber` and `CooldownNumbers` in `domain/abilities/cooldown-presentation.ts`; `Config.cooldownNumbers` with validation (0–30 s, half-second steps); `Cooldown.tsx` reads it through a ref so the per-frame paint never resubscribes; Interface → General → Cooldowns.
+- **Checks Observed:** see PR.
+- **Fresh-Eyes Review:** no Critical or Important; the cooldown-length reading of the threshold was judged reasonable (it also hides numbers on the global cooldown at or above its length). Minor (fixed): the hint says the length is judged, not the time left; a stale comment.
+- **Next Recommended Slice:** the layout editor's grid and snapping (stacked).
+- **Update (same day):** the user asked to remove the threshold; cooldown numbers are on/off only (`CooldownNumbers = { enabled }`, `CooldownVisual.duration` dropped, a saved `minSeconds` is ignored).
+
+## 2026-11-29 — Layout editor grid and snapping
+- **Branch / Commit:** `auto/layout-grid`
+- **Base / PR:** `auto/cooldown-numbers`, stacked (last of the stack of eight)
+- **Lane:** B (pending human review)
+- **Task:** the user's note: Edit layout mode needs a grid and a toggle for snapping into alignment.
+- **Changes:** `LayoutGrid`/`GRID_SIZE`/`snapPoint` in `domain/layout/model.ts`; `useMovable(…, snap)` snaps drags and arrow steps (grid px; the editor window passes none); `Placed` passes the profile's grid; `LayoutGrid.tsx` and its `placement.css` rules; the Grid group in `LayoutSettings`; `Config.layoutGrid` with validation.
+- **Checks Observed:** see PR.
+- **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): grid lines now start 12 px in (where frames stop), so a frame pushed to an edge sits on a line; frames centre on the screen's horizontal centre line too, which the grid draws; the snap hint says snapping works with the grid hidden.
+- **Next Recommended Slice:** the user's review of the stack (#149 onward); follow-ups noted in the backlog (tab targeting line of sight; a live nameplate preview while Settings is open).
+
+## 2026-11-29 — Nameplate inner corners, cast labels over the fill
+- **Branch / Commit:** `auto/plate-cast-polish`
+- **Base / PR:** `auto/layout-grid` (#156), stacked
+- **Lane:** B (pending human review)
+- **Task:** the user's notes while testing the stack: nameplate corners overlap; cast bar text on unit frames touches the top of the bar and does not fit.
+- **Changes:** `nameplates.css` (`--plate-radius` 3 px outside, `--plate-inner-radius` 1 px for the fill, its shading and the hit trail's end, the target ring 4 px; a first square version was undone at the user's request; the cast label no longer sets its own inset or size); `unit-frames.css` (one rule puts `.cast-label` and `.nameplate-cast-label` over the fill's box using the per-side trough insets, `font-size: max(8px, 0.34 × bar height)`, line height 1); a CSS test pins both.
+- **Checks Observed:** see PR.
+- **Learnings:** an absolutely positioned child is placed against its parent's padding box, so a label with `inset: 0` in a padded cast trough ignores the padding that places the fill; give it the same insets as the padding.
+

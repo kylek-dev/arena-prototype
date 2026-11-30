@@ -2,6 +2,7 @@ import { UI_SCALE } from "../../domain/preferences/schema";
 import { updateConfig, useConfigSelector } from "../../state/config";
 import { Fragment } from "react";
 import type { BarTextStyle } from "../../domain/units/bar-text";
+import { type CooldownNumbers } from "../../domain/abilities/cooldown-presentation";
 import { ALERT_THRESHOLD, type Alert, type AlertPreferences } from "../../domain/units/alerts";
 import { Check, Group, Row } from "./controls";
 
@@ -11,6 +12,9 @@ export function InterfaceSettings() {
   const uiScale = useConfigSelector((c) => c.uiScale);
   const text = useConfigSelector((c) => c.barText);
   const alerts = useConfigSelector((c) => c.alerts);
+  const numbers = useConfigSelector((c) => c.cooldownNumbers);
+  const setNumbers = (next: Partial<CooldownNumbers>) =>
+    updateConfig((c) => ({ ...c, cooldownNumbers: { ...c.cooldownNumbers, ...next } }));
   const setAlert = (which: keyof AlertPreferences, next: Partial<Alert>) =>
     updateConfig((c) => ({
       ...c,
@@ -94,6 +98,14 @@ export function InterfaceSettings() {
             </Row>
           </Fragment>
         ))}
+      </Group>
+      <Group title="Cooldowns">
+        <Check
+          label="Show cooldown numbers"
+          hint="The seconds left, over each action button's cooldown sweep."
+          checked={numbers.enabled}
+          onChange={(enabled) => setNumbers({ enabled })}
+        />
       </Group>
     </div>
   );

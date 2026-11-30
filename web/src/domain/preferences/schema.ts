@@ -14,7 +14,17 @@ import {
   type Bindings,
   type Chord,
 } from "../bindings/model";
-import { barLayout, clamp, layout, unitFrameLayout, type Layout } from "../layout/model";
+import {
+  barLayout,
+  clamp,
+  DEFAULT_LAYOUT_GRID,
+  GRID_SIZE,
+  layout,
+  unitFrameLayout,
+  type Layout,
+  type LayoutGrid,
+} from "../layout/model";
+import { DEFAULT_COOLDOWN_NUMBERS, type CooldownNumbers } from "../abilities/cooldown-presentation";
 import { DEFAULT_BAR_TEXT, type BarTextPreferences } from "../units/bar-text";
 import {
   DEFAULT_NAMEPLATE_STYLE,
@@ -71,6 +81,10 @@ export type Config = {
   alerts: AlertPreferences;
   /** How nameplates look and stack (their visibility is `nameplates`). */
   nameplateStyle: NameplateStyle;
+  /** Numbers over the action buttons' cooldown sweeps. */
+  cooldownNumbers: CooldownNumbers;
+  /** The layout editor's grid and snapping. */
+  layoutGrid: LayoutGrid;
 };
 /** The interface scale setting's range. */
 export const UI_SCALE = { min: 0.6, max: 1.6, step: 0.05, initial: 1 } as const;
@@ -131,6 +145,8 @@ export function defaultConfig(): Config {
     barText: { ...DEFAULT_BAR_TEXT },
     alerts: structuredClone(DEFAULT_ALERTS),
     nameplateStyle: { ...DEFAULT_NAMEPLATE_STYLE },
+    cooldownNumbers: { ...DEFAULT_COOLDOWN_NUMBERS },
+    layoutGrid: { ...DEFAULT_LAYOUT_GRID },
   };
 }
 export function initial(): Preferences {
@@ -386,6 +402,18 @@ export function validateConfig(value: unknown): Config {
       lowResource: cleanAlert(record(r.alerts).lowResource, DEFAULT_ALERTS.lowResource),
     },
     nameplateStyle: cleanNameplateStyle(record(r.nameplateStyle)),
+    cooldownNumbers: {
+      enabled: bool(record(r.cooldownNumbers).enabled, DEFAULT_COOLDOWN_NUMBERS.enabled),
+    },
+    layoutGrid: {
+      show: bool(record(r.layoutGrid).show, DEFAULT_LAYOUT_GRID.show),
+      snap: bool(record(r.layoutGrid).snap, DEFAULT_LAYOUT_GRID.snap),
+      size:
+        Math.round(
+          num(record(r.layoutGrid).size, DEFAULT_LAYOUT_GRID.size, GRID_SIZE.min, GRID_SIZE.max) /
+            GRID_SIZE.step,
+        ) * GRID_SIZE.step,
+    },
   };
 }
 export function parsePreferences(text: string): Preferences {
