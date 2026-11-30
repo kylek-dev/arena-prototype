@@ -103,15 +103,10 @@ struct Player {
     sent: Option<Snapshot>,
     /// Ticks until the next full snapshot (at least one a second).
     keyframe_in: u32,
-    /// The other players this player sees, by fighter id (never reused, so
-    /// a newcomer in a slot starts unseen), for the interest margin.
-    sees: BTreeSet<u32>,
 }
 
 /// Ticks between full snapshots for a connection: deltas in between.
 pub const KEYFRAME_EVERY: u32 = arena_sim::TICKS_PER_SECOND as u32;
-/// Others stay seen until this much past [`arena_sim::hub::INTEREST_RADIUS`].
-pub const INTEREST_MARGIN: i32 = 4_000;
 
 pub struct World {
     instance: u64,
@@ -199,32 +194,11 @@ impl World {
             .collect()
     }
 
-    /// Slots player `index` is not shown this tick: the blocked, and other
-    /// players beyond [`arena_sim::hub::INTEREST_RADIUS`] (training enemies
-    /// are always shown). Updates who they see, with [`INTEREST_MARGIN`].
-    fn unseen_by(&mut self, index: usize) -> Vec<usize> {
-        let viewer = &self.players[index];
-        let at = self.arena.fighters()[viewer.slot].position;
-        let mut hidden = self.hidden_from(viewer.id);
-        let mut sees = BTreeSet::new();
-        for other in &self.players {
-            if other.id == viewer.id || hidden.contains(&other.slot) {
-                continue;
-            }
-            let there = self.arena.fighters()[other.slot].position;
-            let reach = if viewer.sees.contains(&other.member.id) {
-                arena_sim::hub::INTEREST_RADIUS + INTEREST_MARGIN
-            } else {
-                arena_sim::hub::INTEREST_RADIUS
-            };
-            if at.distance_squared(there) <= i64::from(reach).pow(2) {
-                sees.insert(other.member.id);
-            } else {
-                hidden.push(other.slot);
-            }
-        }
-        self.players[index].sees = sees;
-        hidden
+    /// Slots player `index` is not shown this tick: those blocked either way.
+    /// Everyone else in the world is shown, however far away (a world holds
+    /// at most `HUB_PLAYER_CAP` players, which bounds the cost).
+    fn unseen_by(&self, index: usize) -> Vec<usize> {
+        self.hidden_from(self.players[index].id)
     }
 
     /// The connection could not take a frame: its next snapshot is full.
@@ -339,7 +313,6 @@ impl World {
                     evicted: false,
                     sent: None,
                     keyframe_in: 0,
-                    sees: BTreeSet::new(),
                 });
                 self.empty_since = None;
                 // Everyone who may see the newcomer hears who they are

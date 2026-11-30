@@ -1,17 +1,13 @@
 //! The hub's place ([ADR 0057](../../../docs/decisions/0057-hub-on-the-world-server.md)):
 //! the graybox plaza a hub world (`Arena::hub`) runs on, where its training
-//! enemies stand, where arrivals appear, and whom a player sees. The rules
-//! are the arena's own; this is only the map. Integer millimetres, no
-//! clocks, I/O or rendering.
+//! enemies stand and where arrivals appear. The rules are the arena's own;
+//! this is only the map. Integer millimetres, no clocks, I/O or rendering.
 
 use crate::arena::{BODY_RADIUS, HALF_TURN, Position};
 use crate::map::{Layout, Pillar};
 
 /// The plaza is a square floor `2 × PLAZA_HALF` on a side (80 m).
 pub const PLAZA_HALF: i32 = 40_000;
-/// Players see the others within this distance (40 m; hub worlds keep
-/// someone seen a few metres farther, so the edge does not blink).
-pub const INTEREST_RADIUS: i32 = 40_000;
 /// Arrival places are laid out for this many players: a full hub world
 /// (`arena::HUB_PLAYER_CAP`, checked at compile time).
 pub const MAX_HUB_PLAYERS: usize = 40;
@@ -222,11 +218,6 @@ pub fn spawn_point(index: u32) -> Position {
     })
 }
 
-/// Whether a player at `from` sees one at `other`.
-pub fn in_interest(from: Position, other: Position) -> bool {
-    from.distance_squared(other) <= i64::from(INTEREST_RADIUS).pow(2)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -277,35 +268,5 @@ mod tests {
         let distinct: std::collections::HashSet<_> = points.iter().map(|p| (p.x, p.z)).collect();
         assert_eq!(distinct.len(), MAX_HUB_PLAYERS);
         assert_eq!(spawn_point(0), spawn_point(MAX_HUB_PLAYERS as u32));
-    }
-
-    #[test]
-    fn sees_players_within_forty_metres() {
-        let at = Position { x: 0, z: 0 };
-        assert!(in_interest(
-            at,
-            Position {
-                x: INTEREST_RADIUS,
-                z: 0
-            }
-        ));
-        assert!(!in_interest(
-            at,
-            Position {
-                x: INTEREST_RADIUS,
-                z: 1
-            }
-        ));
-        // Corner to corner is out of view.
-        assert!(!in_interest(
-            Position {
-                x: -PLAZA_HALF,
-                z: -PLAZA_HALF
-            },
-            Position {
-                x: PLAZA_HALF,
-                z: PLAZA_HALF
-            }
-        ));
     }
 }
