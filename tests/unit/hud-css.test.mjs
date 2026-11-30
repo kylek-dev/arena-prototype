@@ -190,3 +190,76 @@ test('dialogs and movable windows scroll their body, never their framed box', ()
   assert.match(rule(settings, '.settings-dialog .dialog-body'), /overflow:\s*hidden/);
   assert.match(rule(settings, '.settings-scroll'), /overflow:\s*auto/);
 });
+
+test('bar text set to show on mouseover hides until the frame is hovered or focused', () => {
+  const css = readFileSync(
+    new URL('../../web/src/features/unit-frames/unit-frames.css', import.meta.url),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /\.unit-frame\.bar-text-hover \.bar-value\s*\{[^}]*opacity:\s*0/);
+  const shown = css.match(/([^{}]*)\{\s*opacity:\s*1;\s*\}/g).join('\n');
+  assert.match(shown, /\.unit-frame\.bar-text-hover:hover \.bar-value/);
+  assert.match(shown, /:is\(\.unit-entry, \.spectator-unit-entry\):is\(:hover, :focus-visible\)/);
+});
+
+test('low resource keeps a steady cue when motion is reduced', () => {
+  const css = readFileSync(
+    new URL('../../web/src/features/unit-frames/unit-frames.css', import.meta.url),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(reduced, /\.unit-frame\.low-resource \.resource-track\s*\{[^}]*border-color:\s*var\(--pal-sky-5\)/);
+});
+
+test('nameplate settings reach the plates through the layer: scale, colours, target marks', () => {
+  const css = readFileSync(
+    new URL('../../web/src/features/nameplates/nameplates.css', import.meta.url),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /scale\(calc\(var\(--ui-scale, 1\) \* var\(--plate-scale, 1\) \* var\(--plate-target-scale\)\)\)/);
+  assert.match(css, /\.nameplate-fill\s*\{[^}]*--bar-color:\s*var\(--plate-enemy, var\(--pal-ember-3\)\)/);
+  assert.match(css, /\.nameplate\.friendly \.nameplate-fill\s*\{[^}]*--bar-color:\s*var\(--plate-friendly,/);
+  assert.match(css, /\.nameplates\[data-highlight="none"\] button\.nameplate\[aria-pressed="true"\]::before\s*\{[^}]*display:\s*none/);
+  const glow = css.match(/\.nameplates\[data-highlight="glow"\] button\.nameplate\[aria-pressed="true"\]::before\s*\{([^}]*)\}/)[1];
+  assert.match(glow, /animation:\s*none/);
+  assert.match(glow, /box-shadow:/);
+  assert.match(css, /\.nameplates\.enlarge-target button\.nameplate\[aria-pressed="true"\]\s*\{[^}]*--plate-target-scale:\s*1\.2/);
+  assert.match(css, /\.nameplates\.fade-others button\.nameplate:not\(\[aria-pressed="true"\]\)\s*\{[^}]*opacity/);
+  // Low health still overrides any chosen colour.
+  assert.match(css, /\.nameplate\.low-health \.nameplate-fill\s*\{[^}]*--bar-color:\s*var\(--pal-ember-3\)/);
+});
+
+test('the layout grid lies under the frames being edited and never takes the pointer', () => {
+  const css = readFileSync(new URL('../../web/src/ui/placement.css', import.meta.url), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+  const grid = css.match(/\.layout-grid\s*\{([^}]*)\}/)[1];
+  const editing = css.match(/\.placed\.editing\s*\{([^}]*)\}/)[1];
+  assert.match(grid, /pointer-events:\s*none/);
+  const z = (body) => Number(body.match(/z-index:\s*(\d+)/)[1]);
+  assert.ok(z(grid) < z(editing));
+});
+
+test('cast labels sit over the fill, sized to it, and nameplate fills round less than the plate', () => {
+  const read = (path) =>
+    readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const frames = read('../../web/src/features/unit-frames/unit-frames.css');
+  const label = frames.match(/:is\(\.cast-label, \.nameplate-cast-label\)\s*\{([^}]*)\}/)[1];
+  assert.match(
+    label,
+    /inset:\s*calc\(var\(--cast-s\) \* var\(--cast-trough-top\)\)\s*calc\(var\(--cast-s\) \* var\(--cast-trough-right\)\)\s*calc\(var\(--cast-s\) \* var\(--cast-trough-bottom\)\)\s*calc\(var\(--cast-s\) \* var\(--cast-trough-left\)\)/,
+  );
+  assert.match(label, /font-size:\s*max\(8px, calc\(var\(--cast-h\) \* 0\.34\)\)/);
+  // Neither label rule puts it back over the whole trough.
+  for (const [, body] of frames.matchAll(/\n\.cast-label\s*\{([^}]*)\}/g)) assert.doesNotMatch(body, /inset:/);
+  const plates = read('../../web/src/features/nameplates/nameplates.css');
+  // Rounded outside; inside the 1 px border, the fill and its shading
+  // share one radius, below the 2 px the border leaves.
+  const px = (name) => Number(plates.match(new RegExp(`${name}:\\s*(\\d+)px`))[1]);
+  assert.ok(px('--plate-radius') > 0);
+  assert.ok(px('--plate-inner-radius') < px('--plate-radius') - 1);
+  assert.match(plates, /button\.nameplate::after,\s*\.nameplate-cast::after\s*\{[^}]*border-radius:\s*var\(--plate-inner-radius/);
+  assert.match(plates, /\.nameplate-fill,\s*\.nameplate-cast-fill\s*\{[^}]*border-radius:\s*var\(--plate-inner-radius/);
+  assert.doesNotMatch(plates, /\.nameplate-cast-label\s*\{[^}]*inset:/);
+});
