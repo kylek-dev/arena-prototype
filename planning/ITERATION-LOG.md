@@ -1297,3 +1297,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Checks Observed:** `./scripts/check.sh` pass (630 Rust, 58 Python, 81 Vitest files / 603 tests); headless winner 0; `npm run build`, WASM clippy and `./scripts/build-web.sh` pass; server smoke not applicable.
 - **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): refreshed auras deliver at once; tests for an expiring aura with no caster and a control aura without its control. Left for later: the page cannot tell a modifier's direction or size (tooltips use the spell's description).
 - **Next Recommended Slice:** movable player buff and debuff sections (`auto/effects-player-auras`).
+
+## 2026-11-30 — Movable player buff and debuff sections
+- **Branch / Commit:** `auto/effects-player-auras`
+- **Base / PR:** `auto/effects-bridge` (#161), stacked
+- **Lane:** B (pending human review)
+- **Task:** the user's request of 2026-11-30 (ADR 0064): movable player buff and debuff sections.
+- **Changes:** `features/auras` (`AuraIcon`, `AuraRow`, `SAMPLE_AURAS`, `auras.css`); `PlayerAuras` with frames `playerBuffs` and `playerDebuffs` (top right, buffs above debuffs); `FrameRole`, defaults, validation and layout editor names.
+- **Checks Observed:** `./scripts/check.sh` pass (630 Rust, 58 Python, 82 Vitest files / 605 tests); headless winner 0; `npm run build` and `./scripts/build-web.sh` pass; WASM clippy and server smoke not applicable (no Rust change).
+- **Fresh-Eyes Review:** Important (fixed): the time text used the darkest sand swatch (dark brown); a section's empty width blocked arena clicks (now `pointer-events: none` outside the editor, icons opt in, pinned in `hud-css.test.mjs`). Minor (fixed): the icon image's size inside its edge, keys without the list index (an expiring aura no longer remounts the rest), debuffs default lower so two rows of buffs clear them, a spectating test.
+- **Learnings:** `.placed` turns pointer events on for its whole box; HUD frames that are mostly empty space must turn them off outside the editor (the cast bar and unit tooltip do too).
+- **Next Recommended Slice:** buff and debuff rows on target, focus, party and enemy frames with crowd control on portraits (`auto/effects-frame-auras`).

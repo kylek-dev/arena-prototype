@@ -19,7 +19,10 @@ export function UnitFrame({
   portrait = true,
 }: {
   role:
-    | Exclude<FrameRole, "opponents" | "team" | "unitTooltip" | "castBar">
+    | Exclude<
+        FrameRole,
+        "opponents" | "team" | "unitTooltip" | "castBar" | "playerBuffs" | "playerDebuffs"
+      >
     | "opponent"
     | "teammate";
   unit: Entity | null;

@@ -48,6 +48,8 @@ export type FrameRole =
   | "team"
   | "unitTooltip"
   | "castBar"
+  | "playerBuffs"
+  | "playerDebuffs"
   | "chat"
   | "launcher";
 export type Config = {
@@ -138,6 +140,10 @@ export function defaultConfig(): Config {
       chat: layout(0.04, 1),
       // Bottom-left corner; the chat sits beside it by default.
       launcher: layout(0, 1),
+      // The player's buffs above their debuffs in the top-right corner,
+      // growing from the right (ADR 0064).
+      playerBuffs: layout(0.985, 0.02),
+      playerDebuffs: layout(0.985, 0.15),
     },
     castBarAttached: false,
     chatSize: { ...CHAT_SIZE.initial },
@@ -388,6 +394,8 @@ export function validateConfig(value: unknown): Config {
         OLD_LAUNCHER,
         d.frames.launcher,
       ),
+      playerBuffs: cleanLayout(frames.playerBuffs, d.frames.playerBuffs),
+      playerDebuffs: cleanLayout(frames.playerDebuffs, d.frames.playerDebuffs),
     },
     castBarAttached: bool(r.castBarAttached, false),
     chatSize: newDefaultChatSize(cleanChatSize(r.chatSize), bool(r.chatSizeCustom, false)),

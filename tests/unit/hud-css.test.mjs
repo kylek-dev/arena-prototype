@@ -7,6 +7,12 @@ test('the live player cast bar never blocks pointer input over the arena', () =>
   assert.match(css, /\.placed:has\(\.player-cast-bar-live\)\s*\{\s*pointer-events:\s*none;/);
 });
 
+test('the player buff and debuff sections never block pointer input over the arena (ADR 0064)', () => {
+  const css = readFileSync(new URL('../../web/src/features/auras/auras.css', import.meta.url), 'utf8');
+  assert.match(css, /\.placed:not\(\.editing\):has\(\.player-auras\)\s*\{\s*pointer-events:\s*none;/);
+  assert.match(css, /\.aura-icon\s*\{[^}]*pointer-events:\s*auto;/);
+});
+
 test('dock windows share one size and open at the left middle, side by side', () => {
   // Declarations only: comments may explain what must not be there.
   const css = readFileSync(new URL('../../web/src/ui/dock.css', import.meta.url), 'utf8').replace(
