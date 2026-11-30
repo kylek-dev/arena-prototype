@@ -349,7 +349,7 @@ test('requestSpectatorCamera encodes free and follow actor commands at index 20 
 
 test('requestCast encodes each arena spell in the appended bridge field and drains once', () => {
   const input = new InputState();
-  for (const [spell, code] of [['pulse', 1], ['rift_bolt', 2], ['quell', 3], ['mend', 4]]) {
+  for (const [spell, code] of [['pulse', 1], ['rift_bolt', 2], ['quell', 3], ['mend', 4], ['haft_strike', 5], ['thornbind', 12], ['bulwark', 18]]) {
     input.requestCast(spell);
     const frame = input.readInput();
     assert.equal(frame[19], code);
@@ -376,4 +376,25 @@ test('sends the cast buffer setting in field 22 on every frame', () => {
   assert.equal(input.readInput()[22], 400, 'a setting, not a one-shot press');
   input.setCastBuffer(Number.NaN);
   assert.equal(input.readInput()[22], 0);
+});
+
+test('cast codes follow the engine SpellId order on both sides of the bridge (ADR 0064)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const root = new URL('../../', import.meta.url);
+  const rust = await readFile(new URL('crates/arena-sim/src/spells.rs', root), 'utf8');
+  const body = rust.slice(rust.indexOf('pub enum SpellId {'), rust.indexOf('impl SpellId'));
+  const snake = (name) => name.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase();
+  const engine = [...body.matchAll(/^\s+(\w+) = (\d+),$/gm)]
+    .sort((a, b) => Number(a[2]) - Number(b[2]))
+    .map((match) => snake(match[1]));
+  const page = await readFile(new URL('web/src/domain/casting.ts', root), 'utf8');
+  const list = page.slice(page.indexOf('SPELL_KEY_LIST = ['), page.indexOf('] as const'));
+  const keys = [...list.matchAll(/"(\w+)"/g)].map((match) => match[1]);
+  assert.equal(engine.length, 18);
+  assert.deepEqual(keys, engine);
+  const input = new InputState();
+  for (const [index, spell] of engine.entries()) {
+    input.requestCast(spell);
+    assert.equal(input.readInput()[19], index + 1, spell);
+  }
 });

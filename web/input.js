@@ -1,7 +1,30 @@
 // Deterministic browser intent state. No DOM, renderer, clocks, or game authority.
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Digit1', 'Tab', 'Escape', 'KeyR', 'Space', 'NumLock']);
 
-const CAST_CODES = { pulse: 1, rift_bolt: 2, quell: 3, mend: 4 };
+// Spell order of the engine's `SpellId`, from 1 (SPELL_KEY_LIST in
+// src/domain/casting.ts; ADR 0064 added the test spells after Mend).
+const CAST_CODES = Object.fromEntries(
+  [
+    'pulse',
+    'rift_bolt',
+    'quell',
+    'mend',
+    'haft_strike',
+    'blight',
+    'wellspring',
+    'clout',
+    'slumber',
+    'dread',
+    'hush',
+    'thornbind',
+    'wrench',
+    'hobble',
+    'quicken',
+    'fervor',
+    'mark_of_ruin',
+    'bulwark',
+  ].map((spell, index) => [spell, index + 1]),
+);
 
 export class InputState {
   constructor() {

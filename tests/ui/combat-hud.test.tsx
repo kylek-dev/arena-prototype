@@ -222,7 +222,7 @@ it("shares attempted-cast errors for clicks and keys, excluding empty slots and 
     </Tooltip.Provider>,
   );
   const area = screen.getByRole("status", { name: "Combat errors" });
-  act(() => activateSlot("bar-1-s5"));
+  act(() => activateSlot("bar-crowd-control-s12"));
   expect(area.textContent).toBe("");
   fireEvent.click(screen.getByRole("button", { name: "Slot 1 Pulse" }));
   expect(area.textContent).toBe("Line of sight blocked");

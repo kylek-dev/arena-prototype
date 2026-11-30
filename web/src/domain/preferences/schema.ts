@@ -1,9 +1,12 @@
 import {
   ABILITY_IDS,
+  type AbilityId,
   isAbilityId,
+  KIT_ABILITIES,
   newBar,
   MAX_BARS,
   MAX_SLOTS,
+  offerAbilities,
   type Bar,
 } from "../action-bars/model";
 import {
@@ -85,6 +88,10 @@ export type Config = {
   cooldownNumbers: CooldownNumbers;
   /** The layout editor's grid and snapping. */
   layoutGrid: LayoutGrid;
+  /** Every ability this profile has been offered on its bars: abilities
+   * added to the game later are placed once (`offerAbilities`), and stay
+   * off the bars if the player then removes them. */
+  offeredSpells: AbilityId[];
 };
 /** The interface scale setting's range. */
 export const UI_SCALE = { min: 0.6, max: 1.6, step: 0.05, initial: 1 } as const;
@@ -110,7 +117,7 @@ export type Profile = { id: string; name: string; config: Config };
 export type Preferences = { version: 1; active: string; profiles: Profile[] };
 export const MAX_PROFILES = 8;
 export function defaultConfig(): Config {
-  const bars = [newBar("bar-1")];
+  const bars = offerAbilities([newBar("bar-1")], KIT_ABILITIES);
   return {
     bars,
     bindings: defaults(bars),
@@ -147,6 +154,7 @@ export function defaultConfig(): Config {
     nameplateStyle: { ...DEFAULT_NAMEPLATE_STYLE },
     cooldownNumbers: { ...DEFAULT_COOLDOWN_NUMBERS },
     layoutGrid: { ...DEFAULT_LAYOUT_GRID },
+    offeredSpells: [...ABILITY_IDS],
   };
 }
 export function initial(): Preferences {
@@ -234,10 +242,11 @@ export function validateConfig(value: unknown): Config {
         layout: cleanLayout(b.layout, barLayout()),
       });
     }
-  const safeBars = bars.length ? bars : d.bars;
+  let safeBars = bars.length ? bars : d.bars;
   const bindings = defaults(safeBars);
   const rawBindings = { ...record(r.bindings) };
-  // Additive migration for saved single-spell profiles: populate slots 2-4 with
+  // Additive migration for saved single-spell profiles (from before
+  // `offeredSpells`, which later profiles carry): populate slots 2-4 with
   // Rift Bolt, Quell, and Mend (and default Digit2-Digit4 if unbound/unused)
   // when none of the new spells have been placed yet and slots 2-4 are empty.
   const firstBar = safeBars[0];
@@ -245,6 +254,7 @@ export function validateConfig(value: unknown): Config {
     bar.slots.some((slot) => slot.ability !== null && slot.ability !== "pulse"),
   );
   if (
+    !Array.isArray(r.offeredSpells) &&
     !hasNewSpells &&
     firstBar &&
     firstBar.slots.length >= 4 &&
@@ -256,8 +266,8 @@ export function validateConfig(value: unknown): Config {
       Object.values(rawBindings).some(
         (pair) => Array.isArray(pair) && pair.some((c) => same(record(c) as Chord, candidate)),
       );
-    for (let i = 1; i < ABILITY_IDS.length; i += 1) {
-      firstBar.slots[i].ability = ABILITY_IDS[i];
+    for (let i = 1; i < KIT_ABILITIES.length; i += 1) {
+      firstBar.slots[i].ability = KIT_ABILITIES[i];
       const action = `slot:${firstBar.slots[i].id}`;
       const existing = rawBindings[action];
       const emptyBinding =
@@ -269,6 +279,14 @@ export function validateConfig(value: unknown): Config {
       }
     }
   }
+  // Abilities added since the profile was saved (ADR 0064's test spells)
+  // are placed once, on empty slots or a bar of their own; profiles from
+  // before the list were offered the kit.
+  const offered = Array.isArray(r.offeredSpells)
+    ? r.offeredSpells.filter(isAbilityId)
+    : KIT_ABILITIES;
+  safeBars = offerAbilities(safeBars, offered);
+  for (const action of actionList(safeBars)) bindings[action] ??= [null, null];
   // Newly introduced defaults must not steal existing custom chords.
   for (const action of [
     "toggleEnemyNameplates",
@@ -414,6 +432,7 @@ export function validateConfig(value: unknown): Config {
             GRID_SIZE.step,
         ) * GRID_SIZE.step,
     },
+    offeredSpells: [...ABILITY_IDS],
   };
 }
 export function parsePreferences(text: string): Preferences {

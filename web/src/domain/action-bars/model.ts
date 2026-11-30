@@ -1,6 +1,34 @@
+import type { SpellKey } from "../casting";
 import { barLayout, type Layout } from "../layout/model";
-export type AbilityId = "pulse" | "rift_bolt" | "quell" | "mend";
-export const ABILITY_IDS: readonly AbilityId[] = ["pulse", "rift_bolt", "quell", "mend"];
+export type AbilityId = SpellKey;
+/** The arena kit: a new bar starts with these. */
+export const KIT_ABILITIES: readonly AbilityId[] = ["pulse", "rift_bolt", "quell", "mend"];
+/** Effect test spells (ADR 0064) other than crowd control. */
+export const EFFECT_TEST_ABILITIES: readonly AbilityId[] = [
+  "haft_strike",
+  "blight",
+  "wellspring",
+  "hobble",
+  "quicken",
+  "fervor",
+  "mark_of_ruin",
+  "bulwark",
+];
+/** Crowd control test spells (ADR 0064). */
+export const CROWD_CONTROL_TEST_ABILITIES: readonly AbilityId[] = [
+  "clout",
+  "slumber",
+  "dread",
+  "hush",
+  "thornbind",
+  "wrench",
+];
+/** Every ability, in the spellbook's order. */
+export const ABILITY_IDS: readonly AbilityId[] = [
+  ...KIT_ABILITIES,
+  ...EFFECT_TEST_ABILITIES,
+  ...CROWD_CONTROL_TEST_ABILITIES,
+];
 export function isAbilityId(value: unknown): value is AbilityId {
   return typeof value === "string" && (ABILITY_IDS as readonly string[]).includes(value);
 }
@@ -13,12 +41,51 @@ export function newBar(id: string): Bar {
     id,
     slots: Array.from({ length: 12 }, (_, i) => ({
       id: `${id}-s${i + 1}`,
-      ability: i < ABILITY_IDS.length ? ABILITY_IDS[i] : null,
+      ability: i < KIT_ABILITIES.length ? KIT_ABILITIES[i] : null,
     })),
     rows: 1,
     vertical: false,
     layout: barLayout(),
   };
+}
+/** Places abilities a profile was never `offered` and has not placed (the
+ * effect test spells of ADR 0064, and any ability added later): the kit and
+ * effect spells on empty slots in bar order, crowd control on a small bar of
+ * its own (two rows, bottom right) while there is room for one (else on
+ * empty slots).
+ * What finds no slot stays in the spellbook. */
+export function offerAbilities(bars: Bar[], offered: readonly AbilityId[]): Bar[] {
+  const placed = new Set(bars.flatMap((bar) => bar.slots.map((slot) => slot.ability)));
+  const fresh = (group: readonly AbilityId[]) =>
+    group.filter((ability) => !offered.includes(ability) && !placed.has(ability));
+  const out = bars.map((bar) => ({ ...bar, slots: bar.slots.map((slot) => ({ ...slot })) }));
+  const fill = (abilities: AbilityId[]) => {
+    const empty = out.flatMap((bar) => bar.slots.filter((slot) => slot.ability === null));
+    for (const [index, ability] of abilities.entries()) {
+      if (empty[index]) empty[index].ability = ability;
+    }
+  };
+  fill(fresh([...KIT_ABILITIES, ...EFFECT_TEST_ABILITIES]));
+  const control = fresh(CROWD_CONTROL_TEST_ABILITIES);
+  if (control.length && out.length < MAX_BARS) {
+    const taken = new Set(out.flatMap((bar) => [bar.id, ...bar.slots.map((slot) => slot.id)]));
+    const clashes = (id: string) =>
+      taken.has(id) || newBar(id).slots.some((slot) => taken.has(slot.id));
+    let id = "bar-crowd-control";
+    for (let n = 2; clashes(id); n += 1) id = `bar-crowd-control-${n}`;
+    // A compact block of two rows in the bottom-right corner, clear of the
+    // centred first bar on screens from 1280 px wide.
+    const bar = newBar(id);
+    bar.slots = bar.slots
+      .slice(0, Math.max(control.length, 1))
+      .map((slot, index) => ({ ...slot, ability: control[index] ?? null }));
+    bar.rows = Math.min(2, bar.slots.length);
+    bar.layout = { ...bar.layout, x: 1 };
+    out.push(bar);
+  } else {
+    fill(control);
+  }
+  return out;
 }
 export type Placement = { ability: AbilityId; source?: string; copy?: boolean };
 export function removeAssignment(bars: Bar[], source: string, ability: AbilityId): Bar[] {
