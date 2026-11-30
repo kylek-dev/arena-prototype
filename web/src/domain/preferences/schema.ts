@@ -14,7 +14,16 @@ import {
   type Bindings,
   type Chord,
 } from "../bindings/model";
-import { barLayout, clamp, layout, unitFrameLayout, type Layout } from "../layout/model";
+import {
+  barLayout,
+  clamp,
+  DEFAULT_LAYOUT_GRID,
+  GRID_SIZE,
+  layout,
+  unitFrameLayout,
+  type Layout,
+  type LayoutGrid,
+} from "../layout/model";
 import { DEFAULT_COOLDOWN_NUMBERS, type CooldownNumbers } from "../abilities/cooldown-presentation";
 import { DEFAULT_BAR_TEXT, type BarTextPreferences } from "../units/bar-text";
 import {
@@ -74,6 +83,8 @@ export type Config = {
   nameplateStyle: NameplateStyle;
   /** Numbers over the action buttons' cooldown sweeps. */
   cooldownNumbers: CooldownNumbers;
+  /** The layout editor's grid and snapping. */
+  layoutGrid: LayoutGrid;
 };
 /** The interface scale setting's range. */
 export const UI_SCALE = { min: 0.6, max: 1.6, step: 0.05, initial: 1 } as const;
@@ -135,6 +146,7 @@ export function defaultConfig(): Config {
     alerts: structuredClone(DEFAULT_ALERTS),
     nameplateStyle: { ...DEFAULT_NAMEPLATE_STYLE },
     cooldownNumbers: { ...DEFAULT_COOLDOWN_NUMBERS },
+    layoutGrid: { ...DEFAULT_LAYOUT_GRID },
   };
 }
 export function initial(): Preferences {
@@ -392,6 +404,15 @@ export function validateConfig(value: unknown): Config {
     nameplateStyle: cleanNameplateStyle(record(r.nameplateStyle)),
     cooldownNumbers: {
       enabled: bool(record(r.cooldownNumbers).enabled, DEFAULT_COOLDOWN_NUMBERS.enabled),
+    },
+    layoutGrid: {
+      show: bool(record(r.layoutGrid).show, DEFAULT_LAYOUT_GRID.show),
+      snap: bool(record(r.layoutGrid).snap, DEFAULT_LAYOUT_GRID.snap),
+      size:
+        Math.round(
+          num(record(r.layoutGrid).size, DEFAULT_LAYOUT_GRID.size, GRID_SIZE.min, GRID_SIZE.max) /
+            GRID_SIZE.step,
+        ) * GRID_SIZE.step,
     },
   };
 }

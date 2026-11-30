@@ -1,15 +1,17 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { move, position, type Layout } from "../domain/layout/model";
+import { clamp, move, position, snapPoint, type Layout } from "../domain/layout/model";
 
 // Shared viewport-bounded positioning for HUD frames and floating editor windows.
 // Drag drafts stay local; only a completed gesture commits to preferences.
 // `zoom` (the interface scale) multiplies the layout's own scale when drawn;
-// the saved layout keeps its own.
+// the saved layout keeps its own. `snap` (grid px) snaps moved frames to
+// the layout editor's grid; null leaves them free.
 export function useMovable(
   value: Layout,
   onChange: (next: Layout) => void,
   enabled: boolean,
   zoom = 1,
+  snap: number | null = null,
 ) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 260, height: 110 });
@@ -57,6 +59,25 @@ export function useMovable(
     };
   }, [value.visible, enabled]);
 
+  /** `next` with its drawn corner snapped to the grid (when snapping). */
+  function snapped(next: Layout): Layout {
+    if (snap === null) return next;
+    const at = position({ ...next, scale }, usable, size);
+    // Snapping works in viewport px; frames sit 12 px in (GRID_INSET).
+    const point = snapPoint(
+      at.left + 12,
+      at.top + 12,
+      { width: size.width * scale, height: size.height * scale },
+      snap,
+      viewport,
+    );
+    return {
+      ...next,
+      x: travel.width > 0 ? clamp((point.left - 12) / travel.width, 0, 1) : 0,
+      y: travel.height > 0 ? clamp((point.top - 12) / travel.height, 0, 1) : 0,
+    };
+  }
+
   function cancel() {
     drag.current = null;
     draftRef.current = null;
@@ -76,12 +97,8 @@ export function useMovable(
       onPointerMove(e: React.PointerEvent<HTMLElement>) {
         const start = drag.current;
         if (!start) return;
-        const next = move(
-          start.layout,
-          e.clientX - start.x,
-          e.clientY - start.y,
-          travel.width,
-          travel.height,
+        const next = snapped(
+          move(start.layout, e.clientX - start.x, e.clientY - start.y, travel.width, travel.height),
         );
         draftRef.current = next;
         setDraft(next);
@@ -94,16 +111,18 @@ export function useMovable(
       onLostPointerCapture: cancel,
       onKeyDown(e: React.KeyboardEvent<HTMLElement>) {
         if (!enabled) return;
+        // Snapping, an arrow moves a whole grid step.
+        const step = snap ?? 10;
         const deltas: Record<string, [number, number]> = {
-          ArrowLeft: [-10, 0],
-          ArrowRight: [10, 0],
-          ArrowUp: [0, -10],
-          ArrowDown: [0, 10],
+          ArrowLeft: [-step, 0],
+          ArrowRight: [step, 0],
+          ArrowUp: [0, -step],
+          ArrowDown: [0, step],
         };
         const delta = deltas[e.code];
         if (!delta) return;
         e.preventDefault();
-        onChange(move(value, ...delta, travel.width, travel.height));
+        onChange(snapped(move(value, ...delta, travel.width, travel.height)));
       },
     },
   };
