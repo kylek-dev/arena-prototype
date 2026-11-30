@@ -43,15 +43,32 @@ export function AuraIcon({
   aura,
   tickRate,
   showTime = true,
+  tooltip = true,
 }: {
   aura: Aura;
   tickRate: number;
   showTime?: boolean;
+  /** Off for layout samples: the editor shows no tooltips. */
+  tooltip?: boolean;
 }) {
   const meta = SPELLS[aura.spell];
   const seconds = auraSeconds(aura, tickRate);
   const effect = auraEffectLabel(aura);
   const style = { "--aura-spent": `${(1 - auraFraction(aura)) * 100}%` } as CSSProperties;
+  const icon = (
+    <span
+      className="aura-icon"
+      data-polarity={aura.debuff ? "debuff" : "buff"}
+      data-control={aura.control ?? undefined}
+      style={style}
+      role="img"
+      aria-label={`${meta.name}, ${aura.debuff ? "debuff" : "buff"}: ${effect}, ${timeLeft(seconds)} left`}
+    >
+      <SpellIcon spell={meta} />
+      {showTime && <span className="aura-time">{formatAuraTime(seconds)}</span>}
+    </span>
+  );
+  if (!tooltip) return icon;
   return (
     <Hint
       side="bottom"
@@ -66,17 +83,7 @@ export function AuraIcon({
         />
       }
     >
-      <span
-        className="aura-icon"
-        data-polarity={aura.debuff ? "debuff" : "buff"}
-        data-control={aura.control ?? undefined}
-        style={style}
-        role="img"
-        aria-label={`${meta.name}, ${aura.debuff ? "debuff" : "buff"}: ${effect}, ${timeLeft(seconds)} left`}
-      >
-        <SpellIcon spell={meta} />
-        {showTime && <span className="aura-time">{formatAuraTime(seconds)}</span>}
-      </span>
+      {icon}
     </Hint>
   );
 }
@@ -91,6 +98,7 @@ export function AuraRow({
   label,
   className = "",
   showTime,
+  tooltips = true,
 }: {
   auras: readonly Aura[];
   tickRate: number;
@@ -99,6 +107,7 @@ export function AuraRow({
   label: string;
   className?: string;
   showTime?: boolean;
+  tooltips?: boolean;
 }) {
   return (
     <div
@@ -109,7 +118,13 @@ export function AuraRow({
       aria-label={label}
     >
       {auras.map((aura) => (
-        <AuraIcon key={auraKey(aura)} aura={aura} tickRate={tickRate} showTime={showTime} />
+        <AuraIcon
+          key={auraKey(aura)}
+          aura={aura}
+          tickRate={tickRate}
+          showTime={showTime}
+          tooltip={tooltips}
+        />
       ))}
     </div>
   );

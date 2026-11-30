@@ -1,0 +1,71 @@
+import { type Aura, buffsAndDebuffs } from "../../domain/units/auras";
+import type { Entity } from "../../domain/units/selection";
+import { engine } from "../../state/session";
+import { useStore } from "../../state/store";
+import { AuraRow, SAMPLE_AURAS } from "./AuraIcons";
+
+/** Frames that carry buff and debuff rows (the player has its own sections). */
+export type AuraFrameRole = "target" | "focus" | "teammate" | "opponent";
+
+const LARGE = new Set<AuraFrameRole>(["target", "focus"]);
+
+/** Whether a frame of `role` carries buff and debuff rows. */
+export function isAuraFrameRole(role: string): role is AuraFrameRole {
+  return role === "target" || role === "focus" || role === "teammate" || role === "opponent";
+}
+const NONE: readonly Aura[] = [];
+
+/**
+ * A unit frame's buffs and debuffs (ADR 0064): debuffs first (crowd
+ * control leading), then buffs. Outside the frame's box, so they never
+ * change its size or move it: under the cast bar's room on target and focus
+ * frames, beside the frame (toward the screen's middle) in the party and
+ * enemy lists. Target and focus frames show
+ * larger icons with their time; party and enemy frames smaller ones with
+ * only the sweep. The layout editor shows samples.
+ */
+export function UnitAuras({
+  role,
+  unit,
+  editing,
+}: {
+  role: AuraFrameRole;
+  unit: Entity | null;
+  editing: boolean;
+}) {
+  const tickRate = useStore(engine, (s) => s?.tickRate ?? 30);
+  const large = LARGE.has(role);
+  const source = editing
+    ? large
+      ? SAMPLE_AURAS
+      : SAMPLE_AURAS.slice(2, 5)
+    : (unit?.auras ?? NONE);
+  const { buffs, debuffs } = buffsAndDebuffs(source);
+  if (!buffs.length && !debuffs.length) return null;
+  const name = unit?.name ?? role;
+  const perRow = large ? 10 : 8;
+  return (
+    <div className={`unit-auras ${role} ${large ? "large" : "small"}`}>
+      {debuffs.length > 0 && (
+        <AuraRow
+          auras={debuffs}
+          tickRate={tickRate}
+          perRow={perRow}
+          label={`${name} debuffs`}
+          showTime={large}
+          tooltips={!editing}
+        />
+      )}
+      {buffs.length > 0 && (
+        <AuraRow
+          auras={buffs}
+          tickRate={tickRate}
+          perRow={perRow}
+          label={`${name} buffs`}
+          showTime={large}
+          tooltips={!editing}
+        />
+      )}
+    </div>
+  );
+}

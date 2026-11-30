@@ -78,3 +78,92 @@
     transition: height 120ms linear;
   }
 }
+
+/* Buff and debuff rows by a unit frame, out of its box: a frame's measured
+   size (which places it) never changes as auras come and go, as with the
+   cast bar. Target and focus: under the cast bar's 33 px of room. Party
+   frames (left of the screen): to their right; enemy frames (right): to
+   their left. */
+:is(.unit-entry, .unit-entry-preview) {
+  position: relative;
+}
+.unit-auras {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  pointer-events: none;
+}
+.unit-auras:is(.target, .focus) {
+  top: calc(100% + 34px);
+  left: 0;
+}
+.unit-auras.teammate {
+  top: 4px;
+  left: calc(100% + 6px);
+}
+.unit-auras.opponent {
+  top: 4px;
+  right: calc(100% + 6px);
+  align-items: flex-end;
+}
+.unit-auras.opponent .aura-row {
+  justify-content: flex-end;
+}
+.unit-auras .aura-row {
+  --aura-gap: 3px;
+}
+.unit-auras.large .aura-row {
+  --aura-size: 24px;
+}
+.unit-auras.small .aura-row {
+  --aura-size: 18px;
+}
+.unit-auras.small .aura-icon {
+  border-width: 1px;
+}
+
+/* Crowd control in a unit's portrait socket: the spell's symbol over an
+   arcane glow, what holds them and for how long. */
+/* Crowd control outranks the low health pulse in the socket (the health
+   bar keeps its own); decided here, not by stylesheet order. */
+.unit-frame.crowd-controlled .unit-socket,
+.unit-frame.crowd-controlled.low-health .unit-socket {
+  --side: var(--pal-arcane-4);
+}
+.unit-status.crowd-control {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  color: var(--pal-arcane-6);
+  /* "Incapacitated" is wider than the socket. */
+  font-size: 8px;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+.unit-status.crowd-control .spell-symbol {
+  font-size: 18px;
+  line-height: 1;
+  color: var(--pal-stone-7);
+  text-transform: none;
+}
+.unit-heading .unit-status.crowd-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.unit-heading .unit-status.crowd-control .spell-symbol {
+  font-size: 11px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .unit-frame.crowd-controlled .unit-socket,
+  .unit-frame.crowd-controlled.low-health .unit-socket {
+    animation: unit-socket-control 1.6s ease-in-out infinite;
+  }
+}
+@keyframes unit-socket-control {
+  50% {
+    filter: brightness(1.8);
+  }
+}
