@@ -485,81 +485,41 @@ fn place(world: &mut World, slot: usize, at: arena_sim::arena::Position) {
 }
 
 #[test]
-fn players_far_apart_are_out_of_view_and_training_enemies_never() {
+fn players_far_apart_stay_in_view() {
     use arena_sim::arena::Position;
-    use arena_sim::hub::INTEREST_RADIUS;
+    use arena_sim::hub::PLAZA_HALF;
     let mut world = world();
     join(&mut world, 1, 10);
     join(&mut world, 2, 20);
     let (a, b) = (world.players[0].slot, world.players[1].slot);
-    let seen = |world: &mut World| {
-        let out = world.tick();
-        let roster = snapshot_for(&out, 10).roster.unwrap();
-        (
-            roster.slots[b].occupant != WireOccupant::Vacant,
-            roster.slots[0].occupant == WireOccupant::TrainingEnemy,
-            sent(&out, 10)
-                .iter()
-                .any(|m| matches!(m, ServerMessage::MemberLeft { .. })),
-        )
-    };
-    place(&mut world, a, Position { x: 0, z: 30_000 });
-    // Just inside the radius: seen.
+    // Opposite corners of the plaza, the farthest two players can be.
+    let corner = PLAZA_HALF - 1_000;
+    place(
+        &mut world,
+        a,
+        Position {
+            x: -corner,
+            z: -corner,
+        },
+    );
     place(
         &mut world,
         b,
         Position {
-            x: 0,
-            z: 30_000 - INTEREST_RADIUS + 100,
+            x: corner,
+            z: corner,
         },
     );
-    assert_eq!(seen(&mut world), (true, true, false));
-    // A little past it: still seen (the margin).
-    place(
-        &mut world,
-        b,
-        Position {
-            x: 0,
-            z: 30_000 - INTEREST_RADIUS - 2_000,
-        },
-    );
-    assert_eq!(seen(&mut world), (true, true, false));
-    // Past the margin: out of view, but still a member (no MemberLeft);
-    // the training enemies, much farther, are always shown.
-    place(
-        &mut world,
-        b,
-        Position {
-            x: 0,
-            z: 30_000 - INTEREST_RADIUS - INTEREST_MARGIN - 1_000,
-        },
-    );
-    assert_eq!(seen(&mut world), (false, true, false));
-    // Back a little past the radius: not yet (the margin only keeps).
-    place(
-        &mut world,
-        b,
-        Position {
-            x: 0,
-            z: 30_000 - INTEREST_RADIUS - 2_000,
-        },
-    );
-    assert_eq!(seen(&mut world), (false, true, false));
-    place(
-        &mut world,
-        b,
-        Position {
-            x: 0,
-            z: 30_000 - INTEREST_RADIUS + 100,
-        },
-    );
-    assert_eq!(seen(&mut world), (true, true, false));
+    let out = world.tick();
+    for (conn, other) in [(10, b), (20, a)] {
+        let roster = snapshot_for(&out, conn).roster.unwrap();
+        assert_ne!(roster.slots[other].occupant, WireOccupant::Vacant);
+        assert_eq!(roster.slots[0].occupant, WireOccupant::TrainingEnemy);
+    }
 }
 
 #[test]
 fn a_delta_chain_follows_someone_out_of_view_and_back() {
-    use arena_sim::arena::Position;
-    use arena_sim::hub::INTEREST_RADIUS;
     let mut world = World::new(
         1,
         Arc::default(),
@@ -577,13 +537,16 @@ fn a_delta_chain_follows_someone_out_of_view_and_back() {
         panic!("full after the second arrival changed the roster");
     };
     let mut client_a = first;
-    let (a, b) = (world.players[0].slot, world.players[1].slot);
-    place(&mut world, a, Position { x: 0, z: 30_000 });
-    let far = 30_000 - INTEREST_RADIUS - INTEREST_MARGIN - 1_000;
+    let b = world.players[1].slot;
     let mut seen = Vec::new();
     for step in 0..6 {
-        let z = if (2..4).contains(&step) { far } else { 25_000 };
-        place(&mut world, b, Position { x: 0, z });
+        // A blocks B for two ticks: B's slot goes vacant in A's deltas.
+        let blocks = if (2..4).contains(&step) {
+            block_set([(1, 2)])
+        } else {
+            block_set([])
+        };
+        world.set_blocks(blocks);
         // B jumps every tick: an event A must not hear while B is away.
         world.receive(
             20,

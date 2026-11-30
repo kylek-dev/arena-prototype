@@ -348,7 +348,7 @@ pub fn run() {
                 held_weapon::attach,
                 held_weapon::place,
                 textures::attach_arena_textures,
-                textures::mip_character_textures,
+                textures::mip_model_textures,
                 sky::attach,
                 startup::update,
                 present,
@@ -460,11 +460,18 @@ fn setup(
     // The venue itself is spawned (and respawned after edits) from the
     // active map by `rebuild_venue`; its materials and textures load once.
     let venue_assets = venue::VenueAssets::new(&mut meshes, &mut materials, &mut images);
+    // The hub's floor tiles load with the venue's, so the loading screen
+    // waits for both; its models load in the background.
+    let hub_assets = hub::HubAssets::new(&asset_server, &mut materials);
     commands.insert_resource(textures::ArenaTextures::load(
         &asset_server,
-        venue_assets.texture_sets(),
+        venue_assets
+            .texture_sets()
+            .into_iter()
+            .chain(hub_assets.texture_sets()),
     ));
     commands.insert_resource(venue_assets);
+    commands.insert_resource(hub_assets);
     commands.insert_resource(sky::Sky::load(&asset_server));
     let teal = material(&mut materials, palette::color(palette::TEAL_4));
     let orange = material(&mut materials, palette::color(palette::EMBER_4));

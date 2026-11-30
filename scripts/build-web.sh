@@ -17,6 +17,11 @@ python3 scripts/prepare_weapon.py
 rm -rf web/public/assets/textures
 mkdir -p web/public/assets/textures
 cp assets/textures/*.png web/public/assets/textures/
+# The hub's finished models and floor tiles (built offline by scripts/hub/).
+rm -rf web/public/assets/hub
+mkdir -p web/public/assets/hub/models web/public/assets/hub/textures
+cp assets/hub/models/*.glb web/public/assets/hub/models/
+cp assets/hub/textures/*.jpg web/public/assets/hub/textures/
 # Map files for the in-game editor; the WASM also embeds colosseum.json.
 rm -rf web/public/assets/maps
 mkdir -p web/public/assets/maps

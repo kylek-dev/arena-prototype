@@ -60,7 +60,12 @@ paths = ['index.html', 'pkg/arena_client.js', 'pkg/arena_client_bg.wasm',
          'assets/textures/ground-grass.png', 'assets/maps/colosseum.json',
          'assets/maps/index.json', 'assets/props/catalog.json',
          'assets/props/Barrel.gltf', 'assets/props/Barrel.bin',
-         'assets/props/T_Trim_Furniture_BaseColor.png', *parser.urls]
+         'assets/props/T_Trim_Furniture_BaseColor.png',
+         *[f'assets/hub/models/{name}.glb' for name in json.loads(
+             (ROOT / 'assets/hub/models/models.json').read_text())],
+         *[f'assets/hub/textures/{name}.jpg'
+           for name in ('flagstone', 'cobble', 'sand', 'curb', 'mosaic')],
+         *parser.urls]
 paths.extend(characters)
 server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(ROOT)))
 thread = Thread(target=server.serve_forever, daemon=True)
