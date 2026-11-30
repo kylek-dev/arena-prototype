@@ -223,6 +223,8 @@ function frameName(id: string, bars: readonly { id: string }[]) {
     castBar: "Cast bar",
     chat: "Chat",
     launcher: "Launcher",
+    playerBuffs: "Your buffs",
+    playerDebuffs: "Your debuffs",
   };
   const bar = bars.findIndex((b) => b.id === id);
   return names[id] ?? (bar >= 0 ? `Action bar ${bar + 1}` : id);
