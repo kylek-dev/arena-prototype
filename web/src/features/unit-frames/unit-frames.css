@@ -559,16 +559,23 @@
   --bar-color: var(--pal-ochre-1);
   --spark: var(--pal-gold-6);
 }
+/* The cast's name and time sit over the fill itself, not the whole trough
+   (the fill is inset more at the top than the bottom), in type sized to the
+   fill: about a third of the bar's height, never below 8 px. */
+:is(.cast-label, .nameplate-cast-label) {
+  inset: calc(var(--cast-s) * var(--cast-trough-top)) calc(var(--cast-s) * var(--cast-trough-right))
+    calc(var(--cast-s) * var(--cast-trough-bottom)) calc(var(--cast-s) * var(--cast-trough-left));
+  font-size: max(8px, calc(var(--cast-h) * 0.34));
+  line-height: 1;
+}
 .cast-label {
   position: absolute;
-  inset: 0;
   z-index: 3;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 6px;
+  padding: 0 4px;
   color: var(--pal-night-12);
-  font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 2px var(--pal-night-1);
