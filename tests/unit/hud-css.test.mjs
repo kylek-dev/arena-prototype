@@ -240,3 +240,21 @@ test('the layout grid lies under the frames being edited and never takes the poi
   const z = (body) => Number(body.match(/z-index:\s*(\d+)/)[1]);
   assert.ok(z(grid) < z(editing));
 });
+
+test('cast labels sit over the fill, sized to it, and nameplates have square corners', () => {
+  const read = (path) =>
+    readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const frames = read('../../web/src/features/unit-frames/unit-frames.css');
+  const label = frames.match(/:is\(\.cast-label, \.nameplate-cast-label\)\s*\{([^}]*)\}/)[1];
+  assert.match(
+    label,
+    /inset:\s*calc\(var\(--cast-s\) \* var\(--cast-trough-top\)\)\s*calc\(var\(--cast-s\) \* var\(--cast-trough-right\)\)\s*calc\(var\(--cast-s\) \* var\(--cast-trough-bottom\)\)\s*calc\(var\(--cast-s\) \* var\(--cast-trough-left\)\)/,
+  );
+  assert.match(label, /font-size:\s*max\(8px, calc\(var\(--cast-h\) \* 0\.34\)\)/);
+  // Neither label rule puts it back over the whole trough.
+  for (const [, body] of frames.matchAll(/\n\.cast-label\s*\{([^}]*)\}/g)) assert.doesNotMatch(body, /inset:/);
+  const plates = read('../../web/src/features/nameplates/nameplates.css');
+  for (const radius of plates.matchAll(/border-radius:\s*([^;]+);/g))
+    assert.match(radius[1], /^(0|inherit)$/, `nameplate radius ${radius[1]}`);
+  assert.doesNotMatch(plates, /\.nameplate-cast-label\s*\{[^}]*inset:/);
+});

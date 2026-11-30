@@ -20,7 +20,9 @@ button.nameplate {
   height: 12px;
   padding: 0;
   border: 1px solid var(--pal-night-1);
-  border-radius: 3px;
+  /* Square corners on every layer (plate, fill, shading, the target's
+     ring): rounded layers of different radii left slivers at the corners. */
+  border-radius: 0;
   background: color-mix(in srgb, var(--pal-ash-1) 80%, transparent);
   box-shadow:
     0 1px 0 color-mix(in srgb, var(--pal-night-12) 7%, transparent),
@@ -76,7 +78,7 @@ button.nameplate[aria-pressed="true"]::before {
   inset: -2px;
   z-index: 4;
   padding: 1px;
-  border-radius: 4px;
+  border-radius: 0;
   background: conic-gradient(
     from var(--orbit),
     transparent 0 55%,
@@ -95,7 +97,7 @@ button.nameplate[aria-pressed="true"]::before {
 .nameplates[data-highlight="glow"] button.nameplate[aria-pressed="true"]::before {
   inset: -1px;
   padding: 0;
-  border-radius: 4px;
+  border-radius: 0;
   background: none;
   mask: none;
   filter: none;
@@ -127,7 +129,7 @@ button.nameplate[aria-pressed="true"]::before {
   position: relative;
   display: block;
   height: 100%;
-  border-radius: 2px;
+  border-radius: 0;
   background: linear-gradient(
     180deg,
     color-mix(in srgb, var(--bar-color) 90%, var(--pal-night-12)) 0%,
@@ -207,14 +209,11 @@ button.nameplate .nameplate-cast {
 
 .nameplate-cast-label {
   position: absolute;
-  inset: 0;
   z-index: 3;
   display: grid;
   place-items: center;
   color: var(--pal-night-12);
-  font-size: 9px;
   font-weight: 600;
-  line-height: 1;
   text-shadow: 0 1px 2px var(--pal-night-1);
   white-space: nowrap;
 }
@@ -240,4 +239,9 @@ button.nameplate .nameplate-cast {
   button.nameplate[aria-pressed="true"]::before {
     animation: none;
   }
+}
+
+/* The hit trail ends square too, like the plate. */
+.nameplate .health-trail {
+  border-radius: 0;
 }
