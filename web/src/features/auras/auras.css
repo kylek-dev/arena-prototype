@@ -167,3 +167,98 @@
     filter: brightness(1.8);
   }
 }
+
+/* The crowd control alert on the player's HUD: never blocks the arena. */
+.placed:not(.editing):has(.control-alert) {
+  pointer-events: none;
+}
+.control-alert {
+  --alert-line: var(--pal-ember-4);
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+  padding: 8px 14px 12px 8px;
+  border: 2px solid var(--pal-night-2);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--pal-night-3) 82%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--alert-line),
+    0 2px 10px color-mix(in srgb, var(--pal-night-1) 70%, transparent);
+}
+.control-alert[data-lost] {
+  --alert-line: var(--pal-arcane-4);
+}
+.control-alert-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--pal-night-1);
+  border-radius: 3px;
+  background: var(--pal-night-2);
+  box-shadow: inset 0 0 0 1px var(--alert-line);
+}
+.control-alert-icon .spell-symbol {
+  font-size: 26px;
+  line-height: 1;
+  color: var(--pal-stone-7);
+}
+.control-alert-text {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.control-alert-text strong {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pal-stone-7);
+  text-shadow: 0 1px 2px var(--pal-night-1);
+}
+.control-alert[data-lost] .control-alert-text strong {
+  color: var(--pal-arcane-6);
+}
+.control-alert-time {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--pal-stone-7);
+}
+.control-alert-bar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 4px;
+  height: 3px;
+  border-radius: 1px;
+  background: linear-gradient(
+    90deg,
+    var(--alert-line) var(--alert-left, 0%),
+    color-mix(in srgb, var(--pal-night-1) 70%, transparent) var(--alert-left, 0%)
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .control-alert {
+    animation: control-alert-in 160ms ease-out;
+  }
+}
+@keyframes control-alert-in {
+  from {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+/* What holds the player, for screen readers only. */
+.control-alert-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

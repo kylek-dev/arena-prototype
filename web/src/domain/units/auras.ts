@@ -166,3 +166,22 @@ export function aurasDiffer(a: readonly Aura[] | undefined, b: readonly Aura[] |
     )
   );
 }
+
+/** The crowd control alert on the player's HUD (Settings → Interface →
+ * General → Alerts): on or off, and whether every crowd control raises it
+ * or only losing control (stun, incapacitate, fear). */
+export type ControlAlertPreferences = { enabled: boolean; scope: "all" | "lossOfControl" };
+export const DEFAULT_CONTROL_ALERT: ControlAlertPreferences = { enabled: true, scope: "all" };
+
+/** The crowd control the player's alert shows now, if any. */
+export function alertControl(
+  auras: readonly Aura[] | undefined,
+  prefs: ControlAlertPreferences = DEFAULT_CONTROL_ALERT,
+): Aura | null {
+  if (!prefs.enabled) return null;
+  return priorityControl(
+    (auras ?? []).filter(
+      (aura) => prefs.scope === "all" || (aura.control !== null && losesControl(aura.control)),
+    ),
+  );
+}
