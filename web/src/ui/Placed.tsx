@@ -19,7 +19,14 @@ export function Placed({
   const editing = useStore(interaction, (s) => s.layout);
   const selected = useStore(selectedLayout, (s) => s === id);
   const zoom = useConfigSelector((c) => c.uiScale);
-  const placement = useMovable(value, onChange, editing && !value.locked, zoom);
+  const grid = useConfigSelector((c) => c.layoutGrid);
+  const placement = useMovable(
+    value,
+    onChange,
+    editing && !value.locked,
+    zoom,
+    grid.snap ? grid.size : null,
+  );
 
   if (!value.visible && !editing) return null;
   // Frames that draw a background read its opacity from this variable.

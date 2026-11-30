@@ -224,3 +224,50 @@ it("shares the frames' health and cast reactions: hit trail, heal wave, low puls
   expect(bar().classList).not.toContain("low-health");
   expect(bar().querySelector(".health-heal-wave")).toBeTruthy();
 });
+
+it("applies the nameplate settings: scale, colours, stacking and the target's marks", () => {
+  const plates = [
+    { tag: "Opponent1" as const, x: 0.5, y: 0.5 },
+    { tag: "Opponent2" as const, x: 0.502, y: 0.499 },
+    { tag: "Team1" as const, x: 0.1, y: 0.5 },
+  ];
+  engine.set(teamSnapshot(3, 1));
+  nameplateScene.set({ ...teamSnapshot(3, 1), nameplates: plates });
+  render(
+    <>
+      <NameplateSettings />
+      <Nameplates />
+    </>,
+  );
+  const layer = document.querySelector<HTMLElement>(".nameplates")!;
+  const plate = (name: RegExp) => screen.getByRole("button", { name });
+  // Defaults: overlapping plates overlap, the orbiting light marks the target.
+  expect(plate(/Enemy Bot 2 health/).style.top).toBe("49.9%");
+  expect(layer.dataset.highlight).toBe("orbit");
+  fireEvent.change(screen.getByLabelText("Nameplate scale"), { target: { value: "1.3" } });
+  expect(layer.style.getPropertyValue("--plate-scale")).toBe("1.3");
+  fireEvent.change(screen.getByLabelText("Enemy bars"), { target: { value: "purple" } });
+  expect(layer.style.getPropertyValue("--plate-enemy")).toBe("var(--pal-arcane-4)");
+  fireEvent.change(screen.getByLabelText("Friendly bars"), { target: { value: "blue" } });
+  expect(layer.style.getPropertyValue("--plate-friendly")).toBe("var(--pal-sky-4)");
+  fireEvent.change(screen.getByLabelText("When nameplates overlap"), {
+    target: { value: "stack" },
+  });
+  expect(config().nameplateStyle.stacking).toBe("stack");
+  // The plate higher on screen moves up out of the lower one's way; the
+  // friendly plate far to the side stays.
+  expect(plate(/Enemy Bot health/).style.top).toBe("50%");
+  expect(plate(/Enemy Bot 2 health/).style.top).toMatch(/^calc\(49\.9% - \d+(\.\d+)?px\)$/);
+  expect(plate(/Teammate 1 health/).style.top).toBe("50%");
+  fireEvent.change(screen.getByLabelText("Target highlight"), { target: { value: "glow" } });
+  expect(layer.dataset.highlight).toBe("glow");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Enlarge the target's nameplate" }));
+  expect(layer.classList.contains("enlarge-target")).toBe(true);
+  fireEvent.click(
+    screen.getByRole("checkbox", { name: "Fade other nameplates while you have a target" }),
+  );
+  expect(layer.classList.contains("fade-others")).toBe(true);
+  // Without a target, nothing fades.
+  act(() => nameplateScene.set({ ...teamSnapshot(3, null), nameplates: plates }));
+  expect(layer.classList.contains("fade-others")).toBe(false);
+});
