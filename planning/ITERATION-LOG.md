@@ -1308,3 +1308,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** Important (fixed): the time text used the darkest sand swatch (dark brown); a section's empty width blocked arena clicks (now `pointer-events: none` outside the editor, icons opt in, pinned in `hud-css.test.mjs`). Minor (fixed): the icon image's size inside its edge, keys without the list index (an expiring aura no longer remounts the rest), debuffs default lower so two rows of buffs clear them, a spectating test.
 - **Learnings:** `.placed` turns pointer events on for its whole box; HUD frames that are mostly empty space must turn them off outside the editor (the cast bar and unit tooltip do too).
 - **Next Recommended Slice:** buff and debuff rows on target, focus, party and enemy frames with crowd control on portraits (`auto/effects-frame-auras`).
+
+## 2026-11-30 — Buff and debuff rows on unit frames, crowd control in portraits
+- **Branch / Commit:** `auto/effects-frame-auras`
+- **Base / PR:** `auto/effects-player-auras` (#162), stacked
+- **Lane:** B (pending human review)
+- **Task:** the user's request of 2026-11-30 (ADR 0064): target, focus, party and enemy frames need buff and debuff sections; highlight crowd control in portraits.
+- **Changes:** `UnitAuras` (debuffs then buffs, out of the frame's box: under the cast room on target and focus, beside list frames); `priorityControl` in every `UnitFrame` socket (`.crowd-controlled`, arcane glow, symbol, label, time; the name plaque without a portrait); the frame button's label names the crowd control; `AuraIcon` tooltips off for layout samples.
+- **Checks Observed:** `./scripts/check.sh` pass (630 Rust, 58 Python, 83 Vitest files / 609 tests); headless winner 0; `npm run build` and `./scripts/build-web.sh` pass; WASM clippy and server smoke not applicable (no Rust change).
+- **Fresh-Eyes Review:** Important (fixed): the target's cast bar covered the rows; rows in flow changed the measured frame size, so frames moved as auras came and went. Minor (fixed): crowd control outranks the low health socket pulse explicitly, a long "Incapacitated" wraps, screen readers hear the crowd control on the frame's button, spectator note, tests (disconnected units, button label, rows out of flow).
+- **Learnings:** anything added to a `Placed` frame's flow changes its measured size and with it its position (placement is a fraction of the free space); hang extras outside the box as the cast bar does.
+- **Next Recommended Slice:** the crowd control alert on the player's HUD (`auto/effects-cc-alert`).

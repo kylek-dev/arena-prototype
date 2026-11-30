@@ -23,12 +23,19 @@ export function PlayerAuras() {
   const { buffs, debuffs } = buffsAndDebuffs(editing ? SAMPLE_AURAS : auras);
   return (
     <>
-      <PlayerAuraSection id="playerBuffs" label="Your buffs" auras={buffs} tickRate={tickRate} />
+      <PlayerAuraSection
+        id="playerBuffs"
+        label="Your buffs"
+        auras={buffs}
+        tickRate={tickRate}
+        editing={editing}
+      />
       <PlayerAuraSection
         id="playerDebuffs"
         label="Your debuffs"
         auras={debuffs}
         tickRate={tickRate}
+        editing={editing}
       />
     </>
   );
@@ -39,11 +46,13 @@ function PlayerAuraSection({
   label,
   auras,
   tickRate,
+  editing,
 }: {
   id: "playerBuffs" | "playerDebuffs";
   label: string;
   auras: readonly Aura[];
   tickRate: number;
+  editing: boolean;
 }) {
   const value = useConfigSelector((c) => c.frames[id]);
   if (!auras.length) return null;
@@ -60,6 +69,7 @@ function PlayerAuraSection({
         perRow={PLAYER_AURAS_PER_ROW}
         align="end"
         label={label}
+        tooltips={!editing}
       />
     </Placed>
   );
