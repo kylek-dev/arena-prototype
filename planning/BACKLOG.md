@@ -15,6 +15,17 @@ after jumping near pillars." or "(Lane A) Reconnecting twice within 5s leaves
 opponent nameplate stuck greyed out." (illustrations only, not reported bugs).
 -->
 
+Requests from the user, 2026-11-30 (effects, buffs and debuffs; [ADR 0064](../docs/decisions/0064-effects-buffs-and-debuffs.md), proposed; a stack of `auto/effects-*` PRs):
+
+- [x] (Lane A) **Effects** (damage, damage over time, healing, healing over time, crowd control: silence, root, stun, incapacitate, fear, disarm; movement; modifiers), **buffs** (positive timed auras) and **debuffs** (negative timed auras) in the rules and on the wire. — `auto/effects-rules`: `arena_sim::auras` (16 auras per fighter in a fixed array, refreshed per caster and spell effect), crowd control gating movement and casts, damage and healing over time, movement and damage modifiers, `state_hash`, protocol 15 (`FighterState.auras`), rules 9.
+- [x] (Lane A) A test spell for each new kind of effect (rules side). — `auto/effects-rules`: Haft Strike (weapon blow), Blight, Wellspring, Clout, Slumber, Dread, Hush, Thornbind, Wrench, Hobble, Quicken, Fervor, Mark of Ruin, Bulwark.
+- [ ] (Lane B) The test spells on the page: spellbook, action bars, cast codes.
+- [ ] (Lane A + B) The engine publishes each unit's buffs and debuffs to the page.
+- [ ] (Lane B) Movable player buff and debuff sections.
+- [ ] (Lane B) Buff and debuff sections on target, focus, party and enemy (arena) frames; crowd control highlighted on portraits.
+- [ ] (Lane B) A crowd control alert on the player's HUD.
+- [ ] (Follow-up, not requested) Diminishing returns on repeated crowd control, dispels, immunities, painted icons for the test spells.
+
 Playtest notes from the user, 2026-11-29 (a stack of PRs on `feat/stone-unit-frames`, #148):
 
 - [x] (Lane A + B) Tab targeting must not just cycle through every enemy. It looks for enemies inside a cone in front of the camera (turning or moving the camera changes which are in it); Tab again steps to the next one, Shift+Tab steps back; holding Tab while turning the camera moves the target onto the unit nearest the middle, and releasing keeps it. Both keys are bindable. — `auto/tab-cone-targeting` ([ADR 0062](../docs/decisions/0062-tab-targeting-cone.md), proposed): the engine reports each roster unit's ground position; `stepTarget`/`centredTarget` in `domain/units/tab-targeting.ts` pick within 45° and 40 m, nearest first; `previousTarget` defaults to Shift+Tab, which still leaves the canvas when unbound, while the menu key is unbound or while loading; a hold follows the camera only after 250 ms and a 3° turn; pending human review. Follow-up if it matters in play: line of sight is not considered.

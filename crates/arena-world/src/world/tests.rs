@@ -369,6 +369,44 @@ fn a_block_ends_casts_between_the_pair() {
 }
 
 #[test]
+fn a_hidden_players_auras_on_others_are_hidden_too() {
+    let mut world = world();
+    join(&mut world, 1, 10);
+    join(&mut world, 2, 20);
+    join(&mut world, 3, 30);
+    let (b, c) = (world.players[1].slot, world.players[2].slot);
+    // B lays healing over time on C, a neighbour.
+    world.receive(
+        20,
+        InputFrame {
+            action: WireAction::Cast {
+                spell: arena_protocol::WireSpell::Wellspring,
+                target: Some(c as u8),
+            },
+            ..input(1, 0)
+        },
+    );
+    world.tick();
+    assert!(
+        world.arena().fighters()[c]
+            .auras
+            .iter()
+            .any(|aura| aura.caster == b),
+        "neighbours in range"
+    );
+    world.set_blocks(block_set([(1, 2)]));
+    let out = world.tick();
+    let seen_by_a = snapshot_for(&out, 10);
+    assert!(
+        seen_by_a.fighters[c].auras.0.is_empty(),
+        "nothing of B shows"
+    );
+    assert_eq!(seen_by_a.hash, seen_by_a.hub_arena().unwrap().state_hash());
+    let seen_by_c = snapshot_for(&out, 30);
+    assert_eq!(seen_by_c.fighters[c].auras.0.len(), 1);
+}
+
+#[test]
 fn reconnecting_after_a_block_changes_gets_the_right_members() {
     let mut world = world();
     join(&mut world, 1, 10);

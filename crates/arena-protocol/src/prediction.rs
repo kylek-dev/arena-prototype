@@ -461,10 +461,11 @@ impl Predictor {
 
     /// Rebuilds from the server's state (`fighters` in server actor order,
     /// `actor` this player's seat, `ack` the last input it applied) and
-    /// replays the inputs it has not applied yet. Active casts and held
-    /// spells are stripped from the local prediction arena so timed cast
-    /// completions, held casts firing, damage, kills, resources, the GCD and
-    /// round endings are never client-predicted (ADR 0048).
+    /// replays the inputs it has not applied yet. Active casts, held spells
+    /// and auras other than crowd control and movement speed are stripped
+    /// from the local prediction arena so timed cast completions, held casts
+    /// firing, damage, kills, resources, the GCD and round endings are never
+    /// client-predicted (ADR 0048, ADR 0064).
     /// Returns how far the prediction moved, in millimetres, or `None` if
     /// there was none yet.
     pub fn reconcile(
@@ -492,8 +493,7 @@ impl Predictor {
         // Never predict timed cast completions, held spells firing or
         // phantom kills while replaying movement.
         for fighter in &mut fighters {
-            fighter.active_cast = None;
-            fighter.buffered_cast = None;
+            strip_unpredicted(fighter);
         }
         let round_ticks = self.round_ticks.unwrap_or(MAX_ROUND_TICKS);
         let mut arena = match self.arena.take() {
@@ -522,6 +522,23 @@ impl Predictor {
     }
 }
 
+/// What a movement replay keeps of a fighter (ADR 0048, ADR 0064): no cast
+/// in progress or held spell, and of its auras only crowd control and
+/// movement speed, which change how it moves. Damage and healing over time
+/// and damage modifiers are left to the server, so a replay never pulses
+/// damage or predicts a kill.
+fn strip_unpredicted(fighter: &mut Combatant) {
+    use arena_sim::auras::AuraEffect;
+    fighter.active_cast = None;
+    fighter.buffered_cast = None;
+    fighter.auras.remove_where(|aura| {
+        !matches!(
+            aura.spec().map(|spec| spec.effect),
+            Some(AuraEffect::Control(_) | AuraEffect::MovementSpeed(_))
+        )
+    });
+}
+
 impl Predictor {
     /// [`Self::reconcile`] for a hub world (ADR 0057): rebuilds from the
     /// snapshot's roster and fighters (`Snapshot::hub_arena`, so the same
@@ -543,8 +560,11 @@ impl Predictor {
         // Movement only: no cast in progress and no held spell may fire in
         // the replay (ADR 0048).
         for fighter in &mut stripped.fighters {
+            let mut combatant = fighter.combatant();
+            strip_unpredicted(&mut combatant);
             fighter.active_cast = None;
             fighter.buffered_cast = None;
+            fighter.auras = crate::WireAuras(combatant.auras);
         }
         let Some(mut arena) = stripped.hub_arena() else {
             self.arena = None;
@@ -763,6 +783,53 @@ mod tests {
         assert_eq!(moved, Some(0));
         assert_eq!(predictor.corrections(), 0);
         assert_eq!(predictor.predicted(), Some(expected_after_4));
+    }
+
+    #[test]
+    fn prediction_moves_under_crowd_control_and_slows_but_never_pulses_damage() {
+        use arena_sim::arena::Position;
+        use arena_sim::auras::{Aura, Auras};
+        use arena_sim::spells::SpellId;
+
+        let aura = |spell, remaining_ticks| Aura {
+            spell,
+            effect: 0,
+            caster: 1,
+            remaining_ticks,
+        };
+        let mut fighters = Arena::practice(layout(), 1).unwrap().fighters().to_vec();
+        fighters[0].position = Position { x: 0, z: 0 };
+        fighters[1].position = Position { x: 0, z: -3_000 };
+        // One health left and a Blight pulse due in the replay, slowed.
+        fighters[0].health = 1;
+        fighters[0].auras =
+            Auras::from_list(&[aura(SpellId::Blight, 31), aura(SpellId::Hobble, 100)]).unwrap();
+        let mut predictor = Predictor::default();
+        predictor.reconcile(&layout(), 10, fighters.clone(), None, 0, 0);
+        for seq in 1..=2 {
+            predictor.apply(seq, walk(seq).1);
+        }
+        let predicted = predictor.predicted().unwrap();
+        assert_eq!(predicted.health, 1, "no predicted damage over time");
+        assert_eq!(
+            predicted.position.z,
+            -2 * (arena_sim::arena::MOVE_PER_TICK / 2),
+            "the slow is predicted"
+        );
+        // Only movement-shaping auras are kept.
+        assert_eq!(predicted.auras.len(), 1);
+
+        // Rooted: the replay stands still.
+        fighters[0].auras = Auras::from_list(&[aura(SpellId::Thornbind, 100)]).unwrap();
+        let mut predictor = Predictor::default();
+        predictor.reconcile(&layout(), 10, fighters, None, 0, 0);
+        for seq in 1..=2 {
+            predictor.apply(seq, walk(seq).1);
+        }
+        assert_eq!(
+            predictor.predicted().unwrap().position,
+            Position { x: 0, z: 0 }
+        );
     }
 
     #[test]

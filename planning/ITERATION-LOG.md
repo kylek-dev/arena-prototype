@@ -1265,3 +1265,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Checks Observed:** see PR.
 - **Learnings:** an absolutely positioned child is placed against its parent's padding box, so a label with `inset: 0` in a padded cast trough ignores the padding that places the fill; give it the same insets as the padding.
 
+
+## 2026-11-30 — Effects, buffs and debuffs in the rules and on the wire
+- **Branch / Commit:** `auto/effects-rules`
+- **Base / PR:** `main` (base of the `auto/effects-*` stack)
+- **Lane:** A (machine-verified)
+- **Task:** the user's request of 2026-11-30 (effects, buffs, debuffs, test spells); [ADR 0064](../docs/decisions/0064-effects-buffs-and-debuffs.md), proposed.
+- **Changes:** `arena_sim::auras` (`Aura`, `Auras` fixed 16-slot set on `Combatant`, `aura_spec` table, `Controls`, speed and damage modifiers); crowd control gates in `Arena::advance` (stun, incapacitate, fear with `flee`/`binary_atan2`, silence, root, disarm), damage and healing over time pulses, modifiers, incapacitate breaks, auras cleared on death, removed with a hub leaver or a block; 14 test spells (`SpellId` 4–17); `Rejection`/`InterruptReason` `Stunned` and `Disarmed`; protocol 15 (`FighterState.auras` as `WireAuras`, `WireSpell` test spells, `u32` cooldown mask, `MASK_AURAS` in deltas), rules 9; prediction keeps only control and movement auras; world views hide auras cast by hidden players and cap events at `MAX_EVENTS`; client renumbers aura casters.
+- **Checks Observed:** `./scripts/check.sh` pass (628 Rust tests, 58 Python, 80 Vitest files / 596 tests, PostgreSQL started by the script); `cargo run -p arena-headless --locked` winner 0; server smoke pass; `npm run build` pass; WASM clippy and `./scripts/build-web.sh` pass.
+- **Fresh-Eyes Review:** Important (fixed): a fear overrode a stun or root; prediction replayed damage over time (could predict a kill); hidden players' auras showed through a block. Minor (fixed): fear read positions mid-phase (now after the carry), `flee` overflow, worst-case hub frame now covers 16 auras per player, hub events capped at `MAX_EVENTS`, zero-damage pulses dropped, weapon check table, `MAX_ROSTER <= 256` assert, docs.
+- **Learnings:** `Combatant` must stay `Copy` (clients copy fighters by value): keep per-fighter collections in fixed arrays. The delta codec's per-fighter cooldown mask was a `u8`, capping the kit at 8 spells.
+- **Next Recommended Slice:** the test spells on the page (stacked `auto/effects-test-spells`).
