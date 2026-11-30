@@ -241,7 +241,7 @@ test('the layout grid lies under the frames being edited and never takes the poi
   assert.ok(z(grid) < z(editing));
 });
 
-test('cast labels sit over the fill, sized to it, and nameplates have square corners', () => {
+test('cast labels sit over the fill, sized to it, and nameplate fills round less than the plate', () => {
   const read = (path) =>
     readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const frames = read('../../web/src/features/unit-frames/unit-frames.css');
@@ -254,7 +254,12 @@ test('cast labels sit over the fill, sized to it, and nameplates have square cor
   // Neither label rule puts it back over the whole trough.
   for (const [, body] of frames.matchAll(/\n\.cast-label\s*\{([^}]*)\}/g)) assert.doesNotMatch(body, /inset:/);
   const plates = read('../../web/src/features/nameplates/nameplates.css');
-  for (const radius of plates.matchAll(/border-radius:\s*([^;]+);/g))
-    assert.match(radius[1], /^(0|inherit)$/, `nameplate radius ${radius[1]}`);
+  // Rounded outside; inside the 1 px border, the fill and its shading
+  // share one radius, below the 2 px the border leaves.
+  const px = (name) => Number(plates.match(new RegExp(`${name}:\\s*(\\d+)px`))[1]);
+  assert.ok(px('--plate-radius') > 0);
+  assert.ok(px('--plate-inner-radius') < px('--plate-radius') - 1);
+  assert.match(plates, /button\.nameplate::after,\s*\.nameplate-cast::after\s*\{[^}]*border-radius:\s*var\(--plate-inner-radius/);
+  assert.match(plates, /\.nameplate-fill,\s*\.nameplate-cast-fill\s*\{[^}]*border-radius:\s*var\(--plate-inner-radius/);
   assert.doesNotMatch(plates, /\.nameplate-cast-label\s*\{[^}]*inset:/);
 });

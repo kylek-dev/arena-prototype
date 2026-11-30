@@ -1256,12 +1256,12 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): grid lines now start 12 px in (where frames stop), so a frame pushed to an edge sits on a line; frames centre on the screen's horizontal centre line too, which the grid draws; the snap hint says snapping works with the grid hidden.
 - **Next Recommended Slice:** the user's review of the stack (#149 onward); follow-ups noted in the backlog (tab targeting line of sight; a live nameplate preview while Settings is open).
 
-## 2026-11-29 — Square nameplates, cast labels over the fill
+## 2026-11-29 — Nameplate inner corners, cast labels over the fill
 - **Branch / Commit:** `auto/plate-cast-polish`
 - **Base / PR:** `auto/layout-grid` (#156), stacked
 - **Lane:** B (pending human review)
 - **Task:** the user's notes while testing the stack: nameplate corners overlap; cast bar text on unit frames touches the top of the bar and does not fit.
-- **Changes:** `nameplates.css` (radius 0 on the plate, its fill, the target ring and glow, the hit trail; the cast label no longer sets its own inset or size); `unit-frames.css` (one rule puts `.cast-label` and `.nameplate-cast-label` over the fill's box using the per-side trough insets, `font-size: max(8px, 0.34 × bar height)`, line height 1); a CSS test pins both.
+- **Changes:** `nameplates.css` (`--plate-radius` 3 px outside, `--plate-inner-radius` 1 px for the fill, its shading and the hit trail's end, the target ring 4 px; a first square version was undone at the user's request; the cast label no longer sets its own inset or size); `unit-frames.css` (one rule puts `.cast-label` and `.nameplate-cast-label` over the fill's box using the per-side trough insets, `font-size: max(8px, 0.34 × bar height)`, line height 1); a CSS test pins both.
 - **Checks Observed:** see PR.
 - **Learnings:** an absolutely positioned child is placed against its parent's padding box, so a label with `inset: 0` in a padded cast trough ignores the padding that places the fill; give it the same insets as the padding.
 
