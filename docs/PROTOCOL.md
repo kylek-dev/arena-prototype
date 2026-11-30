@@ -524,11 +524,9 @@ given, lists every player id the door has placed: nobody else may join a
 world (`BadTicket`) or stay in one (closed with `MatchOver`), since a ticket
 outlives the placement it was issued for (leaving the hub, taking a match,
 a rename or logout, the door forgetting a placement).
-Each player sees the other players within 40 m (`arena_sim::hub::INTEREST_RADIUS`,
-kept until 44 m so someone at the edge does not blink) and every training
-enemy; those farther away are shown as vacant slots, exactly as blocked
-players are below, with no events about them, but stay members (no
-`MemberLeft`). The blocks apply at once: blocked players see each other's slots as vacant,
+Each player sees every other player in the world, however far away, and
+every training enemy (there is no distance limit since 2026-11-29; a world's
+player cap bounds the cost). The blocks apply at once: blocked players see each other's slots as vacant,
 get `MemberLeft` for each other (and `Member` again when unblocked), never
 see events about each other, and cannot aim spells at each other (a cast at
 a hidden slot is refused as at an empty one, and anything already aimed

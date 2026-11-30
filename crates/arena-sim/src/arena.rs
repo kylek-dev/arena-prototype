@@ -138,7 +138,7 @@ impl Slot {
 }
 
 /// Players one hub world holds at once (ADR 0057): 40, as ADR 0056 planned,
-/// since interest filtering and delta snapshots carry it (measured with
+/// since delta snapshots carry it with everyone in view (measured with
 /// `arena-bot --hub`).
 pub const HUB_PLAYER_CAP: usize = 40;
 /// Ticks a fallen fighter in a hub world stays down before standing up again
