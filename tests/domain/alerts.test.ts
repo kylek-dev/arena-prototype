@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { isLowHealth, isLowResource } from "../../web/src/domain/units/alerts";
+import { defaultConfig, validateConfig } from "../../web/src/domain/preferences/schema";
+
+const unit = (more = {}) => ({
+  health: 100,
+  maxHealth: 100,
+  resource: 100,
+  maxResource: 100,
+  ...more,
+});
+const on = (threshold: number) => ({ enabled: true, threshold });
+
+describe("low alerts", () => {
+  it("fires at or below the threshold for living, connected units", () => {
+    expect(isLowHealth(unit({ health: 25 }), on(25))).toBe(true);
+    expect(isLowHealth(unit({ health: 26 }), on(25))).toBe(false);
+    expect(isLowHealth(unit({ health: 40 }), on(40))).toBe(true);
+    expect(isLowHealth(unit({ health: 0 }), on(25))).toBe(false);
+    expect(isLowHealth(unit({ health: 5, disconnected: true }), on(25))).toBe(false);
+    expect(isLowHealth(null, on(25))).toBe(false);
+  });
+
+  it("never fires when turned off", () => {
+    expect(isLowHealth(unit({ health: 1 }), { enabled: false, threshold: 50 })).toBe(false);
+    expect(isLowResource(unit({ resource: 0 }), { enabled: false, threshold: 50 })).toBe(false);
+  });
+
+  it("alerts low resource only for units that have one, and not when dead", () => {
+    expect(isLowResource(unit({ resource: 20 }), on(20))).toBe(true);
+    expect(isLowResource(unit({ resource: 21 }), on(20))).toBe(false);
+    expect(isLowResource(unit({ resource: 30, maxResource: 200 }), on(20))).toBe(true);
+    expect(isLowResource({ health: 100, maxHealth: 100 }, on(50))).toBe(false);
+    expect(isLowResource(unit({ resource: 0, health: 0 }), on(20))).toBe(false);
+  });
+
+  it("defaults both on (25% and 20%) and cleans saved values", () => {
+    expect(defaultConfig().alerts).toEqual({
+      lowHealth: { enabled: true, threshold: 25 },
+      lowResource: { enabled: true, threshold: 20 },
+    });
+    const { alerts: _, ...old } = defaultConfig();
+    expect(validateConfig(old).alerts).toEqual(defaultConfig().alerts);
+    expect(
+      validateConfig({
+        ...old,
+        alerts: { lowHealth: { enabled: false, threshold: 999 }, lowResource: { threshold: 12 } },
+      }).alerts,
+    ).toEqual({
+      lowHealth: { enabled: false, threshold: 50 },
+      lowResource: { enabled: true, threshold: 10 },
+    });
+  });
+});

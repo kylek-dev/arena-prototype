@@ -58,9 +58,10 @@ it("reaches settings from the menu and exposes a configurable menu action", asyn
   await user.click(screen.getByRole("button", { name: "Settings" }));
   expect(screen.getByRole("dialog", { name: "Settings" })).toBeTruthy();
   expect(screen.getByRole("dialog").classList.contains("window-area-left")).toBe(false);
+  await user.click(screen.getByRole("button", { name: "Keybindings" }));
   await user.type(screen.getByLabelText("Search actions"), "menu");
-  expect(screen.getByRole("button", { name: "Bind menu primary" })).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "Bind menu primary" }));
+  expect(screen.getByRole("button", { name: "Bind Game menu primary" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Bind Game menu primary" }));
   await user.keyboard("{Escape}");
   expect(interaction.get().capture).toBeNull();
   expect(preferences.get().profiles[0].config.bindings.menu[0]?.code).toBe("Escape");
@@ -74,7 +75,7 @@ it("reaches the movable direct-selection layout editor from the menu", async () 
   expect(screen.getByRole("complementary", { name: "Layout editor" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Move Layout editor" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Edit focus" }));
-  expect(screen.getByText("Editing focus")).toBeTruthy();
+  expect(screen.getByText("Selected: Focus frame")).toBeTruthy();
   expect(screen.queryByRole("combobox")).toBeNull();
   expect(screen.getAllByRole("meter")).toHaveLength(16);
   act(() => {
@@ -123,6 +124,7 @@ it("opens Spells with the existing P binding and names it in binding settings", 
   expect(screen.getByRole("dialog", { name: "Spells" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Close Spells" }));
   await user.keyboard("o");
+  await user.click(screen.getByRole("button", { name: "Keybindings" }));
   await user.type(screen.getByLabelText("Search actions"), "spells");
   expect(screen.getByRole("button", { name: "Bind Spells primary" })).toBeTruthy();
   expect(preferences.get().profiles[0].config.bindings.spellbook[0]?.code).toBe("KeyP");
@@ -174,6 +176,7 @@ it("offers a rebindable Stop casting action that cancels a cast", async () => {
   expect(preferences.get().profiles[0].config.bindings.stopCasting).toEqual([null, null]);
   await user.keyboard("{Escape}");
   await user.click(screen.getByRole("button", { name: "Settings" }));
+  await user.click(screen.getByRole("button", { name: "Keybindings" }));
   await user.type(screen.getByLabelText("Search actions"), "stop");
   expect(screen.getAllByText("Stop casting").length).toBeGreaterThan(0);
   act(() => {

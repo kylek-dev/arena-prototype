@@ -274,6 +274,24 @@
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 2px var(--pal-night-1);
 }
+/* Bar text shown only on mouseover (Settings → Interface): hidden until
+   the pointer or the keyboard is on the frame. */
+.unit-frame.bar-text-hover .bar-value {
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+.unit-frame.bar-text-hover:hover .bar-value,
+:is(.unit-entry, .spectator-unit-entry):is(:hover, :focus-visible)
+  .unit-frame.bar-text-hover
+  .bar-value {
+  opacity: 1;
+}
+/* Touch screens cannot hover: the values stay. */
+@media (hover: none) {
+  .unit-frame.bar-text-hover .bar-value {
+    opacity: 1;
+  }
+}
 /* A top-to-bottom gradient around the bar's own colour, a thin highlight
    on top, and a sand grain overlaid on the fill. */
 .health-fill,
@@ -453,6 +471,27 @@
   }
 }
 
+/* Low resource (an alert in Settings → Interface): the resource bar's edge
+   pulses a cold blue, slower than low health's heartbeat. */
+.unit-frame.low-resource .resource-track {
+  animation: resource-low-pulse 1.6s ease-in-out infinite;
+}
+@keyframes resource-low-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+    border-color: var(--pal-night-1);
+  }
+  20% {
+    box-shadow: 0 0 10px 1px color-mix(in srgb, var(--pal-sky-5) 70%, transparent);
+    border-color: var(--pal-sky-5);
+  }
+  45% {
+    box-shadow: 0 0 4px 0 color-mix(in srgb, var(--pal-sky-5) 35%, transparent);
+    border-color: var(--pal-sky-3);
+  }
+}
+
 /* Every cast bar wears the cast bar art (assets/ui/cast-bar.webp, its
    slices generated into cast-bar-art.css) as a 9-slice border. Its
    ornate ends and edges keep their shape, its middle stretches to the bar's
@@ -520,16 +559,23 @@
   --bar-color: var(--pal-ochre-1);
   --spark: var(--pal-gold-6);
 }
+/* The cast's name and time sit over the fill itself, not the whole trough
+   (the fill is inset more at the top than the bottom), in type sized to the
+   fill: about a third of the bar's height, never below 8 px. */
+:is(.cast-label, .nameplate-cast-label) {
+  inset: calc(var(--cast-s) * var(--cast-trough-top)) calc(var(--cast-s) * var(--cast-trough-right))
+    calc(var(--cast-s) * var(--cast-trough-bottom)) calc(var(--cast-s) * var(--cast-trough-left));
+  font-size: max(8px, calc(var(--cast-h) * 0.34));
+  line-height: 1;
+}
 .cast-label {
   position: absolute;
-  inset: 0;
   z-index: 3;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 6px;
+  padding: 0 4px;
   color: var(--pal-night-12);
-  font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 2px var(--pal-night-1);
@@ -748,8 +794,14 @@
 @media (prefers-reduced-motion: reduce) {
   .bar-spark,
   .unit-frame.low-health :is(.health-track, .unit-socket),
+  .unit-frame.low-resource .resource-track,
   .unit-entry[aria-pressed="true"] .unit-frame:is(.teammate, .opponent)::after {
     animation: none;
+  }
+  /* Without the pulse, low resource keeps a steady blue edge. */
+  .unit-frame.low-resource .resource-track {
+    border-color: var(--pal-sky-5);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--pal-sky-5) 50%, transparent);
   }
 }
 .placed > div > .rt-Button,
