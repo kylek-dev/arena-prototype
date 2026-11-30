@@ -1287,3 +1287,13 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** Important (fixed): a 12-slot crowd control bar at the right edge overlapped the first bar below about 2470 px; it is now six slots in two rows. Minor (fixed): the legacy single-spell fill now runs only for profiles without `offeredSpells`; new bar ids checked against every slot; Recharge None; text variation selectors on symbols; a cross-language cast code test.
 - **Learnings:** an empty action slot still takes its space when hidden, so a bar's width is its slot count, not its spells.
 - **Next Recommended Slice:** the engine publishes each unit's auras to the page (`auto/effects-bridge`).
+
+## 2026-11-30 — Each unit's buffs and debuffs reach the page
+- **Branch / Commit:** `auto/effects-bridge`
+- **Base / PR:** `auto/effects-test-spells` (#160), stacked
+- **Lane:** A (machine-verified; no visible UI yet)
+- **Task:** the user's request of 2026-11-30 (ADR 0064): the data the buff and debuff sections show.
+- **Changes:** `write_auras_json` in the engine's snapshot JSON (roster, player, target); `domain/units/auras.ts` (validation, split and order, priority crowd control, time and sweep helpers, `aurasDiffer`); `validateCombatFields` and `combatEdgesDiffer` in `bridge/snapshot.ts`; `Entity.auras`.
+- **Checks Observed:** `./scripts/check.sh` pass (630 Rust, 58 Python, 81 Vitest files / 603 tests); headless winner 0; `npm run build`, WASM clippy and `./scripts/build-web.sh` pass; server smoke not applicable.
+- **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): refreshed auras deliver at once; tests for an expiring aura with no caster and a control aura without its control. Left for later: the page cannot tell a modifier's direction or size (tooltips use the spell's description).
+- **Next Recommended Slice:** movable player buff and debuff sections (`auto/effects-player-auras`).

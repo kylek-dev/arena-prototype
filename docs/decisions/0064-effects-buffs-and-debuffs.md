@@ -132,7 +132,22 @@ not from who cast it.
 
 Built in the later branches of the stack:
 
-- The engine publishes each unit's auras to the page.
+- The engine publishes each unit's auras to the page. Each `roster` entry,
+  `player` and `target` in its snapshot JSON carries `auras`, in landing
+  order. Each aura has:
+  - `spell`
+  - `kind`: `damageOverTime`, `healOverTime`, `control`, `movement` or
+    `modifier`
+  - `control`: the crowd control, or `null`
+  - `debuff`
+  - `remainingTicks`: the ticks it acts after the current one
+  - `durationTicks`
+  - `caster`: the caster's unit tag, or `null`
+
+  The page validates them (`domain/units/auras.ts`, at most 16 per unit) and
+  delivers a snapshot at once when a unit gains or loses one. It shows
+  `(remainingTicks + 1) / tickRate` seconds. Debuffs sort crowd control
+  first, by severity: stun, incapacitate, fear, silence, disarm, root.
 - The player's buffs and debuffs are two movable HUD frames.
 - Target, focus, party and arena frames carry buff and debuff rows.
 - Crowd control is highlighted on portraits.
