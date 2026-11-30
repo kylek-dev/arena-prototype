@@ -1276,3 +1276,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** Important (fixed): a fear overrode a stun or root; prediction replayed damage over time (could predict a kill); hidden players' auras showed through a block. Minor (fixed): fear read positions mid-phase (now after the carry), `flee` overflow, worst-case hub frame now covers 16 auras per player, hub events capped at `MAX_EVENTS`, zero-damage pulses dropped, weapon check table, `MAX_ROSTER <= 256` assert, docs.
 - **Learnings:** `Combatant` must stay `Copy` (clients copy fighters by value): keep per-fighter collections in fixed arrays. The delta codec's per-fighter cooldown mask was a `u8`, capping the kit at 8 spells.
 - **Next Recommended Slice:** the test spells on the page (stacked `auto/effects-test-spells`).
+
+## 2026-11-30 — Effect test spells on the page
+- **Branch / Commit:** `auto/effects-test-spells`
+- **Base / PR:** `auto/effects-rules` (#159), stacked
+- **Lane:** B (pending human review)
+- **Task:** the user's request of 2026-11-30: test spells for each new kind of effect (ADR 0064), usable in game.
+- **Changes:** `write_spells_json` and `spell_power` over every `SpellId`; cast codes are `SpellId` order from 1 (`read_input`, `CAST_CODES`); `SPELL_KEY_LIST`, `KIT_ABILITIES`/`EFFECT_TEST_ABILITIES`/`CROWD_CONTROL_TEST_ABILITIES`, catalog entries; `offerAbilities` and `Config.offeredSpells` (new spells placed once per profile); tooltips without zero damage, Self range and Recharge None.
+- **Checks Observed:** `./scripts/check.sh` pass (629 Rust, 58 Python, 80 Vitest files / 598 tests); headless winner 0; `npm run build`, WASM clippy and `./scripts/build-web.sh` pass; server smoke not applicable (no sim, protocol, server or bot change).
+- **Fresh-Eyes Review:** Important (fixed): a 12-slot crowd control bar at the right edge overlapped the first bar below about 2470 px; it is now six slots in two rows. Minor (fixed): the legacy single-spell fill now runs only for profiles without `offeredSpells`; new bar ids checked against every slot; Recharge None; text variation selectors on symbols; a cross-language cast code test.
+- **Learnings:** an empty action slot still takes its space when hidden, so a bar's width is its slot count, not its spells.
+- **Next Recommended Slice:** the engine publishes each unit's auras to the page (`auto/effects-bridge`).

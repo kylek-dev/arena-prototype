@@ -1,6 +1,7 @@
 import {
   isValidActiveCast,
   isValidSpellKey,
+  SPELL_KEY_LIST,
   type ActiveCast,
   type SpellKey,
 } from "../domain/casting";
@@ -177,7 +178,7 @@ function validateCombatFields(
   return out;
 }
 
-const SPELL_KEYS: readonly SpellKey[] = ["pulse", "rift_bolt", "quell", "mend"];
+const SPELL_KEYS: readonly SpellKey[] = SPELL_KEY_LIST;
 
 function validateSpells(value: unknown): Record<SpellKey, SpellSnapshot> {
   if (!value || typeof value !== "object") throw new Error("Invalid spell metadata");

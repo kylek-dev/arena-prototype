@@ -107,7 +107,8 @@ it("opens Spells from the launcher's S without taking gameplay focus", async () 
   expect(screen.getByRole("dialog", { name: "Spells" }).closest(".window-dock")).toBeTruthy();
   expect(screen.queryByRole("dialog", { name: "Spellbook" })).toBeNull();
   const spells = screen.getByRole("group", { name: "Known spells" });
-  expect(spells.querySelectorAll("button")).toHaveLength(4);
+  // The kit and ADR 0064's fourteen effect test spells.
+  expect(spells.querySelectorAll("button")).toHaveLength(18);
   expect(spells.querySelector("small")).toBeNull();
   fireEvent.keyDown(document.activeElement!, { code: "KeyW", key: "w" });
   expect(router.sample()[1]).toBe(-1);

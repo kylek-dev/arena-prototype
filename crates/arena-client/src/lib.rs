@@ -34,10 +34,7 @@ use arena_sim::arena::{
     ActorInput, Arena, ArenaEvent, Axes, BufferedCast, CastAction, Combatant, Position,
 };
 use arena_sim::spells::{
-    MAX_RESOURCE, MEND_CAST_TICKS, MEND_COOLDOWN_TICKS, MEND_COST, MEND_HEAL, MEND_RANGE,
-    PULSE_COOLDOWN_TICKS, PULSE_COST, QUELL_COOLDOWN_TICKS, QUELL_COST, QUELL_RANGE,
-    RIFT_BOLT_CAST_TICKS, RIFT_BOLT_COOLDOWN_TICKS, RIFT_BOLT_COST, RIFT_BOLT_DAMAGE,
-    RIFT_BOLT_RANGE, SpellId, SpellTarget, calculate_gcd_ticks,
+    GcdType, MAX_RESOURCE, MEND_HEAL, RIFT_BOLT_DAMAGE, SpellId, SpellTarget, calculate_gcd_ticks,
 };
 use bevy::{asset::AssetMetaCheck, core_pipeline::tonemapping::Tonemapping, prelude::*};
 
@@ -1912,52 +1909,18 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>) 
     use std::fmt::Write;
     let player = arena.fighters()[0];
     let tps = TICKS_PER_SECOND as f64;
-    let specs: [(SpellId, u32, u16, u16, u32, u16, bool); 4] = [
-        (
-            SpellId::Pulse,
-            PULSE_COOLDOWN_TICKS,
-            PULSE_COST,
-            arena_sim::spells::PULSE_RANGE / 1000,
-            0,
-            ATTACK_DAMAGE,
-            true,
-        ),
-        (
-            SpellId::RiftBolt,
-            RIFT_BOLT_COOLDOWN_TICKS,
-            RIFT_BOLT_COST,
-            RIFT_BOLT_RANGE / 1000,
-            RIFT_BOLT_CAST_TICKS,
-            RIFT_BOLT_DAMAGE,
-            true,
-        ),
-        (
-            SpellId::Quell,
-            QUELL_COOLDOWN_TICKS,
-            QUELL_COST,
-            QUELL_RANGE / 1000,
-            0,
-            0,
-            false,
-        ),
-        (
-            SpellId::Mend,
-            MEND_COOLDOWN_TICKS,
-            MEND_COST,
-            MEND_RANGE / 1000,
-            MEND_CAST_TICKS,
-            MEND_HEAL,
-            true,
-        ),
-    ];
-    for (idx, (spell, max_cd_ticks, cost, range, cast_ticks, power, uses_gcd)) in
-        specs.into_iter().enumerate()
-    {
+    for (idx, spell) in SpellId::ALL.into_iter().enumerate() {
         if idx > 0 {
             json.push(',');
         }
-        let (effective_cd, max_cd_ticks) =
-            effective_cooldown(&player, spell, max_cd_ticks, uses_gcd);
+        let def = spell.definition();
+        let cost: u16 = def.resource_costs.iter().map(|cost| cost.amount).sum();
+        let (effective_cd, max_cd_ticks) = effective_cooldown(
+            &player,
+            spell,
+            def.cooldown_ticks,
+            !matches!(def.gcd, GcdType::OffGcd),
+        );
         let status = spell_status(arena, spell, selected);
         let _ = write!(
             json,
@@ -1967,11 +1930,26 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>) 
             max_cd_ticks as f64 / tps,
             status,
             cost,
-            range,
-            cast_ticks as f64 / tps,
-            power,
+            def.range / 1000,
+            def.cast_ticks as f64 / tps,
+            spell_power(&def),
         );
     }
+}
+
+/// The damage or healing a spell deals in all (over time included), for the
+/// action bar's tooltip; `0` for spells that do neither.
+fn spell_power(def: &arena_sim::spells::Spell) -> u16 {
+    use arena_sim::spells::SpellEffect;
+    def.effects
+        .iter()
+        .map(|effect| match *effect {
+            SpellEffect::Damage { amount, .. } | SpellEffect::Heal { amount } => amount,
+            SpellEffect::DamageOverTime { total_damage, .. } => total_damage,
+            SpellEffect::HealOverTime { total_heal, .. } => total_heal,
+            _ => 0,
+        })
+        .sum()
 }
 
 fn write_active_cast_json(json: &mut String, cast: Option<ActiveCastState>) {
@@ -2224,13 +2202,13 @@ mod platform {
             x: number(0),
             z: number(1),
             attack: number(2) != 0.0,
-            cast: match a.get(19).as_f64() {
-                Some(1.0) => Some(arena_sim::spells::SpellId::Pulse),
-                Some(2.0) => Some(arena_sim::spells::SpellId::RiftBolt),
-                Some(3.0) => Some(arena_sim::spells::SpellId::Quell),
-                Some(4.0) => Some(arena_sim::spells::SpellId::Mend),
-                _ => None,
-            },
+            // Cast codes are `SpellId` order from 1 (`CAST_CODES` in
+            // web/input.js); 0 is no cast.
+            cast: a
+                .get(19)
+                .as_f64()
+                .filter(|n| n.fract() == 0.0 && *n >= 1.0)
+                .and_then(|n| arena_sim::spells::SpellId::from_index(n as usize - 1)),
             jump: number(14) == 1.0,
             select: number(3) != 0.0,
             select_player: number(13) == 1.0,
@@ -2279,6 +2257,23 @@ fn focus_cursor(x: f32, y: f32) -> Option<Vec2> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arena_sim::spells::{
+        MEND_COOLDOWN_TICKS, PULSE_COOLDOWN_TICKS, QUELL_COOLDOWN_TICKS, RIFT_BOLT_COOLDOWN_TICKS,
+    };
+
+    #[test]
+    fn every_spell_is_published_and_cast_codes_follow_spell_order() {
+        let arena = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
+        let mut json = String::new();
+        write_spells_json(&mut json, &arena, Some(1));
+        for spell in SpellId::ALL {
+            assert!(json.contains(&format!(r#""{}":{{"#, spell_key_str(spell))));
+        }
+        assert!(
+            json.contains(r#""cost":15,"range":12,"castTime":0.00,"power":30}"#),
+            "Blight: {json}"
+        );
+    }
 
     #[test]
     fn gcd_sweep_uses_the_gcd_duration_for_every_spell() {
