@@ -18,7 +18,10 @@ pub(super) enum Outcome {
 impl Outcome {
     pub fn interrupted(reason: InterruptReason) -> Self {
         match reason {
-            InterruptReason::Interrupted | InterruptReason::Silenced => Self::Interrupted,
+            InterruptReason::Interrupted
+            | InterruptReason::Silenced
+            | InterruptReason::Stunned
+            | InterruptReason::Disarmed => Self::Interrupted,
             InterruptReason::Cancelled
             | InterruptReason::Moved
             | InterruptReason::OutOfRange

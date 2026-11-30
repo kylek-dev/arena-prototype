@@ -1,6 +1,6 @@
 //! The pre-round countdown message (ADR 0061): bounded at decode.
 
-use arena_protocol::{DecodeError, MAX_COUNTDOWN_TICKS, PROTOCOL_VERSION, ServerMessage};
+use arena_protocol::{DecodeError, MAX_COUNTDOWN_TICKS, ServerMessage};
 
 fn decode(message: ServerMessage) -> Result<ServerMessage, DecodeError> {
     ServerMessage::decode(&message.encode())
@@ -8,7 +8,6 @@ fn decode(message: ServerMessage) -> Result<ServerMessage, DecodeError> {
 
 #[test]
 fn countdowns_round_trip_within_a_minute() {
-    assert_eq!(PROTOCOL_VERSION, 14);
     for ticks in [1, 150, MAX_COUNTDOWN_TICKS] {
         assert_eq!(
             decode(ServerMessage::Countdown { ticks }),

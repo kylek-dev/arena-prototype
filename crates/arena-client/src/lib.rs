@@ -37,7 +37,7 @@ use arena_sim::spells::{
     MAX_RESOURCE, MEND_CAST_TICKS, MEND_COOLDOWN_TICKS, MEND_COST, MEND_HEAL, MEND_RANGE,
     PULSE_COOLDOWN_TICKS, PULSE_COST, QUELL_COOLDOWN_TICKS, QUELL_COST, QUELL_RANGE,
     RIFT_BOLT_CAST_TICKS, RIFT_BOLT_COOLDOWN_TICKS, RIFT_BOLT_COST, RIFT_BOLT_DAMAGE,
-    RIFT_BOLT_RANGE, SpellId, calculate_gcd_ticks,
+    RIFT_BOLT_RANGE, SpellId, SpellTarget, calculate_gcd_ticks,
 };
 use bevy::{asset::AssetMetaCheck, core_pipeline::tonemapping::Tonemapping, prelude::*};
 
@@ -808,17 +808,21 @@ fn update_movement(practice: &mut Practice, orbit: &Orbit, input: &Input) {
 }
 
 fn resolve_cast_target(arena: &Arena, spell: SpellId, selected: Option<usize>) -> Option<usize> {
-    match spell {
-        // Friendly heals auto-self-cast when targeting an enemy or nobody:
+    match spell.definition().target {
+        // Friendly spells auto-self-cast when targeting an enemy or nobody:
         // friends are the player's team (actor parity in a match, the
         // slot's team in a hub world).
-        SpellId::Mend => match selected {
+        SpellTarget::Friendly => match selected {
             Some(actor) if arena.team(actor).is_some() && arena.team(actor) == arena.team(0) => {
                 Some(actor)
             }
             _ => Some(0),
         },
-        SpellId::Pulse | SpellId::RiftBolt | SpellId::Quell => selected,
+        // Self buffs (Quicken, Fervor) go to the player whoever is
+        // selected; the rules aim them at the caster anyway. `None` would
+        // read as "no target" and the press would never be sent.
+        SpellTarget::SelfTarget | SpellTarget::NoTarget => Some(0),
+        SpellTarget::Enemy => selected,
     }
 }
 
@@ -1060,6 +1064,8 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
         Err(arena_sim::arena::Rejection::AlreadyCasting) => "Casting",
         Err(arena_sim::arena::Rejection::NotEnoughResource) => "Not enough resource",
         Err(arena_sim::arena::Rejection::Silenced) => "Locked out",
+        Err(arena_sim::arena::Rejection::Stunned) => "Lost control",
+        Err(arena_sim::arena::Rejection::Disarmed) => "Disarmed",
         Err(arena_sim::arena::Rejection::Moving) => "Stand still to cast",
         Err(arena_sim::arena::Rejection::LineOfSight) => "Line of sight blocked",
         Err(arena_sim::arena::Rejection::InvalidTarget) => "Invalid target",
@@ -1112,6 +1118,8 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::NotEnoughResource => "Not enough resource",
         arena_sim::arena::Rejection::Moving => "Stand still to cast",
         arena_sim::arena::Rejection::Silenced => "Casting locked out",
+        arena_sim::arena::Rejection::Stunned => "You can't act while crowd controlled",
+        arena_sim::arena::Rejection::Disarmed => "You are disarmed",
         arena_sim::arena::Rejection::LineOfSight => "Line of sight blocked by pillar",
         arena_sim::arena::Rejection::MatchOver => "Round complete · reset to play again",
         // The player's own fighter is down; in a team match the round goes on.
@@ -1866,6 +1874,20 @@ fn spell_key_str(spell: SpellId) -> &'static str {
         SpellId::RiftBolt => "rift_bolt",
         SpellId::Quell => "quell",
         SpellId::Mend => "mend",
+        SpellId::HaftStrike => "haft_strike",
+        SpellId::Blight => "blight",
+        SpellId::Wellspring => "wellspring",
+        SpellId::Clout => "clout",
+        SpellId::Slumber => "slumber",
+        SpellId::Dread => "dread",
+        SpellId::Hush => "hush",
+        SpellId::Thornbind => "thornbind",
+        SpellId::Wrench => "wrench",
+        SpellId::Hobble => "hobble",
+        SpellId::Quicken => "quicken",
+        SpellId::Fervor => "fervor",
+        SpellId::MarkOfRuin => "mark_of_ruin",
+        SpellId::Bulwark => "bulwark",
     }
 }
 
@@ -2610,6 +2632,39 @@ mod tests {
         assert_eq!(count(&mut app), 10);
         app.update();
         assert_eq!(count(&mut app), 10, "built once");
+    }
+
+    #[test]
+    fn self_buffs_are_ready_and_cast_on_oneself_with_any_target_or_none() {
+        let mut practice = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
+        for spell in [SpellId::Quicken, SpellId::Fervor] {
+            for selected in [None, Some(0), Some(1)] {
+                assert_eq!(resolve_cast_target(&practice, spell, selected), Some(0));
+                assert_eq!(
+                    spell_status(&practice, spell, selected),
+                    "Ready",
+                    "{spell:?}"
+                );
+            }
+        }
+        let target = resolve_cast_target(&practice, SpellId::Quicken, Some(1));
+        let events = practice.step(&[ArenaCommand::Cast {
+            actor: 0,
+            spell: SpellId::Quicken,
+            target,
+        }]);
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, ArenaEvent::Rejected { .. })),
+            "{events:?}"
+        );
+        assert!(
+            practice.fighters()[0]
+                .auras
+                .iter()
+                .any(|aura| aura.spell == SpellId::Quicken)
+        );
     }
 
     #[test]

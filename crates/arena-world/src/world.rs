@@ -585,11 +585,15 @@ impl World {
             };
             let hidden = self.unseen_by(index);
             let slot = self.players[index].slot;
+            // A world's damage and healing over time can pulse more events
+            // in one tick than a snapshot may carry (ADR 0064); the rest are
+            // dropped rather than the snapshot refused.
             let mine: Vec<TickEvent> = events
                 .iter()
                 .filter(|event| !names_any(event, &hidden))
                 .filter_map(|event| WireEvent::for_recipient(event, slot))
                 .map(|event| TickEvent { tick, event })
+                .take(arena_protocol::MAX_EVENTS)
                 .collect();
             if let Some(mut snapshot) = self.view_for(index, &hidden) {
                 snapshot.events = mine;
@@ -658,6 +662,12 @@ impl World {
         let aims_hidden =
             |target: Option<u8>| target.is_some_and(|t| hidden.contains(&usize::from(t)));
         for fighter in &mut snapshot.fighters {
+            // Nothing shows of a hidden player, their buffs and debuffs on
+            // others included (ADR 0064).
+            fighter
+                .auras
+                .0
+                .remove_where(|aura| hidden.contains(&aura.caster));
             if let Some(cast) = fighter.active_cast.as_mut()
                 && aims_hidden(cast.target)
             {

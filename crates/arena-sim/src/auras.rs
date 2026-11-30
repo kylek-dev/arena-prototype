@@ -1,213 +1,532 @@
-use crate::spells::{DamageCategory, SpellEffect, SpellId};
+//! Timed auras on a fighter (ADR 0064): buffs and debuffs.
+//!
+//! An *effect* is what a spell does (damage, healing, damage or healing over
+//! time, crowd control, movement, a modifier). Effects that last leave an
+//! *aura* on their target: a **buff** when it helps the bearer, a **debuff**
+//! when it harms them. An aura names its spell and the effect's index in that
+//! spell's definition, so the definition stays the one source of its numbers,
+//! plus who applied it and how many ticks it has left.
+//!
+//! Each fighter holds at most [`MAX_AURAS`] in a fixed array (no allocation,
+//! and `Combatant` stays `Copy`), packed at the front in the order they were
+//! applied. One caster's aura from one spell effect is refreshed, not
+//! stacked; a full array replaces the aura with the least time left.
+//!
+//! Timing: an aura lands in the combat phase of tick `t` with
+//! `remaining_ticks` equal to its duration `D`, and decays by one at the end
+//! of every tick. One that reads `0` at the end of a tick expires, so it acts
+//! on the `D` ticks after the one it landed on. Periodic effects pulse in the
+//! combat phase whenever `remaining_ticks` is a multiple of their interval,
+//! which gives `D / interval` pulses, the last on the aura's final tick.
 
+use std::sync::OnceLock;
+
+use crate::spells::{Control, Polarity, SpellEffect, SpellId};
+
+/// Most auras one fighter carries at once.
+pub const MAX_AURAS: usize = 16;
+/// Most effects one spell may list (an aura's effect index is below this).
+pub const MAX_SPELL_EFFECTS: usize = 4;
+/// Movement speed never drops below this percentage of normal from slows
+/// (roots stop walking altogether).
+pub const MIN_SPEED_PERCENT: i32 = 30;
+/// Movement speed never rises above this percentage of normal.
+pub const MAX_SPEED_PERCENT: i32 = 200;
+/// Damage modifiers sum, then clamp to this range of percentages.
+pub const MIN_DAMAGE_MODIFIER: i32 = -90;
+pub const MAX_DAMAGE_MODIFIER: i32 = 200;
+
+/// A timed aura on a fighter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AuraError {
-    NotDamageOverTime,
-    UnsupportedEffect,
-    InvalidTiming,
-    InvalidPercentage,
+pub struct Aura {
+    pub spell: SpellId,
+    /// Index of the effect in `spell`'s definition.
+    pub effect: u8,
+    /// The actor who applied it.
+    pub caster: usize,
+    /// Ticks left after this one (`0..=duration`); see the module notes.
+    pub remaining_ticks: u32,
+}
+impl Aura {
+    /// The rules for this aura's effect, if its spell has such an effect.
+    pub fn spec(&self) -> Option<AuraSpec> {
+        aura_spec(self.spell, self.effect)
+    }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DotTick {
-    pub caster_id: usize,
-    pub spell_id: SpellId,
-    pub effect_index: usize,
-    pub damage: u16,
-    pub categories: Vec<DamageCategory>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct ActiveAura {
-    caster_id: usize,
-    spell_id: SpellId,
-    effect_index: usize,
-    ticks_left: u32,
-    kind: AuraKind,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum AuraKind {
+/// What an aura does each tick, resolved from its spell's definition.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AuraEffect {
+    /// Damage every `interval` ticks.
     DamageOverTime {
-        categories: Vec<DamageCategory>,
-        damage_left: u16,
-        ticks_until_hit: u32,
-        interval_ticks: u32,
+        per_pulse: u16,
+        interval: u32,
     },
-    IncreaseDamageDone(u16),
-    ReduceDamageTaken(u8),
+    /// Healing every `interval` ticks.
+    HealOverTime {
+        per_pulse: u16,
+        interval: u32,
+    },
+    Control(Control),
+    /// Movement speed change in percent.
+    MovementSpeed(i16),
+    /// Damage dealt change in percent.
+    DamageDone(i16),
+    /// Damage taken change in percent.
+    DamageTaken(i16),
 }
 
-// Each fighter keeps their own aura state.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct AuraState {
-    auras: Vec<ActiveAura>,
+/// An aura effect's rules: what it does, how long it lasts, and whether it
+/// is a buff or a debuff.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AuraSpec {
+    pub effect: AuraEffect,
+    pub duration_ticks: u32,
+    pub polarity: Polarity,
 }
 
-impl AuraState {
-    pub fn apply_dot(
-        &mut self,
-        caster_id: usize,
-        spell_id: SpellId,
-        effect_index: usize,
-        effect: &SpellEffect,
-    ) -> Result<(), AuraError> {
-        if !matches!(effect, SpellEffect::DamageOverTime { .. }) {
-            return Err(AuraError::NotDamageOverTime);
-        }
+type SpecTable = [[Option<AuraSpec>; MAX_SPELL_EFFECTS]; SpellId::COUNT];
 
-        self.apply_aura(caster_id, spell_id, effect_index, effect)
+/// The aura `spell`'s effect number `effect` leaves, if any. Read from a
+/// table built once from the spell definitions, so ticking auras never
+/// allocates.
+pub fn aura_spec(spell: SpellId, effect: u8) -> Option<AuraSpec> {
+    static TABLE: OnceLock<SpecTable> = OnceLock::new();
+    let table = TABLE.get_or_init(|| {
+        let mut table = [[None; MAX_SPELL_EFFECTS]; SpellId::COUNT];
+        for spell in SpellId::ALL {
+            for (index, effect) in spell.definition().effects.iter().enumerate() {
+                table[spell.index()][index] = spec_of(effect);
+            }
+        }
+        table
+    });
+    *table.get(spell.index())?.get(usize::from(effect))?
+}
+
+/// The aura an effect leaves, if it leaves one with valid timing.
+pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
+    let duration_ticks = effect.aura_duration().filter(|&ticks| ticks > 0)?;
+    let polarity = effect.polarity()?;
+    let pulse = |total: u16, interval: u32| {
+        (interval > 0 && duration_ticks.is_multiple_of(interval))
+            .then(|| u16::try_from(u32::from(total) / (duration_ticks / interval)).ok())
+            .flatten()
+    };
+    let effect = match *effect {
+        SpellEffect::DamageOverTime {
+            total_damage,
+            tick_interval_ticks,
+            ..
+        } => AuraEffect::DamageOverTime {
+            per_pulse: pulse(total_damage, tick_interval_ticks)?,
+            interval: tick_interval_ticks,
+        },
+        SpellEffect::HealOverTime {
+            total_heal,
+            tick_interval_ticks,
+            ..
+        } => AuraEffect::HealOverTime {
+            per_pulse: pulse(total_heal, tick_interval_ticks)?,
+            interval: tick_interval_ticks,
+        },
+        SpellEffect::CrowdControl { control, .. } => AuraEffect::Control(control),
+        SpellEffect::MovementSpeed { percentage, .. } => AuraEffect::MovementSpeed(percentage),
+        SpellEffect::DamageDone { percentage, .. } => AuraEffect::DamageDone(percentage),
+        SpellEffect::DamageTaken { percentage, .. } => AuraEffect::DamageTaken(percentage),
+        _ => return None,
+    };
+    Some(AuraSpec {
+        effect,
+        duration_ticks,
+        polarity,
+    })
+}
+
+/// The crowd control a fighter is under, as a set.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Controls(u8);
+impl Controls {
+    pub const NONE: Self = Self(0);
+
+    pub const fn has(self, control: Control) -> bool {
+        self.0 & (1 << control as u8) != 0
     }
 
-    pub fn apply_aura(
-        &mut self,
-        caster_id: usize,
-        spell_id: SpellId,
-        effect_index: usize,
-        effect: &SpellEffect,
-    ) -> Result<(), AuraError> {
-        let (ticks_left, kind) = match effect {
-            SpellEffect::DamageOverTime {
-                total_damage,
-                duration_ticks,
-                tick_interval_ticks,
-                categories,
-            } => {
-                if *tick_interval_ticks == 0 || !duration_ticks.is_multiple_of(*tick_interval_ticks)
-                {
-                    return Err(AuraError::InvalidTiming);
-                }
-
-                (
-                    *duration_ticks,
-                    AuraKind::DamageOverTime {
-                        categories: categories.clone(),
-                        damage_left: *total_damage,
-                        ticks_until_hit: *tick_interval_ticks,
-                        interval_ticks: *tick_interval_ticks,
-                    },
-                )
-            }
-            SpellEffect::IncreaseDamageDone {
-                percentage,
-                duration_ticks,
-            } => (*duration_ticks, AuraKind::IncreaseDamageDone(*percentage)),
-            SpellEffect::ReduceDamageTaken {
-                percentage,
-                duration_ticks,
-            } => {
-                if *percentage > 100 {
-                    return Err(AuraError::InvalidPercentage);
-                }
-
-                (*duration_ticks, AuraKind::ReduceDamageTaken(*percentage))
-            }
-            _ => return Err(AuraError::UnsupportedEffect),
-        };
-
-        if ticks_left == 0 {
-            return Err(AuraError::InvalidTiming);
-        }
-
-        let new_aura = ActiveAura {
-            caster_id,
-            spell_id,
-            effect_index,
-            ticks_left,
-            kind,
-        };
-
-        // Refresh this caster's copy of the same spell effect.
-        for aura in &mut self.auras {
-            if aura.caster_id == caster_id
-                && aura.spell_id == spell_id
-                && aura.effect_index == effect_index
-            {
-                *aura = new_aura;
-                return Ok(());
-            }
-        }
-
-        self.auras.push(new_aura);
-        Ok(())
+    const fn with(self, control: Control) -> Self {
+        Self(self.0 | (1 << control as u8))
     }
 
-    // Call once per simulation tick before applying newly landed spells.
-    pub fn tick(&mut self) -> Vec<DotTick> {
-        let mut hits = Vec::new();
-
-        for aura in &mut self.auras {
-            aura.ticks_left -= 1;
-
-            let AuraKind::DamageOverTime {
-                categories,
-                damage_left,
-                ticks_until_hit,
-                interval_ticks,
-            } = &mut aura.kind
-            else {
-                continue;
-            };
-
-            *ticks_until_hit -= 1;
-            if *ticks_until_hit != 0 {
-                continue;
-            }
-
-            // Include the hit due now. Round up to preserve the total damage.
-            let hits_left = 1 + aura.ticks_left / *interval_ticks;
-            let damage = u32::from(*damage_left).div_ceil(hits_left) as u16;
-            *damage_left -= damage;
-            *ticks_until_hit = *interval_ticks;
-
-            hits.push(DotTick {
-                caster_id: aura.caster_id,
-                spell_id: aura.spell_id,
-                effect_index: aura.effect_index,
-                damage,
-                categories: categories.clone(),
-            });
-        }
-
-        // Emit the final DoT hit before removing expired auras.
-        self.auras.retain(|aura| aura.ticks_left > 0);
-        hits
+    /// Stunned, incapacitated or feared: no walking, turning, jumping or
+    /// casting.
+    pub const fn lost_control(self) -> bool {
+        self.has(Control::Stun) || self.has(Control::Incapacitate) || self.has(Control::Fear)
     }
 
-    pub fn damage_done_bonus(&self) -> u16 {
-        let mut bonus = 0;
-
-        for aura in &self.auras {
-            if let AuraKind::IncreaseDamageDone(percentage) = aura.kind {
-                bonus = bonus.max(percentage);
-            }
-        }
-
-        bonus
+    /// Whether walking is stopped (control lost or rooted). A feared unit
+    /// still runs, but not by its player's hand.
+    pub const fn cannot_walk(self) -> bool {
+        self.lost_control() || self.has(Control::Root)
     }
 
-    pub fn damage_taken_reduction(&self) -> u8 {
-        let mut reduction = 0;
-
-        for aura in &self.auras {
-            if let AuraKind::ReduceDamageTaken(percentage) = aura.kind {
-                reduction = reduction.max(percentage);
+    /// Whether `spell` is blocked: everything while control is lost, spells
+    /// under a silence, weapon blows under a disarm.
+    pub fn blocks(self, spell: SpellId) -> bool {
+        self.lost_control()
+            || if spell.uses_weapon() {
+                self.has(Control::Disarm)
+            } else {
+                self.has(Control::Silence)
             }
-        }
+    }
+}
 
-        reduction
+/// A fighter's auras, packed at the front in the order they landed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Auras {
+    slots: [Option<Aura>; MAX_AURAS],
+}
+impl Default for Auras {
+    fn default() -> Self {
+        Self::EMPTY
+    }
+}
+impl Auras {
+    pub const EMPTY: Self = Self {
+        slots: [None; MAX_AURAS],
+    };
+
+    /// Auras packed from a list, in order. `None` when there are more than
+    /// [`MAX_AURAS`].
+    pub fn from_list(list: &[Aura]) -> Option<Self> {
+        if list.len() > MAX_AURAS {
+            return None;
+        }
+        let mut auras = Self::EMPTY;
+        for (slot, aura) in auras.slots.iter_mut().zip(list) {
+            *slot = Some(*aura);
+        }
+        Some(auras)
     }
 
-    // Feed these IDs into casting conditions like TargetHasEffect.
-    pub fn active_effects(&self) -> Vec<SpellId> {
-        let mut spell_ids = Vec::new();
+    pub fn iter(&self) -> impl Iterator<Item = &Aura> {
+        self.slots.iter().map_while(Option::as_ref)
+    }
 
-        for aura in &self.auras {
-            if !spell_ids.contains(&aura.spell_id) {
-                spell_ids.push(aura.spell_id);
+    pub fn len(&self) -> usize {
+        self.iter().count()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.slots[0].is_none()
+    }
+
+    pub fn clear(&mut self) {
+        *self = Self::EMPTY;
+    }
+
+    /// Lands `aura`: refreshes this caster's aura from the same spell effect,
+    /// or adds it, replacing the aura with the least time left (the first of
+    /// equals) when every slot is taken.
+    pub fn apply(&mut self, aura: Aura) {
+        let len = self.len();
+        if let Some(same) = self.slots[..len].iter_mut().flatten().find(|held| {
+            held.spell == aura.spell && held.effect == aura.effect && held.caster == aura.caster
+        }) {
+            *same = aura;
+            return;
+        }
+        if len < MAX_AURAS {
+            self.slots[len] = Some(aura);
+            return;
+        }
+        let shortest = (0..MAX_AURAS)
+            .min_by_key(|&index| self.slots[index].map_or(0, |held| held.remaining_ticks))
+            .unwrap_or(0);
+        self.remove_at(shortest);
+        self.slots[MAX_AURAS - 1] = Some(aura);
+    }
+
+    /// Removes every aura `remove` picks, keeping the rest packed in order.
+    pub fn remove_where(&mut self, mut remove: impl FnMut(&Aura) -> bool) {
+        let mut kept = Self::EMPTY;
+        let mut next = 0;
+        for aura in self.iter() {
+            if !remove(aura) {
+                kept.slots[next] = Some(*aura);
+                next += 1;
             }
         }
+        *self = kept;
+    }
 
-        spell_ids
+    fn remove_at(&mut self, index: usize) {
+        self.slots.copy_within(index + 1.., index);
+        self.slots[MAX_AURAS - 1] = None;
+    }
+
+    /// Renames every caster through `map`, as a client renumbering seats
+    /// does (a permutation keeps the auras valid).
+    pub fn remap_casters(&mut self, mut map: impl FnMut(usize) -> usize) {
+        for aura in self.slots.iter_mut().flatten() {
+            aura.caster = map(aura.caster);
+        }
+    }
+
+    /// End-of-tick decay: an aura at `0` expires, the rest lose a tick.
+    pub fn decay(&mut self) {
+        self.remove_where(|aura| aura.remaining_ticks == 0);
+        for aura in self.slots.iter_mut().flatten() {
+            aura.remaining_ticks -= 1;
+        }
+    }
+
+    /// The crowd control these auras impose.
+    pub fn controls(&self) -> Controls {
+        self.iter()
+            .filter_map(|aura| match aura.spec()?.effect {
+                AuraEffect::Control(control) => Some(control),
+                _ => None,
+            })
+            .fold(Controls::NONE, Controls::with)
+    }
+
+    /// Who frightened this fighter (the first fear still on it), if anyone.
+    pub fn fear_source(&self) -> Option<usize> {
+        self.iter()
+            .find(|aura| {
+                aura.spec()
+                    .is_some_and(|spec| spec.effect == AuraEffect::Control(Control::Fear))
+            })
+            .map(|aura| aura.caster)
+    }
+
+    /// Walking speed in percent of normal: the strongest quickening plus the
+    /// strongest slow, within [`MIN_SPEED_PERCENT`]..=[`MAX_SPEED_PERCENT`].
+    pub fn speed_percent(&self) -> i32 {
+        let (mut fastest, mut slowest) = (0i32, 0i32);
+        for aura in self.iter() {
+            if let Some(AuraEffect::MovementSpeed(change)) = aura.spec().map(|spec| spec.effect) {
+                fastest = fastest.max(i32::from(change));
+                slowest = slowest.min(i32::from(change));
+            }
+        }
+        (100 + fastest + slowest).clamp(MIN_SPEED_PERCENT, MAX_SPEED_PERCENT)
+    }
+
+    /// The summed damage-done modifier in percent, clamped.
+    pub fn damage_done_percent(&self) -> i32 {
+        self.modifier(|effect| match effect {
+            AuraEffect::DamageDone(change) => Some(change),
+            _ => None,
+        })
+    }
+
+    /// The summed damage-taken modifier in percent, clamped.
+    pub fn damage_taken_percent(&self) -> i32 {
+        self.modifier(|effect| match effect {
+            AuraEffect::DamageTaken(change) => Some(change),
+            _ => None,
+        })
+    }
+
+    fn modifier(&self, pick: impl Fn(AuraEffect) -> Option<i16>) -> i32 {
+        self.iter()
+            .filter_map(|aura| pick(aura.spec()?.effect))
+            .map(i32::from)
+            .sum::<i32>()
+            .clamp(MIN_DAMAGE_MODIFIER, MAX_DAMAGE_MODIFIER)
+    }
+
+    /// Whether these auras are ones the rules could hold: packed, each a real
+    /// aura effect with time no longer than its duration, cast by an actor
+    /// on the roster, with no two from one caster's same spell effect.
+    pub fn is_valid(&self, roster_len: usize) -> bool {
+        let len = self.len();
+        if self.slots[len..].iter().any(Option::is_some) {
+            return false;
+        }
+        let held = &self.slots[..len];
+        held.iter().flatten().enumerate().all(|(index, aura)| {
+            aura.spec()
+                .is_some_and(|spec| aura.remaining_ticks <= spec.duration_ticks)
+                && aura.caster < roster_len
+                && !held[..index].iter().flatten().any(|earlier| {
+                    earlier.spell == aura.spell
+                        && earlier.effect == aura.effect
+                        && earlier.caster == aura.caster
+                })
+        })
+    }
+}
+
+/// `amount` after the dealer's and the taker's damage modifiers (percent).
+pub fn modified_damage(amount: u16, done_percent: i32, taken_percent: i32) -> u16 {
+    let scaled =
+        i64::from(amount) * i64::from(100 + done_percent) * i64::from(100 + taken_percent) / 10_000;
+    scaled.clamp(0, i64::from(u16::MAX)) as u16
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn aura(spell: SpellId, caster: usize, remaining_ticks: u32) -> Aura {
+        Aura {
+            spell,
+            effect: 0,
+            caster,
+            remaining_ticks,
+        }
+    }
+
+    #[test]
+    fn every_test_spell_effect_with_a_duration_has_an_aura_spec() {
+        for spell in SpellId::ALL {
+            let def = spell.definition();
+            assert!(def.effects.len() <= MAX_SPELL_EFFECTS, "{spell:?}");
+            for (index, effect) in def.effects.iter().enumerate() {
+                assert_eq!(
+                    aura_spec(spell, index as u8).is_some(),
+                    effect.aura_duration().is_some(),
+                    "{spell:?} effect {index}"
+                );
+            }
+        }
+        let blight = aura_spec(SpellId::Blight, 0).unwrap();
+        assert_eq!(blight.polarity, Polarity::Debuff);
+        assert_eq!(
+            blight.effect,
+            AuraEffect::DamageOverTime {
+                per_pulse: 5,
+                interval: 30
+            }
+        );
+        assert_eq!(
+            aura_spec(SpellId::Wellspring, 0).unwrap().polarity,
+            Polarity::Buff
+        );
+        assert_eq!(
+            aura_spec(SpellId::Quicken, 0).unwrap().polarity,
+            Polarity::Buff
+        );
+        assert_eq!(
+            aura_spec(SpellId::Hobble, 0).unwrap().polarity,
+            Polarity::Debuff
+        );
+        assert_eq!(
+            aura_spec(SpellId::Fervor, 0).unwrap().polarity,
+            Polarity::Buff
+        );
+        assert_eq!(
+            aura_spec(SpellId::MarkOfRuin, 0).unwrap().polarity,
+            Polarity::Debuff
+        );
+        assert_eq!(
+            aura_spec(SpellId::Bulwark, 0).unwrap().polarity,
+            Polarity::Buff
+        );
+        assert_eq!(aura_spec(SpellId::Pulse, 0), None);
+        assert_eq!(aura_spec(SpellId::Blight, 9), None);
+    }
+
+    #[test]
+    fn one_casters_same_effect_refreshes_and_a_full_set_drops_the_shortest() {
+        let mut auras = Auras::EMPTY;
+        auras.apply(aura(SpellId::Blight, 1, 50));
+        auras.apply(aura(SpellId::Blight, 3, 40));
+        auras.apply(aura(SpellId::Blight, 1, 180));
+        assert_eq!(auras.len(), 2, "the same caster's Blight refreshes");
+        assert_eq!(auras.iter().next().unwrap().remaining_ticks, 180);
+
+        let mut full = Auras::EMPTY;
+        for caster in 0..MAX_AURAS {
+            full.apply(aura(SpellId::Blight, caster, 100 + caster as u32));
+        }
+        assert_eq!(full.len(), MAX_AURAS);
+        full.apply(aura(SpellId::Hobble, 0, 5));
+        assert_eq!(full.len(), MAX_AURAS);
+        assert!(
+            full.iter()
+                .all(|held| held.caster != 0 || held.spell == SpellId::Hobble)
+        );
+        assert!(full.is_valid(MAX_AURAS));
+    }
+
+    #[test]
+    fn decay_expires_at_zero_and_keeps_the_rest_packed() {
+        let mut auras =
+            Auras::from_list(&[aura(SpellId::Blight, 0, 0), aura(SpellId::Hobble, 0, 2)]).unwrap();
+        auras.decay();
+        assert_eq!(auras.len(), 1);
+        assert_eq!(auras.iter().next().unwrap().remaining_ticks, 1);
+        auras.decay();
+        auras.decay();
+        assert!(auras.is_empty());
+    }
+
+    #[test]
+    fn controls_speed_and_modifiers_combine() {
+        let auras = Auras::from_list(&[
+            aura(SpellId::Hush, 1, 10),
+            aura(SpellId::Thornbind, 1, 10),
+            aura(SpellId::Hobble, 1, 10),
+            aura(SpellId::Quicken, 0, 10),
+            aura(SpellId::MarkOfRuin, 1, 10),
+            aura(SpellId::Bulwark, 0, 10),
+        ])
+        .unwrap();
+        let controls = auras.controls();
+        assert!(controls.has(Control::Silence) && controls.has(Control::Root));
+        assert!(!controls.lost_control());
+        assert!(controls.cannot_walk());
+        assert!(controls.blocks(SpellId::Pulse), "silence stops spells");
+        assert!(
+            !controls.blocks(SpellId::HaftStrike),
+            "but not weapon blows"
+        );
+        assert_eq!(auras.speed_percent(), 90, "+40 and −50");
+        assert_eq!(auras.damage_taken_percent(), -10, "+20 and −30");
+        assert_eq!(auras.damage_done_percent(), 0);
+
+        let disarmed = Auras::from_list(&[aura(SpellId::Wrench, 1, 10)]).unwrap();
+        assert!(disarmed.controls().blocks(SpellId::HaftStrike));
+        assert!(!disarmed.controls().blocks(SpellId::Pulse));
+
+        let stunned = Auras::from_list(&[aura(SpellId::Clout, 1, 10)]).unwrap();
+        assert!(stunned.controls().lost_control());
+        assert!(stunned.controls().blocks(SpellId::Pulse));
+        assert!(stunned.controls().blocks(SpellId::HaftStrike));
+
+        let feared = Auras::from_list(&[aura(SpellId::Dread, 3, 10)]).unwrap();
+        assert_eq!(feared.fear_source(), Some(3));
+        assert_eq!(stunned.fear_source(), None);
+        assert_eq!(modified_damage(100, 25, 20), 150);
+        assert_eq!(modified_damage(100, 0, -30), 70);
+        assert_eq!(modified_damage(u16::MAX, 200, 200), u16::MAX);
+    }
+
+    #[test]
+    fn validation_rejects_gaps_overlong_timers_strangers_and_duplicates() {
+        let good = Auras::from_list(&[aura(SpellId::Blight, 1, 180)]).unwrap();
+        assert!(good.is_valid(2));
+        assert!(!good.is_valid(1), "caster off the roster");
+        assert!(
+            !Auras::from_list(&[aura(SpellId::Blight, 1, 181)])
+                .unwrap()
+                .is_valid(2)
+        );
+        assert!(
+            !Auras::from_list(&[aura(SpellId::Pulse, 1, 1)])
+                .unwrap()
+                .is_valid(2)
+        );
+        let twice =
+            Auras::from_list(&[aura(SpellId::Blight, 1, 5), aura(SpellId::Blight, 1, 6)]).unwrap();
+        assert!(!twice.is_valid(2));
+        let mut gap = Auras::EMPTY;
+        gap.slots[1] = Some(aura(SpellId::Blight, 1, 5));
+        assert!(!gap.is_valid(2));
+        assert!(Auras::from_list(&[aura(SpellId::Blight, 0, 1); MAX_AURAS + 1]).is_none());
     }
 }

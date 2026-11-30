@@ -15,9 +15,16 @@
 //!    validate through `casting` and `combat_state` against that pre-damage
 //!    state (instants pay at once, timed casts pay only on completion), and
 //!    interrupts, damage, healing, death-interrupts and round completion land
-//!    together;
+//!    together; damage and healing over time pulse with them, damage breaks
+//!    incapacitates, and new auras (buffs and debuffs, ADR 0064) land after;
 //! 5. vertical motion;
-//! 6. end-of-tick GCD, cooldown and lockout decay plus passive resource regen.
+//! 6. end-of-tick GCD, cooldown, lockout and aura decay plus passive resource
+//!    regen.
+//!
+//! Crowd control (ADR 0064) gates phases 2–4: a stunned, incapacitated or
+//! feared fighter's movement and facing are ignored (a feared one runs from
+//! its fearer instead), a rooted one's walking is ignored, and casts and jumps
+//! they may not make are rejected.
 //!
 //! Movement and jumps never depend on another actor (bodies do not collide
 //! with each other), so phases 2 and 3 are order independent too.
@@ -25,11 +32,13 @@
 use std::collections::BTreeMap;
 
 use crate::TICKS_PER_SECOND;
+use crate::auras::{Aura, AuraEffect, Auras, MAX_AURAS, modified_damage};
 use crate::casting::{CastError, CasterContext, CastingState, PreparedCast, TargetContext};
 use crate::combat_state::{ActiveCast, CastStateError, CombatState};
 use crate::effects;
 use crate::map::{Layout, MAX_TEAM};
 use crate::specs::Specialisation;
+use crate::spells::Control;
 use crate::spells::{
     ARENA_CLASS, ARENA_RESOURCE, GcdType, MAX_RESOURCE, PULSE_COOLDOWN_TICKS, PULSE_DAMAGE,
     PULSE_RANGE, RESOURCE_REGEN_AMOUNT, RESOURCE_REGEN_INTERVAL, SpellEffect, SpellId,
@@ -67,6 +76,8 @@ pub const MAX_CAST_BUFFER_TICKS: u8 = 12;
 /// arrays are this long, so the rules never allocate per fighter.
 pub const MAX_ROSTER: usize = 44;
 const _: () = assert!(MAX_ROSTER >= MAX_TEAM * 2);
+// Actor indices travel as `u8` on the wire and in the state hash.
+const _: () = assert!(MAX_ROSTER <= 256);
 const POSITION_HISTORY_LEN: usize = MAX_LAG_COMP_TICKS as usize;
 
 /// Which rules an arena runs (ADR 0057). A match is two teams of equal size
@@ -194,6 +205,8 @@ pub struct Combatant {
     /// value is valid; no rule reads it yet, but it is authoritative state
     /// that snapshots relay to other players.
     pub facing: u16,
+    /// Timed buffs and debuffs on this fighter (ADR 0064).
+    pub auras: Auras,
 }
 impl Combatant {
     /// A fresh standing fighter at `position` with full health and resources.
@@ -211,6 +224,7 @@ impl Combatant {
             active_cast: None,
             buffered_cast: None,
             facing,
+            auras: Auras::EMPTY,
         }
     }
 
@@ -277,6 +291,10 @@ impl Combatant {
     /// and wire-protocol snapshot decoding.
     pub fn is_valid(&self, roster_len: usize) -> bool {
         if self.health > MAX_HEALTH || self.resource > MAX_RESOURCE {
+            return false;
+        }
+        // The fallen carry no auras.
+        if !self.auras.is_valid(roster_len) || (self.health == 0 && !self.auras.is_empty()) {
             return false;
         }
         if let Some(cast) = self.active_cast {
@@ -418,6 +436,10 @@ pub enum Rejection {
     Moving,
     Silenced,
     NotCasting,
+    /// Stunned, incapacitated or feared (ADR 0064).
+    Stunned,
+    /// A weapon blow under a disarm (ADR 0064).
+    Disarmed,
     OutOfRange,
     LineOfSight,
 }
@@ -431,6 +453,10 @@ pub enum InterruptReason {
     LineOfSight,
     TargetDead,
     CasterDead,
+    /// Stunned, incapacitated or feared mid-cast (ADR 0064).
+    Stunned,
+    /// Disarmed mid-cast (ADR 0064).
+    Disarmed,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum RoundResult {
@@ -719,6 +745,10 @@ impl Arena {
         }
         self.slots[actor] = Slot::VACANT;
         self.fighters[actor] = vacant_fighter();
+        // Nothing the leaver cast lingers for whoever takes the slot next.
+        for fighter in &mut self.fighters {
+            fighter.auras.remove_where(|aura| aura.caster == actor);
+        }
         let mut events = Vec::new();
         for (caster, fighter) in self.fighters.iter_mut().enumerate() {
             if fighter
@@ -744,11 +774,15 @@ impl Arena {
 
     /// Ends whatever `caster` has aimed at `target` in this hub world: a
     /// cast in progress (the returned event, reason `TargetDead`, as when
-    /// the target leaves) and a held spell. For players who may no longer
-    /// reach each other (a block). Nothing for a match or other aims.
+    /// the target leaves), a held spell, and `caster`'s auras on `target`.
+    /// For players who may no longer reach each other (a block). Nothing
+    /// for a match or other aims.
     pub fn drop_aims(&mut self, caster: usize, target: usize) -> Option<ArenaEvent> {
         if self.rules != Rules::Hub {
             return None;
+        }
+        if let Some(bearer) = self.fighters.get_mut(target) {
+            bearer.auras.remove_where(|aura| aura.caster == caster);
         }
         let fighter = self.fighters.get_mut(caster)?;
         if fighter
@@ -843,7 +877,7 @@ fn count_players(slots: &[Slot]) -> usize {
 /// restored world (a client's, from a snapshot) obeys the rules: one slot
 /// per fighter, at most [`MAX_ROSTER`] and [`HUB_PLAYER_CAP`] players,
 /// distinct ids in `1..next_id`, vacant slots exactly as the rules leave
-/// them, training enemies standing still with no cast, and nothing aimed at
+/// them, training enemies on the ground with no cast, and nothing aimed at
 /// a vacant slot. Shared with the wire decoder.
 pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) -> bool {
     if next_id == 0
@@ -864,13 +898,14 @@ pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) ->
             }
             continue;
         }
-        // Training enemies never act: no cast, no held spell, no jump.
+        // Training enemies never act: no cast, no held spell, no jump. A
+        // fear makes them run (ADR 0064), leaving ground momentum that is
+        // inert (the next tick's first phase clears it on the ground).
         if slot.occupant == Occupant::TrainingEnemy
             && (fighter.active_cast.is_some()
                 || fighter.buffered_cast.is_some()
                 || fighter.height != 0
-                || fighter.vertical_velocity != 0
-                || fighter.momentum != (Position { x: 0, z: 0 }))
+                || fighter.vertical_velocity != 0)
         {
             return false;
         }
@@ -879,7 +914,14 @@ pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) ->
         }
         ids.push(slot.id);
     }
-    // Nothing may aim at a vacant slot.
+    // Nothing may aim at a vacant slot, and no aura comes from one.
+    let vacant = |slot: usize| slots[slot].occupant == Occupant::Vacant;
+    if fighters
+        .iter()
+        .any(|fighter| fighter.auras.iter().any(|aura| vacant(aura.caster)))
+    {
+        return false;
+    }
     fighters.iter().all(|fighter| {
         let aims = [
             fighter.active_cast.and_then(|cast| cast.target),
@@ -1023,8 +1065,9 @@ impl Arena {
             resources: &mut resources,
             known_spells: &SpellId::ALL,
             active_effects: &[],
-            is_stunned: false,
-            silence_blocks_spell: fighter.lockout_remaining > 0,
+            is_stunned: fighter.auras.controls().lost_control(),
+            silence_blocks_spell: silence_blocks(&fighter, spell),
+            disarm_blocks_spell: disarm_blocks(&fighter, spell),
             is_moving: fighter.height > 0,
         };
         let target_ctx = target
@@ -1152,6 +1195,10 @@ impl Arena {
         };
 
         let mut moving = [false; MAX_ROSTER];
+        // Where everyone stands once airborne bodies have carried: a feared
+        // fighter runs from where its fearer stood then, so phase 2 stays
+        // order independent.
+        let mut carried = [Position { x: 0, z: 0 }; MAX_ROSTER];
 
         // 1. Existing airborne momentum resolves first. Ground momentum
         // expires without a Move, preventing stale running jumps.
@@ -1163,11 +1210,18 @@ impl Arena {
                 moving[actor] = true;
             }
             fighter.set_motion(motion);
+            carried[actor] = fighter.position;
         }
 
-        // 2. Movement and facing.
-        for (actor, input) in inputs.iter().enumerate() {
+        // 2. Movement and facing. Crowd control (ADR 0064) silently ignores
+        // what it stops, since held keys keep sending: a stunned,
+        // incapacitated or feared fighter neither walks nor turns, a rooted
+        // one does not walk, and a feared one runs from its fearer instead.
+        for (actor, moved) in moving.iter_mut().enumerate().take(count) {
+            let input = inputs.get(actor).copied().unwrap_or_default();
             let alive = self.fighters[actor].health > 0;
+            let controls = self.fighters[actor].auras.controls();
+            let fear = self.fighters[actor].auras.fear_source();
             if let Some(Axes { x, z }) = input.movement {
                 if !alive {
                     reject(&mut events, actor, Rejection::InvalidActor);
@@ -1175,21 +1229,40 @@ impl Arena {
                     || !(-AXIS_LIMIT..=AXIS_LIMIT).contains(&z)
                 {
                     reject(&mut events, actor, Rejection::InvalidMovement);
-                } else if self.fighters[actor].height == 0 {
-                    let layout = &self.layout;
-                    let fighter = &mut self.fighters[actor];
-                    let mut motion = fighter.motion();
-                    if motion.walk(Axes { x, z }, |at, by| layout.slide(at, by)) {
-                        moving[actor] = true;
+                } else if self.fighters[actor].height == 0 && !controls.cannot_walk() {
+                    if self.walk(actor, Axes { x, z }) {
+                        *moved = true;
                     }
-                    fighter.set_motion(motion);
                     events.push(ArenaEvent::Moved { actor });
                 }
             }
-            // Turning is free while alive, including in the air; the dead
-            // keep the heading they fell with.
+            // A stun, incapacitate or root holds a feared fighter in place.
+            if let Some(from) = fear
+                && alive
+                && self.fighters[actor].height == 0
+                && !controls.has(Control::Stun)
+                && !controls.has(Control::Incapacitate)
+                && !controls.has(Control::Root)
+            {
+                let at = self.fighters[actor].position;
+                let away = carried
+                    .get(from)
+                    .copied()
+                    .filter(|_| from < count)
+                    .unwrap_or(at);
+                if let Some((axes, facing)) = flee(away, at) {
+                    if self.walk(actor, axes) {
+                        *moved = true;
+                    }
+                    self.fighters[actor].facing = facing;
+                    events.push(ArenaEvent::Moved { actor });
+                }
+            }
+            // Turning is free while alive and in control, including in the
+            // air; the dead keep the heading they fell with.
             if let Some(facing) = input.facing
                 && alive
+                && !controls.lost_control()
             {
                 self.fighters[actor].facing = facing;
             }
@@ -1203,6 +1276,8 @@ impl Arena {
             let fighter = &mut self.fighters[actor];
             if fighter.health == 0 {
                 reject(&mut events, actor, Rejection::InvalidActor);
+            } else if fighter.auras.controls().lost_control() {
+                reject(&mut events, actor, Rejection::Stunned);
             } else {
                 let mut motion = fighter.motion();
                 if motion.jump() {
@@ -1222,7 +1297,10 @@ impl Arena {
         let pre_combat = &pre_combat[..count];
 
         let mut incoming_damage = [0u16; MAX_ROSTER];
-        let mut heals = [(0usize, 0usize, 0u16); MAX_ROSTER * 2];
+        // A cast's heal and a completed cast's per fighter, plus every
+        // healing-over-time pulse.
+        let mut heals = [(0usize, 0usize, 0u16); MAX_ROSTER * (2 + MAX_AURAS)];
+        let mut applications: Vec<(usize, Aura)> = Vec::new();
         let mut heal_count = 0usize;
         let mut still_casting_after_4a = [false; MAX_ROSTER];
         let mut interrupts = [None::<(usize, u32)>; MAX_ROSTER];
@@ -1267,8 +1345,9 @@ impl Arena {
                 resources: &mut resources,
                 known_spells: &SpellId::ALL,
                 active_effects: &[],
-                is_stunned: false,
-                silence_blocks_spell: self.fighters[actor].lockout_remaining > 0,
+                is_stunned: self.fighters[actor].auras.controls().lost_control(),
+                silence_blocks_spell: silence_blocks(&self.fighters[actor], active.spell),
+                disarm_blocks_spell: disarm_blocks(&self.fighters[actor], active.spell),
                 is_moving: moving[actor],
             };
             let target_ctx = active
@@ -1324,6 +1403,7 @@ impl Arena {
                 &mut heal_count,
                 &mut interrupts,
                 &still_casting_after_4a,
+                &mut applications,
                 &mut events,
             );
         }
@@ -1371,8 +1451,9 @@ impl Arena {
                 resources: &mut resources,
                 known_spells: &SpellId::ALL,
                 active_effects: &[],
-                is_stunned: false,
-                silence_blocks_spell: self.fighters[actor].lockout_remaining > 0,
+                is_stunned: self.fighters[actor].auras.controls().lost_control(),
+                silence_blocks_spell: silence_blocks(&self.fighters[actor], spell),
+                disarm_blocks_spell: disarm_blocks(&self.fighters[actor], spell),
                 is_moving: actor_moving,
             };
             let target_ctx = target.and_then(|t| {
@@ -1437,8 +1518,51 @@ impl Arena {
                         &mut heal_count,
                         &mut interrupts,
                         &still_casting_after_4a,
+                        &mut applications,
                         &mut events,
                     );
+                }
+            }
+        }
+
+        // 4p. Damage and healing over time pulse from auras already on their
+        // bearers (ADR 0064), against the same pre-damage state.
+        for (target, bearer) in pre_combat.iter().enumerate() {
+            if bearer.health == 0 {
+                continue;
+            }
+            for aura in bearer.auras.iter() {
+                match aura.spec().map(|spec| spec.effect) {
+                    Some(AuraEffect::DamageOverTime {
+                        per_pulse,
+                        interval,
+                    }) if aura.remaining_ticks.is_multiple_of(interval) => {
+                        let done = pre_combat
+                            .get(aura.caster)
+                            .map_or(0, |caster| caster.auras.damage_done_percent());
+                        let damage =
+                            modified_damage(per_pulse, done, bearer.auras.damage_taken_percent())
+                                .min(bearer.health);
+                        if damage > 0 {
+                            incoming_damage[target] =
+                                incoming_damage[target].saturating_add(damage);
+                            events.push(ArenaEvent::Hit {
+                                actor: aura.caster,
+                                target,
+                                damage,
+                            });
+                        }
+                    }
+                    Some(AuraEffect::HealOverTime {
+                        per_pulse,
+                        interval,
+                    }) if aura.remaining_ticks.is_multiple_of(interval)
+                        && heal_count < heals.len() =>
+                    {
+                        heals[heal_count] = (aura.caster, target, per_pulse);
+                        heal_count += 1;
+                    }
+                    _ => {}
                 }
             }
         }
@@ -1476,9 +1600,24 @@ impl Arena {
                 });
             }
         }
+        // Any damage breaks an incapacitate (ADR 0064); then this tick's
+        // auras land, refreshing or adding.
+        for (fighter, &damage) in self.fighters.iter_mut().zip(&incoming_damage[..count]) {
+            if damage > 0 {
+                fighter.auras.remove_where(|aura| {
+                    aura.spec().is_some_and(|spec| {
+                        spec.effect == AuraEffect::Control(Control::Incapacitate)
+                    })
+                });
+            }
+        }
+        for &(target, aura) in &applications {
+            self.fighters[target].auras.apply(aura);
+        }
         for (actor, fighter) in self.fighters.iter_mut().enumerate() {
             if fighter.health == 0 {
                 fighter.buffered_cast = None;
+                fighter.auras.clear();
             }
             if fighter.health == 0
                 && let Some(active) = fighter.end_cast_early()
@@ -1519,12 +1658,26 @@ impl Arena {
             for cd in &mut fighter.cooldowns {
                 *cd = cd.saturating_sub(1);
             }
+            fighter.auras.decay();
             if regen && fighter.health > 0 {
                 effects::gain_resource(&mut fighter.resource, MAX_RESOURCE, RESOURCE_REGEN_AMOUNT);
             }
         }
         self.tick = next_tick;
         events
+    }
+
+    /// One tick of `actor` walking along `axes` at their aura-adjusted speed
+    /// (ADR 0064). `true` when they walked or were asked to.
+    fn walk(&mut self, actor: usize, axes: Axes) -> bool {
+        let layout = &self.layout;
+        let fighter = &mut self.fighters[actor];
+        let mut motion = fighter.motion();
+        let walked = motion.walk_at(axes, fighter.auras.speed_percent(), |at, by| {
+            layout.slide(at, by)
+        });
+        fighter.set_motion(motion);
+        walked
     }
 
     /// A match's round ends when a team is down or the clock runs out.
@@ -1633,6 +1786,11 @@ impl Arena {
                     }
                 }
             }
+            hash.write(&[fighter.auras.len() as u8]);
+            for aura in fighter.auras.iter() {
+                hash.write(&[aura.spell as u8, aura.effect, aura.caster as u8]);
+                hash.write(&aura.remaining_ticks.to_le_bytes());
+            }
         }
         hash.0
     }
@@ -1710,7 +1868,7 @@ fn target_context(
         distance_squared: attacker.position.distance_squared(defender.position) as u64,
         has_line_of_sight: actor == target
             || layout.line_of_sight(attacker.position, defender.position),
-        is_stunned: false,
+        is_stunned: defender.auras.controls().has(Control::Stun),
         active_effects: &[],
     })
 }
@@ -1771,19 +1929,38 @@ fn queue_spell_effects(
     prepared: &PreparedCast,
     pre_combat: &[Combatant],
     incoming_damage: &mut [u16; MAX_ROSTER],
-    heals: &mut [(usize, usize, u16); MAX_ROSTER * 2],
+    heals: &mut [(usize, usize, u16)],
     heal_count: &mut usize,
     interrupts: &mut [Option<(usize, u32)>; MAX_ROSTER],
     still_casting_after_4a: &[bool; MAX_ROSTER],
+    applications: &mut Vec<(usize, Aura)>,
     events: &mut Vec<ArenaEvent>,
 ) {
     let Some(target) = prepared.target_id else {
         return;
     };
-    for effect in &prepared.spell.effects {
+    for (index, effect) in prepared.spell.effects.iter().enumerate() {
+        if let Some(duration) = effect.aura_duration() {
+            // Lands in 4c, after this tick's damage (ADR 0064).
+            applications.push((
+                target,
+                Aura {
+                    spell: prepared.spell.id,
+                    effect: index as u8,
+                    caster: actor,
+                    remaining_ticks: duration,
+                },
+            ));
+            continue;
+        }
         match *effect {
             SpellEffect::Damage { amount, .. } => {
-                let damage = amount.min(pre_combat[target].health);
+                let damage = modified_damage(
+                    amount,
+                    pre_combat[actor].auras.damage_done_percent(),
+                    pre_combat[target].auras.damage_taken_percent(),
+                )
+                .min(pre_combat[target].health);
                 incoming_damage[target] = incoming_damage[target].saturating_add(damage);
                 events.push(ArenaEvent::Hit {
                     actor,
@@ -1824,7 +2001,9 @@ fn rejection_from(error: CastError) -> Rejection {
         CastError::Timing(CastStateError::SpellCooldown { .. }) => Rejection::Cooldown,
         CastError::Timing(CastStateError::GlobalCooldown { .. }) => Rejection::GlobalCooldown,
         CastError::Timing(CastStateError::PassiveSpell) => Rejection::InvalidTarget,
-        CastError::Silenced | CastError::Stunned => Rejection::Silenced,
+        CastError::Silenced => Rejection::Silenced,
+        CastError::Stunned => Rejection::Stunned,
+        CastError::Disarmed => Rejection::Disarmed,
         CastError::Moving => Rejection::Moving,
         CastError::OutOfRange => Rejection::OutOfRange,
         CastError::NoLineOfSight => Rejection::LineOfSight,
@@ -1838,13 +2017,68 @@ fn rejection_from(error: CastError) -> Rejection {
 fn interrupt_reason_from(error: CastError) -> InterruptReason {
     match error {
         CastError::Moving => InterruptReason::Moved,
-        CastError::Silenced | CastError::Stunned => InterruptReason::Silenced,
+        CastError::Silenced => InterruptReason::Silenced,
+        CastError::Stunned => InterruptReason::Stunned,
+        CastError::Disarmed => InterruptReason::Disarmed,
         CastError::OutOfRange => InterruptReason::OutOfRange,
         CastError::NoLineOfSight => InterruptReason::LineOfSight,
         CastError::TargetDead | CastError::InvalidTarget => InterruptReason::TargetDead,
         CastError::CasterDead | CastError::InvalidHealth => InterruptReason::CasterDead,
         _ => InterruptReason::Cancelled,
     }
+}
+
+/// Whether `fighter` may not cast `spell` for an interrupt lockout or a
+/// silence (a silence leaves weapon blows alone; ADR 0064).
+fn silence_blocks(fighter: &Combatant, spell: SpellId) -> bool {
+    fighter.lockout_remaining > 0
+        || (fighter.auras.controls().has(Control::Silence) && !spell.uses_weapon())
+}
+
+/// Whether a disarm stops `fighter`'s `spell` (a weapon blow; ADR 0064).
+fn disarm_blocks(fighter: &Combatant, spell: SpellId) -> bool {
+    fighter.auras.controls().has(Control::Disarm) && spell.uses_weapon()
+}
+
+/// A feared fighter at `at` runs straight away from `from` at full stick,
+/// facing where it runs (ADR 0064). `None` when they stand on one spot.
+fn flee(from: Position, at: Position) -> Option<(Axes, u16)> {
+    let dx = i64::from(at.x) - i64::from(from.x);
+    let dz = i64::from(at.z) - i64::from(from.z);
+    // Squares of i32 differences fit in i128 (and their root in i64).
+    let length = ((dx as i128 * dx as i128 + dz as i128 * dz as i128) as u128).isqrt() as i64;
+    if length == 0 {
+        return None;
+    }
+    let limit = i64::from(AXIS_LIMIT);
+    let axes = Axes {
+        x: (dx * limit / length) as i16,
+        z: (dz * limit / length) as i16,
+    };
+    // Facing angle θ looks along (−sin θ, −cos θ).
+    Some((axes, binary_atan2(-dx, -dz)))
+}
+
+/// `atan2(y, x)` as a binary angle (65536 units per turn), in integers only:
+/// an octant fold and `atan t ≈ πt/4 + 0.273 t(1 − t)` (within about 0.25°).
+fn binary_atan2(y: i64, x: i64) -> u16 {
+    const ONE: i64 = 1 << 15;
+    let (ax, ay) = (x.abs(), y.abs());
+    if ax == 0 && ay == 0 {
+        return 0;
+    }
+    let t = ax.min(ay) * ONE / ax.max(ay);
+    let mut angle = (8_192 * t) / ONE + (2_847 * t * (ONE - t)) / (ONE * ONE);
+    if ay > ax {
+        angle = 16_384 - angle;
+    }
+    if x < 0 {
+        angle = 32_768 - angle;
+    }
+    if y < 0 {
+        angle = 65_536 - angle;
+    }
+    (angle & 0xFFFF) as u16
 }
 
 struct Fnv(u64);
@@ -2808,6 +3042,7 @@ mod tests {
                     active_cast: None,
                     buffered_cast: None,
                     facing: 0,
+                    auras: Auras::EMPTY,
                 },
                 Combatant {
                     position: Position {
@@ -2821,7 +3056,12 @@ mod tests {
                     resource: 65,
                     gcd_remaining: 12,
                     lockout_remaining: 0,
-                    cooldowns: [30, 0, 120, 0],
+                    cooldowns: {
+                        let mut cooldowns = [0; SpellId::COUNT];
+                        cooldowns[0] = 30;
+                        cooldowns[2] = 120;
+                        cooldowns
+                    },
                     active_cast: Some(ActiveCastState {
                         spell: SpellId::RiftBolt,
                         target: Some(0),
@@ -2833,6 +3073,13 @@ mod tests {
                         target: Some(0),
                     }),
                     facing: HALF_TURN,
+                    auras: Auras::from_list(&[Aura {
+                        spell: SpellId::Blight,
+                        effect: 0,
+                        caster: 0,
+                        remaining_ticks: 90,
+                    }])
+                    .unwrap(),
                 },
             ],
             result: None,
@@ -2842,7 +3089,26 @@ mod tests {
         assert_eq!(arena.state_hash(), GOLDEN_STATE_HASH);
         assert_eq!(arena.clone().state_hash(), arena.state_hash());
         let mut seen = vec![arena.state_hash()];
-        let mutations: [fn(&mut Arena); 14] = [
+        let mutations: [fn(&mut Arena); 17] = [
+            |a| {
+                a.fighters[1].auras = Auras::from_list(&[Aura {
+                    spell: SpellId::Blight,
+                    effect: 0,
+                    caster: 0,
+                    remaining_ticks: 89,
+                }])
+                .unwrap();
+            },
+            |a| {
+                a.fighters[1].auras = Auras::from_list(&[Aura {
+                    spell: SpellId::Blight,
+                    effect: 0,
+                    caster: 1,
+                    remaining_ticks: 89,
+                }])
+                .unwrap();
+            },
+            |a| a.fighters[1].auras.clear(),
             |a| a.fighters[0].facing = 1,
             |a| a.fighters[1].health -= 1,
             |a| a.fighters[0].position.x += 1,
@@ -4129,5 +4395,9 @@ mod tests {
         }
     }
 
-    const GOLDEN_STATE_HASH: u64 = 7_358_168_528_959_472_456;
+    const GOLDEN_STATE_HASH: u64 = 8_761_198_449_169_462_666;
 }
+
+#[cfg(test)]
+#[path = "arena_effects_tests.rs"]
+mod effects_tests;
