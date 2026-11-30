@@ -1,4 +1,6 @@
 import { resolveUnit } from "../../domain/units/tags";
+import { barText } from "../../domain/units/bar-text";
+import type { Entity } from "../../domain/units/selection";
 import { unitRoster } from "../../runtime/commands";
 import { hoveredFrame } from "../../runtime/unit-hover";
 import { updateConfig, useConfigSelector } from "../../state/config";
@@ -15,8 +17,9 @@ export function UnitTooltip() {
   const dragging = useStore(draggingSpell, (s) => s);
   const failed = useStore(error, (s) => s);
   const value = useConfigSelector((c) => c.frames.unitTooltip);
+  const textStyle = useConfigSelector((c) => c.barText.style);
   const activeTag = tag ?? state?.hoveredUnit;
-  const unit = mode.layout
+  const unit: Entity | null = mode.layout
     ? { id: "sample-tooltip", name: "Enemy Bot", health: 75, maxHealth: 100 }
     : state && activeTag
       ? resolveUnit(activeTag, unitRoster(state, focused))
@@ -46,8 +49,14 @@ export function UnitTooltip() {
         <TooltipCard
           title={unit.name}
           facts={[
-            { label: "Health", value: `${unit.health}/${unit.maxHealth}` },
-            { label: "Resource", value: "100/100" },
+            { label: "Health", value: barText(unit.health, unit.maxHealth, textStyle) },
+            {
+              label: "Resource",
+              value:
+                typeof unit.resource === "number"
+                  ? barText(unit.resource, unit.maxResource ?? 100, textStyle)
+                  : barText(100, 100, textStyle),
+            },
           ]}
           status={unit.health === 0 ? "Defeated" : undefined}
           footer={

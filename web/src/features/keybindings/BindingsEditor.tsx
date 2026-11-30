@@ -1,27 +1,103 @@
 import { useState } from "react";
+import { SPELLS } from "../../domain/abilities/catalog";
+import type { Bar } from "../../domain/action-bars/model";
 import { actionList, defaults, label } from "../../domain/bindings/model";
 import { useConfigSelector, updateConfig } from "../../state/config";
 import { captureMessage, acceptBinding, pendingBinding } from "../../state/binding-capture";
 import { interaction } from "../../state/session";
 import { useStore } from "../../state/store";
 import { Modal } from "../../ui/Dialog";
-const actionName = (action: string) =>
-  ({
-    spellbook: "Spells",
-    stopCasting: "Stop casting",
-    toggleSheath: "Sheathe / draw weapon",
-    toggleEnemyNameplates: "Toggle enemy nameplates",
-    toggleFriendlyNameplates: "Toggle friendly nameplates",
-  })[action] ?? action;
+
+/** Every built-in action's name as the player reads it. */
+const NAMES: Record<string, string> = {
+  forward: "Move forward",
+  back: "Move backward",
+  left: "Strafe left",
+  right: "Strafe right",
+  autorun: "Autorun",
+  jump: "Jump",
+  toggleSheath: "Sheathe / draw weapon",
+  stopCasting: "Stop casting",
+  nextTarget: "Next enemy (in front)",
+  previousTarget: "Previous enemy (in front)",
+  clearTarget: "Clear target",
+  setFocus: "Focus the target",
+  clearFocus: "Clear focus",
+  targetFocus: "Target the focus",
+  menu: "Game menu",
+  settings: "Settings",
+  spellbook: "Spells",
+  quickBind: "Quick binding",
+  layout: "Edit layout",
+  toggleEnemyNameplates: "Toggle enemy nameplates",
+  toggleFriendlyNameplates: "Toggle friendly nameplates",
+  reset: "Reset practice",
+};
+
+/** The groups the list shows, in order; action bar slots come last, a
+ * group per bar. */
+const GROUPS: { id: string; title: string; actions: string[] }[] = [
+  {
+    id: "movement",
+    title: "Movement",
+    actions: ["forward", "back", "left", "right", "autorun", "jump"],
+  },
+  {
+    id: "combat",
+    title: "Targeting and combat",
+    actions: [
+      "nextTarget",
+      "previousTarget",
+      "clearTarget",
+      "setFocus",
+      "clearFocus",
+      "targetFocus",
+      "stopCasting",
+      "toggleSheath",
+    ],
+  },
+  {
+    id: "interface",
+    title: "Interface",
+    actions: [
+      "menu",
+      "settings",
+      "spellbook",
+      "quickBind",
+      "layout",
+      "toggleEnemyNameplates",
+      "toggleFriendlyNameplates",
+      "reset",
+    ],
+  },
+];
+
+/** An action's name: a built-in's own, or a slot's bar, place and spell. */
+function actionName(action: string, bars: readonly Bar[] = []) {
+  if (!action.startsWith("slot:")) return NAMES[action] ?? action;
+  const id = action.slice(5);
+  for (const [b, bar] of bars.entries()) {
+    const index = bar.slots.findIndex((s) => s.id === id);
+    if (index >= 0) {
+      const ability = bar.slots[index].ability;
+      return `Bar ${b + 1} · Slot ${index + 1}${ability ? ` (${SPELLS[ability].name})` : ""}`;
+    }
+  }
+  return "Action bar slot";
+}
+
 export function BindingConflict() {
   const pending = useStore(pendingBinding, (s) => s);
+  const bars = useConfigSelector((c) => c.bars);
   return (
     pending && (
       <Modal title="Binding conflict" close={() => pendingBinding.set(null)}>
         <p>
           {label(pending.value)} is assigned to{" "}
           {pending.conflicts
-            .map((c) => `${actionName(c.action)} (${c.entry === 0 ? "primary" : "secondary"})`)
+            .map(
+              (c) => `${actionName(c.action, bars)} (${c.entry === 0 ? "primary" : "secondary"})`,
+            )
             .join(", ")}
           . Replace those bindings?
         </p>
@@ -35,64 +111,83 @@ export function BindingConflict() {
     )
   );
 }
+
+const FILTERS = [
+  { id: "all", label: "All" },
+  { id: "movement", label: "Movement" },
+  { id: "combat", label: "Targeting" },
+  { id: "interface", label: "Interface" },
+  { id: "slots", label: "Action bars" },
+];
+
 export function BindingsEditor() {
   const bindings = useConfigSelector((c) => c.bindings),
     bars = useConfigSelector((c) => c.bars);
   const capture = useStore(interaction, (s) => s.capture),
     message = useStore(captureMessage, (s) => s);
   const [search, setSearch] = useState(""),
-    [category, setCategory] = useState("all");
-  const group = (a: string) =>
-    a.startsWith("slot:")
-      ? "slots"
-      : [
-            "forward",
-            "back",
-            "left",
-            "right",
-            "autorun",
-            "jump",
-            "stopCasting",
-            "toggleSheath",
-          ].includes(a)
-        ? "movement"
-        : [
-              "menu",
-              "settings",
-              "spellbook",
-              "quickBind",
-              "layout",
-              "toggleEnemyNameplates",
-              "toggleFriendlyNameplates",
-            ].includes(a)
-          ? "interface"
-          : "selection";
+    [filter, setFilter] = useState("all");
+  const all = actionList(bars);
+  const listed = new Set(GROUPS.flatMap((g) => g.actions));
+  // Built-in actions no group names (none today) still show, under Other.
+  const groups = [
+    ...GROUPS.map((g) => ({ ...g, actions: g.actions.filter((a) => all.includes(a)) })),
+    {
+      id: "interface",
+      title: "Other",
+      actions: all.filter((a) => !a.startsWith("slot:") && !listed.has(a)),
+    },
+    ...bars.map((bar, b) => ({
+      id: "slots",
+      title: `Action bar ${b + 1}`,
+      actions: bar.slots.map((s) => `slot:${s.id}`),
+    })),
+  ];
+  const query = search.trim().toLowerCase();
+  const shown = groups
+    .filter((g) => filter === "all" || g.id === filter)
+    .map((g) => ({
+      ...g,
+      actions: g.actions.filter(
+        (a) =>
+          !query ||
+          actionName(a, bars).toLowerCase().includes(query) ||
+          a.toLowerCase().includes(query) ||
+          bindings[a]?.some((c) => c && label(c).toLowerCase() === query),
+      ),
+    }))
+    .filter((g) => g.actions.length);
   return (
-    <div className="stack">
-      <p>
-        Physical keyboard codes are independent of printed letters; labels may differ on non-US
-        layouts. Unmodified and Shift chords are supported. Ctrl, Alt, Meta, function keys and
-        Shift+Tab remain browser/OS shortcuts. Escape cancels capture; clear a binding with its
-        Clear button.
-      </p>
-      <label>
-        Search actions
-        <input value={search} onChange={(e) => setSearch(e.target.value)} />
-      </label>
-      <label>
-        Category
-        <select value={category} onChange={(e) => setCategory(e.target.value)}>
-          {["all", "movement", "selection", "interface", "slots"].map((v) => (
-            <option key={v}>{v}</option>
+    <div className="bindings">
+      <div className="bindings-toolbar">
+        <label className="bindings-search">
+          <span className="visually-hidden">Search actions</span>
+          <input
+            type="search"
+            placeholder="Search actions or keys"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+        <div className="segmented" role="group" aria-label="Show">
+          {FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={filter === f.id}
+              onClick={() => setFilter(f.id)}
+            >
+              {f.label}
+            </button>
           ))}
-        </select>
-      </label>
-      <p role="status">
-        {capture ? `Press a key for ${actionName(capture.action)} · Escape cancels` : message}
+        </div>
+      </div>
+      <p role="status" className="bindings-status">
+        {capture ? `Press a key for ${actionName(capture.action, bars)} · Escape cancels` : message}
       </p>
       {capture && (
         <Modal
-          title={`Bind ${actionName(capture.action)}`}
+          title={`Bind ${actionName(capture.action, bars)}`}
           description={`Press a physical key for the ${capture.entry === 0 ? "primary" : "secondary"} binding. Shift chords are supported. ${capture.action === "menu" ? "Escape can be assigned here; use Cancel to leave." : "Escape cancels."} Browser/OS shortcuts remain reserved.`}
           className="capture-dialog"
           escapeBlocked
@@ -104,44 +199,75 @@ export function BindingsEditor() {
           </button>
         </Modal>
       )}
-      <div className="binding-list">
-        {actionList(bars)
-          .filter(
-            (a) =>
-              actionName(a).toLowerCase().includes(search.toLowerCase()) &&
-              (category === "all" || group(a) === category),
-          )
-          .map((action) => (
-            <div className="binding-row" key={action}>
-              <strong>{actionName(action)}</strong>
-              {([0, 1] as const).map((entry) => (
-                <div className="row" key={entry}>
-                  <button
-                    aria-label={`Bind ${actionName(action)} ${entry === 0 ? "primary" : "secondary"}`}
-                    className={
-                      capture?.action === action && capture.entry === entry ? "selected" : ""
-                    }
-                    onClick={() => {
-                      captureMessage.set("");
-                      interaction.set({ ...interaction.get(), capture: { action, entry } });
-                    }}
-                  >
-                    {label(bindings[action]?.[entry])}
-                  </button>
-                  <button
-                    aria-label={`Clear ${actionName(action)} ${entry === 0 ? "primary" : "secondary"}`}
-                    onClick={() => acceptBinding(action, entry, null)}
-                  >
-                    Clear
-                  </button>
-                </div>
-              ))}
+      <div className="binding-table" role="table" aria-label="Keybindings">
+        <div className="binding-head" role="row">
+          <span role="columnheader">Action</span>
+          <span role="columnheader">Primary</span>
+          <span role="columnheader">Secondary</span>
+        </div>
+        {shown.map((group) => (
+          <div key={group.title} role="rowgroup" className="binding-group">
+            <div className="binding-group-title" role="row">
+              <span role="cell" aria-colspan={3}>
+                <h4>{group.title}</h4>
+              </span>
             </div>
-          ))}
+            {group.actions.map((action) => (
+              <div className="binding-row" role="row" key={action}>
+                <span role="rowheader" className="binding-name">
+                  {actionName(action, bars)}
+                </span>
+                {([0, 1] as const).map((entry) => {
+                  const value = bindings[action]?.[entry] ?? null;
+                  const which = entry === 0 ? "primary" : "secondary";
+                  const name = actionName(action, bars);
+                  return (
+                    <span role="cell" className="binding-cell" key={entry}>
+                      <button
+                        type="button"
+                        aria-label={`Bind ${name} ${which}`}
+                        className={`keycap${value ? "" : " unbound"}${
+                          capture?.action === action && capture.entry === entry ? " selected" : ""
+                        }`}
+                        onClick={() => {
+                          captureMessage.set("");
+                          interaction.set({ ...interaction.get(), capture: { action, entry } });
+                        }}
+                      >
+                        {value ? label(value) : "—"}
+                      </button>
+                      <button
+                        type="button"
+                        className="keycap-clear"
+                        aria-label={`Clear ${name} ${which}`}
+                        title="Clear"
+                        disabled={!value}
+                        onClick={() => acceptBinding(action, entry, null)}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        ))}
       </div>
-      <button onClick={() => updateConfig((c) => ({ ...c, bindings: defaults(c.bars) }))}>
-        Restore all default bindings
-      </button>
+      {!shown.length && <p className="bindings-empty">No action matches “{search}”.</p>}
+      <div className="bindings-footer">
+        <p className="setting-hint">
+          Keys are physical positions, so a printed letter may differ on non-US keyboards. Plain
+          keys and Shift chords work; Ctrl, Alt, Meta and function keys stay with the browser. An
+          unbound Shift+Tab leaves the game for the page.
+        </p>
+        <button
+          type="button"
+          onClick={() => updateConfig((c) => ({ ...c, bindings: defaults(c.bars) }))}
+        >
+          Restore default keys
+        </button>
+      </div>
     </div>
   );
 }

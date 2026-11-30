@@ -3,10 +3,10 @@ import { availability, canActivate, canBuffer, isEngineReady } from "../domain/a
 import { isAbilityId } from "../domain/action-bars/model";
 import { beginCast, clearCastFeedback, rejectCast } from "./cast-feedback";
 import { nameplateNotice, setNameplates } from "./nameplate-feedback";
-import { nextTarget } from "../domain/units/selection";
 import { resolveUnit, type UnitTag, type UnitRoster } from "../domain/units/tags";
 import type { Snapshot } from "../bridge/snapshot";
 import { config } from "../state/config";
+import { tabTarget } from "./tab-targeting";
 import { drawWeapon, toggleSheath } from "../state/weapons";
 import {
   draggingSpell,
@@ -141,6 +141,9 @@ export function dispatch(action: string) {
       case "nextTarget":
         cycleSpectatorCamera(1);
         break;
+      case "previousTarget":
+        cycleSpectatorCamera(-1);
+        break;
       case "clearTarget":
         setSpectatorCamera("free");
         break;
@@ -180,14 +183,8 @@ export function dispatch(action: string) {
       setPanel(interaction.get().panel === "menu" ? null : "menu");
       break;
     case "nextTarget":
-      if (s) {
-        const roster = unitRoster(s, focus.get());
-        const id = nextTarget(
-          roster.opponents.filter((unit) => unit.health > 0).map((unit) => unit.id),
-          roster.target?.id ?? null,
-        );
-        if (id) interactEntity(id, "target");
-      }
+    case "previousTarget":
+      if (s) tabTarget(s, action === "nextTarget" ? 1 : -1);
       break;
     case "clearTarget":
       input.clear = true;

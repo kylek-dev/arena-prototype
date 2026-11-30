@@ -89,7 +89,13 @@ describe("bindings", () => {
 
   it("preserves browser shortcuts", () => {
     expect(unsupported(chord({ code: "KeyR", ctrlKey: true }))).toContain("Reserved");
-    expect(unsupported(chord({ code: "Tab", shiftKey: true }))).toContain("Reserved");
+  });
+
+  it("binds Shift+Tab to the previous target by default (it is no longer reserved)", () => {
+    expect(unsupported(chord({ code: "Tab", shiftKey: true }))).toBeNull();
+    expect(defaults([newBar("one")]).previousTarget[0]).toEqual(
+      chord({ code: "Tab", shiftKey: true }),
+    );
   });
 });
 

@@ -14,7 +14,29 @@ import {
   type Bindings,
   type Chord,
 } from "../bindings/model";
-import { barLayout, clamp, layout, unitFrameLayout, type Layout } from "../layout/model";
+import {
+  barLayout,
+  clamp,
+  DEFAULT_LAYOUT_GRID,
+  GRID_SIZE,
+  layout,
+  unitFrameLayout,
+  type Layout,
+  type LayoutGrid,
+} from "../layout/model";
+import { DEFAULT_COOLDOWN_NUMBERS, type CooldownNumbers } from "../abilities/cooldown-presentation";
+import { DEFAULT_BAR_TEXT, type BarTextPreferences } from "../units/bar-text";
+import {
+  DEFAULT_NAMEPLATE_STYLE,
+  NAMEPLATE_SCALE,
+  type NameplateStyle,
+} from "../units/nameplate-style";
+import {
+  ALERT_THRESHOLD,
+  DEFAULT_ALERTS,
+  type Alert,
+  type AlertPreferences,
+} from "../units/alerts";
 export type FrameRole =
   | "player"
   | "target"
@@ -53,6 +75,16 @@ export type Config = {
   /** The whole interface's size: every HUD frame's own scale is
    * multiplied by it, and nameplates and windows follow it. */
   uiScale: number;
+  /** How every frame's health and resource bars write their value. */
+  barText: BarTextPreferences;
+  /** Low health and low resource alerts on the frames and nameplates. */
+  alerts: AlertPreferences;
+  /** How nameplates look and stack (their visibility is `nameplates`). */
+  nameplateStyle: NameplateStyle;
+  /** Numbers over the action buttons' cooldown sweeps. */
+  cooldownNumbers: CooldownNumbers;
+  /** The layout editor's grid and snapping. */
+  layoutGrid: LayoutGrid;
 };
 /** The interface scale setting's range. */
 export const UI_SCALE = { min: 0.6, max: 1.6, step: 0.05, initial: 1 } as const;
@@ -110,6 +142,11 @@ export function defaultConfig(): Config {
     castBufferMs: CAST_BUFFER_MS.initial,
     nameplates: { friendly: true, enemy: true },
     uiScale: UI_SCALE.initial,
+    barText: { ...DEFAULT_BAR_TEXT },
+    alerts: structuredClone(DEFAULT_ALERTS),
+    nameplateStyle: { ...DEFAULT_NAMEPLATE_STYLE },
+    cooldownNumbers: { ...DEFAULT_COOLDOWN_NUMBERS },
+    layoutGrid: { ...DEFAULT_LAYOUT_GRID },
   };
 }
 export function initial(): Preferences {
@@ -124,7 +161,29 @@ const record = (v: unknown): Record<string, unknown> =>
 const num = (v: unknown, fallback: number, min: number, max: number) =>
   typeof v === "number" && Number.isFinite(v) ? clamp(v, min, max) : fallback;
 const bool = (v: unknown, fallback: boolean) => (typeof v === "boolean" ? v : fallback);
+const oneOf = <T extends string>(v: unknown, values: readonly T[], fallback: T): T =>
+  values.includes(v as T) ? (v as T) : fallback;
 const id = (v: unknown) => (typeof v === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(v) ? v : null);
+function cleanNameplateStyle(r: Record<string, unknown>): NameplateStyle {
+  const d = DEFAULT_NAMEPLATE_STYLE;
+  return {
+    scale: num(r.scale, d.scale, NAMEPLATE_SCALE.min, NAMEPLATE_SCALE.max),
+    stacking: oneOf(r.stacking, ["overlap", "stack"], d.stacking),
+    enemyColor: oneOf(r.enemyColor, ["red", "orange", "purple"], d.enemyColor),
+    friendlyColor: oneOf(r.friendlyColor, ["green", "blue", "teal"], d.friendlyColor),
+    target: oneOf(r.target, ["orbit", "glow", "none"], d.target),
+    enlargeTarget: bool(r.enlargeTarget, d.enlargeTarget),
+    fadeOthers: bool(r.fadeOthers, d.fadeOthers),
+  };
+}
+function cleanAlert(v: unknown, d: Alert): Alert {
+  const r = record(v);
+  const t = num(r.threshold, d.threshold, ALERT_THRESHOLD.min, ALERT_THRESHOLD.max);
+  return {
+    enabled: bool(r.enabled, d.enabled),
+    threshold: Math.round(t / ALERT_THRESHOLD.step) * ALERT_THRESHOLD.step,
+  };
+}
 function cleanLayout(v: unknown, d: Layout): Layout {
   const r = record(v);
   const l: Layout = {
@@ -211,7 +270,12 @@ export function validateConfig(value: unknown): Config {
     }
   }
   // Newly introduced defaults must not steal existing custom chords.
-  for (const action of ["toggleEnemyNameplates", "toggleFriendlyNameplates", "toggleSheath"]) {
+  for (const action of [
+    "toggleEnemyNameplates",
+    "toggleFriendlyNameplates",
+    "toggleSheath",
+    "previousTarget",
+  ]) {
     if (
       !(action in rawBindings) &&
       Object.values(rawBindings).some(
@@ -329,6 +393,27 @@ export function validateConfig(value: unknown): Config {
       enemy: bool(record(r.nameplates).enemy, true),
     },
     uiScale: num(r.uiScale, UI_SCALE.initial, UI_SCALE.min, UI_SCALE.max),
+    barText: {
+      style: oneOf(record(r.barText).style, ["actual", "percent"], DEFAULT_BAR_TEXT.style),
+      show: oneOf(record(r.barText).show, ["always", "hover"], DEFAULT_BAR_TEXT.show),
+    },
+    alerts: {
+      lowHealth: cleanAlert(record(r.alerts).lowHealth, DEFAULT_ALERTS.lowHealth),
+      lowResource: cleanAlert(record(r.alerts).lowResource, DEFAULT_ALERTS.lowResource),
+    },
+    nameplateStyle: cleanNameplateStyle(record(r.nameplateStyle)),
+    cooldownNumbers: {
+      enabled: bool(record(r.cooldownNumbers).enabled, DEFAULT_COOLDOWN_NUMBERS.enabled),
+    },
+    layoutGrid: {
+      show: bool(record(r.layoutGrid).show, DEFAULT_LAYOUT_GRID.show),
+      snap: bool(record(r.layoutGrid).snap, DEFAULT_LAYOUT_GRID.snap),
+      size:
+        Math.round(
+          num(record(r.layoutGrid).size, DEFAULT_LAYOUT_GRID.size, GRID_SIZE.min, GRID_SIZE.max) /
+            GRID_SIZE.step,
+        ) * GRID_SIZE.step,
+    },
   };
 }
 export function parsePreferences(text: string): Preferences {
