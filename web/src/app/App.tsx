@@ -14,6 +14,7 @@ import { GameMenu } from "../features/menu/GameMenu";
 import { QuickBinding } from "../features/keybindings/QuickBinding";
 import { BindingConflict } from "../features/keybindings/BindingsEditor";
 import { LayoutToolbar } from "../features/layout-editor/LayoutSettings";
+import { LayoutGrid } from "../features/layout-editor/LayoutGrid";
 import { CombatErrors } from "../features/combat-errors/CombatErrors";
 import { MatchStatus } from "../features/match-status/MatchStatus";
 import { RoundClock } from "../features/round-clock/RoundClock";
@@ -127,6 +128,7 @@ export function App() {
                 <SpellDragPreview />
                 <CombatErrors />
                 <QuickBinding />
+                <LayoutGrid />
                 <LayoutToolbar />
               </>
             )}
@@ -162,7 +164,7 @@ export function App() {
             key={mode.panel}
             title={title}
             modal
-            className={mode.panel === "menu" ? "menu-dialog" : ""}
+            className={mode.panel === "menu" ? "menu-dialog" : "settings-dialog"}
             escapeBlocked={!!mode.capture || !!pending}
             close={() => setPanel(null)}
           >
