@@ -1668,6 +1668,8 @@ fn publish(
             fighter.lockout_remaining,
         );
         write_active_cast_json(&mut json, fighter.active_cast);
+        json.push_str(r#","auras":"#);
+        write_auras_json(&mut json, &fighter.auras, &tags);
         // Network matches say whether each player is attached.
         if let Some(connected) = practice
             .connected
@@ -1691,6 +1693,8 @@ fn publish(
         player.lockout_remaining,
     );
     write_active_cast_json(&mut json, player.active_cast);
+    json.push_str(r#","auras":"#);
+    write_auras_json(&mut json, &player.auras, &tags);
     json.push_str(r#","buffered":"#);
     write_buffered_cast_json(&mut json, player.buffered_cast);
     let _ = write!(
@@ -1705,6 +1709,8 @@ fn publish(
         target.lockout_remaining,
     );
     write_active_cast_json(&mut json, target.active_cast);
+    json.push_str(r#","auras":"#);
+    write_auras_json(&mut json, &target.auras, &tags);
     let _ = write!(
         json,
         r#","screenX":{},"screenY":{}}},"selected":{},"selectedPlayer":{},"hoveredUnit":"#,
@@ -1968,6 +1974,72 @@ fn write_active_cast_json(json: &mut String, cast: Option<ActiveCastState>) {
             );
         }
     }
+}
+
+/// A unit's buffs and debuffs for the page (ADR 0064), in the order they
+/// landed: the spell, what kind of effect it is (and which crowd control),
+/// whether it is a debuff, the ticks it has left (it acts this many ticks
+/// more after the current one) and its full duration, and who cast it (their
+/// unit tag, `null` when nobody holds that slot now).
+fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[String]) {
+    use arena_sim::auras::AuraEffect;
+    use arena_sim::spells::{Control, Polarity};
+    use std::fmt::Write;
+    json.push('[');
+    let mut first = true;
+    for aura in auras.iter() {
+        let Some(spec) = aura.spec() else {
+            continue;
+        };
+        let (kind, control) = match spec.effect {
+            AuraEffect::DamageOverTime { .. } => ("damageOverTime", None),
+            AuraEffect::HealOverTime { .. } => ("healOverTime", None),
+            AuraEffect::Control(control) => (
+                "control",
+                Some(match control {
+                    Control::Stun => "stun",
+                    Control::Incapacitate => "incapacitate",
+                    Control::Fear => "fear",
+                    Control::Silence => "silence",
+                    Control::Root => "root",
+                    Control::Disarm => "disarm",
+                }),
+            ),
+            AuraEffect::MovementSpeed(_) => ("movement", None),
+            AuraEffect::DamageDone(_) | AuraEffect::DamageTaken(_) => ("modifier", None),
+        };
+        if !first {
+            json.push(',');
+        }
+        first = false;
+        let _ = write!(
+            json,
+            r#"{{"spell":"{}","kind":"{}","control":"#,
+            spell_key_str(aura.spell),
+            kind
+        );
+        match control {
+            Some(control) => {
+                let _ = write!(json, r#""{control}""#);
+            }
+            None => json.push_str("null"),
+        }
+        let _ = write!(
+            json,
+            r#","debuff":{},"remainingTicks":{},"durationTicks":{},"caster":"#,
+            spec.polarity == Polarity::Debuff,
+            aura.remaining_ticks,
+            spec.duration_ticks,
+        );
+        match tags.get(aura.caster).filter(|tag| !tag.is_empty()) {
+            Some(tag) => {
+                let _ = write!(json, r#""{tag}""#);
+            }
+            None => json.push_str("null"),
+        }
+        json.push('}');
+    }
+    json.push(']');
 }
 
 fn write_buffered_cast_json(json: &mut String, buffered: Option<BufferedCast>) {
@@ -2275,6 +2347,40 @@ mod tests {
             json.contains(r#""cost":15,"range":12,"castTime":0.00,"power":30}"#),
             "Blight: {json}"
         );
+    }
+
+    #[test]
+    fn auras_are_published_with_their_kind_polarity_timer_and_caster() {
+        use arena_sim::auras::{Aura, Auras};
+        let auras = Auras::from_list(&[
+            Aura {
+                spell: SpellId::Clout,
+                effect: 0,
+                caster: 1,
+                remaining_ticks: 40,
+            },
+            Aura {
+                spell: SpellId::Quicken,
+                effect: 0,
+                caster: 0,
+                remaining_ticks: 3,
+            },
+        ])
+        .unwrap();
+        let mut json = String::new();
+        write_auras_json(&mut json, &auras, &["Player".into(), String::new()]);
+        assert_eq!(
+            json,
+            concat!(
+                r#"[{"spell":"clout","kind":"control","control":"stun","debuff":true,"#,
+                r#""remainingTicks":40,"durationTicks":60,"caster":null},"#,
+                r#"{"spell":"quicken","kind":"movement","control":null,"debuff":false,"#,
+                r#""remainingTicks":3,"durationTicks":180,"caster":"Player"}]"#
+            )
+        );
+        json.clear();
+        write_auras_json(&mut json, &Auras::EMPTY, &[]);
+        assert_eq!(json, "[]");
     }
 
     #[test]

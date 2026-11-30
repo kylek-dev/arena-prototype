@@ -6,6 +6,7 @@ import {
   type SpellKey,
 } from "../domain/casting";
 import { snapshotRemainingSeconds } from "../domain/round-clock";
+import { aurasDiffer, type Aura, validateAuras } from "../domain/units/auras";
 import {
   expectedActorTag,
   isNonNegativeSafeInt,
@@ -135,6 +136,7 @@ function validateCombatFields(
     gcdRemaining?: unknown;
     lockoutRemaining?: unknown;
     cast?: unknown;
+    auras?: unknown;
   },
   maxResource: number | undefined,
 ): {
@@ -143,6 +145,7 @@ function validateCombatFields(
   gcdRemaining?: number;
   lockoutRemaining?: number;
   cast?: ActiveCast | null;
+  auras?: Aura[];
 } {
   const out: {
     resource?: number;
@@ -150,7 +153,10 @@ function validateCombatFields(
     gcdRemaining?: number;
     lockoutRemaining?: number;
     cast?: ActiveCast | null;
+    auras?: Aura[];
   } = {};
+  // Buffs and debuffs (ADR 0064); absent from older engines.
+  if (unit.auras !== undefined) out.auras = validateAuras(unit.auras);
   if (unit.resource !== undefined) {
     if (
       !isNonNegativeSafeInt(unit.resource) ||
@@ -226,13 +232,15 @@ function spellCooldownEdgesDiffer(
 }
 
 function combatEdgesDiffer(
-  previous: { cast?: ActiveCast | null; lockoutRemaining?: number } | undefined,
-  next: { cast?: ActiveCast | null; lockoutRemaining?: number } | undefined,
+  previous: { cast?: ActiveCast | null; lockoutRemaining?: number; auras?: Aura[] } | undefined,
+  next: { cast?: ActiveCast | null; lockoutRemaining?: number; auras?: Aura[] } | undefined,
 ) {
   return (
     Boolean(next?.cast) !== Boolean(previous?.cast) ||
     next?.cast?.spell !== previous?.cast?.spell ||
-    (next?.lockoutRemaining ?? 0) > 0 !== (previous?.lockoutRemaining ?? 0) > 0
+    (next?.lockoutRemaining ?? 0) > 0 !== (previous?.lockoutRemaining ?? 0) > 0 ||
+    // A buff or debuff landing or ending shows at once (ADR 0064).
+    aurasDiffer(previous?.auras, next?.auras)
   );
 }
 
