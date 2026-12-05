@@ -2,6 +2,7 @@
 //! isolated in `platform`; rules remain usable in native headless tests.
 mod animation;
 mod appearance;
+pub mod builder;
 mod camera;
 mod cast_ends;
 mod character;
@@ -20,8 +21,12 @@ mod network;
 mod palette;
 mod prism;
 mod props;
+pub mod scenery;
 mod sky;
+mod skylight;
 mod startup;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod still;
 mod target_marker;
 mod textures;
 mod venue;
@@ -34,10 +39,7 @@ use arena_sim::arena::{
     ActorInput, Arena, ArenaEvent, Axes, BufferedCast, CastAction, Combatant, Position,
 };
 use arena_sim::spells::{
-    MAX_RESOURCE, MEND_CAST_TICKS, MEND_COOLDOWN_TICKS, MEND_COST, MEND_HEAL, MEND_RANGE,
-    PULSE_COOLDOWN_TICKS, PULSE_COST, QUELL_COOLDOWN_TICKS, QUELL_COST, QUELL_RANGE,
-    RIFT_BOLT_CAST_TICKS, RIFT_BOLT_COOLDOWN_TICKS, RIFT_BOLT_COST, RIFT_BOLT_DAMAGE,
-    RIFT_BOLT_RANGE, SpellId, calculate_gcd_ticks,
+    GcdType, MAX_RESOURCE, MEND_HEAL, RIFT_BOLT_DAMAGE, SpellId, SpellTarget, calculate_gcd_ticks,
 };
 use bevy::{asset::AssetMetaCheck, core_pipeline::tonemapping::Tonemapping, prelude::*};
 
@@ -272,9 +274,36 @@ struct FighterVisual(usize);
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen(start))]
 pub fn run() {
-    App::new()
-        .insert_resource(practice_window_settings(cfg!(target_arch = "wasm32")))
+    let mut app = App::new();
+    build(
+        &mut app,
+        DefaultPlugins
+            .set(AssetPlugin {
+                // These static GLBs use default loader settings, with no .meta sidecars.
+                meta_check: AssetMetaCheck::Never,
+                ..default()
+            })
+            .set(WindowPlugin {
+                primary_window: Some(Window {
+                    title: "Arena Prototype".into(),
+                    canvas: Some("#arena".into()),
+                    fit_canvas_to_parent: true,
+                    prevent_default_event_handling: false,
+                    ..default()
+                }),
+                ..default()
+            }),
+    );
+    app.run();
+}
+
+/// The whole client but its window: resources, plugins and systems.
+/// `plugins` is Bevy's default group, set up for a browser canvas by `run`
+/// or for an offscreen still by `still::run`.
+fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
+    app.insert_resource(practice_window_settings(cfg!(target_arch = "wasm32")))
         .insert_resource(ClearColor(palette::color(palette::NIGHT_6)))
+        .insert_resource(graphics::shadow_map())
         .insert_resource(GlobalAmbientLight {
             brightness: 500.0,
             ..default()
@@ -293,24 +322,7 @@ pub fn run() {
         .init_resource::<appearance::Preview>()
         .init_resource::<held_weapon::Sheathed>()
         .init_resource::<character::KitCache>()
-        .add_plugins(
-            DefaultPlugins
-                .set(AssetPlugin {
-                    // These static GLBs use default loader settings, with no .meta sidecars.
-                    meta_check: AssetMetaCheck::Never,
-                    ..default()
-                })
-                .set(WindowPlugin {
-                    primary_window: Some(Window {
-                        title: "Arena Prototype".into(),
-                        canvas: Some("#arena".into()),
-                        fit_canvas_to_parent: true,
-                        prevent_default_event_handling: false,
-                        ..default()
-                    }),
-                    ..default()
-                }),
-        )
+        .add_plugins(plugins)
         .add_plugins(startup::StartupPlugin)
         .add_systems(Startup, setup)
         .add_systems(
@@ -348,7 +360,7 @@ pub fn run() {
                 held_weapon::attach,
                 held_weapon::place,
                 textures::attach_arena_textures,
-                textures::mip_character_textures,
+                textures::mip_model_textures,
                 sky::attach,
                 startup::update,
                 present,
@@ -373,8 +385,7 @@ pub fn run() {
                     .after(bevy::transform::TransformSystems::Propagate)
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
             ),
-        )
-        .run();
+        );
 }
 
 fn practice_window_settings(browser: bool) -> bevy::winit::WinitSettings {
@@ -460,11 +471,19 @@ fn setup(
     // The venue itself is spawned (and respawned after edits) from the
     // active map by `rebuild_venue`; its materials and textures load once.
     let venue_assets = venue::VenueAssets::new(&mut meshes, &mut materials, &mut images);
+    // The hub's floor tiles load with the venue's, so the loading screen
+    // waits for both; its models load in the background.
+    let hub_assets = hub::HubAssets::new(&asset_server, &mut materials, &mut meshes);
     commands.insert_resource(textures::ArenaTextures::load(
         &asset_server,
-        venue_assets.texture_sets(),
+        venue_assets
+            .texture_sets()
+            .into_iter()
+            .chain(hub_assets.texture_sets()),
+        hub_assets.normal_sets(),
     ));
     commands.insert_resource(venue_assets);
+    commands.insert_resource(hub_assets);
     commands.insert_resource(sky::Sky::load(&asset_server));
     let teal = material(&mut materials, palette::color(palette::TEAL_4));
     let orange = material(&mut materials, palette::color(palette::EMBER_4));
@@ -520,22 +539,26 @@ fn setup(
         DirectionalLight {
             color: palette::color(palette::SAND_8),
             illuminance: 6500.0,
+            // Switched by the Shadows graphics preference (`graphics::apply`).
             shadow_maps_enabled: false,
             ..default()
         },
+        graphics::shadow_cascades(),
         Transform::from_rotation(Quat::from_euler(EulerRot::XYZ, -0.9, -0.55, 0.0)),
     ));
-    commands.spawn((
-        Name::new("Cool arena fill"),
-        lighting::ArenaLight::Fill,
-        DirectionalLight {
-            color: palette::color(palette::SKY_7),
-            illuminance: 3200.0,
-            shadow_maps_enabled: false,
-            ..default()
-        },
-        Transform::from_rotation(Quat::from_euler(EulerRot::XYZ, -0.45, 2.3, 0.0)),
-    ));
+    if !graphics::one_directional_light() {
+        commands.spawn((
+            Name::new("Cool arena fill"),
+            lighting::ArenaLight::Fill,
+            DirectionalLight {
+                color: palette::color(palette::SKY_7),
+                illuminance: 3200.0,
+                shadow_maps_enabled: false,
+                ..default()
+            },
+            Transform::from_rotation(Quat::from_euler(EulerRot::XYZ, -0.45, 2.3, 0.0)),
+        ));
+    }
     let focus = world(practice.arena.fighters()[0].position) + Vec3::Y;
     commands.spawn((
         Camera3d::default(),
@@ -808,17 +831,21 @@ fn update_movement(practice: &mut Practice, orbit: &Orbit, input: &Input) {
 }
 
 fn resolve_cast_target(arena: &Arena, spell: SpellId, selected: Option<usize>) -> Option<usize> {
-    match spell {
-        // Friendly heals auto-self-cast when targeting an enemy or nobody:
+    match spell.definition().target {
+        // Friendly spells auto-self-cast when targeting an enemy or nobody:
         // friends are the player's team (actor parity in a match, the
         // slot's team in a hub world).
-        SpellId::Mend => match selected {
+        SpellTarget::Friendly => match selected {
             Some(actor) if arena.team(actor).is_some() && arena.team(actor) == arena.team(0) => {
                 Some(actor)
             }
             _ => Some(0),
         },
-        SpellId::Pulse | SpellId::RiftBolt | SpellId::Quell => selected,
+        // Self buffs (Quicken, Fervor) go to the player whoever is
+        // selected; the rules aim them at the caster anyway. `None` would
+        // read as "no target" and the press would never be sent.
+        SpellTarget::SelfTarget | SpellTarget::NoTarget => Some(0),
+        SpellTarget::Enemy => selected,
     }
 }
 
@@ -1060,6 +1087,8 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
         Err(arena_sim::arena::Rejection::AlreadyCasting) => "Casting",
         Err(arena_sim::arena::Rejection::NotEnoughResource) => "Not enough resource",
         Err(arena_sim::arena::Rejection::Silenced) => "Locked out",
+        Err(arena_sim::arena::Rejection::Stunned) => "Lost control",
+        Err(arena_sim::arena::Rejection::Disarmed) => "Disarmed",
         Err(arena_sim::arena::Rejection::Moving) => "Stand still to cast",
         Err(arena_sim::arena::Rejection::LineOfSight) => "Line of sight blocked",
         Err(arena_sim::arena::Rejection::InvalidTarget) => "Invalid target",
@@ -1112,6 +1141,8 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::NotEnoughResource => "Not enough resource",
         arena_sim::arena::Rejection::Moving => "Stand still to cast",
         arena_sim::arena::Rejection::Silenced => "Casting locked out",
+        arena_sim::arena::Rejection::Stunned => "You can't act while crowd controlled",
+        arena_sim::arena::Rejection::Disarmed => "You are disarmed",
         arena_sim::arena::Rejection::LineOfSight => "Line of sight blocked by pillar",
         arena_sim::arena::Rejection::MatchOver => "Round complete · reset to play again",
         // The player's own fighter is down; in a team match the round goes on.
@@ -1563,10 +1594,11 @@ fn publish(
     let selected_target = fighters[practice.selected.unwrap_or(1)];
     let distance =
         (player.position.distance_squared(selected_target.position) as f64).sqrt() / 1000.0;
+    let rate = page_tick_rate(net.as_ref().and_then(|net| net.session.as_ref()));
     let cooldown = player
         .cooldown_remaining(SpellId::Pulse)
         .max(player.gcd_remaining) as f64
-        / TICKS_PER_SECOND as f64;
+        / rate;
     let attack_status = attack_status(&practice.arena, practice.selected.unwrap_or(1));
     let camera_view = cameras.single().ok();
     let screen = camera_view
@@ -1663,6 +1695,8 @@ fn publish(
             fighter.lockout_remaining,
         );
         write_active_cast_json(&mut json, fighter.active_cast);
+        json.push_str(r#","auras":"#);
+        write_auras_json(&mut json, &fighter.auras, &tags);
         // Network matches say whether each player is attached.
         if let Some(connected) = practice
             .connected
@@ -1686,6 +1720,8 @@ fn publish(
         player.lockout_remaining,
     );
     write_active_cast_json(&mut json, player.active_cast);
+    json.push_str(r#","auras":"#);
+    write_auras_json(&mut json, &player.auras, &tags);
     json.push_str(r#","buffered":"#);
     write_buffered_cast_json(&mut json, player.buffered_cast);
     let _ = write!(
@@ -1700,6 +1736,8 @@ fn publish(
         target.lockout_remaining,
     );
     write_active_cast_json(&mut json, target.active_cast);
+    json.push_str(r#","auras":"#);
+    write_auras_json(&mut json, &target.auras, &tags);
     let _ = write!(
         json,
         r#","screenX":{},"screenY":{}}},"selected":{},"selectedPlayer":{},"hoveredUnit":"#,
@@ -1730,7 +1768,7 @@ fn publish(
         json,
         r#","maxRoundTicks":{},"tickRate":{},"camera":{{"yaw":{},"pitch":{},"distance":{}}},"character":{{"status":"{}","meshes":{},"animated":true}},"maxHealth":{},"maxResource":{},"pulse":{{"damage":{},"range":{},"cooldown":{}}},"spells":{{"#,
         practice.arena.max_round_ticks(),
-        TICKS_PER_SECOND,
+        rate,
         orbit.yaw,
         orbit.pitch,
         orbit.distance,
@@ -1742,7 +1780,7 @@ fn publish(
         ATTACK_RANGE / 1000,
         ATTACK_COOLDOWN as f64 / TICKS_PER_SECOND as f64,
     );
-    write_spells_json(&mut json, &practice.arena, practice.selected);
+    write_spells_json(&mut json, &practice.arena, practice.selected, rate);
     json.push_str(r#"},"nameplates":["#);
     // In player mode actor 0 is the local player and excluded; spectators see all fighters.
     if let Some((camera, view)) = camera_view {
@@ -1866,6 +1904,20 @@ fn spell_key_str(spell: SpellId) -> &'static str {
         SpellId::RiftBolt => "rift_bolt",
         SpellId::Quell => "quell",
         SpellId::Mend => "mend",
+        SpellId::HaftStrike => "haft_strike",
+        SpellId::Blight => "blight",
+        SpellId::Wellspring => "wellspring",
+        SpellId::Clout => "clout",
+        SpellId::Slumber => "slumber",
+        SpellId::Dread => "dread",
+        SpellId::Hush => "hush",
+        SpellId::Thornbind => "thornbind",
+        SpellId::Wrench => "wrench",
+        SpellId::Hobble => "hobble",
+        SpellId::Quicken => "quicken",
+        SpellId::Fervor => "fervor",
+        SpellId::MarkOfRuin => "mark_of_ruin",
+        SpellId::Bulwark => "bulwark",
     }
 }
 
@@ -1888,70 +1940,68 @@ fn effective_cooldown(
     }
 }
 
-fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>) {
+/// Server ticks per second on this client's clock, to a tenth, for every
+/// timer the page shows (cooldowns, auras, casts, the round clock): the
+/// measured rate in a network session, otherwise the rules rate. A server
+/// whose clock runs slow hands out fewer ticks a second (a WSL virtual
+/// machine was measured 10% slow on 2026-12-05); converting at the nominal
+/// rate then made the page count down faster than the server, and each
+/// cooldown hung at 0.1 s until the server caught up. Tenths keep the
+/// page's immediate deliveries (which fire on a rate change) rare.
+fn page_tick_rate(session: Option<&network::Session>) -> f64 {
+    session.map_or(TICKS_PER_SECOND as f64, |session| {
+        (session.tick_rate() * 10.0).round() / 10.0
+    })
+}
+
+/// `rate` converts the live timers (remaining and full cooldowns) to real
+/// seconds; a spell's own cast time stays in rules seconds, as its tooltip
+/// describes the spell.
+fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, rate: f64) {
     use std::fmt::Write;
     let player = arena.fighters()[0];
     let tps = TICKS_PER_SECOND as f64;
-    let specs: [(SpellId, u32, u16, u16, u32, u16, bool); 4] = [
-        (
-            SpellId::Pulse,
-            PULSE_COOLDOWN_TICKS,
-            PULSE_COST,
-            arena_sim::spells::PULSE_RANGE / 1000,
-            0,
-            ATTACK_DAMAGE,
-            true,
-        ),
-        (
-            SpellId::RiftBolt,
-            RIFT_BOLT_COOLDOWN_TICKS,
-            RIFT_BOLT_COST,
-            RIFT_BOLT_RANGE / 1000,
-            RIFT_BOLT_CAST_TICKS,
-            RIFT_BOLT_DAMAGE,
-            true,
-        ),
-        (
-            SpellId::Quell,
-            QUELL_COOLDOWN_TICKS,
-            QUELL_COST,
-            QUELL_RANGE / 1000,
-            0,
-            0,
-            false,
-        ),
-        (
-            SpellId::Mend,
-            MEND_COOLDOWN_TICKS,
-            MEND_COST,
-            MEND_RANGE / 1000,
-            MEND_CAST_TICKS,
-            MEND_HEAL,
-            true,
-        ),
-    ];
-    for (idx, (spell, max_cd_ticks, cost, range, cast_ticks, power, uses_gcd)) in
-        specs.into_iter().enumerate()
-    {
+    for (idx, spell) in SpellId::ALL.into_iter().enumerate() {
         if idx > 0 {
             json.push(',');
         }
-        let (effective_cd, max_cd_ticks) =
-            effective_cooldown(&player, spell, max_cd_ticks, uses_gcd);
+        let def = spell.definition();
+        let cost: u16 = def.resource_costs.iter().map(|cost| cost.amount).sum();
+        let (effective_cd, max_cd_ticks) = effective_cooldown(
+            &player,
+            spell,
+            def.cooldown_ticks,
+            !matches!(def.gcd, GcdType::OffGcd),
+        );
         let status = spell_status(arena, spell, selected);
         let _ = write!(
             json,
             r#""{}":{{"cooldown":{:.3},"maxCooldown":{:.3},"status":"{}","cost":{},"range":{},"castTime":{:.2},"power":{}}}"#,
             spell_key_str(spell),
-            effective_cd as f64 / tps,
-            max_cd_ticks as f64 / tps,
+            effective_cd as f64 / rate,
+            max_cd_ticks as f64 / rate,
             status,
             cost,
-            range,
-            cast_ticks as f64 / tps,
-            power,
+            def.range / 1000,
+            def.cast_ticks as f64 / tps,
+            spell_power(&def),
         );
     }
+}
+
+/// The damage or healing a spell deals in all (over time included), for the
+/// action bar's tooltip; `0` for spells that do neither.
+fn spell_power(def: &arena_sim::spells::Spell) -> u16 {
+    use arena_sim::spells::SpellEffect;
+    def.effects
+        .iter()
+        .map(|effect| match *effect {
+            SpellEffect::Damage { amount, .. } | SpellEffect::Heal { amount } => amount,
+            SpellEffect::DamageOverTime { total_damage, .. } => total_damage,
+            SpellEffect::HealOverTime { total_heal, .. } => total_heal,
+            _ => 0,
+        })
+        .sum()
 }
 
 fn write_active_cast_json(json: &mut String, cast: Option<ActiveCastState>) {
@@ -1968,6 +2018,72 @@ fn write_active_cast_json(json: &mut String, cast: Option<ActiveCastState>) {
             );
         }
     }
+}
+
+/// A unit's buffs and debuffs for the page (ADR 0064), in the order they
+/// landed: the spell, what kind of effect it is (and which crowd control),
+/// whether it is a debuff, the ticks it has left (it acts this many ticks
+/// more after the current one) and its full duration, and who cast it (their
+/// unit tag, `null` when nobody holds that slot now).
+fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[String]) {
+    use arena_sim::auras::AuraEffect;
+    use arena_sim::spells::{Control, Polarity};
+    use std::fmt::Write;
+    json.push('[');
+    let mut first = true;
+    for aura in auras.iter() {
+        let Some(spec) = aura.spec() else {
+            continue;
+        };
+        let (kind, control) = match spec.effect {
+            AuraEffect::DamageOverTime { .. } => ("damageOverTime", None),
+            AuraEffect::HealOverTime { .. } => ("healOverTime", None),
+            AuraEffect::Control(control) => (
+                "control",
+                Some(match control {
+                    Control::Stun => "stun",
+                    Control::Incapacitate => "incapacitate",
+                    Control::Fear => "fear",
+                    Control::Silence => "silence",
+                    Control::Root => "root",
+                    Control::Disarm => "disarm",
+                }),
+            ),
+            AuraEffect::MovementSpeed(_) => ("movement", None),
+            AuraEffect::DamageDone(_) | AuraEffect::DamageTaken(_) => ("modifier", None),
+        };
+        if !first {
+            json.push(',');
+        }
+        first = false;
+        let _ = write!(
+            json,
+            r#"{{"spell":"{}","kind":"{}","control":"#,
+            spell_key_str(aura.spell),
+            kind
+        );
+        match control {
+            Some(control) => {
+                let _ = write!(json, r#""{control}""#);
+            }
+            None => json.push_str("null"),
+        }
+        let _ = write!(
+            json,
+            r#","debuff":{},"remainingTicks":{},"durationTicks":{},"caster":"#,
+            spec.polarity == Polarity::Debuff,
+            aura.remaining_ticks,
+            spec.duration_ticks,
+        );
+        match tags.get(aura.caster).filter(|tag| !tag.is_empty()) {
+            Some(tag) => {
+                let _ = write!(json, r#""{tag}""#);
+            }
+            None => json.push_str("null"),
+        }
+        json.push('}');
+    }
+    json.push(']');
 }
 
 fn write_buffered_cast_json(json: &mut String, buffered: Option<BufferedCast>) {
@@ -2163,6 +2279,7 @@ mod platform {
             values.get(0).as_f64(),
             values.get(1).as_f64(),
             values.get(2).as_f64(),
+            values.get(3).as_f64(),
         )
     }
     pub fn read_weapons() -> super::weapons::Selection {
@@ -2204,13 +2321,13 @@ mod platform {
             x: number(0),
             z: number(1),
             attack: number(2) != 0.0,
-            cast: match a.get(19).as_f64() {
-                Some(1.0) => Some(arena_sim::spells::SpellId::Pulse),
-                Some(2.0) => Some(arena_sim::spells::SpellId::RiftBolt),
-                Some(3.0) => Some(arena_sim::spells::SpellId::Quell),
-                Some(4.0) => Some(arena_sim::spells::SpellId::Mend),
-                _ => None,
-            },
+            // Cast codes are `SpellId` order from 1 (`CAST_CODES` in
+            // web/input.js); 0 is no cast.
+            cast: a
+                .get(19)
+                .as_f64()
+                .filter(|n| n.fract() == 0.0 && *n >= 1.0)
+                .and_then(|n| arena_sim::spells::SpellId::from_index(n as usize - 1)),
             jump: number(14) == 1.0,
             select: number(3) != 0.0,
             select_player: number(13) == 1.0,
@@ -2259,6 +2376,82 @@ fn focus_cursor(x: f32, y: f32) -> Option<Vec2> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arena_sim::spells::{
+        MEND_COOLDOWN_TICKS, PULSE_COOLDOWN_TICKS, QUELL_COOLDOWN_TICKS, RIFT_BOLT_COOLDOWN_TICKS,
+    };
+
+    #[test]
+    fn page_timers_follow_the_measured_server_rate() {
+        assert_eq!(page_tick_rate(None), TICKS_PER_SECOND as f64);
+        let session = network::Session::default();
+        assert_eq!(page_tick_rate(Some(&session)), session.tick_rate());
+        // A server handing out 27 ticks a real second: a 12 s cooldown
+        // (360 ticks) takes 13.333 real seconds, and the page is told so.
+        let mut arena = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
+        arena.step(&[ArenaCommand::Cast {
+            actor: 0,
+            spell: SpellId::Quicken,
+            target: Some(0),
+        }]);
+        let ticks = arena.fighters()[0].cooldown_remaining(SpellId::Quicken);
+        assert!(ticks > 0, "Quicken went on cooldown");
+        let mut json = String::new();
+        write_spells_json(&mut json, &arena, Some(1), 27.0);
+        let quicken = format!(
+            r#""quicken":{{"cooldown":{:.3},"maxCooldown":{:.3},"#,
+            ticks as f64 / 27.0,
+            SpellId::Quicken.definition().cooldown_ticks as f64 / 27.0,
+        );
+        assert!(json.contains(&quicken), "{json}");
+    }
+
+    #[test]
+    fn every_spell_is_published_and_cast_codes_follow_spell_order() {
+        let arena = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
+        let mut json = String::new();
+        write_spells_json(&mut json, &arena, Some(1), TICKS_PER_SECOND as f64);
+        for spell in SpellId::ALL {
+            assert!(json.contains(&format!(r#""{}":{{"#, spell_key_str(spell))));
+        }
+        assert!(
+            json.contains(r#""cost":15,"range":12,"castTime":0.00,"power":30}"#),
+            "Blight: {json}"
+        );
+    }
+
+    #[test]
+    fn auras_are_published_with_their_kind_polarity_timer_and_caster() {
+        use arena_sim::auras::{Aura, Auras};
+        let auras = Auras::from_list(&[
+            Aura {
+                spell: SpellId::Clout,
+                effect: 0,
+                caster: 1,
+                remaining_ticks: 40,
+            },
+            Aura {
+                spell: SpellId::Quicken,
+                effect: 0,
+                caster: 0,
+                remaining_ticks: 3,
+            },
+        ])
+        .unwrap();
+        let mut json = String::new();
+        write_auras_json(&mut json, &auras, &["Player".into(), String::new()]);
+        assert_eq!(
+            json,
+            concat!(
+                r#"[{"spell":"clout","kind":"control","control":"stun","debuff":true,"#,
+                r#""remainingTicks":40,"durationTicks":60,"caster":null},"#,
+                r#"{"spell":"quicken","kind":"movement","control":null,"debuff":false,"#,
+                r#""remainingTicks":3,"durationTicks":180,"caster":"Player"}]"#
+            )
+        );
+        json.clear();
+        write_auras_json(&mut json, &Auras::EMPTY, &[]);
+        assert_eq!(json, "[]");
+    }
 
     #[test]
     fn gcd_sweep_uses_the_gcd_duration_for_every_spell() {
@@ -2610,6 +2803,39 @@ mod tests {
         assert_eq!(count(&mut app), 10);
         app.update();
         assert_eq!(count(&mut app), 10, "built once");
+    }
+
+    #[test]
+    fn self_buffs_are_ready_and_cast_on_oneself_with_any_target_or_none() {
+        let mut practice = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
+        for spell in [SpellId::Quicken, SpellId::Fervor] {
+            for selected in [None, Some(0), Some(1)] {
+                assert_eq!(resolve_cast_target(&practice, spell, selected), Some(0));
+                assert_eq!(
+                    spell_status(&practice, spell, selected),
+                    "Ready",
+                    "{spell:?}"
+                );
+            }
+        }
+        let target = resolve_cast_target(&practice, SpellId::Quicken, Some(1));
+        let events = practice.step(&[ArenaCommand::Cast {
+            actor: 0,
+            spell: SpellId::Quicken,
+            target,
+        }]);
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, ArenaEvent::Rejected { .. })),
+            "{events:?}"
+        );
+        assert!(
+            practice.fighters()[0]
+                .auras
+                .iter()
+                .any(|aura| aura.spell == SpellId::Quicken)
+        );
     }
 
     #[test]
@@ -3566,8 +3792,29 @@ mod tests {
 }
 #[cfg(not(target_arch = "wasm32"))]
 mod platform {
+    /// Numbers from an environment variable, as the browser shell's
+    /// callbacks would supply them: `"4,1,1,0"`, or `"3=80,29=700"` to set
+    /// single positions. Offscreen stills use these to compare settings.
+    fn overrides<const N: usize>(variable: &str) -> [Option<f64>; N] {
+        let mut values = [None; N];
+        let text = std::env::var(variable).unwrap_or_default();
+        for (position, entry) in text.split(',').enumerate() {
+            let (index, value) = match entry.split_once('=') {
+                Some((index, value)) => (index.trim().parse().ok(), value),
+                None => (Some(position), entry),
+            };
+            if let (Some(index), Ok(value)) = (index, value.trim().parse())
+                && index < N
+            {
+                values[index] = Some(value);
+            }
+        }
+        values
+    }
     pub fn read_lighting() -> super::lighting::Settings {
-        super::lighting::Settings::from_values([None; super::lighting::VALUE_COUNT])
+        super::lighting::Settings::from_values(overrides::<{ super::lighting::VALUE_COUNT }>(
+            "ARENA_LIGHTING",
+        ))
     }
     pub fn read_weapons() -> super::weapons::Selection {
         super::weapons::Selection::from_values(None, None)
@@ -3576,14 +3823,17 @@ mod platform {
         false
     }
     pub fn read_graphics() -> super::graphics::Settings {
-        // Exercise the same defaults as an older browser shell with no callback.
-        super::graphics::Settings::from_values(None, None, None)
+        // With nothing set, the same defaults as an older browser shell with
+        // no callback.
+        let [samples, detail, bloom, shadows] = overrides("ARENA_GRAPHICS");
+        super::graphics::Settings::from_values(samples, detail, bloom, shadows)
     }
     pub fn read_hover() -> Option<bevy::prelude::Vec2> {
         None
     }
     pub fn character_model() -> Option<String> {
-        None
+        // Lets an offscreen still (`still::run`) show a prepared character.
+        std::env::var("ARENA_CHARACTER").ok()
     }
     pub fn read_appearance() -> Option<(f64, String)> {
         None

@@ -22,11 +22,14 @@ No gear advantage in the first playtests. Use equalized loadouts and fast rematc
 4. What makes this world memorable? Develop original races, classes, factions, silhouettes and materials; the art scope is in [ADR 0052](decisions/0052-art-scope-and-quality-bar.md).
 5. What should players learn after a loss? Plan readable combat events, a death recap, and eventually replays.
 
-## Effects terminology
+## Effects, buffs and debuffs
 
-The agreed terminology is **Effects**, with **Positive Effects** for beneficial effects and **Negative Effects** for harmful effects. Use these names instead of buffs/debuffs, boons/afflictions, or auras for this concept.
+[ADR 0064](decisions/0064-effects-buffs-and-debuffs.md) (proposed, 2026-11-30) replaces the earlier naming-only "Positive/Negative Effects" terms at the user's request:
 
-This establishes naming only. Effect mechanics, duration, stacking, removal, and presentation remain undecided; an Effects system is not implemented yet.
+- An **effect** is what a spell does: damage, damage over time, healing, healing over time, crowd control (stun, incapacitate, fear, silence, root, disarm), movement, or a modifier.
+- A lasting effect leaves a timed **aura** on its target: a **buff** when it helps the bearer, a **debuff** when it harms them.
+
+One caster's aura from one spell refreshes rather than stacks; death clears auras. A test spell for each kind of effect is in the shared kit until class kits replace them. Diminishing returns, dispels and immunities are not decided yet.
 
 ## Defer
 

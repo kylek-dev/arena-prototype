@@ -1,0 +1,20 @@
+[package]
+name = "arena-proclab"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Look-development lab for procedural environment pieces (research, not shipped)"
+publish = false
+
+[dependencies]
+# The real client, for offscreen stills of the game itself (`--client`).
+arena-client = { path = "../arena-client" }
+# The client's pinned Bevy and renderer features, plus the Radiance HDR loader
+# for the lab's sky light.
+bevy = { version = "=0.20.1", default-features = false, features = [
+  "default_app", "bevy_pbr", "bevy_post_process", "png", "jpeg", "hdr", "std", "bevy_winit", "x11", "multi_threaded"
+] }
+
+[lints]
+workspace = true

@@ -3,6 +3,8 @@ import { TooltipProvider } from "../ui/Tooltip";
 import { Theme } from "@radix-ui/themes";
 import { Frames } from "../features/unit-frames/Frames";
 import { UnitMenu } from "../features/unit-frames/UnitMenu";
+import { ControlAlert } from "../features/auras/ControlAlert";
+import { PlayerAuras } from "../features/auras/PlayerAuras";
 import { PlayerCastBar } from "../features/cast-bar/PlayerCastBar";
 import { Nameplates } from "../features/nameplates/Nameplates";
 import { CombatText } from "../features/combat-text/CombatText";
@@ -123,6 +125,8 @@ export function App() {
                 <Frames />
                 <UnitMenu />
                 <PlayerCastBar />
+                <PlayerAuras />
+                <ControlAlert />
                 <UnitTooltip />
                 <ActionBars />
                 <SpellDragPreview />

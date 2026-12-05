@@ -17,8 +17,13 @@ it("feeds the renderer the authored preset", () => {
   expect(defaultLighting).toEqual(lightingPreset);
   expect(readLighting()).toEqual(lightingControls.map((control) => control.initial));
   expect(readLighting().slice(0, 10)).toEqual([
-    0.18, 0.21, 0.25, 500, 6500, 200, 8.5, 0.22, 0.8, 0.4,
+    0.18, 0.21, 0.25, 300, 3200, 200, 8.5, 0.22, 0.8, 0.4,
   ]);
+  // Appended last, so older engine builds ignore it: the sky's light.
+  expect(readLighting()).toHaveLength(31);
+  expect(readLighting()[29]).toBe(360);
+  // Appended after it: the hub's own exposure (less light for pale stone).
+  expect(readLighting()[30]).toBe(10);
 });
 
 it("offers no lighting tweaks window anywhere (removed in playtest)", () => {

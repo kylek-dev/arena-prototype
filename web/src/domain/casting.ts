@@ -1,7 +1,31 @@
 // Pure casting & resource presentation helpers (ADR 0048).
 // No DOM, React, or engine dependencies.
 
-export type SpellKey = "pulse" | "rift_bolt" | "quell" | "mend";
+/** Every spell in the engine's `SpellId` order (cast codes count from 1 in
+ * this order: `CAST_CODES` in web/input.js). The first four are the kit;
+ * the rest are the effect test spells of ADR 0064. */
+export const SPELL_KEY_LIST = [
+  "pulse",
+  "rift_bolt",
+  "quell",
+  "mend",
+  "haft_strike",
+  "blight",
+  "wellspring",
+  "clout",
+  "slumber",
+  "dread",
+  "hush",
+  "thornbind",
+  "wrench",
+  "hobble",
+  "quicken",
+  "fervor",
+  "mark_of_ruin",
+  "bulwark",
+] as const;
+
+export type SpellKey = (typeof SPELL_KEY_LIST)[number];
 
 export type ActiveCast = {
   spell: SpellKey;
@@ -9,14 +33,28 @@ export type ActiveCast = {
   totalTicks: number;
 };
 
-const SPELL_KEYS = new Set<SpellKey>(["pulse", "rift_bolt", "quell", "mend"]);
-const TIMED_SPELL_KEYS = new Set<SpellKey>(["rift_bolt", "mend"]);
+const SPELL_KEYS = new Set<SpellKey>(SPELL_KEY_LIST);
+const TIMED_SPELL_KEYS = new Set<SpellKey>(["rift_bolt", "mend", "slumber", "dread"]);
 
 const SPELL_LABELS: Record<SpellKey, string> = {
   pulse: "Pulse",
   rift_bolt: "Rift Bolt",
   quell: "Quell",
   mend: "Mend",
+  haft_strike: "Haft Strike",
+  blight: "Blight",
+  wellspring: "Wellspring",
+  clout: "Clout",
+  slumber: "Slumber",
+  dread: "Dread",
+  hush: "Hush",
+  thornbind: "Thornbind",
+  wrench: "Wrench",
+  hobble: "Hobble",
+  quicken: "Quicken",
+  fervor: "Fervor",
+  mark_of_ruin: "Mark of Ruin",
+  bulwark: "Bulwark",
 };
 
 export function isValidSpellKey(value: unknown): value is SpellKey {

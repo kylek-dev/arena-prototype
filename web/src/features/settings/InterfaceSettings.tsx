@@ -5,6 +5,7 @@ import type { BarTextStyle } from "../../domain/units/bar-text";
 import { type CooldownNumbers } from "../../domain/abilities/cooldown-presentation";
 import { ALERT_THRESHOLD, type Alert, type AlertPreferences } from "../../domain/units/alerts";
 import { Check, Group, Row } from "./controls";
+import type { ControlAlertPreferences } from "../../domain/units/auras";
 
 /** Settings → Interface → General: what the whole interface shows. Saved
  * with the interface profile. */
@@ -12,6 +13,7 @@ export function InterfaceSettings() {
   const uiScale = useConfigSelector((c) => c.uiScale);
   const text = useConfigSelector((c) => c.barText);
   const alerts = useConfigSelector((c) => c.alerts);
+  const control = useConfigSelector((c) => c.controlAlert);
   const numbers = useConfigSelector((c) => c.cooldownNumbers);
   const setNumbers = (next: Partial<CooldownNumbers>) =>
     updateConfig((c) => ({ ...c, cooldownNumbers: { ...c.cooldownNumbers, ...next } }));
@@ -98,6 +100,32 @@ export function InterfaceSettings() {
             </Row>
           </Fragment>
         ))}
+        <Check
+          label="Crowd control alert"
+          hint="When you are stunned, silenced, rooted and the like: what holds you and for how long, in the middle of the screen (move it in Edit layout)."
+          checked={control.enabled}
+          onChange={(enabled) =>
+            updateConfig((c) => ({ ...c, controlAlert: { ...c.controlAlert, enabled } }))
+          }
+        />
+        <Row label="Alert for">
+          <select
+            disabled={!control.enabled}
+            value={control.scope}
+            onChange={(e) =>
+              updateConfig((c) => ({
+                ...c,
+                controlAlert: {
+                  ...c.controlAlert,
+                  scope: e.target.value as ControlAlertPreferences["scope"],
+                },
+              }))
+            }
+          >
+            <option value="all">Any crowd control</option>
+            <option value="lossOfControl">Losing control · stun, incapacitate, fear</option>
+          </select>
+        </Row>
       </Group>
       <Group title="Cooldowns">
         <Check

@@ -6,6 +6,8 @@ import { resolveUnit, type UnitTag } from "../../domain/units/tags";
 import type { Entity } from "../../domain/units/selection";
 import { useEffect, useMemo, type ComponentProps } from "react";
 import { Placed } from "../../ui/Placed";
+import { controlLabel, priorityControl } from "../../domain/units/auras";
+import { isAuraFrameRole, UnitAuras } from "../auras/UnitAuras";
 import { UnitFrame } from "./UnitFrame";
 import { SAMPLE_CAST } from "../cast-bar/PlayerCastBar";
 import { hoveredFrame } from "../../runtime/unit-hover";
@@ -35,14 +37,26 @@ function TaggedFrame({
   portrait?: boolean;
 }) {
   const hovered = useStore(hoveredFrame, (s) => s === tag);
+  // The crowd control holding the unit, named on the button: what is inside
+  // a button is not read out (ADR 0064).
+  const control = unit?.disconnected ? null : priorityControl(unit?.auras)?.control;
+  const heldBy = control ? controlLabel(control) : null;
   useEffect(
     () => () => {
       if (hoveredFrame.get() === tag) hoveredFrame.set(null);
     },
     [tag, unit?.id],
   );
-  const frame = <UnitFrame role={role} unit={unit} showCast={showCast} portrait={portrait} />;
-  if (editing) return frame;
+  const auras = isAuraFrameRole(role) ? (
+    <UnitAuras role={role} unit={unit} editing={editing} />
+  ) : null;
+  const frame = (
+    <>
+      <UnitFrame role={role} unit={unit} showCast={showCast} portrait={portrait} />
+      {auras}
+    </>
+  );
+  if (editing) return <div className="unit-entry-preview">{frame}</div>;
   return (
     <button
       type="button"
@@ -50,11 +64,11 @@ function TaggedFrame({
       data-unit-tag={tag}
       aria-describedby={hovered ? "unit-tooltip" : undefined}
       aria-pressed={selected}
-      aria-label={
+      aria-label={`${
         tag.startsWith("Opponent")
           ? `Target ${unit?.name ?? tag}`
           : `Target ${tag}: ${unit?.name ?? "—"}`
-      }
+      }${heldBy ? ` (${heldBy})` : ""}`}
       onMouseEnter={() => hoveredFrame.set(unit ? tag : null)}
       onMouseLeave={() => {
         if (hoveredFrame.get() === tag) hoveredFrame.set(null);

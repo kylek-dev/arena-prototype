@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "seed": 7,
+  "replaces": ["city-wall", "wall-tower", "town-gate"],
+  "pieces": [
+    { "kind": "tower", "at": [-43.0, -43.5], "radius": 3.8, "height": 13.0, "roof": "tiles" },
+    { "kind": "tower", "at": [43.0, -43.5], "radius": 3.8, "height": 13.0, "roof": "tiles" },
+    { "kind": "tower", "at": [43.0, 45.1], "radius": 3.8, "height": 13.0, "roof": "tiles" },
+    { "kind": "tower", "at": [-43.0, 45.1], "radius": 3.8, "height": 13.0, "roof": "tiles" },
+
+    { "kind": "wall", "from": [-41.5, -41.0], "to": [-9.5, -41.0], "height": 7.5 },
+    { "kind": "wall", "from": [9.5, -41.0], "to": [41.5, -41.0], "height": 7.5 },
+    { "kind": "wall", "from": [40.5, -42.0], "to": [40.5, 44.0], "height": 7.5 },
+    { "kind": "wall", "from": [41.5, 42.6], "to": [7.0, 42.6], "height": 7.5 },
+    { "kind": "wall", "from": [-7.0, 42.6], "to": [-41.5, 42.6], "height": 7.5 },
+    { "kind": "wall", "from": [-40.5, 44.0], "to": [-40.5, -42.0], "height": 7.5 },
+
+    { "kind": "gate", "at": [0.0, 42.0], "facing": 0, "width": 14.0, "height": 11.5, "open": true }
+  ]
+}

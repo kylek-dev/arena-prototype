@@ -21,6 +21,18 @@ import { input } from "../../web/src/runtime/commands";
 import { hitTarget, moveSpell, dropSpell } from "./drag-fixture";
 import { snapshot } from "./fixtures";
 
+/** The default profile with only the kit on one bar, so slots 5–12 are
+ * empty (the default also offers ADR 0064's test spells). */
+function kitOnly() {
+  const prefs = initial();
+  const config = prefs.profiles[0].config;
+  config.bars = config.bars.slice(0, 1);
+  config.bars[0].slots = config.bars[0].slots.map((slot, index) =>
+    index < 4 ? slot : { ...slot, ability: null },
+  );
+  return prefs;
+}
+
 let canvas: HTMLCanvasElement;
 let router: ReturnType<typeof installInput>;
 let pointer: ReturnType<typeof installPointer>;
@@ -29,7 +41,7 @@ let stop: () => void;
 beforeEach(() => {
   document.body.innerHTML = '<canvas id="arena" tabindex="0"></canvas>';
   canvas = document.getElementById("arena") as HTMLCanvasElement;
-  preferences.set(initial());
+  preferences.set(kitOnly());
   engine.set(snapshot());
   error.set("");
   interaction.set({

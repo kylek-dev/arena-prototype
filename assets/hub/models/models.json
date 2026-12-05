@@ -1,0 +1,87 @@
+{
+  "arena-gate": {
+    "size": [
+      20.0,
+      15.476,
+      4.696
+    ],
+    "triangles": 19707,
+    "flush_pairs_lifted": 42,
+    "colour": 2048,
+    "normal": 1024,
+    "source": "A2-arena-gate.glb"
+  },
+  "city-wall": {
+    "size": [
+      12.472,
+      7.5,
+      3.794
+    ],
+    "triangles": 2699,
+    "flush_pairs_lifted": 14,
+    "colour": 1024,
+    "normal": 1024,
+    "source": "A5-wall-segment.glb"
+  },
+  "colosseum-bay": {
+    "size": [
+      11.076,
+      28.0,
+      4.037
+    ],
+    "triangles": 5663,
+    "flush_pairs_lifted": 125,
+    "colour": 1024,
+    "normal": 1024,
+    "source": "A3-colosseum-bay.glb"
+  },
+  "fountain": {
+    "size": [
+      7.5,
+      5.527,
+      7.462
+    ],
+    "triangles": 19594,
+    "flush_pairs_lifted": 30,
+    "colour": 2048,
+    "normal": 1024,
+    "source": "A1-fountain-m7.glb"
+  },
+  "town-gate": {
+    "size": [
+      24.0,
+      18.584,
+      8.822
+    ],
+    "triangles": 11046,
+    "flush_pairs_lifted": 83,
+    "colour": 2048,
+    "normal": 2048,
+    "source": "A4-town-gate.glb",
+    "towers": {
+      "x": 7.503,
+      "front": 0.442,
+      "radius": 3.969
+    },
+    "stone_graded_from": {
+      "mean": [
+        0.373,
+        0.404,
+        0.427
+      ],
+      "contrast": 0.065
+    }
+  },
+  "wall-tower": {
+    "size": [
+      10.063,
+      16.0,
+      8.045
+    ],
+    "triangles": 5588,
+    "flush_pairs_lifted": 6,
+    "colour": 1024,
+    "normal": 1024,
+    "source": "A6-wall-tower.glb"
+  }
+}

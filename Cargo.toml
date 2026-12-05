@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/arena-sim", "crates/arena-protocol", "crates/arena-world", "crates/arena-bot", "crates/arena-map", "crates/arena-palette", "crates/arena-headless", "crates/arena-client", "crates/arena-textures"]
+members = ["crates/arena-sim", "crates/arena-protocol", "crates/arena-world", "crates/arena-bot", "crates/arena-map", "crates/arena-palette", "crates/arena-headless", "crates/arena-client", "crates/arena-textures", "crates/arena-proclab"]
 default-members = ["crates/arena-sim", "crates/arena-protocol", "crates/arena-world", "crates/arena-bot", "crates/arena-headless"]
 
 [workspace.package]
@@ -16,6 +16,10 @@ unsafe_code = "forbid"
 opt-level = 1
 
 [profile.dev.package."*"]
+opt-level = 3
+
+# The lab prepares 2K textures and builds its meshes at startup.
+[profile.dev.package.arena-proclab]
 opt-level = 3
 
 [profile.web]

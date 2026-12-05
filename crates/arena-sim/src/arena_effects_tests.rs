@@ -1,0 +1,561 @@
+//! Behavioural tests for effects, buffs and debuffs in the arena rules
+//! (ADR 0064): one test spell per kind of effect.
+
+use super::*;
+use crate::auras::AuraEffect;
+use crate::map::fixture;
+use crate::spells::{Control, Polarity};
+
+/// A 1v1 (or larger) with fighters `spacing` apart along +X, everyone's
+/// pool full and nothing on cooldown.
+fn duel(team_size: usize, spacing: i32) -> Arena {
+    let mut arena = Arena::practice(fixture(), team_size).unwrap();
+    for (index, fighter) in arena.fighters.iter_mut().enumerate() {
+        fighter.position = Position {
+            x: index as i32 * spacing,
+            z: 0,
+        };
+    }
+    arena
+}
+
+fn cast(arena: &mut Arena, actor: usize, spell: SpellId, target: Option<usize>) -> Vec<ArenaEvent> {
+    arena.fighters[actor].gcd_remaining = 0;
+    arena.fighters[actor].resource = MAX_RESOURCE;
+    arena.step(&[ArenaCommand::Cast {
+        actor,
+        spell,
+        target,
+    }])
+}
+
+/// Steps `ticks` idle ticks, returning every event.
+fn idle(arena: &mut Arena, ticks: u32) -> Vec<ArenaEvent> {
+    (0..ticks).flat_map(|_| arena.step(&[])).collect()
+}
+
+fn hits_on(events: &[ArenaEvent], target: usize) -> Vec<u16> {
+    events
+        .iter()
+        .filter_map(|event| match *event {
+            ArenaEvent::Hit {
+                target: hit,
+                damage,
+                ..
+            } if hit == target => Some(damage),
+            _ => None,
+        })
+        .collect()
+}
+
+fn aura_of(arena: &Arena, actor: usize, spell: SpellId) -> Option<Aura> {
+    arena.fighters()[actor]
+        .auras
+        .iter()
+        .find(|aura| aura.spell == spell)
+        .copied()
+}
+
+fn seconds(seconds: u32) -> u32 {
+    seconds * TICKS_PER_SECOND as u32
+}
+
+#[test]
+fn damage_over_time_pulses_its_whole_total_then_expires() {
+    let mut arena = duel(1, 5_000);
+    let events = cast(&mut arena, 0, SpellId::Blight, Some(1));
+    assert!(hits_on(&events, 1).is_empty(), "nothing lands at once");
+    let aura = aura_of(&arena, 1, SpellId::Blight).expect("a debuff on the target");
+    assert_eq!(aura.caster, 0);
+    assert_eq!(aura.remaining_ticks, seconds(6) - 1);
+    assert_eq!(aura.spec().unwrap().polarity, Polarity::Debuff);
+
+    let events = idle(&mut arena, seconds(6));
+    assert_eq!(hits_on(&events, 1), vec![5; 6], "one pulse a second");
+    assert!(events.iter().all(|event| match event {
+        ArenaEvent::Hit { actor, .. } => *actor == 0,
+        _ => true,
+    }));
+    assert_eq!(arena.fighters()[1].health, MAX_HEALTH - 30);
+    assert_eq!(aura_of(&arena, 1, SpellId::Blight), None, "expired");
+    assert!(hits_on(&idle(&mut arena, seconds(2)), 1).is_empty());
+}
+
+#[test]
+fn healing_over_time_restores_its_total_on_a_friend() {
+    let mut arena = duel(2, 3_000);
+    arena.fighters[2].health = 40;
+    cast(&mut arena, 0, SpellId::Wellspring, Some(2));
+    assert_eq!(
+        aura_of(&arena, 2, SpellId::Wellspring)
+            .unwrap()
+            .spec()
+            .unwrap()
+            .polarity,
+        Polarity::Buff
+    );
+    let events = idle(&mut arena, seconds(6));
+    let healed: u16 = events
+        .iter()
+        .filter_map(|event| match *event {
+            ArenaEvent::Healed {
+                actor: 0,
+                target: 2,
+                amount,
+            } => Some(amount),
+            _ => None,
+        })
+        .sum();
+    assert_eq!(healed, 30);
+    assert_eq!(arena.fighters()[2].health, 70);
+    // Not on an enemy.
+    assert_eq!(
+        cast(&mut arena, 0, SpellId::Wellspring, Some(1)),
+        vec![ArenaEvent::Rejected {
+            actor: 0,
+            reason: Rejection::InvalidTarget
+        }]
+    );
+}
+
+#[test]
+fn a_stun_stops_walking_turning_jumping_and_casting_until_it_ends() {
+    let mut arena = duel(1, 5_000);
+    arena.fighters[1].facing = 7;
+    cast(&mut arena, 0, SpellId::Clout, Some(1));
+    assert!(arena.fighters()[1].auras.controls().has(Control::Stun));
+    let before = arena.fighters()[1].position;
+    let events = arena.step(&[
+        ArenaCommand::Move {
+            actor: 1,
+            x: 1000,
+            z: 0,
+        },
+        ArenaCommand::Face {
+            actor: 1,
+            facing: 99,
+        },
+        ArenaCommand::Jump { actor: 1 },
+    ]);
+    assert_eq!(arena.fighters()[1].position, before, "walking ignored");
+    assert_eq!(arena.fighters()[1].facing, 7, "turning ignored");
+    assert_eq!(
+        events,
+        vec![ArenaEvent::Rejected {
+            actor: 1,
+            reason: Rejection::Stunned
+        }]
+    );
+    assert_eq!(
+        cast(&mut arena, 1, SpellId::Pulse, Some(0)),
+        vec![ArenaEvent::Rejected {
+            actor: 1,
+            reason: Rejection::Stunned
+        }]
+    );
+    assert_eq!(
+        arena.can_cast(1, SpellId::Pulse, Some(0)),
+        Err(Rejection::Stunned)
+    );
+
+    // Two seconds from the tick it landed, the target acts again.
+    let landed = seconds(2) - 1;
+    idle(&mut arena, landed - 2);
+    assert!(arena.fighters()[1].auras.controls().lost_control());
+    idle(&mut arena, 1);
+    assert!(!arena.fighters()[1].auras.controls().lost_control());
+    arena.step(&[ArenaCommand::Move {
+        actor: 1,
+        x: 1000,
+        z: 0,
+    }]);
+    assert_eq!(arena.fighters()[1].position.x, before.x + MOVE_PER_TICK);
+}
+
+#[test]
+fn a_stun_interrupts_a_cast_in_progress() {
+    let mut arena = duel(1, 5_000);
+    cast(&mut arena, 1, SpellId::RiftBolt, Some(0));
+    assert!(arena.fighters()[1].is_casting());
+    cast(&mut arena, 0, SpellId::Clout, Some(1));
+    let events = idle(&mut arena, 1);
+    assert!(events.contains(&ArenaEvent::CastInterrupted {
+        actor: 1,
+        spell: SpellId::RiftBolt,
+        reason: InterruptReason::Stunned,
+        by: None,
+    }));
+    assert!(!arena.fighters()[1].is_casting());
+}
+
+#[test]
+fn any_damage_breaks_an_incapacitate_but_not_a_stun() {
+    let mut arena = duel(1, 5_000);
+    cast(&mut arena, 0, SpellId::Slumber, Some(1));
+    idle(&mut arena, seconds(3) / 2);
+    let incapacitated = aura_of(&arena, 1, SpellId::Slumber).expect("incapacitated");
+    assert_eq!(
+        incapacitated.spec().unwrap().effect,
+        AuraEffect::Control(Control::Incapacitate)
+    );
+    assert!(arena.fighters()[1].auras.controls().lost_control());
+    idle(&mut arena, seconds(1));
+    assert!(
+        aura_of(&arena, 1, SpellId::Slumber).is_some(),
+        "lasts unhurt"
+    );
+    cast(&mut arena, 0, SpellId::Pulse, Some(1));
+    assert_eq!(
+        aura_of(&arena, 1, SpellId::Slumber),
+        None,
+        "damage broke it"
+    );
+
+    // A damage-over-time pulse breaks it too.
+    let mut arena = duel(1, 5_000);
+    cast(&mut arena, 0, SpellId::Blight, Some(1));
+    cast(&mut arena, 0, SpellId::Slumber, Some(1));
+    idle(&mut arena, seconds(3) / 2);
+    assert!(aura_of(&arena, 1, SpellId::Slumber).is_some());
+    idle(&mut arena, seconds(1));
+    assert_eq!(aura_of(&arena, 1, SpellId::Slumber), None);
+
+    // A stun survives damage.
+    let mut arena = duel(1, 5_000);
+    cast(&mut arena, 0, SpellId::Clout, Some(1));
+    cast(&mut arena, 0, SpellId::Pulse, Some(1));
+    assert!(aura_of(&arena, 1, SpellId::Clout).is_some());
+}
+
+#[test]
+fn a_feared_fighter_runs_from_the_fearer_and_cannot_act() {
+    let mut arena = duel(1, 5_000);
+    cast(&mut arena, 0, SpellId::Dread, Some(1));
+    idle(&mut arena, seconds(3) / 2);
+    assert_eq!(arena.fighters()[1].auras.fear_source(), Some(0));
+    let before = arena.fighters()[1].position;
+    let events = arena.step(&[ArenaCommand::Move {
+        actor: 1,
+        x: -1000,
+        z: 0,
+    }]);
+    let after = arena.fighters()[1].position;
+    assert_eq!(after.x, before.x + MOVE_PER_TICK, "runs away along +X");
+    assert_eq!(after.z, before.z);
+    // Running toward +X faces a quarter turn clockwise from −Z.
+    assert_eq!(arena.fighters()[1].facing, 49_152);
+    assert!(events.contains(&ArenaEvent::Moved { actor: 1 }));
+    assert_eq!(
+        cast(&mut arena, 1, SpellId::Mend, Some(1)),
+        vec![
+            ArenaEvent::Moved { actor: 1 },
+            ArenaEvent::Rejected {
+                actor: 1,
+                reason: Rejection::Stunned
+            }
+        ]
+    );
+    idle(&mut arena, seconds(4));
+    assert_eq!(arena.fighters()[1].auras.fear_source(), None);
+    let stopped = arena.fighters()[1].position;
+    idle(&mut arena, 2);
+    assert_eq!(arena.fighters()[1].position, stopped, "stops when it ends");
+}
+
+#[test]
+fn a_silence_stops_spells_but_not_weapon_blows_and_breaks_casts() {
+    let mut arena = duel(1, 4_000);
+    cast(&mut arena, 1, SpellId::RiftBolt, Some(0));
+    cast(&mut arena, 0, SpellId::Hush, Some(1));
+    let events = idle(&mut arena, 1);
+    assert!(events.contains(&ArenaEvent::CastInterrupted {
+        actor: 1,
+        spell: SpellId::RiftBolt,
+        reason: InterruptReason::Silenced,
+        by: None,
+    }));
+    assert_eq!(
+        cast(&mut arena, 1, SpellId::Pulse, Some(0)),
+        vec![ArenaEvent::Rejected {
+            actor: 1,
+            reason: Rejection::Silenced
+        }]
+    );
+    let events = cast(&mut arena, 1, SpellId::HaftStrike, Some(0));
+    assert_eq!(hits_on(&events, 0), vec![12]);
+    // Walking is untouched.
+    let before = arena.fighters()[1].position;
+    arena.step(&[ArenaCommand::Move {
+        actor: 1,
+        x: 0,
+        z: 1000,
+    }]);
+    assert_ne!(arena.fighters()[1].position, before);
+}
+
+#[test]
+fn a_root_stops_walking_only() {
+    let mut arena = duel(1, 5_000);
+    cast(&mut arena, 0, SpellId::Thornbind, Some(1));
+    let before = arena.fighters()[1].position;
+    let events = arena.step(&[
+        ArenaCommand::Move {
+            actor: 1,
+            x: 1000,
+            z: 0,
+        },
+        ArenaCommand::Face {
+            actor: 1,
+            facing: 123,
+        },
+        ArenaCommand::Jump { actor: 1 },
+    ]);
+    assert_eq!(events, vec![ArenaEvent::Jumped { actor: 1 }]);
+    assert_eq!(arena.fighters()[1].facing, 123);
+    assert_eq!(arena.fighters()[1].position, before, "jumps in place");
+    assert_eq!(arena.fighters()[1].momentum, Position { x: 0, z: 0 });
+    idle(&mut arena, 40);
+    let events = cast(&mut arena, 1, SpellId::Pulse, Some(0));
+    assert_eq!(hits_on(&events, 0), vec![PULSE_DAMAGE]);
+}
+
+#[test]
+fn a_disarm_stops_weapon_blows_only() {
+    let mut arena = duel(1, 4_000);
+    cast(&mut arena, 0, SpellId::Wrench, Some(1));
+    assert_eq!(
+        cast(&mut arena, 1, SpellId::HaftStrike, Some(0)),
+        vec![ArenaEvent::Rejected {
+            actor: 1,
+            reason: Rejection::Disarmed
+        }]
+    );
+    assert_eq!(
+        arena.can_cast(1, SpellId::HaftStrike, Some(0)),
+        Err(Rejection::Disarmed)
+    );
+    let events = cast(&mut arena, 1, SpellId::Pulse, Some(0));
+    assert_eq!(hits_on(&events, 0), vec![PULSE_DAMAGE]);
+}
+
+#[test]
+fn movement_effects_slow_and_quicken_walking() {
+    let walk = |arena: &mut Arena| {
+        let before = arena.fighters()[1].position.x;
+        arena.step(&[ArenaCommand::Move {
+            actor: 1,
+            x: 1000,
+            z: 0,
+        }]);
+        arena.fighters()[1].position.x - before
+    };
+    let mut arena = duel(1, 5_000);
+    cast(&mut arena, 0, SpellId::Hobble, Some(1));
+    assert_eq!(walk(&mut arena), MOVE_PER_TICK / 2);
+
+    let mut arena = duel(1, 5_000);
+    cast(&mut arena, 1, SpellId::Quicken, None);
+    let quickened = aura_of(&arena, 1, SpellId::Quicken).unwrap();
+    assert_eq!(quickened.caster, 1, "a self buff");
+    assert_eq!(quickened.spec().unwrap().polarity, Polarity::Buff);
+    assert_eq!(walk(&mut arena), MOVE_PER_TICK * 140 / 100);
+
+    // Both at once: +40 and −50.
+    cast(&mut arena, 0, SpellId::Hobble, Some(1));
+    assert_eq!(walk(&mut arena), MOVE_PER_TICK * 90 / 100);
+}
+
+#[test]
+fn modifiers_change_damage_done_and_taken() {
+    let pulse = |arena: &mut Arena| hits_on(&cast(arena, 0, SpellId::Pulse, Some(1)), 1);
+    let mut arena = duel(1, 4_000);
+    cast(&mut arena, 0, SpellId::Fervor, None);
+    assert_eq!(pulse(&mut arena), vec![31], "25 × 1.25, rounded down");
+
+    let mut arena = duel(1, 4_000);
+    cast(&mut arena, 0, SpellId::MarkOfRuin, Some(1));
+    assert_eq!(pulse(&mut arena), vec![30], "25 × 1.2");
+
+    let mut arena = duel(2, 3_000);
+    cast(&mut arena, 3, SpellId::Bulwark, Some(1));
+    assert_eq!(pulse(&mut arena), vec![17], "25 × 0.7, rounded down");
+
+    // Over-time damage is modified too.
+    let mut arena = duel(1, 4_000);
+    cast(&mut arena, 0, SpellId::MarkOfRuin, Some(1));
+    cast(&mut arena, 0, SpellId::Blight, Some(1));
+    assert_eq!(hits_on(&idle(&mut arena, seconds(1)), 1), vec![6]);
+}
+
+#[test]
+fn the_fallen_lose_their_auras_and_restores_check_them() {
+    let mut arena = duel(1, 4_000);
+    cast(&mut arena, 0, SpellId::Blight, Some(1));
+    cast(&mut arena, 0, SpellId::Hobble, Some(1));
+    arena.fighters[1].health = 1;
+    idle(&mut arena, seconds(1));
+    assert_eq!(arena.fighters()[1].health, 0);
+    assert!(arena.fighters()[1].auras.is_empty());
+
+    // A restored fighter's auras must be ones the rules could hold.
+    let mut fighters = duel(1, 4_000).fighters.clone();
+    fighters[1].auras = Auras::from_list(&[Aura {
+        spell: SpellId::Clout,
+        effect: 0,
+        caster: 0,
+        remaining_ticks: seconds(2),
+    }])
+    .unwrap();
+    assert!(Arena::restore(fixture(), 5, fighters.clone(), None).is_some());
+    fighters[1].auras = Auras::from_list(&[Aura {
+        spell: SpellId::Clout,
+        effect: 0,
+        caster: 2,
+        remaining_ticks: 1,
+    }])
+    .unwrap();
+    assert!(Arena::restore(fixture(), 5, fighters.clone(), None).is_none());
+    fighters[1].auras = Auras::from_list(&[Aura {
+        spell: SpellId::Clout,
+        effect: 0,
+        caster: 0,
+        remaining_ticks: seconds(2) + 1,
+    }])
+    .unwrap();
+    assert!(Arena::restore(fixture(), 5, fighters.clone(), None).is_none());
+    fighters[1].auras = Auras::from_list(&[Aura {
+        spell: SpellId::Clout,
+        effect: 0,
+        caster: 0,
+        remaining_ticks: 1,
+    }])
+    .unwrap();
+    fighters[1].health = 0;
+    assert!(Arena::restore(fixture(), 5, fighters, None).is_none());
+}
+
+#[test]
+fn effects_replay_identically() {
+    let script = |arena: &mut Arena| {
+        let mut hashes = Vec::new();
+        for spell in [
+            SpellId::Blight,
+            SpellId::Hobble,
+            SpellId::MarkOfRuin,
+            SpellId::Dread,
+        ] {
+            cast(arena, 0, spell, Some(1));
+            for _ in 0..20 {
+                arena.step(&[ArenaCommand::Move {
+                    actor: 1,
+                    x: 300,
+                    z: -700,
+                }]);
+                hashes.push(arena.state_hash());
+            }
+        }
+        hashes
+    };
+    let mut first = duel(1, 6_000);
+    let mut second = first.clone();
+    assert_eq!(script(&mut first), script(&mut second));
+    assert_eq!(first, second);
+}
+
+#[test]
+fn a_hub_world_clears_a_leavers_auras_and_lets_feared_training_enemies_run() {
+    let mut world = Arena::hub();
+    let player = world.join().unwrap();
+    let dummy = world
+        .slots()
+        .iter()
+        .position(|slot| slot.occupant == Occupant::TrainingEnemy)
+        .unwrap();
+    // Stand the player beside the dummy so every spell reaches.
+    world.fighters[player].position = Position {
+        x: world.fighters[dummy].position.x + 3_000,
+        z: world.fighters[dummy].position.z,
+    };
+    world
+        .position_history
+        .reset_actor(player, world.fighters[player].position);
+    cast(&mut world, player, SpellId::Dread, Some(dummy));
+    idle(&mut world, seconds(3) / 2 + 1);
+    assert_eq!(world.fighters()[dummy].auras.fear_source(), Some(player));
+    assert_ne!(world.fighters()[dummy].momentum, Position { x: 0, z: 0 });
+    assert!(valid_hub_roster(
+        world.slots(),
+        world.fighters(),
+        world.next_id()
+    ));
+    cast(&mut world, player, SpellId::Quicken, None);
+    world.leave(player).unwrap();
+    assert!(
+        world.fighters()[dummy].auras.is_empty(),
+        "the leaver's fear went with them"
+    );
+    assert!(valid_hub_roster(
+        world.slots(),
+        world.fighters(),
+        world.next_id()
+    ));
+}
+
+#[test]
+fn binary_atan2_tracks_the_float_angle() {
+    for step in 0..720 {
+        let radians = f64::from(step) * std::f64::consts::TAU / 720.0;
+        let (y, x) = (
+            (radians.sin() * 100_000.0).round() as i64,
+            (radians.cos() * 100_000.0).round() as i64,
+        );
+        let expected = (radians / std::f64::consts::TAU * 65_536.0).round() as i64;
+        let got = i64::from(binary_atan2(y, x));
+        let error = (got - expected).rem_euclid(65_536);
+        let error = error.min(65_536 - error);
+        assert!(error <= 64, "step {step}: {got} vs {expected}");
+    }
+    assert_eq!(binary_atan2(0, 0), 0);
+}
+
+#[test]
+fn a_stun_root_or_incapacitate_holds_a_feared_fighter_in_place() {
+    for holder in [SpellId::Clout, SpellId::Thornbind, SpellId::Slumber] {
+        let mut arena = duel(1, 5_000);
+        arena.fighters[1].auras = Auras::from_list(&[
+            Aura {
+                spell: SpellId::Dread,
+                effect: 0,
+                caster: 0,
+                remaining_ticks: 100,
+            },
+            Aura {
+                spell: holder,
+                effect: 0,
+                caster: 0,
+                remaining_ticks: 50,
+            },
+        ])
+        .unwrap();
+        let before = arena.fighters()[1].position;
+        idle(&mut arena, 3);
+        assert_eq!(arena.fighters()[1].position, before, "{holder:?}");
+    }
+}
+
+#[test]
+fn a_hub_roster_refuses_auras_from_a_vacant_slot_and_a_block_drops_them() {
+    let mut world = Arena::hub();
+    let a = world.join().unwrap();
+    let b = world.join().unwrap();
+    world.fighters[b].position = world.fighters[a].position;
+    cast(&mut world, a, SpellId::Wellspring, Some(b));
+    assert_eq!(world.fighters()[b].auras.len(), 1);
+    let mut slots = world.slots().to_vec();
+    let mut fighters = world.fighters().to_vec();
+    slots[a] = Slot::VACANT;
+    fighters[a] = vacant_fighter();
+    assert!(!valid_hub_roster(&slots, &fighters, world.next_id()));
+    world.drop_aims(a, b);
+    assert!(world.fighters()[b].auras.is_empty());
+}

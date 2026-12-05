@@ -1,0 +1,187 @@
+// Buffs and debuffs on a unit (ADR 0064): the engine's auras as the page
+// sees them, and the pure rules for showing them. No DOM, React or engine.
+import { isValidSpellKey, type SpellKey } from "../casting";
+
+/** What an aura's effect is. */
+export type AuraKind = "damageOverTime" | "healOverTime" | "control" | "movement" | "modifier";
+/** Crowd control. */
+export type Control = "stun" | "incapacitate" | "fear" | "silence" | "root" | "disarm";
+
+export type Aura = {
+  spell: SpellKey;
+  kind: AuraKind;
+  /** The crowd control a `control` aura imposes (`null` for other kinds). */
+  control: Control | null;
+  /** A debuff harms its bearer; a buff helps. */
+  debuff: boolean;
+  /** Ticks the aura still acts after the current one (`0..=durationTicks`). */
+  remainingTicks: number;
+  durationTicks: number;
+  /** The caster's unit tag, `null` when nobody holds that slot now. */
+  caster: string | null;
+};
+
+/** Most auras one unit carries (the rules' `MAX_AURAS`). */
+export const MAX_AURAS = 16;
+
+const KINDS = new Set<AuraKind>([
+  "damageOverTime",
+  "healOverTime",
+  "control",
+  "movement",
+  "modifier",
+]);
+
+/** Crowd control, most severe first: the order portraits and the alert
+ * choose by. Losing control outranks losing spells, which outranks being
+ * held in place. */
+export const CONTROL_PRIORITY: readonly Control[] = [
+  "stun",
+  "incapacitate",
+  "fear",
+  "silence",
+  "disarm",
+  "root",
+];
+
+const CONTROL_LABELS: Record<Control, string> = {
+  stun: "Stunned",
+  incapacitate: "Incapacitated",
+  fear: "Feared",
+  silence: "Silenced",
+  root: "Rooted",
+  disarm: "Disarmed",
+};
+
+export function controlLabel(control: Control): string {
+  return CONTROL_LABELS[control];
+}
+
+/** Whether `control` takes the unit out of its player's hands. */
+export function losesControl(control: Control): boolean {
+  return control === "stun" || control === "incapacitate" || control === "fear";
+}
+
+function isControl(value: unknown): value is Control {
+  return typeof value === "string" && (CONTROL_PRIORITY as readonly string[]).includes(value);
+}
+
+export function isValidAura(value: unknown): value is Aura {
+  if (!value || typeof value !== "object") return false;
+  const a = value as Aura;
+  return (
+    isValidSpellKey(a.spell) &&
+    KINDS.has(a.kind) &&
+    (a.kind === "control" ? isControl(a.control) : a.control === null) &&
+    typeof a.debuff === "boolean" &&
+    Number.isSafeInteger(a.durationTicks) &&
+    a.durationTicks >= 1 &&
+    Number.isSafeInteger(a.remainingTicks) &&
+    a.remainingTicks >= 0 &&
+    a.remainingTicks <= a.durationTicks &&
+    (a.caster === null || (typeof a.caster === "string" && a.caster.length <= 32))
+  );
+}
+
+/** A unit's auras from the engine, or a thrown error naming what is wrong. */
+export function validateAuras(value: unknown): Aura[] {
+  if (!Array.isArray(value) || value.length > MAX_AURAS || !value.every(isValidAura)) {
+    throw new Error("Invalid unit auras");
+  }
+  return value.map((aura) => ({ ...aura }));
+}
+
+function severity(aura: Aura): number {
+  return aura.control ? CONTROL_PRIORITY.indexOf(aura.control) : CONTROL_PRIORITY.length;
+}
+
+/** A unit's auras split into buffs (in the order they landed) and debuffs
+ * (crowd control first, most severe first, then the rest as they landed). */
+export function buffsAndDebuffs(auras: readonly Aura[] | undefined): {
+  buffs: Aura[];
+  debuffs: Aura[];
+} {
+  const list = auras ?? [];
+  const debuffs = list
+    .map((aura, index) => ({ aura, index }))
+    .filter(({ aura }) => aura.debuff)
+    .sort((a, b) => severity(a.aura) - severity(b.aura) || a.index - b.index)
+    .map(({ aura }) => aura);
+  return { buffs: list.filter((aura) => !aura.debuff), debuffs };
+}
+
+/** The crowd control to highlight on a unit's portrait and in the alert:
+ * the most severe, and of those the one with the longest left. */
+export function priorityControl(auras: readonly Aura[] | undefined): Aura | null {
+  let best: Aura | null = null;
+  for (const aura of auras ?? []) {
+    if (!aura.control) continue;
+    if (
+      !best ||
+      severity(aura) < severity(best) ||
+      (severity(aura) === severity(best) && aura.remainingTicks > best.remainingTicks)
+    ) {
+      best = aura;
+    }
+  }
+  return best;
+}
+
+/** Seconds an aura still lasts: the current tick and the ticks after it. */
+export function auraSeconds(aura: Pick<Aura, "remainingTicks">, tickRate = 30): number {
+  return (aura.remainingTicks + 1) / (tickRate > 0 ? tickRate : 30);
+}
+
+/** Time left as an aura icon writes it: minutes from a minute up, whole
+ * seconds (rounded up) from 3 s, tenths below. */
+export function formatAuraTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "0";
+  if (seconds >= 60) return `${Math.ceil(seconds / 60)}m`;
+  if (seconds >= 3) return `${Math.ceil(seconds)}`;
+  return (Math.ceil(seconds * 10) / 10).toFixed(1);
+}
+
+/** How much of an aura is left, `1` just landed to `0` expiring, for a sweep. */
+export function auraFraction(aura: Pick<Aura, "remainingTicks" | "durationTicks">): number {
+  if (aura.durationTicks <= 0) return 0;
+  return Math.min(1, Math.max(0, (aura.remainingTicks + 1) / (aura.durationTicks + 1)));
+}
+
+/** A stable key for an aura in a list (one caster's spell is one aura). */
+export function auraKey(aura: Pick<Aura, "spell" | "caster" | "kind">): string {
+  return `${aura.spell}:${aura.caster ?? "-"}:${aura.kind}`;
+}
+
+/** Whether `b` holds other auras than `a`, or one was refreshed (its time
+ * went up); time running down alone is no difference. */
+export function aurasDiffer(a: readonly Aura[] | undefined, b: readonly Aura[] | undefined) {
+  const left = a ?? [];
+  const right = b ?? [];
+  return (
+    left.length !== right.length ||
+    left.some(
+      (aura, index) =>
+        auraKey(aura) !== auraKey(right[index]) ||
+        right[index].remainingTicks > aura.remainingTicks,
+    )
+  );
+}
+
+/** The crowd control alert on the player's HUD (Settings → Interface →
+ * General → Alerts): on or off, and whether every crowd control raises it
+ * or only losing control (stun, incapacitate, fear). */
+export type ControlAlertPreferences = { enabled: boolean; scope: "all" | "lossOfControl" };
+export const DEFAULT_CONTROL_ALERT: ControlAlertPreferences = { enabled: true, scope: "all" };
+
+/** The crowd control the player's alert shows now, if any. */
+export function alertControl(
+  auras: readonly Aura[] | undefined,
+  prefs: ControlAlertPreferences = DEFAULT_CONTROL_ALERT,
+): Aura | null {
+  if (!prefs.enabled) return null;
+  return priorityControl(
+    (auras ?? []).filter(
+      (aura) => prefs.scope === "all" || (aura.control !== null && losesControl(aura.control)),
+    ),
+  );
+}

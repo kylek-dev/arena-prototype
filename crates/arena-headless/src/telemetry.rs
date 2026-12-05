@@ -217,13 +217,15 @@ pub struct TickComputeSummary {
     pub ticks_per_second: f64,
 }
 
-/// Per-spell event counts across the shared four-spell arena kit.
+/// Per-spell event counts across the shared four-spell arena kit, with the
+/// effect test spells (ADR 0064) counted together.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct SpellCounts {
     pub pulse: u64,
     pub rift_bolt: u64,
     pub quell: u64,
     pub mend: u64,
+    pub test_spells: u64,
 }
 
 impl SpellCounts {
@@ -233,11 +235,25 @@ impl SpellCounts {
             SpellId::RiftBolt => self.rift_bolt += 1,
             SpellId::Quell => self.quell += 1,
             SpellId::Mend => self.mend += 1,
+            SpellId::HaftStrike
+            | SpellId::Blight
+            | SpellId::Wellspring
+            | SpellId::Clout
+            | SpellId::Slumber
+            | SpellId::Dread
+            | SpellId::Hush
+            | SpellId::Thornbind
+            | SpellId::Wrench
+            | SpellId::Hobble
+            | SpellId::Quicken
+            | SpellId::Fervor
+            | SpellId::MarkOfRuin
+            | SpellId::Bulwark => self.test_spells += 1,
         }
     }
 
     pub const fn total(&self) -> u64 {
-        self.pulse + self.rift_bolt + self.quell + self.mend
+        self.pulse + self.rift_bolt + self.quell + self.mend + self.test_spells
     }
 
     pub fn merge(&mut self, other: &Self) {
@@ -245,6 +261,7 @@ impl SpellCounts {
         self.rift_bolt += other.rift_bolt;
         self.quell += other.quell;
         self.mend += other.mend;
+        self.test_spells += other.test_spells;
     }
 }
 
@@ -329,7 +346,9 @@ impl CombatMetrics {
             | InterruptReason::Moved
             | InterruptReason::Silenced
             | InterruptReason::TargetDead
-            | InterruptReason::CasterDead => {}
+            | InterruptReason::CasterDead
+            | InterruptReason::Stunned
+            | InterruptReason::Disarmed => {}
         }
     }
 
@@ -527,6 +546,8 @@ pub const fn interrupt_reason_key(reason: InterruptReason) -> &'static str {
         InterruptReason::LineOfSight => "line_of_sight",
         InterruptReason::TargetDead => "target_dead",
         InterruptReason::CasterDead => "caster_dead",
+        InterruptReason::Stunned => "stunned",
+        InterruptReason::Disarmed => "disarmed",
     }
 }
 
@@ -547,6 +568,8 @@ pub const fn rejection_key(reason: Rejection) -> &'static str {
         Rejection::NotCasting => "not_casting",
         Rejection::OutOfRange => "out_of_range",
         Rejection::LineOfSight => "line_of_sight",
+        Rejection::Stunned => "stunned",
+        Rejection::Disarmed => "disarmed",
     }
 }
 

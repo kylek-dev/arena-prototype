@@ -42,6 +42,12 @@ export function GraphicsSettings() {
       </Group>
       <Group title="Effects">
         <Check
+          label="Shadows"
+          hint="Buildings, pillars and characters cast shadows. Turn off for better performance or a flatter, evenly lit arena."
+          checked={preferences.shadows}
+          onChange={(shadows) => updateGraphics({ shadows })}
+        />
+        <Check
           label="Weapon glow (bloom)"
           hint="Soft halos around bright energy. Off saves post-processing; the staff's own halo and sparks stay."
           checked={preferences.bloom}

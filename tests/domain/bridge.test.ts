@@ -105,7 +105,11 @@ describe("engine snapshot boundary", () => {
     // Older snapshots omitting round-clock metadata stay throttled across tick boundaries.
     const legacy = adaptSnapshot({ ...snapshot({ tick: 29 }), maxHealth: 100 });
     expect(needsImmediateDelivery(legacy, { ...legacy, tick: 30 })).toBe(false);
+    // A measured server rate is fractional (a slow server clock: 26.9).
+    expect(adaptSnapshot({ ...snapshot(), maxHealth: 100, tickRate: 26.9 }).tickRate).toBe(26.9);
     for (const invalid of [
+      { ...snapshot(), maxHealth: 100, tickRate: Number.NaN },
+      { ...snapshot(), maxHealth: 100, tickRate: "30" },
       { ...snapshot(), maxHealth: 100, maxRoundTicks: 0 },
       { ...snapshot(), maxHealth: 100, maxRoundTicks: 1.5 },
       { ...snapshot(), maxHealth: 100, maxRoundTicks: 1e30 },
