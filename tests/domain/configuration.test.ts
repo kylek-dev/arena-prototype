@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { newBar, place, removeAssignment } from "../../web/src/domain/action-bars/model";
+import {
+  ABILITY_IDS,
+  CROWD_CONTROL_TEST_ABILITIES,
+  MAX_BARS,
+  newBar,
+  offerAbilities,
+  place,
+  removeAssignment,
+} from "../../web/src/domain/action-bars/model";
 import {
   bind,
   BindingResolver,
@@ -99,6 +107,59 @@ describe("bindings", () => {
   });
 });
 
+describe("offering new spells (ADR 0064)", () => {
+  const abilities = (bar: { slots: { ability: string | null }[] }) =>
+    bar.slots.map((slot) => slot.ability);
+
+  it("places the effect test spells after the kit and crowd control on a bar of its own", () => {
+    const config = initial().profiles[0].config;
+    expect(config.offeredSpells).toEqual([...ABILITY_IDS]);
+    expect(abilities(config.bars[0])).toEqual(ABILITY_IDS.slice(0, 12));
+    expect(config.bars[1].id).toBe("bar-crowd-control");
+    expect(abilities(config.bars[1])).toEqual([...CROWD_CONTROL_TEST_ABILITIES]);
+    expect(config.bars[1].rows).toBe(2);
+    expect(config.bars[1].layout.x).toBe(1);
+    // A saved profile from before the list gets them once, keys included.
+    const saved = initial().profiles[0].config;
+    saved.bars = [newBar("bar-1")];
+    Reflect.deleteProperty(saved, "offeredSpells");
+    const migrated = validateConfig(JSON.parse(JSON.stringify(saved)));
+    expect(migrated.bars.map(abilities)).toEqual(config.bars.map(abilities));
+    expect(migrated.bindings["slot:bar-crowd-control-s1"]).toEqual([null, null]);
+    expect(migrated.bindings["slot:bar-1-s1"]?.[0]?.code).toBe("Digit1");
+  });
+
+  it("never offers a spell twice, and leaves what finds no slot in the spellbook", () => {
+    const config = initial().profiles[0].config;
+    config.bars[0].slots[5].ability = null;
+    config.bars = config.bars.slice(0, 1);
+    const again = validateConfig(JSON.parse(JSON.stringify(config)));
+    expect(again.bars).toHaveLength(1);
+    expect(again.bars[0].slots[5].ability).toBeNull();
+    // Nor does a current profile cut down to Pulse get the kit back.
+    config.bars[0].slots = config.bars[0].slots.map((slot, index) =>
+      index === 0 ? slot : { ...slot, ability: null },
+    );
+    const cut = validateConfig(JSON.parse(JSON.stringify(config)));
+    expect(cut.bars[0].slots.filter((slot) => slot.ability !== null)).toHaveLength(1);
+    // A new bar's ids never clash with any existing slot.
+    const squatter = newBar("bar-1");
+    squatter.slots[4].id = "bar-crowd-control-s5";
+    expect(offerAbilities([squatter], ["pulse"])[1].id).toBe("bar-crowd-control-2");
+
+    const full = Array.from({ length: MAX_BARS }, (_, index) => {
+      const bar = newBar(`full-${index}`);
+      bar.slots = bar.slots.map((slot) => ({ ...slot, ability: "pulse" as const }));
+      return bar;
+    });
+    full[0].slots[11].ability = null;
+    const offered = offerAbilities(full, ["pulse"]);
+    expect(offered).toHaveLength(MAX_BARS);
+    expect(offered[0].slots[11].ability).toBe("rift_bolt");
+    expect(full[0].slots[11].ability, "the input is not changed").toBeNull();
+  });
+});
+
 describe("slot transactions", () => {
   it("removes only a matching source assignment and preserves slot bindings/identity", () => {
     const bars = [newBar("one")];
@@ -135,10 +196,14 @@ describe("slot transactions", () => {
   });
 
   it("migrates legacy single-spell profiles by filling slots 2-4 and Digit2-Digit4 when free", () => {
+    // A profile from before the kit had more than Pulse, or a list of
+    // offered spells: one bar with Pulse alone.
     const legacy = initial().profiles[0].config;
-    legacy.bars[0].slots[1].ability = null;
-    legacy.bars[0].slots[2].ability = null;
-    legacy.bars[0].slots[3].ability = null;
+    legacy.bars = legacy.bars.slice(0, 1);
+    legacy.bars[0].slots = legacy.bars[0].slots.map((slot, index) =>
+      index === 0 ? slot : { ...slot, ability: null },
+    );
+    Reflect.deleteProperty(legacy, "offeredSpells");
     legacy.bindings["slot:bar-1-s2"] = [null, null];
     legacy.bindings["slot:bar-1-s3"] = [null, null];
     legacy.bindings["slot:bar-1-s4"] = [null, null];

@@ -78,7 +78,9 @@ jobs:
             cargo install wasm-bindgen-cli --version 0.2.122 --locked
           fi
       - name: Check browser-specific Rust bridge
-        run: cargo clippy -p arena-client --target wasm32-unknown-unknown --locked -- -D warnings
+        run: |
+          cargo clippy -p arena-client --target wasm32-unknown-unknown --locked -- -D warnings
+          CARGO_TARGET_DIR=target/webgpu cargo clippy -p arena-client --target wasm32-unknown-unknown --locked --no-default-features --features webgpu -- -D warnings
       - name: Build browser client
         run: ./scripts/build-web.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

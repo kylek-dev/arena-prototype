@@ -160,6 +160,19 @@ fn busy_world() -> Snapshot {
             remaining_ticks: 45,
             total_ticks: 45,
         });
+        // A full set of the longest auras, each from another player.
+        let auras: Vec<arena_sim::auras::Aura> = players[1..=arena_sim::auras::MAX_AURAS]
+            .iter()
+            .map(|&caster| arena_sim::auras::Aura {
+                spell: SpellId::Fervor,
+                effect: 0,
+                caster,
+                remaining_ticks: SpellId::Fervor.definition().effects[0]
+                    .aura_duration()
+                    .unwrap(),
+            })
+            .collect();
+        fighter.auras = WireAuras(arena_sim::auras::Auras::from_list(&auras).unwrap());
     }
     snapshot.hash = snapshot.hub_arena().unwrap().state_hash();
     // The most events a snapshot carries, naming the last slots.
@@ -278,7 +291,8 @@ fn every_message_round_trips_within_its_frame_limit() {
 #[test]
 fn ordinary_traffic_is_small() {
     // Budgets, not measurements of a network: at 30 Hz a 3v3 snapshot
-    // without events costs each player under 6 KB/s, and input under 0.6 KB/s.
+    // without events costs each player under 8 KB/s (18 spell cooldowns per
+    // fighter since ADR 0064's test spells), and input under 0.6 KB/s.
     assert!(ClientMessage::Input(input(1_000_000)).encode().len() <= 20);
     let quiet = ServerMessage::Snapshot(Snapshot::capture(
         &colosseum(3),
@@ -286,21 +300,21 @@ fn ordinary_traffic_is_small() {
         Vec::new(),
         &[true; MAX_FIGHTERS],
     ));
-    assert!(quiet.encode().len() <= 200, "{}", quiet.encode().len());
+    assert!(quiet.encode().len() <= 256, "{}", quiet.encode().len());
 }
 
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 14);
+    assert_eq!(PROTOCOL_VERSION, 15);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 14,
+            protocol: 15,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 14, 2, 0xAB, 0xCD, 0]
+        [0, 15, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -320,13 +334,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 14,
+            protocol: 15,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 14, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 14, ticket, Some
+            0, 15, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 15, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -355,10 +369,31 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 8, map 1, spectator true (1),
+        // round_ticks 600 (0xD8 0x04), rules 9, map 1, spectator true (1),
         // hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 8, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 9, 1, 1, 0]
     );
+    // 15: auras are a length-prefixed list of (spell, effect, caster,
+    // remaining ticks); Blight is spell 5 and 179 is 0xB3 0x01.
+    let blight = arena_sim::auras::Auras::from_list(&[arena_sim::auras::Aura {
+        spell: SpellId::Blight,
+        effect: 0,
+        caster: 1,
+        remaining_ticks: 179,
+    }])
+    .unwrap();
+    assert_eq!(
+        postcard::to_allocvec(&WireAuras(blight)).unwrap(),
+        [1, 5, 0, 1, 0xB3, 0x01]
+    );
+    assert_eq!(
+        postcard::from_bytes::<WireAuras>(&[1, 5, 0, 1, 0xB3, 0x01]),
+        Ok(WireAuras(blight))
+    );
+    // More than MAX_AURAS is refused.
+    let mut too_many = vec![17];
+    too_many.extend([5, 0, 1, 1].repeat(17));
+    assert!(postcard::from_bytes::<WireAuras>(&too_many).is_err());
     // Hub worlds (12): the member relay is variants 7 and 8.
     assert_eq!(
         ServerMessage::Member(Box::new(Member {
@@ -504,7 +539,7 @@ fn malformed_frames_are_rejected_not_trusted() {
     );
     let mut bad_action = ClientMessage::Input(input(1)).encode();
     let action_tag = bad_action.len() - 5;
-    bad_action[action_tag] = 7;
+    bad_action[action_tag] = 99;
     assert_eq!(
         ClientMessage::decode(&bad_action),
         Err(DecodeError::Malformed)
@@ -1793,4 +1828,33 @@ fn tags_are_one_flag_byte_per_seat_for_two_to_six_seats() {
     ] {
         assert!(ServerMessage::decode(&bad).is_err(), "{bad:?}");
     }
+}
+
+#[test]
+fn snapshots_refuse_auras_the_rules_could_not_hold() {
+    use arena_sim::auras::{Aura, Auras};
+    let aura = |caster, remaining_ticks| Aura {
+        spell: SpellId::Clout,
+        effect: 0,
+        caster,
+        remaining_ticks,
+    };
+    let with = |auras: &[Aura]| {
+        let mut snapshot = Snapshot::capture(&colosseum(1), 3, Vec::new(), &[true, true]);
+        snapshot.fighters[1].auras = WireAuras(Auras::from_list(auras).unwrap());
+        ServerMessage::decode(&ServerMessage::Snapshot(snapshot).encode())
+    };
+    assert!(with(&[aura(0, 60)]).is_ok());
+    // A caster off the roster, a timer longer than the effect lasts, the
+    // same caster's effect twice, an effect without an aura.
+    assert!(with(&[aura(2, 60)]).is_err());
+    assert!(with(&[aura(0, 61)]).is_err());
+    assert!(with(&[aura(0, 30), aura(0, 20)]).is_err());
+    assert!(
+        with(&[Aura {
+            spell: SpellId::Pulse,
+            ..aura(0, 1)
+        }])
+        .is_err()
+    );
 }

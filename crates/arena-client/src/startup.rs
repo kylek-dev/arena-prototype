@@ -89,12 +89,22 @@ impl State {
         if self.ready {
             return;
         }
+        // A frame longer than 0.1 s is never a settled one, but its time
+        // still counts toward the limits below, capped at 0.1 s so a tab
+        // hidden and shown again adds only that. Otherwise a machine that
+        // manages only a few frames a second would wait behind the overlay
+        // for ever.
+        let counted = if dt.is_finite() && dt > 0.0 {
+            dt.min(0.1)
+        } else {
+            0.0
+        };
         let dt = if dt.is_finite() && (0.0..=0.1).contains(&dt) {
             dt
         } else {
             0.0
         };
-        self.elapsed += dt;
+        self.elapsed += counted;
         self.pending = render.pending;
         let fresh = render.frame != self.last_frame;
         let compiled = render.pipelines != self.last_pipelines;
@@ -107,7 +117,7 @@ impl State {
             self.seconds = 0.0;
             return;
         }
-        self.warming += dt;
+        self.warming += counted;
         if self.warming > MAX_WARMUP_SECONDS {
             self.ready = true;
             self.timed_out = true;
@@ -308,6 +318,15 @@ mod tests {
             state.advance(true, false, render, 0.1);
         }
         assert!(state.sweep().is_some());
+        // Frames too slow to count as settled still reach the limit.
+        let mut state = State::default();
+        for frame in 0..((MAX_WARMUP_SECONDS / 0.1) as u32 + 2) {
+            render.frame += 1;
+            state.advance(true, true, render, 0.3);
+            assert!(frame > 100 || !state.ready(), "slow frames never settle");
+        }
+        assert!(state.ready());
+        assert!(state.json().contains(r#""timedOut":true"#));
         // The character, unlike scenery, is always waited for.
         let mut state = State::default();
         for _ in 0..2000 {

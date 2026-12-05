@@ -609,6 +609,12 @@ impl Session {
                                     self.order.iter().position(|&a| a == server_target)
                                 });
                             }
+                            fighter.auras.remap_casters(|server_caster| {
+                                self.order
+                                    .iter()
+                                    .position(|&a| a == server_caster)
+                                    .unwrap_or(server_caster)
+                            });
                             fighter
                         })
                         .collect();
@@ -1257,6 +1263,9 @@ impl Session {
                 if let Some(held) = fighter.buffered_cast.as_mut() {
                     held.target = held.target.and_then(local);
                 }
+                fighter
+                    .auras
+                    .remap_casters(|server| local(server).unwrap_or(server));
                 fighter
             })
             .collect();

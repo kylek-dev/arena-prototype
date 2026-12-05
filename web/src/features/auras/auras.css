@@ -1,0 +1,273 @@
+/* Buffs and debuffs (ADR 0064): square icons in a dark stone edge with a
+   coloured inner line (jade buffs, ember debuffs, arcane crowd control), a
+   shade sweeping down as time runs out, and the time left in sans-serif
+   under the icon, never over it. */
+/* A section's empty width never blocks the arena outside the layout editor;
+   the icons themselves take the pointer for their tooltips. */
+.placed:not(.editing):has(.player-auras) {
+  pointer-events: none;
+}
+.aura-row {
+  --aura-size: 40px;
+  --aura-gap: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px var(--aura-gap);
+  width: calc(var(--aura-per-row) * (var(--aura-size) + var(--aura-gap)) - var(--aura-gap));
+}
+.aura-row[data-align="end"] {
+  justify-content: flex-end;
+}
+/* An icon is a game control, not text: no I-beam over its time, and a drag
+   across a row selects nothing. */
+.aura-icon {
+  --aura-line: var(--pal-leaf-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: var(--aura-size);
+  cursor: default;
+  user-select: none;
+  pointer-events: auto;
+}
+.aura-icon[data-polarity="debuff"] {
+  --aura-line: var(--pal-ember-4);
+}
+.aura-icon[data-control] {
+  --aura-line: var(--pal-arcane-4);
+}
+.aura-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--aura-size);
+  height: var(--aura-size);
+  overflow: hidden;
+  border: 2px solid var(--pal-night-2);
+  border-radius: 3px;
+  background: var(--pal-night-3);
+  box-shadow:
+    inset 0 0 0 1px var(--aura-line),
+    0 1px 3px color-mix(in srgb, var(--pal-night-1) 80%, transparent);
+}
+.aura-face .spell-symbol {
+  font-size: calc(var(--aura-size) * 0.55);
+  line-height: 1;
+}
+.aura-face .spell-icon {
+  position: absolute;
+  inset: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+}
+/* The spent share, from the top. */
+.aura-face::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: var(--aura-spent, 0%);
+  background: color-mix(in srgb, var(--pal-night-1) 55%, transparent);
+  pointer-events: none;
+}
+.aura-time {
+  font-size: max(11px, calc(var(--aura-size) * 0.3));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--pal-stone-7);
+  text-shadow:
+    0 0 2px var(--pal-night-1),
+    0 1px 1px var(--pal-night-1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aura-face::before {
+    transition: height 120ms linear;
+  }
+}
+
+/* Buff and debuff rows by a unit frame, out of its box: a frame's measured
+   size (which places it) never changes as auras come and go, as with the
+   cast bar. Target and focus: under the cast bar's 33 px of room. Party
+   frames (left of the screen): to their right; enemy frames (right): to
+   their left. */
+:is(.unit-entry, .unit-entry-preview) {
+  position: relative;
+}
+.unit-auras {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  pointer-events: none;
+}
+.unit-auras:is(.target, .focus) {
+  top: calc(100% + 34px);
+  left: 0;
+}
+.unit-auras.teammate {
+  top: 4px;
+  left: calc(100% + 6px);
+}
+.unit-auras.opponent {
+  top: 4px;
+  right: calc(100% + 6px);
+  align-items: flex-end;
+}
+.unit-auras.opponent .aura-row {
+  justify-content: flex-end;
+}
+.unit-auras .aura-row {
+  --aura-gap: 3px;
+}
+.unit-auras.large .aura-row {
+  --aura-size: 30px;
+}
+.unit-auras.small .aura-row {
+  --aura-size: 22px;
+}
+.unit-auras.small .aura-face {
+  border-width: 1px;
+}
+
+/* Crowd control in a unit's portrait socket: the spell's symbol over an
+   arcane glow, what holds them and for how long. */
+/* Crowd control outranks the low health pulse in the socket (the health
+   bar keeps its own); decided here, not by stylesheet order. */
+.unit-frame.crowd-controlled .unit-socket,
+.unit-frame.crowd-controlled.low-health .unit-socket {
+  --side: var(--pal-arcane-4);
+}
+.unit-status.crowd-control {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  color: var(--pal-arcane-6);
+  /* "Incapacitated" is wider than the socket. */
+  font-size: 8px;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+.unit-status.crowd-control .spell-symbol {
+  font-size: 18px;
+  line-height: 1;
+  color: var(--pal-stone-7);
+  text-transform: none;
+}
+.unit-heading .unit-status.crowd-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.unit-heading .unit-status.crowd-control .spell-symbol {
+  font-size: 11px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .unit-frame.crowd-controlled .unit-socket,
+  .unit-frame.crowd-controlled.low-health .unit-socket {
+    animation: unit-socket-control 1.6s ease-in-out infinite;
+  }
+}
+@keyframes unit-socket-control {
+  50% {
+    filter: brightness(1.8);
+  }
+}
+
+/* The crowd control alert on the player's HUD: never blocks the arena. */
+.placed:not(.editing):has(.control-alert) {
+  pointer-events: none;
+}
+.control-alert {
+  --alert-line: var(--pal-ember-4);
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+  padding: 8px 14px 12px 8px;
+  border: 2px solid var(--pal-night-2);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--pal-night-3) 82%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--alert-line),
+    0 2px 10px color-mix(in srgb, var(--pal-night-1) 70%, transparent);
+}
+.control-alert[data-lost] {
+  --alert-line: var(--pal-arcane-4);
+}
+.control-alert-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--pal-night-1);
+  border-radius: 3px;
+  background: var(--pal-night-2);
+  box-shadow: inset 0 0 0 1px var(--alert-line);
+}
+.control-alert-icon .spell-symbol {
+  font-size: 26px;
+  line-height: 1;
+  color: var(--pal-stone-7);
+}
+.control-alert-text {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.control-alert-text strong {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pal-stone-7);
+  text-shadow: 0 1px 2px var(--pal-night-1);
+}
+.control-alert[data-lost] .control-alert-text strong {
+  color: var(--pal-arcane-6);
+}
+.control-alert-time {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--pal-stone-7);
+}
+.control-alert-bar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 4px;
+  height: 3px;
+  border-radius: 1px;
+  background: linear-gradient(
+    90deg,
+    var(--alert-line) var(--alert-left, 0%),
+    color-mix(in srgb, var(--pal-night-1) 70%, transparent) var(--alert-left, 0%)
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .control-alert {
+    animation: control-alert-in 160ms ease-out;
+  }
+}
+@keyframes control-alert-in {
+  from {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+/* What holds the player, for screen readers only. */
+.control-alert-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

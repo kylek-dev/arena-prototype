@@ -1265,3 +1265,68 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Checks Observed:** see PR.
 - **Learnings:** an absolutely positioned child is placed against its parent's padding box, so a label with `inset: 0` in a padded cast trough ignores the padding that places the fill; give it the same insets as the padding.
 
+
+## 2026-11-30 — Effects, buffs and debuffs in the rules and on the wire
+- **Branch / Commit:** `auto/effects-rules`
+- **Base / PR:** `main` (base of the `auto/effects-*` stack)
+- **Lane:** A (machine-verified)
+- **Task:** the user's request of 2026-11-30 (effects, buffs, debuffs, test spells); [ADR 0064](../docs/decisions/0064-effects-buffs-and-debuffs.md), proposed.
+- **Changes:** `arena_sim::auras` (`Aura`, `Auras` fixed 16-slot set on `Combatant`, `aura_spec` table, `Controls`, speed and damage modifiers); crowd control gates in `Arena::advance` (stun, incapacitate, fear with `flee`/`binary_atan2`, silence, root, disarm), damage and healing over time pulses, modifiers, incapacitate breaks, auras cleared on death, removed with a hub leaver or a block; 14 test spells (`SpellId` 4–17); `Rejection`/`InterruptReason` `Stunned` and `Disarmed`; protocol 15 (`FighterState.auras` as `WireAuras`, `WireSpell` test spells, `u32` cooldown mask, `MASK_AURAS` in deltas), rules 9; prediction keeps only control and movement auras; world views hide auras cast by hidden players and cap events at `MAX_EVENTS`; client renumbers aura casters.
+- **Checks Observed:** `./scripts/check.sh` pass (628 Rust tests, 58 Python, 80 Vitest files / 596 tests, PostgreSQL started by the script); `cargo run -p arena-headless --locked` winner 0; server smoke pass; `npm run build` pass; WASM clippy and `./scripts/build-web.sh` pass.
+- **Fresh-Eyes Review:** Important (fixed): a fear overrode a stun or root; prediction replayed damage over time (could predict a kill); hidden players' auras showed through a block. Minor (fixed): fear read positions mid-phase (now after the carry), `flee` overflow, worst-case hub frame now covers 16 auras per player, hub events capped at `MAX_EVENTS`, zero-damage pulses dropped, weapon check table, `MAX_ROSTER <= 256` assert, docs.
+- **Learnings:** `Combatant` must stay `Copy` (clients copy fighters by value): keep per-fighter collections in fixed arrays. The delta codec's per-fighter cooldown mask was a `u8`, capping the kit at 8 spells.
+- **Next Recommended Slice:** the test spells on the page (stacked `auto/effects-test-spells`).
+
+## 2026-11-30 — Effect test spells on the page
+- **Branch / Commit:** `auto/effects-test-spells`
+- **Base / PR:** `auto/effects-rules` (#159), stacked
+- **Lane:** B (pending human review)
+- **Task:** the user's request of 2026-11-30: test spells for each new kind of effect (ADR 0064), usable in game.
+- **Changes:** `write_spells_json` and `spell_power` over every `SpellId`; cast codes are `SpellId` order from 1 (`read_input`, `CAST_CODES`); `SPELL_KEY_LIST`, `KIT_ABILITIES`/`EFFECT_TEST_ABILITIES`/`CROWD_CONTROL_TEST_ABILITIES`, catalog entries; `offerAbilities` and `Config.offeredSpells` (new spells placed once per profile); tooltips without zero damage, Self range and Recharge None.
+- **Checks Observed:** `./scripts/check.sh` pass (629 Rust, 58 Python, 80 Vitest files / 598 tests); headless winner 0; `npm run build`, WASM clippy and `./scripts/build-web.sh` pass; server smoke not applicable (no sim, protocol, server or bot change).
+- **Fresh-Eyes Review:** Important (fixed): a 12-slot crowd control bar at the right edge overlapped the first bar below about 2470 px; it is now six slots in two rows. Minor (fixed): the legacy single-spell fill now runs only for profiles without `offeredSpells`; new bar ids checked against every slot; Recharge None; text variation selectors on symbols; a cross-language cast code test.
+- **Learnings:** an empty action slot still takes its space when hidden, so a bar's width is its slot count, not its spells.
+- **Next Recommended Slice:** the engine publishes each unit's auras to the page (`auto/effects-bridge`).
+
+## 2026-11-30 — Each unit's buffs and debuffs reach the page
+- **Branch / Commit:** `auto/effects-bridge`
+- **Base / PR:** `auto/effects-test-spells` (#160), stacked
+- **Lane:** A (machine-verified; no visible UI yet)
+- **Task:** the user's request of 2026-11-30 (ADR 0064): the data the buff and debuff sections show.
+- **Changes:** `write_auras_json` in the engine's snapshot JSON (roster, player, target); `domain/units/auras.ts` (validation, split and order, priority crowd control, time and sweep helpers, `aurasDiffer`); `validateCombatFields` and `combatEdgesDiffer` in `bridge/snapshot.ts`; `Entity.auras`.
+- **Checks Observed:** `./scripts/check.sh` pass (630 Rust, 58 Python, 81 Vitest files / 603 tests); headless winner 0; `npm run build`, WASM clippy and `./scripts/build-web.sh` pass; server smoke not applicable.
+- **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): refreshed auras deliver at once; tests for an expiring aura with no caster and a control aura without its control. Left for later: the page cannot tell a modifier's direction or size (tooltips use the spell's description).
+- **Next Recommended Slice:** movable player buff and debuff sections (`auto/effects-player-auras`).
+
+## 2026-11-30 — Movable player buff and debuff sections
+- **Branch / Commit:** `auto/effects-player-auras`
+- **Base / PR:** `auto/effects-bridge` (#161), stacked
+- **Lane:** B (pending human review)
+- **Task:** the user's request of 2026-11-30 (ADR 0064): movable player buff and debuff sections.
+- **Changes:** `features/auras` (`AuraIcon`, `AuraRow`, `SAMPLE_AURAS`, `auras.css`); `PlayerAuras` with frames `playerBuffs` and `playerDebuffs` (top right, buffs above debuffs); `FrameRole`, defaults, validation and layout editor names.
+- **Checks Observed:** `./scripts/check.sh` pass (630 Rust, 58 Python, 82 Vitest files / 605 tests); headless winner 0; `npm run build` and `./scripts/build-web.sh` pass; WASM clippy and server smoke not applicable (no Rust change).
+- **Fresh-Eyes Review:** Important (fixed): the time text used the darkest sand swatch (dark brown); a section's empty width blocked arena clicks (now `pointer-events: none` outside the editor, icons opt in, pinned in `hud-css.test.mjs`). Minor (fixed): the icon image's size inside its edge, keys without the list index (an expiring aura no longer remounts the rest), debuffs default lower so two rows of buffs clear them, a spectating test.
+- **Learnings:** `.placed` turns pointer events on for its whole box; HUD frames that are mostly empty space must turn them off outside the editor (the cast bar and unit tooltip do too).
+- **Next Recommended Slice:** buff and debuff rows on target, focus, party and enemy frames with crowd control on portraits (`auto/effects-frame-auras`).
+
+## 2026-11-30 — Buff and debuff rows on unit frames, crowd control in portraits
+- **Branch / Commit:** `auto/effects-frame-auras`
+- **Base / PR:** `auto/effects-player-auras` (#162), stacked
+- **Lane:** B (pending human review)
+- **Task:** the user's request of 2026-11-30 (ADR 0064): target, focus, party and enemy frames need buff and debuff sections; highlight crowd control in portraits.
+- **Changes:** `UnitAuras` (debuffs then buffs, out of the frame's box: under the cast room on target and focus, beside list frames); `priorityControl` in every `UnitFrame` socket (`.crowd-controlled`, arcane glow, symbol, label, time; the name plaque without a portrait); the frame button's label names the crowd control; `AuraIcon` tooltips off for layout samples.
+- **Checks Observed:** `./scripts/check.sh` pass (630 Rust, 58 Python, 83 Vitest files / 609 tests); headless winner 0; `npm run build` and `./scripts/build-web.sh` pass; WASM clippy and server smoke not applicable (no Rust change).
+- **Fresh-Eyes Review:** Important (fixed): the target's cast bar covered the rows; rows in flow changed the measured frame size, so frames moved as auras came and went. Minor (fixed): crowd control outranks the low health socket pulse explicitly, a long "Incapacitated" wraps, screen readers hear the crowd control on the frame's button, spectator note, tests (disconnected units, button label, rows out of flow).
+- **Learnings:** anything added to a `Placed` frame's flow changes its measured size and with it its position (placement is a fraction of the free space); hang extras outside the box as the cast bar does.
+- **Next Recommended Slice:** the crowd control alert on the player's HUD (`auto/effects-cc-alert`).
+
+## 2026-11-30 — Crowd control alert on the player's HUD
+- **Branch / Commit:** `auto/effects-cc-alert`
+- **Base / PR:** `auto/effects-frame-auras` (#163), stacked (last of the `auto/effects-*` stack of six)
+- **Lane:** B (pending human review)
+- **Task:** the user's request of 2026-11-30 (ADR 0064): a crowd control alert for the player UI.
+- **Changes:** `ControlAlert` (movable frame `controlAlert`, centred at y 0.36; symbol, label, time, draining bar; arcane for losing control, ember otherwise; one always-mounted assertive live region); `alertControl`, `ControlAlertPreferences` and `Config.controlAlert` (on/off, any or losing control only) in Interface → General → Alerts.
+- **Checks Observed:** `./scripts/check.sh` pass (630 Rust, 58 Python, 84 Vitest files / 613 tests); headless winner 0; `npm run build` and `./scripts/build-web.sh` pass; WASM clippy and server smoke not applicable (no Rust change).
+- **Fresh-Eyes Review:** Important (fixed): a live region mounted already filled is often not read, so the first stun could go unannounced; the region now stays mounted and only its text changes (a plain `aria-live` span, since the chat's refusals already use `role="alert"`). Minor (fixed): default lowered to clear the top-centre messages at 800×600, `losesControl` reused.
+- **Learnings:** a page-wide test querying `getByRole("alert")` breaks when another always-mounted alert region exists; prefer `aria-live` without a role for regions that stay mounted.
+- **Next Recommended Slice:** the user's browser review of the stack (scenarios 47–50); follow-ups in the backlog (diminishing returns, dispels, immunities, icons for the test spells).

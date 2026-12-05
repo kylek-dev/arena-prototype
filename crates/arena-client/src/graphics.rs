@@ -7,6 +7,8 @@ pub(crate) struct Settings {
     pub msaa: Msaa,
     pub high_detail: bool,
     pub bloom: bool,
+    /// Shadow maps on the key light.
+    pub shadows: bool,
 }
 
 impl Default for Settings {
@@ -15,12 +17,18 @@ impl Default for Settings {
             msaa: Msaa::Sample4,
             high_detail: true,
             bloom: true,
+            shadows: true,
         }
     }
 }
 
 impl Settings {
-    pub fn from_values(samples: Option<f64>, detail: Option<f64>, bloom: Option<f64>) -> Self {
+    pub fn from_values(
+        samples: Option<f64>,
+        detail: Option<f64>,
+        bloom: Option<f64>,
+        shadows: Option<f64>,
+    ) -> Self {
         Self {
             msaa: if samples == Some(1.0) {
                 Msaa::Off
@@ -29,7 +37,48 @@ impl Settings {
             },
             high_detail: detail != Some(0.0),
             bloom: bloom != Some(0.0),
+            shadows: shadows != Some(0.0),
         }
+    }
+}
+
+/// Whether this build renders through WebGL2: a browser build without the
+/// `webgpu` feature. WebGPU browser builds share the native renderer's limits
+/// (several directional lights, four shadow cascades), so only WebGL2 needs
+/// the compromises below.
+pub(crate) const fn webgl2() -> bool {
+    cfg!(all(target_arch = "wasm32", not(feature = "webgpu")))
+}
+
+/// How far from the camera the key light's shadows reach. WebGL2 draws them
+/// from one shadow map (Bevy gives it a single cascade), so it covers a
+/// shorter range with a larger map; elsewhere four cascades share the
+/// distance.
+pub(crate) fn shadow_cascades() -> bevy::light::CascadeShadowConfig {
+    bevy::light::CascadeShadowConfigBuilder {
+        minimum_distance: 0.5,
+        maximum_distance: if webgl2() { 75.0 } else { 160.0 },
+        first_cascade_far_bound: 14.0,
+        ..default()
+    }
+    .build()
+}
+
+/// Whether the renderer draws only one directional light. Bevy's WebGL2
+/// backend does (`MAX_DIRECTIONAL_LIGHTS` is 1 there), and of several it
+/// keeps the one *without* shadows: it orders lights by
+/// `(volumetric, shadow_maps_enabled, entity)` ascending and takes the first.
+/// With a fill light present, turning shadows on for the key light would
+/// therefore drop the key light itself. So a WebGL2 build spawns the key
+/// light alone; the sky's light is its fill.
+pub(crate) fn one_directional_light() -> bool {
+    webgl2()
+}
+
+/// The shadow map's size per cascade.
+pub(crate) fn shadow_map() -> bevy::light::DirectionalLightShadowMap {
+    bevy::light::DirectionalLightShadowMap {
+        size: if webgl2() { 4096 } else { 2048 },
     }
 }
 
@@ -92,6 +141,7 @@ pub(crate) fn apply(
     mut meshes: ResMut<CharacterMeshes>,
     mut cameras: Query<(Entity, &mut Msaa), With<Camera3d>>,
     mut parts: Query<(&CharacterPart, &mut Mesh3d)>,
+    mut lights: Query<(&super::lighting::ArenaLight, &mut DirectionalLight)>,
 ) {
     let settings = super::platform::read_graphics();
     if meshes.applied == Some(settings) {
@@ -103,6 +153,13 @@ pub(crate) fn apply(
             commands.entity(entity).insert(weapon_bloom());
         } else {
             commands.entity(entity).remove::<Bloom>();
+        }
+    }
+    for (role, mut light) in &mut lights {
+        // Only the key light casts; the fill stays a soft wash.
+        let cast = settings.shadows && matches!(role, super::lighting::ArenaLight::Key);
+        if light.shadow_maps_enabled != cast {
+            light.shadow_maps_enabled = cast;
         }
     }
     let handles = meshes.handles(settings.high_detail);
@@ -153,16 +210,20 @@ mod tests {
             Some(8.0),
         ] {
             assert_eq!(
-                Settings::from_values(value, value, value),
+                Settings::from_values(value, value, value, value),
                 Settings::default()
             );
         }
         assert_eq!(
-            Settings::from_values(Some(1.0), Some(0.0), Some(0.0)).msaa,
+            Settings::from_values(Some(1.0), Some(0.0), Some(0.0), None).msaa,
             Msaa::Off
         );
-        assert!(!Settings::from_values(Some(1.0), Some(0.0), Some(0.0)).high_detail);
-        assert!(!Settings::from_values(None, None, Some(0.0)).bloom);
+        assert!(!Settings::from_values(Some(1.0), Some(0.0), Some(0.0), None).high_detail);
+        assert!(!Settings::from_values(None, None, Some(0.0), None).bloom);
+        // Shadows are on unless the shell says otherwise, as for an older shell.
+        assert!(Settings::from_values(None, None, None, None).shadows);
+        assert!(Settings::from_values(None, None, None, Some(1.0)).shadows);
+        assert!(!Settings::from_values(None, None, None, Some(0.0)).shadows);
     }
 
     #[test]

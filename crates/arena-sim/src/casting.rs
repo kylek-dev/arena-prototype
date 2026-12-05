@@ -22,6 +22,9 @@ pub struct CasterContext<'a> {
     // The arena supplies this using the spell's school/exemption rules.
     pub silence_blocks_spell: bool,
 
+    // True only when a disarm blocks THIS spell (a weapon blow).
+    pub disarm_blocks_spell: bool,
+
     pub is_moving: bool,
 }
 
@@ -58,6 +61,7 @@ pub enum CastError {
     InvalidHealth,
     Stunned,
     Silenced,
+    Disarmed,
     Moving,
     InvalidTarget,
     TargetDead,
@@ -374,6 +378,10 @@ fn check_caster_can_act(spell: &Spell, caster: &CasterContext<'_>) -> Result<(),
         return Err(CastError::Silenced);
     }
 
+    if caster.disarm_blocks_spell {
+        return Err(CastError::Disarmed);
+    }
+
     if caster.is_moving && spell.cast_ticks > 0 && !spell.can_cast_while_moving {
         return Err(CastError::Moving);
     }
@@ -568,6 +576,7 @@ mod tests {
             active_effects: &[],
             is_stunned: false,
             silence_blocks_spell: false,
+            disarm_blocks_spell: false,
             is_moving: false,
         };
 
@@ -613,6 +622,7 @@ mod tests {
             active_effects: &[],
             is_stunned: false,
             silence_blocks_spell: false,
+            disarm_blocks_spell: false,
             is_moving: false,
         };
 
@@ -707,6 +717,7 @@ mod tests {
             active_effects: &[],
             is_stunned: false,
             silence_blocks_spell: false,
+            disarm_blocks_spell: false,
             is_moving: false,
         };
 
@@ -776,6 +787,7 @@ mod tests {
             active_effects: &[],
             is_stunned: false,
             silence_blocks_spell: false,
+            disarm_blocks_spell: false,
             is_moving: false,
         };
 
@@ -848,6 +860,7 @@ mod tests {
             active_effects: &[SpellId::Mend],
             is_stunned: false,
             silence_blocks_spell: false,
+            disarm_blocks_spell: false,
             is_moving: false,
         };
 
@@ -893,6 +906,7 @@ mod tests {
             active_effects: &[],
             is_stunned: false,
             silence_blocks_spell: false,
+            disarm_blocks_spell: false,
             is_moving: false,
         };
 

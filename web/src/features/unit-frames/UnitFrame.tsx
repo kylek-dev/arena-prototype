@@ -8,6 +8,17 @@ import type { Entity } from "../../domain/units/selection";
 import type { FrameRole } from "../../domain/preferences/schema";
 import { barText } from "../../domain/units/bar-text";
 import { useConfigSelector } from "../../state/config";
+import { SPELLS } from "../../domain/abilities/catalog";
+import {
+  auraSeconds,
+  controlLabel,
+  formatAuraTime,
+  priorityControl,
+} from "../../domain/units/auras";
+import { engine } from "../../state/session";
+import { useStore } from "../../state/store";
+import { SpellIcon } from "../abilities/SpellIcon";
+import "../auras/auras.css";
 
 /** Frames drawn mirrored, the art's socket on the right: the units you face. */
 const MIRRORED = new Set(["target", "focus", "opponent"]);
@@ -19,7 +30,16 @@ export function UnitFrame({
   portrait = true,
 }: {
   role:
-    | Exclude<FrameRole, "opponents" | "team" | "unitTooltip" | "castBar">
+    | Exclude<
+        FrameRole,
+        | "opponents"
+        | "team"
+        | "unitTooltip"
+        | "castBar"
+        | "playerBuffs"
+        | "playerDebuffs"
+        | "controlAlert"
+      >
     | "opponent"
     | "teammate";
   unit: Entity | null;
@@ -47,8 +67,19 @@ export function UnitFrame({
   // The art pre-shrunk to about the size this frame is drawn (frame-art.ts).
   const frame = useRef<HTMLElement>(null);
   const art = useFrameArt(frame, !portrait);
+  const tickRate = useStore(engine, (s) => s?.tickRate ?? 30);
+  // The most severe crowd control holding the unit shows in its portrait
+  // (ADR 0064), over a lockout.
+  const control = unit?.disconnected ? null : priorityControl(unit?.auras);
   const status = unit?.disconnected ? (
     <span className="unit-status">Disconnected</span>
+  ) : control?.control ? (
+    <span className="unit-status crowd-control" data-control={control.control}>
+      <SpellIcon spell={SPELLS[control.spell]} />
+      <span>
+        {controlLabel(control.control)} {formatAuraTime(auraSeconds(control, tickRate))}
+      </span>
+    </span>
   ) : lockedOut ? (
     <span className="unit-status locked-out">Locked out</span>
   ) : null;
@@ -56,7 +87,7 @@ export function UnitFrame({
     <section
       ref={frame}
       style={art ? ({ "--frame-art": `url("${art}")` } as CSSProperties) : undefined}
-      className={`unit-frame ${role}${MIRRORED.has(role) ? " mirrored" : ""}${portrait ? "" : " bare"}${unit?.disconnected ? " disconnected" : ""}${low ? " low-health" : ""}${lowResource ? " low-resource" : ""}${heal !== null ? " healing" : ""}${text.show === "hover" ? " bar-text-hover" : ""}`}
+      className={`unit-frame ${role}${MIRRORED.has(role) ? " mirrored" : ""}${portrait ? "" : " bare"}${unit?.disconnected ? " disconnected" : ""}${low ? " low-health" : ""}${lowResource ? " low-resource" : ""}${heal !== null ? " healing" : ""}${control ? " crowd-controlled" : ""}${text.show === "hover" ? " bar-text-hover" : ""}`}
       aria-label={`${role} status`}
     >
       <div className="unit-heading">

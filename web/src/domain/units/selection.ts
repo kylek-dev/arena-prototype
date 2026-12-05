@@ -1,5 +1,6 @@
 import { handleName } from "../handles";
 import type { ActiveCast } from "../casting";
+import type { Aura } from "./auras";
 
 export type Entity = {
   id: string;
@@ -13,6 +14,9 @@ export type Entity = {
   lockoutRemaining?: number;
   /** Authoritative active timed cast; `null` when idle. */
   cast?: ActiveCast | null;
+  /** Buffs and debuffs, in the order they landed (ADR 0064); absent from
+   * older engines. */
+  auras?: Aura[];
   /** In a network match: the unit's player is not attached (it stands idle). */
   disconnected?: boolean;
   /** In a network match: the fighter's relayed `Name#number`, which `name`

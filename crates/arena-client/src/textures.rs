@@ -160,10 +160,17 @@ fn is_character_asset(path: &bevy::asset::AssetPath) -> bool {
         || path.path() == std::path::Path::new(crate::held_weapon::PATH)
 }
 
-/// Give colour textures embedded in character glTFs the same mip chain as arena
-/// textures. glTF images load without mips, so distant characters shimmer and
-/// sample neighbouring UV islands as specks. Runs once per newly added image.
-pub fn mip_character_textures(
+/// Whether an asset path belongs to a hub model (`hub/models/*.glb`).
+fn is_hub_model(path: &bevy::asset::AssetPath) -> bool {
+    path.path().starts_with("hub/models")
+}
+
+/// Give textures embedded in character and hub glTFs the same mip chain as
+/// arena textures. glTF images load without mips, so distant models shimmer
+/// and sample neighbouring UV islands as specks. Character colour textures
+/// get mips; hub models get them for their normal maps too, which are seen
+/// from much farther away. Runs once per newly added image.
+pub fn mip_model_textures(
     mut events: MessageReader<AssetEvent<Image>>,
     server: Res<AssetServer>,
     mut images: ResMut<Assets<Image>>,
@@ -172,14 +179,18 @@ pub fn mip_character_textures(
         let AssetEvent::Added { id } = event else {
             continue;
         };
-        if !server
-            .get_path(*id)
-            .is_some_and(|path| is_character_asset(&path))
-        {
+        let Some(path) = server.get_path(*id) else {
             continue;
-        }
+        };
+        let linear_too = if is_hub_model(&path) {
+            true
+        } else if is_character_asset(&path) {
+            false
+        } else {
+            continue;
+        };
         if let Some(mut image) = images.get_mut(*id) {
-            add_mips(&mut image);
+            mip_chain(&mut image, linear_too);
         }
     }
 }
@@ -188,8 +199,18 @@ pub fn mip_character_textures(
 /// Bevy 0.20 does not generate mips for PNGs; without them the painted
 /// detail shimmers at camera distance. Returns false if left unchanged.
 pub fn add_mips(image: &mut Image) -> bool {
-    if image.texture_descriptor.format != TextureFormat::Rgba8UnormSrgb
-        || image.texture_descriptor.mip_level_count != 1
+    mip_chain(image, false)
+}
+
+/// `add_mips`, and with `linear_too` also for linear RGBA8 data such as
+/// normal maps, averaged as stored rather than through the sRGB curve.
+fn mip_chain(image: &mut Image, linear_too: bool) -> bool {
+    let srgb = match image.texture_descriptor.format {
+        TextureFormat::Rgba8UnormSrgb => true,
+        TextureFormat::Rgba8Unorm if linear_too => false,
+        _ => return false,
+    };
+    if image.texture_descriptor.mip_level_count != 1
         || image.texture_descriptor.size.depth_or_array_layers != 1
     {
         return false;
@@ -197,7 +218,21 @@ pub fn add_mips(image: &mut Image) -> bool {
     let Some(base) = image.data.as_ref() else {
         return false;
     };
-    let lut: [f32; 256] = std::array::from_fn(|i| to_linear(i as u8));
+    let decode = |value: u8| {
+        if srgb {
+            to_linear(value)
+        } else {
+            f32::from(value) / 255.0
+        }
+    };
+    let encode = |value: f32| {
+        if srgb {
+            to_srgb(value)
+        } else {
+            (value.clamp(0.0, 1.0) * 255.0).round() as u8
+        }
+    };
+    let lut: [f32; 256] = std::array::from_fn(|i| decode(i as u8));
     let (mut width, mut height) = (image.width(), image.height());
     // A full 2D mip chain adds at most ~1/3 more texels (plus rounding on odd sizes).
     let mut data = Vec::with_capacity(base.len() + base.len() / 2 + 16);
@@ -253,9 +288,9 @@ pub fn add_mips(image: &mut Image) -> bool {
         }
         for p in next.as_chunks::<4>().0 {
             data.extend_from_slice(&[
-                to_srgb(p[0]),
-                to_srgb(p[1]),
-                to_srgb(p[2]),
+                encode(p[0]),
+                encode(p[1]),
+                encode(p[2]),
                 (p[3] * 255.0).round() as u8,
             ]);
         }
@@ -272,6 +307,8 @@ struct Pending {
     image: Handle<Image>,
     materials: Vec<Handle<StandardMaterial>>,
     done: bool,
+    /// A normal map, for the material's normal slot.
+    normal: bool,
 }
 
 /// Arena textures waiting to be attached once loaded (and mipmapped).
@@ -285,23 +322,32 @@ impl ArenaTextures {
         self.pending.iter().all(|p| p.done)
     }
     /// Loads each tiling texture and remembers which materials it belongs to.
+    /// `normals` are normal maps: loaded as data, not colour, and attached
+    /// to the material's normal slot.
     pub fn load(
         server: &AssetServer,
         sets: impl IntoIterator<Item = (&'static str, Vec<Handle<StandardMaterial>>)>,
+        normals: impl IntoIterator<Item = (&'static str, Vec<Handle<StandardMaterial>>)>,
     ) -> Self {
+        let pending = |normal: bool| {
+            move |(path, materials): (&'static str, Vec<Handle<StandardMaterial>>)| Pending {
+                image: server
+                    .load_builder()
+                    .with_settings(move |settings: &mut ImageLoaderSettings| {
+                        settings.is_srgb = !normal;
+                        settings.sampler = sampler(ImageAddressMode::Repeat);
+                    })
+                    .load(path),
+                materials,
+                done: false,
+                normal,
+            }
+        };
         Self {
             pending: sets
                 .into_iter()
-                .map(|(path, materials)| Pending {
-                    image: server
-                        .load_builder()
-                        .with_settings(|settings: &mut ImageLoaderSettings| {
-                            settings.sampler = sampler(ImageAddressMode::Repeat);
-                        })
-                        .load(path),
-                    materials,
-                    done: false,
-                })
+                .map(pending(false))
+                .chain(normals.into_iter().map(pending(true)))
                 .collect(),
         }
     }
@@ -325,10 +371,14 @@ pub fn attach_arena_textures(
         let Some(mut image) = images.get_mut(pending.image.id()) else {
             continue;
         };
-        add_mips(&mut image);
+        mip_chain(&mut image, pending.normal);
         for handle in &pending.materials {
             if let Some(mut material) = materials.get_mut(handle.id()) {
-                material.base_color_texture = Some(pending.image.clone());
+                if pending.normal {
+                    material.normal_map_texture = Some(pending.image.clone());
+                } else {
+                    material.base_color_texture = Some(pending.image.clone());
+                }
             }
         }
         pending.done = true;
@@ -588,6 +638,39 @@ mod tests {
         assert_eq!(&data[data.len() - 4..], &[188, 188, 188, 255]);
         // Already-mipped or non-sRGB images are left alone.
         assert!(!add_mips(&mut image));
+    }
+
+    #[test]
+    fn hub_normal_maps_get_linear_mips() {
+        use bevy::asset::AssetPath;
+        assert!(is_hub_model(&AssetPath::parse(
+            "hub/models/fountain.glb#Texture1"
+        )));
+        assert!(!is_hub_model(&AssetPath::parse(
+            "hub/textures/flagstone.jpg"
+        )));
+        let mut image = Image::new(
+            Extent3d {
+                width: 2,
+                height: 2,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            [
+                [255, 128, 0, 255],
+                [0, 128, 255, 255],
+                [255, 128, 0, 255],
+                [0, 128, 255, 255],
+            ]
+            .concat(),
+            TextureFormat::Rgba8Unorm,
+            RenderAssetUsages::default(),
+        );
+        assert!(!add_mips(&mut image), "colour-only path skips linear data");
+        assert!(mip_chain(&mut image, true));
+        let data = image.data.as_ref().unwrap();
+        // Averaged as stored: 255 and 0 give 128, not the sRGB-weighted 188.
+        assert_eq!(&data[16..], &[128, 128, 128, 255]);
     }
 
     #[test]

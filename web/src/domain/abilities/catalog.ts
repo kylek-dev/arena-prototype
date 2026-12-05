@@ -10,7 +10,8 @@ import quellIcon2x from "../../../../assets/icons/spells/quell-256.webp";
 import mendIcon1x from "../../../../assets/icons/spells/mend-128.webp";
 import mendIcon2x from "../../../../assets/icons/spells/mend-256.webp";
 
-/** A painted icon at 1x and 2x for the 64 px slot. Spells without one fall back to `symbol`. */
+/** A painted icon at 1x and 2x for the 64 px slot. Spells without one fall back to `symbol`
+ * (the test spells' symbols end in U+FE0E so they draw as text, never colour emoji). */
 export type SpellIconImage = { x1: string; x2: string };
 
 export type SpellMeta = {
@@ -55,6 +56,108 @@ export const SPELLS: Record<AbilityId, SpellMeta> = {
     description:
       "Channel a restorative heal on your friendly target, or yourself when no ally is targeted. Stand still while casting.",
     friendly: true,
+  },
+  haft_strike: {
+    id: "haft_strike",
+    name: "Haft Strike",
+    symbol: "⚔\uFE0E",
+    description:
+      "Test spell · weapon blow. Strike an opponent within 5 m for 12 Physical damage. Instant. A disarm stops it; a silence does not.",
+  },
+  blight: {
+    id: "blight",
+    name: "Blight",
+    symbol: "☣\uFE0E",
+    description:
+      "Test spell · damage over time (debuff). Poison an opponent for 30 damage over 6 seconds, 5 each second. Instant.",
+  },
+  wellspring: {
+    id: "wellspring",
+    name: "Wellspring",
+    symbol: "❀\uFE0E",
+    description:
+      "Test spell · healing over time (buff). Heal your friendly target, or yourself, for 30 over 6 seconds, 5 each second. Instant.",
+    friendly: true,
+  },
+  hobble: {
+    id: "hobble",
+    name: "Hobble",
+    symbol: "⇊\uFE0E",
+    description:
+      "Test spell · movement (debuff). Slow an opponent's movement by 50% for 6 seconds. Instant.",
+  },
+  quicken: {
+    id: "quicken",
+    name: "Quicken",
+    symbol: "⇈\uFE0E",
+    description:
+      "Test spell · movement (buff). Quicken your own movement by 40% for 6 seconds. Instant.",
+    friendly: true,
+  },
+  fervor: {
+    id: "fervor",
+    name: "Fervor",
+    symbol: "✪\uFE0E",
+    description:
+      "Test spell · modifier (buff). Raise the damage you deal by 25% for 10 seconds. Instant.",
+    friendly: true,
+  },
+  mark_of_ruin: {
+    id: "mark_of_ruin",
+    name: "Mark of Ruin",
+    symbol: "◎\uFE0E",
+    description:
+      "Test spell · modifier (debuff). An opponent takes 20% more damage for 8 seconds. Instant.",
+  },
+  bulwark: {
+    id: "bulwark",
+    name: "Bulwark",
+    symbol: "▣\uFE0E",
+    description:
+      "Test spell · modifier (buff). Your friendly target, or you, take 30% less damage for 6 seconds. Instant.",
+    friendly: true,
+  },
+  clout: {
+    id: "clout",
+    name: "Clout",
+    symbol: "✹\uFE0E",
+    description:
+      "Test spell · stun (debuff). Stun an opponent within 6 m for 2 seconds: no moving, turning, jumping or casting. Instant.",
+  },
+  slumber: {
+    id: "slumber",
+    name: "Slumber",
+    symbol: "☾\uFE0E",
+    description:
+      "Test spell · incapacitate (debuff). Put an opponent to sleep for 6 seconds; any damage wakes them. 1.5 s cast.",
+  },
+  dread: {
+    id: "dread",
+    name: "Dread",
+    symbol: "☠\uFE0E",
+    description:
+      "Test spell · fear (debuff). An opponent flees from you for 4 seconds, unable to act. 1.5 s cast.",
+  },
+  hush: {
+    id: "hush",
+    name: "Hush",
+    symbol: "∅\uFE0E",
+    description:
+      "Test spell · silence (debuff). An opponent cannot cast spells for 3 seconds; weapon blows still work. Instant.",
+  },
+  thornbind: {
+    id: "thornbind",
+    name: "Thornbind",
+    symbol: "♣\uFE0E",
+    description:
+      "Test spell · root (debuff). Root an opponent in place for 4 seconds; they can still turn and cast. Instant.",
+  },
+  wrench: {
+    id: "wrench",
+    name: "Wrench",
+    symbol: "⚒\uFE0E",
+    description:
+      "Test spell · disarm (debuff). Disarm an opponent within 6 m for 5 seconds: no weapon blows. Instant.",
   },
 };
 

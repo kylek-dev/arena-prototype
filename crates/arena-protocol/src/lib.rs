@@ -15,6 +15,7 @@ use arena_sim::arena::{
     InterruptReason, MAX_CAST_BUFFER_TICKS, MAX_ROSTER, MAX_ROUND_TICKS, Occupant, Position,
     Rejection, RoundResult, Rules, Slot,
 };
+use arena_sim::auras::{Aura, Auras, MAX_AURAS};
 use arena_sim::spells::SpellId;
 use serde::{Deserialize, Serialize};
 
@@ -38,7 +39,10 @@ use serde::{Deserialize, Serialize};
 ///     the previous one sent on the connection (ADR 0057's last step).
 /// 14: `ServerMessage::Countdown`: a match holds everyone for a countdown
 ///     once every seat has joined (ADR 0061).
-pub const PROTOCOL_VERSION: u16 = 14;
+/// 15: effects, buffs and debuffs (ADR 0064): `FighterState.auras`, the test
+///     spells in `WireSpell`, `Stunned`/`Disarmed` rejections and interrupt
+///     reasons, and a `u32` cooldown mask with an aura bit in deltas.
+pub const PROTOCOL_VERSION: u16 = 15;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -47,7 +51,9 @@ pub const PROTOCOL_VERSION: u16 = 14;
 /// 6: timed casts charge resource and health costs on completion, not at start (ADR 0048).
 /// 7: a timed cast that does not complete refunds the GCD it started (ADR 0048).
 /// 8: cast intents near the end of the GCD or a cast are buffered (ADR 0058).
-pub const RULES_VERSION: u32 = 8;
+/// 9: effects, buffs and debuffs: timed auras, crowd control, movement and
+///    damage modifiers, and the test spells (ADR 0064).
+pub const RULES_VERSION: u32 = 9;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends; a full 3v3 snapshot is far smaller.
@@ -148,13 +154,27 @@ pub enum ClientMessage {
     },
 }
 
-/// Wire identifier for a spell in the shared arena kit.
+/// Wire identifier for a spell in the shared arena kit (in [`SpellId`] order).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WireSpell {
     Pulse,
     RiftBolt,
     Quell,
     Mend,
+    HaftStrike,
+    Blight,
+    Wellspring,
+    Clout,
+    Slumber,
+    Dread,
+    Hush,
+    Thornbind,
+    Wrench,
+    Hobble,
+    Quicken,
+    Fervor,
+    MarkOfRuin,
+    Bulwark,
 }
 impl From<WireSpell> for SpellId {
     fn from(spell: WireSpell) -> Self {
@@ -163,6 +183,20 @@ impl From<WireSpell> for SpellId {
             WireSpell::RiftBolt => Self::RiftBolt,
             WireSpell::Quell => Self::Quell,
             WireSpell::Mend => Self::Mend,
+            WireSpell::HaftStrike => Self::HaftStrike,
+            WireSpell::Blight => Self::Blight,
+            WireSpell::Wellspring => Self::Wellspring,
+            WireSpell::Clout => Self::Clout,
+            WireSpell::Slumber => Self::Slumber,
+            WireSpell::Dread => Self::Dread,
+            WireSpell::Hush => Self::Hush,
+            WireSpell::Thornbind => Self::Thornbind,
+            WireSpell::Wrench => Self::Wrench,
+            WireSpell::Hobble => Self::Hobble,
+            WireSpell::Quicken => Self::Quicken,
+            WireSpell::Fervor => Self::Fervor,
+            WireSpell::MarkOfRuin => Self::MarkOfRuin,
+            WireSpell::Bulwark => Self::Bulwark,
         }
     }
 }
@@ -173,6 +207,20 @@ impl From<SpellId> for WireSpell {
             SpellId::RiftBolt => Self::RiftBolt,
             SpellId::Quell => Self::Quell,
             SpellId::Mend => Self::Mend,
+            SpellId::HaftStrike => Self::HaftStrike,
+            SpellId::Blight => Self::Blight,
+            SpellId::Wellspring => Self::Wellspring,
+            SpellId::Clout => Self::Clout,
+            SpellId::Slumber => Self::Slumber,
+            SpellId::Dread => Self::Dread,
+            SpellId::Hush => Self::Hush,
+            SpellId::Thornbind => Self::Thornbind,
+            SpellId::Wrench => Self::Wrench,
+            SpellId::Hobble => Self::Hobble,
+            SpellId::Quicken => Self::Quicken,
+            SpellId::Fervor => Self::Fervor,
+            SpellId::MarkOfRuin => Self::MarkOfRuin,
+            SpellId::Bulwark => Self::Bulwark,
         }
     }
 }
@@ -660,6 +708,77 @@ impl From<WireCast> for ActiveCastState {
     }
 }
 
+/// A fighter's auras on the wire (ADR 0064): a sequence of at most
+/// [`MAX_AURAS`] `(spell, effect, caster, remaining_ticks)`, in the order the
+/// rules hold them. Decoding refuses longer lists; what each aura may be is
+/// checked with the rest of the fighter by [`Combatant::is_valid`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WireAuras(pub Auras);
+
+#[derive(Serialize, Deserialize)]
+struct WireAura {
+    spell: WireSpell,
+    effect: u8,
+    caster: u8,
+    remaining_ticks: u32,
+}
+
+impl Serialize for WireAuras {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeSeq;
+        let mut seq = serializer.serialize_seq(Some(self.0.len()))?;
+        for aura in self.0.iter() {
+            seq.serialize_element(&WireAura {
+                spell: aura.spell.into(),
+                effect: aura.effect,
+                caster: aura.caster as u8,
+                remaining_ticks: aura.remaining_ticks,
+            })?;
+        }
+        seq.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for WireAuras {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visit;
+        impl<'de> serde::de::Visitor<'de> for Visit {
+            type Value = WireAuras;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                write!(f, "at most {MAX_AURAS} auras")
+            }
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> Result<Self::Value, A::Error> {
+                let mut list = [Aura {
+                    spell: SpellId::Pulse,
+                    effect: 0,
+                    caster: 0,
+                    remaining_ticks: 0,
+                }; MAX_AURAS];
+                let mut len = 0;
+                while let Some(aura) = seq.next_element::<WireAura>()? {
+                    if len == MAX_AURAS {
+                        return Err(serde::de::Error::invalid_length(len + 1, &self));
+                    }
+                    list[len] = Aura {
+                        spell: aura.spell.into(),
+                        effect: aura.effect,
+                        caster: usize::from(aura.caster),
+                        remaining_ticks: aura.remaining_ticks,
+                    };
+                    len += 1;
+                }
+                Auras::from_list(&list[..len])
+                    .map(WireAuras)
+                    .ok_or_else(|| serde::de::Error::invalid_length(len, &self))
+            }
+        }
+        deserializer.deserialize_seq(Visit)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FighterState {
     pub x: i32,
@@ -676,6 +795,8 @@ pub struct FighterState {
     pub facing: u16,
     /// Cast waiting for this fighter's GCD or active cast to end (ADR 0058).
     pub buffered_cast: Option<WireBufferedCast>,
+    /// Timed buffs and debuffs (ADR 0064), at most `MAX_AURAS`.
+    pub auras: WireAuras,
     /// Whether this fighter's player is attached. A disconnected fighter
     /// stands idle (no forfeit) and its player may rejoin with the same
     /// ticket; clients show it as disconnected. Not part of the rules or
@@ -704,6 +825,7 @@ impl FighterState {
             active_cast: self.active_cast.map(ActiveCastState::from),
             buffered_cast: self.buffered_cast.map(BufferedCast::from),
             facing: self.facing,
+            auras: self.auras.0,
         }
     }
     pub fn new(fighter: &Combatant, connected: bool) -> Self {
@@ -721,6 +843,7 @@ impl FighterState {
             active_cast: fighter.active_cast.map(WireCast::from),
             facing: fighter.facing,
             buffered_cast: fighter.buffered_cast.map(WireBufferedCast::from),
+            auras: WireAuras(fighter.auras),
             connected,
         }
     }
@@ -763,6 +886,8 @@ pub enum WireInterruptReason {
     LineOfSight,
     TargetDead,
     CasterDead,
+    Stunned,
+    Disarmed,
 }
 impl From<WireInterruptReason> for InterruptReason {
     fn from(reason: WireInterruptReason) -> Self {
@@ -775,6 +900,8 @@ impl From<WireInterruptReason> for InterruptReason {
             WireInterruptReason::LineOfSight => Self::LineOfSight,
             WireInterruptReason::TargetDead => Self::TargetDead,
             WireInterruptReason::CasterDead => Self::CasterDead,
+            WireInterruptReason::Stunned => Self::Stunned,
+            WireInterruptReason::Disarmed => Self::Disarmed,
         }
     }
 }
@@ -789,6 +916,8 @@ impl From<InterruptReason> for WireInterruptReason {
             InterruptReason::LineOfSight => Self::LineOfSight,
             InterruptReason::TargetDead => Self::TargetDead,
             InterruptReason::CasterDead => Self::CasterDead,
+            InterruptReason::Stunned => Self::Stunned,
+            InterruptReason::Disarmed => Self::Disarmed,
         }
     }
 }
@@ -938,6 +1067,8 @@ pub enum WireRejection {
     NotCasting,
     OutOfRange,
     LineOfSight,
+    Stunned,
+    Disarmed,
 }
 impl From<WireRejection> for Rejection {
     fn from(reason: WireRejection) -> Self {
@@ -957,6 +1088,8 @@ impl From<WireRejection> for Rejection {
             WireRejection::NotCasting => Self::NotCasting,
             WireRejection::OutOfRange => Self::OutOfRange,
             WireRejection::LineOfSight => Self::LineOfSight,
+            WireRejection::Stunned => Self::Stunned,
+            WireRejection::Disarmed => Self::Disarmed,
         }
     }
 }
@@ -978,6 +1111,8 @@ impl From<Rejection> for WireRejection {
             Rejection::NotCasting => Self::NotCasting,
             Rejection::OutOfRange => Self::OutOfRange,
             Rejection::LineOfSight => Self::LineOfSight,
+            Rejection::Stunned => Self::Stunned,
+            Rejection::Disarmed => Self::Disarmed,
         }
     }
 }

@@ -32,6 +32,7 @@ Run `./scripts/check.sh` for Rust changes. Account tests need PostgreSQL: the sc
 - crates/arena-bot: bot players and load tester for the world server
 - crates/arena-headless: executable scenario runner
 - crates/arena-client: Bevy rendering and narrow browser bridge
+- crates/arena-proclab: look-development lab, not shipped: a test town built with the client's scenery generators, and offscreen stills of the client itself (ADRs 0065 and 0066)
 - web: HTML/CSS HUD and browser input
 - tests/unit: deterministic JavaScript input unit tests
 - tests/browser: optional, manually invoked Playwright diagnostics

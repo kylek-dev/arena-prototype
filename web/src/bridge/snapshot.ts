@@ -1,10 +1,12 @@
 import {
   isValidActiveCast,
   isValidSpellKey,
+  SPELL_KEY_LIST,
   type ActiveCast,
   type SpellKey,
 } from "../domain/casting";
 import { snapshotRemainingSeconds } from "../domain/round-clock";
+import { aurasDiffer, type Aura, validateAuras } from "../domain/units/auras";
 import {
   expectedActorTag,
   isNonNegativeSafeInt,
@@ -71,7 +73,9 @@ export type Snapshot = {
   scoreboard?: ScoreboardEntry[] | null;
   /** Total authoritative ticks in the round before a time-limit draw. */
   maxRoundTicks?: number;
-  /** Authoritative simulation ticks per second. */
+  /** Server ticks per real second, to a tenth: the rules rate, or in a
+   * network session the rate measured on this clock (a drifting server
+   * clock hands out fewer), so every timer shows real seconds. */
   tickRate?: number;
   /** Maximum primary resource pool; absent from older clients. */
   maxResource?: number;
@@ -83,6 +87,10 @@ export type Snapshot = {
   /** Per-spell authoritative cooldowns, costs, ranges and readiness; absent from older clients. */
   spells?: Record<SpellKey, SpellSnapshot>;
 };
+
+/** Highest `tickRate` accepted: the rules run at 30 and the engine keeps a
+ * measured rate within 15% of that; anything near this is corrupt. */
+const MAX_TICK_RATE = 1000;
 
 export type StartupState = {
   phase: "assets" | "render" | "warming" | "ready";
@@ -134,6 +142,7 @@ function validateCombatFields(
     gcdRemaining?: unknown;
     lockoutRemaining?: unknown;
     cast?: unknown;
+    auras?: unknown;
   },
   maxResource: number | undefined,
 ): {
@@ -142,6 +151,7 @@ function validateCombatFields(
   gcdRemaining?: number;
   lockoutRemaining?: number;
   cast?: ActiveCast | null;
+  auras?: Aura[];
 } {
   const out: {
     resource?: number;
@@ -149,7 +159,10 @@ function validateCombatFields(
     gcdRemaining?: number;
     lockoutRemaining?: number;
     cast?: ActiveCast | null;
+    auras?: Aura[];
   } = {};
+  // Buffs and debuffs (ADR 0064); absent from older engines.
+  if (unit.auras !== undefined) out.auras = validateAuras(unit.auras);
   if (unit.resource !== undefined) {
     if (
       !isNonNegativeSafeInt(unit.resource) ||
@@ -177,7 +190,7 @@ function validateCombatFields(
   return out;
 }
 
-const SPELL_KEYS: readonly SpellKey[] = ["pulse", "rift_bolt", "quell", "mend"];
+const SPELL_KEYS: readonly SpellKey[] = SPELL_KEY_LIST;
 
 function validateSpells(value: unknown): Record<SpellKey, SpellSnapshot> {
   if (!value || typeof value !== "object") throw new Error("Invalid spell metadata");
@@ -225,13 +238,15 @@ function spellCooldownEdgesDiffer(
 }
 
 function combatEdgesDiffer(
-  previous: { cast?: ActiveCast | null; lockoutRemaining?: number } | undefined,
-  next: { cast?: ActiveCast | null; lockoutRemaining?: number } | undefined,
+  previous: { cast?: ActiveCast | null; lockoutRemaining?: number; auras?: Aura[] } | undefined,
+  next: { cast?: ActiveCast | null; lockoutRemaining?: number; auras?: Aura[] } | undefined,
 ) {
   return (
     Boolean(next?.cast) !== Boolean(previous?.cast) ||
     next?.cast?.spell !== previous?.cast?.spell ||
-    (next?.lockoutRemaining ?? 0) > 0 !== (previous?.lockoutRemaining ?? 0) > 0
+    (next?.lockoutRemaining ?? 0) > 0 !== (previous?.lockoutRemaining ?? 0) > 0 ||
+    // A buff or debuff landing or ending shows at once (ADR 0064).
+    aurasDiffer(previous?.auras, next?.auras)
   );
 }
 
@@ -409,7 +424,11 @@ export function adaptSnapshot(raw: unknown): Snapshot {
     (r.roundResult !== undefined && r.won !== (r.roundResult !== null)) ||
     (r.maxRoundTicks !== undefined &&
       (!Number.isSafeInteger(r.maxRoundTicks) || r.maxRoundTicks < 1)) ||
-    (r.tickRate !== undefined && (!Number.isSafeInteger(r.tickRate) || r.tickRate < 1)) ||
+    (r.tickRate !== undefined &&
+      (typeof r.tickRate !== "number" ||
+        !Number.isFinite(r.tickRate) ||
+        r.tickRate < 1 ||
+        r.tickRate > MAX_TICK_RATE)) ||
     typeof r.feedback !== "string" ||
     typeof r.attackStatus !== "string"
   )
@@ -626,6 +645,8 @@ declare global {
   interface Window {
     arenaShell: {
       characterModel?: string;
+      /** The engine build the loader chose (ADR 0067). */
+      renderer?: "webgpu" | "webgl2";
       readInput: () => number[];
       readHover?: () => number[];
       readGraphics?: () => number[];

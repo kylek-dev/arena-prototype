@@ -53,17 +53,25 @@ impl Motion {
     /// in `[-AXIS_LIMIT, AXIS_LIMIT]`, normalized so a full stick walks
     /// `MOVE_PER_TICK`), which becomes the momentum. `true` when it walked
     /// or was asked to.
-    pub fn walk(
+    pub fn walk(&mut self, axes: Axes, slide: impl Fn(Position, Position) -> Position) -> bool {
+        self.walk_at(axes, 100, slide)
+    }
+
+    /// [`Self::walk`] at `speed_percent` of the normal pace (buffs and
+    /// debuffs that change movement speed, ADR 0064).
+    pub fn walk_at(
         &mut self,
         Axes { x, z }: Axes,
+        speed_percent: i32,
         slide: impl Fn(Position, Position) -> Position,
     ) -> bool {
         let length = ((i64::from(x).pow(2) + i64::from(z).pow(2)) as u64)
             .isqrt()
             .max(AXIS_LIMIT as u64) as i32;
+        let pace = MOVE_PER_TICK * speed_percent / 100;
         let step = Position {
-            x: i32::from(x) * MOVE_PER_TICK / length,
-            z: i32::from(z) * MOVE_PER_TICK / length,
+            x: i32::from(x) * pace / length,
+            z: i32::from(z) * pace / length,
         };
         let before = self.position;
         self.position = slide(before, step);

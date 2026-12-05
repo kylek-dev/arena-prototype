@@ -1,0 +1,148 @@
+//! Offscreen stills of the real client, for look development on a machine
+//! with no browser in the loop (`cargo run -p arena-proclab -- --client hub`).
+//! Native only and never part of the web build. A still shows what this
+//! renderer draws natively; it is not a substitute for the browser review
+//! that rendering changes need.
+use std::path::PathBuf;
+use std::time::Duration;
+
+use bevy::app::ScheduleRunnerPlugin;
+use bevy::asset::AssetMetaCheck;
+use bevy::camera::RenderTarget;
+use bevy::prelude::*;
+use bevy::render::render_resource::TextureFormat;
+use bevy::render::view::screenshot::{Screenshot, save_to_disk};
+use bevy::time::TimeUpdateStrategy;
+use bevy::window::ExitCondition;
+use bevy::winit::WinitPlugin;
+
+/// One still: where to write it and what to look at.
+#[derive(Resource, Clone)]
+pub struct Shot {
+    pub out: PathBuf,
+    pub size: UVec2,
+    /// The folder the web build serves as `assets/`.
+    pub assets: String,
+    /// Show the hub's plaza in place of the arena.
+    pub hub: bool,
+    /// Camera position and what it looks at; the game's own camera otherwise.
+    pub view: Option<(Vec3, Vec3)>,
+}
+
+#[derive(Resource, Default)]
+struct Progress {
+    target: Handle<Image>,
+    frames: u32,
+    settled: u32,
+    taken: Option<u32>,
+}
+
+/// Frames to hold the chosen view before the picture is taken, so shadow
+/// maps and newly visible meshes are in place.
+const SETTLE_FRAMES: u32 = 12;
+/// Take the picture anyway after this many frames.
+const MAX_FRAMES: u32 = 1500;
+
+pub fn run(shot: Shot) {
+    let mut app = App::new();
+    crate::build(
+        &mut app,
+        DefaultPlugins
+            .set(AssetPlugin {
+                file_path: shot.assets.clone(),
+                meta_check: AssetMetaCheck::Never,
+                ..default()
+            })
+            .set(WindowPlugin {
+                primary_window: None,
+                exit_condition: ExitCondition::DontExit,
+                ..default()
+            })
+            .build()
+            .disable::<WinitPlugin>(),
+    );
+    if shot.hub {
+        app.insert_resource(crate::hub::Hub::previewing());
+    }
+    app.add_plugins(ScheduleRunnerPlugin::run_loop(Duration::from_millis(1)))
+        // A steady clock, however long the software renderer takes per frame.
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            16,
+        )))
+        .insert_resource(shot)
+        .init_resource::<Progress>()
+        .add_systems(Update, retarget)
+        .add_systems(
+            PostUpdate,
+            take.before(bevy::transform::TransformSystems::Propagate),
+        )
+        .run();
+}
+
+/// Points the game camera at an image, there being no window.
+fn retarget(
+    mut commands: Commands,
+    shot: Res<Shot>,
+    mut progress: ResMut<Progress>,
+    mut images: ResMut<Assets<Image>>,
+    cameras: Query<Entity, (With<Camera3d>, Without<Offscreen>)>,
+) {
+    for camera in &cameras {
+        if progress.target == Handle::default() {
+            progress.target = images.add(Image::new_target_texture(
+                shot.size.x,
+                shot.size.y,
+                TextureFormat::Rgba8UnormSrgb,
+                None,
+            ));
+        }
+        commands.entity(camera).insert((
+            Offscreen,
+            RenderTarget::Image(progress.target.clone().into()),
+        ));
+    }
+}
+
+#[derive(Component)]
+struct Offscreen;
+
+fn take(
+    mut commands: Commands,
+    shot: Res<Shot>,
+    startup: Res<crate::startup::State>,
+    mut progress: ResMut<Progress>,
+    mut cameras: Query<&mut Transform, With<Offscreen>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    progress.frames += 1;
+    if let Some(taken) = progress.taken {
+        if progress.frames > taken + 30 {
+            error!("the still was never written");
+            exit.write(AppExit::error());
+        }
+        return;
+    }
+    if !startup.ready() && progress.frames < MAX_FRAMES {
+        return;
+    }
+    if let Some((eye, target)) = shot.view {
+        for mut transform in &mut cameras {
+            *transform = Transform::from_translation(eye).looking_at(target, Vec3::Y);
+        }
+    }
+    progress.settled += 1;
+    if progress.settled < SETTLE_FRAMES {
+        return;
+    }
+    progress.taken = Some(progress.frames);
+    let mut save = save_to_disk(shot.out.clone());
+    commands
+        .spawn(Screenshot::image(progress.target.clone()))
+        .observe(
+            move |captured: On<bevy::render::view::screenshot::ScreenshotCaptured>,
+                  mut exit: MessageWriter<AppExit>| {
+                save(captured);
+                exit.write(AppExit::Success);
+            },
+        );
+}

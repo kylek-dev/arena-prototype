@@ -194,3 +194,12 @@ They asked for the better architecture over patching the current one.
   `world-server-health.json` (uid `arena-world-health`). Metric names keep
   their `arena_` prefix and are unchanged. Dated records (decisions,
   research, logs) keep the old name.
+- **No distance limit, 2026-11-29 (user request):** the 40 m interest
+  radius (`arena_sim::hub::INTEREST_RADIUS`, kept until 44 m) is removed;
+  every player in a hub world now sees every other player, wherever they
+  stand on the plaza. Blocks still hide players both ways, through the same
+  vacant-slot path. No new cost was measured or expected: the slice 6 load
+  test's bots start clustered at the arrival places and wander for 4 s, so
+  all 40 were already within 40 m of each other, and its 6.4 KB/s per bot is
+  the everyone-in-view figure. The player cap (40) bounds the cost; a larger
+  hub map or cap would need interest filtering again.

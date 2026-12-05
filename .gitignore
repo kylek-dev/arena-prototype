@@ -25,6 +25,7 @@
 /assets/icons/source/
 # Generated UI art masters; the prepared WebP in assets/ui is tracked.
 /assets/ui/source/
+/assets/hub/source/
 
 # Quaternius packs: track only the CC0 sources scripts/quaternius_character.py
 # reads, plus provenance and licenses. Other downloaded files stay local until
@@ -80,3 +81,6 @@
 !/assets/quaternius/props/Exports/glTF/*.png
 # QAL permits game use, not standalone redistribution of the raw race pack.
 /assets/quaternius/races/
+
+# Procedural lab textures and sky (CC0, fetched by scripts/proclab/fetch_textures.py).
+/assets/proclab/
