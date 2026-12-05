@@ -10,7 +10,7 @@ if [[ -z "${ARENA_TEST_DATABASE_URL:-}" ]]; then
   fi
   postgres="arena-check-postgres-$$"
   docker run -d --rm --name "$postgres" -e POSTGRES_PASSWORD=arena-check \
-    -p 127.0.0.1::5432 postgres:18.7-alpine >/dev/null
+    -p 127.0.0.1::5432 postgres:19.0-alpine >/dev/null
   trap 'docker stop "$postgres" >/dev/null 2>&1 || true' EXIT
   # Over TCP, so the image's init-time server (socket only) does not count.
   for _ in $(seq 60); do

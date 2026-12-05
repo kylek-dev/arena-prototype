@@ -98,7 +98,7 @@ services:
   # friends and blocks, and nothing else. Reachable only on the private
   # network; back it up with `pg_dump` (docs/DEPLOYMENT.md "Accounts").
   identity-db:
-    image: postgres:18.7-alpine
+    image: postgres:19.0-alpine
     environment:
       POSTGRES_DB: arena_identity
       POSTGRES_USER: arena_identity
@@ -140,7 +140,7 @@ services:
   # loopback: reach Grafana at http://127.0.0.1:3000 on this machine, or over
   # an SSH tunnel. Alloy (below) feeds it; Caddy never routes to any of it.
   lgtm:
-    image: grafana/otel-lgtm:0.41.1
+    image: grafana/otel-lgtm:0.41.2
     profiles: [obs]
     ports:
       - "127.0.0.1:3000:3000"
