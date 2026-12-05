@@ -178,6 +178,40 @@ docker compose exec -T identity-db pg_restore -U arena_identity -d arena_identit
 Back up admin-saved maps by copying the `door-data` volume's `maps/`
 directory.
 
+### Upgrading PostgreSQL to a new major version
+
+A new major version cannot open the old one's data. The image keeps each
+version's data in its own directory of the `identity-db-data` volume
+(`/var/lib/postgresql/18/docker`, `/var/lib/postgresql/19/docker`), and a
+new image refuses to start while the old version's directory is there.
+Move the data with a dump and restore (the accounts database is small),
+keeping a copy of the old directory until you are satisfied. Run from
+`deploy/`; the volume names carry Compose's project prefix (`arena_` here,
+see `docker volume ls`), and `18` is the version you leave:
+
+```sh
+docker compose stop door                       # nothing writes while you copy
+docker compose exec -T identity-db pg_dump -U arena_identity -Fc arena_identity \
+  > identity-before-upgrade.dump               # still the old version
+docker compose stop identity-db
+# Keep the old version's files in a volume of their own, then clear them.
+docker volume create arena_identity-db-pg18-backup
+docker run --rm -v arena_identity-db-data:/from -v arena_identity-db-pg18-backup:/to \
+  alpine sh -c 'cp -a /from/18 /to/ && rm -rf /from/18'
+# Change identity-db's image in compose.yaml, then:
+docker compose up -d identity-db               # the new version starts empty
+docker cp identity-before-upgrade.dump "$(docker compose ps -q identity-db)":/tmp/restore.dump
+docker compose exec -T identity-db pg_restore -U arena_identity -d arena_identity \
+  --exit-on-error /tmp/restore.dump
+docker compose up -d door
+```
+
+Compare each table's row count before and after (or a checksum of its
+rows), and log in once. Remove the backup volume when you no longer need
+a way back (`docker volume rm arena_identity-db-pg18-backup`); to go back,
+copy its `18` directory into the data volume, clear `19` and restore the
+old image.
+
 A player deletes their account with `POST /api/auth/delete`. The door
 deletes the user at WorkOS first (if WorkOS cannot be reached, nothing is
 deleted and the player can retry), then the account. Their sessions end at
