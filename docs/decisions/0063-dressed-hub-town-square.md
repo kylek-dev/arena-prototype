@@ -1,7 +1,7 @@
 # ADR 0063: The dressed hub, a walled town square
 
-Date: 2026-11-29. **Status: proposed (phase 1 implemented on
-`feat/hub-dressing`, pending the user's browser review)**, at the user's
+Date: 2026-11-29. **Status: accepted (phase 1 implemented on
+`feat/hub-dressing`, reviewed by the user in their browser on 2026-12-05, who approved merging)**, at the user's
 request to replace the graybox hub with real textures, houses, a water
 fountain and walls, generated with Meshy, and without procedural textures
 unless they look amazing.

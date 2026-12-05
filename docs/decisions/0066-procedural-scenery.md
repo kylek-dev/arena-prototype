@@ -1,6 +1,6 @@
 # ADR 0066: Procedural scenery, described as data
 
-Date: 2026-12-01. **Status: accepted for implementation**, at the user's request: after the procedural environment test ([research](../research/procedural-environments.md)) they judged the result good enough, chose the painted texture look, and asked for the generators to move into the client with maps described as data. Implemented in the working tree; **human browser review is pending** and nothing here has been seen in a browser.
+Date: 2026-12-01. **Status: accepted for implementation**, at the user's request: after the procedural environment test ([research](../research/procedural-environments.md)) they judged the result good enough, chose the painted texture look, and asked for the generators to move into the client with maps described as data. Implemented on `feat/scenery-lighting-webgpu`; **reviewed by the user in their browser on 2026-12-05, who approved merging**. Which renderer they used, and the checklist under Review, were not itemized.
 
 Builds on [ADR 0063](0063-dressed-hub-town-square.md) (the dressed hub), [ADR 0065](0065-shadows-and-sky-light.md) (the lighting it relies on), [ADR 0042](0042-closed-color-palette.md) (colours) and [ADR 0052](0052-art-scope-and-quality-bar.md) ("procedural is allowed when it meets the bar").
 

@@ -1,7 +1,8 @@
 # ADR 0064: Effects, buffs and debuffs
 
-Date: 2026-11-30. **Status: proposed (implemented as a stack of `auto/effects-*`
-branches, pending the user's review)**, from the user's request of
+Date: 2026-11-30. **Status: accepted (implemented as a stack of `auto/effects-*`
+branches, reviewed by the user in their browser on 2026-12-05, who approved merging; after their feedback the icons grew and their
+times moved under them)**, from the user's request of
 2026-11-30:
 
 > Effects: the underlying actions or modifiers of an aura such as damage,

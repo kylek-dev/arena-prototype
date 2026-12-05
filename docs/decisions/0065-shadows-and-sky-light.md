@@ -1,6 +1,6 @@
 # ADR 0065: Shadows and light from the sky
 
-Date: 2026-12-01. **Status: accepted for implementation**, at the user's request after the procedural environment test ([research](../research/procedural-environments.md)) showed lighting to be the largest gap in how scenes read. Implemented in the working tree; **human browser review is pending** and nothing here has been seen in a browser.
+Date: 2026-12-01. **Status: accepted for implementation**, at the user's request after the procedural environment test ([research](../research/procedural-environments.md)) showed lighting to be the largest gap in how scenes read. Implemented on `feat/scenery-lighting-webgpu`; **reviewed by the user in their browser on 2026-12-05, who approved merging** (the hub's exposure was lowered after their feedback; see below). Which renderer they used, and the checklist under Review, were not itemized.
 
 ## Context
 

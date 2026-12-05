@@ -1,6 +1,6 @@
 # ADR 0067: WebGPU browser build with a WebGL2 fallback
 
-Date: 2026-12-02. **Status: accepted for implementation**, at the user's request, as the first thing to try before considering another engine (the alternatives discussed were Godot, Unreal and Unity; none was chosen). Implemented in the working tree. Checked in headless Chromium with software WebGPU and WebGL2 (below); **human browser review on a real GPU is pending.**
+Date: 2026-12-02. **Status: accepted for implementation**, at the user's request, as the first thing to try before considering another engine (the alternatives discussed were Godot, Unreal and Unity; none was chosen). Implemented in the working tree. Checked in headless Chromium with software WebGPU and WebGL2 (below); **reviewed by the user in their browser on 2026-12-05, who approved merging** on a real GPU (the renderer the loader chose was not recorded).
 
 ## Context
 
