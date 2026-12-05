@@ -98,7 +98,7 @@ services:
   # friends and blocks, and nothing else. Reachable only on the private
   # network; back it up with `pg_dump` (docs/DEPLOYMENT.md "Accounts").
   identity-db:
-    image: postgres:18.7-alpine
+    image: postgres:19.0-alpine
     environment:
       POSTGRES_DB: arena_identity
       POSTGRES_USER: arena_identity
