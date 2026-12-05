@@ -65,6 +65,7 @@ const controls = [
     initial: 131.7803,
   },
   { key: "tonemapping", label: "Tone mapping", min: 0, max: 2, step: 1, initial: 0 },
+  { key: "skyLight", label: "Sky light", min: 0, max: 5000, step: 10, initial: 1000 },
 ] as const;
 // One editable preset drives Rust startup, the web controls and Reset.
 export const lightingControls = controls.map((control) => ({
@@ -75,7 +76,7 @@ export const toneMappingOptions = ["Reinhard (current)", "Reinhard luminance", "
 // Group independently of callback order: existing positions must never move.
 export const lightingGroups = [
   { title: "Brightness & color", controls: [6, 10, 11, 12, 13, 14, 15, 16, 17] },
-  { title: "Light strength", controls: [3, 4, 5] },
+  { title: "Light strength", controls: [3, 4, 5, 29] },
   { title: "Light colors & direction", controls: [18, 19, 20, 21, 22, 23, 24, 25, 26, 27] },
   { title: "Background", controls: [0, 1, 2] },
   { title: "Bloom", controls: [7, 8, 9] },

@@ -60,6 +60,8 @@ plaza the hub world runs on) and the quality bar of
   square. Hub models' embedded textures, normal maps included, get mip
   chains like character textures.
 
+**Update 2026-12-01:** the city walls, corner towers and town gate are now built by the client as procedural scenery ([ADR 0066](0066-procedural-scenery.md)); their models and layout entries are kept and switched off by the scenery file's `replaces` list. The fountain, arena gate and colosseum bays are unchanged.
+
 ## Phases
 
 1. Floor and structure (this change): five floor textures, fountain, arena

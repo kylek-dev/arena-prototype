@@ -2,8 +2,8 @@
   "backgroundR": 0.18,
   "backgroundG": 0.21,
   "backgroundB": 0.25,
-  "ambient": 500,
-  "keyLight": 6500,
+  "ambient": 300,
+  "keyLight": 3200,
   "fillLight": 200,
   "exposure": 8.5,
   "bloomIntensity": 0.22,
@@ -27,5 +27,6 @@
   "keyYaw": -31.5127,
   "fillPitch": 25.7831,
   "fillYaw": 131.7803,
-  "tonemapping": 0
+  "tonemapping": 0,
+  "skyLight": 360
 }

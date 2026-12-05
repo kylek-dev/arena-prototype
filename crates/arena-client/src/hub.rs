@@ -25,11 +25,21 @@ use arena_sim::hub as rules;
 #[derive(Resource, Default)]
 pub struct Hub {
     active: bool,
+    /// Shows the plaza without a hub session, for offscreen stills.
+    preview: bool,
 }
 
 impl Hub {
     pub fn active(&self) -> bool {
         self.active
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn previewing() -> Self {
+        Self {
+            active: false,
+            preview: true,
+        }
     }
 }
 
@@ -170,6 +180,24 @@ pub(crate) fn layout() -> Vec<(Model, Transform)> {
         .collect()
 }
 
+/// The hub's procedural scenery (`assets/hub/scenery.json`): its walls,
+/// corner towers and town gate, built by `scenery.rs` from a few numbers
+/// each ([ADR 0066](../../../docs/decisions/0066-procedural-scenery.md)).
+const SCENERY_JSON: &str = include_str!("../../../assets/hub/scenery.json");
+
+pub(crate) fn scenery() -> crate::scenery::Scenery {
+    crate::scenery::Scenery::parse(SCENERY_JSON).expect("hub scenery.json is valid")
+}
+
+/// The models to place: the layout's, less those the scenery stands in for.
+pub(crate) fn placed_models() -> Vec<(Model, Transform)> {
+    let replaced = scenery().replaces;
+    layout()
+        .into_iter()
+        .filter(|(model, _)| !replaced.iter().any(|id| id == model.id()))
+        .collect()
+}
+
 /// The plaza's materials and models, loaded once at startup so entering a
 /// hub world spawns them at once.
 #[derive(Resource)]
@@ -182,10 +210,33 @@ pub(crate) struct HubAssets {
     grass: Handle<StandardMaterial>,
     models: Vec<Handle<WorldAsset>>,
     sizes: [Vec3; 6],
+    /// The procedural scenery, one mesh per surface, built at startup.
+    scenery: Vec<(
+        crate::scenery::Surface,
+        Handle<Mesh>,
+        Handle<StandardMaterial>,
+    )>,
 }
 
 impl HubAssets {
-    pub(crate) fn new(server: &AssetServer, materials: &mut Assets<StandardMaterial>) -> Self {
+    pub(crate) fn new(
+        server: &AssetServer,
+        materials: &mut Assets<StandardMaterial>,
+        meshes: &mut Assets<Mesh>,
+    ) -> Self {
+        let scenery = scenery()
+            .build()
+            .into_parts()
+            .into_iter()
+            .filter(|(_, part)| !part.is_empty())
+            .map(|(surface, part)| {
+                (
+                    surface,
+                    meshes.add(part.build()),
+                    materials.add(surface.material()),
+                )
+            })
+            .collect();
         // White leaves the painted tiles untinted; `attach_arena_textures`
         // adds each texture once it has loaded.
         let mut painted = || {
@@ -212,19 +263,42 @@ impl HubAssets {
                 })
                 .collect(),
             sizes: model_sizes(),
+            scenery,
         }
+    }
+
+    /// The scenery's colour (`normal == false`) or normal map textures and
+    /// the materials that wear them.
+    fn scenery_textures(&self, normal: bool) -> Vec<(&'static str, Vec<Handle<StandardMaterial>>)> {
+        self.scenery
+            .iter()
+            .filter_map(|(surface, _, material)| {
+                let (colour, normals) = surface.texture_paths()?;
+                Some((
+                    if normal { normals } else { colour },
+                    vec![material.clone()],
+                ))
+            })
+            .collect()
+    }
+
+    /// Materials grouped by normal map, for `textures::ArenaTextures`.
+    pub(crate) fn normal_sets(&self) -> Vec<(&'static str, Vec<Handle<StandardMaterial>>)> {
+        self.scenery_textures(true)
     }
 
     /// Materials grouped by texture, for `textures::ArenaTextures`.
     pub(crate) fn texture_sets(&self) -> Vec<(&'static str, Vec<Handle<StandardMaterial>>)> {
-        vec![
+        let mut sets = vec![
             (FLAGSTONE_PATH, vec![self.flagstone.clone()]),
             (COBBLE_PATH, vec![self.cobble.clone()]),
             (SAND_PATH, vec![self.sand.clone()]),
             (CURB_PATH, vec![self.curb.clone()]),
             (MOSAIC_PATH, vec![self.mosaic.clone()]),
             (crate::textures::GRASS_PATH, vec![self.grass.clone()]),
-        ]
+        ];
+        sets.extend(self.scenery_textures(false));
+        sets
     }
 
     fn model(&self, model: Model) -> Handle<WorldAsset> {
@@ -247,10 +321,11 @@ pub(crate) fn venue(
     plaza: Query<Entity, With<Plaza>>,
     mut orbit: Option<ResMut<crate::Orbit>>,
 ) {
-    let in_world = net
-        .as_ref()
-        .and_then(|net| net.session.as_ref())
-        .is_some_and(crate::network::Session::is_hub);
+    let in_world = hub.preview
+        || net
+            .as_ref()
+            .and_then(|net| net.session.as_ref())
+            .is_some_and(crate::network::Session::is_hub);
     if in_world == hub.active {
         if hub.active && !rebuilt.is_empty() {
             for mut visibility in &mut venue {
@@ -454,12 +529,21 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
     }
     floor(mosaic_disc(), &assets.mosaic);
 
-    for (model, transform) in layout() {
+    for (model, transform) in placed_models() {
         commands.spawn((
             Plaza,
             Name::new(format!("Hub {}", model.id())),
             WorldAssetRoot(assets.model(model)),
             transform,
+        ));
+    }
+    for (surface, mesh, material) in &assets.scenery {
+        commands.spawn((
+            Plaza,
+            Name::new(format!("Hub scenery {surface:?}")),
+            Mesh3d(mesh.clone()),
+            MeshMaterial3d(material.clone()),
+            Transform::default(),
         ));
     }
 
@@ -595,6 +679,50 @@ mod tests {
                 "{model:?} at {} reaches the walkable square: {quad:?}",
                 transform.translation
             );
+        }
+    }
+
+    #[test]
+    fn scenery_stands_outside_where_bodies_walk_and_replaces_known_models() {
+        use crate::scenery::Footprint;
+        let scenery = scenery();
+        assert!(!scenery.pieces.is_empty());
+        for piece in &scenery.pieces {
+            let reaches = match piece.footprint() {
+                Footprint::Quad(quad) => overlaps_square(&quad, walkable()),
+                Footprint::Circle { centre, radius } => {
+                    let nearest = centre.clamp(Vec2::splat(-walkable()), Vec2::splat(walkable()));
+                    centre.distance(nearest) < radius
+                }
+            };
+            assert!(!reaches, "{piece:?} reaches the walkable square");
+        }
+        for id in &scenery.replaces {
+            assert!(Model::from_id(id).is_some(), "unknown model {id}");
+        }
+        // The fountain, the arena gate and the colosseum stay as models.
+        let kept: Vec<Model> = placed_models()
+            .into_iter()
+            .map(|(model, _)| model)
+            .collect();
+        for model in [Model::Fountain, Model::ArenaGate, Model::ColosseumBay] {
+            assert!(kept.contains(&model), "{model:?}");
+        }
+        for model in [Model::CityWall, Model::WallTower, Model::TownGate] {
+            assert!(!kept.contains(&model), "{model:?} is built as scenery");
+        }
+    }
+
+    #[test]
+    fn the_scenery_is_one_mesh_a_surface_within_a_triangle_budget() {
+        let parts = scenery().build().into_parts();
+        let triangles: usize = parts.iter().map(|(_, part)| part.triangle_count()).sum();
+        assert!((20_000..260_000).contains(&triangles), "{triangles}");
+        for (surface, part) in parts {
+            if let Some((low, high)) = part.bounds() {
+                assert!(low.is_finite() && high.is_finite(), "{surface:?}");
+                assert!(low.y > -0.5 && high.y < 40.0, "{surface:?}: {low} {high}");
+            }
         }
     }
 

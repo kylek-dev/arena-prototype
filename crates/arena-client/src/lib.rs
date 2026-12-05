@@ -2,6 +2,7 @@
 //! isolated in `platform`; rules remain usable in native headless tests.
 mod animation;
 mod appearance;
+pub mod builder;
 mod camera;
 mod cast_ends;
 mod character;
@@ -20,8 +21,12 @@ mod network;
 mod palette;
 mod prism;
 mod props;
+pub mod scenery;
 mod sky;
+mod skylight;
 mod startup;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod still;
 mod target_marker;
 mod textures;
 mod venue;
@@ -269,9 +274,36 @@ struct FighterVisual(usize);
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen(start))]
 pub fn run() {
-    App::new()
-        .insert_resource(practice_window_settings(cfg!(target_arch = "wasm32")))
+    let mut app = App::new();
+    build(
+        &mut app,
+        DefaultPlugins
+            .set(AssetPlugin {
+                // These static GLBs use default loader settings, with no .meta sidecars.
+                meta_check: AssetMetaCheck::Never,
+                ..default()
+            })
+            .set(WindowPlugin {
+                primary_window: Some(Window {
+                    title: "Arena Prototype".into(),
+                    canvas: Some("#arena".into()),
+                    fit_canvas_to_parent: true,
+                    prevent_default_event_handling: false,
+                    ..default()
+                }),
+                ..default()
+            }),
+    );
+    app.run();
+}
+
+/// The whole client but its window: resources, plugins and systems.
+/// `plugins` is Bevy's default group, set up for a browser canvas by `run`
+/// or for an offscreen still by `still::run`.
+fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
+    app.insert_resource(practice_window_settings(cfg!(target_arch = "wasm32")))
         .insert_resource(ClearColor(palette::color(palette::NIGHT_6)))
+        .insert_resource(graphics::shadow_map())
         .insert_resource(GlobalAmbientLight {
             brightness: 500.0,
             ..default()
@@ -290,24 +322,7 @@ pub fn run() {
         .init_resource::<appearance::Preview>()
         .init_resource::<held_weapon::Sheathed>()
         .init_resource::<character::KitCache>()
-        .add_plugins(
-            DefaultPlugins
-                .set(AssetPlugin {
-                    // These static GLBs use default loader settings, with no .meta sidecars.
-                    meta_check: AssetMetaCheck::Never,
-                    ..default()
-                })
-                .set(WindowPlugin {
-                    primary_window: Some(Window {
-                        title: "Arena Prototype".into(),
-                        canvas: Some("#arena".into()),
-                        fit_canvas_to_parent: true,
-                        prevent_default_event_handling: false,
-                        ..default()
-                    }),
-                    ..default()
-                }),
-        )
+        .add_plugins(plugins)
         .add_plugins(startup::StartupPlugin)
         .add_systems(Startup, setup)
         .add_systems(
@@ -370,8 +385,7 @@ pub fn run() {
                     .after(bevy::transform::TransformSystems::Propagate)
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
             ),
-        )
-        .run();
+        );
 }
 
 fn practice_window_settings(browser: bool) -> bevy::winit::WinitSettings {
@@ -459,13 +473,14 @@ fn setup(
     let venue_assets = venue::VenueAssets::new(&mut meshes, &mut materials, &mut images);
     // The hub's floor tiles load with the venue's, so the loading screen
     // waits for both; its models load in the background.
-    let hub_assets = hub::HubAssets::new(&asset_server, &mut materials);
+    let hub_assets = hub::HubAssets::new(&asset_server, &mut materials, &mut meshes);
     commands.insert_resource(textures::ArenaTextures::load(
         &asset_server,
         venue_assets
             .texture_sets()
             .into_iter()
             .chain(hub_assets.texture_sets()),
+        hub_assets.normal_sets(),
     ));
     commands.insert_resource(venue_assets);
     commands.insert_resource(hub_assets);
@@ -524,22 +539,26 @@ fn setup(
         DirectionalLight {
             color: palette::color(palette::SAND_8),
             illuminance: 6500.0,
+            // Switched by the Shadows graphics preference (`graphics::apply`).
             shadow_maps_enabled: false,
             ..default()
         },
+        graphics::shadow_cascades(),
         Transform::from_rotation(Quat::from_euler(EulerRot::XYZ, -0.9, -0.55, 0.0)),
     ));
-    commands.spawn((
-        Name::new("Cool arena fill"),
-        lighting::ArenaLight::Fill,
-        DirectionalLight {
-            color: palette::color(palette::SKY_7),
-            illuminance: 3200.0,
-            shadow_maps_enabled: false,
-            ..default()
-        },
-        Transform::from_rotation(Quat::from_euler(EulerRot::XYZ, -0.45, 2.3, 0.0)),
-    ));
+    if !graphics::one_directional_light() {
+        commands.spawn((
+            Name::new("Cool arena fill"),
+            lighting::ArenaLight::Fill,
+            DirectionalLight {
+                color: palette::color(palette::SKY_7),
+                illuminance: 3200.0,
+                shadow_maps_enabled: false,
+                ..default()
+            },
+            Transform::from_rotation(Quat::from_euler(EulerRot::XYZ, -0.45, 2.3, 0.0)),
+        ));
+    }
     let focus = world(practice.arena.fighters()[0].position) + Vec3::Y;
     commands.spawn((
         Camera3d::default(),
@@ -2242,6 +2261,7 @@ mod platform {
             values.get(0).as_f64(),
             values.get(1).as_f64(),
             values.get(2).as_f64(),
+            values.get(3).as_f64(),
         )
     }
     pub fn read_weapons() -> super::weapons::Selection {
@@ -3729,8 +3749,29 @@ mod tests {
 }
 #[cfg(not(target_arch = "wasm32"))]
 mod platform {
+    /// Numbers from an environment variable, as the browser shell's
+    /// callbacks would supply them: `"4,1,1,0"`, or `"3=80,29=700"` to set
+    /// single positions. Offscreen stills use these to compare settings.
+    fn overrides<const N: usize>(variable: &str) -> [Option<f64>; N] {
+        let mut values = [None; N];
+        let text = std::env::var(variable).unwrap_or_default();
+        for (position, entry) in text.split(',').enumerate() {
+            let (index, value) = match entry.split_once('=') {
+                Some((index, value)) => (index.trim().parse().ok(), value),
+                None => (Some(position), entry),
+            };
+            if let (Some(index), Ok(value)) = (index, value.trim().parse())
+                && index < N
+            {
+                values[index] = Some(value);
+            }
+        }
+        values
+    }
     pub fn read_lighting() -> super::lighting::Settings {
-        super::lighting::Settings::from_values([None; super::lighting::VALUE_COUNT])
+        super::lighting::Settings::from_values(overrides::<{ super::lighting::VALUE_COUNT }>(
+            "ARENA_LIGHTING",
+        ))
     }
     pub fn read_weapons() -> super::weapons::Selection {
         super::weapons::Selection::from_values(None, None)
@@ -3739,14 +3780,17 @@ mod platform {
         false
     }
     pub fn read_graphics() -> super::graphics::Settings {
-        // Exercise the same defaults as an older browser shell with no callback.
-        super::graphics::Settings::from_values(None, None, None)
+        // With nothing set, the same defaults as an older browser shell with
+        // no callback.
+        let [samples, detail, bloom, shadows] = overrides("ARENA_GRAPHICS");
+        super::graphics::Settings::from_values(samples, detail, bloom, shadows)
     }
     pub fn read_hover() -> Option<bevy::prelude::Vec2> {
         None
     }
     pub fn character_model() -> Option<String> {
-        None
+        // Lets an offscreen still (`still::run`) show a prepared character.
+        std::env::var("ARENA_CHARACTER").ok()
     }
     pub fn read_appearance() -> Option<(f64, String)> {
         None

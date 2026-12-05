@@ -81,3 +81,6 @@
 !/assets/quaternius/props/Exports/glTF/*.png
 # QAL permits game use, not standalone redistribution of the raw race pack.
 /assets/quaternius/races/
+
+# Procedural lab textures and sky (CC0, fetched by scripts/proclab/fetch_textures.py).
+/assets/proclab/

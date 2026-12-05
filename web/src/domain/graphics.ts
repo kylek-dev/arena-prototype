@@ -3,6 +3,7 @@ export interface GraphicsPreferences {
   antialiasing: "off" | "msaa4";
   modelDetail: "low" | "high";
   bloom: boolean;
+  shadows: boolean;
 }
 
 export const defaultGraphics: GraphicsPreferences = {
@@ -10,6 +11,7 @@ export const defaultGraphics: GraphicsPreferences = {
   antialiasing: "msaa4",
   modelDetail: "high",
   bloom: true,
+  shadows: true,
 };
 
 export function parseGraphics(value: unknown): GraphicsPreferences | null {
@@ -19,7 +21,8 @@ export function parseGraphics(value: unknown): GraphicsPreferences | null {
     v.version !== 1 ||
     (v.antialiasing !== "off" && v.antialiasing !== "msaa4") ||
     (v.modelDetail !== "low" && v.modelDetail !== "high") ||
-    (v.bloom !== undefined && typeof v.bloom !== "boolean")
+    (v.bloom !== undefined && typeof v.bloom !== "boolean") ||
+    (v.shadows !== undefined && typeof v.shadows !== "boolean")
   )
     return null;
   return {
@@ -27,6 +30,8 @@ export function parseGraphics(value: unknown): GraphicsPreferences | null {
     antialiasing: v.antialiasing,
     modelDetail: v.modelDetail,
     bloom: v.bloom !== false,
+    // Preferences saved before shadows existed turn them on.
+    shadows: v.shadows !== false,
   };
 }
 
@@ -36,5 +41,6 @@ export function graphicsValues(value: GraphicsPreferences): number[] {
     value.antialiasing === "msaa4" ? 4 : 1,
     value.modelDetail === "high" ? 1 : 0,
     value.bloom ? 1 : 0,
+    value.shadows ? 1 : 0,
   ];
 }

@@ -28,7 +28,9 @@ export const graphicsSaveError = createStore("");
 export const readGraphics = () => graphicsValues(graphics.get());
 
 export function updateGraphics(
-  patch: Partial<Pick<ReturnType<typeof graphics.get>, "antialiasing" | "modelDetail" | "bloom">>,
+  patch: Partial<
+    Pick<ReturnType<typeof graphics.get>, "antialiasing" | "modelDetail" | "bloom" | "shadows">
+  >,
 ) {
   const next = parseGraphics({ ...graphics.get(), ...patch });
   if (!next) return;

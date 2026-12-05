@@ -5,6 +5,15 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+# Browser renderer. Bevy 0.20 builds one or the other: with `webgpu` on, the
+# binary is WebGPU-only and cannot fall back to WebGL2 (bevy_render's limits,
+# bindings and shader defs are compile-time). The web build ships both and the
+# page picks one (web/src/bridge/loader.ts). Neither affects native builds.
+default = ["webgl2"]
+webgl2 = ["bevy/webgl2"]
+webgpu = ["bevy/webgpu"]
+
 [lib]
 crate-type = ["cdylib", "rlib"]
 
@@ -15,7 +24,7 @@ arena-protocol = { path = "../arena-protocol" }
 arena-palette = { path = "../arena-palette" }
 serde_json = "=1.0.154"
 bevy = { version = "=0.20.1", default-features = false, features = [
-  "default_app", "bevy_pbr", "bevy_gltf", "gltf_animation", "bevy_post_process", "png", "jpeg", "std", "bevy_winit", "webgl2", "x11", "multi_threaded"
+  "default_app", "bevy_pbr", "bevy_gltf", "gltf_animation", "bevy_post_process", "png", "jpeg", "std", "bevy_winit", "x11", "multi_threaded"
 ] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

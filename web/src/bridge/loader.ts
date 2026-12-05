@@ -1,4 +1,5 @@
 import { parseKits } from "../domain/appearance";
+import { ENGINE_MODULE, type GpuProbe, chooseRenderer } from "../domain/renderer";
 import { characterKits } from "../state/appearance";
 export async function loadEngine() {
   if (!("WebAssembly" in window)) throw new Error("WebAssembly is unavailable.");
@@ -17,7 +18,11 @@ export async function loadEngine() {
   // model it loads already wears the saved look.
   const kits = parseKits(assetConfig.kits);
   characterKits.set(kits);
-  const url = new URL("pkg/arena_client.js", document.baseURI).href;
+  const gpu = (navigator as Navigator & { gpu?: GpuProbe }).gpu;
+  const renderer = await chooseRenderer(location.search, gpu);
+  window.arenaShell.renderer = renderer;
+  console.info(`Pitborn renderer: ${renderer}`);
+  const url = new URL(ENGINE_MODULE[renderer], document.baseURI).href;
   const { default: init } = await import(/* @vite-ignore */ url);
   await init();
 }

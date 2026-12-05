@@ -635,6 +635,8 @@ declare global {
   interface Window {
     arenaShell: {
       characterModel?: string;
+      /** The engine build the loader chose (ADR 0067). */
+      renderer?: "webgpu" | "webgl2";
       readInput: () => number[];
       readHover?: () => number[];
       readGraphics?: () => number[];

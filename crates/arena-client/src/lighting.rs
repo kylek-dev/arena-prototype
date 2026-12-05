@@ -2,7 +2,7 @@
 use bevy::{camera::Exposure, post_process::bloom::Bloom, prelude::*};
 use bevy::{core_pipeline::tonemapping::Tonemapping, render::view::ColorGrading};
 
-pub const VALUE_COUNT: usize = 29;
+pub const VALUE_COUNT: usize = 30;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Settings {
@@ -27,6 +27,8 @@ pub struct Settings {
     key_angles: [f32; 2],
     fill_angles: [f32; 2],
     tonemapping: u8,
+    /// Strength of the light from the painted sky, in the skybox's units.
+    sky: f32,
 }
 
 impl Default for Settings {
@@ -69,6 +71,7 @@ impl Default for Settings {
                 key_angles: [read("keyPitch"), read("keyYaw")],
                 fill_angles: [read("fillPitch"), read("fillYaw")],
                 tonemapping: read("tonemapping") as u8,
+                sky: read("skyLight"),
             }
         })
     }
@@ -77,6 +80,9 @@ impl Default for Settings {
 impl Settings {
     pub(crate) fn exposure(self) -> f32 {
         self.exposure
+    }
+    pub(crate) fn sky(self) -> f32 {
+        self.sky
     }
     pub fn from_values<const N: usize>(values: [Option<f64>; N]) -> Self {
         let defaults = Self::default();
@@ -116,6 +122,7 @@ impl Settings {
                 read(27, defaults.fill_angles[1], -180.0, 180.0),
             ],
             tonemapping: read(28, defaults.tonemapping as f32, 0.0, 2.0).round() as u8,
+            sky: read(29, defaults.sky, 0.0, 5000.0),
         }
     }
 }
@@ -130,6 +137,7 @@ pub fn read_settings() -> Settings {
     super::platform::read_lighting()
 }
 
+#[allow(clippy::type_complexity)]
 pub fn apply(
     In(settings): In<Settings>,
     mut background: ResMut<ClearColor>,
@@ -141,6 +149,7 @@ pub fn apply(
             &mut ColorGrading,
             &mut Tonemapping,
             Option<&mut Bloom>,
+            Option<&mut bevy::light::EnvironmentMapLight>,
         ),
         With<Camera3d>,
     >,
@@ -178,7 +187,12 @@ pub fn apply(
             transform.rotation = rotation;
         }
     }
-    for (mut exposure, mut grading, mut tonemapping, bloom) in &mut cameras {
+    for (mut exposure, mut grading, mut tonemapping, bloom, sky) in &mut cameras {
+        if let Some(mut sky) = sky
+            && sky.intensity != settings.sky
+        {
+            sky.intensity = settings.sky;
+        }
         if exposure.ev100 != settings.exposure {
             exposure.ev100 = settings.exposure;
         }

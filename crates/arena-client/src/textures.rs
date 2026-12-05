@@ -307,6 +307,8 @@ struct Pending {
     image: Handle<Image>,
     materials: Vec<Handle<StandardMaterial>>,
     done: bool,
+    /// A normal map, for the material's normal slot.
+    normal: bool,
 }
 
 /// Arena textures waiting to be attached once loaded (and mipmapped).
@@ -320,23 +322,32 @@ impl ArenaTextures {
         self.pending.iter().all(|p| p.done)
     }
     /// Loads each tiling texture and remembers which materials it belongs to.
+    /// `normals` are normal maps: loaded as data, not colour, and attached
+    /// to the material's normal slot.
     pub fn load(
         server: &AssetServer,
         sets: impl IntoIterator<Item = (&'static str, Vec<Handle<StandardMaterial>>)>,
+        normals: impl IntoIterator<Item = (&'static str, Vec<Handle<StandardMaterial>>)>,
     ) -> Self {
+        let pending = |normal: bool| {
+            move |(path, materials): (&'static str, Vec<Handle<StandardMaterial>>)| Pending {
+                image: server
+                    .load_builder()
+                    .with_settings(move |settings: &mut ImageLoaderSettings| {
+                        settings.is_srgb = !normal;
+                        settings.sampler = sampler(ImageAddressMode::Repeat);
+                    })
+                    .load(path),
+                materials,
+                done: false,
+                normal,
+            }
+        };
         Self {
             pending: sets
                 .into_iter()
-                .map(|(path, materials)| Pending {
-                    image: server
-                        .load_builder()
-                        .with_settings(|settings: &mut ImageLoaderSettings| {
-                            settings.sampler = sampler(ImageAddressMode::Repeat);
-                        })
-                        .load(path),
-                    materials,
-                    done: false,
-                })
+                .map(pending(false))
+                .chain(normals.into_iter().map(pending(true)))
                 .collect(),
         }
     }
@@ -360,10 +371,14 @@ pub fn attach_arena_textures(
         let Some(mut image) = images.get_mut(pending.image.id()) else {
             continue;
         };
-        add_mips(&mut image);
+        mip_chain(&mut image, pending.normal);
         for handle in &pending.materials {
             if let Some(mut material) = materials.get_mut(handle.id()) {
-                material.base_color_texture = Some(pending.image.clone());
+                if pending.normal {
+                    material.normal_map_texture = Some(pending.image.clone());
+                } else {
+                    material.base_color_texture = Some(pending.image.clone());
+                }
             }
         }
         pending.done = true;
