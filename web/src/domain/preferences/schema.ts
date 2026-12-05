@@ -145,9 +145,10 @@ export function defaultConfig(): Config {
       // Bottom-left corner; the chat sits beside it by default.
       launcher: layout(0, 1),
       // The player's buffs above their debuffs in the top-right corner,
-      // growing from the right (ADR 0064).
+      // growing from the right (ADR 0064). Debuffs start low enough to clear
+      // two rows of buffs (53 px each with the time under the icon) at 800×600.
       playerBuffs: layout(0.985, 0.02),
-      playerDebuffs: layout(0.985, 0.15),
+      playerDebuffs: layout(0.985, 0.23),
       // Centred, about a third of the way down: in sight while fighting,
       // below the top-centre messages down to 800×600.
       controlAlert: layout(0.5, 0.36),

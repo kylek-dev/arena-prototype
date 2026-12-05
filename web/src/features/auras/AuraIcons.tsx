@@ -35,7 +35,8 @@ function timeLeft(seconds: number) {
 /**
  * One buff or debuff (ADR 0064): the spell's icon (or symbol) in a square
  * stone edge lined jade for a buff, ember for a debuff and arcane for crowd
- * control, a shade sweeping down as its time runs out, and the time left.
+ * control, a shade sweeping down as its time runs out, and the time left
+ * under it (never over the icon).
  * Hovering it shows the spell, what it does and the time left; it never
  * takes the keyboard from the game.
  */
@@ -64,7 +65,9 @@ export function AuraIcon({
       role="img"
       aria-label={`${meta.name}, ${aura.debuff ? "debuff" : "buff"}: ${effect}, ${timeLeft(seconds)} left`}
     >
-      <SpellIcon spell={meta} />
+      <span className="aura-face">
+        <SpellIcon spell={meta} />
+      </span>
       {showTime && <span className="aura-time">{formatAuraTime(seconds)}</span>}
     </span>
   );

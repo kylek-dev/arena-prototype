@@ -1,24 +1,43 @@
 /* Buffs and debuffs (ADR 0064): square icons in a dark stone edge with a
    coloured inner line (jade buffs, ember debuffs, arcane crowd control), a
-   shade sweeping down as time runs out, and the time left in sans-serif. */
+   shade sweeping down as time runs out, and the time left in sans-serif
+   under the icon, never over it. */
 /* A section's empty width never blocks the arena outside the layout editor;
    the icons themselves take the pointer for their tooltips. */
 .placed:not(.editing):has(.player-auras) {
   pointer-events: none;
 }
 .aura-row {
-  --aura-size: 34px;
-  --aura-gap: 4px;
+  --aura-size: 40px;
+  --aura-gap: 5px;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--aura-gap);
+  gap: 3px var(--aura-gap);
   width: calc(var(--aura-per-row) * (var(--aura-size) + var(--aura-gap)) - var(--aura-gap));
 }
 .aura-row[data-align="end"] {
   justify-content: flex-end;
 }
+/* An icon is a game control, not text: no I-beam over its time, and a drag
+   across a row selects nothing. */
 .aura-icon {
   --aura-line: var(--pal-leaf-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: var(--aura-size);
+  cursor: default;
+  user-select: none;
+  pointer-events: auto;
+}
+.aura-icon[data-polarity="debuff"] {
+  --aura-line: var(--pal-ember-4);
+}
+.aura-icon[data-control] {
+  --aura-line: var(--pal-arcane-4);
+}
+.aura-face {
   position: relative;
   display: grid;
   place-items: center;
@@ -31,26 +50,19 @@
   box-shadow:
     inset 0 0 0 1px var(--aura-line),
     0 1px 3px color-mix(in srgb, var(--pal-night-1) 80%, transparent);
-  pointer-events: auto;
 }
-.aura-icon[data-polarity="debuff"] {
-  --aura-line: var(--pal-ember-4);
-}
-.aura-icon[data-control] {
-  --aura-line: var(--pal-arcane-4);
-}
-.aura-icon .spell-symbol {
+.aura-face .spell-symbol {
   font-size: calc(var(--aura-size) * 0.55);
   line-height: 1;
 }
-.aura-icon .spell-icon {
+.aura-face .spell-icon {
   position: absolute;
   inset: 1px;
   width: calc(100% - 2px);
   height: calc(100% - 2px);
 }
 /* The spent share, from the top. */
-.aura-icon::before {
+.aura-face::before {
   content: "";
   position: absolute;
   inset: 0 0 auto;
@@ -60,21 +72,18 @@
   pointer-events: none;
 }
 .aura-time {
-  position: absolute;
-  inset: auto 0 0;
-  z-index: 2;
-  font-size: calc(var(--aura-size) * 0.34);
+  font-size: max(11px, calc(var(--aura-size) * 0.3));
   font-weight: 700;
-  line-height: 1.1;
-  text-align: center;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
   color: var(--pal-stone-7);
   text-shadow:
     0 0 2px var(--pal-night-1),
     0 1px 1px var(--pal-night-1);
-  pointer-events: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .aura-icon::before {
+  .aura-face::before {
     transition: height 120ms linear;
   }
 }
@@ -115,12 +124,12 @@
   --aura-gap: 3px;
 }
 .unit-auras.large .aura-row {
-  --aura-size: 24px;
+  --aura-size: 30px;
 }
 .unit-auras.small .aura-row {
-  --aura-size: 18px;
+  --aura-size: 22px;
 }
-.unit-auras.small .aura-icon {
+.unit-auras.small .aura-face {
   border-width: 1px;
 }
 
