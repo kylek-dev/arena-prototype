@@ -28,5 +28,6 @@
   "fillPitch": 25.7831,
   "fillYaw": 131.7803,
   "tonemapping": 0,
-  "skyLight": 360
+  "skyLight": 360,
+  "hubExposure": 10
 }
