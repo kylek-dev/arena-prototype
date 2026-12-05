@@ -13,6 +13,16 @@ test('the player buff and debuff sections never block pointer input over the are
   assert.match(css, /\.aura-icon\s*\{[^}]*pointer-events:\s*auto;/);
 });
 
+test('aura icons show no text cursor and keep their time under the icon (ADR 0064)', () => {
+  const css = readFileSync(new URL('../../web/src/features/auras/auras.css', import.meta.url), 'utf8');
+  const icon = css.match(/\.aura-icon\s*\{([^}]*)\}/)[1];
+  assert.match(icon, /cursor:\s*default;/);
+  assert.match(icon, /user-select:\s*none;/);
+  assert.match(icon, /flex-direction:\s*column;/);
+  const time = css.match(/\.aura-time\s*\{([^}]*)\}/)[1];
+  assert.doesNotMatch(time, /position:\s*absolute/);
+});
+
 test('unit frame aura rows sit outside the frame so they never move it (ADR 0064)', () => {
   const css = readFileSync(new URL('../../web/src/features/auras/auras.css', import.meta.url), 'utf8');
   assert.match(css, /\.unit-auras\s*\{[^}]*position:\s*absolute;/);
