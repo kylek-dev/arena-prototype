@@ -73,7 +73,9 @@ export type Snapshot = {
   scoreboard?: ScoreboardEntry[] | null;
   /** Total authoritative ticks in the round before a time-limit draw. */
   maxRoundTicks?: number;
-  /** Authoritative simulation ticks per second. */
+  /** Server ticks per real second, to a tenth: the rules rate, or in a
+   * network session the rate measured on this clock (a drifting server
+   * clock hands out fewer), so every timer shows real seconds. */
   tickRate?: number;
   /** Maximum primary resource pool; absent from older clients. */
   maxResource?: number;
@@ -85,6 +87,10 @@ export type Snapshot = {
   /** Per-spell authoritative cooldowns, costs, ranges and readiness; absent from older clients. */
   spells?: Record<SpellKey, SpellSnapshot>;
 };
+
+/** Highest `tickRate` accepted: the rules run at 30 and the engine keeps a
+ * measured rate within 15% of that; anything near this is corrupt. */
+const MAX_TICK_RATE = 1000;
 
 export type StartupState = {
   phase: "assets" | "render" | "warming" | "ready";
@@ -418,7 +424,11 @@ export function adaptSnapshot(raw: unknown): Snapshot {
     (r.roundResult !== undefined && r.won !== (r.roundResult !== null)) ||
     (r.maxRoundTicks !== undefined &&
       (!Number.isSafeInteger(r.maxRoundTicks) || r.maxRoundTicks < 1)) ||
-    (r.tickRate !== undefined && (!Number.isSafeInteger(r.tickRate) || r.tickRate < 1)) ||
+    (r.tickRate !== undefined &&
+      (typeof r.tickRate !== "number" ||
+        !Number.isFinite(r.tickRate) ||
+        r.tickRate < 1 ||
+        r.tickRate > MAX_TICK_RATE)) ||
     typeof r.feedback !== "string" ||
     typeof r.attackStatus !== "string"
   )

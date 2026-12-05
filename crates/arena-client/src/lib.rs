@@ -1594,10 +1594,11 @@ fn publish(
     let selected_target = fighters[practice.selected.unwrap_or(1)];
     let distance =
         (player.position.distance_squared(selected_target.position) as f64).sqrt() / 1000.0;
+    let rate = page_tick_rate(net.as_ref().and_then(|net| net.session.as_ref()));
     let cooldown = player
         .cooldown_remaining(SpellId::Pulse)
         .max(player.gcd_remaining) as f64
-        / TICKS_PER_SECOND as f64;
+        / rate;
     let attack_status = attack_status(&practice.arena, practice.selected.unwrap_or(1));
     let camera_view = cameras.single().ok();
     let screen = camera_view
@@ -1767,7 +1768,7 @@ fn publish(
         json,
         r#","maxRoundTicks":{},"tickRate":{},"camera":{{"yaw":{},"pitch":{},"distance":{}}},"character":{{"status":"{}","meshes":{},"animated":true}},"maxHealth":{},"maxResource":{},"pulse":{{"damage":{},"range":{},"cooldown":{}}},"spells":{{"#,
         practice.arena.max_round_ticks(),
-        TICKS_PER_SECOND,
+        rate,
         orbit.yaw,
         orbit.pitch,
         orbit.distance,
@@ -1779,7 +1780,7 @@ fn publish(
         ATTACK_RANGE / 1000,
         ATTACK_COOLDOWN as f64 / TICKS_PER_SECOND as f64,
     );
-    write_spells_json(&mut json, &practice.arena, practice.selected);
+    write_spells_json(&mut json, &practice.arena, practice.selected, rate);
     json.push_str(r#"},"nameplates":["#);
     // In player mode actor 0 is the local player and excluded; spectators see all fighters.
     if let Some((camera, view)) = camera_view {
@@ -1939,7 +1940,24 @@ fn effective_cooldown(
     }
 }
 
-fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>) {
+/// Server ticks per second on this client's clock, to a tenth, for every
+/// timer the page shows (cooldowns, auras, casts, the round clock): the
+/// measured rate in a network session, otherwise the rules rate. A server
+/// whose clock runs slow hands out fewer ticks a second (a WSL virtual
+/// machine was measured 10% slow on 2026-12-05); converting at the nominal
+/// rate then made the page count down faster than the server, and each
+/// cooldown hung at 0.1 s until the server caught up. Tenths keep the
+/// page's immediate deliveries (which fire on a rate change) rare.
+fn page_tick_rate(session: Option<&network::Session>) -> f64 {
+    session.map_or(TICKS_PER_SECOND as f64, |session| {
+        (session.tick_rate() * 10.0).round() / 10.0
+    })
+}
+
+/// `rate` converts the live timers (remaining and full cooldowns) to real
+/// seconds; a spell's own cast time stays in rules seconds, as its tooltip
+/// describes the spell.
+fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, rate: f64) {
     use std::fmt::Write;
     let player = arena.fighters()[0];
     let tps = TICKS_PER_SECOND as f64;
@@ -1960,8 +1978,8 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>) 
             json,
             r#""{}":{{"cooldown":{:.3},"maxCooldown":{:.3},"status":"{}","cost":{},"range":{},"castTime":{:.2},"power":{}}}"#,
             spell_key_str(spell),
-            effective_cd as f64 / tps,
-            max_cd_ticks as f64 / tps,
+            effective_cd as f64 / rate,
+            max_cd_ticks as f64 / rate,
             status,
             cost,
             def.range / 1000,
@@ -2363,10 +2381,35 @@ mod tests {
     };
 
     #[test]
+    fn page_timers_follow_the_measured_server_rate() {
+        assert_eq!(page_tick_rate(None), TICKS_PER_SECOND as f64);
+        let session = network::Session::default();
+        assert_eq!(page_tick_rate(Some(&session)), session.tick_rate());
+        // A server handing out 27 ticks a real second: a 12 s cooldown
+        // (360 ticks) takes 13.333 real seconds, and the page is told so.
+        let mut arena = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
+        arena.step(&[ArenaCommand::Cast {
+            actor: 0,
+            spell: SpellId::Quicken,
+            target: Some(0),
+        }]);
+        let ticks = arena.fighters()[0].cooldown_remaining(SpellId::Quicken);
+        assert!(ticks > 0, "Quicken went on cooldown");
+        let mut json = String::new();
+        write_spells_json(&mut json, &arena, Some(1), 27.0);
+        let quicken = format!(
+            r#""quicken":{{"cooldown":{:.3},"maxCooldown":{:.3},"#,
+            ticks as f64 / 27.0,
+            SpellId::Quicken.definition().cooldown_ticks as f64 / 27.0,
+        );
+        assert!(json.contains(&quicken), "{json}");
+    }
+
+    #[test]
     fn every_spell_is_published_and_cast_codes_follow_spell_order() {
         let arena = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
         let mut json = String::new();
-        write_spells_json(&mut json, &arena, Some(1));
+        write_spells_json(&mut json, &arena, Some(1), TICKS_PER_SECOND as f64);
         for spell in SpellId::ALL {
             assert!(json.contains(&format!(r#""{}":{{"#, spell_key_str(spell))));
         }
