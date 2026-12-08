@@ -52,7 +52,7 @@ The working document for the overnight hub-town mission (`overnight-mission.md`,
 | Interior | Ceiling or tie beams at least 4.0 m; halls and taverns 5 m or more. Open plans with clear lanes at least 2.5 m wide. |
 | Foundation | Every wall solid and plinth reaches 0.6 m below the ground. |
 | Facing | 0, 90, 180 or 270 only: the rules' rectangles are axis-aligned. Prefer south or west for lit fronts. |
-| Collision | Per building, in model space (glTF metres, x right, z toward the front): `interior` rectangles, `doors` (rectangles through the wall reaching at least 1.2 m outside and inside), `blocks` (furniture obstacles) and `solids` (camera boxes: wall segments, ceilings, the roof mass). No decoration, awning or sign is collision. A sealed building's camera box is its footprint and height. |
+| Collision | Per building, in model space (glTF metres, x right, z toward the front): `interior` rectangles, `doors` (rectangles through the wall reaching at least 1.2 m outside and inside), `blocks` (furniture obstacles) and `solids` (camera boxes: wall segments, ceilings, the roof mass). No decoration, awning or sign is collision. A sealed building's solids are a wall box from the ground and a roof box from the top of its ground storey; street furniture has blocks and no solids. Neighbours' solids never overlap (`build_town_plan.py` refuses it). |
 | Anchors | NPC and interaction markers per building (`vendor`, `bar`, `forge`, `quest-board`, `lectern`, `hearth`, `gather`), each with a position and facing. Recorded in `models.json` and collected into `assets/hub/anchors.json`. |
 | Budget | 100k triangles or fewer a building, small props under 3k. Each GLB about 6 MB or less. |
 
@@ -82,7 +82,7 @@ The working document for the overnight hub-town mission (`overnight-mission.md`,
 
 The districts, one at a time, each a checkpoint:
 
-1. **Market Quarter (east).** Market Street (z ±6) runs from the plaza to Market Square (x 62–100, z −26 to 26). The Gilded Tankard tavern (enterable: bar, tables, hearth) stands on the square's north side facing south, and a general store (enterable: counter, shelves) on its east side facing west. Stalls with awnings, a well, crates and barrels fill the square.
+1. **Market Quarter (east).** Market Street (8 m, z ±4) runs from the plaza to Market Square (x 62–102, z −28 to 28). The Gilded Tankard tavern (enterable: bar, tables, hearth) stands on the square's north side facing south, and a general store (enterable: counter, shelves) on its east side facing west. Stalls with awnings, a well, crates and barrels fill the square.
 2. **Craft Quarter (west).** Smithy Lane runs into the Craft Yard (x −100 to −62). The smithy is enterable, with an open forge front, anvil and quench trough, and stands on the north side beside a carpenter's workshop. Timber stacks, a cart and racks fill the yard.
 3. **Guild Quarter (north).** Guild Road (x ±6) runs between the Black Stone Hall and the cottage to Guild Court (z −100 to −62). The Adventurers' Guild hall is enterable, with a quest board, lecterns and long tables. The apothecary is enterable: counter, shelves and a glowing cauldron. A mage tower stands as a landmark.
 4. **Residential terraces and arrival (south).** Arrival Road (x ±6) runs to a south gate, with houses either side, one of them enterable.
@@ -92,8 +92,8 @@ The districts, one at a time, each a checkpoint:
 ## Progress
 
 - [x] Prework: the citadel and Griffin Hall retired (GLBs moved to `assets/hub/source/retired/`).
-- [ ] Engine: walkable areas and blocks in the rules, a generated town plan, the client's floor, wall and camera from the plan, building plans exported by Blender.
-- [ ] District 1: Market Quarter.
+- [x] Engine: walkable areas and blocks in the rules, a generated town plan, the client's floor, wall and camera from the plan, building plans exported by Blender (ADR 0081, "The engine").
+- [x] District 1: Market Quarter (ADR 0081, "District 1"; scenario 64 pending the user's review).
 - [ ] District 2: Craft Quarter.
 - [ ] District 3: Guild Quarter.
 - [ ] District 4: Residential and arrival.

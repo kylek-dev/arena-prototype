@@ -28,6 +28,7 @@ map and skips the review renders, for iterating on the shape.
 """
 
 import json
+import os
 import math
 import random
 import sys
@@ -52,7 +53,7 @@ X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 
 # ---------------------------------------------------------------- materials
 
-WALL, DRESSED, SLATE, DOOR, IRON, GLASS, COPPER, GILT, BEAM, TRIM = range(10)
+WALL, DRESSED, SLATE, DOOR, IRON, GLASS, COPPER, GILT, BEAM, TRIM, PLASTER, FLOOR, FIRE, CLOTH = range(14)
 # name, colour, normal, metres a repeat (one number, or x and y), transposed (planks run upright),
 # roughness, metallic. A material's colour comes from the palette under its
 # name: the wall's recolours the black stone, the others tint their texture
@@ -73,6 +74,14 @@ MATERIALS = [
     # upright faces by `apply_trims` (a building's `trims`), tinted as the
     # dressed stone is.
     ("trim", LIBRARY / "trim-stone.jpg", LIBRARY / "trim-stone-normal.jpg", (8.0, 1.0), False, 0.85, 0.0),
+    # The town's buildings (ADR 0081): lime plaster between timbers, the
+    # floors inside, firelight (hearths, forges, lamps: emissive, the
+    # interiors' warm focal points; WebGL2 has no lights to spare) and
+    # canvas for awnings and banners, tinted by the palette's `cloth`.
+    ("plaster", LIBRARY / "plaster.jpg", LIBRARY / "plaster-normal.jpg", (3.0, 3.0), False, 0.9, 0.0),
+    ("floor", LIBRARY / "oak-planks.jpg", LIBRARY / "oak-planks-normal.jpg", (2.0, 2.0), False, 0.8, 0.0),
+    ("fire", "fire", None, 1.0, False, 0.9, 0.0),
+    ("cloth", LIBRARY / "canvas.jpg", LIBRARY / "canvas-normal.jpg", (2.0, 2.0), False, 0.95, 0.0),
 ]
 LIBRARY_SETS = json.loads((LIBRARY / "sets.json").read_text())
 
@@ -330,7 +339,27 @@ def slates(target=None, size=1024, seed=5):
     return pixels, normals
 
 
+def firelight(target=None, size=256, seed=9):
+    """Embers and flame: a hot yellow core cooling to deep orange through
+    soft noise, to glow (emission) in hearths, forges and lamps."""
+    rng = np.random.default_rng(seed)
+    noise = np.zeros((size, size))
+    for scale in (8, 16, 32, 64):
+        coarse = rng.random((scale, scale))
+        noise += np.kron(coarse, np.ones((size // scale, size // scale))) / scale ** 0.5
+    noise = (noise - noise.min()) / (noise.max() - noise.min())
+    hot = np.array([1.0, 0.78, 0.32])
+    cool = np.array([0.62, 0.16, 0.03])
+    linear = cool + (hot - cool) * noise[..., None] ** 1.5
+    colour = np.ones((size, size, 4))
+    colour[..., :3] = linear_to_srgb(linear)
+    normal = np.ones((size, size, 4))
+    normal[..., :3] = (0.5, 0.5, 1.0)
+    return colour, normal
+
+
 GENERATED = {
+    "fire": firelight,
     "glass": leaded_glass,
     "glass-clear": lambda target=None: leaded_glass(target, style="clear"),
     "glass-square": lambda target=None: leaded_glass(target, style="square"),
@@ -347,7 +376,13 @@ def make_materials(model_id, palette, rows):
             colour_pixels, normal_pixels = GENERATED[colour](palette.get(name))
         elif chosen is not None:
             stone = name in ("dressed", "trim")
-            colour_pixels = tinted(colour, stone_target(palette), False) if stone else load_pixels(colour)
+            if stone:
+                colour_pixels = tinted(colour, stone_target(palette), False)
+            elif name in ("cloth", "plaster") and palette.get(name):
+                # Awnings, banners and plaster take the building's colour.
+                colour_pixels = tinted(colour, srgb_to_linear(np.array(palette[name]) / 255), False)
+            else:
+                colour_pixels = load_pixels(colour)
             if saturation != 1.0:
                 colour_pixels = desaturated(colour_pixels, saturation)
             normal_pixels = normal_map(normal, False)
@@ -373,6 +408,9 @@ def make_materials(model_id, palette, rows):
         mapper = tree.nodes.new("ShaderNodeNormalMap")
         tree.links.new(bump.outputs["Color"], mapper.inputs["Color"])
         tree.links.new(mapper.outputs["Normal"], bsdf.inputs["Normal"])
+        if name == "fire":
+            tree.links.new(image.outputs["Color"], bsdf.inputs["Emission Color"])
+            bsdf.inputs["Emission Strength"].default_value = 4.0
         if glow is not None:
             emission = tree.nodes.new("ShaderNodeTexImage")
             emission.image = new_image(f"{model_id}-{name}-glow", load_pixels(glow))
@@ -687,7 +725,7 @@ def lantern(f, b, u, z):
     b.box(centre + Vector((-0.11, -0.11, -0.24)), centre + Vector((0.11, 0.11, 0.06)), GLASS, bevel=0)
     for dx in (-0.11, 0.11):
         for dy in (-0.11, 0.11):
-            b.box(centre + Vector((dx - 0.015, dy - 0.015, -0.24)), centre + Vector((dx + 0.015, dy + 0.015, 0.06)), IRON, bevel=0)
+            b.box(centre + Vector((dx - 0.015, dy - 0.015, -0.245)), centre + Vector((dx + 0.015, dy + 0.015, 0.065)), IRON, bevel=0)
     b.solid([centre + Vector(p) for p in ((-0.15, -0.15, 0.06), (0.15, -0.15, 0.06), (0.15, 0.15, 0.06), (-0.15, 0.15, 0.06))],
             Vector((0, 0, 0.04)), IRON, bevel=0.008)
     pyramid(b, centre + Vector((0, 0, 0.1)), 0.14, 0.14, 0.2, IRON)
@@ -1223,6 +1261,15 @@ BUILDINGS = {
                            "trims": [{"strip": "string-course", "z": (c_top(0) + 1.35, c_top(0) + 1.49)}],
                            "decals": COTTAGE_DECALS},
 }
+
+
+# The town's buildings and props (ADR 0081) live in their own files, run into
+# this namespace so they use the parts above: the shared town parts and the
+# market quarter in `town_designs.py`, then one file a district in
+# `districts/`.
+for _path in [Path(__file__).parent / "town_designs.py", *sorted((Path(__file__).parent / "districts").glob("*.py"))]:
+    exec(compile(_path.read_text(), str(_path), "exec"))
+BUILDINGS.update(TOWN_BUILDINGS)
 
 
 def assemble(model_id, materials, trims, solids):
@@ -1827,12 +1874,69 @@ def flush_faces(obj):
                 if a[1] == b[1]:
                     continue
                 overlap = [min(a[3][k], b[3][k]) - max(a[2][k], b[2][k]) for k in range(3)]
-                if sorted(overlap)[1] > 0.01 and min(overlap) > -0.002:
+                if not (sorted(overlap)[1] > 0.01 and min(overlap) > -0.002):
+                    continue
+                # Boxes overlap; do the faces? (Arch stones' boxes overlap
+                # while the stones only meet edge to edge.)
+                if shared_area(mesh, a[0], b[0]) > 1e-4:
                     found.append(tuple(round(c, 2) for c in mesh.polygons[a[0]].center))
+                    if os.environ.get("FLUSH_DETAIL"):
+                        pa, pb = mesh.polygons[a[0]], mesh.polygons[b[0]]
+                        print("PAIR", tuple(round(v, 2) for v in pa.normal), [mesh.materials[p.material_index].name.split("-")[-1] for p in (pa, pb)],
+                              [round(v, 3) for v in a[2] + a[3]], [round(v, 3) for v in b[2] + b[3]], a[1], b[1])
     return found
 
 
-def review(obj, model_id):
+def shared_area(mesh, i, j):
+    """The area two coplanar convex faces share (Sutherland-Hodgman clip in
+    the plane)."""
+    n = mesh.polygons[i].normal
+    u = n.orthogonal().normalized()
+    v = n.cross(u)
+    flat = lambda k: [(mesh.vertices[x].co.dot(u), mesh.vertices[x].co.dot(v)) for x in mesh.polygons[k].vertices]
+
+    return clip_area(flat(i), flat(j))
+
+
+def polygon_area(poly):
+    return 0.5 * sum(poly[k - 1][0] * poly[k][1] - poly[k][0] * poly[k - 1][1] for k in range(len(poly)))
+
+
+def clip_area(subject, clip):
+    """The area two convex polygons (2D point lists) share."""
+    if polygon_area(subject) < 0:
+        subject = subject[::-1]
+    if polygon_area(clip) < 0:
+        clip = clip[::-1]
+    for k in range(len(clip)):
+        a, b = clip[k - 1], clip[k]
+        inside = lambda p: (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 1e-9
+        out = []
+        for m in range(len(subject)):
+            p, q = subject[m - 1], subject[m]
+            if inside(q):
+                if not inside(p):
+                    out.append(cross_point(p, q, a, b))
+                out.append(q)
+            elif inside(p):
+                out.append(cross_point(p, q, a, b))
+        subject = out
+        if not subject:
+            return 0.0
+    return abs(polygon_area(subject))
+
+
+def cross_point(p, q, a, b):
+    d1 = (q[0] - p[0], q[1] - p[1])
+    d2 = (b[0] - a[0], b[1] - a[1])
+    den = d1[0] * d2[1] - d1[1] * d2[0]
+    if abs(den) < 1e-12:
+        return q
+    t = ((a[0] - p[0]) * d2[1] - (a[1] - p[1]) * d2[0]) / den
+    return (p[0] + t * d1[0], p[1] + t * d1[1])
+
+
+def review(obj, model_id, plan=None):
     """Three-quarter, front, entrance and high views beside a 1.8 m figure,
     framed from the model's bounds (front at -y)."""
     lo = Vector([min(v.co[a] for v in obj.data.vertices) for a in range(3)])
@@ -1868,6 +1972,14 @@ def review(obj, model_id):
         ("gate", (c.x + 3.5, lo.y - 8, 2.2), (c.x, lo.y, 4.0), 30),
         ("top", (hi.x + 3, lo.y - 8, hi.z + 1.5), (c.x, c.y - 4, hi.z * 0.62), 35),
     )
+    if plan and plan.get("doors"):
+        x0, y0, x1, y1 = plan["doors"][0]
+        x = (x0 + x1) / 2
+        inner = max(r[3] for r in plan["interior"])
+        views += (
+            ("door", (x + 1.2, y0 - 7.0, 1.7), (x, y1, 1.6), 30),
+            ("inside", (x + 0.4, y1 - 1.4, 2.4), (x - 1.0, inner, 1.4), 16),
+        )
     for name, eye, target, lens in views:
         camera.location = eye
         camera.data.lens = lens
@@ -1876,16 +1988,38 @@ def review(obj, model_id):
         bpy.ops.render.render(write_still=True)
 
 
+def gltf_plan(plan):
+    """A design's collision plan (Blender axes: front at -y) in glTF model
+    space (x, z = -y), rounded to the millimetre: `interior`, `doors` and
+    `blocks` as [min x, min z, max x, max z]; `solids` as [min x, min y,
+    min z, max x, max y, max z]; anchors at [x, z], facing a compass bearing
+    with the front 180."""
+    r = lambda v: round(v + 0.0, 3)
+    rect = lambda x0, y0, x1, y1: [r(min(x0, x1)), r(-max(y0, y1)), r(max(x0, x1)), r(-min(y0, y1))]
+    return {
+        "interior": [rect(*a) for a in plan.get("interior", [])],
+        "doors": [rect(*a) for a in plan.get("doors", [])],
+        "blocks": [rect(*a) for a in plan.get("blocks", [])],
+        "solids": [[r(min(x0, x1)), r(min(z0, z1)), r(-max(y0, y1)), r(max(x0, x1)), r(max(z0, z1)), r(-min(y0, y1))]
+                   for x0, y0, z0, x1, y1, z1 in plan.get("solids", [])],
+        "anchors": [{"kind": a["kind"], "at": [r(a["at"][0]), r(-a["at"][1])],
+                     "facing": round(math.degrees(math.atan2(a["dir"][0], a["dir"][1]))) % 360,
+                     **({"note": a["note"]} if "note" in a else {})} for a in plan.get("anchors", [])],
+    }
+
+
 def build(model_id, spec):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     rows = material_rows(spec)
     materials = make_materials(model_id, PALETTES[spec["palette"]], rows)
-    trims, solids, front = spec["design"]()
+    trims, solids, front, *rest = spec["design"]()
+    plan = rest[0] if rest else None
     obj = assemble(model_id, materials, trims, solids)
     map_surfaces(obj, rows, **spec.get("roof", {}))
     trimmed = apply_trims(obj, rows, spec.get("trims", []))
     flush = flush_faces(obj)
-    occlusion = bake_occlusion(obj, model_id, 512 if FAST else 2048, 16 if FAST else 64)
+    occlusion_size = 512 if FAST else spec.get("occlusion_size", 2048)
+    occlusion = bake_occlusion(obj, model_id, occlusion_size, 16 if FAST else 64)
     cutouts, soft = place_decals(obj, spec["decals"]) if spec.get("decals") else ([], [])
     grime = (grime_layer(obj, model_id, 512 if FAST else 1024, 8 if FAST else 32, soft)
              if spec.get("grime") else None)
@@ -1917,7 +2051,7 @@ def build(model_id, spec):
                        "texture_sets": {row[0]: {"set": row[7] or "default", "metres": list(row[3]),
                                                  **({"saturation": row[9]} if row[9] != 1.0 else {})}
                                         for row in rows if row[0] in by_material}},
-        "occlusion": {"size": 512 if FAST else 2048, "mean": occlusion},
+        "occlusion": {"size": occlusion_size, "mean": occlusion},
         **({"grime": {"size": 512 if FAST else 1024, "coverage": grime}} if grime is not None else {}),
         # Carved trims (faces a band) and decals (cut-out and soft, by piece).
         **({"trims": [{"strip": band["strip"], "z": [round(z, 3) for z in band["z"]], "faces": n}
@@ -1926,6 +2060,9 @@ def build(model_id, spec):
            if spec.get("decals") else {}),
         # The face the lot measures from.
         "front": round(front, 3),
+        # An enterable building's collision plan (ADR 0081), in glTF model
+        # space: x right, z toward the front.
+        **({"plan": gltf_plan(plan)} if plan else {}),
     }
     manifest_path = OUT / "models.json"
     manifest = json.loads(manifest_path.read_text())
@@ -1934,7 +2071,7 @@ def build(model_id, spec):
     print("BUILT", model_id, json.dumps(entry))
     print("FLUSH", len(flush), flush[:20])
     if not FAST:
-        review(obj, model_id)
+        review(obj, model_id, plan)
 
 
 def main():

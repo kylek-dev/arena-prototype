@@ -4,7 +4,8 @@
 //! this is only the map. Integer millimetres, no clocks, I/O or rendering.
 
 use crate::arena::{BODY_RADIUS, HALF_TURN, Position};
-use crate::map::{Layout, Pillar};
+use crate::hub_plan::{AREAS, BLOCKS};
+use crate::map::{Layout, Pillar, Rect};
 
 /// The plaza is a square floor `2 × PLAZA_HALF` on a side (80 m).
 pub const PLAZA_HALF: i32 = 40_000;
@@ -55,11 +56,19 @@ pub const COLUMNS: [Column; 5] = [
     },
 ];
 
-/// The plaza as an arena map, for hub worlds on the world server (ADR 0057):
-/// the same square floor, each column a regular hexagonal pillar inscribed
-/// in the round column (corners on its circle, so it stands inside the
-/// column and nobody is pushed out of a place the door's hub allowed), and
-/// no rooms.
+fn rect([min_x, min_z, max_x, max_z]: [i32; 4]) -> Rect {
+    Rect {
+        min: Position { x: min_x, z: min_z },
+        max: Position { x: max_x, z: max_z },
+    }
+}
+
+/// The town as an arena map, for hub worlds on the world server (ADR 0057):
+/// the plaza's square floor, each column a regular hexagonal pillar
+/// inscribed in the round column (corners on its circle, so it stands
+/// inside the column and nobody is pushed out of a place the door's hub
+/// allowed), no rooms, and the town plan's streets, squares, doorways,
+/// interiors and blocks beyond it ([ADR 0081](../../../docs/decisions/0081-hub-town-master-plan.md)).
 pub fn plaza() -> Layout {
     Layout {
         half_x: PLAZA_HALF,
@@ -74,12 +83,14 @@ pub fn plaza() -> Layout {
             })
             .collect(),
         rooms: Vec::new(),
+        areas: AREAS.into_iter().map(rect).collect(),
+        blocks: BLOCKS.into_iter().map(rect).collect(),
     }
 }
 
-/// A digest of the plaza's layout (its floor and pillars), FNV-1a over
-/// their little-endian numbers: `Welcome.map` for hub worlds, so a client
-/// with another plaza notices.
+/// A digest of the town's layout (its floor, pillars, areas and blocks),
+/// FNV-1a over their little-endian numbers: `Welcome.map` for hub worlds,
+/// so a client with another town notices.
 pub fn plaza_digest() -> u64 {
     let layout = plaza();
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
@@ -98,6 +109,11 @@ pub fn plaza_digest() -> u64 {
             pillar.half_x,
             pillar.half_z,
         ] {
+            write(value);
+        }
+    }
+    for area in layout.areas.iter().chain(&layout.blocks) {
+        for value in [area.min.x, area.min.z, area.max.x, area.max.z] {
             write(value);
         }
     }
@@ -268,5 +284,47 @@ mod tests {
         let distinct: std::collections::HashSet<_> = points.iter().map(|p| (p.x, p.z)).collect();
         assert_eq!(distinct.len(), MAX_HUB_PLAYERS);
         assert_eq!(spawn_point(0), spawn_point(MAX_HUB_PLAYERS as u32));
+    }
+
+    #[test]
+    fn every_street_square_and_room_of_the_town_is_reachable_from_the_arrivals() {
+        let town = plaza();
+        // A walkable point in each area: its middle, or failing that (a
+        // block standing there) the first walkable point on a half-metre grid.
+        let points: Vec<Position> = town
+            .areas
+            .iter()
+            .map(|area| {
+                let inner = area.shrunk(BODY_RADIUS);
+                let middle = Position {
+                    x: (inner.min.x + inner.max.x) / 2,
+                    z: (inner.min.z + inner.max.z) / 2,
+                };
+                if town.walkable(middle) {
+                    return middle;
+                }
+                (inner.min.x..=inner.max.x)
+                    .step_by(500)
+                    .flat_map(|x| {
+                        (inner.min.z..=inner.max.z)
+                            .step_by(500)
+                            .map(move |z| Position { x, z })
+                    })
+                    .find(|p| town.walkable(*p))
+                    .unwrap_or_else(|| panic!("{area:?} has no walkable point"))
+            })
+            .collect();
+        assert!(town.all_reachable(spawn_point(0), &points));
+        // Blocks stand where bodies walk, each wholly inside the town.
+        for block in &town.blocks {
+            let corners = [block.min, block.max];
+            assert!(
+                corners.iter().all(|corner| town
+                    .regions()
+                    .iter()
+                    .any(|region| region.shrunk(-BODY_RADIUS - 1).contains(*corner))),
+                "{block:?} stands outside the town"
+            );
+        }
     }
 }

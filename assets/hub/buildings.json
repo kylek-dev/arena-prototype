@@ -1,8 +1,317 @@
 {
   "version": 1,
   "buildings": [
-    {"model": "black-stone-hall", "at": [-26.5, -42.4], "facing": 180},
-    {"model": "fieldstone-cottage", "at": [26.5, -42.4], "facing": 180}
+    {
+      "model": "black-stone-hall",
+      "at": [
+        -26.5,
+        -42.4
+      ],
+      "facing": 180
+    },
+    {
+      "model": "fieldstone-cottage",
+      "at": [
+        26.5,
+        -42.4
+      ],
+      "facing": 180
+    },
+    {
+      "model": "gilded-tankard",
+      "name": "The Gilded Tankard",
+      "at": [
+        82.5,
+        -28.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "thistlewick-store",
+      "name": "Thistlewick's Provisions",
+      "at": [
+        102.0,
+        0.0
+      ],
+      "facing": 270
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        66.5,
+        -28.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        98.0,
+        -28.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        102.0,
+        -16.0
+      ],
+      "facing": 270
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        102.0,
+        16.0
+      ],
+      "facing": 270
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        70.0,
+        28.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        82.0,
+        28.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        95.0,
+        28.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        45.5,
+        -4.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        56.5,
+        -4.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        45.3,
+        4.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        56.7,
+        4.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "town-well",
+      "at": [
+        82.5,
+        6.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "town-bench",
+      "at": [
+        82.5,
+        10.2
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "town-bench",
+      "at": [
+        82.5,
+        1.8
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "market-stall-red",
+      "at": [
+        68.0,
+        -15.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "market-stall-blue",
+      "at": [
+        74.5,
+        -15.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "market-stall-gold",
+      "at": [
+        90.5,
+        -15.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "market-stall-red",
+      "at": [
+        97.0,
+        -15.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "market-stall-blue",
+      "at": [
+        70.0,
+        18.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "market-stall-gold",
+      "at": [
+        94.0,
+        18.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "goods-pile",
+      "at": [
+        64.8,
+        -21.0
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "goods-pile",
+      "at": [
+        99.0,
+        23.5
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "hand-cart",
+      "at": [
+        97.5,
+        -6.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        63.0,
+        -27.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        101.0,
+        -27.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        63.0,
+        27.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        101.0,
+        27.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        45.0,
+        -3.4
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        57.0,
+        3.4
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "banner-pole-red",
+      "at": [
+        62.4,
+        -3.4
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "banner-pole-blue",
+      "at": [
+        62.4,
+        3.4
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "signpost",
+      "at": [
+        38.6,
+        6.2
+      ],
+      "facing": 180,
+      "centre": true
+    }
   ],
   "lots": []
 }

@@ -201,6 +201,7 @@ pub mod combat_state;
 pub mod effects;
 pub mod formulas;
 pub mod hub;
+pub mod hub_plan;
 pub mod map;
 pub mod motion;
 pub mod specs;

@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Write the hub town's walkable plan for the rules (ADR 0081).
+
+    python3 scripts/hub/build_town_plan.py [--check]
+
+Reads `assets/hub/town.json` (streets, squares and prop blocks, in world
+metres), `assets/hub/buildings.json` (where each building stands) and each
+building's collision plan in `assets/hub/models/models.json` (written by
+`build_procedural_building.py`, in model space: x right, z toward the
+front), places every plan as the client places the model, and writes:
+
+- `crates/arena-sim/src/hub_plan.rs`: the walkable areas (the town's, then
+  each building's interior and doorways) and blocks, in millimetres;
+- `assets/hub/anchors.json`: each building's NPC and interaction anchors in
+  world metres, for spawning vendors and interactables later.
+
+`--check` writes nothing and fails if either file is out of date. The
+client's tests recompute the same plan from the same files.
+"""
+
+import json
+import math
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+TOWN = ROOT / "assets/hub/town.json"
+BUILDINGS = ROOT / "assets/hub/buildings.json"
+MODELS = ROOT / "assets/hub/models/models.json"
+PLAN_RS = ROOT / "crates/arena-sim/src/hub_plan.rs"
+ANCHORS = ROOT / "assets/hub/anchors.json"
+# `hub.rs::RECESS`: a building stands this far behind its lot's front line.
+RECESS = 0.8
+# A doorway must reach this far into what it joins (the rules' step overlap
+# is 1 m; a little more keeps rounding clear).
+DOOR_REACH = 1.2
+
+
+def placement(building, model):
+    """(rotate, translate) taking model-space (x, z) to world (x, z), as
+    `hub.rs::buildings` does: the model's +z front turned to `facing`."""
+    facing = building["facing"]
+    if facing % 90:
+        raise SystemExit(f"{building['model']}: facing {facing} is not a multiple of 90")
+    angle = math.radians(180 - facing)
+    cos, sin = round(math.cos(angle)), round(math.sin(angle))
+
+    def rotate(x, z):
+        return x * cos + z * sin, -x * sin + z * cos
+
+    aside = building.get("aside", 0.0)
+    # Street furniture (`centre`) stands with its origin at `at`.
+    ox, oz = (0.0, 0.0) if building.get("centre") else rotate(aside, -(model["front"] + RECESS))
+    at = building["at"]
+    return lambda x, z: (lambda rx, rz: (rx + at[0] + ox, rz + at[1] + oz))(*rotate(x, z))
+
+
+def world_rect(place, rect):
+    x0, z0 = place(rect[0], rect[1])
+    x1, z1 = place(rect[2], rect[3])
+    return [min(x0, x1), min(z0, z1), max(x0, x1), max(z0, z1)]
+
+
+def mm(rect):
+    return [round(v * 1000) for v in rect]
+
+
+def overlap(a, b):
+    """The overlap of two rectangles along x and z (negative: apart)."""
+    return min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+
+
+def plan():
+    town = json.loads(TOWN.read_text())
+    buildings = json.loads(BUILDINGS.read_text())["buildings"]
+    models = json.loads(MODELS.read_text())
+    areas = [(area["name"], area["rect"]) for area in town["areas"]]
+    blocks = [(block["name"], block["rect"]) for block in town.get("blocks", [])]
+    anchors = []
+    errors = []
+    footprints = []
+    for building in buildings:
+        model = models[building["model"]]
+        collision = model.get("plan")
+        if not collision:
+            continue
+        place = placement(building, model)
+        name = building.get("name", building["model"])
+        interiors = [world_rect(place, r) for r in collision.get("interior", [])]
+        doors = [world_rect(place, r) for r in collision.get("doors", [])]
+        for k, rect in enumerate(interiors):
+            areas.append((f"{name} interior {k + 1}", rect))
+        for k, door in enumerate(doors):
+            areas.append((f"{name} door {k + 1}", door))
+            # A doorway joins its building's inside to a street or square.
+            joins_inside = any(min(overlap(door, r)) >= DOOR_REACH - 1e-6 for r in interiors)
+            joins_town = any(min(overlap(door, area["rect"])) >= DOOR_REACH - 1e-6 for area in town["areas"])
+            if not (joins_inside and joins_town):
+                errors.append(f"{name} door {k + 1} {door} must reach {DOOR_REACH} m into the building "
+                              f"(joins: {joins_inside}) and into a street or square (joins: {joins_town})")
+        # The ground plan of its solids (walls, roof, stack: eaves included).
+        solids = [world_rect(place, [s[0], s[2], s[3], s[5]]) for s in collision.get("solids", [])]
+        if solids:
+            footprint = [min(r[0] for r in solids), min(r[1] for r in solids),
+                         max(r[2] for r in solids), max(r[3] for r in solids)]
+            for other, rect in footprints:
+                if min(overlap(footprint, rect)) > 0:
+                    errors.append(f"{name} at {building['at']} overlaps {other}")
+            footprints.append((f"{name} at {building['at']}", footprint))
+        for k, rect in enumerate(collision.get("blocks", [])):
+            blocks.append((f"{name} block {k + 1}", world_rect(place, rect)))
+        for anchor in collision.get("anchors", []):
+            x, z = place(*anchor["at"])
+            anchors.append({"building": name, "kind": anchor["kind"], "at": [round(x, 3), round(z, 3)],
+                            "facing": (anchor.get("facing", 0) + building["facing"] - 180) % 360,
+                            **({"note": anchor["note"]} if "note" in anchor else {})})
+    if errors:
+        raise SystemExit("\n".join(errors))
+    return areas, blocks, anchors
+
+
+def rust(areas, blocks):
+    def table(rows):
+        return "".join(f"    // {name}\n    [{', '.join(str(v) for v in mm(rect))}],\n" for name, rect in rows)
+
+    return f"""//! The hub town's walkable plan (ADR 0081). Generated by
+//! `scripts/hub/build_town_plan.py` from `assets/hub/town.json`,
+//! `assets/hub/buildings.json` and the buildings' collision plans in
+//! `assets/hub/models/models.json`; do not edit by hand. Rectangles are
+//! `[min x, min z, max x, max z]` in millimetres, x east and z south.
+
+/// Walkable areas beyond the plaza's square: streets, squares, doorways and
+/// the insides of buildings.
+pub const AREAS: [[i32; 4]; {len(areas)}] = [
+{table(areas)}];
+
+/// Rectangular obstacles in the walkable space: furniture, stalls, wells.
+pub const BLOCKS: [[i32; 4]; {len(blocks)}] = [
+{table(blocks)}];
+""".replace("; 0] = [\n];", "; 0] = [];")
+
+
+def main():
+    areas, blocks, anchors = plan()
+    outputs = {
+        PLAN_RS: rust(areas, blocks),
+        ANCHORS: json.dumps({"version": 1, "anchors": anchors}, indent=2) + "\n",
+    }
+    stale = [path for path, text in outputs.items() if not path.exists() or path.read_text() != text]
+    if "--check" in sys.argv:
+        if stale:
+            raise SystemExit("out of date: " + ", ".join(str(p.relative_to(ROOT)) for p in stale))
+        print("town plan up to date")
+        return
+    for path in stale:
+        path.write_text(outputs[path])
+        print("wrote", path.relative_to(ROOT))
+    print(f"{len(areas)} areas, {len(blocks)} blocks, {len(anchors)} anchors")
+
+
+if __name__ == "__main__":
+    main()

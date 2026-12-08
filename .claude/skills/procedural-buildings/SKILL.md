@@ -174,16 +174,59 @@ Existing palettes: `black` (the hall), `granite`, `sandstone` (brown slate), `re
 The hub's sun is the lighting preset's key light (`assets/lighting.json`: keyPitch 51.6, keyYaw −31.5). It shines from the south-west: light travels toward +x and −z, and +z is south, toward the arrival rows.
 
 - **Face south or west.** Only fronts facing south (`facing` 180) or west (270) are lit. A front facing east or north stands in permanent shadow and can't be judged: the pilot's first lot, facing east, had to move.
-- **Distances.**
-  - The walkable square reaches ±40 m (less the body radius).
-  - A building's face stands `front + 0.8 m` (`RECESS`) behind `at`, so on the north side `at` is about z = −42.4.
-  - Keep steps and pinnacles more than 1 m short of the walkable edge.
-  - The town wall's inner face is at ±60 m; leave 1 m or more behind the back.
-- **Occupied** (see `buildings.json`):
-  - `black-stone-hall` at [−26.5, −42.4], facing 180, across x −38.4 to −14.6.
-  - `fieldstone-cottage` at [26.5, −42.4], facing 180, across x 19 to 34.
-  - Free and sunlit: the north side's ends beyond the hall and cottage are narrow (to the wall's corner towers). The east side beyond the citadel's ends, facing west, may be free: work out the citadel's footprint (30.8 m along z, moved by `aside`) first. The south and west sides face away from the sun or hold the arrival rows; ask the user before using them.
-- **Tests guard it.** `the_town_wall_encloses_every_building_and_stays_clear_of_bodies` checks every building's footprint.
+- **The town** ([ADR 0081](../../../docs/decisions/0081-hub-town-master-plan.md), `planning/HUB-TOWN-PLAN.md`): the plaza's walkable square (±40 m) plus `assets/hub/town.json`'s streets and squares, inside a town wall at ±120 m. Districts: market (east), craft (west), guild (north), residential (south). `buildings.json` lists what stands where.
+- **Lots.** A building's face stands `front + 0.8 m` (`RECESS`) behind `at`. Put `at` on the edge of the street or square it faces, so its doorway's plan reaches into it. Street furniture (`"centre": true`) stands with its middle at `at`, inside the walkable area, its blocks keeping bodies out.
+- **Footprints.** Work out each model's extent (walls plus jetty, eaves and verge: `models.json` `size`) before placing it, and keep 0.5 m between neighbours' eaves and 2 m inside the town wall.
+- **Tests guard it.**
+  - `nothing_solid_but_the_fountain_reaches_where_bodies_walk` checks each building's camera solids below 2.4 m, or its whole box without a plan, against every walkable rectangle.
+  - The rules' `every_street_square_and_room_of_the_town_is_reachable_from_the_arrivals` checks reachability.
+
+## Town buildings, interiors and collision
+
+The town's designs live in `scripts/hub/town_designs.py`, which the build script runs into its own namespace. `town_house(W, D, G, E=…, J=…, door=…, windows=…, interior=…, extras=…)` makes a whole building; the tavern (`gilded_tankard`) is the hand-built example. Every pattern here was verified on the market quarter.
+
+**Shell.**
+- **Hollow walls.** One closed `Builder.ring` with a rectangular profile from the skirt (−0.6 m) to G (`shell`). Doors and windows cut through it with exact booleans.
+- **Jetty.** Under a jettied storey the walls stop 3 cm into it, clear of the joists' tops. A flush storey or gable sits exactly on the walls, or their faces overlap in a band.
+- **Upper storey.** A solid plastered block from G to E. Its underside is the room's ceiling; beams hang 0.3 m under it with their ends in the walls.
+- **Single storey.** An enterable one gets a planked ceiling slab at G instead.
+
+**Openings.**
+- **Doors.** `open_door` (round arch) or `open_square_door` (oak frame), at least 3.0 m wide and 3.0 m high. Grow the cutter 0.32 m beyond the opening and fill the band with lining stones, so no stone face lies in a cut face.
+- **Door leaves** fold back flat against the room-side wall, 2–10 cm into the room: inside the bodies' 0.45 m margin, so no one snags.
+- **Windows.** `town_window(..., through=True)` cuts through the wall so light and sight pass both ways. Keep the inner lintel at t ≤ −T + 0.25, off the glass's plane.
+- **Before cutting, check the room's layout.** Windows hid behind shelves, a stair and folded door leaves until they were moved.
+
+**Framing.**
+- **Corners.** `framing` runs its plates and corner posts 7 cm past each face's ends, so they wrap the corner. The faces either side of a corner take different `lift`s (0 and 12 mm), so their plates' tops never coincide.
+- **Shutters.** With shutters (`shuttered`), posts stand clear of them, at `w + 0.26` from the window's centre.
+
+**Inside.**
+- **Frames.** Furnish through `Frame`s, one a wall: `a` along it, `d` into the room. `fr.box` and `fr.rect` give geometry and plan rectangles in the same numbers.
+- **Parts:** `counter`, `shelves` (stock keeps clear of the uprights), `dining_set` (table, benches and one block), `barrel`, `crate`, `hearth` (FIRE embers and flames), `stair` (one sawtooth solid; stacked step boxes flicker; newels 2.5 cm proud of its side), `rug`, `wall_banner`.
+- **Lanes.** Keep a lane at least 2.5 m wide from the door to the focal point (bar, counter, forge) and 1.6 m between blocks. Leave the vendor's lane behind a counter open at one end.
+
+**Collision plan** (a design's fourth return value, Blender axes; written to `models.json` `plan` in glTF space):
+- **`interior` and `doors`.** Walkable rectangles. A door's runs from `DOOR_OUT` (1.45 m) past the lot's front line to `DOOR_IN` (1.25 m) into the room (`front_door_area`). The plan generator refuses less than 1.2 m.
+- **`blocks`.** Every piece of furniture, stair and hearth, and every street prop.
+- **`solids`.** Camera boxes: `plan_walls` splits the front wall round its doorways and adds a lintel box from above the arch, plus one roof box from G over the eaves. Below 2.4 m no solid may touch a walkable rectangle.
+- **Sealed houses.** A wall box from the ground and the roof box. Never an awning, sign, lamp or piece of furniture.
+- **`anchors`.** `kind`, `at` and `dir` (`bar`, `vendor`, `hearth`, `gather`, `forge`, `quest-board`, `lectern`), collected into `assets/hub/anchors.json`.
+
+**Wiring.**
+1. Add the lot to `buildings.json`, and any street or square to `town.json`.
+2. Run `python3 scripts/hub/build_town_plan.py` (regenerates `crates/arena-sim/src/hub_plan.rs`).
+3. Run `cargo test -p arena-sim hub` and `cargo test -p arena-client --lib hub`.
+4. Before the user plays: `./scripts/build-web.sh`, and rebuild the world and door images (the digest changed).
+
+**Flicker check.**
+- **`FLUSH`** counts coplanar same-facing faces from different solids that share area (a polygon clip, not bounding boxes). `FLUSH_DETAIL=1` prints each pair's materials and extents.
+- **Acceptable:** only hidden contacts, such as a slab's top under its roof courses or a lantern's posts at its glass.
+
+**Workflow.**
+- **Build times.** Fast builds take about 10 s. A full build takes 1–7 minutes, because the occlusion and grime bakes run on the CPU. Queue full builds in the background.
+- **Don't edit the design files while a queue runs:** each queued build reads them when it starts.
+- **Stills without a web build.** Copy the GLBs into `web/public/assets/hub/models/` and rebuild `arena-proclab` (it compiles the client's hub code), then take stills. The review renders `door` and `inside` show the sightline in and the room.
 
 ## Verify
 
