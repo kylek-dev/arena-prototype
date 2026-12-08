@@ -83,7 +83,7 @@ The working document for the overnight hub-town mission (`overnight-mission.md`,
 The districts, one at a time, each a checkpoint:
 
 1. **Market Quarter (east).** Market Street (8 m, z ±4) runs from the plaza to Market Square (x 62–102, z −28 to 28). The Gilded Tankard tavern (enterable: bar, tables, hearth) stands on the square's north side facing south, and a general store (enterable: counter, shelves) on its east side facing west. Stalls with awnings, a well, crates and barrels fill the square.
-2. **Craft Quarter (west).** Smithy Lane runs into the Craft Yard (x −100 to −62). The smithy is enterable, with an open forge front, anvil and quench trough, and stands on the north side beside a carpenter's workshop. Timber stacks, a cart and racks fill the yard.
+2. **Craft Quarter (west).** Smithy Lane (8 m, z ±4) runs into the Craft Yard (x −102 to −62, z −28 to 28). The Emberfall Forge is enterable (two open arches, forge, anvil, quench trough) and stands on the yard's north side; the carpenter's joinery is on Smithy Lane. Houses line the yard's west and south sides; timber, logs, workbenches, racks, a well and a cart fill it.
 3. **Guild Quarter (north).** Guild Road (x ±6) runs between the Black Stone Hall and the cottage to Guild Court (z −100 to −62). The Adventurers' Guild hall is enterable, with a quest board, lecterns and long tables. The apothecary is enterable: counter, shelves and a glowing cauldron. A mage tower stands as a landmark.
 4. **Residential terraces and arrival (south).** Arrival Road (x ±6) runs to a south gate, with houses either side, one of them enterable.
 
@@ -94,7 +94,7 @@ The districts, one at a time, each a checkpoint:
 - [x] Prework: the citadel and Griffin Hall retired (GLBs moved to `assets/hub/source/retired/`).
 - [x] Engine: walkable areas and blocks in the rules, a generated town plan, the client's floor, wall and camera from the plan, building plans exported by Blender (ADR 0081, "The engine").
 - [x] District 1: Market Quarter (ADR 0081, "District 1"; scenario 64 pending the user's review).
-- [ ] District 2: Craft Quarter.
+- [x] District 2: Craft Quarter (ADR 0081, "District 2"; scenario 65 pending the user's review).
 - [ ] District 3: Guild Quarter.
 - [ ] District 4: Residential and arrival.
 - [ ] Skill upgraded with verified patterns.

@@ -6,7 +6,7 @@
 
 /// Walkable areas beyond the plaza's square: streets, squares, doorways and
 /// the insides of buildings.
-pub const AREAS: [[i32; 4]; 11] = [
+pub const AREAS: [[i32; 4]; 14] = [
     // market-street
     [39000, -4000, 63000, 4000],
     // market-square
@@ -29,10 +29,16 @@ pub const AREAS: [[i32; 4]; 11] = [
     [103400, -5900, 112200, 5900],
     // Thistlewick's Provisions door 1
     [100550, -1500, 104650, 1500],
+    // Emberfall Forge interior 1
+    [-91500, -40100, -76500, -29500],
+    // Emberfall Forge door 1
+    [-87900, -30750, -84700, -26550],
+    // Emberfall Forge door 2
+    [-83300, -30750, -80100, -26550],
 ];
 
 /// Rectangular obstacles in the walkable space: furniture, stalls, wells.
-pub const BLOCKS: [[i32; 4]; 52] = [
+pub const BLOCKS: [[i32; 4]; 87] = [
     // The Gilded Tankard block 1
     [79300, -39900, 85700, -39100],
     // The Gilded Tankard block 2
@@ -137,4 +143,74 @@ pub const BLOCKS: [[i32; 4]; 52] = [
     [62050, 3050, 62750, 3750],
     // signpost block 1
     [38300, 5900, 38900, 6500],
+    // Emberfall Forge block 1
+    [-85750, -40100, -82250, -38250],
+    // Emberfall Forge block 2
+    [-87100, -39850, -85900, -38750],
+    // Emberfall Forge block 3
+    [-84600, -36100, -83200, -35300],
+    // Emberfall Forge block 4
+    [-81700, -40100, -80200, -39200],
+    // Emberfall Forge block 5
+    [-88950, -40100, -87250, -39050],
+    // Emberfall Forge block 6
+    [-91500, -37850, -91000, -33750],
+    // Emberfall Forge block 7
+    [-77400, -35250, -76500, -31150],
+    // Emberfall Forge block 8
+    [-89600, -32600, -88400, -31800],
+    // Emberfall Forge block 9
+    [-79750, -32550, -78950, -31850],
+    // Emberfall Forge block 10
+    [-91000, -39200, -90200, -37700],
+    // yard-weapon-rack block 1
+    [-76400, -27050, -73600, -26300],
+    // yard-workbench block 1
+    [-95250, -14500, -91400, -13500],
+    // timber-stack block 1
+    [-99450, -3850, -97750, -150],
+    // log-pile block 1
+    [-100100, 8750, -97500, 11250],
+    // town-well block 1
+    [-85150, 4850, -82850, 7150],
+    // town-bench block 1
+    [-85000, 9880, -83000, 10520],
+    // town-bench block 1
+    [-85000, 1480, -83000, 2120],
+    // timber-stack block 1
+    [-81850, 23750, -78150, 25450],
+    // goods-pile block 1
+    [-92000, 23700, -90100, 25200],
+    // hand-cart block 1
+    [-70750, 15300, -67950, 16700],
+    // yard-weapon-rack block 1
+    [-63900, -15400, -63150, -12600],
+    // log-pile block 1
+    [-65300, 18750, -62700, 21250],
+    // lamppost block 1
+    [-101300, -27300, -100700, -26700],
+    // lamppost block 1
+    [-63300, -27300, -62700, -26700],
+    // lamppost block 1
+    [-101300, 26700, -100700, 27300],
+    // lamppost block 1
+    [-63300, 26700, -62700, 27300],
+    // lamppost block 1
+    [-45300, 3100, -44700, 3700],
+    // lamppost block 1
+    [-57300, -3700, -56700, -3100],
+    // banner-pole-red block 1
+    [-62750, -3750, -62050, -3050],
+    // banner-pole-blue block 1
+    [-62750, 3050, -62050, 3750],
+    // signpost block 1
+    [-38900, 5900, -38300, 6500],
+    // timber-stack block 1
+    [-95850, 19150, -92150, 20850],
+    // goods-pile block 1
+    [-77000, 7200, -75100, 8700],
+    // hand-cart block 1
+    [-90700, -6750, -89300, -3950],
+    // yard-workbench block 1
+    [-72500, -11250, -71500, -7400],
 ];

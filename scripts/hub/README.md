@@ -150,7 +150,7 @@ flicker.
         --python scripts/hub/build_procedural_building.py -- gilded-tankard [--fast]
     python3 scripts/hub/build_town_plan.py [--check]
 
-- **Designs.** `town_designs.py` holds the town's designs, and the build script runs it into its own namespace. It holds:
+- **Designs.** `town_designs.py` holds the town's shared parts and the market quarter, and each later district has its own file in `districts/` (`craft.py`, …). The build script runs them into its own namespace in that order, so a district can use every earlier part. `town_designs.py` holds:
   - `town_house`: hollow walls, an optional jettied, timber-framed upper storey, a roof with dormers and chimneys, an open or closed front door, windows, and an interior callback;
   - the tavern;
   - the row houses;
@@ -163,6 +163,7 @@ flicker.
 - **The town plan.** `build_town_plan.py` places every plan as the client places its model (`buildings.json`; `centre` places street furniture by its middle), adds `assets/hub/town.json`'s streets and squares, and writes:
   - `crates/arena-sim/src/hub_plan.rs`: the rules' walkable areas and blocks;
   - `assets/hub/anchors.json`.
+- **Checks.** It refuses a doorway that doesn't reach 1.2 m into its room and a street, and two buildings whose solids overlap in plan.
 - **When to rerun it:** after moving a building or changing a plan. Then rebuild the world server: clients compare the map's digest.
 
 ### Building texture library
@@ -258,6 +259,9 @@ about 20 minutes.
 | `gilded-tankard`, `thistlewick-store` | the market square, north and east sides (`buildings.json`) | Procedural and enterable, with furnished interiors and collision plans (`town_designs.py`, ADR 0081) |
 | `row-house-a`, `-b`, `-c` | round the market square and along Market Street | Procedural, sealed, with camera solids (ADR 0081) |
 | `market-stall-*`, `town-well`, `lamppost`, `town-bench`, `goods-pile`, `hand-cart`, `banner-pole-*`, `signpost` | in the market quarter, by their middles (`centre`) | Procedural street furniture: blocks in the rules, no camera solids (ADR 0081) |
+| `emberfall-forge` | the craft yard's north side (`buildings.json`) | Procedural and enterable: forge, anvil, trough, racks (`districts/craft.py`, ADR 0081) |
+| `oakhewn-joinery`, `row-house-d`, `-e` | round the craft yard and along Smithy Lane | Procedural, sealed (`districts/craft.py`) |
+| `log-pile`, `timber-stack`, `yard-workbench`, `yard-weapon-rack` | in the craft yard, by their middles | Procedural yard props (`districts/craft.py`) |
 | `black-stone-hall` | north side, west of Guild Road (`buildings.json`) | Procedural pilot: built from code by `build_procedural_building.py`, not by this script (ADR 0076) |
 | `fieldstone-cottage` | north side, east of Guild Road (`buildings.json`) | Procedural, on the texture library: fieldstone and thatch (ADR 0078), weathered (ADR 0079) |
 | `training-dummy` | on each of the hub world's training enemies (the rules' `TRAINING_POSTS` in the yard), in place of their bodies; placed by `hub.rs` | The Wooden Training Dummy, made by the user in the Meshy app (24.5k triangles), 2 m tall, reduced to 12k by edge collapse |

@@ -106,3 +106,20 @@ Sealed buildings have a plan too: a wall box from the ground and a roof box from
   - anchors: shopkeeper and customer.
 - **Row houses.** Three sealed variants (fieldstone and plaster with clay tiles; brick and ochre with shingles; ashlar with slate) frame the street and square on nine lots.
 - **Street furniture:** six market stalls in three colours, each with a trader anchor; a well with benches; lampposts with lit lanterns; banner poles; goods piles; a hand cart; a signpost at the plaza.
+
+### District 2: the craft quarter (2026-12-08)
+
+- **Design files.** Each district's designs now live in their own file under `scripts/hub/districts/`. The build script runs them after `town_designs.py`, in name order, so a district uses every earlier part.
+- **Overlap check.** `build_town_plan.py` refuses two planned buildings whose solids overlap in plan (walls, eaves, stacks).
+- **Streets.** Smithy Lane (8 m, cobbled) runs west from the plaza to the Craft Yard (40 × 56 m, sand).
+- **The Emberfall Forge** (enterable), on the yard's north side facing south:
+  - outside: grey stone with quoins, two open round arches, clerestory windows, a slate roof, a great stack rising past the ridge, and a slate lean-to over a log store on its east side;
+  - inside: one 15 × 10.6 m room under a planked, beamed ceiling at 5.8 m. The forge glows against the back wall under a stepped hood on two stone piers, its bellows beside it. The anvil stands before it, with a quench trough and a coal bin on either side. Also: a weapon rack with shields, a workbench, a grindstone, an armour stand, barrels, and lamps on the beams;
+  - anchors: the smith at the forge and at the anvil, the armourer, a watcher.
+- **The Oakhewn Joinery** (sealed), on Smithy Lane's north side: fieldstone, plank siding, a shingle roof, a hoist beam over the loft door, timber leaning on its front.
+- **Two more row houses:**
+  - `row-house-d`: fieldstone with a plank-clad upper storey under thatch;
+  - `row-house-e`: brick with a whitewashed, close-studded upper storey under steep slate with dormers.
+- **Houses round the quarter.** Twelve houses (with the joinery) frame the yard and the lane.
+- **Yard props:** log piles, timber stacks under plank roofs, open-air workbenches with saw horses, and weapon racks. The market's well, benches, cart, goods, lampposts and banner poles are reused. A signpost stands at the plaza.
+

@@ -183,7 +183,7 @@ The hub's sun is the lighting preset's key light (`assets/lighting.json`: keyPit
 
 ## Town buildings, interiors and collision
 
-The town's designs live in `scripts/hub/town_designs.py`, which the build script runs into its own namespace. `town_house(W, D, G, E=…, J=…, door=…, windows=…, interior=…, extras=…)` makes a whole building; the tavern (`gilded_tankard`) is the hand-built example. Every pattern here was verified on the market quarter.
+The town's shared parts and the market quarter live in `scripts/hub/town_designs.py`, and each later district in its own `scripts/hub/districts/<district>.py`. The build script runs them into its own namespace, in that order (districts by name), so a district file uses every earlier part. Start a new district as a new file there. `town_house(W, D, G, E=…, J=…, door=…, windows=…, interior=…, extras=…)` makes a whole building; the tavern (`gilded_tankard`) is the hand-built example. Every pattern here was verified on the market quarter.
 
 **Shell.**
 - **Hollow walls.** One closed `Builder.ring` with a rectangular profile from the skirt (−0.6 m) to G (`shell`). Doors and windows cut through it with exact booleans.
@@ -201,6 +201,8 @@ The town's designs live in `scripts/hub/town_designs.py`, which the build script
 - **Corners.** `framing` runs its plates and corner posts 7 cm past each face's ends, so they wrap the corner. The faces either side of a corner take different `lift`s (0 and 12 mm), so their plates' tops never coincide.
 - **Shutters.** With shutters (`shuttered`), posts stand clear of them, at `w + 0.26` from the window's centre.
 
+**Parts that hang or overhang.** A forge hood stepped out from the wall in the wall's own material read as a floating shelf. Give an overhanging part visible supports (piers, brackets, corbels) and a material that contrasts with what is behind it.
+
 **Inside.**
 - **Frames.** Furnish through `Frame`s, one a wall: `a` along it, `d` into the room. `fr.box` and `fr.rect` give geometry and plan rectangles in the same numbers.
 - **Parts:** `counter`, `shelves` (stock keeps clear of the uprights), `dining_set` (table, benches and one block), `barrel`, `crate`, `hearth` (FIRE embers and flames), `stair` (one sawtooth solid; stacked step boxes flicker; newels 2.5 cm proud of its side), `rug`, `wall_banner`.
@@ -214,7 +216,7 @@ The town's designs live in `scripts/hub/town_designs.py`, which the build script
 - **`anchors`.** `kind`, `at` and `dir` (`bar`, `vendor`, `hearth`, `gather`, `forge`, `quest-board`, `lectern`), collected into `assets/hub/anchors.json`.
 
 **Wiring.**
-1. Add the lot to `buildings.json`, and any street or square to `town.json`.
+1. Add the lot to `buildings.json`, and any street or square to `town.json`. Work out each footprint first, from the plan's solids in `models.json` (eaves included). `build_town_plan.py` refuses buildings whose solids overlap, but it only knows planned buildings: check the Black Stone Hall and the cottage by their `size` and `front`.
 2. Run `python3 scripts/hub/build_town_plan.py` (regenerates `crates/arena-sim/src/hub_plan.rs`).
 3. Run `cargo test -p arena-sim hub` and `cargo test -p arena-client --lib hub`.
 4. Before the user plays: `./scripts/build-web.sh`, and rebuild the world and door images (the digest changed).
@@ -225,7 +227,8 @@ The town's designs live in `scripts/hub/town_designs.py`, which the build script
 
 **Workflow.**
 - **Build times.** Fast builds take about 10 s. A full build takes 1–7 minutes, because the occlusion and grime bakes run on the CPU. Queue full builds in the background.
-- **Don't edit the design files while a queue runs:** each queued build reads them when it starts.
+- **Don't edit the design files while a queue runs:** each queued build reads them all when it starts, so an error in any district file breaks every queued build. Run `python3 -m py_compile` on a file before saving it beside a running queue.
+- **Memory.** WSL has 30 GB. Four software-rendered stills at once, beside a full build's bake, crashed the VM. A crash also wipes `/tmp`. Take stills one at a time, never beside a full build. Keep work in progress in the repo, not the scratchpad.
 - **Stills without a web build.** Copy the GLBs into `web/public/assets/hub/models/` and rebuild `arena-proclab` (it compiles the client's hub code), then take stills. The review renders `door` and `inside` show the sightline in and the room.
 
 ## Verify

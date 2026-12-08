@@ -140,6 +140,56 @@
       ],
       "facing": 0,
       "note": "the trader"
+    },
+    {
+      "building": "Emberfall Forge",
+      "kind": "forge",
+      "at": [
+        -84.0,
+        -37.4
+      ],
+      "facing": 0,
+      "note": "the smith at the forge"
+    },
+    {
+      "building": "Emberfall Forge",
+      "kind": "forge",
+      "at": [
+        -84.0,
+        -34.9
+      ],
+      "facing": 0,
+      "note": "working at the anvil"
+    },
+    {
+      "building": "Emberfall Forge",
+      "kind": "vendor",
+      "at": [
+        -80.4,
+        -33.2
+      ],
+      "facing": 180,
+      "note": "the armourer beside the stand"
+    },
+    {
+      "building": "Emberfall Forge",
+      "kind": "gather",
+      "at": [
+        -86.5,
+        -31.6
+      ],
+      "facing": 0,
+      "note": "watching the forge"
+    },
+    {
+      "building": "town-well",
+      "kind": "gather",
+      "at": [
+        -84.0,
+        8.0
+      ],
+      "facing": 0,
+      "note": "by the well"
     }
   ]
 }
