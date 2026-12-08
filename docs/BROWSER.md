@@ -256,6 +256,11 @@ E2E testing is a human review step, not an automated development or CI gate. Bui
     - **Camera outside.** Swing the camera against the houses: the boom shortens at their walls and roofs, never at an awning or sign.
     - **Flicker.** Nothing flickers on the window sills, timber framing, dormers, joists or door arches.
     - **Both renderers.** Repeat on WebGL2 (shadows off): the interiors are lit by the sun through the door and windows, the fires glow.
+65. **Hub town, craft quarter (pending human review, [ADR 0081](decisions/0081-hub-town-master-plan.md)):** after the same rebuilds as scenario 64, walk west from the fountain along **Smithy Lane** (cobbled, the joinery and three houses either side) into the sand **Craft Yard**. Check:
+    - **The forge.** The Emberfall Forge stands on the yard's north side: grey stone, two open arches, a slate roof, a tall stack behind the ridge and a lean-to on its east side.
+    - **Inside the forge.** Walk in through either arch: the forge glows against the back wall under a stone hood on piers, the anvil before it, a quench trough to its right and a coal bin to its left. Walk round the anvil: the forge, trough, bin, rack, workbench, grindstone, armour stand and barrels stop you; the room's walls stop you. The camera stays inside under the ceiling.
+    - **The yard.** Houses on its west and south sides; a well with benches, a hand cart, goods, timber stacks, log piles, workbenches and weapon racks. Each stops you and nothing else does.
+    - **Flicker.** Nothing flickers on the hood, the coal bin, the racks or the saw horses.
 
 **Revised UI review status (2026-11-08): verified and approved by the user**, including all earlier pending UI revisions. Earlier failed feedback remains implementation history, not the current acceptance status. See [human review record](UI-REVIEW.md) and [implementation verification](../planning/REACT-UI-VERIFICATION.md). Browser/device and individual console results were not supplied.
 

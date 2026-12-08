@@ -311,6 +311,345 @@
       ],
       "facing": 180,
       "centre": true
+    },
+    {
+      "model": "emberfall-forge",
+      "name": "Emberfall Forge",
+      "at": [
+        -84.0,
+        -28.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-d",
+      "at": [
+        -98.3,
+        -28.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        -66.5,
+        -28.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        -102.0,
+        -19.0
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-d",
+      "at": [
+        -102.0,
+        -7.5
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-e",
+      "at": [
+        -102.0,
+        4.3
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        -102.0,
+        16.3
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        -95.5,
+        28.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-e",
+      "at": [
+        -83.5,
+        28.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        -72.0,
+        28.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "oakhewn-joinery",
+      "name": "Oakhewn Joinery",
+      "at": [
+        -56.4,
+        -4.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        -45.7,
+        -4.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        -56.3,
+        4.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-d",
+      "at": [
+        -45.3,
+        4.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "yard-weapon-rack",
+      "at": [
+        -75.0,
+        -26.6
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "yard-workbench",
+      "at": [
+        -94.0,
+        -14.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "timber-stack",
+      "at": [
+        -98.6,
+        -2.0
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "log-pile",
+      "at": [
+        -98.8,
+        10.0
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "town-well",
+      "at": [
+        -84.0,
+        6.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "town-bench",
+      "at": [
+        -84.0,
+        10.2
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "town-bench",
+      "at": [
+        -84.0,
+        1.8
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "timber-stack",
+      "at": [
+        -80.0,
+        24.6
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "goods-pile",
+      "at": [
+        -91.0,
+        24.5
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "hand-cart",
+      "at": [
+        -70.0,
+        16.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "yard-weapon-rack",
+      "at": [
+        -63.6,
+        -14.0
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "log-pile",
+      "at": [
+        -64.0,
+        20.0
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        -101.0,
+        -27.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        -63.0,
+        -27.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        -101.0,
+        27.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        -63.0,
+        27.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        -45.0,
+        3.4
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        -57.0,
+        -3.4
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "banner-pole-red",
+      "at": [
+        -62.4,
+        -3.4
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "banner-pole-blue",
+      "at": [
+        -62.4,
+        3.4
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "signpost",
+      "at": [
+        -38.6,
+        6.2
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "timber-stack",
+      "at": [
+        -94.0,
+        20.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "goods-pile",
+      "at": [
+        -76.0,
+        8.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "hand-cart",
+      "at": [
+        -90.0,
+        -6.0
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "yard-workbench",
+      "at": [
+        -72.0,
+        -10.0
+      ],
+      "facing": 270,
+      "centre": true
     }
   ],
   "lots": []
