@@ -1,39 +1,282 @@
 {
-  "arena-gate": {
+  "black-stone-hall": {
     "size": [
-      20.0,
-      15.476,
-      4.696
+      23.8,
+      24.85,
+      16.66
     ],
-    "triangles": 19707,
-    "flush_pairs_lifted": 42,
-    "colour": 2048,
-    "normal": 1024,
-    "source": "A2-arena-gate.glb"
+    "triangles": 88790,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "dressed": 76336,
+        "trim": 56,
+        "glass": 2716,
+        "wall": 5162,
+        "gilt": 290,
+        "iron": 2484,
+        "door": 808,
+        "copper": 6,
+        "slate": 932
+      },
+      "palette": "black",
+      "texture_sets": {
+        "wall": {
+          "set": "default",
+          "metres": [
+            5.0,
+            5.0
+          ]
+        },
+        "dressed": {
+          "set": "default",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "slate": {
+          "set": "default",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "door": {
+          "set": "default",
+          "metres": [
+            2.4,
+            2.4
+          ]
+        },
+        "iron": {
+          "set": "default",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "glass": {
+          "set": "default",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "copper": {
+          "set": "default",
+          "metres": [
+            1.5,
+            1.5
+          ]
+        },
+        "gilt": {
+          "set": "default",
+          "metres": [
+            0.6,
+            0.6
+          ]
+        },
+        "trim": {
+          "set": "trim-stone",
+          "metres": [
+            8.0,
+            1.0
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 2048,
+      "mean": 0.424
+    },
+    "trims": [
+      {
+        "strip": "rope",
+        "z": [
+          5.86,
+          5.96
+        ],
+        "faces": 8
+      },
+      {
+        "strip": "dentils",
+        "z": [
+          10.5,
+          10.62
+        ],
+        "faces": 8
+      },
+      {
+        "strip": "rope",
+        "z": [
+          14.37,
+          14.47
+        ],
+        "faces": 16
+      }
+    ],
+    "front": 8.0
   },
-  "city-wall": {
+  "fieldstone-cottage": {
     "size": [
-      12.472,
-      7.5,
-      3.794
+      15.0,
+      10.848,
+      8.704
     ],
-    "triangles": 2699,
-    "flush_pairs_lifted": 14,
-    "colour": 1024,
-    "normal": 1024,
-    "source": "A5-wall-segment.glb"
-  },
-  "colosseum-bay": {
-    "size": [
-      11.076,
-      28.0,
-      4.037
+    "triangles": 12836,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "glass": 132,
+        "beam": 616,
+        "dressed": 3112,
+        "door": 5028,
+        "iron": 1814,
+        "slate": 1544,
+        "wall": 304,
+        "trim": 32,
+        "grime": 186,
+        "decal": 68
+      },
+      "palette": "cottage",
+      "texture_sets": {
+        "wall": {
+          "set": "fieldstone",
+          "metres": [
+            2.5,
+            2.5
+          ],
+          "saturation": 0.45
+        },
+        "dressed": {
+          "set": "dressed-stone",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "slate": {
+          "set": "thatch",
+          "metres": [
+            2.0,
+            1.5
+          ]
+        },
+        "door": {
+          "set": "oak-planks",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "iron": {
+          "set": "wrought-iron",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "glass": {
+          "set": "glass-clear",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "beam": {
+          "set": "beam",
+          "metres": [
+            2.0,
+            0.4
+          ]
+        },
+        "trim": {
+          "set": "trim-stone",
+          "metres": [
+            8.0,
+            1.0
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 2048,
+      "mean": 0.495
+    },
+    "grime": {
+      "size": 1024,
+      "coverage": 0.094
+    },
+    "trims": [
+      {
+        "strip": "string-course",
+        "z": [
+          10.021,
+          10.161
+        ],
+        "faces": 16
+      }
     ],
-    "triangles": 5663,
-    "flush_pairs_lifted": 125,
-    "colour": 1024,
-    "normal": 1024,
-    "source": "A3-colosseum-bay.glb"
+    "decals": {
+      "cutout": [
+        "cracks-a",
+        "cracks-a",
+        "cracks-b",
+        "cracks-b",
+        "fern",
+        "fern",
+        "fern",
+        "fern",
+        "leaves",
+        "leaves",
+        "lichen",
+        "lichen",
+        "lichen",
+        "lichen",
+        "lichen",
+        "lichen",
+        "moss-a",
+        "moss-a",
+        "moss-a",
+        "moss-a",
+        "moss-a",
+        "moss-a",
+        "moss-b",
+        "moss-b",
+        "moss-b",
+        "moss-c",
+        "moss-c",
+        "moss-c",
+        "moss-c",
+        "spall",
+        "spall",
+        "spall",
+        "spall",
+        "spall"
+      ],
+      "soft": [
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "soot",
+        "soot",
+        "soot",
+        "soot",
+        "stain-dark",
+        "stain-pale",
+        "stain-pale",
+        "stain-pale",
+        "stain-pale",
+        "stain-pale"
+      ]
+    },
+    "front": 3.5
   },
   "fountain": {
     "size": [
@@ -47,41 +290,40 @@
     "normal": 1024,
     "source": "A1-fountain-m7.glb"
   },
-  "town-gate": {
+  "maple-tree": {
     "size": [
-      24.0,
-      18.584,
-      8.822
+      8.738,
+      8.5,
+      7.438
     ],
-    "triangles": 11046,
-    "flush_pairs_lifted": 83,
+    "triangles": 63732,
+    "flush_pairs_lifted": 23,
     "colour": 2048,
-    "normal": 2048,
-    "source": "A4-town-gate.glb",
-    "towers": {
-      "x": 7.503,
-      "front": 0.442,
-      "radius": 3.969
+    "normal": 1024,
+    "source": "../new/meshy/Meshy_AI_Realistic_Cherry_Maple_Tree_Model_20261121_image-to-3d-texture.blend",
+    "occlusion": {
+      "size": 1024,
+      "mean": 0.39
     },
-    "stone_graded_from": {
-      "mean": [
-        0.373,
-        0.404,
-        0.427
-      ],
-      "contrast": 0.065
+    "base": {
+      "below": 0.6,
+      "radius": 1.226
     }
   },
-  "wall-tower": {
+  "training-dummy": {
     "size": [
-      10.063,
-      16.0,
-      8.045
+      0.897,
+      2.006,
+      0.751
     ],
-    "triangles": 5588,
-    "flush_pairs_lifted": 6,
+    "triangles": 11995,
+    "flush_pairs_lifted": 30,
     "colour": 1024,
-    "normal": 1024,
-    "source": "A6-wall-tower.glb"
+    "normal": 512,
+    "source": "../new/meshy/Meshy_AI_Wooden_Training_Dummy_20261204_texture.blend",
+    "occlusion": {
+      "size": 512,
+      "mean": 0.566
+    }
   }
 }

@@ -133,10 +133,24 @@ impl Settings {
                 read(26, defaults.fill_angles[0], 5.0, 90.0),
                 read(27, defaults.fill_angles[1], -180.0, 180.0),
             ],
-            tonemapping: read(28, defaults.tonemapping as f32, 0.0, 2.0).round() as u8,
+            tonemapping: read(28, defaults.tonemapping as f32, 0.0, 5.0).round() as u8,
             sky: read(29, defaults.sky, 0.0, 5000.0),
             hub_exposure: read(30, defaults.hub_exposure, 4.0, 14.0),
         }
+    }
+}
+
+/// The tone-mapping curves the preset can choose, by number. 0–2 are the
+/// original choices; the filmic curves after them need Bevy's lookup tables
+/// (the `tonemapping_luts` feature, ADR 0069).
+pub(crate) fn tonemapping(code: u8) -> Tonemapping {
+    match code {
+        1 => Tonemapping::ReinhardLuminance,
+        2 => Tonemapping::AcesFitted,
+        3 => Tonemapping::AgX,
+        4 => Tonemapping::TonyMcMapface,
+        5 => Tonemapping::BlenderFilmic,
+        _ => Tonemapping::Reinhard,
     }
 }
 
@@ -229,11 +243,7 @@ pub fn apply(
         if *grading != desired {
             *grading = desired;
         }
-        let desired = match settings.tonemapping {
-            1 => Tonemapping::ReinhardLuminance,
-            2 => Tonemapping::AcesFitted,
-            _ => Tonemapping::Reinhard,
-        };
+        let desired = self::tonemapping(settings.tonemapping);
         if *tonemapping != desired {
             *tonemapping = desired;
         }
@@ -310,7 +320,7 @@ mod tests {
         assert_eq!(high.fill_color, [1.0; 3]);
         assert_eq!(low.key_angles, [5.0, -180.0]);
         assert_eq!(high.fill_angles, [90.0, 180.0]);
-        assert_eq!((low.tonemapping, high.tonemapping), (0, 2));
+        assert_eq!((low.tonemapping, high.tonemapping), (0, 5));
         // Callback ordering matches the JavaScript control catalog.
         let explicit = Settings::from_values([
             Some(0.1),

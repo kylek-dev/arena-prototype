@@ -24,7 +24,9 @@
 //! Crowd control (ADR 0064) gates phases 2–4: a stunned, incapacitated or
 //! feared fighter's movement and facing are ignored (a feared one runs from
 //! its fearer instead), a rooted one's walking is ignored, and casts and jumps
-//! they may not make are rejected.
+//! they may not make are rejected. A hub world's training enemies never move
+//! (ADR 0075): a fear lands on them but does not make them run, and the end
+//! of every tick puts each back on its post, still and facing as placed.
 //!
 //! Movement and jumps never depend on another actor (bodies do not collide
 //! with each other), so phases 2 and 3 are order independent too.
@@ -845,6 +847,26 @@ impl Arena {
         }
     }
 
+    /// Whether `actor` is a hub world's training enemy.
+    fn is_training_enemy(&self, actor: usize) -> bool {
+        self.slots
+            .get(actor)
+            .is_some_and(|slot| slot.occupant == Occupant::TrainingEnemy)
+    }
+
+    /// Hub worlds only: every training enemy stands on its post, on the
+    /// ground with no momentum, facing as placed (ADR 0075). The rules give
+    /// nothing that moves them, but a later effect that pushes, pulls or
+    /// carries bodies (a knockback, a grip, a charge) cannot either.
+    fn pin_training_enemies(&mut self) {
+        for (slot, fighter) in self.slots.iter().zip(&mut self.fighters) {
+            if slot.occupant == Occupant::TrainingEnemy {
+                fighter.set_motion(crate::motion::Motion::standing(slot.home));
+                fighter.facing = slot.home_facing;
+            }
+        }
+    }
+
     /// Hub worlds only: occupants who fell this tick start their wait.
     fn count_the_fallen(&mut self) {
         let back = self.tick.saturating_add(HUB_RESPAWN_TICKS);
@@ -898,14 +920,13 @@ pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) ->
             }
             continue;
         }
-        // Training enemies never act: no cast, no held spell, no jump. A
-        // fear makes them run (ADR 0064), leaving ground momentum that is
-        // inert (the next tick's first phase clears it on the ground).
+        // Training enemies never act or move: no cast, no held spell, and
+        // they stand on their posts, still and facing as placed (ADR 0075).
         if slot.occupant == Occupant::TrainingEnemy
             && (fighter.active_cast.is_some()
                 || fighter.buffered_cast.is_some()
-                || fighter.height != 0
-                || fighter.vertical_velocity != 0)
+                || fighter.motion() != crate::motion::Motion::standing(slot.home)
+                || fighter.facing != slot.home_facing)
         {
             return false;
         }
@@ -1236,9 +1257,11 @@ impl Arena {
                     events.push(ArenaEvent::Moved { actor });
                 }
             }
-            // A stun, incapacitate or root holds a feared fighter in place.
+            // A stun, incapacitate or root holds a feared fighter in place,
+            // and a training enemy never runs (ADR 0075).
             if let Some(from) = fear
                 && alive
+                && !self.is_training_enemy(actor)
                 && self.fighters[actor].height == 0
                 && !controls.has(Control::Stun)
                 && !controls.has(Control::Incapacitate)
@@ -1648,6 +1671,8 @@ impl Arena {
             motion.fall();
             fighter.set_motion(motion);
         }
+        // Whatever moved a training enemy this tick, it ends it on its post.
+        self.pin_training_enemies();
 
         // 6. End-of-tick timer decay and passive resource regeneration.
         let next_tick = self.tick.saturating_add(1);

@@ -1,4 +1,9 @@
-import { defaultGraphics, graphicsValues, parseGraphics } from "../domain/graphics";
+import {
+  type GraphicsPreferences,
+  defaultGraphics,
+  graphicsValues,
+  parseGraphics,
+} from "../domain/graphics";
 import { createStore } from "./store";
 
 export const GRAPHICS_KEY = "arena.graphics.v1";
@@ -27,11 +32,7 @@ export const graphics = createStore(initialGraphics());
 export const graphicsSaveError = createStore("");
 export const readGraphics = () => graphicsValues(graphics.get());
 
-export function updateGraphics(
-  patch: Partial<
-    Pick<ReturnType<typeof graphics.get>, "antialiasing" | "modelDetail" | "bloom" | "shadows">
-  >,
-) {
+export function updateGraphics(patch: Partial<Omit<GraphicsPreferences, "version">>) {
   const next = parseGraphics({ ...graphics.get(), ...patch });
   if (!next) return;
   graphics.set(next);

@@ -463,7 +463,7 @@ fn effects_replay_identically() {
 }
 
 #[test]
-fn a_hub_world_clears_a_leavers_auras_and_lets_feared_training_enemies_run() {
+fn a_hub_world_clears_a_leavers_auras_and_feared_training_enemies_stand_still() {
     let mut world = Arena::hub();
     let player = world.join().unwrap();
     let dummy = world
@@ -479,10 +479,14 @@ fn a_hub_world_clears_a_leavers_auras_and_lets_feared_training_enemies_run() {
     world
         .position_history
         .reset_actor(player, world.fighters[player].position);
+    let post = world.slots()[dummy];
     cast(&mut world, player, SpellId::Dread, Some(dummy));
     idle(&mut world, seconds(3) / 2 + 1);
+    // The fear lands, but a training enemy never runs (ADR 0075).
     assert_eq!(world.fighters()[dummy].auras.fear_source(), Some(player));
-    assert_ne!(world.fighters()[dummy].momentum, Position { x: 0, z: 0 });
+    assert_eq!(world.fighters()[dummy].position, post.home);
+    assert_eq!(world.fighters()[dummy].momentum, Position { x: 0, z: 0 });
+    assert_eq!(world.fighters()[dummy].facing, post.home_facing);
     assert!(valid_hub_roster(
         world.slots(),
         world.fighters(),
@@ -558,4 +562,57 @@ fn a_hub_roster_refuses_auras_from_a_vacant_slot_and_a_block_drops_them() {
     assert!(!valid_hub_roster(&slots, &fighters, world.next_id()));
     world.drop_aims(a, b);
     assert!(world.fighters()[b].auras.is_empty());
+}
+
+#[test]
+fn nothing_moves_a_training_enemy_off_its_post() {
+    // Whatever displaces a training enemy (a knockback, grip or charge the
+    // rules may gain later, played here by hand), the tick ends with it back
+    // on its post: on the ground, still, facing as placed (ADR 0075).
+    let mut world = Arena::hub();
+    let player = world.join().unwrap();
+    let dummies: Vec<usize> = (0..world.slots().len())
+        .filter(|&slot| world.slots()[slot].occupant == Occupant::TrainingEnemy)
+        .collect();
+    assert_eq!(dummies.len(), 4);
+    for &dummy in &dummies {
+        let fighter = &mut world.fighters[dummy];
+        fighter.position.x += 2_500;
+        fighter.position.z -= 1_000;
+        fighter.height = 800;
+        fighter.vertical_velocity = 40;
+        fighter.momentum = Position { x: 120, z: -60 };
+        fighter.facing = fighter.facing.wrapping_add(9_000);
+    }
+    // Their inputs are refused, as before: they never act.
+    let mut inputs = vec![ActorInput::default(); world.fighters().len()];
+    for &dummy in &dummies {
+        inputs[dummy].movement = Some(Axes { x: 127, z: 0 });
+        inputs[dummy].jump = true;
+    }
+    world.advance(&inputs);
+    for &dummy in &dummies {
+        let slot = world.slots()[dummy];
+        let fighter = world.fighters()[dummy];
+        assert_eq!(fighter.motion(), crate::motion::Motion::standing(slot.home));
+        assert_eq!(fighter.facing, slot.home_facing);
+    }
+    assert!(valid_hub_roster(
+        world.slots(),
+        world.fighters(),
+        world.next_id()
+    ));
+    // A roster with a training enemy off its post is not a hub world's.
+    let mut fighters = world.fighters().to_vec();
+    fighters[dummies[0]].position.x += 1;
+    assert!(!valid_hub_roster(world.slots(), &fighters, world.next_id()));
+    let mut fighters = world.fighters().to_vec();
+    fighters[dummies[0]].facing = fighters[dummies[0]].facing.wrapping_add(1);
+    assert!(!valid_hub_roster(world.slots(), &fighters, world.next_id()));
+    // Players still move.
+    let before = world.fighters()[player].position;
+    let mut inputs = vec![ActorInput::default(); world.fighters().len()];
+    inputs[player].movement = Some(Axes { x: 127, z: 0 });
+    world.advance(&inputs);
+    assert_ne!(world.fighters()[player].position, before);
 }

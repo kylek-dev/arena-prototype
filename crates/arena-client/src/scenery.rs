@@ -1,7 +1,7 @@
 //! Procedural scenery ([ADR 0066](../../../docs/decisions/0066-procedural-scenery.md)):
 //! town pieces built from a few numbers each. Coursed stone walls with
-//! battlements, round towers, an arched gate, a timber-framed house, paving
-//! and a few props.
+//! battlements, round towers, an arched gate, timber-framed town buildings
+//! and a bell tower ([`buildings`]), paving and a few props.
 //!
 //! A generator lays out every stone, beam and board itself, so a map is a
 //! short list of pieces ([`Piece`], read from JSON) and not a folder of
@@ -20,6 +20,10 @@ use bevy::prelude::*;
 use crate::builder::{ALL, Block, Builder, FRONT, PZ, Rng, STANDING, cloud, frame};
 use crate::palette;
 
+mod buildings;
+
+pub use buildings::{Plan, Trade, Wash};
+
 /// The texture set a piece of geometry wears. One mesh is built per surface.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Surface {
@@ -37,10 +41,12 @@ pub enum Surface {
     Glass,
     /// Untextured cloth, coloured per vertex.
     Cloth,
+    /// Coals in a forge: dark, lit from within.
+    Glow,
 }
 
 impl Surface {
-    pub const ALL: [Surface; 11] = [
+    pub const ALL: [Surface; 12] = [
         Surface::Stone,
         Surface::Masonry,
         Surface::Cobbles,
@@ -52,6 +58,7 @@ impl Surface {
         Surface::Iron,
         Surface::Glass,
         Surface::Cloth,
+        Surface::Glow,
     ];
 
     /// Metres covered by one repeat of the texture.
@@ -65,7 +72,7 @@ impl Surface {
             Surface::Plaster => 3.0,
             Surface::Timber => 1.3,
             Surface::Planks => 1.9,
-            Surface::Iron | Surface::Glass | Surface::Cloth => 1.0,
+            Surface::Iron | Surface::Glass | Surface::Cloth | Surface::Glow => 1.0,
         }
     }
 
@@ -82,7 +89,7 @@ impl Surface {
             Surface::Timber => "timber",
             Surface::Planks => "planks",
             Surface::Iron => "iron",
-            Surface::Glass | Surface::Cloth => return None,
+            Surface::Glass | Surface::Cloth | Surface::Glow => return None,
         })
     }
 
@@ -144,6 +151,7 @@ impl Surface {
             Surface::Planks => tint(palette::WOOD_3),
             Surface::Iron => tint(palette::NIGHT_7),
             Surface::Glass => tint(palette::NIGHT_2),
+            Surface::Glow => tint(palette::EMBER_1),
         })
     }
 
@@ -163,8 +171,15 @@ impl Surface {
             Surface::Timber | Surface::Planks => (0.82, 0.0),
             _ => (0.9, 0.0),
         };
+        // Coals give their own light, brightest where the vertex colour is.
+        let emissive = if self == Surface::Glow {
+            palette::color(palette::EMBER_4).to_linear() * 3.0
+        } else {
+            LinearRgba::BLACK
+        };
         StandardMaterial {
             base_color: LinearRgba::rgb(colour.x, colour.y, colour.z).into(),
+            emissive,
             perceptual_roughness: roughness,
             metallic,
             ..default()
@@ -337,12 +352,36 @@ impl Kit {
 
     /// One timber: a beam along local x.
     fn timber(&mut self, frame: Affine3A, centre: Vec3, half: Vec3, tint: f32) {
+        self.timber_with(frame, centre, half, tint, ALL, 0.016);
+    }
+
+    /// A timber laid against a face whose outside is local +z: its back is
+    /// never seen, so it is not built.
+    fn batten(&mut self, frame: Affine3A, centre: Vec3, half: Vec3, tint: f32) {
+        self.timber_with(frame, centre, half, tint, FRONT, 0.016);
+    }
+
+    fn timber_with(
+        &mut self,
+        frame: Affine3A,
+        centre: Vec3,
+        half: Vec3,
+        tint: f32,
+        faces: u8,
+        bevel: f32,
+    ) {
         let colour = self.wood_tint() * tint;
         let offset = self.uv_offset();
         let frame = frame * Affine3A::from_translation(centre);
         // The wood's grain runs up the texture; turn it along the beam.
         let block = Block::new(frame, half)
-            .bevel(0.016)
+            .bevel(bevel)
+            .faces(faces)
+            .buried(if faces & crate::builder::NZ == 0 {
+                crate::builder::NZ
+            } else {
+                0
+            })
             .tint(colour)
             .tile(Surface::Timber.tile(), offset);
         let block = if half.x >= half.y {
@@ -689,37 +728,7 @@ impl Kit {
             self.banner(frame, top, 1.25, 4.6, tint(palette::TEAL_3));
         }
         // Arch stones standing a little proud of the face, the keystone most.
-        let ring = 0.85;
-        let stones = 11;
-        for i in 0..stones {
-            let angle = PI * (i as f32 + 0.5) / stones as f32;
-            let key = i == stones / 2;
-            let depth = if key { ring + 0.32 } else { ring };
-            let radius = span + depth * 0.5;
-            let radial = Vec3::new(angle.cos(), angle.sin(), 0.0);
-            let along = Vec3::new(angle.sin(), -angle.cos(), 0.0);
-            let centre = Vec3::new(mid, spring, 0.0) + radial * radius;
-            let local = frame
-                * Affine3A::from_cols(along.into(), radial.into(), Vec3::Z.into(), centre.into());
-            let half_width = radius * PI / stones as f32 * 0.5 - JOINT;
-            let proud = if key {
-                0.24
-            } else {
-                0.12 + self.rng.range(0.0, 0.03)
-            };
-            let tint = self.stone_tint() * 1.06;
-            let offset = self.uv_offset();
-            self.on(Surface::Stone).block(
-                Block::new(
-                    local * Affine3A::from_translation(Vec3::new(0.0, 0.0, proud - 0.2)),
-                    Vec3::new(half_width, depth * 0.5, 0.2),
-                )
-                .bevel(0.065)
-                .tint(tint)
-                .tile(Surface::Stone.tile(), offset)
-                .taper(depth * 0.5 / radius),
-            );
-        }
+        self.arch_stones(frame, mid, span, spring, 0.85, 11);
         // Jamb stones under the arch, long and short in turn.
         let mut y = 0.0;
         let mut long = true;
@@ -744,50 +753,7 @@ impl Kit {
 
         // The tunnel: jambs and vault in tiling masonry, darkening inward.
         let deep = if open { 3.4 } else { 2.6 };
-        let steps = 20;
-        let tile = Surface::Masonry.tile();
-        let mut outline = vec![Vec2::new(mid + span, 0.0)];
-        outline.extend((0..=steps).map(|i| {
-            let angle = PI * i as f32 / steps as f32;
-            Vec2::new(mid + span * angle.cos(), spring + span * angle.sin())
-        }));
-        outline.push(Vec2::new(mid - span, 0.0));
-        let mut run = 0.0;
-        for pair in outline.windows(2) {
-            let (a, b) = (pair[0], pair[1]);
-            let length = (b - a).length();
-            let inward = Vec2::new(b.y - a.y, a.x - b.x).normalize();
-            let inward = if inward.dot(Vec2::new(mid, spring * 0.6) - (a + b) * 0.5) < 0.0 {
-                -inward
-            } else {
-                inward
-            };
-            let normal = |edge: Vec2| {
-                // Smooth around the vault, flat on the jambs.
-                if edge.y > spring + 0.001 || (a.y >= spring && b.y >= spring) {
-                    let n = Vec2::new(mid, spring) - edge;
-                    Vec3::new(n.x, n.y, 0.0).normalize()
-                } else {
-                    Vec3::new(inward.x, inward.y, 0.0)
-                }
-            };
-            let ring = [
-                (a, 0.0, run),
-                (b, 0.0, run + length),
-                (b, deep, run + length),
-                (a, deep, run),
-            ]
-            .map(|(edge, back, distance)| {
-                let shade = Vec3::splat(0.95 - 0.7 * smooth(0.0, deep, back));
-                let p = frame.transform_point3(Vec3::new(edge.x, edge.y, -back));
-                let n = frame.transform_vector3(normal(edge));
-                let uv = Vec2::new(back, distance) / tile;
-                self.on(Surface::Masonry).vertex(p, n, uv, shade)
-            });
-            let out = frame.transform_vector3(Vec3::new(inward.x, inward.y, 0.0));
-            self.on(Surface::Masonry).quad_facing(ring, out);
-            run += length;
-        }
+        self.vault(frame, mid, span, spring, deep, (0.95, 0.25));
 
         if open {
             return;
@@ -858,6 +824,121 @@ impl Kit {
                 .tile(Surface::Planks.tile(), offset)
                 .turned(),
             );
+        }
+    }
+
+    /// Voussoirs round an arch of radius `span` springing at `spring`,
+    /// standing a little proud of the face, the keystone most.
+    fn arch_stones(
+        &mut self,
+        frame: Affine3A,
+        mid: f32,
+        span: f32,
+        spring: f32,
+        ring: f32,
+        stones: u32,
+    ) {
+        for i in 0..stones {
+            let angle = PI * (i as f32 + 0.5) / stones as f32;
+            let key = i == stones / 2;
+            let depth = if key { ring + 0.32 } else { ring };
+            let radius = span + depth * 0.5;
+            let radial = Vec3::new(angle.cos(), angle.sin(), 0.0);
+            let along = Vec3::new(angle.sin(), -angle.cos(), 0.0);
+            let centre = Vec3::new(mid, spring, 0.0) + radial * radius;
+            let local = frame
+                * Affine3A::from_cols(along.into(), radial.into(), Vec3::Z.into(), centre.into());
+            let half_width = radius * PI / stones as f32 * 0.5 - JOINT;
+            let proud = if key {
+                0.24
+            } else {
+                0.12 + self.rng.range(0.0, 0.03)
+            };
+            let tint = self.stone_tint() * 1.06;
+            let offset = self.uv_offset();
+            self.on(Surface::Stone).block(
+                Block::new(
+                    local * Affine3A::from_translation(Vec3::new(0.0, 0.0, proud - 0.2)),
+                    Vec3::new(half_width, depth * 0.5, 0.2),
+                )
+                .bevel(0.065)
+                .tint(tint)
+                .tile(Surface::Stone.tile(), offset)
+                .taper(depth * 0.5 / radius),
+            );
+        }
+    }
+
+    /// The jambs and vault of a round-arched passage `deep` into the face,
+    /// in tiling masonry shaded from `shade.0` at the face to `shade.1`.
+    fn vault(
+        &mut self,
+        frame: Affine3A,
+        mid: f32,
+        span: f32,
+        spring: f32,
+        deep: f32,
+        shade: (f32, f32),
+    ) {
+        self.vault_from(frame, mid, span, spring, 0.0, deep, shade);
+    }
+
+    /// As [`Self::vault`], with the jambs starting at height `sill`.
+    #[allow(clippy::too_many_arguments)]
+    fn vault_from(
+        &mut self,
+        frame: Affine3A,
+        mid: f32,
+        span: f32,
+        spring: f32,
+        sill: f32,
+        deep: f32,
+        shade: (f32, f32),
+    ) {
+        let steps = 20;
+        let tile = Surface::Masonry.tile();
+        let mut outline = vec![Vec2::new(mid + span, sill)];
+        outline.extend((0..=steps).map(|i| {
+            let angle = PI * i as f32 / steps as f32;
+            Vec2::new(mid + span * angle.cos(), spring + span * angle.sin())
+        }));
+        outline.push(Vec2::new(mid - span, sill));
+        let mut run = 0.0;
+        for pair in outline.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            let length = (b - a).length();
+            let inward = Vec2::new(b.y - a.y, a.x - b.x).normalize();
+            let inward =
+                if inward.dot(Vec2::new(mid, sill + (spring - sill) * 0.6) - (a + b) * 0.5) < 0.0 {
+                    -inward
+                } else {
+                    inward
+                };
+            let normal = |edge: Vec2| {
+                // Smooth around the vault, flat on the jambs.
+                if edge.y > spring + 0.001 || (a.y >= spring && b.y >= spring) {
+                    let n = Vec2::new(mid, spring) - edge;
+                    Vec3::new(n.x, n.y, 0.0).normalize()
+                } else {
+                    Vec3::new(inward.x, inward.y, 0.0)
+                }
+            };
+            let ring = [
+                (a, 0.0, run),
+                (b, 0.0, run + length),
+                (b, deep, run + length),
+                (a, deep, run),
+            ]
+            .map(|(edge, back, distance)| {
+                let shade = Vec3::splat(shade.0 + (shade.1 - shade.0) * smooth(0.0, deep, back));
+                let p = frame.transform_point3(Vec3::new(edge.x, edge.y, -back));
+                let n = frame.transform_vector3(normal(edge));
+                let uv = Vec2::new(back, distance) / tile;
+                self.on(Surface::Masonry).vertex(p, n, uv, shade)
+            });
+            let out = frame.transform_vector3(Vec3::new(inward.x, inward.y, 0.0));
+            self.on(Surface::Masonry).quad_facing(ring, out);
+            run += length;
         }
     }
 
@@ -1167,430 +1248,10 @@ impl Kit {
     /// A timber-framed house on a stone ground floor, front facing +z.
     /// `corner` is the front-left corner at ground level.
     pub fn house(&mut self, corner: Vec3, width: f32, depth: f32, roof: Surface) {
-        self.style = COTTAGE;
-        self.stone = house_stone();
-        let front = frame(corner, Vec3::X, Vec3::Y);
-        let left = frame(corner + Vec3::new(0.0, 0.0, -depth), Vec3::Z, Vec3::Y);
-        let right = frame(corner + Vec3::new(width, 0.0, 0.0), Vec3::NEG_Z, Vec3::Y);
-        let ground = 3.0;
-        let door = (1.15, 2.45, 2.3);
-        let window = (4.7, 6.7, 1.05, 2.35);
-        let openings = move |y0: f32, y1: f32| {
-            let mut holes = Vec::new();
-            if y0 < door.2 - 0.05 {
-                holes.push((door.0, door.1));
-            }
-            if y1 > window.2 + 0.05 && y0 < window.3 - 0.05 {
-                holes.push((window.0, window.1));
-            }
-            holes
-        };
-        self.courses(Courses {
-            frame: front,
-            length: width,
-            from: 0.0,
-            to: ground,
-            course: self.style.course,
-            proud: 0.0,
-            widths: self.style.widths,
-            bevel: self.style.bevel,
-            holes: &openings,
-            shade: &|_, y| ground_contact(y),
+        let plan = Plan::new(Trade::Cottage, width, depth, 1, [false, false]);
+        self.placed_by(Affine3A::from_translation(corner), |kit| {
+            kit.building(&plan, Wash::Sand, roof);
         });
-        for side in [left, right] {
-            self.stonework(side, depth, 0.0, ground, &|_, y| ground_contact(y));
-        }
-        // Corner stones, long and short in turn, tying the faces together.
-        for (x, sign) in [(0.0, 1.0), (width, -1.0)] {
-            let mut y = 0.0;
-            let mut long = true;
-            while y < ground - 0.01 {
-                let (a, b) = if long { (0.34, 0.2) } else { (0.2, 0.34) };
-                let centre = Vec3::new(x + sign * (a - 0.03), y + 0.25, 0.03 - b);
-                let half = Vec3::new(a, 0.25 - JOINT, b);
-                self.stone(
-                    front,
-                    centre,
-                    half,
-                    0.04,
-                    ALL,
-                    1.05 * ground_contact(y + 0.25),
-                );
-                y += 0.5;
-                long = !long;
-            }
-        }
-
-        // The door: frame, boards, strap hinges and a stone step.
-        let (d0, d1, dh) = door;
-        let dm = (d0 + d1) * 0.5;
-        for x in [d0 + 0.09, d1 - 0.09] {
-            self.timber(
-                front,
-                Vec3::new(x, dh * 0.5, -0.04),
-                Vec3::new(0.09, dh * 0.5, 0.11),
-                0.8,
-            );
-        }
-        self.timber(
-            front,
-            Vec3::new(dm, dh + 0.1, -0.02),
-            Vec3::new((d1 - d0) * 0.5 + 0.12, 0.12, 0.13),
-            0.8,
-        );
-        let boards = 4;
-        let board = (d1 - d0 - 0.36) / boards as f32;
-        for i in 0..boards {
-            let x = d0 + 0.18 + (i as f32 + 0.5) * board;
-            let tint = self.wood_tint() * 1.05;
-            let offset = self.uv_offset();
-            let local = front * Affine3A::from_translation(Vec3::new(x, dh * 0.5, -0.12));
-            self.on(Surface::Planks).block(
-                Block::new(local, Vec3::new(board * 0.5 - 0.004, dh * 0.5, 0.03))
-                    .bevel(0.01)
-                    .faces(FRONT)
-                    .tint(tint)
-                    .tile(Surface::Planks.tile(), offset)
-                    .shade(0.5, 0.8)
-                    .turned(),
-            );
-        }
-        for y in [0.45, 1.75] {
-            let local = front * Affine3A::from_translation(Vec3::new(dm - 0.06, y, -0.08));
-            self.on(Surface::Iron).block(
-                Block::new(local, Vec3::new((d1 - d0) * 0.5 - 0.26, 0.04, 0.012)).bevel(0.006),
-            );
-        }
-        let local = front * Affine3A::from_translation(Vec3::new(d1 - 0.36, 1.1, -0.06));
-        self.on(Surface::Iron)
-            .block(Block::new(local, Vec3::new(0.035, 0.09, 0.03)).bevel(0.015));
-        self.stone(
-            front,
-            Vec3::new(dm, 0.07, 0.3),
-            Vec3::new((d1 - d0) * 0.5 + 0.25, 0.09, 0.32),
-            0.04,
-            STANDING,
-            0.95,
-        );
-        // The doorway's dark reveal.
-        self.reveal(front, (d0, d1), (0.0, dh), 0.2);
-
-        // Ground-floor window with shutters.
-        let (w0, w1, wy0, wy1) = window;
-        self.window(front, (w0, w1), (wy0, wy1), -0.1, true);
-        self.stone(
-            front,
-            Vec3::new((w0 + w1) * 0.5, wy0 - 0.07, 0.03),
-            Vec3::new((w1 - w0) * 0.5 + 0.14, 0.07, 0.16),
-            0.03,
-            ALL,
-            1.05,
-        );
-
-        // The jettied upper floor: joist ends, then the frame and plaster.
-        let jetty = 0.45;
-        let floor = ground + 0.3;
-        let upper = 2.7;
-        let eave = floor + upper;
-        let mut x = 0.2;
-        while x < width - 0.1 {
-            self.timber(
-                front * Affine3A::from_rotation_y(FRAC_PI_2),
-                Vec3::new(-0.16, ground - 0.02, x),
-                Vec3::new(0.34, 0.1, 0.075),
-                0.7,
-            );
-            x += 0.62;
-        }
-        let post = 0.13;
-        let face = jetty + 0.04;
-        let plaster = jetty - 0.03;
-        let walls: [(Affine3A, f32, f32, bool); 3] = [
-            (front, width, face, true),
-            (left, depth + jetty, 0.04, false),
-            (right, depth + jetty, 0.04, false),
-        ];
-        for (wall, length, z, is_front) in walls {
-            // On the sides the frame starts at the back and ends at the jetty.
-            let wall = if is_front || wall.transform_vector3(Vec3::X).z > 0.0 {
-                wall
-            } else {
-                wall * Affine3A::from_translation(Vec3::new(-jetty, 0.0, 0.0))
-            };
-            let back = if is_front { plaster } else { -0.03 };
-            let tone = |p: Vec3| {
-                let world = wall.transform_point3(p);
-                let n = cloud(Vec2::new(world.x + world.z, world.y) * 0.35);
-                Vec3::splat((0.88 + 0.2 * n) * (0.82 + 0.18 * smooth(0.0, 0.9, eave - p.y)))
-            };
-            let out = wall.transform_vector3(Vec3::Z);
-            let axes = (wall.transform_vector3(Vec3::X), Vec3::Y);
-            let cells = (length / 1.4).ceil() as u32;
-            for cell in 0..cells {
-                let (a, b) = (
-                    length * cell as f32 / cells as f32,
-                    length * (cell + 1) as f32 / cells as f32,
-                );
-                let corners = [
-                    Vec3::new(a, floor, back),
-                    Vec3::new(b, floor, back),
-                    Vec3::new(b, eave, back),
-                    Vec3::new(a, eave, back),
-                ];
-                let shades = corners.map(tone);
-                self.on(Surface::Plaster).panel(
-                    corners.map(|p| wall.transform_point3(p)),
-                    out,
-                    axes,
-                    Surface::Plaster.tile(),
-                    shades,
-                );
-            }
-            // Sill beam, top plate and posts.
-            self.timber(
-                wall,
-                Vec3::new(length * 0.5, floor - 0.15, z - 0.14),
-                Vec3::new(length * 0.5 + 0.02, 0.16, 0.14),
-                0.78,
-            );
-            self.timber(
-                wall,
-                Vec3::new(length * 0.5, eave - 0.13, z - 0.12),
-                Vec3::new(length * 0.5 + 0.02, 0.13, 0.12),
-                0.78,
-            );
-            let bays = if is_front { 5 } else { 3 };
-            let posts: Vec<f32> = (0..=bays)
-                .map(|i| post + (length - 2.0 * post) * i as f32 / bays as f32)
-                .collect();
-            for &x in &posts {
-                self.timber(
-                    wall,
-                    Vec3::new(x, floor + upper * 0.5 - 0.13, z - 0.11),
-                    Vec3::new(post, upper * 0.5 - 0.13, 0.11),
-                    0.8,
-                );
-            }
-            let rail = floor + 0.95;
-            for (bay, pair) in posts.windows(2).enumerate() {
-                let (a, b) = (pair[0] + post, pair[1] - post);
-                let glazed = if is_front {
-                    bay == 1 || bay == 3
-                } else {
-                    bay == 1
-                };
-                let outer = bay == 0 || bay == bays - 1;
-                self.timber(
-                    wall,
-                    Vec3::new((a + b) * 0.5, rail, z - 0.1),
-                    Vec3::new((b - a) * 0.5, 0.08, 0.09),
-                    0.82,
-                );
-                if glazed {
-                    let top = rail + 1.3;
-                    self.timber(
-                        wall,
-                        Vec3::new((a + b) * 0.5, top, z - 0.1),
-                        Vec3::new((b - a) * 0.5, 0.08, 0.09),
-                        0.82,
-                    );
-                    self.window(wall, (a, b), (rail + 0.08, top - 0.08), z - 0.06, false);
-                } else if outer {
-                    // A brace from the foot of the corner post up to the next.
-                    let (low, high) = if bay == 0 { (a, b) } else { (b, a) };
-                    let from = Vec2::new(low, rail + 0.08);
-                    let to = Vec2::new(high, eave - 0.26);
-                    let middle = (from + to) * 0.5;
-                    let angle = (to - from).to_angle();
-                    let local = wall
-                        * Affine3A::from_translation(Vec3::new(middle.x, middle.y, z - 0.1))
-                        * Affine3A::from_rotation_z(angle);
-                    self.timber(
-                        local,
-                        Vec3::ZERO,
-                        Vec3::new((to - from).length() * 0.5, 0.075, 0.085),
-                        0.84,
-                    );
-                } else {
-                    // A short stud over the rail.
-                    self.timber(
-                        wall,
-                        Vec3::new((a + b) * 0.5, (rail + eave) * 0.5 - 0.09, z - 0.1),
-                        Vec3::new(0.07, (eave - rail) * 0.5 - 0.2, 0.085),
-                        0.84,
-                    );
-                }
-            }
-        }
-
-        // The roof: ridge along the front, tiles on both slopes.
-        let over = 0.55;
-        let gable = 0.5;
-        let run = (depth + jetty) * 0.5;
-        let pitch = 48f32.to_radians();
-        let ridge_z = (jetty - depth) * 0.5;
-        let ridge_y = eave + run * pitch.tan();
-        let slope = (run + over) / pitch.cos();
-        let seed = self.rng.range(0.0, 40.0);
-        for side in [1.0, -1.0] {
-            let down = Vec3::new(0.0, -pitch.sin(), side * pitch.cos());
-            let out = Vec3::new(0.0, pitch.cos(), side * pitch.sin());
-            let top = corner + Vec3::new(-gable, ridge_y, ridge_z) + out * 0.1;
-            let span = Vec3::X * (width + 2.0 * gable);
-            let tiles = move |p: Vec3| {
-                let n = cloud(Vec2::new(p.x * 0.5 + seed, p.y * 0.8 + p.z * 0.3));
-                Vec3::splat(0.84 + 0.3 * n)
-            };
-            self.on(roof)
-                .sheet(top, span, down * slope, out, 0.9, roof.tile(), &tiles);
-            // Boarded underside.
-            let under = corner + Vec3::new(-gable, ridge_y, ridge_z) - out * 0.02;
-            self.on(Surface::Planks).sheet(
-                under,
-                span,
-                down * slope,
-                -out,
-                4.0,
-                Surface::Planks.tile(),
-                &|_| Vec3::splat(0.42),
-            );
-            // Eaves board and rafter ends.
-            let eaves = frame(top + down * slope + span * 0.5 - out * 0.06, Vec3::X, out);
-            self.timber(
-                eaves,
-                Vec3::ZERO,
-                Vec3::new(width * 0.5 + gable, 0.07, 0.03),
-                0.7,
-            );
-            let mut x = 0.3;
-            while x < width {
-                let local = frame(
-                    corner + Vec3::new(x, ridge_y, ridge_z) + down * (slope - 0.42) - out * 0.1,
-                    down,
-                    out,
-                );
-                self.timber(local, Vec3::ZERO, Vec3::new(0.4, 0.07, 0.05), 0.72);
-                x += 0.7;
-            }
-            // Barge boards down each gable.
-            for x in [-gable, width + gable] {
-                let local = frame(
-                    corner + Vec3::new(x, ridge_y, ridge_z) + down * slope * 0.5 + out * 0.02,
-                    down,
-                    out,
-                );
-                self.timber(local, Vec3::ZERO, Vec3::new(slope * 0.5, 0.12, 0.035), 0.7);
-            }
-        }
-        // Ridge tiles.
-        let ridge = frame(
-            corner + Vec3::new(width * 0.5, ridge_y + 0.12, ridge_z),
-            Vec3::X,
-            Vec3::Y,
-        );
-        let mut x = -width * 0.5 - gable;
-        while x < width * 0.5 + gable - 0.01 {
-            let tint = Vec3::splat(0.78 + self.rng.spread(0.1));
-            let offset = self.uv_offset();
-            let local = ridge * Affine3A::from_translation(Vec3::new(x + 0.21, 0.0, 0.0));
-            self.on(roof).block(
-                Block::new(local, Vec3::new(0.2, 0.09, 0.17))
-                    .bevel(0.07)
-                    .faces(STANDING)
-                    .tint(tint)
-                    .tile(roof.tile(), offset),
-            );
-            x += 0.42;
-        }
-        // Gable ends: plaster with a king post and struts.
-        for (wall, length) in [(left, depth + jetty), (right, depth + jetty)] {
-            let wall = if wall.transform_vector3(Vec3::X).z > 0.0 {
-                wall
-            } else {
-                wall * Affine3A::from_translation(Vec3::new(-jetty, 0.0, 0.0))
-            };
-            let peak = Vec3::new(length * 0.5, ridge_y, -0.03);
-            let corners = [
-                Vec3::new(0.0, eave, -0.03),
-                Vec3::new(length, eave, -0.03),
-                peak,
-                peak,
-            ];
-            let shades = [0.95, 0.95, 0.88, 0.88].map(Vec3::splat);
-            let axes = (wall.transform_vector3(Vec3::X), Vec3::Y);
-            self.on(Surface::Plaster).panel(
-                corners.map(|p| wall.transform_point3(p)),
-                wall.transform_vector3(Vec3::Z),
-                axes,
-                Surface::Plaster.tile(),
-                shades,
-            );
-            let rise = ridge_y - eave;
-            self.timber(
-                wall,
-                Vec3::new(length * 0.5, eave + rise * 0.5 - 0.2, -0.06),
-                Vec3::new(0.11, rise * 0.5 - 0.2, 0.1),
-                0.8,
-            );
-            self.timber(
-                wall,
-                Vec3::new(length * 0.5, eave + rise * 0.42, -0.07),
-                Vec3::new(length * 0.29, 0.085, 0.09),
-                0.82,
-            );
-            for side in [-1.0, 1.0] {
-                let from = Vec2::new(length * 0.5 + side * length * 0.26, eave + 0.1);
-                let to = Vec2::new(length * 0.5 + side * 0.2, eave + rise * 0.42);
-                let middle = (from + to) * 0.5;
-                let local = wall
-                    * Affine3A::from_translation(Vec3::new(middle.x, middle.y, -0.07))
-                    * Affine3A::from_rotation_z((to - from).to_angle());
-                self.timber(
-                    local,
-                    Vec3::ZERO,
-                    Vec3::new((to - from).length() * 0.5, 0.07, 0.08),
-                    0.84,
-                );
-            }
-        }
-        // Chimney.
-        let stack = corner + Vec3::new(width * 0.76, 0.0, ridge_z - run * 0.42);
-        let mut y = eave + 0.6;
-        let top = ridge_y + 1.1;
-        let mut turned = false;
-        while y < top - 0.01 {
-            let local = frame(
-                stack + Vec3::Y * (y + 0.15),
-                if turned { Vec3::Z } else { Vec3::X },
-                Vec3::Y,
-            );
-            for side in [-1.0, 1.0] {
-                self.stone(
-                    local,
-                    Vec3::new(0.0, 0.0, side * 0.24),
-                    Vec3::new(0.48, 0.15 - 0.008, 0.24 - 0.008),
-                    0.03,
-                    ALL,
-                    0.92,
-                );
-            }
-            y += 0.3;
-            turned = !turned;
-        }
-        self.style = RAMPART;
-        self.stone = rampart_stone();
-        let cap = frame(stack + Vec3::Y * (top + 0.07), Vec3::X, Vec3::Y);
-        self.stone(cap, Vec3::ZERO, Vec3::new(0.58, 0.08, 0.58), 0.04, ALL, 1.0);
-        for side in [-0.22, 0.22] {
-            self.on(roof).lathe(
-                stack + Vec3::new(side, top + 0.15, 0.0),
-                &[(0.15, 0.0), (0.12, 0.42), (0.14, 0.46), (0.1, 0.46)],
-                12,
-                roof.tile(),
-                false,
-                &|_, _| Vec3::splat(0.8),
-            );
-        }
     }
 
     /// The dark inside of an opening: four reveals and a back, `deep` behind
@@ -1647,13 +1308,13 @@ impl Kit {
         );
         let bar = 0.055;
         for side in [-1.0, 1.0] {
-            self.timber(
+            self.batten(
                 frame,
                 mid + Vec3::new(side * (w * 0.5 - bar), 0.0, 0.05),
                 Vec3::new(bar, h * 0.5, 0.06),
                 0.72,
             );
-            self.timber(
+            self.batten(
                 frame,
                 mid + Vec3::new(0.0, side * (h * 0.5 - bar), 0.05),
                 Vec3::new(w * 0.5, bar, 0.06),
@@ -1661,18 +1322,22 @@ impl Kit {
             );
         }
         // Leaded lights: one upright and two cross bars.
-        self.timber(
+        self.timber_with(
             frame,
             mid + Vec3::new(0.0, 0.0, 0.03),
             Vec3::new(0.028, h * 0.5 - bar, 0.03),
             0.6,
+            FRONT,
+            0.0,
         );
         for part in [-1.0, 1.0] {
-            self.timber(
+            self.timber_with(
                 frame,
                 mid + Vec3::new(0.0, part * h / 6.0, 0.03),
                 Vec3::new(w * 0.5 - bar, 0.022, 0.028),
                 0.6,
+                FRONT,
+                0.0,
             );
         }
         if shutters {
@@ -1821,6 +1486,15 @@ impl Kit {
     /// Builds with `build` at the origin, then turns the result by `yaw`
     /// about the vertical and moves it to `at`.
     fn placed(&mut self, at: Vec3, yaw: f32, build: impl FnOnce(&mut Kit)) {
+        self.placed_by(
+            Affine3A::from_translation(at) * Affine3A::from_rotation_y(yaw),
+            build,
+        );
+    }
+
+    /// Builds with `build` in a local frame, then moves the result by
+    /// `transform`.
+    fn placed_by(&mut self, transform: Affine3A, build: impl FnOnce(&mut Kit)) {
         let mut part = Kit {
             parts: Surface::ALL.iter().map(|_| Builder::default()).collect(),
             rng: self.rng.clone(),
@@ -1829,7 +1503,6 @@ impl Kit {
         };
         build(&mut part);
         self.rng = part.rng;
-        let transform = Affine3A::from_translation(at) * Affine3A::from_rotation_y(yaw);
         for (mine, theirs) in self.parts.iter_mut().zip(part.parts) {
             mine.append(theirs, transform);
         }
@@ -1877,6 +1550,37 @@ impl Kit {
                         depth,
                         roof.surface(),
                     );
+                });
+            }
+            Piece::Building {
+                at,
+                facing,
+                trade,
+                width,
+                depth,
+                floors,
+                roof,
+                wash,
+                shared,
+            } => {
+                let plan = Plan::new(trade, width, depth, floors, shared);
+                self.placed(ground(at), PI - facing.to_radians(), |kit| {
+                    kit.placed(Vec3::new(-width * 0.5, 0.0, 0.0), 0.0, |kit| {
+                        kit.building(&plan, wash, roof.surface());
+                    });
+                });
+            }
+            Piece::Belfry {
+                at,
+                facing,
+                size,
+                height,
+                roof,
+            } => {
+                self.placed(ground(at), PI - facing.to_radians(), |kit| {
+                    kit.placed(Vec3::new(-size * 0.5, 0.0, 0.0), 0.0, |kit| {
+                        kit.belfry(size, height, roof.surface());
+                    });
                 });
             }
         }
@@ -1941,6 +1645,31 @@ pub enum Piece {
         depth: f32,
         roof: Roof,
     },
+    /// A town building of a trade (see [`Trade`]) whose front looks along
+    /// `facing`; `at` is the middle of its ground floor's front face.
+    /// `floors` counts the timber floors over the stone one; `shared`
+    /// marks the sides, left and right seen from the front, that stand
+    /// against a neighbour and are built plain.
+    Building {
+        at: Vec2,
+        facing: f32,
+        trade: Trade,
+        width: f32,
+        depth: f32,
+        floors: u32,
+        roof: Roof,
+        wash: Wash,
+        shared: [bool; 2],
+    },
+    /// A square bell tower with a clock and an open belfry under a spire;
+    /// `at` is the middle of its front face, `height` to the belfry's top.
+    Belfry {
+        at: Vec2,
+        facing: f32,
+        size: f32,
+        height: f32,
+        roof: Roof,
+    },
 }
 
 /// The ground a piece stands on, for checking it against where bodies walk.
@@ -2001,6 +1730,31 @@ impl Piece {
                 width * 0.5 + 0.55,
                 1.05,
                 depth + 0.6,
+            ),
+            Piece::Building {
+                at,
+                facing,
+                trade,
+                width,
+                depth,
+                floors,
+                shared,
+                ..
+            } => quad(
+                at,
+                flat(Vec3::Y.cross(bearing(facing))),
+                width * 0.5 + 0.65,
+                Plan::new(trade, width, depth, floors, shared).reach(),
+                depth + 0.75,
+            ),
+            Piece::Belfry {
+                at, facing, size, ..
+            } => quad(
+                at,
+                flat(Vec3::Y.cross(bearing(facing))),
+                size * 0.5 + 0.6,
+                0.75,
+                size + 0.7,
             ),
         }
     }
@@ -2123,6 +1877,55 @@ fn parse_piece(piece: &serde_json::Value) -> Result<Piece, String> {
             facing: number("facing", 0.0, 360.0)?,
             width: number("width", 7.5, 14.0)?,
             depth: number("depth", 5.0, 10.0)?,
+            roof: roof()?,
+        }),
+        Some("building") => {
+            let trade = piece["trade"]
+                .as_str()
+                .and_then(Trade::parse)
+                .ok_or("trade must be tavern, guildhall, shop, armorer or townhouse")?;
+            let floors = match &piece["floors"] {
+                serde_json::Value::Null => trade.floors(),
+                value => match value.as_u64() {
+                    Some(n @ 1..=3) => n as u32,
+                    _ => return Err("floors must be 1, 2 or 3".into()),
+                },
+            };
+            let wash = match &piece["wash"] {
+                serde_json::Value::Null => Wash::Sand,
+                value => value
+                    .as_str()
+                    .and_then(Wash::parse)
+                    .ok_or("wash must be sand, ochre, rose, sky or leaf")?,
+            };
+            let mut shared = [false, false];
+            if let Some(list) = piece.get("shared") {
+                for side in list.as_array().ok_or("shared must be a list of sides")? {
+                    match side.as_str() {
+                        Some("left") => shared[0] = true,
+                        Some("right") => shared[1] = true,
+                        _ => return Err("shared sides are \"left\" or \"right\"".into()),
+                    }
+                }
+            }
+            Ok(Piece::Building {
+                at: point("at")?,
+                facing: number("facing", 0.0, 360.0)?,
+                trade,
+                width: number("width", 7.5, 32.0)?,
+                depth: number("depth", 5.0, 16.0)?,
+                floors,
+                roof: roof()?,
+                wash,
+                shared,
+            })
+        }
+        Some("belfry") => Ok(Piece::Belfry {
+            at: point("at")?,
+            facing: number("facing", 0.0, 360.0)?,
+            size: number("size", 4.0, 9.0)?,
+            // The clock and the belfry need this much tower.
+            height: number("height", 12.0, 32.0)?,
             roof: roof()?,
         }),
         Some(kind) => Err(format!("unknown kind {kind}")),
@@ -2290,6 +2093,177 @@ mod tests {
                 centre: Vec2::new(3.0, 4.0),
                 radius: 4.05
             }
+        );
+    }
+
+    #[test]
+    fn buildings_and_bell_towers_read_with_their_defaults() {
+        let scenery = Scenery::parse(
+            r#"{"version": 1, "seed": 1, "pieces": [
+                {"kind": "building", "trade": "tavern", "at": [-42, -20], "facing": 90,
+                 "width": 28, "depth": 11.4, "roof": "tiles", "shared": ["right"]},
+                {"kind": "building", "trade": "shop", "at": [42, 12], "facing": 270,
+                 "width": 13, "depth": 11, "roof": "slate", "floors": 2, "wash": "sky"},
+                {"kind": "belfry", "at": [-41.8, 9.2], "facing": 90, "size": 6.4,
+                 "height": 17, "roof": "slate"}
+            ]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            scenery.pieces[0],
+            Piece::Building {
+                at: Vec2::new(-42.0, -20.0),
+                facing: 90.0,
+                trade: Trade::Tavern,
+                width: 28.0,
+                depth: 11.4,
+                floors: 2,
+                roof: Roof::Tiles,
+                wash: Wash::Sand,
+                shared: [false, true],
+            }
+        );
+        assert!(matches!(
+            scenery.pieces[1],
+            Piece::Building {
+                trade: Trade::Shop,
+                floors: 2,
+                wash: Wash::Sky,
+                shared: [false, false],
+                ..
+            }
+        ));
+        assert!(matches!(scenery.pieces[2], Piece::Belfry { size: 6.4, .. }));
+    }
+
+    #[test]
+    fn a_bad_building_says_why() {
+        let with = |extra: &str| {
+            let piece = format!(
+                r#"{{"kind":"building","at":[0,0],"facing":0,"width":12,"depth":10,"roof":"tiles"{extra}}}"#
+            );
+            Scenery::parse(&format!(r#"{{"version":1,"seed":1,"pieces":[{piece}]}}"#)).unwrap_err()
+        };
+        assert!(with(r#","trade":"bakery""#).contains("trade"));
+        assert!(with(r#","trade":"shop","floors":4"#).contains("floors"));
+        assert!(with(r#","trade":"shop","wash":"purple""#).contains("wash"));
+        assert!(with(r#","trade":"shop","shared":["front"]"#).contains("shared"));
+        assert!(with(r#","trade":"shop","width":40"#).contains("width"));
+    }
+
+    /// Everything a piece builds, seen from above, as a box.
+    fn plan_bounds(piece: &Piece) -> (Vec2, Vec2) {
+        let mut kit = Kit::new(5);
+        kit.add(piece);
+        let (low, high) = kit
+            .into_parts()
+            .iter()
+            .filter_map(|(_, part)| part.bounds())
+            .fold((Vec3::MAX, Vec3::MIN), |(lo, hi), (l, h)| {
+                (lo.min(l), hi.max(h))
+            });
+        (Vec2::new(low.x, low.z), Vec2::new(high.x, high.z))
+    }
+
+    fn footprint_box(piece: &Piece) -> (Vec2, Vec2) {
+        let Footprint::Quad(quad) = piece.footprint() else {
+            panic!("a quad");
+        };
+        quad.iter().fold((Vec2::MAX, Vec2::MIN), |(lo, hi), p| {
+            (lo.min(*p), hi.max(*p))
+        })
+    }
+
+    #[test]
+    fn every_trade_stands_within_its_footprint_facing_any_way() {
+        let trades = [
+            Trade::Tavern,
+            Trade::Guildhall,
+            Trade::Shop,
+            Trade::Armorer,
+            Trade::Townhouse,
+        ];
+        for trade in trades {
+            for facing in [0.0, 90.0, 180.0, 270.0] {
+                for shared in [[false, false], [true, true]] {
+                    let piece = Piece::Building {
+                        at: Vec2::new(3.0, -2.0),
+                        facing,
+                        trade,
+                        width: 14.0,
+                        depth: 11.0,
+                        floors: trade.floors(),
+                        roof: Roof::Tiles,
+                        wash: Wash::Rose,
+                        shared,
+                    };
+                    let (low, high) = plan_bounds(&piece);
+                    let (fl, fh) = footprint_box(&piece);
+                    assert!(
+                        low.cmpge(fl - 0.01).all() && high.cmple(fh + 0.01).all(),
+                        "{trade:?} facing {facing}: built {low} {high}, footprint {fl} {fh}"
+                    );
+                    // The front reaches the footprint's front within a little.
+                    let front = bearing(facing);
+                    let reach = Vec2::new(front.x, front.z);
+                    let built = if reach.x + reach.y > 0.0 { high } else { low };
+                    let marked = if reach.x + reach.y > 0.0 { fh } else { fl };
+                    let gap = (marked - built).dot(reach);
+                    assert!(
+                        gap < 0.7,
+                        "{trade:?} facing {facing}: footprint {gap} m too deep"
+                    );
+                }
+            }
+        }
+        let belfry = Piece::Belfry {
+            at: Vec2::new(-4.0, 1.0),
+            facing: 90.0,
+            size: 6.4,
+            height: 17.0,
+            roof: Roof::Slate,
+        };
+        let (low, high) = plan_bounds(&belfry);
+        let (fl, fh) = footprint_box(&belfry);
+        assert!(
+            low.cmpge(fl - 0.01).all() && high.cmple(fh + 0.01).all(),
+            "belfry: built {low} {high}, footprint {fl} {fh}"
+        );
+    }
+
+    #[test]
+    fn a_plan_is_as_tall_as_what_it_builds() {
+        let piece = Piece::Building {
+            at: Vec2::ZERO,
+            facing: 0.0,
+            trade: Trade::Townhouse,
+            width: 13.0,
+            depth: 10.0,
+            floors: 2,
+            roof: Roof::Slate,
+            wash: Wash::Sand,
+            shared: [false, false],
+        };
+        let mut kit = Kit::new(2);
+        kit.add(&piece);
+        let parts = kit.into_parts();
+        let (_, slate) = parts
+            .iter()
+            .find(|(surface, _)| *surface == Surface::Slate)
+            .unwrap();
+        let (_, high) = slate.bounds().unwrap();
+        let plan = Plan::new(Trade::Townhouse, 13.0, 10.0, 2, [false, false]);
+        // The ridge tiles crown the roof; chimney pots stand above it.
+        assert!(
+            (plan.height() - high.y).abs() < 1.6,
+            "{} {}",
+            plan.height(),
+            high.y
+        );
+        assert!(
+            parts
+                .iter()
+                .any(|(surface, part)| *surface == Surface::Plaster && !part.is_empty())
         );
     }
 

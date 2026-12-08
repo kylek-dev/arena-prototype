@@ -23,8 +23,13 @@ arena-map = { path = "../arena-map" }
 arena-protocol = { path = "../arena-protocol" }
 arena-palette = { path = "../arena-palette" }
 serde_json = "=1.0.154"
+# `bevy_anti_alias` and `smaa_luts` give the FXAA, SMAA and TAA graphics
+# options; `tonemapping_luts` the AgX, TonyMcMapface and Blender filmic curves.
+# Both lookup-table sets ship as zstd-compressed KTX2, decoded in pure Rust
+# (`zstd_rust`) so the browser builds need no C code (ADR 0069).
 bevy = { version = "=0.20.1", default-features = false, features = [
-  "default_app", "bevy_pbr", "bevy_gltf", "gltf_animation", "bevy_post_process", "png", "jpeg", "std", "bevy_winit", "x11", "multi_threaded"
+  "default_app", "bevy_pbr", "bevy_gltf", "gltf_animation", "bevy_post_process", "png", "jpeg", "std", "bevy_winit", "x11", "multi_threaded",
+  "bevy_anti_alias", "smaa_luts", "tonemapping_luts", "zstd_rust"
 ] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

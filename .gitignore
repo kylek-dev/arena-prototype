@@ -84,3 +84,6 @@
 
 # Procedural lab textures and sky (CC0, fetched by scripts/proclab/fetch_textures.py).
 /assets/proclab/
+
+# Python bytecode from the asset scripts.
+__pycache__/
