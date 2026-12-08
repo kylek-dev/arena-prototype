@@ -72,6 +72,8 @@ mod tests {
                 half_z: 100,
             }],
             rooms: Vec::new(),
+            areas: Vec::new(),
+            blocks: Vec::new(),
         };
 
         let attacker = fighter(-1_000);

@@ -160,6 +160,8 @@ fn match_layout() -> arena_sim::map::Layout {
         half_z: 30_000,
         pillars: Vec::new(),
         rooms: vec![room(0, Edge::South), room(1, Edge::North)],
+        areas: Vec::new(),
+        blocks: Vec::new(),
     }
 }
 

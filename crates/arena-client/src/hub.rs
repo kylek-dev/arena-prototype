@@ -86,10 +86,11 @@ const AVENUE_HALF: f32 = 4.0;
 const YARD_MIN: Vec2 = Vec2::new(-14.0, -31.0);
 const YARD_MAX: Vec2 = Vec2::new(14.0, -18.0);
 /// The town wall ([ADR 0072](../../../docs/decisions/0072-black-stone-town-wall.md)):
-/// the user's black stone in a square round the plaza and every building,
-/// its inner face this far from the fountain each way. The 20 m between it
-/// and the walkable square is room for buildings on every side.
-const WALL_INNER: f32 = 60.0;
+/// the user's black stone in a square round the town, its inner face this
+/// far from the fountain each way: 120 m since the town grew into districts
+/// ([ADR 0081](../../../docs/decisions/0081-hub-town-master-plan.md)),
+/// `town.json`'s `wall`.
+const WALL_INNER: f32 = 120.0;
 const WALL_THICK: f32 = 2.0;
 /// To the walk along its top; the merlons stand above that.
 const WALL_HEIGHT: f32 = 8.0;
@@ -118,6 +119,14 @@ const TREE: &str = "maple-tree";
 const DUMMY: &str = "training-dummy";
 /// Models the hub's code places itself, not the layout or the buildings.
 const CODE_PLACED: [&str; 2] = [TREE, DUMMY];
+/// The town's streets and squares beyond the plaza (`assets/hub/town.json`,
+/// ADR 0081): the rules walk them from the generated plan
+/// (`arena_sim::hub_plan`); the client paves them with their surfaces.
+const TOWN_JSON: &str = include_str!("../../../assets/hub/town.json");
+/// Street and square paving sits just above the plaza's own avenues, squares
+/// below streets, so where a street enters a square its cobbles show.
+const SQUARE_Y: f32 = 0.012;
+const STREET_Y: f32 = 0.015;
 /// The finished models, written by the build script
 /// (`scripts/hub/build_hub_models.py`): each one's size (`[across, up,
 /// depth]` in metres) and, for buildings, where its front face stands.
@@ -134,6 +143,11 @@ struct Manifest {
     ids: Vec<String>,
     sizes: Vec<Vec3>,
     fronts: Vec<Option<f32>>,
+    /// A planned building's camera solids (wall segments, ceilings, the
+    /// roof's mass), boxes in model space (`[min, max]`, glTF axes), from its
+    /// collision plan (`plan.solids`, ADR 0081); street furniture has none.
+    /// A model without a plan meets the camera as its whole size.
+    solids: Vec<Option<Vec<[Vec3; 2]>>>,
 }
 
 fn manifest() -> &'static Manifest {
@@ -145,6 +159,7 @@ fn manifest() -> &'static Manifest {
             ids: Vec::new(),
             sizes: Vec::new(),
             fronts: Vec::new(),
+            solids: Vec::new(),
         };
         for (id, entry) in file {
             let size = &entry["size"];
@@ -156,6 +171,17 @@ fn manifest() -> &'static Manifest {
             manifest
                 .fronts
                 .push(entry["front"].as_f64().map(|front| front as f32));
+            manifest
+                .solids
+                .push(entry["plan"]["solids"].as_array().map(|solids| {
+                    solids
+                        .iter()
+                        .map(|solid| {
+                            let n = |i: usize| solid[i].as_f64().expect("a solid's number") as f32;
+                            [Vec3::new(n(0), n(1), n(2)), Vec3::new(n(3), n(4), n(5))]
+                        })
+                        .collect()
+                }));
             manifest.ids.push(id);
         }
         manifest
@@ -194,6 +220,102 @@ impl Model {
     fn front(self) -> Option<f32> {
         manifest().fronts[self.0]
     }
+
+    /// Whether it carries a collision plan (ADR 0081): an enterable
+    /// building, a town house with compound camera solids, or street
+    /// furniture (blocks, no solids).
+    #[cfg(test)]
+    fn planned(self) -> bool {
+        manifest().solids[self.0].is_some()
+    }
+
+    /// The boxes the camera meets, placed by `transform`: a planned
+    /// building's solids (none for street furniture), or an unplanned one's
+    /// whole size from the ground up.
+    /// Buildings turn by quarter turns (ADR 0081), so the boxes stay
+    /// axis-aligned.
+    fn solids(self, transform: &Transform) -> Vec<[Vec3; 2]> {
+        let size = self.size();
+        let boxes = manifest().solids[self.0].clone().unwrap_or_else(|| {
+            vec![[
+                Vec3::new(-size.x / 2.0, 0.0, -size.z / 2.0),
+                Vec3::new(size.x / 2.0, size.y, size.z / 2.0),
+            ]]
+        });
+        boxes
+            .into_iter()
+            .map(|[lo, hi]| {
+                let (a, b) = (transform.transform_point(lo), transform.transform_point(hi));
+                [a.min(b), a.max(b)]
+            })
+            .collect()
+    }
+}
+
+/// A street or square of the town: its rectangle (min and max, metres, x
+/// east and y south) and paving.
+struct Street {
+    min: Vec2,
+    max: Vec2,
+    surface: String,
+}
+
+fn streets() -> Vec<Street> {
+    let file: serde_json::Value =
+        serde_json::from_str(TOWN_JSON).expect("hub town.json is valid JSON");
+    file["areas"]
+        .as_array()
+        .expect("town.json has areas")
+        .iter()
+        .map(|area| {
+            let n = |i: usize| area["rect"][i].as_f64().expect("a number") as f32;
+            Street {
+                min: Vec2::new(n(0), n(1)),
+                max: Vec2::new(n(2), n(3)),
+                surface: area["surface"].as_str().expect("a surface").to_owned(),
+            }
+        })
+        .collect()
+}
+
+/// The parts of the segment `from`–`to` (axis-aligned) lying outside every
+/// rectangle in `others`: where a kerb runs along a street's edge without
+/// entering the plaza or another street.
+fn kerb_runs(from: Vec2, to: Vec2, others: &[(Vec2, Vec2)]) -> Vec<(Vec2, Vec2)> {
+    let along = (to - from).normalize();
+    let length = (to - from).length();
+    let mut gaps: Vec<(f32, f32)> = others
+        .iter()
+        .filter_map(|(min, max)| {
+            // The rectangle's span along the segment, if the segment's line
+            // passes through its inside (not merely along its edge).
+            let across = Vec2::new(-along.y, along.x);
+            let at = from.dot(across);
+            let (lo, hi) = (
+                min.dot(across).min(max.dot(across)),
+                min.dot(across).max(max.dot(across)),
+            );
+            if at <= lo + 0.01 || at >= hi - 0.01 {
+                return None;
+            }
+            let (a, b) = ((*min - from).dot(along), (*max - from).dot(along));
+            Some((a.min(b).max(0.0), a.max(b).min(length)))
+        })
+        .filter(|(a, b)| b > a)
+        .collect();
+    gaps.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut runs = Vec::new();
+    let mut start = 0.0;
+    for (a, b) in gaps {
+        if a > start + 0.05 {
+            runs.push((from + along * start, from + along * a));
+        }
+        start = start.max(b);
+    }
+    if length > start + 0.05 {
+        runs.push((from + along * start, to));
+    }
+    runs
 }
 
 impl std::fmt::Debug for Model {
@@ -264,7 +386,8 @@ pub(crate) fn scenery() -> crate::scenery::Scenery {
 /// scenery describes its pieces: `at` is the middle of the ground floor's
 /// front face, `facing` the compass bearing (degrees) the front looks
 /// toward, and `aside` (optional) moves the model along its front, toward
-/// its own +x, from the middle of the lot.
+/// its own +x, from the middle of the lot. Street furniture marked
+/// `centre` stands with its origin (its middle) at `at` instead.
 const BUILDINGS_JSON: &str = include_str!("../../../assets/hub/buildings.json");
 
 /// Meshy buildings stand this far behind their lot's front line, so a
@@ -297,10 +420,15 @@ pub(crate) fn buildings() -> Vec<(Model, Transform)> {
                 .front()
                 .unwrap_or_else(|| panic!("{id} has no front in models.json"));
             // The model faces +z with its front face `front` ahead of its
-            // origin; the lot's `at` is the middle of that face.
+            // origin; the lot's `at` is the middle of that face. Street
+            // furniture (`centre`) stands with its origin at `at`.
             let rotation = Quat::from_rotation_y(std::f32::consts::PI - facing.to_radians());
-            let translation =
-                Vec3::new(at.x, 0.0, at.y) + rotation * Vec3::new(aside, 0.0, -(front + RECESS));
+            let centred = building["centre"].as_bool().unwrap_or(false);
+            let translation = if centred {
+                Vec3::new(at.x, 0.0, at.y)
+            } else {
+                Vec3::new(at.x, 0.0, at.y) + rotation * Vec3::new(aside, 0.0, -(front + RECESS))
+            };
             Some((
                 model,
                 Transform::from_translation(translation).with_rotation(rotation),
@@ -786,6 +914,24 @@ fn town_wall() -> Mesh {
     wall.build()
 }
 
+/// The enclosing boxes the camera meets besides the floor and columns:
+/// each building's solids and the town wall (to 30 m up, so the boom never
+/// looks in from beyond it).
+fn camera_walls() -> Vec<[Vec3; 2]> {
+    let mut boxes: Vec<[Vec3; 2]> = buildings()
+        .iter()
+        .flat_map(|(model, transform)| model.solids(transform))
+        .collect();
+    let (w, o, h) = (WALL_INNER, WALL_INNER + WALL_THICK, 30.0);
+    boxes.extend([
+        [Vec3::new(-o, 0.0, -o), Vec3::new(o, h, -w)],
+        [Vec3::new(-o, 0.0, w), Vec3::new(o, h, o)],
+        [Vec3::new(-o, 0.0, -w), Vec3::new(-w, h, w)],
+        [Vec3::new(w, 0.0, -w), Vec3::new(o, h, w)],
+    ]);
+    boxes
+}
+
 fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubAssets) {
     let e = edge();
     let mut floor = |mesh: Mesh, material: &Handle<StandardMaterial>| {
@@ -801,6 +947,42 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
         floor_quad(Vec2::splat(-paved), Vec2::splat(paved), 0.0, FLAGSTONE_TILE),
         &assets.flagstone,
     );
+    // The town's streets and squares, with kerbs along every edge that
+    // meets neither the plaza nor another street.
+    let streets = streets();
+    let mut rects: Vec<(Vec2, Vec2)> = vec![(Vec2::splat(-e), Vec2::splat(e))];
+    rects.extend(streets.iter().map(|street| (street.min, street.max)));
+    for (i, street) in streets.iter().enumerate() {
+        let (material, tile) = match street.surface.as_str() {
+            "cobble" => (&assets.cobble, COBBLE_TILE),
+            "sand" => (&assets.sand, SAND_TILE),
+            _ => (&assets.flagstone, FLAGSTONE_TILE),
+        };
+        let size = street.max - street.min;
+        let y = if size.min_element() < 12.0 {
+            STREET_Y
+        } else {
+            SQUARE_Y
+        };
+        floor(floor_quad(street.min, street.max, y, tile), material);
+        let others: Vec<_> = rects
+            .iter()
+            .enumerate()
+            .filter(|(j, _)| *j != i + 1)
+            .map(|(_, rect)| *rect)
+            .collect();
+        let (a, b) = (street.min, street.max);
+        for (from, to) in [
+            (a, Vec2::new(b.x, a.y)),
+            (Vec2::new(b.x, a.y), b),
+            (b, Vec2::new(a.x, b.y)),
+            (Vec2::new(a.x, b.y), a),
+        ] {
+            for (from, to) in kerb_runs(from, to, &others) {
+                floor(curb(from, to), &assets.curb);
+            }
+        }
+    }
     // Around the square: grass to the horizon, and the road south out of
     // town. Both sit just below the plaza's floor.
     floor(
@@ -825,17 +1007,14 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
     // runs side to side. Both pass under the mosaic in the middle.
     let avenues = [
         (
-            Vec2::new(-AVENUE_HALF, -paved),
+            Vec2::new(-AVENUE_HALF, -e),
             Vec2::new(AVENUE_HALF, YARD_MIN.y),
         ),
         (
             Vec2::new(-AVENUE_HALF, YARD_MAX.y),
-            Vec2::new(AVENUE_HALF, paved),
+            Vec2::new(AVENUE_HALF, e),
         ),
-        (
-            Vec2::new(-paved, -AVENUE_HALF),
-            Vec2::new(paved, AVENUE_HALF),
-        ),
+        (Vec2::new(-e, -AVENUE_HALF), Vec2::new(e, AVENUE_HALF)),
     ];
     for (min, max) in avenues {
         floor(floor_quad(min, max, AVENUE_Y, COBBLE_TILE), &assets.cobble);
@@ -848,12 +1027,12 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
     // mosaic they are hidden, so the lines may cross there).
     let a = AVENUE_HALF;
     let kerbs = [
-        (Vec2::new(-a, -paved), Vec2::new(-a, YARD_MIN.y)),
-        (Vec2::new(a, -paved), Vec2::new(a, YARD_MIN.y)),
-        (Vec2::new(-a, YARD_MAX.y), Vec2::new(-a, paved)),
-        (Vec2::new(a, YARD_MAX.y), Vec2::new(a, paved)),
-        (Vec2::new(-paved, -a), Vec2::new(paved, -a)),
-        (Vec2::new(-paved, a), Vec2::new(paved, a)),
+        (Vec2::new(-a, -e), Vec2::new(-a, YARD_MIN.y)),
+        (Vec2::new(a, -e), Vec2::new(a, YARD_MIN.y)),
+        (Vec2::new(-a, YARD_MAX.y), Vec2::new(-a, e)),
+        (Vec2::new(a, YARD_MAX.y), Vec2::new(a, e)),
+        (Vec2::new(-e, -a), Vec2::new(e, -a)),
+        (Vec2::new(-e, a), Vec2::new(e, a)),
         (YARD_MIN, Vec2::new(YARD_MAX.x, YARD_MIN.y)),
         (Vec2::new(YARD_MIN.x, YARD_MAX.y), YARD_MAX),
         (YARD_MIN, Vec2::new(YARD_MIN.x, YARD_MAX.y)),
@@ -883,10 +1062,12 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
         ));
     }
 
-    // Camera obstacles: the floor, the fountain and planters, and enclosing
-    // blocks just outside each edge, so the boom never enters a wall.
+    // Camera obstacles: the town's floor, the fountain and planters, every
+    // building's compound solids (walls, ceilings and roofs, never its
+    // awnings, signs or furniture) and the town wall, so the boom never
+    // enters a wall.
     let (transform, obstacle) = crate::camera::solid_floor(
-        Transform::from_xyz(0.0, -0.5, 0.0).with_scale(Vec3::new(2.0 * e, 1.0, 2.0 * e)),
+        Transform::from_xyz(0.0, -0.5, 0.0).with_scale(Vec3::new(2.0 * paved, 1.0, 2.0 * paved)),
     );
     commands.spawn((Plaza, PlazaObstacle, transform, obstacle));
     let fountain = Model::named("fountain").size();
@@ -894,28 +1075,10 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
         Transform::from_xyz(0.0, fountain.y / 2.0, 0.0).with_scale(fountain),
     );
     commands.spawn((Plaza, PlazaObstacle, transform, obstacle));
-    let thick = 20.0;
-    let height = 30.0;
-    for (at, scale) in [
-        (
-            Vec3::new(0.0, height / 2.0, -e - thick / 2.0),
-            Vec3::new(2.0 * e + 2.0 * thick, height, thick),
-        ),
-        (
-            Vec3::new(0.0, height / 2.0, e + thick / 2.0),
-            Vec3::new(2.0 * e + 2.0 * thick, height, thick),
-        ),
-        (
-            Vec3::new(-e - thick / 2.0, height / 2.0, 0.0),
-            Vec3::new(thick, height, 2.0 * e),
-        ),
-        (
-            Vec3::new(e + thick / 2.0, height / 2.0, 0.0),
-            Vec3::new(thick, height, 2.0 * e),
-        ),
-    ] {
-        let (transform, obstacle) =
-            crate::camera::solid_wall(Transform::from_translation(at).with_scale(scale));
+    for [lo, hi] in camera_walls() {
+        let (transform, obstacle) = crate::camera::solid_wall(
+            Transform::from_translation((lo + hi) / 2.0).with_scale(hi - lo),
+        );
         commands.spawn((Plaza, PlazaObstacle, transform, obstacle));
     }
 
@@ -973,14 +1136,57 @@ mod tests {
         })
     }
 
-    /// Whether a convex quad overlaps the square |x|, |z| ≤ `half`
-    /// (separating axes: the square's two and the quad's edge normals).
+    /// Camera boxes from this height up (lintels, ceilings, roofs) may span
+    /// where bodies walk: they are over heads, not in the way.
+    const HEADROOM: f32 = 2.4;
+
+    /// Where bodies reach in the rules' town (ADR 0081): each walkable
+    /// region (its centres) grown by the body's radius, in metres, less a
+    /// millimetre.
+    fn walked() -> Vec<(Vec2, Vec2)> {
+        rules::plaza()
+            .regions()
+            .into_iter()
+            .map(|region| {
+                let grown = region.shrunk(-arena_sim::arena::BODY_RADIUS + 1);
+                (
+                    Vec2::new(grown.min.x as f32, grown.min.z as f32) / 1000.0,
+                    Vec2::new(grown.max.x as f32, grown.max.z as f32) / 1000.0,
+                )
+            })
+            .collect()
+    }
+
+    /// Whether a convex quad reaches anywhere bodies walk.
+    fn reaches_walked(quad: &[Vec2; 4]) -> bool {
+        walked()
+            .iter()
+            .any(|(min, max)| overlaps_rect(quad, *min, *max))
+    }
+
+    /// The floor quad of an axis-aligned box.
+    fn box_quad([lo, hi]: [Vec3; 2]) -> [Vec2; 4] {
+        [
+            Vec2::new(lo.x, lo.z),
+            Vec2::new(hi.x, lo.z),
+            Vec2::new(hi.x, hi.z),
+            Vec2::new(lo.x, hi.z),
+        ]
+    }
+
+    /// Whether a convex quad overlaps the square |x|, |z| ≤ `half`.
     fn overlaps_square(quad: &[Vec2; 4], half: f32) -> bool {
+        overlaps_rect(quad, Vec2::splat(-half), Vec2::splat(half))
+    }
+
+    /// Whether a convex quad overlaps a rectangle (separating axes: the
+    /// rectangle's two and the quad's edge normals).
+    fn overlaps_rect(quad: &[Vec2; 4], min: Vec2, max: Vec2) -> bool {
         let square = [
-            Vec2::new(-half, -half),
-            Vec2::new(half, -half),
-            Vec2::new(half, half),
-            Vec2::new(-half, half),
+            Vec2::new(min.x, min.y),
+            Vec2::new(max.x, min.y),
+            Vec2::new(max.x, max.y),
+            Vec2::new(min.x, max.y),
         ];
         let mut axes = vec![Vec2::X, Vec2::Y];
         for i in 0..4 {
@@ -1003,7 +1209,16 @@ mod tests {
         for (model, size) in Model::all().map(|model| (model, model.size())) {
             // The training dummy stands in for a fighter: a fighter's height
             // on a narrow post. Everything else is scenery a few metres up.
-            let smallest = if model.id() == DUMMY { 0.5 } else { 1.0 };
+            // Street furniture (a collision plan with blocks and no camera
+            // solids) may be as slim as a lamppost.
+            let furniture = model.planned() && model.solids(&Transform::IDENTITY).is_empty();
+            let smallest = if model.id() == DUMMY {
+                0.5
+            } else if furniture {
+                0.25
+            } else {
+                1.0
+            };
             assert!(
                 size.min_element() > smallest && size.max_element() < 40.0,
                 "{model:?}: {size}"
@@ -1020,12 +1235,26 @@ mod tests {
             if model == fountain {
                 continue;
             }
-            let quad = footprint(model, &transform);
-            assert!(
-                !overlaps_square(&quad, walkable()),
-                "{model:?} at {} reaches the walkable square: {quad:?}",
-                transform.translation
-            );
+            // A planned building's walls and ceilings stand clear of its
+            // doorways and rooms (and furniture is blocked in the rules
+            // instead); an unplanned one stands clear as a whole.
+            let quads: Vec<[Vec2; 4]> = if model.planned() {
+                model
+                    .solids(&transform)
+                    .into_iter()
+                    .filter(|[lo, _]| lo.y < HEADROOM)
+                    .map(box_quad)
+                    .collect()
+            } else {
+                vec![footprint(model, &transform)]
+            };
+            for quad in quads {
+                assert!(
+                    !reaches_walked(&quad),
+                    "{model:?} at {} reaches where bodies walk: {quad:?}",
+                    transform.translation
+                );
+            }
         }
     }
 
@@ -1152,10 +1381,7 @@ mod tests {
                 corner(width / 2.0, -depth),
                 corner(-width / 2.0, -depth),
             ];
-            assert!(
-                !overlaps_square(&quad, walkable()),
-                "{lot} reaches the walkable square"
-            );
+            assert!(!reaches_walked(&quad), "{lot} reaches where bodies walk");
         }
     }
 
@@ -1229,7 +1455,14 @@ mod tests {
 
     #[test]
     fn the_town_wall_encloses_every_building_and_stays_clear_of_bodies() {
-        assert!(WALL_INNER > walkable() + 10.0);
+        let file: serde_json::Value = serde_json::from_str(TOWN_JSON).unwrap();
+        assert_eq!(file["wall"].as_f64().unwrap() as f32, WALL_INNER);
+        for (min, max) in walked() {
+            assert!(
+                min.min_element() > -WALL_INNER + 2.0 && max.max_element() < WALL_INNER - 2.0,
+                "{min} {max} reaches the town wall"
+            );
+        }
         for (model, transform) in buildings() {
             for corner in footprint(model, &transform) {
                 assert!(
@@ -1294,5 +1527,49 @@ mod tests {
                 assert!((b - a).cross(c - a).y > 0.0, "triangle faces down");
             }
         }
+    }
+
+    #[test]
+    fn the_paved_streets_are_the_rules_streets_and_the_camera_keeps_out_of_neither() {
+        // The client paves town.json's areas; the rules walk the generated
+        // plan, whose first areas are the same (in millimetres). A stale
+        // plan (`scripts/hub/build_town_plan.py` not rerun) fails here.
+        let town = rules::plaza();
+        let streets = streets();
+        assert!(town.areas.len() >= streets.len());
+        for (street, area) in streets.iter().zip(&town.areas) {
+            let mm = |v: f32| (v * 1000.0).round() as i32;
+            assert_eq!(
+                [area.min.x, area.min.z, area.max.x, area.max.z],
+                [
+                    mm(street.min.x),
+                    mm(street.min.y),
+                    mm(street.max.x),
+                    mm(street.max.y)
+                ],
+            );
+            assert!(["cobble", "sand", "flagstone"].contains(&street.surface.as_str()));
+        }
+        // No camera wall stands where a body walks: the boom would start
+        // inside it and collapse onto the player.
+        for solid in camera_walls().into_iter().filter(|[lo, _]| lo.y < HEADROOM) {
+            let quad = box_quad(solid);
+            assert!(
+                !reaches_walked(&quad),
+                "camera wall {solid:?} reaches where bodies walk"
+            );
+        }
+    }
+
+    #[test]
+    fn kerbs_run_along_street_edges_but_not_into_other_streets() {
+        let others = [(Vec2::new(-1.0, -1.0), Vec2::new(1.0, 1.0))];
+        // A segment through the middle of a square loses that part.
+        let runs = kerb_runs(Vec2::new(-5.0, 0.0), Vec2::new(5.0, 0.0), &others);
+        assert_eq!(runs.len(), 2);
+        assert!((runs[0].1.x + 1.0).abs() < 1e-5 && (runs[1].0.x - 1.0).abs() < 1e-5);
+        // Along a square's edge it keeps all of it.
+        let runs = kerb_runs(Vec2::new(-5.0, 1.0), Vec2::new(5.0, 1.0), &others);
+        assert_eq!(runs.len(), 1);
     }
 }

@@ -2,7 +2,10 @@
 //!
 //! A layout is a rectangular floor, hexagonal pillars and starting rooms.
 //! Each room is one straight rectangle running back from a floor edge, exactly
-//! as wide as its opening, so it has no corners to hide in. Layouts are plain
+//! as wide as its opening, so it has no corners to hide in. A town (the hub,
+//! [ADR 0081](../../../docs/decisions/0081-hub-town-master-plan.md)) adds
+//! walkable areas beyond the floor (streets, squares, doorways and the
+//! insides of buildings) and rectangular blocks standing in them. Layouts are plain
 //! data; parsing and presentation settings live in the `arena-map` crate.
 //! No floating point, I/O or rendering.
 
@@ -189,12 +192,21 @@ pub struct Room {
     pub spawns: Vec<Spawn>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Layout {
     pub half_x: i32,
     pub half_z: i32,
     pub pillars: Vec<Pillar>,
     pub rooms: Vec<Room>,
+    /// Walkable rectangles beyond the floor, as the floor is: a body's centre
+    /// keeps `BODY_RADIUS` from their edges. Two areas (or an area and the
+    /// floor) join where they overlap by more than a step, as a doorway
+    /// reaching into the street and into the room. Arena maps have none.
+    pub areas: Vec<Rect>,
+    /// Rectangular obstacles standing in the walkable space (counters,
+    /// stalls, a well): bodies slide along their faces and round their
+    /// corners, as round pillars. They don't block sight.
+    pub blocks: Vec<Rect>,
 }
 
 /// Axis-aligned rectangle by corners.
@@ -206,6 +218,86 @@ pub struct Rect {
 impl Rect {
     pub fn contains(self, p: Position) -> bool {
         (self.min.x..=self.max.x).contains(&p.x) && (self.min.z..=self.max.z).contains(&p.z)
+    }
+
+    /// The rectangle with each edge moved in by `by` (out, if negative).
+    pub fn shrunk(self, by: i32) -> Rect {
+        Rect {
+            min: Position {
+                x: self.min.x + by,
+                z: self.min.z + by,
+            },
+            max: Position {
+                x: self.max.x - by,
+                z: self.max.z - by,
+            },
+        }
+    }
+
+    /// The point of the rectangle (or its inside) nearest `p`.
+    fn nearest(self, p: Position) -> Position {
+        Position {
+            x: p.x.clamp(self.min.x, self.max.x),
+            z: p.z.clamp(self.min.z, self.max.z),
+        }
+    }
+
+    /// Whether `p` is within `padding` of the rectangle, or inside it: an
+    /// obstacle's footprint grown by a body's radius, rounded at the corners.
+    pub fn near(self, p: Position, padding: i32) -> bool {
+        p.distance_squared(self.nearest(p)) <= i64::from(padding).pow(2)
+    }
+
+    /// Moves `p` straight out to just beyond `padding` from the rectangle:
+    /// off a face along its normal, round a corner radially, so a body pressed
+    /// against a block keeps the part of its step that runs along it.
+    fn push_out(self, p: Position, padding: i32) -> Position {
+        // A few extra millimetres absorb rounding, as for pillars.
+        let reach = padding + 4;
+        if self.contains(p) {
+            // From inside, leave through the nearest face.
+            let exits = [
+                (
+                    p.x - self.min.x,
+                    Position {
+                        x: self.min.x - reach,
+                        z: p.z,
+                    },
+                ),
+                (
+                    self.max.x - p.x,
+                    Position {
+                        x: self.max.x + reach,
+                        z: p.z,
+                    },
+                ),
+                (
+                    p.z - self.min.z,
+                    Position {
+                        x: p.x,
+                        z: self.min.z - reach,
+                    },
+                ),
+                (
+                    self.max.z - p.z,
+                    Position {
+                        x: p.x,
+                        z: self.max.z + reach,
+                    },
+                ),
+            ];
+            return exits
+                .into_iter()
+                .min_by_key(|(d, _)| *d)
+                .map_or(p, |(_, at)| at);
+        }
+        let nearest = self.nearest(p);
+        let (dx, dz) = (i64::from(p.x - nearest.x), i64::from(p.z - nearest.z));
+        let length = (dx * dx + dz * dz).isqrt().max(1);
+        Position {
+            x: nearest.x + (dx * i64::from(reach) / length) as i32,
+            z: nearest.z + (dz * i64::from(reach) / length) as i32,
+        }
     }
 }
 
@@ -321,6 +413,7 @@ impl Layout {
     fn regions_iter(&self) -> impl Iterator<Item = Rect> + '_ {
         std::iter::once(self.floor_region())
             .chain(self.rooms.iter().map(|room| self.room_region(room)))
+            .chain(self.areas.iter().map(|area| area.shrunk(BODY_RADIUS)))
     }
 
     /// Walkable rectangles for a body centre, already shrunk by the body
@@ -338,6 +431,7 @@ impl Layout {
         self.pillars
             .iter()
             .any(|pillar| pillar.contains(p, BODY_RADIUS))
+            || self.blocks.iter().any(|block| block.near(p, BODY_RADIUS))
     }
 
     /// Moves one axis at a time; each axis goes as far toward its target as
@@ -369,6 +463,11 @@ impl Layout {
         for pillar in &self.pillars {
             if pillar.contains(target, BODY_RADIUS) {
                 target = pillar.push_out(target, BODY_RADIUS);
+            }
+        }
+        for block in &self.blocks {
+            if block.near(target, BODY_RADIUS) {
+                target = block.push_out(target, BODY_RADIUS);
             }
         }
         // Sliding never outruns the requested step: trim millimetre rounding.
@@ -405,7 +504,13 @@ impl Layout {
     /// room's two sides and back.
     pub fn walls(&self) -> Vec<(Position, Position)> {
         let mut walls = Vec::new();
-        for edge in Edge::ALL {
+        // A town's floor opens onto its areas: its edge is no wall.
+        let edges: &[Edge] = if self.areas.is_empty() {
+            &Edge::ALL
+        } else {
+            &[]
+        };
+        for &edge in edges {
             let half = self.edge_half(edge);
             let mut openings: Vec<(i32, i32)> = self
                 .rooms
@@ -443,6 +548,11 @@ impl Layout {
         seg_min_z: i32,
         seg_max_z: i32,
     ) -> bool {
+        // A town's floor opens onto its areas (and a town has no rooms): no
+        // wall stands at its edge.
+        if !self.areas.is_empty() {
+            return false;
+        }
         for edge in Edge::ALL {
             let crosses_edge = match edge {
                 Edge::North => seg_min_z <= -self.half_z && -self.half_z <= seg_max_z,
@@ -685,6 +795,14 @@ impl Layout {
         }
     }
 
+    /// Whether every point of `points` can walk to `from` (to the half
+    /// metre the check samples at): every room of a town reachable from its
+    /// arrivals, say.
+    pub fn all_reachable(&self, from: Position, points: &[Position]) -> bool {
+        let reachable = self.reachable_from(from);
+        points.iter().all(|p| reachable(*p))
+    }
+
     fn samples(&self, rect: Rect) -> Vec<Position> {
         let mut points = Vec::new();
         let mut x = rect.min.x;
@@ -702,10 +820,18 @@ impl Layout {
     /// Flood fill over a grid of walkable sample points; returns a membership
     /// test that snaps a position to its nearest grid point.
     fn reachable_from(&self, start: Position) -> impl Fn(Position) -> bool {
-        let reach = self
+        let reach = (self
             .edge_distance(Edge::North)
             .max(self.edge_distance(Edge::West))
-            + self.rooms.iter().map(|room| room.depth).max().unwrap_or(0);
+            + self.rooms.iter().map(|room| room.depth).max().unwrap_or(0))
+        .max(
+            self.areas
+                .iter()
+                .flat_map(|area| [area.min.x, area.min.z, area.max.x, area.max.z])
+                .map(i32::abs)
+                .max()
+                .unwrap_or(0),
+        );
         let cells = reach / SAMPLE + 1;
         let size = (2 * cells + 1) as usize;
         let index = move |p: Position| {
@@ -825,6 +951,8 @@ pub(crate) fn fixture() -> Layout {
             pillar(21_000, 15_000),
         ],
         rooms: vec![room(0, Edge::South), room(1, Edge::North)],
+        areas: Vec::new(),
+        blocks: Vec::new(),
     }
 }
 
@@ -1001,5 +1129,153 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A small town: a 20 m floor, a street east of it, and a room north
+    /// of the street entered through a 3 m doorway in its 0.5 m wall, with a
+    /// counter in the room.
+    fn town() -> Layout {
+        let rect = |min_x, min_z, max_x, max_z| Rect {
+            min: Position { x: min_x, z: min_z },
+            max: Position { x: max_x, z: max_z },
+        };
+        Layout {
+            half_x: 10_000,
+            half_z: 10_000,
+            areas: vec![
+                // The street, reaching 1 m onto the floor.
+                rect(9_000, -3_000, 40_000, 3_000),
+                // The doorway, through the wall (z −3.5 to −3) and 1.2 m
+                // into the street and the room.
+                rect(20_000, -4_700, 23_000, -1_800),
+                // The room.
+                rect(15_000, -12_000, 28_000, -3_500),
+            ],
+            blocks: vec![rect(17_000, -10_000, 26_000, -9_200)],
+            ..Layout::default()
+        }
+    }
+
+    fn walk(layout: &Layout, mut at: Position, step: Position, ticks: u32) -> Position {
+        for _ in 0..ticks {
+            at = layout.slide(at, step);
+        }
+        at
+    }
+
+    #[test]
+    fn areas_extend_the_floor_and_join_where_they_overlap() {
+        let town = town();
+        assert!(town.walkable(Position { x: 30_000, z: 0 }), "the street");
+        assert!(
+            !town.walkable(Position {
+                x: 30_000,
+                z: 2_800
+            }),
+            "a radius from its edge"
+        );
+        // From the floor along the street: joined by the 1 m overlap.
+        let east = walk(
+            &town,
+            Position { x: 0, z: 0 },
+            Position { x: 240, z: 0 },
+            150,
+        );
+        assert!(east.x > 35_000, "{east:?}");
+        // Up the street's side wall: stopped a radius short of it.
+        let side = walk(
+            &town,
+            Position { x: 30_000, z: 0 },
+            Position { x: 0, z: -240 },
+            40,
+        );
+        assert_eq!(side.z, -3_000 + BODY_RADIUS, "{side:?}");
+        // Through the doorway into the room, and up to the counter.
+        let inside = walk(
+            &town,
+            Position { x: 21_500, z: 0 },
+            Position { x: 0, z: -240 },
+            60,
+        );
+        assert!(
+            inside.z < -6_000 && inside.z > -9_200 + BODY_RADIUS - 1,
+            "{inside:?}"
+        );
+        assert!(town.walkable(inside));
+        // Beside the doorway the wall holds.
+        let wall = walk(
+            &town,
+            Position { x: 17_000, z: 0 },
+            Position { x: 0, z: -240 },
+            60,
+        );
+        assert_eq!(wall.z, -3_000 + BODY_RADIUS, "{wall:?}");
+        // Every corner of the room can be reached from the floor.
+        let corners = [
+            Position {
+                x: 15_600,
+                z: -11_400,
+            },
+            Position {
+                x: 27_400,
+                z: -11_400,
+            },
+            Position {
+                x: 27_400,
+                z: -4_000,
+            },
+        ];
+        assert!(town.all_reachable(Position { x: 0, z: 0 }, &corners));
+        assert!(!town.all_reachable(
+            Position { x: 0, z: 0 },
+            &[Position {
+                x: 21_000,
+                z: -9_600
+            }]
+        ));
+    }
+
+    #[test]
+    fn bodies_slide_along_blocks_and_round_their_corners() {
+        let town = town();
+        let block = town.blocks[0];
+        // Walking into the counter's face at a slant keeps the sideways part.
+        let start = Position {
+            x: 20_000,
+            z: -7_000,
+        };
+        let end = walk(&town, start, Position { x: 170, z: -170 }, 60);
+        assert!(!block.near(end, BODY_RADIUS - 1), "{end:?}");
+        assert!(end.x > start.x + 5_000, "slid along the counter: {end:?}");
+        // Never inside it, however it is approached.
+        for x in (15_500..27_500).step_by(500) {
+            let at = walk(
+                &town,
+                Position { x, z: -5_000 },
+                Position { x: 0, z: -240 },
+                40,
+            );
+            assert!(!block.near(at, BODY_RADIUS - 5), "{at:?}");
+        }
+        // A step into it is pushed out to its face.
+        let pressed = town.slide(
+            Position {
+                x: 21_000,
+                z: -8_700,
+            },
+            Position { x: 0, z: -240 },
+        );
+        assert!(!block.near(pressed, BODY_RADIUS - 1), "{pressed:?}");
+        assert!(pressed.z > -9_200, "back on the street side: {pressed:?}");
+    }
+
+    #[test]
+    fn a_towns_floor_edge_is_open_to_sight() {
+        let town = town();
+        // From the floor down the street: across the floor's edge.
+        assert!(town.line_of_sight(Position { x: 0, z: 0 }, Position { x: 35_000, z: 0 }));
+        assert!(town.walls().is_empty());
+        // An arena floor's edge still blocks it.
+        assert!(!fixture().walls().is_empty());
     }
 }

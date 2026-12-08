@@ -45,3 +45,64 @@ Decoration (trim, awnings, signs, clutter) is never collision. Enterable buildin
 - **Line of sight** is still only pillars and the arena floor's edge: building walls don't block it. That matters only for training-dummy combat in the hub; adding walls to sight is a follow-up.
 - **Size.** Each district adds buildings and props to the hub's download (several MB each).
 - **Camera.** The camera's obstacles come from the buildings' `solids` and the town wall, not from the old walls around the square.
+
+## Implementation
+
+### The engine (2026-12-08)
+
+**Rules** (`arena-sim`):
+
+- **New fields.** `Layout` gains `areas` (walkable rectangles, shrunk by the body radius as the floor is) and `blocks` (rectangular obstacles, padded by the body radius and rounded at the corners). Bodies slide along a block's faces and round its corners, as round pillars.
+- **Open edge in a town.** A layout with areas has no wall at its floor's edge, for sight or movement.
+- **Generated plan.** `hub::plaza()` builds the town from `hub_plan.rs`, which `scripts/hub/build_town_plan.py` generates. `plaza_digest()` covers the areas and blocks.
+- **Tests:**
+  - areas join where they overlap;
+  - walls hold beside a doorway;
+  - bodies slide along and round blocks, never into them;
+  - every street, square, doorway and room of the town is reachable from the arrival rows.
+
+**Plans** (`scripts/hub/build_town_plan.py`):
+
+- **Sources.** It places each building's collision plan exactly as the client places the model, and adds the plans to `town.json`'s streets and squares.
+- **Doorway check.** It refuses a doorway that doesn't reach 1.2 m into both its room and a street.
+- **Anchors.** It collects every NPC and interaction anchor into `assets/hub/anchors.json`.
+- **Checks.** `check.sh` runs it with `--check`. A client test also fails if the rules' streets differ from the client's paving.
+
+**Collision plans.** `build_procedural_building.py` writes each building's plan into `models.json`, in glTF model space:
+
+- interiors, doorways and blocks as rectangles;
+- solids as boxes;
+- anchors with a facing.
+
+Sealed buildings have a plan too: a wall box from the ground and a roof box from the top of the ground storey. Their awnings, signs and lamps never collide. Street furniture has blocks and no camera solids. `buildings.json` places furniture by its middle (`centre`).
+
+**Client** (`crates/arena-client/src/hub.rs`):
+
+- **Paving.** It paves `town.json`'s streets and squares, with kerbs along every edge that meets neither the plaza nor another street.
+- **Town wall.** It moves to 120 m.
+- **Camera.** The camera meets the town's floor, every building's compound solids and the town wall, in place of the four walls round the old square.
+- **Tests.** No camera box below 2.4 m stands where a body walks; above that, lintels, ceilings and roofs may span the rooms.
+
+**Town designs** (`scripts/hub/town_designs.py`, executed into the build script's namespace):
+
+- **Walls.** Hollow walls are one ring solid, so rooms can be cut into them. A plinth and the walls reach 0.6 m below the ground.
+- **Openings.** Through-cut casement windows. Open round-arched or oak-framed doorways at least 3.0 m wide, their leaves folded back flat inside the bodies' margin.
+- **Upper storey.** A jettied, timber-framed block whose underside is the ground floor's beamed ceiling, at 4.6 m or more.
+- **Roof and furnishings.** A general gable roof with dormers, chimneys and bargeboards. Furniture includes counters, shelves with stock, tables with benches, barrels, crates, a hearth with an emissive fire and a decorative stair into a stairwell.
+- **New materials.** `PLASTER`, `FLOOR`, `FIRE` (emissive: interiors' warm focal points, as WebGL2 has no lights to spare) and `CLOTH` (canvas tinted by the palette).
+
+**Flicker check.** The build's check now measures the area two coplanar faces share, not their bounding boxes. Arch stones had been flagged by overlapping boxes while meeting only edge to edge.
+
+### District 1: the market quarter (2026-12-08)
+
+- **Streets.** Market Street (8 m) runs east from the plaza to Market Square (40 × 56 m, cobbled).
+- **The Gilded Tankard** (enterable), on the square's north side facing south:
+  - outside: fieldstone, a jettied timber-framed storey, a clay-tile roof with dormers and two chimneys, a gilt sign;
+  - inside: a 16.7 × 12.7 m room under a 5.4 m beamed ceiling. A 3.2 × 4.6 m open arch looks down a clear lane to the bar and its bottle shelves. A hearth with a log fire stands on the east wall, and tables either side of the lane. A stair climbs into a stairwell. Candle wheels hang from the beams;
+  - anchors: barkeep, customer, hearth and two gathering places.
+- **Thistlewick's Provisions** (enterable), on the east side facing west:
+  - outside: brick under green awnings, an ochre close-studded storey, a shingle roof;
+  - inside: a counter across the room, shelves on three walls, a display table, barrels and crates, hanging lamps;
+  - anchors: shopkeeper and customer.
+- **Row houses.** Three sealed variants (fieldstone and plaster with clay tiles; brick and ochre with shingles; ashlar with slate) frame the street and square on nine lots.
+- **Street furniture:** six market stalls in three colours, each with a trader anchor; a well with benches; lampposts with lit lanterns; banner poles; goods piles; a hand cart; a signpost at the plaza.

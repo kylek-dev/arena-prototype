@@ -411,6 +411,8 @@ mod tests {
                     ],
                 },
             ],
+            areas: Vec::new(),
+            blocks: Vec::new(),
         };
         assert_eq!(layout.validate(), Ok(()));
 

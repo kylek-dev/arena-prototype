@@ -269,6 +269,8 @@ pub fn parse(json: &str) -> Result<MapFile, Vec<String>> {
                     .collect(),
             })
             .collect(),
+        areas: Vec::new(),
+        blocks: Vec::new(),
     };
     if !errors.is_empty() {
         return Err(errors);

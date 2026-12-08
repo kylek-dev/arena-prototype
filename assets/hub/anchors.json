@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "anchors": [
+    {
+      "building": "The Gilded Tankard",
+      "kind": "bar",
+      "at": [
+        82.5,
+        -40.85
+      ],
+      "facing": 180,
+      "note": "the barkeep, behind the bar"
+    },
+    {
+      "building": "The Gilded Tankard",
+      "kind": "vendor",
+      "at": [
+        82.5,
+        -38.15
+      ],
+      "facing": 0,
+      "note": "a customer's place at the bar"
+    },
+    {
+      "building": "The Gilded Tankard",
+      "kind": "hearth",
+      "at": [
+        88.15,
+        -35.8
+      ],
+      "facing": 90,
+      "note": "by the fire"
+    },
+    {
+      "building": "The Gilded Tankard",
+      "kind": "gather",
+      "at": [
+        82.5,
+        -33.8
+      ],
+      "facing": 0,
+      "note": "the lane inside the door"
+    },
+    {
+      "building": "The Gilded Tankard",
+      "kind": "gather",
+      "at": [
+        77.1,
+        -34.4
+      ],
+      "facing": 0,
+      "note": "between the west tables"
+    },
+    {
+      "building": "Thistlewick's Provisions",
+      "kind": "vendor",
+      "at": [
+        110.8,
+        -0.5
+      ],
+      "facing": 270,
+      "note": "the shopkeeper, behind the counter"
+    },
+    {
+      "building": "Thistlewick's Provisions",
+      "kind": "gather",
+      "at": [
+        108.2,
+        -0.5
+      ],
+      "facing": 90,
+      "note": "a customer at the counter"
+    },
+    {
+      "building": "town-well",
+      "kind": "gather",
+      "at": [
+        82.5,
+        8.0
+      ],
+      "facing": 0,
+      "note": "by the well"
+    },
+    {
+      "building": "market-stall-red",
+      "kind": "vendor",
+      "at": [
+        67.6,
+        -15.0
+      ],
+      "facing": 180,
+      "note": "the trader"
+    },
+    {
+      "building": "market-stall-blue",
+      "kind": "vendor",
+      "at": [
+        74.1,
+        -15.0
+      ],
+      "facing": 180,
+      "note": "the trader"
+    },
+    {
+      "building": "market-stall-gold",
+      "kind": "vendor",
+      "at": [
+        90.1,
+        -15.0
+      ],
+      "facing": 180,
+      "note": "the trader"
+    },
+    {
+      "building": "market-stall-red",
+      "kind": "vendor",
+      "at": [
+        96.6,
+        -15.0
+      ],
+      "facing": 180,
+      "note": "the trader"
+    },
+    {
+      "building": "market-stall-blue",
+      "kind": "vendor",
+      "at": [
+        70.4,
+        18.0
+      ],
+      "facing": 0,
+      "note": "the trader"
+    },
+    {
+      "building": "market-stall-gold",
+      "kind": "vendor",
+      "at": [
+        94.4,
+        18.0
+      ],
+      "facing": 0,
+      "note": "the trader"
+    }
+  ]
+}

@@ -29,6 +29,8 @@ cargo test -p arena-sim -p arena-protocol -p arena-world -p arena-bot -p arena-h
 # Presentation contracts and character-relative movement regressions.
 cargo test -p arena-client --lib --locked
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/unit -p 'test_*.py'
+# The hub town plan the rules compile in matches its sources (ADR 0081).
+python3 scripts/hub/build_town_plan.py --check
 node --check web/input.js
 node scripts/palette.mjs --check
 npm run typecheck

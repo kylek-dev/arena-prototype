@@ -137,10 +137,33 @@ How to design a new building is in the project skill
 `.claude/skills/procedural-buildings/SKILL.md`.
 
 `--fast` bakes a 512 px map and skips the renders: about 10 s, against
-about a minute for a full build. The design is the constants and calls in
-`build_geometry`. The `FLUSH` line it prints lists same-facing coplanar
-faces from different solids: most are hidden contacts, and a real one
-shows as flicker, so check the area in game.
+one to seven minutes for a full build. The `FLUSH` line it prints lists
+same-facing coplanar faces from different solids that share area (measured
+by clipping the two polygons, not by their bounding boxes); set
+`FLUSH_DETAIL=1` to print each pair's materials and extents. A few are
+hidden contacts (under a roof slab, inside a lantern); any other is
+flicker.
+
+### The town ([ADR 0081](../../docs/decisions/0081-hub-town-master-plan.md))
+
+    ~/dev/blender-5.3/blender -b --factory-startup \
+        --python scripts/hub/build_procedural_building.py -- gilded-tankard [--fast]
+    python3 scripts/hub/build_town_plan.py [--check]
+
+- **Designs.** `town_designs.py` holds the town's designs, and the build script runs it into its own namespace. It holds:
+  - `town_house`: hollow walls, an optional jettied, timber-framed upper storey, a roof with dormers and chimneys, an open or closed front door, windows, and an interior callback;
+  - the tavern;
+  - the row houses;
+  - the street furniture (`prop`).
+- **Collision plans.** A design may return a fourth value: its collision plan, in Blender axes. The build writes it to `models.json` under `plan`, in glTF model space:
+  - `interior` and `doors`: walkable rectangles;
+  - `blocks`: furniture obstacles;
+  - `solids`: camera boxes;
+  - `anchors`: NPC and interaction points with a facing.
+- **The town plan.** `build_town_plan.py` places every plan as the client places its model (`buildings.json`; `centre` places street furniture by its middle), adds `assets/hub/town.json`'s streets and squares, and writes:
+  - `crates/arena-sim/src/hub_plan.rs`: the rules' walkable areas and blocks;
+  - `assets/hub/anchors.json`.
+- **When to rerun it:** after moving a building or changing a plan. Then rebuild the world server: clients compare the map's digest.
 
 ### Building texture library
 
@@ -232,6 +255,9 @@ about 20 minutes.
 | --- | --- | --- |
 | `fountain` | the middle, on the rules' column 0 | Meshy API, smart topology meshy-t2.5 (phase 1) |
 | `maple-tree` | on each of the four planters round the fountain (the rules' columns 1-4), facing it; placed by `hub.rs`, not the layout | The Realistic Cherry Maple, made by the user in the Meshy app (7.6M triangles), 8.5 m tall, reduced to 64k by meshoptimizer with its colour and normal maps baked back on (`rebake`) |
+| `gilded-tankard`, `thistlewick-store` | the market square, north and east sides (`buildings.json`) | Procedural and enterable, with furnished interiors and collision plans (`town_designs.py`, ADR 0081) |
+| `row-house-a`, `-b`, `-c` | round the market square and along Market Street | Procedural, sealed, with camera solids (ADR 0081) |
+| `market-stall-*`, `town-well`, `lamppost`, `town-bench`, `goods-pile`, `hand-cart`, `banner-pole-*`, `signpost` | in the market quarter, by their middles (`centre`) | Procedural street furniture: blocks in the rules, no camera solids (ADR 0081) |
 | `black-stone-hall` | north side, west of Guild Road (`buildings.json`) | Procedural pilot: built from code by `build_procedural_building.py`, not by this script (ADR 0076) |
 | `fieldstone-cottage` | north side, east of Guild Road (`buildings.json`) | Procedural, on the texture library: fieldstone and thatch (ADR 0078), weathered (ADR 0079) |
 | `training-dummy` | on each of the hub world's training enemies (the rules' `TRAINING_POSTS` in the yard), in place of their bodies; placed by `hub.rs` | The Wooden Training Dummy, made by the user in the Meshy app (24.5k triangles), 2 m tall, reduced to 12k by edge collapse |
