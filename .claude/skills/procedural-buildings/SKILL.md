@@ -1,0 +1,203 @@
+---
+name: procedural-buildings
+description: "Use when making a new hub building or structure from code (hall, chapel, tower, gatehouse, keep, guildhall, shop, bridge, wall section, monument) or a variant of the Black Stone Hall, when choosing or adding a stone colour palette, when converting a new texture (Gemini) into a tiling set or choosing one from the building texture library, or when changing scripts/hub/build_procedural_building.py. Covers the Blender build script, its stonework parts, tiling texture sets and palettes, coplanar-free geometry rules, sunlit placement in the hub, verification in game and the docs to update."
+---
+
+# Procedural hub buildings
+
+The user's verdict on the first one, the Black Stone Hall: "This is PERFECT, INSANE love it!" ([ADR 0076](../../../docs/decisions/0076-procedural-black-stone-hall-pilot.md)). They want more buildings and structures made the same way, similar but with different colours and purposes. This skill is how.
+
+**The idea.**
+
+- **Offline.** A Blender script builds the whole building from code, headless.
+- **Real geometry.** Every stone, moulding, reveal and roof course is solid geometry with bevelled edges.
+- **Tiling textures.** Every surface wears a texture set tiled in world metres, so it stays sharp at any size. Meshy stretches one atlas over a whole building instead.
+- **Baked occlusion.** Ambient occlusion is baked onto a second UV set.
+- **No client changes.** The client just places the GLB from `assets/hub/buildings.json`.
+
+## Files
+
+| File | What |
+| --- | --- |
+| `scripts/hub/build_procedural_building.py` | Everything: materials, palettes, parts, designs (`BUILDINGS`), assembly, UVs, the occlusion bake, export, the `models.json` entry and review renders. |
+| `scripts/hub/stone_variants.py` | Renders each palette on a sample wall into `assets/hub/source/qa/palette-<name>.png`, to choose colours. |
+| `assets/hub/textures/black-stone*.jpg` | The user's black stone (Google Gemini): the wall texture every palette recolours. |
+| `assets/textures/scenery/*.jpg` | CC0 Poly Haven sets (stone, planks, iron…), tinted for dressed stone, doors, iron, copper and gilt. |
+| `assets/hub/textures/buildings/` | The texture library (ADR 0077): 24 sets and `sets.json`, from the user's Gemini textures. |
+| `scripts/hub/convert_building_textures.py`, `make_tileable.py`, `texture_swatches.py` | Convert a master into a seamless set (recipes), stitch any image seamless, render the sets on lit panels. |
+| `assets/hub/models/<id>.glb`, `models.json` | Output. The entry records size, triangles, palette, occlusion and `front`. |
+| `assets/hub/buildings.json` | Placement: `model`, `at`, `facing`, optional `aside`. |
+
+```sh
+# Iterate on shape: 512 px occlusion, no renders, about 10 s.
+~/dev/blender-5.3/blender -b --factory-startup --python scripts/hub/build_procedural_building.py -- <id> --fast
+# Full build: 2K occlusion and review renders, about 70 s.
+~/dev/blender-5.3/blender -b --factory-startup --python scripts/hub/build_procedural_building.py -- <id>
+# Palettes on the sample wall, about 60 s for all.
+~/dev/blender-5.3/blender -b --factory-startup --python scripts/hub/stone_variants.py [-- granite moss]
+```
+
+## Making a new building
+
+1. **Brief.**
+   - Agree the purpose (chapel, smithy, watchtower…), the palette and the lot with the user.
+   - Show palettes with `stone_variants.py` before building if the colour isn't settled.
+   - Add a palette to `PALETTES` for a new colour (below).
+   - Pick a lot facing the sun (Placement).
+2. **Design function.** Add `def my_building():` beside `black_stone_hall`. It returns `(trims, [(wall_solid, cutter), ...], front)`:
+   - `trims`: one `Builder()` holding every bevelled part.
+   - wall solids: plain `Builder(N)` boxes or prisms with `bevel=0`, each with a `Builder(M)` of recess cutters (or `None`). Give each builder its own block range (100000, 200000, …) so block numbers don't collide.
+   - `front`: metres from the origin to the face the lot measures from (the hall's is its gate tower's face). The front faces −y in Blender; the origin is at ground level, at the middle of the main mass.
+3. **Register** it in `BUILDINGS = {"id": {"design": fn, "palette": "name"}}`. Model ids are kebab-case.
+4. **Iterate** with `--fast` and the review renders in `assets/hub/source/qa/<id>-{front34,front,gate,top}.png`. Use full builds and contact sheets to look at them.
+5. **Place** it in `buildings.json`, run `./scripts/build-web.sh`, then take in-game stills (Verify).
+6. **Test.** Add the id to the list in `meshy_buildings_stand_outside_where_bodies_walk_and_none_is_code_built` in `crates/arena-client/src/hub.rs`. Then run `cargo test -p arena-client hub` and `./scripts/check.sh`.
+7. **Docs.**
+   - A new ADR, or a section in ADR 0076 for a small variant.
+   - `assets/README.md`: a paragraph with the texture sources.
+   - `scripts/hub/README.md`: a model-table row.
+   - `docs/BROWSER.md`: a scenario saying what to look at and that nothing flickers.
+   - `docs/UI-REVIEW.md`: a "pending human review" entry.
+8. **Report** with stills. Don't commit unless asked.
+
+Reuse the hall's parts and proportions, but vary the massing for each purpose: a chapel with an apse and a bellcote, a squat round-towered gatehouse, a long low guildhall with dormers, a market hall on arches. A new kind of part (a round tower, an arcade, a dormer, a spiral stair turret) goes in as a function beside the others, documented like them.
+
+## Coordinates and parts
+
+- **Axes.** Blender is z up. A building faces −y; the exporter turns that into glTF +z, the front the client expects.
+- **`Facade(origin, right, normal)`.** One wall face, with `u` along it (rightward, seen from outside), `z` up and `t` out of it. `f.at(u, z, t)` gives a world point.
+  - `f.prism(b, outline_uz, t0, t1, material)`: an outline in (u, z), from t0 back to t1 out.
+  - `f.profile(b, section_tz, u0, u1, material)`: a (t, z) section run along the face.
+- **Facades of a box** `x ∈ [−W, W]`, `y ∈ [−D, D]`:
+  - front: `Facade((0,−D,0), X, −Y)`
+  - back: `Facade((0,D,0), −X, Y)`
+  - left: `Facade((−W,0,0), −Y, −X)`
+  - right: `Facade((W,0,0), Y, X)`
+
+**The `Builder` primitives:**
+
+| Primitive | What it makes |
+| --- | --- |
+| `solid(points, extrude, material, bevel)` | Any planar polygon extruded. Edges sharper than `SHARP` are bevelled `BEVEL` (2.2 cm); the facets of curves aren't. |
+| `box(lo, hi, material)` | An axis-aligned box. |
+| `ring(path, profile, material, closed=False)` | A moulding swept round a counter-clockwise footprint, mitred at its corners (concave corners work). The profile is (out, up) pairs with the solid on its left; an open profile starts and ends at t < 0, inside the wall. |
+
+**Stonework** (opening sizes: `w` width, `z` sill, `spring` where the arch starts, `R` arch radius; `R = w` is equilateral pointed, `R = w/2` round, larger `R` a lancet):
+
+| Part | What it makes |
+| --- | --- |
+| `window(f, b, cut, u0, w, z, spring, R, d=0.28, mullion=False, hooded=True)` | A recess cut, long-and-short jamb stones, radial voussoirs, a sloped sill, a hood mould and leaded glass. `mullion=True` adds tracery: two lights and a ring. |
+| `portal(f, b, cut, u0, w, z, spring, R)` | A doorway of two receding orders, ironbound oak leaves, iron lanterns either side. |
+| `oculus(f, b, cut, u0, zc, r)` | A round window with a stone cross. |
+| `belfry(f, b, cut, u0, z, spring)` | Twin louvred openings. |
+| `buttress(f, b, u, width, stages, top_z)` | Stepped set-offs with capstones, a pinnacle on top. |
+| `pinnacle(b, base, half, shaft, spire)` | Shaft, gablets, spirelet and gilt finial. |
+| `pyramid(b, base, hx, hy, h, material)` | Spires and caps. |
+| `corbels(f, b, u0, u1, top, spacing, …)` | A row of corbels. |
+| `quoins(b, corner, n_a, n_b, z0, z1)` | Long-and-short corner stones. |
+| `lining`, `hood`, `band`, `sill`, `tracery`, `lantern` | The pieces the parts above are made of. |
+
+**Roofs.**
+
+- `slate_courses(b)` lays the hall's slate courses. It uses the hall's `ROOF_OVER` and `roof_top()`; make a copy with its own numbers for a new roof.
+- Course breaks must fall at `v = k × SLATE_COURSE`, measured from the origin along the slope's up direction. That is what makes the geometry's courses meet the generated texture's.
+- `map_surfaces` snaps slate faces near the 45° roof planes to the exact plane. For another pitch, extend that snap, keeping `ROOF_SLOPE` consistent.
+
+**Materials** (indices, also the roles library sets fill): `WALL` (palette-recoloured black stone, 5 m a repeat), `DRESSED` (trims, 2 m), `SLATE` (the roof: generated slate by default), `DOOR` (planks, upright), `IRON`, `GLASS` (generated leaded quarries), `COPPER` (verdigris), `GILT` and `BEAM` (the library's hewn plank, grain along u: lintels, posts, benches).
+
+**Glass styles** (generated, chosen like a set: `"sets": {"glass": ...}`): `glass` (default, the hall's: reads as stained glass), `glass-clear` (diamond quarries, dark with a sky sheen: houses), `glass-square` (square panes). The library's `stained-glass` set is the richest stained glass, for chapels.
+
+**Cottage parts** (ADR 0078): `cottage_window(f, b, cut, u0, w, h, z, shutters=True)` (a square leaded casement: recess, sill, oak lintel, frame with a cross, plank shutters on straps), `cottage_door(f, b, cut, u0)` (plank door deep in the wall, threshold, step, straps, ring), `roof_courses(b, pitch, top, eave_y, x0, x1, course, lip, material, offset, rounded)` (courses on any pitch; `rounded` gives quarter-round lips), `rod(b, p0, p1, r, material)` (liggers, spars, rails), `octagon(...)` (chimney pots, posts) and `rect(u0, z0, u1, z1)`. `fieldstone_cottage()` shows a thatched roof: a slab whose underside passes through the walls' top edges, ending in rounded eave noses, rounded courses, a ridge roll with points and crossed spars.
+
+## Geometry rules (each one learned on the pilot)
+
+- **No same-facing coplanar overlaps.** Two faces in one plane facing the same way flicker. Faces pressed together back to back are fine, being hidden.
+  - Embed a part 2 cm into what it meets.
+  - Make neighbouring parts differ in width: steps widen 5 cm a tread, kneelers stand 3 cm wider than the coping.
+  - Raise a step 1 cm above a plinth it crosses.
+  - At corners, let one side's merlons own the corner and stop the other side's against them, caps included.
+- **Read the `FLUSH` line** the build prints: same-facing coplanar faces from different solids. Most are hidden contacts (lining backs at t = −0.6, under-cornice tops); judge the rest by location, and check in game.
+- **Cutters must not overlap each other.** Overlapping cutters once made the exact boolean delete a whole wall. `use_self` is now on and the build raises if a wall loses faces, but keep cutter outlines apart anyway: a hood or recess must clear the string course and the next window.
+- **Clear the courses.** Check every opening's top (the `apex()` of the hood's outer offset) against the string course and cornice heights before building. On the hall: ground windows reach 4.84 against a string course at 5.74; upper windows 9.58 against corbels at 9.95.
+- **Mind the roof.** Things on a tower's sides must clear the roof line, `roof_top(y)`: the roof climbs the tower, so the side oculi were dropped.
+- **Louvres slope down and out.**
+- **Ring profiles go counter-clockwise** in (t, z), with the solid on the left.
+- **Triangulate** n-gons before export (`assemble` does), or the exporter can't make tangents.
+
+## Palettes and textures
+
+`PALETTES[name]` holds:
+
+- `wall`: `None` (the black stone as it is) or `(blocks, mortar)` sRGB means. `recoloured()` moves each to its colour, keeping its painted shading; the mortar is told apart as warm pixels.
+- `dressed_lift`: trims as a multiple of the blocks' mean. Above 1 means lighter trims; pale stone wants about 0.85.
+- `slate`: `None`, or a target mean for the roof.
+- `door`, `iron`, `copper`, `gilt`: tints.
+
+Existing palettes: `black` (the hall), `granite`, `sandstone` (brown slate), `red-sandstone`, `limestone`, `moss`, `blue-slate`. All but `black` have been sampled on the wall only, not on a building in game.
+
+- **Colours need nothing from the user.** Recolour in a palette and sample it with `stone_variants.py`.
+- **Mortar blotches.** The black stone's warm grime smudges count as mortar, so a mortar far from the blocks' colour (charcoal blocks with gold mortar) shows blotches. Keep the mortar near the blocks' family.
+- **The texture library** ([ADR 0077](../../../docs/decisions/0077-building-texture-library.md)): 24 converted sets in `assets/hub/textures/buildings/`, catalogued in `sets.json` with kind, `metres` (x, y) a repeat (often non-square), `courses` a repeat, roughness, metallic and a note. Walls: `fieldstone`, `moss-ashlar`, `ashlar`, `brick`, `plaster`, `marble`, `dark-arcane`. Trim: `dressed-stone`, bands `frieze-knot`, `frieze-vine`. Roofs: `clay-tiles`, `shingles`, `slate` (8 rows), `thatch` (3 courses), `copper-seam`. Wood: `oak-planks`, `oak-planks-runes` (glow map; a band, mapped once up a door), `beam` (one plank, grain along u), `plank-siding`, `wicker`. Also `wrought-iron`, `gold-filigree`, `stained-glass`, `canvas`. Plus `trim-stone` (a trim sheet: eight 128-row strips, named in its `strips`) and `decals` (16 pieces with alpha, [ADR 0080](../../../docs/decisions/0080-trim-sheet-and-decals.md)). Swatches: `texture_swatches.py` (skips the decals).
+- **Using library sets** (first done on the fieldstone cottage, [ADR 0078](../../../docs/decisions/0078-fieldstone-cottage.md)): give the `BUILDINGS` entry `"sets": {role: set}` (or `{role: {"set": name, "saturation": 0.45}}` to calm a busy set; the cottage's fieldstone uses 0.45) (roles: `wall`, `dressed`, `slate` = the roof, `door`, `iron`, `glass`, `copper`, `gilt`, `beam`). `material_rows()` swaps them in with their x/y metres, roughness, metallic and glow; library sets keep their colours, except `dressed`, tinted to the palette (`"dressed": sRGB` in the palette, as `cottage` does). For a roof other than 45°, add `"roof": {"pitch": p, "snap": tol}` (snap ≥ the course tilt, about 0.3 for a 7 cm lip on 0.5 m courses), `"shuffle": True` for thatch-like sets whose features would line up course to course, and `"wrap": True` so curved roof faces (rounded eaves, course lips, the ridge roll) are mapped with the slope's axes and the texture runs on over them (mapped facet by facet, curves come out banded). Lay the courses with `roof_courses()` at `metres[1] / courses`. The models.json entry records each role's set and metres. Recolouring library sets; recolouring a set's joints separately needs its own mask (the black stone's `mortar_mask` reads warm pixels; moss-ashlar's moss is yellow-green and would count as mortar).
+- **A new texture** (one the library lacks): ask the user to make it with Google Gemini. Prompt rules learned on the library:
+  - attach the black stone as the style reference;
+  - say "seamless tileable on all four edges", square, straight-on, hand-painted high-fantasy game texture;
+  - say "perfectly even, flat lighting: no hotspot, no vignette, no darker corners" (the gold came with a hotspot that broke its tiling);
+  - give an exact number of rows or panels, and say the top and bottom edges fall in a joint or shadow line;
+  - for materials with real-world scale (cloth weave, thatch), describe how they look from a few metres away, not up close (the first canvas came back as basket weave; the first thatch as fur);
+  - keep separate features (stripes, timbers, ridges, folds) out of the texture: they are geometry or recolours.
+- **Converting one:** add a recipe to `scripts/hub/convert_building_textures.py` (measure courses and panel spacing first: dark-line positions along each axis and whether one half copies the other), run it with `--sheet DIR`, look at every `-corner.jpg` (where four copies meet), render the swatch, then record the master's SHA-256 in the gitignored source `PROVENANCE.md` and the set in `assets/README.md`. Stitch overlaps must be whole courses or panels, two courses for a stagger.
+- **Generated sets** (`slates`, `leaded_glass`) are numpy functions of `(target)`. Their rows run bottom to top, Blender's order, with +y up in the normal map.
+
+## Weathering
+
+`"grime": True` in a `BUILDINGS` entry adds the baked weathering layer ([ADR 0079](../../../docs/decisions/0079-building-weathering-layer.md), `grime_layer()`): upright `WALL` faces copied 1 cm proud, wearing one alpha-blended texture on UV1. It holds a damp foot (to about 70 cm), dark washes under whatever overhangs within 1.5 m (rays straight up; the roof's `SLATE` doesn't count), and faint dust.
+
+- **Not in the occlusion map.** Bevy darkens only indirect light with occlusion, so grime there vanishes in sun.
+- **Keep the foot below the sills**, or the washes under them are lost in it.
+- **Keep features a few texels wide.** The layer has about 50 texels a metre at 1024 px on the cottage, and thin drips vanish in busy painted stone.
+- **Cost.** Its PNG is about 0.6 MB, and the rays add about 50 s to a full build.
+
+## Trims and decals
+
+[ADR 0080](../../../docs/decisions/0080-trim-sheet-and-decals.md).
+
+- **Trims.** `"trims": [{"strip": "rope", "z": (bottom, top)}]` turns every upright `DRESSED` face lying within that band into `TRIM`, mapped to the strip (`apply_trims()`). Strips: `cornice`, `dentils`, `rope`, `acanthus`, `string-course`, `arcade`, `chevron`, `knotwork`. The painted relief is deep: use flat faces, not carved ones. A 10 cm band shows the rope as a fine twist; the wide strips (acanthus, arcade, knotwork) want a frieze band of 30 cm or more. The hall wears rope and dentils, the cottage's chimney caps the string course.
+- **Decals.** `"decals": [{"pieces": [...], "count": n, "where": ..., "z": (lo, hi), "below": [materials]}]`, placed by `place_decals()` from a fixed seed. `where`: `wall`, `foot`, `base`, `under` (top edge below a sill, lintel or cap, found by a ray up) or `ground`. Copy `COTTAGE_DECALS` to start.
+  - Every wall decal is checked by rays from its corners to lie on one flat stretch of `WALL`, so it crosses no opening or quoin, and cut-out decals don't overlap one another.
+  - **Cut-out pieces** (moss, lichen, cracks, spall, chips, fern, nest, leaves) are alpha-mask quads 1.5 cm out (over the grime) or 2 cm above the ground. Masks draw opaque, so nothing sorts or flickers.
+  - **Soft pieces** (stains, soot, rust, mud) are baked into the grime layer, so they need `"grime": True`. Two blended layers at nearly one depth would swap order and flicker.
+  - A rule needing a rare spot (rust under the lantern) seldom places: random points rarely land there. Write a targeted rule if one is wanted.
+
+## Placement
+
+The hub's sun is the lighting preset's key light (`assets/lighting.json`: keyPitch 51.6, keyYaw −31.5). It shines from the south-west: light travels toward +x and −z, and +z is south, toward the arrival rows.
+
+- **Face south or west.** Only fronts facing south (`facing` 180) or west (270) are lit. A front facing east or north stands in permanent shadow and can't be judged: the pilot's first lot, facing east, had to move.
+- **Distances.**
+  - The walkable square reaches ±40 m (less the body radius).
+  - A building's face stands `front + 0.8 m` (`RECESS`) behind `at`, so on the north side `at` is about z = −42.4.
+  - Keep steps and pinnacles more than 1 m short of the walkable edge.
+  - The town wall's inner face is at ±60 m; leave 1 m or more behind the back.
+- **Occupied** (see `buildings.json`):
+  - `black-stone-hall` at [−26.5, −42.4], facing 180, across x −38.4 to −14.6.
+  - `fieldstone-cottage` at [26.5, −42.4], facing 180, across x 19 to 34.
+  - Free and sunlit: the north side's ends beyond the hall and cottage are narrow (to the wall's corner towers). The east side beyond the citadel's ends, facing west, may be free: work out the citadel's footprint (30.8 m along z, moved by `aside`) first. The south and west sides face away from the sun or hold the arrival rows; ask the user before using them.
+- **Tests guard it.** `the_town_wall_encloses_every_building_and_stays_clear_of_bodies` checks every building's footprint.
+
+## Verify
+
+1. Look at the review renders: shapes, proportions, nothing floating or clipping.
+2. Run `./scripts/build-web.sh`. Then build `cargo build --release -p arena-proclab` and take stills:
+   `./target/release/arena-proclab --client hub --eye ex,ey,ez,tx,ty,tz --size 1280x720 --out f.png`
+   Take a far view from the fountain, a three-quarter view, a close-up of the entrance, and one beside a Meshy building for scale. The software renderer takes about 15 s a still.
+3. Run `cargo test -p arena-client hub` and `./scripts/check.sh`.
+4. The user's browser runs the Docker stack on https://localhost:8443. Caddy serves `dist/` directly, so a hard refresh shows the new building. The world server needs a rebuild only if `arena-sim` rules changed.
+
+## Budget and limits
+
+- **The hall:** 89k triangles and 8 materials. Its GLB is 14.8 MB: 12.5 MB of geometry (180k flat-shaded vertices with float position, normal, two UVs, tangent and colour), against 2.3 MB of textures.
+- **The cottage:** 12k triangles and 7 library sets; its 3.4 MB GLB is mostly textures (1K each). A small building costs little.
+- **Size is geometry.** Bevy 0.20 can't load `KHR_mesh_quantization` or `EXT_meshopt_compression`. If size matters, drop the exported tangents (Bevy can generate them, saving about 2.9 MB) before cutting detail.
+- **Aim for about 100k triangles a building.** Bevels and arcs cost the most: voussoirs have three arc samples, rings 14 segments.
+- **Occlusion mean.** The occlusion entry's `mean` counts the atlas's empty texels, so 0.42 is normal here, not dark.

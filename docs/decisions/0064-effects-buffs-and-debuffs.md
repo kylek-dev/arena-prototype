@@ -81,7 +81,9 @@ not from who cast it.
   view of the world hides auras cast by players hidden from them. A hub's
   training enemies take auras too, and a fear makes them run, so a world
   roster now allows them inert ground momentum. They stay where the fear
-  leaves them until they fall and stand up at home. A world roster refuses
+  leaves them until they fall and stand up at home. *(Amended 2026-12-07 by
+  [ADR 0075](0075-training-dummies-stand-still.md): training enemies never
+  move; a fear lands but they stay on their posts.)* A world roster refuses
   auras cast from a vacant slot.
 - **Events:** damage over time that a modifier reduces to nothing emits no
   `Hit`. A hub world caps each snapshot's events at `MAX_EVENTS` (256),

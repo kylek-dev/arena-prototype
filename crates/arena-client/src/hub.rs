@@ -3,15 +3,23 @@
 //! and casting all come from `network` and the match's own systems); this
 //! module only swaps the venue. While the session is in a hub world, the
 //! arena's venue gives way to the plaza, whose floor, fountain, planters and
-//! enclosing walls are the camera's only obstacles.
+//! enclosing blocks are the camera's only obstacles.
 //!
-//! The plaza is dressed as a walled town square at the foot of the arena
-//! (the hub art plan, phase 1): painted floor tiles, a mosaic ring, the
-//! fountain, the arena gate set into a colosseum ring to the north, the town
-//! gate to the south, and city walls with corner towers. Every solid piece
-//! except the fountain stands outside the rules' 80 m square, so nothing the
-//! rules let a body reach looks solid (art rule 7). Models are built offline
-//! by `scripts/hub/build_hub_models.py`; their sizes come from its manifest.
+//! The plaza is being dressed anew ([ADR 0071](../../../docs/decisions/0071-clear-the-hub-for-new-art.md)):
+//! the user cleared the old town (its walls, gates, colosseum and buildings)
+//! and keeps the painted floor tiles, the mosaic ring, the training yard's
+//! sand and the fountain. Buildings stand in places listed in
+//! `assets/hub/buildings.json` ([ADR 0070](../../../docs/decisions/0070-meshy-buildings-by-default.md)),
+//! now all built offline from code ([ADR 0076](../../../docs/decisions/0076-procedural-black-stone-hall-pilot.md));
+//! the user retired the Meshy Griffin Hall and Crimson Citadel
+//! ([ADR 0081](../../../docs/decisions/0081-hub-town-master-plan.md)).
+//! The planters round the fountain each hold the user's cherry maple, and
+//! the training enemies in the yard are drawn as the user's wooden dummy
+//! ([ADR 0075](../../../docs/decisions/0075-training-dummies-stand-still.md)).
+//! Every solid piece except the fountain and the planters stands outside the rules'
+//! 80 m square, so nothing the rules let a body reach looks solid (art rule
+//! 7). Models are built offline by `scripts/hub/build_hub_models.py`; their
+//! sizes come from its manifest.
 
 use std::f32::consts::FRAC_PI_2;
 
@@ -54,6 +62,8 @@ pub const COBBLE_PATH: &str = "hub/textures/cobble.jpg";
 pub const SAND_PATH: &str = "hub/textures/sand.jpg";
 pub const CURB_PATH: &str = "hub/textures/curb.jpg";
 pub const MOSAIC_PATH: &str = "hub/textures/mosaic.jpg";
+pub const BLACK_STONE_PATH: &str = "hub/textures/black-stone.jpg";
+pub const BLACK_STONE_NORMAL_PATH: &str = "hub/textures/black-stone-normal.jpg";
 
 /// Metres covered by one repeat of each floor tile.
 const FLAGSTONE_TILE: f32 = 5.0;
@@ -75,69 +85,121 @@ const MOSAIC_Y: f32 = 0.03;
 const AVENUE_HALF: f32 = 4.0;
 const YARD_MIN: Vec2 = Vec2::new(-14.0, -31.0);
 const YARD_MAX: Vec2 = Vec2::new(14.0, -18.0);
-/// The paving (flagstones, avenues and their kerbs) runs this far past the
-/// walkable edge, under the walls and gates, so no grass shows at their feet.
-const PAVED_BEYOND: f32 = 6.0;
-/// The grass around the town and the road out of the town gate reach this
+/// The town wall ([ADR 0072](../../../docs/decisions/0072-black-stone-town-wall.md)):
+/// the user's black stone in a square round the plaza and every building,
+/// its inner face this far from the fountain each way. The 20 m between it
+/// and the walkable square is room for buildings on every side.
+const WALL_INNER: f32 = 60.0;
+const WALL_THICK: f32 = 2.0;
+/// To the walk along its top; the merlons stand above that.
+const WALL_HEIGHT: f32 = 8.0;
+/// Metres one repeat of the black stone covers, both ways: ten courses of
+/// about 0.5 m, near the size of the Griffin Hall's own blocks.
+const WALL_TILE: f32 = 5.0;
+const MERLON_WIDTH: f32 = 1.6;
+const MERLON_GAP: f32 = 1.2;
+const MERLON_HEIGHT: f32 = 1.5;
+/// The wall's foot sinks this far, below the grass outside it.
+const WALL_FOOT: f32 = -0.1;
+/// The paving (flagstones, avenues and their kerbs) runs from the fountain
+/// to the middle of the wall, so no grass shows at its foot inside.
+const PAVED: f32 = WALL_INNER + WALL_THICK / 2.0;
+/// The grass around the town and the road south out of it reach this
 /// far from the fountain, a little below the plaza's floor.
 const OUTSIDE: f32 = 250.0;
 const OUTSIDE_Y: f32 = -0.02;
 const GRASS_TILE: f32 = 6.0;
-/// Placeholder planters on the rules' four columns until the trees (phase 3).
+/// The planters on the rules' four columns, each holding a tree.
 const PLANTER_HEIGHT: f32 = 0.55;
-
-/// The models' finished sizes (`[across, up, depth]` in metres), written by
-/// the build script.
+/// The tree in each planter: the user's Realistic Cherry Maple.
+const TREE: &str = "maple-tree";
+/// What a hub world's training enemies look like: the user's Wooden
+/// Training Dummy (ADR 0075).
+const DUMMY: &str = "training-dummy";
+/// Models the hub's code places itself, not the layout or the buildings.
+const CODE_PLACED: [&str; 2] = [TREE, DUMMY];
+/// The finished models, written by the build script
+/// (`scripts/hub/build_hub_models.py`): each one's size (`[across, up,
+/// depth]` in metres) and, for buildings, where its front face stands.
 const MODELS_JSON: &str = include_str!("../../../assets/hub/models/models.json");
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Model {
-    Fountain,
-    ArenaGate,
-    ColosseumBay,
-    TownGate,
-    CityWall,
-    WallTower,
+/// A finished model, one of those in the manifest. Models are data: a new
+/// Meshy building needs only its manifest entry (from the build script) and
+/// a line in `assets/hub/buildings.json` ([ADR 0070](../../../docs/decisions/0070-meshy-buildings-by-default.md)).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Model(usize);
+
+/// The manifest, read once.
+struct Manifest {
+    ids: Vec<String>,
+    sizes: Vec<Vec3>,
+    fronts: Vec<Option<f32>>,
+}
+
+fn manifest() -> &'static Manifest {
+    static MANIFEST: std::sync::OnceLock<Manifest> = std::sync::OnceLock::new();
+    MANIFEST.get_or_init(|| {
+        let file: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(MODELS_JSON).expect("hub models.json is a JSON object");
+        let mut manifest = Manifest {
+            ids: Vec::new(),
+            sizes: Vec::new(),
+            fronts: Vec::new(),
+        };
+        for (id, entry) in file {
+            let size = &entry["size"];
+            manifest.sizes.push(Vec3::new(
+                size[0].as_f64().expect("size across") as f32,
+                size[1].as_f64().expect("size up") as f32,
+                size[2].as_f64().expect("size depth") as f32,
+            ));
+            manifest
+                .fronts
+                .push(entry["front"].as_f64().map(|front| front as f32));
+            manifest.ids.push(id);
+        }
+        manifest
+    })
 }
 
 impl Model {
-    const ALL: [Model; 6] = [
-        Model::Fountain,
-        Model::ArenaGate,
-        Model::ColosseumBay,
-        Model::TownGate,
-        Model::CityWall,
-        Model::WallTower,
-    ];
+    fn all() -> impl Iterator<Item = Model> {
+        (0..manifest().ids.len()).map(Model)
+    }
 
     fn from_id(id: &str) -> Option<Model> {
-        Model::ALL.into_iter().find(|model| model.id() == id)
+        manifest()
+            .ids
+            .iter()
+            .position(|known| known == id)
+            .map(Model)
+    }
+
+    /// A model the hub's code relies on by name, such as the fountain.
+    fn named(id: &str) -> Model {
+        Model::from_id(id).unwrap_or_else(|| panic!("hub models.json has no {id}"))
     }
 
     fn id(self) -> &'static str {
-        match self {
-            Model::Fountain => "fountain",
-            Model::ArenaGate => "arena-gate",
-            Model::ColosseumBay => "colosseum-bay",
-            Model::TownGate => "town-gate",
-            Model::CityWall => "city-wall",
-            Model::WallTower => "wall-tower",
-        }
+        &manifest().ids[self.0]
+    }
+
+    /// Its finished size, `[across, up, depth]` in metres.
+    fn size(self) -> Vec3 {
+        manifest().sizes[self.0]
+    }
+
+    /// How far a building's ground-floor front face stands ahead of its
+    /// origin, if it is a building.
+    fn front(self) -> Option<f32> {
+        manifest().fronts[self.0]
     }
 }
 
-/// Each model's size from the manifest, in `Model::ALL` order.
-fn model_sizes() -> [Vec3; 6] {
-    let manifest: serde_json::Value =
-        serde_json::from_str(MODELS_JSON).expect("hub models.json is valid JSON");
-    Model::ALL.map(|model| {
-        let size = &manifest[model.id()]["size"];
-        Vec3::new(
-            size[0].as_f64().expect("size across") as f32,
-            size[1].as_f64().expect("size up") as f32,
-            size[2].as_f64().expect("size depth") as f32,
-        )
-    })
+impl std::fmt::Debug for Model {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.id())
+    }
 }
 
 /// Where every model stands: `assets/hub/layout.json`, arranged by hand in
@@ -180,22 +242,83 @@ pub(crate) fn layout() -> Vec<(Model, Transform)> {
         .collect()
 }
 
-/// The hub's procedural scenery (`assets/hub/scenery.json`): its walls,
-/// corner towers and town gate, built by `scenery.rs` from a few numbers
+/// The hub's procedural scenery (`assets/hub/scenery.json`; empty since
+/// ADR 0071): walls, towers and gates built by `scenery.rs` from a few numbers
 /// each ([ADR 0066](../../../docs/decisions/0066-procedural-scenery.md)).
 const SCENERY_JSON: &str = include_str!("../../../assets/hub/scenery.json");
 
 pub(crate) fn scenery() -> crate::scenery::Scenery {
+    // Native look development can try another file without a rebuild
+    // (`ARENA_SCENERY=path`, read by offscreen stills); never in the web build.
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(path) = std::env::var_os("ARENA_SCENERY") {
+        let text = std::fs::read_to_string(&path).expect("ARENA_SCENERY names a readable file");
+        return crate::scenery::Scenery::parse(&text)
+            .expect("ARENA_SCENERY is a valid scenery file");
+    }
     crate::scenery::Scenery::parse(SCENERY_JSON).expect("hub scenery.json is valid")
 }
 
-/// The models to place: the layout's, less those the scenery stands in for.
+/// The hub's Meshy buildings and the lots still waiting for one
+/// (`assets/hub/buildings.json`, ADR 0070). A lot is described as the
+/// scenery describes its pieces: `at` is the middle of the ground floor's
+/// front face, `facing` the compass bearing (degrees) the front looks
+/// toward, and `aside` (optional) moves the model along its front, toward
+/// its own +x, from the middle of the lot.
+const BUILDINGS_JSON: &str = include_str!("../../../assets/hub/buildings.json");
+
+/// Meshy buildings stand this far behind their lot's front line, so a
+/// hanging sign (the old tavern's reached 2.8 m out) stays outside the
+/// walkable square.
+const RECESS: f32 = 0.8;
+
+/// Where each Meshy building stands. One naming a model this build does
+/// not know is skipped (a test rejects such a file).
+pub(crate) fn buildings() -> Vec<(Model, Transform)> {
+    let file: serde_json::Value =
+        serde_json::from_str(BUILDINGS_JSON).expect("hub buildings.json is valid JSON");
+    file["buildings"]
+        .as_array()
+        .expect("hub buildings.json has buildings")
+        .iter()
+        .filter_map(|building| {
+            let id = building["model"]
+                .as_str()
+                .expect("a building names its model");
+            let Some(model) = Model::from_id(id) else {
+                warn!("Hub buildings name an unknown model {id}; skipped");
+                return None;
+            };
+            let number = |value: &serde_json::Value| value.as_f64().expect("a number") as f32;
+            let at = Vec2::new(number(&building["at"][0]), number(&building["at"][1]));
+            let facing = number(&building["facing"]);
+            let aside = building.get("aside").map_or(0.0, number);
+            let front = model
+                .front()
+                .unwrap_or_else(|| panic!("{id} has no front in models.json"));
+            // The model faces +z with its front face `front` ahead of its
+            // origin; the lot's `at` is the middle of that face.
+            let rotation = Quat::from_rotation_y(std::f32::consts::PI - facing.to_radians());
+            let translation =
+                Vec3::new(at.x, 0.0, at.y) + rotation * Vec3::new(aside, 0.0, -(front + RECESS));
+            Some((
+                model,
+                Transform::from_translation(translation).with_rotation(rotation),
+            ))
+        })
+        .collect()
+}
+
+/// The models to place: the layout's, less those the scenery stands in for,
+/// and the Meshy buildings.
 pub(crate) fn placed_models() -> Vec<(Model, Transform)> {
     let replaced = scenery().replaces;
-    layout()
+    let mut placed: Vec<_> = layout()
         .into_iter()
         .filter(|(model, _)| !replaced.iter().any(|id| id == model.id()))
-        .collect()
+        .collect();
+    placed.extend(buildings());
+    placed
 }
 
 /// The plaza's materials and models, loaded once at startup so entering a
@@ -208,8 +331,10 @@ pub(crate) struct HubAssets {
     curb: Handle<StandardMaterial>,
     mosaic: Handle<StandardMaterial>,
     grass: Handle<StandardMaterial>,
+    /// The town wall's black stone, with its normal map.
+    wall: Handle<StandardMaterial>,
+    /// Every model's scene, loaded only where one is placed.
     models: Vec<Handle<WorldAsset>>,
-    sizes: [Vec3; 6],
     /// The procedural scenery, one mesh per surface, built at startup.
     scenery: Vec<(
         crate::scenery::Surface,
@@ -253,16 +378,25 @@ impl HubAssets {
             curb: painted(),
             mosaic: painted(),
             grass: painted(),
-            models: Model::ALL
-                .iter()
-                .map(|model| {
-                    server.load(
-                        GltfAssetLabel::Scene(0)
-                            .from_asset(format!("hub/models/{}.glb", model.id())),
-                    )
-                })
-                .collect(),
-            sizes: model_sizes(),
+            wall: painted(),
+            models: {
+                // The layout's and buildings' models, and those the code
+                // places (the planters' tree, the training dummy).
+                let mut placed: Vec<Model> = placed_models().into_iter().map(|(m, _)| m).collect();
+                placed.extend(CODE_PLACED.map(Model::named));
+                Model::all()
+                    .map(|model| {
+                        if placed.contains(&model) {
+                            server.load(
+                                GltfAssetLabel::Scene(0)
+                                    .from_asset(format!("hub/models/{}.glb", model.id())),
+                            )
+                        } else {
+                            Handle::default()
+                        }
+                    })
+                    .collect()
+            },
             scenery,
         }
     }
@@ -284,7 +418,9 @@ impl HubAssets {
 
     /// Materials grouped by normal map, for `textures::ArenaTextures`.
     pub(crate) fn normal_sets(&self) -> Vec<(&'static str, Vec<Handle<StandardMaterial>>)> {
-        self.scenery_textures(true)
+        let mut sets = vec![(BLACK_STONE_NORMAL_PATH, vec![self.wall.clone()])];
+        sets.extend(self.scenery_textures(true));
+        sets
     }
 
     /// Materials grouped by texture, for `textures::ArenaTextures`.
@@ -296,13 +432,14 @@ impl HubAssets {
             (CURB_PATH, vec![self.curb.clone()]),
             (MOSAIC_PATH, vec![self.mosaic.clone()]),
             (crate::textures::GRASS_PATH, vec![self.grass.clone()]),
+            (BLACK_STONE_PATH, vec![self.wall.clone()]),
         ];
         sets.extend(self.scenery_textures(false));
         sets
     }
 
     fn model(&self, model: Model) -> Handle<WorldAsset> {
-        self.models[model as usize].clone()
+        self.models[model.0].clone()
     }
 }
 
@@ -361,6 +498,72 @@ pub(crate) fn venue(
 /// A rules position (millimetres) as a world point on the floor.
 pub fn world(at: arena_sim::arena::Position) -> Vec3 {
     Vec3::new(at.x as f32 / 1000.0, 0.0, at.z as f32 / 1000.0)
+}
+
+/// A training dummy drawn for one of a hub world's training enemies, a child
+/// of that actor's fighter visual (ADR 0075).
+#[derive(Component)]
+pub(crate) struct DummyModel(usize);
+
+/// In a hub world, draws each training enemy as the wooden dummy: its
+/// humanoid body is hidden and the dummy model stands in its place, turned
+/// to its facing (built models face +z, fighters -z). Elsewhere, and for
+/// players, the bodies show and no dummy is left.
+pub(crate) fn dress_training_dummies(
+    mut commands: Commands,
+    hub: Res<Hub>,
+    practice: Res<crate::Practice>,
+    assets: Option<Res<HubAssets>>,
+    visuals: Query<(Entity, &crate::FighterVisual)>,
+    mut bodies: Query<(&crate::appearance::FighterBody, &mut Visibility)>,
+    dummies: Query<(Entity, &DummyModel)>,
+) {
+    let Some(assets) = assets else {
+        return;
+    };
+    let slots = practice.arena.slots();
+    let is_dummy = |actor: usize| {
+        hub.active
+            && slots
+                .get(actor)
+                .is_some_and(|slot| slot.occupant == arena_sim::arena::Occupant::TrainingEnemy)
+    };
+    for (body, mut visibility) in &mut bodies {
+        visibility.set_if_neq(if is_dummy(body.0) {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        });
+    }
+    let mut dressed = [false; crate::MAX_ACTORS];
+    for (entity, dummy) in &dummies {
+        if is_dummy(dummy.0) && !dressed[dummy.0] {
+            dressed[dummy.0] = true;
+        } else {
+            commands.entity(entity).despawn();
+        }
+    }
+    for (entity, visual) in &visuals {
+        if visual.0 < dressed.len() && is_dummy(visual.0) && !dressed[visual.0] {
+            commands.entity(entity).with_children(|parent| {
+                parent.spawn((
+                    DummyModel(visual.0),
+                    Name::new("Training dummy"),
+                    WorldAssetRoot(assets.model(Model::named(DUMMY))),
+                    Transform::from_rotation(Quat::from_rotation_y(std::f32::consts::PI)),
+                ));
+            });
+        }
+    }
+}
+
+/// Where a planter's tree stands: on the planter's soil, its front (glTF
+/// +z) toward the fountain.
+fn tree_transform(column: rules::Column) -> Transform {
+    let at = world(column.center);
+    let toward = -at;
+    Transform::from_translation(at + Vec3::Y * PLANTER_HEIGHT)
+        .with_rotation(Quat::from_rotation_y(toward.x.atan2(toward.z)))
 }
 
 /// The walkable square's edge, in metres.
@@ -451,6 +654,138 @@ fn mosaic_disc() -> Mesh {
     .with_inserted_indices(Indices::U32(indices))
 }
 
+/// Boxes gathered into one mesh, their UVs following world position
+/// (`WALL_TILE` metres a repeat) with the image upright on every side, so
+/// the stone runs on from one box to the next.
+#[derive(Default)]
+struct Masonry {
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    uvs: Vec<[f32; 2]>,
+    indices: Vec<u32>,
+}
+
+impl Masonry {
+    /// A flat face; its corners go round its edge in either direction.
+    fn face(&mut self, mut corners: [Vec3; 4], normal: Vec3) {
+        if (corners[1] - corners[0])
+            .cross(corners[2] - corners[0])
+            .dot(normal)
+            < 0.0
+        {
+            corners.reverse();
+        }
+        // Side faces: u runs to the right of someone looking at the face,
+        // v down it. The top: u east, v south.
+        let right = Vec3::Y.cross(normal);
+        let base = self.positions.len() as u32;
+        for corner in corners {
+            let uv = if normal.y > 0.5 {
+                Vec2::new(corner.x, corner.z)
+            } else {
+                Vec2::new(corner.dot(right), -corner.y)
+            };
+            self.positions.push(corner.to_array());
+            self.normals.push(normal.to_array());
+            self.uvs.push((uv / WALL_TILE).to_array());
+        }
+        self.indices
+            .extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+    }
+
+    /// A box from `min` to `max` with no bottom.
+    fn block(&mut self, min: Vec3, max: Vec3) {
+        let (a, b) = (min, max);
+        self.face(
+            [
+                Vec3::new(a.x, b.y, a.z),
+                Vec3::new(b.x, b.y, a.z),
+                Vec3::new(b.x, b.y, b.z),
+                Vec3::new(a.x, b.y, b.z),
+            ],
+            Vec3::Y,
+        );
+        for (x, normal) in [(a.x, Vec3::NEG_X), (b.x, Vec3::X)] {
+            self.face(
+                [
+                    Vec3::new(x, a.y, a.z),
+                    Vec3::new(x, a.y, b.z),
+                    Vec3::new(x, b.y, b.z),
+                    Vec3::new(x, b.y, a.z),
+                ],
+                normal,
+            );
+        }
+        for (z, normal) in [(a.z, Vec3::NEG_Z), (b.z, Vec3::Z)] {
+            self.face(
+                [
+                    Vec3::new(a.x, a.y, z),
+                    Vec3::new(b.x, a.y, z),
+                    Vec3::new(b.x, b.y, z),
+                    Vec3::new(a.x, b.y, z),
+                ],
+                normal,
+            );
+        }
+    }
+
+    fn build(self) -> Mesh {
+        let mut mesh = Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::default(),
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs)
+        .with_inserted_indices(Indices::U32(self.indices));
+        // The black stone's normal map needs tangents.
+        mesh.generate_tangents()
+            .expect("the wall has positions, normals and UVs");
+        mesh
+    }
+}
+
+/// The town wall: four straight walls of black stone in a square, the north
+/// and south ones running across the corners, with merlons along the top.
+fn town_wall() -> Mesh {
+    let (w, o) = (WALL_INNER, WALL_INNER + WALL_THICK);
+    let (foot, top) = (WALL_FOOT, WALL_HEIGHT);
+    let mut wall = Masonry::default();
+    // (min, max) on the ground, and which way the wall runs.
+    let walls = [
+        (Vec2::new(-o, -o), Vec2::new(o, -w), Vec2::X),
+        (Vec2::new(-o, w), Vec2::new(o, o), Vec2::X),
+        (Vec2::new(-o, -w), Vec2::new(-w, w), Vec2::Y),
+        (Vec2::new(w, -w), Vec2::new(o, w), Vec2::Y),
+    ];
+    for (min, max, along) in walls {
+        wall.block(Vec3::new(min.x, foot, min.y), Vec3::new(max.x, top, max.y));
+        // Merlons spread evenly from end to end, one at each end.
+        let (start, length) = (min.dot(along), (max - min).dot(along));
+        let count = ((length + MERLON_GAP) / (MERLON_WIDTH + MERLON_GAP)).round() as u32;
+        let spacing = (length - MERLON_WIDTH) / (count - 1) as f32;
+        for i in 0..count {
+            let from = start + i as f32 * spacing;
+            let (lo, hi) = if along == Vec2::X {
+                (
+                    Vec2::new(from, min.y),
+                    Vec2::new(from + MERLON_WIDTH, max.y),
+                )
+            } else {
+                (
+                    Vec2::new(min.x, from),
+                    Vec2::new(max.x, from + MERLON_WIDTH),
+                )
+            };
+            wall.block(
+                Vec3::new(lo.x, top, lo.y),
+                Vec3::new(hi.x, top + MERLON_HEIGHT, hi.y),
+            );
+        }
+    }
+    wall.build()
+}
+
 fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubAssets) {
     let e = edge();
     let mut floor = |mesh: Mesh, material: &Handle<StandardMaterial>| {
@@ -461,13 +796,13 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
             Transform::default(),
         ));
     };
-    let paved = e + PAVED_BEYOND;
+    let paved = PAVED;
     floor(
         floor_quad(Vec2::splat(-paved), Vec2::splat(paved), 0.0, FLAGSTONE_TILE),
         &assets.flagstone,
     );
-    // Beyond the walls: grass to the horizon, and the road to town seen
-    // through the open town gate. Both sit just below the plaza's floor.
+    // Around the square: grass to the horizon, and the road south out of
+    // town. Both sit just below the plaza's floor.
     floor(
         floor_quad(
             Vec2::splat(-OUTSIDE),
@@ -528,6 +863,7 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
         floor(curb(from, to), &assets.curb);
     }
     floor(mosaic_disc(), &assets.mosaic);
+    floor(town_wall(), &assets.wall);
 
     for (model, transform) in placed_models() {
         commands.spawn((
@@ -553,7 +889,7 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
         Transform::from_xyz(0.0, -0.5, 0.0).with_scale(Vec3::new(2.0 * e, 1.0, 2.0 * e)),
     );
     commands.spawn((Plaza, PlazaObstacle, transform, obstacle));
-    let fountain = assets.sizes[Model::Fountain as usize];
+    let fountain = Model::named("fountain").size();
     let (transform, obstacle) = crate::camera::solid_pillar(
         Transform::from_xyz(0.0, fountain.y / 2.0, 0.0).with_scale(fountain),
     );
@@ -583,8 +919,9 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
         commands.spawn((Plaza, PlazaObstacle, transform, obstacle));
     }
 
-    // Placeholder planters on the rules' columns (the fountain is column 0):
-    // kerb stone round the side, grass on top, until the trees are made.
+    // Planters on the rules' columns (the fountain is column 0): kerb stone
+    // round the side, grass on top and a tree in each, turned to show the
+    // fountain its broad side.
     for column in &rules::COLUMNS[1..] {
         let radius = column.radius as f32 / 1000.0;
         let centre = world(column.center) + Vec3::Y * PLANTER_HEIGHT / 2.0;
@@ -608,6 +945,12 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
                 2.0 * radius,
             )));
         commands.spawn((Plaza, PlazaObstacle, transform, obstacle));
+        commands.spawn((
+            Plaza,
+            Name::new("Hub tree"),
+            WorldAssetRoot(assets.model(Model::named(TREE))),
+            tree_transform(*column),
+        ));
     }
 }
 
@@ -622,8 +965,8 @@ mod tests {
     }
 
     /// The four floor corners of a placed model's box.
-    fn footprint(model: Model, transform: &Transform, sizes: &[Vec3; 6]) -> [Vec2; 4] {
-        let half = sizes[model as usize] / 2.0;
+    fn footprint(model: Model, transform: &Transform) -> [Vec2; 4] {
+        let half = model.size() / 2.0;
         [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(x, z)| {
             let p = transform.transform_point(Vec3::new(x * half.x, 0.0, z * half.z));
             Vec2::new(p.x, p.z)
@@ -657,23 +1000,27 @@ mod tests {
 
     #[test]
     fn the_manifest_has_every_model_at_a_plausible_size() {
-        let sizes = model_sizes();
-        for (model, size) in Model::ALL.iter().zip(sizes) {
+        for (model, size) in Model::all().map(|model| (model, model.size())) {
+            // The training dummy stands in for a fighter: a fighter's height
+            // on a narrow post. Everything else is scenery a few metres up.
+            let smallest = if model.id() == DUMMY { 0.5 } else { 1.0 };
             assert!(
-                size.min_element() > 1.0 && size.max_element() < 40.0,
+                size.min_element() > smallest && size.max_element() < 40.0,
                 "{model:?}: {size}"
             );
         }
+        let dummy = Model::named(DUMMY).size();
+        assert!((1.6..2.4).contains(&dummy.y), "{dummy}");
     }
 
     #[test]
     fn nothing_solid_but_the_fountain_reaches_where_bodies_walk() {
-        let sizes = model_sizes();
-        for (model, transform) in layout() {
-            if model == Model::Fountain {
+        let fountain = Model::named("fountain");
+        for (model, transform) in placed_models() {
+            if model == fountain {
                 continue;
             }
-            let quad = footprint(model, &transform, &sizes);
+            let quad = footprint(model, &transform);
             assert!(
                 !overlaps_square(&quad, walkable()),
                 "{model:?} at {} reaches the walkable square: {quad:?}",
@@ -686,7 +1033,6 @@ mod tests {
     fn scenery_stands_outside_where_bodies_walk_and_replaces_known_models() {
         use crate::scenery::Footprint;
         let scenery = scenery();
-        assert!(!scenery.pieces.is_empty());
         for piece in &scenery.pieces {
             let reaches = match piece.footprint() {
                 Footprint::Quad(quad) => overlaps_square(&quad, walkable()),
@@ -700,16 +1046,116 @@ mod tests {
         for id in &scenery.replaces {
             assert!(Model::from_id(id).is_some(), "unknown model {id}");
         }
-        // The fountain, the arena gate and the colosseum stay as models.
-        let kept: Vec<Model> = placed_models()
-            .into_iter()
-            .map(|(model, _)| model)
-            .collect();
-        for model in [Model::Fountain, Model::ArenaGate, Model::ColosseumBay] {
-            assert!(kept.contains(&model), "{model:?}");
+    }
+
+    #[test]
+    fn the_cleared_hub_keeps_only_the_fountain_and_the_new_buildings() {
+        // The user cleared the town for new art (ADR 0071): of the old
+        // dressing only the floor, the sandpit and the fountain stay.
+        let layout: Vec<&str> = layout().into_iter().map(|(model, _)| model.id()).collect();
+        assert_eq!(layout, ["fountain"]);
+        assert!(scenery().pieces.is_empty() && scenery().replaces.is_empty());
+        for model in Model::all() {
+            assert!(
+                model == Model::named("fountain")
+                    || CODE_PLACED.contains(&model.id())
+                    || model.front().is_some(),
+                "{model:?} is neither the fountain, a model the code places nor a building"
+            );
         }
-        for model in [Model::CityWall, Model::WallTower, Model::TownGate] {
-            assert!(!kept.contains(&model), "{model:?} is built as scenery");
+    }
+
+    #[test]
+    fn the_trees_stand_in_their_planters() {
+        // The tree's trunk and roots (what the build script measured below
+        // `base.below`) stay on the planter's soil, so the planter's kerb,
+        // not the tree, shows where bodies stop (art rule 7).
+        let file: serde_json::Value = serde_json::from_str(MODELS_JSON).unwrap();
+        let base = file[TREE]["base"]["radius"].as_f64().unwrap() as f32;
+        let tree = Model::named(TREE).size();
+        for column in &rules::COLUMNS[1..] {
+            let radius = column.radius as f32 / 1000.0;
+            assert!(
+                base < radius * 0.92,
+                "base {base} m on a {radius} m planter"
+            );
+            let transform = tree_transform(*column);
+            assert!((transform.translation.y - PLANTER_HEIGHT).abs() < 1e-6);
+            // Turned to face the fountain: its front points back at the origin.
+            let front = transform.rotation * Vec3::Z;
+            let back_home = -world(column.center).normalize();
+            assert!(front.dot(back_home) > 0.999, "{front} {back_home}");
+        }
+        // A tree, not a building: about 8.5 m tall, its canopy over the
+        // heads of those walking by but well clear of the fountain.
+        assert!((6.0..11.0).contains(&tree.y), "{tree}");
+        assert!(tree.x.max(tree.z) / 2.0 < 5.0, "{tree}");
+    }
+
+    #[test]
+    fn meshy_buildings_stand_outside_where_bodies_walk_and_none_is_code_built() {
+        let file: serde_json::Value = serde_json::from_str(BUILDINGS_JSON).unwrap();
+        assert_eq!(file["version"], 1);
+        let listed = file["buildings"].as_array().unwrap();
+        let placed = buildings();
+        assert_eq!(
+            placed.len(),
+            listed.len(),
+            "every building is a built model"
+        );
+        for (model, transform) in &placed {
+            assert!(model.front().is_some(), "{model:?} has a measured front");
+            // Upright, unscaled, at ground level.
+            assert!((transform.rotation * Vec3::Y).dot(Vec3::Y) > 0.9999);
+            assert_eq!(transform.scale, Vec3::ONE);
+            assert_eq!(transform.translation.y, 0.0);
+        }
+        for (id, name) in [
+            // Built offline from code, not by Meshy (ADR 0076): a model
+            // like the others, so the scenery still builds no building.
+            ("black-stone-hall", "the procedural Black Stone Hall pilot"),
+            ("fieldstone-cottage", "the procedural fieldstone cottage"),
+        ] {
+            assert!(
+                placed.iter().any(|(model, _)| model.id() == id),
+                "{name} stands in the hub"
+            );
+        }
+        // The user chose Meshy buildings only (ADR 0070): the hub's scenery
+        // builds no building itself.
+        for piece in &scenery().pieces {
+            assert!(
+                !matches!(
+                    piece,
+                    crate::scenery::Piece::Building { .. } | crate::scenery::Piece::Belfry { .. }
+                ),
+                "{piece:?} is a code-built building"
+            );
+        }
+        // Each lot still waiting for a building lies outside where bodies
+        // walk, so a model fitted to it can drop straight in.
+        for lot in file["lots"].as_array().unwrap() {
+            let number = |value: &serde_json::Value| value.as_f64().unwrap() as f32;
+            let (width, depth) = (number(&lot["width"]), number(&lot["depth"]));
+            assert!(lot["trade"].as_str().is_some_and(|trade| !trade.is_empty()));
+            assert!((4.0..40.0).contains(&width) && (4.0..20.0).contains(&depth));
+            let rotation =
+                Quat::from_rotation_y(std::f32::consts::PI - number(&lot["facing"]).to_radians());
+            let at = Vec3::new(number(&lot["at"][0]), 0.0, number(&lot["at"][1]));
+            let corner = |x: f32, z: f32| {
+                let p = at + rotation * Vec3::new(x, 0.0, z);
+                Vec2::new(p.x, p.z)
+            };
+            let quad = [
+                corner(-width / 2.0, 0.0),
+                corner(width / 2.0, 0.0),
+                corner(width / 2.0, -depth),
+                corner(-width / 2.0, -depth),
+            ];
+            assert!(
+                !overlaps_square(&quad, walkable()),
+                "{lot} reaches the walkable square"
+            );
         }
     }
 
@@ -717,7 +1163,9 @@ mod tests {
     fn the_scenery_is_one_mesh_a_surface_within_a_triangle_budget() {
         let parts = scenery().build().into_parts();
         let triangles: usize = parts.iter().map(|(_, part)| part.triangle_count()).sum();
-        assert!((20_000..260_000).contains(&triangles), "{triangles}");
+        // None since the user cleared the hub (ADR 0071); about 390k with
+        // the code-built buildings of the hub plan's phase 2 (ADR 0068).
+        assert!(triangles < 420_000, "{triangles}");
         for (surface, part) in parts {
             if let Some((low, high)) = part.bounds() {
                 assert!(low.is_finite() && high.is_finite(), "{surface:?}");
@@ -731,8 +1179,7 @@ mod tests {
         // Bodies stop at the hexagon inscribed in the column: its flat faces
         // are √3/2 of the radius out, plus the body's radius. The basin may
         // reach a little past the faces but not past where a body stands.
-        let sizes = model_sizes();
-        let fountain = sizes[Model::Fountain as usize];
+        let fountain = Model::named("fountain").size();
         let column = rules::COLUMNS[0];
         assert_eq!(column.center, arena_sim::arena::Position { x: 0, z: 0 });
         let closest =
@@ -767,7 +1214,7 @@ mod tests {
         // and at its built size, so `the_fountain_fits_its_column` holds.
         let fountains: Vec<_> = layout()
             .into_iter()
-            .filter(|(model, _)| *model == Model::Fountain)
+            .filter(|(model, _)| *model == Model::named("fountain"))
             .collect();
         assert_eq!(fountains.len(), 1);
         let transform = fountains[0].1;
@@ -778,6 +1225,52 @@ mod tests {
         );
         assert!((transform.rotation * Vec3::Y).dot(Vec3::Y) > 0.9999);
         assert!((transform.scale - Vec3::ONE).abs().max_element() < 0.001);
+    }
+
+    #[test]
+    fn the_town_wall_encloses_every_building_and_stays_clear_of_bodies() {
+        assert!(WALL_INNER > walkable() + 10.0);
+        for (model, transform) in buildings() {
+            for corner in footprint(model, &transform) {
+                assert!(
+                    corner.abs().max_element() < WALL_INNER,
+                    "{model:?} reaches the town wall at {corner}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_town_wall_faces_out_of_its_stones_within_a_small_budget() {
+        let mesh = town_wall();
+        let Some(bevy::mesh::VertexAttributeValues::Float32x3(p)) =
+            mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            panic!("positions");
+        };
+        let Some(bevy::mesh::VertexAttributeValues::Float32x3(n)) =
+            mesh.attribute(Mesh::ATTRIBUTE_NORMAL)
+        else {
+            panic!("normals");
+        };
+        assert!(mesh.attribute(Mesh::ATTRIBUTE_TANGENT).is_some());
+        let Some(Indices::U32(indices)) = mesh.indices() else {
+            panic!("indices");
+        };
+        assert!(indices.len() / 3 < 5_000, "{} triangles", indices.len() / 3);
+        for tri in indices.chunks(3) {
+            let [a, b, c] = [0, 1, 2].map(|i| Vec3::from(p[tri[i] as usize]));
+            let normal = Vec3::from(n[tri[0] as usize]);
+            assert!(
+                (b - a).cross(c - a).normalize().dot(normal) > 0.999,
+                "a triangle at {a} faces away from its normal {normal}"
+            );
+        }
+        // Nothing of the wall reaches the square or rises past the merlons.
+        for point in p.iter().map(|q| Vec3::from(*q)) {
+            assert!(point.x.abs().max(point.z.abs()) >= WALL_INNER - 0.001);
+            assert!(point.y <= WALL_HEIGHT + MERLON_HEIGHT + 0.001);
+        }
     }
 
     #[test]

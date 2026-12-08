@@ -189,10 +189,29 @@ pub fn mip_model_textures(
         } else {
             continue;
         };
-        if let Some(mut image) = images.get_mut(*id) {
-            mip_chain(&mut image, linear_too);
+        if let Some(mut image) = images.get_mut(*id)
+            && mip_chain(&mut image, linear_too)
+        {
+            anisotropic(&mut image.sampler);
         }
     }
+}
+
+/// Trilinear and 8× anisotropic filtering, as the arena's own textures have.
+/// glTF samplers ask for neither, so roof tiles, cobbles and timber seen at a
+/// glancing angle blur into smears. Only for images that now have mips: the
+/// filter needs them.
+fn anisotropic(sampler: &mut ImageSampler) {
+    let mut descriptor = match sampler {
+        ImageSampler::Descriptor(descriptor) => descriptor.clone(),
+        ImageSampler::Default => ImageSamplerDescriptor::default(),
+    };
+    descriptor.mag_filter = ImageFilterMode::Linear;
+    descriptor.min_filter = ImageFilterMode::Linear;
+    descriptor.mipmap_filter = ImageFilterMode::Linear;
+    // wgpu clamps this to 1 where anisotropic filtering is unavailable.
+    descriptor.anisotropy_clamp = 8;
+    *sampler = ImageSampler::Descriptor(descriptor);
 }
 
 /// Append a gamma-correct box-filtered mip chain to an sRGB RGBA8 image.
@@ -671,6 +690,32 @@ mod tests {
         let data = image.data.as_ref().unwrap();
         // Averaged as stored: 255 and 0 give 128, not the sRGB-weighted 188.
         assert_eq!(&data[16..], &[128, 128, 128, 255]);
+    }
+
+    #[test]
+    fn model_textures_filter_like_arena_textures_and_keep_their_wrapping() {
+        let mut sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+            address_mode_u: ImageAddressMode::Repeat,
+            mag_filter: ImageFilterMode::Nearest,
+            ..default()
+        });
+        anisotropic(&mut sampler);
+        let ImageSampler::Descriptor(descriptor) = &sampler else {
+            panic!("a descriptor");
+        };
+        assert_eq!(descriptor.anisotropy_clamp, 8);
+        assert_eq!(descriptor.address_mode_u, ImageAddressMode::Repeat);
+        // wgpu rejects anisotropy unless every filter is linear.
+        for filter in [
+            descriptor.mag_filter,
+            descriptor.min_filter,
+            descriptor.mipmap_filter,
+        ] {
+            assert_eq!(filter, ImageFilterMode::Linear);
+        }
+        let mut default = ImageSampler::Default;
+        anisotropic(&mut default);
+        assert!(matches!(default, ImageSampler::Descriptor(d) if d.anisotropy_clamp == 8));
     }
 
     #[test]

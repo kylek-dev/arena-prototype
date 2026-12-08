@@ -7,3 +7,7 @@ Installed: `bevy` (router), `bevy-core-concepts`, `bevy-ecs-components`, `bevy-e
 Not installed, as they don't fit this project: voxel, physics (Rapier; the rules live in `arena-sim`), Bevy UI and accessibility (the HUD is React), input actions (browser input bridge), localization, audio, save/load, capture, porting, `bevy-vfx` (adds third-party particle crates), older migrations and `similarity-rs`. The router skill lists these, but they are absent here.
 
 [AGENTS.md](../../AGENTS.md) and the pinned Bevy 0.20.1 sources take precedence over these skills. To update, re-copy the chosen folders from a newer commit, review the diff and record the new commit above.
+
+## Project-authored skills
+
+`procedural-buildings`: how the hub's procedural buildings are made (`scripts/hub/build_procedural_building.py`, [ADR 0076](../../docs/decisions/0076-procedural-black-stone-hall-pilot.md)). Written 2026-12-07 at the user's request, after they approved the Black Stone Hall. Keep it in step with the script.

@@ -62,6 +62,8 @@ plaza the hub world runs on) and the quality bar of
 
 **Update 2026-12-01:** the city walls, corner towers and town gate are now built by the client as procedural scenery ([ADR 0066](0066-procedural-scenery.md)); their models and layout entries are kept and switched off by the scenery file's `replaces` list. The fountain, arena gate and colosseum bays are unchanged.
 
+**Update 2026-12-05:** phase 2's buildings are built from code as procedural scenery too ([ADR 0068](0068-hub-buildings.md)), pending the user's browser review.
+
 ## Phases
 
 1. Floor and structure (this change): five floor textures, fountain, arena

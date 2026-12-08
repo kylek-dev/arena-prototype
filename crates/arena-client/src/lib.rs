@@ -18,6 +18,7 @@ mod lighting;
 mod lightning;
 mod nameplates;
 mod network;
+mod occlusion;
 mod palette;
 mod prism;
 mod props;
@@ -322,6 +323,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<appearance::Preview>()
         .init_resource::<held_weapon::Sheathed>()
         .init_resource::<character::KitCache>()
+        .init_resource::<occlusion::Baked>()
         .add_plugins(plugins)
         .add_plugins(startup::StartupPlugin)
         .add_systems(Startup, setup)
@@ -343,6 +345,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                     grow_fighter_visuals,
                     apply_map_edits,
                     hub::venue,
+                    hub::dress_training_dummies,
                     read_controls,
                 )
                     .chain(),
@@ -361,6 +364,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 held_weapon::place,
                 textures::attach_arena_textures,
                 textures::mip_model_textures,
+                occlusion::apply,
                 sky::attach,
                 startup::update,
                 present,
@@ -543,7 +547,7 @@ fn setup(
             shadow_maps_enabled: false,
             ..default()
         },
-        graphics::shadow_cascades(),
+        graphics::Shadows::High.cascades(),
         Transform::from_rotation(Quat::from_euler(EulerRot::XYZ, -0.9, -0.55, 0.0)),
     ));
     if !graphics::one_directional_light() {
@@ -566,7 +570,7 @@ fn setup(
         Tonemapping::Reinhard,
         bevy::render::view::ColorGrading::default(),
         graphics::arena_exposure(),
-        platform::read_graphics().msaa,
+        platform::read_graphics().msaa(),
         Transform::from_translation(focus + Vec3::new(0.0, 7.8, 10.3)).looking_at(focus, Vec3::Y),
     ));
 }
@@ -2275,12 +2279,9 @@ mod platform {
     }
     pub fn read_graphics() -> super::graphics::Settings {
         let values = arena_graphics();
-        super::graphics::Settings::from_values(
-            values.get(0).as_f64(),
-            values.get(1).as_f64(),
-            values.get(2).as_f64(),
-            values.get(3).as_f64(),
-        )
+        super::graphics::Settings::from_values(std::array::from_fn(|index| {
+            values.get(index as u32).as_f64()
+        }))
     }
     pub fn read_weapons() -> super::weapons::Selection {
         let values = arena_weapons();
@@ -3825,8 +3826,9 @@ mod platform {
     pub fn read_graphics() -> super::graphics::Settings {
         // With nothing set, the same defaults as an older browser shell with
         // no callback.
-        let [samples, detail, bloom, shadows] = overrides("ARENA_GRAPHICS");
-        super::graphics::Settings::from_values(samples, detail, bloom, shadows)
+        super::graphics::Settings::from_values(overrides::<{ super::graphics::VALUE_COUNT }>(
+            "ARENA_GRAPHICS",
+        ))
     }
     pub fn read_hover() -> Option<bevy::prelude::Vec2> {
         None

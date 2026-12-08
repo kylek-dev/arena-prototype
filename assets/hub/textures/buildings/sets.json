@@ -1,0 +1,594 @@
+{
+  "fieldstone": {
+    "colour": "fieldstone.jpg",
+    "normal": "fieldstone-normal.jpg",
+    "kind": "wall",
+    "metres": [
+      2.5,
+      2.5
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "note": "rough rubble, multicoloured; cottages, farm walls, foundations",
+    "roughness": 0.9,
+    "metallic": 0.0
+  },
+  "moss-ashlar": {
+    "colour": "moss-ashlar.jpg",
+    "normal": "moss-ashlar-normal.jpg",
+    "kind": "wall",
+    "metres": [
+      3.0,
+      2.4
+    ],
+    "size": [
+      1280,
+      1024
+    ],
+    "note": "big warm blocks, moss in the joints; shrines, ruins, garden walls",
+    "roughness": 0.9,
+    "metallic": 0.0,
+    "courses": 4
+  },
+  "ashlar": {
+    "colour": "ashlar.jpg",
+    "normal": "ashlar-normal.jpg",
+    "kind": "wall",
+    "metres": [
+      1.75,
+      3.5
+    ],
+    "size": [
+      512,
+      1024
+    ],
+    "note": "regular cool-grey block wall; keeps, guildhalls, gatehouses",
+    "roughness": 0.9,
+    "metallic": 0.0,
+    "courses": 10
+  },
+  "brick": {
+    "colour": "brick.jpg",
+    "normal": "brick-normal.jpg",
+    "kind": "wall",
+    "metres": [
+      2.2,
+      2.0
+    ],
+    "size": [
+      1024,
+      920
+    ],
+    "note": "red brick; workshops, the smithy, chimneys",
+    "roughness": 0.9,
+    "metallic": 0.0,
+    "courses": 18
+  },
+  "plaster": {
+    "colour": "plaster.jpg",
+    "normal": "plaster-normal.jpg",
+    "kind": "wall",
+    "metres": [
+      3.0,
+      3.0
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "note": "lime plaster; infill between timbers",
+    "roughness": 0.9,
+    "metallic": 0.0
+  },
+  "marble": {
+    "colour": "marble.jpg",
+    "normal": "marble-normal.jpg",
+    "kind": "wall",
+    "metres": [
+      3.0,
+      3.0
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "note": "white marble panels, 3 by 3; temples, the noble quarter",
+    "roughness": 0.9,
+    "metallic": 0.0
+  },
+  "dark-arcane": {
+    "colour": "dark-arcane.jpg",
+    "normal": "dark-arcane-normal.jpg",
+    "kind": "wall",
+    "metres": [
+      2.0,
+      4.0
+    ],
+    "size": [
+      512,
+      1024
+    ],
+    "note": "violet-black stone with carved runes; the mage tower",
+    "roughness": 0.9,
+    "metallic": 0.0
+  },
+  "dressed-stone": {
+    "colour": "dressed-stone.jpg",
+    "normal": "dressed-stone-normal.jpg",
+    "kind": "trim",
+    "metres": [
+      2.0,
+      2.0
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "note": "smooth jointless stone, neutral grey; mouldings, window stones, quoins",
+    "roughness": 0.85,
+    "metallic": 0.0
+  },
+  "frieze-knot": {
+    "colour": "frieze-knot.jpg",
+    "normal": "frieze-knot-normal.jpg",
+    "kind": "band",
+    "metres": [
+      1.0,
+      1.0
+    ],
+    "size": [
+      960,
+      1024
+    ],
+    "note": "carved knotwork band; string courses and friezes",
+    "roughness": 0.85,
+    "metallic": 0.0
+  },
+  "frieze-vine": {
+    "colour": "frieze-vine.jpg",
+    "normal": "frieze-vine-normal.jpg",
+    "kind": "band",
+    "metres": [
+      1.0,
+      1.0
+    ],
+    "size": [
+      960,
+      1024
+    ],
+    "note": "carved grapevine band",
+    "roughness": 0.85,
+    "metallic": 0.0
+  },
+  "clay-tiles": {
+    "colour": "clay-tiles.jpg",
+    "normal": "clay-tiles-normal.jpg",
+    "kind": "roof",
+    "metres": [
+      2.5,
+      2.0
+    ],
+    "size": [
+      1024,
+      816
+    ],
+    "note": "scalloped terracotta tiles",
+    "roughness": 0.82,
+    "metallic": 0.0,
+    "courses": 8
+  },
+  "shingles": {
+    "colour": "shingles.jpg",
+    "normal": "shingles-normal.jpg",
+    "kind": "roof",
+    "metres": [
+      1.25,
+      2.0
+    ],
+    "size": [
+      640,
+      1024
+    ],
+    "note": "weathered wooden shingles",
+    "roughness": 0.82,
+    "metallic": 0.0,
+    "courses": 8
+  },
+  "thatch": {
+    "colour": "thatch.jpg",
+    "normal": "thatch-normal.jpg",
+    "kind": "roof",
+    "metres": [
+      2.0,
+      1.5
+    ],
+    "size": [
+      1024,
+      816
+    ],
+    "note": "straw thatch",
+    "roughness": 0.82,
+    "metallic": 0.0,
+    "courses": 3
+  },
+  "copper-seam": {
+    "colour": "copper-seam.jpg",
+    "normal": "copper-seam-normal.jpg",
+    "kind": "roof",
+    "metres": [
+      2.5,
+      2.5
+    ],
+    "size": [
+      912,
+      1024
+    ],
+    "note": "verdigris copper, standing seams 5 a repeat; spires, domes, turret caps",
+    "roughness": 0.55,
+    "metallic": 0.35
+  },
+  "slate": {
+    "colour": "slate.jpg",
+    "normal": "slate-normal.jpg",
+    "kind": "roof",
+    "metres": [
+      1.25,
+      2.0
+    ],
+    "size": [
+      640,
+      1024
+    ],
+    "note": "painted blue-grey slate",
+    "roughness": 0.82,
+    "metallic": 0.0,
+    "courses": 8
+  },
+  "oak-planks": {
+    "colour": "oak-planks.jpg",
+    "normal": "oak-planks-normal.jpg",
+    "kind": "wood",
+    "metres": [
+      2.0,
+      2.0
+    ],
+    "size": [
+      1024,
+      928
+    ],
+    "note": "vertical door and shutter boards",
+    "roughness": 0.85,
+    "metallic": 0.0
+  },
+  "oak-planks-runes": {
+    "colour": "oak-planks-runes.jpg",
+    "normal": "oak-planks-runes-normal.jpg",
+    "kind": "band",
+    "metres": [
+      2.4,
+      2.4
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "note": "boards with glowing runes and moss; a mage's or vault door",
+    "roughness": 0.85,
+    "metallic": 0.0,
+    "glow": "oak-planks-runes-glow.jpg"
+  },
+  "beam": {
+    "colour": "beam.jpg",
+    "normal": "beam-normal.jpg",
+    "kind": "wood",
+    "metres": [
+      2.0,
+      0.4
+    ],
+    "size": [
+      1024,
+      204
+    ],
+    "note": "one hewn plank, grain along u; beams, posts, lintels",
+    "roughness": 0.85,
+    "metallic": 0.0
+  },
+  "plank-siding": {
+    "colour": "plank-siding.jpg",
+    "normal": "plank-siding-normal.jpg",
+    "kind": "wood",
+    "metres": [
+      2.5,
+      2.0
+    ],
+    "size": [
+      1024,
+      904
+    ],
+    "note": "horizontal dark boards; barns, sheds, gables",
+    "roughness": 0.85,
+    "metallic": 0.0,
+    "courses": 4
+  },
+  "wrought-iron": {
+    "colour": "wrought-iron.jpg",
+    "normal": "wrought-iron-normal.jpg",
+    "kind": "metal",
+    "metres": [
+      1.0,
+      1.0
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "note": "blackened iron; straps, lanterns, railings",
+    "roughness": 0.55,
+    "metallic": 0.6
+  },
+  "gold-filigree": {
+    "colour": "gold-filigree.jpg",
+    "normal": "gold-filigree-normal.jpg",
+    "kind": "metal",
+    "metres": [
+      0.6,
+      0.6
+    ],
+    "size": [
+      512,
+      512
+    ],
+    "note": "engraved gilt; finials, crests, trim",
+    "roughness": 0.35,
+    "metallic": 0.85
+  },
+  "stained-glass": {
+    "colour": "stained-glass.jpg",
+    "normal": "stained-glass-normal.jpg",
+    "kind": "glass",
+    "metres": [
+      1.0,
+      1.0
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "note": "jewel-toned leaded glass",
+    "roughness": 0.25,
+    "metallic": 0.0
+  },
+  "canvas": {
+    "colour": "canvas.jpg",
+    "normal": "canvas-normal.jpg",
+    "kind": "cloth",
+    "metres": [
+      2.0,
+      2.0
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "note": "plain off-white canvas; awnings, tents, banners",
+    "roughness": 0.95,
+    "metallic": 0.0
+  },
+  "wicker": {
+    "colour": "wicker.jpg",
+    "normal": "wicker-normal.jpg",
+    "kind": "wood",
+    "metres": [
+      1.0,
+      1.0
+    ],
+    "size": [
+      1024,
+      984
+    ],
+    "note": "basket weave; baskets, crates, woven fences",
+    "roughness": 0.85,
+    "metallic": 0.0
+  },
+  "trim-stone": {
+    "colour": "trim-stone.jpg",
+    "normal": "trim-stone-normal.jpg",
+    "kind": "trim-sheet",
+    "metres": [
+      8.0,
+      1.0
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "note": "carved stone trim sheet; strips for string courses, cornices, friezes and caps",
+    "roughness": 0.85,
+    "metallic": 0.0,
+    "strips": [
+      "cornice",
+      "dentils",
+      "rope",
+      "acanthus",
+      "string-course",
+      "arcade",
+      "chevron",
+      "knotwork"
+    ]
+  },
+  "decals": {
+    "colour": "decals.png",
+    "kind": "decals",
+    "size": [
+      1024,
+      1024
+    ],
+    "pieces": {
+      "moss-a": {
+        "rect": [
+          24,
+          24,
+          231,
+          240
+        ],
+        "soft": false,
+        "width": 0.7
+      },
+      "moss-b": {
+        "rect": [
+          263,
+          38,
+          504,
+          241
+        ],
+        "soft": false,
+        "width": 0.75
+      },
+      "moss-c": {
+        "rect": [
+          536,
+          18,
+          750,
+          248
+        ],
+        "soft": false,
+        "width": 0.6
+      },
+      "lichen": {
+        "rect": [
+          776,
+          14,
+          1010,
+          248
+        ],
+        "soft": false,
+        "width": 0.5
+      },
+      "cracks-a": {
+        "rect": [
+          18,
+          274,
+          242,
+          499
+        ],
+        "soft": false,
+        "width": 0.7
+      },
+      "cracks-b": {
+        "rect": [
+          263,
+          262,
+          506,
+          505
+        ],
+        "soft": false,
+        "width": 0.75
+      },
+      "spall": {
+        "rect": [
+          540,
+          285,
+          744,
+          486
+        ],
+        "soft": false,
+        "width": 0.4
+      },
+      "chips": {
+        "rect": [
+          798,
+          292,
+          994,
+          485
+        ],
+        "soft": false,
+        "width": 0.45
+      },
+      "stain-dark": {
+        "rect": [
+          46,
+          532,
+          218,
+          752
+        ],
+        "soft": true,
+        "width": 0.6
+      },
+      "stain-pale": {
+        "rect": [
+          290,
+          531,
+          483,
+          760
+        ],
+        "soft": true,
+        "width": 0.6
+      },
+      "soot": {
+        "rect": [
+          542,
+          524,
+          747,
+          764
+        ],
+        "soft": true,
+        "width": 0.8
+      },
+      "rust": {
+        "rect": [
+          847,
+          530,
+          944,
+          761
+        ],
+        "soft": true,
+        "width": 0.25
+      },
+      "mud": {
+        "rect": [
+          16,
+          794,
+          244,
+          1006
+        ],
+        "soft": true,
+        "width": 1.0
+      },
+      "fern": {
+        "rect": [
+          282,
+          800,
+          481,
+          997
+        ],
+        "soft": false,
+        "width": 0.45
+      },
+      "nest": {
+        "rect": [
+          524,
+          816,
+          750,
+          994
+        ],
+        "soft": false,
+        "width": 0.4
+      },
+      "leaves": {
+        "rect": [
+          790,
+          831,
+          1001,
+          980
+        ],
+        "soft": false,
+        "width": 0.6
+      }
+    },
+    "note": "weathering decals: moss, lichen, cracks, spalls, stains, soot, rust, mud, fern, nest, leaves",
+    "roughness": 0.9,
+    "metallic": 0.0
+  }
+}

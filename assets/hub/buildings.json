@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "buildings": [
+    {"model": "black-stone-hall", "at": [-26.5, -42.4], "facing": 180},
+    {"model": "fieldstone-cottage", "at": [26.5, -42.4], "facing": 180}
+  ],
+  "lots": []
+}
