@@ -190,6 +190,116 @@
       ],
       "facing": 0,
       "note": "by the well"
+    },
+    {
+      "building": "The Adventurers' Guild",
+      "kind": "quest-board",
+      "at": [
+        0.0,
+        -112.7
+      ],
+      "facing": 0,
+      "note": "reading the quest board"
+    },
+    {
+      "building": "The Adventurers' Guild",
+      "kind": "lectern",
+      "at": [
+        -2.8,
+        -111.4
+      ],
+      "facing": 0,
+      "note": "the west lectern"
+    },
+    {
+      "building": "The Adventurers' Guild",
+      "kind": "lectern",
+      "at": [
+        2.8,
+        -111.4
+      ],
+      "facing": 0,
+      "note": "the east lectern"
+    },
+    {
+      "building": "The Adventurers' Guild",
+      "kind": "vendor",
+      "at": [
+        -9.25,
+        -109.8
+      ],
+      "facing": 90,
+      "note": "the guild clerk, behind the counter"
+    },
+    {
+      "building": "The Adventurers' Guild",
+      "kind": "gather",
+      "at": [
+        -7.4,
+        -109.8
+      ],
+      "facing": 270,
+      "note": "at the clerk's counter"
+    },
+    {
+      "building": "The Adventurers' Guild",
+      "kind": "hearth",
+      "at": [
+        8.2,
+        -108.8
+      ],
+      "facing": 90,
+      "note": "warming by the hearth"
+    },
+    {
+      "building": "The Adventurers' Guild",
+      "kind": "gather",
+      "at": [
+        -4.6,
+        -108.6
+      ],
+      "facing": 0,
+      "note": "between the west tables"
+    },
+    {
+      "building": "Hollowroot Apothecary",
+      "kind": "vendor",
+      "at": [
+        42.35,
+        -79.2
+      ],
+      "facing": 270,
+      "note": "the herbalist, behind the counter"
+    },
+    {
+      "building": "Hollowroot Apothecary",
+      "kind": "gather",
+      "at": [
+        40.4,
+        -79.2
+      ],
+      "facing": 90,
+      "note": "a customer at the counter"
+    },
+    {
+      "building": "Hollowroot Apothecary",
+      "kind": "cauldron",
+      "at": [
+        39.8,
+        -81.7
+      ],
+      "facing": 0,
+      "note": "stirring the cauldron"
+    },
+    {
+      "building": "guild-noticeboard",
+      "kind": "quest-board",
+      "at": [
+        -7.5,
+        -64.3
+      ],
+      "facing": 0,
+      "note": "reading the court's notice board"
     }
   ]
 }

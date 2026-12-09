@@ -221,6 +221,15 @@ The town's shared parts and the market quarter live in `scripts/hub/town_designs
 3. Run `cargo test -p arena-sim hub` and `cargo test -p arena-client --lib hub`.
 4. Before the user plays: `./scripts/build-web.sh`, and rebuild the world and door images (the digest changed).
 
+**Round and tapered parts** (`districts/guild.py`, verified on the mage tower and gatehouse):
+- **`frustum(b, centre, r0, r1, z0, z1, material, n)`** makes tapers and cones (`r1 = 0`).
+- **`round_face(r, k, n, centre=…)`** gives a `Facade` on face `k` of an n-sided round solid, for windows, doors, corbels and merlons. Pass the solid's centre: without it, the gatehouse's tower parapets were built round the origin, inside the gate block, and the build showed 472 flush pairs.
+- **Crenellations.** Merlons and crenels overlap at their ends: alternate their foot heights and depths by millimetres.
+
+**Decals stay outside.** `place_decals` skips any wall face whose point 30 cm outward lies in the plan's `interior`. An enterable design needs its `interior` rectangles right for that, as well as for the rules.
+
+**Layered small parts.** Many thin overlapping parts on one surface (notices on a board) need layers: put each part one layer above everything it overlaps, with layers 9 mm apart. The flush check groups faces into 3 mm bands, so separations of 3 mm or more are safe.
+
 **Flicker check.**
 - **`FLUSH`** counts coplanar same-facing faces from different solids that share area (a polygon clip, not bounding boxes). `FLUSH_DETAIL=1` prints each pair's materials and extents.
 - **Acceptable:** only hidden contacts, such as a slab's top under its roof courses or a lantern's posts at its glass.
@@ -228,7 +237,8 @@ The town's shared parts and the market quarter live in `scripts/hub/town_designs
 **Workflow.**
 - **Build times.** Fast builds take about 10 s. A full build takes 1–7 minutes, because the occlusion and grime bakes run on the CPU. Queue full builds in the background.
 - **Don't edit the design files while a queue runs:** each queued build reads them all when it starts, so an error in any district file breaks every queued build. Run `python3 -m py_compile` on a file before saving it beside a running queue.
-- **Memory.** WSL has 30 GB. Four software-rendered stills at once, beside a full build's bake, crashed the VM. A crash also wipes `/tmp`. Take stills one at a time, never beside a full build. Keep work in progress in the repo, not the scratchpad.
+- **Shared textures.** Each export moves its images into `assets/hub/models/textures/` (ADR 0082). Copying a GLB elsewhere needs that folder too.
+- **Memory.** WSL has 30 GB. A software-rendered still can balloon: once four ran in parallel beside a bake, and once a single still grew to 30 GB. Each time the VM crashed, which also wipes `/tmp`. Take every still through `scripts/hub/proclab-still.sh` (an 8 GB cap and a 5-minute timeout), one at a time, never beside a full build. Keep work in progress in the repo, not the scratchpad.
 - **Stills without a web build.** Copy the GLBs into `web/public/assets/hub/models/` and rebuild `arena-proclab` (it compiles the client's hub code), then take stills. The review renders `door` and `inside` show the sightline in and the room.
 
 ## Verify

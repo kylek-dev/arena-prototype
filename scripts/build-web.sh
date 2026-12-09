@@ -27,8 +27,10 @@ mkdir -p web/public/assets/textures/scenery
 cp assets/textures/scenery/*.jpg web/public/assets/textures/scenery/
 # The hub's finished models and floor tiles (built offline by scripts/hub/).
 rm -rf web/public/assets/hub
-mkdir -p web/public/assets/hub/models web/public/assets/hub/textures
+mkdir -p web/public/assets/hub/models/textures web/public/assets/hub/textures
 cp assets/hub/models/*.glb web/public/assets/hub/models/
+# Their shared textures (scripts/hub/share_textures.py), one file each.
+cp assets/hub/models/textures/* web/public/assets/hub/models/textures/
 cp assets/hub/textures/*.jpg web/public/assets/hub/textures/
 # Map files for the in-game editor; the WASM also embeds colosseum.json.
 rm -rf web/public/assets/maps

@@ -123,3 +123,25 @@ Sealed buildings have a plan too: a wall box from the ground and a roof box from
 - **Houses round the quarter.** Twelve houses (with the joinery) frame the yard and the lane.
 - **Yard props:** log piles, timber stacks under plank roofs, open-air workbenches with saw horses, and weapon racks. The market's well, benches, cart, goods, lampposts and banner poles are reused. A signpost stands at the plaza.
 
+### District 3: the guild quarter (2026-12-09)
+
+- **Streets.** Guild Road (8 m) runs north from the plaza between the Black Stone Hall and the cottage to Guild Court, 68 × 40 m of flagstone.
+- **The Adventurers' Guild** (enterable), at the head of the court facing south down Guild Road:
+  - outside: a long, tall ashlar hall under a steep slate roof with dormers. Buttresses with pinnacles, blue banners and lanterns flank a great round arch under a gilt crest, and a copper fleche with a glowing lantern rides the ridge;
+  - inside: one 20.6 × 10.6 m room under a 7 m beamed ceiling. The quest board, pinned with layered notices and sealed contracts, hangs on the back wall between two lecterns with open books. Four long tables flank the lane from the door. The clerk's counter and ledger shelves stand on the west wall, the hearth and a weapon rack on the east. Banners, shields, stained glass and candle wheels finish it;
+  - anchors: quest board, two lecterns, clerk, customer, hearth, a gathering place.
+- **Hollowroot Apothecary** (enterable), on the court's east side facing west:
+  - outside: moss-jointed ashlar below, a sage-green plastered and timber-framed jetty above, steep clay tiles, herbs drying under the jetty, a copper-emblem sign;
+  - inside: shelves of jars and bottles behind a long counter, a cauldron glowing over coals, a work table, herbs hung from every beam;
+  - anchors: herbalist, customer, cauldron.
+- **The Mage Tower** (sealed, the quarter's landmark), on the court's west side: a 31 m round tower of violet-black rune stone in three stages, a corbelled and crenellated gallery, a belfry of tall stained-glass lights and a copper spire carrying a glowing crystal. Its rune-carved door is shut.
+- **The Founders' Obelisk** stands in the court's middle, on the axis of the guild's door: marble on stepped dressed stone, with gilt plaques and a gilt cap. Benches face it.
+- **Also:** a notice board where Guild Road enters the court (an anchor); eight more houses; lampposts, banner poles, goods and a signpost.
+- **New parts:**
+  - `frustum` (tapers and cones);
+  - `round_face` (a facade on any face of a round solid, about any centre);
+  - `notice_board`, whose notices are layered so that only non-overlapping ones share a plane;
+  - `lectern`, `candle_wheel`, `outside_banner`, `cauldron`, `herb_bundles`.
+- **Decals stay outside.** The weathering decals had also landed on the walls facing into rooms. They now skip any face whose outward point lies in the plan's interior; the tavern, store and forge were rebuilt.
+- **Shared textures.** Hub models now share their textures instead of embedding copies ([ADR 0082](0082-hub-models-share-textures.md)).
+

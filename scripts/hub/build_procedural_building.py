@@ -768,10 +768,13 @@ def pinnacle(b, base, half, shaft, spire):
     b.box((x - half - 0.05, y - half - 0.05, z), (x + half + 0.05, y + half + 0.05, z + 0.16), DRESSED, bevel=0.015)
     top = z + 0.16 + shaft
     b.box((x - half, y - half, z + 0.16), (x + half, y + half, top), DRESSED, bevel=0.015)
-    for n in (X, -X, Y, -Y):
+    for k, n in enumerate((X, -X, Y, -Y)):
         across = Y if abs(n.x) > 0.5 else X
         centre = Vector((x, y, 0)) + n * (half - 0.03)
-        points = [centre + across * (half + 0.03) + Z * (top - 0.08), centre - across * (half + 0.03) + Z * (top - 0.08),
+        # Each gablet's foot a little lower than the last: they cross at the
+        # corners, and level feet would flicker there.
+        foot = top - 0.08 - 0.004 * k
+        points = [centre + across * (half + 0.03) + Z * foot, centre - across * (half + 0.03) + Z * foot,
                   centre + Z * (top + 0.36)]
         b.solid(points, n * 0.08, DRESSED, bevel=0.01)
     b.box((x - half - 0.04, y - half - 0.04, top), (x + half + 0.04, y + half + 0.04, top + 0.08), DRESSED, bevel=0.012)
@@ -1404,7 +1407,7 @@ def apply_trims(obj, rows, bands):
 DECAL_LIFT = 0.015
 
 
-def place_decals(obj, plan, seed=3):
+def place_decals(obj, plan, seed=3, rooms=()):
     """Where each decal goes, by the building's plan (`decals`: a list of
     {"pieces", "count", "where", optional "z": [lo, hi] for the centre and
     "below": the materials an `under` decal hangs from}). `where`:
@@ -1419,6 +1422,9 @@ def place_decals(obj, plan, seed=3):
     A wall decal must lie wholly on one flat stretch of `WALL`: rays from its
     corners and centre must meet the wall at its own depth, so none crosses
     an opening, quoin or corner. Cut-out pieces don't overlap one another.
+    `rooms`: the building's interior rectangles (x0, y0, x1, y1): walls
+    facing into them take no decal, since moss, mud and weather belong
+    outside.
     Returns (cut-out, soft) placements: (piece, centre, normal, right, up,
     width, height)."""
     entry = LIBRARY_SETS["decals"]
@@ -1426,8 +1432,12 @@ def place_decals(obj, plan, seed=3):
     mesh = obj.data
     tree = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
     material_of = [poly.material_index for poly in mesh.polygons]
+    def indoors(point):
+        return any(x0 <= point.x <= x1 and y0 <= point.y <= y1 for x0, y0, x1, y1 in rooms)
+
     faces = [poly for poly in mesh.polygons
-             if poly.material_index == WALL and abs(poly.normal.z) < 0.05 and poly.area > 0.05]
+             if poly.material_index == WALL and abs(poly.normal.z) < 0.05 and poly.area > 0.05
+             and not indoors(poly.center + poly.normal * 0.3)]
     areas = [poly.area for poly in faces]
     rng = random.Random(seed)
     lowest = min(v.co.z for v in mesh.vertices)
@@ -2020,7 +2030,8 @@ def build(model_id, spec):
     flush = flush_faces(obj)
     occlusion_size = 512 if FAST else spec.get("occlusion_size", 2048)
     occlusion = bake_occlusion(obj, model_id, occlusion_size, 16 if FAST else 64)
-    cutouts, soft = place_decals(obj, spec["decals"]) if spec.get("decals") else ([], [])
+    rooms = [tuple(r) for r in (plan or {}).get("interior", [])]
+    cutouts, soft = place_decals(obj, spec["decals"], rooms=rooms) if spec.get("decals") else ([], [])
     grime = (grime_layer(obj, model_id, 512 if FAST else 1024, 8 if FAST else 32, soft)
              if spec.get("grime") else None)
     if cutouts:
@@ -2033,6 +2044,11 @@ def build(model_id, spec):
         export_tangents=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False,
         export_cameras=False, export_lights=False, export_animations=False, export_extras=False,
     )
+    # Its textures go to the shared folder, one file per distinct image.
+    sys.path.insert(0, str(Path(__file__).parent))
+    import share_textures
+    share_textures.share(OUT / f"{model_id}.glb")
+    share_textures.prune()
     lo = Vector([min(v.co[a] for v in obj.data.vertices) for a in range(3)])
     hi = Vector([max(v.co[a] for v in obj.data.vertices) for a in range(3)])
     triangles = sum(len(p.vertices) - 2 for p in obj.data.polygons)
