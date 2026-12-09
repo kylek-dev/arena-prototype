@@ -1,6 +1,6 @@
 # ADR 0081: The hub town master plan: districts, enterable buildings and a walkable town plan
 
-Date: 2026-12-08. **Status: proposed (in progress on `feat/hub-buildings`; each district pending the user's browser review)**. Builds on [ADR 0057](0057-hub-on-the-world-server.md) (hub worlds), [ADR 0072](0072-black-stone-town-wall.md) (the town wall), [ADR 0076](0076-procedural-black-stone-hall-pilot.md) (procedural buildings) and ADRs 0077–0080 (texture library, cottage, weathering, trims and decals).
+Date: 2026-12-08. **Status: proposed (implemented on `feat/hub-buildings`: the engine and all four districts; each district pending the user's browser review)**. Builds on [ADR 0057](0057-hub-on-the-world-server.md) (hub worlds), [ADR 0072](0072-black-stone-town-wall.md) (the town wall), [ADR 0076](0076-procedural-black-stone-hall-pilot.md) (procedural buildings) and ADRs 0077–0080 (texture library, cottage, weathering, trims and decals).
 
 ## Context
 
@@ -144,4 +144,16 @@ Sealed buildings have a plan too: a wall box from the ground and a roof box from
   - `lectern`, `candle_wheel`, `outside_banner`, `cauldron`, `herb_bundles`.
 - **Decals stay outside.** The weathering decals had also landed on the walls facing into rooms. They now skip any face whose outward point lies in the plan's interior; the tavern, store and forge were rebuilt.
 - **Shared textures.** Hub models now share their textures instead of embedding copies ([ADR 0082](0082-hub-models-share-textures.md)).
+
+### District 4: the residential quarter and the south gate (2026-12-09)
+
+- **Arrival Road** (8 m, cobbled) runs south from the plaza to the town's gate. It now ends at z 110, so the gatehouse stands 2 m inside the town wall, as every building must.
+- **The Lantern House** (enterable), a family home on the road's east side facing west:
+  - outside: brick below, a cream plastered and close-studded jetty above, clay tiles with a dormer, window boxes of flowers, a lantern by the oak-framed door;
+  - inside: one room with a hearth and a pot on its crane, a table set for supper with benches, a box bed under a red quilt, a chest, a dresser of crockery, a spinning wheel and a rag rug;
+  - anchors: the householder at the hearth, the supper table, the spinning wheel.
+- **The South Gate** (sealed), where the road ends: a crenellated gate block of grey stone between two round towers under slate cones. Its deep round arch is lined with voussoirs, and its ironbound oak gates are shut under a raised portcullis. Blue banners and two lanterns hang on the front. Anchor: the gate warden.
+- **Houses.** Eleven houses line the road, five on its sunlit east side and six on its west.
+- **Street furniture.** Lampposts and flower planters alternate along the road's edges. Red banner poles mark where the road leaves the plaza, beside a signpost.
+- **New parts:** `bed`, `chest`, `spinning_wheel`, `flower_planter`.
 

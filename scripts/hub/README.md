@@ -281,6 +281,7 @@ about 20 minutes.
 | `log-pile`, `timber-stack`, `yard-workbench`, `yard-weapon-rack` | in the craft yard, by their middles | Procedural yard props (`districts/craft.py`) |
 | `adventurers-guild`, `hollowroot-apothecary` | Guild Court, north and east sides | Procedural and enterable (`districts/guild.py`, ADR 0081) |
 | `mage-tower`, `founders-obelisk`, `guild-noticeboard` | Guild Court, west side and middle | Procedural landmark and props (`districts/guild.py`) |
+| `lantern-house`, `south-gatehouse`, `flower-planter` | Arrival Road and its end | Procedural home (enterable), the town gate and planters (`districts/residential.py`, ADR 0081) |
 | `black-stone-hall` | north side, west of Guild Road (`buildings.json`) | Procedural pilot: built from code by `build_procedural_building.py`, not by this script (ADR 0076) |
 | `fieldstone-cottage` | north side, east of Guild Road (`buildings.json`) | Procedural, on the texture library: fieldstone and thatch (ADR 0078), weathered (ADR 0079) |
 | `training-dummy` | on each of the hub world's training enemies (the rules' `TRAINING_POSTS` in the yard), in place of their bodies; placed by `hub.rs` | The Wooden Training Dummy, made by the user in the Meshy app (24.5k triangles), 2 m tall, reduced to 12k by edge collapse |

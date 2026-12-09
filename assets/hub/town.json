@@ -2,13 +2,76 @@
   "version": 1,
   "wall": 120.0,
   "areas": [
-    { "name": "market-street", "rect": [39.0, -4.0, 63.0, 4.0], "surface": "cobble" },
-    { "name": "market-square", "rect": [62.0, -28.0, 102.0, 28.0], "surface": "cobble" },
-    { "name": "smithy-lane", "rect": [-63.0, -4.0, -39.0, 4.0], "surface": "cobble" },
-    { "name": "craft-yard", "rect": [-102.0, -28.0, -62.0, 28.0], "surface": "sand" },
-    { "name": "guild-road", "rect": [-4.0, -63.0, 4.0, -39.0], "surface": "cobble" },
-    { "name": "guild-court", "rect": [-34.0, -102.0, 34.0, -62.0], "surface": "flagstone" },
-    { "name": "arrival-road", "rect": [-4.0, 39.0, 4.0, 112.0], "surface": "cobble" }
+    {
+      "name": "market-street",
+      "rect": [
+        39.0,
+        -4.0,
+        63.0,
+        4.0
+      ],
+      "surface": "cobble"
+    },
+    {
+      "name": "market-square",
+      "rect": [
+        62.0,
+        -28.0,
+        102.0,
+        28.0
+      ],
+      "surface": "cobble"
+    },
+    {
+      "name": "smithy-lane",
+      "rect": [
+        -63.0,
+        -4.0,
+        -39.0,
+        4.0
+      ],
+      "surface": "cobble"
+    },
+    {
+      "name": "craft-yard",
+      "rect": [
+        -102.0,
+        -28.0,
+        -62.0,
+        28.0
+      ],
+      "surface": "sand"
+    },
+    {
+      "name": "guild-road",
+      "rect": [
+        -4.0,
+        -63.0,
+        4.0,
+        -39.0
+      ],
+      "surface": "cobble"
+    },
+    {
+      "name": "guild-court",
+      "rect": [
+        -34.0,
+        -102.0,
+        34.0,
+        -62.0
+      ],
+      "surface": "flagstone"
+    },
+    {
+      "name": "arrival-road",
+      "rect": [
+        -4.0,
+        39.0,
+        4.0,
+        110.0
+      ],
+      "surface": "cobble"
+    }
   ],
   "blocks": []
 }
