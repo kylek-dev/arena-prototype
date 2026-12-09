@@ -268,6 +268,10 @@ E2E testing is a human review step, not an automated development or CI gate. Bui
     - **Outside walls only.** No moss, mud or cracks on any interior wall, here or in the tavern, store and forge.
     - **Loading and memory.** Compare the browser tab's memory (or the GPU process's) with an earlier build: the hub's textures are now loaded once per texture, not once per building. Network tab: the GLBs fetch their textures from `assets/hub/models/textures/` without 404s.
     - **Flicker.** Nothing flickers on the board's notices, the tower's gallery and parapet, the pinnacles or the fleche.
+67. **Hub town, residential quarter and south gate (pending human review, [ADR 0081](decisions/0081-hub-town-master-plan.md)):** after the same rebuilds as scenario 64, walk south from the arrival rows down **Arrival Road**. Check:
+    - **The road.** Houses line both sides, with lampposts and flower planters at their edges. At the end the South Gate stands shut: twin round towers, a crenellated gate block and banners. You stop before its gates.
+    - **The Lantern House.** It's on the left, halfway down, with a lantern by its open door. Walk in: the hearth with its pot on the left wall, the supper table ahead, the bed under its red quilt in the far corner, the chest, the dresser, the spinning wheel. Each stops you, and the walls stop you.
+    - **Flicker.** Nothing flickers on the spinning wheel, the gate's arch or the towers' parapets.
 
 **Revised UI review status (2026-11-08): verified and approved by the user**, including all earlier pending UI revisions. Earlier failed feedback remains implementation history, not the current acceptance status. See [human review record](UI-REVIEW.md) and [implementation verification](../planning/REACT-UI-VERIFICATION.md). Browser/device and individual console results were not supplied.
 

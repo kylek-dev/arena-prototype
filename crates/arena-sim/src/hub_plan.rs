@@ -6,7 +6,7 @@
 
 /// Walkable areas beyond the plaza's square: streets, squares, doorways and
 /// the insides of buildings.
-pub const AREAS: [[i32; 4]; 18] = [
+pub const AREAS: [[i32; 4]; 20] = [
     // market-street
     [39000, -4000, 63000, 4000],
     // market-square
@@ -20,7 +20,7 @@ pub const AREAS: [[i32; 4]; 18] = [
     // guild-court
     [-34000, -102000, 34000, -62000],
     // arrival-road
-    [-4000, 39000, 4000, 112000],
+    [-4000, 39000, 4000, 110000],
     // The Gilded Tankard interior 1
     [74150, -42150, 90850, -29450],
     // The Gilded Tankard door 1
@@ -43,10 +43,14 @@ pub const AREAS: [[i32; 4]; 18] = [
     [35400, -84000, 43400, -74000],
     // Hollowroot Apothecary door 1
     [32550, -80500, 36650, -77500],
+    // The Lantern House interior 1
+    [5400, 66600, 13400, 77000],
+    // The Lantern House door 1
+    [2550, 70300, 6650, 73300],
 ];
 
 /// Rectangular obstacles in the walkable space: furniture, stalls, wells.
-pub const BLOCKS: [[i32; 4]; 116] = [
+pub const BLOCKS: [[i32; 4]; 135] = [
     // The Gilded Tankard block 1
     [79300, -39900, 85700, -39100],
     // The Gilded Tankard block 2
@@ -279,4 +283,42 @@ pub const BLOCKS: [[i32; 4]; 116] = [
     [29800, -87400, 31300, -85500],
     // signpost block 1
     [5900, -38900, 6500, -38300],
+    // The Lantern House block 1
+    [7100, 66600, 10500, 67800],
+    // The Lantern House block 2
+    [7275, 70900, 9125, 73100],
+    // The Lantern House block 3
+    [10950, 74150, 13400, 76450],
+    // The Lantern House block 4
+    [10150, 74750, 10750, 75850],
+    // The Lantern House block 5
+    [12950, 70600, 13400, 73600],
+    // The Lantern House block 6
+    [11950, 67350, 12500, 68450],
+    // lamppost block 1
+    [-3700, 51700, -3100, 52300],
+    // lamppost block 1
+    [3100, 63700, 3700, 64300],
+    // lamppost block 1
+    [-3700, 75700, -3100, 76300],
+    // lamppost block 1
+    [3100, 89700, 3700, 90300],
+    // lamppost block 1
+    [-3700, 98700, -3100, 99300],
+    // flower-planter block 1
+    [3000, 51500, 3800, 53500],
+    // flower-planter block 1
+    [-3800, 63000, -3000, 65000],
+    // flower-planter block 1
+    [3000, 77600, 3800, 79600],
+    // flower-planter block 1
+    [-3800, 86500, -3000, 88500],
+    // flower-planter block 1
+    [3000, 101500, 3800, 103500],
+    // banner-pole-red block 1
+    [-3750, 41250, -3050, 41950],
+    // banner-pole-red block 1
+    [3050, 41250, 3750, 41950],
+    // signpost block 1
+    [-6500, 38300, -5900, 38900],
 ];

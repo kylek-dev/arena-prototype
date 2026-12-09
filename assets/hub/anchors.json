@@ -300,6 +300,46 @@
       ],
       "facing": 0,
       "note": "reading the court's notice board"
+    },
+    {
+      "building": "The South Gate",
+      "kind": "gather",
+      "at": [
+        0.0,
+        108.9
+      ],
+      "facing": 0,
+      "note": "the gate warden"
+    },
+    {
+      "building": "The Lantern House",
+      "kind": "hearth",
+      "at": [
+        8.8,
+        68.4
+      ],
+      "facing": 0,
+      "note": "the householder at the hearth"
+    },
+    {
+      "building": "The Lantern House",
+      "kind": "gather",
+      "at": [
+        8.2,
+        70.2
+      ],
+      "facing": 180,
+      "note": "at the supper table"
+    },
+    {
+      "building": "The Lantern House",
+      "kind": "gather",
+      "at": [
+        11.4,
+        67.9
+      ],
+      "facing": 90,
+      "note": "at the spinning wheel"
     }
   ]
 }

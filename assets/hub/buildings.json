@@ -875,6 +875,221 @@
       ],
       "facing": 180,
       "centre": true
+    },
+    {
+      "model": "south-gatehouse",
+      "name": "The South Gate",
+      "at": [
+        0.0,
+        110.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        4.0,
+        46.5
+      ],
+      "facing": 270
+    },
+    {
+      "model": "row-house-e",
+      "at": [
+        4.0,
+        58.6
+      ],
+      "facing": 270
+    },
+    {
+      "model": "lantern-house",
+      "name": "The Lantern House",
+      "at": [
+        4.0,
+        71.8
+      ],
+      "facing": 270
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        4.0,
+        84.9
+      ],
+      "facing": 270
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        4.0,
+        96.4
+      ],
+      "facing": 270
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        -4.0,
+        46.5
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-d",
+      "at": [
+        -4.0,
+        58.4
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        -4.0,
+        69.8
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        -4.0,
+        81.4
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-e",
+      "at": [
+        -4.0,
+        93.2
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        -4.0,
+        104.6
+      ],
+      "facing": 90
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        -3.4,
+        52.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        3.4,
+        64.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        -3.4,
+        76.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        3.4,
+        90.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        -3.4,
+        99.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "flower-planter",
+      "at": [
+        3.4,
+        52.5
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "flower-planter",
+      "at": [
+        -3.4,
+        64.0
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "flower-planter",
+      "at": [
+        3.4,
+        78.6
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "flower-planter",
+      "at": [
+        -3.4,
+        87.5
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "flower-planter",
+      "at": [
+        3.4,
+        102.5
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "banner-pole-red",
+      "at": [
+        -3.4,
+        41.6
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "banner-pole-red",
+      "at": [
+        3.4,
+        41.6
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "signpost",
+      "at": [
+        -6.2,
+        38.6
+      ],
+      "facing": 0,
+      "centre": true
     }
   ],
   "lots": []
