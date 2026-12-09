@@ -102,6 +102,13 @@ const MERLON_GAP: f32 = 1.2;
 const MERLON_HEIGHT: f32 = 1.5;
 /// The wall's foot sinks this far, below the grass outside it.
 const WALL_FOOT: f32 = -0.1;
+/// Half the gap in the wall's south side where the South Gate stands, its
+/// towers wrapping the wall's ends; the road runs through it to the Tourney
+/// Field ([ADR 0083](../../../docs/decisions/0083-tourney-field.md)).
+const GATE_HALF: f32 = 6.6;
+/// The model that stands in that gap (`buildings.json` marks it `gate`).
+#[cfg(test)]
+const GATE: &str = "south-gatehouse";
 /// The paving (flagstones, avenues and their kerbs) runs from the fountain
 /// to the middle of the wall, so no grass shows at its foot inside.
 const PAVED: f32 = WALL_INNER + WALL_THICK / 2.0;
@@ -875,18 +882,23 @@ impl Masonry {
 
 /// The town wall: four straight walls of black stone in a square, the north
 /// and south ones running across the corners, with merlons along the top.
-fn town_wall() -> Mesh {
+/// The town wall's runs on the ground: (min, max) and which way each runs.
+/// The south side is two runs either side of the gate.
+fn wall_runs() -> [(Vec2, Vec2, Vec2); 5] {
     let (w, o) = (WALL_INNER, WALL_INNER + WALL_THICK);
-    let (foot, top) = (WALL_FOOT, WALL_HEIGHT);
-    let mut wall = Masonry::default();
-    // (min, max) on the ground, and which way the wall runs.
-    let walls = [
+    [
         (Vec2::new(-o, -o), Vec2::new(o, -w), Vec2::X),
-        (Vec2::new(-o, w), Vec2::new(o, o), Vec2::X),
+        (Vec2::new(-o, w), Vec2::new(-GATE_HALF, o), Vec2::X),
+        (Vec2::new(GATE_HALF, w), Vec2::new(o, o), Vec2::X),
         (Vec2::new(-o, -w), Vec2::new(-w, w), Vec2::Y),
         (Vec2::new(w, -w), Vec2::new(o, w), Vec2::Y),
-    ];
-    for (min, max, along) in walls {
+    ]
+}
+
+fn town_wall() -> Mesh {
+    let (foot, top) = (WALL_FOOT, WALL_HEIGHT);
+    let mut wall = Masonry::default();
+    for (min, max, along) in wall_runs() {
         wall.block(Vec3::new(min.x, foot, min.y), Vec3::new(max.x, top, max.y));
         // Merlons spread evenly from end to end, one at each end.
         let (start, length) = (min.dot(along), (max - min).dot(along));
@@ -922,13 +934,11 @@ fn camera_walls() -> Vec<[Vec3; 2]> {
         .iter()
         .flat_map(|(model, transform)| model.solids(transform))
         .collect();
-    let (w, o, h) = (WALL_INNER, WALL_INNER + WALL_THICK, 30.0);
-    boxes.extend([
-        [Vec3::new(-o, 0.0, -o), Vec3::new(o, h, -w)],
-        [Vec3::new(-o, 0.0, w), Vec3::new(o, h, o)],
-        [Vec3::new(-o, 0.0, -w), Vec3::new(-w, h, w)],
-        [Vec3::new(w, 0.0, -w), Vec3::new(o, h, w)],
-    ]);
+    boxes.extend(
+        wall_runs()
+            .into_iter()
+            .map(|(min, max, _)| [Vec3::new(min.x, 0.0, min.y), Vec3::new(max.x, 30.0, max.y)]),
+    );
     boxes
 }
 
@@ -1454,23 +1464,52 @@ mod tests {
     }
 
     #[test]
-    fn the_town_wall_encloses_every_building_and_stays_clear_of_bodies() {
+    fn the_town_wall_stands_clear_of_buildings_and_bodies_but_the_gate() {
         let file: serde_json::Value = serde_json::from_str(TOWN_JSON).unwrap();
         assert_eq!(file["wall"].as_f64().unwrap() as f32, WALL_INNER);
+        let near = |min: Vec2, max: Vec2, margin: f32| {
+            wall_runs().into_iter().any(|(lo, hi, _)| {
+                min.x < hi.x + margin
+                    && max.x > lo.x - margin
+                    && min.y < hi.y + margin
+                    && max.y > lo.y - margin
+            })
+        };
+        // Bodies keep 2 m from the wall; they pass it only through the gate.
         for (min, max) in walked() {
-            assert!(
-                min.min_element() > -WALL_INNER + 2.0 && max.max_element() < WALL_INNER - 2.0,
-                "{min} {max} reaches the town wall"
-            );
+            assert!(!near(min, max, 2.0), "{min} {max} reaches the town wall");
         }
+        // Every building stands inside the wall or wholly outside it, but
+        // the gate, which stands in the gap with its towers over the ends.
+        let gate = Model::named(GATE);
+        let mut gates = 0;
         for (model, transform) in buildings() {
-            for corner in footprint(model, &transform) {
+            let quad = footprint(model, &transform);
+            if model == gate {
+                gates += 1;
+                assert!(transform.translation.x.abs() < 0.01);
+                assert!((transform.translation.z - (WALL_INNER + WALL_THICK / 2.0)).abs() < 0.01);
                 assert!(
-                    corner.abs().max_element() < WALL_INNER,
-                    "{model:?} reaches the town wall at {corner}"
+                    model.size().x / 2.0 > GATE_HALF + 2.0,
+                    "the towers cover the wall's ends"
                 );
+                continue;
             }
+            let inside = quad.iter().all(|c| c.abs().max_element() < WALL_INNER);
+            let outside = quad
+                .iter()
+                .all(|c| c.abs().max_element() > WALL_INNER + WALL_THICK);
+            assert!(
+                inside || outside,
+                "{model:?} reaches the town wall at {quad:?}"
+            );
+            let (min, max) = (
+                quad.iter().fold(Vec2::MAX, |a, c| a.min(*c)),
+                quad.iter().fold(Vec2::MIN, |a, c| a.max(*c)),
+            );
+            assert!(!near(min, max, 0.0), "{model:?} stands in the town wall");
         }
+        assert_eq!(gates, 1, "one gate in the wall");
     }
 
     #[test]

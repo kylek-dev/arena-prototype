@@ -230,6 +230,16 @@ The town's shared parts and the market quarter live in `scripts/hub/town_designs
 
 **Layered small parts.** Many thin overlapping parts on one surface (notices on a board) need layers: put each part one layer above everything it overlaps, with layers 9 mm apart. The flush check groups faces into 3 mm bands, so separations of 3 mm or more are safe.
 
+**Canvas and tents** (`districts/tourney.py`, verified on the pavilions, marquee and grandstand):
+- **Canvas.** Map the `plaster` role to the library's `canvas` set (`"sets": {"plaster": "canvas"}`) and stripe it with `CLOTH` (the palette's colour).
+- **Round tents.** `canvas_ring(b, centre, r0, z0, r1, z1, n)` makes thin gores round an axis, each a colour in turn: drums, frustums and cones. Neighbouring gores overlap where their thicknesses meet, so their end faces must not line up: lift alternate gores' ends by 4 mm (without that, a drum's 16 top faces were all flush pairs).
+- **Straight canvas.** Walls are boxes 1 m wide, alternating colours. Run the front wall between the side walls, not over their ends: a shared corner square made coplanar faces.
+- **Roof stripes.** Make them thin quads extruded straight down: neighbours' side faces then face opposite ways.
+- **Valances** (`valance`, `straight_valance`): end them 2 cm short of the roof's ends. Flush ends made pairs with the end stripes.
+- **Ground.** A tent's drum starts at `SKIRT`. A marquee stands on a plank deck with skirting boards down to `SKIRT`, the deck's top at `FLOOR_Z`.
+
+**A gate in the town wall** (ADR 0083): a building may stand in the wall only as the gate. `buildings.json` marks it `"gate": true`, and `hub.rs` `GATE_HALF` is the wall's gap, which its towers must cover. Its plan's passage is a room with a doorway out of each face, reaching 1.2 m into the street on each side.
+
 **Flicker check.**
 - **`FLUSH`** counts coplanar same-facing faces from different solids that share area (a polygon clip, not bounding boxes). `FLUSH_DETAIL=1` prints each pair's materials and extents.
 - **Acceptable:** only hidden contacts, such as a slab's top under its roof courses or a lantern's posts at its glass.

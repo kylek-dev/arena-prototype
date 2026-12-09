@@ -68,9 +68,29 @@
         -4.0,
         39.0,
         4.0,
-        110.0
+        117.8
       ],
       "surface": "cobble"
+    },
+    {
+      "name": "tourney-road",
+      "rect": [
+        -4.0,
+        124.4,
+        4.0,
+        141.5
+      ],
+      "surface": "cobble"
+    },
+    {
+      "name": "tourney-field",
+      "rect": [
+        -30.0,
+        140.0,
+        30.0,
+        196.0
+      ],
+      "surface": "sand"
     }
   ],
   "blocks": []

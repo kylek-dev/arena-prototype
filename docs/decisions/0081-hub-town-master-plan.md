@@ -147,12 +147,12 @@ Sealed buildings have a plan too: a wall box from the ground and a roof box from
 
 ### District 4: the residential quarter and the south gate (2026-12-09)
 
-- **Arrival Road** (8 m, cobbled) runs south from the plaza to the town's gate. It now ends at z 110, so the gatehouse stands 2 m inside the town wall, as every building must.
+- **Arrival Road** (8 m, cobbled) runs south from the plaza to the town's gate. (Since [ADR 0083](0083-tourney-field.md), the gate stands in the town wall and the road ends at its passage, z 117.8.)
 - **The Lantern House** (enterable), a family home on the road's east side facing west:
   - outside: brick below, a cream plastered and close-studded jetty above, clay tiles with a dormer, window boxes of flowers, a lantern by the oak-framed door;
   - inside: one room with a hearth and a pot on its crane, a table set for supper with benches, a box bed under a red quilt, a chest, a dresser of crockery, a spinning wheel and a rag rug;
   - anchors: the householder at the hearth, the supper table, the spinning wheel.
-- **The South Gate** (sealed), where the road ends: a crenellated gate block of grey stone between two round towers under slate cones. Its deep round arch is lined with voussoirs, and its ironbound oak gates are shut under a raised portcullis. Blue banners and two lanterns hang on the front. Anchor: the gate warden.
+- **The South Gate**, where the road ends: a crenellated gate block of grey stone between two round towers under slate cones. Its deep round arch is lined with voussoirs, and blue banners and two lanterns hang on the front. Anchor: the gate warden. It was first built sealed, with its ironbound gates shut under a raised portcullis; [ADR 0083](0083-tourney-field.md) opened it onto the Tourney Field.
 - **Houses.** Eleven houses line the road, five on its sunlit east side and six on its west.
 - **Street furniture.** Lampposts and flower planters alternate along the road's edges. Red banner poles mark where the road leaves the plaza, beside a signpost.
 - **New parts:** `bed`, `chest`, `spinning_wheel`, `flower_planter`.

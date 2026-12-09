@@ -99,10 +99,12 @@ def lantern_house():
 # -------------------------------------------------------------- the south gate
 
 def south_gatehouse():
-    """The town's gate on Arrival Road: a crenellated gate block of grey
-    stone between two round towers under slate cones, a deep round-arched
-    gate passage shut by ironbound oak gates, a portcullis raised in its
-    slot, the town's banners and two great lanterns. About 17 m tall."""
+    """The town's gate at the end of Arrival Road, standing in the town
+    wall: a crenellated gate block of grey stone between two round towers
+    under slate cones, a round-arched passage through it to the Tourney
+    Field (ADR 0083), its ironbound oak gates swung open against the passage
+    walls, a portcullis raised in its slot, banners and great lanterns on
+    both faces. About 17 m tall."""
     b = Builder()
     walls, cut = Builder(200000), Builder(500000)
     towers, tcut = Builder(300000), Builder(600000)
@@ -134,11 +136,11 @@ def south_gatehouse():
             u0 = -GW + k * (2 * GW) / n
             if k % 2 == 0:
                 f.prism(b, rect(u0 + 0.01, GH + 0.28, u0 + (2 * GW) / n - 0.01, GH + 1.4), -0.6, 0.02 + 0.003 * k, WALL, bevel=0.01)
-    # The gate: a recessed round arch with lining stones and shut oak gates.
+    # The gate: a round-arched passage through, lining stones on both faces.
     w, spring = 4.2, 3.6
     arch = [(-w / 2, -0.05)] + [(-w / 2 * math.cos(math.pi * k / 12), spring + w / 2 * math.sin(math.pi * k / 12)) for k in range(13)] + [(w / 2, -0.05)]
-    cut.solid([front.at(u, z, 0.05) for u, z in arch], Y * 1.25, WALL, bevel=0)
-    for k in range(13):
+    cut.solid([front.at(u, z, 0.05) for u, z in arch], Y * (2 * GD + 0.1), WALL, bevel=0)
+    for f, k in ((f, k) for f in (front, back) for k in range(13)):
         ang0, ang1 = math.pi * (k - 0.5) / 12, math.pi * (k + 0.5) / 12
         if k == 0:
             ang0 = 0.0
@@ -147,26 +149,38 @@ def south_gatehouse():
         r0, r1 = w / 2 - 0.02, w / 2 + 0.55 + 0.12 * (k % 2)
         quad = [(r0 * -math.cos(ang0), spring + r0 * math.sin(ang0)), (r1 * -math.cos(ang0), spring + r1 * math.sin(ang0)),
                 (r1 * -math.cos(ang1), spring + r1 * math.sin(ang1)), (r0 * -math.cos(ang1), spring + r0 * math.sin(ang1))]
-        front.prism(b, quad, -0.3, 0.06 + 0.004 * (k % 2), DRESSED, bevel=0.008)
+        f.prism(b, quad, -0.3, 0.06 + 0.004 * (k % 2), DRESSED, bevel=0.008)
+    for f in (front, back):
+        for s in (-1, 1):
+            for j, z in enumerate((0.0, 0.9, 1.8, 2.7)):
+                u0, u1 = sorted((s * (w / 2 - 0.02), s * (w / 2 + 0.45 + 0.15 * (j % 2))))
+                f.prism(b, rect(u0, z - (0.05 if j == 0 else 0.0), u1, z + 0.9 - 0.004), -0.3, 0.06 + 0.004 * (j % 2), DRESSED, bevel=0.008)
+    # The gates, swung open flat against the passage walls, ironbound.
     for s in (-1, 1):
-        for j, z in enumerate((0.0, 0.9, 1.8, 2.7)):
-            u0, u1 = sorted((s * (w / 2 - 0.02), s * (w / 2 + 0.45 + 0.15 * (j % 2))))
-            front.prism(b, rect(u0, z - (0.05 if j == 0 else 0.0), u1, z + 0.9 - 0.004), -0.3, 0.06 + 0.004 * (j % 2), DRESSED, bevel=0.008)
-    gate = [(u, z) for u, z in arch]
-    front.prism(b, gate, -1.25, -1.1, DOOR, bevel=0)
-    for z in (0.7, 1.9, 3.1, 4.3):
-        front.prism(b, rect(-w / 2 + 0.05, z, w / 2 - 0.05, z + 0.12), -1.1, -1.06, IRON, bevel=0)
-    front.prism(b, rect(-0.03, 0.0, 0.03, spring + w / 2 - 0.05), -1.098, -1.05, IRON, bevel=0)
+        x0, x1 = sorted((s * (w / 2 - 0.02), s * (w / 2 - 0.16)))
+        y0, y1 = -GD + 0.35, -GD + 0.35 + w / 2 - 0.05
+        b.box((x0, y0, 0.0), (x1, y1, spring - 0.05), DOOR, bevel=0)
+        xi = s * (w / 2 - 0.16)
+        for z in (0.5, 1.5, 2.6):
+            b.box((min(xi, xi - s * 0.03), y0 + 0.05, z), (max(xi, xi - s * 0.03), y1 - 0.05, z + 0.11), IRON, bevel=0)
+        b.box((min(xi + s * 0.004, xi - s * 0.05), y1 - 0.35, 1.64), (max(xi + s * 0.004, xi - s * 0.05), y1 - 0.25, 1.88), IRON, bevel=0)
     # The portcullis, raised: its spiked foot shows under the arch's crown.
     for u in linspace(-w / 2 + 0.25, w / 2 - 0.25, 8):
         front.prism(b, rect(u - 0.04, spring + 1.3, u + 0.04, spring + w / 2 + 0.3), -0.75, -0.67, IRON, bevel=0)
     front.prism(b, rect(-w / 2 + 0.1, spring + 1.5, w / 2 - 0.1, spring + 1.58), -0.76, -0.66, IRON, bevel=0)
-    for u in (-3.4, 3.4):
-        outside_banner(front, b, u, 9.6, width=1.1, length=3.2)
-        glow_lantern(front, b, u, 3.3)
-    plan = {"interior": [], "doors": [], "blocks": [], "anchors": [
-        {"kind": "gather", "at": (0.0, -GD - 2.4), "dir": (0, -1), "note": "the gate warden"}], "solids": [
-        (-GW, -GD, 0, GW, GD, GH + 1.4),
+    for f in (front, back):
+        for u in (-3.4, 3.4):
+            outside_banner(f, b, u, 9.6, width=1.1, length=3.2)
+            glow_lantern(f, b, u, 3.3)
+    # The passage is walkable: a doorway out of each face (ADR 0083).
+    half = w / 2 - 0.25
+    plan = {"interior": [(-half, -GD, half, GD)], "blocks": [],
+            "doors": [(-half, -GD - 2.1, half, -GD + 1.3), (-half, GD - 1.3, half, GD + 2.1)],
+            "anchors": [
+        {"kind": "gather", "at": (2.8, -GD - 2.4), "dir": (-1, 0), "note": "the gate warden"},
+        {"kind": "gather", "at": (-2.8, GD + 2.4), "dir": (1, 0), "note": "the warden outside the gate"}], "solids": [
+        (-GW, -GD, 0, -w / 2, GD, GH + 1.4), (w / 2, -GD, 0, GW, GD, GH + 1.4),
+        (-w / 2, -GD, spring + w / 2, w / 2, GD, GH + 1.4),
         (-TX - TR - 0.3, -TR - 0.3, 0, -TX + TR + 0.3, TR + 0.3, TH + 1.4),
         (TX - TR - 0.3, -TR - 0.3, 0, TX + TR + 0.3, TR + 0.3, TH + 1.4)]}
     return b, [(walls, cut), (towers, tcut)], TR + 0.3, plan

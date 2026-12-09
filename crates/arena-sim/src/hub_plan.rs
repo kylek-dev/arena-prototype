@@ -6,7 +6,7 @@
 
 /// Walkable areas beyond the plaza's square: streets, squares, doorways and
 /// the insides of buildings.
-pub const AREAS: [[i32; 4]; 20] = [
+pub const AREAS: [[i32; 4]; 27] = [
     // market-street
     [39000, -4000, 63000, 4000],
     // market-square
@@ -20,7 +20,11 @@ pub const AREAS: [[i32; 4]; 20] = [
     // guild-court
     [-34000, -102000, 34000, -62000],
     // arrival-road
-    [-4000, 39000, 4000, 110000],
+    [-4000, 39000, 4000, 117800],
+    // tourney-road
+    [-4000, 124400, 4000, 141500],
+    // tourney-field
+    [-30000, 140000, 30000, 196000],
     // The Gilded Tankard interior 1
     [74150, -42150, 90850, -29450],
     // The Gilded Tankard door 1
@@ -43,14 +47,24 @@ pub const AREAS: [[i32; 4]; 20] = [
     [35400, -84000, 43400, -74000],
     // Hollowroot Apothecary door 1
     [32550, -80500, 36650, -77500],
+    // The South Gate interior 1
+    [-1850, 118400, 1850, 123600],
+    // The South Gate door 1
+    [-1850, 116300, 1850, 119700],
+    // The South Gate door 2
+    [-1850, 122300, 1850, 125700],
     // The Lantern House interior 1
     [5400, 66600, 13400, 77000],
     // The Lantern House door 1
     [2550, 70300, 6650, 73300],
+    // The Champion's Pavilion interior 1
+    [-20880, 130320, -9120, 139080],
+    // The Champion's Pavilion door 1
+    [-16800, 137830, -13200, 141450],
 ];
 
 /// Rectangular obstacles in the walkable space: furniture, stalls, wells.
-pub const BLOCKS: [[i32; 4]; 135] = [
+pub const BLOCKS: [[i32; 4]; 169] = [
     // The Gilded Tankard block 1
     [79300, -39900, 85700, -39100],
     // The Gilded Tankard block 2
@@ -321,4 +335,72 @@ pub const BLOCKS: [[i32; 4]; 135] = [
     [3050, 41250, 3750, 41950],
     // signpost block 1
     [-6500, 38300, -5900, 38900],
+    // The Champion's Pavilion block 1
+    [-17800, 134500, -17400, 134900],
+    // The Champion's Pavilion block 2
+    [-12600, 134500, -12200, 134900],
+    // The Champion's Pavilion block 3
+    [-15550, 132950, -14450, 134050],
+    // The Champion's Pavilion block 4
+    [-20850, 130350, -18950, 133550],
+    // The Champion's Pavilion block 5
+    [-20450, 133820, -19350, 134480],
+    // The Champion's Pavilion block 6
+    [-18000, 130650, -17200, 131350],
+    // The Champion's Pavilion block 7
+    [-16300, 130650, -15500, 131350],
+    // The Champion's Pavilion block 8
+    [-13900, 130320, -11300, 130830],
+    // The Champion's Pavilion block 9
+    [-11650, 134700, -9750, 137100],
+    // tilt-barrier block 1
+    [-4300, 149550, -3700, 186450],
+    // lance-rack block 1
+    [-5400, 146100, -2600, 146900],
+    // lance-rack block 1
+    [-5400, 189100, -2600, 189900],
+    // archery-butt block 1
+    [-22800, 192500, -21200, 193750],
+    // archery-butt block 1
+    [-18800, 192500, -17200, 193750],
+    // archery-butt block 1
+    [-14800, 192500, -13200, 193750],
+    // camp-brazier block 1
+    [-28600, 141400, -27400, 142600],
+    // camp-brazier block 1
+    [27400, 141400, 28600, 142600],
+    // camp-brazier block 1
+    [-28600, 193400, -27400, 194600],
+    // camp-brazier block 1
+    [27400, 193400, 28600, 194600],
+    // banner-pole-red block 1
+    [-5350, 141250, -4650, 141950],
+    // banner-pole-blue block 1
+    [4650, 141250, 5350, 141950],
+    // guild-noticeboard block 1
+    [7750, 144800, 8300, 147200],
+    // goods-pile block 1
+    [-25700, 145000, -24200, 146900],
+    // hand-cart block 1
+    [17950, 143800, 20750, 145200],
+    // yard-weapon-rack block 1
+    [-25900, 141950, -23100, 142700],
+    // market-stall-gold block 1
+    [-23650, 156350, -22900, 159650],
+    // market-stall-gold block 2
+    [-25050, 156350, -24450, 159650],
+    // market-stall-gold block 3
+    [-24300, 156350, -23700, 156920],
+    // market-stall-red block 1
+    [-23650, 174350, -22900, 177650],
+    // market-stall-red block 2
+    [-25050, 174350, -24450, 177650],
+    // market-stall-red block 3
+    [-24300, 174350, -23700, 174920],
+    // town-bench block 1
+    [13680, 159000, 14320, 161000],
+    // town-bench block 1
+    [13680, 167000, 14320, 169000],
+    // town-bench block 1
+    [13680, 175000, 14320, 177000],
 ];

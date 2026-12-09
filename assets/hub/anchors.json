@@ -305,11 +305,21 @@
       "building": "The South Gate",
       "kind": "gather",
       "at": [
-        0.0,
-        108.9
+        -2.8,
+        116.0
       ],
-      "facing": 0,
+      "facing": 90,
       "note": "the gate warden"
+    },
+    {
+      "building": "The South Gate",
+      "kind": "gather",
+      "at": [
+        2.8,
+        126.0
+      ],
+      "facing": 270,
+      "note": "the warden outside the gate"
     },
     {
       "building": "The Lantern House",
@@ -340,6 +350,126 @@
       ],
       "facing": 90,
       "note": "at the spinning wheel"
+    },
+    {
+      "building": "The Champion's Pavilion",
+      "kind": "vendor",
+      "at": [
+        -16.75,
+        131.95
+      ],
+      "facing": 180,
+      "note": "the armourer by the plate"
+    },
+    {
+      "building": "The Champion's Pavilion",
+      "kind": "gather",
+      "at": [
+        -16.75,
+        133.1
+      ],
+      "facing": 0,
+      "note": "a customer at the plate"
+    },
+    {
+      "building": "The Champion's Pavilion",
+      "kind": "gather",
+      "at": [
+        -12.1,
+        135.9
+      ],
+      "facing": 90,
+      "note": "at the champion's table"
+    },
+    {
+      "building": "The Champion's Pavilion",
+      "kind": "hearth",
+      "at": [
+        -15.0,
+        134.5
+      ],
+      "facing": 0,
+      "note": "round the brazier"
+    },
+    {
+      "building": "The Grandstand",
+      "kind": "gather",
+      "at": [
+        29.0,
+        168.0
+      ],
+      "facing": 270,
+      "note": "the herald before the royal box"
+    },
+    {
+      "building": "tilt-barrier",
+      "kind": "gather",
+      "at": [
+        -2.8,
+        187.4
+      ],
+      "facing": 0,
+      "note": "the lists marshal"
+    },
+    {
+      "building": "archery-butt",
+      "kind": "gather",
+      "at": [
+        -22.0,
+        184.0
+      ],
+      "facing": 180,
+      "note": "an archer's mark"
+    },
+    {
+      "building": "archery-butt",
+      "kind": "gather",
+      "at": [
+        -18.0,
+        184.0
+      ],
+      "facing": 180,
+      "note": "an archer's mark"
+    },
+    {
+      "building": "archery-butt",
+      "kind": "gather",
+      "at": [
+        -14.0,
+        184.0
+      ],
+      "facing": 180,
+      "note": "an archer's mark"
+    },
+    {
+      "building": "guild-noticeboard",
+      "kind": "quest-board",
+      "at": [
+        7.1,
+        146.0
+      ],
+      "facing": 90,
+      "note": "reading the court's notice board"
+    },
+    {
+      "building": "market-stall-gold",
+      "kind": "vendor",
+      "at": [
+        -24.0,
+        158.4
+      ],
+      "facing": 90,
+      "note": "the trader"
+    },
+    {
+      "building": "market-stall-red",
+      "kind": "vendor",
+      "at": [
+        -24.0,
+        176.4
+      ],
+      "facing": 90,
+      "note": "the trader"
     }
   ]
 }
