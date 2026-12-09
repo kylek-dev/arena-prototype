@@ -166,6 +166,23 @@ flicker.
 - **Checks.** It refuses a doorway that doesn't reach 1.2 m into its room and a street, and two buildings whose solids overlap in plan.
 - **When to rerun it:** after moving a building or changing a plan. Then rebuild the world server: clients compare the map's digest.
 
+### Shared textures ([ADR 0082](../../docs/decisions/0082-hub-models-share-textures.md))
+
+    python3 scripts/hub/share_textures.py [GLB ...] [--check]
+
+- **What it does.** It moves the images embedded in hub GLBs into `assets/hub/models/textures/<hash>.<ext>`, one file per distinct image, and points each GLB at them by URI. A texture shared by many buildings then loads once.
+- **When it runs.**
+  - The procedural build runs it on every model it exports, then deletes textures no model uses.
+  - Run it by hand after adding a GLB from elsewhere.
+  - `check.sh` runs `--check`.
+
+### In-game stills
+
+    scripts/hub/proclab-still.sh EX,EY,EZ,TX,TY,TZ OUT.png [MAX_MEMORY]
+
+- **What it does.** It takes one still with `arena-proclab` (build it first) under a memory cap (8 GB by default) and a 5-minute timeout. A runaway render then dies alone instead of exhausting WSL.
+- **How to run it:** one at a time, never beside a Blender full build.
+
 ### Building texture library
 
     uv run --no-project --python 3.12 --with pillow==11.3.0 --with numpy==2.3.3 \
@@ -262,6 +279,8 @@ about 20 minutes.
 | `emberfall-forge` | the craft yard's north side (`buildings.json`) | Procedural and enterable: forge, anvil, trough, racks (`districts/craft.py`, ADR 0081) |
 | `oakhewn-joinery`, `row-house-d`, `-e` | round the craft yard and along Smithy Lane | Procedural, sealed (`districts/craft.py`) |
 | `log-pile`, `timber-stack`, `yard-workbench`, `yard-weapon-rack` | in the craft yard, by their middles | Procedural yard props (`districts/craft.py`) |
+| `adventurers-guild`, `hollowroot-apothecary` | Guild Court, north and east sides | Procedural and enterable (`districts/guild.py`, ADR 0081) |
+| `mage-tower`, `founders-obelisk`, `guild-noticeboard` | Guild Court, west side and middle | Procedural landmark and props (`districts/guild.py`) |
 | `black-stone-hall` | north side, west of Guild Road (`buildings.json`) | Procedural pilot: built from code by `build_procedural_building.py`, not by this script (ADR 0076) |
 | `fieldstone-cottage` | north side, east of Guild Road (`buildings.json`) | Procedural, on the texture library: fieldstone and thatch (ADR 0078), weathered (ADR 0079) |
 | `training-dummy` | on each of the hub world's training enemies (the rules' `TRAINING_POSTS` in the yard), in place of their bodies; placed by `hub.rs` | The Wooden Training Dummy, made by the user in the Meshy app (24.5k triangles), 2 m tall, reduced to 12k by edge collapse |

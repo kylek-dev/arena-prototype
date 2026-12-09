@@ -261,6 +261,13 @@ E2E testing is a human review step, not an automated development or CI gate. Bui
     - **Inside the forge.** Walk in through either arch: the forge glows against the back wall under a stone hood on piers, the anvil before it, a quench trough to its right and a coal bin to its left. Walk round the anvil: the forge, trough, bin, rack, workbench, grindstone, armour stand and barrels stop you; the room's walls stop you. The camera stays inside under the ceiling.
     - **The yard.** Houses on its west and south sides; a well with benches, a hand cart, goods, timber stacks, log piles, workbenches and weapon racks. Each stops you and nothing else does.
     - **Flicker.** Nothing flickers on the hood, the coal bin, the racks or the saw horses.
+66. **Hub town, guild quarter (pending human review, [ADR 0081](decisions/0081-hub-town-master-plan.md), [ADR 0082](decisions/0082-hub-models-share-textures.md)):** after the same rebuilds as scenario 64, walk north from the fountain up **Guild Road** into the flagstone **Guild Court**. Check:
+    - **The court.** The Adventurers' Guild closes the view at the north end, with the obelisk on its axis. The Mage Tower stands on the west side and Hollowroot Apothecary on the east, with houses round them.
+    - **The guild hall.** Walk in under the arch: the quest board with its pinned notices on the back wall, a lectern either side, long tables either side of the lane, the clerk's counter on the left, the hearth burning on the right. The tables, lecterns, counter, hearth and rack stop you; the clerk's lane behind the counter is open at both ends.
+    - **The apothecary.** Walk in: shelves of jars behind the counter, the cauldron glowing on the left, herbs hanging from the beams.
+    - **Outside walls only.** No moss, mud or cracks on any interior wall, here or in the tavern, store and forge.
+    - **Loading and memory.** Compare the browser tab's memory (or the GPU process's) with an earlier build: the hub's textures are now loaded once per texture, not once per building. Network tab: the GLBs fetch their textures from `assets/hub/models/textures/` without 404s.
+    - **Flicker.** Nothing flickers on the board's notices, the tower's gallery and parapet, the pinnacles or the fleche.
 
 **Revised UI review status (2026-11-08): verified and approved by the user**, including all earlier pending UI revisions. Earlier failed feedback remains implementation history, not the current acceptance status. See [human review record](UI-REVIEW.md) and [implementation verification](../planning/REACT-UI-VERIFICATION.md). Browser/device and individual console results were not supplied.
 

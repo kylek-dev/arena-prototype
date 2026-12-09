@@ -66,6 +66,9 @@ paths = ['index.html', 'pkg/arena_client.js', 'pkg/arena_client_bg.wasm',
              (ROOT / 'assets/hub/models/models.json').read_text())],
          *[f'assets/hub/textures/{name}.jpg'
            for name in ('flagstone', 'cobble', 'sand', 'curb', 'mosaic')],
+         # The hub models' shared textures (scripts/hub/share_textures.py).
+         *[f'assets/hub/models/textures/{texture.name}'
+           for texture in sorted((ROOT / 'assets/hub/models/textures').iterdir())],
          *parser.urls]
 paths.extend(characters)
 server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(ROOT)))

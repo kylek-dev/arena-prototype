@@ -650,6 +650,231 @@
       ],
       "facing": 270,
       "centre": true
+    },
+    {
+      "model": "adventurers-guild",
+      "name": "The Adventurers' Guild",
+      "at": [
+        0.0,
+        -102.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-e",
+      "at": [
+        -18.2,
+        -102.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        -29.8,
+        -102.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        17.8,
+        -102.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-d",
+      "at": [
+        28.6,
+        -102.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "mage-tower",
+      "name": "The Mage Tower",
+      "at": [
+        -34.0,
+        -84.0
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        -34.0,
+        -96.3
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-e",
+      "at": [
+        -34.0,
+        -70.0
+      ],
+      "facing": 90
+    },
+    {
+      "model": "hollowroot-apothecary",
+      "name": "Hollowroot Apothecary",
+      "at": [
+        34.0,
+        -79.0
+      ],
+      "facing": 270
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        34.0,
+        -95.0
+      ],
+      "facing": 270
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        34.0,
+        -66.5
+      ],
+      "facing": 270
+    },
+    {
+      "model": "row-house-d",
+      "at": [
+        4.0,
+        -50.0
+      ],
+      "facing": 270
+    },
+    {
+      "model": "founders-obelisk",
+      "at": [
+        0.0,
+        -80.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "guild-noticeboard",
+      "at": [
+        -7.5,
+        -65.2
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "town-bench",
+      "at": [
+        0.0,
+        -74.6
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "town-bench",
+      "at": [
+        0.0,
+        -85.4
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "banner-pole-blue",
+      "at": [
+        -5.0,
+        -100.9
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "banner-pole-blue",
+      "at": [
+        5.0,
+        -100.9
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        -33.0,
+        -101.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        33.0,
+        -101.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        -33.0,
+        -63.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        33.0,
+        -63.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        -3.4,
+        -45.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "lamppost",
+      "at": [
+        3.4,
+        -57.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "goods-pile",
+      "at": [
+        30.6,
+        -86.5
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "signpost",
+      "at": [
+        6.2,
+        -38.6
+      ],
+      "facing": 180,
+      "centre": true
     }
   ],
   "lots": []

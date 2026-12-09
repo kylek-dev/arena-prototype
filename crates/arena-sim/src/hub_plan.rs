@@ -6,7 +6,7 @@
 
 /// Walkable areas beyond the plaza's square: streets, squares, doorways and
 /// the insides of buildings.
-pub const AREAS: [[i32; 4]; 14] = [
+pub const AREAS: [[i32; 4]; 18] = [
     // market-street
     [39000, -4000, 63000, 4000],
     // market-square
@@ -35,10 +35,18 @@ pub const AREAS: [[i32; 4]; 14] = [
     [-87900, -30750, -84700, -26550],
     // Emberfall Forge door 2
     [-83300, -30750, -80100, -26550],
+    // The Adventurers' Guild interior 1
+    [-10300, -114100, 10300, -103500],
+    // The Adventurers' Guild door 1
+    [-1800, -104750, 1800, -100550],
+    // Hollowroot Apothecary interior 1
+    [35400, -84000, 43400, -74000],
+    // Hollowroot Apothecary door 1
+    [32550, -80500, 36650, -77500],
 ];
 
 /// Rectangular obstacles in the walkable space: furniture, stalls, wells.
-pub const BLOCKS: [[i32; 4]; 87] = [
+pub const BLOCKS: [[i32; 4]; 116] = [
     // The Gilded Tankard block 1
     [79300, -39900, 85700, -39100],
     // The Gilded Tankard block 2
@@ -213,4 +221,62 @@ pub const BLOCKS: [[i32; 4]; 87] = [
     [-90700, -6750, -89300, -3950],
     // yard-workbench block 1
     [-72500, -11250, -71500, -7400],
+    // The Adventurers' Guild block 1
+    [-3150, -112400, -2450, -111800],
+    // The Adventurers' Guild block 2
+    [2450, -112400, 3150, -111800],
+    // The Adventurers' Guild block 3
+    [-10300, -111800, -9830, -107800],
+    // The Adventurers' Guild block 4
+    [-8750, -111850, -8000, -107750],
+    // The Adventurers' Guild block 5
+    [9000, -110700, 10300, -106900],
+    // The Adventurers' Guild block 6
+    [9800, -113400, 10300, -111200],
+    // The Adventurers' Guild block 7
+    [-6300, -108150, -2900, -106250],
+    // The Adventurers' Guild block 8
+    [2900, -108150, 6300, -106250],
+    // The Adventurers' Guild block 9
+    [-6300, -110950, -2900, -109050],
+    // The Adventurers' Guild block 10
+    [2900, -110950, 6300, -109050],
+    // Hollowroot Apothecary block 1
+    [42930, -83800, 43400, -74200],
+    // Hollowroot Apothecary block 2
+    [41100, -82050, 41850, -76350],
+    // Hollowroot Apothecary block 3
+    [36400, -74470, 39800, -74000],
+    // Hollowroot Apothecary block 4
+    [39250, -83150, 40350, -82050],
+    // Hollowroot Apothecary block 5
+    [36550, -76650, 38250, -75350],
+    // founders-obelisk block 1
+    [-2000, -82000, 2000, -78000],
+    // guild-noticeboard block 1
+    [-8700, -65500, -6300, -64950],
+    // town-bench block 1
+    [-1000, -74920, 1000, -74280],
+    // town-bench block 1
+    [-1000, -85720, 1000, -85080],
+    // banner-pole-blue block 1
+    [-5350, -101250, -4650, -100550],
+    // banner-pole-blue block 1
+    [4650, -101250, 5350, -100550],
+    // lamppost block 1
+    [-33300, -101300, -32700, -100700],
+    // lamppost block 1
+    [32700, -101300, 33300, -100700],
+    // lamppost block 1
+    [-33300, -63300, -32700, -62700],
+    // lamppost block 1
+    [32700, -63300, 33300, -62700],
+    // lamppost block 1
+    [-3700, -45300, -3100, -44700],
+    // lamppost block 1
+    [3100, -57300, 3700, -56700],
+    // goods-pile block 1
+    [29800, -87400, 31300, -85500],
+    // signpost block 1
+    [5900, -38900, 6500, -38300],
 ];
