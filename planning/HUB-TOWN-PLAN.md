@@ -85,7 +85,7 @@ The districts, one at a time, each a checkpoint:
 1. **Market Quarter (east).** Market Street (8 m, z ±4) runs from the plaza to Market Square (x 62–102, z −28 to 28). The Gilded Tankard tavern (enterable: bar, tables, hearth) stands on the square's north side facing south, and a general store (enterable: counter, shelves) on its east side facing west. Stalls with awnings, a well, crates and barrels fill the square.
 2. **Craft Quarter (west).** Smithy Lane (8 m, z ±4) runs into the Craft Yard (x −102 to −62, z −28 to 28). The Emberfall Forge is enterable (two open arches, forge, anvil, quench trough) and stands on the yard's north side; the carpenter's joinery is on Smithy Lane. Houses line the yard's west and south sides; timber, logs, workbenches, racks, a well and a cart fill it.
 3. **Guild Quarter (north).** Guild Road (8 m, x ±4) runs between the Black Stone Hall and the cottage to Guild Court (x −34 to 34, z −102 to −62). The Adventurers' Guild is enterable (quest board, lecterns, long tables, clerk, hearth) and closes the court's north side. Hollowroot Apothecary is enterable (counter, shelves, glowing cauldron) on the east side, the Mage Tower stands on the west side as the landmark, and the Founders' Obelisk stands in the middle.
-4. **Residential terraces and arrival (south).** Arrival Road (8 m, x ±4, z 39 to 110) runs to the South Gate, a sealed twin-towered gatehouse, with eleven houses either side and the Lantern House, an enterable home, on the east side.
+4. **Residential terraces and arrival (south).** Arrival Road (8 m, x ±4, z 39 to 117.8) runs to the South Gate, a twin-towered gatehouse in the town wall, with eleven houses either side and the Lantern House, an enterable home, on the east side.
 
 **Dressing everywhere:** kerbs along every street edge, lampposts, banners, benches, crates, barrels, planters and signposts, all outside the walkable rectangles so no one snags.
 
@@ -98,4 +98,4 @@ The districts, one at a time, each a checkpoint:
 - [x] District 3: Guild Quarter (ADR 0081, "District 3"; scenario 66 pending the user's review). Hub models share their textures (ADR 0082).
 - [x] District 4: Residential and arrival (ADR 0081, "District 4"; scenario 67 pending the user's review).
 - [x] Skill upgraded with verified patterns (town buildings, collision plans, round parts, decals, shared textures, memory limits).
-- [ ] Stretch: a second zone.
+- [x] Stretch: a second zone: the Tourney Field outside the opened South Gate (ADR 0083; scenario 68 pending the user's review).

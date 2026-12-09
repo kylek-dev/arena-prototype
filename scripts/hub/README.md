@@ -282,6 +282,8 @@ about 20 minutes.
 | `adventurers-guild`, `hollowroot-apothecary` | Guild Court, north and east sides | Procedural and enterable (`districts/guild.py`, ADR 0081) |
 | `mage-tower`, `founders-obelisk`, `guild-noticeboard` | Guild Court, west side and middle | Procedural landmark and props (`districts/guild.py`) |
 | `lantern-house`, `south-gatehouse`, `flower-planter` | Arrival Road and its end | Procedural home (enterable), the town gate and planters (`districts/residential.py`, ADR 0081) |
+| `champions-pavilion`, `pavilion-tent-red`, `pavilion-tent-blue`, `pavilion-tent-gold`, `tourney-grandstand` | The Tourney Field, outside the South Gate | Procedural marquee (enterable), pavilions and grandstand (`districts/tourney.py`, ADR 0083) |
+| `tilt-barrier`, `lance-rack`, `archery-butt`, `camp-brazier` | The Tourney Field | Procedural props (`districts/tourney.py`) |
 | `black-stone-hall` | north side, west of Guild Road (`buildings.json`) | Procedural pilot: built from code by `build_procedural_building.py`, not by this script (ADR 0076) |
 | `fieldstone-cottage` | north side, east of Guild Road (`buildings.json`) | Procedural, on the texture library: fieldstone and thatch (ADR 0078), weathered (ADR 0079) |
 | `training-dummy` | on each of the hub world's training enemies (the rules' `TRAINING_POSTS` in the yard), in place of their bodies; placed by `hub.rs` | The Wooden Training Dummy, made by the user in the Meshy app (24.5k triangles), 2 m tall, reduced to 12k by edge collapse |

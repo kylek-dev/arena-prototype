@@ -881,9 +881,10 @@
       "name": "The South Gate",
       "at": [
         0.0,
-        110.0
+        117.1
       ],
-      "facing": 0
+      "facing": 0,
+      "gate": true
     },
     {
       "model": "row-house-c",
@@ -1089,6 +1090,277 @@
         38.6
       ],
       "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "champions-pavilion",
+      "name": "The Champion's Pavilion",
+      "at": [
+        -15.0,
+        140.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "pavilion-tent-blue",
+      "at": [
+        12.0,
+        140.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "pavilion-tent-gold",
+      "at": [
+        24.0,
+        140.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "tourney-grandstand",
+      "name": "The Grandstand",
+      "at": [
+        30.0,
+        168.0
+      ],
+      "facing": 270
+    },
+    {
+      "model": "pavilion-tent-red",
+      "at": [
+        -30.0,
+        152.0
+      ],
+      "facing": 90
+    },
+    {
+      "model": "pavilion-tent-gold",
+      "at": [
+        -30.0,
+        168.0
+      ],
+      "facing": 90
+    },
+    {
+      "model": "pavilion-tent-blue",
+      "at": [
+        -30.0,
+        184.0
+      ],
+      "facing": 90
+    },
+    {
+      "model": "pavilion-tent-red",
+      "at": [
+        -16.0,
+        196.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "pavilion-tent-blue",
+      "at": [
+        16.0,
+        196.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "pavilion-tent-gold",
+      "at": [
+        28.0,
+        196.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "tilt-barrier",
+      "at": [
+        -4.0,
+        168.0
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "lance-rack",
+      "at": [
+        -4.0,
+        146.5
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "lance-rack",
+      "at": [
+        -4.0,
+        189.5
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "archery-butt",
+      "at": [
+        -22.0,
+        193.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "archery-butt",
+      "at": [
+        -18.0,
+        193.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "archery-butt",
+      "at": [
+        -14.0,
+        193.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "camp-brazier",
+      "at": [
+        -28.0,
+        142.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "camp-brazier",
+      "at": [
+        28.0,
+        142.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "camp-brazier",
+      "at": [
+        -28.0,
+        194.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "camp-brazier",
+      "at": [
+        28.0,
+        194.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "banner-pole-red",
+      "at": [
+        -5.0,
+        141.6
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "banner-pole-blue",
+      "at": [
+        5.0,
+        141.6
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "guild-noticeboard",
+      "at": [
+        8.0,
+        146.0
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "goods-pile",
+      "at": [
+        -25.0,
+        146.0
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "hand-cart",
+      "at": [
+        20.0,
+        144.5
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "yard-weapon-rack",
+      "at": [
+        -24.5,
+        142.4
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "market-stall-gold",
+      "at": [
+        -24.0,
+        158.0
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "market-stall-red",
+      "at": [
+        -24.0,
+        176.0
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "town-bench",
+      "at": [
+        14.0,
+        160.0
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "town-bench",
+      "at": [
+        14.0,
+        168.0
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "town-bench",
+      "at": [
+        14.0,
+        176.0
+      ],
+      "facing": 270,
       "centre": true
     }
   ],
