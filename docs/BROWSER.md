@@ -336,6 +336,13 @@ E2E testing is a human review step, not an automated development or CI gate. Bui
     - **2v2 and 3v3.** Each bracket's standing is separate. With four or more accounts, a premade pair meets another pair if one queues within 90 s.
     - **`/queue ranked 2v2`** in chat queues ranked.
     - **Layout.** Check the Play window at 800×600 and 1280×720: the switch and the standings fit under the buttons.
+74. **Rewards and loot (pending human review, [ADR 0090](decisions/0090-rewards-and-loot.md)):** with the local Compose stack rebuilt (world and door, and the new `economy-db`) and two accounts logged in, in two browsers. Check:
+    - **The rewards panel.** Play a queue 1v1 (ranked or not) for at least 30 seconds to the end. Within about 10 s the scoreboard shows a **Rewards** panel under the table: the experience bar with "Level 1 · 350 / 1,000" for the day's first win, "+350 experience", "+140 Marks", "First win of the day", and in ranked "+30 Glory". The loser sees "+100 experience" and "+20 Marks".
+    - **Drops.** Within six matches each player gets a drop, framed in its rarity's colour ("Common dye: Moss Dye"). An epic or legendary one says "Epic drop!" or "Legendary drop!", with a larger name and a burst of light; with reduced motion on, no movement. A duplicate says "Already owned: salvaged into … Materials."
+    - **No pay.** A match shorter than 30 seconds, a challenge, a custom match, a guest and a leaver get no Rewards panel.
+    - **Inventory.** The account menu's **Inventory…** shows the level, Marks, Glory (with "… / 1,000 this week"), Materials, "N of 24 items collected", the items grouped by rarity with the rarest first, and **Drop rates** with the player's own epic chance.
+    - **Paid once.** A door restart after a match does not pay it again (the history and the inventory agree).
+    - **Layout.** Check the scoreboard at 800×600, 1280×720 and phone width: the rewards panel fits (one column on a narrow window) and the buttons stay visible.
 
 **Revised UI review status (2026-11-08): verified and approved by the user**, including all earlier pending UI revisions. Earlier failed feedback remains implementation history, not the current acceptance status. See [human review record](UI-REVIEW.md) and [implementation verification](../planning/REACT-UI-VERIFICATION.md). Browser/device and individual console results were not supplied.
 

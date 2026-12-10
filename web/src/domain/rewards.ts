@@ -1,0 +1,254 @@
+// Rewards and loot (ADR 0090): what the front door says a match paid (the
+// queue's `rewarded` message) and what an account owns (`GET
+// /api/inventory`), and how the interface words them. Pure, so it is unit
+// tested without a server.
+
+export type Rarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
+export const RARITIES: readonly Rarity[] = ["common", "uncommon", "rare", "epic", "legendary"];
+const RARITY_NAMES: Record<Rarity, string> = {
+  common: "Common",
+  uncommon: "Uncommon",
+  rare: "Rare",
+  epic: "Epic",
+  legendary: "Legendary",
+};
+export type ItemKind = "dye" | "banner" | "title" | "spell_look";
+const KINDS: Record<ItemKind, string> = {
+  dye: "Dye",
+  banner: "Banner",
+  title: "Title",
+  spell_look: "Spell look",
+};
+
+export type Item = {
+  id: string;
+  name: string;
+  kind: ItemKind;
+  rarity: Rarity;
+  /** The spell a spell look restyles. */
+  spell: string | null;
+};
+export type Drop = Item & { duplicate: boolean };
+export type Level = { level: number; into: number; needed: number };
+export type Wallet = {
+  marks: number;
+  glory: number;
+  materials: number;
+  gloryThisWeek: number;
+  gloryCap: number;
+};
+/** What one match paid. */
+export type Reward = {
+  type: "rewarded";
+  matchId: string;
+  experience: number;
+  before: Level;
+  after: Level;
+  marks: number;
+  glory: number;
+  materials: number;
+  firstWin: boolean;
+  streak: number;
+  gloryCapped: boolean;
+  wallet: Wallet;
+  drop: Drop | null;
+};
+export type Odds = {
+  dropPercent: number;
+  dropWinPercent: number;
+  guaranteedAfter: number;
+  rarityPercent: Record<Rarity, number>;
+  epicRisePercent: number;
+  epicAtMost: number;
+  epicNowPercent: number;
+};
+export type Inventory = {
+  level: Level;
+  experience: number;
+  wallet: Wallet;
+  items: (Item & { acquired: number })[];
+  catalogueSize: number;
+  odds: Odds;
+};
+
+const count = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && (value as number) >= 0;
+const percent = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100;
+const object = (raw: unknown): Record<string, unknown> | null =>
+  raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
+
+export const isRarity = (value: unknown): value is Rarity =>
+  typeof value === "string" && (RARITIES as readonly string[]).includes(value);
+
+export function parseLevel(raw: unknown): Level | null {
+  const v = object(raw);
+  if (!v || !count(v.level) || v.level < 1 || !count(v.into) || !count(v.needed)) return null;
+  if (v.needed < 1 || v.into >= v.needed) return null;
+  return { level: v.level, into: v.into, needed: v.needed };
+}
+
+export function parseWallet(raw: unknown): Wallet | null {
+  const v = object(raw);
+  if (!v) return null;
+  const { marks, glory, materials, glory_this_week, glory_cap } = v;
+  if (![marks, glory, materials, glory_this_week, glory_cap].every(count)) return null;
+  return {
+    marks: marks as number,
+    glory: glory as number,
+    materials: materials as number,
+    gloryThisWeek: glory_this_week as number,
+    gloryCap: glory_cap as number,
+  };
+}
+
+export function parseItem(raw: unknown): Item | null {
+  const v = object(raw);
+  if (!v || typeof v.id !== "string" || !/^[a-z0-9-]{1,64}$/.test(v.id)) return null;
+  if (typeof v.name !== "string" || !v.name || v.name.length > 80) return null;
+  if (typeof v.kind !== "string" || !(v.kind in KINDS) || !isRarity(v.rarity)) return null;
+  const spell = v.spell ?? null;
+  if (spell !== null && (typeof spell !== "string" || spell.length > 40)) return null;
+  if ((spell !== null) !== (v.kind === "spell_look")) return null;
+  return { id: v.id, name: v.name, kind: v.kind as ItemKind, rarity: v.rarity, spell };
+}
+
+/** The queue's `rewarded` message; `null` when not understood. */
+export function parseRewarded(raw: unknown): Reward | null {
+  const v = object(raw);
+  if (!v || v.type !== "rewarded") return null;
+  if (typeof v.match_id !== "string" || !/^[0-9a-f]{16}$/.test(v.match_id)) return null;
+  const before = parseLevel(v.before);
+  const after = parseLevel(v.after);
+  const wallet = parseWallet(v.wallet);
+  if (!before || !after || !wallet) return null;
+  if (![v.experience, v.marks, v.glory, v.materials, v.streak].every(count)) return null;
+  if (typeof v.first_win !== "boolean" || typeof v.glory_capped !== "boolean") return null;
+  let drop: Drop | null = null;
+  if (v.drop !== null && v.drop !== undefined) {
+    const item = parseItem(v.drop);
+    const duplicate = object(v.drop)?.duplicate;
+    if (!item || typeof duplicate !== "boolean") return null;
+    drop = { ...item, duplicate };
+  }
+  return {
+    type: "rewarded",
+    matchId: v.match_id,
+    experience: v.experience as number,
+    before,
+    after,
+    marks: v.marks as number,
+    glory: v.glory as number,
+    materials: v.materials as number,
+    firstWin: v.first_win,
+    streak: v.streak as number,
+    gloryCapped: v.glory_capped,
+    wallet,
+    drop,
+  };
+}
+
+function parseOdds(raw: unknown): Odds | null {
+  const v = object(raw);
+  const rarity = object(v?.rarity_percent);
+  if (!v || !rarity) return null;
+  if (!RARITIES.every((name) => percent(rarity[name]))) return null;
+  const { drop_percent, drop_win_percent, epic_rise_percent, epic_now_percent } = v;
+  if (![drop_percent, drop_win_percent, epic_rise_percent, epic_now_percent].every(percent))
+    return null;
+  if (!count(v.guaranteed_after) || !count(v.epic_at_most)) return null;
+  return {
+    dropPercent: drop_percent as number,
+    dropWinPercent: drop_win_percent as number,
+    guaranteedAfter: v.guaranteed_after,
+    rarityPercent: Object.fromEntries(RARITIES.map((name) => [name, rarity[name]])) as Record<
+      Rarity,
+      number
+    >,
+    epicRisePercent: epic_rise_percent as number,
+    epicAtMost: v.epic_at_most,
+    epicNowPercent: epic_now_percent as number,
+  };
+}
+
+/** `GET /api/inventory`'s answer; `null` when not understood. */
+export function parseInventory(raw: unknown): Inventory | null {
+  const v = object(raw);
+  if (!v || !Array.isArray(v.items) || v.items.length > 10_000) return null;
+  const level = parseLevel(v.level);
+  const wallet = parseWallet(v.wallet);
+  const odds = parseOdds(v.odds);
+  if (!level || !wallet || !odds || !count(v.experience) || !count(v.catalogue_size)) return null;
+  const items: Inventory["items"] = [];
+  for (const raw of v.items) {
+    const item = parseItem(raw);
+    const acquired = object(raw)?.acquired;
+    if (!item || !count(acquired)) return null;
+    items.push({ ...item, acquired });
+  }
+  return { level, experience: v.experience, wallet, items, catalogueSize: v.catalogue_size, odds };
+}
+
+export const rarityName = (rarity: Rarity) => RARITY_NAMES[rarity];
+export const kindName = (kind: ItemKind) => KINDS[kind];
+/** Epic and legendary drops get the bigger moment. */
+export const isBigDrop = (rarity: Rarity) => rarity === "epic" || rarity === "legendary";
+
+const grouped = (value: number) => value.toLocaleString("en-US");
+
+/** "Level 4 · 250 / 1,300" */
+export function levelText(level: Level) {
+  return `Level ${level.level} · ${grouped(level.into)} / ${grouped(level.needed)}`;
+}
+
+/** The share of the way to the next level, 0 to 1. */
+export const levelShare = (level: Level) => Math.min(1, level.into / level.needed);
+
+/** The lines a rewards screen lists, in order. */
+export function rewardLines(reward: Reward): string[] {
+  const lines = [`+${grouped(reward.experience)} experience`];
+  if (reward.after.level > reward.before.level) lines.push(`Level up: ${reward.after.level}`);
+  lines.push(`+${grouped(reward.marks)} Marks`);
+  if (reward.glory > 0 || reward.gloryCapped)
+    lines.push(
+      reward.gloryCapped
+        ? `+${grouped(reward.glory)} Glory (weekly cap of ${grouped(reward.wallet.gloryCap)} reached)`
+        : `+${grouped(reward.glory)} Glory`,
+    );
+  if (reward.firstWin) lines.push("First win of the day");
+  if (reward.streak >= 2) lines.push(`${reward.streak} wins in a row`);
+  return lines;
+}
+
+/** What a drop was: "Epic spell look: Rift Bolt: Verdant Flame". */
+export function dropText(drop: Drop) {
+  return `${rarityName(drop.rarity)} ${kindName(drop.kind).toLowerCase()}: ${drop.name}`;
+}
+
+/** What became of a duplicate. */
+export function duplicateText(drop: Drop, materials: number) {
+  return drop.duplicate ? `Already owned: salvaged into ${grouped(materials)} Materials.` : null;
+}
+
+/** The odds as shown to players. */
+export function oddsLines(odds: Odds): string[] {
+  const share = (value: number) =>
+    `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+  return [
+    `Each finished queue match: a ${share(odds.dropPercent)} chance of a drop, ${share(odds.dropWinPercent)} after a win.`,
+    `A drop is certain after ${odds.guaranteedAfter} matches in a row without one.`,
+    `A drop is ${RARITIES.map((name) => `${rarityName(name)} ${share(odds.rarityPercent[name])}`).join(", ")}.`,
+    `The epic or legendary chance rises by ${share(odds.epicRisePercent)} with every match without one, so one comes within ${odds.epicAtMost} matches. Yours is ${share(odds.epicNowPercent)} now.`,
+  ];
+}
+
+/** Owned items by rarity, rarest first, each group by name. */
+export function byRarity<T extends Item>(items: T[]): [Rarity, T[]][] {
+  return [...RARITIES]
+    .reverse()
+    .map((rarity): [Rarity, T[]] => [
+      rarity,
+      items.filter((item) => item.rarity === rarity).sort((a, b) => a.name.localeCompare(b.name)),
+    ])
+    .filter(([, group]) => group.length > 0);
+}

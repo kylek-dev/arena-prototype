@@ -207,6 +207,11 @@ async fn run() -> Result<(), String> {
         .ok()
         .filter(|url| !url.trim().is_empty())
         .map(|url| arena_world::identity::store::Database { url, schema: None });
+    // Rewards and loot (ADR 0090): a database of their own too.
+    config.economy = std::env::var("ARENA_ECONOMY_DATABASE_URL")
+        .ok()
+        .filter(|url| !url.trim().is_empty())
+        .map(|url| arena_world::identity::store::Database { url, schema: None });
     if std::env::var("ARENA_SESSION_KEY")
         .ok()
         .map(|k| k.trim().to_ascii_lowercase())

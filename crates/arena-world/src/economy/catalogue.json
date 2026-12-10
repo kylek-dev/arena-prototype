@@ -1,0 +1,28 @@
+{
+  "items": [
+    { "id": "dye-ash-grey", "kind": "dye", "rarity": "common", "name": "Ash Grey Dye" },
+    { "id": "dye-sandstone", "kind": "dye", "rarity": "common", "name": "Sandstone Dye" },
+    { "id": "dye-moss", "kind": "dye", "rarity": "common", "name": "Moss Dye" },
+    { "id": "dye-rust", "kind": "dye", "rarity": "common", "name": "Rust Dye" },
+    { "id": "banner-plain-pennant", "kind": "banner", "rarity": "common", "name": "Plain Pennant" },
+    { "id": "title-the-steady", "kind": "title", "rarity": "common", "name": "the Steady" },
+    { "id": "dye-cerulean", "kind": "dye", "rarity": "uncommon", "name": "Cerulean Dye" },
+    { "id": "dye-ember", "kind": "dye", "rarity": "uncommon", "name": "Ember Dye" },
+    { "id": "dye-teal", "kind": "dye", "rarity": "uncommon", "name": "Teal Dye" },
+    { "id": "banner-twin-spears", "kind": "banner", "rarity": "uncommon", "name": "Twin Spears Banner" },
+    { "id": "title-the-bold", "kind": "title", "rarity": "uncommon", "name": "the Bold" },
+    { "id": "dye-arcane-violet", "kind": "dye", "rarity": "rare", "name": "Arcane Violet Dye" },
+    { "id": "dye-gilded", "kind": "dye", "rarity": "rare", "name": "Gilded Dye" },
+    { "id": "banner-black-stone", "kind": "banner", "rarity": "rare", "name": "Black Stone Banner" },
+    { "id": "title-arena-veteran", "kind": "title", "rarity": "rare", "name": "Arena Veteran" },
+    { "id": "look-mend-dawnlight", "kind": "spell_look", "rarity": "rare", "name": "Mend: Dawnlight", "spell": "Mend" },
+    { "id": "banner-griffin", "kind": "banner", "rarity": "epic", "name": "Griffin Banner" },
+    { "id": "title-the-unbroken", "kind": "title", "rarity": "epic", "name": "the Unbroken" },
+    { "id": "look-rift-bolt-verdant-flame", "kind": "spell_look", "rarity": "epic", "name": "Rift Bolt: Verdant Flame", "spell": "Rift Bolt" },
+    { "id": "look-pulse-storm-sparks", "kind": "spell_look", "rarity": "epic", "name": "Pulse: Storm Sparks", "spell": "Pulse" },
+    { "id": "look-quell-frostbind", "kind": "spell_look", "rarity": "epic", "name": "Quell: Frostbind", "spell": "Quell" },
+    { "id": "title-stormcaller", "kind": "title", "rarity": "legendary", "name": "Stormcaller" },
+    { "id": "look-rift-bolt-starfall", "kind": "spell_look", "rarity": "legendary", "name": "Rift Bolt: Starfall", "spell": "Rift Bolt" },
+    { "id": "look-pulse-tempest-crown", "kind": "spell_look", "rarity": "legendary", "name": "Pulse: Tempest Crown", "spell": "Pulse" }
+  ]
+}

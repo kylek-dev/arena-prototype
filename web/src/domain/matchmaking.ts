@@ -6,6 +6,7 @@ import { parseChatLine, type ChatChannel, type ChatLine } from "./chat";
 import { isHandle } from "./handles";
 import { parseTicket, type MatchTicket } from "./network";
 import { parseStanding, type RankStanding } from "./ranked";
+import { parseRewarded, type Reward } from "./rewards";
 
 export type QueueMode = "1v1" | "2v2" | "3v3";
 export const QUEUE_MODES: readonly {
@@ -203,6 +204,8 @@ export type QueueMessage =
       before: RankStanding;
       after: RankStanding;
     }
+  /** A rewarded match paid this account (ADR 0090). */
+  | Reward
   | { type: "stopped"; reason: string }
   | { type: "refused"; code: string }
   | {
@@ -307,6 +310,8 @@ export function parseQueueMessage(text: unknown): QueueMessage | null {
       if (standing !== "won" && standing !== "lost" && standing !== "draw") return null;
       return { type: "rated", queue: v.queue, standing, before, after };
     }
+    case "rewarded":
+      return parseRewarded(v);
     case "stopped":
       return word(v.reason) ? { type: "stopped", reason: v.reason } : null;
     case "refused":
@@ -563,6 +568,8 @@ export type QueueState = {
   /** What the last ranked match did to this account's rating; cleared when
    * the next match starts. */
   rated: Extract<QueueMessage, { type: "rated" }> | null;
+  /** What the last match paid this account; cleared when the next starts. */
+  rewarded: Reward | null;
 };
 export const IDLE_QUEUE: QueueState = {
   connection: "offline",
@@ -586,6 +593,7 @@ export const IDLE_QUEUE: QueueState = {
   challenging: null,
   challengeNotice: null,
   rated: null,
+  rewarded: null,
 };
 
 /** `m:ss`, or `h:mm:ss` past an hour. */

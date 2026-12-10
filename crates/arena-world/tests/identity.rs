@@ -2061,6 +2061,7 @@ async fn ranked_takes_accounts_rates_them_and_locks_out_a_leaver() {
     let results = Arc::new(Mutex::new(HashMap::new()));
     let world = results_server(key.clone(), results.clone()).await;
     let matches = test_database().await.unwrap();
+    let economy = test_database().await.unwrap();
     let (door, _) = door_tuned(
         Origins::Only(vec!["https://arena.example.com".into()]),
         provider,
@@ -2070,6 +2071,7 @@ async fn ranked_takes_accounts_rates_them_and_locks_out_a_leaver() {
             config.world_status = Some(format!("http://{world}"));
             config.match_check_every = Duration::from_millis(100);
             config.matches = Some(matches);
+            config.economy = Some(economy);
         },
     )
     .await;
@@ -2192,6 +2194,48 @@ async fn ranked_takes_accounts_rates_them_and_locks_out_a_leaver() {
         next_message(&mut dave_queue, rated).await,
         ("ranked_1v1".into(), "lost".into(), 1, 4, None)
     );
+    // The winner is paid (ADR 0090): the day's first win, and ranked Glory.
+    let paid = next_message(&mut carol_queue, |message| match message {
+        QueueMessage::Rewarded {
+            experience,
+            marks,
+            glory,
+            first_win,
+            wallet,
+            after,
+            ..
+        } => Some((
+            experience,
+            marks,
+            glory,
+            first_win,
+            wallet.marks,
+            after.level,
+        )),
+        _ => None,
+    })
+    .await;
+    assert_eq!(paid, (350, 140, 30, true, 140, 1));
+    let inventory = |cookie: String| async move {
+        let reply = request(
+            addr,
+            "GET",
+            "/api/inventory",
+            &format!("Cookie: __Host-arena_session={cookie}\r\n"),
+        )
+        .await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        serde_json::from_str::<serde_json::Value>(&reply.body).unwrap()
+    };
+    let carols = inventory(carol.clone()).await;
+    assert_eq!(carols["experience"], 350);
+    assert_eq!(carols["wallet"]["glory"], 30);
+    assert_eq!(carols["odds"]["drop_win_percent"], 35.0);
+    // The leaver earned nothing.
+    let daves = inventory(dave.clone()).await;
+    assert_eq!(daves["experience"], 0);
+    assert_eq!(daves["items"], serde_json::json!([]));
+    assert_eq!(request(addr, "GET", "/api/inventory", "").await.status, 401);
     let after = standing(carol.clone()).await;
     assert_eq!(after["brackets"][0]["wins"], 1);
     assert_eq!(after["brackets"][0]["placements_left"], 4);

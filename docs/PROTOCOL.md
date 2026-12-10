@@ -221,6 +221,7 @@ the connection with `error`.
 | `refused` `{code}` | `not_leader`, `party_too_big`, `party_full`, `party_busy`, `no_such_party`, `in_lobby`, `no_such_lobby`, `lobby_full`, `not_host`, `slot_full`, `lobby_not_full`, `lobby_too_big`, `no_such_member`, `invalid_settings`, `spectators_disabled`, `spectators_occupied` or `rate_limited`; for a ranked queue also `ranked_unavailable` (the door keeps no results), `ranked_needs_account` (a member is a guest) or `ranked_locked` (a member left a ranked match within 5 minutes); for `invite` also `not_logged_in`, `no_such_friend`, `offline` or `unavailable`; for challenges also `not_in_hub`, `no_such_player`, `challenge_busy` or `challenge_gone`; nothing changed. |
 | `match` `{mode, match_id, seat, spectator?, server, ticket, expires}` | This player's seat ticket (or watch-only spectator ticket when `spectator: true`). The connection stays open. |
 | `rated` `{queue, standing, before, after}` | A ranked match changed this account's rating, once the door kept its result (ADR 0089). `standing` is what it counted as (`won`, `lost`, `draw`; a leaver's is `lost`). `before` and `after` are the bracket's standing: `{mode, points, tier, division, played, placements_left, wins, losses, draws}`, with `points`, `tier` (`rookie` … `prime`) and `division` (3 lowest to 1; `null` in Prime) `null` until placed. |
+| `rewarded` `{match_id, experience, before, after, marks, glory, materials, first_win, streak, glory_capped, wallet, drop}` | A rewarded match paid this account ([ADR 0090](decisions/0090-rewards-and-loot.md)), once. `before` and `after` are levels `{level, into, needed}`; `wallet` is `{marks, glory, materials, glory_this_week, glory_cap}` after it; `drop` is `null` or `{id, name, kind, rarity, spell, duplicate}` (`kind`: `dye`, `banner`, `title` or `spell_look`; `rarity`: `common` … `legendary`; `spell` only on a spell look; a `duplicate` was salvaged into `materials`). |
 | `error` `{code, message}` | Then the door closes: `bad_request`, `rate_limited`, `replaced` or `shutdown`. |
 
 ## Accounts
@@ -383,7 +384,11 @@ while placing).
 `GET /api/ranked` returns the account's standing in each bracket this
 season: `{"season":{"name":"Preseason","preseason":true},"brackets":[…]}`,
 one standing per bracket as in `rated`, with the same answers to guests
-and without results. Players who joined by a lobby link have no `match`,
+and without results.
+
+`GET /api/inventory` returns the account's progress and items (ADR 0090):
+`{"level":{…},"experience":…,"wallet":{…},"items":[{"id","name","kind","rarity","spell","acquired"}],"catalogue_size":…,"odds":{"drop_percent","drop_win_percent","guaranteed_after","rarity_percent":{…},"epic_rise_percent","epic_at_most","epic_now_percent","legendary_of_epic"}}`,
+with the same answers to guests, and 404 when the door keeps no economy. Players who joined by a lobby link have no `match`,
 `team` or `spectator` channel.
 
 Rules:

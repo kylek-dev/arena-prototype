@@ -58,6 +58,8 @@ services:
         condition: service_healthy
       matches-db:
         condition: service_healthy
+      economy-db:
+        condition: service_healthy
     entrypoint: [arena-door]
     command:
       - --bind
@@ -89,6 +91,8 @@ services:
       ARENA_DATABASE_URL: postgres://arena_identity:${ARENA_IDENTITY_DB_PASSWORD:?set ARENA_IDENTITY_DB_PASSWORD in deploy/.env}@identity-db:5432/arena_identity
       # Match results (ADR 0087), in a database of their own.
       ARENA_MATCHES_DATABASE_URL: postgres://arena_matches:${ARENA_MATCHES_DB_PASSWORD:?set ARENA_MATCHES_DB_PASSWORD in deploy/.env}@matches-db:5432/arena_matches
+      # Experience, currencies and loot (ADR 0090), in a database of their own.
+      ARENA_ECONOMY_DATABASE_URL: postgres://arena_economy:${ARENA_ECONOMY_DB_PASSWORD:?set ARENA_ECONOMY_DB_PASSWORD in deploy/.env}@economy-db:5432/arena_economy
       ARENA_ADMIN_ACCOUNTS: ${ARENA_ADMIN_ACCOUNTS:-}
       ARENA_BLOCKED_NAMES: ${ARENA_BLOCKED_NAMES:-}
     volumes:
@@ -142,6 +146,28 @@ services:
     networks:
       arena:
         ipv4_address: 172.30.10.13
+
+  # The economy database (ADR 0090): experience, Marks, Glory, Materials,
+  # the ledger of every grant, and owned items. Reachable only on the
+  # private network; back it up with `pg_dump` like the others.
+  economy-db:
+    image: postgres:19.0-alpine
+    environment:
+      POSTGRES_DB: arena_economy
+      POSTGRES_USER: arena_economy
+      POSTGRES_PASSWORD: ${ARENA_ECONOMY_DB_PASSWORD:?set ARENA_ECONOMY_DB_PASSWORD in deploy/.env}
+    volumes:
+      - economy-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "arena_economy", "-d", "arena_economy", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    mem_limit: 256m
+    restart: unless-stopped
+    networks:
+      arena:
+        ipv4_address: 172.30.10.16
 
   caddy:
     image: caddy:2.11.9
@@ -235,6 +261,7 @@ volumes:
   door-data:
   identity-db-data:
   matches-db-data:
+  economy-db-data:
   caddy-data:
   caddy-config:
   lgtm-data:

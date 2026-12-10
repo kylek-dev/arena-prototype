@@ -9,6 +9,7 @@ import {
   type QueueState,
 } from "../../domain/matchmaking";
 import { ratingChangeText } from "../../domain/ranked";
+import { Rewards } from "./Rewards";
 import { useQueueBarVisible } from "../queue/QueueBar";
 import type { LinkState } from "../../domain/network";
 import {
@@ -103,8 +104,11 @@ function ScoreboardModal({
   onQueueAgain,
   queueAction,
   rated,
+  rewarded,
 }: {
   board: MatchScoreboard;
+  /** What this match paid the player, once the door says (ADR 0090). */
+  rewarded: QueueState["rewarded"];
   /** What this ranked match did to the player's rating, once the door says. */
   rated: QueueState["rated"];
   linkState: LinkState;
@@ -213,6 +217,8 @@ function ScoreboardModal({
             />
           </table>
         </div>
+
+        {rewarded && <Rewards reward={rewarded} />}
 
         <footer className="scoreboard-footer">
           {queueAction.hint && (
@@ -331,6 +337,7 @@ export function Scoreboard() {
       onLeave={onLeave}
       onQueueAgain={onQueueAgain}
       rated={board.spectating ? null : queueState.rated}
+      rewarded={board.spectating ? null : queueState.rewarded}
       queueAction={{
         visible: inCustomLobby || (!board.spectating && queue !== null && targetMode !== null),
         disabled: !inCustomLobby && Boolean(blocked || searching || connectingQueue),

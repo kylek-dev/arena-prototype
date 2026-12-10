@@ -319,6 +319,9 @@ export function createQueue(deps: QueueDeps) {
       case "rated":
         update({ rated: message });
         break;
+      case "rewarded":
+        update({ rewarded: message });
+        break;
       case "match":
         challengeAsked = null;
         update({
@@ -328,6 +331,7 @@ export function createQueue(deps: QueueDeps) {
           notice: null,
           // A new match: the last rating change belongs to the one before.
           rated: null,
+          rewarded: null,
           // Matched: the door closed every challenge of this player's.
           challenges: [],
           challenging: null,

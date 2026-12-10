@@ -188,6 +188,22 @@ pub enum ToClient {
         before: super::ranked::Shown,
         after: super::ranked::Shown,
     },
+    /// A rewarded match paid this account (ADR 0090): experience (its level
+    /// before and after), currencies, bonuses and the drop, if any.
+    Rewarded {
+        match_id: String,
+        experience: u64,
+        before: crate::economy::Level,
+        after: crate::economy::Level,
+        marks: u64,
+        glory: u64,
+        materials: u64,
+        first_win: bool,
+        streak: u32,
+        glory_capped: bool,
+        wallet: super::rewards::Wallet,
+        drop: Option<super::rewards::ShownDrop>,
+    },
     /// Searching: `waiting` players (including this party) want `mode`;
     /// this search has run `waited_ms`; recent matches took about
     /// `expected_ms` to find (`None` until there have been a few).
@@ -430,6 +446,11 @@ pub(super) enum Command {
     /// A kept ranked result changed these ratings.
     Rated {
         changes: Vec<crate::results::store::RatingChange>,
+    },
+    /// A match paid `account`: tell its connections.
+    Rewarded {
+        account: u64,
+        message: ToClient,
     },
     /// The account was deleted or logged out everywhere: its open queue
     /// connections stop signing it into tickets at once (ADR 0055).
@@ -764,6 +785,12 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                 Some(Command::Ratings { account, ratings }) => {
                     if by_account.contains_key(&account) {
                         ranked.loaded(account, &ratings);
+                    }
+                    Vec::new()
+                }
+                Some(Command::Rewarded { account, message }) => {
+                    for conn in by_account.get(&account).into_iter().flatten() {
+                        send(&conns, *conn, message.clone());
                     }
                     Vec::new()
                 }
@@ -1419,27 +1446,34 @@ fn keep_result(
             return None;
         }
     };
-    let store = door.matches.clone()?;
+    if door.matches.is_none() && door.economy.is_none() {
+        return None;
+    }
     let door = door.clone();
     let kept = recorded.clone();
     tokio::spawn(async move {
-        match store.record(&recorded).await {
-            Ok(kept) => {
-                Metrics::add(&door.metrics.results_recorded, 1);
-                if !kept.changes.is_empty() {
-                    let changes = kept.changes;
-                    let _ = door.queue.send(Command::Rated { changes }).await;
+        if let Some(store) = door.matches.clone() {
+            match store.record(&recorded).await {
+                Ok(kept) => {
+                    Metrics::add(&door.metrics.results_recorded, 1);
+                    if !kept.changes.is_empty() {
+                        let changes = kept.changes;
+                        let _ = door.queue.send(Command::Rated { changes }).await;
+                    }
+                }
+                Err(error) => {
+                    Metrics::add(&door.metrics.results_failed, 1);
+                    tracing::warn!(
+                        match_id = %MatchId(recorded.match_id),
+                        %error,
+                        "match result not kept"
+                    );
                 }
             }
-            Err(error) => {
-                Metrics::add(&door.metrics.results_failed, 1);
-                tracing::warn!(
-                    match_id = %MatchId(recorded.match_id),
-                    %error,
-                    "match result not kept"
-                );
-            }
         }
+        // After the rating, so the page hears the rating change first;
+        // the economy's ledger pays each account once, kept or not.
+        super::rewards::pay(&door, &recorded).await;
     });
     Some(kept)
 }

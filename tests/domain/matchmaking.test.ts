@@ -434,3 +434,23 @@ it("names ranked queues and parses their messages and rating changes", () => {
   const searching: QueueState = { ...IDLE_QUEUE, phase: "queued", mode: "ranked_3v3", since: 0 };
   expect(queueStatus(searching, 0)?.title).toBe("In queue · Ranked 3v3");
 });
+
+it("parses the rewarded message", () => {
+  const raw = {
+    type: "rewarded",
+    match_id: "00000000000000ab",
+    experience: 100,
+    before: { level: 1, into: 0, needed: 1000 },
+    after: { level: 1, into: 100, needed: 1000 },
+    marks: 20,
+    glory: 10,
+    materials: 0,
+    first_win: false,
+    streak: 0,
+    glory_capped: false,
+    wallet: { marks: 20, glory: 10, materials: 0, glory_this_week: 10, glory_cap: 1000 },
+    drop: null,
+  };
+  expect(parseQueueMessage(JSON.stringify(raw))).toMatchObject({ type: "rewarded", marks: 20 });
+  expect(parseQueueMessage(JSON.stringify({ ...raw, marks: -5 }))).toBeNull();
+});
