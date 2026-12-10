@@ -137,7 +137,13 @@ it("queues, whispers, replies and ignores", () => {
   runSlash("/queue 2v2", ctx());
   expect(fake.sent().at(-1)).toEqual({ type: "queue", mode: "2v2" });
   runSlash("/queue 4v4", ctx());
-  expect(said.at(-1)).toMatch(/Specify a queue: \/queue 1v1, \/queue 2v2 or \/queue 3v3\./);
+  expect(said.at(-1)).toMatch(
+    /Specify a queue: \/queue 1v1, \/queue 2v2, \/queue 3v3 or \/queue ranked 2v2\./,
+  );
+  runSlash("/queue ranked", ctx());
+  expect(said.at(-1)).toMatch(/Specify a queue/);
+  runSlash("/queue Ranked 3v3", ctx());
+  expect(fake.sent().at(-1)).toEqual({ type: "queue", mode: "ranked_3v3" });
   runSlash("/w Ash#1000 hello there", ctx());
   expect(fake.sent().at(-1)).toEqual({ type: "whisper", to: "Ash#1000", text: "hello there" });
   runSlash("/r again", ctx());

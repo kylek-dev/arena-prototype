@@ -35,7 +35,20 @@ export type HistoryMatch = {
   seconds: number;
   /** Unix seconds. */
   ended: number;
+  /** From a ranked queue (ADR 0089). */
+  ranked: boolean;
+  /** What it did to this account's shown points, when it rated it. */
+  rating: RatingChange | null;
   players: HistoryPlayer[];
+};
+
+export type RatingChange = {
+  /** Shown points before and after; 0 while placing. */
+  before: number;
+  after: number;
+  /** Ranked matches played in the bracket this season, this one included. */
+  played: number;
+  placed: boolean;
 };
 
 const STANDINGS = new Set<Standing>(["won", "lost", "draw"]);
@@ -94,6 +107,10 @@ export function parseHistory(raw: unknown): HistoryMatch[] | null {
     if (!Array.isArray(m.players) || m.players.length > MAX_PLAYERS) return null;
     const players = m.players.map(parsePlayer);
     if (players.some((p) => p === null)) return null;
+    const ranked = m.ranked ?? false;
+    if (typeof ranked !== "boolean") return null;
+    const rating = parseRating(m.rating ?? null);
+    if (rating === undefined) return null;
     matches.push({
       id: m.id,
       kind: m.kind as MatchKind,
@@ -103,10 +120,36 @@ export function parseHistory(raw: unknown): HistoryMatch[] | null {
       team: m.team,
       seconds: m.seconds,
       ended: m.ended,
+      ranked,
+      rating,
       players: players as HistoryPlayer[],
     });
   }
   return matches;
+}
+
+/** A rating change; `null` for none, `undefined` when not understood. */
+function parseRating(raw: unknown): RatingChange | null | undefined {
+  if (raw === null) return null;
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  if (![r.before, r.after, r.played].every(count) || typeof r.placed !== "boolean")
+    return undefined;
+  return {
+    before: r.before as number,
+    after: r.after as number,
+    played: r.played as number,
+    placed: r.placed,
+  };
+}
+
+/** A ranked match's rating change in a few words: "+18", "−20", or the
+ * placement it was. */
+export function ratingText(rating: RatingChange) {
+  if (!rating.placed) return `Placement ${rating.played} of 5`;
+  if (rating.played === 5) return `Placed: ${rating.after}`;
+  const change = rating.after - rating.before;
+  return change > 0 ? `+${change}` : change < 0 ? `−${-change}` : "±0";
 }
 
 /** "Victory", "Defeat" or "Draw". */

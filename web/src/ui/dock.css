@@ -143,6 +143,45 @@
   display: grid;
   gap: 8px;
 }
+/* Unranked or ranked (ADR 0089), above the brackets. */
+.play-ranked-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--gray-6);
+  border-radius: var(--radius-3);
+  background: var(--pal-night-2);
+}
+.play-ranked-switch button {
+  padding: 6px 10px;
+  color: var(--gray-11);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.play-ranked-switch button[aria-checked="true"] {
+  color: var(--gray-12);
+  background: var(--gray-5);
+  font-weight: 600;
+}
+.play-ranked-switch button:focus-visible {
+  outline: 2px solid var(--accent-8);
+  outline-offset: 1px;
+}
+.play-queue-label {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.play-queue-standing {
+  color: var(--pal-gold-5);
+  font-size: 12px;
+  font-weight: 400;
+}
 .play-queue-modes > * {
   width: 100%;
 }

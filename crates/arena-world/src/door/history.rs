@@ -60,6 +60,13 @@ fn entry(game: &HistoryMatch) -> serde_json::Value {
         "team": mine.map(|player| player.team),
         "seconds": game.ticks / arena_sim::TICKS_PER_SECOND,
         "ended": game.ended,
+        "ranked": game.ranked,
+        "rating": game.rating.map(|change| serde_json::json!({
+            "before": change.before,
+            "after": change.after,
+            "played": change.played,
+            "placed": crate::ranked::placed(change.played),
+        })),
         "players": players,
     })
 }

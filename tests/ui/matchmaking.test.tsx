@@ -8,6 +8,10 @@ import { PlayWindow } from "../../web/src/features/launcher/PlayWindow";
 import { playTab } from "../../web/src/state/windows";
 import { createQueue, installPartyLinks, type Queue } from "../../web/src/runtime/matchmaking";
 import { matchQueue } from "../../web/src/state/network";
+import { ranked, rankedChosen } from "../../web/src/state/ranked";
+import { accountService } from "../../web/src/state/account";
+import { createAccount } from "../../web/src/runtime/account";
+import { vi } from "vitest";
 
 type Fake = {
   readyState: number;
@@ -92,6 +96,10 @@ function fakeQueue(stored: string | null = null) {
 afterEach(() => {
   cleanup();
   matchQueue.set(null);
+  rankedChosen.set(false);
+  ranked.set({ status: "idle", standings: null });
+  accountService.set(null);
+  vi.unstubAllGlobals();
 });
 
 const queued = (mode: string, waiting: number, waitedMs = 0, expectedMs: number | null = null) => ({
@@ -331,4 +339,104 @@ it("the bar explains why online play stopped and can be dismissed", () => {
   expect(screen.getByRole("status").textContent).toContain("The matchmaker could not be reached");
   fireEvent.click(screen.getByRole("button", { name: "OK" }));
   expect(screen.queryByRole("status")).toBeNull();
+});
+
+/** An account service whose door says who is logged in. */
+async function loggedIn(account: string | null) {
+  const service = createAccount({
+    fetch: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        account,
+        admin: false,
+        login: true,
+        handle: account ? "Rook#0042" : null,
+        rename_at: null,
+      }),
+    }),
+    navigate: () => {},
+    pageProtocol: "https:",
+  });
+  await service.refresh();
+  accountService.set(service);
+}
+
+it("the Play window switches to ranked queues, with each bracket's standing", async () => {
+  await loggedIn("00112233445566ff");
+  const bracket = (mode: string, points: number | null, played: number) => ({
+    mode,
+    points,
+    tier: points === null ? null : "vanguard",
+    division: points === null ? null : 2,
+    played,
+    placements_left: Math.max(0, 5 - played),
+    wins: 0,
+    losses: 0,
+    draws: 0,
+  });
+  const reads: string[] = [];
+  vi.stubGlobal("fetch", async (url: URL) => {
+    reads.push(url.pathname);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        season: { name: "Preseason", preseason: true },
+        brackets: [bracket("1v1", null, 0), bracket("2v2", 1450, 14), bracket("3v3", null, 2)],
+      }),
+    };
+  });
+  const fake = withQueue();
+  playTab.set("queue");
+  render(
+    <>
+      <PlayWindow />
+      <QueueBar />
+    </>,
+    { wrapper: TooltipProvider },
+  );
+  const kind = screen.getByRole("radiogroup", { name: "Queue type" });
+  expect(within(kind).getByRole("radio", { name: "Unranked" }).getAttribute("aria-checked")).toBe(
+    "true",
+  );
+  expect(reads).toEqual([]);
+  await act(async () => fireEvent.click(within(kind).getByRole("radio", { name: "Ranked" })));
+  expect(reads).toEqual(["/api/ranked"]);
+  expect(screen.getByText("Preseason. Ratings never decay.")).toBeTruthy();
+  const pairs = screen.getByRole("button", { name: /^Ranked 2v2/ });
+  expect(pairs.textContent).toContain("Vanguard II · 1450");
+  expect(screen.getByRole("button", { name: /^Ranked 1v1/ }).textContent).toContain(
+    "Unrated · 5 placement matches",
+  );
+  expect(screen.getByRole("button", { name: /^Ranked 3v3/ }).textContent).toContain(
+    "Placements · 2 of 5 played",
+  );
+  fireEvent.click(pairs);
+  fake.open();
+  expect(fake.sent().at(-1)).toEqual({ type: "queue", mode: "ranked_2v2" });
+  fake.say({ ...ALONE, queue: "ranked_2v2" });
+  fake.say(queued("ranked_2v2", 3));
+  expect(screen.getByRole("status", { name: "Queue" }).textContent).toContain(
+    "In queue · Ranked 2v2",
+  );
+  expect(screen.getByText("Searching for a ranked 2v2 match.")).toBeTruthy();
+  // A leaver's refusal is told in the window.
+  fake.say({ type: "stopped", reason: "cancelled" });
+  fake.say(ALONE);
+  fake.say({ type: "refused", code: "ranked_locked" });
+  expect(screen.getByText(/ranked is closed to you for a few minutes/)).toBeTruthy();
+});
+
+it("a guest sees ranked closed until they log in", async () => {
+  await loggedIn(null);
+  withQueue();
+  playTab.set("queue");
+  rankedChosen.set(true);
+  render(<PlayWindow />, { wrapper: TooltipProvider });
+  expect(screen.getAllByText("Log in on the launcher page to play ranked.").length).toBeGreaterThan(
+    0,
+  );
+  const button = screen.getByRole("button", { name: /^Ranked 1v1/ });
+  expect(button.getAttribute("aria-disabled")).toBe("true");
 });

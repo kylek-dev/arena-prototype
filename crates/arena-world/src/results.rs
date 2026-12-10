@@ -181,6 +181,8 @@ impl Kind {
 pub struct Issued {
     pub kind: Kind,
     pub mode: Mode,
+    /// From a ranked queue (ADR 0089).
+    pub ranked: bool,
     /// Who each seat's ticket was for, in seat order.
     pub seats: Vec<Holder>,
 }
@@ -229,6 +231,7 @@ impl Issued {
                     standing: report.outcome.for_team(team),
                     // Never joined, or gone before the end.
                     left: !seen.joined || !seen.connected,
+                    joined: seen.joined,
                     score: seen.score,
                 }
             })
@@ -237,6 +240,7 @@ impl Issued {
             match_id: report.match_id,
             kind: self.kind,
             mode: self.mode,
+            ranked: self.ranked,
             outcome: report.outcome,
             ticks: report.ticks,
             ended,
@@ -257,6 +261,8 @@ pub struct Player {
     pub standing: Standing,
     /// Never joined, or not connected when the match ended.
     pub left: bool,
+    /// Whether anyone took the seat.
+    pub joined: bool,
     pub score: FighterScore,
 }
 
@@ -266,6 +272,7 @@ pub struct Recorded {
     pub match_id: u64,
     pub kind: Kind,
     pub mode: Mode,
+    pub ranked: bool,
     pub outcome: Outcome,
     pub ticks: u64,
     /// Unix seconds.
@@ -302,6 +309,7 @@ mod tests {
         Issued {
             kind: Kind::Queue,
             mode: Mode::Duel,
+            ranked: false,
             seats: vec![holder(Some(7), "Ash", 1234), holder(None, "Guest", 42)],
         }
     }

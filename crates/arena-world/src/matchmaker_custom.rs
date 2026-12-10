@@ -636,6 +636,8 @@ impl Matchmaker {
 mod tests {
     use std::time::Duration;
 
+    use crate::matchmaker::Queue;
+
     use tokio::time::Instant;
 
     use super::*;
@@ -701,7 +703,7 @@ mod tests {
 
         // Cannot queue publicly or join a party while inside a custom lobby.
         assert_eq!(
-            mm.queue(1, Mode::Duel, now),
+            mm.queue(1, Queue::unranked(Mode::Duel), 0, now),
             vec![Out::Refused {
                 conn: 1,
                 reason: Refused::InLobby
@@ -929,7 +931,7 @@ mod tests {
             })
             .unwrap();
         mm.join_party(2, &party_code, now);
-        mm.queue(1, Mode::Team2v2, now);
+        mm.queue(1, Queue::unranked(Mode::Team2v2), 0, now);
         assert_eq!(
             mm.create_lobby(1, Mode::Duel, now),
             vec![Out::Refused {

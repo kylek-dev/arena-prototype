@@ -326,6 +326,16 @@ E2E testing is a human review step, not an automated development or CI gate. Bui
     - **A custom match and a challenge** show "Custom" and "Challenge".
     - **Deleting.** Delete the second account: the first account's row for their match still shows, with "Unknown player" in place of the deleted one.
     - **Layout.** Check 800×600, 1280×720 and phone width: the rows fit, and on a narrow window the opponents and time are hidden.
+73. **Ranked (pending human review, [ADR 0089](decisions/0089-ranked-ratings-tiers-and-queues.md)):** with the local Compose stack rebuilt (world and door) and two accounts logged in, in two browsers. Check:
+    - **The switch.** The Play window's Queue tab has **Unranked** and **Ranked**. Ranked says "Preseason. Ratings never decay." and each button reads "Ranked 1v1" and so on, with "Unrated · 5 placement matches" under it.
+    - **Guests.** As a guest, the ranked buttons are disabled and say "Log in on the launcher page to play ranked."; Unranked works as before. A party with a guest in it is refused ranked with "Everyone in the party must be logged in to play ranked."
+    - **A ranked match.** Queue both for Ranked 1v1: they meet, and the queue bar says "In queue · Ranked 1v1". Play to the end. Within about 10 s the scoreboard shows "Ranked 1v1: Placement match 1 of 5 played." and **Queue again** queues ranked again.
+    - **Placements.** After the fifth ranked 1v1, the scoreboard says "Placed in … with … points." and the Ranked button shows the tier, division and points. After a sixth, it shows the change ("+20 points · …").
+    - **Match history** marks ranked matches "Ranked" with "Placement 2 of 5", "Placed: …" or "+18".
+    - **Leaving.** Leave a ranked match before it ends (close the tab, or Leave). The leaver's history shows a loss. Ranked is then refused for 5 minutes ("You left a ranked match…"), while unranked queues work.
+    - **2v2 and 3v3.** Each bracket's standing is separate. With four or more accounts, a premade pair meets another pair if one queues within 90 s.
+    - **`/queue ranked 2v2`** in chat queues ranked.
+    - **Layout.** Check the Play window at 800×600 and 1280×720: the switch and the standings fit under the buttons.
 
 **Revised UI review status (2026-11-08): verified and approved by the user**, including all earlier pending UI revisions. Earlier failed feedback remains implementation history, not the current acceptance status. See [human review record](UI-REVIEW.md) and [implementation verification](../planning/REACT-UI-VERIFICATION.md). Browser/device and individual console results were not supplied.
 

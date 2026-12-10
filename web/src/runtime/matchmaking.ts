@@ -24,6 +24,7 @@ import {
   type Invite,
   type OwnChallenge,
   type MatchSettings,
+  type QueueId,
   type QueueMode,
   type QueueState,
 } from "../domain/matchmaking";
@@ -315,6 +316,9 @@ export function createQueue(deps: QueueDeps) {
           });
         else update({ notice: message.code, inviting: null });
         break;
+      case "rated":
+        update({ rated: message });
+        break;
       case "match":
         challengeAsked = null;
         update({
@@ -322,6 +326,8 @@ export function createQueue(deps: QueueDeps) {
           since: null,
           readyCheck: null,
           notice: null,
+          // A new match: the last rating change belongs to the one before.
+          rated: null,
           // Matched: the door closed every challenge of this player's.
           challenges: [],
           challenging: null,
@@ -461,7 +467,7 @@ export function createQueue(deps: QueueDeps) {
     /** The clock search times are measured on. */
     now: deps.now,
     /** Searches for `mode` (party leader, or on one's own). */
-    queue(mode: QueueMode) {
+    queue(mode: QueueId) {
       update({ mode, notice: null });
       request(requests.queue(mode));
     },

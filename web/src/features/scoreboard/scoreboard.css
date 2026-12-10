@@ -74,6 +74,14 @@
   color: var(--gray-11);
   font-variant-numeric: tabular-nums;
 }
+/* What a ranked match did to the player's rating (ADR 0089). */
+.scoreboard-rating {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pal-gold-5);
+  font-variant-numeric: tabular-nums;
+}
 .scoreboard-table-wrap {
   width: 100%;
   overflow-x: auto;

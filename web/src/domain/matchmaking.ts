@@ -5,6 +5,7 @@
 import { parseChatLine, type ChatChannel, type ChatLine } from "./chat";
 import { isHandle } from "./handles";
 import { parseTicket, type MatchTicket } from "./network";
+import { parseStanding, type RankStanding } from "./ranked";
 
 export type QueueMode = "1v1" | "2v2" | "3v3";
 export const QUEUE_MODES: readonly {
@@ -31,8 +32,31 @@ export const QUEUE_MODES: readonly {
 export function isQueueMode(value: unknown): value is QueueMode {
   return QUEUE_MODES.some((mode) => mode.id === value);
 }
-export function modeLabel(mode: QueueMode) {
-  return QUEUE_MODES.find((entry) => entry.id === mode)?.label ?? mode;
+/** A queue: a size, unranked (`2v2`) or ranked (`ranked_2v2`, ADR 0089). */
+export type QueueId = QueueMode | `ranked_${QueueMode}`;
+export function isQueueId(value: unknown): value is QueueId {
+  return (
+    isQueueMode(value) ||
+    (typeof value === "string" && value.startsWith("ranked_") && isQueueMode(value.slice(7)))
+  );
+}
+export function isRanked(queue: QueueId) {
+  return queue.startsWith("ranked_");
+}
+/** The match size of a queue. */
+export function queueModeOf(queue: QueueId): QueueMode {
+  return (isRanked(queue) ? queue.slice(7) : queue) as QueueMode;
+}
+export function queueId(mode: QueueMode, ranked: boolean): QueueId {
+  return ranked ? `ranked_${mode}` : mode;
+}
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** "2v2", or "ranked 2v2" for a ranked queue. */
+export function modeLabel(mode: QueueId) {
+  const size = queueModeOf(mode);
+  const label = QUEUE_MODES.find((entry) => entry.id === size)?.label ?? size;
+  return isRanked(mode) ? `ranked ${label}` : label;
 }
 /** Players per party at most: one full team. */
 export const MAX_PARTY = 3;
@@ -154,23 +178,31 @@ export type ChallengeNotice = { with: string; code: string; mine: boolean };
 
 /** What the door sends. A `match` carries this player's own seat ticket. */
 export type QueueMessage =
-  | { type: "party"; party: Party; queue: QueueMode | null }
+  | { type: "party"; party: Party; queue: QueueId | null }
   | {
       type: "queued";
-      mode: QueueMode;
+      mode: QueueId;
       waiting: number;
       waitedMs: number;
       expectedMs: number | null;
     }
   | {
       type: "ready_check";
-      mode: QueueMode;
+      mode: QueueId;
       accepted: number;
       total: number;
       you: boolean;
       remainingMs: number;
     }
-  | { type: "requeued"; mode: QueueMode }
+  | { type: "requeued"; mode: QueueId }
+  /** A ranked match changed this account's rating (ADR 0089). */
+  | {
+      type: "rated";
+      queue: QueueId;
+      standing: "won" | "lost" | "draw";
+      before: RankStanding;
+      after: RankStanding;
+    }
   | { type: "stopped"; reason: string }
   | { type: "refused"; code: string }
   | {
@@ -229,7 +261,7 @@ export function parseQueueMessage(text: unknown): QueueMessage | null {
       const code = typeof v.code === "string" ? normalizeCode(v.code) : null;
       if ((v.code !== null && code === null) || !count(v.members)) return null;
       if (v.members < 1 || v.members > MAX_PARTY || typeof v.leader !== "boolean") return null;
-      if (v.queue !== null && !isQueueMode(v.queue)) return null;
+      if (v.queue !== null && !isQueueId(v.queue)) return null;
       const mates = v.mates ?? [];
       if (
         !Array.isArray(mates) ||
@@ -240,11 +272,11 @@ export function parseQueueMessage(text: unknown): QueueMessage | null {
       return {
         type: "party",
         party: { code, members: v.members, leader: v.leader, mates: mates as (string | null)[] },
-        queue: v.queue as QueueMode | null,
+        queue: v.queue as QueueId | null,
       };
     }
     case "queued":
-      if (!isQueueMode(v.mode) || !count(v.waiting) || !millis(v.waited_ms)) return null;
+      if (!isQueueId(v.mode) || !count(v.waiting) || !millis(v.waited_ms)) return null;
       if (v.expected_ms !== null && !millis(v.expected_ms)) return null;
       return {
         type: "queued",
@@ -254,7 +286,7 @@ export function parseQueueMessage(text: unknown): QueueMessage | null {
         expectedMs: v.expected_ms as number | null,
       };
     case "ready_check":
-      if (!isQueueMode(v.mode) || !count(v.accepted) || !count(v.total)) return null;
+      if (!isQueueId(v.mode) || !count(v.accepted) || !count(v.total)) return null;
       if (v.total < 2 || v.accepted > v.total || typeof v.you !== "boolean") return null;
       if (!millis(v.remaining_ms)) return null;
       return {
@@ -266,7 +298,15 @@ export function parseQueueMessage(text: unknown): QueueMessage | null {
         remainingMs: v.remaining_ms,
       };
     case "requeued":
-      return isQueueMode(v.mode) ? { type: "requeued", mode: v.mode } : null;
+      return isQueueId(v.mode) ? { type: "requeued", mode: v.mode } : null;
+    case "rated": {
+      const before = parseStanding(v.before);
+      const after = parseStanding(v.after);
+      const standing = v.standing;
+      if (!isQueueId(v.queue) || !isRanked(v.queue) || !before || !after) return null;
+      if (standing !== "won" && standing !== "lost" && standing !== "draw") return null;
+      return { type: "rated", queue: v.queue, standing, before, after };
+    }
     case "stopped":
       return word(v.reason) ? { type: "stopped", reason: v.reason } : null;
     case "refused":
@@ -392,7 +432,7 @@ export function parseQueueMessage(text: unknown): QueueMessage | null {
 /** Requests to the door. */
 export const requests = {
   hello: (guest: string) => JSON.stringify({ type: "hello", guest }),
-  queue: (mode: QueueMode) => JSON.stringify({ type: "queue", mode }),
+  queue: (mode: QueueId) => JSON.stringify({ type: "queue", mode }),
   cancel: () => JSON.stringify({ type: "cancel" }),
   accept: () => JSON.stringify({ type: "accept" }),
   decline: () => JSON.stringify({ type: "decline" }),
@@ -490,7 +530,7 @@ export type QueueState = {
   lobby: CustomLobby | null;
   /** The party's search: none, waiting in a queue, or a match to accept. */
   phase: "idle" | "queued" | "ready";
-  mode: QueueMode | null;
+  mode: QueueId | null;
   /** When this search started (ms, queue clock), as the door measures it. */
   since: number | null;
   /** Players waiting for this queue, including this party. */
@@ -520,6 +560,9 @@ export type QueueState = {
   challenging: OwnChallenge | null;
   /** The last thing to tell about a challenge. */
   challengeNotice: ChallengeNotice | null;
+  /** What the last ranked match did to this account's rating; cleared when
+   * the next match starts. */
+  rated: Extract<QueueMessage, { type: "rated" }> | null;
 };
 export const IDLE_QUEUE: QueueState = {
   connection: "offline",
@@ -542,6 +585,7 @@ export const IDLE_QUEUE: QueueState = {
   challenges: [],
   challenging: null,
   challengeNotice: null,
+  rated: null,
 };
 
 /** `m:ss`, or `h:mm:ss` past an hour. */
@@ -601,6 +645,10 @@ const NOTICES: Record<string, string> = {
   unavailable: "The server could not process the invitation. Please try again later.",
   spectators_disabled: "Spectators are disabled in this custom lobby.",
   spectators_occupied: "Move or remove all spectators before disabling spectators.",
+  ranked_unavailable: "Ranked is not available on this server.",
+  ranked_needs_account: "Everyone in the party must be logged in to play ranked.",
+  ranked_locked:
+    "You left a ranked match, so ranked is closed to you for a few minutes. Unranked queues are open.",
 };
 /** What to tell about a challenge between this player and `with`: one's own
  * (`mine`) or another's. */
@@ -709,7 +757,7 @@ export function queueStatus(state: QueueState, now: number) {
   if (state.phase !== "queued" || !state.mode) return null;
   const players = state.waiting ?? 0;
   return {
-    title: `In queue · ${modeLabel(state.mode)}`,
+    title: `In queue · ${capitalized(modeLabel(state.mode))}`,
     waited: formatWait(state.since === null ? 0 : now - state.since),
     expected:
       state.expectedMs === null
@@ -739,12 +787,15 @@ export function readyStatus(state: QueueState, now: number) {
 /** The ready check's length, for the countdown bar. */
 export const READY_MS = 15_000;
 
-/** Why `mode` cannot be queued for now, or `null` when it can. */
-export function queueBlocked(state: QueueState, mode: QueueMode) {
+/** Why `mode` cannot be queued for now, or `null` when it can. Ranked
+ * queues need the player logged in (`loggedIn` false says they are not). */
+export function queueBlocked(state: QueueState, mode: QueueId, loggedIn?: boolean) {
   if (state.lobby) return "Leave your custom lobby before joining a public queue.";
+  if (isRanked(mode) && loggedIn === false) return "Log in on the launcher page to play ranked.";
   const party = state.party;
   if (party && !party.leader) return "Only the party leader can start a search.";
-  const limit = QUEUE_MODES.find((entry) => entry.id === mode)?.maxParty ?? 1;
+  const size = queueModeOf(mode);
+  const limit = QUEUE_MODES.find((entry) => entry.id === size)?.maxParty ?? 1;
   if (party && party.members > limit)
     return limit === 1
       ? "The 1v1 queue does not accept parties."

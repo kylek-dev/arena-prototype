@@ -4,6 +4,7 @@ import {
   durationText,
   endedText,
   kindText,
+  ratingText,
   record,
   sides,
   standingText,
@@ -53,7 +54,8 @@ function Match({ match, now }: { match: HistoryMatch; now: number }) {
       <summary>
         <span className="history-standing">{standingText(match.standing)}</span>
         <span className="history-mode">
-          {match.mode} · {kindText(match.kind)}
+          {match.mode} · {match.ranked ? "Ranked" : kindText(match.kind)}
+          {match.rating && <span className="history-rating"> · {ratingText(match.rating)}</span>}
         </span>
         <span className="history-against">vs {opponents}</span>
         <span className="history-length">{durationText(match.seconds)}</span>

@@ -32,6 +32,7 @@ mod history;
 mod hub;
 mod news;
 mod queue;
+mod ranked;
 mod worlds;
 pub use auth::Me;
 pub use queue::ToClient as QueueMessage;
@@ -146,7 +147,7 @@ struct DoorMetrics {
     /// Players in a queue or ready check right now.
     queued: AtomicU64,
     /// The same per queue, indexed by `Mode::index`.
-    queued_by_mode: [AtomicU64; 3],
+    queued_by_mode: [AtomicU64; crate::matchmaker::QUEUES],
     /// Open `/api/queue` connections that said hello.
     queue_connections: AtomicU64,
     /// Parties with an invite code, and private custom lobbies.
@@ -375,7 +376,7 @@ fn render_door_metrics(metrics: &DoorMetrics) -> String {
         text,
         "# HELP arena_door_queued_by_mode Players in a queue or ready check, by queue.\n# TYPE arena_door_queued_by_mode gauge"
     );
-    for (mode, counter) in crate::matchmaker::Mode::ALL
+    for (mode, counter) in crate::matchmaker::Queue::ALL
         .iter()
         .zip(&metrics.queued_by_mode)
     {
@@ -736,6 +737,7 @@ async fn build(config: DoorConfig) -> io::Result<(Router, Arc<Door>)> {
         .route("/api/admin/news/{id}", axum::routing::delete(news::delete))
         .route("/api/friends", get(friends::list))
         .route("/api/matches/history", get(history::list))
+        .route("/api/ranked", get(ranked::standing))
         .route(
             "/api/friends/{action}",
             post(friends::act).layer(DefaultBodyLimit::max(256)),

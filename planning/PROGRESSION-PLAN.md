@@ -48,6 +48,8 @@ Status: **implemented, pending the user's browser review** (2026-12-10, `feat/ma
 
 ## Slice 2: Ranked
 
+Status: **implemented, pending the user's browser review** (2026-12-10, `feat/ranked`, stacked on `feat/match-results`, [ADR 0089](../docs/decisions/0089-ranked-ratings-tiers-and-queues.md), BROWSER scenario 73). The numbers are proposed defaults, listed in the ADR.
+
 - **Ranked queues** for 1v1, 2v2 and 3v3 beside the unranked ones. They need an account and nothing more (user decision). The queue panel has a Ranked/Unranked switch.
 - **Hidden rating** per account per bracket, Weng-Lin (OpenSkill-style) with team support, in whole-number fixed point. Its tests use simulated players of known skill: the ratings must rank them correctly within a set number of matches.
 - **Shown rating:** placements (5 matches), then tiers Rookie, Sentinel, Vanguard, Apex, Alpha and Prime, with divisions. Ratings never decay. Points move toward the hidden rating.

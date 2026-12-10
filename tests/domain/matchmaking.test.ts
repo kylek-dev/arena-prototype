@@ -19,7 +19,12 @@ import {
   parseCustomFragment,
   parsePartyFragment,
   parseQueueMessage,
+  isQueueId,
+  isRanked,
+  modeLabel,
   queueBlocked,
+  queueId,
+  queueModeOf,
   queueStatus,
   queueUrl,
   readyStatus,
@@ -364,4 +369,68 @@ it("parses party mates' handles strictly", () => {
       parseQueueMessage(JSON.stringify({ ...party, mates })),
       JSON.stringify(mates),
     ).toBeNull();
+});
+
+it("names ranked queues and parses their messages and rating changes", () => {
+  expect(isQueueId("ranked_2v2") && isQueueId("3v3")).toBe(true);
+  expect(isQueueId("ranked_4v4") || isQueueId("ranked_") || isQueueId("solo")).toBe(false);
+  expect(queueId("2v2", true)).toBe("ranked_2v2");
+  expect(queueId("2v2", false)).toBe("2v2");
+  expect(queueModeOf("ranked_3v3")).toBe("3v3");
+  expect(isRanked("ranked_1v1") && !isRanked("1v1")).toBe(true);
+  expect(modeLabel("ranked_2v2")).toBe("ranked 2v2");
+  expect(requests.queue("ranked_1v1")).toBe('{"type":"queue","mode":"ranked_1v1"}');
+  expect(
+    parseQueueMessage(
+      '{"type":"queued","mode":"ranked_2v2","waiting":2,"waited_ms":0,"expected_ms":null}',
+    ),
+  ).toMatchObject({ type: "queued", mode: "ranked_2v2" });
+  expect(
+    parseQueueMessage(
+      '{"type":"party","code":null,"members":1,"leader":true,"queue":"ranked_1v1"}',
+    ),
+  ).toMatchObject({ queue: "ranked_1v1" });
+  const standing = {
+    mode: "1v1",
+    points: null,
+    tier: null,
+    division: null,
+    played: 1,
+    placements_left: 4,
+    wins: 1,
+    losses: 0,
+    draws: 0,
+  };
+  const rated = {
+    type: "rated",
+    queue: "ranked_1v1",
+    standing: "won",
+    before: { ...standing, played: 0, placements_left: 5, wins: 0 },
+    after: standing,
+  };
+  expect(parseQueueMessage(JSON.stringify(rated))).toMatchObject({
+    type: "rated",
+    queue: "ranked_1v1",
+    standing: "won",
+    after: { played: 1, placementsLeft: 4 },
+  });
+  for (const bad of [
+    { ...rated, queue: "1v1" },
+    { ...rated, standing: "fled" },
+    { ...rated, after: { ...standing, tier: "apex" } },
+  ])
+    expect(parseQueueMessage(JSON.stringify(bad))).toBeNull();
+  expect(noticeText("ranked_locked")).toContain("ranked is closed to you");
+  // A guest cannot queue ranked; the unranked queue stays open to them.
+  expect(queueBlocked(IDLE_QUEUE, "ranked_1v1", false)).toBe(
+    "Log in on the launcher page to play ranked.",
+  );
+  expect(queueBlocked(IDLE_QUEUE, "1v1", false)).toBeNull();
+  expect(queueBlocked(IDLE_QUEUE, "ranked_1v1", true)).toBeNull();
+  const party = { code: "K7P2QX", members: 2, leader: true, mates: [] };
+  expect(queueBlocked({ ...IDLE_QUEUE, party }, "ranked_1v1", true)).toBe(
+    "The 1v1 queue does not accept parties.",
+  );
+  const searching: QueueState = { ...IDLE_QUEUE, phase: "queued", mode: "ranked_3v3", since: 0 };
+  expect(queueStatus(searching, 0)?.title).toBe("In queue · Ranked 3v3");
 });
