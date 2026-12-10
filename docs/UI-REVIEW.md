@@ -327,6 +327,8 @@ This approves every entry above still marked **pending human review** after the 
 
 2026-12-10: **pending human review.** Plaza frontage, infill and the forge on Smithy Lane (scenario 70, [ADR 0085](decisions/0085-plaza-frontage-and-infill.md)), after the user's layout review. House fronts now frame the plaza, which has lamps, market stalls, benches and banners. Two alleys of houses run south of it, the north wall's gaps are filled, and the forge stands at the end of Smithy Lane.
 
+2026-12-10: **pending human review.** Ranked (scenario 73, [ADR 0089](decisions/0089-ranked-ratings-tiers-and-queues.md)). An Unranked/Ranked switch in the Play window's Queue tab with each bracket's tier, division and points; the scoreboard's rating change line; ranked matches in the match history; guests see ranked closed.
+
 2026-12-10: **pending human review.** Match history (scenario 72, [ADR 0088](decisions/0088-match-results-and-history.md)). **Match history…** in the launcher page's account menu lists the account's last 50 matches: result, mode, opponents, length and when, each opening into both teams' scoreboards.
 
 2026-12-10: **pending human review.** Live fire and the cart's hay (scenario 71, [ADR 0086](decisions/0086-live-fire.md)). Real flames, sparks and flickering light replace the glowing cones in the forge, fireplaces, braziers and candles. The hand carts carry the user's hay bales, the goods piles their grain sacks, and the squares the user's well.

@@ -57,7 +57,8 @@ use crate::RateWindow;
 use crate::ingress;
 use crate::logging::MatchId;
 use crate::matchmaker::{
-    CODE_LENGTH, Closed, Guest, LobbySlot, LobbyView, Matchmaker, Mode, Out, PartyView, QueueConn,
+    CODE_LENGTH, Closed, Guest, LobbySlot, LobbyView, Matchmaker, Mode, Out, PartyView, Queue,
+    QueueConn,
 };
 use crate::metrics::Metrics;
 use crate::ticket::{self, Holder, MatchSettings};
@@ -178,6 +179,14 @@ pub enum ToClient {
         /// The other members' handles, leader first; `null` for one the
         /// door cannot name. The page shows them as teammates.
         mates: Vec<Option<String>>,
+    },
+    /// A ranked match changed this account's rating in `queue` (ADR 0089);
+    /// `standing` is what it counted as (a leaver's loss).
+    Rated {
+        queue: String,
+        standing: String,
+        before: super::ranked::Shown,
+        after: super::ranked::Shown,
     },
     /// Searching: `waiting` players (including this party) want `mode`;
     /// this search has run `waited_ms`; recent matches took about
@@ -326,7 +335,7 @@ pub(super) enum Command {
     },
     Queue {
         conn: QueueConn,
-        mode: Mode,
+        mode: Queue,
     },
     Cancel {
         conn: QueueConn,
@@ -412,6 +421,15 @@ pub(super) enum Command {
     MatchesEnded {
         ids: Vec<u64>,
         reports: Vec<crate::results::MatchReport>,
+    },
+    /// An account's ratings, read when it said hello (ADR 0089).
+    Ratings {
+        account: u64,
+        ratings: Vec<crate::results::store::BracketRating>,
+    },
+    /// A kept ranked result changed these ratings.
+    Rated {
+        changes: Vec<crate::results::store::RatingChange>,
     },
     /// The account was deleted or logged out everywhere: its open queue
     /// connections stop signing it into tickets at once (ADR 0055).
@@ -588,6 +606,7 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
     let mut checking: Option<tokio::task::JoinHandle<()>> = None;
     // Matches this door issued, kept until their result arrives (ADR 0087).
     let mut issued: HashMap<u64, (crate::results::Issued, Instant)> = HashMap::new();
+    let mut ranked = super::ranked::Ranked::default();
     let mut stop = door.shutdown.subscribe();
     loop {
         let now = Instant::now();
@@ -660,7 +679,11 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                     addresses.insert(conn, address);
                     chat.guests.insert(conn, guest);
                     if let Some(account) = holder.account {
+                        let first = !by_account.contains_key(&account);
                         by_account.entry(account).or_default().push(conn);
+                        if first && let Some(store) = door.matches.clone() {
+                            load_ratings(&door, store, account);
+                        }
                     }
                     holders.insert(conn, holder);
                     mm.connect(conn, guest, now)
@@ -677,7 +700,20 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                 Some(Command::LeaveParty { conn }) => mm.leave_party(conn, now),
                 Some(Command::Queue { conn, mode }) => {
                     queued_conn = Some(conn);
-                    mm.queue(conn, mode, now)
+                    // Ranked takes logged-in parties only, matched by rating
+                    // (ADR 0089).
+                    let accounts: Vec<Option<u64>> = mm
+                        .party_members(conn)
+                        .iter()
+                        .map(|member| holders.get(member).and_then(|holder| holder.account))
+                        .collect();
+                    match ranked.entry(door.matches.is_some(), mode, &accounts, now) {
+                        Ok(rating) => mm.queue(conn, mode, rating, now),
+                        Err(code) => {
+                            send(&conns, conn, ToClient::Refused { code: code.into() });
+                            Vec::new()
+                        }
+                    }
                 }
                 Some(Command::Cancel { conn }) => mm.cancel(conn),
                 Some(Command::Accept { conn }) => {
@@ -713,13 +749,31 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                         }
                     }
                     for report in reports {
-                        if let Some((match_issued, _)) = issued.remove(&report.match_id) {
-                            keep_result(&door, &match_issued, &report);
+                        if let Some((match_issued, _)) = issued.remove(&report.match_id)
+                            && let Some(recorded) = keep_result(&door, &match_issued, &report)
+                        {
+                            ranked.leavers(&recorded, now);
                         }
                     }
                     // Ended without a result (never played out): nothing to keep.
                     for id in &ids {
                         issued.remove(id);
+                    }
+                    Vec::new()
+                }
+                Some(Command::Ratings { account, ratings }) => {
+                    if by_account.contains_key(&account) {
+                        ranked.loaded(account, &ratings);
+                    }
+                    Vec::new()
+                }
+                Some(Command::Rated { changes }) => {
+                    for change in &changes {
+                        ranked.rated(change);
+                        let message = super::ranked::rated_message(change);
+                        for conn in by_account.get(&change.account).into_iter().flatten() {
+                            send(&conns, *conn, message.clone());
+                        }
                     }
                     Vec::new()
                 }
@@ -967,6 +1021,11 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                     conns.remove(&conn);
                     addresses.remove(&conn);
                     unindex(&mut by_account, &holders, conn);
+                    if let Some(account) = holders.get(&conn).and_then(|holder| holder.account)
+                        && !by_account.contains_key(&account)
+                    {
+                        ranked.gone(account);
+                    }
                     holders.remove(&conn);
                     matched_at.remove(&conn);
                     chat.forget(conn);
@@ -1047,14 +1106,11 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                 }
                 Out::Start { mode, seats } => {
                     let match_id =
-                        start_match(&door, &conns, &holders, mode, &seats, Formed::Queue);
-                    issued.insert(
-                        match_id,
-                        (
-                            issued_match(crate::results::Kind::Queue, mode, &seats, &holders),
-                            now,
-                        ),
-                    );
+                        start_match(&door, &conns, &holders, mode.mode, &seats, Formed::Queue);
+                    let mut made =
+                        issued_match(crate::results::Kind::Queue, mode.mode, &seats, &holders);
+                    made.ranked = mode.ranked;
+                    issued.insert(match_id, (made, now));
                     for (seat, conn) in seats.iter().enumerate() {
                         matched_at.insert(*conn, now);
                         chat.seat(
@@ -1187,7 +1243,7 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
         if now >= status_at {
             status_at = now + STATUS_EVERY;
             let waiting = mm.waiting();
-            let expected = Mode::ALL.map(|mode| mm.expected_wait(mode));
+            let expected = Queue::ALL.map(|mode| mm.expected_wait(mode));
             for (conn, mode, since) in mm.searching() {
                 send(
                     &conns,
@@ -1335,6 +1391,7 @@ fn issued_match(
     crate::results::Issued {
         kind,
         mode,
+        ranked: false,
         seats: seats
             .iter()
             .map(|conn| holders.get(conn).copied().unwrap_or_default())
@@ -1348,10 +1405,10 @@ fn keep_result(
     door: &Arc<Door>,
     issued: &crate::results::Issued,
     report: &crate::results::MatchReport,
-) {
+) -> Option<crate::results::Recorded> {
     let recorded = match issued.record(report, unix_now()) {
         Ok(recorded) => recorded,
-        Err(crate::results::Refusal::NoAccounts) => return,
+        Err(crate::results::Refusal::NoAccounts) => return None,
         Err(refusal) => {
             Metrics::add(&door.metrics.results_refused, 1);
             tracing::warn!(
@@ -1359,16 +1416,21 @@ fn keep_result(
                 refusal = ?refusal,
                 "match result refused: its seats are not the match issued"
             );
-            return;
+            return None;
         }
     };
-    let Some(store) = door.matches.clone() else {
-        return;
-    };
+    let store = door.matches.clone()?;
     let door = door.clone();
+    let kept = recorded.clone();
     tokio::spawn(async move {
         match store.record(&recorded).await {
-            Ok(_) => Metrics::add(&door.metrics.results_recorded, 1),
+            Ok(kept) => {
+                Metrics::add(&door.metrics.results_recorded, 1);
+                if !kept.changes.is_empty() {
+                    let changes = kept.changes;
+                    let _ = door.queue.send(Command::Rated { changes }).await;
+                }
+            }
             Err(error) => {
                 Metrics::add(&door.metrics.results_failed, 1);
                 tracing::warn!(
@@ -1376,6 +1438,22 @@ fn keep_result(
                     %error,
                     "match result not kept"
                 );
+            }
+        }
+    });
+    Some(kept)
+}
+
+/// Reads `account`'s ratings for ranked matching, off the matchmaker task.
+fn load_ratings(door: &Arc<Door>, store: Arc<crate::results::store::MatchStore>, account: u64) {
+    let door = door.clone();
+    tokio::spawn(async move {
+        match store.ratings(account).await {
+            Ok((_, ratings)) => {
+                let _ = door.queue.send(Command::Ratings { account, ratings }).await;
+            }
+            Err(error) => {
+                tracing::warn!(%error, "ratings not read; ranked matches by a new rating")
             }
         }
     });
@@ -2541,7 +2619,7 @@ fn command(conn: QueueConn, message: FromClient) -> Result<Command, &'static str
         FromClient::LeaveParty {} => Command::LeaveParty { conn },
         FromClient::Queue { mode } => Command::Queue {
             conn,
-            mode: Mode::from_id(&mode).ok_or("Unknown queue.")?,
+            mode: Queue::from_id(&mode).ok_or("Unknown queue.")?,
         },
         FromClient::Cancel {} => Command::Cancel { conn },
         FromClient::Accept {} => Command::Accept { conn },
@@ -3056,7 +3134,7 @@ mod tests {
                     code: Some("K7P2QX".into()),
                     members: 2,
                     leader: true,
-                    queue: Some(Mode::Team2v2),
+                    queue: Some(Queue::unranked(Mode::Team2v2)),
                 },
                 vec![Some("Rook#0042".into())]
             ))

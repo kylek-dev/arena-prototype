@@ -240,6 +240,14 @@ The door's `/metrics` counts `door_results_recorded_total`,
 the tickets the door issued) and `door_results_failed_total` (the database
 could not be written).
 
+The same database keeps ranked ratings and seasons
+([ADR 0089](decisions/0089-ranked-ratings-tiers-and-queues.md)); without it
+the ranked queues refuse (`ranked_unavailable`). The first season, the
+Preseason, is created when the door first upgrades the database. A player
+who leaves a ranked match is locked out of ranked for 5 minutes; a door
+restart lifts the lockout. `arena_door_queued_by_mode` counts the ranked
+queues as `mode="ranked_1v1"` and so on.
+
 A player deletes their account with `POST /api/auth/delete`. The door
 deletes the user at WorkOS first (if WorkOS cannot be reached, nothing is
 deleted and the player can retry), then the account. Their sessions end at

@@ -306,6 +306,17 @@ type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 /// Opens a queue connection (with `cookie`, and our `Origin` when `origin`)
 /// and queues for a duel, returning once the search is under way.
 async fn open_queue(door: SocketAddr, guest: u128, cookie: Option<&str>, origin: bool) -> Socket {
+    open_queue_for(door, guest, cookie, origin, "1v1").await
+}
+
+/// Like [`open_queue`], for queue `mode`.
+async fn open_queue_for(
+    door: SocketAddr,
+    guest: u128,
+    cookie: Option<&str>,
+    origin: bool,
+    mode: &str,
+) -> Socket {
     let mut request = format!("ws://{door}/api/queue")
         .into_client_request()
         .unwrap();
@@ -323,7 +334,7 @@ async fn open_queue(door: SocketAddr, guest: u128, cookie: Option<&str>, origin:
     let (mut socket, _) = connect_async(request).await.unwrap();
     for json in [
         format!(r#"{{"type":"hello","guest":"{guest:032x}"}}"#),
-        r#"{"type":"queue","mode":"1v1"}"#.to_owned(),
+        format!(r#"{{"type":"queue","mode":"{mode}"}}"#),
     ] {
         socket.send(Message::text(json)).await.unwrap();
     }
@@ -2022,4 +2033,192 @@ async fn finished_queue_matches_land_in_each_accounts_history() {
     let theirs = history(addr, &bob).await;
     assert_eq!(theirs["matches"][0]["standing"], "lost");
     assert_eq!(theirs["matches"].as_array().unwrap().len(), 1, "kept once");
+}
+
+/// The next queue message on `socket` that `pick` takes.
+async fn next_message<T>(socket: &mut Socket, pick: impl Fn(QueueMessage) -> Option<T>) -> T {
+    loop {
+        let frame = tokio::time::timeout(WAIT, socket.next())
+            .await
+            .expect("a message in time")
+            .unwrap()
+            .unwrap();
+        let Message::Text(text) = frame else { continue };
+        if let Some(found) = pick(serde_json::from_str(&text).unwrap()) {
+            return found;
+        }
+    }
+}
+
+#[tokio::test]
+async fn ranked_takes_accounts_rates_them_and_locks_out_a_leaver() {
+    if no_database() {
+        return;
+    }
+    let fake = Fake::default();
+    let provider = fake_provider(fake.clone()).await;
+    let key = TicketKey::random();
+    let results = Arc::new(Mutex::new(HashMap::new()));
+    let world = results_server(key.clone(), results.clone()).await;
+    let matches = test_database().await.unwrap();
+    let (door, _) = door_tuned(
+        Origins::Only(vec!["https://arena.example.com".into()]),
+        provider,
+        |config| {
+            config.auth_burst = 100;
+            config.key = key.clone();
+            config.world_status = Some(format!("http://{world}"));
+            config.match_check_every = Duration::from_millis(100);
+            config.matches = Some(matches);
+        },
+    )
+    .await;
+    let addr = door.addr;
+    let mut sessions = Vec::new();
+    for who in ["carol", "dave"] {
+        let session = log_in_as(addr, &fake, who).await;
+        assert_eq!(choose(addr, &session, &format!("{who}x")).await.0, 200);
+        sessions.push(session);
+    }
+    let (carol, dave) = (&sessions[0], &sessions[1]);
+    let standing = |cookie: String| async move {
+        let reply = request(
+            addr,
+            "GET",
+            "/api/ranked",
+            &format!("Cookie: __Host-arena_session={cookie}\r\n"),
+        )
+        .await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        serde_json::from_str::<serde_json::Value>(&reply.body).unwrap()
+    };
+    let before = standing(carol.clone()).await;
+    assert_eq!(before["season"]["name"], "Preseason");
+    assert_eq!(before["brackets"][0]["mode"], "1v1");
+    assert_eq!(before["brackets"][0]["placements_left"], 5);
+    assert_eq!(before["brackets"][0]["tier"], serde_json::Value::Null);
+    assert_eq!(request(addr, "GET", "/api/ranked", "").await.status, 401);
+
+    // A guest cannot queue ranked.
+    let mut guest = open_queue_for(addr, 9, None, true, "1v1").await;
+    guest
+        .send(Message::text(r#"{"type":"queue","mode":"ranked_1v1"}"#))
+        .await
+        .unwrap();
+    let refused = next_message(&mut guest, |message| match message {
+        QueueMessage::Refused { code } => Some(code),
+        _ => None,
+    })
+    .await;
+    assert_eq!(refused, "ranked_needs_account");
+    drop(guest);
+
+    // Both queue ranked, and keep their queue connections open.
+    // Accepts the ready check (unless open_queue_for did) and keeps the
+    // connection with the ticket.
+    let ticket = |mut socket: Socket| async move {
+        let ticket = tokio::time::timeout(WAIT, async {
+            loop {
+                let frame = socket.next().await.unwrap().unwrap();
+                let Message::Text(text) = frame else { continue };
+                match serde_json::from_str::<QueueMessage>(&text).unwrap() {
+                    QueueMessage::ReadyCheck { you: false, .. } => socket
+                        .send(Message::text(r#"{"type":"accept"}"#))
+                        .await
+                        .unwrap(),
+                    QueueMessage::Match { ticket, .. } => return ticket,
+                    _ => {}
+                }
+            }
+        })
+        .await
+        .unwrap();
+        (socket, ticket)
+    };
+    let (carol_queue, dave_queue) = tokio::join!(
+        open_queue_for(addr, 1, Some(carol), true, "ranked_1v1"),
+        open_queue_for(addr, 2, Some(dave), true, "ranked_1v1"),
+    );
+    let ((mut carol_queue, carol_ticket), (mut dave_queue, dave_ticket)) =
+        tokio::join!(ticket(carol_queue), ticket(dave_queue));
+    let claims = |ticket: &str| -> Claims { key.verify(&from_hex(ticket).unwrap(), 0).unwrap() };
+    let (carol_claims, dave_claims) = (claims(&carol_ticket), claims(&dave_ticket));
+    assert_eq!(carol_claims.match_id, dave_claims.match_id);
+
+    // Carol's side wins; Dave left before the end.
+    let carol_seat = carol_claims.seat().unwrap();
+    let mut seats = vec![arena_world::results::SeatReport::default(); 2];
+    for claims in [&carol_claims, &dave_claims] {
+        seats[claims.seat().unwrap()] = arena_world::results::SeatReport {
+            player: claims.player,
+            account: claims.account,
+            joined: true,
+            connected: claims.seat() == Some(carol_seat),
+            score: arena_protocol::FighterScore::default(),
+        };
+    }
+    results.lock().unwrap().insert(
+        carol_claims.match_id,
+        arena_world::results::MatchReport {
+            match_id: carol_claims.match_id,
+            outcome: arena_world::results::Outcome::Won {
+                team: (carol_seat % 2) as u8,
+            },
+            ticks: 90 * 30,
+            seats,
+        },
+    );
+    // Each hears what the match did to their rating.
+    let rated = |message| match message {
+        QueueMessage::Rated {
+            queue,
+            standing,
+            after,
+            ..
+        } => Some((
+            queue,
+            standing,
+            after.played,
+            after.placements_left,
+            after.points,
+        )),
+        _ => None,
+    };
+    assert_eq!(
+        next_message(&mut carol_queue, rated).await,
+        ("ranked_1v1".into(), "won".into(), 1, 4, None)
+    );
+    assert_eq!(
+        next_message(&mut dave_queue, rated).await,
+        ("ranked_1v1".into(), "lost".into(), 1, 4, None)
+    );
+    let after = standing(carol.clone()).await;
+    assert_eq!(after["brackets"][0]["wins"], 1);
+    assert_eq!(after["brackets"][0]["placements_left"], 4);
+    assert_eq!(after["brackets"][1]["played"], 0);
+    let mine = history(addr, carol).await;
+    assert_eq!(mine["matches"][0]["ranked"], true);
+    assert_eq!(mine["matches"][0]["rating"]["played"], 1);
+    assert_eq!(mine["matches"][0]["rating"]["placed"], false);
+
+    // The leaver is locked out of ranked, not of the other queues.
+    for (mode, refused) in [("ranked_1v1", true), ("1v1", false)] {
+        dave_queue
+            .send(Message::text(format!(
+                r#"{{"type":"queue","mode":"{mode}"}}"#
+            )))
+            .await
+            .unwrap();
+        let answer = next_message(&mut dave_queue, |message| match message {
+            QueueMessage::Refused { code } => Some(Some(code)),
+            QueueMessage::Queued { .. } => Some(None),
+            _ => None,
+        })
+        .await;
+        assert_eq!(
+            answer.as_deref() == Some("ranked_locked"),
+            refused,
+            "{mode}: {answer:?}"
+        );
+    }
 }

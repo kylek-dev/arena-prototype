@@ -329,7 +329,7 @@ impl Matchmaker {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::matchmaker::Mode;
+    use crate::matchmaker::{Mode, Queue};
 
     fn mm() -> Matchmaker {
         Matchmaker::new(Duration::from_secs(15), |bound| bound / 2)
@@ -510,7 +510,7 @@ mod tests {
         let now = Instant::now();
         let mut mm = connected(&[1, 2, 3], now);
         // Searching: no challenge out.
-        mm.queue(3, Mode::Duel, now);
+        mm.queue(3, Queue::unranked(Mode::Duel), 0, now);
         assert_eq!(send(&mut mm, 3, 1, now), refused(3, Refused::PartyBusy));
         // A challenged player who is searching keeps the challenge until free.
         send(&mut mm, 1, 3, now);
@@ -526,7 +526,7 @@ mod tests {
         );
         // A challenger who went searching meanwhile: both are told.
         send(&mut mm, 2, 1, now + CHALLENGE_GAP);
-        mm.queue(2, Mode::Duel, now);
+        mm.queue(2, Queue::unranked(Mode::Duel), 0, now);
         assert_eq!(
             mm.answer_challenge(1, &name(2), true, both, now),
             vec![

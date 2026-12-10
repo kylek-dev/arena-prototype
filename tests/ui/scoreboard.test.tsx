@@ -468,3 +468,44 @@ it("returns to the launcher page even without character kits, and hides on fatal
   expect(blocksGameplay()).toBe(true);
   expect(screen.getByRole("region", { name: "Launcher" })).toBeTruthy();
 });
+
+it("after a ranked match, shows the rating change and queues ranked again", () => {
+  const { link } = makeFakeLink();
+  const standing = {
+    mode: "2v2" as const,
+    tier: "vanguard" as const,
+    division: 2 as const,
+    played: 12,
+    placementsLeft: 0,
+    wins: 7,
+    losses: 5,
+    draws: 0,
+  };
+  const { queue, queueFn } = makeFakeQueue({
+    connection: "online",
+    mode: "ranked_2v2",
+  });
+  networkLink.set(link);
+  matchQueue.set(queue);
+  engine.set(finishedNet2v2("won"));
+  render(<Scoreboard />);
+  // Nothing until the door reports the rating change.
+  expect(screen.queryByText(/^Ranked 2v2:/)).toBeNull();
+  act(() =>
+    queue.state.set({
+      ...queue.state.get(),
+      rated: {
+        type: "rated",
+        queue: "ranked_2v2",
+        standing: "won",
+        before: { ...standing, points: 1390, tier: "vanguard", division: 3 },
+        after: { ...standing, points: 1412, tier: "vanguard", division: 2 },
+      },
+    }),
+  );
+  expect(screen.getByText(/^Ranked 2v2:/).textContent).toBe(
+    "Ranked 2v2: +22 points · Up to Vanguard II (1412).",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Queue again" }));
+  expect(queueFn).toHaveBeenCalledWith("ranked_2v2");
+});

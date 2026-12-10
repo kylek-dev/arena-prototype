@@ -4,6 +4,7 @@ import {
   endedText,
   kindText,
   parseHistory,
+  ratingText,
   record,
   sides,
   standingText,
@@ -105,4 +106,28 @@ it("puts my team first and tallies the record", () => {
   expect(mine.map((p) => p.handle)).toEqual(["Bea#0002", "Cyd#0003"]);
   expect(theirs.map((p) => p.handle)).toEqual(["Ash#0001", null]);
   expect(record(matches)).toEqual({ won: 1, lost: 0, draw: 1 });
+});
+
+it("reads ranked matches and words their rating changes", () => {
+  const first = ANSWER.matches[0];
+  const ranked = {
+    ...first,
+    ranked: true,
+    rating: { before: 1340, after: 1358, played: 9, placed: true },
+  };
+  const [match] = parseHistory({ matches: [ranked] }) ?? [];
+  expect(match.ranked).toBe(true);
+  expect(match.rating).toEqual({ before: 1340, after: 1358, played: 9, placed: true });
+  // Older answers have neither.
+  expect(parseHistory(ANSWER)?.[0]).toMatchObject({ ranked: false, rating: null });
+  for (const bad of [
+    { ...ranked, ranked: "yes" },
+    { ...ranked, rating: { before: 1, after: 2, played: 3 } },
+    { ...ranked, rating: "up" },
+  ])
+    expect(parseHistory({ matches: [bad] })).toBeNull();
+  expect(ratingText({ before: 1340, after: 1358, played: 9, placed: true })).toBe("+18");
+  expect(ratingText({ before: 1358, after: 1338, played: 10, placed: true })).toBe("−20");
+  expect(ratingText({ before: 0, after: 0, played: 2, placed: false })).toBe("Placement 2 of 5");
+  expect(ratingText({ before: 0, after: 1210, played: 5, placed: true })).toBe("Placed: 1210");
 });

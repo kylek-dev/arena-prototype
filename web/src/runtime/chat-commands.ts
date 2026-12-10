@@ -13,7 +13,7 @@ import {
   type CommandInfo,
 } from "../domain/commands";
 import { isHandle } from "../domain/handles";
-import { isQueueMode, queueBlocked, type QueueMode } from "../domain/matchmaking";
+import { isQueueMode, queueBlocked, queueId, type QueueMode } from "../domain/matchmaking";
 import type { Queue } from "./matchmaking";
 import { debugEnabled, diagnosticsVisible } from "./diagnostics";
 import { characterKits, customizerVisible } from "../state/appearance";
@@ -157,21 +157,25 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
   {
     name: "queue",
     aliases: ["play"],
-    usage: "[1v1|2v2|3v3]",
+    usage: "[ranked] [1v1|2v2|3v3]",
     description: "Join a public queue, or open the Play window on its Queue tab.",
     run(args, ctx) {
-      const mode = args.toLowerCase();
-      if (!mode) openPlay("queue");
+      const words = args.toLowerCase().split(/\s+/).filter(Boolean);
+      const ranked = words[0] === "ranked";
+      const mode = (ranked ? words.slice(1) : words).join(" ");
+      if (!words.length) openPlay("queue");
       else if (!isQueueMode(mode))
-        ctx.say("Specify a queue: /queue 1v1, /queue 2v2 or /queue 3v3.");
+        ctx.say("Specify a queue: /queue 1v1, /queue 2v2, /queue 3v3 or /queue ranked 2v2.");
       else if (ctx.inMatch) ctx.say("Leave the current match before joining a queue.");
       else {
-        // The same checks as Play online's queue buttons.
+        // The same checks as Play online's queue buttons (the door refuses
+        // ranked to guests, in words).
         const state = ctx.queue.state.get();
-        const blocked = queueBlocked(state, mode as QueueMode);
+        const queue = queueId(mode as QueueMode, ranked);
+        const blocked = queueBlocked(state, queue);
         if (blocked) ctx.say(blocked);
         else if (state.phase !== "idle") ctx.say("You are already searching for a match.");
-        else ctx.queue.queue(mode as QueueMode);
+        else ctx.queue.queue(queue);
       }
     },
   },

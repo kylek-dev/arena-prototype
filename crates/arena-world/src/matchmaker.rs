@@ -101,6 +101,61 @@ impl Mode {
     }
 }
 
+/// A queue: a match size, ranked or not (ADR 0089). Ranked queues take
+/// only logged-in players and match them by rating.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Queue {
+    pub mode: Mode,
+    pub ranked: bool,
+}
+
+/// How many queues there are: three sizes, each unranked and ranked.
+pub const QUEUES: usize = 6;
+
+impl Queue {
+    pub const ALL: [Queue; QUEUES] = [
+        Queue::unranked(Mode::Duel),
+        Queue::unranked(Mode::Team2v2),
+        Queue::unranked(Mode::Team3v3),
+        Queue::ranked(Mode::Duel),
+        Queue::ranked(Mode::Team2v2),
+        Queue::ranked(Mode::Team3v3),
+    ];
+    pub const fn unranked(mode: Mode) -> Self {
+        Self {
+            mode,
+            ranked: false,
+        }
+    }
+    pub const fn ranked(mode: Mode) -> Self {
+        Self { mode, ranked: true }
+    }
+    /// `1v1`, … for unranked queues; `ranked_1v1`, … for ranked ones.
+    pub fn id(self) -> &'static str {
+        match (self.ranked, self.mode) {
+            (false, mode) => mode.id(),
+            (true, Mode::Duel) => "ranked_1v1",
+            (true, Mode::Team2v2) => "ranked_2v2",
+            (true, Mode::Team3v3) => "ranked_3v3",
+        }
+    }
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|queue| queue.id() == id)
+    }
+    pub fn index(self) -> usize {
+        self.mode.index() + if self.ranked { 3 } else { 0 }
+    }
+    pub fn team_size(self) -> usize {
+        self.mode.team_size()
+    }
+    pub fn players(self) -> usize {
+        self.mode.players()
+    }
+    pub fn max_party(self) -> usize {
+        self.mode.max_party()
+    }
+}
+
 /// Why a connection is closed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Closed {
@@ -212,13 +267,13 @@ pub struct PartyView {
     pub members: usize,
     pub leader: bool,
     /// The queue the party is in, if searching (or in a ready check).
-    pub queue: Option<Mode>,
+    pub queue: Option<Queue>,
 }
 
 /// A ready check as one player sees it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ReadyCheck {
-    pub mode: Mode,
+    pub mode: Queue,
     /// Players who accepted so far, out of `total`.
     pub accepted: usize,
     pub total: usize,
@@ -242,7 +297,7 @@ pub enum Out {
     /// Someone else did not accept; back at the front of the queue.
     Requeued {
         conn: QueueConn,
-        mode: Mode,
+        mode: Queue,
     },
     /// The party is no longer searching.
     Stopped {
@@ -257,7 +312,7 @@ pub enum Out {
     /// `i` (even seats are one team, odd seats the other). The players stay
     /// connected and in their parties, no longer searching.
     Start {
-        mode: Mode,
+        mode: Queue,
         seats: Vec<QueueConn>,
     },
     /// Current state of the player's private custom lobby.
@@ -317,7 +372,7 @@ struct Member {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum State {
     Idle,
-    Queued(Mode),
+    Queued(Queue),
     Forming(u64),
 }
 
@@ -329,11 +384,13 @@ struct Party {
     state: State,
     /// When this search began; kept through failed ready checks.
     since: Option<Instant>,
+    /// The mean hidden rating of its members when it queued (ranked).
+    rating: i64,
 }
 
 #[derive(Debug)]
 struct Forming {
-    mode: Mode,
+    mode: Queue,
     /// Queue order, for putting complete parties back.
     parties: Vec<u64>,
     /// Party ids per team.
@@ -352,8 +409,102 @@ pub enum Invite {
     Lobby(String),
 }
 
-/// Players waiting per queue, indexed by [`Mode::index`].
-pub type Waiting = [usize; 3];
+/// A party a ranked match may take.
+#[derive(Clone, Copy, Debug)]
+struct Candidate {
+    id: u64,
+    members: usize,
+    /// Mean hidden rating, whole points.
+    rating: i64,
+    /// A premade still holding out for a premade of its size.
+    premade: bool,
+}
+
+/// Search steps one ranked pick may take, so a full queue of parties that
+/// cannot be split stays cheap.
+const PICK_BUDGET: usize = 20_000;
+
+/// The ranked pick over `candidates` (the anchor first, the rest in queue
+/// order): the first set of parties, by queue order, filling two teams of
+/// `size` that can be split fairly, and its split closest in rating.
+fn pick_ranked(candidates: &[Candidate], size: usize) -> Option<[Vec<u64>; 2]> {
+    let anchor = candidates.first()?;
+    let mut chosen = vec![0usize];
+    let mut budget = PICK_BUDGET;
+    fn search(
+        candidates: &[Candidate],
+        size: usize,
+        chosen: &mut Vec<usize>,
+        filled: usize,
+        budget: &mut usize,
+    ) -> Option<[Vec<u64>; 2]> {
+        if filled == 2 * size {
+            let parties: Vec<Candidate> = chosen.iter().map(|&i| candidates[i]).collect();
+            return split(&parties, size);
+        }
+        let from = chosen.last().map_or(0, |last| last + 1);
+        for next in from..candidates.len() {
+            if *budget == 0 {
+                return None;
+            }
+            *budget -= 1;
+            let members = candidates[next].members;
+            if filled + members > 2 * size || chosen.len() == 2 * MAX_PARTY {
+                continue;
+            }
+            chosen.push(next);
+            if let Some(teams) = search(candidates, size, chosen, filled + members, budget) {
+                return Some(teams);
+            }
+            chosen.pop();
+        }
+        None
+    }
+    search(candidates, size, &mut chosen, anchor.members, &mut budget)
+}
+
+/// The fairest split of `parties` into two teams of `size`: every premade
+/// still holding out faces a party of its size, and the teams' summed
+/// ratings are as close as can be. `None` when no split is allowed.
+fn split(parties: &[Candidate], size: usize) -> Option<[Vec<u64>; 2]> {
+    let mut best: Option<(i64, u32)> = None;
+    // Party 0 stays on team 0: each split is counted once.
+    for mask in (0u32..1 << parties.len()).filter(|mask| mask & 1 == 0) {
+        let team = |party: usize| usize::from(mask & (1 << party) != 0);
+        let mut filled = [0usize; 2];
+        let mut strength = [0i64; 2];
+        for (i, party) in parties.iter().enumerate() {
+            filled[team(i)] += party.members;
+            strength[team(i)] += party.rating * party.members as i64;
+        }
+        if filled != [size, size] {
+            continue;
+        }
+        let premades_met = parties.iter().enumerate().all(|(i, party)| {
+            !party.premade
+                || parties
+                    .iter()
+                    .enumerate()
+                    .any(|(j, other)| team(j) != team(i) && other.members == party.members)
+        });
+        if !premades_met {
+            continue;
+        }
+        let gap = (strength[0] - strength[1]).abs();
+        if best.is_none_or(|(best_gap, _)| gap < best_gap) {
+            best = Some((gap, mask));
+        }
+    }
+    let (_, mask) = best?;
+    let mut teams: [Vec<u64>; 2] = [Vec::new(), Vec::new()];
+    for (i, party) in parties.iter().enumerate() {
+        teams[usize::from(mask & (1 << i) != 0)].push(party.id);
+    }
+    Some(teams)
+}
+
+/// Players waiting per queue, indexed by [`Queue::index`].
+pub type Waiting = [usize; QUEUES];
 
 /// Running totals since start, for the front door's `/metrics`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -379,7 +530,7 @@ const FOUND_WAITS_BUFFER: usize = 256;
 
 #[derive(Debug)]
 pub struct Matchmaker {
-    queues: [VecDeque<u64>; 3],
+    queues: [VecDeque<u64>; QUEUES],
     /// Players currently searching or in a ready check per queue, maintained
     /// incrementally so `waiting()` is O(1).
     waiting: Waiting,
@@ -398,10 +549,10 @@ pub struct Matchmaker {
     of: HashMap<QueueConn, u64>,
     guests: HashMap<Guest, QueueConn>,
     /// How long recent matches took to find, per queue, newest last.
-    waits: [VecDeque<Duration>; 3],
+    waits: [VecDeque<Duration>; QUEUES],
     stats: Stats,
     /// Waits of parties whose match was found, not yet taken for metrics.
-    found: Vec<(Mode, Duration)>,
+    found: Vec<(Queue, Duration)>,
     ready_timeout: Duration,
     /// A random value in `0..bound`: invite codes, team sides and seats.
     random: fn(usize) -> usize,
@@ -411,7 +562,7 @@ impl Matchmaker {
     pub fn new(ready_timeout: Duration, random: fn(usize) -> usize) -> Self {
         Self {
             queues: Default::default(),
-            waiting: [0; 3],
+            waiting: [0; QUEUES],
             parties: HashMap::new(),
             codes: HashMap::new(),
             lobbies: HashMap::new(),
@@ -459,13 +610,13 @@ impl Matchmaker {
     }
 
     /// How long each party waited for the matches found since the last call.
-    pub fn take_found_waits(&mut self) -> std::vec::Drain<'_, (Mode, Duration)> {
+    pub fn take_found_waits(&mut self) -> std::vec::Drain<'_, (Queue, Duration)> {
         self.found.drain(..)
     }
 
     /// The expected wait for `mode`: the median of how long recent matches
     /// took to find, or `None` until there have been a few.
-    pub fn expected_wait(&self, mode: Mode) -> Option<Duration> {
+    pub fn expected_wait(&self, mode: Queue) -> Option<Duration> {
         let recent = &self.waits[mode.index()];
         if recent.len() < MIN_WAITS {
             return None;
@@ -481,8 +632,8 @@ impl Matchmaker {
 
     /// Connections searching (not in a ready check): their queue and when
     /// their search began.
-    pub fn searching(&self) -> impl Iterator<Item = (QueueConn, Mode, Instant)> + '_ {
-        Mode::ALL.into_iter().flat_map(move |mode| {
+    pub fn searching(&self) -> impl Iterator<Item = (QueueConn, Queue, Instant)> + '_ {
+        Queue::ALL.into_iter().flat_map(move |mode| {
             self.queues[mode.index()].iter().flat_map(move |id| {
                 let party = &self.parties[id];
                 let since = party.since;
@@ -496,7 +647,7 @@ impl Matchmaker {
 
     /// If `conn`'s party is currently searching (not in a ready check), returns
     /// its queue, search start time, and member connections.
-    pub fn searching_party(&self, conn: QueueConn) -> Option<(Mode, Instant, Vec<QueueConn>)> {
+    pub fn searching_party(&self, conn: QueueConn) -> Option<(Queue, Instant, Vec<QueueConn>)> {
         let party = self.parties.get(self.of.get(&conn)?)?;
         let State::Queued(mode) = party.state else {
             return None;
@@ -627,6 +778,7 @@ impl Matchmaker {
                 members: vec![Member { conn, guest }],
                 state: State::Idle,
                 since: None,
+                rating: 0,
             },
         );
         self.of.insert(conn, id);
@@ -850,8 +1002,10 @@ impl Matchmaker {
         out
     }
 
-    /// The leader queues its party for `mode`, or moves it to `mode`.
-    pub fn queue(&mut self, conn: QueueConn, mode: Mode, now: Instant) -> Vec<Out> {
+    /// The leader queues its party for `mode`, or moves it to `mode`. A
+    /// ranked queue matches by `rating`, the party's mean hidden rating in
+    /// whole points (the caller checks who may queue ranked).
+    pub fn queue(&mut self, conn: QueueConn, mode: Queue, rating: i64, now: Instant) -> Vec<Out> {
         let Some(&id) = self.of.get(&conn) else {
             return Vec::new();
         };
@@ -876,6 +1030,7 @@ impl Matchmaker {
         let party = self.parties.get_mut(&id).expect("exists");
         party.state = State::Queued(mode);
         party.since = Some(now);
+        party.rating = rating;
         self.waiting[mode.index()] += party.members.len();
         self.stats.searches_by_size[party.members.len() - 1] += 1;
         let mut out = Vec::new();
@@ -1000,9 +1155,15 @@ impl Matchmaker {
         self.fail(check, now)
     }
 
-    /// Fails ready checks, and ends challenges, whose time is up.
+    /// Fails ready checks, and ends challenges, whose time is up. Ranked
+    /// queues try again: their search windows widen as parties wait.
     pub fn tick(&mut self, now: Instant) -> Vec<Out> {
         let mut out = self.expire_challenges(now);
+        for queue in Queue::ALL.into_iter().filter(|queue| queue.ranked) {
+            if self.queues[queue.index()].len() >= 2 {
+                out.extend(self.form(queue, now));
+            }
+        }
         if !self.forming.values().any(|forming| now >= forming.deadline) {
             return out;
         }
@@ -1088,7 +1249,10 @@ impl Matchmaker {
     /// The party at the front is always included, so later arrivals never
     /// skip it forever; a party too big for the room left waits for the
     /// next match without holding up the parties behind it.
-    fn pick(&self, mode: Mode) -> Option<[Vec<u64>; 2]> {
+    fn pick(&self, mode: Queue, now: Instant) -> Option<[Vec<u64>; 2]> {
+        if mode.ranked {
+            return self.pick_ranked(mode, now);
+        }
         let size = mode.team_size();
         let mut teams: [Vec<u64>; 2] = [Vec::new(), Vec::new()];
         let mut filled = [0usize; 2];
@@ -1110,10 +1274,35 @@ impl Matchmaker {
         None
     }
 
+    /// Picks a ranked match (ADR 0089): the party at the front and parties
+    /// within its rating window (which widens as it waits), in queue order,
+    /// split into the two teams closest in rating. A premade party of two or
+    /// more meets a premade of its own size on the other team until it has
+    /// waited [`crate::ranked::PREMADE_WAIT`].
+    fn pick_ranked(&self, mode: Queue, now: Instant) -> Option<[Vec<u64>; 2]> {
+        let queue = &self.queues[mode.index()];
+        let anchor = &self.parties[queue.front()?];
+        let waited = |party: &Party| now.saturating_duration_since(party.since.unwrap_or(now));
+        let window = crate::ranked::window(waited(anchor));
+        let candidates: Vec<Candidate> = queue
+            .iter()
+            .take(FORMING_WINDOW)
+            .map(|id| (id, &self.parties[id]))
+            .filter(|(_, party)| (party.rating - anchor.rating).abs() <= window)
+            .map(|(&id, party)| Candidate {
+                id,
+                members: party.members.len(),
+                rating: party.rating,
+                premade: party.members.len() >= 2 && waited(party) < crate::ranked::PREMADE_WAIT,
+            })
+            .collect();
+        pick_ranked(&candidates, mode.team_size())
+    }
+
     /// Starts ready checks while a queue can fill a match.
-    fn form(&mut self, mode: Mode, now: Instant) -> Vec<Out> {
+    fn form(&mut self, mode: Queue, now: Instant) -> Vec<Out> {
         let mut out = Vec::new();
-        while let Some(teams) = self.pick(mode) {
+        while let Some(teams) = self.pick(mode, now) {
             // At most 2 * MAX_PARTY (6) parties fill one match.
             let mut chosen = [0u64; MAX_PARTY * 2];
             let mut chosen_len = 0usize;
@@ -1187,7 +1376,7 @@ impl Matchmaker {
                 assert!(matches!(self.parties[id].state, State::Queued(_)));
             }
         }
-        let mut expected_waiting = [0; 3];
+        let mut expected_waiting = [0; QUEUES];
         for party in self.parties.values() {
             let mode = match party.state {
                 State::Queued(mode) => mode,
@@ -1238,7 +1427,7 @@ mod tests {
     fn starts(out: &[Out]) -> Vec<(Mode, Vec<QueueConn>)> {
         out.iter()
             .filter_map(|out| match out {
-                Out::Start { mode, seats } => Some((*mode, seats.clone())),
+                Out::Start { mode, seats } => Some((mode.mode, seats.clone())),
                 _ => None,
             })
             .collect()
@@ -1319,15 +1508,15 @@ mod tests {
         let mut mm = mm();
         connect(&mut mm, 1..=4, now);
         for conn in 1..=3 {
-            assert!(offered(&mm.queue(conn, Mode::Team2v2, now)).is_empty());
+            assert!(offered(&mm.queue(conn, Queue::unranked(Mode::Team2v2), 0, now)).is_empty());
         }
-        assert_eq!(mm.waiting()[Mode::Team2v2.index()], 3);
-        let out = mm.queue(4, Mode::Team2v2, now);
+        assert_eq!(mm.waiting()[Queue::unranked(Mode::Team2v2).index()], 3);
+        let out = mm.queue(4, Queue::unranked(Mode::Team2v2), 0, now);
         assert_eq!(offered(&out), [1, 2, 3, 4]);
         assert!(out.contains(&Out::ReadyCheck {
             conn: 2,
             check: ReadyCheck {
-                mode: Mode::Team2v2,
+                mode: Queue::unranked(Mode::Team2v2),
                 accepted: 0,
                 total: 4,
                 you: false,
@@ -1341,7 +1530,7 @@ mod tests {
         assert!(out.contains(&Out::ReadyCheck {
             conn: 3,
             check: ReadyCheck {
-                mode: Mode::Team2v2,
+                mode: Queue::unranked(Mode::Team2v2),
                 accepted: 1,
                 total: 4,
                 you: true,
@@ -1360,7 +1549,7 @@ mod tests {
         assert_eq!(sorted, [1, 2, 3, 4]);
         // Still connected, no longer searching.
         assert!((1..=4).all(|conn| mm.contains(conn)));
-        assert_eq!(mm.waiting(), [0; 3]);
+        assert_eq!(mm.waiting(), [0; QUEUES]);
         mm.check();
     }
 
@@ -1370,9 +1559,9 @@ mod tests {
         let mut mm = mm();
         connect(&mut mm, 1..=5, now);
         for conn in 1..=4 {
-            mm.queue(conn, Mode::Team2v2, now);
+            mm.queue(conn, Queue::unranked(Mode::Team2v2), 0, now);
         }
-        mm.queue(5, Mode::Team2v2, now);
+        mm.queue(5, Queue::unranked(Mode::Team2v2), 0, now);
         accept_all(&mut mm, &[1, 3], now);
         let out = mm.decline(2, now);
         assert_eq!(stopped(&out, 2), Some(Stopped::Declined));
@@ -1380,15 +1569,18 @@ mod tests {
         for conn in [1, 3] {
             assert!(out.contains(&Out::Requeued {
                 conn,
-                mode: Mode::Team2v2
+                mode: Queue::unranked(Mode::Team2v2)
             }));
         }
         // Still connected, out of the queue.
         assert!(mm.contains(2) && mm.contains(4));
         assert_eq!(view(&out, 2).unwrap().queue, None);
         // 1 and 3 are back in front of 5; one more player completes a match.
-        assert_eq!(mm.waiting()[Mode::Team2v2.index()], 3);
-        assert_eq!(offered(&mm.queue(2, Mode::Team2v2, now)), [1, 2, 3, 5]);
+        assert_eq!(mm.waiting()[Queue::unranked(Mode::Team2v2).index()], 3);
+        assert_eq!(
+            offered(&mm.queue(2, Queue::unranked(Mode::Team2v2), 0, now)),
+            [1, 2, 3, 5]
+        );
         mm.check();
     }
 
@@ -1397,15 +1589,15 @@ mod tests {
         let start = Instant::now();
         let mut mm = mm();
         connect(&mut mm, 1..=2, start);
-        mm.queue(1, Mode::Duel, start);
-        mm.queue(2, Mode::Duel, start);
+        mm.queue(1, Queue::unranked(Mode::Duel), 0, start);
+        mm.queue(2, Queue::unranked(Mode::Duel), 0, start);
         mm.accept(1, start);
         assert!(mm.tick(start + READY - Duration::from_millis(1)).is_empty());
         let out = mm.tick(start + READY);
         assert_eq!(stopped(&out, 2), Some(Stopped::NotAccepted));
         assert!(out.contains(&Out::Requeued {
             conn: 1,
-            mode: Mode::Duel
+            mode: Queue::unranked(Mode::Duel)
         }));
         assert!(mm.contains(2), "not disconnected");
         mm.check();
@@ -1431,15 +1623,18 @@ mod tests {
         );
         assert!(!view(&out, 2).unwrap().leader);
         assert_eq!(
-            mm.queue(2, Mode::Team2v2, now),
+            mm.queue(2, Queue::unranked(Mode::Team2v2), 0, now),
             refused(2, Refused::NotLeader)
         );
         assert_eq!(
-            mm.queue(1, Mode::Duel, now),
+            mm.queue(1, Queue::unranked(Mode::Duel), 0, now),
             refused(1, Refused::PartyTooBig)
         );
-        let out = mm.queue(1, Mode::Team2v2, now);
-        assert_eq!(view(&out, 2).unwrap().queue, Some(Mode::Team2v2));
+        let out = mm.queue(1, Queue::unranked(Mode::Team2v2), 0, now);
+        assert_eq!(
+            view(&out, 2).unwrap().queue,
+            Some(Queue::unranked(Mode::Team2v2))
+        );
         assert_eq!(
             mm.join_party(3, &invite, now),
             refused(3, Refused::PartyBusy)
@@ -1460,12 +1655,12 @@ mod tests {
         let mut mm = mm();
         connect(&mut mm, 1..=6, now);
         party(&mut mm, &[1, 2], now);
-        mm.queue(1, Mode::Team3v3, now);
+        mm.queue(1, Queue::unranked(Mode::Team3v3), 0, now);
         for conn in 3..=5 {
-            assert!(offered(&mm.queue(conn, Mode::Team3v3, now)).is_empty());
+            assert!(offered(&mm.queue(conn, Queue::unranked(Mode::Team3v3), 0, now)).is_empty());
         }
         assert_eq!(
-            offered(&mm.queue(6, Mode::Team3v3, now)),
+            offered(&mm.queue(6, Queue::unranked(Mode::Team3v3), 0, now)),
             [1, 2, 3, 4, 5, 6]
         );
         let (_, seats) = starts(&accept_all(&mut mm, &[1, 2, 3, 4, 5, 6], now)).remove(0);
@@ -1481,9 +1676,9 @@ mod tests {
         let mut mm = mm();
         connect(&mut mm, 1..=4, now);
         party(&mut mm, &[1, 2], now);
-        mm.queue(1, Mode::Team2v2, now);
-        mm.queue(3, Mode::Team2v2, now);
-        mm.queue(4, Mode::Team2v2, now);
+        mm.queue(1, Queue::unranked(Mode::Team2v2), 0, now);
+        mm.queue(3, Queue::unranked(Mode::Team2v2), 0, now);
+        mm.queue(4, Queue::unranked(Mode::Team2v2), 0, now);
         accept_all(&mut mm, &[1, 3, 4], now);
         let out = mm.decline(2, now);
         assert_eq!(stopped(&out, 2), Some(Stopped::Declined));
@@ -1495,7 +1690,7 @@ mod tests {
         );
         assert!(out.contains(&Out::Requeued {
             conn: 3,
-            mode: Mode::Team2v2
+            mode: Queue::unranked(Mode::Team2v2)
         }));
         mm.check();
     }
@@ -1507,16 +1702,16 @@ mod tests {
         connect(&mut mm, 1..=8, now);
         for pair in [[1, 2], [3, 4], [5, 6]] {
             party(&mut mm, &pair, now);
-            mm.queue(pair[0], Mode::Team3v3, now);
+            mm.queue(pair[0], Queue::unranked(Mode::Team3v3), 0, now);
         }
-        assert!(offered(&mm.queue(7, Mode::Team3v3, now)).is_empty());
+        assert!(offered(&mm.queue(7, Queue::unranked(Mode::Team3v3), 0, now)).is_empty());
         assert_eq!(
-            offered(&mm.queue(8, Mode::Team3v3, now)),
+            offered(&mm.queue(8, Queue::unranked(Mode::Team3v3), 0, now)),
             [1, 2, 3, 4, 7, 8]
         );
         let out = accept_all(&mut mm, &[1, 2, 3, 4, 7, 8], now);
         assert_eq!(starts(&out).len(), 1);
-        assert_eq!(mm.waiting()[Mode::Team3v3.index()], 2);
+        assert_eq!(mm.waiting()[Queue::unranked(Mode::Team3v3).index()], 2);
         mm.check();
     }
 
@@ -1549,11 +1744,11 @@ mod tests {
         let mut mm = mm();
         connect(&mut mm, 1..=2, now);
         party(&mut mm, &[1, 2], now);
-        mm.queue(1, Mode::Team2v2, now);
+        mm.queue(1, Queue::unranked(Mode::Team2v2), 0, now);
         let out = mm.disconnect(2, now);
         assert_eq!(stopped(&out, 1), Some(Stopped::MemberLeft));
         assert_eq!(view(&out, 1).unwrap().queue, None);
-        assert_eq!(mm.waiting()[Mode::Team2v2.index()], 0);
+        assert_eq!(mm.waiting()[Queue::unranked(Mode::Team2v2).index()], 0);
         mm.check();
     }
 
@@ -1562,13 +1757,13 @@ mod tests {
         let now = Instant::now();
         let mut mm = mm();
         mm.connect(1, 42, now);
-        mm.queue(1, Mode::Duel, now);
+        mm.queue(1, Queue::unranked(Mode::Duel), 0, now);
         let out = mm.connect(2, 42, now);
         assert!(out.contains(&Out::Close {
             conn: 1,
             reason: Closed::Replaced
         }));
-        assert_eq!(mm.waiting()[Mode::Duel.index()], 0);
+        assert_eq!(mm.waiting()[Queue::unranked(Mode::Duel).index()], 0);
         mm.check();
     }
 
@@ -1577,29 +1772,42 @@ mod tests {
         let start = Instant::now();
         let mut mm = mm();
         connect(&mut mm, 1..=2, start);
-        assert_eq!(mm.expected_wait(Mode::Duel), None);
+        assert_eq!(mm.expected_wait(Queue::unranked(Mode::Duel)), None);
         // Duels found after 10 s, 30 s and 20 s (the first player waits).
         for (round, waited) in [10u64, 30, 20].into_iter().enumerate() {
             let at = start + Duration::from_secs(1000 * round as u64);
-            mm.queue(1, Mode::Duel, at);
+            mm.queue(1, Queue::unranked(Mode::Duel), 0, at);
             let found = at + Duration::from_secs(waited);
-            mm.queue(2, Mode::Duel, found);
+            mm.queue(2, Queue::unranked(Mode::Duel), 0, found);
             accept_all(&mut mm, &[1, 2], found);
             if round == 0 {
                 // Two samples: the first player's wait, and the second's 0 s.
-                assert_eq!(mm.expected_wait(Mode::Duel), None, "too few yet");
+                assert_eq!(
+                    mm.expected_wait(Queue::unranked(Mode::Duel)),
+                    None,
+                    "too few yet"
+                );
             }
         }
         // Samples: 10, 0, 30, 0, 20, 0 (the second player found at once).
-        assert_eq!(mm.expected_wait(Mode::Duel), Some(Duration::from_secs(10)));
-        assert_eq!(mm.expected_wait(Mode::Team2v2), None);
+        assert_eq!(
+            mm.expected_wait(Queue::unranked(Mode::Duel)),
+            Some(Duration::from_secs(10))
+        );
+        assert_eq!(mm.expected_wait(Queue::unranked(Mode::Team2v2)), None);
         // A failed check keeps the search's start for the next attempt.
-        mm.queue(1, Mode::Duel, start);
-        mm.queue(2, Mode::Duel, start);
+        mm.queue(1, Queue::unranked(Mode::Duel), 0, start);
+        mm.queue(2, Queue::unranked(Mode::Duel), 0, start);
         mm.accept(1, start);
         mm.decline(2, start);
-        assert_eq!(mm.searching().collect::<Vec<_>>(), [(1, Mode::Duel, start)]);
-        assert_eq!(mm.searching_party(1), Some((Mode::Duel, start, vec![1])));
+        assert_eq!(
+            mm.searching().collect::<Vec<_>>(),
+            [(1, Queue::unranked(Mode::Duel), start)]
+        );
+        assert_eq!(
+            mm.searching_party(1),
+            Some((Queue::unranked(Mode::Duel), start, vec![1]))
+        );
         assert_eq!(mm.searching_party(2), None);
         mm.check();
     }
@@ -1610,26 +1818,26 @@ mod tests {
         let mut mm = mm();
         connect(&mut mm, 1..=4, start);
         // A duel found after 7 s, accepted by both.
-        mm.queue(1, Mode::Duel, start);
+        mm.queue(1, Queue::unranked(Mode::Duel), 0, start);
         let found = start + Duration::from_secs(7);
-        mm.queue(2, Mode::Duel, found);
+        mm.queue(2, Queue::unranked(Mode::Duel), 0, found);
         accept_all(&mut mm, &[1, 2], found);
         // A repeated accept is not counted twice.
         mm.accept(1, found);
         assert_eq!(
             mm.take_found_waits().collect::<Vec<_>>(),
             [
-                (Mode::Duel, Duration::from_secs(7)),
-                (Mode::Duel, Duration::ZERO)
+                (Queue::unranked(Mode::Duel), Duration::from_secs(7)),
+                (Queue::unranked(Mode::Duel), Duration::ZERO)
             ]
         );
         assert_eq!(mm.take_found_waits().count(), 0, "taken once");
         // One declined check, then one that times out.
-        mm.queue(3, Mode::Duel, found);
-        mm.queue(4, Mode::Duel, found);
+        mm.queue(3, Queue::unranked(Mode::Duel), 0, found);
+        mm.queue(4, Queue::unranked(Mode::Duel), 0, found);
         mm.accept(3, found);
         mm.decline(4, found);
-        mm.queue(4, Mode::Duel, found);
+        mm.queue(4, Queue::unranked(Mode::Duel), 0, found);
         mm.tick(found + READY + Duration::from_secs(1));
         assert_eq!(
             mm.stats(),
@@ -1690,7 +1898,7 @@ mod tests {
                 3 => mm.leave_party(conn, now),
                 4 => mm.cancel(conn),
                 5 => mm.decline(conn, now),
-                6..=8 => mm.queue(conn, mode, now),
+                6..=8 => mm.queue(conn, Queue::unranked(mode), 0, now),
                 9..=11 => mm.accept(conn, now),
                 _ => mm.tick(now),
             };
@@ -1714,5 +1922,155 @@ mod tests {
             mm.check();
         }
         assert!(matches > 10, "{matches}");
+    }
+
+    /// The teams of the ready check started in `out`, as party leaders'
+    /// connections: whoever was offered, by team after everyone accepts.
+    fn ranked_teams(
+        mm: &mut Matchmaker,
+        offered: &[QueueConn],
+        now: Instant,
+    ) -> [Vec<QueueConn>; 2] {
+        let out = accept_all(mm, offered, now);
+        let (mode, seats) = out
+            .iter()
+            .find_map(|out| match out {
+                Out::Start { mode, seats } => Some((*mode, seats.clone())),
+                _ => None,
+            })
+            .expect("the match starts");
+        assert!(mode.ranked);
+        let mut teams = [Vec::new(), Vec::new()];
+        for (seat, conn) in seats.into_iter().enumerate() {
+            teams[seat % 2].push(conn);
+        }
+        for team in &mut teams {
+            team.sort_unstable();
+        }
+        teams.sort();
+        teams
+    }
+
+    #[test]
+    fn queues_have_ids_for_both_kinds() {
+        for queue in Queue::ALL {
+            assert_eq!(Queue::from_id(queue.id()), Some(queue));
+        }
+        assert_eq!(Queue::ranked(Mode::Team3v3).id(), "ranked_3v3");
+        assert_eq!(Queue::from_id("2v2"), Some(Queue::unranked(Mode::Team2v2)));
+        let indexes: HashSet<usize> = Queue::ALL.iter().map(|queue| queue.index()).collect();
+        assert_eq!(indexes.len(), QUEUES);
+    }
+
+    #[test]
+    fn ranked_and_unranked_queues_never_mix() {
+        let now = Instant::now();
+        let mut mm = mm();
+        connect(&mut mm, 1..=2, now);
+        assert!(offered(&mm.queue(1, Queue::ranked(Mode::Duel), 1500, now)).is_empty());
+        assert!(offered(&mm.queue(2, Queue::unranked(Mode::Duel), 0, now)).is_empty());
+        assert_eq!(mm.waiting()[Queue::ranked(Mode::Duel).index()], 1);
+        assert_eq!(mm.waiting()[Queue::unranked(Mode::Duel).index()], 1);
+        // Moving to the ranked queue finds the match.
+        let out = mm.queue(2, Queue::ranked(Mode::Duel), 1500, now);
+        assert_eq!(offered(&out), [1, 2]);
+        mm.check();
+    }
+
+    #[test]
+    fn ranked_matches_close_ratings_first_and_widens_the_search_with_waiting() {
+        let start = Instant::now();
+        let mut mm = mm();
+        connect(&mut mm, 1..=3, start);
+        let duel = Queue::ranked(Mode::Duel);
+        mm.queue(1, duel, 1500, start);
+        // 500 points apart: too far at first.
+        assert!(offered(&mm.queue(2, duel, 2000, start)).is_empty());
+        assert!(offered(&mm.tick(start + Duration::from_secs(60))).is_empty());
+        // After 70 s the window reaches 500.
+        let later = start + Duration::from_secs(70);
+        assert_eq!(offered(&mm.tick(later)), [1, 2]);
+        mm.check();
+        // A close rating is matched at once.
+        let mut mm = self::mm();
+        connect(&mut mm, 1..=3, start);
+        mm.queue(1, duel, 1500, start);
+        mm.queue(2, duel, 2000, start);
+        assert_eq!(offered(&mm.queue(3, duel, 1600, start)), [1, 3]);
+        mm.check();
+    }
+
+    #[test]
+    fn ranked_teams_are_split_closest_in_rating() {
+        let now = Instant::now();
+        let mut mm = mm();
+        connect(&mut mm, 1..=4, now);
+        let pairs = Queue::ranked(Mode::Team2v2);
+        // All within the first window (150) of the first to queue.
+        for (conn, rating) in [(1, 1560), (2, 1540), (3, 1460), (4, 1430)] {
+            mm.queue(conn, pairs, rating, now);
+        }
+        // 1560 + 1430 against 1540 + 1460.
+        assert_eq!(
+            ranked_teams(&mut mm, &[1, 2, 3, 4], now),
+            [vec![1, 4], vec![2, 3]]
+        );
+        mm.check();
+    }
+
+    #[test]
+    fn a_ranked_premade_meets_a_premade_of_its_size_until_it_has_waited() {
+        let start = Instant::now();
+        let mut mm = mm();
+        connect(&mut mm, 1..=6, start);
+        let pairs = Queue::ranked(Mode::Team2v2);
+        party(&mut mm, &[1, 2], start);
+        mm.queue(1, pairs, 1500, start);
+        mm.queue(3, pairs, 1500, start);
+        // Two solo players would fill the match, but the pair waits for a pair.
+        assert!(offered(&mm.queue(4, pairs, 1500, start)).is_empty());
+        party(&mut mm, &[5, 6], start);
+        let out = mm.queue(5, pairs, 1500, start);
+        assert_eq!(offered(&out), [1, 2, 5, 6]);
+        assert_eq!(
+            ranked_teams(&mut mm, &[1, 2, 5, 6], start),
+            [vec![1, 2], vec![5, 6]]
+        );
+        mm.check();
+
+        // With no pair coming, it takes the solo players after its wait.
+        let mut mm = self::mm();
+        connect(&mut mm, 1..=4, start);
+        party(&mut mm, &[1, 2], start);
+        mm.queue(1, pairs, 1500, start);
+        mm.queue(3, pairs, 1500, start);
+        mm.queue(4, pairs, 1500, start);
+        assert!(offered(&mm.tick(start + Duration::from_secs(89))).is_empty());
+        let out = mm.tick(start + crate::ranked::PREMADE_WAIT);
+        assert_eq!(offered(&out), [1, 2, 3, 4]);
+        mm.check();
+    }
+
+    #[test]
+    fn a_ranked_pick_skips_parties_that_cannot_split_evenly() {
+        let candidate = |id, members| Candidate {
+            id,
+            members,
+            rating: 1500,
+            premade: false,
+        };
+        // 3v3: three pairs cannot make two teams of three.
+        let pairs = [candidate(1, 2), candidate(2, 2), candidate(3, 2)];
+        assert_eq!(pick_ranked(&pairs, 3), None);
+        // A trio, two pairs and a solo player: the trio meets a pair and the
+        // solo player; the second pair waits.
+        let mixed = [
+            candidate(1, 3),
+            candidate(2, 2),
+            candidate(3, 2),
+            candidate(4, 1),
+        ];
+        assert_eq!(pick_ranked(&mixed, 3), Some([vec![1], vec![2, 4]]));
+        assert_eq!(pick_ranked(&[], 1), None);
     }
 }

@@ -1,6 +1,6 @@
 import { inMatch as inMatchOf } from "../../domain/network";
 import { Button, Tabs } from "@radix-ui/themes";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   IDLE_QUEUE,
   QUEUE_MODES,
@@ -8,7 +8,12 @@ import {
   noticeText,
   normalizeCode,
   queueBlocked,
+  queueId,
 } from "../../domain/matchmaking";
+import { standingText } from "../../domain/ranked";
+import { LOADING_ACCOUNT } from "../../runtime/account";
+import { accountService } from "../../state/account";
+import { loadRanked, ranked as rankedStandings, rankedChosen } from "../../state/ranked";
 import type { LinkState } from "../../domain/network";
 import { dispatch, input } from "../../runtime/commands";
 import type { Queue } from "../../runtime/matchmaking";
@@ -25,6 +30,7 @@ import { enterHub, leaveHub } from "../../runtime/hub";
 const NO_LINK = createStore<LinkState>({ phase: "idle", attempt: 0, ended: null, status: null });
 const NO_QUEUE = createStore(IDLE_QUEUE);
 const NO_HUB = createStore(OUT_OF_HUB);
+const NO_ACCOUNT = createStore(LOADING_ACCOUNT);
 
 const TABS: readonly { id: PlayTab; label: string; hint: string }[] = [
   { id: "practice", label: "Practice", hint: "Practice against stationary opponents." },
@@ -40,6 +46,9 @@ const REFUSALS = new Set([
   "no_such_lobby",
   "lobby_full",
   "rate_limited",
+  "ranked_unavailable",
+  "ranked_needs_account",
+  "ranked_locked",
 ]);
 
 function Practice() {
@@ -97,11 +106,44 @@ function Practice() {
   );
 }
 
+/** Unranked or ranked queues (ADR 0089). */
+function RankedSwitch({ ranked }: { ranked: boolean }) {
+  return (
+    <div className="play-ranked-switch" role="radiogroup" aria-label="Queue type">
+      {[
+        { id: false, label: "Unranked", hint: "Open to everyone, guests included." },
+        { id: true, label: "Ranked", hint: "Rated matches with tiers. Needs an account." },
+      ].map((option) => (
+        <Hint key={option.label} text={option.hint}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={ranked === option.id}
+            onClick={() => rankedChosen.set(option.id)}
+          >
+            {option.label}
+          </button>
+        </Hint>
+      ))}
+    </div>
+  );
+}
+
 function QueueTab({ queue }: { queue: Queue }) {
   const state = useStore(queue.state, (s) => s);
   const party = state.party?.code ? state.party : null;
   const searching = state.phase !== "idle";
   const notice = REFUSALS.has(state.notice ?? "") ? noticeText(state.notice) : null;
+  const ranked = useStore(rankedChosen, (r) => r);
+  const account = useStore(accountService, (a) => a);
+  const me = useStore(account?.state ?? NO_ACCOUNT, (s) => s.me);
+  // Unknown while the account loads; ranked refuses then, and says why.
+  const loggedIn = me ? !!me.account : undefined;
+  const standings = useStore(rankedStandings, (r) => r.standings);
+  // The standings are read when ranked shows, and again after each rating change.
+  useEffect(() => {
+    if (ranked && loggedIn) void loadRanked();
+  }, [ranked, loggedIn, state.rated]);
   return (
     <div className="play-tab stack">
       {party && (
@@ -141,25 +183,46 @@ function QueueTab({ queue }: { queue: Queue }) {
       ) : party && !party.leader ? (
         <p className="play-status">The party leader selects the queue.</p>
       ) : (
-        <div className="play-queue-modes">
-          {QUEUE_MODES.map((mode) => {
-            const blocked = queueBlocked(state, mode.id);
-            return (
-              <Hint key={mode.id} text={blocked ?? mode.hint}>
-                <Button
-                  size="3"
-                  variant="surface"
-                  aria-disabled={blocked ? true : undefined}
-                  onClick={() => {
-                    if (!blocked) queue.queue(mode.id);
-                  }}
-                >
-                  {mode.label}
-                </Button>
-              </Hint>
-            );
-          })}
-        </div>
+        <>
+          <RankedSwitch ranked={ranked} />
+          {ranked && (
+            <p className="play-status">
+              {loggedIn === false
+                ? "Log in on the launcher page to play ranked."
+                : standings
+                  ? `${standings.season.name}. Ratings never decay.`
+                  : "Ranked matches are rated, with five placement matches per bracket."}
+            </p>
+          )}
+          <div className="play-queue-modes">
+            {QUEUE_MODES.map((mode) => {
+              const id = queueId(mode.id, ranked);
+              const blocked = queueBlocked(state, id, loggedIn);
+              const standing = ranked
+                ? standings?.brackets.find((bracket) => bracket.mode === mode.id)
+                : undefined;
+              return (
+                <Hint key={id} text={blocked ?? (ranked ? `Ranked: ${mode.hint}` : mode.hint)}>
+                  <Button
+                    size="3"
+                    variant="surface"
+                    aria-disabled={blocked ? true : undefined}
+                    onClick={() => {
+                      if (!blocked) queue.queue(id);
+                    }}
+                  >
+                    <span className="play-queue-label">
+                      {ranked ? `Ranked ${mode.label}` : mode.label}
+                      {standing && (
+                        <span className="play-queue-standing">{standingText(standing)}</span>
+                      )}
+                    </span>
+                  </Button>
+                </Hint>
+              );
+            })}
+          </div>
+        </>
       )}
       {notice && (
         <p className="play-notice" role="status">

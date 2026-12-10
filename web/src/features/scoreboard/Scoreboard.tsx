@@ -1,6 +1,14 @@
 import { Button } from "@radix-ui/themes";
 import { useEffect, useState } from "react";
-import { IDLE_QUEUE, modeLabel, noticeText, queueBlocked } from "../../domain/matchmaking";
+import {
+  IDLE_QUEUE,
+  modeLabel,
+  noticeText,
+  queueBlocked,
+  queueModeOf,
+  type QueueState,
+} from "../../domain/matchmaking";
+import { ratingChangeText } from "../../domain/ranked";
 import { useQueueBarVisible } from "../queue/QueueBar";
 import type { LinkState } from "../../domain/network";
 import {
@@ -94,8 +102,11 @@ function ScoreboardModal({
   onLeave,
   onQueueAgain,
   queueAction,
+  rated,
 }: {
   board: MatchScoreboard;
+  /** What this ranked match did to the player's rating, once the door says. */
+  rated: QueueState["rated"];
   linkState: LinkState;
   queueVisible: boolean;
   onLeave: () => void;
@@ -135,6 +146,12 @@ function ScoreboardModal({
               {mode ? `${modeLabel(mode)} · ` : ""}
               Duration {duration} · {statusDetail}
             </p>
+            {rated && (
+              <p className={`scoreboard-rating ${rated.standing}`} role="status">
+                Ranked {modeLabel(queueModeOf(rated.queue))}:{" "}
+                {ratingChangeText(rated.before, rated.after)}
+              </p>
+            )}
           </div>
         </header>
 
@@ -258,7 +275,12 @@ export function Scoreboard() {
   if (!board || fatalError) return null;
 
   const inCustomLobby = queueState.lobby !== null;
-  const targetMode = scoreboardQueueMode(board) ?? queueState.mode;
+  // The queue this match came from, ranked or not, when it was this size.
+  const boardMode = scoreboardQueueMode(board);
+  const targetMode =
+    queueState.mode && (!boardMode || queueModeOf(queueState.mode) === boardMode)
+      ? queueState.mode
+      : boardMode;
   const blocked = targetMode ? queueBlocked(queueState, targetMode) : null;
   const searching = queueState.phase === "queued" || queueState.phase === "ready";
   const connectingQueue = queuePending || queueState.connection === "connecting";
@@ -308,6 +330,7 @@ export function Scoreboard() {
       queueVisible={queueVisible}
       onLeave={onLeave}
       onQueueAgain={onQueueAgain}
+      rated={board.spectating ? null : queueState.rated}
       queueAction={{
         visible: inCustomLobby || (!board.spectating && queue !== null && targetMode !== null),
         disabled: !inCustomLobby && Boolean(blocked || searching || connectingQueue),

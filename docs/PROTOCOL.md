@@ -180,7 +180,7 @@ the connection with `error`.
 | `{"type":"create_party"}` | Get an invite code (leaving someone else's party for a new one). |
 | `{"type":"join_party","code":"K7P2QX"}` | Join a friend's party (up to 3 players, not while it searches). |
 | `{"type":"leave_party"}` | Back on one's own; the next member leads. |
-| `{"type":"queue","mode":"1v1"\|"2v2"\|"3v3"}` | Leader only. 1v1 takes one player; 2v2 and 3v3 take players alone or parties up to the team size ([ADR 0047](decisions/0047-accepting-matches-and-queue-status.md)). |
+| `{"type":"queue","mode":"1v1"\|"2v2"\|"3v3"}` | Leader only. 1v1 takes one player; 2v2 and 3v3 take players alone or parties up to the team size ([ADR 0047](decisions/0047-accepting-matches-and-queue-status.md)). `ranked_1v1`, `ranked_2v2` and `ranked_3v3` are the ranked queues ([ADR 0089](decisions/0089-ranked-ratings-tiers-and-queues.md)): every member must be logged in, and the door matches by rating. The queue's id comes back in `party`'s `queue`, and in `queued`, `ready_check` and `requeued`'s `mode`; `match`'s `mode` is the size. |
 | `{"type":"cancel"}` | Any member stops the party's search. |
 | `{"type":"chat","channel":"public"\|"match"\|"team"\|"spectator","text"}` | Chat (see [Chat](#chat)). Refused `rate_limited`, `too_long`, `empty`, `no_such_channel`, `log_in` (guests in `public`), `muted`, `no_name`, `not_in_match`, `not_spectating` or `spectators_only`. |
 | `{"type":"whisper","to":"Name#1234","text"}` | Chat to a friend. Refused like `chat`, or `not_logged_in`, `no_such_friend`, `offline`, `in_match` (they are playing). |
@@ -218,8 +218,9 @@ the connection with `error`.
 | `challenge_ended` `{with, reason}` | The challenge between this player and `with` closed without a match: `declined`, `expired`, `withdrawn` (the challenger withdrew it, challenged someone else, left the world or the game, or was matched), `left` (the challenged player left the world or the game, or was matched; also when they are no longer in one world, or a block came between them) or `busy` (accepted while the challenger was searching, in a ready check or in a custom lobby). `from` and `with` are the handles when the challenge was sent. |
 | `chat` `{channel, from, to?, admin, text}` | A chat message. `from` and `admin` are the door's (the sender's handle and admin tag); `to` is set on the sender's own copy of a whisper. `channel` is `public`, `match`, `team`, `spectator` or `whisper`. |
 | `friends_changed` `{}` | Requests or friendships changed; fetch `GET /api/friends`. |
-| `refused` `{code}` | `not_leader`, `party_too_big`, `party_full`, `party_busy`, `no_such_party`, `in_lobby`, `no_such_lobby`, `lobby_full`, `not_host`, `slot_full`, `lobby_not_full`, `lobby_too_big`, `no_such_member`, `invalid_settings`, `spectators_disabled`, `spectators_occupied` or `rate_limited`; for `invite` also `not_logged_in`, `no_such_friend`, `offline` or `unavailable`; for challenges also `not_in_hub`, `no_such_player`, `challenge_busy` or `challenge_gone`; nothing changed. |
+| `refused` `{code}` | `not_leader`, `party_too_big`, `party_full`, `party_busy`, `no_such_party`, `in_lobby`, `no_such_lobby`, `lobby_full`, `not_host`, `slot_full`, `lobby_not_full`, `lobby_too_big`, `no_such_member`, `invalid_settings`, `spectators_disabled`, `spectators_occupied` or `rate_limited`; for a ranked queue also `ranked_unavailable` (the door keeps no results), `ranked_needs_account` (a member is a guest) or `ranked_locked` (a member left a ranked match within 5 minutes); for `invite` also `not_logged_in`, `no_such_friend`, `offline` or `unavailable`; for challenges also `not_in_hub`, `no_such_player`, `challenge_busy` or `challenge_gone`; nothing changed. |
 | `match` `{mode, match_id, seat, spectator?, server, ticket, expires}` | This player's seat ticket (or watch-only spectator ticket when `spectator: true`). The connection stays open. |
+| `rated` `{queue, standing, before, after}` | A ranked match changed this account's rating, once the door kept its result (ADR 0089). `standing` is what it counted as (`won`, `lost`, `draw`; a leaver's is `lost`). `before` and `after` are the bracket's standing: `{mode, points, tier, division, played, placements_left, wins, losses, draws}`, with `points`, `tier` (`rookie` … `prime`) and `division` (3 lowest to 1; `null` in Prime) `null` until placed. |
 | `error` `{code, message}` | Then the door closes: `bad_request`, `rate_limited`, `replaced` or `shutdown`. |
 
 ## Accounts
@@ -374,7 +375,15 @@ after issuing it), even after every player has disconnected.
 last 50 results, newest first:
 `{"matches":[{"id":"<16 hex>","kind":"queue"|"challenge"|"custom","mode":"1v1"|"2v2"|"3v3","outcome":"team_a"|"team_b"|"draw"|"time_limit","standing":"won"|"lost"|"draw","team":0|1,"seconds":…,"ended":<unix>,"players":[{"handle":"Name#1234"|null,"team":…,"me":…,"standing":…,"left":…,"damage_done":…,"damage_taken":…,"healing_done":…,"healing_received":…,"killing_blows":…}]}]}`.
 It answers 401 (`not_logged_in`) to a guest, 429 (`rate_limited`) past 10
-reads in a burst, and 404 when the door keeps no results. Players who joined by a lobby link have no `match`,
+reads in a burst, and 404 when the door keeps no results. A ranked match
+also has `"ranked":true` and, for a match that rated the account,
+`"rating":{"before":…,"after":…,"played":…,"placed":…}` (shown points; 0
+while placing).
+
+`GET /api/ranked` returns the account's standing in each bracket this
+season: `{"season":{"name":"Preseason","preseason":true},"brackets":[…]}`,
+one standing per bracket as in `rated`, with the same answers to guests
+and without results. Players who joined by a lobby link have no `match`,
 `team` or `spectator` channel.
 
 Rules:

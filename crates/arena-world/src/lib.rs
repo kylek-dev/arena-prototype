@@ -15,6 +15,7 @@ pub mod logging;
 pub mod matchmaker;
 pub mod metrics;
 pub mod profiling;
+pub mod ranked;
 pub mod results;
 pub mod session;
 pub mod ticket;
