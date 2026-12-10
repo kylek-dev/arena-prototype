@@ -31,8 +31,12 @@ The user's verdict on the first one, the Black Stone Hall: "This is PERFECT, INS
 ```sh
 # Iterate on shape: 512 px occlusion, no renders, about 10 s.
 ~/dev/blender-5.3/blender -b --factory-startup --python scripts/hub/build_procedural_building.py -- <id> --fast
-# Full build: 2K occlusion and review renders, about 70 s.
+# Full build: 2K occlusion and review renders, about 30 s to 3 min.
 ~/dev/blender-5.3/blender -b --factory-startup --python scripts/hub/build_procedural_building.py -- <id>
+# Every building, in one process: skips what hasn't changed (build-inputs.json), about 2 min if nothing did.
+~/dev/blender-5.3/blender -b --factory-startup --python scripts/hub/build_procedural_building.py
+# After an edit to the script that leaves the models alone: record them as current, about 3 min, no bakes.
+~/dev/blender-5.3/blender -b --factory-startup --python scripts/hub/build_procedural_building.py -- --adopt
 # Palettes on the sample wall, about 60 s for all.
 ~/dev/blender-5.3/blender -b --factory-startup --python scripts/hub/stone_variants.py [-- granite moss]
 ```
@@ -257,7 +261,8 @@ The town's shared parts and the market quarter live in `scripts/hub/town_designs
 - **Acceptable:** only hidden contacts, such as a slab's top under its roof courses or a lantern's posts at its glass.
 
 **Workflow.**
-- **Build times.** Fast builds take about 10 s. A full build takes 1–7 minutes, because the occlusion and grime bakes run on the CPU. Queue full builds in the background.
+- **Build times.** Fast builds take about 10 s. A full build takes about 30 s to 3 minutes: the occlusion bake (CPU; the GPU was no faster here) and the review renders (EEVEE in software under WSL) are most of it, and each build prints `TIME` lines per stage. Queue full builds in the background.
+- **Rebuilding the town.** Run the script with no ID: it skips every model whose inputs match `assets/hub/models/build-inputs.json` and prints why it builds the rest. Commit `build-inputs.json` with the models. An edit to the script itself rebuilds everything; if the edit leaves the models alone, run `-- --adopt` instead. Keep designs repeatable: draw random values in a fixed order (by block number, by sorted position), never in a set's or the mesh's face order, or the build record never matches.
 - **Don't edit the design files while a queue runs:** each queued build reads them all when it starts, so an error in any district file breaks every queued build. Run `python3 -m py_compile` on a file before saving it beside a running queue.
 - **Shared textures.** Each export moves its images into `assets/hub/models/textures/` (ADR 0082). Copying a GLB elsewhere needs that folder too.
 - **Memory.** WSL has 30 GB. A software-rendered still can balloon: once four ran in parallel beside a bake, and once a single still grew to 30 GB. Each time the VM crashed, which also wipes `/tmp`. Take every still through `scripts/hub/proclab-still.sh` (an 8 GB cap and a 5-minute timeout), one at a time, never beside a full build. Keep work in progress in the repo, not the scratchpad.

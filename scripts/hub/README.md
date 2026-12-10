@@ -137,7 +137,34 @@ How to design a new building is in the project skill
 `.claude/skills/procedural-buildings/SKILL.md`.
 
 `--fast` bakes a 512 px map and skips the renders: about 10 s, against
-one to seven minutes for a full build. The `FLUSH` line it prints lists
+about one to three minutes for a full build.
+
+**Unchanged models are skipped.** With no ID the script builds every
+building in one Blender process, and builds only what changed: about two
+minutes when nothing did, against some 90 minutes for all 51.
+`assets/hub/models/build-inputs.json` (committed) records, for each model:
+
+- **`inputs`:** a digest of this script, the spec, palette, texture sets
+  and collision plan, and the mesh the design makes. The mesh counts as its
+  faces (material, block, corners' positions, UVs and colours) in any
+  order, since wall cuts order them differently each run.
+- **`files`:** the files the build read (textures, inserted models' GLBs)
+  and their digests.
+- **`glb`:** the digest of the GLB it wrote.
+
+Any difference rebuilds the model, and each build prints why
+(`BUILDING id - reason`, or `UNCHANGED id`).
+- **`--force`** rebuilds anyway.
+- **`--adopt`** records the models as they stand without baking. Use it
+  after a change to this script that leaves the models alone (the review
+  renders, comments): an edit to the script otherwise rebuilds them all.
+  It takes about three minutes for all 51.
+
+Each build prints `TIME stage seconds` lines. On a 9800X3D the
+occlusion bake is about 20 s for a house, and the review renders about
+25 s (16 EEVEE samples; WSL renders EEVEE in software). The GPU did not
+help: CUDA baked the bakery's occlusion in 16 to 53 s, against 20 s on the
+CPU, with the Windows desktop and the game sharing the card. The `FLUSH` line it prints lists
 same-facing coplanar faces from different solids that share area (measured
 by clipping the two polygons, not by their bounding boxes); set
 `FLUSH_DETAIL=1` to print each pair's materials and extents. A few are

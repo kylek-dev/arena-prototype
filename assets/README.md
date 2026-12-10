@@ -44,7 +44,8 @@ same way on 2026-12-08 with the black stone and fieldstone attached for style
 The town's districts ([ADR 0081](../docs/decisions/0081-hub-town-master-plan.md)),
 built from code by `scripts/hub/build_procedural_building.py` with the designs
 in `scripts/hub/town_designs.py`. Each GLB in `assets/hub/models/` carries its
-collision plan in `models.json`.
+collision plan in `models.json`. `build-inputs.json` there records what each
+was built from, so a rebuild skips the unchanged ones (`scripts/hub/README.md`).
 
 - **Market quarter:**
   - enterable: `gilded-tankard` (the tavern), `thistlewick-store` (a general store);
