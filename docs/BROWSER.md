@@ -314,6 +314,7 @@ E2E testing is a human review step, not an automated development or CI gate. Bui
     - **Distance.** Fires stop drawing beyond about 90 m and candles beyond 30 m, with no flash as they appear.
     - **The hand carts.** Each carries two of the user's hay bales, one across the other, and no yellow boxes.
     - **The market stalls.** No jar glows.
+    - **The wells.** All five (the market square, the craft yard, the warehouse yard, the council square and Weavers' Green) are the user's timber-roofed well on a paved apron. You can't walk through them.
     - **The goods piles.** Each has a tied grain sack on its low crate and an open one spilling grain in front, and no rounded boxes.
     - **Frame rate.** Note the FPS (`?debug`) beside the forge.
 

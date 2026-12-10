@@ -44,16 +44,18 @@ The market stalls' goods drew one jar colour in five from the fire material, so 
 
 - **The hand cart carries the user's hay bales**, one along the bed and one across it, as inserts.
 - **The goods piles carry the user's grain sacks.** The user made three in the Meshy app: a tied upright sack, an open one spilling grain, and a stack of three. Each has its full model's look baked onto its low-poly remesh (5k, 6k and 8k triangles). In each goods pile the tied sack stands on the low crate and the open one on the ground in front, in place of the rounded boxes and a barrel. The stack is built but not placed yet.
+- **The wells are the user's.** The user made a well in the Meshy app (4.2k triangles, used as it came). The code-built `town-well` design now only carries it as an insert, on a paved stone apron, keeping its collision and the townsfolk's gathering spot. All five wells in the squares changed with it.
 - **The market stalls' jars** draw wood instead of the fire material.
 
 ## Consequences
 
-- **Twelve models rebuilt:**
+- **Thirteen models rebuilt:**
   - `emberfall-forge`, `gilded-tankard`, `adventurers-guild`, `lantern-house`;
   - `hollowroot-apothecary`, `champions-pavilion`, `camp-brazier`;
   - `market-stall-red`, `-blue`, `-gold`;
   - `hand-cart`;
-  - and `goods-pile` with the sacks.
+  - `goods-pile` with the sacks;
+  - and `town-well` with the user's well.
 
   The other forty were adopted as built (`--adopt`): the build script changed, but not what it makes of them.
 - **A new effect is a new kind.** `effect` refuses unknown kinds. A kind needs drawing in `fire.rs`, for example smoke from chimneys or a torch.

@@ -6832,77 +6832,20 @@
   },
   "town-well": {
     "size": [
-      2.8,
-      3.97,
-      2.5
+      2.402,
+      0.65,
+      2.402
     ],
-    "triangles": 592,
+    "triangles": 92,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "dressed": 76,
-        "glass": 76,
-        "beam": 144,
-        "iron": 12,
-        "cloth": 12,
-        "slate": 24,
-        "door": 92,
-        "wall": 156
+        "dressed": 92
       },
       "palette": "tavern",
       "texture_sets": {
-        "wall": {
-          "set": "fieldstone",
-          "metres": [
-            2.5,
-            2.5
-          ],
-          "saturation": 0.45
-        },
         "dressed": {
           "set": "dressed-stone",
-          "metres": [
-            2.0,
-            2.0
-          ]
-        },
-        "slate": {
-          "set": "shingles",
-          "metres": [
-            1.25,
-            2.0
-          ]
-        },
-        "door": {
-          "set": "oak-planks",
-          "metres": [
-            2.0,
-            2.0
-          ]
-        },
-        "iron": {
-          "set": "wrought-iron",
-          "metres": [
-            1.0,
-            1.0
-          ]
-        },
-        "glass": {
-          "set": "glass-clear",
-          "metres": [
-            1.0,
-            1.0
-          ]
-        },
-        "beam": {
-          "set": "beam",
-          "metres": [
-            2.0,
-            0.4
-          ]
-        },
-        "cloth": {
-          "set": "canvas",
           "metres": [
             2.0,
             2.0
@@ -6912,18 +6855,18 @@
     },
     "occlusion": {
       "size": 1024,
-      "mean": 0.565
+      "mean": 0.717
     },
-    "front": 1.15,
+    "front": 0.84,
     "plan": {
       "interior": [],
       "doors": [],
       "blocks": [
         [
-          -1.15,
-          -1.15,
-          1.15,
-          1.15
+          -1.1,
+          -0.84,
+          1.1,
+          0.84
         ]
       ],
       "solids": [],
@@ -7286,6 +7229,23 @@
       ],
       "anchors": []
     }
+  },
+  "well": {
+    "size": [
+      2.204,
+      2.608,
+      1.671
+    ],
+    "triangles": 4210,
+    "flush_pairs_lifted": 12,
+    "colour": 1024,
+    "normal": 512,
+    "source": "../tiles/new-models/Meshy_AI_well_20260927_texture.glb",
+    "occlusion": {
+      "size": 512,
+      "mean": 0.48
+    },
+    "front": 0.835
   },
   "yard-weapon-rack": {
     "size": [

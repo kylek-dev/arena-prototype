@@ -957,35 +957,16 @@ def market_stall():
 
 
 def town_well():
-    """A round stone well under a little shingled roof on two posts, with a
-    winch, rope and bucket."""
+    """The user's well (Meshy, ADR 0086): a round stone well under a shingled
+    roof on two posts, with a winch, crank, rope and bucket. The design adds
+    a paved stone apron it stands in, its collision and the townsfolk's
+    place beside it."""
     b = Builder()
-    walls = Builder(200000)
-    r, rin = 1.05, 0.72
-    n = 20
-    ring = lambda radius, z: [Vector((radius * math.cos(2 * math.pi * k / n), radius * math.sin(2 * math.pi * k / n), z)) for k in range(n)]
-    walls.solid(ring(r, SKIRT), Vector((0, 0, 0.82 - SKIRT)), WALL, bevel=0)
-    cut = Builder(500000)
-    cut.solid(ring(rin, -0.4), Vector((0, 0, 1.5)), WALL, bevel=0)
-    b.solid(ring(r + 0.08, 0.82), Vector((0, 0, 0.14)), DRESSED, bevel=0)
-    b.solid(ring(rin + 0.03, -0.35), Vector((0, 0, 0.05)), GLASS, bevel=0)
-    for s in (-1, 1):
-        b.box((s * (r - 0.05) - 0.09, -0.09, 0.9), (s * (r - 0.05) + 0.09, 0.09, 2.7), BEAM, bevel=0.012)
-    rod(b, Vector((-r - 0.1, 0, 1.55)), Vector((r + 0.1, 0, 1.55)), 0.07, BEAM)
-    b.box((r + 0.08, -0.03, 1.5), (r + 0.14, 0.03, 1.85), IRON, bevel=0)
-    b.box((-0.01, -0.01, 1.06), (0.01, 0.01, 1.5), CLOTH, bevel=0)
-    octagon(b, (0, 0), 0.14, 0.85 + 0.15, 1.12, DOOR, bevel=0.005)
-    # The roof: two shingled slopes on a ridge across the posts.
-    pitch = 40.0
-    t = math.tan(math.radians(pitch))
-    for s in (-1, 1):
-        y0, y1 = 0.0, s * 1.25
-        lo, hi = 2.7 + 0.25 * t * 0 + 0.55, 2.7 + 0.55 - 1.25 * t
-        pts = [Vector((-1.35, y0, lo)), Vector((-1.35, y1, hi)), Vector((-1.35, y1, hi + 0.08)), Vector((-1.35, y0, lo + 0.08))]
-        b.solid(pts, X * 2.7, SLATE, bevel=0)
-    b.box((-1.4, -0.1, 3.25), (1.4, 0.1, 3.37), BEAM, bevel=0.01)
-    return b, [(walls, cut)], r + 0.1, {"interior": [], "doors": [], "blocks": [(-r - 0.1, -r - 0.1, r + 0.1, r + 0.1)],
-                                         "solids": [], "anchors": [{"kind": "gather", "at": (0.0, -2.0), "dir": (0, 1), "note": "by the well"}]}
+    octagon(b, (0, 0), 1.3, SKIRT, 0.05, DRESSED, bevel=0.01)
+    plan = {"interior": [], "doors": [], "blocks": [(-1.1, -0.84, 1.1, 0.84)], "solids": [],
+            "anchors": [{"kind": "gather", "at": (0.0, -2.0), "dir": (0, 1), "note": "by the well"}],
+            "inserts": [("well", (0.0, 0.0, 0.035), 0.0, None)]}
+    return b, [], 0.84, plan
 
 
 def lamppost():

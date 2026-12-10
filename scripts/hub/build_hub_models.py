@@ -212,6 +212,9 @@ MODELS = {
     "topiary": {"front": "half", "raw": NEW_MODELS.format("Topiary_Tower", "texture"), "fit": ("up", 1.9),
                 "low": NEW_MODELS.format("Topiary_Tower", "generate_low_poly"), "rebake": True,
                 "colour": 1024, "normal": 512, "occlusion": 512},
+    # The user's well (Meshy, 2026-12-10, light and textured as it came).
+    "well": {"front": "half", "raw": "../tiles/new-models/Meshy_AI_well_20260927_texture.glb", "fit": ("up", 2.6),
+             "colour": 1024, "normal": 512, "occlusion": 512},
     # Grain sacks the user made for the carts and goods piles (ADR 0086), in
     # place of rounded boxes: full mesh plus low-poly remesh, as above.
     "grain-sack": {"front": "half", "raw": NEW_GRAIN.format("Burlap_Treasure_Sack", "texture"), "fit": ("up", 0.85),

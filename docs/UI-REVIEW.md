@@ -327,4 +327,4 @@ This approves every entry above still marked **pending human review** after the 
 
 2026-12-10: **pending human review.** Plaza frontage, infill and the forge on Smithy Lane (scenario 70, [ADR 0085](decisions/0085-plaza-frontage-and-infill.md)), after the user's layout review. House fronts now frame the plaza, which has lamps, market stalls, benches and banners. Two alleys of houses run south of it, the north wall's gaps are filled, and the forge stands at the end of Smithy Lane.
 
-2026-12-10: **pending human review.** Live fire and the cart's hay (scenario 71, [ADR 0086](decisions/0086-live-fire.md)). Real flames, sparks and flickering light replace the glowing cones in the forge, fireplaces, braziers and candles. The hand carts carry the user's hay bales, and the goods piles their grain sacks.
+2026-12-10: **pending human review.** Live fire and the cart's hay (scenario 71, [ADR 0086](decisions/0086-live-fire.md)). Real flames, sparks and flickering light replace the glowing cones in the forge, fireplaces, braziers and candles. The hand carts carry the user's hay bales, the goods piles their grain sacks, and the squares the user's well.
