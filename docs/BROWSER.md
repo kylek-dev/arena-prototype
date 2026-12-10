@@ -305,6 +305,17 @@ E2E testing is a human review step, not an automated development or CI gate. Bui
     - **The alleys.** From the plaza's south side, Coopers' Alley (east of Arrival Road) has houses on both sides, and Tanners' Alley (west) has houses on one side and yards on the other.
     - **Walking.** No new house can be walked into, and the camera doesn't pass through them.
     - **Frame rate and view distance.** Note the FPS (`?debug`) at the fountain, in Coopers' Alley and on the Tourney Field looking back at the town. Houses across the whole town are drawn from anywhere (they used to stop at 160 m); props fade out by 120 m.
+71. **Live fire and the cart's hay (pending human review, [ADR 0086](decisions/0086-live-fire.md)):** after `./scripts/build-web.sh`. In both the WebGPU and the WebGL2 builds (`?renderer=webgl2`), check:
+    - **The forge.** Over its coal bed, flames rise, sway and cool from yellow-white to red. Sparks drift up, and the walls and anvil flicker warm. There are no cones.
+    - **Fireplaces.** The Gilded Tankard, the Adventurers' Guild and the lantern house each have a live log fire that lights the room.
+    - **Braziers.** The four camp braziers and the champion's pavilion brazier burn the same way.
+    - **The cauldron.** A small fire licks under the apothecary's cauldron.
+    - **Candles.** The candle wheels in the tavern and the guild hold small flickering flames.
+    - **Distance.** Fires stop drawing beyond about 90 m and candles beyond 30 m, with no flash as they appear.
+    - **The hand carts.** Each carries two of the user's hay bales, one across the other, and no yellow boxes.
+    - **The market stalls.** No jar glows.
+    - **The goods piles.** Each has a tied grain sack on its low crate and an open one spilling grain in front, and no rounded boxes.
+    - **Frame rate.** Note the FPS (`?debug`) beside the forge.
 
 **Revised UI review status (2026-11-08): verified and approved by the user**, including all earlier pending UI revisions. Earlier failed feedback remains implementation history, not the current acceptance status. See [human review record](UI-REVIEW.md) and [implementation verification](../planning/REACT-UI-VERIFICATION.md). Browser/device and individual console results were not supplied.
 

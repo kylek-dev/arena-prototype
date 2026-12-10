@@ -5,7 +5,7 @@
       20.698,
       13.4
     ],
-    "triangles": 29322,
+    "triangles": 28636,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
@@ -18,12 +18,12 @@
         "wall": 972,
         "gilt": 518,
         "cloth": 696,
-        "fire": 786,
+        "fire": 96,
         "copper": 566,
         "plaster": 352,
         "floor": 784,
         "grime": 492,
-        "decal": 32
+        "decal": 36
       },
       "palette": "guild",
       "texture_sets": {
@@ -122,7 +122,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.5
+      "mean": 0.501
     },
     "grime": {
       "size": 1024,
@@ -130,7 +130,6 @@
     },
     "decals": {
       "cutout": [
-        "chips",
         "cracks-a",
         "cracks-b",
         "cracks-b",
@@ -138,11 +137,14 @@
         "lichen",
         "lichen",
         "lichen",
-        "moss-b",
         "moss-c",
         "moss-c",
         "moss-c",
         "moss-c",
+        "moss-c",
+        "moss-c",
+        "moss-c",
+        "spall",
         "spall",
         "spall",
         "spall"
@@ -150,8 +152,8 @@
       "soft": [
         "stain-dark",
         "stain-dark",
-        "stain-dark",
-        "stain-dark",
+        "stain-pale",
+        "stain-pale",
         "stain-pale"
       ]
     },
@@ -902,16 +904,16 @@
   "camp-brazier": {
     "size": [
       1.016,
-      2.349,
+      1.755,
       1.016
     ],
-    "triangles": 240,
+    "triangles": 216,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "iron": 80,
         "dressed": 92,
-        "fire": 68
+        "fire": 44
       },
       "palette": "tavern",
       "texture_sets": {
@@ -940,7 +942,7 @@
     },
     "occlusion": {
       "size": 1024,
-      "mean": 0.54
+      "mean": 0.552
     },
     "front": 0.6,
     "plan": {
@@ -964,7 +966,7 @@
       10.092,
       9.993
     ],
-    "triangles": 6052,
+    "triangles": 6028,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
@@ -977,7 +979,7 @@
         "copper": 72,
         "wall": 24,
         "iron": 604,
-        "fire": 104,
+        "fire": 80,
         "dressed": 276,
         "glass": 36
       },
@@ -1071,7 +1073,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.577
+      "mean": 0.578
     },
     "front": 4.5,
     "plan": {
@@ -1600,7 +1602,7 @@
       15.156,
       14.32
     ],
-    "triangles": 18832,
+    "triangles": 18816,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
@@ -1609,14 +1611,14 @@
         "beam": 2936,
         "door": 3068,
         "iron": 2540,
-        "fire": 266,
+        "fire": 248,
         "slate": 924,
         "wall": 600,
         "cloth": 44,
         "gilt": 396,
         "floor": 112,
         "grime": 338,
-        "decal": 36
+        "decal": 38
       },
       "palette": "forge",
       "texture_sets": {
@@ -1701,7 +1703,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.505
+      "mean": 0.506
     },
     "grime": {
       "size": 1024,
@@ -1709,6 +1711,7 @@
     },
     "decals": {
       "cutout": [
+        "chips",
         "chips",
         "chips",
         "cracks-a",
@@ -1719,13 +1722,13 @@
         "lichen",
         "lichen",
         "moss-a",
-        "moss-a",
-        "moss-a",
+        "moss-b",
+        "moss-b",
         "moss-b",
         "moss-c",
         "moss-c",
         "moss-c",
-        "spall",
+        "moss-c",
         "spall"
       ],
       "soft": [
@@ -1739,7 +1742,7 @@
         "mud",
         "stain-dark",
         "stain-dark",
-        "stain-pale",
+        "stain-dark",
         "stain-pale",
         "stain-pale"
       ]
@@ -2230,7 +2233,7 @@
       19.403,
       16.728
     ],
-    "triangles": 42120,
+    "triangles": 41598,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
@@ -2239,7 +2242,7 @@
         "door": 9700,
         "iron": 4384,
         "beam": 12208,
-        "fire": 590,
+        "fire": 68,
         "slate": 1192,
         "wall": 594,
         "floor": 1136,
@@ -2348,16 +2351,14 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.495
+      "mean": 0.498
     },
     "grime": {
       "size": 1024,
-      "coverage": 0.137
+      "coverage": 0.136
     },
     "decals": {
       "cutout": [
-        "chips",
-        "chips",
         "cracks-b",
         "cracks-b",
         "cracks-b",
@@ -2365,14 +2366,16 @@
         "lichen",
         "lichen",
         "lichen",
-        "moss-c",
+        "moss-a",
+        "spall",
+        "spall",
         "spall",
         "spall"
       ],
       "soft": [
         "stain-dark",
         "stain-dark",
-        "stain-dark",
+        "stain-pale",
         "stain-pale",
         "stain-pale"
       ]
@@ -2580,16 +2583,15 @@
     "size": [
       1.762,
       1.2,
-      1.385
+      1.314
     ],
-    "triangles": 1012,
+    "triangles": 660,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "door": 396,
-        "beam": 352,
-        "iron": 176,
-        "cloth": 88
+        "door": 264,
+        "beam": 308,
+        "iron": 88
       },
       "palette": "stall-gold",
       "texture_sets": {
@@ -2613,19 +2615,12 @@
             2.0,
             0.4
           ]
-        },
-        "cloth": {
-          "set": "canvas",
-          "metres": [
-            2.0,
-            2.0
-          ]
         }
       }
     },
     "occlusion": {
       "size": 1024,
-      "mean": 0.39
+      "mean": 0.406
     },
     "front": 0.8,
     "plan": {
@@ -2636,12 +2631,63 @@
           -0.9,
           -0.7,
           1.0,
-          0.8
+          0.9
         ]
       ],
       "solids": [],
       "anchors": []
     }
+  },
+  "grain-sack": {
+    "size": [
+      0.666,
+      0.85,
+      0.412
+    ],
+    "triangles": 5000,
+    "flush_pairs_lifted": 0,
+    "colour": 1024,
+    "normal": 512,
+    "source": "../tiles/new-grain/Meshy_AI_Burlap_Treasure_Sack_20261210_texture.glb",
+    "occlusion": {
+      "size": 512,
+      "mean": 0.59
+    },
+    "front": 0.206
+  },
+  "grain-sack-open": {
+    "size": [
+      0.9,
+      0.736,
+      0.677
+    ],
+    "triangles": 6000,
+    "flush_pairs_lifted": 5,
+    "colour": 1024,
+    "normal": 512,
+    "source": "../tiles/new-grain/Meshy_AI_Harvest_Sack_20261210_texture.glb",
+    "occlusion": {
+      "size": 512,
+      "mean": 0.543
+    },
+    "front": 0.339
+  },
+  "grain-sacks": {
+    "size": [
+      1.3,
+      0.864,
+      1.232
+    ],
+    "triangles": 8000,
+    "flush_pairs_lifted": 0,
+    "colour": 1024,
+    "normal": 512,
+    "source": "../tiles/new-grain/Meshy_AI_Harvest_Sacks_20261210_texture.glb",
+    "occlusion": {
+      "size": 512,
+      "mean": 0.542
+    },
+    "front": 0.616
   },
   "guild-noticeboard": {
     "size": [
@@ -2750,15 +2796,14 @@
       1.171,
       1.4
     ],
-    "triangles": 492,
+    "triangles": 360,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "beam": 128,
         "floor": 44,
         "door": 132,
-        "iron": 56,
-        "cloth": 132
+        "iron": 56
       },
       "palette": "stall-gold",
       "texture_sets": {
@@ -2789,19 +2834,12 @@
             2.0,
             2.0
           ]
-        },
-        "cloth": {
-          "set": "canvas",
-          "metres": [
-            2.0,
-            2.0
-          ]
         }
       }
     },
     "occlusion": {
       "size": 1024,
-      "mean": 0.445
+      "mean": 0.479
     },
     "front": 0.7,
     "plan": {
@@ -2894,8 +2932,8 @@
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "dressed": 6208,
-        "glass": 2184,
         "beam": 7480,
+        "glass": 2184,
         "door": 5504,
         "iron": 3188,
         "slate": 984,
@@ -2999,28 +3037,28 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.495
+      "mean": 0.493
     },
     "grime": {
       "size": 1024,
-      "coverage": 0.188
+      "coverage": 0.189
     },
     "decals": {
       "cutout": [
         "chips",
-        "chips",
         "cracks-a",
         "cracks-a",
-        "cracks-b",
+        "cracks-a",
         "lichen",
         "lichen",
         "lichen",
         "lichen",
         "spall",
+        "spall",
         "spall"
       ],
       "soft": [
-        "stain-pale",
+        "stain-dark",
         "stain-pale",
         "stain-pale",
         "stain-pale"
@@ -3321,7 +3359,7 @@
       15.925,
       11.061
     ],
-    "triangles": 23714,
+    "triangles": 23696,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
@@ -3332,7 +3370,7 @@
         "iron": 2306,
         "slate": 908,
         "wall": 342,
-        "fire": 98,
+        "fire": 80,
         "cloth": 512,
         "floor": 332,
         "copper": 736,
@@ -3430,7 +3468,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.483
+      "mean": 0.484
     },
     "grime": {
       "size": 1024,
@@ -3439,8 +3477,7 @@
     "decals": {
       "cutout": [
         "chips",
-        "chips",
-        "cracks-b",
+        "cracks-a",
         "cracks-b",
         "cracks-b",
         "lichen",
@@ -3448,9 +3485,11 @@
         "lichen",
         "lichen",
         "spall",
+        "spall",
         "spall"
       ],
       "soft": [
+        "stain-dark",
         "stain-pale"
       ]
     },

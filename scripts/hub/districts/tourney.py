@@ -104,8 +104,7 @@ def brazier(b, x, y, scale=1.0):
             Vector((x + 0.28 * s * math.cos(a), y + 0.28 * s * math.sin(a), 0.82 * s)), 0.03 * s, IRON)
     frustum(b, (x, y), 0.22 * s, 0.45 * s, 0.72 * s, 0.98 * s, IRON, n=12)
     frustum(b, (x, y), 0.41 * s, 0.3 * s, 0.97 * s, 1.05 * s, FIRE, n=12)
-    for k, (dx, dy, h) in enumerate(((0.0, 0.0, 0.55), (0.14, 0.08, 0.38), (-0.12, 0.1, 0.42), (0.02, -0.15, 0.34))):
-        pyramid(b, Vector((x + dx * s, y + dy * s, 1.04 * s + 0.003 * k)), 0.09 * s, 0.09 * s, h * s, FIRE)
+    effect("fire", (x, y, 1.04 * s), 0.6 * s)
 
 
 def kite_shield(b, at, along, out, z, size=0.5, field=CLOTH, charge=GILT):

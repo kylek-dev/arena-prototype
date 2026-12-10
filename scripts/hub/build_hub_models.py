@@ -152,6 +152,7 @@ CITADEL_KIT = [
 
 
 NEW_MODELS = "../tiles/new-models/Meshy_AI_{}_20261209_{}.glb"
+NEW_GRAIN = "../tiles/new-grain/Meshy_AI_{}_20261210_{}.glb"
 
 # fit: which finished dimension sets the uniform scale (Blender axes after
 # import: x across, y depth, z up), and its length in metres.
@@ -211,6 +212,17 @@ MODELS = {
     "topiary": {"front": "half", "raw": NEW_MODELS.format("Topiary_Tower", "texture"), "fit": ("up", 1.9),
                 "low": NEW_MODELS.format("Topiary_Tower", "generate_low_poly"), "rebake": True,
                 "colour": 1024, "normal": 512, "occlusion": 512},
+    # Grain sacks the user made for the carts and goods piles (ADR 0086), in
+    # place of rounded boxes: full mesh plus low-poly remesh, as above.
+    "grain-sack": {"front": "half", "raw": NEW_GRAIN.format("Burlap_Treasure_Sack", "texture"), "fit": ("up", 0.85),
+                   "low": NEW_GRAIN.format("Burlap_Treasure_Sack", "generate_low_poly"), "rebake": True, "reduce": 5000,
+                   "colour": 1024, "normal": 512, "occlusion": 512},
+    "grain-sack-open": {"front": "half", "raw": NEW_GRAIN.format("Harvest_Sack", "texture"), "fit": ("across", 0.9),
+                        "low": NEW_GRAIN.format("Harvest_Sack", "generate_low_poly"), "rebake": True, "reduce": 6000,
+                        "colour": 1024, "normal": 512, "occlusion": 512},
+    "grain-sacks": {"front": "half", "raw": NEW_GRAIN.format("Harvest_Sacks", "texture"), "fit": ("across", 1.3),
+                    "low": NEW_GRAIN.format("Harvest_Sacks", "generate_low_poly"), "rebake": True, "reduce": 8000,
+                    "colour": 1024, "normal": 512, "occlusion": 512},
 }
 NORMAL_SIZE = 1024
 ROUGHNESS = 0.9

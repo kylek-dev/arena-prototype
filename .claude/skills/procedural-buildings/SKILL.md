@@ -254,6 +254,8 @@ The town's shared parts and the market quarter live in `scripts/hub/town_designs
 **Trims and gold** (ADR 0084):
 - **Fitted bands.** A building's `"fit": {role: (v0, v1)}` maps every upright face of that role to just that strip of its set, across its short side (up it when the face is tall and narrow), with square texels. The `embroidered-trim` set has a scroll band at (0.27, 0.73) and a chain border at (0.025, 0.13); the tents map `wall` (EMBROIDERY) and `copper` (HEM) to them.
 - **Recoloured grounds.** A set role `{"set": ..., "ground": sRGB}` recolours a set's red ground (the embroidery's) to that colour, keeping its shading: the blue tents wear blue embroidery.
+- **Fire is never modelled.** No glowing cones or blocks for flames: call `effect("fire", at, bed_width)` over a hearth's, forge's or brazier's coals, or `effect("candle", at, flame_height)` on a candle (about 0.07), at the top of the coals or wick (ADR 0086). The game draws real flames, sparks and a flickering light there (`crates/arena-client/src/fire.rs`). Glowing coals stay modelled in `FIRE`, and so do glows meant to glow (lamps behind glass, crystals, a brew). Never use `FIRE` as an ordinary colour.
+- **Organic things are the user's.** Sacks, plants, food and hay: use the user's Meshy models as inserts, or ask them for one; don't build rounded-box blobs.
 - **Gilt** wears `gold-filigree` everywhere. Never a large flat gold block: use `finial(b, x, y, z, s)` (collar, ball, spike), `kite_shield` for arms (gilt rim, painted field, gilt cross), and frame plaques in moulded stone.
 
 **Flicker check.**
