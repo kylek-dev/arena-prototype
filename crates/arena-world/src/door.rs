@@ -28,6 +28,7 @@ mod auth;
 mod browser;
 mod chat;
 mod friends;
+mod history;
 mod hub;
 mod news;
 mod queue;
@@ -83,6 +84,9 @@ pub struct DoorConfig {
     pub queue_per_address: u32,
     /// Accounts and login (ADR 0055); `None` keeps the door guest-only.
     pub identity: Option<IdentityConfig>,
+    /// The match results database (`ARENA_MATCHES_DATABASE_URL`, ADR
+    /// 0087); `None` keeps no results.
+    pub matches: Option<crate::identity::store::Database>,
     /// Account routes (login, names, friends) one address may call at once,
     /// then one per 6 s.
     pub auth_burst: u32,
@@ -110,6 +114,7 @@ impl DoorConfig {
             ready_timeout: Duration::from_secs(15),
             queue_per_address: 12,
             identity: None,
+            matches: None,
             maps: None,
             news: None,
             auth_burst: 20,
@@ -155,6 +160,11 @@ struct DoorMetrics {
     custom_matches: AtomicU64,
     /// Matches started from accepted 1v1 challenges (ADR 0060).
     challenge_matches: AtomicU64,
+    /// Match results kept, refused (not the issued match, or no account
+    /// played) and lost to a database failure (ADR 0087).
+    results_recorded: AtomicU64,
+    results_refused: AtomicU64,
+    results_failed: AtomicU64,
     /// Copied from the matchmaker's running totals.
     checks_started: AtomicU64,
     checks_completed: AtomicU64,
@@ -180,6 +190,8 @@ struct DoorMetrics {
 struct Door {
     config: DoorConfig,
     identity: Option<Identity>,
+    /// Match results (ADR 0087), when configured.
+    matches: Option<Arc<crate::results::store::MatchStore>>,
     /// Login routes per address.
     auth_rate: RatePerAddress,
     /// Friend requests and invites per account (social-identity step 4).
@@ -189,6 +201,8 @@ struct Door {
     /// matchmaker task for presence), per account.
     friend_actions: RatePerAccount,
     friend_reads: RatePerAccount,
+    /// Match history reads, per account (ADR 0087).
+    history_reads: RatePerAccount,
     /// Admin-saved maps (social-identity step 5).
     maps: Arc<admin::MapStore>,
     /// The launcher page's news.
@@ -429,6 +443,21 @@ fn render_door_metrics(metrics: &DoorMetrics) -> String {
             &metrics.issued,
         ),
         (
+            "door_results_recorded_total",
+            "Match results kept in the matches database.",
+            &metrics.results_recorded,
+        ),
+        (
+            "door_results_refused_total",
+            "Match results refused: not the match issued, or no account played.",
+            &metrics.results_refused,
+        ),
+        (
+            "door_results_failed_total",
+            "Match results lost to a database failure.",
+            &metrics.results_failed,
+        ),
+        (
             "door_tickets_issued_total",
             "Join tickets signed, one per seat and per spectator.",
             &metrics.tickets,
@@ -588,6 +617,14 @@ async fn build(config: DoorConfig) -> io::Result<(Router, Arc<Door>)> {
         ),
         None => None,
     };
+    let matches = match &config.matches {
+        Some(database) => Some(Arc::new(
+            crate::results::store::MatchStore::connect(database)
+                .await
+                .map_err(io::Error::other)?,
+        )),
+        None => None,
+    };
     let (commands, receiver) = mpsc::channel(1024);
     let world_status = match &config.world_status {
         Some(_) => {
@@ -607,6 +644,7 @@ async fn build(config: DoorConfig) -> io::Result<(Router, Arc<Door>)> {
     let door = Arc::new(Door {
         world_status,
         identity,
+        matches,
         auth_rate: RatePerAddress::new(config.auth_burst, Duration::from_secs(6)),
         // A burst of 10 requests, then one every 6 minutes (10 an hour).
         friend_requests: RatePerAccount::new(10, Duration::from_secs(6 * 60)),
@@ -614,6 +652,7 @@ async fn build(config: DoorConfig) -> io::Result<(Router, Arc<Door>)> {
         invites: RatePerAccount::new(5, Duration::from_secs(6)),
         friend_actions: RatePerAccount::new(30, Duration::from_secs(2)),
         friend_reads: RatePerAccount::new(10, Duration::from_secs(3)),
+        history_reads: RatePerAccount::new(10, Duration::from_secs(3)),
         words: config
             .identity
             .as_ref()
@@ -696,6 +735,7 @@ async fn build(config: DoorConfig) -> io::Result<(Router, Arc<Door>)> {
         )
         .route("/api/admin/news/{id}", axum::routing::delete(news::delete))
         .route("/api/friends", get(friends::list))
+        .route("/api/matches/history", get(history::list))
         .route(
             "/api/friends/{action}",
             post(friends::act).layer(DefaultBodyLimit::max(256)),

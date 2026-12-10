@@ -56,6 +56,8 @@ services:
         condition: service_started
       identity-db:
         condition: service_healthy
+      matches-db:
+        condition: service_healthy
     entrypoint: [arena-door]
     command:
       - --bind
@@ -85,6 +87,8 @@ services:
       ARENA_WORKOS_CLIENT_ID: ${ARENA_WORKOS_CLIENT_ID:-}
       ARENA_WORKOS_API_KEY: ${ARENA_WORKOS_API_KEY:-}
       ARENA_DATABASE_URL: postgres://arena_identity:${ARENA_IDENTITY_DB_PASSWORD:?set ARENA_IDENTITY_DB_PASSWORD in deploy/.env}@identity-db:5432/arena_identity
+      # Match results (ADR 0087), in a database of their own.
+      ARENA_MATCHES_DATABASE_URL: postgres://arena_matches:${ARENA_MATCHES_DB_PASSWORD:?set ARENA_MATCHES_DB_PASSWORD in deploy/.env}@matches-db:5432/arena_matches
       ARENA_ADMIN_ACCOUNTS: ${ARENA_ADMIN_ACCOUNTS:-}
       ARENA_BLOCKED_NAMES: ${ARENA_BLOCKED_NAMES:-}
     volumes:
@@ -116,6 +120,28 @@ services:
     networks:
       arena:
         ipv4_address: 172.30.10.12
+
+  # The match results database (ADR 0087): finished matches and their
+  # players, and later ratings and seasons. Reachable only on the private
+  # network; back it up with `pg_dump` like the accounts.
+  matches-db:
+    image: postgres:19.0-alpine
+    environment:
+      POSTGRES_DB: arena_matches
+      POSTGRES_USER: arena_matches
+      POSTGRES_PASSWORD: ${ARENA_MATCHES_DB_PASSWORD:?set ARENA_MATCHES_DB_PASSWORD in deploy/.env}
+    volumes:
+      - matches-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "arena_matches", "-d", "arena_matches", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    mem_limit: 256m
+    restart: unless-stopped
+    networks:
+      arena:
+        ipv4_address: 172.30.10.13
 
   caddy:
     image: caddy:2.11.9
@@ -208,6 +234,7 @@ networks:
 volumes:
   door-data:
   identity-db-data:
+  matches-db-data:
   caddy-data:
   caddy-config:
   lgtm-data:

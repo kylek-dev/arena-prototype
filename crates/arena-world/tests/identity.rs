@@ -1848,3 +1848,178 @@ async fn hub_worlds_follow_friends_carry_chat_and_hide_blocked_players() {
     door.stop().await.unwrap();
     server.stop().await.unwrap();
 }
+
+/// A stand-in world server answering `GET /matches/{id}`, signed with
+/// `key`, with the result put in `results` (404 until there is one).
+async fn results_server(
+    key: TicketKey,
+    results: Arc<Mutex<HashMap<u64, arena_world::results::MatchReport>>>,
+) -> SocketAddr {
+    let app = Router::new().route(
+        "/matches/{id}",
+        axum::routing::get(move |Path(id): Path<String>| {
+            let (key, results) = (key.clone(), results.clone());
+            async move {
+                let id = u64::from_str_radix(&id, 16).unwrap();
+                let Some(report) = results.lock().unwrap().get(&id).cloned() else {
+                    return (StatusCode::NOT_FOUND, HeaderMap::new(), Vec::new());
+                };
+                let body = serde_json::to_vec(&arena_world::MatchStatus {
+                    state: arena_world::MatchState::Ended,
+                    result: Some(report),
+                })
+                .unwrap();
+                let mut headers = HeaderMap::new();
+                headers.insert(
+                    arena_world::results::RESULT_SIGNATURE,
+                    key.sign(arena_world::results::RESULT_LABEL, &body)
+                        .parse()
+                        .unwrap(),
+                );
+                (StatusCode::OK, headers, body)
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    addr
+}
+
+async fn history(addr: SocketAddr, cookie: &str) -> serde_json::Value {
+    let reply = request(
+        addr,
+        "GET",
+        "/api/matches/history",
+        &format!("Cookie: __Host-arena_session={cookie}\r\n"),
+    )
+    .await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    serde_json::from_str(&reply.body).unwrap()
+}
+
+#[tokio::test]
+async fn finished_queue_matches_land_in_each_accounts_history() {
+    if no_database() {
+        return;
+    }
+    let fake = Fake::default();
+    let provider = fake_provider(fake.clone()).await;
+    let key = TicketKey::random();
+    let results = Arc::new(Mutex::new(HashMap::new()));
+    let world = results_server(key.clone(), results.clone()).await;
+    let matches = test_database().await.unwrap();
+    let (door, _) = door_tuned(
+        Origins::Only(vec!["https://arena.example.com".into()]),
+        provider,
+        |config| {
+            config.auth_burst = 100;
+            config.key = key.clone();
+            config.world_status = Some(format!("http://{world}"));
+            config.match_check_every = Duration::from_millis(100);
+            config.matches = Some(matches);
+        },
+    )
+    .await;
+    let addr = door.addr;
+    let mut players = Vec::new();
+    for who in ["alice", "bob"] {
+        let session = log_in_as(addr, &fake, who).await;
+        let (status, picked) = choose(addr, &session, &format!("{who}x")).await;
+        assert_eq!(status, 200, "{picked}");
+        players.push((session, picked["handle"].as_str().unwrap().to_owned()));
+    }
+    let [(alice, alice_h), (bob, bob_h)] = <[(String, String); 2]>::try_from(players).unwrap();
+    // Only an account may read a history.
+    assert_eq!(
+        request(addr, "GET", "/api/matches/history", "")
+            .await
+            .status,
+        401
+    );
+    assert_eq!(
+        history(addr, &alice).await["matches"],
+        serde_json::json!([])
+    );
+
+    // Both close their queue connections once they have their tickets (as
+    // when tabs are closed mid-match): the door still asks for the result.
+    let (alice_ticket, bob_ticket) = tokio::join!(
+        queue_ticket(addr, 1, Some(&alice)),
+        queue_ticket(addr, 2, Some(&bob))
+    );
+    let claims = |ticket: &str| -> Claims { key.verify(&from_hex(ticket).unwrap(), 0).unwrap() };
+    let (alice_claims, bob_claims) = (claims(&alice_ticket), claims(&bob_ticket));
+    assert_eq!(alice_claims.match_id, bob_claims.match_id);
+    let alice_seat = alice_claims.seat().unwrap();
+    let mut seats = vec![arena_world::results::SeatReport::default(); 2];
+    for claims in [&alice_claims, &bob_claims] {
+        seats[claims.seat().unwrap()] = arena_world::results::SeatReport {
+            player: claims.player,
+            account: claims.account,
+            joined: true,
+            connected: true,
+            score: arena_protocol::FighterScore {
+                damage_done: if claims.seat() == Some(alice_seat) {
+                    100
+                } else {
+                    50
+                },
+                ..Default::default()
+            },
+        };
+    }
+    // The world server reports Alice's team won after a minute.
+    results.lock().unwrap().insert(
+        alice_claims.match_id,
+        arena_world::results::MatchReport {
+            match_id: alice_claims.match_id,
+            outcome: arena_world::results::Outcome::Won {
+                team: (alice_seat % 2) as u8,
+            },
+            ticks: 60 * 30,
+            seats,
+        },
+    );
+    let mut waited = 0;
+    let mine = loop {
+        let mine = history(addr, &alice).await;
+        if !mine["matches"].as_array().unwrap().is_empty() {
+            break mine;
+        }
+        // Within the history's rate limit (a burst of 10 reads).
+        waited += 1;
+        assert!(waited < 8, "the result never arrived");
+        tokio::time::sleep(Duration::from_millis(400)).await;
+    };
+    let game = &mine["matches"][0];
+    assert_eq!(game["id"], format!("{:016x}", alice_claims.match_id));
+    assert_eq!(
+        (
+            &game["kind"],
+            &game["mode"],
+            &game["standing"],
+            &game["seconds"]
+        ),
+        (
+            &serde_json::json!("queue"),
+            &serde_json::json!("1v1"),
+            &serde_json::json!("won"),
+            &serde_json::json!(60)
+        )
+    );
+    let players = game["players"].as_array().unwrap();
+    let me = players.iter().find(|p| p["me"] == true).unwrap();
+    let them = players.iter().find(|p| p["me"] == false).unwrap();
+    assert_eq!(
+        (&me["handle"], &me["damage_done"]),
+        (&serde_json::json!(alice_h), &serde_json::json!(100))
+    );
+    assert_eq!(
+        (&them["handle"], &them["standing"]),
+        (&serde_json::json!(bob_h), &serde_json::json!("lost"))
+    );
+    let theirs = history(addr, &bob).await;
+    assert_eq!(theirs["matches"][0]["standing"], "lost");
+    assert_eq!(theirs["matches"].as_array().unwrap().len(), 1, "kept once");
+}

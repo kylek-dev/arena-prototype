@@ -144,6 +144,81 @@ pub(super) fn db(id: u64) -> i64 {
     id as i64
 }
 
+/// A pool for `database`, with `migrations` applied in order once each
+/// (under the advisory lock `lock`, so two doors starting at once never race).
+/// Shared by every store of the door: each kind of data has its own
+/// database and its own migrations.
+pub(crate) async fn open(
+    database: &Database,
+    application: &str,
+    lock: i64,
+    migrations: &[(i32, &str)],
+) -> StoreResult<Pool> {
+    let mut config: tokio_postgres::Config = database
+        .url
+        .parse()
+        .map_err(|_| StoreError("the database URL is not a postgres:// URL".into()))?;
+    if let Some(schema) = &database.schema {
+        if schema.is_empty()
+            || !schema
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        {
+            return Err(StoreError("schema names are [a-z0-9_]".into()));
+        }
+        config.options(format!("-c search_path={schema}"));
+    }
+    config.application_name(application);
+    config.connect_timeout(Duration::from_secs(10));
+    let manager = Manager::from_config(
+        config,
+        NoTls,
+        ManagerConfig {
+            recycling_method: RecyclingMethod::Fast,
+        },
+    );
+    let pool = Pool::builder(manager)
+        .max_size(8)
+        .wait_timeout(Some(Duration::from_secs(10)))
+        .runtime(deadpool_postgres::Runtime::Tokio1)
+        .build()
+        .map_err(|error| StoreError(format!("database pool: {error}")))?;
+    let mut client = pool.get().await?;
+    let transaction = client.transaction().await?;
+    transaction
+        .execute("SELECT pg_advisory_xact_lock($1)", &[&lock])
+        .await?;
+    transaction
+        .batch_execute(
+            "CREATE TABLE IF NOT EXISTS schema_migrations (
+                version INTEGER PRIMARY KEY,
+                applied BIGINT NOT NULL
+            )",
+        )
+        .await?;
+    let applied: HashSet<i32> = transaction
+        .query("SELECT version FROM schema_migrations", &[])
+        .await?
+        .iter()
+        .map(|row| row.get(0))
+        .collect();
+    for (version, sql) in migrations {
+        if applied.contains(version) {
+            continue;
+        }
+        transaction.batch_execute(sql).await?;
+        transaction
+            .execute(
+                "INSERT INTO schema_migrations (version, applied) VALUES ($1, $2)",
+                &[version, &(crate::door::unix_now() as i64)],
+            )
+            .await?;
+    }
+    transaction.commit().await?;
+    drop(client);
+    Ok(pool)
+}
+
 pub struct Store {
     pool: Pool,
 }
@@ -157,74 +232,8 @@ impl std::fmt::Debug for Store {
 impl Store {
     /// Connects to the database and brings its schema up to date.
     pub async fn connect(database: &Database) -> StoreResult<Self> {
-        let mut config: tokio_postgres::Config = database
-            .url
-            .parse()
-            .map_err(|_| StoreError("ARENA_DATABASE_URL is not a postgres:// URL".into()))?;
-        if let Some(schema) = &database.schema {
-            if schema.is_empty()
-                || !schema
-                    .bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
-            {
-                return Err(StoreError("schema names are [a-z0-9_]".into()));
-            }
-            config.options(format!("-c search_path={schema}"));
-        }
-        config.application_name("arena-door");
-        config.connect_timeout(Duration::from_secs(10));
-        let manager = Manager::from_config(
-            config,
-            NoTls,
-            ManagerConfig {
-                recycling_method: RecyclingMethod::Fast,
-            },
-        );
-        let pool = Pool::builder(manager)
-            .max_size(8)
-            .wait_timeout(Some(Duration::from_secs(10)))
-            .runtime(deadpool_postgres::Runtime::Tokio1)
-            .build()
-            .map_err(|error| StoreError(format!("database pool: {error}")))?;
-        let store = Self { pool };
-        store.migrate().await?;
-        Ok(store)
-    }
-
-    async fn migrate(&self) -> StoreResult<()> {
-        let mut client = self.pool.get().await?;
-        let transaction = client.transaction().await?;
-        transaction
-            .execute("SELECT pg_advisory_xact_lock($1)", &[&MIGRATION_LOCK])
-            .await?;
-        transaction
-            .batch_execute(
-                "CREATE TABLE IF NOT EXISTS schema_migrations (
-                    version INTEGER PRIMARY KEY,
-                    applied BIGINT NOT NULL
-                )",
-            )
-            .await?;
-        let applied: HashSet<i32> = transaction
-            .query("SELECT version FROM schema_migrations", &[])
-            .await?
-            .iter()
-            .map(|row| row.get(0))
-            .collect();
-        for (version, sql) in MIGRATIONS {
-            if applied.contains(version) {
-                continue;
-            }
-            transaction.batch_execute(sql).await?;
-            transaction
-                .execute(
-                    "INSERT INTO schema_migrations (version, applied) VALUES ($1, $2)",
-                    &[version, &(crate::door::unix_now() as i64)],
-                )
-                .await?;
-        }
-        transaction.commit().await?;
-        Ok(())
+        let pool = open(database, "arena-door", MIGRATION_LOCK, MIGRATIONS).await?;
+        Ok(Self { pool })
     }
 
     pub(super) async fn client(&self) -> StoreResult<deadpool_postgres::Client> {

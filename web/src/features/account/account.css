@@ -110,3 +110,103 @@
   width: 17ch;
   font-family: ui-monospace, monospace;
 }
+
+/* Match history (ADR 0087): the record, then one row per match that opens
+   into both teams' scores. */
+.history {
+  display: grid;
+  gap: 12px;
+}
+.history-record {
+  color: var(--gray-11);
+}
+.history-list {
+  display: grid;
+  gap: 6px;
+}
+.history-match {
+  border: 1px solid var(--gray-6);
+  border-left: 3px solid var(--gray-8);
+  border-radius: var(--radius-2);
+  background: var(--pal-night-2);
+}
+.history-won {
+  border-left-color: var(--pal-leaf-4);
+}
+.history-lost {
+  border-left-color: var(--pal-ember-3);
+}
+.history-match summary {
+  display: grid;
+  grid-template-columns: 5.5em 9em minmax(0, 1fr) 3.5em 8.5em;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.history-match summary:focus-visible {
+  outline: 2px solid var(--accent-8);
+  outline-offset: 2px;
+}
+.history-standing {
+  font-weight: 600;
+}
+.history-won .history-standing {
+  color: var(--pal-leaf-5);
+}
+.history-lost .history-standing {
+  color: var(--pal-ember-5);
+}
+.history-against {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-mode,
+.history-length,
+.history-when {
+  color: var(--gray-11);
+}
+.history-length,
+.history-when {
+  text-align: right;
+}
+.history-scores {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin: 0 0 8px;
+}
+.history-scores th,
+.history-scores td {
+  padding: 3px 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.history-scores th[scope="row"],
+.history-scores th[scope="col"]:first-child,
+.history-team th {
+  text-align: left;
+}
+.history-scores thead th {
+  color: var(--gray-10);
+  font-weight: 500;
+}
+.history-team th {
+  padding-top: 8px;
+  color: var(--gray-11);
+  font-weight: 600;
+}
+.history-me th[scope="row"] {
+  color: var(--pal-gold-5);
+}
+@media (max-width: 560px) {
+  .history-match summary {
+    grid-template-columns: 5em minmax(0, 1fr) 3.5em;
+  }
+  .history-against,
+  .history-when {
+    display: none;
+  }
+}

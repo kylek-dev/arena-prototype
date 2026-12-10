@@ -21,7 +21,7 @@ A slice is done when its checks pass and the user has reviewed it in the browser
 
 ## Slice 1: Match results (foundation)
 
-Status: **in progress** (2026-12-10).
+Status: **implemented, pending the user's browser review** (2026-12-10, `feat/match-results`, [ADR 0088](../docs/decisions/0088-match-results-and-history.md), BROWSER scenario 72).
 
 - **World server.**
   - A finished match keeps a **result report**:

@@ -16,6 +16,7 @@ import { matchQueue } from "../../state/network";
 import { createStore, useStore } from "../../state/store";
 import { Modal } from "../../ui/Dialog";
 import { Hint } from "../../ui/Tooltip";
+import { MatchHistory } from "./MatchHistory";
 import "../account/account.css";
 
 const NO_ACCOUNT = createStore(LOADING_ACCOUNT);
@@ -133,7 +134,9 @@ function AccountMenu({ account, me }: { account: Account; me: Me }) {
   const busy = useStore(account.state, (s) => !!s.busy);
   const error = useStore(account.state, (s) => s.error);
   const [open, setOpen] = useState(false);
-  const [dialog, setDialog] = useState<"name" | "delete" | null>(me.handle ? null : "name");
+  const [dialog, setDialog] = useState<"name" | "delete" | "history" | null>(
+    me.handle ? null : "name",
+  );
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -153,7 +156,7 @@ function AccountMenu({ account, me }: { account: Account; me: Me }) {
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [open]);
-  const choose = (next: "name" | "delete" | (() => void)) => {
+  const choose = (next: "name" | "delete" | "history" | (() => void)) => {
     setOpen(false);
     account.dismiss();
     if (typeof next === "function") next();
@@ -207,6 +210,9 @@ function AccountMenu({ account, me }: { account: Account; me: Me }) {
       )}
       {open && (
         <div className="account-menu-list" role="menu" aria-label="Account" ref={list}>
+          <button type="button" role="menuitem" onClick={() => choose("history")}>
+            Match history…
+          </button>
           <button type="button" role="menuitem" onClick={() => choose("name")}>
             Change name…
           </button>
@@ -256,6 +262,11 @@ function AccountMenu({ account, me }: { account: Account; me: Me }) {
           }}
         >
           <ChooseName account={account} me={me} close={() => setDialog(null)} />
+        </Modal>
+      )}
+      {dialog === "history" && (
+        <Modal title="Match history" close={() => setDialog(null)}>
+          <MatchHistory />
         </Modal>
       )}
       {dialog === "delete" && (
