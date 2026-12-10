@@ -324,3 +324,5 @@ This approves every entry above still marked **pending human review** after the 
 - **The user's models.** The training dummy replaces the code-built mannequins. Their herb bundles, flower box, hay, hedge and topiary replace the block plants.
 - **Tents.** Heavy canvas with embroidered trim, valances, tassels, crowns, finials and door canopies.
 - **Gold.** It wears the filigree texture, in finials, framed arms and crests in place of plain blocks.
+
+2026-12-10: **pending human review.** Plaza frontage, infill and the forge on Smithy Lane (scenario 70, [ADR 0085](decisions/0085-plaza-frontage-and-infill.md)), after the user's layout review. House fronts now frame the plaza, which has lamps, market stalls, benches and banners. Two alleys of houses run south of it, the north wall's gaps are filled, and the forge stands at the end of Smithy Lane.

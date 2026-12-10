@@ -2,6 +2,8 @@
 
 Date: 2026-12-09. **Status: proposed (implemented on `feat/hub-buildings`, pending the user's browser review)**. Revises [ADR 0081](0081-hub-town-master-plan.md) (the hub town) and [ADR 0083](0083-tourney-field.md) (the Tourney Field); builds on [ADR 0082](0082-hub-models-share-textures.md) (shared textures).
 
+Revised by [ADR 0085](0085-plaza-frontage-and-infill.md): more houses in the open town, round the plaza and in two alleys.
+
 ## Context
 
 The user's first walkthrough of the finished town found six problems:

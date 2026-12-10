@@ -4,6 +4,8 @@ Date: 2026-12-08. **Status: proposed (implemented on `feat/hub-buildings`: the e
 
 Revised by [ADR 0084](0084-open-town-and-back-wards.md): the whole town is walkable, buildings are the obstacles, and the empty corners are built up.
 
+Revised by [ADR 0085](0085-plaza-frontage-and-infill.md): house fronts frame the plaza, two alleys and more houses fill the town, and the forge moves to the end of Smithy Lane.
+
 ## Context
 
 The user asked for the hub town to be finished overnight: themed districts, streets and props, enterable key buildings with interiors built for play, clean collision, all made with the procedural Blender workflow (`overnight-mission.md`). As prework, they asked to remove the two Meshy buildings, the Emerald Griffin Hall and the Crimson Dome Citadel.
