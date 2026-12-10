@@ -42,7 +42,7 @@ def candle_wheel(b, x, y, G, drop=1.2):
         px, py = x + 0.45 * math.cos(a), y + 0.45 * math.sin(a)
         rod(b, Vector((x, y, G - drop)), Vector((px, py, G - drop - 0.05)), 0.015, IRON)
         octagon(b, (px, py), 0.03, G - drop - 0.07, G - drop + 0.03, DRESSED, bevel=0)
-        octagon(b, (px, py), 0.015, G - drop + 0.03, G - drop + 0.09, FIRE, bevel=0)
+        effect("candle", (px, py, G - drop + 0.03), 0.07)
 
 
 def notice_board(fr, b, a, z0, w, h, seed=4, d=0.0):
@@ -199,6 +199,7 @@ def cauldron(b, x, y):
     glowing."""
     octagon(b, (x, y), 0.5, -0.02, 0.06, DRESSED, bevel=0.01)
     octagon(b, (x, y), 0.3, 0.06, 0.16, FIRE, bevel=0.01)
+    effect("fire", (x, y, 0.16), 0.4)
     for k in range(3):
         ang = 2 * math.pi * k / 3
         px, py = x + 0.42 * math.cos(ang), y + 0.42 * math.sin(ang)

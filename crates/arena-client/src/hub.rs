@@ -1297,15 +1297,18 @@ mod tests {
     }
 
     /// The user's Meshy planting and farm goods, set about the wards and
-    /// hung in the apothecary (ADR 0084): props without a plan, each
-    /// blocking its footprint.
-    const PLANTING: [&str; 6] = [
+    /// hung in the apothecary (ADR 0084), and their grain sacks (ADR 0086):
+    /// props without a plan, each blocking its footprint.
+    const PLANTING: [&str; 9] = [
         "hay-bale",
         "hay-bales",
         "hedge",
         "herb-bundles",
         "flower-box",
         "topiary",
+        "grain-sack",
+        "grain-sack-open",
+        "grain-sacks",
     ];
 
     #[test]

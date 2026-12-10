@@ -8,6 +8,7 @@ mod cast_ends;
 mod character;
 mod character_animation;
 mod combat_text;
+mod fire;
 mod graphics;
 mod held_weapon;
 mod heraldry;
@@ -378,6 +379,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
             )
                 .chain(),
         )
+        .add_systems(Update, fire::tag)
         .add_systems(
             PostUpdate,
             (
@@ -387,6 +389,11 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 // This frame's animated hand, before visibility is resolved.
                 lightning::draw
                     .after(bevy::transform::TransformSystems::Propagate)
+                    .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
+                // The hub's fires face this frame's camera.
+                fire::draw
+                    .after(bevy::transform::TransformSystems::Propagate)
+                    .after(bevy::camera::CameraUpdateSystems)
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
             ),
         );

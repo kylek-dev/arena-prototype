@@ -39,8 +39,9 @@ def forge_hearth(fr, b, a, G, width=3.2, depth=1.7):
         da, dd = rng.uniform(-0.85, 0.85), rng.uniform(0.45, depth - 0.45)
         s = rng.uniform(0.06, 0.12)
         fr.box(b, a + da - s, a + da + s, 1.03 + 0.001 * k, 1.03 + s * 1.2, dd - s, dd + s, IRON if k % 3 else FIRE, bevel=0.01)
-    for da, dd, h in ((-0.3, 0.9, 0.45), (0.25, 0.75, 0.6), (0.05, 1.1, 0.38)):
-        pyramid(b, fr.at(a + da, 1.03, dd), 0.1, 0.1, h, FIRE)
+    # The flames are the game's (a live effect), over the glowing coals.
+    for da in (-0.45, 0.45):
+        effect("fire", fr.at(a + da, 1.03, depth / 2), 0.85)
     fr.box(b, a - hw, a + hw, 0.95, 2.2, -0.02, 0.4, WALL, bevel=0.015)
     for z0, z1, half, d in ((2.2, 2.62, hw + 0.15, depth + 0.1), (2.62, 3.04, hw - 0.3, depth - 0.35),
                             (3.04, 3.46, hw - 0.75, depth - 0.8), (3.46, G + 0.18, 0.62, 0.72)):

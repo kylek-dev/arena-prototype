@@ -216,9 +216,9 @@ pub const BLOCKS: [[i32; 4]; 487] = [
     // market-stall-gold block 3
     [92350, 17700, 92920, 18300],
     // goods-pile block 1
-    [64100, -22000, 65600, -20100],
+    [64100, -22000, 65700, -20100],
     // goods-pile block 1
-    [98000, 22700, 99900, 24200],
+    [98000, 22600, 99900, 24200],
     // hand-cart block 1
     [95450, -6700, 98250, -5300],
     // lamppost block 1
@@ -278,7 +278,7 @@ pub const BLOCKS: [[i32; 4]; 487] = [
     // timber-stack block 1
     [-81850, 23750, -78150, 25450],
     // goods-pile block 1
-    [-92000, 23700, -90100, 25200],
+    [-92000, 23600, -90100, 25200],
     // hand-cart block 1
     [-70750, 15300, -67950, 16700],
     // yard-weapon-rack block 1
@@ -306,7 +306,7 @@ pub const BLOCKS: [[i32; 4]; 487] = [
     // timber-stack block 1
     [-95850, 19150, -92150, 20850],
     // goods-pile block 1
-    [-77000, 7200, -75100, 8700],
+    [-77000, 7100, -75100, 8700],
     // hand-cart block 1
     [-90700, -6750, -89300, -3950],
     // yard-workbench block 1
@@ -404,7 +404,7 @@ pub const BLOCKS: [[i32; 4]; 487] = [
     // lamppost block 1
     [3100, -57300, 3700, -56700],
     // goods-pile block 1
-    [29800, -87400, 31300, -85500],
+    [29700, -87400, 31300, -85500],
     // signpost block 1
     [5900, -38900, 6500, -38300],
     // The South Gate solid 1
@@ -580,7 +580,7 @@ pub const BLOCKS: [[i32; 4]; 487] = [
     // guild-noticeboard block 1
     [7750, 144800, 8300, 147200],
     // goods-pile block 1
-    [-25700, 145000, -24200, 146900],
+    [-25700, 145000, -24100, 146900],
     // hand-cart block 1
     [17950, 143800, 20750, 145200],
     // yard-weapon-rack block 1
@@ -736,7 +736,7 @@ pub const BLOCKS: [[i32; 4]; 487] = [
     // hand-cart block 1
     [57300, 59250, 58700, 62050],
     // goods-pile block 1
-    [89200, 58100, 90700, 60000],
+    [89100, 58100, 90700, 60000],
     // hay-bales footprint
     [60710, 96650, 62090, 98150],
     // hay-bale footprint

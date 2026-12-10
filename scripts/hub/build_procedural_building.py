@@ -164,6 +164,20 @@ def linear_to_srgb(c):
 
 # The files the building being built has read, for its build record.
 READ = set()
+# The building's live effects (ADR 0086): (kind, (x, y, z), size), each
+# exported as an empty node `fx-<kind>` scaled to its size, which the game
+# draws as real fire. Designs call `effect` instead of modelling flames.
+EFFECTS = []
+EFFECT_KINDS = ("fire", "candle")
+
+
+def effect(kind, at, size):
+    """A live effect at `at` (Blender axes): `fire` (a hearth, forge or
+    brazier; size is the width of its bed in metres) or `candle` (size is
+    the flame's height)."""
+    if kind not in EFFECT_KINDS:
+        raise ValueError(f"unknown effect {kind!r}; known: {EFFECT_KINDS}")
+    EFFECTS.append((kind, tuple(round(float(c), 4) for c in at), round(float(size), 4)))
 
 
 def read(path):
@@ -2193,7 +2207,7 @@ def inputs_digest(model_id, spec, rows, obj, plan):
     h.update(Path(__file__).read_bytes())
     h.update((LIBRARY / "sets.json").read_bytes())
     settings = {k: v for k, v in spec.items() if not callable(v)}
-    text = repr((model_id, FAST, sorted(settings.items()), PALETTES[spec["palette"]], rows, plan))
+    text = repr((model_id, FAST, sorted(settings.items()), PALETTES[spec["palette"]], rows, plan, EFFECTS))
     if " at 0x" in text:
         raise ValueError(f"{model_id}: an input has no stable text: {text[text.index(' at 0x') - 40:][:80]}")
     h.update(text.encode())
@@ -2278,6 +2292,7 @@ def build(model_id, spec):
     lap = stopwatch()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     READ.clear()
+    EFFECTS.clear()
     rows = material_rows(spec)
     materials = make_materials(model_id, PALETTES[spec["palette"]], rows)
     trims, solids, front, *rest = spec["design"]()
@@ -2307,6 +2322,11 @@ def build(model_id, spec):
     obj.data.attributes.remove(obj.data.attributes["block"])
     OUT.mkdir(parents=True, exist_ok=True)
     place_inserts((plan or {}).get("inserts", []))
+    for kind, at, size in EFFECTS:
+        node = bpy.data.objects.new(f"fx-{kind}", None)
+        node.location = at
+        node.scale = (size, size, size)
+        bpy.context.scene.collection.objects.link(node)
     if ADOPT:
         # The files it reads are known now: the GLB as it stands is taken
         # to be what these inputs make.

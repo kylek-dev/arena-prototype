@@ -442,9 +442,7 @@ def hearth(fr, b, a, G, width=3.0, depth=0.95):
     for k, (d, lift) in enumerate(((0.3, 0.2), (0.55, 0.24), (0.42, 0.33))):
         p, q = fr.at(a - 0.55, FLOOR_Z + lift, d), fr.at(a + 0.55, FLOOR_Z + lift + (0.04 if k == 2 else 0), d)
         rod(b, p, q, 0.06, BEAM)
-    for k, (da, d, h) in enumerate(((-0.25, 0.4, 0.55), (0.05, 0.48, 0.75), (0.3, 0.38, 0.5))):
-        base = fr.at(a + da, FLOOR_Z + 0.2, d)
-        pyramid(b, base, 0.09, 0.09, h, FIRE)
+    effect("fire", fr.at(a, FLOOR_Z + 0.2, 0.45), 0.75)
     # Iron fire-dogs and a pot crane.
     for s in (-1, 1):
         fr.box(b, a + s * 0.62 - 0.03, a + s * 0.62 + 0.03, FLOOR_Z, 0.45, 0.6, 0.66, IRON, bevel=0.005)
@@ -638,7 +636,7 @@ def gilded_tankard():
             px, py = x + 0.45 * math.cos(a), y + 0.45 * math.sin(a)
             rod(b, Vector((x, y, G - 1.2)), Vector((px, py, G - 1.25)), 0.015, IRON)
             octagon(b, (px, py), 0.03, G - 1.27, G - 1.17, DRESSED, bevel=0)
-            octagon(b, (px, py), 0.015, G - 1.17, G - 1.11, FIRE, bevel=0)
+            effect("candle", (px, py, G - 1.17), 0.07)
     # Barrels and a bench outside, between the windows and clear of the street.
     for x in (-7.75, -7.05):
         barrel(b, x, -D - 0.42, 0.0, r=0.3, h=0.8)
@@ -946,7 +944,7 @@ def market_stall():
     for k in range(5):
         x = -w + 0.5 + k * (2 * w - 1.0) / 4
         b.box((x - 0.26, -d + 0.1, 0.92), (x + 0.26, -d + 0.52, 1.06), DOOR, bevel=0.01)
-        colour = rng.choice((COPPER, GILT, CLOTH, FIRE, GLASS))
+        colour = rng.choice((COPPER, GILT, CLOTH, BEAM, GLASS))
         for j in range(6):
             px, py = x + rng.uniform(-0.18, 0.18), -d + 0.31 + rng.uniform(-0.12, 0.12)
             octagon(b, (px, py), 0.055, 1.064 + 0.002 * j, 1.15 + 0.01 * j, colour, bevel=0.01)
@@ -1024,16 +1022,18 @@ def town_bench():
 
 
 def goods_pile():
-    """Crates, barrels and a sack heap, as left by a carter."""
+    """Crates, a barrel and grain sacks, as left by a carter."""
     b = Builder()
     crate(b, -0.45, 0.15, 0.7)
     crate(b, 0.32, 0.3, 0.6, turn=0.2)
     crate(b, -0.35, 0.2, 0.5, z0=0.7, turn=-0.15)
     barrel(b, 0.65, -0.35, 0.0, r=0.3, h=0.82)
-    barrel(b, -0.2, -0.45, 0.0, r=0.27, h=0.76)
-    for k, (x, y) in enumerate(((0.25, -0.15), (0.0, 0.5))):
-        b.box((x - 0.22, y - 0.16, 0.6 + 0.001 * k), (x + 0.22, y + 0.16, 0.86), CLOTH, bevel=0.06)
-    return prop(b, [(-0.9, -0.8, 1.0, 0.7)], 0.8)
+    # The user's grain sacks (ADR 0086): one tied on the low crate, one
+    # open on the ground in front.
+    built = prop(b, [(-0.9, -0.9, 1.0, 0.7)], 0.8)
+    built[3]["inserts"] = [("grain-sack", (0.32, 0.3, 0.6), 0.0, None),
+                           ("grain-sack-open", (-0.35, -0.56, 0.0), 0.0, None)]
+    return built
 
 
 def hand_cart():
@@ -1051,9 +1051,10 @@ def hand_cart():
         b.solid(octagon_y, Y * s * 0.14, IRON, bevel=0)
     for s in (-1, 1):
         rod(b, Vector((-0.7, s * 0.42, 0.66)), Vector((-2.0, s * 0.32, 0.05)), 0.04, BEAM)
-    for k, x in enumerate((-0.35, 0.1, 0.45)):
-        b.box((x - 0.2, -0.3, 0.7 + 0.001 * k), (x + 0.2, 0.3, 1.08), CLOTH, bevel=0.07)
-    return prop(b, [(-2.05, -0.7, 0.75, 0.7)], 0.7)
+    # Loaded with the user's hay bales: one along the bed, one across it.
+    built = prop(b, [(-2.05, -0.7, 0.75, 0.7)], 0.7)
+    built[3]["inserts"] = [("hay-bale", (0.0, 0.0, 0.7), 0.0, None), ("hay-bale", (0.08, 0.0, 1.335), 90.0, None)]
+    return built
 
 
 def banner_pole():

@@ -1,7 +1,7 @@
 {
  "adventurers-guild": {
-  "inputs": "6ad995c568c1d6fdc5ead516790b2100e7cf234f28ce67cb232ddcb3d6f9bbb6",
-  "glb": "77d8a226b9ca91b0e9696d32f56c7854589e648cffa71d4e0d1c7e8d9cf359c0",
+  "inputs": "456644ffa5b9b59286441c7ad7858da852094db39bdfdadd5e5046a1ffad56eb",
+  "glb": "e0bff1e034d2b090ba211efd9bc87563418e54641605c036a699b0eff65dca7a",
   "files": {
    "assets/hub/textures/buildings/ashlar-normal.jpg": "43b68be1f5f06a93df013044665e53d878344589addb2cc9cfd00c3d4266b7d4",
    "assets/hub/textures/buildings/ashlar.jpg": "9568716dbcd12933c76b4c3d2d64315dadc5a4318243d9b6f005f642032b2d65",
@@ -29,7 +29,7 @@
   }
  },
  "archery-butt": {
-  "inputs": "55480bf7042ddc4f4b9201d81da987fb24d191316ffcd8b1b0943c3edc4b8b8d",
+  "inputs": "bea853c59905d93538c71991f8394a070caf156f94c69f5613ef96a7659288d0",
   "glb": "20de5c068ad9a41169146c53be562c9770cc45ac289523043bfee91eca02a773",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -53,7 +53,7 @@
   }
  },
  "bakery": {
-  "inputs": "155d90f21c220af65032dd1aeefd3b80c4229639902a2b62b6d7981687bf2b99",
+  "inputs": "888e390a3f738398abaf9c0452abde9afdaf3e0f3e20ef170f606db15c572fb1",
   "glb": "8597668bc93335ea0a650543e066de45eef2549b9e9d1d5f02eccc901bf4cb27",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -82,7 +82,7 @@
   }
  },
  "banner-pole-blue": {
-  "inputs": "1e09c06d60f453be41e60f6c13009f71681550282dc0c3ef535c8abf822378a6",
+  "inputs": "a812490b95055b703f3424ed2fcb40d21923aeab8ee96a392c8625f1ee1f7757",
   "glb": "f76ce983329878799907639d194c8175a1db102029a41745df24edd5dba3c6e2",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -110,7 +110,7 @@
   }
  },
  "banner-pole-red": {
-  "inputs": "cb2138fc3e6a05750453d2c307012a242a4b5bd9dbb029fbedc7344ce8ad06e5",
+  "inputs": "7b6fabddee54e70f83242539658fec1db9a909f5f155afbb4abdd88cb966d84b",
   "glb": "8c36dc38a3f7bd6babe0f67e0b923c373a653bd47f46cf107c867a18057343ec",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -138,7 +138,7 @@
   }
  },
  "black-stone-hall": {
-  "inputs": "7d322ff6570e597baa579265543c2cd3db97ef0a412961f68b81890ba4359976",
+  "inputs": "2db51cc96599a4b3c274c451a07cf51c51ee98f620a953e29a3ffa47b02a991f",
   "glb": "ba0a923d8d175b9af072eb732da440bcdbbfdd5dc6ca634c7a90677682d16939",
   "files": {
    "assets/hub/textures/black-stone-normal.jpg": "fda8c050b9c50346551e3d9ab3e2de226ea8f32939ff4c900af83ad847c97e07",
@@ -164,8 +164,8 @@
   }
  },
  "camp-brazier": {
-  "inputs": "f2ef16d2a77214d6c0d7790637c7bb7c6dc6c55114dae83a3d29a8433a1e3bde",
-  "glb": "69fc944f745d084687e1f2df81f87a69b6d0b61fce12611c40b17255c6962ae9",
+  "inputs": "8b601d7351306638d43fc1d5843c624dd77f217853f8e575894e8f625376a699",
+  "glb": "4fedcc40f6224a0efb0f52dee816ef489d96c9435a2d4143f38a93a5049a6a42",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
    "assets/hub/textures/buildings/beam.jpg": "e7817e08cd652f3b15e9db9748f5456d0a5d60af81b4cc1566fc35f1776f9980",
@@ -188,8 +188,8 @@
   }
  },
  "champions-pavilion": {
-  "inputs": "1f771d64a84752ebd06e1799af163506fa482c24044a0c20d8dc8470b3a41a7b",
-  "glb": "80dee4d1518ad259372983fda60f72d1f371e7d6dd126bfb2a411c09625d33fe",
+  "inputs": "629c57966d8b7c227190394340aab5bbff47614903b123d10b6d1eb54f9d3c82",
+  "glb": "9fe1819ccb8bef4d5d588ad3aaee028fb8eed3b7d2eebc9afab27b543692b74f",
   "files": {
    "assets/hub/models/training-dummy.glb": "1734b4b2ab5841815eefb41f379453d4b48a54483fd4e828e53fd2f2fc646306",
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -213,7 +213,7 @@
   }
  },
  "chapel": {
-  "inputs": "6b2f6cf57339344ebb0a7ca1de8807731d4370a830366486ecbe8658dfdf0d25",
+  "inputs": "59dc47b66db9fb578466bd09dbbdba54fe7104fb55c043039379da3aa2f74c1a",
   "glb": "a01a35fde5893f1250efaa3c3213f340165ed321e441bb641fa93f0d90b4505b",
   "files": {
    "assets/hub/textures/buildings/ashlar-normal.jpg": "43b68be1f5f06a93df013044665e53d878344589addb2cc9cfd00c3d4266b7d4",
@@ -240,7 +240,7 @@
   }
  },
  "drovers-rest": {
-  "inputs": "8c571a355e05fcfbad033fbc608374fe0548a8a4ae042c1336983bc4db59004c",
+  "inputs": "037ac3d70c1f26daecc3f5b9b39078eac5b967e8fa8ebf16ee6d75914ab8552b",
   "glb": "4bc143363e21a25fde61c0bb02b268b422a1d3f5e7d7ba90db7b7d6ab62575cf",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -269,8 +269,8 @@
   }
  },
  "emberfall-forge": {
-  "inputs": "0d2c78a8690b140cfe48cbf3864148994ebc305a77c173993f0c8254f7b0c0a1",
-  "glb": "974ace9fa3d872035c9822ee6225492efce130b902dcfedbabe42e5a13a8768a",
+  "inputs": "03a35e7ad2372bf238e08d555bb5f32ad788f51eabd4d01f96fe74508c9112e8",
+  "glb": "c67d3ea68ae97caae1c493686ff415356e5ffcf066a25f1e56c375465f3f9738",
   "files": {
    "assets/hub/models/training-dummy.glb": "1734b4b2ab5841815eefb41f379453d4b48a54483fd4e828e53fd2f2fc646306",
    "assets/hub/textures/black-stone-normal.jpg": "fda8c050b9c50346551e3d9ab3e2de226ea8f32939ff4c900af83ad847c97e07",
@@ -297,7 +297,7 @@
   }
  },
  "fieldstone-cottage": {
-  "inputs": "6b6d24f3efa3175ce96203bd9f97248988af793b1e39575f9f7a59a2de86eb6c",
+  "inputs": "b6337fc4c889679bbcb859b38b20c576336453296692198c5b3519fa1c026005",
   "glb": "14c3449102bd094692a9ddea2b86113ee23ab3fd26dae9b4fc2ed7c020e9d2f1",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -326,7 +326,7 @@
   }
  },
  "founders-obelisk": {
-  "inputs": "3fac19584ef42e65bf21c47ff2567d7123dbbd3635d0df58f86b424b4a685af3",
+  "inputs": "fe188ffc1d7c6ecd5c16a1198630ed4effbbe6998a2ff99d9eef235470b6c7a6",
   "glb": "93225bda3f75ee906a3e0ab709cdf690a27d36b3296a4cd61bea96874e9bb091",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -354,8 +354,8 @@
   }
  },
  "gilded-tankard": {
-  "inputs": "33271b9314cf326adebef456265718ad053c42e5af12c7c2dc05c8492e6bb4a1",
-  "glb": "1f3542c25c007c1ad78992ae7b24fe92a925ecf876b40a2fe90412995cf19cb0",
+  "inputs": "16276ec178c87067e975a73777579fb6f83111a8a9fc6aa9932067719fb0be1a",
+  "glb": "f0a6ed21607e0f594b53e9686388bdd7a289ef94767b0838c208352c95add8d2",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
    "assets/hub/textures/buildings/beam.jpg": "e7817e08cd652f3b15e9db9748f5456d0a5d60af81b4cc1566fc35f1776f9980",
@@ -383,9 +383,11 @@
   }
  },
  "goods-pile": {
-  "inputs": "7be4d7f0f55b4d9a6c5f557a4dabfeb51ea1cd5869f11b19826b9d31de40086b",
-  "glb": "95780835d5e639e2ad4ff1c9f5a5d7e36b2c0aed4abc9d929d58ce72821f858e",
+  "inputs": "0a518ee26b3b4a87fe74af9facd70ba0e07b71efebeecc34dcf16ccbfd09d842",
+  "glb": "b09d1bef792be71c6b73904002699885ca7d37f21f1f9afb48998cbb7f61447d",
   "files": {
+   "assets/hub/models/grain-sack-open.glb": "f1e072ef129cdb1a9dbc521d7e2a4ecc83669fdd7ddc1b3f8b1603a615a12cab",
+   "assets/hub/models/grain-sack.glb": "0f855330ab8534253e336859d2d030be619545f6ec2522ded6d2cf6331606dbb",
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
    "assets/hub/textures/buildings/beam.jpg": "e7817e08cd652f3b15e9db9748f5456d0a5d60af81b4cc1566fc35f1776f9980",
    "assets/hub/textures/buildings/canvas-normal.jpg": "35b81eacf402b9ba1fb202a32f144cfecf9e41ab2a7c93b6a273238a9445aa3d",
@@ -411,7 +413,7 @@
   }
  },
  "guild-noticeboard": {
-  "inputs": "6d771a20590123486e8e199bb4a3da8654f4de7eab07435e7b3fa2022a4d86cc",
+  "inputs": "61d06b27d4c8dea166f3b30ff0c39cd5260c54ffc7b0da93abe005efb23d20dd",
   "glb": "e439237daa87c04c8188d3acce92354a6df7c13b15141bb94bdb88e590ee1280",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -439,9 +441,10 @@
   }
  },
  "hand-cart": {
-  "inputs": "378f246ab7547f17c0f8be3605251777613da58f532e6b4e7d763e6af7b45870",
-  "glb": "82e6caa31a305c7e9462d9a4b3bcb430816aa99fbf0cc44b87104051b7f644aa",
+  "inputs": "c6d8e20d690f15e7858bbdeaecc0e3d0d646c55f6294dce9b28906d34287a2cf",
+  "glb": "7710904be5920b5dad4e08fb3139ad29d8a7a3dff37edbb27e5d99ee199dcf33",
   "files": {
+   "assets/hub/models/hay-bale.glb": "1b859c3c37f6a32a3581e7bd615dc4afd730aac77f7e660d36fc886ed8f7e460",
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
    "assets/hub/textures/buildings/beam.jpg": "e7817e08cd652f3b15e9db9748f5456d0a5d60af81b4cc1566fc35f1776f9980",
    "assets/hub/textures/buildings/canvas-normal.jpg": "35b81eacf402b9ba1fb202a32f144cfecf9e41ab2a7c93b6a273238a9445aa3d",
@@ -467,8 +470,8 @@
   }
  },
  "hollowroot-apothecary": {
-  "inputs": "fd2c92af46a71152139cc1e55c218ecc3548336162a15211227b7209a482a916",
-  "glb": "7fbedc76e67ba9387c9aff975fa47e20451496c1660473582b64c7668fa46f8f",
+  "inputs": "3a372fbf0aa9d4e49162035b0e1269463aae38a2af3ed11743e80e793dfee4e8",
+  "glb": "00f57be7be6277e92f5b1d9329224a01c1ec1e94461fa8233ed0660705293586",
   "files": {
    "assets/hub/models/herb-bundles.glb": "efe1201e995075fec192d05b258e0d983d38f9d85b02ceb14aa8829b83817c92",
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -497,7 +500,7 @@
   }
  },
  "lamppost": {
-  "inputs": "d37d3f0167b359cb5696e22751628fc52224470950d179e52f8f2c2acde70315",
+  "inputs": "4041d115b854ae4414105db7c32cc7540f09157ca5b1027c6a0f9eca203f584a",
   "glb": "af0523f7101a709868b65ce69600de0e3328dd5f3007b08611b5eb0fce717120",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -525,7 +528,7 @@
   }
  },
  "lance-rack": {
-  "inputs": "0edc62fa3110678e9eff46ecb4bf3c4d82daa12a985aaf52b16e348a8a1cfe13",
+  "inputs": "68b22e2c9f947bb760f0ee9a580c5e35620815798c812f67145afb032562f78c",
   "glb": "589a0d6067c90ba4ef249fc3d01c04cd402e94ee32f42cb8e5ef25928d72d4d4",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -549,8 +552,8 @@
   }
  },
  "lantern-house": {
-  "inputs": "a4d5ef6a4d6c24a1638dc9ed0d6c9ac3823674c27c4d87c7e7e5691d26f690fc",
-  "glb": "5ab10d1f1e0a65da77be7d9cc2887cb6331dddea758cb0c01ebfb123588c8771",
+  "inputs": "ca6ec2fbcbcc304746abfe02ad924a901082c2306239b1d4feab027dfb7a09a1",
+  "glb": "455ba110fc40cd3d51d6e0e05ec9102e237827dafdae9ebe640bf90f97c4064f",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
    "assets/hub/textures/buildings/beam.jpg": "e7817e08cd652f3b15e9db9748f5456d0a5d60af81b4cc1566fc35f1776f9980",
@@ -578,7 +581,7 @@
   }
  },
  "log-pile": {
-  "inputs": "5c501a8d9bb2556f0ce3f4a50acaa9b358a441d6e3991864f4b4149a63a29839",
+  "inputs": "086614a61b72c833c174a4e75d503bb21cff02b8157b17d5f6ae97c88e087ae9",
   "glb": "49e98463baa6974e9d660114521f5b13b3ebd7b05200404c2bf7e1e948259f32",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -606,7 +609,7 @@
   }
  },
  "mage-tower": {
-  "inputs": "d3bb365997d1e86a995bc94f3edff43880acc998f54e1ed0036755ac451bb4d4",
+  "inputs": "6977206cf45324305bff2ee3ab7b51d91437ccd9fff688e61524df84d91dd303",
   "glb": "537c4d41cda7b86048db2669e1b96c556e49dae5d29a03a3b1d2a81a710a27c6",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -638,8 +641,8 @@
   }
  },
  "market-stall-blue": {
-  "inputs": "5473cb5b23a328cc710d0eea32c33564d9d4b2dc4088c31706661d93f6020c78",
-  "glb": "3ae0ab7d1c8a1d52e6eb0d4a5e6a794aa4777a46ccc2ed9613a65701dea84fb6",
+  "inputs": "4c4d09178117c7326cb1a16b1cbd53b58d93d1c72e51efeef67ad2265794d303",
+  "glb": "9ff2eb17eb94b197eb4675b0db176ed75a8c7ef50078f6d3d9584d173c992a7d",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
    "assets/hub/textures/buildings/beam.jpg": "e7817e08cd652f3b15e9db9748f5456d0a5d60af81b4cc1566fc35f1776f9980",
@@ -666,8 +669,8 @@
   }
  },
  "market-stall-gold": {
-  "inputs": "a828124040771da33154c4997d256c10f44259c4eba412b41a171397ec7d2d5d",
-  "glb": "38cdd7b60f37e515ad4a7d472582628a427c086cfe31e90e1d9bf5e85667802a",
+  "inputs": "79d7a3484ef7b94c5bce4d90d4fc778b50ce7cb22f004017790f7bc6739757b4",
+  "glb": "434893821e439a665dda40a2f88cf897c3f09ad206d730f062068a0dce54eb63",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
    "assets/hub/textures/buildings/beam.jpg": "e7817e08cd652f3b15e9db9748f5456d0a5d60af81b4cc1566fc35f1776f9980",
@@ -694,8 +697,8 @@
   }
  },
  "market-stall-red": {
-  "inputs": "d280f1b2ec77b2f4b8a5686a855966d542b65a54ba033be7005a2ebd2f5a73e4",
-  "glb": "6d1217feff35e53c94f8fa09b1eac11f123bd2f25634503b9393f83e94726236",
+  "inputs": "3142d79097ec463e5dbcc76e651f94cc8e824e4bceb258b1166b2d1598d67c41",
+  "glb": "8844502e3c5c9aee72f1eb9f51740172f1979f0db403cb07ad02bf91106b3944",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
    "assets/hub/textures/buildings/beam.jpg": "e7817e08cd652f3b15e9db9748f5456d0a5d60af81b4cc1566fc35f1776f9980",
@@ -722,7 +725,7 @@
   }
  },
  "oakhewn-joinery": {
-  "inputs": "781b1dff56fcf4ba056df8c8b8bc2d9754700198ce714e4556a0448e24c477d9",
+  "inputs": "8ef66c600df01bcc3d881c186103b0cd07ce1c965bf79e647a6f133365862c34",
   "glb": "919f050bad96c217f4cd179987d7685a540f8b8d4f9ca177f99316e43500f93c",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -751,7 +754,7 @@
   }
  },
  "palisade": {
-  "inputs": "1d94cc7c53903d97b8f3a1e6981a84e3411e887106dca9cb903cfde23debc88e",
+  "inputs": "12bb312b80e4abddf3d28f47db681d27162faff9357c7c1411ca248d32922ac1",
   "glb": "85bfab6927df178f666c5c9c4a098b75f91303433c4eb450583f94c51b2e91eb",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -775,7 +778,7 @@
   }
  },
  "palisade-gate": {
-  "inputs": "5e28244d118fa768b7479c762264cd5e5cced923ef2350f7e1b78b1717b43f25",
+  "inputs": "0455851e39c20b8677db602b1bae167f2a56ee0416296cfe414fc2e32ecc5b0b",
   "glb": "2f761f28fab250f3d5c2854e6056bdc5cf2a93d438da6b1e3e37529b676def6f",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -799,7 +802,7 @@
   }
  },
  "pavilion-tent-blue": {
-  "inputs": "ae91e5d4bc97161e2d932c79f1957d3e9d198973f03b587d1589a17eda85f510",
+  "inputs": "db20fa8892176914f1657c47fce7c09f2d76cb63c0fd749932a26047ad563f73",
   "glb": "e47319bb935614327cee7984144f521e652f3544e10b39b85254cb8067abe949",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -823,7 +826,7 @@
   }
  },
  "pavilion-tent-gold": {
-  "inputs": "2842d63d9989785f2570d95a7cee5497be1b84a0c0bd2bb834ebff9832e5a8fb",
+  "inputs": "99edac9955b9093816a632d18ba70e45246e77e20d4bb0d5908d1e7b9ef95485",
   "glb": "6e98d1bbfeb40d407192ba0f225d2f6c30e03145c31f45b565fb1622e611361e",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -847,7 +850,7 @@
   }
  },
  "pavilion-tent-red": {
-  "inputs": "e5dd68ac77a8360f29d14ae9fdead3f69e6d18c38d83b45ce378eb06802dc145",
+  "inputs": "559ebb1c12a850df17fcdd5a6beb8675d4d0883f1d0bb47a620f197b4f72a91c",
   "glb": "8110d9d449baadffe20e554fb17bbd9e4cd7e503112622b0128903e28130e062",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -871,7 +874,7 @@
   }
  },
  "row-house-a": {
-  "inputs": "c37f6bc286c7000aa759585bbe48d6ae6098be518913dcb299770c73469ae2e9",
+  "inputs": "cd87a2fbec9c85929947fbedb71f789f63784b4a0bc2bb58f035359a30dfe48e",
   "glb": "d6f26d2d8ea5f21e25f23e94248244417a6195aedfd5b554a1f5fbf7529817ff",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -900,7 +903,7 @@
   }
  },
  "row-house-b": {
-  "inputs": "7c263894c3f62f0fd06ac9467f98c037309a881e596fa0886db7d29daf424475",
+  "inputs": "1d8d4e5d9bb02c8d61df81ea37b7e56d4126824db49c8434f3da7eb38e614a17",
   "glb": "37e5deea583c8c52968f596e9f323c6d8f305903a3f10a6c5ebb499be28e1d9b",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -929,7 +932,7 @@
   }
  },
  "row-house-c": {
-  "inputs": "427e4cb422b310d09dad092b36b03ee692523ff52d74bce2ff1cba7a245b6e2f",
+  "inputs": "403d3b2aad8ede4cbe7f514538bac05316581f98d081dd69271a89fe9c5ec5eb",
   "glb": "dac98fbf3133fb37734d3c83adf1dfa79cc721861dc78eb2306a60a3f85a38f8",
   "files": {
    "assets/hub/textures/buildings/ashlar-normal.jpg": "43b68be1f5f06a93df013044665e53d878344589addb2cc9cfd00c3d4266b7d4",
@@ -956,7 +959,7 @@
   }
  },
  "row-house-d": {
-  "inputs": "5478a51c2e694b26e28db0b8b20c51616866c32ad9d4482da7bbc2e234b84597",
+  "inputs": "6b9fc113168ea3ffca43f7ac93b92d210fd56a417a845a08621c5eff3f929f69",
   "glb": "1d2f1f24a0137d80e12253042015167b4b7a29763f459ecc80ee91adff96b9aa",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -985,7 +988,7 @@
   }
  },
  "row-house-e": {
-  "inputs": "cb4d0d7be3d2eef1aa33f088d78b81705abb2ed6f0e1c3c6f7e2781aaccb1a84",
+  "inputs": "f21337cd445814066ca0ad242feef298bce96ab89d1d6126a48264b39dc31eaa",
   "glb": "108c1c8c4a426180e960a69bc3709ca63c7c230004abf1c77249670c9ef095f8",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -1012,7 +1015,7 @@
   }
  },
  "signpost": {
-  "inputs": "4a9e43896c1484711f0379e74d42ac01416825c671a8d921704614edd570d8ca",
+  "inputs": "6f85d7e7de9768b8cad102494322de68c97911943fb4b3abb246646587e62871",
   "glb": "950230c16ecacdc5453a1a91db0b05642d6446e9e13928123aead549a8106d11",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -1040,7 +1043,7 @@
   }
  },
  "south-gatehouse": {
-  "inputs": "9c2cad34dcb0e171261f7401f655c65e8d9772d004553ac043e9e26baca48a2f",
+  "inputs": "1afaea5fd5d043761802b8e5eda1fc6fb8a66d97ece5119af73078e88e5d0a6c",
   "glb": "a5fe7e274d4476bd858b634db79fac0326110d0d09ea279c1c91f83208e806c1",
   "files": {
    "assets/hub/textures/black-stone-normal.jpg": "fda8c050b9c50346551e3d9ab3e2de226ea8f32939ff4c900af83ad847c97e07",
@@ -1067,7 +1070,7 @@
   }
  },
  "stables": {
-  "inputs": "e6d8112733178d9df1e7d74aabafb07432a14d097356dc8a97df65e77e7321ce",
+  "inputs": "f467b1605460efd1625101cf932d6807bfe6f4e4c74f0874d8a57fe421e0ca03",
   "glb": "0c2c249556d6f143a5f164df30c4a0b2aff86bc6dbe31a84ee72572ec3f532bb",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -1096,7 +1099,7 @@
   }
  },
  "thistlewick-store": {
-  "inputs": "12f893bf0de120b43445d17976ecb7da2dfb93c86446d61f7535e6663eb7cf94",
+  "inputs": "9fd55b11e9d5195f071b3ff0a87e97dac4f5a9f54637d3fee8d345f3593cdc2d",
   "glb": "d122a1c560e4f2603734c6f0ad07718bbc39ee33c0573ac08600f4dd346fdcd9",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -1125,7 +1128,7 @@
   }
  },
  "tilt-barrier": {
-  "inputs": "b14a9d8e805e004cca0b3aeaefcb4387cabf75e5997a442e365fbae300f21cfe",
+  "inputs": "82cf980f4cde7d9988a33508360ef3bc38aeafbb68ea20b3858f11299cb03f0c",
   "glb": "0a5327d9e2c34fe137616b992fa658262630a912ecfde1eb8dc2653b14aa559d",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -1149,7 +1152,7 @@
   }
  },
  "timber-stack": {
-  "inputs": "b53d86fda7275d468e1ad85b97eba75fedd49063577c05bf0657796af9c8f4f6",
+  "inputs": "d1be5d88b664bdcd0372a636dda700cc2566d0aa96c6b58fa338dd6741ce5b4d",
   "glb": "cf6fead8f699eb9731078e89ffcce08538843e1dfaba82fafb7d96b338a5ca0e",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -1177,7 +1180,7 @@
   }
  },
  "tourney-grandstand": {
-  "inputs": "f84bd706399e0eb66048abba07857a728b1d60f56e7fa70ed896092aa5762e4c",
+  "inputs": "481090526605d546b97ffbea9c4ba4701e7434c760135db4db41bb7e363e50f5",
   "glb": "72b1fd5317218f26644877239e51b47d483049c7e46cb2608b476e1e27b8b7bc",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -1201,7 +1204,7 @@
   }
  },
  "town-bench": {
-  "inputs": "1ace9b137c4ba8a1157c294eaa5c37fe2c3ae87403f6ae1c5ab7c0faf52a6914",
+  "inputs": "f0483af648a47b583c4ffdd488cb6212adcc02f7cfe9ea2c7f31c45b233b3682",
   "glb": "4dd2544953aad9d6e72144ad914206157411129a1b5be76fbede8e03f6fdc06b",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -1229,7 +1232,7 @@
   }
  },
  "town-hall": {
-  "inputs": "e922cd1c90dcf59908d4935da3ff3a9e15063385580965ffabc3d3c4b8cc58ff",
+  "inputs": "1b466e34ef97047312daeb2f67df6d0a2a8a2fe2b45d6cddd93702ba91a1197d",
   "glb": "420a169829a5b596eb0b33718bbfb81284e1e78012cf09082cc31789fc73015b",
   "files": {
    "assets/hub/textures/buildings/ashlar-normal.jpg": "43b68be1f5f06a93df013044665e53d878344589addb2cc9cfd00c3d4266b7d4",
@@ -1256,7 +1259,7 @@
   }
  },
  "town-well": {
-  "inputs": "0e037e2034e2fb44745bfd21fe44c848b3f3f61812cf138dfcc6f0e9a403885c",
+  "inputs": "53ff77bcfeb91f9be70dd865e3309783b0653e9bd3b7d3e0fca42ed3bbf96a62",
   "glb": "a051fce9e5efd5f5c316fdcdc985f428f9e4be685b1402e76634a561e6848794",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -1284,7 +1287,7 @@
   }
  },
  "warehouse": {
-  "inputs": "3e323dd2d810c3a0986d0439d5cbe539c89897232e9912799fa742d8d654f90f",
+  "inputs": "c53a98f203d4895b74fe679c04ee27fc62acf55e8066276c54b79e4847169b72",
   "glb": "42b39d5c089e8305548043967126dd3c315193b18666b17c14ddac416b2211e3",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -1311,7 +1314,7 @@
   }
  },
  "watch-barracks": {
-  "inputs": "68bd02a086283e8368a0ba86a5207fddd18bfa326e0e9e20ce2bffe14a498d9b",
+  "inputs": "d330a213b2e70c3854bc0c6a0c007e46fb122eac4ff0c613d44d0d4454800268",
   "glb": "d97472ece8a8e57e55b33e3288679b1cb2f349fbd8046ed83050a2a8c1c7ffbc",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -1338,7 +1341,7 @@
   }
  },
  "yard-weapon-rack": {
-  "inputs": "3f4add131ecb5cb39398a164056b02ed49bdf552b14411db89805fdb7ecc1fd2",
+  "inputs": "7c178f438ac322c96968fc0702052ae483f7887c289051f160deef6b73e0f994",
   "glb": "007e32bd9de08a9aaeb4242f1113323f65be4ec4ace75ebf6371e05c80845083",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -1366,7 +1369,7 @@
   }
  },
  "yard-workbench": {
-  "inputs": "72859dc794ffe676152a936a9edbbf2a33f0164053923d332c91de6fb849c108",
+  "inputs": "c1ed053dc438d8b73fd13c05bf23546a453ffd71c3f35e2f247d36e53386ed21",
   "glb": "ff6e56ce2c2bdd3a79487c9065daa017709287ffe6baca0314ae331756b4e951",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
