@@ -91,6 +91,106 @@
         196.0
       ],
       "surface": "sand"
+    },
+    {
+      "name": "gate-lane-east",
+      "rect": [
+        4.0,
+        100.0,
+        108.0,
+        107.0
+      ],
+      "surface": "cobble"
+    },
+    {
+      "name": "yard-lane",
+      "rect": [
+        62.0,
+        80.0,
+        70.0,
+        100.0
+      ],
+      "surface": "cobble"
+    },
+    {
+      "name": "warehouse-yard",
+      "rect": [
+        52.0,
+        56.0,
+        96.0,
+        80.0
+      ],
+      "surface": "cobble"
+    },
+    {
+      "name": "gate-lane-west",
+      "rect": [
+        -108.0,
+        100.0,
+        -4.0,
+        107.0
+      ],
+      "surface": "cobble"
+    },
+    {
+      "name": "chapel-lane",
+      "rect": [
+        -74.0,
+        84.0,
+        -66.0,
+        100.0
+      ],
+      "surface": "cobble"
+    },
+    {
+      "name": "chapel-square",
+      "rect": [
+        -92.0,
+        52.0,
+        -48.0,
+        84.0
+      ],
+      "surface": "cobble"
+    },
+    {
+      "name": "council-square",
+      "rect": [
+        64.0,
+        -100.0,
+        104.0,
+        -66.0
+      ],
+      "surface": "cobble"
+    },
+    {
+      "name": "weavers-green",
+      "rect": [
+        -104.0,
+        -100.0,
+        -64.0,
+        -66.0
+      ],
+      "surface": "cobble"
+    },
+    {
+      "name": "town",
+      "rect": [
+        -119.5,
+        -119.5,
+        119.5,
+        119.5
+      ],
+      "surface": "open"
+    },
+    {
+      "name": "tourney-camp",
+      "rect": [
+        -45.0,
+        122.5,
+        45.0,
+        212.5
+      ],
+      "surface": "open"
     }
   ],
   "blocks": []

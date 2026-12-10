@@ -160,8 +160,9 @@ def adventurers_guild():
         for u in (-2.75, 2.75):
             outside_banner(f, b, u, 6.5)
             glow_lantern(f, b, u, 2.75)
-        f.prism(b, [(-0.48, 5.62), (0.48, 5.62), (0.48, 6.6), (0.0, 6.9), (-0.48, 6.6)], -0.02, 0.1, GILT, bevel=0.008)
-        f.prism(b, [(-0.36, 5.74), (0.36, 5.74), (0.36, 6.5), (0.0, 6.74), (-0.36, 6.5)], 0.08, 0.14, CLOTH, bevel=0)
+        # The guild's arms on a carved stone corbel.
+        f.prism(b, [(-0.4, 5.2), (0.4, 5.2), (0.55, 5.55), (-0.55, 5.55)], -0.02, 0.22, DRESSED, bevel=0.01)
+        kite_shield(b, f.at(0.0, 0.0, 0.02), f.right, f.normal, 6.95, size=1.05, field=CLOTH)
         g = faces["back"]
         for u in (-6.3, 6.3):
             buttress(g, b, u, width=0.8, stages=((0.6, 3.2), (0.45, 5.4), (0.32, None)), top_z=G - 0.25)
@@ -176,8 +177,7 @@ def adventurers_guild():
         octagon(b, (0, 0), 0.22, ridge + 0.5, ridge + 0.9, FIRE, bevel=0)
         octagon(b, (0, 0), 1.0, ridge + 1.74, ridge + 1.92, DRESSED, bevel=0.01)
         frustum(b, (0, 0), 0.98, 0.0, ridge + 1.91, ridge + 5.4, COPPER, n=8)
-        octagon(b, (0, 0), 0.07, ridge + 5.2, ridge + 6.0, GILT, bevel=0)
-        pyramid(b, Vector((0, 0, ridge + 6.0)), 0.13, 0.13, 0.35, GILT)
+        finial(b, 0.0, 0.0, ridge + 5.25, 1.3)
 
     b, solids, front, plan = town_house(
         W, D, G, T=T, pitch=GH_PITCH, thick=0.32, over=0.55, verge=0.4, course=0.25,
@@ -210,15 +210,11 @@ def cauldron(b, x, y):
     rod(b, Vector((x + 0.1, y - 0.1, 0.9)), Vector((x + 0.32, y - 0.38, 1.6)), 0.025, BEAM)
 
 
-def herb_bundles(b, x0, x1, y, z):
-    """Bundles of drying herbs hung along a beam."""
-    rng = random.Random(int(abs(x0) * 7 + abs(y) * 13))
-    x = x0
-    while x < x1:
-        drop = rng.uniform(0.2, 0.45)
-        b.box((x - 0.006, y - 0.006, z - drop + 0.2), (x + 0.006, y + 0.006, z + 0.01), BEAM, bevel=0)
-        b.box((x - 0.07, y - 0.06, z - drop - 0.25), (x + 0.07, y + 0.06, z - drop + 0.2), CLOTH, bevel=0.03)
-        x += rng.uniform(0.32, 0.5)
+def herb_bundles(plan, xs, y, z):
+    """Bundles of drying herbs hung from a beam at height z: the user's
+    Hanging Herb Bundles model (ADR 0084), one 1.6 m pole of four at each x."""
+    for k, x in enumerate(xs):
+        plan.setdefault("inserts", []).append(("herb-bundles", (x, y, z - 0.93), 180.0 * (k % 2), None))
 
 
 def hollowroot_apothecary():
@@ -242,7 +238,7 @@ def hollowroot_apothecary():
         table(b, 3.0, -2.0, 1.2, 1.6, things=5, seed=23)
         plan["blocks"].append((2.35, -2.85, 3.65, -1.15))
         for y in (-2.2, 2.2):
-            herb_bundles(b, -4.4, 4.4, y, G - 0.32)
+            herb_bundles(plan, (-2.8, 0.0, 2.8), y, G - 0.32)
         for x in (-2.2, 2.4):
             b.box((x - 0.02, -0.02, G - 1.17), (x + 0.02, 0.02, G - 0.32), IRON, bevel=0)
             lamp = Vector((x, 0.0, G - 1.35))
@@ -257,17 +253,18 @@ def hollowroot_apothecary():
 
     def extras(b, faces, up_faces, top):
         hanging_sign(faces["front"], b, 3.6, 3.9, out=1.2, emblem=COPPER)
-        herb_bundles(b, -5.4, -2.2, -D - 0.2, G + 0.12)
-        herb_bundles(b, 2.2, 5.4, -D - 0.2, G + 0.12)
 
-    return town_house(W, D, G, T=0.6, E=7.4, J=0.35, pitch=55.0, thick=0.3, over=0.5, verge=0.35, course=0.25,
-                      door=("open-square", 0.0, 3.0, 3.1),
-                      windows={"front": [(-3.7, 1.3, 1.5, 1.1, True), (3.7, 1.3, 1.5, 1.1, True)],
-                               "left": [(-2.6, 1.1, 1.4, 1.2, True), (2.4, 1.1, 1.4, 1.2, True)]},
-                      upper_windows={"front": [(-3.2, 1.0), (0.0, 0.9), (3.2, 1.0)], "back": [(0.0, 1.0)],
-                                     "left": [(0.0, 0.9)], "right": [(0.0, 0.9)]},
-                      chimneys=((-3.8, 1.4, 0.9),), framed=True, stud=0.9, shuttered_upper=True,
-                      interior=interior, extras=extras)
+    built = town_house(W, D, G, T=0.6, E=7.4, J=0.35, pitch=55.0, thick=0.3, over=0.5, verge=0.35, course=0.25,
+                       door=("open-square", 0.0, 3.0, 3.1),
+                       windows={"front": [(-3.7, 1.3, 1.5, 1.1, True), (3.7, 1.3, 1.5, 1.1, True)],
+                                "left": [(-2.6, 1.1, 1.4, 1.2, True), (2.4, 1.1, 1.4, 1.2, True)]},
+                       upper_windows={"front": [(-3.2, 1.0), (0.0, 0.9), (3.2, 1.0)], "back": [(0.0, 1.0)],
+                                      "left": [(0.0, 0.9)], "right": [(0.0, 0.9)]},
+                       chimneys=((-3.8, 1.4, 0.9),), framed=True, stud=0.9, shuttered_upper=True,
+                       interior=interior, extras=extras)
+    # More drying under the jetty, outside.
+    herb_bundles(built[3], (-3.8, 3.8), -D - 0.2, G + 0.12)
+    return built
 
 
 # ------------------------------------------------------------ the Mage Tower
@@ -311,7 +308,7 @@ def mage_tower():
     # The spire, its crystal.
     frustum(b, (0, 0), R2 + 0.45, 0.0, Z4 + 0.15, Z4 + 6.4, COPPER, n=n)
     b.solid(ngon((0, 0), R2 + 0.5, Z4 + 0.06), Vector((0, 0, 0.12)), COPPER, bevel=0)
-    octagon(b, (0, 0), 0.09, Z4 + 6.2, Z4 + 7.0, GILT, bevel=0)
+    finial(b, 0.0, 0.0, Z4 + 6.25, 1.2)
     pyramid(b, Vector((0, 0, Z4 + 7.05)), 0.24, 0.24, 0.75, FIRE)
     pyramid(b, Vector((0, 0, Z4 + 7.05)), 0.24, 0.24, -0.4, FIRE)
     # The door and its steps, on the front face (-y).
@@ -344,11 +341,20 @@ def founders_obelisk():
     b.box((-0.88, -0.88, 0.84), (0.88, 0.88, 2.5), WALL, bevel=0.015)
     b.box((-1.0, -1.0, 2.5), (1.0, 1.0, 2.7), DRESSED, bevel=0.015)
     b.box((-0.98, -0.98, 0.83), (0.98, 0.98, 1.02), DRESSED, bevel=0.012)
-    for s in (-1, 1):
-        b.box((-0.4, s * 0.9 - 0.02, 1.3), (0.4, s * 0.9 + 0.02, 2.1), GILT, bevel=0.006)
-        b.box((s * 0.9 - 0.02, -0.4, 1.3), (s * 0.9 + 0.02, 0.4, 2.1), GILT, bevel=0.006)
+    # On each face a moulded stone frame round the founders' arms.
+    for k, (along, out) in enumerate(((X, -Y), (-X, Y), (Y, X), (-Y, -X))):
+        at = out * 0.88
+        lift = 0.003 * (k % 2)
+        for u0, u1, z0, z1 in ((-0.52, 0.52, 1.12, 1.24), (-0.52, 0.52, 2.28, 2.4), (-0.52, -0.4, 1.24, 2.28),
+                               (0.4, 0.52, 1.24, 2.28)):
+            pts = [at + along * u0 + Z * z0, at + along * u1 + Z * z0, at + along * u1 + Z * z1, at + along * u0 + Z * z1]
+            b.solid([p - out * 0.02 for p in pts], out * (0.07 + lift), DRESSED, bevel=0)
+        kite_shield(b, at + out * 0.002, along, out, 2.12, size=0.56, field=CLOTH)
     frustum(b, (0, 0), 0.92, 0.6, 2.68, 10.2, WALL, n=4)
-    pyramid(b, Vector((0, 0, 10.18)), 0.43, 0.43, 0.75, GILT)
+    # A copper pyramidion on a stone collar, a gilt finial.
+    b.box((-0.47, -0.47, 10.1), (0.47, 0.47, 10.24), DRESSED, bevel=0.01)
+    pyramid(b, Vector((0, 0, 10.24)), 0.43, 0.43, 0.72, COPPER)
+    finial(b, 0.0, 0.0, 10.9, 0.9)
     return prop(b, [(-2.0, -2.0, 2.0, 2.0)], 2.0)
 
 

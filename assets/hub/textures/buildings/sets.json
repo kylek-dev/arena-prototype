@@ -376,6 +376,38 @@
     "roughness": 0.95,
     "metallic": 0.0
   },
+  "heavy-canvas": {
+    "colour": "heavy-canvas.jpg",
+    "normal": "heavy-canvas-normal.jpg",
+    "kind": "cloth",
+    "metres": [
+      3.0,
+      3.0
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "note": "heavy canvas, stitched and lashed seams; tents, pavilions, marquees",
+    "roughness": 0.95,
+    "metallic": 0.0
+  },
+  "embroidered-trim": {
+    "colour": "embroidered-trim.jpg",
+    "normal": "embroidered-trim-normal.jpg",
+    "kind": "band",
+    "metres": [
+      1.2,
+      1.2
+    ],
+    "size": [
+      960,
+      1024
+    ],
+    "note": "gold embroidery on red cloth; valances, hems, banner borders",
+    "roughness": 0.7,
+    "metallic": 0.0
+  },
   "wicker": {
     "colour": "wicker.jpg",
     "normal": "wicker-normal.jpg",

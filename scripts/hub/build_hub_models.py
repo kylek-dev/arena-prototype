@@ -151,6 +151,8 @@ CITADEL_KIT = [
 ]
 
 
+NEW_MODELS = "../tiles/new-models/Meshy_AI_{}_20261209_{}.glb"
+
 # fit: which finished dimension sets the uniform scale (Blender axes after
 # import: x across, y depth, z up), and its length in metres.
 MODELS = {
@@ -189,6 +191,26 @@ MODELS = {
     "training-dummy": {"raw": "../new/meshy/Meshy_AI_Wooden_Training_Dummy_20261204_texture.blend",
                        "fit": ("up", 2.0), "colour": 1024, "normal": 512, "decimate": 12000,
                        "occlusion": 512},
+    # Planting and farm goods the user made in the Meshy app to dress the
+    # town (ADR 0084), in place of code-built blobs. Hay and the hedge came
+    # light and textured; the herbs, the flower box and the topiary came as
+    # a full textured mesh and an untextured low-poly remesh of it, whose
+    # UVs the full mesh's look is baked onto (`low`, with `rebake`).
+    "hay-bale": {"front": "half", "raw": NEW_MODELS.format("Bound_Hay_Bale", "texture"), "fit": ("across", 1.1),
+                 "colour": 1024, "normal": 512, "occlusion": 512},
+    "hay-bales": {"front": "half", "raw": NEW_MODELS.format("Bound_Hay_Bales", "texture"), "fit": ("across", 1.5),
+                  "colour": 1024, "normal": 512, "occlusion": 512},
+    "hedge": {"front": "half", "raw": NEW_MODELS.format("Sunlit_Hedge", "texture"), "fit": ("across", 2.0),
+              "colour": 1024, "normal": 512, "occlusion": 512},
+    "herb-bundles": {"front": "half", "raw": NEW_MODELS.format("Hanging_Herb_Bundles", "texture"), "fit": ("across", 1.6),
+                     "low": NEW_MODELS.format("Hanging_Herb_Bundles", "generate_low_poly"), "rebake": True, "reduce": 8000,
+                     "colour": 1024, "normal": 512},
+    "flower-box": {"front": "half", "raw": NEW_MODELS.format("Rustic_Garden_Bloom_Box", "texture"), "fit": ("across", 1.5),
+                   "low": NEW_MODELS.format("Rustic_Garden_Bloom_Box", "generate_low_poly"), "rebake": True, "reduce": 10000,
+                   "colour": 1024, "normal": 512, "occlusion": 512},
+    "topiary": {"front": "half", "raw": NEW_MODELS.format("Topiary_Tower", "texture"), "fit": ("up", 1.9),
+                "low": NEW_MODELS.format("Topiary_Tower", "generate_low_poly"), "rebake": True,
+                "colour": 1024, "normal": 512, "occlusion": 512},
 }
 NORMAL_SIZE = 1024
 ROUGHNESS = 0.9
@@ -743,9 +765,23 @@ def rebake(obj, spec):
     import subprocess
     import tempfile
 
+    scene = bpy.context.scene
+    if "low" in spec:
+        # The user's own low-poly remesh of the same model (Meshy's, with
+        # UVs but no colour): it is the bake target, as it stands.
+        before = set(scene.objects)
+        bpy.ops.import_scene.gltf(filepath=str(RAW / spec["low"]))
+        reduced = next(o for o in scene.objects if o not in before and o.type == "MESH")
+        for other in [o for o in scene.objects if o not in (obj, reduced)]:
+            bpy.data.objects.remove(other)
+        reduced.parent = None
+        for other in scene.objects:
+            other.select_set(other is reduced)
+        bpy.context.view_layer.objects.active = reduced
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        return bake_onto(obj, reduced, spec)
     target = spec["decimate"]
     triangles = sum(len(p.vertices) - 2 for p in obj.data.polygons)
-    scene = bpy.context.scene
     with tempfile.TemporaryDirectory() as folder:
         high = f"{folder}/high.glb"
         low = f"{folder}/low.glb"
@@ -769,6 +805,16 @@ def rebake(obj, spec):
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.003)
     bpy.ops.object.mode_set(mode="OBJECT")
+    return bake_onto(obj, reduced, spec)
+
+
+def bake_onto(obj, reduced, spec):
+    """Bake the full source's colour and normals onto a reduced mesh with
+    UVs of its own; returns the reduced object, carrying the source's name."""
+    scene = bpy.context.scene
+    for other in scene.objects:
+        other.select_set(other is reduced)
+    bpy.context.view_layer.objects.active = reduced
     bpy.ops.object.shade_smooth()
     # A material of its own: colour and normal maps to bake into.
     material = bpy.data.materials.new(f"{obj.name}-rebaked")
@@ -1088,6 +1134,10 @@ def build(model_id, spec):
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     if spec.get("rebake"):
         obj = rebake(obj, spec)
+        if "reduce" in spec:
+            # Further, after the bake: edge collapse keeps the baked UVs,
+            # and the baked normals keep the detail.
+            decimate(obj, spec["reduce"])
     elif "decimate" in spec:
         decimate(obj, spec["decimate"])
     if "fix" in spec:
@@ -1130,6 +1180,10 @@ def build(model_id, spec):
     # it, for a building whose front is not one wall.
     front = spec.get("front")
     front = front_face(obj) if front is True else front
+    if front == "half":
+        # A prop placed by its middle: its front is half its depth.
+        lo, hi = bounds(obj)
+        front = (hi.y - lo.y) / 2
     finish_materials(obj, spec["colour"], spec.get("normal"))
     kit = None
     if "kit" in spec:
@@ -1258,8 +1312,9 @@ def main():
     manifest_path = OUT / "models.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
     # A model whose recipe is gone leaves the game: the client loads every
-    # model the manifest lists.
-    for model_id in [m for m in manifest if m not in MODELS]:
+    # model the manifest lists. Procedural models are another script's
+    # (`build_procedural_building.py`), never this one's to remove.
+    for model_id in [m for m in manifest if m not in MODELS and "procedural" not in manifest[m]]:
         del manifest[model_id]
         (OUT / f"{model_id}.glb").unlink(missing_ok=True)
         print("REMOVED", model_id)

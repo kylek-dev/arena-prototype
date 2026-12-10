@@ -67,7 +67,9 @@ MATERIALS = [
     ("glass", "glass", None, 1.0, False, 0.25, 0.0),
     # Verdigris copper for spires, the iron's blotches as its patina.
     ("copper", SCENERY / "iron.jpg", SCENERY / "iron-normal.jpg", 1.5, False, 0.6, 0.0),
-    ("gilt", SCENERY / "iron.jpg", SCENERY / "iron-normal.jpg", 0.6, False, 0.4, 0.3),
+    # Gilding: the library's engraved gold filigree (plain tinted iron read
+    # as flat blocks of yellow).
+    ("gilt", LIBRARY / "gold-filigree.jpg", LIBRARY / "gold-filigree-normal.jpg", 0.6, False, 0.35, 0.85),
     # Timber: lintels, posts and frames, one hewn plank with its grain along u.
     ("beam", LIBRARY / "beam.jpg", LIBRARY / "beam-normal.jpg", (2.0, 0.4), False, 0.85, 0.0),
     # Carved trim: the trim sheet's strips, each mapped onto a band of
@@ -91,7 +93,9 @@ def material_rows(spec):
     set name in `sets.json`, or to {"set": name, "saturation": s} to tone
     its colours down, 1 as made, 0 grey) in place of the defaults. A row is
     (name, colour, normal, (x, y) metres, transposed, roughness, metallic,
-    set name or None, glow path or None, saturation)."""
+    set name or None, glow path or None, saturation, ground). `ground`
+    ({"set": name, "ground": sRGB}) recolours a set's red cloth ground,
+    leaving gold and shading (the embroidered trim on a blue tent)."""
     rows = []
     for name, colour, normal, tile, transpose, roughness, metallic in MATERIALS:
         tile = (tile, tile) if isinstance(tile, (int, float)) else tuple(tile)
@@ -99,19 +103,19 @@ def material_rows(spec):
         default = colour.stem if isinstance(colour, Path) and colour.parent == LIBRARY else None
         chosen = spec.get("sets", {}).get(name, default)
         if chosen is None:
-            rows.append((name, colour, normal, tile, transpose, roughness, metallic, None, None, 1.0))
+            rows.append((name, colour, normal, tile, transpose, roughness, metallic, None, None, 1.0, None))
             continue
-        saturation = 1.0
+        saturation, ground = 1.0, None
         if isinstance(chosen, dict):
-            chosen, saturation = chosen["set"], chosen.get("saturation", 1.0)
+            chosen, saturation, ground = chosen["set"], chosen.get("saturation", 1.0), chosen.get("ground")
         if chosen in GENERATED:
             # A generated variant (glass-clear, glass-square): made here.
-            rows.append((name, chosen, None, tile, False, roughness, metallic, chosen, None, 1.0))
+            rows.append((name, chosen, None, tile, False, roughness, metallic, chosen, None, 1.0, None))
             continue
         entry = LIBRARY_SETS[chosen]
         glow = LIBRARY / entry["glow"] if "glow" in entry else None
         rows.append((name, LIBRARY / entry["colour"], LIBRARY / entry["normal"], tuple(entry["metres"]), False,
-                     entry["roughness"], entry["metallic"], chosen, glow, saturation))
+                     entry["roughness"], entry["metallic"], chosen, glow, saturation, ground))
     return rows
 
 # A building's colours. `wall`: None keeps the user's black stone as it is,
@@ -214,6 +218,55 @@ def desaturated(pixels, saturation):
     pixels = pixels.copy()
     pixels[..., :3] = linear_to_srgb(luminance + saturation * (linear - luminance))
     return pixels
+
+
+def regrounded(pixels, ground):
+    """Red cloth recoloured to `ground` (sRGB 0-255), keeping its shading;
+    gold and other hues stay. Red: hue within 0.06 of red, saturated."""
+    rgb = pixels[..., :3]
+    hi, lo = rgb.max(axis=-1), rgb.min(axis=-1)
+    chroma = hi - lo
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    safe = np.where(chroma > 1e-6, chroma, 1.0)
+    hue = np.where(hi == r, ((g - b) / safe) % 6, np.where(hi == g, (b - r) / safe + 2, (r - g) / safe + 4)) / 6
+    red = (np.minimum(hue, 1 - hue) < 0.06) & (chroma / np.maximum(hi, 1e-6) > 0.3)
+    linear = srgb_to_linear(rgb)
+    luminance = linear @ np.array([0.2126, 0.7152, 0.0722])
+    target = srgb_to_linear(np.array(ground, dtype=np.float32) / 255)
+    scale = luminance / max(float(luminance[red].mean()), 1e-6) if red.any() else luminance
+    out = pixels.copy()
+    out[..., :3] = np.where(red[..., None], linear_to_srgb(np.clip(target * scale[..., None], 0, 1)), rgb)
+    return out
+
+
+def fit_bands(obj, rows, fits):
+    """A role's upright faces each map one strip of its set (`fits`: role
+    name to (v0, v1), the strip's span bottom to top), the strip across the
+    face's short side and running along its long one, keeping the texels
+    square: an embroidered hem or valance shows whole on every face."""
+    names = [row[0] for row in rows]
+    mesh = obj.data
+    uv = mesh.uv_layers["UVMap"]
+    vertices, loops = mesh.vertices, mesh.loops
+    for role, (v0, v1) in fits.items():
+        index = names.index(role)
+        width, height = LIBRARY_SETS[rows[index][7]]["size"]
+        for poly in mesh.polygons:
+            if poly.material_index != index or abs(poly.normal.z) > 0.3:
+                continue
+            along = Z.cross(poly.normal).normalized()
+            up = poly.normal.cross(along).normalized()
+            points = [vertices[v].co for v in poly.vertices]
+            a = [p.dot(along) for p in points]
+            z = [p.dot(up) for p in points]
+            # Taller than wide: the strip runs up the face.
+            upright = max(z) - min(z) > 2 * (max(a) - min(a))
+            run, across = (z, a) if upright else (a, z)
+            lo, span = min(across), max(max(across) - min(across), 1e-4)
+            repeat = span / (v1 - v0) * (height / width)
+            for li, p in zip(poly.loop_indices, points):
+                r, c = (p.dot(up), p.dot(along)) if upright else (p.dot(along), p.dot(up))
+                uv.data[li].uv = (r / repeat, v0 + (c - lo) / span * (v1 - v0))
 
 
 def normal_map(path, transpose):
@@ -371,7 +424,7 @@ def make_materials(model_id, palette, rows):
     """A material a row. Library sets keep their own colours, except dressed
     stone and the carved trims, which are tinted to the palette's trims."""
     materials = []
-    for name, colour, normal, _, transpose, roughness, metallic, chosen, glow, saturation in rows:
+    for name, colour, normal, _, transpose, roughness, metallic, chosen, glow, saturation, ground in rows:
         if colour in GENERATED:
             colour_pixels, normal_pixels = GENERATED[colour](palette.get(name))
         elif chosen is not None:
@@ -385,6 +438,8 @@ def make_materials(model_id, palette, rows):
                 colour_pixels = load_pixels(colour)
             if saturation != 1.0:
                 colour_pixels = desaturated(colour_pixels, saturation)
+            if ground is not None:
+                colour_pixels = regrounded(colour_pixels, ground)
             normal_pixels = normal_map(normal, False)
         else:
             if name == "wall":
@@ -718,7 +773,7 @@ def portal(f, b, cut, u0, w, z, spring, R):
 
 
 def lantern(f, b, u, z):
-    f.profile(b, [(-0.05, z + 0.3), (0.5, z + 0.3), (0.5, z + 0.36), (-0.05, z + 0.42)], u - 0.025, u + 0.025, IRON, bevel=0.005)
+    f.profile(b, [(-0.045, z + 0.3), (0.5, z + 0.3), (0.5, z + 0.36), (-0.045, z + 0.42)], u - 0.025, u + 0.025, IRON, bevel=0.005)
     f.profile(b, [(-0.05, z - 0.25), (0.06, z - 0.25), (0.06, z + 0.32), (-0.05, z + 0.32)], u - 0.05, u + 0.05, IRON, bevel=0.01)
     centre = f.at(u, z, 0.45)
     b.box(centre + Vector((-0.13, -0.13, -0.28)), centre + Vector((0.13, 0.13, -0.24)), IRON, bevel=0.01)
@@ -1633,8 +1688,10 @@ def bake_occlusion(obj, model_id, size, samples):
     image.colorspace_settings.name = "Non-Color"
     group = bpy.data.node_groups.get("glTF Material Output")
     if group is None:
-        group = bpy.data.node_groups.new("glTF Material Output", "ShaderNodeTree")
-        group.interface.new_socket("Occlusion", in_out="INPUT", socket_type="NodeSocketFloat")
+        # The glTF add-on's own group (Occlusion and its other inputs), so
+        # an inserted model's import can share it.
+        from io_scene_gltf2.blender.com.material_helpers import create_settings_group
+        group = create_settings_group("glTF Material Output")
     for material in mesh.materials:
         tree = material.node_tree
         node = tree.nodes.new("ShaderNodeTexImage")
@@ -2018,6 +2075,47 @@ def gltf_plan(plan):
     }
 
 
+def place_inserts(inserts):
+    """Finished models stood inside a design (`plan["inserts"]`: model id,
+    (x, y, z) in Blender axes, yaw in degrees, sRGB multiplier or None),
+    imported from their GLBs and exported with the building. A tint is a
+    recoloured copy of each image (the user's training dummy, stained)."""
+    copies = {}
+    for model, at, yaw, tint in inserts:
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=str(OUT / f"{model}.glb"))
+        new = [o for o in bpy.data.objects if o not in before]
+        for o in new:
+            if o.parent is None:
+                o.location = Vector(at)
+                o.rotation_mode = "XYZ"
+                o.rotation_euler = (0.0, 0.0, math.radians(yaw))
+        if tint is None:
+            continue
+        for o in new:
+            for slot in getattr(o, "material_slots", []):
+                material = slot.material
+                if material is None or not material.use_nodes:
+                    continue
+                key = (material.name, tuple(tint))
+                if key not in copies:
+                    copy = material.copy()
+                    for node in copy.node_tree.nodes:
+                        if node.type == "TEX_IMAGE" and node.image and node.image.colorspace_settings.name == "sRGB":
+                            pixels = load_image_pixels(node.image)
+                            pixels[..., :3] = np.clip(pixels[..., :3] * (np.array(tint, dtype=np.float32) / 255), 0, 1)
+                            node.image = new_image(f"{node.image.name}-{'-'.join(map(str, tint))}", pixels)
+                    copies[key] = copy
+                slot.material = copies[key]
+
+
+def load_image_pixels(image):
+    w, h = image.size
+    pixels = np.empty(w * h * 4, dtype=np.float32)
+    image.pixels.foreach_get(pixels)
+    return pixels.reshape(h, w, 4)
+
+
 def build(model_id, spec):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     rows = material_rows(spec)
@@ -2027,6 +2125,7 @@ def build(model_id, spec):
     obj = assemble(model_id, materials, trims, solids)
     map_surfaces(obj, rows, **spec.get("roof", {}))
     trimmed = apply_trims(obj, rows, spec.get("trims", []))
+    fit_bands(obj, rows, spec.get("fit", {}))
     flush = flush_faces(obj)
     occlusion_size = 512 if FAST else spec.get("occlusion_size", 2048)
     occlusion = bake_occlusion(obj, model_id, occlusion_size, 16 if FAST else 64)
@@ -2038,6 +2137,7 @@ def build(model_id, spec):
         decal_layer(obj, model_id, cutouts)
     obj.data.attributes.remove(obj.data.attributes["block"])
     OUT.mkdir(parents=True, exist_ok=True)
+    place_inserts((plan or {}).get("inserts", []))
     bpy.ops.export_scene.gltf(
         filepath=str(OUT / f"{model_id}.glb"), export_format="GLB", use_selection=False, export_yup=True,
         export_apply=True, export_image_format="JPEG", export_jpeg_quality=90, export_materials="EXPORT",

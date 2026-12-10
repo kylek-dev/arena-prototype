@@ -6,7 +6,7 @@
 
 /// Walkable areas beyond the plaza's square: streets, squares, doorways and
 /// the insides of buildings.
-pub const AREAS: [[i32; 4]; 27] = [
+pub const AREAS: [[i32; 4]; 37] = [
     // market-street
     [39000, -4000, 63000, 4000],
     // market-square
@@ -25,6 +25,26 @@ pub const AREAS: [[i32; 4]; 27] = [
     [-4000, 124400, 4000, 141500],
     // tourney-field
     [-30000, 140000, 30000, 196000],
+    // gate-lane-east
+    [4000, 100000, 108000, 107000],
+    // yard-lane
+    [62000, 80000, 70000, 100000],
+    // warehouse-yard
+    [52000, 56000, 96000, 80000],
+    // gate-lane-west
+    [-108000, 100000, -4000, 107000],
+    // chapel-lane
+    [-74000, 84000, -66000, 100000],
+    // chapel-square
+    [-92000, 52000, -48000, 84000],
+    // council-square
+    [64000, -100000, 104000, -66000],
+    // weavers-green
+    [-104000, -100000, -64000, -66000],
+    // town
+    [-119500, -119500, 119500, 119500],
+    // tourney-camp
+    [-45000, 122500, 45000, 212500],
     // The Gilded Tankard interior 1
     [74150, -42150, 90850, -29450],
     // The Gilded Tankard door 1
@@ -64,7 +84,21 @@ pub const AREAS: [[i32; 4]; 27] = [
 ];
 
 /// Rectangular obstacles in the walkable space: furniture, stalls, wells.
-pub const BLOCKS: [[i32; 4]; 169] = [
+pub const BLOCKS: [[i32; 4]; 417] = [
+    // black-stone-hall footprint
+    [-38400, -59530, -14600, -42870],
+    // fieldstone-cottage footprint
+    [19000, -51052, 34000, -42348],
+    // The Gilded Tankard solid 1
+    [73500, -42800, 91500, -42150],
+    // The Gilded Tankard solid 2
+    [73500, -42800, 74150, -28800],
+    // The Gilded Tankard solid 3
+    [90850, -42800, 91500, -28800],
+    // The Gilded Tankard solid 4
+    [73500, -29450, 80900, -28800],
+    // The Gilded Tankard solid 6
+    [84100, -29450, 91500, -28800],
     // The Gilded Tankard block 1
     [79300, -39900, 85700, -39100],
     // The Gilded Tankard block 2
@@ -89,6 +123,16 @@ pub const BLOCKS: [[i32; 4]; 169] = [
     [85150, -37200, 87050, -35000],
     // The Gilded Tankard block 12
     [74150, -35400, 75300, -30000],
+    // Thistlewick's Provisions solid 1
+    [112200, -6500, 112800, 6500],
+    // Thistlewick's Provisions solid 2
+    [102800, -6500, 112800, -5900],
+    // Thistlewick's Provisions solid 3
+    [102800, 5900, 112800, 6500],
+    // Thistlewick's Provisions solid 4
+    [102800, -6500, 103400, -1500],
+    // Thistlewick's Provisions solid 6
+    [102800, 1500, 103400, 6500],
     // Thistlewick's Provisions block 1
     [109100, -4400, 109850, 3400],
     // Thistlewick's Provisions block 2
@@ -103,6 +147,28 @@ pub const BLOCKS: [[i32; 4]; 169] = [
     [104850, 3250, 106350, 4750],
     // Thistlewick's Provisions block 7
     [109250, -5900, 110800, -5000],
+    // row-house-c solid 1
+    [61500, -36400, 71500, -28800],
+    // row-house-b solid 1
+    [93600, -37200, 102400, -28800],
+    // row-house-a solid 1
+    [102800, -20600, 110800, -11400],
+    // row-house-c solid 1
+    [102800, 11000, 110400, 21000],
+    // row-house-b solid 1
+    [65600, 28800, 74400, 37200],
+    // row-house-a solid 1
+    [77400, 28800, 86600, 36800],
+    // row-house-c solid 1
+    [90000, 28800, 100000, 36400],
+    // row-house-b solid 1
+    [41100, -13200, 49900, -4800],
+    // row-house-a solid 1
+    [51900, -12800, 61100, -4800],
+    // row-house-c solid 1
+    [40300, 4800, 50300, 12400],
+    // row-house-a solid 1
+    [52100, 4800, 61300, 12800],
     // town-well block 1
     [81350, 4850, 83650, 7150],
     // town-bench block 1
@@ -169,6 +235,22 @@ pub const BLOCKS: [[i32; 4]; 169] = [
     [62050, 3050, 62750, 3750],
     // signpost block 1
     [38300, 5900, 38900, 6500],
+    // Emberfall Forge solid 1
+    [-92200, -40800, -75800, -40100],
+    // Emberfall Forge solid 2
+    [-92200, -40800, -91500, -28800],
+    // Emberfall Forge solid 3
+    [-76500, -40800, -75800, -28800],
+    // Emberfall Forge solid 4
+    [-92200, -29500, -87900, -28800],
+    // Emberfall Forge solid 6
+    [-84700, -29500, -83300, -28800],
+    // Emberfall Forge solid 8
+    [-80100, -29500, -75800, -28800],
+    // Emberfall Forge solid 10
+    [-85000, -41600, -83000, -40500],
+    // Emberfall Forge solid 11
+    [-75800, -40500, -73150, -29100],
     // Emberfall Forge block 1
     [-85750, -40100, -82250, -38250],
     // Emberfall Forge block 2
@@ -186,9 +268,35 @@ pub const BLOCKS: [[i32; 4]; 169] = [
     // Emberfall Forge block 8
     [-89600, -32600, -88400, -31800],
     // Emberfall Forge block 9
-    [-79750, -32550, -78950, -31850],
+    [-79850, -32650, -78950, -31750],
     // Emberfall Forge block 10
     [-91000, -39200, -90200, -37700],
+    // row-house-d solid 1
+    [-102700, -36600, -93900, -28800],
+    // row-house-a solid 1
+    [-71100, -36800, -61900, -28800],
+    // row-house-a solid 1
+    [-110800, -23600, -102800, -14400],
+    // row-house-d solid 1
+    [-110600, -11900, -102800, -3100],
+    // row-house-e solid 1
+    [-110800, -500, -102800, 9100],
+    // row-house-c solid 1
+    [-110400, 11300, -102800, 21300],
+    // row-house-c solid 1
+    [-100500, 28800, -90500, 36400],
+    // row-house-e solid 1
+    [-88300, 28800, -78700, 36800],
+    // row-house-b solid 1
+    [-76400, 28800, -67600, 37200],
+    // Oakhewn Joinery solid 1
+    [-61000, -13200, -51800, -4800],
+    // row-house-b solid 1
+    [-50100, -13200, -41300, -4800],
+    // row-house-a solid 1
+    [-60900, 4800, -51700, 12800],
+    // row-house-d solid 1
+    [-49700, 4800, -40900, 12600],
     // yard-weapon-rack block 1
     [-76400, -27050, -73600, -26300],
     // yard-workbench block 1
@@ -239,6 +347,16 @@ pub const BLOCKS: [[i32; 4]; 169] = [
     [-90700, -6750, -89300, -3950],
     // yard-workbench block 1
     [-72500, -11250, -71500, -7400],
+    // The Adventurers' Guild solid 1
+    [-11000, -114800, 11000, -114100],
+    // The Adventurers' Guild solid 2
+    [-11000, -114800, -10300, -102800],
+    // The Adventurers' Guild solid 3
+    [10300, -114800, 11000, -102800],
+    // The Adventurers' Guild solid 4
+    [-11000, -103500, -1800, -102800],
+    // The Adventurers' Guild solid 6
+    [1800, -103500, 11000, -102800],
     // The Adventurers' Guild block 1
     [-3150, -112400, -2450, -111800],
     // The Adventurers' Guild block 2
@@ -259,6 +377,30 @@ pub const BLOCKS: [[i32; 4]; 169] = [
     [-6300, -110950, -2900, -109050],
     // The Adventurers' Guild block 10
     [2900, -110950, 6300, -109050],
+    // row-house-e solid 1
+    [-23000, -110800, -13400, -102800],
+    // row-house-c solid 1
+    [-34800, -110400, -24800, -102800],
+    // row-house-b solid 1
+    [13400, -111200, 22200, -102800],
+    // row-house-d solid 1
+    [24200, -110600, 33000, -102800],
+    // The Mage Tower solid 1
+    [-43912, -88600, -34712, -79400],
+    // row-house-a solid 1
+    [-42800, -100900, -34800, -91700],
+    // row-house-e solid 1
+    [-42800, -74800, -34800, -65200],
+    // Hollowroot Apothecary solid 1
+    [43400, -84600, 44000, -73400],
+    // Hollowroot Apothecary solid 2
+    [34800, -84600, 44000, -84000],
+    // Hollowroot Apothecary solid 3
+    [34800, -74000, 44000, -73400],
+    // Hollowroot Apothecary solid 4
+    [34800, -84600, 35400, -80500],
+    // Hollowroot Apothecary solid 6
+    [34800, -77500, 35400, -73400],
     // Hollowroot Apothecary block 1
     [42930, -83800, 43400, -74200],
     // Hollowroot Apothecary block 2
@@ -269,6 +411,12 @@ pub const BLOCKS: [[i32; 4]; 169] = [
     [39250, -83150, 40350, -82050],
     // Hollowroot Apothecary block 5
     [36550, -76650, 38250, -75350],
+    // row-house-c solid 1
+    [34800, -100000, 42400, -90000],
+    // row-house-a solid 1
+    [34800, -71100, 42800, -61900],
+    // row-house-d solid 1
+    [4800, -54400, 12600, -45600],
     // founders-obelisk block 1
     [-2000, -82000, 2000, -78000],
     // guild-noticeboard block 1
@@ -297,6 +445,28 @@ pub const BLOCKS: [[i32; 4]; 169] = [
     [29800, -87400, 31300, -85500],
     // signpost block 1
     [5900, -38900, 6500, -38300],
+    // The South Gate solid 1
+    [2100, 118400, 4600, 123600],
+    // The South Gate solid 2
+    [-4600, 118400, -2100, 123600],
+    // The South Gate solid 4
+    [3500, 117900, 9700, 124100],
+    // The South Gate solid 5
+    [-9700, 117900, -3500, 124100],
+    // row-house-c solid 1
+    [4800, 41500, 12400, 51500],
+    // row-house-e solid 1
+    [4800, 53800, 12800, 63400],
+    // The Lantern House solid 1
+    [13400, 66000, 14000, 77600],
+    // The Lantern House solid 2
+    [4800, 66000, 14000, 66600],
+    // The Lantern House solid 3
+    [4800, 77000, 14000, 77600],
+    // The Lantern House solid 4
+    [4800, 66000, 5400, 70300],
+    // The Lantern House solid 6
+    [4800, 73300, 5400, 77600],
     // The Lantern House block 1
     [7100, 66600, 10500, 67800],
     // The Lantern House block 2
@@ -309,6 +479,22 @@ pub const BLOCKS: [[i32; 4]; 169] = [
     [12950, 70600, 13400, 73600],
     // The Lantern House block 6
     [11950, 67350, 12500, 68450],
+    // row-house-a solid 1
+    [4800, 80300, 12800, 89500],
+    // row-house-b solid 1
+    [4800, 92000, 13200, 100800],
+    // row-house-a solid 1
+    [-12800, 41900, -4800, 51100],
+    // row-house-d solid 1
+    [-12600, 54000, -4800, 62800],
+    // row-house-b solid 1
+    [-13200, 65400, -4800, 74200],
+    // row-house-c solid 1
+    [-12400, 76400, -4800, 86400],
+    // row-house-e solid 1
+    [-12800, 88400, -4800, 98000],
+    // row-house-a solid 1
+    [-12800, 100000, -4800, 109200],
     // lamppost block 1
     [-3700, 51700, -3100, 52300],
     // lamppost block 1
@@ -319,22 +505,32 @@ pub const BLOCKS: [[i32; 4]; 169] = [
     [3100, 89700, 3700, 90300],
     // lamppost block 1
     [-3700, 98700, -3100, 99300],
-    // flower-planter block 1
-    [3000, 51500, 3800, 53500],
-    // flower-planter block 1
-    [-3800, 63000, -3000, 65000],
-    // flower-planter block 1
-    [3000, 77600, 3800, 79600],
-    // flower-planter block 1
-    [-3800, 86500, -3000, 88500],
-    // flower-planter block 1
-    [3000, 101500, 3800, 103500],
+    // flower-box footprint
+    [3117, 51750, 3683, 53250],
+    // flower-box footprint
+    [-3683, 63250, -3117, 64750],
+    // flower-box footprint
+    [3117, 77850, 3683, 79350],
+    // flower-box footprint
+    [-3683, 86750, -3117, 88250],
+    // flower-box footprint
+    [3117, 101750, 3683, 103250],
     // banner-pole-red block 1
     [-3750, 41250, -3050, 41950],
     // banner-pole-red block 1
     [3050, 41250, 3750, 41950],
     // signpost block 1
     [-6500, 38300, -5900, 38900],
+    // The Champion's Pavilion solid 1
+    [-21000, 130200, -9000, 130320],
+    // The Champion's Pavilion solid 2
+    [-21000, 130200, -20880, 139200],
+    // The Champion's Pavilion solid 3
+    [-9120, 130200, -9000, 139200],
+    // The Champion's Pavilion solid 4
+    [-21000, 139080, -16800, 139200],
+    // The Champion's Pavilion solid 6
+    [-13200, 139080, -9000, 139200],
     // The Champion's Pavilion block 1
     [-17800, 134500, -17400, 134900],
     // The Champion's Pavilion block 2
@@ -346,13 +542,47 @@ pub const BLOCKS: [[i32; 4]; 169] = [
     // The Champion's Pavilion block 5
     [-20450, 133820, -19350, 134480],
     // The Champion's Pavilion block 6
-    [-18000, 130650, -17200, 131350],
+    [-18050, 130650, -17150, 131450],
     // The Champion's Pavilion block 7
-    [-16300, 130650, -15500, 131350],
+    [-16350, 130650, -15450, 131450],
     // The Champion's Pavilion block 8
     [-13900, 130320, -11300, 130830],
     // The Champion's Pavilion block 9
     [-11650, 134700, -9750, 137100],
+    // pavilion-tent-blue solid 1
+    [8600, 131350, 15400, 138150],
+    // pavilion-tent-blue solid 2
+    [10700, 138150, 13300, 139200],
+    // pavilion-tent-gold solid 1
+    [20600, 131350, 27400, 138150],
+    // pavilion-tent-gold solid 2
+    [22700, 138150, 25300, 139200],
+    // The Grandstand solid 1
+    [30800, 155700, 37450, 180300],
+    // pavilion-tent-red solid 1
+    [-38650, 148600, -31850, 155400],
+    // pavilion-tent-red solid 2
+    [-31850, 150700, -30800, 153300],
+    // pavilion-tent-gold solid 1
+    [-38650, 164600, -31850, 171400],
+    // pavilion-tent-gold solid 2
+    [-31850, 166700, -30800, 169300],
+    // pavilion-tent-blue solid 1
+    [-38650, 180600, -31850, 187400],
+    // pavilion-tent-blue solid 2
+    [-31850, 182700, -30800, 185300],
+    // pavilion-tent-red solid 1
+    [-19400, 197850, -12600, 204650],
+    // pavilion-tent-red solid 2
+    [-17300, 196800, -14700, 197850],
+    // pavilion-tent-blue solid 1
+    [12600, 197850, 19400, 204650],
+    // pavilion-tent-blue solid 2
+    [14700, 196800, 17300, 197850],
+    // pavilion-tent-gold solid 1
+    [24600, 197850, 31400, 204650],
+    // pavilion-tent-gold solid 2
+    [26700, 196800, 29300, 197850],
     // tilt-barrier block 1
     [-4300, 149550, -3700, 186450],
     // lance-rack block 1
@@ -403,4 +633,290 @@ pub const BLOCKS: [[i32; 4]; 169] = [
     [13680, 167000, 14320, 169000],
     // town-bench block 1
     [13680, 175000, 14320, 177000],
+    // palisade block 1
+    [-45000, 122500, -43850, 128500],
+    // palisade block 1
+    [43850, 122500, 45000, 128500],
+    // palisade block 1
+    [-45000, 128500, -43850, 134500],
+    // palisade block 1
+    [43850, 128500, 45000, 134500],
+    // palisade block 1
+    [-45000, 134500, -43850, 140500],
+    // palisade block 1
+    [43850, 134500, 45000, 140500],
+    // palisade block 1
+    [-45000, 140500, -43850, 146500],
+    // palisade block 1
+    [43850, 140500, 45000, 146500],
+    // palisade block 1
+    [-45000, 146500, -43850, 152500],
+    // palisade block 1
+    [43850, 146500, 45000, 152500],
+    // palisade block 1
+    [-45000, 152500, -43850, 158500],
+    // palisade block 1
+    [43850, 152500, 45000, 158500],
+    // palisade block 1
+    [-45000, 158500, -43850, 164500],
+    // palisade block 1
+    [43850, 158500, 45000, 164500],
+    // palisade block 1
+    [-45000, 164500, -43850, 170500],
+    // palisade block 1
+    [43850, 164500, 45000, 170500],
+    // palisade block 1
+    [-45000, 170500, -43850, 176500],
+    // palisade block 1
+    [43850, 170500, 45000, 176500],
+    // palisade block 1
+    [-45000, 176500, -43850, 182500],
+    // palisade block 1
+    [43850, 176500, 45000, 182500],
+    // palisade block 1
+    [-45000, 182500, -43850, 188500],
+    // palisade block 1
+    [43850, 182500, 45000, 188500],
+    // palisade block 1
+    [-45000, 188500, -43850, 194500],
+    // palisade block 1
+    [43850, 188500, 45000, 194500],
+    // palisade block 1
+    [-45000, 194500, -43850, 200500],
+    // palisade block 1
+    [43850, 194500, 45000, 200500],
+    // palisade block 1
+    [-45000, 200500, -43850, 206500],
+    // palisade block 1
+    [43850, 200500, 45000, 206500],
+    // palisade block 1
+    [-45000, 206500, -43850, 212500],
+    // palisade block 1
+    [43850, 206500, 45000, 212500],
+    // palisade block 1
+    [-45000, 211350, -39000, 212500],
+    // palisade block 1
+    [-39000, 211350, -33000, 212500],
+    // palisade block 1
+    [-33000, 211350, -27000, 212500],
+    // palisade block 1
+    [-27000, 211350, -21000, 212500],
+    // palisade block 1
+    [-21000, 211350, -15000, 212500],
+    // palisade block 1
+    [-15000, 211350, -9000, 212500],
+    // palisade block 1
+    [-9000, 211350, -3000, 212500],
+    // palisade block 1
+    [3000, 211350, 9000, 212500],
+    // palisade block 1
+    [9000, 211350, 15000, 212500],
+    // palisade block 1
+    [15000, 211350, 21000, 212500],
+    // palisade block 1
+    [21000, 211350, 27000, 212500],
+    // palisade block 1
+    [27000, 211350, 33000, 212500],
+    // palisade block 1
+    [33000, 211350, 39000, 212500],
+    // palisade block 1
+    [39000, 211350, 45000, 212500],
+    // drovers-rest solid 1
+    [26800, 90000, 41200, 99200],
+    // stables solid 1
+    [44500, 92800, 59500, 99200],
+    // row-house-c solid 1
+    [72000, 91600, 82000, 99200],
+    // row-house-a solid 1
+    [85400, 91200, 94600, 99200],
+    // row-house-b solid 1
+    [98100, 90800, 106900, 99200],
+    // row-house-d solid 1
+    [15600, 107800, 24400, 115600],
+    // row-house-e solid 1
+    [28200, 107800, 37800, 115800],
+    // bakery solid 1
+    [42400, 107800, 51600, 115800],
+    // row-house-a solid 1
+    [56400, 107800, 65600, 115800],
+    // row-house-c solid 1
+    [69000, 107800, 79000, 115400],
+    // row-house-b solid 1
+    [82600, 107800, 91400, 116200],
+    // row-house-e solid 1
+    [95700, 107800, 105300, 115800],
+    // warehouse solid 1
+    [58000, 45200, 74000, 55200],
+    // row-house-e solid 1
+    [79200, 47200, 88800, 55200],
+    // row-house-b solid 1
+    [42800, 63600, 51200, 72400],
+    // row-house-d solid 1
+    [43400, 74600, 51200, 83400],
+    // row-house-e solid 1
+    [96800, 59200, 104800, 68800],
+    // row-house-a solid 1
+    [96800, 71400, 104800, 80600],
+    // row-house-d solid 1
+    [81600, 80300, 90400, 88100],
+    // town-well block 1
+    [74850, 66850, 77150, 69150],
+    // hand-cart block 1
+    [57300, 59250, 58700, 62050],
+    // goods-pile block 1
+    [89200, 58100, 90700, 60000],
+    // hay-bales footprint
+    [60710, 96650, 62090, 98150],
+    // hay-bale footprint
+    [60840, 99050, 61561, 100150],
+    // hay-bale footprint
+    [45650, 100739, 46750, 101460],
+    // hay-bale footprint
+    [55450, 76140, 56550, 76860],
+    // hay-bale footprint
+    [56939, 76850, 57660, 77950],
+    // hay-bales footprint
+    [54450, 77510, 55950, 78890],
+    // watch-barracks solid 1
+    [-35000, 90400, -17000, 99200],
+    // row-house-e solid 1
+    [-47800, 91200, -38200, 99200],
+    // row-house-a solid 1
+    [-60600, 91200, -51400, 99200],
+    // row-house-c solid 1
+    [-85000, 91600, -75000, 99200],
+    // row-house-d solid 1
+    [-97400, 91400, -88600, 99200],
+    // row-house-b solid 1
+    [-109900, 90800, -101100, 99200],
+    // row-house-c solid 1
+    [-25000, 107800, -15000, 115400],
+    // row-house-b solid 1
+    [-37400, 107800, -28600, 116200],
+    // row-house-a solid 1
+    [-50600, 107800, -41400, 115800],
+    // row-house-e solid 1
+    [-63800, 107800, -54200, 115800],
+    // row-house-d solid 1
+    [-76400, 107800, -67600, 115600],
+    // row-house-c solid 1
+    [-90000, 107800, -80000, 115400],
+    // row-house-a solid 1
+    [-102600, 107800, -93400, 115800],
+    // row-house-b solid 1
+    [-114400, 107800, -105600, 116200],
+    // chapel solid 1
+    [-77000, 43200, -63000, 51200],
+    // chapel solid 3
+    [-80650, 45150, -76550, 49250],
+    // row-house-b solid 1
+    [-101200, 59600, -92800, 68400],
+    // row-house-a solid 1
+    [-100800, 71400, -92800, 80600],
+    // row-house-d solid 1
+    [-47200, 57600, -39400, 66400],
+    // row-house-c solid 1
+    [-47200, 71000, -39600, 81000],
+    // topiary footprint
+    [-72831, 52216, -71969, 52984],
+    // topiary footprint
+    [-68031, 52216, -67169, 52984],
+    // hedge footprint
+    [-85500, 52784, -83500, 53616],
+    // hedge footprint
+    [-83300, 52784, -81300, 53616],
+    // hedge footprint
+    [-59000, 52784, -57000, 53616],
+    // hedge footprint
+    [-56800, 52784, -54800, 53616],
+    // town-bench block 1
+    [-71000, 65680, -69000, 66320],
+    // town-bench block 1
+    [-71000, 69680, -69000, 70320],
+    // yard-weapon-rack block 1
+    [-19400, 100900, -16600, 101650],
+    // row-house-b solid 1
+    [61600, -109200, 70400, -100800],
+    // town-hall solid 1
+    [75500, -110800, 92500, -100800],
+    // row-house-e solid 1
+    [97200, -108800, 106800, -100800],
+    // row-house-a solid 1
+    [55200, -92600, 63200, -83400],
+    // row-house-d solid 1
+    [55400, -80400, 63200, -71600],
+    // row-house-c solid 1
+    [104800, -93000, 112400, -83000],
+    // row-house-b solid 1
+    [104800, -80400, 113200, -71600],
+    // row-house-e solid 1
+    [69200, -65200, 78800, -57200],
+    // row-house-a solid 1
+    [89400, -65200, 98600, -57200],
+    // town-well block 1
+    [82850, -81150, 85150, -78850],
+    // topiary footprint
+    [80169, -99584, 81031, -98816],
+    // topiary footprint
+    [86969, -99584, 87831, -98816],
+    // hedge footprint
+    [75000, -99316, 77000, -98484],
+    // hedge footprint
+    [77100, -99316, 79100, -98484],
+    // hedge footprint
+    [88900, -99316, 90900, -98484],
+    // hedge footprint
+    [91000, -99316, 93000, -98484],
+    // town-bench block 1
+    [76680, -83000, 77320, -81000],
+    // town-bench block 1
+    [90680, -83000, 91320, -81000],
+    // row-house-d solid 1
+    [-106400, -108600, -97600, -100800],
+    // warehouse solid 1
+    [-92000, -110800, -76000, -100800],
+    // row-house-b solid 1
+    [-71400, -109200, -62600, -100800],
+    // row-house-c solid 1
+    [-112400, -93000, -104800, -83000],
+    // row-house-e solid 1
+    [-112800, -80800, -104800, -71200],
+    // row-house-b solid 1
+    [-63200, -92400, -54800, -83600],
+    // row-house-a solid 1
+    [-63200, -80600, -55200, -71400],
+    // row-house-d solid 1
+    [-98400, -65200, -89600, -57400],
+    // row-house-c solid 1
+    [-79000, -65200, -69000, -57600],
+    // town-well block 1
+    [-85150, -83150, -82850, -80850],
+    // hand-cart block 1
+    [-94700, -97750, -93300, -94950],
+    // hay-bales footprint
+    [-75750, -99290, -74250, -97910],
+    // hay-bale footprint
+    [-74050, -97761, -72950, -97040],
+    // flower-box footprint
+    [-90750, -79283, -89250, -78717],
+    // flower-box footprint
+    [-78750, -79283, -77250, -78717],
+    // flower-box footprint
+    [-90750, -85283, -89250, -84717],
+    // flower-box footprint
+    [-78750, -85283, -77250, -84717],
+    // flower-box footprint
+    [-92733, 65850, -92167, 67350],
+    // flower-box footprint
+    [-92733, 77850, -92167, 79350],
+    // flower-box footprint
+    [63267, -86150, 63833, -84650],
+    // flower-box footprint
+    [104167, -74150, 104733, -72650],
+    // flower-box footprint
+    [-47833, 63850, -47267, 65350],
+    // flower-box footprint
+    [-104733, -74150, -104167, -72650],
+    // flower-box footprint
+    [-63833, -86150, -63267, -84650],
 ];

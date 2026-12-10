@@ -274,6 +274,9 @@ fn streets() -> Vec<Street> {
         .as_array()
         .expect("town.json has areas")
         .iter()
+        // Open areas (the whole town, the camp: ADR 0084) are walkable but
+        // keep the ground beneath them: nothing paved, no kerbs.
+        .filter(|area| area["surface"] != "open")
         .map(|area| {
             let n = |i: usize| area["rect"][i].as_f64().expect("a number") as f32;
             Street {
@@ -1167,11 +1170,28 @@ mod tests {
             .collect()
     }
 
-    /// Whether a convex quad reaches anywhere bodies walk.
+    /// Whether a body (its centre, held a body's radius off every block)
+    /// can stand anywhere inside a convex quad: sampled every 20 cm, a
+    /// centimetre in from its edges. The whole town is walkable (ADR 0084),
+    /// so what keeps bodies out of a solid is its block in the rules.
     fn reaches_walked(quad: &[Vec2; 4]) -> bool {
-        walked()
-            .iter()
-            .any(|(min, max)| overlaps_rect(quad, *min, *max))
+        let town = rules::plaza();
+        let (a, b, d) = (quad[0], quad[1], quad[3]);
+        let (u, v) = (b - a, d - a);
+        let steps = |len: f32| ((len / 0.2).ceil() as usize).max(1);
+        let (nu, nv) = (steps(u.length()), steps(v.length()));
+        let (iu, iv) = (0.01 / u.length().max(0.02), 0.01 / v.length().max(0.02));
+        (0..=nu).any(|i| {
+            (0..=nv).any(|j| {
+                let s = (i as f32 / nu as f32).clamp(iu, 1.0 - iu);
+                let t = (j as f32 / nv as f32).clamp(iv, 1.0 - iv);
+                let p = (a + u * s + v * t) * 1000.0;
+                town.walkable(arena_sim::arena::Position {
+                    x: p.x.round() as i32,
+                    z: p.y.round() as i32,
+                })
+            })
+        })
     }
 
     /// The floor quad of an axis-aligned box.
@@ -1214,6 +1234,18 @@ mod tests {
         })
     }
 
+    /// The user's Meshy planting and farm goods, set about the wards and
+    /// hung in the apothecary (ADR 0084): props without a plan, each
+    /// blocking its footprint.
+    const PLANTING: [&str; 6] = [
+        "hay-bale",
+        "hay-bales",
+        "hedge",
+        "herb-bundles",
+        "flower-box",
+        "topiary",
+    ];
+
     #[test]
     fn the_manifest_has_every_model_at_a_plausible_size() {
         for (model, size) in Model::all().map(|model| (model, model.size())) {
@@ -1221,7 +1253,9 @@ mod tests {
             // on a narrow post. Everything else is scenery a few metres up.
             // Street furniture (a collision plan with blocks and no camera
             // solids) may be as slim as a lamppost.
-            let furniture = model.planned() && model.solids(&Transform::IDENTITY).is_empty();
+            // So may the user's planting and farm goods (ADR 0084).
+            let furniture = model.planned() && model.solids(&Transform::IDENTITY).is_empty()
+                || PLANTING.contains(&model.id());
             let smallest = if model.id() == DUMMY {
                 0.5
             } else if furniture {
@@ -1475,9 +1509,9 @@ mod tests {
                     && max.y > lo.y - margin
             })
         };
-        // Bodies keep 2 m from the wall; they pass it only through the gate.
+        // Bodies stay clear of the wall; they pass it only through the gate.
         for (min, max) in walked() {
-            assert!(!near(min, max, 2.0), "{min} {max} reaches the town wall");
+            assert!(!near(min, max, 0.0), "{min} {max} reaches the town wall");
         }
         // Every building stands inside the wall or wholly outside it, but
         // the gate, which stands in the gap with its towers over the ends.
@@ -1589,12 +1623,11 @@ mod tests {
             );
             assert!(["cobble", "sand", "flagstone"].contains(&street.surface.as_str()));
         }
-        // No camera wall stands where a body walks: the boom would start
-        // inside it and collapse onto the player.
+        // No body stands inside a camera wall: the boom would start inside
+        // it and collapse onto the player.
         for solid in camera_walls().into_iter().filter(|[lo, _]| lo.y < HEADROOM) {
-            let quad = box_quad(solid);
             assert!(
-                !reaches_walked(&quad),
+                !reaches_walked(&box_quad(solid)),
                 "camera wall {solid:?} reaches where bodies walk"
             );
         }

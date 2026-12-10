@@ -1021,7 +1021,7 @@
       "centre": true
     },
     {
-      "model": "flower-planter",
+      "model": "flower-box",
       "at": [
         3.4,
         52.5
@@ -1030,7 +1030,7 @@
       "centre": true
     },
     {
-      "model": "flower-planter",
+      "model": "flower-box",
       "at": [
         -3.4,
         64.0
@@ -1039,7 +1039,7 @@
       "centre": true
     },
     {
-      "model": "flower-planter",
+      "model": "flower-box",
       "at": [
         3.4,
         78.6
@@ -1048,7 +1048,7 @@
       "centre": true
     },
     {
-      "model": "flower-planter",
+      "model": "flower-box",
       "at": [
         -3.4,
         87.5
@@ -1057,7 +1057,7 @@
       "centre": true
     },
     {
-      "model": "flower-planter",
+      "model": "flower-box",
       "at": [
         3.4,
         102.5
@@ -1359,6 +1359,1237 @@
       "at": [
         14.0,
         176.0
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -45.25,
+        125.5
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        45.25,
+        125.5
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -45.25,
+        131.5
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        45.25,
+        131.5
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -45.25,
+        137.5
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        45.25,
+        137.5
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -45.25,
+        143.5
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        45.25,
+        143.5
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -45.25,
+        149.5
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        45.25,
+        149.5
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -45.25,
+        155.5
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        45.25,
+        155.5
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -45.25,
+        161.5
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        45.25,
+        161.5
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -45.25,
+        167.5
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        45.25,
+        167.5
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -45.25,
+        173.5
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        45.25,
+        173.5
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -45.25,
+        179.5
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        45.25,
+        179.5
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -45.25,
+        185.5
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        45.25,
+        185.5
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -45.25,
+        191.5
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        45.25,
+        191.5
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -45.25,
+        197.5
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        45.25,
+        197.5
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -45.25,
+        203.5
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        45.25,
+        203.5
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -45.25,
+        209.5
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        45.25,
+        209.5
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -42.0,
+        212.75
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -36.0,
+        212.75
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -30.0,
+        212.75
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -24.0,
+        212.75
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -18.0,
+        212.75
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -12.0,
+        212.75
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        -6.0,
+        212.75
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "palisade-gate",
+      "at": [
+        0.0,
+        212.75
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        6.0,
+        212.75
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        12.0,
+        212.75
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        18.0,
+        212.75
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        24.0,
+        212.75
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        30.0,
+        212.75
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        36.0,
+        212.75
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "palisade",
+      "at": [
+        42.0,
+        212.75
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "drovers-rest",
+      "at": [
+        34.0,
+        100.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "stables",
+      "at": [
+        52.0,
+        100.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        77.0,
+        100.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        90.0,
+        100.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        102.5,
+        100.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-d",
+      "at": [
+        20.0,
+        107.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-e",
+      "at": [
+        33.0,
+        107.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "bakery",
+      "at": [
+        47.0,
+        107.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        61.0,
+        107.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        74.0,
+        107.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        87.0,
+        107.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-e",
+      "at": [
+        100.5,
+        107.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "warehouse",
+      "at": [
+        66.0,
+        56.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-e",
+      "at": [
+        84.0,
+        56.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        52.0,
+        68.0
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-d",
+      "at": [
+        52.0,
+        79.0
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-e",
+      "at": [
+        96.0,
+        64.0
+      ],
+      "facing": 270
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        96.0,
+        76.0
+      ],
+      "facing": 270
+    },
+    {
+      "model": "row-house-d",
+      "at": [
+        86.0,
+        79.5
+      ],
+      "facing": 0
+    },
+    {
+      "model": "town-well",
+      "at": [
+        76.0,
+        68.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "hand-cart",
+      "at": [
+        58.0,
+        60.0
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "goods-pile",
+      "at": [
+        90.0,
+        59.0
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "hay-bales",
+      "at": [
+        61.4,
+        97.4
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "hay-bale",
+      "at": [
+        61.2,
+        99.6
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "hay-bale",
+      "at": [
+        46.2,
+        101.1
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "hay-bale",
+      "at": [
+        56.0,
+        76.5
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "hay-bale",
+      "at": [
+        57.3,
+        77.4
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "hay-bales",
+      "at": [
+        55.2,
+        78.2
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "watch-barracks",
+      "at": [
+        -26.0,
+        100.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-e",
+      "at": [
+        -43.0,
+        100.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        -56.0,
+        100.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        -80.0,
+        100.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-d",
+      "at": [
+        -93.0,
+        100.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        -105.5,
+        100.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        -20.0,
+        107.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        -33.0,
+        107.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        -46.0,
+        107.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-e",
+      "at": [
+        -59.0,
+        107.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-d",
+      "at": [
+        -72.0,
+        107.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        -85.0,
+        107.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        -98.0,
+        107.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        -110.0,
+        107.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "chapel",
+      "at": [
+        -70.0,
+        52.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        -92.0,
+        64.0
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        -92.0,
+        76.0
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-d",
+      "at": [
+        -48.0,
+        62.0
+      ],
+      "facing": 270
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        -48.0,
+        76.0
+      ],
+      "facing": 270
+    },
+    {
+      "model": "topiary",
+      "at": [
+        -72.4,
+        52.6
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "topiary",
+      "at": [
+        -67.6,
+        52.6
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "hedge",
+      "at": [
+        -84.5,
+        53.2
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "hedge",
+      "at": [
+        -82.3,
+        53.2
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "hedge",
+      "at": [
+        -58.0,
+        53.2
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "hedge",
+      "at": [
+        -55.8,
+        53.2
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "town-bench",
+      "at": [
+        -70.0,
+        66.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "town-bench",
+      "at": [
+        -70.0,
+        70.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "yard-weapon-rack",
+      "at": [
+        -18.0,
+        101.2
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        66.0,
+        -100.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "town-hall",
+      "at": [
+        84.0,
+        -100.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-e",
+      "at": [
+        102.0,
+        -100.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        64.0,
+        -88.0
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-d",
+      "at": [
+        64.0,
+        -76.0
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        104.0,
+        -88.0
+      ],
+      "facing": 270
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        104.0,
+        -76.0
+      ],
+      "facing": 270
+    },
+    {
+      "model": "row-house-e",
+      "at": [
+        74.0,
+        -66.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        94.0,
+        -66.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "town-well",
+      "at": [
+        84.0,
+        -80.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "topiary",
+      "at": [
+        80.6,
+        -99.2
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "topiary",
+      "at": [
+        87.4,
+        -99.2
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "hedge",
+      "at": [
+        76.0,
+        -98.9
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "hedge",
+      "at": [
+        78.1,
+        -98.9
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "hedge",
+      "at": [
+        89.9,
+        -98.9
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "hedge",
+      "at": [
+        92.0,
+        -98.9
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "town-bench",
+      "at": [
+        77.0,
+        -82.0
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "town-bench",
+      "at": [
+        91.0,
+        -82.0
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "row-house-d",
+      "at": [
+        -102.0,
+        -100.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "warehouse",
+      "at": [
+        -84.0,
+        -100.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        -67.0,
+        -100.0
+      ],
+      "facing": 180
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        -104.0,
+        -88.0
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-e",
+      "at": [
+        -104.0,
+        -76.0
+      ],
+      "facing": 90
+    },
+    {
+      "model": "row-house-b",
+      "at": [
+        -64.0,
+        -88.0
+      ],
+      "facing": 270
+    },
+    {
+      "model": "row-house-a",
+      "at": [
+        -64.0,
+        -76.0
+      ],
+      "facing": 270
+    },
+    {
+      "model": "row-house-d",
+      "at": [
+        -94.0,
+        -66.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "row-house-c",
+      "at": [
+        -74.0,
+        -66.0
+      ],
+      "facing": 0
+    },
+    {
+      "model": "town-well",
+      "at": [
+        -84.0,
+        -82.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "hand-cart",
+      "at": [
+        -94.0,
+        -97.0
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "hay-bales",
+      "at": [
+        -75.0,
+        -98.6
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "hay-bale",
+      "at": [
+        -73.5,
+        -97.4
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "flower-box",
+      "at": [
+        -90.0,
+        -79.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "flower-box",
+      "at": [
+        -78.0,
+        -79.0
+      ],
+      "facing": 180,
+      "centre": true
+    },
+    {
+      "model": "flower-box",
+      "at": [
+        -90.0,
+        -85.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "flower-box",
+      "at": [
+        -78.0,
+        -85.0
+      ],
+      "facing": 0,
+      "centre": true
+    },
+    {
+      "model": "flower-box",
+      "at": [
+        -92.45,
+        66.6
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "flower-box",
+      "at": [
+        -92.45,
+        78.6
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "flower-box",
+      "at": [
+        63.55,
+        -85.4
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "flower-box",
+      "at": [
+        104.45,
+        -73.4
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "flower-box",
+      "at": [
+        -47.55,
+        64.6
+      ],
+      "facing": 270,
+      "centre": true
+    },
+    {
+      "model": "flower-box",
+      "at": [
+        -104.45,
+        -73.4
+      ],
+      "facing": 90,
+      "centre": true
+    },
+    {
+      "model": "flower-box",
+      "at": [
+        -63.55,
+        -85.4
       ],
       "facing": 270,
       "centre": true

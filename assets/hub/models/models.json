@@ -2,21 +2,21 @@
   "adventurers-guild": {
     "size": [
       23.0,
-      21.122,
+      20.698,
       13.4
     ],
-    "triangles": 29174,
+    "triangles": 29322,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "dressed": 9988,
+        "dressed": 10032,
         "glass": 220,
         "door": 5664,
         "iron": 2164,
         "beam": 4996,
         "slate": 1048,
         "wall": 972,
-        "gilt": 414,
+        "gilt": 518,
         "cloth": 696,
         "fire": 786,
         "copper": 566,
@@ -77,7 +77,7 @@
           ]
         },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -122,7 +122,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.502
+      "mean": 0.5
     },
     "grime": {
       "size": 1024,
@@ -394,7 +394,7 @@
           ]
         },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -408,17 +408,17 @@
           ]
         },
         "plaster": {
-          "set": "canvas",
+          "set": "heavy-canvas",
           "metres": [
-            2.0,
-            2.0
+            3.0,
+            3.0
           ]
         },
         "cloth": {
-          "set": "canvas",
+          "set": "heavy-canvas",
           "metres": [
-            2.0,
-            2.0
+            3.0,
+            3.0
           ]
         }
       }
@@ -453,21 +453,198 @@
       ]
     }
   },
+  "bakery": {
+    "size": [
+      12.41,
+      14.34,
+      10.231
+    ],
+    "triangles": 16282,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "dressed": 2864,
+        "glass": 144,
+        "beam": 6548,
+        "door": 3760,
+        "iron": 966,
+        "slate": 812,
+        "wall": 434,
+        "cloth": 324,
+        "copper": 44,
+        "fire": 12,
+        "plaster": 180,
+        "grime": 156,
+        "decal": 38
+      },
+      "palette": "bakery",
+      "texture_sets": {
+        "wall": {
+          "set": "brick",
+          "metres": [
+            2.2,
+            2.0
+          ]
+        },
+        "dressed": {
+          "set": "dressed-stone",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "slate": {
+          "set": "clay-tiles",
+          "metres": [
+            2.5,
+            2.0
+          ]
+        },
+        "door": {
+          "set": "oak-planks",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "iron": {
+          "set": "wrought-iron",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "glass": {
+          "set": "glass-clear",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "copper": {
+          "set": "default",
+          "metres": [
+            1.5,
+            1.5
+          ]
+        },
+        "beam": {
+          "set": "beam",
+          "metres": [
+            2.0,
+            0.4
+          ]
+        },
+        "plaster": {
+          "set": "plaster",
+          "metres": [
+            3.0,
+            3.0
+          ]
+        },
+        "fire": {
+          "set": "default",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "cloth": {
+          "set": "canvas",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 2048,
+      "mean": 0.478
+    },
+    "grime": {
+      "size": 1024,
+      "coverage": 0.163
+    },
+    "decals": {
+      "cutout": [
+        "chips",
+        "cracks-a",
+        "cracks-b",
+        "cracks-b",
+        "lichen",
+        "lichen",
+        "lichen",
+        "lichen",
+        "moss-a",
+        "moss-b",
+        "moss-b",
+        "moss-b",
+        "moss-b",
+        "moss-c",
+        "moss-c",
+        "moss-c",
+        "spall",
+        "spall",
+        "spall"
+      ],
+      "soft": [
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "stain-dark",
+        "stain-dark",
+        "stain-dark",
+        "stain-pale",
+        "stain-pale"
+      ]
+    },
+    "front": 4.0,
+    "plan": {
+      "interior": [],
+      "doors": [],
+      "blocks": [],
+      "solids": [
+        [
+          -4.6,
+          0.0,
+          -4.0,
+          4.6,
+          3.8,
+          4.0
+        ],
+        [
+          -5.5,
+          3.8,
+          -4.9,
+          5.35,
+          12.26,
+          4.9
+        ]
+      ],
+      "anchors": []
+    }
+  },
   "banner-pole-blue": {
     "size": [
       1.8,
-      8.1,
+      8.19,
       0.6
     ],
-    "triangles": 192,
+    "triangles": 254,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "beam": 28,
         "dressed": 44,
+        "gilt": 154,
         "iron": 12,
-        "cloth": 16,
-        "gilt": 92
+        "cloth": 16
       },
       "palette": "stall-blue",
       "texture_sets": {
@@ -486,7 +663,7 @@
           ]
         },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -510,7 +687,7 @@
     },
     "occlusion": {
       "size": 1024,
-      "mean": 0.792
+      "mean": 0.807
     },
     "front": 0.35,
     "plan": {
@@ -531,18 +708,18 @@
   "banner-pole-red": {
     "size": [
       1.8,
-      8.1,
+      8.19,
       0.6
     ],
-    "triangles": 192,
+    "triangles": 254,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "beam": 28,
         "dressed": 44,
+        "gilt": 154,
         "iron": 12,
-        "cloth": 16,
-        "gilt": 92
+        "cloth": 16
       },
       "palette": "stall-red",
       "texture_sets": {
@@ -561,7 +738,7 @@
           ]
         },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -585,7 +762,7 @@
     },
     "occlusion": {
       "size": 1024,
-      "mean": 0.792
+      "mean": 0.807
     },
     "front": 0.35,
     "plan": {
@@ -616,8 +793,8 @@
         "dressed": 76336,
         "trim": 56,
         "glass": 2716,
-        "wall": 5162,
         "gilt": 290,
+        "wall": 5162,
         "iron": 2484,
         "door": 808,
         "copper": 6,
@@ -675,7 +852,7 @@
           ]
         },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -692,7 +869,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.424
+      "mean": 0.427
     },
     "trims": [
       {
@@ -784,26 +961,35 @@
   "champions-pavilion": {
     "size": [
       12.8,
-      9.77,
-      9.912
+      10.092,
+      9.993
     ],
-    "triangles": 5116,
+    "triangles": 6052,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "floor": 144,
-        "door": 284,
-        "cloth": 820,
-        "plaster": 756,
-        "beam": 1116,
-        "gilt": 416,
-        "iron": 1140,
+        "door": 196,
+        "cloth": 836,
+        "plaster": 772,
+        "beam": 1068,
+        "gilt": 1920,
+        "copper": 72,
+        "wall": 24,
+        "iron": 604,
         "fire": 104,
-        "glass": 60,
-        "dressed": 276
+        "dressed": 276,
+        "glass": 36
       },
       "palette": "tent-red",
       "texture_sets": {
+        "wall": {
+          "set": "embroidered-trim",
+          "metres": [
+            1.2,
+            1.2
+          ]
+        },
         "dressed": {
           "set": "dressed-stone",
           "metres": [
@@ -832,8 +1018,15 @@
             1.0
           ]
         },
+        "copper": {
+          "set": "embroidered-trim",
+          "metres": [
+            1.2,
+            1.2
+          ]
+        },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -847,10 +1040,10 @@
           ]
         },
         "plaster": {
-          "set": "canvas",
+          "set": "heavy-canvas",
           "metres": [
-            2.0,
-            2.0
+            3.0,
+            3.0
           ]
         },
         "floor": {
@@ -868,17 +1061,17 @@
           ]
         },
         "cloth": {
-          "set": "canvas",
+          "set": "heavy-canvas",
           "metres": [
-            2.0,
-            2.0
+            3.0,
+            3.0
           ]
         }
       }
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.588
+      "mean": 0.577
     },
     "front": 4.5,
     "plan": {
@@ -930,16 +1123,16 @@
           -0.22
         ],
         [
-          -3.0,
+          -3.05,
           -4.05,
-          -2.2,
-          -3.35
+          -2.15,
+          -3.25
         ],
         [
-          -1.3,
+          -1.35,
           -4.05,
-          -0.5,
-          -3.35
+          -0.45,
+          -3.25
         ],
         [
           1.1,
@@ -1052,26 +1245,375 @@
       ]
     }
   },
+  "chapel": {
+    "size": [
+      18.22,
+      20.476,
+      10.806
+    ],
+    "triangles": 12958,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "dressed": 4564,
+        "glass": 204,
+        "beam": 892,
+        "door": 4664,
+        "iron": 636,
+        "slate": 870,
+        "wall": 486,
+        "gilt": 178,
+        "fire": 24,
+        "copper": 88,
+        "grime": 314,
+        "decal": 38
+      },
+      "palette": "tavern",
+      "texture_sets": {
+        "wall": {
+          "set": "ashlar",
+          "metres": [
+            1.75,
+            3.5
+          ]
+        },
+        "dressed": {
+          "set": "dressed-stone",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "slate": {
+          "set": "slate",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "door": {
+          "set": "oak-planks",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "iron": {
+          "set": "wrought-iron",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "glass": {
+          "set": "glass-clear",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "copper": {
+          "set": "default",
+          "metres": [
+            1.5,
+            1.5
+          ]
+        },
+        "gilt": {
+          "set": "gold-filigree",
+          "metres": [
+            0.6,
+            0.6
+          ]
+        },
+        "beam": {
+          "set": "beam",
+          "metres": [
+            2.0,
+            0.4
+          ]
+        },
+        "fire": {
+          "set": "default",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 2048,
+      "mean": 0.506
+    },
+    "grime": {
+      "size": 1024,
+      "coverage": 0.096
+    },
+    "decals": {
+      "cutout": [
+        "chips",
+        "chips",
+        "chips",
+        "cracks-a",
+        "cracks-b",
+        "cracks-b",
+        "lichen",
+        "lichen",
+        "lichen",
+        "lichen",
+        "moss-a",
+        "moss-a",
+        "moss-a",
+        "moss-b",
+        "moss-b",
+        "moss-b",
+        "moss-c",
+        "moss-c",
+        "spall"
+      ],
+      "soft": [
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "stain-dark",
+        "stain-dark",
+        "stain-dark",
+        "stain-pale",
+        "stain-pale"
+      ]
+    },
+    "front": 4.0,
+    "plan": {
+      "interior": [],
+      "doors": [],
+      "blocks": [],
+      "solids": [
+        [
+          -7.0,
+          0.0,
+          -4.0,
+          7.0,
+          7.0,
+          4.0
+        ],
+        [
+          -7.6,
+          7.0,
+          -4.6,
+          7.45,
+          13.797,
+          4.6
+        ],
+        [
+          -10.65,
+          0.0,
+          -2.05,
+          -6.55,
+          13.3,
+          2.05
+        ]
+      ],
+      "anchors": []
+    }
+  },
+  "drovers-rest": {
+    "size": [
+      16.0,
+      16.255,
+      11.681
+    ],
+    "triangles": 24022,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "dressed": 3848,
+        "glass": 276,
+        "beam": 8684,
+        "door": 7392,
+        "iron": 1972,
+        "slate": 928,
+        "wall": 250,
+        "cloth": 116,
+        "gilt": 44,
+        "fire": 24,
+        "plaster": 304,
+        "grime": 146,
+        "decal": 38
+      },
+      "palette": "inn",
+      "texture_sets": {
+        "wall": {
+          "set": "brick",
+          "metres": [
+            2.2,
+            2.0
+          ]
+        },
+        "dressed": {
+          "set": "dressed-stone",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "slate": {
+          "set": "clay-tiles",
+          "metres": [
+            2.5,
+            2.0
+          ]
+        },
+        "door": {
+          "set": "oak-planks",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "iron": {
+          "set": "wrought-iron",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "glass": {
+          "set": "glass-square",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "gilt": {
+          "set": "gold-filigree",
+          "metres": [
+            0.6,
+            0.6
+          ]
+        },
+        "beam": {
+          "set": "beam",
+          "metres": [
+            2.0,
+            0.4
+          ]
+        },
+        "plaster": {
+          "set": "plaster",
+          "metres": [
+            3.0,
+            3.0
+          ]
+        },
+        "fire": {
+          "set": "default",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "cloth": {
+          "set": "canvas",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 2048,
+      "mean": 0.483
+    },
+    "grime": {
+      "size": 1024,
+      "coverage": 0.178
+    },
+    "decals": {
+      "cutout": [
+        "chips",
+        "chips",
+        "cracks-a",
+        "cracks-a",
+        "cracks-b",
+        "lichen",
+        "lichen",
+        "lichen",
+        "lichen",
+        "moss-a",
+        "moss-b",
+        "moss-b",
+        "moss-b",
+        "moss-b",
+        "moss-b",
+        "moss-c",
+        "moss-c",
+        "spall",
+        "spall"
+      ],
+      "soft": [
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud"
+      ]
+    },
+    "front": 4.6,
+    "plan": {
+      "interior": [],
+      "doors": [],
+      "blocks": [],
+      "solids": [
+        [
+          -7.2,
+          0.0,
+          -4.6,
+          7.2,
+          4.0,
+          4.6
+        ],
+        [
+          -8.15,
+          4.0,
+          -5.55,
+          8.0,
+          13.935,
+          5.55
+        ]
+      ],
+      "anchors": []
+    }
+  },
   "emberfall-forge": {
     "size": [
       19.55,
       15.156,
       14.32
     ],
-    "triangles": 19260,
+    "triangles": 18832,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "dressed": 7392,
         "glass": 180,
-        "beam": 3004,
+        "beam": 2936,
         "door": 3068,
-        "iron": 2808,
+        "iron": 2540,
         "fire": 266,
         "slate": 924,
         "wall": 600,
         "cloth": 44,
-        "gilt": 488,
+        "gilt": 396,
         "floor": 112,
         "grime": 338,
         "decal": 36
@@ -1121,7 +1663,7 @@
           ]
         },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -1159,7 +1701,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.506
+      "mean": 0.505
     },
     "grime": {
       "size": 1024,
@@ -1276,10 +1818,10 @@
           3.0
         ],
         [
-          4.25,
-          2.25,
+          4.15,
+          2.15,
           5.05,
-          2.95
+          3.05
         ],
         [
           -7.0,
@@ -1404,7 +1946,7 @@
             1.6
           ],
           "facing": 180,
-          "note": "the armourer beside the stand"
+          "note": "the armourer beside the dummy"
         },
         {
           "kind": "gather",
@@ -1428,8 +1970,8 @@
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "glass": 132,
         "beam": 616,
+        "glass": 132,
         "dressed": 3112,
         "door": 5028,
         "iron": 1814,
@@ -1502,7 +2044,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.495
+      "mean": 0.492
     },
     "grime": {
       "size": 1024,
@@ -1578,86 +2120,38 @@
     },
     "front": 3.5
   },
-  "flower-planter": {
+  "flower-box": {
     "size": [
-      1.92,
-      0.869,
-      0.68
+      1.5,
+      0.493,
+      0.566
     ],
-    "triangles": 836,
-    "procedural": {
-      "script": "scripts/hub/build_procedural_building.py",
-      "triangles_by_material": {
-        "door": 44,
-        "beam": 88,
-        "gilt": 264,
-        "cloth": 440
-      },
-      "palette": "planter",
-      "texture_sets": {
-        "door": {
-          "set": "oak-planks",
-          "metres": [
-            2.0,
-            2.0
-          ]
-        },
-        "gilt": {
-          "set": "default",
-          "metres": [
-            0.6,
-            0.6
-          ]
-        },
-        "beam": {
-          "set": "beam",
-          "metres": [
-            2.0,
-            0.4
-          ]
-        },
-        "cloth": {
-          "set": "canvas",
-          "metres": [
-            2.0,
-            2.0
-          ]
-        }
-      }
-    },
+    "triangles": 10000,
+    "flush_pairs_lifted": 3,
+    "colour": 1024,
+    "normal": 512,
+    "source": "../tiles/new-models/Meshy_AI_Rustic_Garden_Bloom_Box_20261209_texture.glb",
     "occlusion": {
-      "size": 1024,
-      "mean": 0.497
+      "size": 512,
+      "mean": 0.412
     },
-    "front": 0.4,
-    "plan": {
-      "interior": [],
-      "doors": [],
-      "blocks": [
-        [
-          -1.0,
-          -0.4,
-          1.0,
-          0.4
-        ]
-      ],
-      "solids": [],
-      "anchors": []
-    }
+    "front": 0.283
   },
   "founders-obelisk": {
     "size": [
       4.0,
-      11.53,
+      11.968,
       4.0
     ],
-    "triangles": 458,
+    "triangles": 896,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
+        "dressed": 456,
         "wall": 56,
-        "dressed": 220,
-        "gilt": 182
+        "gilt": 314,
+        "cloth": 64,
+        "copper": 6
       },
       "palette": "obelisk",
       "texture_sets": {
@@ -1675,18 +2169,32 @@
             2.0
           ]
         },
-        "gilt": {
+        "copper": {
           "set": "default",
+          "metres": [
+            1.5,
+            1.5
+          ]
+        },
+        "gilt": {
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
+          ]
+        },
+        "cloth": {
+          "set": "canvas",
+          "metres": [
+            2.0,
+            2.0
           ]
         }
       }
     },
     "occlusion": {
       "size": 1024,
-      "mean": 0.588
+      "mean": 0.601
     },
     "front": 2.0,
     "plan": {
@@ -1795,7 +2303,7 @@
           ]
         },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -1840,7 +2348,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.496
+      "mean": 0.495
     },
     "grime": {
       "size": 1024,
@@ -2177,7 +2685,7 @@
           ]
         },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -2311,26 +2819,90 @@
       "anchors": []
     }
   },
+  "hay-bale": {
+    "size": [
+      1.1,
+      0.655,
+      0.721
+    ],
+    "triangles": 4766,
+    "flush_pairs_lifted": 0,
+    "colour": 1024,
+    "normal": 512,
+    "source": "../tiles/new-models/Meshy_AI_Bound_Hay_Bale_20261209_texture.glb",
+    "occlusion": {
+      "size": 512,
+      "mean": 0.526
+    },
+    "front": 0.36
+  },
+  "hay-bales": {
+    "size": [
+      1.5,
+      1.27,
+      1.38
+    ],
+    "triangles": 11510,
+    "flush_pairs_lifted": 4,
+    "colour": 1024,
+    "normal": 512,
+    "source": "../tiles/new-models/Meshy_AI_Bound_Hay_Bales_20261209_texture.glb",
+    "occlusion": {
+      "size": 512,
+      "mean": 0.479
+    },
+    "front": 0.69
+  },
+  "hedge": {
+    "size": [
+      2.0,
+      0.923,
+      0.833
+    ],
+    "triangles": 4926,
+    "flush_pairs_lifted": 0,
+    "colour": 1024,
+    "normal": 512,
+    "source": "../tiles/new-models/Meshy_AI_Sunlit_Hedge_20261209_texture.glb",
+    "occlusion": {
+      "size": 512,
+      "mean": 0.63
+    },
+    "front": 0.417
+  },
+  "herb-bundles": {
+    "size": [
+      1.6,
+      0.972,
+      0.388
+    ],
+    "triangles": 8000,
+    "flush_pairs_lifted": 3,
+    "colour": 1024,
+    "normal": 512,
+    "source": "../tiles/new-models/Meshy_AI_Hanging_Herb_Bundles_20261209_texture.glb",
+    "front": 0.194
+  },
   "hollowroot-apothecary": {
     "size": [
       12.8,
       17.372,
       11.283
     ],
-    "triangles": 32274,
+    "triangles": 28914,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "dressed": 6208,
-        "beam": 8200,
         "glass": 2184,
+        "beam": 7480,
         "door": 5504,
         "iron": 3188,
         "slate": 984,
         "wall": 184,
-        "copper": 1516,
-        "cloth": 3388,
         "floor": 476,
+        "copper": 1516,
+        "cloth": 748,
         "fire": 144,
         "plaster": 156,
         "grime": 120,
@@ -2427,7 +2999,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.491
+      "mean": 0.495
     },
     "grime": {
       "size": 1024,
@@ -2596,10 +3168,10 @@
   "lamppost": {
     "size": [
       0.5,
-      5.05,
+      5.108,
       0.5
     ],
-    "triangles": 494,
+    "triangles": 620,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
@@ -2607,7 +3179,7 @@
         "dressed": 88,
         "fire": 12,
         "glass": 12,
-        "gilt": 28
+        "gilt": 154
       },
       "palette": "tavern",
       "texture_sets": {
@@ -2633,7 +3205,7 @@
           ]
         },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -2650,7 +3222,7 @@
     },
     "occlusion": {
       "size": 1024,
-      "mean": 0.631
+      "mean": 0.627
     },
     "front": 0.3,
     "plan": {
@@ -2694,7 +3266,7 @@
           ]
         },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -2708,17 +3280,17 @@
           ]
         },
         "plaster": {
-          "set": "canvas",
+          "set": "heavy-canvas",
           "metres": [
-            2.0,
-            2.0
+            3.0,
+            3.0
           ]
         },
         "cloth": {
-          "set": "canvas",
+          "set": "heavy-canvas",
           "metres": [
-            2.0,
-            2.0
+            3.0,
+            3.0
           ]
         }
       }
@@ -2754,8 +3326,8 @@
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "dressed": 3672,
-        "beam": 9260,
         "glass": 192,
+        "beam": 9260,
         "door": 4872,
         "iron": 2306,
         "slate": 908,
@@ -2858,7 +3430,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.484
+      "mean": 0.483
     },
     "grime": {
       "size": 1024,
@@ -3076,14 +3648,14 @@
       32.6,
       9.82
     ],
-    "triangles": 10340,
+    "triangles": 10466,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
+        "copper": 90,
         "dressed": 3128,
         "wall": 772,
-        "copper": 90,
-        "gilt": 28,
+        "gilt": 154,
         "fire": 36,
         "glass": 192,
         "beam": 660,
@@ -3137,7 +3709,7 @@
           ]
         },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -3161,7 +3733,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.574
+      "mean": 0.568
     },
     "grime": {
       "size": 1024,
@@ -3309,7 +3881,7 @@
           ]
         },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -3430,7 +4002,7 @@
           ]
         },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -3551,7 +4123,7 @@
           ]
         },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -3779,25 +4351,152 @@
       "anchors": []
     }
   },
-  "pavilion-tent-blue": {
+  "palisade": {
     "size": [
-      8.711,
-      8.424,
-      8.711
+      6.004,
+      3.8,
+      1.52
     ],
-    "triangles": 956,
+    "triangles": 952,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "cloth": 320,
-        "plaster": 384,
-        "beam": 124,
-        "gilt": 128
+        "door": 840,
+        "beam": 112
+      },
+      "palette": "tavern",
+      "texture_sets": {
+        "door": {
+          "set": "oak-planks",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "beam": {
+          "set": "beam",
+          "metres": [
+            2.0,
+            0.4
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 512,
+      "mean": 0.607
+    },
+    "front": 0.2,
+    "plan": {
+      "interior": [],
+      "doors": [],
+      "blocks": [
+        [
+          -3.0,
+          -1.4,
+          3.0,
+          -0.25
+        ]
+      ],
+      "solids": [],
+      "anchors": []
+    }
+  },
+  "palisade-gate": {
+    "size": [
+      6.0,
+      4.95,
+      0.48
+    ],
+    "triangles": 402,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "door": 108,
+        "gilt": 154,
+        "beam": 44,
+        "iron": 96
+      },
+      "palette": "tavern",
+      "texture_sets": {
+        "door": {
+          "set": "oak-planks",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "iron": {
+          "set": "wrought-iron",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "gilt": {
+          "set": "gold-filigree",
+          "metres": [
+            0.6,
+            0.6
+          ]
+        },
+        "beam": {
+          "set": "beam",
+          "metres": [
+            2.0,
+            0.4
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 512,
+      "mean": 0.654
+    },
+    "front": 0.3,
+    "plan": {
+      "interior": [],
+      "doors": [],
+      "blocks": [],
+      "solids": [],
+      "anchors": []
+    }
+  },
+  "pavilion-tent-blue": {
+    "size": [
+      8.711,
+      8.728,
+      8.858
+    ],
+    "triangles": 3458,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "cloth": 424,
+        "plaster": 464,
+        "copper": 384,
+        "wall": 396,
+        "gilt": 1578,
+        "beam": 212
       },
       "palette": "tent-blue",
       "texture_sets": {
+        "wall": {
+          "set": "embroidered-trim",
+          "metres": [
+            1.2,
+            1.2
+          ]
+        },
+        "copper": {
+          "set": "embroidered-trim",
+          "metres": [
+            1.2,
+            1.2
+          ]
+        },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -3811,24 +4510,24 @@
           ]
         },
         "plaster": {
-          "set": "canvas",
+          "set": "heavy-canvas",
           "metres": [
-            2.0,
-            2.0
+            3.0,
+            3.0
           ]
         },
         "cloth": {
-          "set": "canvas",
+          "set": "heavy-canvas",
           "metres": [
-            2.0,
-            2.0
+            3.0,
+            3.0
           ]
         }
       }
     },
     "occlusion": {
       "size": 1024,
-      "mean": 0.638
+      "mean": 0.588
     },
     "front": 4.45,
     "plan": {
@@ -3843,6 +4542,14 @@
           3.4,
           6.6,
           3.4
+        ],
+        [
+          -1.3,
+          0.0,
+          3.4,
+          1.3,
+          2.9,
+          4.45
         ]
       ],
       "anchors": []
@@ -3851,22 +4558,38 @@
   "pavilion-tent-gold": {
     "size": [
       8.711,
-      8.424,
-      8.711
+      8.728,
+      8.858
     ],
-    "triangles": 956,
+    "triangles": 3458,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "cloth": 320,
-        "plaster": 384,
-        "beam": 124,
-        "gilt": 128
+        "cloth": 424,
+        "plaster": 464,
+        "copper": 384,
+        "wall": 396,
+        "gilt": 1578,
+        "beam": 212
       },
       "palette": "tent-gold",
       "texture_sets": {
+        "wall": {
+          "set": "embroidered-trim",
+          "metres": [
+            1.2,
+            1.2
+          ]
+        },
+        "copper": {
+          "set": "embroidered-trim",
+          "metres": [
+            1.2,
+            1.2
+          ]
+        },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -3880,24 +4603,24 @@
           ]
         },
         "plaster": {
-          "set": "canvas",
+          "set": "heavy-canvas",
           "metres": [
-            2.0,
-            2.0
+            3.0,
+            3.0
           ]
         },
         "cloth": {
-          "set": "canvas",
+          "set": "heavy-canvas",
           "metres": [
-            2.0,
-            2.0
+            3.0,
+            3.0
           ]
         }
       }
     },
     "occlusion": {
       "size": 1024,
-      "mean": 0.638
+      "mean": 0.588
     },
     "front": 4.45,
     "plan": {
@@ -3912,6 +4635,14 @@
           3.4,
           6.6,
           3.4
+        ],
+        [
+          -1.3,
+          0.0,
+          3.4,
+          1.3,
+          2.9,
+          4.45
         ]
       ],
       "anchors": []
@@ -3920,22 +4651,38 @@
   "pavilion-tent-red": {
     "size": [
       8.711,
-      8.424,
-      8.711
+      8.728,
+      8.858
     ],
-    "triangles": 956,
+    "triangles": 3458,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "cloth": 320,
-        "plaster": 384,
-        "beam": 124,
-        "gilt": 128
+        "cloth": 424,
+        "plaster": 464,
+        "copper": 384,
+        "wall": 396,
+        "gilt": 1578,
+        "beam": 212
       },
       "palette": "tent-red",
       "texture_sets": {
+        "wall": {
+          "set": "embroidered-trim",
+          "metres": [
+            1.2,
+            1.2
+          ]
+        },
+        "copper": {
+          "set": "embroidered-trim",
+          "metres": [
+            1.2,
+            1.2
+          ]
+        },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -3949,24 +4696,24 @@
           ]
         },
         "plaster": {
-          "set": "canvas",
+          "set": "heavy-canvas",
           "metres": [
-            2.0,
-            2.0
+            3.0,
+            3.0
           ]
         },
         "cloth": {
-          "set": "canvas",
+          "set": "heavy-canvas",
           "metres": [
-            2.0,
-            2.0
+            3.0,
+            3.0
           ]
         }
       }
     },
     "occlusion": {
       "size": 1024,
-      "mean": 0.638
+      "mean": 0.588
     },
     "front": 4.45,
     "plan": {
@@ -3981,6 +4728,14 @@
           3.4,
           6.6,
           3.4
+        ],
+        [
+          -1.3,
+          0.0,
+          3.4,
+          1.3,
+          2.9,
+          4.45
         ]
       ],
       "anchors": []
@@ -4078,7 +4833,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.48
+      "mean": 0.479
     },
     "grime": {
       "size": 1024,
@@ -4834,17 +5589,17 @@
   "south-gatehouse": {
     "size": [
       19.315,
-      19.0,
+      18.828,
       6.4
     ],
-    "triangles": 9452,
+    "triangles": 9704,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "slate": 60,
         "wall": 1348,
         "dressed": 3648,
-        "gilt": 120,
+        "gilt": 372,
         "glass": 120,
         "beam": 264,
         "door": 1872,
@@ -4899,7 +5654,7 @@
           ]
         },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -5063,6 +5818,151 @@
       ]
     }
   },
+  "stables": {
+    "size": [
+      15.9,
+      6.867,
+      7.725
+    ],
+    "triangles": 4646,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "dressed": 296,
+        "glass": 84,
+        "beam": 660,
+        "door": 2332,
+        "iron": 496,
+        "slate": 504,
+        "wall": 144,
+        "grime": 92,
+        "decal": 38
+      },
+      "palette": "tavern",
+      "texture_sets": {
+        "wall": {
+          "set": "plank-siding",
+          "metres": [
+            2.5,
+            2.0
+          ]
+        },
+        "dressed": {
+          "set": "dressed-stone",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "slate": {
+          "set": "shingles",
+          "metres": [
+            1.25,
+            2.0
+          ]
+        },
+        "door": {
+          "set": "oak-planks",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "iron": {
+          "set": "wrought-iron",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "glass": {
+          "set": "glass-clear",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "beam": {
+          "set": "beam",
+          "metres": [
+            2.0,
+            0.4
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 2048,
+      "mean": 0.49
+    },
+    "grime": {
+      "size": 1024,
+      "coverage": 0.128
+    },
+    "decals": {
+      "cutout": [
+        "chips",
+        "chips",
+        "cracks-a",
+        "cracks-b",
+        "cracks-b",
+        "lichen",
+        "lichen",
+        "lichen",
+        "lichen",
+        "moss-b",
+        "moss-b",
+        "moss-b",
+        "moss-b",
+        "moss-b",
+        "moss-b",
+        "moss-c",
+        "moss-c",
+        "spall",
+        "spall"
+      ],
+      "soft": [
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "stain-dark",
+        "stain-dark",
+        "stain-dark",
+        "stain-pale",
+        "stain-pale"
+      ]
+    },
+    "front": 3.2,
+    "plan": {
+      "interior": [],
+      "doors": [],
+      "blocks": [],
+      "solids": [
+        [
+          -7.5,
+          0.0,
+          -3.2,
+          7.5,
+          3.3,
+          3.2
+        ],
+        [
+          -8.1,
+          3.3,
+          -3.8,
+          7.95,
+          6.46,
+          3.8
+        ]
+      ],
+      "anchors": []
+    }
+  },
   "thistlewick-store": {
     "size": [
       14.6,
@@ -5074,8 +5974,8 @@
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "dressed": 4972,
-        "beam": 10044,
         "glass": 1352,
+        "beam": 10044,
         "door": 7308,
         "iron": 2816,
         "slate": 956,
@@ -5178,7 +6078,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.472
+      "mean": 0.471
     },
     "grime": {
       "size": 1024,
@@ -5348,19 +6248,20 @@
   },
   "tilt-barrier": {
     "size": [
-      36.884,
-      3.25,
+      36.902,
+      3.468,
       0.6
     ],
-    "triangles": 2100,
+    "triangles": 2712,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "door": 12,
         "beam": 1056,
+        "copper": 432,
         "cloth": 428,
-        "gilt": 208,
-        "plaster": 396
+        "plaster": 396,
+        "gilt": 388
       },
       "palette": "tent-red",
       "texture_sets": {
@@ -5371,8 +6272,15 @@
             2.0
           ]
         },
+        "copper": {
+          "set": "embroidered-trim",
+          "metres": [
+            1.2,
+            1.2
+          ]
+        },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -5386,24 +6294,24 @@
           ]
         },
         "plaster": {
-          "set": "canvas",
+          "set": "heavy-canvas",
           "metres": [
-            2.0,
-            2.0
+            3.0,
+            3.0
           ]
         },
         "cloth": {
-          "set": "canvas",
+          "set": "heavy-canvas",
           "metres": [
-            2.0,
-            2.0
+            3.0,
+            3.0
           ]
         }
       }
     },
     "occlusion": {
       "size": 1024,
-      "mean": 0.571
+      "mean": 0.52
     },
     "front": 0.3,
     "plan": {
@@ -5490,26 +6398,51 @@
       "anchors": []
     }
   },
+  "topiary": {
+    "size": [
+      0.862,
+      1.9,
+      0.768
+    ],
+    "triangles": 10614,
+    "flush_pairs_lifted": 0,
+    "colour": 1024,
+    "normal": 512,
+    "source": "../tiles/new-models/Meshy_AI_Topiary_Tower_20261209_texture.glb",
+    "occlusion": {
+      "size": 512,
+      "mean": 0.563
+    },
+    "front": 0.384
+  },
   "tourney-grandstand": {
     "size": [
       25.49,
-      9.8,
+      10.116,
       7.14
     ],
-    "triangles": 2752,
+    "triangles": 4288,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "door": 60,
         "floor": 176,
+        "wall": 132,
         "beam": 1136,
+        "gilt": 1996,
         "cloth": 408,
-        "gilt": 608,
-        "plaster": 232,
+        "plaster": 248,
         "iron": 132
       },
       "palette": "tent-blue",
       "texture_sets": {
+        "wall": {
+          "set": "embroidered-trim",
+          "metres": [
+            1.2,
+            1.2
+          ]
+        },
         "door": {
           "set": "oak-planks",
           "metres": [
@@ -5525,7 +6458,7 @@
           ]
         },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6
@@ -5539,10 +6472,10 @@
           ]
         },
         "plaster": {
-          "set": "canvas",
+          "set": "heavy-canvas",
           "metres": [
-            2.0,
-            2.0
+            3.0,
+            3.0
           ]
         },
         "floor": {
@@ -5553,17 +6486,17 @@
           ]
         },
         "cloth": {
-          "set": "canvas",
+          "set": "heavy-canvas",
           "metres": [
-            2.0,
-            2.0
+            3.0,
+            3.0
           ]
         }
       }
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.684
+      "mean": 0.679
     },
     "front": 3.4,
     "plan": {
@@ -5657,6 +6590,186 @@
         ]
       ],
       "solids": [],
+      "anchors": []
+    }
+  },
+  "town-hall": {
+    "size": [
+      18.7,
+      23.271,
+      11.882
+    ],
+    "triangles": 24318,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "dressed": 4156,
+        "glass": 288,
+        "beam": 8992,
+        "door": 6996,
+        "iron": 1124,
+        "slate": 998,
+        "cloth": 48,
+        "wall": 304,
+        "gilt": 698,
+        "fire": 24,
+        "plaster": 420,
+        "copper": 44,
+        "grime": 188,
+        "decal": 38
+      },
+      "palette": "hall",
+      "texture_sets": {
+        "wall": {
+          "set": "ashlar",
+          "metres": [
+            1.75,
+            3.5
+          ]
+        },
+        "dressed": {
+          "set": "dressed-stone",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "slate": {
+          "set": "slate",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "door": {
+          "set": "oak-planks",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "iron": {
+          "set": "wrought-iron",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "glass": {
+          "set": "glass-clear",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "copper": {
+          "set": "default",
+          "metres": [
+            1.5,
+            1.5
+          ]
+        },
+        "gilt": {
+          "set": "gold-filigree",
+          "metres": [
+            0.6,
+            0.6
+          ]
+        },
+        "beam": {
+          "set": "beam",
+          "metres": [
+            2.0,
+            0.4
+          ]
+        },
+        "plaster": {
+          "set": "plaster",
+          "metres": [
+            3.0,
+            3.0
+          ]
+        },
+        "fire": {
+          "set": "default",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "cloth": {
+          "set": "canvas",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 2048,
+      "mean": 0.5
+    },
+    "grime": {
+      "size": 1024,
+      "coverage": 0.164
+    },
+    "decals": {
+      "cutout": [
+        "chips",
+        "cracks-a",
+        "cracks-a",
+        "cracks-a",
+        "lichen",
+        "lichen",
+        "lichen",
+        "lichen",
+        "moss-a",
+        "moss-b",
+        "moss-b",
+        "moss-b",
+        "moss-b",
+        "moss-b",
+        "moss-c",
+        "moss-c",
+        "spall",
+        "spall",
+        "spall"
+      ],
+      "soft": [
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud"
+      ]
+    },
+    "front": 5.0,
+    "plan": {
+      "interior": [],
+      "doors": [],
+      "blocks": [],
+      "solids": [
+        [
+          -8.5,
+          0.0,
+          -5.0,
+          8.5,
+          4.4,
+          5.0
+        ],
+        [
+          -9.5,
+          4.4,
+          -6.0,
+          9.35,
+          16.099,
+          6.0
+        ]
+      ],
       "anchors": []
     }
   },
@@ -5786,6 +6899,337 @@
       "mean": 0.566
     }
   },
+  "warehouse": {
+    "size": [
+      16.9,
+      12.561,
+      12.391
+    ],
+    "triangles": 15990,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "dressed": 3596,
+        "glass": 204,
+        "beam": 1364,
+        "door": 6292,
+        "iron": 3124,
+        "slate": 816,
+        "fire": 24,
+        "wall": 314,
+        "grime": 218,
+        "decal": 38
+      },
+      "palette": "tavern",
+      "texture_sets": {
+        "wall": {
+          "set": "brick",
+          "metres": [
+            2.2,
+            2.0
+          ]
+        },
+        "dressed": {
+          "set": "dressed-stone",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "slate": {
+          "set": "slate",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "door": {
+          "set": "oak-planks",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "iron": {
+          "set": "wrought-iron",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "glass": {
+          "set": "glass-clear",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "beam": {
+          "set": "beam",
+          "metres": [
+            2.0,
+            0.4
+          ]
+        },
+        "fire": {
+          "set": "default",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 2048,
+      "mean": 0.502
+    },
+    "grime": {
+      "size": 1024,
+      "coverage": 0.085
+    },
+    "decals": {
+      "cutout": [
+        "chips",
+        "cracks-a",
+        "cracks-b",
+        "cracks-b",
+        "lichen",
+        "lichen",
+        "lichen",
+        "lichen",
+        "moss-a",
+        "moss-a",
+        "moss-a",
+        "moss-b",
+        "moss-b",
+        "moss-b",
+        "moss-c",
+        "moss-c",
+        "spall",
+        "spall",
+        "spall"
+      ],
+      "soft": [
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "stain-dark",
+        "stain-dark",
+        "stain-pale",
+        "stain-pale",
+        "stain-pale"
+      ]
+    },
+    "front": 5.0,
+    "plan": {
+      "interior": [],
+      "doors": [],
+      "blocks": [],
+      "solids": [
+        [
+          -8.0,
+          0.0,
+          -5.0,
+          8.0,
+          6.4,
+          5.0
+        ],
+        [
+          -8.6,
+          6.4,
+          -5.6,
+          8.45,
+          12.154,
+          5.6
+        ]
+      ],
+      "anchors": []
+    }
+  },
+  "watch-barracks": {
+    "size": [
+      18.9,
+      10.788,
+      9.926
+    ],
+    "triangles": 11348,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "dressed": 3540,
+        "glass": 192,
+        "beam": 836,
+        "door": 4356,
+        "iron": 724,
+        "slate": 672,
+        "wall": 384,
+        "cloth": 80,
+        "gilt": 232,
+        "plaster": 32,
+        "fire": 24,
+        "grime": 238,
+        "decal": 38
+      },
+      "palette": "watch",
+      "texture_sets": {
+        "wall": {
+          "set": "fieldstone",
+          "metres": [
+            2.5,
+            2.5
+          ],
+          "saturation": 0.4
+        },
+        "dressed": {
+          "set": "dressed-stone",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "slate": {
+          "set": "slate",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "door": {
+          "set": "oak-planks",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        },
+        "iron": {
+          "set": "wrought-iron",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "glass": {
+          "set": "glass-clear",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "gilt": {
+          "set": "gold-filigree",
+          "metres": [
+            0.6,
+            0.6
+          ]
+        },
+        "beam": {
+          "set": "beam",
+          "metres": [
+            2.0,
+            0.4
+          ]
+        },
+        "plaster": {
+          "set": "plaster",
+          "metres": [
+            3.0,
+            3.0
+          ]
+        },
+        "fire": {
+          "set": "default",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "cloth": {
+          "set": "canvas",
+          "metres": [
+            2.0,
+            2.0
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 2048,
+      "mean": 0.501
+    },
+    "grime": {
+      "size": 1024,
+      "coverage": 0.108
+    },
+    "decals": {
+      "cutout": [
+        "chips",
+        "cracks-a",
+        "cracks-b",
+        "cracks-b",
+        "lichen",
+        "lichen",
+        "lichen",
+        "lichen",
+        "moss-a",
+        "moss-b",
+        "moss-b",
+        "moss-b",
+        "moss-b",
+        "moss-b",
+        "moss-c",
+        "moss-c",
+        "spall",
+        "spall",
+        "spall"
+      ],
+      "soft": [
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "mud",
+        "stain-dark",
+        "stain-dark",
+        "stain-dark",
+        "stain-dark",
+        "stain-pale"
+      ]
+    },
+    "front": 4.4,
+    "plan": {
+      "interior": [],
+      "doors": [],
+      "blocks": [],
+      "solids": [
+        [
+          -9.0,
+          0.0,
+          -4.4,
+          9.0,
+          4.2,
+          4.4
+        ],
+        [
+          -9.6,
+          4.2,
+          -5.0,
+          9.45,
+          8.588,
+          5.0
+        ]
+      ],
+      "anchors": []
+    }
+  },
   "yard-weapon-rack": {
     "size": [
       3.0,
@@ -5818,7 +7262,7 @@
           ]
         },
         "gilt": {
-          "set": "default",
+          "set": "gold-filigree",
           "metres": [
             0.6,
             0.6

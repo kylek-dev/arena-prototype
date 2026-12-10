@@ -739,7 +739,8 @@ def town_house(W, D, G, *, T=0.6, E=None, J=0.0, pitch=45.0, thick=0.3, over=0.5
             _, u, w, h = door
             apex_z = open_square_door(faces["front"], b, cut, u, w, h, T)
         else:
-            closed_door(faces["front"], b, cut, door[1], T=T)
+            # ("closed", u) or ("closed", u, w, h): a wider or taller door.
+            closed_door(faces["front"], b, cut, door[1], *door[2:4], T=T)
         if enterable:
             plan["doors"].append(front_door_area(door[1], door[2], D, T))
     for face, items in (windows or {}).items():
@@ -1006,7 +1007,7 @@ def lamppost():
     b.box(lamp + Vector((-0.2, -0.2, -0.33)), lamp + Vector((0.2, 0.2, -0.265)), IRON, bevel=0.008)
     b.box(lamp + Vector((-0.22, -0.22, 0.2)), lamp + Vector((0.22, 0.22, 0.25)), IRON, bevel=0.008)
     pyramid(b, lamp + Vector((0, 0, 0.25)), 0.2, 0.2, 0.3, IRON)
-    octagon(b, (0, 0), 0.03, 4.3, 4.45, GILT, bevel=0)
+    finial(b, 0.0, 0.0, 4.3, 0.4)
     return prop(b, [(-0.3, -0.3, 0.3, 0.3)], 0.3)
 
 
@@ -1060,7 +1061,7 @@ def banner_pole():
     b = Builder()
     b.box((-0.3, -0.3, SKIRT), (0.3, 0.3, 0.3), DRESSED, bevel=0.02)
     octagon(b, (0, 0), 0.08, 0.3, 7.2, BEAM, bevel=0)
-    octagon(b, (0, 0), 0.06, 7.2, 7.5, GILT, bevel=0.005)
+    finial(b, 0.0, 0.0, 7.2, 0.75)
     b.box((-0.04, -0.04, 6.85), (1.5, 0.04, 6.93), IRON, bevel=0)
     outline = [(0.12, 6.85), (1.45, 6.85), (1.45, 3.6), (0.78, 3.95), (0.12, 3.6)]
     b.solid([Vector((x, -0.015, z)) for x, z in outline], Y * 0.03, CLOTH, bevel=0)

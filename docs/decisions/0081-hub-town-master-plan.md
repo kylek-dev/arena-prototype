@@ -2,6 +2,8 @@
 
 Date: 2026-12-08. **Status: proposed (implemented on `feat/hub-buildings`: the engine and all four districts; each district pending the user's browser review)**. Builds on [ADR 0057](0057-hub-on-the-world-server.md) (hub worlds), [ADR 0072](0072-black-stone-town-wall.md) (the town wall), [ADR 0076](0076-procedural-black-stone-hall-pilot.md) (procedural buildings) and ADRs 0077–0080 (texture library, cottage, weathering, trims and decals).
 
+Revised by [ADR 0084](0084-open-town-and-back-wards.md): the whole town is walkable, buildings are the obstacles, and the empty corners are built up.
+
 ## Context
 
 The user asked for the hub town to be finished overnight: themed districts, streets and props, enterable key buildings with interiors built for play, clean collision, all made with the procedural Blender workflow (`overnight-mission.md`). As prework, they asked to remove the two Meshy buildings, the Emerald Griffin Hall and the Crimson Dome Citadel.

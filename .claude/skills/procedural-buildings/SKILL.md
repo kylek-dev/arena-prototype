@@ -213,10 +213,13 @@ The town's shared parts and the market quarter live in `scripts/hub/town_designs
 - **`blocks`.** Every piece of furniture, stair and hearth, and every street prop.
 - **`solids`.** Camera boxes: `plan_walls` splits the front wall round its doorways and adds a lintel box from above the arch, plus one roof box from G over the eaves. Below 2.4 m no solid may touch a walkable rectangle.
 - **Sealed houses.** A wall box from the ground and the roof box. Never an awning, sign, lamp or piece of furniture.
+- **The town is walkable everywhere** (ADR 0084): `town.json`'s `"open"` areas cover the inside of the wall and the camp. Every solid starting below 2.4 m becomes a block in the rules, and a model without a plan blocks its whole footprint. So a building's ground solids are exactly what stops bodies: a porch, buttress or oven left out of the solids can be walked through.
 - **`anchors`.** `kind`, `at` and `dir` (`bar`, `vendor`, `hearth`, `gather`, `forge`, `quest-board`, `lectern`), collected into `assets/hub/anchors.json`.
 
 **Wiring.**
-1. Add the lot to `buildings.json`, and any street or square to `town.json`. Work out each footprint first, from the plan's solids in `models.json` (eaves included). `build_town_plan.py` refuses buildings whose solids overlap, but it only knows planned buildings: check the Black Stone Hall and the cottage by their `size` and `front`.
+1. Add the lot to `buildings.json`, and any street or square to `town.json`. Put a new paved area before the `"open"` areas: the client test pairs the paved areas with the plan's first areas in order. Work out each footprint first, from the plan's ground solids in `models.json`. `build_town_plan.py` refuses ground footprints that overlap; props may stand under eaves.
+   - **Lot facing.** `facing` 180 puts the front to +z (south) with the body north of `at`, 0 the reverse, 90 front east (body west), 270 front west (body east). The front wall stands `RECESS` (0.8 m) behind `at`; a prop meant for the recess goes about 0.4 m in front of the wall, on the street side of it.
+   - **Many lots at once.** Script the layout with an overlap check against everything placed (the wards were laid out by a script that reran from saved copies of both files), and render `target/stills/map.py` to see it.
 2. Run `python3 scripts/hub/build_town_plan.py` (regenerates `crates/arena-sim/src/hub_plan.rs`).
 3. Run `cargo test -p arena-sim hub` and `cargo test -p arena-client --lib hub`.
 4. Before the user plays: `./scripts/build-web.sh`, and rebuild the world and door images (the digest changed).
@@ -231,7 +234,7 @@ The town's shared parts and the market quarter live in `scripts/hub/town_designs
 **Layered small parts.** Many thin overlapping parts on one surface (notices on a board) need layers: put each part one layer above everything it overlaps, with layers 9 mm apart. The flush check groups faces into 3 mm bands, so separations of 3 mm or more are safe.
 
 **Canvas and tents** (`districts/tourney.py`, verified on the pavilions, marquee and grandstand):
-- **Canvas.** Map the `plaster` role to the library's `canvas` set (`"sets": {"plaster": "canvas"}`) and stripe it with `CLOTH` (the palette's colour).
+- **Canvas.** Map the `cloth` and `plaster` roles to the user's `heavy-canvas` set and stripe with `CLOTH` (the palette's colour); `tent_sets(palette)` gives the tents' whole set map. Hems (`hem`), seam bands and crowns are thin strips of the trim roles, 12–18 mm out, alternate ones 4 mm apart.
 - **Round tents.** `canvas_ring(b, centre, r0, z0, r1, z1, n)` makes thin gores round an axis, each a colour in turn: drums, frustums and cones. Neighbouring gores overlap where their thicknesses meet, so their end faces must not line up: lift alternate gores' ends by 4 mm (without that, a drum's 16 top faces were all flush pairs).
 - **Straight canvas.** Walls are boxes 1 m wide, alternating colours. Run the front wall between the side walls, not over their ends: a shared corner square made coplanar faces.
 - **Roof stripes.** Make them thin quads extruded straight down: neighbours' side faces then face opposite ways.
@@ -239,6 +242,15 @@ The town's shared parts and the market quarter live in `scripts/hub/town_designs
 - **Ground.** A tent's drum starts at `SKIRT`. A marquee stands on a plank deck with skirting boards down to `SKIRT`, the deck's top at `FLOOR_Z`.
 
 **A gate in the town wall** (ADR 0083): a building may stand in the wall only as the gate. `buildings.json` marks it `"gate": true`, and `hub.rs` `GATE_HALF` is the wall's gap, which its towers must cover. Its plan's passage is a room with a doorway out of each face, reaching 1.2 m into the street on each side.
+
+**Dressing with the user's models** (ADR 0084):
+- **Inserts.** A plan's `inserts`: `[(model, (x, y, z), yaw_deg, tint or None)]` imports `assets/hub/models/<model>.glb` there and joins it into the building; a tint multiplies a copy of its colour texture (sRGB 0–255, (255, 255, 255) unchanged). The model must be built first (`build_hub_models.py`). Add a block for it yourself. The training dummy stands in the forge and the champion's pavilion; the herb bundles hang in the apothecary.
+- **Name clashes.** Every design file runs into one namespace, so a later file's function silently replaces an earlier one of the same name: the wards' `buttress` broke the guild's (now `stepped_buttress`). Grep for a part's name before adding it.
+
+**Trims and gold** (ADR 0084):
+- **Fitted bands.** A building's `"fit": {role: (v0, v1)}` maps every upright face of that role to just that strip of its set, across its short side (up it when the face is tall and narrow), with square texels. The `embroidered-trim` set has a scroll band at (0.27, 0.73) and a chain border at (0.025, 0.13); the tents map `wall` (EMBROIDERY) and `copper` (HEM) to them.
+- **Recoloured grounds.** A set role `{"set": ..., "ground": sRGB}` recolours a set's red ground (the embroidery's) to that colour, keeping its shading: the blue tents wear blue embroidery.
+- **Gilt** wears `gold-filigree` everywhere. Never a large flat gold block: use `finial(b, x, y, z, s)` (collar, ball, spike), `kite_shield` for arms (gilt rim, painted field, gilt cross), and frame plaques in moulded stone.
 
 **Flicker check.**
 - **`FLUSH`** counts coplanar same-facing faces from different solids that share area (a polygon clip, not bounding boxes). `FLUSH_DETAIL=1` prints each pair's materials and extents.

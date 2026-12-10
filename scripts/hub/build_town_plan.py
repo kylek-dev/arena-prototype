@@ -34,6 +34,9 @@ RECESS = 0.8
 # A doorway must reach this far into what it joins (the rules' step overlap
 # is 1 m; a little more keeps rounding clear).
 DOOR_REACH = 1.2
+# Solids starting below this height (lintels, ceilings and roofs start
+# above it) are obstacles: town_designs.HEADROOM.
+HEADROOM = 2.4
 
 
 def placement(building, model):
@@ -82,10 +85,19 @@ def plan():
     for building in buildings:
         model = models[building["model"]]
         collision = model.get("plan")
-        if not collision:
-            continue
         place = placement(building, model)
         name = building.get("name", building["model"])
+        if not collision:
+            # A model without a plan (the Black Stone Hall, the cottage)
+            # blocks its whole footprint: the town is walkable round it.
+            across, _, depth = model["size"]
+            footprint = world_rect(place, [-across / 2, -depth / 2, across / 2, depth / 2])
+            for other, rect in footprints:
+                if min(overlap(footprint, rect)) > 0:
+                    errors.append(f"{name} at {building['at']} overlaps {other}")
+            footprints.append((f"{name} at {building['at']}", footprint))
+            blocks.append((f"{name} footprint", footprint))
+            continue
         interiors = [world_rect(place, r) for r in collision.get("interior", [])]
         doors = [world_rect(place, r) for r in collision.get("doors", [])]
         for k, rect in enumerate(interiors):
@@ -98,8 +110,9 @@ def plan():
             if not (joins_inside and joins_town):
                 errors.append(f"{name} door {k + 1} {door} must reach {DOOR_REACH} m into the building "
                               f"(joins: {joins_inside}) and into a street or square (joins: {joins_town})")
-        # The ground plan of its solids (walls, roof, stack: eaves included).
-        solids = [world_rect(place, [s[0], s[2], s[3], s[5]]) for s in collision.get("solids", [])]
+        # The ground plan of its solids standing on the ground (walls,
+        # stacks): props may stand under eaves, awnings and jetties.
+        solids = [world_rect(place, [s[0], s[2], s[3], s[5]]) for s in collision.get("solids", []) if s[1] < HEADROOM]
         if solids:
             footprint = [min(r[0] for r in solids), min(r[1] for r in solids),
                          max(r[2] for r in solids), max(r[3] for r in solids)]
@@ -107,6 +120,12 @@ def plan():
                 if min(overlap(footprint, rect)) > 0:
                     errors.append(f"{name} at {building['at']} overlaps {other}")
             footprints.append((f"{name} at {building['at']}", footprint))
+        # Every solid below head height is an obstacle in the rules too: the
+        # whole town is walkable (ADR 0084), so buildings themselves stop
+        # bodies, where they stand.
+        for k, s in enumerate(collision.get("solids", [])):
+            if s[1] < HEADROOM:
+                blocks.append((f"{name} solid {k + 1}", world_rect(place, [s[0], s[2], s[3], s[5]])))
         for k, rect in enumerate(collision.get("blocks", [])):
             blocks.append((f"{name} block {k + 1}", world_rect(place, rect)))
         for anchor in collision.get("anchors", []):
