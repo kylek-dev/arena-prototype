@@ -1259,9 +1259,10 @@
   }
  },
  "town-well": {
-  "inputs": "53ff77bcfeb91f9be70dd865e3309783b0653e9bd3b7d3e0fca42ed3bbf96a62",
-  "glb": "a051fce9e5efd5f5c316fdcdc985f428f9e4be685b1402e76634a561e6848794",
+  "inputs": "ed7a1ad10659f01b7401e08cc335b46932f189ac34bbf18557cd0bd495e92f56",
+  "glb": "cfb90d40ecf123ab378f79e3a3f1266c8b7ece51cf5fbc2a714ae34e81f5c320",
   "files": {
+   "assets/hub/models/well.glb": "716e1cb39bcc6ca86be6ba0baba8d468c1b5bf72148fdab0da42f94c5730b995",
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
    "assets/hub/textures/buildings/beam.jpg": "e7817e08cd652f3b15e9db9748f5456d0a5d60af81b4cc1566fc35f1776f9980",
    "assets/hub/textures/buildings/canvas-normal.jpg": "35b81eacf402b9ba1fb202a32f144cfecf9e41ab2a7c93b6a273238a9445aa3d",

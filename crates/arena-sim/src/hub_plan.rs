@@ -174,7 +174,7 @@ pub const BLOCKS: [[i32; 4]; 487] = [
     // row-house-a solid 1
     [52100, 4800, 61300, 12800],
     // town-well block 1
-    [81350, 4850, 83650, 7150],
+    [81400, 5160, 83600, 6840],
     // town-bench block 1
     [81500, 9880, 83500, 10520],
     // town-bench block 1
@@ -270,7 +270,7 @@ pub const BLOCKS: [[i32; 4]; 487] = [
     // log-pile block 1
     [-100100, 8750, -97500, 11250],
     // town-well block 1
-    [-85150, 4850, -82850, 7150],
+    [-85100, 5160, -82900, 6840],
     // town-bench block 1
     [-85000, 9880, -83000, 10520],
     // town-bench block 1
@@ -732,7 +732,7 @@ pub const BLOCKS: [[i32; 4]; 487] = [
     // row-house-d solid 1
     [81600, 80300, 90400, 88100],
     // town-well block 1
-    [74850, 66850, 77150, 69150],
+    [74900, 67160, 77100, 68840],
     // hand-cart block 1
     [57300, 59250, 58700, 62050],
     // goods-pile block 1
@@ -826,7 +826,7 @@ pub const BLOCKS: [[i32; 4]; 487] = [
     // row-house-a solid 1
     [89400, -65200, 98600, -57200],
     // town-well block 1
-    [82850, -81150, 85150, -78850],
+    [82900, -80840, 85100, -79160],
     // topiary footprint
     [80169, -99584, 81031, -98816],
     // topiary footprint
@@ -862,7 +862,7 @@ pub const BLOCKS: [[i32; 4]; 487] = [
     // row-house-c solid 1
     [-79000, -65200, -69000, -57600],
     // town-well block 1
-    [-85150, -83150, -82850, -80850],
+    [-85100, -82840, -82900, -81160],
     // hand-cart block 1
     [-94700, -97750, -93300, -94950],
     // hay-bales footprint
