@@ -60,6 +60,6 @@ This runs alongside the stages above. The quality bar and scope are in [ADR 0052
 | 3 | Class identity: base equipment that represents each class | 5+ classes |
 | 4 | Spells: 8+ per class, each with an icon and an animation (procedural where it meets the bar) | 40+ spells |
 | 5 | Maps: a pool of 5+ arenas, each richly dressed with props and clear combat lanes | 5+ maps |
-| 6 | Progression and store equipment per class (building the store and progression systems waits for the core loop) | open |
+| 6 | Progression and store equipment per class, cosmetic only ([ADR 0087](../docs/decisions/0087-arena-progression-ranked-and-hub-services.md); building the store and progression systems waits for the core loop) | open |
 
 Each item exits with human review at combat distance and close up, and with recorded provenance and licensing for every asset.

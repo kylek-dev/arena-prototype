@@ -33,9 +33,16 @@ One caster's aura from one spell refreshes rather than stacks; death clears aura
 
 ## Defer
 
-Open world, MMO progression, loot economy, matchmaking ratings, guilds, mod scripting, mobile controls and runtime generative AI. These are outside the first playable milestone.
+Open world, MMO progression, guilds, mod scripting, mobile controls and runtime generative AI. These are outside the first playable milestone.
 
-A store selling more epic class equipment and progression-based class equipment are planned ([ADR 0052](decisions/0052-art-scope-and-quality-bar.md)). Building them waits until the core loop is proven, and whether progression equipment affects stats is still open.
+**Progression, ranked and loot** are designed in [ADR 0087](decisions/0087-arena-progression-ranked-and-hub-services.md) (proposed, 2026-12-10). The user decided:
+- progression gives sidegrades, never power, and equipment has no stats;
+- real money buys cosmetics only;
+- 2v2 and 3v3 take solo players and parties;
+- seasons last 8 to 10 weeks;
+- random cosmetic drops with epic and legendary rarities are the main chase.
+
+A store selling more epic class equipment and progression-based class equipment are planned ([ADR 0052](decisions/0052-art-scope-and-quality-bar.md)). Building them waits until the core loop is proven, and progression equipment has no stats: it is cosmetic ([ADR 0087](decisions/0087-arena-progression-ranked-and-hub-services.md)).
 
 ## Art and AI
 
