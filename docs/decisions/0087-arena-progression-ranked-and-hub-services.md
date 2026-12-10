@@ -98,7 +98,7 @@ The user likes the luck of it: winning a match and getting a legendary or an epi
   - A drop of some kind is guaranteed after a run of matches without one.
   - The chance of an epic or legendary rises slowly with every match that doesn't give one, and resets when one drops. A lucky first legendary can still come in any match; an unlucky player still gets one eventually.
   - The rates, and how fast they rise, are set in the rewards slice and shown to players.
-- **Moments.** An epic or legendary drop gets a moment on the rewards screen, and a legendary is announced in the hub ("Name won the Emberwake Blade in a 3v3").
+- **Moments.** An epic or legendary drop gets its own moment on the rewards screen. Drops are not announced to the town (user decision): the moment is the player's.
 - **Drop-only.** Legendaries come only from drops (and the forge, from materials, at a high price). The shop never sells them, so a legendary always means luck or play.
 - **Duplicates** salvage into materials, more for higher rarities.
 
@@ -160,7 +160,7 @@ Each step ships and is playtested before the next.
 
 1. **Match results.** World servers report results; the door stores them in `matches`; a match history in the interface. Everything after this needs it.
 2. **Ranked.** Ranked queues per bracket, hidden and shown ratings, placements, tiers, the leaver rule, and a preseason.
-3. **Rewards and loot.** Experience and levels, Marks, the ledger in `economy`, cosmetic drops with their rarities, guarantee and rising odds, the rewards screen, and the hub's legendary announcements. The first catalogue can be small: dyes, banners, titles and spell looks, which need effects work rather than new models.
+3. **Rewards and loot.** Experience and levels, Marks, the ledger in `economy`, cosmetic drops with their rarities, guarantee and rising odds, and the rewards screen. The first catalogue can be small: dyes, banners, titles and spell looks, which need effects work rather than new models.
 4. **Customisation and vendors.** Equipment appearance slots and dyes on the character, then the plaza vendors (Marks), the forge (salvage and upgrades) and the mage tower. This depends on the art track's class equipment (roadmap art items 2–3).
 5. **Contracts.** The guild's board and the starter questline.
 6. **Sidegrades.** Loadouts and talent choices in the rules, the chapel, unlocks by level and the ranked entry level. This depends on class kits settling (roadmap art item 4).
