@@ -99,6 +99,7 @@ The landmarks are sealed: they frame the back streets, and their plans are only 
   - The user's first test dropped from about 240 FPS to about 60, with frequent spikes.
   - So placed models now have a draw distance (`hub.rs` `draw_reach`, Bevy's `VisibilityRange` from each mesh's box centre, which the shadow maps honour too): props (under 4.5 m) fade out between 50 and 60 m, buildings between 150 and 160 m. Landmarks over 18 m tall, the middle's fountain and its trees are always drawn.
   - If that is not enough, LODs or fewer back-ward houses are next.
+  - **Lengthened on 2026-12-10, at the user's request** to see farther: props fade out between 108 and 120 m, buildings between 324 and 360 m, enough to draw the whole town and the Tourney Field from anywhere. Counted per placement, that draws 2.3–2.45M triangles from any spot, about 10% more than the fountain view under the first limits (2.15M), where the user measured 205–240 FPS. The first 59 FPS report also came "after using it for a bit", like a later slowdown a refresh cured, so the geometry may not have caused it.
 - **Fixes after the first test.**
   - **The palisade and its gate keep the camera out** (camera solids).
   - **The camera's floor reaches the horizon.** Its ground obstacle covered only the paved square inside the wall, so in the camp the boom went under the grass. It now spans the grass (`OUTSIDE`).

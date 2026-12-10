@@ -460,11 +460,13 @@ pub(crate) fn placed_models() -> Vec<(Model, Transform)> {
 }
 
 /// How far from the camera a placed model is drawn (ADR 0084): its meshes
-/// fade out over the last `DRAW_FADE` metres, in the main view and the
-/// shadow maps alike. The town is 240 m across with some 300 placements, so
-/// drawing all of them from anywhere halved the frame rate. Props go first;
-/// landmarks taller than `LANDMARK_HEIGHT` (towers, the gate, the chapel,
-/// the town hall) and the middle's fountain and trees are always drawn.
+/// fade out over the last `DRAW_FADE` of that distance, in the main view
+/// and the shadow maps alike. Buildings reach across the whole town and the
+/// Tourney Field from anywhere (the farthest pair is about 350 m apart);
+/// that draws about as much as standing at the fountain did with the first
+/// limits (160 m), some 2.3M triangles. Props go first; landmarks taller
+/// than `LANDMARK_HEIGHT` (towers, the gate, the chapel, the town hall) and
+/// the middle's fountain and trees are always drawn.
 fn draw_reach(size: Vec3) -> Option<f32> {
     if size.y > LANDMARK_HEIGHT {
         None
@@ -477,9 +479,10 @@ fn draw_reach(size: Vec3) -> Option<f32> {
 
 const LANDMARK_HEIGHT: f32 = 18.0;
 const PROP_SIZE: f32 = 4.5;
-const PROP_REACH: f32 = 60.0;
-const BUILDING_REACH: f32 = 160.0;
-const DRAW_FADE: f32 = 10.0;
+const PROP_REACH: f32 = 120.0;
+const BUILDING_REACH: f32 = 360.0;
+/// The share of a reach its meshes fade over: 12 m for props, 36 m for buildings.
+const DRAW_FADE: f32 = 0.1;
 
 /// A placed model's draw distance, applied to its meshes once it spawns.
 #[derive(Component)]
@@ -497,7 +500,7 @@ fn limit_draw_reach(
     };
     let range = bevy::camera::visibility::VisibilityRange {
         start_margin: 0.0..0.0,
-        end_margin: reach - DRAW_FADE..reach,
+        end_margin: reach * (1.0 - DRAW_FADE)..reach,
         // From the middle of each mesh's box, not the model's origin at the
         // front of its base.
         use_aabb: true,

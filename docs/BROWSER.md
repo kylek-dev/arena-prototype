@@ -304,7 +304,7 @@ E2E testing is a human review step, not an automated development or CI gate. Bui
     - **Smithy Lane.** Looking west from the fountain, the forge closes the view across the craft yard. Its two row houses are gone from the yard's west side, and two houses stand on its old lot.
     - **The alleys.** From the plaza's south side, Coopers' Alley (east of Arrival Road) has houses on both sides, and Tanners' Alley (west) has houses on one side and yards on the other.
     - **Walking.** No new house can be walked into, and the camera doesn't pass through them.
-    - **Frame rate.** Note the FPS (`?debug`) at the fountain and in Coopers' Alley.
+    - **Frame rate and view distance.** Note the FPS (`?debug`) at the fountain, in Coopers' Alley and on the Tourney Field looking back at the town. Houses across the whole town are drawn from anywhere (they used to stop at 160 m); props fade out by 120 m.
 
 **Revised UI review status (2026-11-08): verified and approved by the user**, including all earlier pending UI revisions. Earlier failed feedback remains implementation history, not the current acceptance status. See [human review record](UI-REVIEW.md) and [implementation verification](../planning/REACT-UI-VERIFICATION.md). Browser/device and individual console results were not supplied.
 

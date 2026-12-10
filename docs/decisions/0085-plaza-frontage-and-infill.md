@@ -44,5 +44,5 @@ A layout pass with existing models only. It is placement data (`assets/hub/build
 
 - **The rules plan changes.** The new houses' walls are blocks. Two lanes join the walkable areas. The plaza's floor and the arrival and training spots are unchanged.
 - **Coverage is still well short of a real town's.** The plaza and eight squares are a large share of the ground, and they are meant to stay open. The review's figure of 40–50% would mean filling them in. Closing gaps between frontages matters more than the percentage.
-- **More triangles.** About 22% more placed triangles. The draw distances (ADR 0084) keep ordinary houses beyond 160 m from being drawn, so a frame from the plaza draws about as much as before. The frame rate needs checking in the browser.
+- **More triangles.** About 22% more placed triangles. With the draw distances lengthened to cover the whole town (ADR 0084), any spot draws 2.3–2.45M triangles. The frame rate needs checking in the browser.
 - **Shrinking the town remains open**, to be settled with the hub's gameplay: what players do between matches decides where things stand.
