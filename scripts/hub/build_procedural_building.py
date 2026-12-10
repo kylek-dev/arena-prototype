@@ -25,11 +25,21 @@ the town wall's) for walls; the CC0 Poly Haven scenery sets in
 `assets/textures/scenery/` (dressed stone, slate, planks, iron), re-tinted
 here; a leaded-glass set generated here. `--fast` bakes a small occlusion
 map and skips the review renders, for iterating on the shape.
+
+A model whose inputs have not changed since its last build is skipped:
+`assets/hub/models/build-inputs.json` records, for each, a digest of this
+script, its spec, palette and collision plan and the geometry its design
+makes, the files it read (textures, inserted models), and its GLB. Any
+difference rebuilds it. `--force` rebuilds anyway; `--adopt` records the
+models as they stand without baking them (after a change that leaves the
+output alone, such as to the review renders).
 """
 
+import hashlib
 import json
 import os
 import math
+import time
 import random
 import sys
 from pathlib import Path
@@ -48,6 +58,10 @@ HUB_TEXTURES = ROOT / "assets/hub/textures"
 # The texture library (ADR 0077): converted sets and their catalogue.
 LIBRARY = HUB_TEXTURES / "buildings"
 FAST = "--fast" in sys.argv
+FORCE = "--force" in sys.argv
+ADOPT = "--adopt" in sys.argv
+FLAGS = {"--fast", "--force", "--adopt"}
+INPUTS = OUT / "build-inputs.json"
 
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 
@@ -148,8 +162,18 @@ def linear_to_srgb(c):
     return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
 
 
+# The files the building being built has read, for its build record.
+READ = set()
+
+
+def read(path):
+    """`path`, noted as an input of the building being built."""
+    READ.add(Path(path).resolve())
+    return path
+
+
 def load_pixels(path):
-    image = bpy.data.images.load(str(path), check_existing=False)
+    image = bpy.data.images.load(str(read(path)), check_existing=False)
     w, h = image.size
     pixels = np.empty(w * h * 4, dtype=np.float32)
     image.pixels.foreach_get(pixels)
@@ -507,10 +531,13 @@ class Builder:
         bmesh.ops.recalc_face_normals(bm, faces=faces)
         self.tag(faces, material)
         if bevel:
-            edges = list({e for f in faces for e in f.edges if e.calc_face_angle(0.0) > SHARP})
+            # Deduplicated in order (a set's order follows memory addresses,
+            # and the bevel's output order follows its input's), so a design
+            # makes the same mesh every run and its build record holds.
+            edges = list(dict.fromkeys(e for f in faces for e in f.edges if e.calc_face_angle(0.0) > SHARP))
             if edges:
                 made = bmesh.ops.bevel(
-                    bm, geom=edges + list({v for e in edges for v in e.verts}), offset=bevel,
+                    bm, geom=edges + list(dict.fromkeys(v for e in edges for v in e.verts)), offset=bevel,
                     offset_type="OFFSET", segments=1, profile=0.5, affect="EDGES", clamp_overlap=True,
                 )
                 self.tag(made["faces"], material)
@@ -1384,6 +1411,11 @@ def map_surfaces(obj, rows, pitch=45.0, snap=0.12, shuffle=False, wrap=False):
     blocks = mesh.attributes["block"].data
     rng = random.Random(11)
     offsets, shades = {}, {}
+    # Drawn by block number, not as faces come (wall cuts order them
+    # differently each run), so a building comes out the same every build.
+    for block in sorted({b.value for b in blocks}):
+        offsets[block] = (rng.random(), rng.random())
+        shades[block] = rng.uniform(0.86, 1.06)
     tiles = [row[3] for row in rows]
     # The roof planes' normals are (0, ±sin, cos) of the pitch.
     across, rise = math.sin(math.radians(pitch)), math.cos(math.radians(pitch))
@@ -1406,9 +1438,6 @@ def map_surfaces(obj, rows, pitch=45.0, snap=0.12, shuffle=False, wrap=False):
                 v_axis = -v_axis
             u_axis = v_axis.cross(n)
         block = blocks[poly.index].value
-        if block not in offsets:
-            offsets[block] = (rng.random(), rng.random())
-            shades[block] = rng.uniform(0.86, 1.06)
         offset = offsets[block] if material in (DRESSED, DOOR, BEAM) and block else (0.0, 0.0)
         if shuffle and material == SLATE and block:
             offset = (offsets[block][0], 0.0)
@@ -1493,6 +1522,9 @@ def place_decals(obj, plan, seed=3, rooms=()):
     faces = [poly for poly in mesh.polygons
              if poly.material_index == WALL and abs(poly.normal.z) < 0.05 and poly.area > 0.05
              and not indoors(poly.center + poly.normal * 0.3)]
+    # In a fixed order (the mesh's varies run to run), so decals land in the
+    # same places every build.
+    faces.sort(key=lambda poly: (tuple(round(c, 4) for c in poly.center), tuple(round(c, 3) for c in poly.normal)))
     areas = [poly.area for poly in faces]
     rng = random.Random(seed)
     lowest = min(v.co.z for v in mesh.vertices)
@@ -1598,7 +1630,7 @@ def decal_layer(obj, model_id, cutouts):
     shade = mesh.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
     for item in shade.data:
         item.color = (1.0, 1.0, 1.0, 1.0)
-    image = bpy.data.images.load(str(LIBRARY / entry["colour"]), check_existing=False)
+    image = bpy.data.images.load(str(read(LIBRARY / entry["colour"])), check_existing=False)
     image.name = f"{model_id}-decal"
     image.pack()
     material = bpy.data.materials.new(f"{model_id}-decal")
@@ -2020,6 +2052,9 @@ def review(obj, model_id, plan=None):
     scene.collection.objects.link(figure)
     scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x, scene.render.resolution_y = 1400, 900
+    # 16 samples look the same as the default 64 here (0.3 of 255 apart on
+    # average) at a quarter of the time; EEVEE renders in software in WSL.
+    scene.eevee.taa_render_samples = 16
     world = bpy.data.worlds.new("w")
     scene.world = world
     background = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
@@ -2083,7 +2118,7 @@ def place_inserts(inserts):
     copies = {}
     for model, at, yaw, tint in inserts:
         before = set(bpy.data.objects)
-        bpy.ops.import_scene.gltf(filepath=str(OUT / f"{model}.glb"))
+        bpy.ops.import_scene.gltf(filepath=str(read(OUT / f"{model}.glb")))
         new = [o for o in bpy.data.objects if o not in before]
         for o in new:
             if o.parent is None:
@@ -2116,8 +2151,133 @@ def load_image_pixels(image):
     return pixels.reshape(h, w, 4)
 
 
+def stopwatch():
+    """Prints the seconds since its last call, for build timings."""
+    last = [time.perf_counter()]
+
+    def lap(stage):
+        now = time.perf_counter()
+        print(f"TIME {stage} {now - last[0]:.1f}s", flush=True)
+        last[0] = now
+    return lap
+
+
+# Attribute types as (foreach key, values per element, numpy type).
+ATTRIBUTE_VALUES = {
+    "FLOAT": ("value", 1, np.float32), "INT": ("value", 1, np.int32), "INT8": ("value", 1, np.int32),
+    "BOOLEAN": ("value", 1, np.bool_), "FLOAT2": ("vector", 2, np.float32),
+    "INT32_2D": ("value", 2, np.int32), "FLOAT_VECTOR": ("vector", 3, np.float32),
+    "FLOAT_COLOR": ("color", 4, np.float32), "BYTE_COLOR": ("color", 4, np.float32),
+    "QUATERNION": ("value", 4, np.float32), "FLOAT4X4": ("value", 16, np.float32),
+}
+_digests = {}
+
+
+def file_digest(path):
+    """SHA-256 of a file's bytes, remembered while its size and time stand."""
+    path = Path(path)
+    stat = path.stat()
+    key = (path, stat.st_size, stat.st_mtime_ns)
+    if key not in _digests:
+        _digests[key] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return _digests[key]
+
+
+def inputs_digest(model_id, spec, rows, obj, plan):
+    """What a build makes from, but for the files it reads: this script, the
+    spec, palette, texture sets, material rows and plan, and the shaped mesh.
+    The mesh counts as its faces, each with its material, block and corners
+    (position, UVs, colours), in any order: wall cuts (Boolean) give the
+    same faces in an order that varies from run to run."""
+    h = hashlib.sha256()
+    h.update(Path(__file__).read_bytes())
+    h.update((LIBRARY / "sets.json").read_bytes())
+    settings = {k: v for k, v in spec.items() if not callable(v)}
+    text = repr((model_id, FAST, sorted(settings.items()), PALETTES[spec["palette"]], rows, plan))
+    if " at 0x" in text:
+        raise ValueError(f"{model_id}: an input has no stable text: {text[text.index(' at 0x') - 40:][:80]}")
+    h.update(text.encode())
+    mesh = obj.data
+    h.update(repr([m.name for m in mesh.materials]).encode())
+    corners, faces = len(mesh.loops), len(mesh.polygons)
+    corner_vert = np.empty(corners, dtype=np.int64)
+    corner_edge = np.empty(corners, dtype=np.int64)
+    mesh.loops.foreach_get("vertex_index", corner_vert)
+    mesh.loops.foreach_get("edge_index", corner_edge)
+    starts = np.empty(faces, dtype=np.int64)
+    sizes = np.empty(faces, dtype=np.int64)
+    mesh.polygons.foreach_get("loop_start", starts)
+    mesh.polygons.foreach_get("loop_total", sizes)
+    per_corner, per_face = [], []
+    # Element indices (".corner_vert" and the like) follow the order; the
+    # values they point at stand for them.
+    for attribute in sorted((a for a in mesh.attributes if not a.name.startswith(".")), key=lambda a: a.name):
+        key, width, kind = ATTRIBUTE_VALUES[attribute.data_type]
+        values = np.empty(len(attribute.data) * width, dtype=kind)
+        attribute.data.foreach_get(key, values)
+        values = (np.round(values.reshape(len(attribute.data), width).astype(np.float64), 5) + 0.0)
+        if attribute.domain == "FACE":
+            per_face.append(values)
+        else:
+            at = {"POINT": corner_vert, "EDGE": corner_edge, "CORNER": slice(None)}[attribute.domain]
+            per_corner.append(values[at])
+    corner_rows = np.ascontiguousarray(np.hstack(per_corner)) if per_corner else np.zeros((corners, 0))
+    face_rows = np.ascontiguousarray(np.hstack(per_face)) if per_face else np.zeros((faces, 0))
+    width = corner_rows.shape[1] * 8
+    buffer = corner_rows.tobytes()
+    records = []
+    for i in range(faces):
+        start, size = int(starts[i]), int(sizes[i])
+        ring = [buffer[(start + k) * width:(start + k + 1) * width] for k in range(size)]
+        first = min(range(size), key=ring.__getitem__)
+        records.append(face_rows[i].tobytes() + b"".join(ring[first:] + ring[:first]))
+    records.sort()
+    h.update(f"{faces} faces {corners} corners".encode())
+    for record in records:
+        h.update(record)
+    return h.hexdigest()
+
+
+def inputs_record():
+    return json.loads(INPUTS.read_text()) if INPUTS.exists() else {}
+
+
+def changed(model_id, digest):
+    """Why the model needs building, or None when its last build made its
+    GLB from these inputs."""
+    record = inputs_record().get(model_id)
+    glb = OUT / f"{model_id}.glb"
+    if FORCE:
+        return "forced"
+    if not record:
+        return "no build record"
+    if record["inputs"] != digest:
+        return "design, spec or script changed"
+    if not glb.exists() or model_id not in json.loads((OUT / "models.json").read_text()):
+        return "no model"
+    if file_digest(glb) != record["glb"]:
+        return "the GLB is not the one built"
+    for f, d in record["files"].items():
+        if not (ROOT / f).exists() or file_digest(ROOT / f) != d:
+            return f"{f} changed"
+    return None
+
+
+def record_inputs(model_id, digest):
+    """Notes the inputs the model was just built (or adopted) from."""
+    record = inputs_record()
+    record[model_id] = {
+        "inputs": digest,
+        "glb": hashlib.sha256((OUT / f"{model_id}.glb").read_bytes()).hexdigest(),
+        "files": {str(p.relative_to(ROOT)): file_digest(p) for p in sorted(READ)},
+    }
+    INPUTS.write_text(json.dumps(dict(sorted(record.items())), indent=1) + "\n")
+
+
 def build(model_id, spec):
+    lap = stopwatch()
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    READ.clear()
     rows = material_rows(spec)
     materials = make_materials(model_id, PALETTES[spec["palette"]], rows)
     trims, solids, front, *rest = spec["design"]()
@@ -2127,17 +2287,32 @@ def build(model_id, spec):
     trimmed = apply_trims(obj, rows, spec.get("trims", []))
     fit_bands(obj, rows, spec.get("fit", {}))
     flush = flush_faces(obj)
+    digest = inputs_digest(model_id, spec, rows, obj, plan)
+    lap("geometry")
+    reason = changed(model_id, digest)
+    if reason is None:
+        print("UNCHANGED", model_id)
+        return
+    print("BUILDING", model_id, "-", reason)
     occlusion_size = 512 if FAST else spec.get("occlusion_size", 2048)
-    occlusion = bake_occlusion(obj, model_id, occlusion_size, 16 if FAST else 64)
+    occlusion = None if ADOPT else bake_occlusion(obj, model_id, occlusion_size, 16 if FAST else 64)
+    lap("occlusion")
     rooms = [tuple(r) for r in (plan or {}).get("interior", [])]
     cutouts, soft = place_decals(obj, spec["decals"], rooms=rooms) if spec.get("decals") else ([], [])
     grime = (grime_layer(obj, model_id, 512 if FAST else 1024, 8 if FAST else 32, soft)
              if spec.get("grime") else None)
+    lap("decals and grime")
     if cutouts:
         decal_layer(obj, model_id, cutouts)
     obj.data.attributes.remove(obj.data.attributes["block"])
     OUT.mkdir(parents=True, exist_ok=True)
     place_inserts((plan or {}).get("inserts", []))
+    if ADOPT:
+        # The files it reads are known now: the GLB as it stands is taken
+        # to be what these inputs make.
+        record_inputs(model_id, digest)
+        print("ADOPTED", model_id)
+        return
     bpy.ops.export_scene.gltf(
         filepath=str(OUT / f"{model_id}.glb"), export_format="GLB", use_selection=False, export_yup=True,
         export_apply=True, export_image_format="JPEG", export_jpeg_quality=90, export_materials="EXPORT",
@@ -2147,8 +2322,10 @@ def build(model_id, spec):
     # Its textures go to the shared folder, one file per distinct image.
     sys.path.insert(0, str(Path(__file__).parent))
     import share_textures
+    lap("inserts and export")
     share_textures.share(OUT / f"{model_id}.glb")
     share_textures.prune()
+    lap("shared textures")
     lo = Vector([min(v.co[a] for v in obj.data.vertices) for a in range(3)])
     hi = Vector([max(v.co[a] for v in obj.data.vertices) for a in range(3)])
     triangles = sum(len(p.vertices) - 2 for p in obj.data.polygons)
@@ -2184,15 +2361,23 @@ def build(model_id, spec):
     manifest = json.loads(manifest_path.read_text())
     manifest[model_id] = entry
     manifest_path.write_text(json.dumps(dict(sorted(manifest.items())), indent=2) + "\n")
+    record_inputs(model_id, digest)
     print("BUILT", model_id, json.dumps(entry))
     print("FLUSH", len(flush), flush[:20])
     if not FAST:
         review(obj, model_id, plan)
+        lap("review sheet")
 
 
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    unknown = [a for a in argv if a.startswith("--") and a not in FLAGS]
+    if unknown:
+        raise SystemExit(f"unknown flags {unknown}; known: {sorted(FLAGS)}")
     wanted = [a for a in argv if not a.startswith("--")] or list(BUILDINGS)
+    missing = [a for a in wanted if a not in BUILDINGS]
+    if missing:
+        raise SystemExit(f"no such buildings: {missing}")
     for model_id in wanted:
         build(model_id, BUILDINGS[model_id])
 
