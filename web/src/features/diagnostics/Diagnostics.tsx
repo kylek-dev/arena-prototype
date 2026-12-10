@@ -59,6 +59,18 @@ function LinkStatistics({ link }: { link: Link }) {
   );
 }
 
+/** What the engine holds: a count that keeps growing shows a leak. */
+function EngineCounts() {
+  const counts = useStore(engine, (s) => s?.counts);
+  if (!counts) return null;
+  return (
+    <div className="frame-spikes" id="engine-counts">
+      Entities <strong>{counts.entities}</strong> · meshes {counts.meshes} · materials{" "}
+      {counts.materials} · images {counts.images}
+    </div>
+  );
+}
+
 function NetworkStatistics() {
   const link = useStore(networkLink, (l) => l);
   return link ? <LinkStatistics link={link} /> : null;
@@ -108,6 +120,7 @@ function PerformancePanel() {
         </div>
       </dl>
       <NetworkStatistics />
+      <EngineCounts />
       <div className="frame-spikes">
         Spikes &gt;33.3 ms: <strong>{stats.frameSpikes}</strong> · {stats.frameSamples}/3600 samples
       </div>

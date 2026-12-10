@@ -42,7 +42,7 @@ export function metrics() {
     ...browser,
     engine: engineStats,
     errors: [...errors],
-    renderer: "Bevy / WebGL2",
+    renderer: window.arenaShell?.renderer === "webgpu" ? "Bevy / WebGPU" : "Bevy / WebGL2",
   };
 }
 export function resetFrameTiming() {
