@@ -33,6 +33,7 @@ mod hub;
 mod news;
 mod queue;
 mod ranked;
+mod rewards;
 mod worlds;
 pub use auth::Me;
 pub use queue::ToClient as QueueMessage;
@@ -88,6 +89,9 @@ pub struct DoorConfig {
     /// The match results database (`ARENA_MATCHES_DATABASE_URL`, ADR
     /// 0087); `None` keeps no results.
     pub matches: Option<crate::identity::store::Database>,
+    /// The economy database (`ARENA_ECONOMY_DATABASE_URL`, ADR 0090):
+    /// experience, wallets and loot; `None` pays no rewards.
+    pub economy: Option<crate::identity::store::Database>,
     /// Account routes (login, names, friends) one address may call at once,
     /// then one per 6 s.
     pub auth_burst: u32,
@@ -116,6 +120,7 @@ impl DoorConfig {
             queue_per_address: 12,
             identity: None,
             matches: None,
+            economy: None,
             maps: None,
             news: None,
             auth_burst: 20,
@@ -166,6 +171,9 @@ struct DoorMetrics {
     results_recorded: AtomicU64,
     results_refused: AtomicU64,
     results_failed: AtomicU64,
+    /// Match rewards paid, and lost to a database failure (ADR 0090).
+    rewards_granted: AtomicU64,
+    rewards_failed: AtomicU64,
     /// Copied from the matchmaker's running totals.
     checks_started: AtomicU64,
     checks_completed: AtomicU64,
@@ -193,6 +201,8 @@ struct Door {
     identity: Option<Identity>,
     /// Match results (ADR 0087), when configured.
     matches: Option<Arc<crate::results::store::MatchStore>>,
+    /// Rewards and loot (ADR 0090), when configured.
+    economy: Option<Arc<crate::economy::store::EconomyStore>>,
     /// Login routes per address.
     auth_rate: RatePerAddress,
     /// Friend requests and invites per account (social-identity step 4).
@@ -459,6 +469,16 @@ fn render_door_metrics(metrics: &DoorMetrics) -> String {
             &metrics.results_failed,
         ),
         (
+            "door_rewards_granted_total",
+            "Match rewards paid into the economy database.",
+            &metrics.rewards_granted,
+        ),
+        (
+            "door_rewards_failed_total",
+            "Match rewards lost to a database failure.",
+            &metrics.rewards_failed,
+        ),
+        (
             "door_tickets_issued_total",
             "Join tickets signed, one per seat and per spectator.",
             &metrics.tickets,
@@ -626,6 +646,14 @@ async fn build(config: DoorConfig) -> io::Result<(Router, Arc<Door>)> {
         )),
         None => None,
     };
+    let economy = match &config.economy {
+        Some(database) => Some(Arc::new(
+            crate::economy::store::EconomyStore::connect(database)
+                .await
+                .map_err(io::Error::other)?,
+        )),
+        None => None,
+    };
     let (commands, receiver) = mpsc::channel(1024);
     let world_status = match &config.world_status {
         Some(_) => {
@@ -646,6 +674,7 @@ async fn build(config: DoorConfig) -> io::Result<(Router, Arc<Door>)> {
         world_status,
         identity,
         matches,
+        economy,
         auth_rate: RatePerAddress::new(config.auth_burst, Duration::from_secs(6)),
         // A burst of 10 requests, then one every 6 minutes (10 an hour).
         friend_requests: RatePerAccount::new(10, Duration::from_secs(6 * 60)),
@@ -738,6 +767,7 @@ async fn build(config: DoorConfig) -> io::Result<(Router, Arc<Door>)> {
         .route("/api/friends", get(friends::list))
         .route("/api/matches/history", get(history::list))
         .route("/api/ranked", get(ranked::standing))
+        .route("/api/inventory", get(rewards::inventory))
         .route(
             "/api/friends/{action}",
             post(friends::act).layer(DefaultBodyLimit::max(256)),

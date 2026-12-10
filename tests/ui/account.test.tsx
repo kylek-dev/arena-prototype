@@ -5,6 +5,7 @@ import { AccountBar } from "../../web/src/features/launcher-page/AccountBar";
 import { createAccount } from "../../web/src/runtime/account";
 import { accountService } from "../../web/src/state/account";
 import { matchHistory } from "../../web/src/state/match-history";
+import { inventory } from "../../web/src/state/inventory";
 
 type Reply = { status: number; body?: unknown } | "offline";
 const GUEST = { account: null, admin: false, login: true, handle: null, rename_at: null };
@@ -50,6 +51,7 @@ afterEach(() => {
   cleanup();
   accountService.set(null);
   matchHistory.set({ status: "idle", matches: [] });
+  inventory.set({ status: "idle", inventory: null });
   vi.unstubAllGlobals();
 });
 
@@ -106,7 +108,14 @@ it("logs out through WorkOS's page, and everywhere through its own route", async
     within(screen.getByRole("menu", { name: "Account" }))
       .getAllByRole("menuitem")
       .map((item) => item.textContent),
-  ).toEqual(["Match history…", "Change name…", "Log out", "Log out everywhere", "Delete account…"]);
+  ).toEqual([
+    "Match history…",
+    "Inventory…",
+    "Change name…",
+    "Log out",
+    "Log out everywhere",
+    "Delete account…",
+  ]);
   // Escape closes it.
   fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
   expect(screen.queryByRole("menu")).toBeNull();
@@ -129,7 +138,7 @@ it("moves the keyboard into the menu and closes it on a click or tab away", asyn
   fireEvent.click(trigger);
   expect(document.activeElement?.textContent).toBe("Match history…");
   fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
-  expect(document.activeElement?.textContent).toBe("Change name…");
+  expect(document.activeElement?.textContent).toBe("Inventory…");
   fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
   fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
   expect(document.activeElement?.textContent).toBe("Delete account…");
@@ -438,4 +447,84 @@ it("shows the match history, each match opening into both teams' scores", async 
   expect(mine.className).toBe("history-me");
   expect(mine.textContent).toContain(new Intl.NumberFormat().format(1234));
   expect(within(table).getByText("Opponents")).toBeTruthy();
+});
+
+it("shows the inventory: level, currencies, items by rarity and the drop rates", async () => {
+  const { account } = fakeAccount({ "/api/auth/me": { status: 200, body: ROOK } });
+  await account.refresh();
+  const odds = {
+    drop_percent: 25,
+    drop_win_percent: 35,
+    guaranteed_after: 5,
+    rarity_percent: { common: 60, uncommon: 25, rare: 11, epic: 3.5, legendary: 0.5 },
+    epic_rise_percent: 0.5,
+    epic_at_most: 198,
+    epic_now_percent: 4,
+  };
+  const wallet = { marks: 1240, glory: 90, materials: 45, glory_this_week: 60, glory_cap: 1000 };
+  const answers: unknown[] = [
+    {
+      level: { level: 1, into: 0, needed: 1000 },
+      experience: 0,
+      wallet: { ...wallet, marks: 0, glory: 0, materials: 0, glory_this_week: 0 },
+      items: [],
+      catalogue_size: 24,
+      odds,
+    },
+    {
+      level: { level: 3, into: 50, needed: 1200 },
+      experience: 2150,
+      wallet,
+      items: [
+        {
+          id: "dye-moss",
+          name: "Moss Dye",
+          kind: "dye",
+          rarity: "common",
+          spell: null,
+          acquired: 1,
+        },
+        {
+          id: "look-quell-frostbind",
+          name: "Quell: Frostbind",
+          kind: "spell_look",
+          rarity: "epic",
+          spell: "Quell",
+          acquired: 2,
+        },
+      ],
+      catalogue_size: 24,
+      odds,
+    },
+  ];
+  const fetched: string[] = [];
+  vi.stubGlobal("fetch", async (url: URL) => {
+    fetched.push(url.pathname);
+    return { ok: true, status: 200, json: async () => answers.shift() };
+  });
+  bar();
+  await pick("Inventory…");
+  expect(fetched).toEqual(["/api/inventory"]);
+  const dialog = () => screen.getByRole("dialog", { name: "Inventory" });
+  expect(within(dialog()).getByText(/No items yet/)).toBeTruthy();
+  fireEvent.keyDown(dialog(), { key: "Escape" });
+  await pick("Inventory…");
+  expect(fetched).toHaveLength(2);
+  expect(
+    within(dialog()).getByRole("meter", { name: "Experience" }).getAttribute("aria-valuetext"),
+  ).toBe("Level 3 · 50 / 1,200");
+  const currencies = within(dialog()).getByLabelText("Currencies");
+  expect(currencies.textContent).toContain("Marks1,240");
+  expect(currencies.textContent).toContain("(60 / 1,000 this week)");
+  expect(currencies.textContent).toContain("Materials45");
+  expect(within(dialog()).getByText("2 of 24 items collected.")).toBeTruthy();
+  const headings = within(dialog())
+    .getAllByRole("heading", { level: 3 })
+    .map((h) => h.textContent);
+  expect(headings).toEqual(["Epic (1)", "Common (1)"]);
+  expect(within(dialog()).getByText("Quell: Frostbind").closest("section")?.className).toContain(
+    "rarity-epic",
+  );
+  expect(within(dialog()).getByText("Drop rates")).toBeTruthy();
+  expect(within(dialog()).getByText(/A drop is certain after 5 matches/)).toBeTruthy();
 });

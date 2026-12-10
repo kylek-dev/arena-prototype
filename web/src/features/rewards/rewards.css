@@ -1,0 +1,201 @@
+/* Rewards (ADR 0090): experience, currencies and the drop. */
+.scoreboard-rewards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--gray-6);
+  border-radius: var(--radius-3);
+  background: var(--pal-night-1);
+  font-size: 13px;
+}
+.rewards-progress {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rewards-bar {
+  flex: 1;
+  height: 8px;
+  border: 1px solid var(--pal-obsidian-1);
+  background: var(--pal-night-3);
+  overflow: hidden;
+}
+.rewards-bar > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(var(--pal-gold-4), var(--pal-gold-6));
+  transition: width 0.8s ease-out;
+}
+.rewards-level {
+  font-variant-numeric: tabular-nums;
+  color: var(--pal-gold-5);
+  white-space: nowrap;
+}
+.rewards-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.rewards-drop {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--rarity, var(--gray-7));
+  background: var(--pal-night-2);
+  overflow: hidden;
+}
+.rewards-drop-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--gray-11);
+}
+.rewards-drop-name {
+  color: var(--rarity, var(--gray-12));
+}
+.rewards-drop-duplicate {
+  font-size: 12px;
+  color: var(--gray-11);
+}
+.rarity-common {
+  --rarity: var(--pal-sand-5);
+}
+.rarity-uncommon {
+  --rarity: var(--pal-leaf-5);
+}
+.rarity-rare {
+  --rarity: var(--pal-sky-5);
+}
+.rarity-epic {
+  --rarity: var(--pal-arcane-5);
+}
+.rarity-legendary {
+  --rarity: var(--pal-ember-5);
+}
+.rewards-drop.big {
+  border-width: 2px;
+  animation: rewards-drop-arrive 0.9s ease-out;
+}
+.rewards-drop.big .rewards-drop-label {
+  color: var(--rarity);
+  font-weight: 700;
+}
+.rewards-drop.big .rewards-drop-name {
+  font-size: 16px;
+}
+.rewards-drop-burst {
+  position: absolute;
+  inset: -40%;
+  background: radial-gradient(circle, var(--rarity) 0%, transparent 60%);
+  opacity: 0;
+  pointer-events: none;
+  animation: rewards-drop-burst 1.6s ease-out;
+}
+@keyframes rewards-drop-arrive {
+  0% {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes rewards-drop-burst {
+  0% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rewards-drop.big,
+  .rewards-drop-burst,
+  .rewards-bar > span {
+    animation: none;
+    transition: none;
+  }
+}
+@media (max-width: 640px) {
+  .scoreboard-rewards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The inventory (account menu). */
+.inventory {
+  display: grid;
+  gap: 12px;
+  min-width: min(520px, 80vw);
+}
+.inventory-level {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.inventory-wallet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+}
+.inventory-wallet dt {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--gray-11);
+}
+.inventory-wallet dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.inventory-count {
+  margin: 0;
+}
+.inventory-group h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--rarity);
+}
+.inventory-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+.inventory-group li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 8px;
+  border-left: 2px solid var(--rarity);
+  background: var(--pal-night-2);
+  font-size: 13px;
+}
+.inventory-item-kind {
+  color: var(--gray-11);
+  font-size: 12px;
+}
+.inventory-odds summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+.inventory-odds ul {
+  margin: 6px 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}

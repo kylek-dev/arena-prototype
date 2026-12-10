@@ -63,6 +63,8 @@ Status: **implemented, pending the user's browser review** (2026-12-10, `feat/ra
 
 ## Slice 3: Rewards and loot
 
+Status: **implemented, pending the user's browser review** (2026-12-10, `feat/rewards`, stacked on `feat/ranked`, [ADR 0090](../docs/decisions/0090-rewards-and-loot.md), BROWSER scenario 74). The numbers are proposed defaults, listed in the ADR.
+
 - **The `arena_economy` database.** Each account has experience, a level, and wallets for Marks, Glory and Materials. An append-only **ledger** records every grant and spend under a unique id, so a repeated report can't pay twice.
 - **Per match:**
   - experience;

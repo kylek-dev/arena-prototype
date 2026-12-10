@@ -336,6 +336,12 @@ pub(super) async fn end(
         {
             tracing::error!(reason = %problem, "a deleted account's matches were not forgotten");
         }
+        // And everything it earned (ADR 0090).
+        if let Some(economy) = door.economy.as_ref()
+            && let Err(problem) = economy.forget(account.id).await
+        {
+            tracing::error!(reason = %problem, "a deleted account's rewards were not forgotten");
+        }
         Metrics::add(&door.metrics.deletions, 1);
         tracing::info!("account deleted");
         return with_cookie(no_store(StatusCode::NO_CONTENT.into_response()), cleared);

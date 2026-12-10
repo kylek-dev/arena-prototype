@@ -509,3 +509,71 @@ it("after a ranked match, shows the rating change and queues ranked again", () =
   fireEvent.click(screen.getByRole("button", { name: "Queue again" }));
   expect(queueFn).toHaveBeenCalledWith("ranked_2v2");
 });
+
+it("shows what the match paid, with a bigger moment for an epic or legendary drop", () => {
+  const { link } = makeFakeLink();
+  const { queue } = makeFakeQueue({ connection: "online", mode: "2v2" });
+  networkLink.set(link);
+  matchQueue.set(queue);
+  engine.set(finishedNet2v2("won"));
+  render(<Scoreboard />);
+  expect(screen.queryByRole("region", { name: "Rewards" })).toBeNull();
+  const level = (level: number, into: number, needed: number) => ({ level, into, needed });
+  const reward = {
+    type: "rewarded" as const,
+    matchId: "00000000000000ab",
+    experience: 150,
+    before: level(4, 100, 1300),
+    after: level(4, 250, 1300),
+    marks: 45,
+    glory: 0,
+    materials: 0,
+    firstWin: false,
+    streak: 2,
+    gloryCapped: false,
+    wallet: { marks: 900, glory: 0, materials: 0, gloryThisWeek: 0, gloryCap: 1000 },
+    drop: {
+      id: "dye-moss",
+      name: "Moss Dye",
+      kind: "dye" as const,
+      rarity: "common" as const,
+      spell: null,
+      duplicate: false,
+    },
+  };
+  act(() => queue.state.set({ ...queue.state.get(), rewarded: reward }));
+  const panel = screen.getByRole("region", { name: "Rewards" });
+  expect(
+    within(panel).getByRole("meter", { name: "Experience" }).getAttribute("aria-valuetext"),
+  ).toBe("Level 4 · 250 / 1,300");
+  expect(
+    within(panel)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent),
+  ).toEqual(["+150 experience", "+45 Marks", "2 wins in a row"]);
+  const drop = within(panel).getByRole("status", { name: "Drop" });
+  expect(drop.textContent).toContain("Common dye: Moss Dye");
+  expect(drop.className).not.toContain("big");
+  act(() =>
+    queue.state.set({
+      ...queue.state.get(),
+      rewarded: {
+        ...reward,
+        materials: 120,
+        drop: {
+          id: "look-pulse-storm-sparks",
+          name: "Pulse: Storm Sparks",
+          kind: "spell_look",
+          rarity: "epic",
+          spell: "Pulse",
+          duplicate: true,
+        },
+      },
+    }),
+  );
+  const epic = screen.getByRole("status", { name: "Drop" });
+  expect(epic.className).toContain("big");
+  expect(epic.className).toContain("rarity-epic");
+  expect(epic.textContent).toContain("Epic drop!");
+  expect(epic.textContent).toContain("Already owned: salvaged into 120 Materials.");
+});

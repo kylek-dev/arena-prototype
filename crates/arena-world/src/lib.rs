@@ -9,6 +9,7 @@
 
 pub mod anomaly;
 pub mod door;
+pub mod economy;
 pub mod identity;
 pub mod ingress;
 pub mod logging;

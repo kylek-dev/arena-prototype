@@ -70,7 +70,8 @@ Changing the key invalidates every link already handed out.
   Players of matches that were cut off see the match as over.
 - **The door.** The door keeps queues, parties and lobbies in memory,
   accounts in the `identity-db` PostgreSQL container, match results in the
-  `matches-db` one, and admin-saved maps in its `door-data` volume. A
+  `matches-db` one, experience, currencies and items in the `economy-db`
+  one, and admin-saved maps in its `door-data` volume. A
   restart drops searches and lobbies; players reconnect and queue again.
   Accounts, login sessions and match history survive, but the results of
   matches running during the restart are not kept.
@@ -248,12 +249,35 @@ who leaves a ranked match is locked out of ranked for 5 minutes; a door
 restart lifts the lockout. `arena_door_queued_by_mode` counts the ranked
 queues as `mode="ranked_1v1"` and so on.
 
+### Rewards and loot
+
+Experience, Marks, Glory, Materials, owned items and the ledger of every
+grant live in the `economy-db` container (database `arena_economy`,
+[ADR 0090](decisions/0090-rewards-and-loot.md)). Set
+`ARENA_ECONOMY_DB_PASSWORD=$(openssl rand -hex 24)` in `deploy/.env`;
+Compose requires it. Back it up like the others:
+
+```sh
+docker compose exec -T economy-db pg_dump -U arena_economy -Fc arena_economy \
+  > "economy-$(date +%F).dump"
+```
+
+Each logged-in player who stays to the end of a queue match lasting 30
+seconds, with every seat taken, is paid once: the ledger's id for it is
+`match:<match id>:<account id>`, so a repeated report pays nothing. Without
+`ARENA_ECONOMY_DATABASE_URL`, no rewards are paid and `/api/inventory`
+answers 404. The catalogue of items is
+`crates/arena-world/src/economy/catalogue.json`, built into the door.
+`/metrics` counts `door_rewards_granted_total` and
+`door_rewards_failed_total`.
+
 A player deletes their account with `POST /api/auth/delete`. The door
 deletes the user at WorkOS first (if WorkOS cannot be reached, nothing is
 deleted and the player can retry), then the account. Their sessions end at
 once, and any queue connection still open stops putting the account
 into tickets. Its match results lose the account and its handle; the
-matches stay, with their scores, in the other players' histories. Tickets
+matches stay, with their scores, in the other players' histories. Their
+experience, currencies, items and ledger are deleted. Tickets
 already issued stay valid until they expire (2 hours by default), and
 backups keep the rows until you discard them.
 
