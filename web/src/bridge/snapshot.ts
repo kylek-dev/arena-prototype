@@ -61,6 +61,8 @@ export type Snapshot = {
   combatText?: CombatTextProjection[];
   /** Recent cast endings; absent from older clients. */
   castEnds?: CastEnd[];
+  /** The engine's entity and asset counts, for the debug overlay. */
+  counts?: { entities: number; meshes: number; materials: number; images: number };
   distance: number;
   range: number;
   cooldown: number;

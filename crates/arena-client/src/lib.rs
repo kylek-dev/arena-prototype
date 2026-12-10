@@ -1583,6 +1583,7 @@ fn publish(
     visuals: Query<(&FighterVisual, &GlobalTransform)>,
     mut cached_blockers: Local<Option<Vec<prism::Prism>>>,
     mut json: Local<String>,
+    counts: EngineCounts,
 ) {
     use std::fmt::Write;
     let spectating = net
@@ -1838,8 +1839,26 @@ fn publish(
     }
     json.push_str(r#"],"castEnds":["#);
     write_cast_ends_json(&mut json, &practice.cast_ends, &tags);
-    json.push_str("]}");
+    // What the engine holds, for the debug overlay: a count that keeps
+    // growing over a session shows what is piling up.
+    let _ = write!(
+        json,
+        r#"],"counts":{{"entities":{},"meshes":{},"materials":{},"images":{}}}}}"#,
+        counts.entities.count_spawned(),
+        counts.meshes.len(),
+        counts.materials.len(),
+        counts.images.len(),
+    );
     platform::publish(&json);
+}
+
+/// The engine's entity and asset counts, published for the debug overlay.
+#[derive(bevy::ecs::system::SystemParam)]
+struct EngineCounts<'w> {
+    entities: &'w bevy::ecs::entity::Entities,
+    meshes: Res<'w, Assets<Mesh>>,
+    materials: Res<'w, Assets<StandardMaterial>>,
+    images: Res<'w, Assets<Image>>,
 }
 
 /// The recent cast endings of units the page shows (a vacant world slot
