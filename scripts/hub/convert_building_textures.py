@@ -129,6 +129,16 @@ RECIPES = {
                           metres=(1.0, 1.0), normal=("masonry", 3.0), roughness=0.25, note="jewel-toned leaded glass"),
     "canvas": dict(src=NEW + "T21-canvas.jpg", kind="cloth", fix={"x": 192, "y": 192}, size=1024,
                    metres=(2.0, 2.0), normal=("relief", 1.0), note="plain off-white canvas; awnings, tents, banners"),
+    # The user's second canvas: panels joined by stitched, lashed seams.
+    "heavy-canvas": dict(src="heavy-canvas.jpeg", kind="cloth", fix={"x": 128, "y": 128}, size=1024,
+                         metres=(3.0, 3.0), normal=("relief", 2.0),
+                         note="heavy canvas, stitched and lashed seams; tents, pavilions, marquees"),
+    # Gold embroidery on red cloth: a wide scroll band between narrow
+    # borders, tiling left to right. `fit` maps a role onto one strip
+    # (v ranges in `strips_v`, bottom to top); `ground` recolours the red.
+    "embroidered-trim": dict(src="Embroidered-trim.jpeg", kind="band", fix={"x": 128}, size=1024,
+                             metres=(1.2, 1.2), normal=("relief", 3.0), roughness=0.7,
+                             note="gold embroidery on red cloth; valances, hems, banner borders"),
     "wicker": dict(src="T23-wicker.png", kind="wood", fix={"x": 171, "y": 205}, size=1024, metres=(1.0, 1.0),
                    normal=("masonry", 4.0), note="basket weave; baskets, crates, woven fences"),
     # ---- a trim sheet: 8 carved strips of 256 rows each, each tiling left to

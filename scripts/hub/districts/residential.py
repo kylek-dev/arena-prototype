@@ -124,7 +124,7 @@ def south_gatehouse():
             f.prism(b, [(-half - 0.03, z0), (half + 0.03, z0), (half + 0.03, z0 + 0.02 + h), (-half - 0.03, z0 + 0.02 + h)],
                     -0.38 - 0.002 * (k % 2), 0.0 - 0.002 * (k % 2), DRESSED if k % 2 else WALL, bevel=0.01)
         frustum(b, (s * TX, 0), TR - 0.1, 0.0, TH + 0.2, TH + 5.2, SLATE, n=16)
-        octagon(b, (s * TX, 0), 0.06, TH + 5.0, TH + 5.9, GILT, bevel=0)
+        finial(b, s * TX, 0.0, TH + 5.0, 1.4)
         for k, z in ((11, 3.0), (11, 8.0), (13 if s > 0 else 9, 4.4)):
             town_window(round_face(TR, k, 16, centre=(s * TX, 0)), b, tcut, 0.0, 0.5, 1.3, z, 0.6, shutters=False, through=False)
     front = Facade((0, -GD, 0), X, -Y)
@@ -186,26 +186,9 @@ def south_gatehouse():
     return b, [(walls, cut), (towers, tcut)], TR + 0.3, plan
 
 
-# ------------------------------------------------------------------ props
-
-def flower_planter():
-    """A long oak planter box of flowers and greenery."""
-    b = Builder()
-    b.box((-0.9, -0.3, -0.02), (0.9, 0.3, 0.5), DOOR, bevel=0.015)
-    for s in (-1, 1):
-        b.box((s * 0.9 - 0.06, -0.34, -0.02), (s * 0.9 + 0.06, 0.34, 0.56), BEAM, bevel=0.01)
-    rng = random.Random(51)
-    for k in range(16):
-        x, y = rng.uniform(-0.75, 0.75), rng.uniform(-0.18, 0.18)
-        s = rng.uniform(0.08, 0.15)
-        b.box((x - s, y - s, 0.45 + 0.002 * k), (x + s, y + s, 0.55 + rng.uniform(0.1, 0.3)), CLOTH if k % 3 else GILT, bevel=0.04)
-    return prop(b, [(-1.0, -0.4, 1.0, 0.4)], 0.4)
-
-
 PALETTES["home"] = {**PALETTES["tavern"], "plaster": (232, 222, 196), "cloth": (120, 56, 48)}
 PALETTES["gate"] = {"wall": ((104, 104, 108), (150, 140, 120)), "dressed_lift": 1.3, "slate": None, **METALS,
                     "cloth": (40, 62, 120)}
-PALETTES["planter"] = {**PALETTES["tavern"], "cloth": (80, 118, 60), "gilt": (200, 120, 150)}
 TOWN_BUILDINGS["lantern-house"] = {
     "design": lantern_house, "palette": "home",
     "sets": {"wall": "brick", "dressed": "dressed-stone", "slate": "clay-tiles", "door": "oak-planks",
@@ -216,4 +199,3 @@ TOWN_BUILDINGS["south-gatehouse"] = {
     "sets": {"dressed": "dressed-stone", "slate": "slate", "door": "oak-planks", "iron": "wrought-iron",
              "glass": "glass-clear"},
     "grime": True, "decals": TOWN_DECALS}
-TOWN_BUILDINGS["flower-planter"] = {"design": flower_planter, "palette": "planter", **PROP_SPEC}

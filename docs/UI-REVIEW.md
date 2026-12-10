@@ -317,3 +317,10 @@ This approves every entry above still marked **pending human review** after the 
 2026-12-09: **pending human review.** Hub town, district 4: the residential quarter and the south gate (scenario 67, [ADR 0081](decisions/0081-hub-town-master-plan.md)). Arrival Road leads south between eleven houses, lampposts and flower planters to the South Gate, a twin-towered gatehouse (opened onto the Tourney Field the same day, scenario 68). The Lantern House is an enterable home, with a hearth, a supper table, a bed, a chest, a dresser and a spinning wheel.
 
 2026-12-09: **pending human review.** The Tourney Field, the hub's second zone (scenario 68, [ADR 0083](decisions/0083-tourney-field.md)). The South Gate now stands open in the town wall. Through it, a cobbled road leads to a sand tourney field: the lists with a striped tilt barrier and lance racks, a grandstand with a royal box, nine striped pavilions, archery butts, food stalls and braziers. The Champion's Pavilion is enterable, with plate on stands, a sword rack, a cot, a table and a brazier.
+
+2026-12-09: **pending human review.** An open town, the back wards, dressed tents and the user's planting (scenario 69, [ADR 0084](decisions/0084-open-town-and-back-wards.md)), after the user's first walkthrough:
+- **Walkable town.** The whole town is walkable; buildings and props stop you, and a palisade rings the Tourney Field's camp.
+- **The back wards.** Each empty corner has a square or lane of houses round a landmark: the Drover's Rest and stables, a bakery, warehouses, the watch barracks, a chapel with a bell tower, and the town hall with a clock turret.
+- **The user's models.** The training dummy replaces the code-built mannequins. Their herb bundles, flower box, hay, hedge and topiary replace the block plants.
+- **Tents.** Heavy canvas with embroidered trim, valances, tassels, crowns, finials and door canopies.
+- **Gold.** It wears the filigree texture, in finials, framed arms and crests in place of plain blocks.

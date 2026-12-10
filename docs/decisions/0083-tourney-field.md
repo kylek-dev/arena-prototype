@@ -2,6 +2,8 @@
 
 Date: 2026-12-09. **Status: proposed (implemented on `feat/hub-buildings`, pending the user's browser review)**. Builds on [ADR 0081](0081-hub-town-master-plan.md) (the hub town), [ADR 0072](0072-black-stone-town-wall.md) (the town wall) and [ADR 0082](0082-hub-models-share-textures.md) (shared textures).
 
+Revised by [ADR 0084](0084-open-town-and-back-wards.md): the camp is walkable inside a palisade, the tents are dressed in heavy canvas and embroidered trim, and the training dummy replaces the armour stands.
+
 ## Context
 
 The overnight mission's stretch goal: once the hub town was finished, use the procedural pipeline to block out and stylize a second themed zone next to it, verified and committed the same way as the districts.

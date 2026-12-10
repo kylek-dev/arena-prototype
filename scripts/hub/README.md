@@ -281,9 +281,11 @@ about 20 minutes.
 | `log-pile`, `timber-stack`, `yard-workbench`, `yard-weapon-rack` | in the craft yard, by their middles | Procedural yard props (`districts/craft.py`) |
 | `adventurers-guild`, `hollowroot-apothecary` | Guild Court, north and east sides | Procedural and enterable (`districts/guild.py`, ADR 0081) |
 | `mage-tower`, `founders-obelisk`, `guild-noticeboard` | Guild Court, west side and middle | Procedural landmark and props (`districts/guild.py`) |
-| `lantern-house`, `south-gatehouse`, `flower-planter` | Arrival Road and its end | Procedural home (enterable), the town gate and planters (`districts/residential.py`, ADR 0081) |
+| `lantern-house`, `south-gatehouse` | Arrival Road and its end | Procedural home (enterable) and the town gate (`districts/residential.py`, ADR 0081) |
 | `champions-pavilion`, `pavilion-tent-red`, `pavilion-tent-blue`, `pavilion-tent-gold`, `tourney-grandstand` | The Tourney Field, outside the South Gate | Procedural marquee (enterable), pavilions and grandstand (`districts/tourney.py`, ADR 0083) |
-| `tilt-barrier`, `lance-rack`, `archery-butt`, `camp-brazier` | The Tourney Field | Procedural props (`districts/tourney.py`) |
+| `tilt-barrier`, `lance-rack`, `archery-butt`, `camp-brazier`, `palisade`, `palisade-gate` | The Tourney Field and its camp's fence | Procedural props (`districts/tourney.py`) |
+| `chapel`, `town-hall`, `drovers-rest`, `stables`, `bakery`, `warehouse`, `watch-barracks` | the back wards, in the town's four corners | Procedural, sealed (`districts/wards.py`, ADR 0084) |
+| `hay-bale`, `hay-bales`, `hedge`, `herb-bundles`, `flower-box`, `topiary` | about the wards and Arrival Road, by their middles; the herbs hang in the apothecary as inserts | The user's Meshy models (2026-12-09). Hay and the hedge as they came; the herbs, flower box and topiary rebaked onto the user's own low-poly remesh (`low`), the first two reduced further after the bake (`reduce`) (ADR 0084) |
 | `black-stone-hall` | north side, west of Guild Road (`buildings.json`) | Procedural pilot: built from code by `build_procedural_building.py`, not by this script (ADR 0076) |
 | `fieldstone-cottage` | north side, east of Guild Road (`buildings.json`) | Procedural, on the texture library: fieldstone and thatch (ADR 0078), weathered (ADR 0079) |
 | `training-dummy` | on each of the hub world's training enemies (the rules' `TRAINING_POSTS` in the yard), in place of their bodies; placed by `hub.rs` | The Wooden Training Dummy, made by the user in the Meshy app (24.5k triangles), 2 m tall, reduced to 12k by edge collapse |
@@ -301,6 +303,13 @@ With `"rebake": True` the build reduces the shape alone with meshoptimizer
 UVs of its own and bakes its colour and normal maps from the full source in
 Cycles. `base` records how far a model's foot reaches from its axis below
 that height (`base` in `models.json`), which the client checks.
+
+When the user supplies Meshy's own low-poly remesh of the same model
+(untextured, with UVs and only a normal map), `"low"` names it: it becomes
+the bake target as it stands, in place of meshoptimizer's reduction and its
+fresh UVs. `"reduce"` then decimates the baked result further by edge
+collapse, which keeps the baked UVs (ADR 0084). A small prop placed by its
+middle records `"front": "half"`.
 
 Meshy 7.5's Add Low-Poly output is not used: rebuilt from scratch at about 2%
 of the triangles, it broke barrels, bent windows and tore timbers. Reducing

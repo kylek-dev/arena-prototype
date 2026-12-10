@@ -8,6 +8,9 @@ Canvas: the `plaster` role wears the library's canvas (`sets`), so striped
 canvas alternates CLOTH (the palette's colour) and PLASTER (cream)."""
 
 STRIPES = (CLOTH, PLASTER)
+# The embroidered trim's two strips (`fit`): its wide scroll band on WALL
+# faces, its narrow chain border on COPPER faces.
+EMBROIDERY, HEM = WALL, COPPER
 
 
 def canvas_ring(b, centre, r0, z0, r1, z1, n=16, colours=STRIPES, thick=0.04, start=0):
@@ -30,28 +33,60 @@ def canvas_ring(b, centre, r0, z0, r1, z1, n=16, colours=STRIPES, thick=0.04, st
         b.solid(pts, -normal * thick, colours[(k + start) % 2], bevel=0)
 
 
-def valance(b, centre, r, z, n=16, drop=0.45, colours=STRIPES, start=1):
-    """A scalloped valance hung round an eave ring: one pointed flap a face,
-    each the other colour from the gore above it."""
-    ring = ngon(centre, r, z, n)
+def tassel(b, x, y, z):
+    """A gilt tassel hanging from (x, y, z): a cord and a flared bell."""
+    frustum(b, (x, y), 0.012, 0.012, z - 0.08, z + 0.005, GILT, n=6)
+    frustum(b, (x, y), 0.05, 0.018, z - 0.2, z - 0.08, GILT, n=8)
+
+
+def valance(b, centre, r, z, n=16, band=0.45, drop=0.4, colours=STRIPES, start=1):
+    """A two-tier valance round an eave ring: an embroidered band, then
+    pointed dags in turn under it, a gilt tassel at each point."""
+    canvas_ring(b, centre, r + 0.012, z - band, r + 0.012, z, n, (EMBROIDERY, EMBROIDERY), thick=0.02)
+    ring = ngon(centre, r + 0.018, z - band, n)
     for k in range(n):
-        a, c = ring[k], ring[(k + 1) % n]
+        # Neighbouring dags overlap at the corners: alternate tops 4 mm apart.
+        a, c = ring[k] - Z * 0.004 * (k % 2), ring[(k + 1) % n] - Z * 0.004 * (k % 2)
         mid = (a + c) / 2
         out = Vector((mid.x - centre[0], mid.y - centre[1], 0)).normalized()
-        a, c, mid = a + out * 0.012, c + out * 0.012, mid + out * 0.012
-        pts = [a, c, c - Z * drop * 0.55, mid - Z * drop, a - Z * drop * 0.55]
-        b.solid(pts, -out * 0.025, colours[(k + start) % 2], bevel=0)
+        pts = [a, c, c - Z * drop * 0.5, mid - Z * drop, a - Z * drop * 0.5]
+        b.solid(pts, -out * 0.032, colours[(k + start) % 2], bevel=0)
+        tip = mid - Z * drop + out * 0.01
+        tassel(b, tip.x, tip.y, tip.z)
 
 
-def straight_valance(b, x0, x1, y, z, drop=0.45, width=1.0, colours=STRIPES, start=1, facing=-1):
-    """A scalloped valance along x at `y`, hanging from `z`; `facing` is the
-    side (-1 front, +1 back) it is seen from."""
+def straight_valance(b, x0, x1, y, z, band=0.4, drop=0.35, width=1.0, colours=STRIPES, start=1, facing=-1):
+    """A two-tier valance along x at `y` hanging from `z`: an embroidered
+    band, pointed dags under it with gilt tassels; `facing` is the side
+    (-1 front, +1 back) it is seen from."""
+    out = Y * facing
+    b.solid([Vector((x0, y, z - band)), Vector((x1, y, z - band)), Vector((x1, y, z)), Vector((x0, y, z))],
+            -out * 0.02, EMBROIDERY, bevel=0)
     count = max(1, round((x1 - x0) / width))
     step = (x1 - x0) / count
+    y_dag = y + facing * 0.006
     for k in range(count):
-        a, c = x0 + k * step, x0 + (k + 1) * step
-        pts = [(a, z), (c, z), (c, z - drop * 0.55), ((a + c) / 2, z - drop), (a, z - drop * 0.55)]
-        b.solid([Vector((u, y, w)) for u, w in pts], Y * (-0.025 * facing), colours[(k + start) % 2], bevel=0)
+        a, c = x0 + k * step + 0.003, x0 + (k + 1) * step - 0.003
+        top = z - band
+        pts = [(a, top), (c, top), (c, top - drop * 0.5), ((a + c) / 2, top - drop), (a, top - drop * 0.5)]
+        b.solid([Vector((u, y_dag, w)) for u, w in pts], -out * 0.025, colours[(k + start) % 2], bevel=0)
+        tassel(b, (a + c) / 2, y_dag + facing * 0.01, top - drop)
+
+
+def hem(b, p0, p1, z0, z1, out, material=HEM):
+    """A flat embroidered strip from p0 to p1 (ground points) between two
+    heights, its face toward `out`."""
+    p0, p1, out = Vector(p0), Vector(p1), Vector(out)
+    b.solid([p0 + Z * z0, p1 + Z * z0, p1 + Z * z1, p0 + Z * z1], -out * 0.012, material, bevel=0)
+
+
+def finial(b, x, y, z, s=1.0):
+    """A turned gilt finial standing at (x, y, z): collar, ball, neck and
+    spike."""
+    frustum(b, (x, y), 0.07 * s, 0.09 * s, z, z + 0.05 * s, GILT, n=12)
+    frustum(b, (x, y), 0.09 * s, 0.15 * s, z + 0.05 * s, z + 0.13 * s, GILT, n=12)
+    frustum(b, (x, y), 0.15 * s, 0.07 * s, z + 0.13 * s, z + 0.24 * s, GILT, n=12)
+    frustum(b, (x, y), 0.05 * s, 0.0, z + 0.24 * s, z + 0.52 * s, GILT, n=12)
 
 
 def pennant(b, x, y, z, length=1.2, material=CLOTH):
@@ -73,36 +108,71 @@ def brazier(b, x, y, scale=1.0):
         pyramid(b, Vector((x + dx * s, y + dy * s, 1.04 * s + 0.003 * k)), 0.09 * s, 0.09 * s, h * s, FIRE)
 
 
-def kite_shield(b, at, along, out, z, size=0.5, field=CLOTH, boss=GILT):
-    """A kite shield hung flat on a wall: `along` across it, `out` away
-    from the wall, `z` its top."""
-    along, out = Vector(along), Vector(out)
+def kite_shield(b, at, along, out, z, size=0.5, field=CLOTH, charge=GILT):
+    """A kite shield hung flat on a wall: a gilt rim round a painted field
+    and a gilt cross; `along` across it, `out` away from the wall, `z` its
+    top."""
+    along, out, at = Vector(along), Vector(out), Vector(at)
     shape = [(-0.5, 0.0), (0.5, 0.0), (0.5, -0.55), (0.0, -1.3), (-0.5, -0.55)]
-    b.solid([Vector(at) + along * u * size + Z * (z + w * size) for u, w in shape], out * 0.04, field, bevel=0)
-    cross = [(-0.09, -0.1), (0.09, -0.1), (0.09, -1.05), (-0.09, -1.05)]
-    b.solid([Vector(at) + out * 0.04 + along * u * size + Z * (z + w * size) for u, w in cross], out * 0.012, boss, bevel=0)
+    put = lambda pts, t: [at + out * t + along * u * size + Z * (z + w * size) for u, w in pts]
+    b.solid(put(shape, 0.0), out * 0.035, GILT, bevel=0)
+    inner = [(u * 0.82, -0.08 + (w + 0.08) * 0.84) for u, w in shape]
+    b.solid(put(inner, 0.035), out * 0.012, field, bevel=0)
+    for pts in ([(-0.07, -0.14), (0.07, -0.14), (0.07, -1.0), (-0.07, -1.0)],
+                [(-0.34, -0.42), (0.34, -0.42), (0.34, -0.54), (-0.34, -0.54)]):
+        b.solid(put(pts, 0.047 if pts[0][0] > -0.1 else 0.051), out * 0.01, charge, bevel=0)
 
 
 # ------------------------------------------------------------ pavilion tents
 
 def pavilion_tent():
-    """A round pavilion of striped canvas: a drum wall pegged into the
-    ground, a cone roof to a gilt finial and forked pennant, a scalloped
-    valance, guy ropes to stakes, the door flap laced shut."""
+    """A round pavilion of heavy striped canvas: a drum wall pegged into
+    the ground with an embroidered hem and seam bands, painted shields, a
+    cone roof under a two-tier valance with gilt tassels, an embroidered
+    crown and a turned gilt finial with a forked pennant, guy ropes to
+    stakes, and a canopy on two poles over the laced door."""
     b = Builder()
     n, R, top = 16, 3.0, 3.3
     RE, ZE, PEAK = 3.4, 2.95, 6.6
     canvas_ring(b, (0, 0), R, SKIRT, R, top, n)
+    canvas_ring(b, (0, 0), R + 0.015, 0.02, R + 0.015, 0.42, n, (HEM, HEM), thick=0.02)
+    # Seam bands down the drum's joints, flat across each joint.
+    for k, v in enumerate(ngon((0, 0), R + 0.02, 0.0, n)):
+        if k in (11, 12):
+            continue
+        radial = Vector((v.x, v.y, 0)).normalized()
+        tangent = Z.cross(radial)
+        hem(b, v - tangent * 0.05, v + tangent * 0.05, 0.42, 2.2 + 0.004 * (k % 2), radial)
     canvas_ring(b, (0, 0), RE, ZE, 0.0, PEAK, n, start=1)
     valance(b, (0, 0), RE, ZE, n, start=0)
-    octagon(b, (0, 0), 0.06, PEAK - 0.4, PEAK + 1.0, BEAM)
-    octagon(b, (0, 0), 0.12, PEAK + 1.0, PEAK + 1.22, GILT, bevel=0.02)
-    pennant(b, 0.06, 0.0, PEAK + 0.95, 1.3)
+    # The crown: an embroidered collar where the cone narrows, a cap, the finial.
+    rc = 0.62
+    zc = PEAK - rc * (PEAK - ZE) / RE
+    canvas_ring(b, (0, 0), rc, zc - 0.02, rc, zc + 0.42, n, (EMBROIDERY, EMBROIDERY), thick=0.02)
+    frustum(b, (0, 0), rc + 0.03, 0.1, zc + 0.42, zc + 0.7, CLOTH, n=n)
+    octagon(b, (0, 0), 0.06, zc + 0.6, PEAK + 0.9, BEAM)
+    finial(b, 0.0, 0.0, PEAK + 0.9, 1.2)
+    pennant(b, 0.06, 0.0, PEAK + 0.85, 1.4)
+    # Painted shields round the drum.
+    for k in (3, 7, 15):
+        f = round_face(R, k, n)
+        kite_shield(b, f.at(0.0, 0.0, 0.025), f.right, f.normal, 2.05, size=0.55, field=PLASTER if k % 2 else CLOTH)
+    # The door: a laced flap edged with embroidery under a canopy on poles.
     f = round_face(R, 11, n)
     flap = [(-0.75, 0.0), (0.75, 0.0), (0.75, 2.2), (0.0, 2.6), (-0.75, 2.2)]
     f.prism(b, flap, 0.004, 0.03, CLOTH, bevel=0)
+    for u0, u1, z0, z1 in ((-0.75, -0.65, 0.0, 2.2), (0.65, 0.75, 0.0, 2.2)):
+        f.prism(b, rect(u0, z0, u1, z1), 0.03, 0.04, HEM, bevel=0)
     for z in (0.7, 1.3, 1.9):
         f.prism(b, rect(-0.05, z, 0.05, z + 0.08), 0.03, 0.045, GILT, bevel=0)
+    face_y = -R * math.cos(math.pi / n)
+    y_out = -(R + 1.35)
+    for x in (-1.15, 1.15):
+        b.box((x - 0.05, y_out - 0.05, SKIRT), (x + 0.05, y_out + 0.05, 2.62), BEAM, bevel=0.008)
+        finial(b, x, y_out, 2.62, 0.45)
+    b.solid([Vector((-1.25, face_y + 0.05, 2.98)), Vector((1.25, face_y + 0.05, 2.98)),
+             Vector((1.25, y_out - 0.08, 2.62)), Vector((-1.25, y_out - 0.08, 2.62))], -Z * 0.04, CLOTH, bevel=0)
+    straight_valance(b, -1.25, 1.25, y_out - 0.09, 2.6, band=0.22, drop=0.22, width=0.62, facing=-1)
     eaves = ngon((0, 0), RE, ZE, n)
     for k in range(0, n, 2):
         e = eaves[k]
@@ -111,7 +181,7 @@ def pavilion_tent():
         rod(b, e - out * 0.04 - Z * 0.02, stake, 0.012, PLASTER)
         b.box(stake - Vector((0.04, 0.04, 0.52)), stake + Vector((0.04, 0.04, 0.06)), BEAM, bevel=0)
     plan = {"interior": [], "doors": [], "blocks": [], "anchors": [],
-            "solids": [(-RE, -RE, 0, RE, RE, PEAK)]}
+            "solids": [(-RE, -RE, 0, RE, RE, PEAK), (-1.3, y_out - 0.1, 0, 1.3, -RE, 2.9)]}
     return b, [], RE + 1.05, plan
 
 
@@ -119,21 +189,6 @@ def pavilion_tent():
 
 CP_W, CP_D, CP_T = 6.0, 4.5, 0.12
 CP_WALL, CP_RIDGE, CP_DOOR = 4.4, 7.6, (0.0, 3.6, 3.9)
-
-
-def armour_stand(b, plan, x, y):
-    """A suit of plate on a cross-armed stand, a crested helm on top."""
-    b.box((x - 0.3, y - 0.3, -0.02), (x + 0.3, y + 0.3, 0.08), DOOR, bevel=0.01)
-    b.box((x - 0.04, y - 0.04, 0.08), (x + 0.04, y + 0.04, 1.62), BEAM, bevel=0)
-    b.box((x - 0.36, y - 0.035, 1.38), (x + 0.36, y + 0.035, 1.45), BEAM, bevel=0)
-    b.box((x - 0.24, y - 0.15, 0.95), (x + 0.24, y + 0.13, 1.5), IRON, bevel=0.07)
-    b.box((x - 0.27, y - 0.16, 0.86), (x + 0.27, y + 0.14, 0.97), IRON, bevel=0.03)
-    for s in (-1, 1):
-        b.box((x + s * 0.36 - 0.1, y - 0.1, 1.28), (x + s * 0.36 + 0.1, y + 0.1, 1.5), IRON, bevel=0.05)
-    octagon(b, (x, y), 0.15, 1.56, 1.88, IRON, bevel=0.02)
-    b.box((x - 0.03, y - 0.17, 1.86), (x + 0.03, y + 0.14, 2.02), GILT, bevel=0.01)
-    b.box((x - 0.16, y - 0.155, 1.68), (x + 0.16, y - 0.145, 1.71), GLASS, bevel=0)
-    plan["blocks"].append((x - 0.4, y - 0.35, x + 0.4, y + 0.35))
 
 
 def sword_rack(fr, b, plan, a0, a1, d=0.06):
@@ -194,6 +249,13 @@ def champions_pavilion():
         b.solid([Vector((u, -D - 0.035, w)) for u, w in tied], Y * -0.03, CLOTH, bevel=0)
         b.box((edge + s * 0.38, -D - 0.09, 1.62), (edge + s * 0.66, -D - 0.06, 1.74), GILT, bevel=0)
     b.box((u_door - w_door / 2 - 0.12, -D - 0.11, h_door + 0.02), (u_door + w_door / 2 + 0.12, -D + T + 0.04, h_door + 0.18), BEAM, bevel=0.01)
+    hem(b, (u_door - w_door / 2 - 0.1, -D - 0.123, 0), (u_door + w_door / 2 + 0.1, -D - 0.123, 0), h_door + 0.04, h_door + 0.16, -Y)
+    # An embroidered hem round the foot of the walls.
+    for x0, x1 in ((-W + 0.1, u_door - w_door / 2 - 0.1), (u_door + w_door / 2 + 0.1, W - 0.1)):
+        hem(b, (x0, -D - 0.013, 0), (x1, -D - 0.013, 0), 0.08, 0.4, -Y)
+    hem(b, (W - 0.1, D + 0.013, 0), (-W + 0.1, D + 0.013, 0), 0.08, 0.4, Y)
+    for sx in (-1, 1):
+        hem(b, (sx * (W + 0.013), -D + 0.1, 0), (sx * (W + 0.013), D - 0.1, 0), 0.08, 0.4, X * sx)
     # Gable ends and the roof: stripes running down each slope.
     for s in (-1, 1):
         tri = [Vector((s * W, -D, CP_WALL)), Vector((s * W, D, CP_WALL)), Vector((s * W, 0, CP_RIDGE - 0.05))]
@@ -214,10 +276,12 @@ def champions_pavilion():
     # Masts through the ridge to gilt finials and pennants.
     for x in (-2.6, 2.6):
         octagon(b, (x, 0), 0.1, 0.0, CP_RIDGE + 1.3, BEAM)
-        octagon(b, (x, 0), 0.16, CP_RIDGE + 1.3, CP_RIDGE + 1.55, GILT, bevel=0.03)
+        finial(b, x, 0.0, CP_RIDGE + 1.3, 1.1)
         pennant(b, x + 0.1, 0.0, CP_RIDGE + 1.2, 1.6)
-    # A crest over the door.
-    kite_shield(b, (0.0, -D - over_y - 0.05, 0.0), X, -Y, z_eave - 0.55, size=0.62, field=CLOTH)
+    # Crests: on the valance over the door and on each gable.
+    kite_shield(b, (0.0, -D - over_y - 0.06, 0.0), X, -Y, z_eave + 0.02, size=0.45, field=PLASTER)
+    for sx in (-1, 1):
+        kite_shield(b, (sx * (W + 0.002), 0.0, 0.0), Y * -sx, X * sx, 6.5, size=0.62, field=CLOTH)
     plan = {"interior": [(-W + T, -D + T, W - T, D - T)], "doors": [front_door_area(u_door, w_door, D, T)],
             "blocks": [], "anchors": [],
             "solids": plan_walls(W, D, T, CP_WALL, doors=((u_door, w_door, h_door),))
@@ -234,8 +298,12 @@ def champions_pavilion():
     bed(b, plan, -5.8, 1.2, -4.0, 4.3, blanket=CLOTH)
     chest(b, -4.9, 0.55)
     plan["blocks"].append((-5.45, 0.22, -4.35, 0.88))
-    armour_stand(b, plan, -2.6, 3.7)
-    armour_stand(b, plan, -0.9, 3.7)
+    # The user's training dummy, as practice targets: one lacquered red, one
+    # as made (ADR 0083).
+    plan["inserts"] = [("training-dummy", (-2.6, 3.65, FLOOR_Z), 0.0, (235, 165, 140)),
+                       ("training-dummy", (-0.9, 3.65, FLOOR_Z), 0.0, None)]
+    for x in (-2.6, -0.9):
+        plan["blocks"].append((x - 0.45, 3.25, x + 0.45, 4.05))
     sword_rack(back, b, plan, -3.6, -1.2)
     dining_set(b, plan, 4.3, -1.2, 0.9, 2.4, seed=61)
     wall_banner(back, b, 0.6, 3.9, width=1.0, length=2.2)
@@ -279,8 +347,11 @@ def tourney_grandstand():
     top = rise * tiers
     b.box((-L, D - 0.16, top), (L, D, top + 1.1), DOOR, bevel=0)
     b.box((-L - 0.04, D - 0.2, top + 1.1), (L + 0.04, D + 0.04, top + 1.2), BEAM, bevel=0.01)
-    for x in linspace(-L, L, 9):
+    xs = linspace(-L, L, 9)
+    for x in xs:
         b.box((x - 0.1, -D - 0.09, SKIRT), (x + 0.1, -D + 0.05, rise - 0.02), BEAM, bevel=0.01)
+    for x0, x1 in zip(xs, xs[1:]):
+        hem(b, (x0 + 0.11, -D - 0.013, 0), (x1 - 0.11, -D - 0.013, 0), 0.06, 0.48, -Y, EMBROIDERY)
     # Canopy posts at the front and back, a sloping striped canopy.
     z_back, z_front = 6.5, 5.6
     y_back, y_front = D + 0.15, -D - 0.5
@@ -289,7 +360,7 @@ def tourney_grandstand():
         b.box((x - 0.11, -D - 0.36, -0.02), (x + 0.11, -D - 0.14, z_front + 0.02), BEAM, bevel=0.012)
         b.box((x - 0.11, D + 0.02, top), (x + 0.11, D + 0.24, z_back + 0.02), BEAM, bevel=0.012)
         octagon(b, (x, -D - 0.25), 0.09, z_front + 0.04, z_front + 1.2, BEAM)
-        octagon(b, (x, -D - 0.25), 0.14, z_front + 1.2, z_front + 1.4, GILT, bevel=0.02)
+        finial(b, x, -D - 0.25, z_front + 1.2, 0.6)
         pennant(b, x + 0.09, -D - 0.25, z_front + 1.15, 1.1)
     count = 16
     for k in range(count):
@@ -307,17 +378,20 @@ def tourney_grandstand():
         pts = [Vector((s * 0.0, y_front - 0.2, peak)), Vector((s * rx, y_front - 0.2, z_front + 0.5)),
                Vector((s * rx, y_back, z_front + 0.5)), Vector((0.0, y_back, peak))]
         b.solid(pts, -Z * 0.06, CLOTH, bevel=0)
+    # Its gable: cloth over an embroidered band, gilt-roped edges, a crest.
     gable = [Vector((-rx + 0.1, y_front - 0.22, z_front + 0.5)), Vector((rx - 0.1, y_front - 0.22, z_front + 0.5)),
              Vector((0.0, y_front - 0.22, peak - 0.12))]
-    b.solid(gable, Y * 0.04, GILT, bevel=0)
-    inner = [Vector((-rx + 0.35, y_front - 0.24, z_front + 0.65)), Vector((rx - 0.35, y_front - 0.24, z_front + 0.65)),
-             Vector((0.0, y_front - 0.24, peak - 0.4))]
-    b.solid(inner, Y * 0.02, CLOTH, bevel=0)
+    b.solid(gable, Y * 0.04, CLOTH, bevel=0)
+    hem(b, (-rx + 0.45, y_front - 0.235, 0), (rx - 0.45, y_front - 0.235, 0), z_front + 0.52, z_front + 0.9, -Y, EMBROIDERY)
+    for sx in (-1, 1):
+        y = y_front - 0.25 - 0.012 * (sx > 0)
+        rod(b, Vector((sx * (rx - 0.1), y, z_front + 0.5)), Vector((0.0, y, peak - 0.12)), 0.045, GILT)
+    kite_shield(b, (0.0, y_front - 0.24, 0.0), X, -Y, peak - 0.75, size=0.72, field=PLASTER)
     for x in (-rx, rx):
         b.box((x - 0.13, y_front - 0.3, -0.02), (x + 0.13, y_front - 0.04, z_front + 0.55), BEAM, bevel=0.012)
-    octagon(b, (0, y_front - 0.15), 0.14, peak, peak + 0.4, GILT, bevel=0.02)
-    pennant(b, 0.1, y_front - 0.15, peak + 0.9, 1.5)
-    octagon(b, (0, y_front - 0.15), 0.05, peak + 0.4, peak + 1.0, BEAM)
+    octagon(b, (0, y_front - 0.15), 0.05, peak - 0.3, peak + 0.9, BEAM)
+    finial(b, 0.0, y_front - 0.15, peak + 0.9, 0.8)
+    pennant(b, 0.08, y_front - 0.15, peak + 0.85, 1.5)
     # Banners hung from the canopy's front edge and the royal box.
     f = Facade((0, y_front - 0.3, 0), X, -Y)
     for u in (-7.5, 7.5):
@@ -345,10 +419,12 @@ def tilt_barrier():
     for k in range(len(xs) - 1):
         x0, x1 = xs[k] + 0.08, xs[k + 1] - 0.08
         b.box((x0, -0.09, 0.95), (x1, 0.09, 1.52), STRIPES[k % 2], bevel=0.02)
+        for sy in (-1, 1):
+            hem(b, (x0 + 0.03, sy * 0.103, 0), (x1 - 0.03, sy * 0.103, 0), 0.97, 1.1, Y * sy)
     for s in (-1, 1):
         x = s * (L + 0.25)
         b.box((x - 0.14, -0.14, SKIRT), (x + 0.14, 0.14, 2.4), BEAM, bevel=0.015)
-        octagon(b, (x, 0), 0.17, 2.4, 2.65, GILT, bevel=0.03)
+        finial(b, x, 0.0, 2.4, 0.9)
         kite_shield(b, (x + s * 0.14, 0.0, 0.0), (0, -s, 0), (s, 0, 0), 2.1, size=0.6, field=CLOTH)
         b.box((min(x, s * L), -0.06, 1.35), (max(x, s * L), 0.06, 1.5), BEAM, bevel=0.01)
     return prop(b, [(-L - 0.45, -0.3, L + 0.45, 0.3)], 0.3,
@@ -406,18 +482,66 @@ def camp_brazier():
     return prop(b, [(-0.6, -0.6, 0.6, 0.6)], 0.6)
 
 
-PALETTES["tent-red"] = {**PALETTES["tavern"], "cloth": (150, 40, 36), "plaster": (228, 216, 188)}
-PALETTES["tent-blue"] = {**PALETTES["tavern"], "cloth": (40, 66, 132), "plaster": (228, 216, 188)}
-PALETTES["tent-gold"] = {**PALETTES["tavern"], "cloth": (196, 150, 52), "plaster": (232, 222, 196)}
-PALETTES["tent-green"] = {**PALETTES["tavern"], "cloth": (52, 104, 64), "plaster": (228, 216, 188)}
-TENT_SETS = {"plaster": "canvas", "door": "oak-planks", "iron": "wrought-iron", "glass": "glass-clear",
-             "dressed": "dressed-stone", "wall": {"set": "fieldstone", "saturation": 0.45}, "slate": "thatch"}
+def palisade():
+    """Six metres of palisade round the camp: sharpened logs of uneven
+    height on a sunken foot, two rails and raking braces behind (+y)."""
+    b = Builder()
+    rng = random.Random(83)
+    xs = linspace(-2.85, 2.85, 20)
+    for k, x in enumerate(xs):
+        top = rng.uniform(2.45, 2.85)
+        r = 0.15 + 0.004 * (k % 2)
+        octagon(b, (x, 0.0), r, SKIRT, top, DOOR)
+        frustum(b, (x, 0.0), r, 0.0, top, top + rng.uniform(0.3, 0.42), DOOR, n=8, phase=0.0)
+    for z in (0.85, 1.95):
+        b.box((-3.0, 0.16, z), (3.0, 0.28, z + 0.14), BEAM, bevel=0.01)
+    for x in (-1.5, 1.5):
+        rod(b, Vector((x, 0.22, 2.1)), Vector((x + 0.05, 1.3, -0.05)), 0.07, BEAM)
+    # Its braces stop bodies inside; the logs stand on the camp's edge.
+    return prop(b, [(-3.0, 0.25, 3.0, 1.4)], 0.2)
+
+
+def palisade_gate():
+    """The camp's south gate: two great posts under a lintel with a gilt
+    finial, shut plank doors bound in iron, a palisade's width."""
+    b = Builder()
+    for x in (-2.75, 2.75):
+        octagon(b, (x, 0.0), 0.24, SKIRT, 3.9, DOOR)
+        frustum(b, (x, 0.0), 0.24, 0.0, 3.9, 4.35, DOOR, n=8, phase=0.0)
+    b.box((-3.0, -0.18, 3.4), (3.0, 0.18, 3.72), BEAM, bevel=0.015)
+    finial(b, 0.0, 0.0, 3.72, 1.0)
+    for s in (-1, 1):
+        x0, x1 = sorted((s * 0.01, s * 2.5))
+        b.box((x0, -0.08, 0.0), (x1, 0.08, 3.3), DOOR, bevel=0)
+        for z in (0.5, 1.6, 2.7):
+            b.box((x0 + 0.08, -0.11, z), (x1 - 0.08, -0.08, z + 0.12), IRON, bevel=0)
+        b.box((s * 0.25 - 0.06, -0.13, 1.4), (s * 0.25 + 0.06, -0.11, 1.75), IRON, bevel=0)
+    return prop(b, [], 0.3)
+
+
+PALETTES["tent-red"] = {**PALETTES["tavern"], "cloth": (150, 40, 36), "plaster": (232, 220, 192)}
+PALETTES["tent-blue"] = {**PALETTES["tavern"], "cloth": (40, 66, 132), "plaster": (232, 220, 192)}
+PALETTES["tent-gold"] = {**PALETTES["tavern"], "cloth": (196, 150, 52), "plaster": (236, 226, 200)}
+# The embroidered trim's ground per palette (None: its own red).
+GROUNDS = {"tent-red": None, "tent-blue": (30, 46, 104), "tent-gold": None, "tavern": None}
+# Its two strips, as v spans of the set bottom to top: the wide scroll band
+# and the narrow chain border.
+TENT_FIT = {"wall": (0.27, 0.73), "copper": (0.025, 0.13)}
+
+
+def tent_sets(palette):
+    trim = {"set": "embroidered-trim", **({"ground": GROUNDS[palette]} if GROUNDS[palette] else {})}
+    return {"cloth": "heavy-canvas", "plaster": "heavy-canvas", "wall": trim, "copper": trim, "door": "oak-planks",
+            "iron": "wrought-iron", "glass": "glass-clear", "dressed": "dressed-stone", "slate": "thatch"}
+
+
 for name, design, palette, size in (
     ("pavilion-tent-red", pavilion_tent, "tent-red", 1024), ("pavilion-tent-blue", pavilion_tent, "tent-blue", 1024),
     ("pavilion-tent-gold", pavilion_tent, "tent-gold", 1024), ("champions-pavilion", champions_pavilion, "tent-red", None),
     ("tourney-grandstand", tourney_grandstand, "tent-blue", None), ("tilt-barrier", tilt_barrier, "tent-red", 1024),
     ("lance-rack", lance_rack, "tent-gold", 1024), ("archery-butt", archery_butt, "tent-red", 1024),
-    ("camp-brazier", camp_brazier, "tavern", 1024),
+    ("camp-brazier", camp_brazier, "tavern", 1024), ("palisade", palisade, "tavern", 512),
+    ("palisade-gate", palisade_gate, "tavern", 512),
 ):
-    TOWN_BUILDINGS[name] = {"design": design, "palette": palette, "sets": TENT_SETS,
+    TOWN_BUILDINGS[name] = {"design": design, "palette": palette, "sets": tent_sets(palette), "fit": TENT_FIT,
                             **({"occlusion_size": size} if size else {})}

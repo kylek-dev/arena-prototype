@@ -269,16 +269,36 @@ E2E testing is a human review step, not an automated development or CI gate. Bui
     - **Loading and memory.** Compare the browser tab's memory (or the GPU process's) with an earlier build: the hub's textures are now loaded once per texture, not once per building. Network tab: the GLBs fetch their textures from `assets/hub/models/textures/` without 404s.
     - **Flicker.** Nothing flickers on the board's notices, the tower's gallery and parapet, the pinnacles or the fleche.
 67. **Hub town, residential quarter and south gate (pending human review, [ADR 0081](decisions/0081-hub-town-master-plan.md)):** after the same rebuilds as scenario 64, walk south from the arrival rows down **Arrival Road**. Check:
-    - **The road.** Houses line both sides, with lampposts and flower planters at their edges. At the end stands the South Gate: twin round towers, a crenellated gate block and banners. Since scenario 68 its gates stand open.
+    - **The road.** Houses line both sides, with lampposts and flower boxes (since scenario 69) at their edges. At the end stands the South Gate: twin round towers, a crenellated gate block and banners. Since scenario 68 its gates stand open.
     - **The Lantern House.** It's on the left, halfway down, with a lantern by its open door. Walk in: the hearth with its pot on the left wall, the supper table ahead, the bed under its red quilt in the far corner, the chest, the dresser, the spinning wheel. Each stops you, and the walls stop you.
     - **Flicker.** Nothing flickers on the spinning wheel, the gate's arch or the towers' parapets.
 68. **The Tourney Field, the hub's second zone (pending human review, [ADR 0083](decisions/0083-tourney-field.md)):** after the same rebuilds as scenario 64, walk to the end of Arrival Road. Check:
     - **The gate.** The South Gate now stands in the town wall. Its gates are swung open against the passage walls and the field shows through the arch. Walk through: the passage is 3.7 m wide, the wall's ends hide inside the towers, and nothing snags.
     - **Outside.** Banners and lanterns on the gate's outer face; Tourney Road runs south to a sand field ringed by striped pavilions.
     - **The lists.** A long barrier with a striped cloth down the middle, lance racks at its ends, the grandstand on the east side with its blue-and-white canopy and royal box, benches facing the lists. The barrier and racks stop you.
-    - **The Champion's Pavilion** (north-west, red and white): walk in through the tied-back flaps. Plate on two stands, a sword rack, a cot, a chest, a table and benches, a brazier glowing between the two masts, lamps hanging from the ridge. Each stops you; the walls stop you; the camera stays under the roof.
+    - **The Champion's Pavilion** (north-west, red and white): walk in through the tied-back flaps. Two training dummies (since scenario 69; plate on stands before), a sword rack, a cot, a chest, a table and benches, a brazier glowing between the two masts, lamps hanging from the ridge. Each stops you; the walls stop you; the camera stays under the roof.
     - **The rest.** Archery butts in the south-west corner, food stalls on the west side, braziers at the corners. The camera does not clip through pavilions or the grandstand.
     - **Flicker.** Nothing flickers on the tents' canvas, valances, the barrier's cloth or the grandstand's tiers.
+69. **An open town, the back wards, dressed tents and the user's planting (pending human review, [ADR 0084](decisions/0084-open-town-and-back-wards.md)):** after the same rebuilds as scenario 64. Check:
+    - **No invisible walls.** Walk off any street onto the grass between districts. You stop only against something you can see: a building's wall, a prop, the town wall. Inside the camp, the palisade stops you.
+    - **The back wards.** Each corner of the town has a square or lane of houses:
+      - **south-east** (east along the lane inside the South Gate): the Drover's Rest with its tankard sign, the stables with open stall doors and hay, the bakery's domed oven, and north of the lane a warehouse yard with a hoist and a well;
+      - **south-west:** the watch barracks, then the chapel square: bell tower and spire, a porch with a gilt cross, topiaries and hedges;
+      - **north-east:** the town hall's clock turret over the council square;
+      - **north-west:** the weavers' green, with a well and flower boxes.
+    - **The camera.** It does not clip through any new building.
+    - **The user's models.**
+      - The training dummy stands in the forge (stained dark) and in the Champion's Pavilion (one lacquered red, one as made).
+      - Herb bundles hang in the apothecary and under its jetty.
+      - Flower boxes stand on Arrival Road.
+      - Hay, hedges and topiaries in the wards look like the user's models, not boxes.
+    - **Tents and gold.**
+      - **Pavilions:** heavy canvas; embroidered hems, seam bands and crowns, blue on the blue tents; two-tier valances with gilt tassels; door canopies; turned gilt finials.
+      - **The grandstand's gable:** cloth with an embroidered band and a crest, not a gold triangle.
+      - **The obelisk:** framed arms and a copper pyramidion.
+      - **Gold everywhere:** filigree, not flat colour.
+    - **Frame rate.** About twice as many triangles are on screen as before. Note the FPS (`?debug`) on the plaza and in a ward, in both the WebGPU and WebGL2 builds.
+    - **Flicker.** Nothing flickers on the new buildings, the palisade or the tent trims.
 
 **Revised UI review status (2026-11-08): verified and approved by the user**, including all earlier pending UI revisions. Earlier failed feedback remains implementation history, not the current acceptance status. See [human review record](UI-REVIEW.md) and [implementation verification](../planning/REACT-UI-VERIFICATION.md). Browser/device and individual console results were not supplied.
 

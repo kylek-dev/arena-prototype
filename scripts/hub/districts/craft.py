@@ -118,26 +118,13 @@ def grindstone(b, x, y):
     rod(b, Vector((x, y + 0.4, 0.72)), Vector((x + 0.25, y + 0.42, 0.55)), 0.025, IRON)
 
 
-def armour_stand(b, x, y):
-    """A cross-shaped stand wearing a breastplate and helm."""
-    b.box((x - 0.3, y - 0.3, -0.02), (x + 0.3, y + 0.3, 0.06), BEAM, bevel=0.01)
-    b.box((x - 0.04, y - 0.04, 0.06), (x + 0.04, y + 0.04, 1.75), BEAM, bevel=0)
-    b.box((x - 0.4, y - 0.035, 1.42), (x + 0.4, y + 0.035, 1.5), BEAM, bevel=0)
-    b.box((x - 0.24, y - 0.15, 0.95), (x + 0.24, y + 0.12, 1.48), IRON, bevel=0.06)
-    b.box((x - 0.27, y - 0.13, 0.9), (x + 0.27, y + 0.1, 1.0), IRON, bevel=0.03)
-    for s in (-1, 1):
-        b.box((x + s * 0.4 - 0.12, y - 0.13, 1.32), (x + s * 0.4 + 0.12, y + 0.12, 1.52), IRON, bevel=0.05)
-    octagon(b, (x, y), 0.15, 1.6, 1.88, IRON, bevel=0.03)
-    octagon(b, (x, y), 0.17, 1.595, 1.64, GILT, bevel=0.005)
-
-
 def emberfall_forge():
     """The craft yard's smithy: a tall single storey of grey stone with two
     open arches, a slate roof, a great stack rising behind the ridge and a
     lean-to on its east side. Inside: one 15 × 10.6 m room under a planked
     ceiling at 5.8 m: the forge glowing against the back wall under its
     stepped hood, the anvil before it, a quench trough and coal bin either
-    side, a weapon rack, a workbench, a grindstone and an armour stand."""
+    side, a weapon rack, a workbench, a grindstone and a training dummy (the user's model)."""
     W, D, T, G = SM_W, SM_D, SM_T, SM_G
     b = Builder()
     walls, cut = Builder(200000), Builder(500000)
@@ -221,8 +208,9 @@ def emberfall_forge():
     plan["blocks"].append(east.rect(-3.65, 0.45, 0.0, 0.9))
     grindstone(b, -5.0, -2.6)
     plan["blocks"].append((-5.6, -3.0, -4.4, -2.2))
-    armour_stand(b, 4.6, -2.6)
-    plan["blocks"].append((4.25, -2.95, 5.05, -2.25))
+    # The user's training dummy, darkened by the forge's smoke (ADR 0083).
+    plan.setdefault("inserts", []).append(("training-dummy", (4.6, -2.6, FLOOR_Z), 20.0, (150, 135, 120)))
+    plan["blocks"].append((4.15, -3.05, 5.05, -2.15))
     # Lamps hung from the beams.
     for x, y in ((-3.72, -2.2), (3.72, -2.2), (-3.72, 2.0), (3.72, 2.0)):
         b.box((x - 0.02, y - 0.02, G - 1.45), (x + 0.02, y + 0.02, G - 0.38), IRON, bevel=0)
@@ -242,7 +230,7 @@ def emberfall_forge():
     plan["anchors"] = [
         {"kind": "forge", "at": (0.0, 2.6), "dir": (0, 1), "note": "the smith at the forge"},
         {"kind": "forge", "at": (0.0, 0.1), "dir": (0, 1), "note": "working at the anvil"},
-        {"kind": "vendor", "at": (3.6, -1.6), "dir": (0, -1), "note": "the armourer beside the stand"},
+        {"kind": "vendor", "at": (3.6, -1.6), "dir": (0, -1), "note": "the armourer beside the dummy"},
         {"kind": "gather", "at": (-2.5, -3.2), "dir": (0, 1), "note": "watching the forge"},
     ]
     return b, [(walls, cut), (ceil, None), (gab, cut_gab), (floor, None)], D, plan

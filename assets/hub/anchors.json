@@ -169,7 +169,7 @@
         -33.2
       ],
       "facing": 180,
-      "note": "the armourer beside the stand"
+      "note": "the armourer beside the dummy"
     },
     {
       "building": "Emberfall Forge",
@@ -470,6 +470,36 @@
       ],
       "facing": 90,
       "note": "the trader"
+    },
+    {
+      "building": "town-well",
+      "kind": "gather",
+      "at": [
+        76.0,
+        66.0
+      ],
+      "facing": 180,
+      "note": "by the well"
+    },
+    {
+      "building": "town-well",
+      "kind": "gather",
+      "at": [
+        84.0,
+        -82.0
+      ],
+      "facing": 180,
+      "note": "by the well"
+    },
+    {
+      "building": "town-well",
+      "kind": "gather",
+      "at": [
+        -84.0,
+        -84.0
+      ],
+      "facing": 180,
+      "note": "by the well"
     }
   ]
 }
