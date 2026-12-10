@@ -497,8 +497,11 @@ def palisade():
         b.box((-3.0, 0.16, z), (3.0, 0.28, z + 0.14), BEAM, bevel=0.01)
     for x in (-1.5, 1.5):
         rod(b, Vector((x, 0.22, 2.1)), Vector((x + 0.05, 1.3, -0.05)), 0.07, BEAM)
-    # Its braces stop bodies inside; the logs stand on the camp's edge.
-    return prop(b, [(-3.0, 0.25, 3.0, 1.4)], 0.2)
+    # Its braces stop bodies inside; the logs stand on the camp's edge and
+    # keep the camera out.
+    b_, cutters, front, plan = prop(b, [(-3.0, 0.25, 3.0, 1.4)], 0.2)
+    plan["solids"] = [(-3.0, -0.2, 0.0, 3.0, 0.2, 2.6)]
+    return b_, cutters, front, plan
 
 
 def palisade_gate():
@@ -516,7 +519,9 @@ def palisade_gate():
         for z in (0.5, 1.6, 2.7):
             b.box((x0 + 0.08, -0.11, z), (x1 - 0.08, -0.08, z + 0.12), IRON, bevel=0)
         b.box((s * 0.25 - 0.06, -0.13, 1.4), (s * 0.25 + 0.06, -0.11, 1.75), IRON, bevel=0)
-    return prop(b, [], 0.3)
+    b_, cutters, front, plan = prop(b, [], 0.3)
+    plan["solids"] = [(-3.0, -0.3, 0.0, 3.0, 0.3, 3.7)]
+    return b_, cutters, front, plan
 
 
 PALETTES["tent-red"] = {**PALETTES["tavern"], "cloth": (150, 40, 36), "plaster": (232, 220, 192)}

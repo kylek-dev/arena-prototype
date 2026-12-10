@@ -93,7 +93,13 @@ The landmarks are sealed: they frame the back streets, and their plans are only 
 ## Consequences
 
 - **No invisible walls inside the town.** A body stops only at something it can see: a building, a prop, the town wall, the palisade.
-- **The town is much heavier.** The wards add about 1.06M triangles to the 1.05M already placed: about 2.1M in all, most of them repeated row houses. Each GLB is one mesh, which the renderer draws as instances. The frame rate needs checking in the browser, WebGL2 especially, and LODs or fewer back-ward houses are the fallback.
+- **The town is much heavier.** The wards add about 1.06M triangles to the 1.05M already placed: about 2.1M in all, most of them repeated row houses.
+  - The user's first test dropped from about 240 FPS to about 60, with frequent spikes.
+  - So placed models now have a draw distance (`hub.rs` `draw_reach`, Bevy's `VisibilityRange` from each mesh's box centre, which the shadow maps honour too): props (under 4.5 m) fade out between 50 and 60 m, buildings between 150 and 160 m. Landmarks over 18 m tall, the middle's fountain and its trees are always drawn.
+  - If that is not enough, LODs or fewer back-ward houses are next.
+- **Fixes after the first test.**
+  - **The palisade and its gate keep the camera out** (camera solids).
+  - **Solids past the walkable areas.** `build_town_plan.py` clips a solid's block to the areas it overlaps, so the logs standing just outside the camp add no block outside the town.
 - **Every procedural model was rebuilt** (gilt changed everywhere), sequentially in full.
 - **Still open.**
   - The diagonal gaps between the plaza and the districts are still grass.

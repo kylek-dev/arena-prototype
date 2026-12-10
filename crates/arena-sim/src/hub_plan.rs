@@ -84,7 +84,7 @@ pub const AREAS: [[i32; 4]; 37] = [
 ];
 
 /// Rectangular obstacles in the walkable space: furniture, stalls, wells.
-pub const BLOCKS: [[i32; 4]; 417] = [
+pub const BLOCKS: [[i32; 4]; 422] = [
     // black-stone-hall footprint
     [-38400, -59530, -14600, -42870],
     // fieldstone-cottage footprint
@@ -446,13 +446,21 @@ pub const BLOCKS: [[i32; 4]; 417] = [
     // signpost block 1
     [5900, -38900, 6500, -38300],
     // The South Gate solid 1
-    [2100, 118400, 4600, 123600],
+    [2100, 118400, 4600, 119500],
+    // The South Gate solid 1
+    [2100, 122500, 4600, 123600],
     // The South Gate solid 2
-    [-4600, 118400, -2100, 123600],
+    [-4600, 118400, -2100, 119500],
+    // The South Gate solid 2
+    [-4600, 122500, -2100, 123600],
     // The South Gate solid 4
-    [3500, 117900, 9700, 124100],
+    [3500, 117900, 9700, 119500],
+    // The South Gate solid 4
+    [3500, 122500, 9700, 124100],
     // The South Gate solid 5
-    [-9700, 117900, -3500, 124100],
+    [-9700, 117900, -3500, 119500],
+    // The South Gate solid 5
+    [-9700, 122500, -3500, 124100],
     // row-house-c solid 1
     [4800, 41500, 12400, 51500],
     // row-house-e solid 1
@@ -707,6 +715,8 @@ pub const BLOCKS: [[i32; 4]; 417] = [
     [-15000, 211350, -9000, 212500],
     // palisade block 1
     [-9000, 211350, -3000, 212500],
+    // palisade-gate solid 1
+    [-3000, 212450, 3000, 212500],
     // palisade block 1
     [3000, 211350, 9000, 212500],
     // palisade block 1

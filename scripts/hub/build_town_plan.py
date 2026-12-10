@@ -64,6 +64,19 @@ def world_rect(place, rect):
     return [min(x0, x1), min(z0, z1), max(x0, x1), max(z0, z1)]
 
 
+def within_town(rect, areas):
+    """`rect` if an area holds it whole, else its overlaps with each area."""
+    rects = [area["rect"] for area in areas]
+    if any(r[0] <= rect[0] and r[1] <= rect[1] and rect[2] <= r[2] and rect[3] <= r[3] for r in rects):
+        return [rect]
+    pieces = []
+    for r in rects:
+        piece = [max(rect[0], r[0]), max(rect[1], r[1]), min(rect[2], r[2]), min(rect[3], r[3])]
+        if piece[0] < piece[2] and piece[1] < piece[3] and piece not in pieces:
+            pieces.append(piece)
+    return pieces
+
+
 def mm(rect):
     return [round(v * 1000) for v in rect]
 
@@ -123,9 +136,13 @@ def plan():
         # Every solid below head height is an obstacle in the rules too: the
         # whole town is walkable (ADR 0084), so buildings themselves stop
         # bodies, where they stand.
+        # A solid reaching past the town's areas (the palisade's logs stand
+        # just outside the camp) blocks only where bodies could be.
         for k, s in enumerate(collision.get("solids", [])):
             if s[1] < HEADROOM:
-                blocks.append((f"{name} solid {k + 1}", world_rect(place, [s[0], s[2], s[3], s[5]])))
+                rect = world_rect(place, [s[0], s[2], s[3], s[5]])
+                for piece in within_town(rect, town["areas"]):
+                    blocks.append((f"{name} solid {k + 1}", piece))
         for k, rect in enumerate(collision.get("blocks", [])):
             blocks.append((f"{name} block {k + 1}", world_rect(place, rect)))
         for anchor in collision.get("anchors", []):
