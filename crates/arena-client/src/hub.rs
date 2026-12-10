@@ -459,6 +459,56 @@ pub(crate) fn placed_models() -> Vec<(Model, Transform)> {
     placed
 }
 
+/// How far from the camera a placed model is drawn (ADR 0084): its meshes
+/// fade out over the last `DRAW_FADE` metres, in the main view and the
+/// shadow maps alike. The town is 240 m across with some 300 placements, so
+/// drawing all of them from anywhere halved the frame rate. Props go first;
+/// landmarks taller than `LANDMARK_HEIGHT` (towers, the gate, the chapel,
+/// the town hall) and the middle's fountain and trees are always drawn.
+fn draw_reach(size: Vec3) -> Option<f32> {
+    if size.y > LANDMARK_HEIGHT {
+        None
+    } else if size.max_element() < PROP_SIZE {
+        Some(PROP_REACH)
+    } else {
+        Some(BUILDING_REACH)
+    }
+}
+
+const LANDMARK_HEIGHT: f32 = 18.0;
+const PROP_SIZE: f32 = 4.5;
+const PROP_REACH: f32 = 60.0;
+const BUILDING_REACH: f32 = 160.0;
+const DRAW_FADE: f32 = 10.0;
+
+/// A placed model's draw distance, applied to its meshes once it spawns.
+#[derive(Component)]
+struct DrawReach(f32);
+
+fn limit_draw_reach(
+    ready: On<bevy::world_serialization::WorldInstanceReady>,
+    mut commands: Commands,
+    reaches: Query<&DrawReach>,
+    children: Query<&Children>,
+    meshes: Query<(), With<Mesh3d>>,
+) {
+    let Ok(&DrawReach(reach)) = reaches.get(ready.entity) else {
+        return;
+    };
+    let range = bevy::camera::visibility::VisibilityRange {
+        start_margin: 0.0..0.0,
+        end_margin: reach - DRAW_FADE..reach,
+        // From the middle of each mesh's box, not the model's origin at the
+        // front of its base.
+        use_aabb: true,
+    };
+    for entity in children.iter_descendants(ready.entity) {
+        if meshes.contains(entity) {
+            commands.entity(entity).insert(range.clone());
+        }
+    }
+}
+
 /// The plaza's materials and models, loaded once at startup so entering a
 /// hub world spawns them at once.
 #[derive(Resource)]
@@ -1058,12 +1108,15 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
     floor(town_wall(), &assets.wall);
 
     for (model, transform) in placed_models() {
-        commands.spawn((
+        let mut placed = commands.spawn((
             Plaza,
             Name::new(format!("Hub {}", model.id())),
             WorldAssetRoot(assets.model(model)),
             transform,
         ));
+        if let Some(reach) = draw_reach(model.size()) {
+            placed.insert(DrawReach(reach)).observe(limit_draw_reach);
+        }
     }
     for (surface, mesh, material) in &assets.scenery {
         commands.spawn((
@@ -1247,15 +1300,37 @@ mod tests {
     ];
 
     #[test]
+    fn landmarks_are_always_drawn_and_props_fade_first() {
+        let reach = |id: &str| draw_reach(Model::named(id).size());
+        for landmark in [
+            "mage-tower",
+            "south-gatehouse",
+            "chapel",
+            "town-hall",
+            "black-stone-hall",
+        ] {
+            assert_eq!(reach(landmark), None, "{landmark}");
+        }
+        for house in ["row-house-a", "row-house-e", "drovers-rest", "warehouse"] {
+            assert_eq!(reach(house), Some(BUILDING_REACH), "{house}");
+        }
+        for prop in ["hay-bale", "flower-box", "town-bench", "market-stall-red"] {
+            assert_eq!(reach(prop), Some(PROP_REACH), "{prop}");
+        }
+    }
+
+    #[test]
     fn the_manifest_has_every_model_at_a_plausible_size() {
         for (model, size) in Model::all().map(|model| (model, model.size())) {
             // The training dummy stands in for a fighter: a fighter's height
             // on a narrow post. Everything else is scenery a few metres up.
             // Street furniture (a collision plan with blocks and no camera
             // solids) may be as slim as a lamppost.
-            // So may the user's planting and farm goods (ADR 0084).
+            // So may the user's planting and farm goods, and the camp's
+            // palisade, a log's width deep (ADR 0084).
             let furniture = model.planned() && model.solids(&Transform::IDENTITY).is_empty()
-                || PLANTING.contains(&model.id());
+                || PLANTING.contains(&model.id())
+                || ["palisade", "palisade-gate"].contains(&model.id());
             let smallest = if model.id() == DUMMY {
                 0.5
             } else if furniture {
