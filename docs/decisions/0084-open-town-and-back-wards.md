@@ -99,6 +99,7 @@ The landmarks are sealed: they frame the back streets, and their plans are only 
   - If that is not enough, LODs or fewer back-ward houses are next.
 - **Fixes after the first test.**
   - **The palisade and its gate keep the camera out** (camera solids).
+  - **The camera's floor reaches the horizon.** Its ground obstacle covered only the paved square inside the wall, so in the camp the boom went under the grass. It now spans the grass (`OUTSIDE`).
   - **Solids past the walkable areas.** `build_town_plan.py` clips a solid's block to the areas it overlaps, so the logs standing just outside the camp add no block outside the town.
 - **Every procedural model was rebuilt** (gilt changed everywhere), sequentially in full.
 - **Still open.**

@@ -1132,9 +1132,15 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
     // building's compound solids (walls, ceilings and roofs, never its
     // awnings, signs or furniture) and the town wall, so the boom never
     // enters a wall.
-    let (transform, obstacle) = crate::camera::solid_floor(
-        Transform::from_xyz(0.0, -0.5, 0.0).with_scale(Vec3::new(2.0 * paved, 1.0, 2.0 * paved)),
-    );
+    // The floor reaches as far as the grass: since the Tourney Field (ADR
+    // 0083) bodies walk outside the wall, and there the boom went under the
+    // ground.
+    let (transform, obstacle) =
+        crate::camera::solid_floor(Transform::from_xyz(0.0, -0.5, 0.0).with_scale(Vec3::new(
+            2.0 * OUTSIDE,
+            1.0,
+            2.0 * OUTSIDE,
+        )));
     commands.spawn((Plaza, PlazaObstacle, transform, obstacle));
     let fountain = Model::named("fountain").size();
     let (transform, obstacle) = crate::camera::solid_pillar(
