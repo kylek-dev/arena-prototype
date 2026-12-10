@@ -48,9 +48,9 @@ Status: **in progress** (2026-12-10).
 
 ## Slice 2: Ranked
 
-- **Ranked queues** for 1v1, 2v2 and 3v3 beside the unranked ones. They need an account (and, after slice 6, the entry level). The queue panel has a Ranked/Unranked switch.
+- **Ranked queues** for 1v1, 2v2 and 3v3 beside the unranked ones. They need an account and nothing more (user decision). The queue panel has a Ranked/Unranked switch.
 - **Hidden rating** per account per bracket, Weng-Lin (OpenSkill-style) with team support, in whole-number fixed point. Its tests use simulated players of known skill: the ratings must rank them correctly within a set number of matches.
-- **Shown rating:** placements (5 matches), then tiers Ash, Ember, Iron, Steel, Obsidian and Pitborn, with divisions. Points move toward the hidden rating.
+- **Shown rating:** placements (5 matches), then tiers Rookie, Sentinel, Vanguard, Apex, Alpha and Prime, with divisions. Ratings never decay. Points move toward the hidden rating.
 - **Matching.** Ranked matching uses the hidden rating, with a search window that widens with waiting time. Premade parties are matched against parties of the same size when the queue allows.
 - **The leaver rule.** Not joining or leaving a ranked match counts as a loss and starts a short queue lockout.
 - **Seasons table** with a preseason.
@@ -101,7 +101,7 @@ Status: **in progress** (2026-12-10).
 
 - **Loadouts.** Spell variants and talent choices per class and spec. The world server checks a loadout against the account's unlocks. It is carried as part of the ticket (`Claims`) and applied by the rules.
 - **The chapel** is where you choose them.
-- **Unlocks by account level.** The ranked entry level is set where the core set is open.
+- **Unlocks by account level**, early and cheap: ranked has no entry level, so new accounts must not be short of options for long.
 - **Depends on** the class kits settling (roadmap art item 4). Each variant needs balance tests in `arena-sim`.
 
 ## Slice 7: Season's end

@@ -34,6 +34,11 @@ The user wants the core loop built around arena PvP (1v1, 2v2, 3v3). Around it t
 2. **Real money buys cosmetics only**, in a separate shop.
 3. **2v2 and 3v3 take both solo players and premade parties**, as the queues already do.
 4. **Seasons last 8 to 10 weeks.**
+5. **All three brackets are ranked:** 1v1, 2v2 and 3v3.
+6. **Ratings never decay** with inactivity. The hidden rating's uncertainty grows while a player is away, so their first matches back move them faster, and seasons reset anyway.
+7. **Tier names:** Rookie, Sentinel, Vanguard, Apex, Alpha and Prime (lowest to highest). "Pitborn" is a working title, never a tier.
+8. **Currency names:** Marks, Glory and Materials.
+9. **Ranked needs an account, and no level.** Any logged-in account can queue ranked.
 
 ## Decision
 
@@ -49,13 +54,13 @@ The user wants the core loop built around arena PvP (1v1, 2v2, 3v3). Around it t
 
 - **What a sidegrade is.** A spell variant, a talent choice or a loadout: a different way to play the class, balanced against the default. Nothing unlocked is stronger, only different.
 - **Unlocking.** Sidegrades unlock by account level, early: the core set is open within the first hours of play.
-- **Ranked entry.** Ranked opens at the account level that has opened them, so nobody in ranked is missing options. The level is to be tuned in playtests; 10 is the starting guess.
+- **No ranked entry level** (user decision). Sidegrades must unlock early and cheaply, so a new account in ranked is not short of options for long. The unlock pace is tuned with that in mind in slice 6.
 - **The rules carry the choice.** A loadout becomes part of what a match is given at the start. The world server checks it against the account's unlocks, and the rules run it with whole numbers like everything else.
 - **Equipment is looks.** Armour, weapons, dyes, banners and titles change how a fighter looks, never how they fight. That answers [ADR 0052](0052-art-scope-and-quality-bar.md)'s open question: store and progression equipment are cosmetic.
 
 ### Ranked
 
-- **Separate from unranked.** Each bracket (1v1, 2v2, 3v3) has a ranked and an unranked queue. Unranked stays open to everyone, guests included. Ranked needs an account and the entry level.
+- **Separate from unranked.** Each bracket (1v1, 2v2, 3v3) has a ranked and an unranked queue. Unranked stays open to everyone, guests included. Ranked needs an account, nothing more.
 - **A rating per player per bracket**, not per fixed team. Solo players and parties earn and lose rating the same way.
 - **Two numbers.**
   - **Matchmaking rating (hidden).** A Bayesian skill estimate with an uncertainty, which handles teams: Weng-Lin / OpenSkill style. The exact method is chosen in the ranked slice and tested on simulated players.
@@ -63,7 +68,7 @@ The user wants the core loop built around arena PvP (1v1, 2v2, 3v3). Around it t
 - **Parties and solo players together.** Matching prefers premade parties against premade parties of the same size when the queue allows. The search widens with waiting time.
 - **Placements and tiers.**
   - Five placement matches per bracket each season.
-  - Then six tiers, in our own names: **Ash, Ember, Iron, Steel, Obsidian** and **Pitborn** for the top. Each tier below Pitborn has divisions.
+  - Then six tiers: **Rookie, Sentinel, Vanguard, Apex, Alpha** and **Prime** at the top. Each tier below Prime has divisions.
 - **Leaving.** Leaving or not joining a ranked match counts as a loss and starts a short queue lockout. Matches too short to be real (a leaver, a disconnect at the start) give no rewards.
 
 ### Seasons
@@ -163,7 +168,7 @@ Each step ships and is playtested before the next.
 3. **Rewards and loot.** Experience and levels, Marks, the ledger in `economy`, cosmetic drops with their rarities, guarantee and rising odds, and the rewards screen. The first catalogue can be small: dyes, banners, titles and spell looks, which need effects work rather than new models.
 4. **Customisation and vendors.** Equipment appearance slots and dyes on the character, then the plaza vendors (Marks), the forge (salvage and upgrades) and the mage tower. This depends on the art track's class equipment (roadmap art items 2–3).
 5. **Contracts.** The guild's board and the starter questline.
-6. **Sidegrades.** Loadouts and talent choices in the rules, the chapel, unlocks by level and the ranked entry level. This depends on class kits settling (roadmap art item 4).
+6. **Sidegrades.** Loadouts and talent choices in the rules, the chapel, and unlocks by level. This depends on class kits settling (roadmap art item 4).
 7. **Season's end.** Season rewards, the Glory vendor, the Town Hall standings, the tavern's leaderboards, and the champion statue and banners.
 8. **The cosmetic shop**, once there are cosmetics worth buying: the payment provider, then the shop.
 9. **The later ideas**, by playtest demand.
@@ -174,9 +179,4 @@ Each step ships and is playtested before the next.
 - **Spell looks are effects work.** They reuse the effect techniques of the Pulse lightning and the hub's fire (ADR 0086): colour, shape and particles on the same spell, so the first epics and legendaries don't wait for new armour models.
 - **Cosmetics need art.** The cosmetic catalogue is art work. Store and progression equipment (roadmap art item 6) become pure looks, which keeps them out of balancing.
 - **A new boundary.** Match results become a trust boundary: world servers sign them, and the door rejects a result for a match it didn't issue.
-- **Open questions for the user:**
-  - the tier and currency names;
-  - whether 1v1 is ranked (class matchups weigh more in 1v1);
-  - the ranked entry level;
-  - whether ratings decay with inactivity;
-  - the payment provider.
+- **Open question for the user:** the payment provider (before slice 8). The others were answered on 2026-12-10 (decisions 5–9).
