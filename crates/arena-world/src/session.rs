@@ -152,6 +152,9 @@ struct Seat {
     handle: Option<Handle>,
     /// Tags from that same ticket.
     tags: Tags,
+    /// The player id and signed account of the first ticket that joined
+    /// this seat, for the match's result report (ADR 0087).
+    holder: Option<(u64, Option<u64>)>,
 }
 
 /// One seat's input flow since the last report (development diagnostics).
@@ -229,6 +232,39 @@ impl Session {
     pub fn arena(&self) -> &Arena {
         &self.arena
     }
+    /// Records who holds `seat`: the first ticket to join it (every ticket
+    /// for a seat is issued to one person).
+    pub fn note_holder(&mut self, seat: usize, player: u64, account: Option<u64>) {
+        if let Some(seat) = self.seats.get_mut(seat)
+            && seat.holder.is_none()
+        {
+            seat.holder = Some((player, account));
+        }
+    }
+
+    /// The match's result report, once the rules have a result
+    /// (ADR 0087): who held each seat, who was still there, and the
+    /// scoreboard.
+    pub fn report(&self, match_id: u64) -> Option<crate::results::MatchReport> {
+        let result = self.arena.result()?;
+        Some(crate::results::MatchReport {
+            match_id,
+            outcome: crate::results::Outcome::of(result),
+            ticks: self.arena.tick(),
+            seats: self
+                .seats
+                .iter()
+                .map(|seat| crate::results::SeatReport {
+                    player: seat.holder.map_or(0, |(player, _)| player),
+                    account: seat.holder.and_then(|(_, account)| account),
+                    joined: seat.joined,
+                    connected: seat.conn.is_some(),
+                    score: seat.score,
+                })
+                .collect(),
+        })
+    }
+
     /// Authoritative per-seat combat totals accumulated so far, in server actor order.
     pub fn scoreboard(&self) -> Vec<FighterScore> {
         self.seats.iter().map(|seat| seat.score).collect()

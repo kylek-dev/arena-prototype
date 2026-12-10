@@ -202,6 +202,11 @@ async fn run() -> Result<(), String> {
         config.queue_per_address = config.queue_per_address.max(64);
     }
     config.identity = IdentityConfig::from_env()?;
+    // Match results (ADR 0087): their own database, beside the accounts'.
+    config.matches = std::env::var("ARENA_MATCHES_DATABASE_URL")
+        .ok()
+        .filter(|url| !url.trim().is_empty())
+        .map(|url| arena_world::identity::store::Database { url, schema: None });
     if std::env::var("ARENA_SESSION_KEY")
         .ok()
         .map(|k| k.trim().to_ascii_lowercase())

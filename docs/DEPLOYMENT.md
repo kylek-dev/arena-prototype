@@ -25,7 +25,8 @@ point at `world`). Metrics before the rename sit under the job
 The world server and door share `ARENA_TICKET_KEY`. Only Caddy is published.
 The world server's `/metrics`, `/readyz`, `/healthz` and `/matches/{id}`
 (which the door asks, through `arena-door --world-status http://world:8080`,
-whether a match has ended) stay on the private network.
+whether a match has ended, and which returns a finished match's signed
+result) stay on the private network.
 
 ## Requirements
 
@@ -68,9 +69,11 @@ Changing the key invalidates every link already handed out.
   `ServerShutdown` and retry by themselves until the new server is up.
   Players of matches that were cut off see the match as over.
 - **The door.** The door keeps queues, parties and lobbies in memory,
-  accounts in the `identity-db` PostgreSQL container, and admin-saved maps
-  in its `door-data` volume. A restart drops searches and lobbies; players
-  reconnect and queue again. Accounts and login sessions survive.
+  accounts in the `identity-db` PostgreSQL container, match results in the
+  `matches-db` one, and admin-saved maps in its `door-data` volume. A
+  restart drops searches and lobbies; players reconnect and queue again.
+  Accounts, login sessions and match history survive, but the results of
+  matches running during the restart are not kept.
 - **Caddy.** A configuration reload keeps match WebSockets open for up to
   21 minutes. A restart of Caddy drops them, and players reconnect
   automatically.
@@ -212,12 +215,39 @@ a way back (`docker volume rm arena_identity-db-pg18-backup`); to go back,
 copy its `18` directory into the data volume, clear `19` and restore the
 old image.
 
+### Match results
+
+Finished matches with at least one logged-in player are kept in the
+`matches-db` PostgreSQL container (database `arena_matches`), and each
+account sees its last 50 in **Match history…**
+([ADR 0088](decisions/0088-match-results-and-history.md)). Set
+`ARENA_MATCHES_DB_PASSWORD=$(openssl rand -hex 24)` in `deploy/.env`;
+Compose requires it. The door creates the tables on first start. Without
+`ARENA_MATCHES_DATABASE_URL` (running the door outside Compose), results
+are not kept and the history answers 404.
+
+Back it up like the accounts, and upgrade its PostgreSQL the same way
+(with `matches-db`, `arena_matches` and `matches-db-data` in place of the
+identity names):
+
+```sh
+docker compose exec -T matches-db pg_dump -U arena_matches -Fc arena_matches \
+  > "matches-$(date +%F).dump"
+```
+
+The door's `/metrics` counts `door_results_recorded_total`,
+`door_results_refused_total` (a result whose seats or accounts differ from
+the tickets the door issued) and `door_results_failed_total` (the database
+could not be written).
+
 A player deletes their account with `POST /api/auth/delete`. The door
 deletes the user at WorkOS first (if WorkOS cannot be reached, nothing is
 deleted and the player can retry), then the account. Their sessions end at
 once, and any queue connection still open stops putting the account
-into tickets. Tickets already issued stay valid until they expire (2 hours
-by default), and backups keep the row until you discard them.
+into tickets. Its match results lose the account and its handle; the
+matches stay, with their scores, in the other players' histories. Tickets
+already issued stay valid until they expire (2 hours by default), and
+backups keep the rows until you discard them.
 
 ## Observability
 

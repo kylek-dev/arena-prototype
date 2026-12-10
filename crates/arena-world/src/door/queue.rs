@@ -407,8 +407,11 @@ pub(super) enum Command {
     },
     /// The world server reports these matches ended: their players and
     /// spectators are no longer in a match (presence, whispers, chat).
+    /// `reports` holds the signed results of those played out to one
+    /// (ADR 0087).
     MatchesEnded {
         ids: Vec<u64>,
+        reports: Vec<crate::results::MatchReport>,
     },
     /// The account was deleted or logged out everywhere: its open queue
     /// connections stop signing it into tickets at once (ADR 0055).
@@ -583,6 +586,8 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
     let mut check = tokio::time::interval(door.config.match_check_every);
     check.set_missed_tick_behavior(MissedTickBehavior::Delay);
     let mut checking: Option<tokio::task::JoinHandle<()>> = None;
+    // Matches this door issued, kept until their result arrives (ADR 0087).
+    let mut issued: HashMap<u64, (crate::results::Issued, Instant)> = HashMap::new();
     let mut stop = door.shutdown.subscribe();
     loop {
         let now = Instant::now();
@@ -633,13 +638,16 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                         matched_at.remove(&conn);
                     }
                 }
+                // A result comes with the first answer that the match ended;
+                // past the in-match window none will.
+                issued.retain(|_, (_, at)| now.saturating_duration_since(*at) < IN_MATCH + ISSUED_GRACE);
+                // Seated matches, and every issued match still owed a result
+                // (its players may all have closed their tabs).
                 if checking.as_ref().is_none_or(|task| task.is_finished())
-                    && !chat.members.is_empty()
+                    && !(chat.members.is_empty() && issued.is_empty())
                 {
-                    checking = Some(tokio::spawn(check_matches(
-                        door.clone(),
-                        chat.members.keys().copied().collect(),
-                    )));
+                    let ids: HashSet<u64> = chat.members.keys().chain(issued.keys()).copied().collect();
+                    checking = Some(tokio::spawn(check_matches(door.clone(), ids.into_iter().collect())));
                 }
                 Vec::new()
             }
@@ -698,11 +706,20 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                     mm.set_lobby_settings(conn, settings)
                 }
                 Some(Command::StartLobby { conn }) => mm.start_lobby(conn),
-                Some(Command::MatchesEnded { ids }) => {
-                    for id in ids {
+                Some(Command::MatchesEnded { ids, reports }) => {
+                    for &id in &ids {
                         for conn in chat.end_match(id) {
                             matched_at.remove(&conn);
                         }
+                    }
+                    for report in reports {
+                        if let Some((match_issued, _)) = issued.remove(&report.match_id) {
+                            keep_result(&door, &match_issued, &report);
+                        }
+                    }
+                    // Ended without a result (never played out): nothing to keep.
+                    for id in &ids {
+                        issued.remove(id);
                     }
                     Vec::new()
                 }
@@ -1031,6 +1048,13 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                 Out::Start { mode, seats } => {
                     let match_id =
                         start_match(&door, &conns, &holders, mode, &seats, Formed::Queue);
+                    issued.insert(
+                        match_id,
+                        (
+                            issued_match(crate::results::Kind::Queue, mode, &seats, &holders),
+                            now,
+                        ),
+                    );
                     for (seat, conn) in seats.iter().enumerate() {
                         matched_at.insert(*conn, now);
                         chat.seat(
@@ -1079,6 +1103,18 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                         &seats,
                         Formed::Challenge,
                     );
+                    issued.insert(
+                        match_id,
+                        (
+                            issued_match(
+                                crate::results::Kind::Challenge,
+                                Mode::Duel,
+                                &seats,
+                                &holders,
+                            ),
+                            now,
+                        ),
+                    );
                     for (seat, conn) in seats.into_iter().enumerate() {
                         matched_at.insert(conn, now);
                         chat.seat(
@@ -1122,6 +1158,7 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                         &[]
                     };
                     let players: Vec<QueueConn> = seats.iter().chain(watchers).copied().collect();
+                    let custom = issued_match(crate::results::Kind::Custom, mode, &seats, &holders);
                     let teams: Vec<Option<u8>> = (0..seats.len())
                         .map(|seat| Some((seat % 2) as u8))
                         .chain(watchers.iter().map(|_| None))
@@ -1130,6 +1167,7 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                         &door, &conns, &addresses, &holders, now, host, mode, settings, seats,
                         spectators,
                     ) {
+                        issued.insert(match_id, (custom, now));
                         for (conn, team) in players.into_iter().zip(teams) {
                             leave_hub_for_match(&mut worlds, &mut directory, &conns, conn);
                             matched_at.insert(conn, now);
@@ -1283,8 +1321,68 @@ fn unindex(
     }
 }
 
+/// After [`IN_MATCH`], how much longer an issued match waits for its result.
+const ISSUED_GRACE: Duration = Duration::from_secs(5 * 60);
+
+/// What the door issued for a match: how it was made and who each seat's
+/// ticket was for.
+fn issued_match(
+    kind: crate::results::Kind,
+    mode: Mode,
+    seats: &[QueueConn],
+    holders: &HashMap<QueueConn, Holder>,
+) -> crate::results::Issued {
+    crate::results::Issued {
+        kind,
+        mode,
+        seats: seats
+            .iter()
+            .map(|conn| holders.get(conn).copied().unwrap_or_default())
+            .collect(),
+    }
+}
+
+/// Checks a signed result against the match the door issued and keeps it
+/// in the matches database (off the matchmaker task).
+fn keep_result(
+    door: &Arc<Door>,
+    issued: &crate::results::Issued,
+    report: &crate::results::MatchReport,
+) {
+    let recorded = match issued.record(report, unix_now()) {
+        Ok(recorded) => recorded,
+        Err(crate::results::Refusal::NoAccounts) => return,
+        Err(refusal) => {
+            Metrics::add(&door.metrics.results_refused, 1);
+            tracing::warn!(
+                match_id = %MatchId(report.match_id),
+                refusal = ?refusal,
+                "match result refused: its seats are not the match issued"
+            );
+            return;
+        }
+    };
+    let Some(store) = door.matches.clone() else {
+        return;
+    };
+    let door = door.clone();
+    tokio::spawn(async move {
+        match store.record(&recorded).await {
+            Ok(_) => Metrics::add(&door.metrics.results_recorded, 1),
+            Err(error) => {
+                Metrics::add(&door.metrics.results_failed, 1);
+                tracing::warn!(
+                    match_id = %MatchId(recorded.match_id),
+                    %error,
+                    "match result not kept"
+                );
+            }
+        }
+    });
+}
+
 /// Asks the world server about each seated match and reports those that
-/// ended. Unknown matches (no one has joined yet, or a restarted server)
+/// ended, with the signed result of each played out to one. Unknown matches (no one has joined yet, or a restarted server)
 /// stay seated until the in-match window runs out.
 async fn check_matches(door: Arc<Door>, ids: Vec<u64>) {
     let (Some(client), Some(base)) = (&door.world_status, &door.config.world_status) else {
@@ -1296,6 +1394,7 @@ async fn check_matches(door: Arc<Door>, ids: Vec<u64>) {
     let mut asks = tokio::task::JoinSet::new();
     for id in ids {
         let (client, gate) = (client.clone(), gate.clone());
+        let key = door.config.key.clone();
         let url = format!("{base}/matches/{id:016x}");
         asks.spawn(async move {
             let _permit = gate.acquire_owned().await.ok();
@@ -1306,14 +1405,29 @@ async fn check_matches(door: Arc<Door>, ids: Vec<u64>) {
                 status if !status.is_success() => return Err(()),
                 _ => {}
             }
-            let status: crate::MatchStatus = reply.json().await.map_err(|_| ())?;
-            Ok((status.state == crate::MatchState::Ended).then_some(id))
+            let tag = reply
+                .headers()
+                .get(crate::results::RESULT_SIGNATURE)
+                .and_then(|value| value.to_str().ok())
+                .map(str::to_owned);
+            let body = reply.bytes().await.map_err(|_| ())?;
+            let status: crate::MatchStatus = serde_json::from_slice(&body).map_err(|_| ())?;
+            if status.state != crate::MatchState::Ended {
+                return Ok(None);
+            }
+            // The result counts only when the world server signed it.
+            let report = crate::results::verified(&key, id, &body, tag.as_deref(), status.result);
+            Ok(Some((id, report)))
         });
     }
-    let (mut ended, mut failed) = (Vec::new(), 0);
+    let (mut ended, mut reports, mut failed) = (Vec::new(), Vec::new(), 0);
     while let Some(answer) = asks.join_next().await {
         match answer {
-            Ok(Ok(id)) => ended.extend(id),
+            Ok(Ok(Some((id, report)))) => {
+                ended.push(id);
+                reports.extend(report);
+            }
+            Ok(Ok(None)) => {}
             _ => failed += 1,
         }
     }
@@ -1321,7 +1435,13 @@ async fn check_matches(door: Arc<Door>, ids: Vec<u64>) {
         warn_unanswered(failed);
     }
     if !ended.is_empty() {
-        let _ = door.queue.send(Command::MatchesEnded { ids: ended }).await;
+        let _ = door
+            .queue
+            .send(Command::MatchesEnded {
+                ids: ended,
+                reports,
+            })
+            .await;
     }
 }
 

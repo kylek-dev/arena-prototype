@@ -317,6 +317,15 @@ E2E testing is a human review step, not an automated development or CI gate. Bui
     - **The wells.** All five (the market square, the craft yard, the warehouse yard, the council square and Weavers' Green) are the user's timber-roofed well on a paved apron. You can't walk through them.
     - **The goods piles.** Each has a tied grain sack on its low crate and an open one spilling grain in front, and no rounded boxes.
     - **Frame rate.** Note the FPS (`?debug`) beside the forge.
+72. **Match history (pending human review, [ADR 0088](decisions/0088-match-results-and-history.md)):** with the local Compose stack rebuilt (world and door, with `matches-db` running) and two accounts logged in, in two browsers. Check:
+    - **Empty.** On the launcher page, the account menu has **Match history…** above **Change name…**. Before any match it says "No matches yet".
+    - **A result.** Queue both into a 1v1 and play it to the end. Reopen **Match history…** in each browser: one row each, **Victory** with a green edge for the winner and **Defeat** with a red edge for the loser. Each row shows "1v1 · Queue", "vs" the other's handle, the match's length (`m:ss`) and "Just now".
+    - **The scoreboard.** Opening a row shows **Your team** and **Opponents** with damage, healing, damage taken and kills. Your own line is gold, and the numbers match the end-of-match scoreboard.
+    - **Closed tabs.** Close both tabs during a second match, let it run out (or a teammate finish it), then log in again: it is in the history.
+    - **Guests.** A match played as a guest is not in anyone's history. A logged-in player's match against a guest shows the guest's `Guest#NNNN`.
+    - **A custom match and a challenge** show "Custom" and "Challenge".
+    - **Deleting.** Delete the second account: the first account's row for their match still shows, with "Unknown player" in place of the deleted one.
+    - **Layout.** Check 800×600, 1280×720 and phone width: the rows fit, and on a narrow window the opponents and time are hidden.
 
 **Revised UI review status (2026-11-08): verified and approved by the user**, including all earlier pending UI revisions. Earlier failed feedback remains implementation history, not the current acceptance status. See [human review record](UI-REVIEW.md) and [implementation verification](../planning/REACT-UI-VERIFICATION.md). Browser/device and individual console results were not supplied.
 

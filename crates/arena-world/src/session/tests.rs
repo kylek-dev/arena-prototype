@@ -324,6 +324,41 @@ fn rejections_reach_only_the_actor_that_was_refused() {
 }
 
 #[test]
+fn a_finished_match_reports_its_result_holders_and_scores() {
+    let mut session = running(one_hit_from_victory());
+    session.note_holder(0, 41, Some(7));
+    session.note_holder(1, 42, None);
+    // Only the first ticket to join a seat holds it.
+    session.note_holder(0, 99, Some(99));
+    assert_eq!(session.report(5), None, "no result yet");
+    session.receive(
+        0,
+        conn(0),
+        InputFrame {
+            seq: 1,
+            action: InputFrame::pulse(1),
+            ..InputFrame::default()
+        },
+    );
+    session.tick();
+    let report = session.report(5).expect("a result");
+    assert_eq!(report.match_id, 5);
+    assert_eq!(report.outcome, crate::results::Outcome::Won { team: 0 });
+    assert_eq!(report.ticks, session.arena().tick());
+    let [winner, loser] = &report.seats[..] else {
+        panic!("two seats");
+    };
+    assert_eq!((winner.player, winner.account), (41, Some(7)));
+    assert_eq!((loser.player, loser.account), (42, None));
+    assert!(winner.joined && winner.connected);
+    assert_eq!(
+        (winner.score.damage_done, winner.score.killing_blows),
+        (25, 1)
+    );
+    assert_eq!(loser.score.damage_taken, 25);
+}
+
+#[test]
 fn finished_matches_report_the_result_linger_then_close() {
     let mut session = running(one_hit_from_victory());
     session.receive(

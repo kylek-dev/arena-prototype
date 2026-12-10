@@ -1,9 +1,10 @@
 import { TooltipProvider } from "../../web/src/ui/Tooltip";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { AccountBar } from "../../web/src/features/launcher-page/AccountBar";
 import { createAccount } from "../../web/src/runtime/account";
 import { accountService } from "../../web/src/state/account";
+import { matchHistory } from "../../web/src/state/match-history";
 
 type Reply = { status: number; body?: unknown } | "offline";
 const GUEST = { account: null, admin: false, login: true, handle: null, rename_at: null };
@@ -48,6 +49,8 @@ function fakeAccount(routes: Record<string, Reply | Reply[]>) {
 afterEach(() => {
   cleanup();
   accountService.set(null);
+  matchHistory.set({ status: "idle", matches: [] });
+  vi.unstubAllGlobals();
 });
 
 const bar = () => render(<AccountBar />, { wrapper: TooltipProvider });
@@ -103,7 +106,7 @@ it("logs out through WorkOS's page, and everywhere through its own route", async
     within(screen.getByRole("menu", { name: "Account" }))
       .getAllByRole("menuitem")
       .map((item) => item.textContent),
-  ).toEqual(["Change name…", "Log out", "Log out everywhere", "Delete account…"]);
+  ).toEqual(["Match history…", "Change name…", "Log out", "Log out everywhere", "Delete account…"]);
   // Escape closes it.
   fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
   expect(screen.queryByRole("menu")).toBeNull();
@@ -124,9 +127,9 @@ it("moves the keyboard into the menu and closes it on a click or tab away", asyn
   bar();
   const trigger = screen.getByRole("button", { name: "Account menu for Rook#0042" });
   fireEvent.click(trigger);
-  expect(document.activeElement?.textContent).toBe("Change name…");
+  expect(document.activeElement?.textContent).toBe("Match history…");
   fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
-  expect(document.activeElement?.textContent).toBe("Log out");
+  expect(document.activeElement?.textContent).toBe("Change name…");
   fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
   fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
   expect(document.activeElement?.textContent).toBe("Delete account…");
@@ -377,4 +380,62 @@ it("handles name answers without a reason, offline, and after logging out elsewh
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save name" })));
   expect(calls.filter((call) => call.url === "/api/auth/me")).toHaveLength(2);
   expect(screen.getByText(/playing as a guest/i)).toBeTruthy();
+});
+
+it("shows the match history, each match opening into both teams' scores", async () => {
+  const { account } = fakeAccount({ "/api/auth/me": { status: 200, body: ROOK } });
+  await account.refresh();
+  const score = { damage_done: 1234, damage_taken: 50, healing_done: 0, healing_received: 0 };
+  const seat = (handle: string, team: number, me: boolean, standing: string) => ({
+    handle,
+    team,
+    me,
+    standing,
+    left: false,
+    killing_blows: me ? 1 : 0,
+    ...score,
+  });
+  const answers: unknown[] = [
+    { matches: [] },
+    {
+      matches: [
+        {
+          id: "00000000000000ab",
+          kind: "queue",
+          mode: "1v1",
+          outcome: "team_a",
+          standing: "won",
+          team: 0,
+          seconds: 95,
+          ended: Math.floor(Date.now() / 1000) - 120,
+          players: [seat("Rook#0042", 0, true, "won"), seat("Wren#0007", 1, false, "lost")],
+        },
+      ],
+    },
+  ];
+  const fetched: string[] = [];
+  vi.stubGlobal("fetch", async (url: URL) => {
+    fetched.push(url.pathname);
+    return { ok: true, status: 200, json: async () => answers.shift() };
+  });
+  bar();
+  await pick("Match history…");
+  expect(fetched).toEqual(["/api/matches/history"]);
+  const dialog = () => screen.getByRole("dialog", { name: "Match history" });
+  expect(within(dialog()).getByText(/No matches yet/)).toBeTruthy();
+  // Opening it again reads it again.
+  fireEvent.keyDown(dialog(), { key: "Escape" });
+  await pick("Match history…");
+  expect(fetched).toHaveLength(2);
+  expect(within(dialog()).getByText("Last 1 match: 1 won, 0 lost")).toBeTruthy();
+  const row = within(dialog()).getByText("Victory").closest("summary")!;
+  expect(row.textContent).toContain("1v1 · Queue");
+  expect(row.textContent).toContain("vs Wren#0007");
+  expect(row.textContent).toContain("1:35");
+  expect(row.textContent).toContain("2 minutes ago");
+  const table = within(dialog()).getByRole("table");
+  const mine = within(table).getByRole("rowheader", { name: "Rook#0042" }).closest("tr")!;
+  expect(mine.className).toBe("history-me");
+  expect(mine.textContent).toContain(new Intl.NumberFormat().format(1234));
+  expect(within(table).getByText("Opponents")).toBeTruthy();
 });

@@ -15,6 +15,7 @@ pub mod logging;
 pub mod matchmaker;
 pub mod metrics;
 pub mod profiling;
+pub mod results;
 pub mod session;
 pub mod ticket;
 pub mod world;
@@ -34,7 +35,6 @@ use arena_protocol::{
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{Arena, MAX_ROUND_TICKS};
 use arena_sim::map::Layout;
-use axum::Json;
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -108,6 +108,9 @@ enum Command {
     Attach {
         seat: usize,
         conn: ConnId,
+        /// The ticket's player id and signed account, for the result.
+        player: u64,
+        account: Option<u64>,
         /// Boxed: looks are large and the other commands are small.
         appearance: Option<Box<WireAppearance>>,
         /// From the ticket; the client never names or tags itself.
@@ -154,13 +157,15 @@ struct Registry {
     ended: HashMap<u64, Ended>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Ended {
     expires: u64,
     /// Played out, rather than closed by a server stop: only these are
     /// reported `ended` to the door. A stopped match may start again on the
     /// next process, so its players must stay seated there.
     finished: bool,
+    /// The result, when the rules reached one (ADR 0087).
+    report: Option<Arc<results::MatchReport>>,
 }
 
 /// Seconds an ended match stays known after it ends.
@@ -193,10 +198,14 @@ pub enum MatchState {
     Ended,
 }
 
-/// `GET /matches/{id}`'s body.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// `GET /matches/{id}`'s body, signed with the ticket key
+/// ([`results::RESULT_SIGNATURE`]) so the door can trust the result.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MatchStatus {
     pub state: MatchState,
+    /// The result of a match played out to one (ADR 0087).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub result: Option<results::MatchReport>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -331,13 +340,35 @@ impl App {
         Ok(sender)
     }
 
-    fn end_match(&self, id: u64, expires: u64, finished: bool) {
+    fn end_match(
+        &self,
+        id: u64,
+        expires: u64,
+        finished: bool,
+        report: Option<results::MatchReport>,
+    ) {
         let now = unix_now();
         let mut matches = self.matches.lock().expect("match registry lock");
         matches.live.remove(&id);
         matches.ended.retain(|_, ended| ended.expires > now);
         let expires = expires.max(now + ENDED_KEPT);
-        matches.ended.insert(id, Ended { expires, finished });
+        matches.ended.insert(
+            id,
+            Ended {
+                expires,
+                finished,
+                report: report.filter(|_| finished).map(Arc::new),
+            },
+        );
+    }
+
+    /// Match `id`'s result report, while the server remembers it.
+    pub fn match_report(&self, id: u64) -> Option<Arc<results::MatchReport>> {
+        let matches = self.matches.lock().expect("match registry");
+        matches
+            .ended
+            .get(&id)
+            .and_then(|ended| ended.report.clone())
     }
 }
 
@@ -377,6 +408,8 @@ fn apply_command(
         Some(Command::Attach {
             seat,
             conn,
+            player,
+            account,
             appearance,
             handle,
             tags,
@@ -386,6 +419,7 @@ fn apply_command(
             let mut out = session.attach_with_appearance(seat, conn, appearance.map(|look| *look));
             log_attach(span, id, seat, conn, &out);
             if welcomed(&out, conn) {
+                session.note_holder(seat, player, account);
                 out.extend(session.relay_handles(seat, conn, handle, tags));
             }
             out
@@ -579,7 +613,7 @@ async fn run_match(
     }
     // Closed by a server stop (not played out) when shutdown was signalled.
     let finished = !*app.shutdown.borrow();
-    app.end_match(id, expires, finished);
+    app.end_match(id, expires, finished, session.report(id));
     Metrics::sub(&app.metrics.matches_active, 1);
     let _ended = span.enter();
     match session.arena().result() {
@@ -805,10 +839,31 @@ async fn match_status(State(app): State<Arc<App>>, Path(id): Path<String>) -> Re
     else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    match app.match_state(id) {
-        Some(state) => Json(MatchStatus { state }).into_response(),
-        None => StatusCode::NOT_FOUND.into_response(),
-    }
+    let Some(state) = app.match_state(id) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let result = (state == MatchState::Ended)
+        .then(|| app.match_report(id))
+        .flatten()
+        .map(|report| (*report).clone());
+    let Ok(body) = serde_json::to_vec(&MatchStatus { state, result }) else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let tag = app.config.key.sign(results::RESULT_LABEL, &body);
+    (
+        [
+            (
+                axum::http::header::CONTENT_TYPE,
+                "application/json".to_owned(),
+            ),
+            (
+                axum::http::HeaderName::from_static(results::RESULT_SIGNATURE),
+                tag,
+            ),
+        ],
+        body,
+    )
+        .into_response()
 }
 
 async fn ready(State(app): State<Arc<App>>) -> Response {
@@ -1114,6 +1169,8 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                 ticket::Role::Player { seat } => Command::Attach {
                     seat: usize::from(seat),
                     conn,
+                    player: claims.player,
+                    account: claims.account,
                     appearance: appearance.map(Box::new),
                     handle: claims.handle,
                     tags: arena_protocol::Tags {
@@ -1383,19 +1440,30 @@ mod tests {
             Ended {
                 expires: u64::MAX,
                 finished: true,
+                report: None,
             },
         );
         drop(matches);
         assert_eq!(app.match_state(7), Some(MatchState::Ended));
-        // A match closed by a server stop is not reported ended.
-        app.end_match(8, 0, false);
+        let report = results::MatchReport {
+            match_id: 8,
+            outcome: results::Outcome::Draw,
+            ticks: 30,
+            seats: Vec::new(),
+        };
+        // A match closed by a server stop is not reported ended, and its
+        // result is not kept: it may start again on the next process.
+        app.end_match(8, 0, false, Some(report.clone()));
         assert_eq!(app.match_state(8), None);
+        assert_eq!(app.match_report(8), None);
         // Short tickets still leave the end known for a while.
-        app.end_match(9, 0, true);
+        app.end_match(9, 0, true, Some(report.clone()));
         assert_eq!(app.match_state(9), Some(MatchState::Ended));
+        assert_eq!(app.match_report(9).as_deref(), Some(&report));
         assert_eq!(
             serde_json::to_string(&MatchStatus {
-                state: MatchState::Ended
+                state: MatchState::Ended,
+                result: None,
             })
             .unwrap(),
             r#"{"state":"ended"}"#

@@ -356,7 +356,25 @@ match's players and spectators at once (`live` and an unknown match, 404,
 keep them seated until the 21 minutes run out). The match ends 5 seconds
 after its round result (plus the spectator delay when it has spectators).
 A match closed by a server stop is never reported `ended`: it may start
-again on the next process. Players who joined by a lobby link have no `match`,
+again on the next process.
+
+A match that finished also carries its result
+([ADR 0088](decisions/0088-match-results-and-history.md)):
+`{"state":"ended","result":{"match_id":…,"outcome":{"kind":"won","team":0},"ticks":…,"seats":[…]}}`,
+where `outcome` is `won` (with the team), `draw` or `time_limit`, and each
+seat has its ticket's `player` and `account`, `joined`, `connected` and its
+scoreboard row (`score`). The body is signed with the ticket key under the
+label `match-result`, hex in the `x-arena-signature` header. The door keeps
+the result only when the signature verifies, the report is for the match
+asked about, and its seats and accounts are the ones the door issued. It
+then asks about the match until the result arrives (for up to 26 minutes
+after issuing it), even after every player has disconnected.
+
+`GET /api/matches/history` on the door returns the logged-in account's
+last 50 results, newest first:
+`{"matches":[{"id":"<16 hex>","kind":"queue"|"challenge"|"custom","mode":"1v1"|"2v2"|"3v3","outcome":"team_a"|"team_b"|"draw"|"time_limit","standing":"won"|"lost"|"draw","team":0|1,"seconds":…,"ended":<unix>,"players":[{"handle":"Name#1234"|null,"team":…,"me":…,"standing":…,"left":…,"damage_done":…,"damage_taken":…,"healing_done":…,"healing_received":…,"killing_blows":…}]}]}`.
+It answers 401 (`not_logged_in`) to a guest, 429 (`rate_limited`) past 10
+reads in a burst, and 404 when the door keeps no results. Players who joined by a lobby link have no `match`,
 `team` or `spectator` channel.
 
 Rules:

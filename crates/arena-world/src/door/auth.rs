@@ -330,6 +330,12 @@ pub(super) async fn end(
             .await;
     }
     if matches!(ending, Ending::Delete) {
+        // Its match history too (a database of its own, ADR 0087).
+        if let Some(matches) = door.matches.as_ref()
+            && let Err(problem) = matches.forget(account.id).await
+        {
+            tracing::error!(reason = %problem, "a deleted account's matches were not forgotten");
+        }
         Metrics::add(&door.metrics.deletions, 1);
         tracing::info!("account deleted");
         return with_cookie(no_store(StatusCode::NO_CONTENT.into_response()), cleared);
