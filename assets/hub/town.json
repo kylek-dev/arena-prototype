@@ -173,6 +173,26 @@
       "surface": "cobble"
     },
     {
+      "name": "coopers-alley",
+      "rect": [
+        26.0,
+        40.0,
+        30.0,
+        87.0
+      ],
+      "surface": "cobble"
+    },
+    {
+      "name": "tanners-alley",
+      "rect": [
+        -30.0,
+        40.0,
+        -26.0,
+        87.0
+      ],
+      "surface": "cobble"
+    },
+    {
       "name": "town",
       "rect": [
         -119.5,

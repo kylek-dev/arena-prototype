@@ -142,46 +142,6 @@
       "note": "the trader"
     },
     {
-      "building": "Emberfall Forge",
-      "kind": "forge",
-      "at": [
-        -84.0,
-        -37.4
-      ],
-      "facing": 0,
-      "note": "the smith at the forge"
-    },
-    {
-      "building": "Emberfall Forge",
-      "kind": "forge",
-      "at": [
-        -84.0,
-        -34.9
-      ],
-      "facing": 0,
-      "note": "working at the anvil"
-    },
-    {
-      "building": "Emberfall Forge",
-      "kind": "vendor",
-      "at": [
-        -80.4,
-        -33.2
-      ],
-      "facing": 180,
-      "note": "the armourer beside the dummy"
-    },
-    {
-      "building": "Emberfall Forge",
-      "kind": "gather",
-      "at": [
-        -86.5,
-        -31.6
-      ],
-      "facing": 0,
-      "note": "watching the forge"
-    },
-    {
       "building": "town-well",
       "kind": "gather",
       "at": [
@@ -500,6 +460,106 @@
       ],
       "facing": 180,
       "note": "by the well"
+    },
+    {
+      "building": "emberfall-forge",
+      "kind": "forge",
+      "at": [
+        -111.4,
+        0.0
+      ],
+      "facing": 270,
+      "note": "the smith at the forge"
+    },
+    {
+      "building": "emberfall-forge",
+      "kind": "forge",
+      "at": [
+        -108.9,
+        0.0
+      ],
+      "facing": 270,
+      "note": "working at the anvil"
+    },
+    {
+      "building": "emberfall-forge",
+      "kind": "vendor",
+      "at": [
+        -107.2,
+        -3.6
+      ],
+      "facing": 90,
+      "note": "the armourer beside the dummy"
+    },
+    {
+      "building": "emberfall-forge",
+      "kind": "gather",
+      "at": [
+        -105.6,
+        2.5
+      ],
+      "facing": 270,
+      "note": "watching the forge"
+    },
+    {
+      "building": "market-stall-red",
+      "kind": "vendor",
+      "at": [
+        34.5,
+        15.6
+      ],
+      "facing": 270,
+      "note": "the trader"
+    },
+    {
+      "building": "market-stall-gold",
+      "kind": "vendor",
+      "at": [
+        34.5,
+        22.1
+      ],
+      "facing": 270,
+      "note": "the trader"
+    },
+    {
+      "building": "market-stall-blue",
+      "kind": "vendor",
+      "at": [
+        34.5,
+        28.6
+      ],
+      "facing": 270,
+      "note": "the trader"
+    },
+    {
+      "building": "market-stall-blue",
+      "kind": "vendor",
+      "at": [
+        -34.5,
+        16.4
+      ],
+      "facing": 90,
+      "note": "the trader"
+    },
+    {
+      "building": "market-stall-red",
+      "kind": "vendor",
+      "at": [
+        -34.5,
+        22.9
+      ],
+      "facing": 90,
+      "note": "the trader"
+    },
+    {
+      "building": "market-stall-gold",
+      "kind": "vendor",
+      "at": [
+        -34.5,
+        29.4
+      ],
+      "facing": 90,
+      "note": "the trader"
     }
   ]
 }

@@ -6,7 +6,7 @@
 
 /// Walkable areas beyond the plaza's square: streets, squares, doorways and
 /// the insides of buildings.
-pub const AREAS: [[i32; 4]; 37] = [
+pub const AREAS: [[i32; 4]; 39] = [
     // market-street
     [39000, -4000, 63000, 4000],
     // market-square
@@ -41,6 +41,10 @@ pub const AREAS: [[i32; 4]; 37] = [
     [64000, -100000, 104000, -66000],
     // weavers-green
     [-104000, -100000, -64000, -66000],
+    // coopers-alley
+    [26000, 40000, 30000, 87000],
+    // tanners-alley
+    [-30000, 40000, -26000, 87000],
     // town
     [-119500, -119500, 119500, 119500],
     // tourney-camp
@@ -53,12 +57,6 @@ pub const AREAS: [[i32; 4]; 37] = [
     [103400, -5900, 112200, 5900],
     // Thistlewick's Provisions door 1
     [100550, -1500, 104650, 1500],
-    // Emberfall Forge interior 1
-    [-91500, -40100, -76500, -29500],
-    // Emberfall Forge door 1
-    [-87900, -30750, -84700, -26550],
-    // Emberfall Forge door 2
-    [-83300, -30750, -80100, -26550],
     // The Adventurers' Guild interior 1
     [-10300, -114100, 10300, -103500],
     // The Adventurers' Guild door 1
@@ -81,10 +79,16 @@ pub const AREAS: [[i32; 4]; 37] = [
     [-20880, 130320, -9120, 139080],
     // The Champion's Pavilion door 1
     [-16800, 137830, -13200, 141450],
+    // emberfall-forge interior 1
+    [-114100, -7500, -103500, 7500],
+    // emberfall-forge door 1
+    [-104750, 700, -100550, 3900],
+    // emberfall-forge door 2
+    [-104750, -3900, -100550, -700],
 ];
 
 /// Rectangular obstacles in the walkable space: furniture, stalls, wells.
-pub const BLOCKS: [[i32; 4]; 422] = [
+pub const BLOCKS: [[i32; 4]; 487] = [
     // black-stone-hall footprint
     [-38400, -59530, -14600, -42870],
     // fieldstone-cottage footprint
@@ -235,52 +239,12 @@ pub const BLOCKS: [[i32; 4]; 422] = [
     [62050, 3050, 62750, 3750],
     // signpost block 1
     [38300, 5900, 38900, 6500],
-    // Emberfall Forge solid 1
-    [-92200, -40800, -75800, -40100],
-    // Emberfall Forge solid 2
-    [-92200, -40800, -91500, -28800],
-    // Emberfall Forge solid 3
-    [-76500, -40800, -75800, -28800],
-    // Emberfall Forge solid 4
-    [-92200, -29500, -87900, -28800],
-    // Emberfall Forge solid 6
-    [-84700, -29500, -83300, -28800],
-    // Emberfall Forge solid 8
-    [-80100, -29500, -75800, -28800],
-    // Emberfall Forge solid 10
-    [-85000, -41600, -83000, -40500],
-    // Emberfall Forge solid 11
-    [-75800, -40500, -73150, -29100],
-    // Emberfall Forge block 1
-    [-85750, -40100, -82250, -38250],
-    // Emberfall Forge block 2
-    [-87100, -39850, -85900, -38750],
-    // Emberfall Forge block 3
-    [-84600, -36100, -83200, -35300],
-    // Emberfall Forge block 4
-    [-81700, -40100, -80200, -39200],
-    // Emberfall Forge block 5
-    [-88950, -40100, -87250, -39050],
-    // Emberfall Forge block 6
-    [-91500, -37850, -91000, -33750],
-    // Emberfall Forge block 7
-    [-77400, -35250, -76500, -31150],
-    // Emberfall Forge block 8
-    [-89600, -32600, -88400, -31800],
-    // Emberfall Forge block 9
-    [-79850, -32650, -78950, -31750],
-    // Emberfall Forge block 10
-    [-91000, -39200, -90200, -37700],
     // row-house-d solid 1
     [-102700, -36600, -93900, -28800],
     // row-house-a solid 1
     [-71100, -36800, -61900, -28800],
     // row-house-a solid 1
     [-110800, -23600, -102800, -14400],
-    // row-house-d solid 1
-    [-110600, -11900, -102800, -3100],
-    // row-house-e solid 1
-    [-110800, -500, -102800, 9100],
     // row-house-c solid 1
     [-110400, 11300, -102800, 21300],
     // row-house-c solid 1
@@ -415,8 +379,6 @@ pub const BLOCKS: [[i32; 4]; 422] = [
     [34800, -100000, 42400, -90000],
     // row-house-a solid 1
     [34800, -71100, 42800, -61900],
-    // row-house-d solid 1
-    [4800, -54400, 12600, -45600],
     // founders-obelisk block 1
     [-2000, -82000, 2000, -78000],
     // guild-noticeboard block 1
@@ -929,4 +891,176 @@ pub const BLOCKS: [[i32; 4]; 422] = [
     [-104733, -74150, -104167, -72650],
     // flower-box footprint
     [-63833, -86150, -63267, -84650],
+    // emberfall-forge solid 1
+    [-114800, -8200, -114100, 8200],
+    // emberfall-forge solid 2
+    [-114800, 7500, -102800, 8200],
+    // emberfall-forge solid 3
+    [-114800, -8200, -102800, -7500],
+    // emberfall-forge solid 4
+    [-103500, 3900, -102800, 8200],
+    // emberfall-forge solid 6
+    [-103500, -700, -102800, 700],
+    // emberfall-forge solid 8
+    [-103500, -8200, -102800, -3900],
+    // emberfall-forge solid 10
+    [-115600, -1000, -114500, 1000],
+    // emberfall-forge solid 11
+    [-114500, -10850, -103100, -8200],
+    // emberfall-forge block 1
+    [-114100, -1750, -112250, 1750],
+    // emberfall-forge block 2
+    [-113850, 1900, -112750, 3100],
+    // emberfall-forge block 3
+    [-110100, -800, -109300, 600],
+    // emberfall-forge block 4
+    [-114100, -3800, -113200, -2300],
+    // emberfall-forge block 5
+    [-114100, 3250, -113050, 4950],
+    // emberfall-forge block 6
+    [-111850, 7000, -107750, 7500],
+    // emberfall-forge block 7
+    [-109250, -7500, -105150, -6600],
+    // emberfall-forge block 8
+    [-106600, 4400, -105800, 5600],
+    // emberfall-forge block 9
+    [-106650, -5050, -105750, -4150],
+    // emberfall-forge block 10
+    [-113200, 6200, -111700, 7000],
+    // row-house-b solid 1
+    [-92450, -37200, -83650, -28800],
+    // row-house-c solid 1
+    [-82450, -36400, -72450, -28800],
+    // row-house-b solid 1
+    [-13400, -50200, -4600, -41800],
+    // row-house-a solid 1
+    [5000, -49800, 14200, -41800],
+    // row-house-e solid 1
+    [-50300, -49800, -40700, -41800],
+    // row-house-c solid 1
+    [35500, -49400, 45500, -41800],
+    // row-house-d solid 1
+    [-41400, 41800, -32600, 49600],
+    // row-house-a solid 1
+    [-23600, 41800, -14400, 49800],
+    // row-house-e solid 1
+    [14200, 41800, 23800, 49800],
+    // row-house-b solid 1
+    [32600, 41800, 41400, 50200],
+    // row-house-c solid 1
+    [41800, -38000, 49400, -28000],
+    // row-house-d solid 1
+    [41800, -25400, 49600, -16600],
+    // row-house-a solid 1
+    [41800, 15400, 49800, 24600],
+    // row-house-e solid 1
+    [41800, 27200, 49800, 36800],
+    // row-house-a solid 1
+    [-49800, -37600, -41800, -28400],
+    // row-house-e solid 1
+    [-49800, -25800, -41800, -16200],
+    // row-house-b solid 1
+    [-50200, 15600, -41800, 24400],
+    // row-house-d solid 1
+    [-49600, 27600, -41800, 36400],
+    // row-house-c solid 1
+    [16400, 51000, 24000, 61000],
+    // row-house-d solid 1
+    [16200, 63600, 24000, 72400],
+    // row-house-b solid 1
+    [15600, 75600, 24000, 84400],
+    // row-house-a solid 1
+    [32000, 51400, 40000, 60600],
+    // row-house-e solid 1
+    [32000, 63200, 40000, 72800],
+    // row-house-c solid 1
+    [32000, 75000, 39600, 85000],
+    // row-house-e solid 1
+    [-24200, 51200, -16200, 60800],
+    // row-house-a solid 1
+    [-24200, 63400, -16200, 72600],
+    // row-house-d solid 1
+    [-24200, 75600, -16400, 84400],
+    // log-pile block 1
+    [-35300, 60750, -32700, 63250],
+    // timber-stack block 1
+    [-34850, 72150, -33150, 75850],
+    // hand-cart block 1
+    [-34250, 83300, -31450, 84700],
+    // row-house-c solid 1
+    [-57000, -117900, -47000, -110300],
+    // row-house-a solid 1
+    [47400, -118300, 56600, -110300],
+    // lamppost block 1
+    [-6300, -35300, -5700, -34700],
+    // lamppost block 1
+    [5700, -35300, 6300, -34700],
+    // lamppost block 1
+    [-6300, 34700, -5700, 35300],
+    // lamppost block 1
+    [5700, 34700, 6300, 35300],
+    // lamppost block 1
+    [34700, -6300, 35300, -5700],
+    // lamppost block 1
+    [34700, 5700, 35300, 6300],
+    // lamppost block 1
+    [-35300, -6300, -34700, -5700],
+    // lamppost block 1
+    [-35300, 5700, -34700, 6300],
+    // market-stall-red block 1
+    [33400, 14350, 34150, 17650],
+    // market-stall-red block 2
+    [34950, 14350, 35550, 17650],
+    // market-stall-red block 3
+    [34200, 17080, 34800, 17650],
+    // market-stall-gold block 1
+    [33400, 20850, 34150, 24150],
+    // market-stall-gold block 2
+    [34950, 20850, 35550, 24150],
+    // market-stall-gold block 3
+    [34200, 23580, 34800, 24150],
+    // market-stall-blue block 1
+    [33400, 27350, 34150, 30650],
+    // market-stall-blue block 2
+    [34950, 27350, 35550, 30650],
+    // market-stall-blue block 3
+    [34200, 30080, 34800, 30650],
+    // market-stall-blue block 1
+    [-34150, 14350, -33400, 17650],
+    // market-stall-blue block 2
+    [-35550, 14350, -34950, 17650],
+    // market-stall-blue block 3
+    [-34800, 14350, -34200, 14920],
+    // market-stall-red block 1
+    [-34150, 20850, -33400, 24150],
+    // market-stall-red block 2
+    [-35550, 20850, -34950, 24150],
+    // market-stall-red block 3
+    [-34800, 20850, -34200, 21420],
+    // market-stall-gold block 1
+    [-34150, 27350, -33400, 30650],
+    // market-stall-gold block 2
+    [-35550, 27350, -34950, 30650],
+    // market-stall-gold block 3
+    [-34800, 27350, -34200, 27920],
+    // town-bench block 1
+    [11180, 6000, 11820, 8000],
+    // town-bench block 1
+    [11180, -8000, 11820, -6000],
+    // town-bench block 1
+    [-11820, 6000, -11180, 8000],
+    // town-bench block 1
+    [-11820, -8000, -11180, -6000],
+    // banner-pole-blue block 1
+    [-3750, -41950, -3050, -41250],
+    // banner-pole-blue block 1
+    [3050, -41950, 3750, -41250],
+    // banner-pole-red block 1
+    [41250, -3750, 41950, -3050],
+    // banner-pole-red block 1
+    [41250, 3050, 41950, 3750],
+    // banner-pole-blue block 1
+    [-41950, -3750, -41250, -3050],
+    // banner-pole-blue block 1
+    [-41950, 3050, -41250, 3750],
 ];

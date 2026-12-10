@@ -299,6 +299,12 @@ E2E testing is a human review step, not an automated development or CI gate. Bui
       - **Gold everywhere:** filigree, not flat colour.
     - **Frame rate.** About twice as many triangles are on screen as before. Note the FPS (`?debug`) on the plaza and in a ward, in both the WebGPU and WebGL2 builds.
     - **Flicker.** Nothing flickers on the new buildings, the palisade or the tent trims.
+70. **Plaza frontage, infill and the forge on Smithy Lane (pending human review, [ADR 0085](decisions/0085-plaza-frontage-and-infill.md)):** after `./scripts/build-web.sh` and rebuilding the world and door servers. Check:
+    - **The plaza.** House fronts face it on all four sides, with the avenues open. There are lamps at the avenue mouths, three market stalls on each side of the arrival rows, benches by the fountain and banners at every mouth. The training dummies and the arrival rows have room.
+    - **Smithy Lane.** Looking west from the fountain, the forge closes the view across the craft yard. Its two row houses are gone from the yard's west side, and two houses stand on its old lot.
+    - **The alleys.** From the plaza's south side, Coopers' Alley (east of Arrival Road) has houses on both sides, and Tanners' Alley (west) has houses on one side and yards on the other.
+    - **Walking.** No new house can be walked into, and the camera doesn't pass through them.
+    - **Frame rate.** Note the FPS (`?debug`) at the fountain and in Coopers' Alley.
 
 **Revised UI review status (2026-11-08): verified and approved by the user**, including all earlier pending UI revisions. Earlier failed feedback remains implementation history, not the current acceptance status. See [human review record](UI-REVIEW.md) and [implementation verification](../planning/REACT-UI-VERIFICATION.md). Browser/device and individual console results were not supplied.
 
