@@ -84,6 +84,7 @@ mod tests {
             effect: 0,
             caster,
             remaining_ticks: 10,
+            amount: 0,
         }
     }
 

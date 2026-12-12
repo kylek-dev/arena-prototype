@@ -119,6 +119,13 @@ pub enum Shown {
         amount: u32,
         source: Source,
     },
+    /// A shield took `amount` of a blow (ADR 0103); its hit follows.
+    Absorbed {
+        actor: usize,
+        target: usize,
+        amount: u32,
+        source: Source,
+    },
     Jumped {
         actor: usize,
     },
@@ -988,6 +995,18 @@ impl Session {
                 amount,
                 source: source.into(),
             },
+            WireEvent::Absorbed {
+                actor,
+                target,
+                amount,
+                source,
+                ..
+            } => Shown::Absorbed {
+                actor: local(actor)?,
+                target: local(target)?,
+                amount,
+                source: source.into(),
+            },
             WireEvent::Jumped { actor } => Shown::Jumped {
                 actor: local(actor)?,
             },
@@ -1008,7 +1027,6 @@ impl Session {
             | WireEvent::ControlApplied { .. }
             | WireEvent::ControlBroken { .. }
             | WireEvent::ControlResisted { .. }
-            | WireEvent::Absorbed { .. }
             | WireEvent::Dispelled { .. }
             | WireEvent::Displaced { .. }
             | WireEvent::Summoned { .. }

@@ -23,3 +23,8 @@
 .floating-combat-text .healing {
   color: var(--pal-leaf-5);
 }
+/* A blow shields took whole (ADR 0103): the word, in the shield's sky. */
+.floating-combat-text .absorbed {
+  color: var(--pal-sky-6);
+  font-size: calc(20px * var(--ui-scale, 1));
+}

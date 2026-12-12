@@ -169,6 +169,7 @@ fn a_full_bearer_reports_the_aura_a_new_one_replaced() {
             effect: 0,
             caster: 0,
             remaining_ticks: 10 + index,
+            amount: 0,
         })
         .collect();
     arena.fighters[1].auras = Auras::from_list(&list).unwrap();

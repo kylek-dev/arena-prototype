@@ -305,6 +305,7 @@ fn busy_world() -> Snapshot {
                 remaining_ticks: SpellId::named("fervor").definition().effects[0]
                     .aura_duration()
                     .unwrap(),
+                amount: 0,
             })
             .collect();
         fighter.auras = WireAuras(arena_sim::auras::Auras::from_list(&auras).unwrap());
@@ -483,13 +484,28 @@ fn every_message_round_trips_within_its_frame_limit() {
 
 /// The largest frame the server can send (ADR 0100): a full hub world of
 /// [`busy_world`] with every diminishing-returns window as long as data
-/// may make it (ten minutes), plus the bytes two-byte spell indices would
+/// may make it (ten minutes) and every aura a full shield (ADR 0103), plus
+/// the bytes two-byte spell indices would
 /// add with data of up to `MAX_SPELLS` spells, fits the frame limit.
 #[test]
 fn the_largest_world_snapshot_fits_a_frame() {
     let mut snapshot = busy_world();
     let longest = arena_sim::data::ticks(arena_sim::data::MAX_TIME_MS);
     for fighter in &mut snapshot.fighters[1..] {
+        // Every aura a shield holding the most one may (ADR 0103): an
+        // amount takes at most four bytes. (Their cap together would refuse
+        // this on decode; the frame only bounds the encoding.)
+        let shields: Vec<_> = fighter
+            .auras
+            .0
+            .iter()
+            .map(|aura| arena_sim::auras::Aura {
+                spell: SpellId::named("test_ward"),
+                amount: arena_sim::data::MAX_AMOUNT,
+                ..*aura
+            })
+            .collect();
+        fighter.auras = WireAuras(arena_sim::auras::Auras::from_list(&shields).unwrap());
         let active: Vec<_> = fighter.diminishing.0.active().collect();
         for (kind, entry) in active {
             fighter.diminishing.0.set(
@@ -585,14 +601,14 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
             amount: 30_000,
             source: WireSource::Spell(pulse),
             shield_caster: 0,
-            shield: pulse,
+            shield: WireSpell::named("test_ward"),
         },
         WireEvent::Dispelled {
             actor: 1,
             target: 0,
-            spell: pulse,
+            spell: WireSpell::named("test_guardbreak"),
             aura_caster: 0,
-            aura: blight,
+            aura: WireSpell::named("test_ward"),
         },
         WireEvent::Displaced {
             actor: 1,
@@ -625,15 +641,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 24);
+    assert_eq!(PROTOCOL_VERSION, 25);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 24,
+            protocol: 25,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 24, 2, 0xAB, 0xCD, 0]
+        [0, 25, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -653,13 +669,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 24,
+            protocol: 25,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 24, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 24, ticket, Some
+            0, 25, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 25, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -689,9 +705,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 17, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 18, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 17, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 18, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -731,6 +747,20 @@ fn the_wire_layout_is_pinned() {
     });
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(bytes[bytes.len() - 7..], [0xAC, 0x02, 1, 1, 1, 0, 1]);
+    // 25: an aura is its spell index, effect, caster, ticks left and what
+    // it holds as a varint (a shield's amount, 0 for other auras; ADR 0103).
+    let ward = WireSpell::named("test_ward");
+    let shield = arena_sim::auras::Aura {
+        spell: ward.into(),
+        effect: 0,
+        caster: 1,
+        remaining_ticks: 40,
+        amount: 6_000,
+    };
+    let aura_bytes = [1, u8::try_from(ward.index()).unwrap(), 0, 1, 40, 0xF0, 0x2E];
+    let auras = WireAuras(arena_sim::auras::Auras::from_list(&[shield]).unwrap());
+    assert_eq!(postcard::to_allocvec(&auras).unwrap(), aura_bytes);
+    assert_eq!(postcard::from_bytes::<WireAuras>(&aura_bytes), Ok(auras));
     // 24: an area is its spell index, the centre's x and z as zigzag
     // varints, the aim, the stage (0 telegraph, 1 zone), the ticks left and
     // the slot and entry bits as varints; at most `MAX_FIGHTER_AREAS`, and
@@ -1012,25 +1042,27 @@ fn the_wire_layout_is_pinned() {
         ))
     );
     // 15: auras are a length-prefixed list of (spell, effect, caster,
-    // remaining ticks); 179 is 0xB3 0x01.
+    // remaining ticks); 179 is 0xB3 0x01. 25: then the amount a shield
+    // holds (0 here, ADR 0103).
     let blight = arena_sim::auras::Auras::from_list(&[arena_sim::auras::Aura {
         spell: blight_id,
         effect: 0,
         caster: 1,
         remaining_ticks: 179,
+        amount: 0,
     }])
     .unwrap();
     assert_eq!(
         postcard::to_allocvec(&WireAuras(blight)).unwrap(),
-        [1, b, 0, 1, 0xB3, 0x01]
+        [1, b, 0, 1, 0xB3, 0x01, 0]
     );
     assert_eq!(
-        postcard::from_bytes::<WireAuras>(&[1, b, 0, 1, 0xB3, 0x01]),
+        postcard::from_bytes::<WireAuras>(&[1, b, 0, 1, 0xB3, 0x01, 0]),
         Ok(WireAuras(blight))
     );
     // More than MAX_AURAS is refused.
     let mut too_many = vec![17];
-    too_many.extend([b, 0, 1, 1].repeat(17));
+    too_many.extend([b, 0, 1, 1, 0].repeat(17));
     assert!(postcard::from_bytes::<WireAuras>(&too_many).is_err());
     // 16: cooldowns list only the spells cooling down, as (gap, ticks)
     // pairs in index order: spell 1 at 5 ticks and the last spell at 300
@@ -2728,6 +2760,7 @@ fn snapshots_refuse_auras_the_rules_could_not_hold() {
         effect: 0,
         caster,
         remaining_ticks,
+        amount: 0,
     };
     let with = |auras: &[Aura]| {
         let mut snapshot = Snapshot::capture(&colosseum(1), 3, Vec::new(), &[true, true]);
@@ -2744,6 +2777,25 @@ fn snapshots_refuse_auras_the_rules_could_not_hold() {
         with(&[Aura {
             spell: SpellId::named("pulse"),
             ..aura(0, 1)
+        }])
+        .is_err()
+    );
+    // Shields (ADR 0103): one holds something, no other aura holds an
+    // amount, and together they hold at most the data's share of health.
+    let ward = |caster, amount| Aura {
+        spell: SpellId::named("test_ward"),
+        amount,
+        ..aura(caster, 60)
+    };
+    let cap = arena_sim::arena::shield_cap(arena_sim::arena::max_health(Class::DEFAULT));
+    assert!(with(&[ward(0, 1)]).is_ok());
+    assert!(with(&[ward(0, cap / 2), ward(1, cap - cap / 2)]).is_ok());
+    assert!(with(&[ward(0, cap / 2), ward(1, cap - cap / 2 + 1)]).is_err());
+    assert!(with(&[ward(0, 0)]).is_err());
+    assert!(
+        with(&[Aura {
+            amount: 1,
+            ..aura(0, 60)
         }])
         .is_err()
     );
@@ -3099,14 +3151,61 @@ fn events_the_rules_could_not_send_are_refused() {
             amount: 1,
             source: WireSource::AutoAttack,
             shield_caster: 2,
+            shield: WireSpell::named("test_ward"),
+        },
+        WireEvent::Dispelled {
+            actor: 1,
+            target: 0,
+            spell: WireSpell::named("test_guardbreak"),
+            aura_caster: 2,
+            aura: WireSpell::named("test_ward"),
+        },
+        // Shields (ADR 0103): an absorb by a spell without a shield, or of
+        // nothing; a strip by a spell that strips none, or of an aura that
+        // is no shield; a drained or stripped aura that is no shield.
+        WireEvent::Absorbed {
+            actor: 1,
+            target: 0,
+            amount: 1,
+            source: WireSource::Spell(pulse),
+            shield_caster: 0,
             shield: pulse,
+        },
+        WireEvent::Absorbed {
+            actor: 1,
+            target: 0,
+            amount: 0,
+            source: WireSource::Spell(pulse),
+            shield_caster: 0,
+            shield: WireSpell::named("test_ward"),
         },
         WireEvent::Dispelled {
             actor: 1,
             target: 0,
             spell: pulse,
-            aura_caster: 2,
+            aura_caster: 0,
+            aura: WireSpell::named("test_ward"),
+        },
+        WireEvent::Dispelled {
+            actor: 1,
+            target: 0,
+            spell: WireSpell::named("test_guardbreak"),
+            aura_caster: 0,
             aura: blight,
+        },
+        WireEvent::AuraRemoved {
+            actor: 0,
+            target: 1,
+            spell: blight,
+            effect: 0,
+            reason: WireAuraRemoval::Broken,
+        },
+        WireEvent::AuraRemoved {
+            actor: 0,
+            target: 1,
+            spell: blight,
+            effect: 0,
+            reason: WireAuraRemoval::Dispelled,
         },
         WireEvent::Displaced {
             actor: 1,
@@ -3347,6 +3446,27 @@ fn a_tick_past_the_event_limit_drops_aura_bookkeeping_first_and_keeps_finished()
     );
     assert_eq!(events.last(), Some(&tick(finished)));
 
+    // 25: a periodic pulse's absorb goes with the periodic group (ADR 0103).
+    let soaked = WireEvent::Absorbed {
+        actor: 0,
+        target: 1,
+        amount: 5,
+        source: WireSource::Periodic(WireSpell::named("blight")),
+        shield_caster: 1,
+        shield: WireSpell::named("test_ward"),
+    };
+    let mut events = vec![tick(soaked); 20];
+    events.extend(vec![tick(struck); MAX_EVENTS - 10]);
+    fit_events(&mut events);
+    assert_eq!(
+        events.iter().filter(|item| **item == tick(soaked)).count(),
+        10
+    );
+    assert_eq!(
+        events.iter().filter(|item| **item == tick(struck)).count(),
+        MAX_EVENTS - 10
+    );
+
     // Still over with no aura or periodic events left: the latest go,
     // `Finished` stays.
     let mut events = vec![tick(struck); MAX_EVENTS + 40];
@@ -3492,7 +3612,7 @@ fn auto_attacks_come_only_from_fighters_with_a_weapon() {
         amount: 1,
         source: WireSource::AutoAttack,
         shield_caster: target,
-        shield: WireSpell::named("pulse"),
+        shield: WireSpell::named("test_ward"),
     };
     let decodes = |event: WireEvent| {
         let snapshot = Snapshot {

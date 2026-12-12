@@ -2,8 +2,10 @@ import { MAX_AMOUNT, SPELLS, type SpellKey, type SpellRow } from "../../generate
 import { formatShort } from "../numbers";
 
 /** A floating number's text: healing with a `+`, damage bare, both short
- * (`7,500`, `12.5k`; ADR 0094). */
-export function combatTextLabel(delta: number): string {
+ * (`7,500`, `12.5k`; ADR 0094); a blow shields took whole says so
+ * (ADR 0103). */
+export function combatTextLabel(delta: number, absorbed = 0): string {
+  if (delta === 0 && absorbed > 0) return "Absorbed";
   return `${delta > 0 ? "+" : ""}${formatShort(Math.abs(delta))}`;
 }
 
@@ -12,6 +14,9 @@ export type CombatTextProjection = {
   source: string;
   target: string;
   delta: number;
+  /** What shields took of a blow that never reached health (`delta` 0);
+   * 0 or absent otherwise (ADR 0103). */
+  absorbed?: number;
   /** The spell that dealt it, by data id, or null for a source without one
    * (an auto attack, the world; ADR 0096). */
   spell?: SpellKey | null;
@@ -38,7 +43,14 @@ export function validCombatText(value: CombatTextProjection): boolean {
     typeof value.source === "string" &&
     typeof value.target === "string" &&
     Number.isSafeInteger(value.delta) &&
-    value.delta !== 0 &&
+    (value.absorbed === undefined ||
+      value.absorbed === 0 ||
+      // Only a blow that never reached health shows its absorb.
+      (Number.isSafeInteger(value.absorbed) &&
+        value.absorbed > 0 &&
+        value.absorbed <= MAX_AMOUNT &&
+        value.delta === 0)) &&
+    (value.delta !== 0 || (value.absorbed ?? 0) > 0) &&
     (value.spell === undefined ||
       value.spell === null ||
       (typeof value.spell === "string" && SPELL_BY_KEY.has(value.spell))) &&
@@ -86,7 +98,7 @@ export function laneOffset(lane: number): { x: number; y: number } {
 /** Where a number in `lane` is drawn now: its box's centre and size. */
 function box(entry: CombatTextProjection, lane: number, view: TextView) {
   const offset = laneOffset(lane);
-  const chars = combatTextLabel(entry.delta).length;
+  const chars = combatTextLabel(entry.delta, entry.absorbed).length;
   return {
     x: entry.x * view.width + offset.x * view.scale,
     // Drawn above its anchor (translate -100%): the box's centre.

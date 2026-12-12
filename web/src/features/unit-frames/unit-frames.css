@@ -437,6 +437,23 @@
   pointer-events: none;
   animation: health-trail-drain 900ms ease-in 250ms forwards;
 }
+/* What shields absorb (ADR 0103): a pale sky band past the health it
+   guards, hatched so it never reads as health; against the bar's end when
+   health and shields overfill it. */
+.health-absorb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--pal-sky-7) 55%, transparent) 0 3px,
+    color-mix(in srgb, var(--pal-sky-5) 35%, transparent) 3px 6px
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--pal-sky-6) 70%, transparent),
+    0 0 6px color-mix(in srgb, var(--pal-sky-5) 50%, transparent);
+}
 @keyframes health-trail-drain {
   to {
     width: 0;

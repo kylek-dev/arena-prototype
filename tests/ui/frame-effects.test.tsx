@@ -163,3 +163,30 @@ it("draws the frame without its portrait when hidden, the status in the name pla
   expect(frame.querySelector(".unit-socket")).toBeNull();
   expect(frame.querySelector(".unit-heading .unit-status")?.textContent).toBe("Locked out");
 });
+
+it("draws what shields absorb past the health they guard (ADR 0103)", () => {
+  const ward = (amount: number) => ({
+    spell: "test_ward" as const,
+    kind: "shield" as const,
+    control: null,
+    debuff: false,
+    remainingTicks: 200,
+    durationTicks: 240,
+    amount,
+    caster: "Player",
+  });
+  const { container, rerender } = render(<UnitFrame role="target" unit={unit()} />);
+  expect(container.querySelector(".health-absorb")).toBeNull();
+  rerender(<UnitFrame role="target" unit={unit({ health: 50, auras: [ward(10), ward(5)] })} />);
+  const band = container.querySelector<HTMLElement>(".health-absorb")!;
+  expect([band.style.left, band.style.width]).toEqual(["50%", "15%"]);
+  // Overfull: against the bar's end.
+  rerender(<UnitFrame role="target" unit={unit({ health: 100, auras: [ward(20)] })} />);
+  const full = container.querySelector<HTMLElement>(".health-absorb")!;
+  expect([full.style.left, full.style.width]).toEqual(["80%", "20%"]);
+  // Not on a disconnected unit's frame.
+  rerender(
+    <UnitFrame role="target" unit={unit({ health: 50, auras: [ward(10)], disconnected: true })} />,
+  );
+  expect(container.querySelector(".health-absorb")).toBeNull();
+});

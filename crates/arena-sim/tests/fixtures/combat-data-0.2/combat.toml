@@ -35,6 +35,12 @@ max_speed_percent = 200
 # Damage-done and damage-taken modifiers sum, then clamp to this range.
 min_damage_percent = -90
 max_damage_percent = 200
+# Healing-done modifiers sum, then clamp to this range; of the healing-taken
+# modifiers on a unit only the strongest increase and the strongest
+# reduction count (healing reductions do not stack), then clamp (ADR 0103).
+# proposed (ADR 0103), user to tune
+min_healing_percent = -90
+max_healing_percent = 200
 
 # Critical strikes (ADR 0098): off, as they have always been in matches.
 # When enabled, each direct damage effect of a spell rolls from the match
@@ -92,3 +98,13 @@ heal = 3
 # No spammable area damage: an ability that damages more than one enemy has
 # at least this cooldown. proposed (ADR 0100), user to tune
 min_damage_cooldown_ms = 15_000
+
+# Absorb shields (ADR 0103). A unit's shields together hold at most
+# `max_absorb_percent` of its maximum health: a shield landing beyond it
+# holds only the room left (and does not land without room). A blow drains
+# the shields in `consume_order` ("Oldest", "Newest", "Smallest" or
+# "SoonestToExpire"; ties go to the shield that landed first) before health.
+# proposed (ADR 0103), user to tune
+[shields]
+max_absorb_percent = 50
+consume_order = "Oldest"

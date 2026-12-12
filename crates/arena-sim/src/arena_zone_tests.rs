@@ -736,6 +736,7 @@ fn a_hub_respawn_takes_its_zones_inside_auras_off_their_holders() {
         effect: ward,
         caster: a,
         remaining_ticks: 20,
+        amount: 0,
     }])
     .unwrap();
     hub.fighters[a].health = 0;

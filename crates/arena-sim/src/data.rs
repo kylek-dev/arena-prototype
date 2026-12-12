@@ -117,6 +117,34 @@ pub struct CombatRules {
     pub resilience: ResilienceRules,
     pub diminishing_returns: DiminishingReturns,
     pub area_caps: AreaCaps,
+    pub shields: ShieldRules,
+}
+
+/// Absorb shields (ADR 0103): how much one unit may hold and which shield a
+/// blow drains first.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ShieldRules {
+    /// Most absorb one unit holds from all its shields together, in percent
+    /// of its maximum health: a shield landing beyond it holds only the
+    /// room left.
+    pub max_absorb_percent: u32,
+    /// Which shield a blow drains first.
+    pub consume_order: ConsumeOrder,
+}
+
+/// The order a blow drains a unit's shields in (ADR 0103); ties go to the
+/// shield that landed first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum ConsumeOrder {
+    /// The shield that landed first (a refreshed shield keeps its place).
+    Oldest,
+    /// The shield that landed last.
+    Newest,
+    /// The shield holding the least.
+    Smallest,
+    /// The shield with the least time left.
+    SoonestToExpire,
 }
 
 /// How haste shortens the global cooldown: every full `step_percent` of
@@ -140,6 +168,10 @@ pub struct ModifierLimits {
     pub min_damage_percent: i32,
     /// Highest summed damage-done or damage-taken modifier.
     pub max_damage_percent: i32,
+    /// Lowest healing-done or healing-taken modifier (ADR 0103).
+    pub min_healing_percent: i32,
+    /// Highest healing-done or healing-taken modifier (ADR 0103).
+    pub max_healing_percent: i32,
 }
 
 /// Critical strikes (ADR 0098): off unless `enabled`.
@@ -300,6 +332,25 @@ pub enum PassiveEffectData {
     CastWhileMoving { ability: String },
     /// The global cooldown is `percent` of normal (one per class).
     GlobalCooldown { percent: u32 },
+    /// Healing done changed by `percent` (default 0), plus a bonus that
+    /// grows with the fighter's missing health (ADR 0103).
+    HealingDone {
+        #[serde(default)]
+        percent: i32,
+        #[serde(default)]
+        missing_health: Option<MissingHealthData>,
+    },
+}
+
+/// A modifier bonus that grows with the bearer's missing health (ADR 0103):
+/// `percent` for every full `every_percent` of its health missing, at most
+/// `max_percent`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MissingHealthData {
+    pub every_percent: u32,
+    pub percent: u32,
+    pub max_percent: u32,
 }
 
 /// Longest class `summary`: one sentence for the class picker.
@@ -593,6 +644,52 @@ pub enum ConditionData {
     All { conditions: Vec<ConditionData> },
 }
 
+/// What a shield's amount grows with (ADR 0103), added to its `amount`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "type", deny_unknown_fields)]
+pub enum ShieldScaleData {
+    /// `percent` of the caster's maximum health.
+    CasterMaxHealth { percent: u32 },
+    /// `percent` of the target's maximum health.
+    TargetMaxHealth { percent: u32 },
+    /// `percent` of the caster's missing health.
+    CasterMissingHealth { percent: u32 },
+    /// `percent_per` of the caster's maximum health for each summon the
+    /// cast consumes, `max_percent` at most. Summons come with slice 1.10;
+    /// until then the count is 0.
+    PerSummon { percent_per: u32, max_percent: u32 },
+}
+
+/// What a caster's new shield does to the same shield it already has on
+/// the bearer (ADR 0103).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+pub enum ShieldStack {
+    /// Starts over at the new amount (the default).
+    #[default]
+    Replace,
+    /// Adds the new amount to what is left (up to the shield's
+    /// `max_percent`), starting its time over.
+    Add,
+}
+
+/// Who a shield trigger's effects reach (ADR 0103).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum Recipient {
+    /// The shield's caster.
+    Caster,
+    /// The unit that bore the shield.
+    Bearer,
+}
+
+/// Effects a shield fires when it is depleted or removed (ADR 0103).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ShieldTriggerData {
+    pub to: Recipient,
+    /// Helpful effects: heals, resource gains, buffs.
+    pub effects: Vec<EffectData>,
+}
+
 /// A count-scaled amount (ADR 0098): `per_aura` more for each ability in
 /// `auras` that has the caster's aura on the target, `max` at most in all.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -643,13 +740,84 @@ pub enum EffectData {
         percent: i32,
         duration_ms: u32,
     },
+    /// Damage the bearer deals changed by `percent`; with `category`,
+    /// only damage of that category; with `except_caster`, not damage to
+    /// the aura's caster (ADR 0103).
     DamageDone {
         percent: i32,
         duration_ms: u32,
+        #[serde(default)]
+        category: Option<DamageCategory>,
+        #[serde(default)]
+        except_caster: bool,
     },
+    /// Damage the bearer takes changed by `percent`; with `category`, only
+    /// damage of that category; with `except_caster`, not damage from the
+    /// aura's caster (ADR 0103).
     DamageTaken {
         percent: i32,
         duration_ms: u32,
+        #[serde(default)]
+        category: Option<DamageCategory>,
+        #[serde(default)]
+        except_caster: bool,
+    },
+    /// Healing the bearer does changed by `percent` (default 0), plus a
+    /// bonus that grows with its missing health (ADR 0103).
+    HealingDone {
+        #[serde(default)]
+        percent: i32,
+        duration_ms: u32,
+        #[serde(default)]
+        missing_health: Option<MissingHealthData>,
+    },
+    /// Healing the bearer receives changed by `percent`: negative is
+    /// healing reduction (ADR 0103). `spread_max_ms` caps a copy spread to
+    /// another unit (spreading comes with slice 1.13).
+    HealingTaken {
+        percent: i32,
+        duration_ms: u32,
+        #[serde(default)]
+        spread_max_ms: Option<u32>,
+    },
+    /// An absorb shield of `amount` (plus `scale`) for `duration_ms`
+    /// (ADR 0103): damage drains it before health. `on_depleted` fires when
+    /// damage drains it to nothing, `on_removed` when an effect strips it;
+    /// running out of time fires neither.
+    Shield {
+        #[serde(default)]
+        amount: u32,
+        duration_ms: u32,
+        #[serde(default)]
+        scale: Option<ShieldScaleData>,
+        /// `Add` tops a caster's shield up; `Replace` starts it over.
+        #[serde(default)]
+        stack: ShieldStack,
+        /// The most this shield holds, in percent of the bearer's maximum
+        /// health (within the unit's cap for all shields).
+        #[serde(default)]
+        max_percent: Option<u32>,
+        #[serde(default)]
+        on_depleted: Option<ShieldTriggerData>,
+        #[serde(default)]
+        on_removed: Option<ShieldTriggerData>,
+    },
+    /// Strips the target's absorb shields, newest first: all of them, or
+    /// at most `max` (ADR 0103). Each fires its `on_removed`.
+    RemoveShields {
+        #[serde(default)]
+        max: Option<u32>,
+    },
+    /// Starts the caster's auras of `ability` on the target over at their
+    /// full duration, if it bears them (ADR 0103).
+    RefreshAura {
+        ability: String,
+    },
+    /// The unit gains `amount` of `resource` if it has it (ADR 0103; a
+    /// shield trigger's resource refund).
+    GainResource {
+        resource: String,
+        amount: u32,
     },
     Interrupt {
         lockout_ms: u32,
@@ -674,8 +842,29 @@ impl EffectData {
             Self::Conditional {
                 then, otherwise, ..
             } => then.iter().chain(otherwise).collect(),
+            // A shield's trigger effects follow it (ADR 0103).
+            Self::Shield { .. } => std::iter::once(self)
+                .chain(self.trigger_effects())
+                .collect(),
             other => vec![other],
         }
+    }
+
+    /// A shield's trigger effects, `on_depleted` before `on_removed` (none
+    /// for any other effect).
+    pub fn trigger_effects(&self) -> impl Iterator<Item = &EffectData> {
+        let (depleted, removed) = match self {
+            Self::Shield {
+                on_depleted,
+                on_removed,
+                ..
+            } => (on_depleted.as_ref(), on_removed.as_ref()),
+            _ => (None, None),
+        };
+        depleted
+            .into_iter()
+            .chain(removed)
+            .flat_map(|trigger| &trigger.effects)
     }
 
     /// Whether this effect leaves an aura (it lasts).
@@ -688,6 +877,9 @@ impl EffectData {
                 | Self::MovementSpeed { .. }
                 | Self::DamageDone { .. }
                 | Self::DamageTaken { .. }
+                | Self::HealingDone { .. }
+                | Self::HealingTaken { .. }
+                | Self::Shield { .. }
         )
     }
 }
@@ -1066,6 +1258,18 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
             0,
             1_000,
         ),
+        (
+            "modifier_limits.min_healing_percent",
+            limits.min_healing_percent,
+            -100,
+            0,
+        ),
+        (
+            "modifier_limits.max_healing_percent",
+            limits.max_healing_percent,
+            0,
+            1_000,
+        ),
     ] {
         if !(min..=max).contains(&value) {
             errors.push(format!(
@@ -1148,6 +1352,14 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
         false,
         path,
         "area_caps.min_damage_cooldown_ms",
+        errors,
+    );
+    check_range(
+        rules.shields.max_absorb_percent,
+        1,
+        1_000,
+        path,
+        "shields.max_absorb_percent",
         errors,
     );
     for (field, cap) in [
@@ -1574,6 +1786,36 @@ fn validate_ability(
     for (index, effect) in ability.effects.iter().enumerate() {
         let at = format!("{at} effect {}", index + 1);
         validate_effect(effect, ability, side, rules, &at, errors);
+        // A shield's leaves are itself and its triggers, which may gain.
+        let gains = !matches!(effect, EffectData::Shield { .. })
+            && effect
+                .leaves()
+                .iter()
+                .any(|effect| matches!(effect, EffectData::GainResource { .. }));
+        if gains {
+            errors.push(format!(
+                "{at}: `GainResource` is only for a shield trigger (resource gains from abilities come with slice 1.9)"
+            ));
+        }
+        if let EffectData::Shield {
+            on_depleted,
+            on_removed,
+            ..
+        } = effect
+        {
+            for (field, trigger) in [("on_depleted", on_depleted), ("on_removed", on_removed)] {
+                if let Some(trigger) = trigger {
+                    validate_trigger(
+                        class,
+                        ability,
+                        trigger,
+                        rules,
+                        &format!("{at} `{field}`"),
+                        errors,
+                    );
+                }
+            }
+        }
         if let EffectData::Conditional {
             condition,
             then,
@@ -1593,6 +1835,9 @@ fn validate_ability(
                         )),
                         EffectData::Interrupt { .. } => errors.push(format!(
                             "{at}: an `Interrupt` cannot be conditional"
+                        )),
+                        EffectData::Shield { .. } => errors.push(format!(
+                            "{at}: a `Shield` cannot be conditional"
                         )),
                         _ => validate_effect(inner, ability, side, rules, &at, errors),
                     }
@@ -1712,7 +1957,7 @@ fn validate_area(
     let heals = leaves.iter().any(|effect| {
         matches!(
             effect,
-            EffectData::Heal { .. } | EffectData::HealOverTime { .. }
+            EffectData::Heal { .. } | EffectData::HealOverTime { .. } | EffectData::Shield { .. }
         )
     });
     let mut cap = (crate::arena::MAX_ROSTER as u32, "the roster size");
@@ -1835,17 +2080,22 @@ fn validate_lingering(
         for (index, effect) in rule.effects.iter().enumerate() {
             let at = format!("{at} effect {}", index + 1);
             match effect {
-                EffectData::Conditional { .. } | EffectData::Interrupt { .. } => {
+                EffectData::Conditional { .. }
+                | EffectData::Interrupt { .. }
+                | EffectData::Shield { .. }
+                | EffectData::GainResource { .. } => {
                     errors.push(format!(
-                        "{at}: a zone rule holds plain effects (no `Conditional` or `Interrupt`)"
+                        "{at}: a zone rule holds plain effects (no `Conditional`, `Interrupt`, `Shield` or `GainResource`)"
                     ));
                     continue;
                 }
                 EffectData::MovementSpeed { .. }
                 | EffectData::DamageDone { .. }
-                | EffectData::DamageTaken { .. } => {}
+                | EffectData::DamageTaken { .. }
+                | EffectData::HealingDone { .. }
+                | EffectData::HealingTaken { .. } => {}
                 _ if rule.when == Trigger::Inside => errors.push(format!(
-                    "{at}: an `Inside` rule holds auras that modify (`MovementSpeed`, `DamageDone`, `DamageTaken`); apply other effects on `Enter`, `FirstEnter` or `Tick`"
+                    "{at}: an `Inside` rule holds auras that modify (`MovementSpeed`, `DamageDone`, `DamageTaken`, `HealingDone`, `HealingTaken`); apply other effects on `Enter`, `FirstEnter` or `Tick`"
                 )),
                 _ => {}
             }
@@ -1964,6 +2214,11 @@ fn validate_references(
                     condition_abilities(condition, &mut named);
                 }
             }
+            for effect in ability.leaves() {
+                if let EffectData::RefreshAura { ability } = effect {
+                    named.push(ability);
+                }
+            }
             for id in named {
                 aura(id, &at, "ability", errors);
             }
@@ -2040,6 +2295,12 @@ fn validate_references(
                         if *percent == 100 {
                             errors.push(format!("{at}: `percent` 100 changes nothing"));
                         }
+                    }
+                    PassiveEffectData::HealingDone {
+                        percent,
+                        missing_health,
+                    } => {
+                        validate_healing_done(*percent, missing_health.as_ref(), rules, &at, errors)
                     }
                 }
             }
@@ -2124,6 +2385,9 @@ fn validate_effect(
     let damage_range = limits.map_or((-100, 1_000), |limits| {
         (limits.min_damage_percent, limits.max_damage_percent)
     });
+    let healing_range = limits.map_or((-100, 1_000), |limits| {
+        (limits.min_healing_percent, limits.max_healing_percent)
+    });
     match *effect {
         EffectData::Damage { amount, .. } => {
             harmful(errors, "Damage");
@@ -2170,6 +2434,7 @@ fn validate_effect(
         EffectData::DamageDone {
             percent: value,
             duration_ms,
+            ..
         } => {
             if value < 0 && side.is_some() {
                 harmful(errors, "Less damage done (negative `DamageDone`)");
@@ -2180,6 +2445,7 @@ fn validate_effect(
         EffectData::DamageTaken {
             percent: value,
             duration_ms,
+            ..
         } => {
             if value > 0 && side.is_some() {
                 harmful(errors, "More damage taken (positive `DamageTaken`)");
@@ -2187,12 +2453,191 @@ fn validate_effect(
             percent(value, damage_range, errors);
             check_time(duration_ms, true, at, "duration_ms", errors);
         }
+        EffectData::HealingDone {
+            percent: value,
+            duration_ms,
+            ref missing_health,
+        } => {
+            if value < 0 && side.is_some() {
+                harmful(errors, "Less healing done (negative `HealingDone`)");
+            }
+            validate_healing_done(value, missing_health.as_ref(), rules, at, errors);
+            check_time(duration_ms, true, at, "duration_ms", errors);
+        }
+        EffectData::HealingTaken {
+            percent: value,
+            duration_ms,
+            spread_max_ms,
+        } => {
+            if value < 0 && side.is_some() {
+                harmful(errors, "Healing reduction (negative `HealingTaken`)");
+            }
+            percent(value, healing_range, errors);
+            check_time(duration_ms, true, at, "duration_ms", errors);
+            if let Some(spread) = spread_max_ms {
+                check_time(spread, true, at, "spread_max_ms", errors);
+                if spread > duration_ms {
+                    errors.push(format!(
+                        "{at}: `spread_max_ms` {spread} is longer than `duration_ms` {duration_ms}"
+                    ));
+                }
+            }
+        }
+        EffectData::Shield {
+            amount,
+            duration_ms,
+            scale,
+            max_percent,
+            ..
+        } => {
+            helpful(errors, "Shield");
+            if let Some(max_percent) = max_percent {
+                check_range(max_percent, 1, 1_000, at, "max_percent", errors);
+            }
+            check_time(duration_ms, true, at, "duration_ms", errors);
+            check_range(
+                amount,
+                u32::from(scale.is_none()),
+                MAX_AMOUNT,
+                at,
+                "amount",
+                errors,
+            );
+            match scale {
+                None => {}
+                Some(
+                    ShieldScaleData::CasterMaxHealth { percent: value }
+                    | ShieldScaleData::TargetMaxHealth { percent: value }
+                    | ShieldScaleData::CasterMissingHealth { percent: value },
+                ) => check_range(value, 1, 100, at, "scale.percent", errors),
+                Some(ShieldScaleData::PerSummon {
+                    percent_per,
+                    max_percent,
+                }) => {
+                    check_range(percent_per, 1, 100, at, "scale.percent_per", errors);
+                    check_range(
+                        max_percent,
+                        percent_per,
+                        1_000,
+                        at,
+                        "scale.max_percent",
+                        errors,
+                    );
+                }
+            }
+        }
+        EffectData::RemoveShields { max } => {
+            harmful(errors, "RemoveShields");
+            if let Some(max) = max {
+                check_range(max, 1, crate::auras::MAX_AURAS as u32, at, "max", errors);
+            }
+        }
+        // Its ability is checked by `validate_references`.
+        EffectData::RefreshAura { .. } => {}
+        EffectData::GainResource { amount, .. } => {
+            check_range(amount, 1, MAX_AMOUNT, at, "amount", errors);
+        }
         EffectData::Interrupt { lockout_ms } => {
             harmful(errors, "Interrupt");
             check_time(lockout_ms, true, at, "lockout_ms", errors);
         }
         // Its condition and branches are checked by `validate_ability`.
         EffectData::Conditional { .. } => {}
+    }
+}
+
+/// Checks a healing-done modifier (ADR 0103): `percent` within the
+/// healing limits (0 only with a missing-health bonus), and the bonus's
+/// step, size and cap.
+fn validate_healing_done(
+    percent: i32,
+    missing_health: Option<&MissingHealthData>,
+    rules: Option<&CombatRules>,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    let (min, max) = rules.map_or((-100, 1_000), |rules| {
+        (
+            rules.modifier_limits.min_healing_percent,
+            rules.modifier_limits.max_healing_percent,
+        )
+    });
+    if (percent == 0 && missing_health.is_none()) || !(min..=max).contains(&percent) {
+        errors.push(format!(
+            "{at}: `percent` is {percent}, must be {min} to {max} and not 0 without `missing_health`"
+        ));
+    }
+    if let Some(bonus) = missing_health {
+        let max = max.max(1) as u32;
+        check_range(
+            bonus.every_percent,
+            1,
+            99,
+            at,
+            "missing_health.every_percent",
+            errors,
+        );
+        check_range(bonus.percent, 1, max, at, "missing_health.percent", errors);
+        check_range(
+            bonus.max_percent,
+            bonus.percent,
+            max,
+            at,
+            "missing_health.max_percent",
+            errors,
+        );
+    }
+}
+
+/// Checks a shield trigger (ADR 0103): at least one effect, each helpful
+/// (its recipient is the caster or the shield's bearer, both friendly), a
+/// resource gain naming a resource of the class.
+fn validate_trigger(
+    class: &ClassData,
+    ability: &AbilityData,
+    trigger: &ShieldTriggerData,
+    rules: Option<&CombatRules>,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    if trigger.effects.is_empty() {
+        errors.push(format!("{at}: `effects` is empty"));
+    }
+    for (index, effect) in trigger.effects.iter().enumerate() {
+        let at = format!("{at} effect {}", index + 1);
+        match effect {
+            EffectData::Heal { .. }
+            | EffectData::HealOverTime { .. }
+            | EffectData::GainResource { .. } => {}
+            EffectData::MovementSpeed { percent, .. }
+            | EffectData::DamageDone { percent, .. }
+            | EffectData::HealingDone { percent, .. }
+            | EffectData::HealingTaken { percent, .. }
+                if *percent > 0 => {}
+            EffectData::DamageTaken { percent, .. } if *percent < 0 => {}
+            _ => {
+                errors.push(format!(
+                    "{at}: a shield trigger holds helpful effects (`Heal`, `HealOverTime`, `GainResource` or a buff)"
+                ));
+                continue;
+            }
+        }
+        // The bearer may be of another class: a gain goes to the caster.
+        if matches!(effect, EffectData::GainResource { .. }) && trigger.to == Recipient::Bearer {
+            errors.push(format!(
+                "{at}: a `GainResource` goes to the shield's `Caster`, not its `Bearer`"
+            ));
+            continue;
+        }
+        if let EffectData::GainResource { resource, .. } = effect
+            && !class.resources.iter().any(|held| held.id == *resource)
+        {
+            errors.push(format!(
+                "{at}: `resource` `{resource}` is not a resource of class `{}`",
+                class.id
+            ));
+        }
+        validate_effect(effect, ability, Some(Side::Allies), rules, &at, errors);
     }
 }
 

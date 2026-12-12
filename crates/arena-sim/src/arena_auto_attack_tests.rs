@@ -320,6 +320,7 @@ fn a_disarm_and_lost_control_stop_swings_but_a_silence_does_not() {
             effect: 0,
             caster: 1,
             remaining_ticks: held - 1,
+            amount: 0,
         });
         let (at, _) = swing_ticks(&mut arena, held + s);
         if stops {
@@ -376,12 +377,14 @@ fn swings_take_modifiers_break_incapacitates_and_kill() {
         effect: 0,
         caster: 0,
         remaining_ticks: 30,
+        amount: 0,
     });
     arena.fighters[1].auras.apply(Aura {
         spell: taken,
         effect: 0,
         caster: 0,
         remaining_ticks: 30,
+        amount: 0,
     });
     let expected = modified_damage(
         damage,
@@ -400,6 +403,7 @@ fn swings_take_modifiers_break_incapacitates_and_kill() {
         effect: 0,
         caster: 0,
         remaining_ticks: 90,
+        amount: 0,
     });
     arena.fighters[0].engaged = Some(Engaged {
         actor: 1,
@@ -574,6 +578,7 @@ fn swings_never_pick_an_enemy_whose_control_they_break() {
         effect: 0,
         caster: 2,
         remaining_ticks: 3 * s,
+        amount: 0,
     });
     let (at, _) = swing_ticks(&mut arena, 2 * s);
     assert!(at.is_empty());
@@ -590,6 +595,7 @@ fn swings_never_pick_an_enemy_whose_control_they_break() {
         effect: 0,
         caster: 2,
         remaining_ticks: 3 * s,
+        amount: 0,
     });
     let (_, events) = swing_ticks(&mut arena, 2 * s);
     assert!(slumbered(&arena));

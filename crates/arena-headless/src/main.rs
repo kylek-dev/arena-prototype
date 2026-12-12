@@ -4,8 +4,9 @@
 //! prints tick-tagged events, then the rules scenarios of slice 1.1
 //! (diminishing returns and a conditional spell, ADR 0098), slice 1.2
 //! (melee auto attacks, ADR 0099), slice 1.3a (area spells, ADR 0100),
-//! slice 1.3b (ground-point casts, ADR 0101) and slice 1.3c (telegraphs and
-//! zones, ADR 0102), checking each. With `--simulate` or any telemetry flag
+//! slice 1.3b (ground-point casts, ADR 0101), slice 1.3c (telegraphs and
+//! zones, ADR 0102) and slice 1.4 (shields and modifiers, ADR 0103),
+//! checking each. With `--simulate` or any telemetry flag
 //! (`--matches`, `--team-size`, `--round-seconds`, `--round-ticks`, `--seed`,
 //! `--map`, `--json`, `--per-match`), runs deterministic in-process `Arena`
 //! bot matches and emits human-readable or JSON combat telemetry.
@@ -20,7 +21,7 @@ use arena_sim::{Command, Duel, TICKS_PER_SECOND};
 
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground and zone scenarios; classes default to the test class)";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone and shield scenarios; classes default to the test class)";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -61,10 +62,14 @@ fn main() -> ExitCode {
                 eprintln!("arena-headless: ground scenario: {message}");
                 return ExitCode::FAILURE;
             }
-            match run_zones() {
+            if let Err(message) = run_zones() {
+                eprintln!("arena-headless: zone scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            match run_shields() {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(message) => {
-                    eprintln!("arena-headless: zone scenario: {message}");
+                    eprintln!("arena-headless: shield scenario: {message}");
                     ExitCode::FAILURE
                 }
             }
@@ -244,6 +249,26 @@ fn run_zones() -> Result<(), String> {
     println!(
         "font cast at tick {} healed (tick, unit, amount) {:?}",
         report.font_cast, report.font_heals
+    );
+    Ok(())
+}
+
+fn run_shields() -> Result<(), String> {
+    use arena_headless::shields;
+    println!("shield scenario (ADR 0103)");
+    let layout = arena_map::colosseum().layout;
+    let report = shields::run(&layout)?;
+    for (tick, event) in &report.log {
+        println!("tick={tick}: {event:?}");
+    }
+    shields::check(&report)?;
+    println!(
+        "absorbed (unit, amount, shield, caster) {:?}; hits on 0 (actor, spell, health damage) {:?}",
+        report.absorbed, report.hits
+    );
+    println!(
+        "shields ended {:?}; refund on depletion {:?}; heals under the sear {:?}",
+        report.ended, report.refund, report.heals
     );
     Ok(())
 }

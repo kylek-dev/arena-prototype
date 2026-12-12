@@ -38,7 +38,7 @@
 use std::collections::BTreeMap;
 
 use crate::TICKS_PER_SECOND;
-use crate::auras::{Aura, AuraEffect, Auras, Landed, modified_damage};
+use crate::auras::{Aura, AuraEffect, Auras, Landed, MAX_AURAS, modified_damage};
 pub use crate::auto_attacks::Engaged;
 use crate::auto_attacks::{Candidate, swing_target};
 use crate::casting::{
@@ -74,6 +74,16 @@ pub fn attack_cooldown() -> u64 {
 pub fn attack_damage() -> u32 {
     SpellId::attack().spell().damage()
 }
+/// Most absorb a unit with `max_health` holds from all its shields
+/// together (ADR 0103): `shields.max_absorb_percent` of it.
+pub fn shield_cap(max_health: u32) -> u32 {
+    let percent = crate::data::CombatData::embedded()
+        .rules()
+        .shields
+        .max_absorb_percent;
+    (u64::from(max_health) * u64::from(percent) / 100).min(u64::from(u32::MAX)) as u32
+}
+
 /// Health of a fighter of `class`: its pool in combat data.
 pub fn max_health(class: Class) -> u32 {
     class_kit(class).max_health
@@ -532,6 +542,10 @@ impl Combatant {
         }
         // The fallen carry no auras and no diminishing returns.
         if !self.auras.is_valid(roster_len) || (self.health == 0 && !self.auras.is_empty()) {
+            return false;
+        }
+        // Its shields hold at most their cap together (ADR 0103).
+        if self.auras.absorb_total() > shield_cap(self.max_health()) {
             return false;
         }
         let dr = &crate::data::CombatData::embedded()
@@ -1914,7 +1928,7 @@ impl Arena {
         let pre_combat = self.fighters.clone();
         let pre_combat = &pre_combat[..count];
 
-        let mut incoming_damage = [0u32; MAX_ROSTER];
+        let mut queued = Queued::default();
         // Every heal of this tick's casts (an area heal one per ally it
         // reaches, ADR 0100) and every healing-over-time pulse, in order.
         let mut heals: Vec<(usize, usize, u32, Source)> = Vec::new();
@@ -2031,7 +2045,7 @@ impl Arena {
                 still_casting: &still_casting_after_4a,
             };
             let mut out = Outcome {
-                incoming_damage: &mut incoming_damage,
+                queued: &mut queued,
                 heals: &mut heals,
                 interrupts: &mut interrupts,
                 applications: &mut applications,
@@ -2200,7 +2214,7 @@ impl Arena {
                         still_casting: &still_casting_after_4a,
                     };
                     let mut out = Outcome {
-                        incoming_damage: &mut incoming_damage,
+                        queued: &mut queued,
                         heals: &mut heals,
                         interrupts: &mut interrupts,
                         applications: &mut applications,
@@ -2224,29 +2238,25 @@ impl Arena {
                         interval,
                     }) if aura.remaining_ticks.is_multiple_of(interval) => {
                         // The caster's damage-done auras and passives
-                        // (ADR 0098) scale its pulses, the total clamped.
-                        let done = pre_combat.get(aura.caster).map_or(0, |caster| {
-                            let categories = aura
-                                .spell
-                                .spell()
-                                .leaves()
-                                .get(usize::from(aura.effect))
-                                .map_or(&[][..], |effect| match effect {
-                                    SpellEffect::DamageOverTime { categories, .. } => categories,
-                                    _ => &[],
-                                });
-                            caster.auras.damage_done_percent_plus(
-                                class_kit(caster.class)
-                                    .passives
-                                    .damage_bonus_percent(aura.spell, categories),
-                            )
-                        });
-                        let damage =
-                            modified_damage(per_pulse, done, bearer.auras.damage_taken_percent())
-                                .min(bearer.health);
+                        // (ADR 0098) and the bearer's damage-taken auras
+                        // that count the pulse (ADR 0103) scale it.
+                        let categories = aura
+                            .spell
+                            .spell()
+                            .leaves()
+                            .get(usize::from(aura.effect))
+                            .map_or(&[][..], |effect| match effect {
+                                SpellEffect::DamageOverTime { categories, .. } => categories,
+                                _ => &[],
+                            });
+                        let damage = blow_damage(
+                            pre_combat,
+                            (aura.caster, target),
+                            Some(aura.spell),
+                            categories,
+                            per_pulse,
+                        );
                         if damage > 0 {
-                            incoming_damage[target] =
-                                incoming_damage[target].saturating_add(damage);
                             events.push(ArenaEvent::Hit {
                                 actor: aura.caster,
                                 target,
@@ -2259,7 +2269,12 @@ impl Arena {
                         per_pulse,
                         interval,
                     }) if aura.remaining_ticks.is_multiple_of(interval) => {
-                        heals.push((aura.caster, target, per_pulse, Source::Periodic(aura.spell)));
+                        heals.push((
+                            aura.caster,
+                            target,
+                            healing(pre_combat, aura.caster, target, per_pulse),
+                            Source::Periodic(aura.spell),
+                        ));
                     }
                     _ => {}
                 }
@@ -2278,7 +2293,7 @@ impl Arena {
                 still_casting: &still_casting_after_4a,
             };
             let mut out = Outcome {
-                incoming_damage: &mut incoming_damage,
+                queued: &mut queued,
                 heals: &mut heals,
                 interrupts: &mut interrupts,
                 applications: &mut applications,
@@ -2324,14 +2339,14 @@ impl Arena {
                     continue;
                 };
                 let target = engaged.actor;
-                let bearer = &pre_combat[target];
-                let damage = modified_damage(
+                // A swing is a Physical blow (ADR 0103) without passives.
+                let damage = blow_damage(
+                    pre_combat,
+                    (actor, target),
+                    None,
+                    &crate::auto_attacks::SWING_CATEGORIES,
                     attack.damage,
-                    before.auras.damage_done_percent(),
-                    bearer.auras.damage_taken_percent(),
-                )
-                .min(bearer.health);
-                incoming_damage[target] = incoming_damage[target].saturating_add(damage);
+                );
                 events.push(ArenaEvent::Hit {
                     actor,
                     target,
@@ -2373,6 +2388,170 @@ impl Arena {
                 });
             }
         }
+        // 4c-s. Shields (ADR 0103): this tick's removals land first, in the
+        // order queued (their events before the first hit on the unit);
+        // then each hit, in event order, drains its target's shields before
+        // health, and what reaches health is capped at the target's health
+        // before this tick's damage. Depleted and removed shields fire
+        // their triggers (not on a bearer this tick's damage fells), which
+        // queue like any effect.
+        let mut fired: Vec<(Aura, usize, Fired)> = Vec::new();
+        let mut strips: Vec<(usize, ArenaEvent)> = Vec::new();
+        for &(actor, spell, target, max) in &queued.removals {
+            let fighter = &mut self.fighters[target];
+            if fighter.health == 0 {
+                continue;
+            }
+            let mut newest: Vec<Aura> = fighter
+                .auras
+                .iter()
+                .filter(|aura| aura.is_shield())
+                .copied()
+                .collect();
+            newest.reverse();
+            newest.truncate(max.map_or(MAX_AURAS, usize::from));
+            fighter.auras.remove_where(|aura| newest.contains(aura));
+            for aura in newest {
+                strips.push((
+                    target,
+                    ArenaEvent::AuraRemoved {
+                        actor: aura.caster,
+                        target,
+                        spell: aura.spell,
+                        effect: aura.effect,
+                        reason: AuraRemoval::Dispelled,
+                    },
+                ));
+                strips.push((
+                    target,
+                    ArenaEvent::Dispelled {
+                        actor,
+                        target,
+                        spell,
+                        aura_caster: aura.caster,
+                        aura: aura.spell,
+                    },
+                ));
+                fired.push((aura, target, Fired::Removed));
+            }
+        }
+        let order = crate::data::CombatData::embedded()
+            .rules()
+            .shields
+            .consume_order;
+        let mut incoming_damage = [0u32; MAX_ROSTER];
+        // The first unit whose blow struck each target, absorbed or not.
+        let mut struck = [None::<usize>; MAX_ROSTER];
+        let mut drained = Vec::with_capacity(events.len());
+        for event in events.drain(..) {
+            let ArenaEvent::Hit {
+                actor,
+                target,
+                damage,
+                source,
+            } = event
+            else {
+                drained.push(event);
+                continue;
+            };
+            // A strip on this unit reads before the first blow on it.
+            if strips.iter().any(|&(unit, _)| unit == target) {
+                let (theirs, rest): (Vec<_>, Vec<_>) =
+                    strips.into_iter().partition(|&(unit, _)| unit == target);
+                drained.extend(theirs.into_iter().map(|(_, event)| event));
+                strips = rest;
+            }
+            if damage > 0 && struck[target].is_none() {
+                struck[target] = Some(actor);
+            }
+            let auras = &mut self.fighters[target].auras;
+            let mut left = damage;
+            for slot in auras.shields_in_order(order) {
+                if left == 0 {
+                    break;
+                }
+                let shield = auras.get_mut(slot).expect("a shield's slot");
+                let taken = left.min(shield.amount);
+                shield.amount -= taken;
+                left -= taken;
+                drained.push(ArenaEvent::Absorbed {
+                    actor,
+                    target,
+                    amount: taken,
+                    source,
+                    shield_caster: shield.caster,
+                    shield: shield.spell,
+                });
+            }
+            let mut depleted = Vec::new();
+            auras.remove_where(|aura| {
+                let gone = aura.is_shield() && aura.amount == 0;
+                if gone {
+                    depleted.push(*aura);
+                }
+                gone
+            });
+            for aura in depleted {
+                drained.push(ArenaEvent::AuraRemoved {
+                    actor: aura.caster,
+                    target,
+                    spell: aura.spell,
+                    effect: aura.effect,
+                    reason: AuraRemoval::Broken,
+                });
+                fired.push((aura, target, Fired::Depleted));
+            }
+            let damage = left.min(pre_combat[target].health);
+            incoming_damage[target] = incoming_damage[target].saturating_add(damage);
+            drained.push(ArenaEvent::Hit {
+                actor,
+                target,
+                damage,
+                source,
+            });
+        }
+        drained.extend(strips.into_iter().map(|(_, event)| event));
+        events = drained;
+        for (aura, bearer, why) in fired {
+            // A bearer this tick's damage fells fires nothing: death clears
+            // its auras without their triggers.
+            if self.fighters[bearer].health <= incoming_damage[bearer] {
+                continue;
+            }
+            let Some((trigger, first_leaf)) = shield_trigger(aura, why) else {
+                continue;
+            };
+            let recipient = match trigger.to {
+                crate::data::Recipient::Caster => aura.caster,
+                crate::data::Recipient::Bearer => bearer,
+            };
+            if recipient >= count {
+                continue;
+            }
+            let before = Before {
+                pre_combat,
+                slots: &self.slots,
+                layout: &self.layout,
+                rolls,
+                still_casting: &still_casting_after_4a,
+            };
+            let mut out = Outcome {
+                queued: &mut queued,
+                heals: &mut heals,
+                interrupts: &mut interrupts,
+                applications: &mut applications,
+                events: &mut events,
+            };
+            queue_effects_on(
+                aura.caster,
+                aura.spell,
+                (&trigger.effects, first_leaf),
+                recipient,
+                Source::Spell(aura.spell),
+                before,
+                &mut out,
+            );
+        }
         for (fighter, &damage) in self.fighters.iter_mut().zip(&incoming_damage[..count]) {
             fighter.health = fighter.health.saturating_sub(damage);
         }
@@ -2388,14 +2567,14 @@ impl Arena {
                 });
             }
         }
-        // Any damage breaks an incapacitate (ADR 0064); then this tick's
-        // auras land, refreshing or adding. The fallen lose every aura below,
-        // so nothing breaks or lands on them.
-        for (target, &damage) in incoming_damage[..count].iter().enumerate() {
-            if damage == 0 || self.fighters[target].health == 0 {
+        // Any blow that struck breaks an incapacitate (ADR 0064), a shield
+        // taking it or not (ADR 0103); then this tick's auras land,
+        // refreshing or adding. The fallen lose every aura below, so nothing
+        // breaks or lands on them.
+        for (target, &by) in struck[..count].iter().enumerate() {
+            if by.is_none() || self.fighters[target].health == 0 {
                 continue;
             }
-            let by = first_hit_on(&events, target);
             let mut broken = Vec::new();
             self.fighters[target].auras.remove_where(|aura| {
                 let breaks = aura
@@ -2467,8 +2646,84 @@ impl Arena {
                     }
                 }
             }
+            if aura.is_shield() {
+                // A recast of the caster's shield adds to what is left
+                // (`Add`) or starts over (`Replace`), at most the shield's
+                // own `max_percent`; then a unit's shields hold at most
+                // their cap together (ADR 0103): a new one holds the room
+                // left, a refreshed one the room beside the others; without
+                // room it does not land. A refreshed shield moves to the
+                // end of the list, so it drains as the newest.
+                let fighter = &mut self.fighters[target];
+                let max_health = fighter.max_health();
+                let same = |held: &Aura| {
+                    held.spell == aura.spell
+                        && held.effect == aura.effect
+                        && held.caster == aura.caster
+                };
+                let held = fighter.auras.iter().find(|held| same(held)).copied();
+                let (stack, max_percent) = shield_stacking(aura);
+                if let Some(held) = held
+                    && stack == crate::data::ShieldStack::Add
+                {
+                    aura.amount = aura.amount.saturating_add(held.amount);
+                }
+                if let Some(percent) = max_percent {
+                    aura.amount = aura.amount.min(percent_of_health(max_health, percent));
+                }
+                let others = fighter
+                    .auras
+                    .iter()
+                    .filter(|held| held.is_shield() && !same(held))
+                    .fold(0u32, |sum, held| sum.saturating_add(held.amount));
+                aura.amount = aura
+                    .amount
+                    .min(shield_cap(max_health).saturating_sub(others))
+                    .min(crate::data::MAX_AMOUNT);
+                if aura.amount == 0 {
+                    continue;
+                }
+                if held.is_some() {
+                    fighter.auras.remove_where(same);
+                    fighter.auras.apply(aura);
+                    push_landed(&mut events, target, aura, Landed::Refreshed);
+                    continue;
+                }
+            }
             let landed = self.fighters[target].auras.apply(aura);
             push_landed(&mut events, target, aura, landed);
+        }
+        // An effect's refresh starts the caster's auras of its spell on the
+        // target over at their full duration (ADR 0103), after this tick's
+        // auras land.
+        for &(target, caster, spell) in &queued.refreshes {
+            let fighter = &mut self.fighters[target];
+            if fighter.health == 0 {
+                continue;
+            }
+            let mut refreshed = Vec::new();
+            fighter.auras.refresh(
+                |held| held.caster == caster && held.spell == spell,
+                |held| refreshed.push(*held),
+            );
+            for aura in refreshed {
+                push_landed(&mut events, target, aura, Landed::Refreshed);
+            }
+        }
+        // Resource gains (shield triggers, ADR 0103), for the living.
+        for &(unit, resource, amount) in &queued.gains {
+            let fighter = &mut self.fighters[unit];
+            if fighter.health == 0 {
+                continue;
+            }
+            let kit = class_kit(fighter.class);
+            if let Some((slot, held)) = kit.slot(resource).zip(kit.resource(resource)) {
+                effects::gain_resource(
+                    &mut fighter.resources.as_mut_slice()[slot],
+                    held.max,
+                    amount,
+                );
+            }
         }
         for (actor, before) in pre_combat.iter().enumerate() {
             if before.health > 0 && self.fighters[actor].health == 0 {
@@ -2692,6 +2947,8 @@ impl Arena {
                 hash.write_spell(aura.spell);
                 hash.write(&[aura.effect, aura.caster as u8]);
                 hash.write(&aura.remaining_ticks.to_le_bytes());
+                // What a shield still holds (ADR 0103).
+                hash.write(&aura.amount.to_le_bytes());
             }
             // Diminishing returns (ADR 0098): every kind with a window.
             hash.write(&[fighter.diminishing.active().count() as u8]);
@@ -3140,12 +3397,27 @@ struct Before<'a> {
 }
 
 /// What one tick's combat queues to apply together in 4c, and its events.
+/// Hits are only events until 4c drains shields and sums what reaches
+/// health (ADR 0103).
 struct Outcome<'a> {
-    incoming_damage: &'a mut [u32; MAX_ROSTER],
+    queued: &'a mut Queued,
     heals: &'a mut Vec<(usize, usize, u32, Source)>,
     interrupts: &'a mut [Option<Interrupter>; MAX_ROSTER],
     applications: &'a mut Vec<(usize, Aura)>,
     events: &'a mut Vec<ArenaEvent>,
+}
+
+/// The rest of what one tick's effects queue for 4c (ADR 0103), each in the
+/// order queued.
+#[derive(Default)]
+struct Queued {
+    /// `(actor, spell, target, max)`: a `RemoveShields` to land.
+    removals: Vec<(usize, SpellId, usize, Option<u8>)>,
+    /// `(target, caster, spell)`: the caster's auras of `spell` on the
+    /// target to start over.
+    refreshes: Vec<(usize, usize, SpellId)>,
+    /// `(unit, resource, amount)`: a resource to gain.
+    gains: Vec<(usize, crate::classes::Resource, u32)>,
 }
 
 /// Queues what `actor`'s resolved cast does (ADR 0064, ADR 0098) to each
@@ -3233,7 +3505,8 @@ fn queue_effects_on(
             }
             other => {
                 resolved.push((leaf, other));
-                leaf += 1;
+                // A shield's trigger effects follow it (ADR 0103).
+                leaf += other.with_triggers().len();
             }
         }
     }
@@ -3247,6 +3520,18 @@ fn queue_effects_on(
     };
     for (index, effect) in resolved {
         if let Some(duration) = effect.aura_duration() {
+            // A shield holds its amount, scaled against the state before
+            // this tick's damage (ADR 0103); its cap applies as it lands.
+            let amount = match effect {
+                SpellEffect::Shield { amount, scale, .. } => {
+                    let bonus = scale.map_or(0, |scale| {
+                        // Summons come with slice 1.10: none are consumed.
+                        scale.bonus((caster.health, caster.max_health()), bearer.max_health(), 0)
+                    });
+                    amount.saturating_add(bonus).min(crate::data::MAX_AMOUNT)
+                }
+                _ => 0,
+            };
             // Lands in 4c, after this tick's damage (ADR 0064).
             out.applications.push((
                 target,
@@ -3255,6 +3540,7 @@ fn queue_effects_on(
                     effect: index as u8,
                     caster: actor,
                     remaining_ticks: duration,
+                    amount,
                 },
             ));
             continue;
@@ -3265,23 +3551,20 @@ fn queue_effects_on(
                 categories,
                 scale,
             } => {
-                // Passives join the damage-done auras, the total clamped
-                // to `modifier_limits` (ADR 0098).
-                let done = caster.auras.damage_done_percent_plus(
-                    class_kit(caster.class)
-                        .passives
-                        .damage_bonus_percent(spell, categories),
-                );
-                let damage = modified_damage(
+                // Passives join the damage-done auras that count this blow,
+                // the total clamped to `modifier_limits` (ADR 0098, ADR
+                // 0103); then crits and resilience. 4c drains shields and
+                // caps what reaches health.
+                let damage = blow_damage(
+                    pre_combat,
+                    (actor, target),
+                    Some(spell),
+                    categories,
                     scaled(*amount, scale),
-                    done,
-                    bearer.auras.damage_taken_percent(),
                 );
                 let damage = before
                     .rolls
-                    .damage(rules, damage, actor, target, spell, index)
-                    .min(bearer.health);
-                out.incoming_damage[target] = out.incoming_damage[target].saturating_add(damage);
+                    .damage(rules, damage, actor, target, spell, index);
                 out.events.push(ArenaEvent::Hit {
                     actor,
                     target,
@@ -3290,8 +3573,12 @@ fn queue_effects_on(
                 });
             }
             SpellEffect::Heal { amount, scale } => {
-                out.heals
-                    .push((actor, target, scaled(*amount, scale), source));
+                out.heals.push((
+                    actor,
+                    target,
+                    healing(pre_combat, actor, target, scaled(*amount, scale)),
+                    source,
+                ));
             }
             SpellEffect::Interrupt { lockout_ticks } if before.still_casting[target] => {
                 let lockout_ticks = *lockout_ticks;
@@ -3310,22 +3597,125 @@ fn queue_effects_on(
                     }
                 }
             }
+            SpellEffect::RemoveShields { max } => {
+                out.queued.removals.push((actor, spell, target, *max));
+            }
+            SpellEffect::RefreshAura { spell: of } => {
+                out.queued.refreshes.push((target, actor, *of));
+            }
+            SpellEffect::GainResource { resource, amount } => {
+                out.queued.gains.push((target, *resource, *amount));
+            }
             _ => {}
         }
     }
 }
 
-/// The actor of the first hit on `target` that did damage, in event order.
-fn first_hit_on(events: &[ArenaEvent], target: usize) -> Option<usize> {
-    events.iter().find_map(|event| match *event {
-        ArenaEvent::Hit {
-            actor,
-            target: hit,
-            damage,
-            ..
-        } if hit == target && damage > 0 => Some(actor),
-        _ => None,
-    })
+/// `amount` of a blow from `dealer` to `taker` (of `spell`, if a spell's,
+/// and `categories`) after the dealer's damage-done and the taker's
+/// damage-taken modifiers that count it (ADR 0103), against the state
+/// before this tick's damage. A spell's blow adds the dealer's passives.
+fn blow_damage(
+    pre_combat: &[Combatant],
+    (dealer, taker): (usize, usize),
+    spell: Option<SpellId>,
+    categories: &[crate::spells::DamageCategory],
+    amount: u32,
+) -> u32 {
+    let blow = crate::auras::Blow {
+        categories,
+        dealer,
+        taker,
+    };
+    let from = &pre_combat[dealer];
+    let passives = spell.map_or(0, |spell| {
+        class_kit(from.class)
+            .passives
+            .damage_bonus_percent(spell, categories)
+    });
+    modified_damage(
+        amount,
+        from.auras.damage_done_percent_for(blow, passives),
+        pre_combat[taker].auras.damage_taken_percent_for(blow),
+    )
+}
+
+/// `amount` of healing from `healer` to `target` after the healer's
+/// healing-done auras and passives (with their missing-health bonuses) and
+/// the target's healing-taken auras (ADR 0103), against the state before
+/// this tick's damage.
+fn healing(pre_combat: &[Combatant], healer: usize, target: usize, amount: u32) -> u32 {
+    let from = &pre_combat[healer];
+    let (health, max) = (from.health, from.max_health());
+    let passives = class_kit(from.class)
+        .passives
+        .healing_bonus_percent(health, max);
+    crate::auras::modified_amount(
+        amount,
+        from.auras.healing_done_percent(health, max, passives),
+        pre_combat[target].auras.healing_taken_percent(),
+    )
+}
+
+/// How `shield`'s spell stacks it and the most it holds, in percent of
+/// the bearer's maximum health (ADR 0103).
+fn shield_stacking(shield: Aura) -> (crate::data::ShieldStack, Option<u32>) {
+    match shield
+        .spell
+        .spell()
+        .leaves()
+        .get(usize::from(shield.effect))
+    {
+        Some(SpellEffect::Shield {
+            stack, max_percent, ..
+        }) => (*stack, *max_percent),
+        _ => (crate::data::ShieldStack::Replace, None),
+    }
+}
+
+/// `percent` of `max_health`, rounded down.
+fn percent_of_health(max_health: u32, percent: u32) -> u32 {
+    (u64::from(max_health) * u64::from(percent) / 100).min(u64::from(u32::MAX)) as u32
+}
+
+/// Why a shield left early (ADR 0103): each fires its own trigger.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Fired {
+    /// Damage drained it to nothing (`on_depleted`).
+    Depleted,
+    /// An effect stripped it (`on_removed`).
+    Removed,
+}
+
+/// The trigger `shield` fires for `why`, if its spell gives one, and the
+/// leaf number of its first effect: a shield's trigger effects follow it
+/// among its spell's leaves, `on_depleted` before `on_removed`.
+fn shield_trigger(
+    shield: Aura,
+    why: Fired,
+) -> Option<(&'static crate::spells::ShieldTrigger, usize)> {
+    let leaves = shield.spell.spell().leaves();
+    let SpellEffect::Shield {
+        on_depleted,
+        on_removed,
+        ..
+    } = leaves.get(usize::from(shield.effect))?
+    else {
+        return None;
+    };
+    let first = usize::from(shield.effect) + 1;
+    match why {
+        Fired::Depleted => on_depleted.as_ref().map(|trigger| (trigger, first)),
+        Fired::Removed => on_removed.as_ref().map(|trigger| {
+            (
+                trigger,
+                first
+                    + on_depleted
+                        .as_ref()
+                        .map_or(0, |depleted| depleted.effects.len()),
+            )
+        }),
+    }
 }
 
 /// The killing blow on `target`, who had `health` before this tick's
@@ -4563,6 +4953,7 @@ mod tests {
                         effect: 0,
                         caster: 0,
                         remaining_ticks: 90,
+                        amount: 0,
                     }])
                     .unwrap(),
                     diminishing: {
@@ -4588,14 +4979,36 @@ mod tests {
         assert_eq!(arena.state_hash(), GOLDEN_STATE_HASH);
         assert_eq!(arena.clone().state_hash(), arena.state_hash());
         let mut seen = vec![arena.state_hash()];
-        let mutations: [fn(&mut Arena); 36] = [
+        let mutations: [fn(&mut Arena); 38] = [
             |a| a.fighters[0].class = Class::PlagueDoctor,
+            // What a shield holds (ADR 0103).
+            |a| {
+                a.fighters[1].auras = Auras::from_list(&[Aura {
+                    spell: SpellId::named("test_ward"),
+                    effect: 0,
+                    caster: 0,
+                    remaining_ticks: 89,
+                    amount: 100,
+                }])
+                .unwrap();
+            },
+            |a| {
+                a.fighters[1].auras = Auras::from_list(&[Aura {
+                    spell: SpellId::named("test_ward"),
+                    effect: 0,
+                    caster: 0,
+                    remaining_ticks: 89,
+                    amount: 101,
+                }])
+                .unwrap();
+            },
             |a| {
                 a.fighters[1].auras = Auras::from_list(&[Aura {
                     spell: SpellId::named("blight"),
                     effect: 0,
                     caster: 0,
                     remaining_ticks: 89,
+                    amount: 0,
                 }])
                 .unwrap();
             },
@@ -4605,6 +5018,7 @@ mod tests {
                     effect: 0,
                     caster: 1,
                     remaining_ticks: 89,
+                    amount: 0,
                 }])
                 .unwrap();
             },
@@ -6136,8 +6550,10 @@ mod tests {
     // (rules 16): a cast's ground point after its target, active and
     // buffered (ADR 0101), and the ground fixtures' cooldowns. Slice 1.3c
     // (rules 17): each fighter's telegraphs and zones after its engaged
-    // enemy (ADR 0102), and the zone fixtures' cooldowns.
-    const GOLDEN_STATE_HASH: u64 = 11_527_453_537_365_448_627;
+    // enemy (ADR 0102), and the zone fixtures' cooldowns. Slice 1.4
+    // (rules 18): each aura's amount after its timer, and the shield
+    // fixtures' cooldowns (ADR 0103).
+    const GOLDEN_STATE_HASH: u64 = 7_350_046_554_067_600_419;
 }
 
 #[path = "arena_zones.rs"]
@@ -6170,3 +6586,7 @@ mod ground_tests;
 #[cfg(test)]
 #[path = "arena_zone_tests.rs"]
 mod zone_tests;
+
+#[cfg(test)]
+#[path = "arena_shield_tests.rs"]
+mod shield_tests;

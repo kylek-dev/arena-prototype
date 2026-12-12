@@ -45,6 +45,31 @@ fn categories(list: Vec<arena_sim::spells::DamageCategory>) -> String {
     format!("[{}]", names.join(", "))
 }
 
+/// A damage modifier's filter (ADR 0103), or nothing.
+fn damage_filter(
+    category: Option<arena_sim::spells::DamageCategory>,
+    except_caster: bool,
+) -> String {
+    let mut out = String::new();
+    if let Some(category) = category {
+        let _ = write!(out, ", category: {}", quote(&format!("{category:?}")));
+    }
+    if except_caster {
+        out.push_str(", exceptCaster: true");
+    }
+    out
+}
+
+/// A missing-health bonus (ADR 0103), or nothing.
+fn missing(bonus: Option<data::MissingHealthData>) -> String {
+    bonus.map_or_else(String::new, |bonus| {
+        format!(
+            ", missingHealth: {{ everyPercent: {}, percent: {}, maxPercent: {} }}",
+            bonus.every_percent, bonus.percent, bonus.max_percent
+        )
+    })
+}
+
 /// A count scaling as the file writes it (ADR 0098), or nothing.
 fn scale(scale: &Option<ScaleData>) -> String {
     scale.as_ref().map_or_else(String::new, |scale| {
@@ -140,11 +165,99 @@ fn effect(effect: &EffectData) -> String {
         EffectData::DamageDone {
             percent,
             duration_ms,
-        } => format!("{{ type: \"DamageDone\", percent: {percent}, durationMs: {duration_ms} }}"),
+            category,
+            except_caster,
+        } => format!(
+            "{{ type: \"DamageDone\", percent: {percent}, durationMs: {duration_ms}{} }}",
+            damage_filter(category, except_caster)
+        ),
         EffectData::DamageTaken {
             percent,
             duration_ms,
-        } => format!("{{ type: \"DamageTaken\", percent: {percent}, durationMs: {duration_ms} }}"),
+            category,
+            except_caster,
+        } => format!(
+            "{{ type: \"DamageTaken\", percent: {percent}, durationMs: {duration_ms}{} }}",
+            damage_filter(category, except_caster)
+        ),
+        EffectData::HealingDone {
+            percent,
+            duration_ms,
+            missing_health,
+        } => format!(
+            "{{ type: \"HealingDone\", percent: {percent}, durationMs: {duration_ms}{} }}",
+            missing(missing_health)
+        ),
+        EffectData::HealingTaken {
+            percent,
+            duration_ms,
+            spread_max_ms,
+        } => format!(
+            "{{ type: \"HealingTaken\", percent: {percent}, durationMs: {duration_ms}{} }}",
+            spread_max_ms.map_or_else(String::new, |ms| format!(", spreadMaxMs: {ms}"))
+        ),
+        EffectData::Shield {
+            amount,
+            duration_ms,
+            scale: shield_scale,
+            stack,
+            max_percent,
+            ref on_depleted,
+            ref on_removed,
+        } => {
+            let scale = shield_scale.map_or_else(String::new, |scale| match scale {
+                data::ShieldScaleData::CasterMaxHealth { percent } => {
+                    format!(", scale: {{ type: \"CasterMaxHealth\", percent: {percent} }}")
+                }
+                data::ShieldScaleData::TargetMaxHealth { percent } => {
+                    format!(", scale: {{ type: \"TargetMaxHealth\", percent: {percent} }}")
+                }
+                data::ShieldScaleData::CasterMissingHealth { percent } => {
+                    format!(", scale: {{ type: \"CasterMissingHealth\", percent: {percent} }}")
+                }
+                data::ShieldScaleData::PerSummon {
+                    percent_per,
+                    max_percent,
+                } => format!(
+                    ", scale: {{ type: \"PerSummon\", percentPer: {percent_per}, maxPercent: {max_percent} }}"
+                ),
+            });
+            let stack = match stack {
+                data::ShieldStack::Replace => String::new(),
+                data::ShieldStack::Add => ", stack: \"Add\"".to_owned(),
+            };
+            let max_percent =
+                max_percent.map_or_else(String::new, |max| format!(", maxPercent: {max}"));
+            let trigger = |field: &str, trigger: &Option<data::ShieldTriggerData>| {
+                trigger.as_ref().map_or_else(String::new, |trigger| {
+                    let inner: Vec<_> = trigger.effects.iter().map(self::effect).collect();
+                    format!(
+                        ", {field}: {{ to: \"{:?}\", effects: [{}] }}",
+                        trigger.to,
+                        inner.join(", ")
+                    )
+                })
+            };
+            format!(
+                "{{ type: \"Shield\", amount: {amount}, durationMs: {duration_ms}{scale}{stack}{max_percent}{}{} }}",
+                trigger("onDepleted", on_depleted),
+                trigger("onRemoved", on_removed)
+            )
+        }
+        EffectData::RemoveShields { max } => format!(
+            "{{ type: \"RemoveShields\"{} }}",
+            max.map_or_else(String::new, |max| format!(", max: {max}"))
+        ),
+        EffectData::RefreshAura { ref ability } => {
+            format!("{{ type: \"RefreshAura\", ability: {} }}", quote(ability))
+        }
+        EffectData::GainResource {
+            ref resource,
+            amount,
+        } => format!(
+            "{{ type: \"GainResource\", resource: {}, amount: {amount} }}",
+            quote(resource)
+        ),
         EffectData::Interrupt { lockout_ms } => {
             format!("{{ type: \"Interrupt\", lockoutMs: {lockout_ms} }}")
         }
@@ -345,6 +458,13 @@ export type SpellCondition =
   | {{ readonly type: \"TargetStunned\" | \"TargetLostControl\" }}
   | {{ readonly type: \"Any\" | \"All\"; readonly conditions: readonly SpellCondition[] }};
 
+/** Effects a shield fires on its caster or its bearer when damage drains it
+ * (`onDepleted`) or an effect strips it (`onRemoved`), ADR 0103. */
+export type ShieldTrigger = {{
+  readonly to: \"Caster\" | \"Bearer\";
+  readonly effects: readonly SpellEffectData[];
+}};
+
 /** One effect as the class file writes it; times in milliseconds. */
 export type SpellEffectData =
   | {{
@@ -369,8 +489,51 @@ export type SpellEffectData =
     }}
   | {{ readonly type: \"ApplyCC\"; readonly category: ControlKind; readonly durationMs: number }}
   | {{ readonly type: \"MovementSpeed\"; readonly percent: number; readonly durationMs: number }}
-  | {{ readonly type: \"DamageDone\"; readonly percent: number; readonly durationMs: number }}
-  | {{ readonly type: \"DamageTaken\"; readonly percent: number; readonly durationMs: number }}
+  | {{
+      readonly type: \"DamageDone\" | \"DamageTaken\";
+      readonly percent: number;
+      readonly durationMs: number;
+      /** Only blows of this category count (ADR 0103). */
+      readonly category?: DamageCategory;
+      /** Blows to (done) or from (taken) the aura's caster do not count. */
+      readonly exceptCaster?: boolean;
+    }}
+  | {{
+      readonly type: \"HealingDone\";
+      readonly percent: number;
+      readonly durationMs: number;
+      /** `percent` more per full `everyPercent` of health missing, at most
+       * `maxPercent` (ADR 0103). */
+      readonly missingHealth?: {{
+        readonly everyPercent: number;
+        readonly percent: number;
+        readonly maxPercent: number;
+      }};
+    }}
+  | {{
+      readonly type: \"HealingTaken\";
+      readonly percent: number;
+      readonly durationMs: number;
+      /** Longest a spread copy lasts (slice 1.13). */
+      readonly spreadMaxMs?: number;
+    }}
+  | {{
+      readonly type: \"Shield\";
+      readonly amount: number;
+      readonly durationMs: number;
+      readonly scale?:
+        | {{ readonly type: \"CasterMaxHealth\" | \"TargetMaxHealth\" | \"CasterMissingHealth\"; readonly percent: number }}
+        | {{ readonly type: \"PerSummon\"; readonly percentPer: number; readonly maxPercent: number }};
+      /** \"Add\" tops the caster's shield up; absent, a recast starts it over. */
+      readonly stack?: \"Add\";
+      /** The most it holds, in percent of the bearer's maximum health. */
+      readonly maxPercent?: number;
+      readonly onDepleted?: ShieldTrigger;
+      readonly onRemoved?: ShieldTrigger;
+    }}
+  | {{ readonly type: \"RemoveShields\"; readonly max?: number }}
+  | {{ readonly type: \"RefreshAura\"; readonly ability: SpellKey }}
+  | {{ readonly type: \"GainResource\"; readonly resource: string; readonly amount: number }}
   | {{ readonly type: \"Interrupt\"; readonly lockoutMs: number }}
   | {{
       readonly type: \"Conditional\";

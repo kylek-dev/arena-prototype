@@ -6,7 +6,8 @@
 # slice 1.3a it also carries the area fixtures (ADR 0100), one per area
 # shape, kept off the default `test` class so default gameplay is unchanged,
 # since slice 1.3b the ground-target fixtures (ADR 0101), and since slice
-# 1.3c the telegraph and zone fixtures (ADR 0102).
+# 1.3c the telegraph and zone fixtures (ADR 0102), and since slice 1.4 the
+# shield and modifier fixtures (ADR 0103).
 # `fixture = true` keeps it out of the class picker and away from bots.
 # Format: docs/ABILITIES.md.
 
@@ -21,7 +22,7 @@ colour = "night-11"
 health_pool = 30_000
 # The kit starts with every ability of these classes, in their order.
 includes = ["plaguedoctor"]
-summary = "A test fixture: the PlagueDoctor's 4-spell kit, a sap, and the area and ground-target test spells, with a one-handed weapon."
+summary = "A test fixture: the PlagueDoctor's 4-spell kit, a sap, and the area, ground, zone, shield and modifier test spells, with a one-handed weapon."
 guide = "A test fixture for auto attacks: stand within melee reach of an enemy and the weapon swings on its own."
 
 # The PlagueDoctor's Mana, unchanged, so the included kit costs what it
@@ -491,3 +492,155 @@ effects = [{ type = "ApplyCC", category = "Root", duration_ms = 1_000 }]
 [[abilities.area.zone.rules]]
 when = "End"
 effects = [{ type = "Damage", amount = 900, categories = ["Shadow"] }]
+
+# Shield and modifier fixtures (ADR 0103): one ability per shield, trigger,
+# healing and filtered-damage rule, for tests, the headless shield scenario
+# and custom matches. Not a design: their numbers are arbitrary test values,
+# and they cost nothing so tests need not manage resources.
+
+# A plain absorb shield on a friend (20% of the reference pool).
+[[abilities]]
+id = "test_ward"
+name = "Test Ward"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "Shield", amount = 6_000, duration_ms = 8_000 }]
+
+# A shield with break triggers: used up by damage, its caster gains Energy;
+# stripped by an effect, its bearer is quickened.
+[[abilities]]
+id = "test_clot_ward"
+name = "Test Clot Ward"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+
+[[abilities.effects]]
+type = "Shield"
+amount = 3_000
+duration_ms = 8_000
+on_depleted = { to = "Caster", effects = [{ type = "GainResource", resource = "Energy", amount = 10 }] }
+on_removed = { to = "Bearer", effects = [{ type = "MovementSpeed", percent = 30, duration_ms = 3_000 }] }
+
+# A shield scaled by the caster's maximum health (15%).
+[[abilities]]
+id = "test_hide"
+name = "Test Hide"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "CasterMaxHealth", percent = 15 } }]
+
+# Healing reduction: 30% less healing received for 12 s; a spread copy
+# would last at most 5 s (spreading comes with slice 1.13).
+[[abilities]]
+id = "test_sear"
+name = "Test Sear"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "HealingTaken", percent = -30, duration_ms = 12_000, spread_max_ms = 5_000 }]
+
+# A blow that starts the caster's Test Sear on the target over.
+[[abilities]]
+id = "test_reopen"
+name = "Test Reopen"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [
+  { type = "Damage", amount = 300, categories = ["Physical"] },
+  { type = "RefreshAura", ability = "test_sear" },
+]
+
+# Healing done raised 1% for every 4% of the caster's health missing, at
+# most 20%.
+[[abilities]]
+id = "test_bled_thin"
+name = "Test Bled Thin"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+effects = [{ type = "HealingDone", percent = 0, duration_ms = 10_000, missing_health = { every_percent = 4, percent = 1, max_percent = 20 } }]
+
+# Filtered damage modifiers: the target deals 30% less damage to everyone
+# but the caster, and takes 20% more Shadow damage.
+[[abilities]]
+id = "test_challenge"
+name = "Test Challenge"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [
+  { type = "DamageDone", percent = -30, duration_ms = 6_000, except_caster = true },
+  { type = "DamageTaken", percent = 20, duration_ms = 6_000, category = "Shadow" },
+]
+
+# Strips every absorb shield from the target, then hits it.
+[[abilities]]
+id = "test_guardbreak"
+name = "Test Guardbreak"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [
+  { type = "RemoveShields" },
+  { type = "Damage", amount = 1_800, categories = ["Physical"] },
+]
+
+# A shield each cast adds to (Sun Tithe's rule): a recast tops the caster's
+# shield up rather than starting it over, at most 20% of the bearer's
+# maximum health (6,000 of the reference pool).
+[[abilities]]
+id = "test_tithe_ward"
+name = "Test Tithe Ward"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "Shield", amount = 2_500, duration_ms = 8_000, stack = "Add", max_percent = 20 }]

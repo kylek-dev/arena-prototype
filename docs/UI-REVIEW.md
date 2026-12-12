@@ -391,3 +391,14 @@ Automated Rust, DOM and domain tests passed locally; no browser was launched and
 - **Tooltips.** The zone spells have no zone wording in their tooltips yet (slice 2.2).
 
 Automated Rust, DOM and domain tests passed locally; no browser was launched and no rendered pass is claimed.
+
+2026-12-12: **pending human review.** Shields on the HUD ([ADR 0103](decisions/0103-shields-and-modifiers.md), slice 1.4 of the class kits plan). The shield test spells (`test_ward`, `test_clot_ward`, `test_hide`, `test_tithe_ward`, `test_guardbreak`) are on the `test_melee` fixture only: seat it with `POST /dev/match?team_size=1&classes=test_melee,test_melee` on a `--dev` world server and put them on the bars from the spellbook. What to check, in both the WebGPU and WebGL2 builds:
+
+- **Absorb band.** Cast Test Ward on yourself while hurt: the player frame's health bar shows a hatched pale-sky band (`sky-5` to `sky-7`) starting where the health ends, as wide as the shield is against your maximum health (6,000 of 30,000 is a fifth). It never reads as health, sits under the bar's text, and shrinks as hits drain the shield; it vanishes when the shield breaks, is stripped or expires.
+- **Overfull.** At full health the band lies over the right end of the bar instead of past it; it is never drawn past the bar's edge.
+- **Adding shield.** Cast Test Tithe Ward on yourself several times: the band grows with each cast up to a fifth of the bar (its own cap), then stops growing.
+- **Other frames and nameplates.** The target, focus, team and arena frames and the world nameplates draw the same band for their unit; a disconnected unit's frame does not.
+- **Tooltips.** The unit tooltip lists **Absorb** with the total; the shield's aura icon tooltip says "Absorbs 6,000" (the amount left).
+- **"Absorbed" text.** Strike an enemy whose shield takes the whole blow: the floating text says **Absorbed** in sky blue, a little smaller than the numbers, in its own lane. A blow that breaks through shows only the health number.
+
+Automated Rust, DOM and domain tests passed locally; no browser was launched and no rendered pass is claimed.

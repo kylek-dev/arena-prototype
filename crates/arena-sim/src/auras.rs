@@ -21,7 +21,10 @@
 
 use std::sync::OnceLock;
 
-use crate::spells::{Control, Polarity, SpellEffect, SpellId};
+use crate::data::ConsumeOrder;
+use crate::spells::{
+    Control, DamageCategory, DamageFilter, MissingHealth, Polarity, SpellEffect, SpellId,
+};
 
 /// Most auras one fighter carries at once.
 pub const MAX_AURAS: usize = 16;
@@ -45,8 +48,16 @@ pub struct Aura {
     pub caster: usize,
     /// Ticks left after this one (`0..=duration`); see the module notes.
     pub remaining_ticks: u32,
+    /// What a shield still absorbs (ADR 0103); 0 for every other aura.
+    pub amount: u32,
 }
 impl Aura {
+    /// Whether this is an absorb shield (ADR 0103).
+    pub fn is_shield(&self) -> bool {
+        self.spec()
+            .is_some_and(|spec| spec.effect == AuraEffect::Shield)
+    }
+
     /// The rules for this aura's effect, if its spell has such an effect.
     pub fn spec(&self) -> Option<AuraSpec> {
         aura_spec(self.spell, self.effect)
@@ -69,10 +80,18 @@ pub enum AuraEffect {
     Control(Control),
     /// Movement speed change in percent.
     MovementSpeed(i16),
-    /// Damage dealt change in percent.
-    DamageDone(i16),
-    /// Damage taken change in percent.
-    DamageTaken(i16),
+    /// Damage dealt change in percent, for the blows the filter passes.
+    DamageDone(i16, DamageFilter),
+    /// Damage taken change in percent, for the blows the filter passes.
+    DamageTaken(i16, DamageFilter),
+    /// Healing done change in percent, plus a missing-health bonus
+    /// (ADR 0103).
+    HealingDone(i16, Option<MissingHealth>),
+    /// Healing received change in percent (ADR 0103): negative is healing
+    /// reduction.
+    HealingTaken(i16),
+    /// An absorb shield (ADR 0103): what it holds is the aura's `amount`.
+    Shield,
 }
 
 /// An aura effect's rules: what it does, how long it lasts, and whether it
@@ -132,8 +151,19 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
         },
         SpellEffect::CrowdControl { control, .. } => AuraEffect::Control(control),
         SpellEffect::MovementSpeed { percentage, .. } => AuraEffect::MovementSpeed(percentage),
-        SpellEffect::DamageDone { percentage, .. } => AuraEffect::DamageDone(percentage),
-        SpellEffect::DamageTaken { percentage, .. } => AuraEffect::DamageTaken(percentage),
+        SpellEffect::DamageDone {
+            percentage, filter, ..
+        } => AuraEffect::DamageDone(percentage, filter),
+        SpellEffect::DamageTaken {
+            percentage, filter, ..
+        } => AuraEffect::DamageTaken(percentage, filter),
+        SpellEffect::HealingDone {
+            percentage,
+            missing_health,
+            ..
+        } => AuraEffect::HealingDone(percentage, missing_health),
+        SpellEffect::HealingTaken { percentage, .. } => AuraEffect::HealingTaken(percentage),
+        SpellEffect::Shield { .. } => AuraEffect::Shield,
         _ => return None,
     };
     Some(AuraSpec {
@@ -302,6 +332,21 @@ impl Auras {
         }
     }
 
+    /// Starts every aura `pick` chooses over at its full duration, in
+    /// place (ADR 0103), crowd control excepted (it would dodge
+    /// diminishing returns), handing each to `refreshed`.
+    pub fn refresh(&mut self, pick: impl Fn(&Aura) -> bool, mut refreshed: impl FnMut(&Aura)) {
+        for aura in self.slots.iter_mut().flatten() {
+            let Some(spec) = aura.spec() else {
+                continue;
+            };
+            if pick(aura) && !matches!(spec.effect, AuraEffect::Control(_)) {
+                aura.remaining_ticks = spec.duration_ticks;
+                refreshed(aura);
+            }
+        }
+    }
+
     /// Removes every aura `remove` picks, keeping the rest packed in order.
     pub fn remove_where(&mut self, mut remove: impl FnMut(&Aura) -> bool) {
         let mut kept = Self::EMPTY;
@@ -381,40 +426,135 @@ impl Auras {
         (100 + fastest + slowest).clamp(limits.min_speed_percent, limits.max_speed_percent)
     }
 
-    /// The summed damage-done modifier in percent, clamped.
+    /// The summed damage-done modifier in percent, clamped, for any blow
+    /// (unfiltered and filtered modifiers alike; a test helper).
     pub fn damage_done_percent(&self) -> i32 {
         self.damage_done_percent_plus(0)
     }
 
     /// The summed damage-done modifier plus `extra` (a caster's passive
-    /// bonus, ADR 0098), the total clamped to `modifier_limits`.
+    /// bonus, ADR 0098), the total clamped to `modifier_limits`, counting
+    /// every modifier whatever its filter.
     pub fn damage_done_percent_plus(&self, extra: i32) -> i32 {
         clamp_damage_percent(
-            self.modifier_sum(|effect| match effect {
-                AuraEffect::DamageDone(change) => Some(change),
+            self.modifier_sum(|_, effect| match effect {
+                AuraEffect::DamageDone(change, _) => Some(change),
                 _ => None,
             })
             .saturating_add(extra),
         )
     }
 
-    /// The summed damage-taken modifier in percent, clamped.
+    /// The damage-done modifier of the bearer's `blow` plus `extra` (its
+    /// passives), clamped (ADR 0103): only the modifiers whose filter
+    /// passes the blow (its categories, and the unit it hits).
+    pub fn damage_done_percent_for(&self, blow: Blow, extra: i32) -> i32 {
+        clamp_damage_percent(
+            self.modifier_sum(|aura, effect| match effect {
+                AuraEffect::DamageDone(change, filter)
+                    if filter.passes(blow.categories, blow.taker, aura.caster) =>
+                {
+                    Some(change)
+                }
+                _ => None,
+            })
+            .saturating_add(extra),
+        )
+    }
+
+    /// The summed damage-taken modifier in percent, clamped, for any blow
+    /// (a test helper).
     pub fn damage_taken_percent(&self) -> i32 {
-        self.modifier(|effect| match effect {
-            AuraEffect::DamageTaken(change) => Some(change),
+        clamp_damage_percent(self.modifier_sum(|_, effect| match effect {
+            AuraEffect::DamageTaken(change, _) => Some(change),
             _ => None,
-        })
+        }))
     }
 
-    fn modifier(&self, pick: impl Fn(AuraEffect) -> Option<i16>) -> i32 {
-        clamp_damage_percent(self.modifier_sum(pick))
+    /// The damage-taken modifier of the bearer's `blow`, clamped (ADR
+    /// 0103): only the modifiers whose filter passes the blow (its
+    /// categories, and the unit that deals it).
+    pub fn damage_taken_percent_for(&self, blow: Blow) -> i32 {
+        clamp_damage_percent(self.modifier_sum(|aura, effect| match effect {
+            AuraEffect::DamageTaken(change, filter)
+                if filter.passes(blow.categories, blow.dealer, aura.caster) =>
+            {
+                Some(change)
+            }
+            _ => None,
+        }))
     }
 
-    fn modifier_sum(&self, pick: impl Fn(AuraEffect) -> Option<i16>) -> i32 {
+    /// The healing-done modifier of a bearer with `health` of `max_health`
+    /// plus `extra` (its passives), summed and clamped to `modifier_limits`
+    /// (ADR 0103).
+    pub fn healing_done_percent(&self, health: u32, max_health: u32, extra: i32) -> i32 {
+        let sum = self
+            .iter()
+            .filter_map(|aura| match aura.spec()?.effect {
+                AuraEffect::HealingDone(change, bonus) => Some(
+                    i32::from(change)
+                        .saturating_add(bonus.map_or(0, |bonus| bonus.percent(health, max_health))),
+                ),
+                _ => None,
+            })
+            .fold(extra, i32::saturating_add);
+        clamp_healing_percent(sum)
+    }
+
+    /// The healing-taken modifier (ADR 0103): the strongest increase plus
+    /// the strongest reduction (healing reductions do not stack), clamped.
+    pub fn healing_taken_percent(&self) -> i32 {
+        let (mut most, mut least) = (0i32, 0i32);
+        for aura in self.iter() {
+            if let Some(AuraEffect::HealingTaken(change)) = aura.spec().map(|spec| spec.effect) {
+                most = most.max(i32::from(change));
+                least = least.min(i32::from(change));
+            }
+        }
+        clamp_healing_percent(most + least)
+    }
+
+    fn modifier_sum(&self, pick: impl Fn(&Aura, AuraEffect) -> Option<i16>) -> i32 {
         self.iter()
-            .filter_map(|aura| pick(aura.spec()?.effect))
+            .filter_map(|aura| pick(aura, aura.spec()?.effect))
             .map(i32::from)
             .sum::<i32>()
+    }
+
+    /// What this unit's shields hold in all (ADR 0103).
+    pub fn absorb_total(&self) -> u32 {
+        self.iter()
+            .filter(|aura| aura.is_shield())
+            .fold(0, |sum, aura| sum.saturating_add(aura.amount))
+    }
+
+    /// The slots of this unit's shields in the order a blow drains them
+    /// (ADR 0103, `order`); ties go to the shield that landed first.
+    pub fn shields_in_order(&self, order: ConsumeOrder) -> Vec<usize> {
+        let mut slots: Vec<usize> = (0..self.len())
+            .filter(|&slot| self.slots[slot].is_some_and(|aura| aura.is_shield()))
+            .collect();
+        let held = |slot: usize| self.slots[slot].expect("a held slot");
+        match order {
+            ConsumeOrder::Oldest => {}
+            ConsumeOrder::Newest => slots.reverse(),
+            ConsumeOrder::Smallest => slots.sort_by_key(|&slot| held(slot).amount),
+            ConsumeOrder::SoonestToExpire => {
+                slots.sort_by_key(|&slot| held(slot).remaining_ticks);
+            }
+        }
+        slots
+    }
+
+    /// The aura in `slot`, if one is held there.
+    pub fn get(&self, slot: usize) -> Option<&Aura> {
+        self.slots.get(slot)?.as_ref()
+    }
+
+    /// The aura in `slot` to change in place (a shield draining).
+    pub fn get_mut(&mut self, slot: usize) -> Option<&mut Aura> {
+        self.slots.get_mut(slot)?.as_mut()
     }
 
     /// Whether these auras are ones the rules could hold: packed, each a real
@@ -429,6 +569,13 @@ impl Auras {
         held.iter().flatten().enumerate().all(|(index, aura)| {
             aura.spec()
                 .is_some_and(|spec| aura.remaining_ticks <= spec.duration_ticks)
+                // A shield holds something (a drained one is gone), within
+                // the data's amounts; no other aura holds an amount.
+                && if aura.is_shield() {
+                    (1..=crate::data::MAX_AMOUNT).contains(&aura.amount)
+                } else {
+                    aura.amount == 0
+                }
                 && aura.caster < roster_len
                 && !held[..index].iter().flatten().any(|earlier| {
                     earlier.spell == aura.spell
@@ -439,12 +586,32 @@ impl Auras {
     }
 }
 
-/// `amount` after the dealer's and the taker's damage modifiers (percent).
+/// One blow as a damage modifier sees it (ADR 0103): its categories, who
+/// deals it and who takes it.
+#[derive(Clone, Copy, Debug)]
+pub struct Blow<'a> {
+    pub categories: &'a [DamageCategory],
+    pub dealer: usize,
+    pub taker: usize,
+}
+
 /// A summed damage modifier clamped to `modifier_limits`.
 pub fn clamp_damage_percent(percent: i32) -> i32 {
     percent.clamp(limits().min_damage_percent, limits().max_damage_percent)
 }
 
+/// A healing modifier clamped to `modifier_limits` (ADR 0103).
+pub fn clamp_healing_percent(percent: i32) -> i32 {
+    percent.clamp(limits().min_healing_percent, limits().max_healing_percent)
+}
+
+/// `amount` after the dealer's and the taker's modifiers (percent): damage
+/// done and taken, or healing done and taken (ADR 0103).
+pub fn modified_amount(amount: u32, done_percent: i32, taken_percent: i32) -> u32 {
+    modified_damage(amount, done_percent, taken_percent)
+}
+
+/// `amount` after the dealer's and the taker's damage modifiers (percent).
 pub fn modified_damage(amount: u32, done_percent: i32, taken_percent: i32) -> u32 {
     // Fits an i64: amount < 2^32 and each factor is at most a few thousand.
     let scaled =
@@ -462,6 +629,7 @@ mod tests {
             effect: 0,
             caster,
             remaining_ticks,
+            amount: 0,
         }
     }
 

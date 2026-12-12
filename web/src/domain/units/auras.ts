@@ -1,9 +1,17 @@
 // Buffs and debuffs on a unit (ADR 0064): the engine's auras as the page
 // sees them, and the pure rules for showing them. No DOM, React or engine.
+import { MAX_AMOUNT } from "../../generated/spells.js";
 import { isValidSpellKey, type SpellKey } from "../casting";
 
-/** What an aura's effect is. */
-export type AuraKind = "damageOverTime" | "healOverTime" | "control" | "movement" | "modifier";
+/** What an aura's effect is. A shield absorbs damage before health
+ * (ADR 0103). */
+export type AuraKind =
+  | "damageOverTime"
+  | "healOverTime"
+  | "control"
+  | "movement"
+  | "modifier"
+  | "shield";
 /** Crowd control. */
 export type Control = "stun" | "incapacitate" | "fear" | "silence" | "root" | "disarm";
 
@@ -17,6 +25,9 @@ export type Aura = {
   /** Ticks the aura still acts after the current one (`0..=durationTicks`). */
   remainingTicks: number;
   durationTicks: number;
+  /** What a shield still absorbs (`1..=MAX_AMOUNT`); 0 or absent for any
+   * other aura. */
+  amount?: number;
   /** The caster's unit tag, `null` when nobody holds that slot now. */
   caster: string | null;
 };
@@ -30,6 +41,7 @@ const KINDS = new Set<AuraKind>([
   "control",
   "movement",
   "modifier",
+  "shield",
 ]);
 
 /** Crowd control, most severe first: the order portraits and the alert
@@ -79,6 +91,11 @@ export function isValidAura(value: unknown): value is Aura {
     Number.isSafeInteger(a.remainingTicks) &&
     a.remainingTicks >= 0 &&
     a.remainingTicks <= a.durationTicks &&
+    (a.kind === "shield"
+      ? Number.isSafeInteger(a.amount) &&
+        (a.amount as number) >= 1 &&
+        (a.amount as number) <= MAX_AMOUNT
+      : a.amount === undefined || a.amount === 0) &&
     (a.caster === null || (typeof a.caster === "string" && a.caster.length <= 32))
   );
 }
@@ -89,6 +106,30 @@ export function validateAuras(value: unknown): Aura[] {
     throw new Error("Invalid unit auras");
   }
   return value.map((aura) => ({ ...aura }));
+}
+
+/** What a unit's shields absorb together (ADR 0103). */
+export function absorbTotal(auras: readonly Aura[] | undefined): number {
+  return (auras ?? []).reduce(
+    (sum, aura) => sum + (aura.kind === "shield" ? (aura.amount ?? 0) : 0),
+    0,
+  );
+}
+
+/** Where a health bar draws its absorb, in percent of the bar: just past
+ * the health it covers, or, when health and shields together exceed the
+ * pool, against the bar's end over the health (never past the bar). Null
+ * with nothing to draw. */
+export function absorbSegment(
+  health: number,
+  maxHealth: number,
+  absorb: number,
+): { left: number; width: number } | null {
+  if (!(maxHealth > 0) || !(absorb > 0)) return null;
+  const fill = Math.min(100, Math.max(0, (health / maxHealth) * 100));
+  const width = Math.min(100, (absorb / maxHealth) * 100);
+  const left = Math.min(fill, 100 - width);
+  return { left, width };
 }
 
 function severity(aura: Aura): number {
@@ -152,8 +193,9 @@ export function auraKey(aura: Pick<Aura, "spell" | "caster" | "kind">): string {
   return `${aura.spell}:${aura.caster ?? "-"}:${aura.kind}`;
 }
 
-/** Whether `b` holds other auras than `a`, or one was refreshed (its time
- * went up); time running down alone is no difference. */
+/** Whether `b` holds other auras than `a`, one was refreshed (its time
+ * went up) or a shield holds another amount (ADR 0103); time running down
+ * alone is no difference. */
 export function aurasDiffer(a: readonly Aura[] | undefined, b: readonly Aura[] | undefined) {
   const left = a ?? [];
   const right = b ?? [];
@@ -162,7 +204,8 @@ export function aurasDiffer(a: readonly Aura[] | undefined, b: readonly Aura[] |
     left.some(
       (aura, index) =>
         auraKey(aura) !== auraKey(right[index]) ||
-        right[index].remainingTicks > aura.remainingTicks,
+        right[index].remainingTicks > aura.remainingTicks ||
+        (right[index].amount ?? 0) !== (aura.amount ?? 0),
     )
   );
 }

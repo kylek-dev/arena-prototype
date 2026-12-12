@@ -264,7 +264,9 @@ fn fixture_rules_convert_like_the_old_constants() {
             min_speed_percent: 30,
             max_speed_percent: 200,
             min_damage_percent: -90,
-            max_damage_percent: 200
+            max_damage_percent: 200,
+            min_healing_percent: -90,
+            max_healing_percent: 200,
         }
     );
     assert_eq!(rules.crit.damage_percent, 150);
@@ -544,6 +546,7 @@ fn fixture_spells_keep_their_old_values() {
             SpellEffect::DamageDone {
                 percentage: 25,
                 duration_ticks: 10 * S,
+                filter: crate::spells::DamageFilter::default(),
             },
         ),
         spell(
@@ -555,6 +558,7 @@ fn fixture_spells_keep_their_old_values() {
             SpellEffect::DamageTaken {
                 percentage: 20,
                 duration_ticks: 8 * S,
+                filter: crate::spells::DamageFilter::default(),
             },
         ),
         spell(
@@ -566,6 +570,7 @@ fn fixture_spells_keep_their_old_values() {
             SpellEffect::DamageTaken {
                 percentage: -30,
                 duration_ticks: 6 * S,
+                filter: crate::spells::DamageFilter::default(),
             },
         ),
     ];
@@ -3046,4 +3051,358 @@ fn telegraphs_and_zones_are_checked() {
             ],
         );
     }
+}
+
+/// Shield and modifier abilities (ADR 0103) added to the fixture's test
+/// class: a shield with both triggers, a scaled shield, a strip, healing
+/// modifiers, filtered damage modifiers, a refresh and a passive.
+const SHIELDS: &str = r#"
+[[abilities]]
+id = "ward"
+name = "Ward"
+target_type = "Friendly"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+
+[[abilities.effects]]
+type = "Shield"
+amount = 20
+duration_ms = 8_000
+stack = "Add"
+max_percent = 20
+on_depleted = { to = "Caster", effects = [{ type = "GainResource", resource = "Mana", amount = 5 }] }
+on_removed = { to = "Bearer", effects = [{ type = "MovementSpeed", percent = 30, duration_ms = 3_000 }, { type = "Heal", amount = 4 }] }
+
+[[abilities]]
+id = "hide"
+name = "Hide"
+target_type = "Self"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+effects = [
+  { type = "HealingTaken", percent = -25, duration_ms = 6_000, spread_max_ms = 3_000 },
+  { type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "CasterMaxHealth", percent = 15 } },
+  { type = "HealingDone", duration_ms = 6_000, missing_health = { every_percent = 4, percent = 1, max_percent = 20 } },
+]
+
+[[abilities]]
+id = "breaker"
+name = "Breaker"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+effects = [
+  { type = "RemoveShields", max = 1 },
+  { type = "RefreshAura", ability = "blight" },
+  { type = "DamageDone", percent = -30, duration_ms = 6_000, except_caster = true },
+  { type = "DamageTaken", percent = 15, duration_ms = 6_000, category = "Pet" },
+]
+
+[[abilities]]
+id = "mantle"
+name = "Mantle"
+target_type = "Self"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+effects = [{ type = "Shield", amount = 3, duration_ms = 12_000, max_percent = 34, scale = { type = "PerSummon", percent_per = 8, max_percent = 24 } }]
+
+[[passives]]
+id = "thin"
+name = "Thin"
+effects = [{ type = "HealingDone", percent = 5, missing_health = { every_percent = 4, percent = 1, max_percent = 20 } }]
+"#;
+
+fn shields_texts() -> [String; 2] {
+    [
+        FIXTURE_CLASSES[PD].to_owned(),
+        format!("{}{SHIELDS}", FIXTURE_CLASSES[TEST]),
+    ]
+}
+
+/// The shields fixture with one edit to its test class.
+fn with_shields(from: &str, to: &str) -> Vec<String> {
+    let [pd, test] = shields_texts();
+    load(FIXTURE_COMBAT, [&pd, &edit(&test, from, to)]).expect_err("the edit must be rejected")
+}
+
+#[test]
+fn shields_and_modifiers_load_into_the_rules() {
+    use crate::data::{ConsumeOrder, Recipient};
+    use crate::spells::{DamageCategory, DamageFilter, MissingHealth, ShieldScale, ShieldTrigger};
+    let [pd, test] = shields_texts();
+    let data: &'static CombatData = Box::leak(Box::new(
+        load(FIXTURE_COMBAT, [&pd, &test]).expect("the shields load"),
+    ));
+    assert_eq!(data.rules().shields.max_absorb_percent, 50);
+    assert_eq!(data.rules().shields.consume_order, ConsumeOrder::Oldest);
+    let kit = ArenaKit::from_data(data);
+    let id = |key: &str| data.spell_id(key).unwrap();
+    let ward = &kit.spells[id("ward").index()];
+    assert_eq!(
+        ward.effects,
+        [SpellEffect::Shield {
+            amount: 20,
+            duration_ticks: 240,
+            scale: None,
+            stack: crate::data::ShieldStack::Add,
+            max_percent: Some(20),
+            on_depleted: Some(ShieldTrigger {
+                to: Recipient::Caster,
+                effects: vec![SpellEffect::GainResource {
+                    resource: crate::classes::Resource::Mana,
+                    amount: 5,
+                }],
+            }),
+            on_removed: Some(ShieldTrigger {
+                to: Recipient::Bearer,
+                effects: vec![
+                    SpellEffect::MovementSpeed {
+                        percentage: 30,
+                        duration_ticks: 90,
+                    },
+                    SpellEffect::Heal {
+                        amount: 4,
+                        scale: None,
+                    },
+                ],
+            }),
+        }]
+    );
+    // A shield's trigger effects follow it among the leaves, depleted
+    // first; their auras number from there.
+    assert_eq!(ward.leaves().len(), 4);
+    assert!(matches!(
+        ward.leaves()[2],
+        SpellEffect::MovementSpeed { .. }
+    ));
+    let hide = &kit.spells[id("hide").index()];
+    assert_eq!(
+        hide.effects[0],
+        SpellEffect::HealingTaken {
+            percentage: -25,
+            duration_ticks: 180,
+            spread_max_ticks: Some(90),
+        }
+    );
+    assert!(matches!(
+        hide.effects[1],
+        SpellEffect::Shield {
+            amount: 0,
+            scale: Some(ShieldScale::CasterMaxHealth(15)),
+            ..
+        }
+    ));
+    let thin = MissingHealth {
+        every_percent: 4,
+        percent: 1,
+        max_percent: 20,
+    };
+    assert_eq!(
+        hide.effects[2],
+        SpellEffect::HealingDone {
+            percentage: 0,
+            duration_ticks: 180,
+            missing_health: Some(thin),
+        }
+    );
+    let mantle = &kit.spells[id("mantle").index()];
+    assert_eq!(
+        mantle.effects,
+        [SpellEffect::Shield {
+            amount: 3,
+            duration_ticks: 360,
+            scale: Some(ShieldScale::PerSummon {
+                percent_per: 8,
+                max_percent: 24,
+            }),
+            stack: crate::data::ShieldStack::Replace,
+            max_percent: Some(34),
+            on_depleted: None,
+            on_removed: None,
+        }]
+    );
+    let breaker = &kit.spells[id("breaker").index()];
+    assert_eq!(
+        breaker.effects[0],
+        SpellEffect::RemoveShields { max: Some(1) }
+    );
+    assert_eq!(
+        breaker.effects[1],
+        SpellEffect::RefreshAura {
+            spell: id("blight")
+        }
+    );
+    assert_eq!(
+        breaker.effects[2],
+        SpellEffect::DamageDone {
+            percentage: -30,
+            duration_ticks: 180,
+            filter: DamageFilter {
+                category: None,
+                except_caster: true,
+            },
+        }
+    );
+    assert_eq!(
+        breaker.effects[3],
+        SpellEffect::DamageTaken {
+            percentage: 15,
+            duration_ticks: 180,
+            filter: DamageFilter {
+                category: Some(DamageCategory::Pet),
+                except_caster: false,
+            },
+        }
+    );
+    // The passive: 5% plus 1% per 4% missing, at most 20% more.
+    let passives = &kit.class(Class::Test).passives;
+    assert_eq!(passives.healing_bonus_percent(100, 100), 5);
+    assert_eq!(passives.healing_bonus_percent(50, 100), 5 + 12);
+    assert_eq!(passives.healing_bonus_percent(1, 100), 5 + 20);
+}
+
+#[test]
+fn bad_shields_and_modifiers_are_rejected() {
+    let cases: &[(&str, &str, &[&str])] = &[
+        // A shield of nothing, unscaled; a shield on an enemy.
+        (
+            "amount = 20\nduration_ms = 8_000",
+            "amount = 0\nduration_ms = 8_000",
+            &["ability `ward` effect 1", "`amount` is 0"],
+        ),
+        (
+            "id = \"ward\"\nname = \"Ward\"\ntarget_type = \"Friendly\"",
+            "id = \"ward\"\nname = \"Ward\"\ntarget_type = \"Enemy\"",
+            &["ability `ward` effect 1", "Shield cannot target an `Enemy`"],
+        ),
+        // A shield's own cap and a per-summon scale out of range.
+        (
+            "max_percent = 34,",
+            "max_percent = 0,",
+            &["ability `mantle`", "`max_percent` is 0"],
+        ),
+        (
+            "percent_per = 8, max_percent = 24",
+            "percent_per = 8, max_percent = 4",
+            &["ability `mantle`", "`scale.max_percent` is 4"],
+        ),
+        (
+            "stack = \"Add\"",
+            "stack = \"Merge\"",
+            &["unknown variant `Merge`"],
+        ),
+        // A resource gain to the bearer, who may be of another class.
+        (
+            "on_depleted = { to = \"Caster\"",
+            "on_depleted = { to = \"Bearer\"",
+            &["`on_depleted` effect 1", "goes to the shield's `Caster`"],
+        ),
+        // A harmful trigger, an empty one, a resource the class lacks.
+        (
+            "{ type = \"MovementSpeed\", percent = 30, duration_ms = 3_000 }",
+            "{ type = \"MovementSpeed\", percent = -30, duration_ms = 3_000 }",
+            &["`on_removed` effect 1", "helpful effects"],
+        ),
+        (
+            "effects = [{ type = \"GainResource\", resource = \"Mana\", amount = 5 }]",
+            "effects = []",
+            &["`on_depleted`", "`effects` is empty"],
+        ),
+        (
+            "resource = \"Mana\", amount = 5",
+            "resource = \"Energy\", amount = 5",
+            &[
+                "`on_depleted` effect 1",
+                "`resource` `Energy` is not a resource",
+            ],
+        ),
+        // A resource gain outside a shield trigger.
+        (
+            "{ type = \"RemoveShields\", max = 1 },",
+            "{ type = \"RemoveShields\", max = 1 },\n  { type = \"GainResource\", resource = \"Mana\", amount = 5 },",
+            &["ability `breaker`", "only for a shield trigger"],
+        ),
+        // Scales and spreads out of range.
+        (
+            "scale = { type = \"CasterMaxHealth\", percent = 15 }",
+            "scale = { type = \"CasterMaxHealth\", percent = 0 }",
+            &["ability `hide`", "`scale.percent` is 0"],
+        ),
+        (
+            "spread_max_ms = 3_000",
+            "spread_max_ms = 9_000",
+            &["ability `hide`", "`spread_max_ms` 9000 is longer"],
+        ),
+        (
+            "percent = -25, duration_ms = 6_000",
+            "percent = -95, duration_ms = 6_000",
+            &["ability `hide`", "`percent` is -95"],
+        ),
+        // Healing done of 0 needs a missing-health bonus; its cap holds its
+        // step.
+        (
+            "{ type = \"HealingDone\", duration_ms = 6_000, missing_health = { every_percent = 4, percent = 1, max_percent = 20 } }",
+            "{ type = \"HealingDone\", duration_ms = 6_000 }",
+            &["ability `hide`", "not 0 without `missing_health`"],
+        ),
+        (
+            "{ type = \"HealingDone\", percent = 5, missing_health = { every_percent = 4, percent = 1, max_percent = 20 } }",
+            "{ type = \"HealingDone\", percent = 5, missing_health = { every_percent = 0, percent = 1, max_percent = 20 } }",
+            &["passive `thin`", "`missing_health.every_percent` is 0"],
+        ),
+        // A strip of an ally, too many at once; a refresh of nothing that
+        // lasts.
+        (
+            "{ type = \"RemoveShields\", max = 1 }",
+            "{ type = \"RemoveShields\", max = 17 }",
+            &["ability `breaker`", "`max` is 17"],
+        ),
+        (
+            "{ type = \"RefreshAura\", ability = \"blight\" }",
+            "{ type = \"RefreshAura\", ability = \"pulse\" }",
+            &["ability `breaker`", "names `pulse`, which leaves no aura"],
+        ),
+        // A shield cannot be conditional.
+        (
+            "effects = [\n  { type = \"HealingTaken\"",
+            "effects = [\n  { type = \"Conditional\", condition = { type = \"TargetStunned\" }, then = [{ type = \"Shield\", amount = 5, duration_ms = 1_000 }] },\n  { type = \"HealingTaken\"",
+            &["ability `hide`", "a `Shield` cannot be conditional"],
+        ),
+    ];
+    for &(from, to, parts) in cases {
+        assert_error(&with_shields(from, to), parts);
+    }
+    // The rules' shield and healing limits are checked too.
+    assert_error(
+        &with_rules("max_absorb_percent = 50", "max_absorb_percent = 0"),
+        &["`shields.max_absorb_percent` is 0"],
+    );
+    assert_error(
+        &with_rules("min_healing_percent = -90", "min_healing_percent = 5"),
+        &["`modifier_limits.min_healing_percent`"],
+    );
+    assert_error(
+        &with_rules("consume_order = \"Oldest\"", "consume_order = \"Biggest\""),
+        &["unknown variant `Biggest`"],
+    );
 }

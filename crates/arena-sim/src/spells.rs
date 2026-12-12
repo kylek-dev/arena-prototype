@@ -9,8 +9,9 @@ use serde::Deserialize;
 use crate::area::{Area, Centre, Shape, half_angle_from_degrees};
 use crate::classes::{Class, Resource};
 use crate::data::{
-    self, AreaData, CombatData, ConditionData, EffectData, Gcd, PassiveEffectData, ScaleData,
-    ShapeData, TargetType,
+    self, AreaData, CombatData, ConditionData, EffectData, Gcd, MissingHealthData,
+    PassiveEffectData, Recipient, ScaleData, ShapeData, ShieldScaleData, ShieldTriggerData,
+    TargetType,
 };
 pub use crate::formulas::calculate_gcd_ticks;
 
@@ -90,6 +91,25 @@ impl Passives {
             crate::auras::clamp_damage_percent(self.damage_bonus_percent(spell, categories)),
             0,
         )
+    }
+
+    /// Percent added to the healing a fighter of the class does with
+    /// `health` of `max_health` (ADR 0103): each `IncreaseHealingDone`'s own
+    /// percent and missing-health bonus. In a match it joins the healer's
+    /// healing-done auras, the total clamped to `modifier_limits`.
+    pub fn healing_bonus_percent(&self, health: u32, max_health: u32) -> i32 {
+        self.effects
+            .iter()
+            .map(|effect| match effect {
+                SpellEffect::IncreaseHealingDone {
+                    percentage,
+                    missing_health,
+                } => i32::from(*percentage).saturating_add(
+                    missing_health.map_or(0, |bonus| bonus.percent(health, max_health)),
+                ),
+                _ => 0,
+            })
+            .fold(0, i32::saturating_add)
     }
 
     /// Whether a passive lets `spell` be cast while moving.
@@ -268,6 +288,13 @@ fn passives_from_data(data: &'static CombatData, file: &data::ClassData) -> Pass
             }
             PassiveEffectData::GlobalCooldown { percent } => SpellEffect::ModifyGcd {
                 multiplier_percentage: *percent as u16,
+            },
+            PassiveEffectData::HealingDone {
+                percent,
+                missing_health,
+            } => SpellEffect::IncreaseHealingDone {
+                percentage: *percent as i16,
+                missing_health: missing_health.map(MissingHealth::from_data),
             },
         })
         .collect();
@@ -520,16 +547,106 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
         EffectData::DamageDone {
             percent,
             duration_ms,
+            category,
+            except_caster,
         } => SpellEffect::DamageDone {
             percentage: percent as i16,
             duration_ticks: ticks(duration_ms),
+            filter: DamageFilter {
+                category,
+                except_caster,
+            },
         },
         EffectData::DamageTaken {
             percent,
             duration_ms,
+            category,
+            except_caster,
         } => SpellEffect::DamageTaken {
             percentage: percent as i16,
             duration_ticks: ticks(duration_ms),
+            filter: DamageFilter {
+                category,
+                except_caster,
+            },
+        },
+        EffectData::HealingDone {
+            percent,
+            duration_ms,
+            missing_health,
+        } => SpellEffect::HealingDone {
+            percentage: percent as i16,
+            duration_ticks: ticks(duration_ms),
+            missing_health: missing_health.map(MissingHealth::from_data),
+        },
+        EffectData::HealingTaken {
+            percent,
+            duration_ms,
+            spread_max_ms,
+        } => SpellEffect::HealingTaken {
+            percentage: percent as i16,
+            duration_ticks: ticks(duration_ms),
+            spread_max_ticks: spread_max_ms.map(ticks),
+        },
+        EffectData::Shield {
+            amount,
+            duration_ms,
+            scale,
+            stack,
+            max_percent,
+            ref on_depleted,
+            ref on_removed,
+        } => {
+            let trigger = |trigger: &Option<ShieldTriggerData>| {
+                trigger.as_ref().map(|trigger| ShieldTrigger {
+                    to: trigger.to,
+                    effects: trigger
+                        .effects
+                        .iter()
+                        .map(|inner| effect_from_data(data, inner))
+                        .collect(),
+                })
+            };
+            SpellEffect::Shield {
+                amount,
+                duration_ticks: ticks(duration_ms),
+                scale: scale.map(|scale| match scale {
+                    ShieldScaleData::CasterMaxHealth { percent } => {
+                        ShieldScale::CasterMaxHealth(percent)
+                    }
+                    ShieldScaleData::TargetMaxHealth { percent } => {
+                        ShieldScale::TargetMaxHealth(percent)
+                    }
+                    ShieldScaleData::CasterMissingHealth { percent } => {
+                        ShieldScale::CasterMissingHealth(percent)
+                    }
+                    ShieldScaleData::PerSummon {
+                        percent_per,
+                        max_percent,
+                    } => ShieldScale::PerSummon {
+                        percent_per,
+                        max_percent,
+                    },
+                }),
+                stack,
+                max_percent,
+                on_depleted: trigger(on_depleted),
+                on_removed: trigger(on_removed),
+            }
+        }
+        EffectData::RemoveShields { max } => SpellEffect::RemoveShields {
+            // Validation keeps it within `MAX_AURAS`.
+            max: max.map(|max| max as u8),
+        },
+        EffectData::RefreshAura { ref ability } => SpellEffect::RefreshAura {
+            spell: data.spell_id(ability).expect("validated ability id"),
+        },
+        EffectData::GainResource {
+            ref resource,
+            amount,
+        } => SpellEffect::GainResource {
+            resource: Resource::from_name(resource).expect("validated resource name"),
+            amount,
         },
         EffectData::Interrupt { lockout_ms } => SpellEffect::Interrupt {
             lockout_ticks: ticks(lockout_ms),
@@ -791,6 +908,7 @@ pub enum EffectKind {
     CrowdControl(Control),
     Movement,
     Modifier,
+    Shield,
 }
 
 /// A count-scaled amount (ADR 0098): the effect's `amount` plus `per_aura`
@@ -860,17 +978,64 @@ pub enum SpellEffect {
     },
 
     /// Damage this unit deals changed by `percentage` (a modifier; raised
-    /// is a buff, lowered a debuff).
+    /// is a buff, lowered a debuff), for the blows `filter` passes.
     DamageDone {
         percentage: i16,
         duration_ticks: u32,
+        filter: DamageFilter,
     },
 
     /// Damage this unit takes changed by `percentage` (a modifier; raised
-    /// is a debuff, lowered a buff).
+    /// is a debuff, lowered a buff), for the blows `filter` passes.
     DamageTaken {
         percentage: i16,
         duration_ticks: u32,
+        filter: DamageFilter,
+    },
+
+    /// Healing this unit does changed by `percentage` plus a bonus that
+    /// grows with its missing health (ADR 0103; raised is a buff).
+    HealingDone {
+        percentage: i16,
+        duration_ticks: u32,
+        missing_health: Option<MissingHealth>,
+    },
+
+    /// Healing this unit receives changed by `percentage` (ADR 0103;
+    /// lowered, healing reduction, is a debuff). A copy spread to another
+    /// unit (slice 1.13) lasts at most `spread_max_ticks`.
+    HealingTaken {
+        percentage: i16,
+        duration_ticks: u32,
+        spread_max_ticks: Option<u32>,
+    },
+
+    /// An absorb shield (ADR 0103, a buff): `amount` plus `scale`, drained
+    /// by damage before health; `on_depleted` fires when damage drains it,
+    /// `on_removed` when an effect strips it; its trigger effects follow it
+    /// in [`Spell::leaves`].
+    Shield {
+        amount: u32,
+        duration_ticks: u32,
+        scale: Option<ShieldScale>,
+        /// `Add` tops the caster's shield up; `Replace` starts it over.
+        stack: crate::data::ShieldStack,
+        /// The most it holds, in percent of the bearer's maximum health.
+        max_percent: Option<u32>,
+        on_depleted: Option<ShieldTrigger>,
+        on_removed: Option<ShieldTrigger>,
+    },
+
+    /// Strips the target's shields, newest first: all, or at most `max`
+    /// (ADR 0103).
+    RemoveShields {
+        max: Option<u8>,
+    },
+
+    /// Starts the caster's auras of `spell` on the target over at their
+    /// full duration (ADR 0103).
+    RefreshAura {
+        spell: SpellId,
     },
 
     Summon {
@@ -948,6 +1113,104 @@ pub enum SpellEffect {
     ModifyGcd {
         multiplier_percentage: u16,
     },
+
+    /// A passive change to healing done (ADR 0103).
+    IncreaseHealingDone {
+        percentage: i16,
+        missing_health: Option<MissingHealth>,
+    },
+}
+
+/// Which blows a damage modifier counts (ADR 0103): only those of
+/// `category` (any without), and with `except_caster` not those between the
+/// bearer and the aura's caster (dealt to it, for `DamageDone`; taken from
+/// it, for `DamageTaken`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DamageFilter {
+    pub category: Option<DamageCategory>,
+    pub except_caster: bool,
+}
+impl DamageFilter {
+    /// Whether a blow of `categories` between the bearer and `other` (the
+    /// unit it hits or that hits it) counts, for an aura `caster` applied.
+    pub fn passes(self, categories: &[DamageCategory], other: usize, caster: usize) -> bool {
+        self.category
+            .is_none_or(|category| categories.contains(&category))
+            && !(self.except_caster && other == caster)
+    }
+}
+
+/// A bonus that grows with missing health (ADR 0103): `percent` for every
+/// full `every_percent` of health missing, `max_percent` at most.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MissingHealth {
+    pub every_percent: u32,
+    pub percent: u32,
+    pub max_percent: u32,
+}
+impl MissingHealth {
+    fn from_data(data: MissingHealthData) -> Self {
+        Self {
+            every_percent: data.every_percent,
+            percent: data.percent,
+            max_percent: data.max_percent,
+        }
+    }
+
+    /// The bonus at `health` of `max_health`, in percent: whole percents of
+    /// health missing (rounded down), in whole steps.
+    pub fn percent(self, health: u32, max_health: u32) -> i32 {
+        if max_health == 0 || self.every_percent == 0 {
+            return 0;
+        }
+        let missing = u64::from(max_health.saturating_sub(health)) * 100 / u64::from(max_health);
+        let bonus = (missing / u64::from(self.every_percent)) * u64::from(self.percent);
+        bonus.min(u64::from(self.max_percent)) as i32
+    }
+}
+
+/// What a shield's amount grows with (ADR 0103).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShieldScale {
+    /// This percent of the caster's maximum health.
+    CasterMaxHealth(u32),
+    /// This percent of the target's maximum health.
+    TargetMaxHealth(u32),
+    /// This percent of the caster's missing health.
+    CasterMissingHealth(u32),
+    /// `percent_per` of the caster's maximum health for each summon the
+    /// cast consumes, `max_percent` at most (summons come with slice 1.10;
+    /// the count is 0 until then).
+    PerSummon { percent_per: u32, max_percent: u32 },
+}
+impl ShieldScale {
+    /// The amount added for a caster with `caster` (health, max health), a
+    /// target with `target_max` max health and `summons` consumed.
+    pub fn bonus(self, caster: (u32, u32), target_max: u32, summons: u32) -> u32 {
+        let percent_of =
+            |value: u32, percent: u32| (u64::from(value) * u64::from(percent) / 100) as u32;
+        match self {
+            Self::CasterMaxHealth(percent) => percent_of(caster.1, percent),
+            Self::TargetMaxHealth(percent) => percent_of(target_max, percent),
+            Self::CasterMissingHealth(percent) => {
+                percent_of(caster.1.saturating_sub(caster.0), percent)
+            }
+            Self::PerSummon {
+                percent_per,
+                max_percent,
+            } => percent_of(
+                caster.1,
+                percent_per.saturating_mul(summons).min(max_percent),
+            ),
+        }
+    }
+}
+
+/// Effects a shield fires on `to` when it is depleted or removed (ADR 0103).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShieldTrigger {
+    pub to: Recipient,
+    pub effects: Vec<SpellEffect>,
 }
 
 impl SpellEffect {
@@ -960,8 +1223,31 @@ impl SpellEffect {
             | Self::CrowdControl { duration_ticks, .. }
             | Self::MovementSpeed { duration_ticks, .. }
             | Self::DamageDone { duration_ticks, .. }
-            | Self::DamageTaken { duration_ticks, .. } => Some(*duration_ticks),
+            | Self::DamageTaken { duration_ticks, .. }
+            | Self::HealingDone { duration_ticks, .. }
+            | Self::HealingTaken { duration_ticks, .. }
+            | Self::Shield { duration_ticks, .. } => Some(*duration_ticks),
             _ => None,
+        }
+    }
+
+    /// This effect, then, for a shield, its trigger effects (`on_depleted`
+    /// before `on_removed`): its place among a spell's leaves (ADR 0103).
+    pub fn with_triggers(&self) -> Vec<&SpellEffect> {
+        match self {
+            Self::Shield {
+                on_depleted,
+                on_removed,
+                ..
+            } => std::iter::once(self)
+                .chain(
+                    on_depleted
+                        .iter()
+                        .chain(on_removed)
+                        .flat_map(|trigger| &trigger.effects),
+                )
+                .collect(),
+            other => vec![other],
         }
     }
 
@@ -970,8 +1256,11 @@ impl SpellEffect {
     pub const fn polarity(&self) -> Option<Polarity> {
         Some(match self {
             Self::DamageOverTime { .. } | Self::CrowdControl { .. } => Polarity::Debuff,
-            Self::HealOverTime { .. } => Polarity::Buff,
-            Self::MovementSpeed { percentage, .. } | Self::DamageDone { percentage, .. } => {
+            Self::HealOverTime { .. } | Self::Shield { .. } => Polarity::Buff,
+            Self::MovementSpeed { percentage, .. }
+            | Self::DamageDone { percentage, .. }
+            | Self::HealingDone { percentage, .. }
+            | Self::HealingTaken { percentage, .. } => {
                 if *percentage >= 0 {
                     Polarity::Buff
                 } else {
@@ -998,7 +1287,11 @@ impl SpellEffect {
             Self::HealOverTime { .. } => EffectKind::HealOverTime,
             Self::CrowdControl { control, .. } => EffectKind::CrowdControl(*control),
             Self::MovementSpeed { .. } => EffectKind::Movement,
-            Self::DamageDone { .. } | Self::DamageTaken { .. } => EffectKind::Modifier,
+            Self::DamageDone { .. }
+            | Self::DamageTaken { .. }
+            | Self::HealingDone { .. }
+            | Self::HealingTaken { .. } => EffectKind::Modifier,
+            Self::Shield { .. } => EffectKind::Shield,
             _ => return None,
         })
     }
@@ -1047,7 +1340,7 @@ impl Spell {
                 SpellEffect::Conditional {
                     effects, otherwise, ..
                 } => effects.iter().chain(otherwise).collect::<Vec<_>>(),
-                other => vec![other],
+                other => other.with_triggers(),
             })
             .chain(self.zone_rules().flat_map(|rule| &rule.effects))
             .collect()
