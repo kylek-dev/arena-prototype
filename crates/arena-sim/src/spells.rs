@@ -45,6 +45,9 @@ pub struct ClassKit {
     pub spells: Vec<SpellId>,
     /// Its passive modifiers (ADR 0098), the included classes' first.
     pub passives: Passives,
+    /// Its weapon swings (ADR 0099), or `None` for a class without a
+    /// weapon (casters, healers, and classes the data lacks).
+    pub auto_attack: Option<crate::auto_attacks::AutoAttack>,
 }
 
 /// A class's passive modifiers (ADR 0098), resolved from its `passives`.
@@ -120,6 +123,9 @@ pub struct ResourceKit {
     pub regen: Option<Regen>,
     /// Passive decay towards 0, if any.
     pub decay: Option<Regen>,
+    /// Gained with each weapon swing that lands (its `OnSwing` gains,
+    /// summed; 0 without; ADR 0099).
+    pub on_swing: u32,
 }
 
 /// Passive resource change (regeneration or decay): `amount` on every tick
@@ -169,10 +175,16 @@ impl ArenaKit {
                             start: resource.start,
                             regen: resource.regen.map(rate),
                             decay: resource.decay.map(rate),
+                            on_swing: resource
+                                .gains
+                                .iter()
+                                .filter(|gain| gain.trigger == data::GainTrigger::OnSwing)
+                                .fold(0, |sum, gain| sum.saturating_add(gain.amount)),
                         })
                         .collect(),
                     spells: data.kit_of(class).to_vec(),
                     passives: passives_from_data(data, file),
+                    auto_attack: crate::auto_attacks::AutoAttack::from_data(&file.auto_attack),
                 },
                 None => ClassKit {
                     class,
@@ -181,6 +193,7 @@ impl ArenaKit {
                     resources: Vec::new(),
                     spells: Vec::new(),
                     passives: Passives::default(),
+                    auto_attack: None,
                 },
             })
             .collect();
@@ -323,6 +336,7 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
         },
         range: ability.range_mm as u16,
         can_cast_while_moving: ability.cast_while_moving,
+        weapon: ability.weapon,
         conditions: ability
             .conditions
             .iter()
@@ -527,10 +541,11 @@ impl SpellId {
         self.spell().clone()
     }
 
-    /// Whether this spell is a weapon blow (it deals Physical damage):
-    /// disarms stop weapon blows, silences stop every other spell.
-    pub fn uses_weapon(self) -> bool {
-        self.spell().uses_weapon()
+    /// Whether this spell is a weapon blow (its data's `weapon` tag,
+    /// ADR 0099): disarms stop weapon blows, silences stop every other
+    /// spell.
+    pub fn is_weapon_blow(self) -> bool {
+        self.spell().is_weapon_blow()
     }
 }
 
@@ -890,6 +905,9 @@ pub struct Spell {
     pub conditions: Vec<SpellCondition>,
 
     pub can_cast_while_moving: bool,
+    /// A weapon blow (data `weapon`, ADR 0099): a disarm stops it, a
+    /// silence does not; every other spell the other way round.
+    pub weapon: bool,
     pub effects: Vec<SpellEffect>,
 }
 
@@ -916,16 +934,10 @@ impl Spell {
         )
     }
 
-    /// Whether this is a weapon blow: it deals Physical damage (in any
-    /// branch).
-    pub fn uses_weapon(&self) -> bool {
-        self.leaves().into_iter().any(|effect| match effect {
-            SpellEffect::Damage { categories, .. }
-            | SpellEffect::DamageOverTime { categories, .. } => {
-                categories.contains(&DamageCategory::Physical)
-            }
-            _ => false,
-        })
+    /// Whether this is a weapon blow: its data says `weapon = true`
+    /// (ADR 0099), whatever damage it deals.
+    pub const fn is_weapon_blow(&self) -> bool {
+        self.weapon
     }
 
     /// What the spell costs in `resource`.
@@ -999,6 +1011,7 @@ impl Spell {
             conditions: Vec::new(),
 
             can_cast_while_moving: false,
+            weapon: false,
             effects: Vec::new(),
         }
     }

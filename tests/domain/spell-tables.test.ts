@@ -46,6 +46,7 @@ function fixture(overrides: Partial<SpellRow> = {}): SpellRow {
     gcdMs: null,
     rangeMm: 7500,
     castWhileMoving: false,
+    weapon: false,
     effects: [],
     conditions: [],
     ...overrides,
@@ -78,8 +79,12 @@ describe("the generated spell table", () => {
       const own = TABLE.filter((spell) => spell.class === row.id).map((spell) => spell.index);
       expect(row.kit).toEqual([...included, ...own]);
     }
-    // The default class knows every spell, as every fighter did before classes.
-    expect(fallback?.kit).toEqual(TABLE.map((spell) => spell.index));
+    // The default class knows every spell, as every fighter did before
+    // classes, but a test fixture's own (ADR 0099).
+    const fixtures = new Set(CLASSES.filter((row) => row.fixture).map((row) => row.id));
+    expect(fallback?.kit).toEqual(
+      TABLE.filter((spell) => !fixtures.has(spell.class)).map((spell) => spell.index),
+    );
   });
 
   it("is the page's one spell list", () => {

@@ -41,7 +41,9 @@ impl Rng {
 }
 
 /// Computes one tick of bot intent for `actor` from authoritative fighter
-/// state. Bots chase the nearest standing enemy, strafe at close range, cast
+/// state. Bots chase the nearest standing enemy, strafe at close range (a
+/// bot whose class has a weapon closes to melee reach first, so its swings
+/// land; ADR 0099), cast
 /// timed `RiftBolt` and instant `Pulse`, interrupt casting enemies with
 /// off-GCD `Quell`, face their target, and jump occasionally. They play the
 /// shared 4-spell kit, and only the parts of it their class's kit holds
@@ -86,7 +88,20 @@ pub fn decide(actor: usize, tick: u64, fighters: &[Combatant], rng: &mut Rng) ->
     }
 
     let (ux, uz) = (dx / distance, dz / distance);
-    let close = distance < f64::from(attack_range()) * 0.8;
+    // A fighter with a weapon fights inside melee reach (ADR 0099); others
+    // keep to most of Pulse's range and step back inside 2.5 m.
+    let melee = arena_sim::spells::class_kit(me.class).auto_attack.is_some();
+    let (close_at, back_off) = if melee {
+        let reach = f64::from(
+            arena_sim::data::CombatData::embedded()
+                .rules()
+                .melee_reach_mm,
+        );
+        (reach * 0.8, reach * 0.4)
+    } else {
+        (f64::from(attack_range()) * 0.8, 2_500.0)
+    };
+    let close = distance < close_at;
     let movement = if close {
         // Orbit/strafe around the target instead of standing frozen during GCDs or lockouts.
         let sign = if (actor + (tick / 45) as usize).is_multiple_of(2) {
@@ -95,7 +110,7 @@ pub fn decide(actor: usize, tick: u64, fighters: &[Combatant], rng: &mut Rng) ->
             -1.0
         };
         let (mut sx, mut sz) = (-uz * sign, ux * sign);
-        if distance < 2_500.0 {
+        if distance < back_off {
             sx -= ux * 0.35;
             sz -= uz * 0.35;
             let len = sx.hypot(sz).max(1e-6);
@@ -302,5 +317,42 @@ mod tests {
         }
         assert!(!can_afford(&pd, SpellId::named("haft_strike")));
         assert!(can_afford(&test, SpellId::named("haft_strike")));
+    }
+
+    /// A bot with a weapon closes to melee reach before it strafes (ADR
+    /// 0099); a caster at the same distance already strafes.
+    #[test]
+    fn bots_with_a_weapon_close_to_melee_reach() {
+        use arena_sim::classes::Class;
+        let reach = arena_sim::data::CombatData::embedded()
+            .rules()
+            .melee_reach_mm as i32;
+        let at = |class| Combatant::of_class(class, Position { x: 0, z: 0 }, 0);
+        let enemy = Combatant::of_class(
+            Class::Test,
+            Position {
+                x: 0,
+                z: -2 * reach,
+            },
+            0,
+        );
+        let mut rng = Rng::new(3);
+        let melee = decide(0, 1, &[at(Class::TestMelee), enemy.clone()], &mut rng);
+        let caster = decide(0, 1, &[at(Class::Test), enemy.clone()], &mut rng);
+        // Toward the enemy (−Z), give or take the wander.
+        let toward = |input: ActorInput| input.movement.is_some_and(|m| m.z < -700);
+        assert!(toward(melee), "{melee:?}");
+        assert!(!toward(caster), "{caster:?}");
+        // Inside reach it strafes and keeps within it.
+        let close = Combatant::of_class(
+            Class::Test,
+            Position {
+                x: 0,
+                z: -reach / 2,
+            },
+            0,
+        );
+        let input = decide(0, 1, &[at(Class::TestMelee), close], &mut rng);
+        assert!(input.movement.is_some_and(|m| m.x.abs() > 700), "{input:?}");
     }
 }

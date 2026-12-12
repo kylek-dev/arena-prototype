@@ -305,8 +305,40 @@ fn fixture_kit_keeps_the_old_health_and_resource() {
                 amount: 1
             }),
             decay: None,
+            on_swing: 0,
         }]
     );
+}
+
+/// The weapon tag (ADR 0099) replaced the rule that any Physical damage
+/// makes a weapon blow; the fixture's tags give the old rule's answer for
+/// every ability, so disarms and silences stop what they stopped before.
+#[test]
+fn the_weapon_tag_keeps_the_old_physical_rule_for_the_fixture() {
+    let data = fixture();
+    let kit = fixture_kit();
+    for spell in data.spell_ids() {
+        let ability = data.ability(spell).1;
+        let physical = ability.leaves().into_iter().any(|effect| match effect {
+            EffectData::Damage { categories, .. }
+            | EffectData::DamageOverTime { categories, .. } => {
+                categories.to_vec().contains(&DamageCategory::Physical)
+            }
+            _ => false,
+        });
+        assert_eq!(ability.weapon, physical, "{}", ability.id);
+        assert_eq!(kit.spells[spell.index()].is_weapon_blow(), physical);
+    }
+    let weapon_blows: Vec<_> = data
+        .spell_ids()
+        .filter(|&spell| data.ability(spell).1.weapon)
+        .map(|spell| data.ability(spell).1.id.as_str())
+        .collect();
+    assert_eq!(weapon_blows, ["haft_strike"]);
+    // The tag alone decides: a Physical hit without it is no weapon blow.
+    let untagged = load_edited(None, Some(("weapon = true\n", ""))).unwrap();
+    let haft = untagged.spell_id("haft_strike").unwrap();
+    assert!(!untagged.ability(haft).1.weapon);
 }
 
 /// Every spell as `spells.rs` defined it before the data files (read from
@@ -394,14 +426,19 @@ fn fixture_spells_keep_their_old_values() {
                 scale: None,
             },
         ),
-        spell(
-            id("haft_strike"),
-            "Haft Strike",
-            Enemy,
-            (5, 0, 0, 5_000),
-            normal,
-            damage(12, DamageCategory::Physical),
-        ),
+        // A weapon blow: once by its Physical damage, now by its `weapon`
+        // tag (ADR 0099).
+        Spell {
+            weapon: true,
+            ..spell(
+                id("haft_strike"),
+                "Haft Strike",
+                Enemy,
+                (5, 0, 0, 5_000),
+                normal,
+                damage(12, DamageCategory::Physical),
+            )
+        },
         spell(
             id("blight"),
             "Blight",
@@ -1070,6 +1107,33 @@ fn every_rule_rejects_its_bad_value() {
             "weapon = \"none\"\nswing_ms = 1_000",
             &["no weapon"],
         ),
+        // Swings grant resources only to a class that swings (ADR 0099).
+        (
+            PD,
+            "gains = []",
+            "gains = [{ trigger = \"OnSwing\", amount = 4 }]",
+            &["resource `Mana`", "`OnSwing` needs a weapon"],
+        ),
+        // A test fixture is a class a seat may play, and not the default.
+        (
+            PD,
+            "role = \"caster\"",
+            "role = \"caster\"\nplayable = false\nfixture = true",
+            &["class `plaguedoctor`", "`fixture`", "`playable = false`"],
+        ),
+        (
+            TEST,
+            "role = \"caster\"",
+            "role = \"caster\"\nfixture = true",
+            &["class `test`", "cannot be a test fixture"],
+        ),
+        // The weapon tag is a boolean.
+        (
+            PD,
+            "id = \"quell\"",
+            "id = \"quell\"\nweapon = \"yes\"",
+            &["weapon", "boolean"],
+        ),
         (
             PD,
             "amount = 25, categories = [\"Shadow\"]",
@@ -1401,21 +1465,37 @@ fn shipped_classes_have_their_kits() {
             data.class_of(Class::DEFAULT).unwrap().health_pool
         );
         assert!(!file.resources.is_empty(), "{class:?}");
-        let playable = matches!(class, Class::PlagueDoctor | Class::Test);
+        let playable = matches!(class, Class::PlagueDoctor | Class::Test | Class::TestMelee);
         assert_eq!(data.is_playable(class), playable, "{class:?}");
         assert_eq!(file.playable, playable, "{class:?}");
+        // Only the test fixture is kept from players and bots (ADR 0099).
+        assert_eq!(file.fixture, class == Class::TestMelee, "{class:?}");
+        assert_eq!(
+            data.is_offered(class),
+            playable && class != Class::TestMelee,
+            "{class:?}"
+        );
         if !playable {
             assert!(data.kit_of(class).is_empty(), "{class:?}");
         }
     }
     let shared = ["pulse", "rift_bolt", "quell", "mend"].map(SpellId::named);
     assert_eq!(data.kit_of(Class::PlagueDoctor), shared);
-    let every: Vec<_> = data.spell_ids().collect();
+    // The test class knows every spell but the melee fixture's own, which
+    // come last (ADR 0099).
+    let sap = SpellId::named("test_melee_sap");
+    let every: Vec<_> = data.spell_ids().filter(|&spell| spell != sap).collect();
+    assert_eq!(sap.index(), data.spell_count() - 1);
     assert_eq!(data.kit_of(Class::Test), every);
     assert_eq!(data.kit("test"), Some(every.as_slice()));
     assert_eq!(data.kit("paladin"), None);
-    // Melee classes carry their weapons, in data only until slice 1.2.
-    for class in [Class::Gladiator, Class::Nightblade, Class::Sunwarden] {
+    // Melee classes carry their weapons (ADR 0099), the test fixture too.
+    for class in [
+        Class::Gladiator,
+        Class::Nightblade,
+        Class::Sunwarden,
+        Class::TestMelee,
+    ] {
         let file = data.class_of(class).unwrap();
         assert_eq!(file.role, Role::Melee);
         assert_ne!(file.auto_attack.weapon, Weapon::None, "{class:?}");
@@ -1434,6 +1514,11 @@ fn shipped_classes_have_their_kits() {
     assert_eq!(resources(Class::Riftcaller), ["Flux"]);
     assert_eq!(resources(Class::Tidesinger), ["Cadence"]);
     assert_eq!(resources(Class::Test), resources(Class::PlagueDoctor));
+    // The melee fixture's kit is the shared one and its sap; it pays in
+    // Mana.
+    assert_eq!(data.kit_of(Class::TestMelee)[..4], shared);
+    assert_eq!(data.kit_of(Class::TestMelee)[4..], [sap]);
+    assert_eq!(resources(Class::TestMelee)[0], "Mana");
 }
 
 /// A kit opens with the abilities of the classes it includes, defined once

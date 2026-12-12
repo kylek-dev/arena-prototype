@@ -18,11 +18,16 @@ pub enum Class {
     /// The effect test spells plus the shared 4-spell kit, for custom
     /// matches; the class of a seat given none ([`Self::DEFAULT`]).
     Test,
+    /// A test fixture (slice 1.2, ADR 0099): the shared 4-spell kit with a
+    /// melee weapon, so auto attacks can be played before any melee kit is
+    /// built. Its data says `fixture = true`: seats may play it, but the
+    /// class picker does not list it and bots never pick it.
+    TestMelee,
 }
 
 impl Class {
     /// Every class, in wire order.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Gladiator,
         Self::Nightblade,
         Self::Sunwarden,
@@ -33,6 +38,7 @@ impl Class {
         Self::Bloodbinder,
         Self::Tidesinger,
         Self::Test,
+        Self::TestMelee,
     ];
 
     /// The class a seat plays when its match names none (ADR 0095): the
@@ -52,6 +58,7 @@ impl Class {
             Self::Bloodbinder => "bloodbinder",
             Self::Tidesinger => "tidesinger",
             Self::Test => "test",
+            Self::TestMelee => "test_melee",
         }
     }
 

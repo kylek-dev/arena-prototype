@@ -24,6 +24,8 @@ import { snapshot } from "./fixtures";
 /** Classes in the picker's order, as the tests walk them. */
 const ORDER = classGroups().flatMap((group) => group.classes);
 const UNPLAYABLE = ORDER.filter((entry) => !entry.playable);
+/** Every class but the test fixtures, which the picker leaves out (ADR 0099). */
+const OFFERED = CLASSES.filter((entry) => !entry.fixture);
 /** A class other than the default that a seat may play, if one is built. */
 const OTHER = ORDER.find((entry) => entry.playable && entry.id !== DEFAULT_CLASS);
 
@@ -48,7 +50,8 @@ describe("the class picker", () => {
         .map((h) => h.textContent),
     ).toEqual(classGroups().map((g) => g.label));
     const radios = within(group).getAllByRole("radio");
-    expect(radios).toHaveLength(CLASSES.length);
+    expect(radios).toHaveLength(OFFERED.length);
+    expect(radios.map((radio) => radio.getAttribute("data-class"))).not.toContain("test_melee");
     expect(radios.map((radio) => radio.getAttribute("data-class"))).toEqual(
       ORDER.map((entry) => entry.id),
     );
@@ -139,7 +142,8 @@ describe("the class picker", () => {
     const select = screen.getByRole("combobox", { name: "Class" }) as HTMLSelectElement;
     expect(select.value).toBe(DEFAULT_CLASS);
     const options = within(select).getAllByRole("option") as HTMLOptionElement[];
-    expect(options).toHaveLength(CLASSES.length);
+    expect(options).toHaveLength(OFFERED.length);
+    expect(options.map((option) => option.value)).not.toContain("test_melee");
     expect(options.filter((option) => option.disabled).map((option) => option.value)).toEqual(
       UNPLAYABLE.map((entry) => entry.id),
     );

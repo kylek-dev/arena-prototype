@@ -41,15 +41,16 @@ use fairness::{FairnessStats, TargetingFairnessReport};
 use link::{Link, Rng};
 use stats::{Samples, Summary};
 
-/// The class a bot plays (ADR 0097): one the combat data lets a seat play,
-/// chosen from `seed`, so a run with the same seed picks the same classes.
-/// The server checks it like a player's choice.
+/// The class a bot plays (ADR 0097): one the combat data offers players (a
+/// seat may play it and it is not a test fixture, ADR 0099), chosen from
+/// `seed`, so a run with the same seed picks the same classes. The server
+/// checks it like a player's choice.
 pub fn pick_class(seed: u64) -> arena_sim::classes::Class {
     use arena_sim::classes::Class;
     let data = arena_sim::data::CombatData::embedded();
     let playable: Vec<Class> = Class::ALL
         .into_iter()
-        .filter(|&class| data.is_playable(class))
+        .filter(|&class| data.is_offered(class))
         .collect();
     // The data refuses a default class nobody may play, so one is left.
     playable[(seed % playable.len() as u64) as usize]

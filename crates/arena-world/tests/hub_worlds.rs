@@ -434,6 +434,13 @@ async fn a_challenge_seats_each_player_in_the_class_they_chose() {
         .await;
         assert_eq!(refusal(&mut ann).await, "class_unavailable");
     }
+    // A test fixture is never offered at the door (ADR 0099).
+    say(
+        &mut ann,
+        r#"{"type":"challenge","handle":"Guest#0033","class":"test_melee"}"#.into(),
+    )
+    .await;
+    assert_eq!(refusal(&mut ann).await, "class_unavailable");
     // The refused requests challenged nobody: the next one is the first.
     say(
         &mut ann,

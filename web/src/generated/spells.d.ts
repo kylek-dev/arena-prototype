@@ -22,7 +22,8 @@ export type SpellKey =
   | "bulwark"
   | "test_verdict"
   | "test_mercy"
-  | "test_tend";
+  | "test_tend"
+  | "test_melee_sap";
 
 export type DamageCategory = "Physical" | "Shadow" | "Poison" | "Blood" | "Nature" | "Pet";
 export type ControlKind = "Stun" | "Incapacitate" | "Fear" | "Silence" | "Root" | "Disarm";
@@ -95,6 +96,8 @@ export type SpellRow = {
   readonly gcdMs: number | null;
   readonly rangeMm: number;
   readonly castWhileMoving: boolean;
+  /** A weapon blow (ADR 0099): a disarm stops it, a silence does not. */
+  readonly weapon: boolean;
   /** Cast gates: every one must hold (ADR 0098). */
   readonly conditions: readonly SpellCondition[];
   readonly effects: readonly SpellEffectData[];
@@ -119,6 +122,9 @@ export type ClassRow = {
   readonly summary: string;
   /** Whether a seat may play it. */
   readonly playable: boolean;
+  /** A test fixture (ADR 0099): playable, but not offered in the class
+   * picker. */
+  readonly fixture: boolean;
   readonly healthPool: number;
   readonly resources: readonly ResourceRow[];
   /** Classes whose abilities open its kit. */

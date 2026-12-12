@@ -1,0 +1,69 @@
+# ADR 0099: Melee auto attacks and the weapon-blow tag
+
+Date: 2026-12-12. **Status: proposed (implemented on `auto/mech-auto-attacks`, slice 1.2 of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)).** Follows [ADR 0092](0092-combat-data-files.md) (combat data files), [ADR 0095](0095-classes-and-per-player-kits.md) (classes and kits), [ADR 0096](0096-spell-aware-combat-events.md) (spell-aware combat events) and [ADR 0098](0098-diminishing-returns-conditions-and-passives.md) (diminishing returns, conditions and passives).
+
+## Context
+
+The class template decided auto attacks on 2026-12-12 (melee only; the weapon sets swing time and damage at the same damage per second; Disarm stops swings, Silence does not; lost control stops them; a class may build its resource per swing; no cleave). The class files already carried `[auto_attack]` and `OnSwing` gains, validated but unused; `auto_attacks.rs` held a fixed 2 s swing nothing called. Whether Disarm or Silence stopped an ability was guessed from its damage category (any `Physical` damage was a weapon blow). Every melee class of the roster is `playable = false` until its kit slice, so nothing could swing in a match.
+
+## Decision
+
+### Engaging
+
+- **Automatic, with no new input, through an engaged enemy.** Each fighter whose class has a weapon keeps the enemy it is **engaged** with (`Combatant::engaged`): the last enemy it cast a spell at (**chosen**) or swung at (**picked**). When its swing timer is ready it swings at that enemy if it is alive, within `melee_reach_mm` (combat.toml) and in line of sight.
+- **Otherwise it picks** the nearest living enemy in reach and in sight, ties to the lowest actor index, that is **not under a control damage breaks** (an incapacitate; fear does not break on damage), and engages it. A swing never picks an enemy its team has incapacitated, and an enemy it picked that is then incapacitated is left for another enemy in reach, or for nobody. An enemy the fighter **chose** by casting at it still takes its swings under an incapacitate, as the player asked for that fight.
+- **A fighter's own incapacitate:** a spell that applies a control damage breaks (an incapacitate) engages nobody: it clears the engagement, so the caster's next swings pick another enemy (never the incapacitated one) instead of breaking its own control.
+- An engaged enemy that steps out of reach, dies or falls out of sight is replaced by the pick above, and the new engagement is picked, not chosen: the chosen flag is lost, and does not come back if the first enemy returns until the fighter casts at it again. With nothing to pick the engagement stays. The fallen are engaged with nobody, and friendly spells engage nobody.
+- **Later step:** the server has no selected target yet (targets are client-side), so the engagement stands in for the template's "selected enemy". When `InputFrame` carries the selected target, swings will follow it and the pick rule will only cover a fighter with none. One target per swing: no cleave.
+- **Facing is ignored**, as for spells: no rule reads facing yet.
+
+### The swing timer
+
+- Per fighter, `Combatant::swing_remaining` in ticks: `swing_ms` from the class data rounded to ticks (a 3 s two-handed weapon is 90 ticks, a 1 s one-handed 30).
+- **It starts ready** (0): the first swing lands the tick an enemy is first in reach. A swing restarts it at the full swing time. It **counts down every tick**, in reach or not, casting or not; a fighter that walks into reach after its timer ran out swings at once.
+- **Moving does not stop or reset it**: melee fighters fight while chasing. Proposed; the user may prefer swings to wait for a standing fighter, or a reset on leaving reach.
+- The timer and the engagement are in the state hash (after the diminishing returns), in `Arena::restore`'s checks (a timer never above the class's swing time and 0 without a weapon; an engagement only on a living fighter with a weapon, naming an enemy in the roster), and on the wire.
+
+### What stops swings
+
+- **Casting**: a fighter with a timed cast running after this tick's casts started and completed does not swing; it swings again from the tick its cast completes (or is interrupted), its timer having run on meanwhile.
+- **Disarm**, and **lost control** (stun, incapacitate, fear).
+- **Not**: Silence, roots, an interrupt lockout, moving.
+- Controls are read from the state before this tick's combat, like every other effect of the tick, so a disarm landing this tick stops swings from the next.
+
+### A swing
+
+- Damage is the class's `damage`, changed by the attacker's damage-done and the target's damage-taken auras within `modifier_limits`, at most the target's health. No crits, no passives (they name abilities or categories; a swing has neither), and swings never miss.
+- It is an `ArenaEvent::Hit` with `Source::AutoAttack`; it can break an incapacitate, and a swing that takes the last health is the killing blow (`Died { killer, source: AutoAttack }`), counted on the scoreboard like any other.
+- Each swing grants the class's `OnSwing` gains, capped at each resource's maximum. An `OnSwing` gain on a class without a weapon is refused by validation.
+- Swings resolve in the combat phase after periodic pulses, in actor order. Client prediction never replays them (`Arena::set_auto_attacks(false)` in the predictor): their damage and kills are the server's.
+- **No swings in a hub world**: `Arena::hub` and `Arena::restore_hub` turn auto attacks off (the hub has no fights to start, and training enemies would otherwise be hit by anyone walking past), and a hub roster with an engagement is refused.
+
+### The weapon-blow tag
+
+- An ability is a **weapon blow** when its data says `weapon = true` (default `false`): a disarm stops it, a silence does not. Without the tag it is a spell: a silence stops it, a disarm does not. The damage category no longer decides.
+- `haft_strike`, the only ability the old Physical rule made a weapon blow, is tagged, so every shipped ability behaves as before. The page's spell table carries the tag.
+
+### The melee test fixture
+
+- No roster melee class has a kit, so a test class plays auto attacks: `test_melee` (class index 10), the PlagueDoctor's 4-spell kit by `includes` plus its own `test_melee_sap` (an instant incapacitate in melee reach, the last spell of the data), a one-handed weapon (1 s, 300), and Energy built only by swings (4 a swing). It is not a design and will be removed or kept as a fixture when the melee kits land.
+- A new class flag, **`fixture = true`**: the class is playable (so the rules, the wire, the headless runner and `/dev/match?classes=test_melee` accept it), but nothing offered to players does: the class picker and bots leave it out, and the door refuses it as `class_unavailable` on `set_class`, queues, lobbies and challenges (`ticket::offered_class`), so a modified client cannot play it in a public or custom match. A fixture cannot say `playable = false`, and the default class is never one.
+
+### Bots and headless
+
+- A bot whose class has a weapon closes to 80% of melee reach before it strafes, and backs off only inside 40% of it; other bots are unchanged (most of Pulse's range, back off inside 2.5 m).
+- `arena-headless` with no arguments also runs a melee scenario on the fixture: swings at the data cadence building Energy, a `wrench` disarm stopping them until it ends, a `hush` silence not. `--classes test_melee,test` plays bot matches with it.
+
+### Versions
+
+`RULES_VERSION` 14. `PROTOCOL_VERSION` 21: `FighterState.swing_remaining` (a varint after `diminishing`) and `FighterState.engaged` (`Option<(actor: u8, chosen: bool)>`, after the timer, before `connected`; a match snapshot whose engagement names a friend or sits on a fighter without a weapon or a fallen one is refused), the delta bits `MASK_SWING = 1 << 17` (sent when the timer did not simply count down) and `MASK_ENGAGED = 1 << 18` (sent when the engagement changed), and decoding accepts an `AutoAttack` source only from a fighter whose class has a weapon (the `Hit` or `Absorbed` actor, the `Died` killer), never on a `Healed`.
+
+## Consequences
+
+- Melee kits (slices 3.x) need only their `[auto_attack]` data and `weapon = true` on their weapon-school abilities.
+- Every match plays with swings on; a class without a weapon never swings, so matches of the shipped playable classes are unchanged apart from the state hash covering the timer.
+- **Deferred:** no swing timer or swing animation in the HUD (combat text already shows `AutoAttack` hits); target selection on the wire; paired-blade alternation (cosmetic); swing parry, dodge or miss.
+
+## Open items
+
+- Proposed for the user: automatic engagement (the last enemy cast at or swung at, else the nearest in reach under no incapacitate) until targets travel, a chosen enemy's incapacitate still broken by swings, the timer starting ready and running on while out of reach, swings continuing while moving, swings ignoring facing, no swings in the hub.

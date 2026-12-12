@@ -31,9 +31,11 @@ export type ClassGroup = {
 
 /** The picker's groups: Melee, Caster and Healer with the roster classes
  * of each in data order, then the test kit on its own. Empty groups are
- * left out. */
+ * left out, and so are test fixtures (ADR 0099): seats may play them, but
+ * the picker does not offer them. */
 export function classGroups(classes: readonly ClassRow[] = CLASSES): ClassGroup[] {
-  const roster = classes.filter((row) => row.id !== TEST_CLASS);
+  const offered = classes.filter((row) => !row.fixture);
+  const roster = offered.filter((row) => row.id !== TEST_CLASS);
   const groups: ClassGroup[] = ROLE_ORDER.map((role) => ({
     id: role,
     label: ROLE_LABELS[role],
@@ -42,7 +44,7 @@ export function classGroups(classes: readonly ClassRow[] = CLASSES): ClassGroup[
   groups.push({
     id: "test",
     label: "Testing",
-    classes: classes.filter((row) => row.id === TEST_CLASS),
+    classes: offered.filter((row) => row.id === TEST_CLASS),
   });
   return groups.filter((group) => group.classes.length > 0);
 }
@@ -68,9 +70,10 @@ export function roleLine(row: Pick<ClassRow, "role" | "resources">) {
 }
 
 /** Whether the picker lets a player choose the class: only a class a seat
- * may play; the others show as "In development". */
-export function isSelectable(row: Pick<ClassRow, "playable">) {
-  return row.playable;
+ * may play that is not a test fixture (ADR 0099); the others show as "In
+ * development". */
+export function isSelectable(row: Pick<ClassRow, "playable" | "fixture">) {
+  return row.playable && !row.fixture;
 }
 
 /** The class with data id `id`, if the table has it. */

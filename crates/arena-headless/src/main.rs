@@ -17,7 +17,7 @@ use arena_sim::{Command, Duel, TICKS_PER_SECOND};
 
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics scenario; classes default to the test class)";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics and melee scenarios; classes default to the test class)";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -42,10 +42,14 @@ fn main() -> ExitCode {
         }
         Ok(Mode::ScriptedDuel) => {
             run_scripted_duel();
-            match run_mechanics() {
+            if let Err(message) = run_mechanics() {
+                eprintln!("arena-headless: mechanics scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            match run_melee() {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(message) => {
-                    eprintln!("arena-headless: mechanics scenario: {message}");
+                    eprintln!("arena-headless: melee scenario: {message}");
                     ExitCode::FAILURE
                 }
             }
@@ -138,6 +142,25 @@ fn run_mechanics() -> Result<(), String> {
     println!(
         "stuns={:?}; verdict hits (health before, damage)={:?}; then refused: {:?}",
         report.stuns, report.conditional.hits, report.conditional.refused
+    );
+    Ok(())
+}
+
+fn run_melee() -> Result<(), String> {
+    use arena_headless::melee;
+    println!("melee scenario (ADR 0099)");
+    let report = melee::run(&arena_map::colosseum().layout)?;
+    for (tick, event) in &report.log {
+        println!("tick={tick}: {event:?}");
+    }
+    melee::check(&report)?;
+    let ticks: Vec<u64> = report.swings.iter().map(|swing| swing.tick).collect();
+    println!(
+        "swings at ticks {ticks:?}; {:?} {:?} after the last; disarm {:?}; silence {:?}",
+        melee::SWING_RESOURCE,
+        report.swings.last().map(|swing| swing.resource),
+        report.disarm,
+        report.silence
     );
     Ok(())
 }

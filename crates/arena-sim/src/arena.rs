@@ -15,11 +15,15 @@
 //!    validate through `casting` and `combat_state` against that pre-damage
 //!    state (instants pay at once, timed casts pay only on completion), and
 //!    interrupts, damage, healing, death-interrupts and round completion land
-//!    together; damage and healing over time pulse with them, damage breaks
-//!    incapacitates, and new auras (buffs and debuffs, ADR 0064) land after;
+//!    together; damage and healing over time pulse with them, weapons swing
+//!    with them (auto attacks, ADR 0099: a fighter with a weapon whose swing
+//!    timer is ready hits its engaged enemy, or the nearest in melee reach
+//!    not under an incapacitate, unless it is casting, disarmed or out of
+//!    control; no swings in a hub world), damage breaks incapacitates, and
+//!    new auras (buffs and debuffs, ADR 0064) land after;
 //! 5. vertical motion;
-//! 6. end-of-tick GCD, cooldown, lockout and aura decay plus passive resource
-//!    regen.
+//! 6. end-of-tick GCD, cooldown, lockout, swing timer and aura decay plus
+//!    passive resource regen.
 //!
 //! Crowd control (ADR 0064) gates phases 2–4: a stunned, incapacitated or
 //! feared fighter's movement and facing are ignored (a feared one runs from
@@ -35,6 +39,8 @@ use std::collections::BTreeMap;
 
 use crate::TICKS_PER_SECOND;
 use crate::auras::{Aura, AuraEffect, Auras, Landed, MAX_AURAS, modified_damage};
+pub use crate::auto_attacks::Engaged;
+use crate::auto_attacks::{Candidate, swing_target};
 use crate::casting::{CastError, CasterContext, CastingState, PreparedCast, TargetContext};
 use crate::classes::{Class, Resource};
 use crate::combat_state::{ActiveCast, CastStateError, CombatState};
@@ -306,6 +312,14 @@ pub struct Combatant {
     /// Diminishing returns on crowd control and displacement landed on this
     /// fighter, per DR kind (ADR 0098).
     pub diminishing: Diminishing,
+    /// Ticks until the fighter's weapon may swing again (ADR 0099): 0 is
+    /// ready, a swing sets its class's full swing time, and it counts down
+    /// every tick. Always 0 for a class without a weapon.
+    pub swing_remaining: u32,
+    /// The enemy the fighter's weapon is engaged with (ADR 0099): the last
+    /// it cast a spell at (chosen) or swung at. Only a class with a weapon
+    /// in a match engages; the fallen engage nobody.
+    pub engaged: Option<Engaged>,
 }
 impl Combatant {
     /// A fresh standing fighter of the default class ([`Class::DEFAULT`])
@@ -333,6 +347,8 @@ impl Combatant {
             facing,
             auras: Auras::EMPTY,
             diminishing: Diminishing::EMPTY,
+            swing_remaining: 0,
+            engaged: None,
         }
     }
 
@@ -471,6 +487,20 @@ impl Combatant {
         }
         // One cooldown per spell of the combat data.
         if self.cooldowns.len() != SpellId::count() {
+            return false;
+        }
+        // A swing timer runs within its class's swing time (ADR 0099).
+        let swing = class_kit(self.class)
+            .auto_attack
+            .map_or(0, |attack| attack.swing_ticks);
+        if self.swing_remaining > swing {
+            return false;
+        }
+        // An engagement needs a weapon, a living fighter and an actor in
+        // the roster (an enemy: checked with the roster, `valid_fighters`).
+        if let Some(engaged) = self.engaged
+            && (swing == 0 || self.health == 0 || engaged.actor >= roster_len)
+        {
             return false;
         }
         // The fallen carry no auras and no diminishing returns.
@@ -656,8 +686,8 @@ pub enum Source {
     Spell(SpellId),
     /// One pulse of the damage or healing over time a spell left as an aura.
     Periodic(SpellId),
-    /// A weapon swing between casts. Reserved: auto attacks are not in the
-    /// rules yet.
+    /// A weapon swing between casts (auto attacks, ADR 0099): only from a
+    /// fighter whose class has a weapon.
     AutoAttack,
     /// The world itself (a fall, a hazard). Reserved: nothing emits it yet.
     Environment,
@@ -993,6 +1023,11 @@ pub struct Arena {
     /// replay with the same seed rolls the same. Fixed per match like the
     /// layout, so not part of the state hash. 0 unless set.
     seed: u64,
+    /// Whether weapons swing (ADR 0099): always in a match or hub world; a
+    /// client replaying its own movement turns them off, as it strips casts,
+    /// so a replay never predicts swing damage or a kill. Not part of the
+    /// state hash.
+    auto_attacks: bool,
 }
 impl PartialEq for Arena {
     fn eq(&self, other: &Self) -> bool {
@@ -1005,6 +1040,7 @@ impl PartialEq for Arena {
             && self.slots == other.slots
             && self.next_id == other.next_id
             && self.seed == other.seed
+            && self.auto_attacks == other.auto_attacks
     }
 }
 impl Eq for Arena {}
@@ -1058,6 +1094,7 @@ impl Arena {
             slots: Vec::new(),
             next_id: 1,
             seed: 0,
+            auto_attacks: true,
         })
     }
 }
@@ -1077,6 +1114,8 @@ impl Arena {
             slots: Vec::with_capacity(MAX_ROSTER),
             next_id: 1,
             seed: 0,
+            // No swings in the hub (ADR 0099): it has no fights to start.
+            auto_attacks: false,
         };
         for (home, facing) in crate::hub::TRAINING_POSTS {
             arena.occupy(Occupant::TrainingEnemy, home, facing);
@@ -1108,6 +1147,7 @@ impl Arena {
             slots,
             next_id,
             seed: 0,
+            auto_attacks: false,
         })
     }
 
@@ -1333,7 +1373,8 @@ pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) ->
     }
     let mut ids: Vec<u32> = Vec::with_capacity(slots.len());
     for (slot, fighter) in slots.iter().zip(fighters) {
-        if !fighter.is_valid(fighters.len()) {
+        // Nobody swings in the hub, so nobody is engaged (ADR 0099).
+        if !fighter.is_valid(fighters.len()) || fighter.engaged.is_some() {
             return false;
         }
         if slot.occupant == Occupant::Vacant {
@@ -1400,6 +1441,7 @@ impl Arena {
             slots: Vec::new(),
             next_id: 1,
             seed: 0,
+            auto_attacks: true,
         })
     }
     /// Sets this round's tick limit (`1..=MAX_ROUND_TICKS`), returning `None`
@@ -1451,6 +1493,15 @@ impl Arena {
     pub fn with_seed(mut self, seed: u64) -> Self {
         self.seed = seed;
         self
+    }
+    /// Whether weapons swing (ADR 0099); on unless turned off.
+    pub fn auto_attacks(&self) -> bool {
+        self.auto_attacks
+    }
+    /// Turns auto attacks on or off: a client replaying its own movement
+    /// turns them off so it never predicts swing damage (ADR 0099).
+    pub fn set_auto_attacks(&mut self, on: bool) {
+        self.auto_attacks = on;
     }
     /// Total ticks allowed in this round before a [`RoundResult::TimeLimitDraw`].
     pub fn max_round_ticks(&self) -> u64 {
@@ -1935,6 +1986,24 @@ impl Arena {
                     rewind_ticks,
                 )
             });
+            // A spell cast at an enemy engages a weapon with it (ADR 0099),
+            // unless it applies a control damage breaks (an incapacitate):
+            // then the weapon is engaged with nobody, so the fighter's own
+            // swings do not break it, and picks an enemy by itself.
+            let engage = (self.auto_attacks
+                && class_kit(self.fighters[actor].class).auto_attack.is_some())
+            .then(|| {
+                target_ctx
+                    .as_ref()
+                    .filter(|seen| !seen.is_friendly)
+                    .map(|seen| {
+                        (!spell.spell().applies_control(Control::Incapacitate)).then_some(Engaged {
+                            actor: seen.id,
+                            chosen: true,
+                        })
+                    })
+            })
+            .flatten();
             match casting.try_cast(&mut combat, &mut caster, &def, target_ctx.as_ref()) {
                 Err(error) => {
                     reject(&mut events, actor, rejection_from(error));
@@ -1943,6 +2012,9 @@ impl Arena {
                     let pending_target = casting.pending_target_id();
                     let active = combat.active_cast().copied().expect("timed cast started");
                     let fighter = &mut self.fighters[actor];
+                    if let Some(engaged) = engage {
+                        fighter.engaged = engaged;
+                    }
                     fighter.health = health;
                     fighter.store_resource_map(&resources);
                     fighter.gcd_remaining = combat.gcd_remaining();
@@ -1961,6 +2033,9 @@ impl Arena {
                 }
                 Ok(Some(prepared)) => {
                     let fighter = &mut self.fighters[actor];
+                    if let Some(engaged) = engage {
+                        fighter.engaged = engaged;
+                    }
                     fighter.health = health;
                     fighter.store_resource_map(&resources);
                     fighter.gcd_remaining = combat.gcd_remaining();
@@ -2048,6 +2123,72 @@ impl Arena {
                         heal_count += 1;
                     }
                     _ => {}
+                }
+            }
+        }
+
+        // 4s. Auto attacks (ADR 0099): every fighter whose class has a weapon
+        // and whose timer is ready swings at its engaged enemy, or else the
+        // nearest living enemy in melee reach and sight under no control a
+        // swing would break, against the same pre-damage state, unless it is
+        // casting after this tick's casts, disarmed or out of control.
+        if self.auto_attacks {
+            let reach = crate::data::CombatData::embedded().rules().melee_reach_mm;
+            for (actor, before) in pre_combat.iter().enumerate() {
+                let Some(attack) = class_kit(before.class).auto_attack else {
+                    continue;
+                };
+                if before.health == 0
+                    || self.fighters[actor].swing_remaining > 0
+                    || self.fighters[actor].active_cast.is_some()
+                    || before.auras.controls().blocks_swings()
+                {
+                    continue;
+                }
+                let candidates = (0..count)
+                    .filter(|&other| other != actor)
+                    .filter_map(|other| {
+                        target_context(pre_combat, &self.slots, &self.layout, actor, other)
+                    })
+                    .map(|seen| Candidate {
+                        actor: seen.id,
+                        friendly: seen.is_friendly,
+                        alive: seen.health > 0,
+                        distance_squared: seen.distance_squared,
+                        in_sight: seen.has_line_of_sight,
+                        breakable: seen.auras.controls().breaks_on_damage(),
+                    });
+                let Some(engaged) = swing_target(candidates, reach, self.fighters[actor].engaged)
+                else {
+                    continue;
+                };
+                let target = engaged.actor;
+                let bearer = &pre_combat[target];
+                let damage = modified_damage(
+                    attack.damage,
+                    before.auras.damage_done_percent(),
+                    bearer.auras.damage_taken_percent(),
+                )
+                .min(bearer.health);
+                incoming_damage[target] = incoming_damage[target].saturating_add(damage);
+                events.push(ArenaEvent::Hit {
+                    actor,
+                    target,
+                    damage,
+                    source: Source::AutoAttack,
+                });
+                // The timer restarts and the target stays engaged; each
+                // resource gains its per-swing amount.
+                let fighter = &mut self.fighters[actor];
+                fighter.swing_remaining = attack.swing_ticks;
+                fighter.engaged = Some(engaged);
+                for (value, kit) in fighter
+                    .resources
+                    .as_mut_slice()
+                    .iter_mut()
+                    .zip(&class_kit(fighter.class).resources)
+                {
+                    effects::gain_resource(value, kit.max, kit.on_swing);
                 }
             }
         }
@@ -2182,6 +2323,7 @@ impl Arena {
                 fighter.buffered_cast = None;
                 fighter.auras.clear();
                 fighter.diminishing.clear();
+                fighter.engaged = None;
             }
             if fighter.health == 0
                 && let Some(active) = fighter.end_cast_early()
@@ -2225,6 +2367,7 @@ impl Arena {
         for (target, fighter) in self.fighters.iter_mut().enumerate() {
             fighter.gcd_remaining = fighter.gcd_remaining.saturating_sub(1);
             fighter.lockout_remaining = fighter.lockout_remaining.saturating_sub(1);
+            fighter.swing_remaining = fighter.swing_remaining.saturating_sub(1);
             for cd in &mut fighter.cooldowns {
                 *cd = cd.saturating_sub(1);
             }
@@ -2393,6 +2536,15 @@ impl Arena {
                 hash.write(&[kind.index(), entry.applications]);
                 hash.write(&entry.ticks_left.to_le_bytes());
             }
+            // The swing timer and the engaged enemy (ADR 0099).
+            hash.write(&fighter.swing_remaining.to_le_bytes());
+            match fighter.engaged {
+                None => hash.write(&[0]),
+                Some(engaged) => {
+                    hash.write(&[1, u8::from(engaged.chosen)]);
+                    hash.write(&(engaged.actor as u32).to_le_bytes());
+                }
+            }
         }
         hash.0
     }
@@ -2405,6 +2557,18 @@ fn valid_fighters(fighters: &[Combatant]) -> bool {
     fighters
         .iter()
         .all(|fighter| fighter.is_valid(fighters.len()))
+        && valid_engagements(fighters)
+}
+
+/// Whether every fighter of a match is engaged with an enemy, if anyone
+/// (ADR 0099): match teams are actor parity. With [`Combatant::is_valid`]
+/// for each fighter, what [`Arena::restore`] and the wire accept.
+pub fn valid_engagements(fighters: &[Combatant]) -> bool {
+    fighters.iter().enumerate().all(|(actor, fighter)| {
+        fighter
+            .engaged
+            .is_none_or(|engaged| engaged.actor % 2 != actor % 2)
+    })
 }
 
 fn hydrate_casting(fighter: &Combatant, actor: usize) -> (CombatState, CastingState) {
@@ -2823,15 +2987,16 @@ fn interrupt_reason_from(error: CastError) -> InterruptReason {
 }
 
 /// Whether `fighter` may not cast `spell` for an interrupt lockout or a
-/// silence (a silence leaves weapon blows alone; ADR 0064).
+/// silence (a silence leaves weapon blows alone; ADR 0064, ADR 0099).
 fn silence_blocks(fighter: &Combatant, spell: SpellId) -> bool {
     fighter.lockout_remaining > 0
-        || (fighter.auras.controls().has(Control::Silence) && !spell.uses_weapon())
+        || (fighter.auras.controls().has(Control::Silence) && !spell.is_weapon_blow())
 }
 
-/// Whether a disarm stops `fighter`'s `spell` (a weapon blow; ADR 0064).
+/// Whether a disarm stops `fighter`'s `spell`: a weapon blow, by the data's
+/// `weapon` tag (ADR 0064, ADR 0099).
 fn disarm_blocks(fighter: &Combatant, spell: SpellId) -> bool {
-    fighter.auras.controls().has(Control::Disarm) && spell.uses_weapon()
+    fighter.auras.controls().has(Control::Disarm) && spell.is_weapon_blow()
 }
 
 /// A feared fighter at `at` runs straight away from `from` at full stick,
@@ -3889,6 +4054,7 @@ mod tests {
             slots: Vec::new(),
             next_id: 1,
             seed: 0,
+            auto_attacks: true,
             fighters: vec![
                 Combatant {
                     class: Class::Test,
@@ -3911,6 +4077,8 @@ mod tests {
                     facing: 0,
                     auras: Auras::EMPTY,
                     diminishing: Diminishing::EMPTY,
+                    swing_remaining: 0,
+                    engaged: None,
                 },
                 Combatant {
                     class: Class::Test,
@@ -3960,6 +4128,8 @@ mod tests {
                         );
                         dr
                     },
+                    swing_remaining: 0,
+                    engaged: None,
                 },
             ],
             result: None,
@@ -3969,7 +4139,7 @@ mod tests {
         assert_eq!(arena.state_hash(), GOLDEN_STATE_HASH);
         assert_eq!(arena.clone().state_hash(), arena.state_hash());
         let mut seen = vec![arena.state_hash()];
-        let mutations: [fn(&mut Arena); 23] = [
+        let mutations: [fn(&mut Arena); 25] = [
             |a| a.fighters[0].class = Class::PlagueDoctor,
             |a| {
                 a.fighters[1].auras = Auras::from_list(&[Aura {
@@ -4024,6 +4194,13 @@ mod tests {
             |a| a.fighters[1].active_cast = None,
             |a| a.fighters[1].buffered_cast.as_mut().unwrap().target = None,
             |a| a.fighters[1].buffered_cast = None,
+            |a| a.fighters[1].swing_remaining += 1,
+            |a| {
+                a.fighters[0].engaged = Some(Engaged {
+                    actor: 1,
+                    chosen: false,
+                })
+            },
             |a| a.tick += 1,
             |a| a.result = Some(RoundResult::Draw),
             |a| a.result = Some(RoundResult::TimeLimitDraw),
@@ -5470,8 +5647,9 @@ mod tests {
         }
     }
 
-    // Slice 0.5 (rules 12): the hash covers each fighter's class.
-    const GOLDEN_STATE_HASH: u64 = 8_917_361_993_373_450_045;
+    // Slice 1.2 (rules 14): the hash also covers each fighter's swing timer
+    // and engaged enemy, and the cooldown of the fixture's `test_melee_sap`.
+    const GOLDEN_STATE_HASH: u64 = 7_279_149_296_491_576_945;
 }
 
 #[cfg(test)]
@@ -5485,3 +5663,7 @@ mod events_tests;
 #[cfg(test)]
 #[path = "arena_mechanics_tests.rs"]
 mod mechanics_tests;
+
+#[cfg(test)]
+#[path = "arena_auto_attack_tests.rs"]
+mod auto_attack_tests;

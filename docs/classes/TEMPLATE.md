@@ -210,8 +210,16 @@ Kits use these so they can be built from data later. Source:
   stay small (100 or less) and a fighter carries every resource of its
   class (at most 4). Kits write damage, healing and shields as a **percentage of the
   reference health pool**, so they stay right whatever the pool is.
-- **Auto attacks:** `auto_attacks.rs` swings every 2 s for 2 damage at
-  2 m, but no match calls it yet; per-weapon timing is a new mechanic.
+- **Auto attacks:** played from slice 1.2 ([ADR 0099](../decisions/0099-melee-auto-attacks.md)):
+  a class with a weapon swings on its own at the enemy it is engaged
+  with (the last it cast at or swung at), else the nearest enemy in melee
+  reach and sight under no incapacitate (the server's stand-in for the
+  selected enemy until targets travel), each weapon at its data swing time
+  and damage. No swings in the hub.
+  Swings continue while moving; casting, Disarm, stun, incapacitate and
+  fear stop them, Silence does not. Abilities are weapon blows by their
+  data `weapon` tag. No roster melee class has a kit yet; the
+  `test_melee` test fixture plays them.
 - **Distances:** millimetres in code; write metres. Melee reach 2 m. Run
   speed about 7.2 m/s. Test spells reach 6 m (instant) and 12 m (cast).
 - **Casting:** casts stop movement unless the spell allows casting while

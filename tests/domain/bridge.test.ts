@@ -381,6 +381,7 @@ describe("engine snapshot boundary", () => {
       colour: "arcane-5",
       summary: "A synthetic class.",
       playable: true,
+      fixture: false,
       healthPool,
       resources: resources.map((kind) => ({ ...kind, start: 0 })),
       includes: [],

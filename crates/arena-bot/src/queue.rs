@@ -177,12 +177,13 @@ mod tests {
         let data = arena_sim::data::CombatData::embedded();
         let playable: Vec<Class> = Class::ALL
             .into_iter()
-            .filter(|&class| data.is_playable(class))
+            .filter(|&class| data.is_offered(class))
             .collect();
         let picks: Vec<Class> = (0..64).map(crate::pick_class).collect();
-        // Only classes a seat may play, the same for the same seed, and
-        // every playable class for some seed.
+        // Only classes a seat may play, never a test fixture (ADR 0099),
+        // the same for the same seed, and every such class for some seed.
         assert!(picks.iter().all(|class| playable.contains(class)));
+        assert!(!picks.contains(&Class::TestMelee));
         assert_eq!(picks, (0..64).map(crate::pick_class).collect::<Vec<_>>());
         for class in &playable {
             assert!(picks.contains(class), "{class:?} never picked");

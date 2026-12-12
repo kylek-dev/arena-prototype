@@ -41,8 +41,14 @@ pub const MASK_CLASS: u32 = 1 << 15;
 /// decay (ADR 0098, protocol 20; the mask became a `u32`, whose varint is
 /// byte for byte the old `u16`'s below this bit).
 pub const MASK_DR: u32 = 1 << 16;
+/// The swing timer did not simply count down (a swing restarted it;
+/// ADR 0099, protocol 21).
+pub const MASK_SWING: u32 = 1 << 17;
+/// The enemy the fighter's weapon is engaged with changed (ADR 0099,
+/// protocol 21).
+pub const MASK_ENGAGED: u32 = 1 << 18;
 /// Every bit a mask may set.
-const MASK_ALL: u32 = (MASK_DR << 1) - 1;
+const MASK_ALL: u32 = (MASK_ENGAGED << 1) - 1;
 
 /// Per-field change counters accumulated across consecutive snapshots.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -115,6 +121,8 @@ pub struct FighterDelta {
     pub buffered_cast: Option<WireBufferedCast>,
     pub auras: WireAuras,
     pub diminishing: WireDiminishing,
+    pub swing_remaining: u32,
+    pub engaged: Option<crate::WireEngaged>,
 }
 
 /// Lossless delta for one [`Snapshot`] relative to a prior snapshot.
@@ -356,6 +364,14 @@ impl SnapshotDelta {
                 d.mask |= MASK_DR;
                 d.diminishing = c.diminishing;
             }
+            if c.swing_remaining != expected_timer(p.swing_remaining, tick_delta) {
+                d.mask |= MASK_SWING;
+                d.swing_remaining = c.swing_remaining;
+            }
+            if c.engaged != p.engaged {
+                d.mask |= MASK_ENGAGED;
+                d.engaged = c.engaged;
+            }
             if c.connected != p.connected {
                 d.mask |= MASK_CONNECTED_FLIP;
                 counts.connected_changed += 1;
@@ -449,6 +465,12 @@ impl SnapshotDelta {
             if f.mask & MASK_DR != 0 {
                 out = postcard::to_extend(&f.diminishing, out).expect("DR encodes");
             }
+            if f.mask & MASK_SWING != 0 {
+                out = postcard::to_extend(&f.swing_remaining, out).expect("swing encodes");
+            }
+            if f.mask & MASK_ENGAGED != 0 {
+                out = postcard::to_extend(&f.engaged, out).expect("engagement encodes");
+            }
         }
         postcard::to_extend(&self.events, out).expect("events encode")
     }
@@ -516,6 +538,12 @@ impl SnapshotDelta {
             }
             if f.mask & MASK_DR != 0 {
                 total += postcard_len(&f.diminishing);
+            }
+            if f.mask & MASK_SWING != 0 {
+                total += postcard_len(&f.swing_remaining);
+            }
+            if f.mask & MASK_ENGAGED != 0 {
+                total += postcard_len(&f.engaged);
             }
         }
         let events_bytes = postcard_len(&self.events);
@@ -591,8 +619,8 @@ impl SnapshotDelta {
             let (mask, next) =
                 postcard::take_from_bytes::<u32>(rest).map_err(|_| DecodeError::Malformed)?;
             rest = next;
-            // Every bit up to `MASK_DR` names a field; a higher one is not
-            // a mask this protocol writes.
+            // Every bit up to `MASK_ENGAGED` names a field; a higher one is
+            // not a mask this protocol writes.
             if mask & !MASK_ALL != 0 {
                 return Err(DecodeError::Malformed);
             }
@@ -609,6 +637,7 @@ impl SnapshotDelta {
                 active_cast: expected_cast(base.active_cast, tick_delta),
                 auras: expected_auras(base.auras, tick_delta),
                 diminishing: expected_diminishing(base.diminishing, tick_delta),
+                swing_remaining: expected_timer(base.swing_remaining, tick_delta),
                 ..base.clone()
             };
             if mask & MASK_CLASS != 0 {
@@ -714,6 +743,18 @@ impl SnapshotDelta {
                     .map_err(|_| DecodeError::Malformed)?;
                 rest = next;
                 f.diminishing = dr;
+            }
+            if mask & MASK_SWING != 0 {
+                let (swing, next) =
+                    postcard::take_from_bytes::<u32>(rest).map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.swing_remaining = swing;
+            }
+            if mask & MASK_ENGAGED != 0 {
+                let (engaged, next) = postcard::take_from_bytes::<Option<crate::WireEngaged>>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.engaged = engaged;
             }
             if mask & MASK_CONNECTED_FLIP != 0 {
                 f.connected = !f.connected;
@@ -1295,6 +1336,70 @@ mod tests {
         assert_eq!(SnapshotDelta::apply(&prev, &delta.encode()), Ok(full));
     }
 
+    /// The swing timer travels in a delta only when a swing restarted it
+    /// (ADR 0099): counting down costs nothing, and a timer the fighter's
+    /// class cannot hold is refused.
+    #[test]
+    fn the_swing_timer_travels_only_when_a_swing_restarts_it() {
+        use arena_sim::classes::Class;
+        let layout = arena_map::colosseum().layout;
+        let arena = Arena::seated(layout, &[Class::TestMelee, Class::Test]).unwrap();
+        let swing = arena_sim::spells::class_kit(Class::TestMelee)
+            .auto_attack
+            .unwrap()
+            .swing_ticks;
+        let mut prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]);
+        prev.fighters[0].swing_remaining = 10;
+        let mut decayed = prev.clone();
+        decayed.tick += 4;
+        decayed.fighters[0].swing_remaining = 6;
+        let (delta, _) = SnapshotDelta::from_pair(&prev, &decayed).unwrap();
+        assert!(delta.fighters.iter().all(|f| f.mask & MASK_SWING == 0));
+        assert_eq!(SnapshotDelta::apply(&prev, &delta.encode()), Ok(decayed));
+
+        let mut restarted = prev.clone();
+        restarted.tick += 4;
+        restarted.fighters[0].swing_remaining = swing;
+        let (delta, _) = SnapshotDelta::from_pair(&prev, &restarted).unwrap();
+        assert_eq!(delta.fighters[0].mask & MASK_SWING, MASK_SWING);
+        let frame = delta.encode();
+        assert_eq!(delta.encoded_size().total_bytes, frame.len());
+        assert_eq!(SnapshotDelta::apply(&prev, &frame), Ok(restarted.clone()));
+
+        for (fighter, timer) in [(0, swing + 1), (1, 1)] {
+            let mut bad = restarted.clone();
+            bad.fighters[fighter].swing_remaining = timer;
+            let (delta, _) = SnapshotDelta::from_pair(&prev, &bad).unwrap();
+            assert!(SnapshotDelta::apply(&prev, &delta.encode()).is_err());
+        }
+
+        // The engagement travels when it changes; one on a friend or on a
+        // fighter without a weapon is refused.
+        let mut engaged = restarted.clone();
+        engaged.fighters[0].engaged = Some(crate::WireEngaged {
+            actor: 1,
+            chosen: true,
+        });
+        let (delta, _) = SnapshotDelta::from_pair(&restarted, &engaged).unwrap();
+        assert_eq!(delta.fighters[0].mask & MASK_ENGAGED, MASK_ENGAGED);
+        assert_eq!(delta.fighters[1].mask & MASK_ENGAGED, 0);
+        let frame = delta.encode();
+        assert_eq!(delta.encoded_size().total_bytes, frame.len());
+        assert_eq!(
+            SnapshotDelta::apply(&restarted, &frame),
+            Ok(engaged.clone())
+        );
+        for (fighter, actor) in [(0, 0), (1, 0)] {
+            let mut bad = engaged.clone();
+            bad.fighters[fighter].engaged = Some(crate::WireEngaged {
+                actor,
+                chosen: false,
+            });
+            let (delta, _) = SnapshotDelta::from_pair(&restarted, &bad).unwrap();
+            assert!(SnapshotDelta::apply(&restarted, &delta.encode()).is_err());
+        }
+    }
+
     /// Diminishing returns travel in a delta only when they differ from
     /// plain decay (ADR 0098): a window counting down costs nothing, a new
     /// application or a reset before its time sets `MASK_DR`, and a mask
@@ -1370,7 +1475,7 @@ mod tests {
 
         // A mask bit no field names.
         let (mut delta, _) = SnapshotDelta::from_pair(&prev, &again).unwrap();
-        delta.fighters[0].mask |= MASK_DR << 1;
+        delta.fighters[0].mask |= MASK_ENGAGED << 1;
         assert_eq!(
             SnapshotDelta::apply(&prev, &delta.encode()),
             Err(DecodeError::Malformed)

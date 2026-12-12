@@ -169,14 +169,27 @@ impl Controls {
     }
 
     /// Whether `spell` is blocked: everything while control is lost, spells
-    /// under a silence, weapon blows under a disarm.
+    /// under a silence, weapon blows (the data's `weapon` tag, ADR 0099)
+    /// under a disarm.
     pub fn blocks(self, spell: SpellId) -> bool {
         self.lost_control()
-            || if spell.uses_weapon() {
+            || if spell.is_weapon_blow() {
                 self.has(Control::Disarm)
             } else {
                 self.has(Control::Silence)
             }
+    }
+
+    /// Whether auto attacks are stopped (ADR 0099): swings are weapon
+    /// blows, so a disarm stops them and a silence does not, and a fighter
+    /// that has lost control does not swing.
+    pub const fn blocks_swings(self) -> bool {
+        self.lost_control() || self.has(Control::Disarm)
+    }
+    /// Whether damage would break one of these controls (an incapacitate,
+    /// ADR 0064), so a swing never picks the bearer by itself (ADR 0099).
+    pub const fn breaks_on_damage(self) -> bool {
+        self.has(Control::Incapacitate)
     }
 }
 
@@ -545,6 +558,7 @@ mod tests {
             !controls.blocks(SpellId::named("haft_strike")),
             "but not weapon blows"
         );
+        assert!(!controls.blocks_swings(), "nor swings (ADR 0099)");
         assert_eq!(auras.speed_percent(), 90, "+40 and −50");
         assert_eq!(auras.damage_taken_percent(), -10, "+20 and −30");
         assert_eq!(auras.damage_done_percent(), 0);
@@ -552,14 +566,25 @@ mod tests {
         let disarmed = Auras::from_list(&[aura(SpellId::named("wrench"), 1, 10)]).unwrap();
         assert!(disarmed.controls().blocks(SpellId::named("haft_strike")));
         assert!(!disarmed.controls().blocks(SpellId::named("pulse")));
+        assert!(disarmed.controls().blocks_swings());
 
         let stunned = Auras::from_list(&[aura(SpellId::named("clout"), 1, 10)]).unwrap();
         assert!(stunned.controls().lost_control());
         assert!(stunned.controls().blocks(SpellId::named("pulse")));
         assert!(stunned.controls().blocks(SpellId::named("haft_strike")));
+        assert!(stunned.controls().blocks_swings());
 
         let feared = Auras::from_list(&[aura(SpellId::named("dread"), 3, 10)]).unwrap();
         assert_eq!(feared.fear_source(), Some(3));
+        assert!(feared.controls().blocks_swings());
+        let slumbering = Auras::from_list(&[aura(SpellId::named("slumber"), 1, 10)]).unwrap();
+        assert!(slumbering.controls().blocks_swings());
+        // Only an incapacitate breaks on damage, so only its bearer is never
+        // picked by a swing (ADR 0099).
+        assert!(slumbering.controls().breaks_on_damage());
+        for other in [&disarmed, &stunned, &feared] {
+            assert!(!other.controls().breaks_on_damage());
+        }
         assert_eq!(stunned.fear_source(), None);
         assert_eq!(modified_damage(100, 25, 20), 150);
         assert_eq!(modified_damage(100, 0, -30), 70);
