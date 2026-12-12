@@ -15,6 +15,10 @@ after jumping near pillars." or "(Lane A) Reconnecting twice within 5s leaves
 opponent nameplate stuck greyed out." (illustrations only, not reported bugs).
 -->
 
+Requests from the user, 2026-12-12 (class kits; [ADR 0091](../docs/decisions/0091-class-kits-and-tunable-combat-data.md), proposed): implement the missing mechanics, then the nine class kits with icons, visuals, tooltips and an in-game class guide. Work through [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice by slice and check slices off there.
+
+- [ ] (Lane A + B) Class kits: every slice in `planning/CLASS-KITS-PLAN.md`.
+
 Requests from the user, 2026-11-30 (effects, buffs and debuffs; [ADR 0064](../docs/decisions/0064-effects-buffs-and-debuffs.md), proposed; a stack of `auto/effects-*` PRs):
 
 - [x] (Lane A) **Effects** (damage, damage over time, healing, healing over time, crowd control: silence, root, stun, incapacitate, fear, disarm; movement; modifiers), **buffs** (positive timed auras) and **debuffs** (negative timed auras) in the rules and on the wire. — `auto/effects-rules`: `arena_sim::auras` (16 auras per fighter in a fixed array, refreshed per caster and spell effect), crowd control gating movement and casts, damage and healing over time, movement and damage modifiers, `state_hash`, protocol 15 (`FighterState.auras`), rules 9.
