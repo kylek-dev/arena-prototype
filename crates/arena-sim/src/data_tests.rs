@@ -392,6 +392,7 @@ fn fixture_spells_keep_their_old_values() {
     let control = |control, duration_ticks| SpellEffect::CrowdControl {
         control,
         duration_ticks,
+        after_move: false,
     };
     let expected = [
         spell(
@@ -1923,7 +1924,8 @@ fn conditions_scales_and_passives_load_into_the_rules() {
                 damage(22),
                 SpellEffect::CrowdControl {
                     control: Control::Root,
-                    duration_ticks: 30
+                    duration_ticks: 30,
+                    after_move: false,
                 }
             ],
         }]
@@ -3899,4 +3901,232 @@ fn dispels_read_and_are_checked() {
     let errors =
         with_ability(&area_ability("Ground", 0, "[]", zone)).expect_err("no dispel in a zone rule");
     assert_error(&errors, &["area_probe", "a zone rule holds plain effects"]);
+}
+
+/// Movement effects (ADR 0106) read into the rules as written (a speed as
+/// a step per tick, a duration as ticks); each refuses what makes no
+/// sense.
+#[test]
+fn movement_effects_read_and_are_checked() {
+    use crate::arena::Displacement;
+    use crate::forced::{KnockFrom, Pace, PullTo, SelfGoal, Standing, TeleportTo};
+    let knock = r#"[{ type = "Knockback", from = "Caster", distance_mm = 6_000, speed_mm_per_s = 30_000 }]"#;
+    let around = r#"{ shape = { type = "AroundCaster", radius_mm = 5_000 }, affects = "Enemies", max_targets = 3 }"#;
+    let data = with_ability(&area_ability("Self", 0, knock, around)).unwrap();
+    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
+    assert_eq!(
+        kit.spells.last().unwrap().effects,
+        [SpellEffect::Knockback {
+            distance_mm: 6_000,
+            from: KnockFrom::Caster,
+            pace: Pace::Step(1_000),
+        }]
+    );
+    let pull = r#"[{ type = "Pull", to = "CasterFront", distance_mm = 20_000, stop_mm = 2_000, duration_ms = 300 }]"#;
+    let data = with_ability(&area_ability("Enemy", 0, pull, "")).unwrap();
+    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
+    assert_eq!(
+        kit.spells.last().unwrap().effects,
+        [SpellEffect::Pull {
+            to: PullTo::CasterFront,
+            distance_mm: 20_000,
+            stop_mm: 2_000,
+            pace: Pace::Ticks(9),
+        }]
+    );
+    let dash = r#"[{ type = "Dash", distance_mm = 10_000, standing = "Backward", duration_ms = 500, untargetable = true, blocked_by_root = false }]"#;
+    let data = with_ability(&self_ability(dash, "")).unwrap();
+    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
+    let probe = kit.spells.last().unwrap();
+    assert_eq!(
+        probe.effects,
+        [SpellEffect::SelfMove {
+            kind: Displacement::Dash,
+            goal: SelfGoal::Movement {
+                distance_mm: 10_000,
+                standing: Standing::Backward,
+            },
+            pace: Pace::Ticks(15),
+            untargetable: true,
+            blocked_by_root: false,
+        }]
+    );
+    assert!(!probe.blocked_by_root());
+    assert!(probe.displaces(Displacement::Dash));
+    assert!(!probe.displaces(Displacement::Leap));
+    // A charge is stopped by a root unless it says otherwise; a teleport
+    // is not unless it says so.
+    let charge = r#"[{ type = "Charge", stop_mm = 1_500, speed_mm_per_s = 30_000 }]"#;
+    let data = with_ability(&area_ability("Enemy", 0, charge, "")).unwrap();
+    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
+    assert!(kit.spells.last().unwrap().blocked_by_root());
+    let behind = r#"[{ type = "Teleport", to = "BehindTarget", offset_mm = 1_500 }]"#;
+    let data = with_ability(&area_ability("Enemy", 0, behind, "")).unwrap();
+    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
+    let probe = kit.spells.last().unwrap();
+    assert!(!probe.blocked_by_root());
+    assert_eq!(
+        probe.effects,
+        [SpellEffect::Teleport {
+            to: TeleportTo::BehindTarget,
+            distance_mm: 0,
+            offset_mm: 1_500,
+            blocked_by_root: false,
+        }]
+    );
+    // Displacement immunity reads into the aura's immunity.
+    let shelter = r#"[{ type = "Immunity", duration_ms = 4_000, to = ["Displacement"] }]"#;
+    let data = with_ability(&self_ability(shelter, "")).unwrap();
+    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
+    assert!(matches!(
+        kit.spells.last().unwrap().effects[0],
+        SpellEffect::Immunity { immunity, .. } if immunity.displacement && !immunity.control
+    ));
+    let at_point = r#"{ shape = { type = "AtPoint", radius_mm = 2_000 }, affects = "Enemies", max_targets = 1 }"#;
+    let cases: [(&str, &str, &str, &str); 18] = [
+        (
+            "Self",
+            r#"[{ type = "Knockback", from = "Caster", distance_mm = 6_000, speed_mm_per_s = 30_000 }]"#,
+            "",
+            "never its caster",
+        ),
+        (
+            "Enemy",
+            r#"[{ type = "Knockback", from = "Centre", distance_mm = 6_000, speed_mm_per_s = 30_000 }]"#,
+            "",
+            "at the `Centre` needs an `area`",
+        ),
+        (
+            "Enemy",
+            r#"[{ type = "Knockback", from = "Caster", distance_mm = 6_000 }]"#,
+            "",
+            "exactly one of `speed_mm_per_s` and `duration_ms`",
+        ),
+        (
+            "Enemy",
+            r#"[{ type = "Knockback", from = "Caster", distance_mm = 6_000, speed_mm_per_s = 30_000, duration_ms = 300 }]"#,
+            "",
+            "exactly one of `speed_mm_per_s` and `duration_ms`",
+        ),
+        (
+            "Enemy",
+            r#"[{ type = "Knockback", from = "Caster", distance_mm = 6_000, speed_mm_per_s = 1_000 }]"#,
+            "",
+            "takes longer than",
+        ),
+        (
+            "Enemy",
+            r#"[{ type = "Pull", to = "Caster", distance_mm = 30_000, duration_ms = 100 }]"#,
+            "",
+            "is faster than",
+        ),
+        (
+            "Enemy",
+            r#"[{ type = "Pull", to = "Caster", distance_mm = 3_000, duration_ms = 4_000 }]"#,
+            "",
+            "`duration_ms`",
+        ),
+        (
+            "Self",
+            r#"[{ type = "Charge", speed_mm_per_s = 30_000 }]"#,
+            "",
+            "a `Charge` rushes to its target",
+        ),
+        (
+            "Enemy",
+            r#"[{ type = "Leap", to = "Point", duration_ms = 600 }]"#,
+            "",
+            "a `Leap` to a `Point` is a `Ground` ability",
+        ),
+        (
+            "Enemy",
+            r#"[{ type = "Dash", distance_mm = 5_000, duration_ms = 300 }]"#,
+            "",
+            "a `Dash` is a `Self` ability",
+        ),
+        (
+            "Self",
+            r#"[{ type = "Teleport", to = "BehindTarget", offset_mm = 1_500 }]"#,
+            "",
+            "is an ability with a unit target",
+        ),
+        (
+            "Enemy",
+            r#"[{ type = "TeleportTarget", offset_mm = 3_000 }]"#,
+            at_point,
+            "without an area",
+        ),
+        (
+            "Enemy",
+            r#"[{ type = "Charge", speed_mm_per_s = 30_000 }, { type = "Teleport", to = "BehindTarget" }]"#,
+            "",
+            "at most one `Charge`",
+        ),
+        (
+            "Enemy",
+            r#"[{ type = "Conditional", condition = { type = "TargetLostControl" }, then = [{ type = "Pull", to = "Caster", distance_mm = 3_000, duration_ms = 300 }] }]"#,
+            "",
+            "a movement effect (ADR 0106) cannot be conditional",
+        ),
+        // Two-sided targets (ADR 0106): nothing only harmful or only
+        // helpful, and no area.
+        (
+            "EnemyOrFriendly",
+            AREA_STUN,
+            "",
+            "ApplyCC needs `target_type = \"Enemy\"`",
+        ),
+        (
+            "EnemyOrFriendlyNotSelf",
+            AREA_HEAL,
+            "",
+            "cannot be on an ability that targets an enemy or a friend",
+        ),
+        (
+            "EnemyOrFriendly",
+            r#"[{ type = "Charge", speed_mm_per_s = 30_000 }]"#,
+            r#"{ shape = { type = "AroundTarget", radius_mm = 5_000 }, affects = "Enemies", max_targets = 3 }"#,
+            "an ability that targets an enemy or a friend has no area",
+        ),
+        // A root timed from a landing needs a move of its unit.
+        (
+            "Enemy",
+            r#"[{ type = "ApplyCC", category = "Root", duration_ms = 1_000, after_move = true }]"#,
+            "",
+            "`after_move` needs a `Knockback` or `Pull` in the same ability",
+        ),
+    ];
+    for (target, effects, area, error) in cases {
+        assert_error(
+            &with_ability(&area_ability(target, 0, effects, area)).expect_err(error),
+            &["area_probe", error],
+        );
+    }
+    // A minimum range (ADR 0106): read as written, below the range, never
+    // on a `Self` ability.
+    let charge = r#"[{ type = "Charge", speed_mm_per_s = 30_000 }]"#;
+    let with_min = |min: u32| {
+        area_ability("Enemy", 0, charge, "").replace(
+            "range_mm = 20000\n",
+            &format!("range_mm = 20000\nmin_range_mm = {min}\n"),
+        )
+    };
+    let data = with_ability(&with_min(8_000)).unwrap();
+    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
+    assert_eq!(kit.spells.last().unwrap().min_range, 8_000);
+    assert_error(
+        &with_ability(&with_min(20_000)).expect_err("min at range"),
+        &[
+            "area_probe",
+            "`min_range_mm` is 20000, must be below `range_mm` (20000)",
+        ],
+    );
+    assert_error(
+        &with_ability(&self_ability(
+            r#"[{ type = "Heal", amount = 10 }]"#,
+            "min_range_mm = 5_000\n",
+        ))
+        .expect_err("min on self"),
+        &["immunity_probe", "`min_range_mm` needs a target or a point"],
+    );
 }

@@ -120,7 +120,7 @@ pub fn decide(
     }
     // An untargetable enemy (ADR 0104) is passed by.
     let targetable = |index: usize, fighter: &Combatant| {
-        index % 2 != actor % 2 && fighter.health > 0 && !fighter.auras.immunity().untargetable
+        index % 2 != actor % 2 && fighter.health > 0 && !fighter.untargetable()
     };
     let target = fighters
         .iter()

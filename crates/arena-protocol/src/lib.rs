@@ -103,7 +103,13 @@ use serde::{Deserialize, Serialize};
 ///     and `AuraApplied`/`AuraRefreshed` for an aura a transfer moved onto
 ///     its caster; decoding accepts those (a `Dispelled` of a buff from a
 ///     purge, of a debuff from a cleanse). The byte layout is unchanged.
-pub const PROTOCOL_VERSION: u16 = 27;
+/// 28: movement (ADR 0106): each fighter's timed move (`motion`, a
+///     `WireMotion`) after `areas` (in snapshots, and in deltas behind
+///     `MASK_MOTION`), `Leap` and `Dash` displacements, `Displaced` sent
+///     (decoding accepts one only from a spell that moves that way, with
+///     its points on the floor's bounds), the `DisplacementResisted` event
+///     after `Parried`, and the `Rooted` rejection after `CannotAct`.
+pub const PROTOCOL_VERSION: u16 = 28;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -172,13 +178,24 @@ pub const PROTOCOL_VERSION: u16 = 27;
 ///    time; purges take an enemy's buffs of their types by priority
 ///    (shields, heals over time, other buffs), replacing the shield strip;
 ///    the melee fixture's dispel spells.
-pub const RULES_VERSION: u32 = 20;
+/// 21: movement (ADR 0106): knockbacks and pulls move a unit over time
+///    (wall-aware, blocking its own walking and counting as moving),
+///    enemies' share one Displacement diminishing returns kind and
+///    displacement immunity refuses them; charges, leaps and dashes move
+///    the caster the same way (a dash may be untargetable, rooted casters
+///    may not charge or leap); teleports to a point, forward, behind or
+///    beside a target, an enemy to a point and swaps land at once on open
+///    floor; the state hash covers each fighter's move in progress; the
+///    melee fixture's movement spells.
+pub const RULES_VERSION: u32 = 21;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
-/// world with full kits cooling down is about 17 KiB at worst (measured by
-/// `the_largest_world_snapshot_fits_a_frame`), so this leaves room; a full
-/// 3v3 snapshot is far smaller. The server never sends a larger frame.
+/// world with full kits cooling down was about 17 KiB at worst then, and is
+/// about 28 KiB with the fixture kit's 68 abilities and a move on every
+/// fighter (protocol 28, measured by `the_largest_world_snapshot_fits_a_frame`,
+/// which also bounds two-byte spell indices); a full 3v3 snapshot is far
+/// smaller. The server never sends a larger frame.
 pub const MAX_SERVER_FRAME: usize = 32 * 1024;
 /// Largest join ticket accepted in `Hello`.
 pub const MAX_TICKET: usize = 512;
@@ -1165,6 +1182,67 @@ impl WireEngaged {
     }
 }
 
+/// A timed move in progress (ADR 0106, protocol 28): its kind and spell,
+/// where it goes (a point, or a charge's unit and how far short of it to
+/// stop), how far it goes each tick, the ticks it has left at most, and
+/// whether it makes its unit untargetable. [`Combatant::is_valid`] checks
+/// it against the rules.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WireMotion {
+    pub kind: WireDisplacement,
+    pub spell: WireSpell,
+    pub goal: WireMotionGoal,
+    pub step_mm: u32,
+    pub remaining_ticks: u32,
+    pub untargetable: bool,
+}
+
+/// Where a [`WireMotion`] goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WireMotionGoal {
+    /// A point on the floor, `[x, z]` in mm.
+    Point([i32; 2]),
+    /// A unit followed as it moves (a charge), stopping `stop_mm` short.
+    Unit { actor: u8, stop_mm: u32 },
+}
+
+impl WireMotion {
+    fn of(motion: arena_sim::forced::ForcedMotion) -> Self {
+        use arena_sim::forced::MotionGoal;
+        Self {
+            kind: motion.kind.into(),
+            spell: motion.spell.into(),
+            goal: match motion.goal {
+                MotionGoal::Point(point) => WireMotionGoal::Point([point.x, point.z]),
+                MotionGoal::Unit { actor, stop_mm } => WireMotionGoal::Unit {
+                    actor: u8::try_from(actor).unwrap_or(u8::MAX),
+                    stop_mm,
+                },
+            },
+            step_mm: motion.step_mm,
+            remaining_ticks: motion.remaining_ticks,
+            untargetable: motion.untargetable,
+        }
+    }
+    fn motion(self) -> arena_sim::forced::ForcedMotion {
+        use arena_sim::forced::MotionGoal;
+        arena_sim::forced::ForcedMotion {
+            kind: self.kind.into(),
+            spell: self.spell.into(),
+            goal: match self.goal {
+                WireMotionGoal::Point([x, z]) => MotionGoal::Point(Position { x, z }),
+                WireMotionGoal::Unit { actor, stop_mm } => MotionGoal::Unit {
+                    actor: usize::from(actor),
+                    stop_mm,
+                },
+            },
+            step_mm: self.step_mm,
+            remaining_ticks: self.remaining_ticks,
+            untargetable: self.untargetable,
+        }
+    }
+}
+
 /// A fighter's diminishing returns on the wire (ADR 0098): every DR kind
 /// with a running window, in kind order, as `(kind, applications,
 /// ticks_left)`. Decoding refuses unknown kinds, kinds out of order or
@@ -1268,6 +1346,9 @@ pub struct FighterState {
     pub engaged: Option<WireEngaged>,
     /// The fighter's telegraphs and ground zones (ADR 0102).
     pub areas: WireAreas,
+    /// The fighter's knockback, pull, charge, leap or dash in progress
+    /// (ADR 0106, protocol 28).
+    pub motion: Option<WireMotion>,
     /// Whether this fighter's player is attached. A disconnected fighter
     /// stands idle (no forfeit) and its player may rejoin with the same
     /// ticket; clients show it as disconnected. Not part of the rules or
@@ -1302,6 +1383,7 @@ impl FighterState {
             swing_remaining: self.swing_remaining,
             engaged: self.engaged.map(WireEngaged::engaged),
             areas: self.areas.0.clone(),
+            motion: self.motion.map(WireMotion::motion),
         }
     }
     pub fn new(fighter: &Combatant, connected: bool) -> Self {
@@ -1325,6 +1407,7 @@ impl FighterState {
             swing_remaining: fighter.swing_remaining,
             engaged: fighter.engaged.map(WireEngaged::of),
             areas: WireAreas(fighter.areas.clone()),
+            motion: fighter.motion.map(WireMotion::of),
             connected,
         }
     }
@@ -1600,6 +1683,10 @@ pub enum WireDisplacement {
     Pull,
     Teleport,
     Charge,
+    /// A leap (ADR 0106, protocol 28).
+    Leap,
+    /// A dash (ADR 0106, protocol 28).
+    Dash,
 }
 impl From<Displacement> for WireDisplacement {
     fn from(kind: Displacement) -> Self {
@@ -1608,6 +1695,8 @@ impl From<Displacement> for WireDisplacement {
             Displacement::Pull => Self::Pull,
             Displacement::Teleport => Self::Teleport,
             Displacement::Charge => Self::Charge,
+            Displacement::Leap => Self::Leap,
+            Displacement::Dash => Self::Dash,
         }
     }
 }
@@ -1618,6 +1707,8 @@ impl From<WireDisplacement> for Displacement {
             WireDisplacement::Pull => Self::Pull,
             WireDisplacement::Teleport => Self::Teleport,
             WireDisplacement::Charge => Self::Charge,
+            WireDisplacement::Leap => Self::Leap,
+            WireDisplacement::Dash => Self::Dash,
         }
     }
 }
@@ -1781,7 +1872,9 @@ pub enum WireEvent {
         aura_caster: u8,
         aura: WireSpell,
     },
-    /// Reserved (ADR 0096): no displacement yet. Positions in mm, `[x, z]`.
+    /// `actor`'s `spell` moved `target` (ADR 0106, sent since protocol
+    /// 28): a timed move starting at `from` toward `to`, or a teleport or
+    /// swap from `from` to `to`. Positions in mm, `[x, z]`.
     Displaced {
         actor: u8,
         target: u8,
@@ -1827,6 +1920,15 @@ pub enum WireEvent {
         actor: u8,
         target: u8,
         source: WireSource,
+    },
+    /// `actor`'s `spell` would have moved `target`, who did not move:
+    /// immune, or at the immune step of its Displacement diminishing
+    /// returns (ADR 0106, protocol 28).
+    DisplacementResisted {
+        actor: u8,
+        target: u8,
+        spell: WireSpell,
+        reason: WireResisted,
     },
 }
 impl WireEvent {
@@ -2071,6 +2173,17 @@ impl WireEvent {
                 actor: actor(index)?,
                 target: actor(target)?,
                 source: source.into(),
+            }),
+            ArenaEvent::DisplacementResisted {
+                actor: index,
+                target,
+                spell,
+                reason,
+            } => Some(Self::DisplacementResisted {
+                actor: actor(index)?,
+                target: actor(target)?,
+                spell: spell.into(),
+                reason: reason.into(),
             }),
             ArenaEvent::Finished(result) => Some(Self::Finished(result.into())),
             ArenaEvent::Rejected { actor, reason } => {
@@ -2367,7 +2480,38 @@ impl WireEvent {
                         WireSource::Periodic(_) | WireSource::Environment => false,
                     }
             }
-            Self::Displaced { actor, target, .. } => valid_actor(actor) && valid_actor(target),
+            // Only a spell that moves that way, between points in bounds
+            // (ADR 0106).
+            Self::Displaced {
+                actor,
+                target,
+                spell,
+                kind,
+                from,
+                to,
+            } => {
+                let in_bounds = |[x, z]: [i32; 2]| ground_point_in_bounds(Position { x, z });
+                valid_actor(actor)
+                    && valid_actor(target)
+                    && SpellId::from(spell).spell().displaces(kind.into())
+                    && in_bounds(from)
+                    && in_bounds(to)
+            }
+            // Only a spell that knocks back, pulls or teleports an enemy.
+            Self::DisplacementResisted {
+                actor,
+                target,
+                spell,
+                ..
+            } => {
+                use arena_sim::arena::Displacement as Kind;
+                valid_actor(actor)
+                    && valid_actor(target)
+                    && actor != target
+                    && [Kind::Knockback, Kind::Pull, Kind::Teleport]
+                        .into_iter()
+                        .any(|kind| SpellId::from(spell).spell().displaces(kind))
+            }
             Self::Summoned { actor, .. } => valid_actor(actor),
             // Only a telegraphed area acts after a delay.
             Self::AreaResolved { actor, spell } => {
@@ -2430,6 +2574,11 @@ pub enum WireRejection {
     Untargetable,
     /// An immunity keeps the caster from acting (ADR 0104).
     CannotAct,
+    /// A root keeps the caster from a charge, leap or dash (ADR 0106).
+    Rooted,
+    /// The target or point is nearer than the spell's minimum range
+    /// (ADR 0106).
+    TooClose,
 }
 impl From<WireRejection> for Rejection {
     fn from(reason: WireRejection) -> Self {
@@ -2455,6 +2604,8 @@ impl From<WireRejection> for Rejection {
             WireRejection::InvalidPoint => Self::InvalidPoint,
             WireRejection::Untargetable => Self::Untargetable,
             WireRejection::CannotAct => Self::CannotAct,
+            WireRejection::Rooted => Self::Rooted,
+            WireRejection::TooClose => Self::TooClose,
         }
     }
 }
@@ -2482,6 +2633,8 @@ impl From<Rejection> for WireRejection {
             Rejection::InvalidPoint => Self::InvalidPoint,
             Rejection::Untargetable => Self::Untargetable,
             Rejection::CannotAct => Self::CannotAct,
+            Rejection::Rooted => Self::Rooted,
+            Rejection::TooClose => Self::TooClose,
         }
     }
 }

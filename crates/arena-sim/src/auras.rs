@@ -118,6 +118,9 @@ pub struct Immunity {
     pub control: bool,
     /// Roots and slows are refused.
     pub roots_and_slows: bool,
+    /// Knockbacks, pulls, teleports and swaps from enemies are refused
+    /// (ADR 0106).
+    pub displacement: bool,
     /// Enemies cannot target the unit, and their areas pass it by.
     pub untargetable: bool,
     /// The unit cannot cast (a recast that cancels excepted) or swing.
@@ -140,6 +143,7 @@ impl Immunity {
             harmful: self.harmful || other.harmful,
             control: self.control || other.control,
             roots_and_slows: self.roots_and_slows || other.roots_and_slows,
+            displacement: self.displacement || other.displacement,
             untargetable: self.untargetable || other.untargetable,
             cannot_cast: self.cannot_cast || other.cannot_cast,
             cannot_move: self.cannot_move || other.cannot_move,
@@ -175,6 +179,13 @@ impl Immunity {
             }
     }
 
+    /// Whether an enemy's knockback, pull, teleport or swap is refused (ADR
+    /// 0106): displacement immunity, and immunity to crowd control or to
+    /// every harmful effect, both of which take moves in.
+    pub const fn refuses_displacement(self) -> bool {
+        self.displacement || self.control || self.harmful
+    }
+
     /// Whether the unit stops its own swings (ADR 0104): it cannot act, or
     /// a hostile action would end its immunity.
     pub const fn stops_swings(self) -> bool {
@@ -188,6 +199,9 @@ impl Immunity {
 pub struct AuraSpec {
     pub effect: AuraEffect,
     pub duration_ticks: u32,
+    /// The most time the aura may have left: its duration, plus the
+    /// longest move for crowd control timed from a landing (ADR 0106).
+    pub longest_ticks: u32,
     pub polarity: Polarity,
 }
 
@@ -216,6 +230,12 @@ pub fn aura_spec(spell: SpellId, effect: u8) -> Option<AuraSpec> {
 pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
     let duration_ticks = effect.aura_duration().filter(|&ticks| ticks > 0)?;
     let polarity = effect.polarity()?;
+    let longest_ticks = match *effect {
+        SpellEffect::CrowdControl {
+            after_move: true, ..
+        } => duration_ticks + crate::forced::MAX_MOTION_TICKS,
+        _ => duration_ticks,
+    };
     let pulse = |total: u32, interval: u32| {
         (interval > 0 && duration_ticks.is_multiple_of(interval))
             .then(|| total / (duration_ticks / interval))
@@ -259,6 +279,7 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
     Some(AuraSpec {
         effect,
         duration_ticks,
+        longest_ticks,
         polarity,
     })
 }
@@ -710,7 +731,7 @@ impl Auras {
         let held = &self.slots[..len];
         held.iter().flatten().enumerate().all(|(index, aura)| {
             aura.spec()
-                .is_some_and(|spec| aura.remaining_ticks <= spec.duration_ticks)
+                .is_some_and(|spec| aura.remaining_ticks <= spec.longest_ticks)
                 // A shield holds something (a drained one is gone), within
                 // the data's amounts; no other aura holds an amount.
                 && if aura.is_shield() {

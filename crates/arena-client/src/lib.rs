@@ -891,12 +891,14 @@ fn cast_at_point(practice: &mut Practice, spell: SpellId, point: Option<Position
 }
 
 /// Whether the player may place the ground `spell` at `point` as far as
-/// the point goes (range, open floor, sight; ADR 0101), for the reticle's
+/// the point goes (range, minimum range, open floor, sight; ADR 0101,
+/// ADR 0106), for the reticle's
 /// colour. Timers and costs are the action bar's business.
 fn placeable(arena: &Arena, spell: SpellId, point: Position) -> bool {
     !matches!(
         arena.can_cast_at(0, spell, point),
         Err(arena_sim::arena::Rejection::OutOfRange
+            | arena_sim::arena::Rejection::TooClose
             | arena_sim::arena::Rejection::InvalidPoint
             | arena_sim::arena::Rejection::LineOfSight)
     )
@@ -982,7 +984,10 @@ fn resolve_cast_target(arena: &Arena, spell: SpellId, selected: Option<usize>) -
         // selected; the rules aim them at the caster anyway. `None` would
         // read as "no target" and the press would never be sent.
         SpellTarget::SelfTarget | SpellTarget::NoTarget => Some(0),
-        SpellTarget::Enemy => selected,
+        SpellTarget::Enemy | SpellTarget::EnemyOrFriendly => selected,
+        // Either side but the player (ADR 0106): with the player selected
+        // it is sent anyway, so the server's refusal names why.
+        SpellTarget::EnemyOrFriendlyNotSelf => selected,
         // Ground spells are cast at a point (ADR 0101), never at a unit.
         SpellTarget::Ground => None,
     }
@@ -1252,6 +1257,11 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
         Err(arena_sim::arena::Rejection::InvalidTarget) => "Invalid target",
         Err(arena_sim::arena::Rejection::Untargetable) => "Untargetable",
         Err(arena_sim::arena::Rejection::CannotAct) => "Can't act now",
+        Err(arena_sim::arena::Rejection::Rooted) => "Rooted",
+        // A ground spell's point is the reticle's business, judged where
+        // the player stands here: never too close on the bar.
+        Err(arena_sim::arena::Rejection::TooClose) if spell.targets_ground() => "Ready",
+        Err(arena_sim::arena::Rejection::TooClose) => "Too close",
         // The player is down while teammates may fight on: not the round's end.
         Err(arena_sim::arena::Rejection::InvalidActor) => "You are defeated",
         Err(_) => "Round complete",
@@ -1352,6 +1362,10 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         // An immunity (ADR 0104): the target's, or the player's own.
         arena_sim::arena::Rejection::Untargetable => "That target can't be targeted now",
         arena_sim::arena::Rejection::CannotAct => "You can't act now",
+        // A charge or leap while rooted (ADR 0106).
+        arena_sim::arena::Rejection::Rooted => "You can't do that while rooted",
+        // A charge or a leap needs a run-up (ADR 0106).
+        arena_sim::arena::Rejection::TooClose => "Too close · back off",
         arena_sim::arena::Rejection::MatchOver => "Round complete · reset to play again",
         // The player's own fighter is down; in a team match the round goes on.
         arena_sim::arena::Rejection::InvalidActor => DEFEATED_FEEDBACK,
@@ -3938,6 +3952,26 @@ mod tests {
         };
         update_aim(&mut practice, &mut press, |_| Some(far), Some(Vec2::ZERO));
         assert_eq!(practice.aim_point, Some((far, false)));
+        // Inside a leap's minimum range too (ADR 0106); past it, placeable.
+        // The action bar still calls it ready: the point is the reticle's.
+        let vault = SpellId::named("test_vault");
+        let min = i32::from(vault.spell().min_range);
+        // Toward the middle of the arena, from the player's spawn.
+        let inward = if player.z > 0 { -1 } else { 1 };
+        for (z, placeable) in [(min - 1_000, false), (min + 1_000, true)] {
+            let point = Position {
+                x: player.x,
+                z: player.z + inward * z,
+            };
+            let mut practice = ground_practice();
+            let mut press = Input {
+                cast: Some(vault),
+                ..default()
+            };
+            update_aim(&mut practice, &mut press, |_| Some(point), Some(Vec2::ZERO));
+            assert_eq!(practice.aim_point, Some((point, placeable)));
+            assert_eq!(spell_status(&practice.arena, vault, None), "Ready");
+        }
         // The cursor off the floor: told to aim at the ground, still aiming.
         let mut confirm = Input {
             cast: Some(blast),

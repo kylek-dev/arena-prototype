@@ -153,6 +153,39 @@ fn effect(effect: &EffectData) -> String {
     }
 }
 
+/// A timed move's pace (ADR 0106): a speed or a duration.
+fn pace(speed: Option<u32>, duration: Option<u32>) -> String {
+    match (speed, duration) {
+        (Some(speed), _) => format!(", speedMmPerS: {speed}"),
+        (None, Some(ms)) => format!(", durationMs: {ms}"),
+        (None, None) => String::new(),
+    }
+}
+
+fn stop(stop_mm: u32) -> String {
+    if stop_mm > 0 {
+        format!(", stopMm: {stop_mm}")
+    } else {
+        String::new()
+    }
+}
+
+/// `blockedByRoot`, written only when it is not the effect's default.
+const fn root(blocked: bool, default: bool) -> &'static str {
+    match (blocked == default, blocked) {
+        (true, _) => "",
+        (false, true) => ", blockedByRoot: true",
+        (false, false) => ", blockedByRoot: false",
+    }
+}
+
+fn standing_field(standing: arena_sim::forced::Standing) -> &'static str {
+    match standing {
+        arena_sim::forced::Standing::Facing => "",
+        arena_sim::forced::Standing::Backward => ", standing: \"Backward\"",
+    }
+}
+
 fn effect_fields(effect: &EffectData) -> String {
     match *effect {
         EffectData::Damage {
@@ -189,9 +222,11 @@ fn effect_fields(effect: &EffectData) -> String {
         EffectData::ApplyCC {
             category,
             duration_ms,
+            after_move,
             ..
         } => format!(
-            "{{ type: \"ApplyCC\", category: \"{category:?}\", durationMs: {duration_ms} }}"
+            "{{ type: \"ApplyCC\", category: \"{category:?}\", durationMs: {duration_ms}{} }}",
+            if after_move { ", afterMove: true" } else { "" }
         ),
         EffectData::MovementSpeed {
             percent,
@@ -426,6 +461,105 @@ fn effect_fields(effect: &EffectData) -> String {
                 quote(&format!("{category:?}"))
             ))
         ),
+        EffectData::Knockback {
+            distance_mm,
+            from,
+            speed_mm_per_s,
+            duration_ms,
+        } => format!(
+            "{{ type: \"Knockback\", from: {}, distanceMm: {distance_mm}{} }}",
+            quote(&format!("{from:?}")),
+            pace(speed_mm_per_s, duration_ms)
+        ),
+        EffectData::Pull {
+            to,
+            distance_mm,
+            stop_mm,
+            speed_mm_per_s,
+            duration_ms,
+        } => format!(
+            "{{ type: \"Pull\", to: {}, distanceMm: {distance_mm}{}{} }}",
+            quote(&format!("{to:?}")),
+            stop(stop_mm),
+            pace(speed_mm_per_s, duration_ms)
+        ),
+        EffectData::Charge {
+            stop_mm,
+            speed_mm_per_s,
+            duration_ms,
+            blocked_by_root,
+        } => format!(
+            "{{ type: \"Charge\"{}{}{} }}",
+            stop(stop_mm),
+            pace(speed_mm_per_s, duration_ms),
+            root(blocked_by_root, true)
+        ),
+        EffectData::Leap {
+            to,
+            distance_mm,
+            standing,
+            speed_mm_per_s,
+            duration_ms,
+            blocked_by_root,
+            untargetable,
+        } => format!(
+            "{{ type: \"Leap\", to: {}{}{}{}{}{} }}",
+            quote(&format!("{to:?}")),
+            if distance_mm > 0 {
+                format!(", distanceMm: {distance_mm}")
+            } else {
+                String::new()
+            },
+            standing_field(standing),
+            pace(speed_mm_per_s, duration_ms),
+            root(blocked_by_root, true),
+            if untargetable {
+                ", untargetable: true"
+            } else {
+                ""
+            }
+        ),
+        EffectData::Dash {
+            distance_mm,
+            standing,
+            speed_mm_per_s,
+            duration_ms,
+            blocked_by_root,
+            untargetable,
+        } => format!(
+            "{{ type: \"Dash\", distanceMm: {distance_mm}{}{}{}{} }}",
+            standing_field(standing),
+            pace(speed_mm_per_s, duration_ms),
+            root(blocked_by_root, true),
+            if untargetable {
+                ", untargetable: true"
+            } else {
+                ""
+            }
+        ),
+        EffectData::Teleport {
+            to,
+            distance_mm,
+            offset_mm,
+            blocked_by_root,
+        } => {
+            let mut out = format!("{{ type: \"Teleport\", to: {}", quote(&format!("{to:?}")));
+            if distance_mm > 0 {
+                let _ = write!(out, ", distanceMm: {distance_mm}");
+            }
+            if offset_mm > 0 {
+                let _ = write!(out, ", offsetMm: {offset_mm}");
+            }
+            out.push_str(root(blocked_by_root, false));
+            out.push_str(" }");
+            out
+        }
+        EffectData::TeleportTarget { offset_mm } => {
+            format!("{{ type: \"TeleportTarget\", offsetMm: {offset_mm} }}")
+        }
+        EffectData::Swap { blocked_by_root } => {
+            format!("{{ type: \"Swap\"{} }}", root(blocked_by_root, false))
+        }
         EffectData::Conditional {
             condition: ref test,
             ref then,
@@ -450,6 +584,8 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
         TargetType::Enemy => "Enemy",
         TargetType::Friendly => "Friendly",
         TargetType::FriendlyNotSelf => "FriendlyNotSelf",
+        TargetType::EnemyOrFriendly => "EnemyOrFriendly",
+        TargetType::EnemyOrFriendlyNotSelf => "EnemyOrFriendlyNotSelf",
         TargetType::SelfTarget => "Self",
         TargetType::Ground => "Ground",
     };
@@ -470,7 +606,7 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
     let effects: Vec<_> = ability.effects.iter().map(effect).collect();
     let conditions: Vec<_> = ability.conditions.iter().map(condition).collect();
     format!(
-        "  {{\n    id: {},\n    index: {index},\n    name: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    groundRadiusMm: {ground_radius},\n    castWhileMoving: {},\n    weapon: {},\n    dispel: {},\n    usableWhile: [{}],\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
+        "  {{\n    id: {},\n    index: {index},\n    name: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    minRangeMm: {},\n    groundRadiusMm: {ground_radius},\n    castWhileMoving: {},\n    weapon: {},\n    dispel: {},\n    usableWhile: [{}],\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
         quote(&ability.id),
         quote(&ability.name),
         class.map_or_else(|| "null".to_owned(), quote),
@@ -479,6 +615,7 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
         ability.cast_time_ms,
         ability.cooldown_ms,
         ability.range_mm,
+        ability.min_range_mm,
         ability.cast_while_moving,
         ability.weapon,
         ability
@@ -668,7 +805,13 @@ export type SpellEffectData = (
       readonly durationMs: number;
       readonly tickIntervalMs: number;
     }}
-  | {{ readonly type: \"ApplyCC\"; readonly category: ControlKind; readonly durationMs: number }}
+  | {{
+      readonly type: \"ApplyCC\";
+      readonly category: ControlKind;
+      readonly durationMs: number;
+      /** Timed from the landing of the move it rides with (ADR 0106). */
+      readonly afterMove?: true;
+    }}
   | {{ readonly type: \"MovementSpeed\"; readonly percent: number; readonly durationMs: number }}
   | {{
       readonly type: \"DamageDone\" | \"DamageTaken\";
@@ -740,7 +883,7 @@ export type SpellEffectData = (
       readonly type: \"Immunity\";
       readonly durationMs: number;
       /** What the bearer is immune to (ADR 0104). */
-      readonly to: readonly (\"Damage\" | \"Harmful\" | \"Control\" | \"RootsAndSlows\")[];
+      readonly to: readonly (\"Damage\" | \"Harmful\" | \"Control\" | \"RootsAndSlows\" | \"Displacement\")[];
       /** Immune to damage of this one category. */
       readonly category?: DamageCategory;
       readonly untargetable?: true;
@@ -757,6 +900,51 @@ export type SpellEffectData = (
       readonly slows?: true;
     }}
   | {{ readonly type: \"RemovePeriodicDamage\"; readonly category?: DamageCategory }}
+  /* Movement (ADR 0106): a timed move has a speed or a duration. */
+  | {{
+      readonly type: \"Knockback\";
+      readonly from: \"Caster\" | \"Centre\" | \"Facing\";
+      readonly distanceMm: number;
+      readonly speedMmPerS?: number;
+      readonly durationMs?: number;
+    }}
+  | {{
+      readonly type: \"Pull\";
+      readonly to: \"Caster\" | \"CasterFront\" | \"Centre\";
+      readonly distanceMm: number;
+      readonly stopMm?: number;
+      readonly speedMmPerS?: number;
+      readonly durationMs?: number;
+    }}
+  | {{
+      readonly type: \"Charge\";
+      readonly stopMm?: number;
+      readonly speedMmPerS?: number;
+      readonly durationMs?: number;
+      /** false: usable while rooted. */
+      readonly blockedByRoot?: false;
+    }}
+  | {{
+      readonly type: \"Leap\" | \"Dash\";
+      /** A leap's: the ground point or the movement direction. */
+      readonly to?: \"Point\" | \"Movement\";
+      readonly distanceMm?: number;
+      readonly standing?: \"Backward\";
+      readonly speedMmPerS?: number;
+      readonly durationMs?: number;
+      readonly blockedByRoot?: false;
+      readonly untargetable?: true;
+    }}
+  | {{
+      readonly type: \"Teleport\";
+      readonly to: \"Point\" | \"Forward\" | \"BehindTarget\" | \"BesideTarget\";
+      readonly distanceMm?: number;
+      readonly offsetMm?: number;
+      /** true: refused while rooted. */
+      readonly blockedByRoot?: true;
+    }}
+  | {{ readonly type: \"TeleportTarget\"; readonly offsetMm: number }}
+  | {{ readonly type: \"Swap\"; readonly blockedByRoot?: true }}
   | {{
       readonly type: \"Conditional\";
       readonly condition: SpellCondition;
@@ -778,7 +966,14 @@ export type SpellRow = {{
   readonly class: string | null;
   /** \"FriendlyNotSelf\": a friend, never the caster (ADR 0100); \"Ground\": a
    * point on the floor (ADR 0101). */
-  readonly target: \"Enemy\" | \"Friendly\" | \"FriendlyNotSelf\" | \"Self\" | \"Ground\";
+  readonly target:
+    | \"Enemy\"
+    | \"Friendly\"
+    | \"FriendlyNotSelf\"
+    | \"EnemyOrFriendly\"
+    | \"EnemyOrFriendlyNotSelf\"
+    | \"Self\"
+    | \"Ground\";
   /** A resource of the class that defines it, or \"None\". */
   readonly resource: string;
   readonly cost: number;
@@ -787,6 +982,8 @@ export type SpellRow = {{
   readonly gcd: \"Normal\" | \"Off\" | \"Custom\";
   readonly gcdMs: number | null;
   readonly rangeMm: number;
+  /** The nearest a target or point may be (ADR 0106), in mm; 0 is none. */
+  readonly minRangeMm: number;
   /** A ground spell's circle radius at its point (`AtPoint`, ADR 0101), in
    * mm; null for every other spell. */
   readonly groundRadiusMm: number | null;

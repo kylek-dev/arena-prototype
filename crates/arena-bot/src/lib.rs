@@ -210,6 +210,7 @@ impl Shared {
                         | WireEvent::Absorbed { .. }
                         | WireEvent::Dispelled { .. }
                         | WireEvent::Displaced { .. }
+                        | WireEvent::DisplacementResisted { .. }
                         | WireEvent::Summoned { .. }
                         | WireEvent::AreaResolved { .. }
                         | WireEvent::Immune { .. }

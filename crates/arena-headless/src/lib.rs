@@ -7,6 +7,7 @@ pub mod ground;
 pub mod immunity;
 pub mod mechanics;
 pub mod melee;
+pub mod movement;
 pub mod policy;
 pub mod runner;
 pub mod shields;

@@ -261,6 +261,26 @@ Facts the slices build on, with places to read:
   debuffs, and enemy buffs the player can purge, by type (pending human
   review). The dispel test spells are on the `test_melee` fixture class;
   `arena-headless` with no arguments also runs a dispel scenario.
+- **Wired in slice 1.7** ([ADR 0106](../docs/decisions/0106-movement.md),
+  rules 21, protocol 28): movement. `Knockback`, `Pull`, `Charge`, `Leap`
+  and `Dash` are timed moves kept on the moved unit (`Combatant.motion`,
+  `forced.rs`: stepped each tick in 200 mm `Layout::slide` pieces, stopped
+  by walls and pillars however thin, a pace in data, hashed and on the
+  wire); while one lasts the unit's own walking is ignored and it counts as
+  moving. `Teleport` (point, forward, behind a target facing it, beside it
+  at a wall, or beside a target), `TeleportTarget` and `Swap` land at once
+  on open floor. `min_range_mm` refuses targets and points too close
+  (`TooClose`); `EnemyOrFriendly` and `EnemyOrFriendlyNotSelf` target
+  either side (Chainvault, Shadeslip); `ApplyCC { after_move = true }`
+  times a root from the landing (Chain Haul). An enemy's knockback, pull, teleport or swap
+  counts toward the `Displacement` DR (half, then none) and is refused by
+  `Immunity { to = ["Displacement"] }`, crowd control or harmful immunity
+  (`DisplacementResisted`); `blocked_by_root` and the `Rooted` refusal.
+  The client's prediction replays the server's move, eases corrections
+  during one, and snaps remote teleports (pending human review). Test
+  fixtures hold up to 68 abilities. The movement test spells are on the
+  `test_melee` fixture class; `arena-headless` with no arguments also runs
+  a movement scenario.
 - **Wire events** (since slice 0.6, protocol 19,
   [ADR 0096](../docs/decisions/0096-spell-aware-combat-events.md)): `Hit` and
   `Healed` carry a `Source` (`Spell`, `Periodic` pulse, `AutoAttack`,
@@ -271,8 +291,9 @@ Facts the slices build on, with places to read:
   `Dispelled` and `AuraRemoval::Dispelled` are sent for shields from slice
   1.4, and for removals with `Immune`, `Parried`, `AuraRemoval::Cancelled`
   and `ControlResisted(Immune)` from slice 1.5, and for every aura a
-  purge or cleanse takes from slice 1.6; `Displaced`, `Summoned` and `Source::Environment` are on the wire but
-  reserved: slices 1.7 and 1.10 only emit them (`Source::AutoAttack` is sent from slice 1.2). The client names spells from the event (no
+  purge or cleanse takes from slice 1.6; `Displaced` is sent from slice 1.7
+  (with `DisplacementResisted`); `Summoned` and `Source::Environment` are on the wire but
+  reserved: slice 1.10 emits them (`Source::AutoAttack` is sent from slice 1.2). The client names spells from the event (no
   damage-value guess) and draws the lightning only for direct hits of spells
   with `vfx = "lightning"` in the data (Pulse); floating combat text carries
   the spell id. Clients ignore aura, control and death events so far.
@@ -416,7 +437,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
 - [x] **1.6 Dispels.** Done: dispel types on every lasting aura (Magic, Poison, Curse, Bleed, None; buffs Magic or None) under the user's rules (physical and martial never, bleeds only by abilities naming Bleed, magic crowd control dispellable, healing reduction never), cleanses by type and category (newest first, counts, per-removal triggers), purges in priority order (replacing `RemoveShields`), transfer at a share of remaining time, the "Colour buffs and debuffs by dispel type" option with purgeable-buff marking (pending human review), protocol 27, rules 20, ADR 0105; kit conflicts listed in the backlog. Dispel types on auras (magic, poison, curse, bleed,
   and others the matrix finds), ally cleanse, enemy purge, debuff transfer,
   limits on how many effects one cast removes.
-- [ ] **1.7 Movement.** Knockback, pull (to caster, to a point), charge,
+- [x] **1.7 Movement.** Done: timed forced moves (knockback, pulls, charge, leap, dash) walked in 200 mm pieces that slide along walls and never pass through them, instant teleports and swaps landing only where walkable, shared Displacement DR and displacement immunity, roots refusing voluntary moves, `min_range_mm`, two-sided targets, roots timed from the landing, client prediction of moves and teleport snaps (pending human review), protocol 28, rules 21, ADR 0106; companion moves (1.10), Threadwalk's partner (1.12), Tears (1.14) and Flux per unit moved (1.9) deferred. Knockback, pull (to caster, to a point), charge,
   leap, dash, teleport (self, behind target, enemy to point, swap places),
   each validated against the map and its walls, with Displacement DR.
 - [ ] **1.8 Interrupt schools.** Spell schools from data; lockout per
@@ -430,11 +451,17 @@ abilities yet beyond fixtures. Each slice also builds every row that
   companion that regrows (Wildkeeper hound), heals and range checks relayed
   through a companion, consuming own summons, damage transfer to pets.
   `MAX_FIGHTERS` and the wire must carry units that are not players.
+  Companion moves from 1.7: hound leaps, teleport to the companion and
+  swap with it. **First, the frame budget:** after 1.7 the worst-case world
+  snapshot is about 30.4 of 32 KiB, so before adding units, send kit
+  cooldowns and the buffered cast only to their owner (or choose another
+  frame strategy, recorded in an ADR) and re-measure.
 - [ ] **1.11 Stealth.** Enter and break rules, detection range, dropping
   enemy targets, abilities usable only from stealth, ambush bonuses, the
   behind-the-target check.
 - [ ] **1.12 Links and bonds.** Damage share, redirect and transfer,
-  health swap, leech, heal echo, overheal transfer.
+  health swap, leech, heal echo, overheal transfer. Movement that targets
+  the bond partner (Threadwalk, from 1.7).
 - [ ] **1.13 Procs, channels and modifiers.** Auras that modify other
   abilities, cooldown resets and refunds, charges, channels (including
   while moving), casting while moving, spreading damage over time, consuming

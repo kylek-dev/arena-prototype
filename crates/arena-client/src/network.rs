@@ -30,7 +30,8 @@ use std::sync::OnceLock;
 use arena_protocol::prediction::{InterpDelay, Pacer, Predictor, TickRate};
 use arena_protocol::{
     ClientMessage, ErrorCode, FighterScore, FighterState, Handle, InputFrame, Member,
-    ServerMessage, Snapshot, Tags, WireAction, WireAppearance, WireEvent,
+    ServerMessage, Snapshot, Tags, TickEvent, WireAction, WireAppearance, WireDisplacement,
+    WireEvent,
 };
 use arena_sim::arena::{
     ActorInput, Arena, Axes, CastAction, Combatant, InterruptReason, Interrupter, MAX_ROUND_TICKS,
@@ -153,6 +154,10 @@ struct Received {
     scoreboard: Option<Vec<FighterScore>>,
     /// A hub world's slots in local order, and its next fighter id.
     world: Option<(Vec<Slot>, u32)>,
+    /// Local indices of the fighters a teleport or swap moved since the
+    /// snapshot before (their `Displaced` events, ADR 0106), as bits: drawn
+    /// where they landed, never glided across the floor.
+    teleported: u64,
 }
 
 /// Measured connection quality, for the debug overlay.
@@ -669,6 +674,10 @@ impl Session {
                                         .unwrap_or(server)
                                 });
                             }
+                            // So does a charge's goal (ADR 0106).
+                            remap_motion(&mut fighter, |server| {
+                                self.order.iter().position(|&a| a == server)
+                            });
                             fighter
                         })
                         .collect();
@@ -728,6 +737,9 @@ impl Session {
                     {
                         self.snapshots.pop_back();
                     }
+                    let teleported = teleported(&snapshot.events, |server| {
+                        self.order.iter().position(|&a| a == server)
+                    });
                     self.snapshots.push_back(Received {
                         tick: snapshot.tick,
                         fighters,
@@ -735,6 +747,7 @@ impl Session {
                         result: local_result,
                         scoreboard,
                         world: None,
+                        teleported,
                     });
                     self.newest_at = now;
                     while self.snapshots.len() > BUFFER {
@@ -876,10 +889,7 @@ impl Session {
                 let shift = after - place(&before);
                 own.previous += shift;
                 own.current = after;
-                own.offset -= shift;
-                if own.offset.length() > CORRECTION_SNAP {
-                    own.offset = Vec3::ZERO;
-                }
+                own.offset = settle(own.offset - shift, self.predictor.predicted().as_ref());
             }
             (own, _) => {
                 *own = Some(Own {
@@ -1056,7 +1066,9 @@ impl Session {
             | WireEvent::ControlBroken { .. }
             | WireEvent::ControlResisted { .. }
             | WireEvent::Dispelled { .. }
+            // Moves show in the fighters' positions (ADR 0106).
             | WireEvent::Displaced { .. }
+            | WireEvent::DisplacementResisted { .. }
             | WireEvent::Summoned { .. }
             | WireEvent::AreaResolved { .. }
             | WireEvent::Died { .. } => return None,
@@ -1289,7 +1301,7 @@ impl Session {
             .zip(&b.fighters)
             .enumerate()
             .map(|(index, (from, to))| {
-                if same_holder(index) {
+                if same_holder(index) && b.teleported & (1 << index) == 0 {
                     place(from).lerp(place(to), fraction)
                 } else {
                     place(to)
@@ -1411,9 +1423,11 @@ impl Session {
                 for area in &mut fighter.areas {
                     area.remap_units(|server| local(server).unwrap_or(server));
                 }
+                remap_motion(&mut fighter, local);
                 fighter
             })
             .collect();
+        let teleported = teleported(&snapshot.events, local);
         let local_slots: Vec<Slot> = self.order.iter().map(|&actor| slots[actor]).collect();
         let connected = self
             .order
@@ -1464,6 +1478,7 @@ impl Session {
             result: None,
             scoreboard: None,
             world: Some((local_slots, roster.next_id)),
+            teleported,
         });
         self.newest_at = now;
         while self.snapshots.len() > BUFFER {
@@ -1604,6 +1619,48 @@ fn own_cast_event(event: Shown) -> bool {
             | Shown::CastCompleted { actor: 0, .. }
             | Shown::CastInterrupted { actor: 0, .. }
     )
+}
+
+/// The visual correction left after a reconcile: a large one snaps, unless
+/// the predicted fighter is under a timed move (ADR 0106), whose start the
+/// prediction learns a round trip late: that eases, so a knockback, pull,
+/// charge, leap or dash slides into place rather than jumping. A teleport
+/// leaves no move, so it snaps.
+fn settle(offset: Vec3, predicted: Option<&Combatant>) -> Vec3 {
+    let moving = predicted.is_some_and(|fighter| fighter.motion.is_some());
+    if offset.length() > CORRECTION_SNAP && !moving {
+        Vec3::ZERO
+    } else {
+        offset
+    }
+}
+
+/// The local indices (as bits) of the fighters `events` teleported or
+/// swapped (`Displaced` of kind `Teleport`, ADR 0106), by `local` from the
+/// server's actor; a timed move eases instead.
+fn teleported(events: &[TickEvent], local: impl Fn(usize) -> Option<usize>) -> u64 {
+    events
+        .iter()
+        .filter_map(|event| match event.event {
+            WireEvent::Displaced {
+                target,
+                kind: WireDisplacement::Teleport,
+                ..
+            } => local(usize::from(target)),
+            _ => None,
+        })
+        .filter(|&index| index < 64)
+        .fold(0, |bits, index| bits | (1 << index))
+}
+
+/// Renames the unit a charge follows (ADR 0106) by `local` from the
+/// server's actor, as auras and zones are.
+fn remap_motion(fighter: &mut Combatant, local: impl Fn(usize) -> Option<usize>) {
+    if let Some(motion) = fighter.motion.as_mut()
+        && let arena_sim::forced::MotionGoal::Unit { actor, .. } = &mut motion.goal
+    {
+        *actor = local(*actor).unwrap_or(*actor);
+    }
 }
 
 fn place(fighter: &Combatant) -> Vec3 {

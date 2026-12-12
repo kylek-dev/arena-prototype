@@ -681,6 +681,87 @@ mod tests {
         );
     }
 
+    /// ADR 0106: a knockback the server started carries the predicted
+    /// fighter along its path in the replay, the player's walking ignored
+    /// as the server ignores it, so the prediction never rubber-bands.
+    #[test]
+    fn a_timed_move_is_replayed_without_correction() {
+        use arena_sim::arena::{CastAction, Position};
+        use arena_sim::classes::Class;
+        use arena_sim::spells::SpellId;
+        let mut server = Arena::seated(layout(), &[Class::TestMelee, Class::TestMelee]).unwrap();
+        server.set_auto_attacks(false);
+        let at = server.fighters()[0].position;
+        let mut fighters = server.fighters().to_vec();
+        fighters[1].position = Position {
+            x: at.x,
+            z: at.z + 2_000,
+        };
+        let mut server = Arena::restore(layout(), 0, fighters, None).unwrap();
+        server.set_auto_attacks(false);
+        let walk = |seq: u32| ActorInput {
+            movement: Some(Axes { x: 1000, z: 0 }),
+            facing: Some(0),
+            ..walk(seq).1
+        };
+        let walk = |seq: u32| ActorInput {
+            action: None,
+            jump: false,
+            ..walk(seq)
+        };
+        let mut predictor = Predictor::default();
+        predictor.reconcile(&layout(), 0, server.fighters().to_vec(), None, 0, 0);
+        let mut sent = Vec::new();
+        let mut moved_by_shove = false;
+        for seq in 1..=40 {
+            let input = walk(seq);
+            predictor.apply(seq, input).unwrap();
+            sent.push(input);
+            if seq > 2 {
+                let applied = sent[(seq - 3) as usize];
+                // The opponent shoves the player once, early on.
+                let shove = (seq == 4).then_some(CastAction::Cast {
+                    spell: SpellId::named("test_shove"),
+                    target: Some(1),
+                });
+                server.advance(&[
+                    applied,
+                    ActorInput {
+                        action: shove,
+                        ..ActorInput::default()
+                    },
+                ]);
+                moved_by_shove |= server.fighters()[0].motion.is_some();
+                let before = predictor.predicted().unwrap();
+                predictor.reconcile(
+                    &layout(),
+                    server.tick(),
+                    server.fighters().to_vec(),
+                    None,
+                    0,
+                    seq - 2,
+                );
+                // The replay from the server's state matches the server
+                // stepping the same inputs.
+                let mut ahead = server.clone();
+                for input in &sent[(seq - 2) as usize..] {
+                    ahead.advance(&[*input, ActorInput::default()]);
+                }
+                let predicted = predictor.predicted().unwrap();
+                assert_eq!(
+                    predicted.position,
+                    ahead.fighters()[0].position,
+                    "tick {seq}"
+                );
+                // Once the move is known, nothing pulls the player back.
+                if seq > 6 {
+                    assert_eq!(before.position, predicted.position, "tick {seq}");
+                }
+            }
+        }
+        assert!(moved_by_shove);
+    }
+
     #[test]
     fn a_server_that_disagrees_corrects_the_prediction() {
         let mut server = Arena::practice(layout(), 1).unwrap();

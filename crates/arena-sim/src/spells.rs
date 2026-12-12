@@ -13,6 +13,7 @@ use crate::data::{
     PassiveEffectData, Recipient, ScaleData, ShapeData, ShieldScaleData, ShieldTriggerData,
     TargetType,
 };
+use crate::forced::{Pace, SelfGoal};
 pub use crate::formulas::calculate_gcd_ticks;
 
 /// Most resources one class may define, and so one fighter may hold
@@ -357,6 +358,8 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             TargetType::Enemy => SpellTarget::Enemy,
             TargetType::Friendly => SpellTarget::Friendly,
             TargetType::FriendlyNotSelf => SpellTarget::FriendlyNotSelf,
+            TargetType::EnemyOrFriendly => SpellTarget::EnemyOrFriendly,
+            TargetType::EnemyOrFriendlyNotSelf => SpellTarget::EnemyOrFriendlyNotSelf,
             TargetType::SelfTarget => SpellTarget::SelfTarget,
             TargetType::Ground => SpellTarget::Ground,
         },
@@ -369,6 +372,7 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             Gcd::Custom => GcdType::Custom(data::ticks(ability.gcd_ms.unwrap_or(0))),
         },
         range: ability.range_mm as u16,
+        min_range: ability.min_range_mm as u16,
         can_cast_while_moving: ability.cast_while_moving,
         weapon: ability.weapon,
         usable_while: ability.usable_while.clone(),
@@ -565,10 +569,12 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
         EffectData::ApplyCC {
             category,
             duration_ms,
+            after_move,
             ..
         } => SpellEffect::CrowdControl {
             control: category,
             duration_ticks: ticks(duration_ms),
+            after_move,
         },
         EffectData::MovementSpeed {
             percent,
@@ -752,6 +758,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                 harmful: to.contains(&ImmuneTo::Harmful),
                 control: to.contains(&ImmuneTo::Control),
                 roots_and_slows: to.contains(&ImmuneTo::RootsAndSlows),
+                displacement: to.contains(&ImmuneTo::Displacement),
                 untargetable,
                 cannot_cast,
                 cannot_move,
@@ -778,6 +785,91 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
         EffectData::RemovePeriodicDamage { category } => {
             SpellEffect::RemovePeriodicDamage { category }
         }
+        EffectData::Knockback {
+            distance_mm,
+            from,
+            speed_mm_per_s,
+            duration_ms,
+        } => SpellEffect::Knockback {
+            distance_mm,
+            from,
+            pace: Pace::from_data(speed_mm_per_s, duration_ms),
+        },
+        EffectData::Pull {
+            to,
+            distance_mm,
+            stop_mm,
+            speed_mm_per_s,
+            duration_ms,
+        } => SpellEffect::Pull {
+            to,
+            distance_mm,
+            stop_mm,
+            pace: Pace::from_data(speed_mm_per_s, duration_ms),
+        },
+        EffectData::Charge {
+            stop_mm,
+            speed_mm_per_s,
+            duration_ms,
+            blocked_by_root,
+        } => SpellEffect::SelfMove {
+            kind: crate::arena::Displacement::Charge,
+            goal: SelfGoal::Target { stop_mm },
+            pace: Pace::from_data(speed_mm_per_s, duration_ms),
+            untargetable: false,
+            blocked_by_root,
+        },
+        EffectData::Leap {
+            to,
+            distance_mm,
+            standing,
+            speed_mm_per_s,
+            duration_ms,
+            blocked_by_root,
+            untargetable,
+        } => SpellEffect::SelfMove {
+            kind: crate::arena::Displacement::Leap,
+            goal: match to {
+                crate::forced::LeapTo::Point => SelfGoal::Point,
+                crate::forced::LeapTo::Movement => SelfGoal::Movement {
+                    distance_mm,
+                    standing,
+                },
+            },
+            pace: Pace::from_data(speed_mm_per_s, duration_ms),
+            untargetable,
+            blocked_by_root,
+        },
+        EffectData::Dash {
+            distance_mm,
+            standing,
+            speed_mm_per_s,
+            duration_ms,
+            blocked_by_root,
+            untargetable,
+        } => SpellEffect::SelfMove {
+            kind: crate::arena::Displacement::Dash,
+            goal: SelfGoal::Movement {
+                distance_mm,
+                standing,
+            },
+            pace: Pace::from_data(speed_mm_per_s, duration_ms),
+            untargetable,
+            blocked_by_root,
+        },
+        EffectData::Teleport {
+            to,
+            distance_mm,
+            offset_mm,
+            blocked_by_root,
+        } => SpellEffect::Teleport {
+            to,
+            distance_mm,
+            offset_mm,
+            blocked_by_root,
+        },
+        EffectData::TeleportTarget { offset_mm } => SpellEffect::TeleportTarget { offset_mm },
+        EffectData::Swap { blocked_by_root } => SpellEffect::Swap { blocked_by_root },
         EffectData::Conditional {
             ref condition,
             ref then,
@@ -929,10 +1021,21 @@ pub enum SpellTarget {
     Friendly, // Includes the caster.
     /// A friend other than the caster (ADR 0100).
     FriendlyNotSelf,
+    /// An enemy or a friend, the caster included (ADR 0106).
+    EnemyOrFriendly,
+    /// An enemy or a friend other than the caster (ADR 0106).
+    EnemyOrFriendlyNotSelf,
     SelfTarget,
     /// A point on the floor the cast names (ADR 0101), not a unit.
     Ground,
     NoTarget, // Used by passives.
+}
+
+impl SpellTarget {
+    /// Whether it takes a unit of either side (ADR 0106).
+    pub const fn either_side(self) -> bool {
+        matches!(self, Self::EnemyOrFriendly | Self::EnemyOrFriendlyNotSelf)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -1130,6 +1233,10 @@ pub enum SpellEffect {
     CrowdControl {
         control: Control,
         duration_ticks: u32,
+        /// Timed from the end of the move the same cast starts on its
+        /// bearer (data `after_move`, ADR 0106): the move's ticks are added
+        /// when it starts.
+        after_move: bool,
     },
 
     /// Movement speed changed by `percentage` (negative slows: a debuff;
@@ -1254,6 +1361,51 @@ pub enum SpellEffect {
     /// (ADR 0104).
     RemovePeriodicDamage {
         category: Option<DamageCategory>,
+    },
+
+    /// Pushes the unit away (ADR 0106): a timed move of `distance_mm`.
+    Knockback {
+        distance_mm: u32,
+        from: crate::forced::KnockFrom,
+        pace: crate::forced::Pace,
+    },
+
+    /// Draws the unit toward the caster, a point in front of it or the
+    /// area's centre (ADR 0106), at most `distance_mm`, `stop_mm` short.
+    Pull {
+        to: crate::forced::PullTo,
+        distance_mm: u32,
+        stop_mm: u32,
+        pace: crate::forced::Pace,
+    },
+
+    /// Moves the caster (ADR 0106): a charge, leap or dash (`kind`), a
+    /// timed move toward `goal`.
+    SelfMove {
+        kind: crate::arena::Displacement,
+        goal: crate::forced::SelfGoal,
+        pace: crate::forced::Pace,
+        untargetable: bool,
+        blocked_by_root: bool,
+    },
+
+    /// Teleports the caster at once (ADR 0106).
+    Teleport {
+        to: crate::forced::TeleportTo,
+        distance_mm: u32,
+        offset_mm: u32,
+        blocked_by_root: bool,
+    },
+
+    /// Teleports the target at once to `offset_mm` in front of the caster
+    /// (ADR 0106).
+    TeleportTarget {
+        offset_mm: u32,
+    },
+
+    /// The caster and its target swap places (ADR 0106).
+    Swap {
+        blocked_by_root: bool,
     },
 
     /// `effects` when `condition` holds as the spell resolves, else
@@ -1431,6 +1583,15 @@ impl SpellEffect {
         }
     }
 
+    /// Whether this effect moves its caster (ADR 0106): it acts once per
+    /// cast, never per unit an area picks.
+    pub const fn moves_caster(&self) -> bool {
+        matches!(
+            self,
+            Self::SelfMove { .. } | Self::Teleport { .. } | Self::Swap { .. }
+        )
+    }
+
     /// This effect, then, for a shield, its trigger effects (`on_depleted`
     /// before `on_removed`): its place among a spell's leaves (ADR 0103).
     pub fn with_triggers(&self) -> Vec<&SpellEffect> {
@@ -1525,6 +1686,8 @@ pub struct Spell {
     pub gcd: GcdType,
 
     pub range: u16,
+    /// The nearest a target or a ground point may be (ADR 0106); 0 is none.
+    pub min_range: u16,
     /// The units the effects reach instead of the target alone (ADR 0100);
     /// `None` is single target.
     pub area: Option<Area>,
@@ -1592,11 +1755,57 @@ impl Spell {
     /// immunity with `ends_on_hostile`): it targets an enemy, or its area
     /// reaches enemies only (a `Both` area neither harms nor heals).
     pub fn is_hostile(&self) -> bool {
+        self.is_hostile_at(false)
+    }
+
+    /// [`Self::is_hostile`] cast at a unit, `at_enemy` when that unit is an
+    /// enemy: a two-sided spell (ADR 0106) is hostile on an enemy only.
+    pub fn is_hostile_at(&self, at_enemy: bool) -> bool {
+        (at_enemy && self.target.either_side()) || self.is_hostile_by_type()
+    }
+
+    fn is_hostile_by_type(&self) -> bool {
         self.target == SpellTarget::Enemy
             || self
                 .area
                 .as_ref()
                 .is_some_and(|area| area.affects == crate::area::Side::Enemies)
+    }
+
+    /// The effect that moves its caster (a charge, leap, dash, teleport or
+    /// swap, ADR 0106), if any: at most one, acting once per cast.
+    pub fn caster_move(&self) -> Option<&SpellEffect> {
+        self.effects.iter().find(|effect| effect.moves_caster())
+    }
+
+    /// Whether a root stops casting it (ADR 0106): its move of the caster
+    /// says `blocked_by_root`.
+    pub fn blocked_by_root(&self) -> bool {
+        self.caster_move().is_some_and(|effect| match *effect {
+            SpellEffect::SelfMove {
+                blocked_by_root, ..
+            }
+            | SpellEffect::Teleport {
+                blocked_by_root, ..
+            }
+            | SpellEffect::Swap { blocked_by_root } => blocked_by_root,
+            _ => false,
+        })
+    }
+
+    /// Whether it may move a unit as `kind` (ADR 0106): a `Displaced` of
+    /// it is one of its moves.
+    pub fn displaces(&self, kind: crate::arena::Displacement) -> bool {
+        use crate::arena::Displacement;
+        self.leaves().into_iter().any(|effect| match *effect {
+            SpellEffect::Knockback { .. } => kind == Displacement::Knockback,
+            SpellEffect::Pull { .. } => kind == Displacement::Pull,
+            SpellEffect::SelfMove { kind: own, .. } => kind == own,
+            SpellEffect::Teleport { .. }
+            | SpellEffect::TeleportTarget { .. }
+            | SpellEffect::Swap { .. } => kind == Displacement::Teleport,
+            _ => false,
+        })
     }
 
     /// Whether casting it again while its caster holds its immunity ends
@@ -1679,6 +1888,7 @@ impl Spell {
             gcd: GcdType::Normal,
 
             range: 0,
+            min_range: 0,
             area: None,
 
             conditions: Vec::new(),

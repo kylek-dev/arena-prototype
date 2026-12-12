@@ -11,8 +11,12 @@ const seconds = (ms: number) => {
 
 /** Every placeholder a template may use, and how it reads from the spell. */
 const PLACEHOLDERS: Record<string, (spell: SpellRow) => string | undefined> = {
-  /** Range in metres, with its unit ("5 m"). */
-  range: (spell) => `${spell.rangeMm / 1000} m`,
+  /** Range in metres, with its unit ("5 m"); from the minimum range with
+   * one ("8–25 m", ADR 0106). */
+  range: (spell) =>
+    spell.minRangeMm > 0
+      ? `${spell.minRangeMm / 1000}–${spell.rangeMm / 1000} m`
+      : `${spell.rangeMm / 1000} m`,
   /** Cast time in seconds, with its unit ("1.5 s"). */
   cast: (spell) => `${spell.castMs / 1000} s`,
   /** Cooldown ("6 seconds"). */
@@ -44,8 +48,20 @@ const PLACEHOLDERS: Record<string, (spell: SpellRow) => string | undefined> = {
           : `every ${seconds(e.tickIntervalMs)}`
         : undefined,
     ),
-  /** How long the first lasting effect lasts ("6 seconds"). */
-  duration: (spell) => first(spell, (e) => ("durationMs" in e ? seconds(e.durationMs) : undefined)),
+  /** How long the first lasting effect lasts ("6 seconds"); with none, a
+   * move paced by a duration (ADR 0106), whose fraction of a second is
+   * not what a root after it lasts. */
+  duration: (spell) =>
+    first(spell, (e) =>
+      !isMove(e) && "durationMs" in e && e.durationMs !== undefined
+        ? seconds(e.durationMs)
+        : undefined,
+    ) ??
+    first(spell, (e) =>
+      isMove(e) && "durationMs" in e && e.durationMs !== undefined
+        ? seconds(e.durationMs)
+        : undefined,
+    ),
   /** The first percentage modifier, without its sign ("50%"). */
   percent: (spell) => first(spell, (e) => ("percent" in e ? `${Math.abs(e.percent)}%` : undefined)),
   /** A ground spell's area radius in metres, with its unit ("5 m"). */
@@ -58,12 +74,24 @@ const PLACEHOLDERS: Record<string, (spell: SpellRow) => string | undefined> = {
 
 type Effect = SpellRow["effects"][number];
 
+/** A knockback, pull, charge, leap or dash (ADR 0106): timed, not lasting. */
+const isMove = (effect: Effect) =>
+  ["Knockback", "Pull", "Charge", "Leap", "Dash"].includes(effect.type);
+
 /** How a ground spell is aimed, from the data (ADR 0101): "Ground target,
  * radius 5 m"; undefined for a spell cast at a unit or itself. */
 export function groundTargetText(spell: SpellRow): string | undefined {
   return spell.target === "Ground" && spell.groundRadiusMm !== null
     ? `Ground target, radius ${spell.groundRadiusMm / 1000} m`
     : undefined;
+}
+
+/** Who a two-sided spell is cast at (ADR 0106): "Enemy or friendly
+ * target"; undefined for a spell of one side. */
+export function sidesText(spell: SpellRow): string | undefined {
+  if (spell.target === "EnemyOrFriendly") return "Enemy or friendly target";
+  if (spell.target === "EnemyOrFriendlyNotSelf") return "Enemy or friendly target, not yourself";
+  return undefined;
 }
 
 function first(spell: SpellRow, read: (effect: Effect) => string | undefined) {
