@@ -2,14 +2,21 @@ import { handleName } from "../handles";
 import type { ActiveCast } from "../casting";
 import type { Aura } from "./auras";
 
+/** One of a unit's resources: its data id (`Mana`), value and maximum. */
+export type UnitResource = { id: string; value: number; max: number };
+
 export type Entity = {
   id: string;
   name: string;
   health: number;
   maxHealth: number;
-  /** Authoritative primary resource (`0..=maxResource`); absent from older clients. */
+  /** Authoritative primary resource, the one spells cost (`0..=maxResource`);
+   * absent from older clients. */
   resource?: number;
   maxResource?: number;
+  /** Every resource of the unit's class, in the class file's order (ADR
+   * 0094); absent from older clients. */
+  resources?: UnitResource[];
   gcdRemaining?: number;
   lockoutRemaining?: number;
   /** Authoritative active timed cast; `null` when idle. */

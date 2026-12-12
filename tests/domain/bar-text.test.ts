@@ -4,8 +4,12 @@ import { defaultConfig, validateConfig } from "../../web/src/domain/preferences/
 
 describe("bar text", () => {
   it("writes the actual value", () => {
-    expect(barText(3232, 3232, "actual")).toBe("3232/3232");
+    expect(barText(3232, 3232, "actual")).toBe("3,232/3,232");
     expect(barText(0, 100, "actual")).toBe("0/100");
+    // Health at scale (ADR 0094).
+    expect(barText(22_500, 30_000, "actual")).toBe("22,500/30,000");
+    expect(barText(1, 30_000, "percent")).toBe("1%");
+    expect(barText(29_999, 30_000, "percent")).toBe("99%");
   });
 
   it("writes a percentage that never hides a sliver or a scratch", () => {

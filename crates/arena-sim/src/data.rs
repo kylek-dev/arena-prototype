@@ -17,7 +17,7 @@ use crate::TICKS_PER_SECOND;
 use crate::classes::{Class, Resource};
 use std::collections::BTreeMap;
 
-use crate::spells::{ATTACK_SPELL, Control, DamageCategory, MAX_SPELLS, SpellId};
+use crate::spells::{ATTACK_SPELL, Control, DamageCategory, MAX_RESOURCES, MAX_SPELLS, SpellId};
 
 /// A data file: where it lives (for error messages) and its text.
 #[derive(Clone, Copy, Debug)]
@@ -60,9 +60,15 @@ pub const CLASS_IDS: [&str; 10] = [
     "test",
 ];
 
-/// Most health a class pool or resource may hold while the rules store them
-/// as `u16` (slice 0.4 widens both to 32 bits).
-const MAX_U16_AMOUNT: u32 = u16::MAX as u32;
+/// Largest health pool, resource maximum or effect amount a file may give
+/// (ADR 0094). The rules hold health and resources as `u32` and add them
+/// with saturating arithmetic; this bound keeps every value in data a
+/// thousand times below `u32::MAX`, so sums of a tick's damage and healing
+/// never come close to it.
+pub const MAX_AMOUNT: u32 = 4_000_000;
+/// Longest range an ability may have, in millimetres (`Spell::range` is a
+/// `u16`).
+const MAX_RANGE_MM: u32 = u16::MAX as u32;
 /// Longest time any field may name: ten minutes.
 const MAX_TIME_MS: u32 = 600_000;
 
@@ -181,7 +187,7 @@ pub struct ResourceData {
     /// Passive regeneration, if any.
     #[serde(default)]
     pub regen: Option<Rate>,
-    /// Passive decay, if any (parsed and validated; slice 1.9 applies it).
+    /// Passive decay towards 0, if any (ADR 0094).
     #[serde(default)]
     pub decay: Option<Rate>,
     /// Events that grant the resource (parsed and validated; slice 1.9
@@ -736,16 +742,14 @@ fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
             class.colour
         ));
     }
-    check_range(
-        class.health_pool,
-        1,
-        MAX_U16_AMOUNT,
-        &at,
-        "health_pool",
-        errors,
-    );
+    check_range(class.health_pool, 1, MAX_AMOUNT, &at, "health_pool", errors);
     if class.resources.is_empty() {
         errors.push(format!("{at}: `resources` is empty"));
+    } else if class.resources.len() > MAX_RESOURCES {
+        errors.push(format!(
+            "{at}: `resources` lists {}, at most {MAX_RESOURCES} are allowed",
+            class.resources.len()
+        ));
     }
     for (index, resource) in class.resources.iter().enumerate() {
         let at = format!("{at} resource `{}`", resource.id);
@@ -762,7 +766,7 @@ fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
         {
             errors.push(format!("{at}: listed twice"));
         }
-        check_range(resource.max, 1, MAX_U16_AMOUNT, &at, "max", errors);
+        check_range(resource.max, 1, MAX_AMOUNT, &at, "max", errors);
         if resource.start > resource.max {
             errors.push(format!(
                 "{at}: `start` {} is above `max` {}",
@@ -820,7 +824,7 @@ fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
             }
             match attack.damage {
                 Some(damage) => {
-                    check_range(damage, 1, MAX_U16_AMOUNT, &at, "auto_attack.damage", errors)
+                    check_range(damage, 1, MAX_AMOUNT, &at, "auto_attack.damage", errors)
                 }
                 None => errors.push(format!("{at}: `auto_attack.damage` is missing")),
             }
@@ -947,7 +951,7 @@ fn validate_ability(
             errors.push(format!("{at}: `range_mm` must be 0 for a `Self` ability"));
         }
     } else {
-        check_range(ability.range_mm, 1, MAX_U16_AMOUNT, &at, "range_mm", errors);
+        check_range(ability.range_mm, 1, MAX_RANGE_MM, &at, "range_mm", errors);
     }
     if ability.effects.is_empty() {
         errors.push(format!("{at}: `effects` is empty"));
@@ -982,7 +986,7 @@ fn validate_effect(
         }
     };
     let over_time = |amount: u32, duration_ms: u32, tick_ms: u32, errors: &mut Vec<String>| {
-        check_range(amount, 1, MAX_U16_AMOUNT, at, "amount", errors);
+        check_range(amount, 1, MAX_AMOUNT, at, "amount", errors);
         check_time(duration_ms, true, at, "duration_ms", errors);
         check_time(tick_ms, true, at, "tick_interval_ms", errors);
         if tick_ms > 0 && !duration_ms.is_multiple_of(tick_ms) {
@@ -990,10 +994,10 @@ fn validate_effect(
                 "{at}: `duration_ms` {duration_ms} is not a whole number of `tick_interval_ms` {tick_ms}"
             ));
         } else if tick_ms > 0
-            && u64::from(amount) * u64::from(duration_ms / tick_ms) > u64::from(MAX_U16_AMOUNT)
+            && u64::from(amount) * u64::from(duration_ms / tick_ms) > u64::from(MAX_AMOUNT)
         {
             errors.push(format!(
-                "{at}: `amount` × ticks is more than {MAX_U16_AMOUNT} in all"
+                "{at}: `amount` × ticks is more than {MAX_AMOUNT} in all"
             ));
         }
     };
@@ -1019,11 +1023,11 @@ fn validate_effect(
     match *effect {
         EffectData::Damage { amount, .. } => {
             harmful(errors, "Damage");
-            check_range(amount, 1, MAX_U16_AMOUNT, at, "amount", errors);
+            check_range(amount, 1, MAX_AMOUNT, at, "amount", errors);
         }
         EffectData::Heal { amount } => {
             helpful(errors, "Heal");
-            check_range(amount, 1, MAX_U16_AMOUNT, at, "amount", errors);
+            check_range(amount, 1, MAX_AMOUNT, at, "amount", errors);
         }
         EffectData::DamageOverTime {
             amount,

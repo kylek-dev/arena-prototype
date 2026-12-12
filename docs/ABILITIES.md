@@ -67,9 +67,9 @@ Crit, resilience, diminishing returns and area caps are parsed and validated but
 | `name` | string | Display name |
 | `role` | `melee`, `caster` or `healer` | The class's one role (ADR 0091) |
 | `colour` | string | Class colour: a swatch id in `docs/palette.json` (the roster in `docs/classes/TEMPLATE.md`) |
-| `health_pool` | integer, 1–65,535 | Health of a fighter of this class (32-bit and 30,000 by default from slice 0.4) |
+| `health_pool` | integer, 1–4,000,000 | Health of a fighter of this class; 30,000 is the proposed default ([ADR 0094](decisions/0094-health-at-scale.md)) |
 | `guide` | string | Short in-game class guide (written in Phase 3) |
-| `[[resources]]` | array of tables | The class's resources, below |
+| `[[resources]]` | array of tables | The class's resources, below: at most 4, each fighter carries all of them in this order |
 | `[auto_attack]` | table | Weapon swings, below |
 | `[[abilities]]` | array of tables | The class's abilities (§3) |
 
@@ -78,10 +78,10 @@ Each `[[resources]]` entry:
 | Key | Type | Meaning |
 |---|---|---|
 | `id` | string | A resource name (`Mana`, `Energy`, `Rage`, `Toxicity`, `Momentum`, `Dread`, `Blood`, `Suffering`, `LifeEssence`) |
-| `max` | integer, 1–65,535 | Most the fighter holds |
+| `max` | integer, 1–4,000,000 | Most the fighter holds (kits keep resources small, 100 or less) |
 | `start` | integer ≤ `max` | What a fresh fighter starts with |
 | `regen` | `{ amount, every_ms }`, optional | Passive regeneration: `amount` (1–`max`) every `every_ms` |
-| `decay` | `{ amount, every_ms }`, optional | Passive decay, same shape (validated; applied from slice 1.9) |
+| `decay` | `{ amount, every_ms }`, optional | Passive decay, same shape, applied after regeneration while the fighter lives |
 | `gains` | list of `{ trigger, amount }` | Events that grant the resource: `OnHit`, `OnSwing`, `OnDamageTaken`, `OnAllyDamagedNearby`, `OnDotTick`, `OnUnitMoved` (validated; applied from slice 1.9) |
 
 `[auto_attack]`: `weapon = "none"` for casters and healers; melee classes use `"one_handed"` or `"two_handed"` with `swing_ms` and `damage` (validated; played from slice 1.2).
@@ -203,7 +203,7 @@ Implemented effect types (`type` selects one; unknown types and fields are rejec
 | `DamageTaken` | `percent`, `duration_ms` | Damage the bearer takes changed by `percent` (same limits) |
 | `Interrupt` | `lockout_ms` | Interrupts a cast and locks the target out of casting. `Enemy` only |
 
-Amounts are 1–65,535 (a periodic effect's total too) until slice 0.4 widens health. `Absorb`, `GenerateResource` and `Summon` below are proposals the loader rejects until their slices (1.4, 1.9, 1.10).
+Amounts are 1–4,000,000 (a periodic effect's total too); health and amounts are 32-bit and the math saturates, so the cap keeps every sum far from overflow ([ADR 0094](decisions/0094-health-at-scale.md)). Write them against the 30,000 reference pool: 7,500 is a quarter of a fighter's health. `Absorb`, `GenerateResource` and `Summon` below are proposals the loader rejects until their slices (1.4, 1.9, 1.10).
 
 ### 4.1 Basic Effects
 
@@ -581,7 +581,9 @@ Implemented in slice 0.2 ([ADR 0092](decisions/0092-combat-data-files.md)): the 
 
 Implemented in slice 0.3 ([ADR 0093](decisions/0093-one-spell-list.md)): the data is the one spell list. Spell indices follow the order of the files and their abilities, the wire carries those indices and cooldown lists of any length, `Welcome.data` names the data version, and the page's tables (`web/src/generated/spells.js` and `spells.d.ts`: ids, names, targets, costs, times, ranges and effects) are generated from the data by `crates/arena-sim/tests/spell_tables.rs`, which fails when they are stale. Tooltip numbers are filled from that table into templates (`web/src/domain/abilities/`); the templates move into the data with slice 2.2.
 
-Not yet: 32-bit health and per-class pools in matches (0.4), per-player classes and kits (0.5), and the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
+Implemented in slice 0.4 ([ADR 0094](decisions/0094-health-at-scale.md)): 32-bit health and amounts, the class's `health_pool` (30,000 proposed by default, spell amounts scaled to it), and every resource of the class on each fighter (at most 4), each regenerating and decaying by its own rate.
+
+Not yet: per-player classes and kits (0.5), and the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 
 Before implementing the rest, the team should review:
 

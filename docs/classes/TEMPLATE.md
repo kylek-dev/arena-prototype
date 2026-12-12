@@ -205,9 +205,10 @@ Kits use these so they can be built from data later. Source:
 - **Time:** 30 ticks a second. Global cooldown 1.15 s; a spell can be
   off the GCD or use a custom GCD. GCD starts with the cast; the cooldown
   starts when the cast completes; an interrupted cast costs nothing.
-- **Health:** the code still gives every unit 100 health and resources
-  that go to 100. Both are replaced by tunable data (see Tuning below).
-  Kits write damage, healing and shields as a **percentage of the
+- **Health:** each class's pool comes from its data file, 30,000 by
+  default ([ADR 0094](../decisions/0094-health-at-scale.md)); resources
+  stay small (100 or less) and a fighter carries every resource of its
+  class (at most 4). Kits write damage, healing and shields as a **percentage of the
   reference health pool**, so they stay right whatever the pool is.
 - **Auto attacks:** `auto_attacks.rs` swings every 2 s for 2 damage at
   2 m, but no match calls it yet; per-weapon timing is a new mechanic.

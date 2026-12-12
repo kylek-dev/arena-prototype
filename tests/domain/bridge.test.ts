@@ -307,6 +307,70 @@ describe("engine snapshot boundary", () => {
     }
   });
 
+  it("takes health in the tens of thousands and every resource of the class (ADR 0094)", () => {
+    const kinds = [
+      { id: "Mana", max: 100 },
+      { id: "Toxicity", max: 100 },
+    ];
+    const base = {
+      ...teamSnapshot(1),
+      maxHealth: 30_000,
+      maxResource: 100,
+      resourceKinds: kinds,
+    };
+    const scaled = adaptSnapshot({
+      ...base,
+      player: { ...base.player, health: 30_000, resource: 100, resources: [100, 0] },
+      target: { ...base.target, health: 22_500, resource: 40, resources: [40, 75] },
+      roster: base.roster?.map((unit, idx) => ({
+        ...unit,
+        health: idx === 0 ? 30_000 : 22_500,
+        resources: idx === 0 ? [100, 0] : [40, 75],
+      })),
+    });
+    expect(scaled.resourceKinds).toEqual(kinds);
+    expect(scaled.target.health).toBe(22_500);
+    expect(scaled.target.maxHealth).toBe(30_000);
+    expect(scaled.target.resources).toEqual([
+      { id: "Mana", value: 40, max: 100 },
+      { id: "Toxicity", value: 75, max: 100 },
+    ]);
+    expect(scaled.roster?.[1].resources?.[1]).toEqual({ id: "Toxicity", value: 75, max: 100 });
+    // The 32-bit edge: a pool of u32::MAX is accepted, one more is not.
+    const top = 0xffff_ffff;
+    expect(
+      adaptSnapshot({
+        ...base,
+        maxHealth: top,
+        player: { ...base.player, health: top },
+        roster: base.roster?.map((unit) => ({ ...unit, health: top })),
+      }).player.health,
+    ).toBe(top);
+    for (const invalid of [
+      { ...base, maxHealth: top + 1 },
+      { ...base, maxHealth: 1.5 },
+      { ...base, player: { ...base.player, health: 30_001 } },
+      { ...base, player: { ...base.player, health: 0.5 } },
+      { ...base, roster: base.roster?.map((unit) => ({ ...unit, health: 30_001 })) },
+      { ...base, resourceKinds: [] },
+      { ...base, resourceKinds: [...kinds, ...kinds] },
+      { ...base, resourceKinds: [{ id: "Mana", max: 0 }] },
+      {
+        ...base,
+        resourceKinds: Array.from({ length: 5 }, (_, i) => ({ id: `R${"a".repeat(i)}`, max: 1 })),
+      },
+      { ...base, player: { ...base.player, resources: [100] } },
+      { ...base, player: { ...base.player, resources: [100, 0, 0] } },
+      { ...base, player: { ...base.player, resources: [100, 101] } },
+      { ...base, player: { ...base.player, resources: [100, -1] } },
+      { ...base, player: { ...base.player, resources: [100, Number.MAX_SAFE_INTEGER + 2] } },
+      { ...base, resourceKinds: undefined, player: { ...base.player, resources: [100, 0] } },
+      { ...base, roster: base.roster?.map((unit) => ({ ...unit, resources: [1] })) },
+    ]) {
+      expect(() => adaptSnapshot(invalid)).toThrow();
+    }
+  });
+
   it.each([
     null,
     { ...snapshot(), maxHealth: 0 },

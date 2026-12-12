@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 use crate::cooldowns::{CooldownList, take_cooldown_list};
 use crate::{
     DecodeError, FighterScore, FighterState, MAX_EVENTS, MAX_FIGHTERS, MAX_SERVER_FRAME,
-    MAX_WORLD_FIGHTERS, Snapshot, TickEvent, WireAuras, WireBufferedCast, WireCast, WireResult,
-    WireRoster, valid_snapshot,
+    MAX_WORLD_FIGHTERS, Snapshot, TickEvent, WireAuras, WireBufferedCast, WireCast, WireResources,
+    WireResult, WireRoster, valid_snapshot,
 };
 
 /// Bitmask flags for [`FighterDelta`]. Most frequently changing fields occupy
@@ -20,6 +20,7 @@ use crate::{
 pub const MASK_DX: u16 = 1 << 0;
 pub const MASK_DZ: u16 = 1 << 1;
 pub const MASK_DFACING: u16 = 1 << 2;
+/// Any resource changed: the whole resource list follows (ADR 0094).
 pub const MASK_RESOURCE: u16 = 1 << 3;
 pub const MASK_HEALTH: u16 = 1 << 4;
 pub const MASK_GCD: u16 = 1 << 5;
@@ -91,8 +92,9 @@ pub struct FighterDelta {
     pub dx: i32,
     pub dz: i32,
     pub dfacing: i32,
-    pub resource: u16,
-    pub health: u16,
+    /// Every resource value, sent whole when any changed.
+    pub resources: WireResources,
+    pub health: u32,
     pub gcd_remaining: u32,
     /// `(spell index, ticks)` for every cooldown that did not simply count
     /// down, in index order (a cooldown list on the wire, ADR 0093).
@@ -233,9 +235,9 @@ impl SnapshotDelta {
                 d.dfacing = i32::from(c.facing.wrapping_sub(p.facing) as i16);
                 counts.facing_changed += 1;
             }
-            if c.resource != p.resource {
+            if c.resources != p.resources {
                 d.mask |= MASK_RESOURCE;
-                d.resource = c.resource;
+                d.resources = c.resources;
                 counts.resource_changed += 1;
             }
             if c.health != p.health {
@@ -371,7 +373,7 @@ impl SnapshotDelta {
                 out = postcard::to_extend(&f.dfacing, out).expect("dfacing encodes");
             }
             if f.mask & MASK_RESOURCE != 0 {
-                out = postcard::to_extend(&f.resource, out).expect("resource encodes");
+                out = postcard::to_extend(&f.resources, out).expect("resources encode");
             }
             if f.mask & MASK_HEALTH != 0 {
                 out = postcard::to_extend(&f.health, out).expect("health encodes");
@@ -434,7 +436,7 @@ impl SnapshotDelta {
                 total += postcard_len(&f.dfacing);
             }
             if f.mask & MASK_RESOURCE != 0 {
-                total += postcard_len(&f.resource);
+                total += postcard_len(&f.resources);
             }
             if f.mask & MASK_HEALTH != 0 {
                 total += postcard_len(&f.health);
@@ -580,14 +582,14 @@ impl SnapshotDelta {
                 f.facing = f.facing.wrapping_add(dfacing as i16 as u16);
             }
             if mask & MASK_RESOURCE != 0 {
-                let (resource, next) =
-                    postcard::take_from_bytes::<u16>(rest).map_err(|_| DecodeError::Malformed)?;
+                let (resources, next) = postcard::take_from_bytes::<WireResources>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
                 rest = next;
-                f.resource = resource;
+                f.resources = resources;
             }
             if mask & MASK_HEALTH != 0 {
                 let (health, next) =
-                    postcard::take_from_bytes::<u16>(rest).map_err(|_| DecodeError::Malformed)?;
+                    postcard::take_from_bytes::<u32>(rest).map_err(|_| DecodeError::Malformed)?;
                 rest = next;
                 f.health = health;
             }
@@ -1097,7 +1099,7 @@ mod tests {
         // Invalid health (> max_health()) rejected by `valid_snapshot`.
         let mut invalid_hp = good;
         invalid_hp.fighters[0].mask = MASK_HEALTH;
-        invalid_hp.fighters[0].health = 9999;
+        invalid_hp.fighters[0].health = arena_sim::arena::max_health() + 1;
         assert_eq!(
             SnapshotDelta::apply(&s1, &invalid_hp.encode()),
             Err(DecodeError::OverLimit)
@@ -1135,5 +1137,70 @@ mod tests {
         let bytes = delta.encode();
         assert_eq!(delta.encoded_size().total_bytes, bytes.len());
         assert_eq!(SnapshotDelta::apply(&prev, &bytes), Ok(finished));
+    }
+
+    /// A change to a later resource alone (Toxicity, slot 1) travels and
+    /// lands in its own slot, the others untouched (ADR 0094).
+    #[test]
+    fn a_change_to_the_second_resource_alone_round_trips() {
+        let layout = arena_map::colosseum().layout;
+        let arena = Arena::practice(layout, 1).unwrap();
+        let prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]);
+        assert!(
+            prev.fighters[1].resources.0.len() >= 2,
+            "the class has two resources"
+        );
+        let mut next = prev.clone();
+        next.tick += 1;
+        next.fighters[1].resources.0.as_mut_slice()[1] += 7;
+        let (delta, counts) = SnapshotDelta::from_pair(&prev, &next).unwrap();
+        assert_eq!(counts.resource_changed, 1);
+        assert_eq!(counts.health_changed, 0);
+        let bytes = delta.encode();
+        assert_eq!(delta.encoded_size().total_bytes, bytes.len());
+        let applied = SnapshotDelta::apply(&prev, &bytes).unwrap();
+        assert_eq!(applied, next);
+        assert_eq!(
+            applied.fighters[1].resources.0.as_slice()[0],
+            prev.fighters[1].resources.0.as_slice()[0]
+        );
+    }
+
+    /// Health past 16 bits (70,000) is written whole in a snapshot and a
+    /// delta: the full snapshot round-trips through postcard, and the delta
+    /// is read to the end and then refused only because the embedded data's
+    /// pool (30,000) is smaller, never misread as a truncated `u16`. A pool
+    /// of 70,000 itself is covered by the rules' `from_sources` tests, since
+    /// the wire checks against the embedded data.
+    #[test]
+    fn health_past_sixteen_bits_travels_whole() {
+        let layout = arena_map::colosseum().layout;
+        let arena = Arena::practice(layout, 1).unwrap();
+        let prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]);
+        let mut big = prev.clone();
+        big.tick += 1;
+        big.fighters[1].health = 70_000;
+        let bytes = postcard::to_allocvec(&big).unwrap();
+        let back: Snapshot = postcard::from_bytes(&bytes).unwrap();
+        assert_eq!(back.fighters[1].health, 70_000);
+
+        let (delta, counts) = SnapshotDelta::from_pair(&prev, &big).unwrap();
+        assert_eq!(counts.health_changed, 1);
+        let frame = delta.encode();
+        assert_eq!(delta.encoded_size().total_bytes, frame.len());
+        // 70,000 as a varint is three bytes; a `u16` could not hold it.
+        assert!(frame.windows(3).any(|w| w == [0xF0, 0xA2, 0x04]));
+        assert_eq!(
+            SnapshotDelta::apply(&prev, &frame),
+            Err(DecodeError::OverLimit)
+        );
+
+        // The largest health the data allows round-trips through a delta.
+        let mut full = prev.clone();
+        full.tick += 1;
+        full.fighters[0].health = arena_sim::arena::max_health();
+        full.fighters[1].health = arena_sim::arena::max_health() - 1;
+        let (delta, _) = SnapshotDelta::from_pair(&prev, &full).unwrap();
+        assert_eq!(SnapshotDelta::apply(&prev, &delta.encode()), Ok(full));
     }
 }

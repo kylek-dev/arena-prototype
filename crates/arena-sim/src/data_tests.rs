@@ -281,14 +281,18 @@ fn fixture_kit_keeps_the_old_health_and_resource() {
     // RESOURCE_REGEN_INTERVAL and RESOURCE_REGEN_AMOUNT.
     let kit = fixture_kit();
     assert_eq!(kit.max_health, 100);
-    assert_eq!(kit.max_resource, 100);
-    assert_eq!(kit.start_resource, 100);
     assert_eq!(
-        kit.regen,
-        Some(crate::spells::Regen {
-            every_ticks: 3,
-            amount: 1
-        })
+        kit.resources,
+        [crate::spells::ResourceKit {
+            resource: ARENA_RESOURCE,
+            max: 100,
+            start: 100,
+            regen: Some(crate::spells::Regen {
+                every_ticks: 3,
+                amount: 1
+            }),
+            decay: None,
+        }]
     );
 }
 
@@ -304,7 +308,7 @@ fn fixture_spells_keep_their_old_values() {
     let spell = |id: SpellId,
                  name: &'static str,
                  target: SpellTarget,
-                 (cost, cast_ticks, cooldown_ticks, range): (u16, u32, u32, u16),
+                 (cost, cast_ticks, cooldown_ticks, range): (u32, u32, u32, u16),
                  gcd: GcdType,
                  effect: SpellEffect| Spell {
         target,
@@ -1096,8 +1100,36 @@ fn every_rule_rejects_its_bad_value() {
         (
             TEST,
             "amount = 5, duration_ms = 6_000, tick_interval_ms = 1_000 }",
-            "amount = 20_000, duration_ms = 6_000, tick_interval_ms = 1_000 }",
+            // 700,000 × 6 pulses is past `MAX_AMOUNT` (4,000,000).
+            "amount = 700_000, duration_ms = 6_000, tick_interval_ms = 1_000 }",
             &["ability `wellspring` effect 1", "in all"],
+        ),
+        (
+            PD,
+            "health_pool = 100",
+            "health_pool = 4_000_001",
+            &["class `plaguedoctor`", "`health_pool` is 4000001"],
+        ),
+        (
+            PD,
+            "max = 100",
+            "max = 4_000_001",
+            &["resource `Mana`", "`max` is 4000001"],
+        ),
+        (
+            PD,
+            pulse,
+            "effects = [{ type = \"Damage\", amount = 4_000_001, categories = [\"Shadow\"] }]",
+            &["ability `pulse` effect 1", "`amount` is 4000001"],
+        ),
+        (
+            PD,
+            "[auto_attack]",
+            "[[resources]]\nid = \"Toxicity\"\nmax = 100\nstart = 0\ngains = []\n\n\
+             [[resources]]\nid = \"Energy\"\nmax = 100\nstart = 0\ngains = []\n\n\
+             [[resources]]\nid = \"Dread\"\nmax = 100\nstart = 0\ngains = []\n\n\
+             [[resources]]\nid = \"Rage\"\nmax = 100\nstart = 0\ngains = []\n\n[auto_attack]",
+            &["class `plaguedoctor`", "`resources` lists 5, at most 4"],
         ),
         (
             TEST,
@@ -1153,4 +1185,158 @@ fn empty_lists_are_rejected() {
             "`resources` is empty",
         ],
     );
+}
+
+/// The fixture at the reference pool of 30,000 health (ADR 0094), with every
+/// amount a percentage of it, and the Toxicity resource beside Mana.
+fn scaled_fixture() -> CombatData {
+    let mut texts = FIXTURE_CLASSES.map(str::to_owned);
+    for (class, from, to) in [
+        (PD, "health_pool = 100", "health_pool = 30_000"),
+        // Pulse: 10% of the pool.
+        (PD, "amount = 25,", "amount = 3_000,"),
+        // Rift Bolt: 40%.
+        (PD, "amount = 40,", "amount = 12_000,"),
+        // Mend: 30%.
+        (PD, "amount = 30 }", "amount = 9_000 }"),
+        (
+            PD,
+            "[auto_attack]",
+            "[[resources]]\nid = \"Toxicity\"\nmax = 100\nstart = 0\n\
+             decay = { amount = 5, every_ms = 1_000 }\ngains = []\n\n[auto_attack]",
+        ),
+        (TEST, "health_pool = 100", "health_pool = 30_000"),
+        // Blight: 1% a second for 6 s.
+        (
+            TEST,
+            "amount = 5, duration_ms = 6_000, tick_interval_ms = 1_000, categories",
+            "amount = 300, duration_ms = 6_000, tick_interval_ms = 1_000, categories",
+        ),
+    ] {
+        texts[class] = edit(&texts[class], from, to);
+    }
+    let [pd, test] = texts;
+    load(FIXTURE_COMBAT, [&pd, &test]).expect("the scaled fixture is valid")
+}
+
+/// Health and amounts at scale: the conversion from data keeps every
+/// amount exactly, and damage, healing, modifiers and over-time pulses work
+/// on 32-bit values (ADR 0094).
+#[test]
+fn thirty_thousand_health_with_percentage_amounts() {
+    use crate::auras::{AuraEffect, modified_damage, spec_of};
+    use crate::effects::{apply_damage, apply_heal};
+    let data: &'static CombatData = Box::leak(Box::new(scaled_fixture()));
+    let kit = ArenaKit::from_data(data);
+    let pool = kit.max_health;
+    assert_eq!(pool, 30_000);
+    let spell = |key: &str| &kit.spells[data.spell_id(key).unwrap().index()];
+    let hit = spell("pulse").damage();
+    assert_eq!(hit, pool / 10, "a 10% hit is 3,000");
+    assert_eq!(spell("rift_bolt").damage(), pool * 40 / 100);
+    assert_eq!(spell("mend").heal(), pool * 30 / 100);
+
+    // Ten 10% hits take a full pool; nine leave 10%.
+    let mut health = pool;
+    for _ in 0..9 {
+        assert_eq!(apply_damage(&mut health, hit), hit);
+    }
+    assert_eq!(health, pool / 10);
+    assert_eq!(apply_damage(&mut health, hit), hit);
+    assert_eq!(health, 0);
+    assert_eq!(apply_damage(&mut health, hit), 0, "nothing left to take");
+
+    // A heal past the maximum clamps and reports what it restored.
+    let mut health = pool - 1_000;
+    assert_eq!(apply_heal(&mut health, pool, spell("mend").heal()), 1_000);
+    assert_eq!(health, pool);
+    let mut dead = 0;
+    assert_eq!(apply_heal(&mut dead, pool, spell("mend").heal()), 0);
+
+    // Modifiers at scale: +25% done and +20% taken.
+    assert_eq!(modified_damage(hit, 25, 20), 4_500);
+    assert_eq!(modified_damage(hit, -90, 0), 300);
+
+    // Over time: 1% a pulse, 6% in all.
+    let blight = &spell("blight").effects[0];
+    let spec = spec_of(blight).unwrap();
+    assert_eq!(
+        spec.effect,
+        AuraEffect::DamageOverTime {
+            per_pulse: pool / 100,
+            interval: 30
+        }
+    );
+
+    // Several resources, each with its own numbers.
+    assert_eq!(
+        kit.resources
+            .iter()
+            .map(|r| (r.resource, r.max, r.start))
+            .collect::<Vec<_>>(),
+        [(ARENA_RESOURCE, 100, 100), (Resource::Toxicity, 100, 0)]
+    );
+    assert_eq!(kit.slot(Resource::Toxicity), Some(1));
+    assert_eq!(
+        kit.resource(Resource::Toxicity).unwrap().decay,
+        Some(crate::spells::Regen {
+            every_ticks: 30,
+            amount: 5
+        })
+    );
+    assert_eq!(kit.slot(Resource::Rage), None);
+}
+
+/// The largest values the data may hold load and convert exactly, and the
+/// rules' arithmetic saturates or clamps at the edges of `u32`.
+#[test]
+fn amounts_up_to_the_limit_load_and_the_math_saturates() {
+    use crate::auras::modified_damage;
+    use crate::effects::{apply_damage, apply_heal, gain_resource};
+    let max = MAX_AMOUNT.to_string();
+    let mut pd = FIXTURE_CLASSES[PD].to_owned();
+    pd = edit(&pd, "health_pool = 100", &format!("health_pool = {max}"));
+    pd = edit(&pd, "amount = 25,", &format!("amount = {max},"));
+    pd = edit(
+        &pd,
+        "max = 100\nstart = 100",
+        &format!("max = {max}\nstart = {max}"),
+    );
+    let mut test = FIXTURE_CLASSES[TEST].to_owned();
+    // Exactly the limit in all: 6 pulses.
+    test = edit(
+        &test,
+        "amount = 5, duration_ms = 6_000, tick_interval_ms = 1_000 }",
+        &format!(
+            "amount = {}, duration_ms = 6_000, tick_interval_ms = 1_000 }}",
+            MAX_AMOUNT / 6
+        ),
+    );
+    let data: &'static CombatData = Box::leak(Box::new(
+        load(FIXTURE_COMBAT, [&pd, &test]).expect("limits load"),
+    ));
+    let kit = ArenaKit::from_data(data);
+    assert_eq!(kit.max_health, MAX_AMOUNT);
+    assert_eq!(kit.resources[0].max, MAX_AMOUNT);
+    assert_eq!(
+        kit.spells[data.spell_id("pulse").unwrap().index()].damage(),
+        MAX_AMOUNT
+    );
+
+    // Saturating and clamping edges of the rules' 32-bit arithmetic.
+    let mut health = u32::MAX;
+    assert_eq!(apply_damage(&mut health, u32::MAX - 1), u32::MAX - 1);
+    assert_eq!(health, 1);
+    assert_eq!(apply_damage(&mut health, u32::MAX), 1);
+    assert_eq!(health, 0);
+    let mut health = u32::MAX - 1;
+    assert_eq!(apply_heal(&mut health, u32::MAX, u32::MAX), 1);
+    assert_eq!(health, u32::MAX);
+    assert_eq!(apply_heal(&mut health, u32::MAX, u32::MAX), 0);
+    let mut resource = u32::MAX - 2;
+    assert_eq!(gain_resource(&mut resource, u32::MAX, u32::MAX), 2);
+    assert_eq!(resource, u32::MAX);
+    assert_eq!(modified_damage(u32::MAX, 200, 200), u32::MAX);
+    assert_eq!(modified_damage(MAX_AMOUNT, 200, 200), MAX_AMOUNT * 9);
+    assert_eq!(MAX_AMOUNT.checked_mul(1_000), Some(4_000_000_000));
 }

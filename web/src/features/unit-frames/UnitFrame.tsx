@@ -51,14 +51,13 @@ export function UnitFrame({
 }) {
   const text = useConfigSelector((c) => c.barText);
   const alerts = useConfigSelector((c) => c.alerts);
-  const hasResource = unit !== null && typeof unit.resource === "number";
-  const maxResource = unit?.maxResource ?? 100;
-  const resourceValue = hasResource ? (unit.resource as number) : unit ? 100 : 0;
-  const resourceWidth = hasResource
-    ? resourcePercent(unit.resource as number, maxResource)
-    : unit
-      ? 100
-      : 0;
+  // A unit without a reported resource (and its maximum) keeps a full
+  // placeholder bar with no number; no pool size is assumed.
+  const hasResource =
+    unit !== null && typeof unit.resource === "number" && typeof unit.maxResource === "number";
+  const maxResource = hasResource ? (unit.maxResource as number) : 0;
+  const resourceValue = hasResource ? (unit.resource as number) : 0;
+  const resourceWidth = hasResource ? resourcePercent(resourceValue, maxResource) : unit ? 100 : 0;
   const healthWidth = unit ? Math.min(100, Math.max(0, (unit.health / unit.maxHealth) * 100)) : 0;
   const lockedOut = !unit?.disconnected && (unit?.lockoutRemaining ?? 0) > 0;
   const low = isLowHealth(unit, alerts.lowHealth);
@@ -104,7 +103,7 @@ export function UnitFrame({
         role="meter"
         aria-label={`${role} health`}
         aria-valuemin={0}
-        aria-valuemax={unit?.maxHealth ?? 100}
+        aria-valuemax={unit?.maxHealth ?? 0}
         aria-valuenow={unit?.health ?? 0}
         aria-valuetext={unit ? barText(unit.health, unit.maxHealth, text.style) : undefined}
       >
@@ -132,16 +131,14 @@ export function UnitFrame({
         aria-valuemax={maxResource}
         aria-valuenow={resourceValue}
         aria-valuetext={
-          hasResource
-            ? barText(resourceValue, maxResource, text.style)
-            : "Placeholder · resources are not implemented"
+          hasResource ? barText(resourceValue, maxResource, text.style) : "No resource reported"
         }
       >
         <div className="resource-fill" style={{ width: `${resourceWidth}%` }}>
           <Spark percent={resourceWidth} />
         </div>
         <span className="bar-value">
-          {unit ? barText(resourceValue, maxResource, text.style) : "—"}
+          {hasResource ? barText(resourceValue, maxResource, text.style) : "—"}
         </span>
       </div>
       {showCast && (

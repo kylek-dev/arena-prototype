@@ -26,13 +26,15 @@ export function isLowHealth(unit: Unit | null, alert: Alert = DEFAULT_ALERTS.low
 }
 
 /** A living, connected unit with a resource at or below the low resource
- * threshold (units without a resource never alert). */
+ * threshold (units without a resource, or without its maximum, never
+ * alert). */
 export function isLowResource(unit: Unit | null, alert: Alert = DEFAULT_ALERTS.lowResource) {
   return (
     !!unit &&
     !unit.disconnected &&
     unit.health > 0 &&
     typeof unit.resource === "number" &&
-    at(unit.resource, unit.maxResource ?? 100, alert)
+    typeof unit.maxResource === "number" &&
+    at(unit.resource, unit.maxResource, alert)
   );
 }

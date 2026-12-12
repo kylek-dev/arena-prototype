@@ -132,7 +132,7 @@ pub fn decide(actor: usize, tick: u64, fighters: &[Combatant], rng: &mut Rng) ->
     if let Some(victim) = casting_enemy
         && me.lockout_remaining == 0
         && me.cooldowns[SpellId::named("quell").index()] == 0
-        && me.resource >= SpellId::named("quell").spell().cost()
+        && can_afford(me, SpellId::named("quell"))
     {
         return ActorInput {
             movement: Some(movement),
@@ -153,7 +153,7 @@ pub fn decide(actor: usize, tick: u64, fighters: &[Combatant], rng: &mut Rng) ->
         && me.lockout_remaining == 0
         && me.gcd_remaining == 0
         && me.cooldowns[SpellId::named("rift_bolt").index()] == 0
-        && me.resource >= SpellId::named("rift_bolt").spell().cost();
+        && can_afford(me, SpellId::named("rift_bolt"));
     let bolt_chance = if distance > f64::from(attack_range()) {
         0.06
     } else {
@@ -178,7 +178,7 @@ pub fn decide(actor: usize, tick: u64, fighters: &[Combatant], rng: &mut Rng) ->
         && me.lockout_remaining == 0
         && me.gcd_remaining == 0
         && me.cooldowns[attack.index()] == 0
-        && me.resource >= attack.spell().cost();
+        && can_afford(me, attack);
     ActorInput {
         movement: Some(movement),
         facing: Some(facing),
@@ -193,14 +193,25 @@ pub fn decide(actor: usize, tick: u64, fighters: &[Combatant], rng: &mut Rng) ->
     }
 }
 
+/// Whether `me` holds enough of every resource `spell` costs (ADR 0094: a
+/// fighter carries all its class's resources).
+fn can_afford(me: &Combatant, spell: SpellId) -> bool {
+    spell
+        .spell()
+        .resource_costs
+        .iter()
+        .all(|cost| me.resource(cost.resource) >= cost.amount)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use arena_sim::arena::{ActiveCastState, Position};
+    use arena_sim::arena::{ActiveCastState, Position, max_health};
 
-    fn fighter(x: i32, z: i32, health: u16) -> Combatant {
+    /// A fighter with `health` percent of the pool.
+    fn fighter(x: i32, z: i32, health_percent: u32) -> Combatant {
         let mut c = Combatant::new(Position { x, z }, 0);
-        c.health = health;
+        c.health = max_health() * health_percent / 100;
         c
     }
 

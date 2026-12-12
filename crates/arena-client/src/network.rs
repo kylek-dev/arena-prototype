@@ -110,12 +110,12 @@ pub enum Shown {
     Hit {
         actor: usize,
         target: usize,
-        damage: u16,
+        damage: u32,
     },
     Healed {
         actor: usize,
         target: usize,
-        amount: u16,
+        amount: u32,
     },
     Jumped {
         actor: usize,
@@ -1489,7 +1489,7 @@ fn smooth(estimate: &mut Option<f64>, sample: f64) {
 /// `fresh`, the newest snapshot's state of the same fighter.
 fn with_own_combat(view: Combatant, fresh: &Combatant) -> Combatant {
     Combatant {
-        resource: fresh.resource,
+        resources: fresh.resources,
         gcd_remaining: fresh.gcd_remaining,
         lockout_remaining: fresh.lockout_remaining,
         cooldowns: fresh.cooldowns.clone(),

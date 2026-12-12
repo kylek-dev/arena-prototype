@@ -2,6 +2,7 @@
 // templates name values with placeholders, so retuning a spell's data changes
 // its tooltip without touching the text. Pure; no DOM or engine.
 import type { SpellRow } from "../casting";
+import { formatAmount } from "../numbers";
 
 const seconds = (ms: number) => {
   const s = ms / 1000;
@@ -17,7 +18,7 @@ const PLACEHOLDERS: Record<string, (spell: SpellRow) => string | undefined> = {
   /** Cooldown ("6 seconds"). */
   cooldown: (spell) => seconds(spell.cooldownMs),
   /** Resource cost. */
-  cost: (spell) => `${spell.cost}`,
+  cost: (spell) => formatAmount(spell.cost),
   /** Instant damage. */
   damage: (spell) => sum(spell, (e) => (e.type === "Damage" ? e.amount : undefined)),
   /** Instant healing. */
@@ -32,7 +33,7 @@ const PLACEHOLDERS: Record<string, (spell: SpellRow) => string | undefined> = {
   /** Damage or healing per pulse of an over-time effect. */
   per_tick: (spell) =>
     first(spell, (e) =>
-      e.type === "DamageOverTime" || e.type === "HealOverTime" ? `${e.amount}` : undefined,
+      e.type === "DamageOverTime" || e.type === "HealOverTime" ? formatAmount(e.amount) : undefined,
     ),
   /** How often an over-time effect pulses ("each second", "every 2 seconds"). */
   each: (spell) =>
@@ -64,7 +65,7 @@ function first(spell: SpellRow, read: (effect: Effect) => string | undefined) {
 
 function sum(spell: SpellRow, read: (effect: Effect) => number | undefined) {
   const amounts = spell.effects.map(read).filter((n): n is number => n !== undefined);
-  return amounts.length ? `${amounts.reduce((a, b) => a + b, 0)}` : undefined;
+  return amounts.length ? formatAmount(amounts.reduce((a, b) => a + b, 0)) : undefined;
 }
 
 /** `template` with each `{name}` replaced by the spell's value. Throws on an

@@ -336,3 +336,13 @@ This approves every entry above still marked **pending human review** after the 
 2026-12-10: **pending human review.** Match history (scenario 72, [ADR 0088](decisions/0088-match-results-and-history.md)). **Match history…** in the launcher page's account menu lists the account's last 50 matches: result, mode, opponents, length and when, each opening into both teams' scoreboards.
 
 2026-12-10: **pending human review.** Live fire and the cart's hay (scenario 71, [ADR 0086](decisions/0086-live-fire.md)). Real flames, sparks and flickering light replace the glowing cones in the forge, fireplaces, braziers and candles. The hand carts carry the user's hay bales, the goods piles their grain sacks, and the squares the user's well.
+
+2026-12-12: **pending human review.** Health at scale ([ADR 0094](decisions/0094-health-at-scale.md), slice 0.4 of the class kits plan). Every fighter now has 30,000 health and spells hit for thousands:
+
+- **Bars at 30,000.** Unit frame and nameplate health show exact amounts with separators (`22,500/30,000`, or the percentage and deficit styles); the bars still fill by share. A unit without a reported resource shows an empty-text placeholder bar (`—`) instead of a made-up `100/100`.
+- **Floating text.** Damage and healing numbers below 10,000 show in full (`7,500`, `+9,000`) and shorten from there (`12.5k`, `+30k`); check that they stay readable and do not overlap.
+- **Tooltips.** The unit tooltip lists health and every resource of the class by name (Mana and Toxicity for the Plague Doctor); the old "Resource placeholder" footer is gone. Spell tooltips and the spell details show damage, healing and costs with separators and the cost's resource name.
+- **Resource bars.** Frames keep one resource bar (Mana); Toxicity shows in the tooltip only until a second bar is designed.
+- **Scoreboard.** Damage and healing totals with separators.
+
+Automated DOM and domain tests, frontend checks, WASM Clippy and the web build passed locally; no browser was launched and no rendered pass is claimed.

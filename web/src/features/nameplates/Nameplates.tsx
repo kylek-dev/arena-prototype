@@ -1,6 +1,7 @@
 import { useRef, type CSSProperties, type RefObject } from "react";
 import { PLATE_COLORS, stackPlates, TARGET_PLATE_SCALE } from "../../domain/units/nameplate-style";
 import { spellLabel } from "../../domain/casting";
+import { formatAmount } from "../../domain/numbers";
 import { UnitCast } from "../cast-bar/UnitCast";
 import { Spark, useHealthChanges } from "../unit-frames/health-effects";
 import { isLowHealth } from "../../domain/units/alerts";
@@ -165,7 +166,7 @@ function Nameplate({
         left: `${x * 100}%`,
         top: lift ? `calc(${y * 100}% + ${lift}px)` : `${y * 100}%`,
       }}
-      aria-label={`${unit.name}${unit.disconnected ? " (disconnected)" : ""} health ${unit.health}/${unit.maxHealth}${activeCast ? `, casting ${spellLabel(activeCast.spell)}` : ""}. ${spectating ? "Follow fighter" : friendly ? "Target; more options on right-click" : "Target; focus on right-click"}`}
+      aria-label={`${unit.name}${unit.disconnected ? " (disconnected)" : ""} health ${formatAmount(unit.health)}/${formatAmount(unit.maxHealth)}${activeCast ? `, casting ${spellLabel(activeCast.spell)}` : ""}. ${spectating ? "Follow fighter" : friendly ? "Target; more options on right-click" : "Target; focus on right-click"}`}
       aria-pressed={pressed}
       onMouseDown={(e) => {
         press.current = { x: e.clientX, y: e.clientY };

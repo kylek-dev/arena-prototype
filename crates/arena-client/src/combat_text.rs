@@ -8,12 +8,13 @@ pub(super) struct CombatText {
 pub(super) struct Entry {
     pub id: u64,
     pub target: usize,
-    pub delta: i32,
+    /// Health change; 64-bit so any 32-bit amount fits with its sign.
+    pub delta: i64,
     pub age: f32,
 }
 
 impl CombatText {
-    pub fn record(&mut self, source: usize, target: usize, delta: i32) {
+    pub fn record(&mut self, source: usize, target: usize, delta: i64) {
         // Practice actor 0 is local. Never infer attribution from health snapshots.
         if source != 0 || target == 0 || delta == 0 {
             return;

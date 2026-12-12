@@ -4,7 +4,7 @@
 use super::*;
 use crate::auras::AuraEffect;
 use crate::map::fixture;
-use crate::spells::{Control, Polarity};
+use crate::spells::{ARENA_RESOURCE, Control, Polarity, max_resource};
 
 /// A 1v1 (or larger) with fighters `spacing` apart along +X, everyone's
 /// pool full and nothing on cooldown.
@@ -21,7 +21,7 @@ fn duel(team_size: usize, spacing: i32) -> Arena {
 
 fn cast(arena: &mut Arena, actor: usize, spell: SpellId, target: Option<usize>) -> Vec<ArenaEvent> {
     arena.fighters[actor].gcd_remaining = 0;
-    arena.fighters[actor].resource = max_resource();
+    arena.fighters[actor].set_resource(ARENA_RESOURCE, max_resource(ARENA_RESOURCE));
     arena.step(&[ArenaCommand::Cast {
         actor,
         spell,
@@ -34,7 +34,7 @@ fn idle(arena: &mut Arena, ticks: u32) -> Vec<ArenaEvent> {
     (0..ticks).flat_map(|_| arena.step(&[])).collect()
 }
 
-fn hits_on(events: &[ArenaEvent], target: usize) -> Vec<u16> {
+fn hits_on(events: &[ArenaEvent], target: usize) -> Vec<u32> {
     events
         .iter()
         .filter_map(|event| match *event {
@@ -56,6 +56,32 @@ fn aura_of(arena: &Arena, actor: usize, spell: SpellId) -> Option<Aura> {
         .copied()
 }
 
+/// The per-pulse amount and pulse count of `spell`'s first effect, an
+/// over-time aura, from the data.
+fn pulses(spell: &str) -> (u32, u32) {
+    let spec = crate::auras::aura_spec(SpellId::named(spell), 0).unwrap();
+    match spec.effect {
+        AuraEffect::DamageOverTime {
+            per_pulse,
+            interval,
+        }
+        | AuraEffect::HealOverTime {
+            per_pulse,
+            interval,
+        } => (per_pulse, spec.duration_ticks / interval),
+        other => panic!("{spell} pulses nothing: {other:?}"),
+    }
+}
+
+/// The damage-done or damage-taken percent `spell` applies, from the data.
+fn modifier_percent(spell: &str) -> i32 {
+    match SpellId::named(spell).spell().effects[0] {
+        SpellEffect::DamageDone { percentage, .. }
+        | SpellEffect::DamageTaken { percentage, .. } => i32::from(percentage),
+        ref other => panic!("{spell} modifies no damage: {other:?}"),
+    }
+}
+
 fn seconds(seconds: u32) -> u32 {
     seconds * TICKS_PER_SECOND as u32
 }
@@ -66,17 +92,26 @@ fn damage_over_time_pulses_its_whole_total_then_expires() {
     let events = cast(&mut arena, 0, SpellId::named("blight"), Some(1));
     assert!(hits_on(&events, 1).is_empty(), "nothing lands at once");
     let aura = aura_of(&arena, 1, SpellId::named("blight")).expect("a debuff on the target");
+    // The duration and pulse count come from the data, so retuning Blight
+    // keeps this test true.
+    let duration = aura.spec().unwrap().duration_ticks;
     assert_eq!(aura.caster, 0);
-    assert_eq!(aura.remaining_ticks, seconds(6) - 1);
+    assert_eq!(aura.remaining_ticks, duration - 1);
     assert_eq!(aura.spec().unwrap().polarity, Polarity::Debuff);
 
-    let events = idle(&mut arena, seconds(6));
-    assert_eq!(hits_on(&events, 1), vec![5; 6], "one pulse a second");
+    let events = idle(&mut arena, duration);
+    let (per_pulse, count) = pulses("blight");
+    assert!(count > 1, "Blight pulses more than once");
+    assert_eq!(
+        hits_on(&events, 1),
+        vec![per_pulse; count as usize],
+        "one pulse per interval"
+    );
     assert!(events.iter().all(|event| match event {
         ArenaEvent::Hit { actor, .. } => *actor == 0,
         _ => true,
     }));
-    assert_eq!(arena.fighters()[1].health, max_health() - 30);
+    assert_eq!(arena.fighters()[1].health, max_health() - per_pulse * count);
     assert_eq!(
         aura_of(&arena, 1, SpellId::named("blight")),
         None,
@@ -88,7 +123,13 @@ fn damage_over_time_pulses_its_whole_total_then_expires() {
 #[test]
 fn healing_over_time_restores_its_total_on_a_friend() {
     let mut arena = duel(2, 3_000);
-    arena.fighters[2].health = 40;
+    let start = max_health() * 40 / 100;
+    arena.fighters[2].health = start;
+    let (per_pulse, count) = pulses("wellspring");
+    assert!(
+        start + per_pulse * count < max_health(),
+        "nothing is clamped"
+    );
     cast(&mut arena, 0, SpellId::named("wellspring"), Some(2));
     assert_eq!(
         aura_of(&arena, 2, SpellId::named("wellspring"))
@@ -99,7 +140,7 @@ fn healing_over_time_restores_its_total_on_a_friend() {
         Polarity::Buff
     );
     let events = idle(&mut arena, seconds(6));
-    let healed: u16 = events
+    let healed: u32 = events
         .iter()
         .filter_map(|event| match *event {
             ArenaEvent::Healed {
@@ -110,8 +151,8 @@ fn healing_over_time_restores_its_total_on_a_friend() {
             _ => None,
         })
         .sum();
-    assert_eq!(healed, 30);
-    assert_eq!(arena.fighters()[2].health, 70);
+    assert_eq!(healed, per_pulse * count);
+    assert_eq!(arena.fighters()[2].health, start + per_pulse * count);
     // Not on an enemy.
     assert_eq!(
         cast(&mut arena, 0, SpellId::named("wellspring"), Some(1)),
@@ -286,7 +327,10 @@ fn a_silence_stops_spells_but_not_weapon_blows_and_breaks_casts() {
         }]
     );
     let events = cast(&mut arena, 1, SpellId::named("haft_strike"), Some(0));
-    assert_eq!(hits_on(&events, 0), vec![12]);
+    assert_eq!(
+        hits_on(&events, 0),
+        vec![SpellId::named("haft_strike").spell().damage()]
+    );
     // Walking is untouched.
     let before = arena.fighters()[1].position;
     arena.step(&[ArenaCommand::Move {
@@ -378,23 +422,46 @@ fn movement_effects_slow_and_quicken_walking() {
 #[test]
 fn modifiers_change_damage_done_and_taken() {
     let pulse = |arena: &mut Arena| hits_on(&cast(arena, 0, SpellId::named("pulse"), Some(1)), 1);
+    let damage = SpellId::named("pulse").spell().damage();
+    let scaled = |percent: i32| (i64::from(damage) * i64::from(100 + percent) / 100) as u32;
     let mut arena = duel(1, 4_000);
     cast(&mut arena, 0, SpellId::named("fervor"), None);
-    assert_eq!(pulse(&mut arena), vec![31], "25 × 1.25, rounded down");
+    assert_eq!(
+        pulse(&mut arena),
+        vec![scaled(modifier_percent("fervor"))],
+        "more damage done"
+    );
 
     let mut arena = duel(1, 4_000);
     cast(&mut arena, 0, SpellId::named("mark_of_ruin"), Some(1));
-    assert_eq!(pulse(&mut arena), vec![30], "25 × 1.2");
+    assert_eq!(
+        pulse(&mut arena),
+        vec![scaled(modifier_percent("mark_of_ruin"))],
+        "more damage taken"
+    );
 
     let mut arena = duel(2, 3_000);
     cast(&mut arena, 3, SpellId::named("bulwark"), Some(1));
-    assert_eq!(pulse(&mut arena), vec![17], "25 × 0.7, rounded down");
+    assert_eq!(
+        pulse(&mut arena),
+        vec![scaled(modifier_percent("bulwark"))],
+        "less damage taken"
+    );
+    assert!(modifier_percent("bulwark") < 0 && modifier_percent("fervor") > 0);
 
     // Over-time damage is modified too.
     let mut arena = duel(1, 4_000);
     cast(&mut arena, 0, SpellId::named("mark_of_ruin"), Some(1));
     cast(&mut arena, 0, SpellId::named("blight"), Some(1));
-    assert_eq!(hits_on(&idle(&mut arena, seconds(1)), 1), vec![6]);
+    let (per_pulse, _) = pulses("blight");
+    assert_eq!(
+        hits_on(&idle(&mut arena, seconds(1)), 1),
+        vec![modified_damage(
+            per_pulse,
+            0,
+            modifier_percent("mark_of_ruin")
+        )]
+    );
 }
 
 #[test]
@@ -629,4 +696,122 @@ fn nothing_moves_a_training_enemy_off_its_post() {
     inputs[player].movement = Some(Axes { x: 127, z: 0 });
     world.advance(&inputs);
     assert_ne!(world.fighters()[player].position, before);
+}
+
+/// A fighter holds every resource of its class (ADR 0094), each starting,
+/// regenerating and decaying by its own numbers from the data.
+#[test]
+fn every_resource_of_the_class_ticks_by_its_own_rates() {
+    let resources = &kit().resources;
+    assert!(!resources.is_empty() && resources.len() <= MAX_RESOURCES);
+    let mut arena = duel(2, 5_000);
+    let fresh = &arena.fighters()[0];
+    assert_eq!(fresh.resources.len(), resources.len());
+    for kit in resources {
+        assert_eq!(
+            fresh.resource(kit.resource),
+            kit.start,
+            "{:?}",
+            kit.resource
+        );
+    }
+    // Start every resource halfway, then idle one second: each moves by its
+    // own regeneration and decay (regeneration first, clamped at the
+    // maximum, then decay, stopping at 0) on the ticks they fall due.
+    for kit in resources {
+        arena.fighters[0].set_resource(kit.resource, kit.max / 2);
+    }
+    let from = arena.tick();
+    idle(&mut arena, seconds(1));
+    let due = |rate: Option<crate::spells::Regen>, tick: u64| {
+        rate.filter(|rate| tick.is_multiple_of(rate.every_ticks))
+            .map_or(0, |rate| rate.amount)
+    };
+    for kit in resources {
+        let mut expected = kit.max / 2;
+        for tick in from + 1..=arena.tick() {
+            expected = (expected + due(kit.regen, tick)).min(kit.max);
+            expected = expected.saturating_sub(due(kit.decay, tick));
+        }
+        assert_eq!(
+            arena.fighters()[0].resource(kit.resource),
+            expected,
+            "{:?}",
+            kit.resource
+        );
+    }
+    // A resource the class lacks reads 0 and cannot be set.
+    let missing = crate::classes::Resource::ALL
+        .into_iter()
+        .find(|resource| kit().slot(*resource).is_none())
+        .unwrap();
+    arena.fighters[0].set_resource(missing, 5);
+    assert_eq!(arena.fighters()[0].resource(missing), 0);
+    // The fallen regenerate nothing (fighter 2 falls; its teammate fights on).
+    arena.fighters[2].health = 0;
+    arena.fighters[2].set_resource(ARENA_RESOURCE, 0);
+    idle(&mut arena, seconds(1));
+    assert_eq!(arena.result(), None);
+    assert_eq!(arena.fighters()[2].resource(ARENA_RESOURCE), 0);
+}
+
+/// Restoring checks the resource list: one value per resource of the class,
+/// each within its maximum.
+#[test]
+fn restore_refuses_a_wrong_resource_list() {
+    let arena = duel(1, 5_000);
+    let good = arena.fighters().to_vec();
+    assert!(Arena::restore(fixture(), 0, good.clone(), None).is_some());
+    let count = kit().resources.len();
+    let maxima: Vec<u32> = kit().resources.iter().map(|kit| kit.max).collect();
+    let mut over = maxima.clone();
+    over[count - 1] += 1;
+    let short = &maxima[..count - 1];
+    let mut long = maxima.clone();
+    long.push(0);
+    for values in [over.as_slice(), short, long.as_slice()] {
+        let Some(resources) = Resources::from_slice(values) else {
+            assert!(values.len() > MAX_RESOURCES);
+            continue;
+        };
+        let mut fighters = good.clone();
+        fighters[0].resources = resources;
+        assert!(
+            Arena::restore(fixture(), 0, fighters, None).is_none(),
+            "{values:?}"
+        );
+    }
+    assert!(Resources::from_slice(&[0; MAX_RESOURCES + 1]).is_none());
+    let full = Resources::from_slice(&maxima).unwrap();
+    let mut fighters = good;
+    fighters[0].resources = full;
+    assert!(Arena::restore(fixture(), 0, fighters, None).is_some());
+}
+
+/// Health at scale in a match: a heal past the maximum clamps and reports
+/// only what it restored, and damage never takes health below 0.
+#[test]
+fn heals_clamp_at_the_pool_and_damage_stops_at_zero() {
+    let mut arena = duel(2, 3_000);
+    let mend = SpellId::named("mend");
+    arena.fighters[2].health = max_health() - 1;
+    cast(&mut arena, 0, mend, Some(2));
+    let mut healed = Vec::new();
+    for _ in 0..mend.spell().cast_ticks {
+        healed.extend(arena.step(&[]).into_iter().filter_map(|event| match event {
+            ArenaEvent::Healed {
+                target: 2, amount, ..
+            } => Some(amount),
+            _ => None,
+        }));
+    }
+    assert!(mend.spell().heal() > 1);
+    assert_eq!(healed, vec![1], "only the missing point");
+    assert_eq!(arena.fighters()[2].health, max_health());
+
+    let mut arena = duel(1, 4_000);
+    arena.fighters[1].health = 1;
+    let events = cast(&mut arena, 0, SpellId::named("pulse"), Some(1));
+    assert!(!hits_on(&events, 1).is_empty());
+    assert_eq!(arena.fighters()[1].health, 0);
 }

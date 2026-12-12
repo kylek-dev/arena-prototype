@@ -117,8 +117,12 @@ Facts the slices build on, with places to read:
   tooltip templates in `catalog.ts` (slices 2.1 and 2.2).
 - **Limits:** no spell-count limit below `MAX_SPELLS` (1024): cooldowns are
   lists of any length on the wire and a `Vec` per fighter;
-  health and resources are u16 everywhere (sim, wire, delta, JS validation);
-  health is 100 (`health_pool` in data, read by `arena::max_health()`); interrupt lockout is one global lock, no schools.
+  since slice 0.4 ([ADR 0094](../docs/decisions/0094-health-at-scale.md))
+  health and amounts are u32 everywhere (sim, wire varints, delta, JS
+  validation), each class's `health_pool` is 30,000 (proposed, user to
+  tune; read by `arena::max_health()`), spell amounts are scaled ×300, and
+  a fighter carries every resource of its class (at most 4, `Resources`);
+  data amounts are capped at 4,000,000; interrupt lockout is one global lock, no schools.
 - **Written but never called:** diminishing returns
   (`formulas::calculate_cc_duration_ticks`), crit and resilience,
   `effects::apply_spell_effects`, auto attacks (`auto_attacks.rs`), spell
@@ -192,7 +196,7 @@ a proposed ADR where a slice makes a significant choice.
   limit is gone. Proof: a test that the generated tables match the data; a
   kit with more than 32 abilities encodes and decodes; protocol and rules
   version bumped with `web/src/domain/network.ts` and its golden test.
-- [ ] **0.4 Health and resources at scale.** 32-bit health and resources
+- [x] **0.4 Health and resources at scale.** Done: u32 health and amounts, up to 4 resources per fighter, 30,000 pools with amounts ×300 (proposed), protocol 17, ADR 0094. 32-bit health and resources
   in sim, wire, delta and JS validation; per-class pools and resource
   definitions from data (several resources per class, each with its own
   max, start, regen, decay). Proof: tests at 30,000 health with

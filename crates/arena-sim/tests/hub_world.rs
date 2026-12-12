@@ -188,9 +188,12 @@ fn players_are_friendly_harmful_spells_hit_only_training_enemies() {
     assert!(events.contains(&ArenaEvent::Hit {
         actor: a,
         target: 0,
-        damage: 25
+        damage: SpellId::named("pulse").spell().damage()
     }));
-    assert_eq!(arena.fighters()[0].health, max_health() - 25);
+    assert_eq!(
+        arena.fighters()[0].health,
+        max_health() - SpellId::named("pulse").spell().damage()
+    );
 
     // Helpful at another player: starts (Mend is a timed cast).
     let events = arena.advance(&inputs(&[(b, cast(SpellId::named("mend"), a))]));
@@ -540,7 +543,7 @@ fn scripted_commands_work_with_a_full_roster() {
     assert!(events.contains(&ArenaEvent::Hit {
         actor: players[0],
         target: 0,
-        damage: 25
+        damage: SpellId::named("pulse").spell().damage()
     }));
     assert!(events.contains(&ArenaEvent::Jumped {
         actor: *players.last().unwrap()

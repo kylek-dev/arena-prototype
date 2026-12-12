@@ -8,9 +8,9 @@ name = "PlagueDoctor"
 role = "caster"
 # Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
 colour = "ochre-1"
-# Today's health (u16 in the rules until slice 0.4 widens it; the reference
-# pool for the kits is 30,000).
-health_pool = 100
+# Health (ADR 0094): the reference pool for the kits.
+# proposed default (ADR 0091), user to tune
+health_pool = 30_000
 guide = "TODO(Phase 3): how the PlagueDoctor plays, from docs/classes/plaguedoctor.md."
 
 [[resources]]
@@ -20,6 +20,18 @@ start = 100
 # +1 every 3 ticks: 10 a second.
 regen = { amount = 1, every_ms = 100 }
 # No decay and no gains: spells spend it, regeneration refills it.
+gains = []
+
+# Pays for the damage spenders of the class's own kit (docs/classes/plaguedoctor.md);
+# no ability of today's shared kit costs it. Starts empty and drains 5 a
+# second. The kit drains it only after 6 s with no strain ticking, and fills
+# it from builders and strain ticks; both arrive with the kit (Phase 3) and
+# resource gains (slice 1.9), so until then it stays at 0.
+[[resources]]
+id = "Toxicity"
+max = 100
+start = 0
+decay = { amount = 5, every_ms = 1_000 }
 gains = []
 
 [auto_attack]
@@ -36,7 +48,9 @@ cooldown_ms = 1_000
 gcd = "Normal"
 range_mm = 6_000
 cast_while_moving = true
-effects = [{ type = "Damage", amount = 25, categories = ["Shadow"] }]
+# 25% of the pool. Amounts scaled ×300 with health: proposed (ADR 0094),
+# user to tune.
+effects = [{ type = "Damage", amount = 7_500, categories = ["Shadow"] }]
 
 [[abilities]]
 id = "rift_bolt"
@@ -49,7 +63,8 @@ cooldown_ms = 2_000
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = false
-effects = [{ type = "Damage", amount = 40, categories = ["Shadow"] }]
+# 40% of the pool.
+effects = [{ type = "Damage", amount = 12_000, categories = ["Shadow"] }]
 
 [[abilities]]
 id = "quell"
@@ -75,4 +90,5 @@ cooldown_ms = 3_000
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = false
-effects = [{ type = "Heal", amount = 30 }]
+# 30% of the pool.
+effects = [{ type = "Heal", amount = 9_000 }]

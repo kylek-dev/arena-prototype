@@ -29,7 +29,7 @@ it("every frame writes its bars in the chosen style, and can hide them until hov
     </>,
   );
   const values = () => [...document.querySelectorAll(".bar-value")].map((v) => v.textContent);
-  expect(values()).toEqual(["1616/3232", "25/100", "1616/3232", "25/100"]);
+  expect(values()).toEqual(["1,616/3,232", "25/100", "1,616/3,232", "25/100"]);
   fireEvent.change(screen.getByLabelText("Health and resource text"), {
     target: { value: "percent" },
   });

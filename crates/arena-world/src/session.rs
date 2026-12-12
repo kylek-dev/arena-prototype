@@ -985,7 +985,7 @@ impl Session {
                     Metrics::add(&self.metrics.inputs_folded, folded);
                 }
                 self.metrics.record_arrivals_batch(arrivals);
-                let mut pre_health = [0u16; MAX_FIGHTERS];
+                let mut pre_health = [0u32; MAX_FIGHTERS];
                 for (dst, fighter) in pre_health[..count].iter_mut().zip(self.arena.fighters()) {
                     *dst = fighter.health;
                 }
@@ -1054,9 +1054,9 @@ impl Session {
         self.end(Some(ErrorCode::ServerShutdown))
     }
 
-    fn record_tick_scores(&mut self, pre_health: &[u16], events: &[ArenaEvent]) {
+    fn record_tick_scores(&mut self, pre_health: &[u32], events: &[ArenaEvent]) {
         let count = self.seats.len();
-        let mut remaining = [0u16; MAX_FIGHTERS];
+        let mut remaining = [0u32; MAX_FIGHTERS];
         remaining[..count].copy_from_slice(pre_health);
         let mut kill_credited = [false; MAX_FIGHTERS];
         for event in events {
@@ -1066,7 +1066,7 @@ impl Session {
                     target,
                     damage,
                 } if actor < count && target < count => {
-                    let amount = u32::from(damage);
+                    let amount = damage;
                     self.seats[actor].score.damage_done =
                         self.seats[actor].score.damage_done.saturating_add(amount);
                     self.seats[target].score.damage_taken =
@@ -1089,7 +1089,7 @@ impl Session {
                     target,
                     amount,
                 } if actor < count && target < count => {
-                    let value = u32::from(amount);
+                    let value = amount;
                     self.seats[actor].score.healing_done =
                         self.seats[actor].score.healing_done.saturating_add(value);
                     self.seats[target].score.healing_received = self.seats[target]

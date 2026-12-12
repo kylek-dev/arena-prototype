@@ -1,10 +1,22 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "91055589ed67152c";
+export const DATA_VERSION = "c4c9fb741cb08f09";
 
 /** The class every fighter plays until per-player kits (slice 0.5). */
 export const ARENA_CLASS = "plaguedoctor";
+
+/** The largest pool or amount the data may hold (`data::MAX_AMOUNT`, ADR 0094). */
+export const MAX_AMOUNT = 4000000;
+
+/** The arena class's health pool (ADR 0094). */
+export const ARENA_HEALTH = 30000;
+
+/** The arena class's resources, in a fighter's order (ADR 0094). */
+export const ARENA_RESOURCES = [
+  { id: "Mana", max: 100, start: 100 },
+  { id: "Toxicity", max: 100, start: 0 },
+];
 
 /** Every ability of the combat data, in spell index order (ADR 0093). */
 export const SPELLS = [
@@ -23,7 +35,7 @@ export const SPELLS = [
     rangeMm: 6000,
     castWhileMoving: true,
     effects: [
-      { type: "Damage", amount: 25, categories: ["Shadow"] },
+      { type: "Damage", amount: 7500, categories: ["Shadow"] },
     ],
   },
   {
@@ -41,7 +53,7 @@ export const SPELLS = [
     rangeMm: 12000,
     castWhileMoving: false,
     effects: [
-      { type: "Damage", amount: 40, categories: ["Shadow"] },
+      { type: "Damage", amount: 12000, categories: ["Shadow"] },
     ],
   },
   {
@@ -77,7 +89,7 @@ export const SPELLS = [
     rangeMm: 12000,
     castWhileMoving: false,
     effects: [
-      { type: "Heal", amount: 30 },
+      { type: "Heal", amount: 9000 },
     ],
   },
   {
@@ -95,7 +107,7 @@ export const SPELLS = [
     rangeMm: 5000,
     castWhileMoving: true,
     effects: [
-      { type: "Damage", amount: 12, categories: ["Physical"] },
+      { type: "Damage", amount: 3600, categories: ["Physical"] },
     ],
   },
   {
@@ -113,7 +125,7 @@ export const SPELLS = [
     rangeMm: 12000,
     castWhileMoving: true,
     effects: [
-      { type: "DamageOverTime", amount: 5, durationMs: 6000, tickIntervalMs: 1000, categories: ["Poison"] },
+      { type: "DamageOverTime", amount: 1500, durationMs: 6000, tickIntervalMs: 1000, categories: ["Poison"] },
     ],
   },
   {
@@ -131,7 +143,7 @@ export const SPELLS = [
     rangeMm: 12000,
     castWhileMoving: true,
     effects: [
-      { type: "HealOverTime", amount: 5, durationMs: 6000, tickIntervalMs: 1000 },
+      { type: "HealOverTime", amount: 1500, durationMs: 6000, tickIntervalMs: 1000 },
     ],
   },
   {

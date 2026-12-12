@@ -51,6 +51,34 @@ it("renders only own outgoing numbers and follows render-rate positions and expi
   expect(container.querySelectorAll("span")).toHaveLength(0);
 });
 
+it("writes numbers at scale short and readable (ADR 0094)", () => {
+  const entry = {
+    id: 1,
+    source: "Player",
+    target: "Opponent1",
+    delta: -7_500,
+    x: 0.4,
+    y: 0.3,
+    progress: 0,
+  };
+  error.set("");
+  nameplateScene.set(
+    snapshot({
+      combatText: [
+        entry,
+        { ...entry, id: 2, delta: -12_500 },
+        { ...entry, id: 3, delta: 9_000 },
+        { ...entry, id: 4, delta: 30_000 },
+      ],
+    }),
+  );
+  render(<CombatText />);
+  expect(screen.getByText("7,500").className).toBe("damage");
+  expect(screen.getByText("12.5k").className).toBe("damage");
+  expect(screen.getByText("+9,000").className).toBe("healing");
+  expect(screen.getByText("+30k").className).toBe("healing");
+});
+
 it("rejects invalid or duplicated combat text projections", () => {
   const entry = {
     id: 1,

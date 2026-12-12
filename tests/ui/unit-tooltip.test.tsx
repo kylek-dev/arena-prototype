@@ -35,9 +35,7 @@ it("shows one shared tooltip for all frame tags without selecting or focusing", 
     fireEvent.mouseEnter(frame);
     const tooltip = screen.getByRole("tooltip");
     expect(within(tooltip).getByText(role === "player" ? "Player" : "Enemy Bot")).toBeTruthy();
-    expect(
-      within(tooltip).getByText("Resource placeholder · no resource costs or regeneration yet"),
-    ).toBeTruthy();
+    expect(within(tooltip).getByText("Health")).toBeTruthy();
     fireEvent.mouseLeave(frame);
     expect(screen.queryByRole("tooltip")).toBeNull();
   }
@@ -58,6 +56,34 @@ it("uses live world identity/health, clears misses, and supports older snapshots
   expect(screen.getByText("Defeated")).toBeTruthy();
   act(() => engine.set(snapshot({ hoveredUnit: null })));
   expect(screen.queryByRole("tooltip")).toBeNull();
+});
+
+it("lists health at scale and every resource with exact amounts (ADR 0094)", () => {
+  render(<UnitTooltip />);
+  act(() =>
+    engine.set(
+      snapshot({
+        hoveredUnit: "Opponent1",
+        target: {
+          ...snapshot().target,
+          health: 22_500,
+          maxHealth: 30_000,
+          resource: 40,
+          maxResource: 100,
+          resources: [
+            { id: "Mana", value: 40, max: 100 },
+            { id: "Toxicity", value: 75, max: 100 },
+          ],
+        },
+      }),
+    ),
+  );
+  const tooltip = screen.getByRole("tooltip");
+  expect(within(tooltip).getByText("22,500/30,000")).toBeTruthy();
+  expect(within(tooltip).getByText("Mana")).toBeTruthy();
+  expect(within(tooltip).getByText("40/100")).toBeTruthy();
+  expect(within(tooltip).getByText("Toxicity")).toBeTruthy();
+  expect(within(tooltip).getByText("75/100")).toBeTruthy();
 });
 
 it("suppresses during exclusive modes and drags but previews/selects in layout mode", () => {

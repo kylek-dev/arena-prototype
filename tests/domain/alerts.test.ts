@@ -32,6 +32,14 @@ describe("low alerts", () => {
     expect(isLowResource(unit({ resource: 30, maxResource: 200 }), on(20))).toBe(true);
     expect(isLowResource({ health: 100, maxHealth: 100 }, on(50))).toBe(false);
     expect(isLowResource(unit({ resource: 0, health: 0 }), on(20))).toBe(false);
+    // Without its maximum a resource never alerts (no 100 is assumed).
+    expect(isLowResource({ health: 100, maxHealth: 100, resource: 1 }, on(50))).toBe(false);
+  });
+
+  it("judges health in the tens of thousands as a share of the pool", () => {
+    const big = { health: 7_500, maxHealth: 30_000 };
+    expect(isLowHealth(big, on(25))).toBe(true);
+    expect(isLowHealth({ ...big, health: 7_501 }, on(25))).toBe(false);
   });
 
   it("defaults both on (25% and 20%) and cleans saved values", () => {

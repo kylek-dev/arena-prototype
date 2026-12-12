@@ -342,14 +342,14 @@ impl CombatMetrics {
         }
     }
 
-    pub fn record_hit(&mut self, actor: usize, damage: u16) {
+    pub fn record_hit(&mut self, actor: usize, damage: u32) {
         self.hits += 1;
         let amount = u64::from(damage);
         self.total_damage += amount;
         self.damage_by_team[actor % 2] += amount;
     }
 
-    pub fn record_heal(&mut self, actor: usize, amount: u16) {
+    pub fn record_heal(&mut self, actor: usize, amount: u32) {
         self.heals += 1;
         let value = u64::from(amount);
         self.total_healing += value;

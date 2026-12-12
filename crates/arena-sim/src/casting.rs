@@ -11,9 +11,9 @@ pub type UnitId = usize;
 pub struct CasterContext<'a> {
     pub id: UnitId,
     pub class: Class,
-    pub health: &'a mut u16,
-    pub max_health: u16,
-    pub resources: &'a mut BTreeMap<Resource, u16>,
+    pub health: &'a mut u32,
+    pub max_health: u32,
+    pub resources: &'a mut BTreeMap<Resource, u32>,
     pub known_spells: &'a [SpellId],
     pub active_effects: &'a [SpellId],
     pub is_stunned: bool,
@@ -33,8 +33,8 @@ pub struct CasterContext<'a> {
 pub struct TargetContext<'a> {
     pub id: UnitId,
     pub is_friendly: bool,
-    pub health: u16,
-    pub max_health: u16,
+    pub health: u32,
+    pub max_health: u32,
 
     // Use the same distance units as Spell.range, squared.
     pub distance_squared: u64,
@@ -326,14 +326,14 @@ fn check_costs(
         let total = costs.entry(cost.resource).or_insert(0);
 
         *total = total
-            .checked_add(u32::from(cost.amount))
+            .checked_add(cost.amount)
             .ok_or(CastError::InvalidResourceCost)?;
     }
 
     for (resource, amount) in &costs {
         let available = caster.resources.get(resource).copied().unwrap_or(0);
 
-        if u32::from(available) < *amount {
+        if available < *amount {
             return Err(CastError::NotEnoughResource(*resource));
         }
     }
@@ -352,7 +352,7 @@ fn pay_costs(caster: &mut CasterContext<'_>, spell: &Spell, costs: &BTreeMap<Res
 
     for (resource, &amount) in costs {
         if let Some(current) = caster.resources.get_mut(resource) {
-            *current = current.saturating_sub(u16::try_from(amount).unwrap_or(u16::MAX));
+            *current = current.saturating_sub(amount);
         }
     }
 }
@@ -516,11 +516,11 @@ fn condition_met(
 
         // Strict comparisons without rounding the health percentage.
         SpellCondition::TargetHealthAbove(percentage) => target.is_some_and(|target| {
-            u32::from(target.health) * 100 > u32::from(target.max_health) * u32::from(*percentage)
+            u64::from(target.health) * 100 > u64::from(target.max_health) * u64::from(*percentage)
         }),
 
         SpellCondition::TargetHealthBelow(percentage) => target.is_some_and(|target| {
-            u32::from(target.health) * 100 < u32::from(target.max_health) * u32::from(*percentage)
+            u64::from(target.health) * 100 < u64::from(target.max_health) * u64::from(*percentage)
         }),
 
         SpellCondition::TargetIsStunned => target.is_some_and(|target| target.is_stunned),
@@ -553,7 +553,7 @@ mod tests {
         }
     }
 
-    fn resources(mana: u16) -> BTreeMap<Resource, u16> {
+    fn resources(mana: u32) -> BTreeMap<Resource, u32> {
         BTreeMap::from([(ARENA_RESOURCE, mana)])
     }
 
@@ -562,7 +562,7 @@ mod tests {
         let mut combat = CombatState::new();
         let mut casting = CastingState::new();
         let bolt = SpellId::named("rift_bolt").definition();
-        let mut health = 100u16;
+        let mut health = 100u32;
         let mut pool = resources(100);
         let target = enemy_target(6_000, true);
 
@@ -608,7 +608,7 @@ mod tests {
         let mut casting = CastingState::new();
         let mut spell = SpellId::named("rift_bolt").definition();
         spell.health_cost = 30;
-        let mut health = 100u16;
+        let mut health = 100u32;
         let mut pool = resources(100);
         let target = enemy_target(6_000, true);
 
@@ -703,7 +703,7 @@ mod tests {
         combat.set_haste_percentage(23);
         let mut casting = CastingState::new();
         let bolt = SpellId::named("rift_bolt").definition();
-        let mut health = 100u16;
+        let mut health = 100u32;
         let mut pool = resources(100);
         let target = enemy_target(6_000, true);
 
@@ -773,7 +773,7 @@ mod tests {
         let mut combat = CombatState::new();
         let mut casting = CastingState::new();
         let bolt = SpellId::named("rift_bolt").definition();
-        let mut health = 100u16;
+        let mut health = 100u32;
         let mut pool = resources(20); // too little for Rift Bolt (35)
         let target = enemy_target(5_000, true);
 
@@ -845,7 +845,7 @@ mod tests {
             ]),
         ])];
 
-        let mut health = 50u16; // HP cost 50 would leave 0 HP -> rejected
+        let mut health = 50u32; // HP cost 50 would leave 0 HP -> rejected
         let mut pool = resources(54); // combined resource cost is 55
         let mut target = enemy_target(3_000, true);
         target.health = 50; // strictly below 50% requires < 50
@@ -893,7 +893,7 @@ mod tests {
         let mut combat = CombatState::new();
         let mut casting = CastingState::new();
         let bolt = SpellId::named("rift_bolt").definition();
-        let mut health = 100u16;
+        let mut health = 100u32;
         let mut pool = resources(100);
         let target = enemy_target(5_000, true);
         let mut caster = CasterContext {

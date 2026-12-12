@@ -8,7 +8,11 @@ name = "Test"
 role = "caster"
 # proposed: a neutral grey for the test class, the user may choose another
 colour = "night-11"
-health_pool = 100
+# Health (ADR 0094): the reference pool. Amounts below are the old ones
+# scaled ×300 with health, so fights keep their proportions; the scaling
+# is proposed (ADR 0094), user to tune.
+# proposed default (ADR 0091), user to tune
+health_pool = 30_000
 guide = "TODO(Phase 3): the effect test spells, one per kind of effect."
 
 [[resources]]
@@ -33,7 +37,7 @@ gcd = "Normal"
 range_mm = 5_000
 cast_while_moving = true
 # Physical damage makes it a weapon blow, so disarms have something to stop.
-effects = [{ type = "Damage", amount = 12, categories = ["Physical"] }]
+effects = [{ type = "Damage", amount = 3_600, categories = ["Physical"] }]
 
 [[abilities]]
 id = "blight"
@@ -46,8 +50,8 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
-# 5 a second for 6 s: 30 in all.
-effects = [{ type = "DamageOverTime", amount = 5, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Poison"] }]
+# 1,500 a second for 6 s: 9,000 in all (30% of the pool).
+effects = [{ type = "DamageOverTime", amount = 1_500, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Poison"] }]
 
 [[abilities]]
 id = "wellspring"
@@ -60,7 +64,8 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
-effects = [{ type = "HealOverTime", amount = 5, duration_ms = 6_000, tick_interval_ms = 1_000 }]
+# 1,500 a second for 6 s: 9,000 in all (30% of the pool).
+effects = [{ type = "HealOverTime", amount = 1_500, duration_ms = 6_000, tick_interval_ms = 1_000 }]
 
 [[abilities]]
 id = "clout"

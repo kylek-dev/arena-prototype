@@ -63,6 +63,33 @@ fn client_samples() -> Vec<ClientMessage> {
     ]
 }
 
+/// A 1v1 snapshot with health and every resource at values that take
+/// several varint bytes (ADR 0094), for the fuzzer to mutate.
+fn scaled_snapshot() -> Snapshot {
+    let mut arena = colosseum(1);
+    arena.step(&[ArenaCommand::Jump { actor: 1 }]);
+    let mut fighters = arena.fighters().to_vec();
+    fighters[0].health = arena_sim::arena::max_health() / 3 + 1;
+    for (value, kit) in fighters[1]
+        .resources
+        .as_mut_slice()
+        .iter_mut()
+        .zip(&arena_sim::spells::kit().resources)
+    {
+        *value = kit.max / 2 + 1;
+    }
+    let arena = Arena::restore(arena.layout().clone(), arena.tick(), fighters, None).unwrap();
+    let events = vec![TickEvent {
+        tick: 0,
+        event: WireEvent::Hit {
+            actor: 1,
+            target: 0,
+            damage: arena_sim::arena::max_health() / 3,
+        },
+    }];
+    Snapshot::capture(&arena, 9, events, &[true, true])
+}
+
 /// A full 3v3 snapshot with every event kind, at the event limit.
 fn busy_snapshot() -> Snapshot {
     let mut arena = colosseum(3);
@@ -74,7 +101,7 @@ fn busy_snapshot() -> Snapshot {
             1 => WireEvent::Hit {
                 actor: 1,
                 target: 4,
-                damage: u16::MAX,
+                damage: u32::MAX,
             },
             2 => WireEvent::Rejected(WireRejection::LineOfSight),
             3 => WireEvent::Finished(WireResult::Won { team: 1 }),
@@ -250,6 +277,7 @@ fn server_samples() -> Vec<ServerMessage> {
             &[true, false],
         )),
         ServerMessage::Snapshot(busy_snapshot()),
+        ServerMessage::Snapshot(scaled_snapshot()),
         ServerMessage::Pong { nonce: 1 },
         ServerMessage::Countdown { ticks: 150 },
         ServerMessage::Error(ErrorCode::VersionMismatch),
@@ -310,15 +338,15 @@ fn ordinary_traffic_is_small() {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 16);
+    assert_eq!(PROTOCOL_VERSION, 17);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 16,
+            protocol: 17,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 16, 2, 0xAB, 0xCD, 0]
+        [0, 17, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -338,13 +366,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 16,
+            protocol: 17,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 16, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 16, ticket, Some
+            0, 17, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 17, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -374,9 +402,44 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 10, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 11, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 10, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 11, 0xAC, 0x02, 1, 1, 0]
+    );
+    // 17: resources are a length-prefixed list of varints, one per resource
+    // of the class (30,000 is 0xB0 0xEA 0x01); more than MAX_RESOURCES is
+    // refused.
+    let resources = Resources::from_slice(&[30_000, 0]).unwrap();
+    assert_eq!(
+        postcard::to_allocvec(&WireResources(resources)).unwrap(),
+        [2, 0xB0, 0xEA, 0x01, 0]
+    );
+    assert_eq!(
+        postcard::from_bytes::<WireResources>(&[2, 0xB0, 0xEA, 0x01, 0]),
+        Ok(WireResources(resources))
+    );
+    let mut too_many = vec![u8::try_from(MAX_RESOURCES + 1).unwrap()];
+    too_many.extend(vec![1; MAX_RESOURCES + 1]);
+    assert!(postcard::from_bytes::<WireResources>(&too_many).is_err());
+    // 17: health and amounts are u32 varints: a hit of 30,000 and one of
+    // u32::MAX (five bytes) in a Hit event (variant 4).
+    assert_eq!(
+        postcard::to_allocvec(&WireEvent::Hit {
+            actor: 1,
+            target: 2,
+            damage: 30_000,
+        })
+        .unwrap(),
+        [4, 1, 2, 0xB0, 0xEA, 0x01]
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireEvent::Healed {
+            actor: 1,
+            target: 2,
+            amount: u32::MAX,
+        })
+        .unwrap(),
+        [5, 1, 2, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F]
     );
     // 16: a spell is its index in the combat data (ADR 0093), a varint; the
     // indices come from the data, so the bytes are built from them.
@@ -794,7 +857,28 @@ fn malformed_frames_are_rejected_not_trusted() {
         },
         {
             let mut s = base_snap.clone();
-            s.fighters[0].resource = arena_sim::spells::max_resource() + 1;
+            let max = arena_sim::spells::max_resource(arena_sim::spells::ARENA_RESOURCE);
+            s.fighters[0].resources.0.as_mut_slice()[0] = max + 1;
+            s
+        },
+        {
+            // One value short of the class's resources.
+            let mut s = base_snap.clone();
+            let values = s.fighters[0].resources.0.as_slice().to_vec();
+            s.fighters[0].resources.0 = Resources::from_slice(&values[..values.len() - 1]).unwrap();
+            s
+        },
+        {
+            // One value more than the class's resources.
+            let mut s = base_snap.clone();
+            let mut values = s.fighters[0].resources.0.as_slice().to_vec();
+            values.push(0);
+            s.fighters[0].resources.0 = Resources::from_slice(&values).unwrap();
+            s
+        },
+        {
+            let mut s = base_snap.clone();
+            s.fighters[0].health = u32::MAX;
             s
         },
         {
@@ -1162,7 +1246,7 @@ fn snapshots_carry_the_authoritative_state_and_its_hash() {
         assert_eq!(*wire, FighterState::new(fighter, connected));
         assert_eq!(wire.connected, connected);
         assert_eq!(wire.health, fighter.health);
-        assert_eq!(wire.resource, fighter.resource);
+        assert_eq!(wire.resources.0, fighter.resources);
         assert_eq!(wire.gcd_remaining, fighter.gcd_remaining);
         assert_eq!((wire.x, wire.z), (fighter.position.x, fighter.position.z));
     }
@@ -1750,6 +1834,13 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                     }
                     for fighter in &snapshot.fighters {
                         assert!(fighter.combatant().is_valid(count));
+                        // 17: 32-bit health within the pool, and one value per
+                        // resource of the class, each within its maximum.
+                        assert!(fighter.health <= arena_sim::arena::max_health());
+                        let kits = &arena_sim::spells::kit().resources;
+                        let values = fighter.resources.0.as_slice();
+                        assert!(values.len() == kits.len() && values.len() <= MAX_RESOURCES);
+                        assert!(values.iter().zip(kits).all(|(&v, kit)| v <= kit.max));
                     }
                     for item in &snapshot.events {
                         match item.event {
