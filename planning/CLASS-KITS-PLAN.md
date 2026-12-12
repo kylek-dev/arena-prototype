@@ -32,7 +32,8 @@ say which parts are implemented.
   the gates. Lane B (rendering, HUD look, icons, visual effects, feel) is
   built, gated, and recorded as `pending human review`; never claim a
   browser pass. Do not run Playwright.
-- **Gates for every slice** (sequentially, one executor): `./scripts/check.sh`
+- **Gates for every slice** (sequentially, one executor, each through
+  `scripts/with-lock.sh`): `./scripts/check.sh`
   (needs Docker or `ARENA_TEST_DATABASE_URL`; skipped account tests are not
   a pass), `cargo run -p arena-headless --locked`, `./scripts/server-smoke.sh`,
   `npm run build`, both WASM Clippy variants and `./scripts/build-web.sh`
@@ -58,14 +59,36 @@ say which parts are implemented.
   The implementer does not commit or push.
 - **Fresh-eyes reviewer** (read-only, fresh context) before every commit,
   per the loop's review rubric.
-- **Parallel only where files do not overlap:** icon generation per class,
-  class data files per class (Phase 3), and read-only research. Code slices
-  that touch shared files (`arena.rs`, the protocol, the HUD domain) run one
-  at a time. Parallel code work uses `isolation: worktree`. Never run two
-  Cargo builds at once.
+- **At most one subagent that builds or edits code at any time.**
+  Subagents running in parallel are read-only (research, review) or write
+  only their own new files (one class's data file, one class's icons), and
+  never run Cargo, npm, Docker, servers, Blender or other renders. Code
+  slices run one at a time in the main working tree; no parallel code work
+  in worktrees (separate build folders double disk and memory, and shared
+  files like `arena.rs` and the protocol would conflict at merge).
+- **Every heavy command runs through `scripts/with-lock.sh`**, which takes
+  one machine-wide lock so a second caller waits instead of clashing:
+  `./scripts/check.sh`, `cargo` builds, tests and Clippy, `npm run build`,
+  `./scripts/build-web.sh`, `./scripts/server-smoke.sh`,
+  `cargo run -p arena-headless`, the loop's `run-critics.sh`, headless
+  Blender and any render. Example:
+  `scripts/with-lock.sh -- ./scripts/check.sh`. Nested calls pass through.
+- **Memory:** headless Blender, `arena-proclab` stills and other renders
+  also take a memory cap and a timeout, one at a time, e.g.
+  `scripts/with-lock.sh --mem 8G --timeout 900 -- blender -b ...`. WSL has
+  crashed from runaway renders before.
+- **Live Blender:** only the orchestrator, or one subagent it names, uses
+  the live Blender connector at a time; nobody else touches it.
+- **Git:** only the orchestrator stages, commits, pushes and opens PRs.
+- **Paid tools:** Meshy and any other paid call need the user's approval
+  first (see "Stop and ask").
 - **Icons:** generated with `scripts/gen-image.sh` (Gemini through the
   Antigravity CLI, on the user's subscription; authorised for this plan).
-  Generate one class at a time; on failure, retry once, then log it and move on.
+  The script holds its own lock, so calls queue. Generate one class at a
+  time; on failure, retry once, then log it and move on. The script takes
+  the newest image in Antigravity's folders, so the user should not use
+  Antigravity by hand while icons are being generated: say so in the log
+  before a batch starts.
 
 ## What exists today (2026-12-12)
 
