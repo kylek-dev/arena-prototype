@@ -10,19 +10,19 @@ see.
 
 ## Roster
 
-| Class | Role | Theme | Resource (from `classes.rs`) | File |
-|---|---|---|---|---|
-| Gladiator | Melee | Arena champion, two-handed greatsword | Momentum | [gladiator.md](gladiator.md) |
-| Nightblade | Melee | Shadow skirmisher, paired blades, ambush | Energy + Dread | [nightblade.md](nightblade.md) |
-| Sunwarden | Melee | Radiant zealot with hammer and chain (new) | Zeal (new) | [sunwarden.md](sunwarden.md) |
-| Necromancer | Caster | Death magic, souls and ghouls | Suffering | [necromancer.md](necromancer.md) |
-| PlagueDoctor | Caster | Toxins, contagion, alchemical darts | Mana + Toxicity | [plaguedoctor.md](plaguedoctor.md) |
-| Riftcaller | Caster | Spatial rifts, displacement, arcane fire (new) | Flux (new) | [riftcaller.md](riftcaller.md) |
-| Wildkeeper | Healer | Nature warden with a beast companion | LifeEssence | [wildkeeper.md](wildkeeper.md) |
-| Bloodbinder | Healer | Blood magic: heals paid in life, bonds between allies | Blood | [bloodbinder.md](bloodbinder.md) |
-| Tidesinger | Healer | Water and song: currents, tides, cleansing (new) | Cadence (new) | [tidesinger.md](tidesinger.md) |
+| Class | Role | Theme | Resource (from `classes.rs`) | File | Class colour |
+|---|---|---|---|---|---|
+| Gladiator | Melee | Arena champion, two-handed greatsword | Momentum | [gladiator.md](gladiator.md) | `ember-5` |
+| Nightblade | Melee | Shadow skirmisher, paired blades, ambush | Energy + Dread | [nightblade.md](nightblade.md) | `arcane-5` |
+| Sunwarden | Melee | Radiant zealot with hammer and chain (new) | Zeal (new) | [sunwarden.md](sunwarden.md) | `gold-4` |
+| Necromancer | Caster | Death magic, souls and ghouls | Suffering | [necromancer.md](necromancer.md) | `arcane-6` |
+| PlagueDoctor | Caster | Toxins, contagion, alchemical darts | Mana + Toxicity | [plaguedoctor.md](plaguedoctor.md) | `ochre-1` |
+| Riftcaller | Caster | Spatial rifts, displacement, arcane fire (new) | Flux (new) | [riftcaller.md](riftcaller.md) | `sky-5` |
+| Wildkeeper | Healer | Nature warden with a beast companion | LifeEssence | [wildkeeper.md](wildkeeper.md) | `leaf-5` |
+| Bloodbinder | Healer | Blood magic: heals paid in life, bonds between allies | Blood | [bloodbinder.md](bloodbinder.md) | `ember-3` |
+| Tidesinger | Healer | Water and song: currents, tides, cleansing (new) | Cadence (new) | [tidesinger.md](tidesinger.md) | `teal-4` |
 
-Sunwarden, Riftcaller and Tidesinger are working names for new classes. The
+Each class has a **class colour**, a swatch from [docs/palette.json](../palette.json): the colour of its name, its tab and its class picker entry in the game and the docs. Sunwarden, Riftcaller and Tidesinger are working names for new classes. The
 code still has healer specialisations (PlagueSurgeon, BloodHealer,
 NatureGuardian) from before this roster; one role per class replaces them
 once accepted.

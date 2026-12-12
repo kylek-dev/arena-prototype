@@ -1,0 +1,332 @@
+# Plan: missing mechanics, then the nine class kits
+
+Written 2026-12-12 for an autonomous run. Assumes no memory of earlier
+sessions. The design is settled in [ADR 0091](../docs/decisions/0091-class-kits-and-tunable-combat-data.md)
+and [docs/classes/](../docs/classes/TEMPLATE.md); this plan says how to build
+it, in what order, and how each step is proven.
+
+## Goal
+
+Every one of the nine classes in `docs/classes/` is playable in a match:
+its full kit works in the authoritative simulation, bots can play it, and
+in the browser it has painted icons, spell visuals, tooltips generated
+from data, and an in-game class guide that explains how the class works.
+All numbers are tunable data (ADR 0091).
+
+Done means every box in "Slices" is checked, every Lane B slice has a
+`pending human review` entry in `docs/UI-REVIEW.md`, and the class files
+say which parts are implemented.
+
+## Rules for the run
+
+- **Binding:** [AGENTS.md](../AGENTS.md) and the iteration loop
+  [.agents/skills/iterate-game/SKILL.md](../.agents/skills/iterate-game/SKILL.md).
+  One bounded slice per iteration, on its own `auto/<slug>` branch stacked
+  on the previous slice's branch (the first stacks on `feat/class-kits`,
+  which carries the design docs). Push and open a PR per slice; never merge;
+  never push to `main`.
+- **Order:** slices run in the order below. A slice starts only when the
+  slices it depends on are done. Check its box here and in
+  `planning/BACKLOG.md`, and log it in `planning/ITERATION-LOG.md`.
+- **Lanes:** Lane A (sim, protocol, server, bots, TS domain) is proven by
+  the gates. Lane B (rendering, HUD look, icons, visual effects, feel) is
+  built, gated, and recorded as `pending human review`; never claim a
+  browser pass. Do not run Playwright.
+- **Gates for every slice** (sequentially, one executor): `./scripts/check.sh`
+  (needs Docker or `ARENA_TEST_DATABASE_URL`; skipped account tests are not
+  a pass), `cargo run -p arena-headless --locked`, `./scripts/server-smoke.sh`,
+  `npm run build`, both WASM Clippy variants and `./scripts/build-web.sh`
+  ([docs/BROWSER.md](../docs/BROWSER.md)). The loop's `run-critics.sh --auto`
+  runs them. Report observed counts.
+- **Tunable data, always:** no new balance constants in Rust or TypeScript.
+  Tests use fixture data or read values from data, so retuning never breaks
+  them (ADR 0091 and the Tuning section of the template).
+- **Original IP:** no names, data or art from other games. Icons and VFX are
+  original; record AI asset provenance in [assets/README.md](../assets/README.md).
+- **Stop and ask the user** (write the question in `planning/BACKLOG.md`
+  under the Playtest Inbox, mark the slice blocked, and continue with the
+  next independent slice) when a slice needs: a design change to a kit, a
+  new paid service, deleting the user's work, or a choice listed under
+  "Decisions the run may not make".
+
+### How to use subagents
+
+- **Orchestrator** (the goal session): picks the next slice, writes the
+  brief, reviews results, runs the gates itself, commits, pushes, logs.
+- **One implementer subagent per slice**, briefed with: the slice text
+  below, the files it names, the relevant class files and the rules above.
+  The implementer does not commit or push.
+- **Fresh-eyes reviewer** (read-only, fresh context) before every commit,
+  per the loop's review rubric.
+- **Parallel only where files do not overlap:** icon generation per class,
+  class data files per class (Phase 3), and read-only research. Code slices
+  that touch shared files (`arena.rs`, the protocol, the HUD domain) run one
+  at a time. Parallel code work uses `isolation: worktree`. Never run two
+  Cargo builds at once.
+- **Icons:** generated with `scripts/gen-image.sh` (Gemini through the
+  Antigravity CLI, on the user's subscription; authorised for this plan).
+  Generate one class at a time; on failure, retry once, then log it and move on.
+
+## What exists today (2026-12-12)
+
+Facts the slices build on, with places to read:
+
+- **Spells** are a hand-written match in `crates/arena-sim/src/spells.rs`
+  (18 spells: a 4-spell kit plus 14 effect test spells, all on
+  `ARENA_CLASS = PlagueDoctor`). Every fighter knows every spell
+  (`arena.rs`, `known_spells = &SpellId::ALL`). No data loading exists;
+  `crates/arena-sim/Abilities_example.toml` is unused.
+- **The spell list is copied by hand in 7 places:** `spells.rs`, `WireSpell`
+  (`arena-protocol`), `arena-client` `spell_key_str`, `web/src/domain/casting.ts`,
+  `web/input.js` `CAST_CODES`, `web/src/domain/abilities/catalog.ts` (tooltip
+  text with numbers typed in), `web/src/domain/action-bars/model.ts`.
+- **Limits:** `delta.rs` asserts at most 32 spells (u32 cooldown masks);
+  health and resources are u16 everywhere (sim, wire, delta, JS validation);
+  `MAX_HEALTH = 100`; interrupt lockout is one global lock, no schools.
+- **Written but never called:** diminishing returns
+  (`formulas::calculate_cc_duration_ticks`), crit and resilience,
+  `effects::apply_spell_effects`, auto attacks (`auto_attacks.rs`), spell
+  conditions (`active_effects` is always empty), passive spell modifiers,
+  `area_radius`.
+- **Wire events:** `Hit` and `Healed` carry no spell id; no aura applied or
+  removed events. The client fires the Pulse lightning on every `Hit` and
+  guesses spells from damage values (`arena-client/src/lib.rs`).
+- **HUD (React, `web/src`):** action bars, spellbook, cast bars, aura icons,
+  control alert, floating combat text and tooltips exist
+  (`features/abilities/SpellDetails.tsx` hardcodes "mana"). No combat log,
+  death recap, class select or help screen.
+- **Icons:** 4 painted (`assets/icons/spells/*-{128,256}.webp`), the rest are
+  Unicode symbols. `scripts/prepare_icons.py` maps masters in the gitignored
+  `assets/icons/source/` through a hard-coded dict. No manifest.
+- **Visuals:** one spell visual (`lightning.rs`), one cast clip, no
+  projectiles or particles, no per-spell registry.
+- **Classes:** `classes.rs` has six classes (no Sunwarden, Riftcaller,
+  Tidesinger); `specs.rs` and `talents.rs` are unused stubs. No class choice
+  anywhere; the Gladiator greatsword is cosmetic.
+- **Bots:** `arena-headless/src/policy.rs` plays the 4-spell kit with
+  hard-coded constants; `arena-bot` delegates to it.
+
+## Decisions the run may not make
+
+Use the stated default, mark it "proposed" in data and docs, and list it
+for the user; do not block on it:
+
+- Diminishing-returns reset window: default 20 s from the last application.
+- Per-class health pools: default 30,000 for every class until the user tunes.
+- Resource tuning beyond the kit files: use the kit files' numbers.
+- Team composition rules for 2v2/3v3 (role limits): none for now.
+- Removing the effect test spells: keep them in a "test" class usable in
+  custom matches until the user says otherwise.
+
+Must ask (block the slice): changes to a kit's design, renaming a class,
+anything that costs money, removing shipped features.
+
+## Slices
+
+Each slice lists its lane, what it delivers, and how it is proven. Write
+a proposed ADR where a slice makes a significant choice.
+
+### Phase 0: data and plumbing (Lane A unless noted)
+
+- [ ] **0.1 Mechanics matrix.** Read every class file's "New mechanics"
+  section and write `planning/CLASS-MECHANICS.md`: one row per mechanic,
+  the classes and abilities that need it, and the slice below that builds
+  it. Add a slice to Phase 1 for anything not covered. Proof: every
+  "New mechanics" bullet in all nine files maps to a row (list unmatched
+  ones as zero).
+- [ ] **0.2 Combat data files and loader.** `assets/data/combat.toml`
+  (global rules: GCD, melee reach, DR steps and window, area caps, cast
+  buffer, crit/resilience), `assets/data/classes/<class>.toml` (health pool,
+  resources with max/start/regen/decay/gains, auto attack, ability list,
+  class colour from the roster in `docs/classes/TEMPLATE.md`, guide text) and abilities per class. Extend the
+  [ABILITIES.md](../docs/ABILITIES.md) format; Serde with unknown fields
+  rejected; validation per ABILITIES.md §9 plus area caps and resource
+  rules; a data version (content hash) the match records. Move the current
+  kit and test spells into data unchanged. Proof: loader unit tests (good
+  file, each kind of bad value), the existing test suite passes on data
+  with no behaviour change, `state_hash` replay tests unchanged.
+- [ ] **0.3 One spell list.** Spell ids come from data (stable string id,
+  compact numeric index on the wire). Generate the TypeScript and JS spell
+  tables at build time from the data (or serve them in the spells JSON) and
+  delete the 7 hand copies. Replace u32 cooldown masks so the 32-spell
+  limit is gone. Proof: a test that the generated tables match the data; a
+  kit with more than 32 abilities encodes and decodes; protocol and rules
+  version bumped with `web/src/domain/network.ts` and its golden test.
+- [ ] **0.4 Health and resources at scale.** 32-bit health and resources
+  in sim, wire, delta and JS validation; per-class pools and resource
+  definitions from data (several resources per class, each with its own
+  max, start, regen, decay). Proof: tests at 30,000 health with
+  percentage-derived amounts; protocol bump; HUD numbers formatted (Lane B
+  check of bars and floating text recorded for review).
+- [ ] **0.5 Classes and per-player kits.** All nine classes in data;
+  `Class` covers them; each fighter has a class, its kit and its resources;
+  casting checks the fighter's own kit. Match setup carries each seat's
+  class (protocol), defaulting to the test class. Proof: a fighter cannot
+  cast another class's spell (test); headless scenario with two different
+  classes.
+- [ ] **0.6 Spell-aware combat events.** `Hit`, `Healed` and new events
+  (aura applied/refreshed/removed, interrupted, CC applied/broken,
+  absorbed, dispelled, displaced, summoned, died) carry spell id, source
+  and target. Client uses the spell id instead of guessing from damage
+  values (remove the damage-value guess and the Pulse-on-every-hit). Proof:
+  event tests per kind; protocol bump.
+- [ ] **0.7 Class choice in the game (Lane B).** Class picker in the play
+  window, custom lobby and challenge flow, each class in its class colour; the choice is saved per player
+  and sent with the queue request; the server validates it. Bots pick a
+  class. Proof: server tests for invalid classes; UI pending human review.
+
+### Phase 1: missing mechanics (Lane A; each with behaviour tests)
+
+Each slice adds the mechanic to the simulation, its data fields and
+validation, wire state or events, and a headless scenario. No class
+abilities yet beyond fixtures. Use `planning/CLASS-MECHANICS.md` (0.1) to
+confirm scope.
+
+- [ ] **1.1 Wire the dead code.** Diminishing returns per target and kind
+  (data steps and window; a Displacement kind for knockbacks and pulls),
+  spell conditions (target/caster has effect, health thresholds, stunned),
+  passive spell modifiers, crit and resilience only if data enables them.
+- [ ] **1.2 Melee auto attacks.** Melee classes only; weapon swing time,
+  damage and resource per swing from class data (two-handed 3 s, one-handed
+  1 s); stops while casting, under disarm and loss of control; weapon blows
+  as a spell tag that Disarm blocks and Silence allows.
+- [ ] **1.3 Area resolution.** Shapes: around caster, ground circle, cone,
+  line, around target, chain. Target caps, nearest first; ground-target
+  aiming input; telegraph delay; persistent zones with per-tick effects and
+  enter/leave. Area CC gets its own DR per unit.
+- [ ] **1.4 Shields and modifiers.** Absorb shields (stacking and order
+  rules), healing done, healing received and healing reduction, damage
+  taken modifiers that exclude a source, shields that trigger when broken.
+- [ ] **1.5 Immunity and control removal.** Damage immunity, CC immunity,
+  untargetable, root and slow removal with immunity, the shared Break Free
+  (instant, off GCD, 120 s, removes stun, incapacitate and fear).
+- [ ] **1.6 Dispels.** Dispel types on auras (magic, poison, curse, bleed,
+  and others the matrix finds), ally cleanse, enemy purge, debuff transfer,
+  limits on how many effects one cast removes.
+- [ ] **1.7 Movement.** Knockback, pull (to caster, to a point), charge,
+  leap, dash, teleport (self, behind target, enemy to point, swap places),
+  each validated against the map and its walls, with Displacement DR.
+- [ ] **1.8 Interrupt schools.** Spell schools from data; lockout per
+  school; abilities usable while silenced or stunned where a kit says so.
+- [ ] **1.9 Resource systems.** Gain triggers (on hit, on swing, on damage
+  taken, on nearby ally damaged, on DoT tick, on unit moved), decay after
+  idle, spend-all finishers that scale, health costs that cannot kill,
+  thresholds that change abilities, out-of-combat drain.
+- [ ] **1.10 Summons and companions.** Unit registry in data, pet AI
+  (follow, attack, guard), lifetime and caps, pet commands, a persistent
+  companion that regrows (Wildkeeper hound), heals and range checks relayed
+  through a companion, consuming own summons, damage transfer to pets.
+  `MAX_FIGHTERS` and the wire must carry units that are not players.
+- [ ] **1.11 Stealth.** Enter and break rules, detection range, dropping
+  enemy targets, abilities usable only from stealth, ambush bonuses, the
+  behind-the-target check.
+- [ ] **1.12 Links and bonds.** Damage share, redirect and transfer,
+  health swap, leech, heal echo, overheal transfer.
+- [ ] **1.13 Procs, channels and modifiers.** Auras that modify other
+  abilities, cooldown resets and refunds, charges, channels (including
+  while moving), casting while moving, spreading damage over time, consuming
+  a damage over time for its remaining damage.
+- [ ] **1.14 Ground anchors.** Persistent owned ground objects (Riftcaller
+  Tears) with caps, lifetimes and interactions.
+- [ ] **1.x** Any further slice that 0.1 added.
+
+### Phase 2: shared presentation (Lane B unless noted)
+
+- [ ] **2.1 Icon pipeline.** A manifest from data `icon_id` replaces the
+  hard-coded dict in `scripts/prepare_icons.py`; one style brief for all
+  icons (square, no text, the palette in `docs/palette.json` except spell
+  colour, painted, readable at 40 px, a role colour cue) in
+  `docs/ART-PRODUCTION.md`; `gen-image.sh` masters into
+  `assets/icons/source/<class>/`, then 128/256 WebP; provenance in
+  `assets/README.md`. Proof: the script fails on a missing icon; a sample of
+  three icons pending human review.
+- [ ] **2.2 Tooltips from data.** Tooltip text templates in data with
+  placeholders filled from the ability's numbers (damage shown as real
+  amounts at the class's pool, cooldowns, costs with the right resource
+  name, area shape and cap, CC kind and DR); remove numbers typed into
+  `catalog.ts` and the "mana" assumption. Lane A for the template filler
+  (unit tests), Lane B for the look.
+- [ ] **2.3 Spell visuals registry.** Per-spell visuals keyed by data
+  `vfx_id`: cast glow, projectile, impact, aura on the unit, zone and
+  telegraph markers on the ground, displacement trails. Uses the new
+  events (0.6). Build from a small set of reusable parts tinted per school;
+  each class gets its own look in Phase 3.
+- [ ] **2.4 Combat log and death recap.** A readable log of the new events
+  and a recap of the last seconds before a death; helps players learn the
+  kits (GAME.md question 5).
+- [ ] **2.5 Class guide screen.** An in-game guide for each class, from
+  data: role, resource and how it is gained and spent, how to play (opener,
+  burst window, defensive trade, reset), strengths, weaknesses and how to
+  beat it, every ability with its tooltip and icon. Headed in the class colour.
+  Opened from the class
+  picker, the spellbook and an enemy's unit frame (so a player can read
+  what beat them). Source text comes from `docs/classes/<class>.md`,
+  shortened for the screen.
+
+### Phase 3: the nine kits (one class per slice group)
+
+Order: **Gladiator first, as the pilot** (it has the finished character,
+weapon and the simplest new mechanics); fix the per-class recipe from
+what it teaches, then Nightblade, Sunwarden, Necromancer, PlagueDoctor,
+Riftcaller, Wildkeeper, Bloodbinder, Tidesinger. Class data files and icon
+generation may run in parallel for different classes; code and Lane B
+slices one class at a time.
+
+Recipe per class (each step a slice or a short stack):
+
+- [ ] **a. Data.** The class file in `assets/data/classes/`: every ability
+  and passive from the kit file, amounts converted from percentages at the
+  reference pool (30,000), category tags from the template, area shapes and
+  caps, schools, icon and vfx ids, guide text. Validation passes.
+- [ ] **b. Behaviour tests.** At least one test per ability proving its
+  main effect, plus the kit's signature interaction (for example Catching
+  Fever spreading, Tears collapsing, bonds sharing damage). A headless
+  scenario per class vs a fixed opponent.
+- [ ] **c. Bot play.** A data-driven priority list per class so bots use
+  the kit sensibly (builders, spenders, interrupts, defensives at low
+  health, Break Free on long control). Proof: a bot-vs-bot headless run per
+  class finishes with every active ability used at least once.
+- [ ] **d. Icons.** One per ability and passive, plus a class emblem, from
+  the style brief; pending human review.
+- [ ] **e. Visuals and animation.** The class's spell looks in the
+  registry, its weapon in hand where it has one, cast and attack clips
+  mapped. Pending human review.
+- [ ] **f. Tooltips and guide.** The class's tooltip templates and guide
+  text checked against its data. Pending human review.
+- [ ] **g. Docs.** The class file's Status says what is implemented; its
+  numbers point at the data file as the source; differences found while
+  building are listed under Open questions for the user.
+
+Per-class boxes (check when a–g are done):
+
+- [ ] Gladiator (pilot)
+- [ ] Nightblade
+- [ ] Sunwarden
+- [ ] Necromancer
+- [ ] PlagueDoctor
+- [ ] Riftcaller
+- [ ] Wildkeeper
+- [ ] Bloodbinder
+- [ ] Tidesinger
+
+### Phase 4: wrap-up
+
+- [ ] **4.1 Retire the shared test kit** from normal matches (keep the test
+  class for custom matches) and remove the old `ARENA_CLASS` paths.
+- [ ] **4.2 Balance pass tooling (Lane A).** A headless batch that plays
+  every class pair bot vs bot and reports win rates, match length and
+  damage per class, so the user can tune data. No balance changes without
+  the user.
+- [ ] **4.3 Summary for the user.** A short report in
+  `planning/ITERATION-LOG.md`: what shipped, every pending human review item,
+  every proposed default, and the open questions collected from the class
+  files.
+
+## Paste-ready goal
+
+> Work through `planning/CLASS-KITS-PLAN.md` slice by slice, in order, using
+> the iterate-game loop for each slice: an implementer subagent per slice, a
+> fresh-eyes reviewer before each commit, all gates green, one stacked
+> `auto/*` branch and PR per slice, and the plan and backlog checked off.
+> Follow the plan's rules on lanes, tunable data, subagents, icons and when
+> to stop and ask. Finish with slice 4.3's summary.
