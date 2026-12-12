@@ -89,25 +89,43 @@ caster. It does not remove roots, slows or silences: classes answer those
 with their own Sprint / Snare Immunity tools. Kits list it as
 "Break Free (shared)" and count it in their totals.
 
-### Area effects (required in every kit)
+### Area effects (limited, decided 2026-12-12)
 
-Team fights need spells that hit more than one unit. Area is a property of
-an ability, not a separate category: the abilities above can be area
-abilities. Every kit has at least:
+Area effects are for niche classes and moments, not the default. Most
+pressure is single target. Area is a property of an ability, not a
+separate category: the abilities above can be area abilities.
 
-- **One area damage ability** (healers: one area heal and one area
-  damage ability), for example a cleave, a ground blast, a cone, a pulse
-  around the caster or a damage-over-time field.
-- **One area crowd control or disruption ability,** for example a
-  stun or fear around the caster, a root or slow field, a knockback ring,
-  a cone silence or an area interrupt.
+| Role | Area damage | Area crowd control |
+|---|---|---|
+| Melee | 1–2, situational only | 0–1 |
+| Caster | 1–2 | 0–3 (casters carry most area control) |
+| Healer | 1–2 area **heals** in this slot; no area damage | 0–3 |
 
-Most kits will have three to six area abilities. Area crowd control is
-strong: keep durations shorter or cooldowns longer than the single-target
-equivalent, and say how it counts for diminishing returns (each unit hit
-gets its own DR). Say whether an area hurts every enemy in it or has a
-target cap, and whether it is telegraphed (a visible marker or cast before
-it lands) so opponents can step out.
+- **Area damage** is any ability or passive that damages more than one
+  enemy: cleaves, splashes, cones, pulses, ground fields, spreading
+  damage over time.
+- **No spammable area damage.** No area filler or builder, no passive
+  cleave on weapon blows, and every area damage ability has a cooldown of
+  at least 15 s.
+- **Melee area damage is situational:** it needs a condition or a window
+  (only during the class's burst cooldown, only against enemies already
+  rooted or debuffed, only near the main target), not a free cleave.
+- **Area crowd control** is any area ability that applies crowd control
+  or moves enemies: stun, incapacitate, fear, silence, disarm, root,
+  knockback, pull, or a field that slows enemies.
+- **Target caps:** area damage hits at most 3 enemies; area crowd
+  control at most 2; area heals at most 3 allies (the healer included).
+  Nearest to the centre first unless the ability says otherwise.
+- **Weaker than single target:** area crowd control lasts shorter or has a
+  longer cooldown than the class's single-target equivalent; each unit hit
+  gets its own diminishing returns.
+- **Knockbacks and pulls have diminishing returns,** in a shared
+  Displacement kind: the second displacement within the window moves half
+  as far, the third does not move the unit.
+- **Team zones** (allies inside take less damage) are allowed, at most one
+  per kit; if the zone also slows enemies, it counts as area crowd control.
+- **Telegraphs:** say whether each area is telegraphed (a visible marker
+  or a cast before it lands) so opponents can step out.
 
 Area shapes:
 
@@ -147,7 +165,7 @@ Kits use these so they can be built from data later. Source:
   control away.
 - **Diminishing returns (current formula):** per target and kind, the
   second application lasts half as long, the third does nothing. The reset
-  window is not decided.
+  window is not decided. Knockbacks and pulls share a Displacement kind.
 - **Damage categories:** Physical, Shadow, Poison, Blood, Nature, Pet. A
   new category (for example Radiant, Arcane, Frost) is a new mechanic.
 - **Interrupt lockout:** a lockout stops a spell school; schools are not

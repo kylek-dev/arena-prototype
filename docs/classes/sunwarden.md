@@ -1,6 +1,6 @@
 # Sunwarden
 
-**Role:** Melee · **Status:** Proposal, 2026-12-12
+**Role:** Melee · **Status:** Proposal, 2026-12-12 (revised: area limits)
 **Resource:** Zeal (new), 0–100, starts each round at 0. Gained by landing
 hammer and chain blows and by *witnessing* allies get hurt nearby; spent on
 Radiant strikes, the off-heal and the purge. Decays: after 5 s with no Zeal
@@ -70,10 +70,12 @@ other class turns its offence directly into team protection.
 | **Team Utility total** | **5** (range 3–6) | |
 
 **Totals:** 23 actives (22 class abilities plus the shared CC break) and 2
-passives (Sun Tithe, White Heat). **Area abilities (4):** Chainsweep (area
-damage, around caster), Kiln Flash (area CC, around caster), Hearthring
-(ground zone: ally mitigation and enemy slow), Molten Vigil (turns Searbrand
-into a splash around the target).
+passives (Sun Tithe, White Heat). **Area abilities (3):** area damage (1):
+Molten Vigil (only during the burst cooldown, Searbrand splashes around its
+target, at most 2 extra enemies); area CC (1): Kiln Flash (around caster
+6 m, at most 2 enemies); team zone (1): Hearthring (ground circle, allies
+take less damage; no effect on enemies). Every other ability is single
+target.
 
 ## Abilities
 
@@ -93,24 +95,26 @@ into a splash around the target).
   orange sparks, dark iron background, heavy and plain.
 
 ### Chainsweep
-- **Category:** Filler / Builder (secondary: area damage)
+- **Category:** Filler / Builder
 - **Cast:** instant · **Cooldown:** 8 s · **GCD:** normal
-- **Cost:** generates 10 Zeal, plus 5 per enemy hit (at most 25 total)
-- **Range / target:** Self
-- **Area:** around caster 5 m; hits every enemy inside, no cap; not
-  telegraphed (instant), but the wide chain spin is a readable animation.
-- **Effects:** 4% Physical damage to each enemy hit. School: Weapon.
-- **Use:** builds Zeal fastest when enemies stack on a healer or on the
-  Sunwarden; the main team-fight damage button.
-- **Icon brief:** a blackened chain whirling in a full circle around a
-  glowing centre, motion streaks in dull gold, top-down view.
+- **Cost:** generates 15 Zeal, or 25 if the target is slowed or rooted
+- **Range / target:** 5 m, Enemy
+- **Area:** single target
+- **Effects:** the chain sweeps low across one enemy's legs: 5% Physical
+  damage. If the target is slowed or rooted (Conditional, target has
+  effect), it generates 25 Zeal instead of 15. School: Weapon.
+- **Use:** builds Zeal from just outside hammer reach; pairs with Hobbling
+  Chain or Chain Haul's root to refill Zeal quickly on one target.
+- **Icon brief:** a blackened chain whipping low across the ground at a
+  pair of legs, motion streaks in dull gold, side view.
 
 ### Searbrand
 - **Category:** Core Spender / Hard-Hitter
 - **Cast:** instant · **Cooldown:** none · **GCD:** normal
 - **Cost:** 35 Zeal
 - **Range / target:** 2 m, Enemy
-- **Area:** single target (splash around target 3 m during Molten Vigil)
+- **Area:** single target; only during Molten Vigil, a splash around the
+  target 3 m (at most 2 extra enemies, see Molten Vigil)
 - **Effects:** 13% Radiant damage. Sun Tithe turns 40% of it into an absorb
   shield on an ally. School: Radiant.
 - **Use:** the main hit; pressing it both forces the enemy to react and
@@ -123,9 +127,11 @@ into a splash around the target).
 - **Cast:** instant · **Cooldown:** 120 s · **GCD:** off
 - **Cost:** none
 - **Range / target:** Self
-- **Area:** while active, Searbrand also hits every enemy within 3 m of its
-  target (around target 3 m, at most 2 extra targets) for 50% damage; not
-  telegraphed beyond the visible aura.
+- **Area:** only while active, Searbrand also hits enemies within 3 m of
+  its target (around target 3 m) for 50% damage; at most 2 extra enemies
+  (3 in all), nearest to the main target first. This is the kit's only area
+  damage, and it is gated by this 120 s cooldown. Not telegraphed beyond
+  the visible molten aura, which tells enemies to spread out.
 - **Effects:** for 15 s: Radiant damage done +20%; Zeal generated +50%; Sun
   Tithe converts 60% instead of 40%. A molten glow covers the hammer and
   the Sunwarden's arms (visible buff). School: Radiant.
@@ -192,12 +198,15 @@ into a splash around the target).
 - **Cast:** 0.4 s cast · **Cooldown:** 60 s · **GCD:** normal
 - **Cost:** none
 - **Range / target:** Self
-- **Area:** around caster 6 m; every enemy inside, no cap; telegraphed by
-  the cast bar and a swelling white glow on the Sunwarden.
+- **Area:** around caster 6 m; at most 2 enemies, nearest first;
+  telegraphed by the cast bar and a swelling white glow on the Sunwarden.
+  The kit's only area crowd control.
 - **Effects:** a blinding pulse of furnace light: Incapacitate for 2.5 s
   (any damage breaks it) on each enemy hit. Each unit hit gets its own DR in
-  the Incapacitate kind. School: Radiant.
-- **Use:** peels a double dive off a healer, or stops a team push long
+  the Incapacitate kind. Weaker than the single-target micro-CC: shorter
+  than Shackle Wrap's 4 s and on a longer cooldown (60 s against 40 s).
+  School: Radiant.
+- **Use:** peels a double dive off a healer, or stops two attackers long
   enough to reset; teammates must hold damage on the flashed units.
 - **Icon brief:** a figure with a raised hammer flaring pure white, rays
   breaking outward, washed-out yellow over black.
@@ -235,8 +244,8 @@ into a splash around the target).
 - **Range / target:** 20 m, Enemy, needs line of sight
 - **Area:** single target
 - **Effects:** pulls the target to a point 2 m in front of the Sunwarden
-  (forced movement over 0.3 s), then roots them for 1 s (Root DR). School:
-  Weapon.
+  (forced movement over 0.3 s; the pull uses the shared Displacement DR
+  kind), then roots them for 1 s (Root DR). School: Weapon.
 - **Use:** drags a caster out from behind a pillar, or yanks a diver off a
   healer into the Sunwarden's team.
 - **Icon brief:** a taut chain hauling a stumbling silhouette forward,
@@ -371,25 +380,26 @@ into a splash around the target).
 - **Area:** single target
 - **Effects:** the chain wraps the ally and hauls them to a point beside
   the Sunwarden over 0.4 s (forced movement); for 4 s they take 20% less
-  damage. It does not break crowd control on its own. School: Weapon.
+  damage. It does not break crowd control on its own. A friendly move: it
+  does not use the enemy Displacement DR. School: Weapon.
 - **Use:** pulls a stunned or cornered healer out of a burst and into the
   Sunwarden's reach, where Sun Tithe and Hearthring cover them.
 - **Icon brief:** a chain looped around an ally's waist, pulling them back
   toward a hammer-bearer, protective arc, warm gold on grey.
 
 ### Hearthring
-- **Category:** Teammate Peel / External Utility (secondary: area utility,
-  area snare)
+- **Category:** Teammate Peel / External Utility (secondary: team zone)
 - **Cast:** instant · **Cooldown:** 120 s · **GCD:** normal
 - **Cost:** none
 - **Range / target:** 20 m, Ground
-- **Area:** ground circle 6 m (zone 8 s); affects every unit inside, no
-  cap; telegraphed: the ring is drawn on the ground for its whole duration.
-- **Effects:** allies inside take 20% less damage; enemies inside are
-  slowed 30%. Effects apply while inside and end 0.5 s after leaving.
-  School: Radiant.
+- **Area:** ground circle 6 m (zone 8 s); the kit's one team zone; affects
+  allies inside only (no effect on enemies, so it is not area CC);
+  telegraphed: the ring is drawn on the ground for its whole duration.
+- **Effects:** allies inside take 20% less damage. The effect applies
+  while inside and ends 0.5 s after leaving. School: Radiant.
 - **Use:** placed on the healer or on the fight's centre during the
-  enemy's burst; makes divers choose between staying slowed or leaving.
+  enemy's burst; the Sunwarden's team holds the ring, and Rescue Chain can
+  haul a stranded ally into it.
 - **Icon brief:** a ring of embers glowing on flagstones, figures inside
   lit warm, outside in shadow, top-down, gold on black.
 
@@ -403,7 +413,10 @@ into a splash around the target).
   Molten Vigil) becomes an absorb shield on that unit. The shield lasts 8 s,
   new tithes add to it, and it holds at most 20% max health per unit. A
   faint gold thread from the Sunwarden to the shielded ally shows each
-  tithe (visible).
+  tithe (visible). Tithe comes almost entirely from single-target Radiant
+  hits (Searbrand, Crucible Blow, Sundown, Slagburn ticks, Scour), so it
+  does not depend on hitting several enemies; the Molten Vigil splash also
+  tithes, which only adds shielding during the burst window.
 - **Use:** stay near allies and land Radiant strikes; the enemy can reduce
   it by spreading the Sunwarden's team, purging the shields or locking out
   Radiant.
@@ -432,17 +445,20 @@ Vigil (off GCD), Crucible Blow, then Searbrand as often as Zeal allows,
 keeping Zeal above 60 for White Heat where possible. Scour removes a shield
 before the big hits; Sundown finishes below 30%. While this happens, Sun
 Tithe pours shields onto the lowest ally nearby, so the enemy's counter-
-burst lands on a shielded team. If enemies stack, Chainsweep and the Vigil
-splash turn the window into a team-fight push.
+burst lands on a shielded team. If other enemies stand within 3 m of the
+target, the Vigil splash also catches up to two of them; this is the only
+time the Sunwarden deals area damage, so the window stays a single-target
+kill attempt.
 
 **Defensive trade.** When the enemy's major burst lands, the Sunwarden
 chooses between itself and its team. On itself: Slagskin (which also feeds
 Zeal) or Tempered Hide for a smaller trade. On the team: Hearthring over the
-target, Rescue Chain to pull them in, Kiln Flash to incapacitate the
+target, Rescue Chain to pull them in, Kiln Flash to incapacitate up to two
 attackers, Shackle Wrap on a melee diver, Chainbite on a key cast.
 
 **Reset.** Between windows the Sunwarden keeps Zeal alive with Anvil Blow
-and Chainsweep (decay starts after 5 s idle), uses Ember Mend behind cover
+and Chainsweep (decay starts after 5 s idle; Chainsweep on a slowed target
+refills fastest), uses Ember Mend behind cover
 if the healer is controlled, Burn Clean on a dangerous DoT, and keeps
 Slagburn up. Allies taking damage near it keep Zeal flowing, so the class
 does not fall far behind in a long fight.
@@ -450,16 +466,17 @@ does not fall far behind in a long fight.
 ## Strengths, weaknesses and counterplay
 
 **Strengths.** Very good at protecting a healer or a caster partner from
-melee dives: pulls, disarm, incapacitate, slow zone and shields all point
-the same way. Strong in stacked team fights (Chainsweep, Kiln Flash,
-Hearthring, Vigil splash). Steady pressure with healing reduction and a
-purge. Has reach for a melee class (8 m lashes, 20 m hauls and vault).
+melee dives: pulls, disarm, incapacitate, a damage-reduction zone and
+shields all point the same way. Steady single-target pressure with healing
+reduction and a purge. Has reach for a melee class (5–10 m lashes, 20 m
+hauls and vault).
 
 **Weaknesses.** Lower single-target burst than the Gladiator, and slower
-to start (needs Zeal). Almost all damage and protection is Radiant, so a
-Radiant lockout or a silence reduces it to Anvil Blow, Chainsweep and its
-chain tools. Disarm stops its weapon blows and chain techniques. Sun Tithe
-needs allies within 12 m; a split team loses most of its value. Zeal decays,
+to start (needs Zeal). Little area damage: outside Molten Vigil it cannot
+punish a stacked team, and Kiln Flash catches at most two enemies. Almost
+all damage and protection is Radiant, so a Radiant lockout or a silence
+reduces it to Anvil Blow, Chainsweep and its chain tools. Disarm stops
+its weapon blows and chain techniques. Sun Tithe needs allies within 12 m; a split team loses most of its value. Zeal decays,
 so being kited or crowd-controlled for long costs resources.
 
 **What it beats.** Melee teams that dive one target (Gladiator,
@@ -473,7 +490,7 @@ Heat: expect Searbrand. The molten arm glow is Molten Vigil: trade a
 defensive or move out of the 3 m splash. Slag skin means Slagskin: switch
 target or wait it out. Kiln Flash has a 0.4 s cast and swelling glow:
 interrupt it or step out of 6 m. Hearthring is drawn on the ground for its
-whole duration: leave it or fight outside it. Gold threads show which ally
+whole duration: switch to a target outside it or wait 8 s. Gold threads show which ally
 is being shielded and how often, a cue for purges.
 
 ## New mechanics
@@ -485,9 +502,12 @@ is being shielded and how often, a cue for purges.
 - **Radiant damage category,** plus a Radiant DamageDone modifier.
 - **Schools for lockout:** Radiant and Weapon schools; Weapon abilities
   count as weapon blows (blocked by Disarm, allowed under Silence).
-- **Area resolution:** around caster (Chainsweep 5 m, Kiln Flash 6 m),
-  around target splash with a target cap (Molten Vigil 3 m, 2 extra), ground
-  circle zone with enter/leave effects (Hearthring 6 m, 8 s).
+- **Area resolution:** around caster with a target cap, nearest first
+  (Kiln Flash 6 m, 2 enemies), around target splash with a target cap
+  (Molten Vigil 3 m, 2 extra), ground circle zone with enter/leave effects
+  on allies only (Hearthring 6 m, 8 s).
+- **Displacement DR kind** for the Chain Haul pull (shared with other
+  knockbacks and pulls).
 - **Absorb shields** with a duration, additive stacking and a cap per unit.
 - **Damage-to-shield proc (Sun Tithe):** a percentage of the caster's
   Radiant damage becomes a shield on the lowest-health ally in range.
@@ -512,8 +532,16 @@ is being shielded and how often, a cue for purges.
   value or an internal cooldown per ally.
 - Does Witness Zeal (from allies being hurt) reward the enemy for ignoring
   the Sunwarden? Watch whether teams just tunnel its partner.
-- Kiln Flash: 2.5 s area incapacitate on a 60 s cooldown, or 2 s and 45 s?
-  Check how often teammates break it by accident with Chainsweep.
+- Kiln Flash: 2.5 s area incapacitate on a 60 s cooldown, or 2 s and 60 s?
+  With a cap of 2 it must stay weaker than Shackle Wrap; check whether it
+  still peels a double dive.
+- Molten Vigil splash: Searbrand has no cooldown, so the splash can land
+  several times in 15 s. If that reads as spammable area damage, limit it
+  to one splash every 3 s or the first three Searbrands.
+- Hearthring lost its slow: is 20% less damage alone worth 120 s, or
+  should the cooldown drop to 90 s?
+- Should Rescue Chain's friendly pull share a DR with enemy displacement,
+  so a haul cannot be chained with an enemy knockback on the same ally?
 - Should Rescue Chain be allowed on a stunned ally, or does pulling a
   stunned healer out of a burst remove too much counterplay?
 - Is the Radiant lockout too punishing (almost the whole kit) or the right

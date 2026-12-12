@@ -1,32 +1,36 @@
 # Gladiator
 
-**Role:** Melee · **Status:** Proposal, 2026-12-12
+**Role:** Melee · **Status:** Proposal, 2026-12-12 (revised: area limits)
 **Resource:** Momentum (0–100, starts at 0). Gained by landing weapon blows
 (+8), by builder and gap-closer abilities, by being struck by enemy weapon
-blows or melee abilities (+3 per hit) and by hitting several enemies at once
-(passive Spectacle). Spent on hard hits, control and self-heal. Decays by 10
-per second after 6 s without dealing or taking damage, so a Gladiator who
-disengages loses the charge built up in the fight.
-**Range:** melee 2 m; cones reach 4–5 m; gap closers reach 25 m.
+blows or melee abilities (+3 per hit) and by landing control in front of the
+crowd (passive Spectacle). Spent on hard hits, control and self-heal. Decays
+by 10 per second after 6 s without dealing or taking damage, so a Gladiator
+who disengages loses the charge built up in the fight.
+**Range:** melee 2 m; Broadside's cone reaches 4 m and Fistful of Sand 5 m;
+gap closers reach 25 m.
 **Damage categories / schools:** all damage is Physical. All abilities belong
 to the **Martial** school for interrupt lockouts (see Open questions).
 
 ## Identity
 
 The Gladiator is the arena's champion: a fighter in scarred plate swinging a
-two-handed greatsword in wide arcs, playing to the stands. With no shield, the
-greatsword is both weapon and guard: it cleaves, it sweeps enemies back, and
-it parries blows from the front. The Gladiator wants to be in the thick of a
-team fight, trading hits, because every blow given or taken builds Momentum.
+two-handed greatsword, playing to the stands. With no shield, the greatsword
+is both weapon and guard: it hacks, it sweeps enemies back, and it parries
+blows from the front. The Gladiator wants to be in the thick of the fight,
+trading hits with one opponent at a time, because every blow given or taken
+builds Momentum.
 
 Its signature is the **bookend**. Decapitate only works on a target above 80%
 or below 20% health, so the Gladiator hits hardest at the very start of a
 fight (a fresh opponent caught unprepared) and at the very end (a beaten one
-finished in front of the crowd). Between the bookends it grinds with sweeping
-cleaves, punishes healing and shields, and peels for its team with knockbacks
-and a challenge. Its Spectacle passive rewards hitting several enemies at
-once, which no other melee kit does: the Gladiator is the team-fight cleaver,
-not an assassin.
+finished in front of the crowd). Between the bookends it grinds one target
+down, punishes healing and shields, and peels for its team with a knockback
+and a challenge. Its Spectacle passive rewards showmanship: landing an
+interrupt, a stun, a blind or a knockback fuels the next hit. Its area damage
+is rare and earned: Millwheel only catches enemies the Gladiator has already
+marked, and Vaulting Strike only crashes down on a group during Roar of the
+Stands.
 
 Its weakness is reach and patience. It has one gap closer, one leap and one
 snare-break, so careful kiting and roots starve it; its Momentum decays when
@@ -65,11 +69,16 @@ opponents can see the 80% and 20% windows coming.
 | **Utility total** | **3 (3–6)** | |
 
 **Totals:** 20 actives (19 class abilities plus the shared Break Free),
-2 passives (Two-Handed Arc, Spectacle). **Area abilities (6):** Sweeping Cut
-(cone damage), Millwheel (around-caster damage), Vaulting Strike
-(ground-circle damage), Fistful of Sand (cone incapacitate), Broadside (cone
-knockback), and the passive Two-Handed Arc (cleave around the target).
-Area damage and area crowd control requirements are both met.
+2 passives (Two-Handed Arc, Spectacle). **Area abilities (3):**
+- **Area damage (2, melee limit 1–2):** Millwheel (around caster 4 m; only
+  the main target and enemies carrying one of the Gladiator's debuffs; cap 3;
+  35 s), Vaulting Strike (landing circle 3 m; only during Roar of the Stands;
+  cap 3; 45 s).
+- **Area crowd control (1, melee limit 0–1):** Broadside (cone knockback, cap
+  2, Displacement diminishing returns).
+- **Team zone:** none.
+
+No spammable area damage: the filler and the weapon blows hit one target.
 
 ## Abilities
 
@@ -78,14 +87,11 @@ Area damage and area crowd control requirements are both met.
 ### Sweeping Cut
 - **Category:** Filler / Builder
 - **Cast:** instant · **Cooldown:** 4.5 s · **GCD:** normal
-- **Cost:** generates 15 Momentum (plus Spectacle)
-- **Range / target:** 4 m, Cone 120°
-- **Area:** cone 4 m/120° in front of the caster; hits every enemy in it, no
-  cap; not telegraphed (instant, readable from the caster's facing)
-- **Effects:** 5 Physical damage to each enemy in the cone. During Roar of
-  the Stands the shape becomes around caster 4 m (a full circle).
-- **Use:** the bread-and-butter swing; aim it so it catches the kill target
-  and a second enemy for extra Momentum.
+- **Cost:** generates 15 Momentum
+- **Range / target:** 2 m, Enemy
+- **Area:** single target
+- **Effects:** 6 Physical damage.
+- **Use:** the bread-and-butter swing that fills the bar between spenders.
 - **Icon brief:** a greatsword blade trailing a pale arc of sand, warm ochre
   on dark stone, motion-blurred and confident.
 
@@ -94,7 +100,7 @@ Area damage and area crowd control requirements are both met.
 - **Cast:** instant · **Cooldown:** 6 s · **GCD:** normal
 - **Cost:** 40 Momentum
 - **Range / target:** 2 m, Enemy
-- **Area:** single target (the Two-Handed Arc passive cleaves it)
+- **Area:** single target
 - **Effects:** 14 Physical damage. If the target is stunned, 18 instead
   (Conditional: target stunned).
 - **Use:** the main spender; save it for Skull Ringer to force a defensive.
@@ -106,27 +112,34 @@ Area damage and area crowd control requirements are both met.
 - **Cast:** instant · **Cooldown:** 120 s · **GCD:** off
 - **Cost:** none
 - **Range / target:** Self
-- **Area:** single target (changes Sweeping Cut's shape)
+- **Area:** single target (unlocks Vaulting Strike's landing damage)
 - **Effects:** buff for 12 s: +20% damage done; Momentum gains doubled;
-  Sweeping Cut becomes a full circle around the caster (4 m). A visible
-  gold dust aura and a crowd roar mark it.
+  Vaulting Strike deals area damage on landing while the buff lasts. A
+  visible gold dust aura and a crowd roar mark it.
 - **Use:** the team's main attack window; open it after the enemy healer is
   controlled or a major defensive is spent.
 - **Icon brief:** a raised greatsword above a roaring crowd of tiny
   silhouettes, gold and crimson banners, triumphant.
 
 ### Millwheel
-- **Category:** Mini-Burst / Setup Cooldown
+- **Category:** Mini-Burst / Setup Cooldown (secondary: situational area
+  damage)
 - **Cast:** channel 3 s (can move at 70% speed) · **Cooldown:** 35 s · **GCD:** normal
 - **Cost:** 30 Momentum
-- **Range / target:** Self
-- **Area:** around caster 4 m; hits every enemy, no cap; not telegraphed,
-  but the spin is plainly visible for its whole duration
+- **Range / target:** Self; needs the current enemy target within 4 m to start
+- **Area:** around caster 4 m; hits the current target plus up to 2 other
+  enemies that carry one of the Gladiator's debuffs (Heel Cutter's slow,
+  Serrated Draw or Champion's Challenge), nearest first; cap 3; not
+  telegraphed, but the spin is plainly visible for its whole duration and
+  the qualifying debuffs show on the enemies
 - **Effects:** 4 pulses, one every 0.75 s, each dealing 3 Physical damage
-  to every enemy within 4 m (12 per enemy in total). Interrupting or
+  to each qualifying enemy within 4 m (12 per enemy in total). Unmarked
+  enemies other than the current target are not hit. Interrupting or
   stunning the Gladiator ends the channel.
-- **Use:** pressure between Roar windows, timed when two enemies stack on a
-  healer or a pillar; the multi-hit feeds Spectacle.
+- **Use:** pressure between Roar windows on the kill target; it reaches a
+  second enemy only if the Gladiator set it up first, for example the
+  challenged attacker drawn onto it by Champion's Challenge or a slowed
+  melee near the healer.
 - **Icon brief:** a top-down spinning greatsword leaving a ring of sand,
   bronze and dust grey, dizzying motion.
 
@@ -172,15 +185,14 @@ Area damage and area crowd control requirements are both met.
 
 ### Fistful of Sand
 - **Category:** Instant / Micro-CC
-- **Cast:** instant · **Cooldown:** 40 s · **GCD:** normal
+- **Cast:** instant · **Cooldown:** 30 s · **GCD:** normal
 - **Cost:** none
-- **Range / target:** 5 m, Cone 90°
-- **Area:** cone 5 m/90°; up to 3 enemies (nearest first); not telegraphed
-- **Effects:** Incapacitate (blinded) for 3 s; any damage breaks it. Each
-  enemy hit gets its own diminishing returns for Incapacitate.
-- **Use:** peel two attackers off a teammate, or blind the healer before a
-  Roar window. The Gladiator's own cleaves break it, so aim it away from
-  the kill target.
+- **Range / target:** 5 m, Enemy
+- **Area:** single target
+- **Effects:** Incapacitate (blinded) for 3 s; any damage breaks it.
+- **Use:** peel an attacker off a teammate, or blind the healer before a
+  Roar window. Millwheel can break it if the blinded enemy carries one of
+  the Gladiator's debuffs, so blind an unmarked enemy.
 - **Icon brief:** a gloved hand flinging a spray of golden sand towards the
   viewer, gritty and underhanded.
 
@@ -191,18 +203,22 @@ Area damage and area crowd control requirements are both met.
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
 - **Effects:** 3 Physical damage; 50% movement slow for 8 s.
-- **Use:** keep a kiting caster in reach; refresh it before it expires.
+- **Use:** keep a kiting caster in reach; refresh it before it expires. A
+  slowed second enemy also qualifies for Millwheel.
 - **Icon brief:** a low greatsword swipe at an armoured heel, a smear of
   red in the sand, low camera angle.
 
 ### Broadside
-- **Category:** Root / Knockback / Pull
+- **Category:** Root / Knockback / Pull (area crowd control)
 - **Cast:** instant · **Cooldown:** 30 s · **GCD:** normal
 - **Cost:** none
 - **Range / target:** 4 m, Cone 120°
-- **Area:** cone 4 m/120°; hits every enemy in it, no cap; not telegraphed
-- **Effects:** 3 Physical damage and a knockback of 5 m directly away from
-  the caster.
+- **Area:** cone 4 m/120°; up to 2 enemies (nearest to the caster first);
+  not telegraphed (instant, readable from the caster's facing)
+- **Effects:** knockback of 5 m directly away from the caster; no damage.
+  Knockbacks share the Displacement diminishing returns kind: each enemy
+  hit gets its own diminishing returns, so a second displacement within the
+  window moves it 2.5 m and a third does not move it.
 - **Use:** swat melee attackers off a healer, push enemies out of a
   team's zone or across a line-of-sight blocker.
 - **Icon brief:** the flat of a broad blade striking like a door slamming,
@@ -276,16 +292,20 @@ Area damage and area crowd control requirements are both met.
   trailing low, sand kicked up, horizontal speed lines.
 
 ### Vaulting Strike
-- **Category:** Gap Closer / Escape (secondary: area damage)
+- **Category:** Gap Closer / Escape (secondary: situational area damage)
 - **Cast:** instant · **Cooldown:** 45 s · **GCD:** normal
 - **Cost:** none
 - **Range / target:** 6–18 m, Ground
-- **Area:** ground circle 4 m at the landing point; hits every enemy, no
-  cap; telegraphed by a landing marker shown during the 0.6 s flight
-- **Effects:** leaps to the chosen point over low obstacles; on landing,
-  4 Physical damage to every enemy within 4 m.
-- **Use:** escape a melee or a zone, or land on a clump of enemies around
-  their healer. Enemies who read the marker can step out.
+- **Area:** ground circle 3 m at the landing point, only during Roar of the
+  Stands; up to 3 enemies (nearest to the centre first); telegraphed by a
+  landing marker shown during the 0.6 s flight (gold when it will deal
+  damage)
+- **Effects:** leaps to the chosen point over low obstacles. Outside Roar
+  of the Stands it deals no damage. During Roar of the Stands, on landing,
+  4 Physical damage to up to 3 enemies within 3 m.
+- **Use:** escape a melee or a zone at any time; during Roar, land on the
+  enemy group around their healer to open the window. Enemies who read the
+  gold marker can step out.
 - **Icon brief:** a gladiator mid-leap with the greatsword point down, a
   cracked ring of sand below, dramatic upward angle.
 
@@ -337,7 +357,8 @@ Area damage and area crowd control requirements are both met.
 - **Area:** single target
 - **Effects:** debuff for 6 s, shown above the target as a crossed-swords
   marker: the target deals 30% less damage to everyone except the
-  Gladiator. Each of its hits on the Gladiator grants 5 Momentum.
+  Gladiator. Each of its hits on the Gladiator grants 5 Momentum. The
+  challenged enemy qualifies for Millwheel.
 - **Use:** call out the enemy bursting a teammate: it must fight you or do
   much less damage.
 - **Icon brief:** a greatsword pointed straight at the viewer, a thrown
@@ -346,39 +367,43 @@ Area damage and area crowd control requirements are both met.
 ## Passives
 
 ### Two-Handed Arc
-- **Category:** passive (area damage: around target)
-- **Area:** around target 2 m; one extra enemy (nearest to the target)
+- **Category:** passive (weapon blows)
+- **Area:** single target
 - **Effects:** the Gladiator's weapon blows swing every 3 s for 3 Physical
-  damage (instead of the default 2 s for 2) and grant 8 Momentum. Weapon
-  blows and Crowd-Pleaser also hit one other enemy within 2 m of the
-  target for 50% of the damage.
-- **Icon brief:** a greatsword's long arc passing through two silhouettes,
-  muted bronze.
+  damage (instead of the default 2 s for 2) and grant 8 Momentum. Slow,
+  heavy blows on one target; no cleave.
+- **Icon brief:** a greatsword's long arc passing through a single
+  silhouette, muted bronze.
 
 ### Spectacle
 - **Category:** passive (resource)
-- **Effects:** when an ability or weapon blow hits two or more enemies, the
-  Gladiator gains 5 extra Momentum for each enemy beyond the first, up to
-  10 extra per use.
+- **Area:** single target
+- **Effects:** the crowd rewards a show: an interrupt that stops a cast
+  (Pommel Crack), a Skull Ringer stun, a Fistful of Sand blind that lands,
+  or a Broadside that moves at least one enemy grants 10 extra Momentum
+  (once per use, not per enemy). Diminishing returns that make the control
+  do nothing (immune) grant nothing.
 - **Icon brief:** tiers of arena seats with raised arms, warm torchlight,
   a sense of noise.
 
 ## Gameplay loop
 
 **Opener.** Headlong onto a fresh target (+20 Momentum), Sweeping Cut
-(+15, more if it catches a second enemy), then Decapitate while the target
-is still above 80%: 16 damage before the enemy has spent anything. Serrated
-Draw follows so the healer's answer is weaker.
+(+15), then Decapitate while the target is still above 80%: 16 damage
+before the enemy has spent anything. Serrated Draw follows so the healer's
+answer is weaker.
 
 **Grind.** Weapon blows, Sweeping Cut and incoming hits keep Momentum
-flowing. Heel Cutter holds a kiter, Pommel Crack stops heals, Guardbreaker
-strips a shield, and Crowd-Pleaser spends the Momentum. Every 35 s,
-Millwheel punishes enemies who stand together.
+flowing. Heel Cutter holds a kiter, Pommel Crack stops heals (and feeds
+Spectacle), Guardbreaker strips a shield, and Crowd-Pleaser spends the
+Momentum. Every 35 s Millwheel spikes the kill target; it reaches a second
+enemy only if that enemy is slowed, challenged or under Serrated Draw.
 
-**Burst window.** Fistful of Sand blinds the healer (and the off-target, if
-the cone catches it), Roar of the Stands, Skull Ringer on the kill target,
-Crowd-Pleaser into the stun, Sweeping Cut now hits all around, and
-Decapitate when the target drops below 20%.
+**Burst window.** Fistful of Sand blinds the healer (+10 Momentum from
+Spectacle), Roar of the Stands, and Vaulting Strike lands on the kill
+target's group for the window's one area hit. Skull Ringer on the kill
+target, Crowd-Pleaser into the stun, and Decapitate when the target drops
+below 20%.
 
 **Defensive trade.** Against a melee burst the Gladiator faces it with
 Champion's Guard; against casters it uses Grit and Victor's Draught, with
@@ -390,52 +415,60 @@ the next push from Headlong again.
 
 ## Strengths, weaknesses and counterplay
 
-**Strong against:** teams that stand together (cleaves, Millwheel,
-Spectacle); shield and absorb healers (Guardbreaker); other melee
-(Champion's Guard parries them from the front, Broadside swats them away);
-fights that drag on near a low health target (Decapitate executes).
+**Strong against:** shield and absorb healers (Guardbreaker); other melee
+(Champion's Guard parries them from the front, Broadside swats them away,
+Champion's Challenge punishes their burst); casters who rely on long casts
+(Pommel Crack on a short cooldown); fights that drag on near a low health
+target (Decapitate executes).
 
 **Weak against:** sustained kiting with roots and slows after Unchained is
-spent; casters who fight from range behind blockers; spread-out teams that
-deny Spectacle; teams that keep their kill target in the 20–80% band and
-never give Decapitate a window.
+spent; casters who fight from range behind blockers; teams that swap
+targets often, because its pressure is single target and its area damage
+needs debuffs or Roar; teams that keep their kill target in the 20–80% band
+and never give Decapitate a window.
 
 **How to read and answer it:**
 - The Momentum bar is visible to opponents; at 40 or more a Crowd-Pleaser
   is ready.
 - Roar of the Stands shows a gold dust aura and a crowd roar: spend a
-  defensive or break line of sight for 12 s.
+  defensive or break line of sight for 12 s, and spread out, because
+  Vaulting Strike now lands with damage.
 - Champion's Guard shows the blade held crosswise: attack from behind, use
   spells, or simply wait 6 s.
-- Millwheel is a visible spin: step out of its 4 m radius.
-- Vaulting Strike shows its landing marker during the flight.
-- Fistful of Sand is a 5 m cone from the front: stay out of the
-  Gladiator's facing, or damage the blinded ally to wake it.
+- Millwheel is a visible spin: only the Gladiator's target and enemies
+  showing its slow, Serrated Draw or challenge marker are hit, so marked
+  enemies step out of its 4 m radius.
+- Vaulting Strike shows its landing marker during the flight, gold when it
+  will deal damage.
+- Broadside is a 4 m cone from the front and moves at most two enemies:
+  stay out of the Gladiator's facing near ledges and blockers.
 - Healers can top a target above 20% to close the execute window; a
   fresh target can take a small hit before the opener to close the 80%
   window.
 
 ## New mechanics
 
-- **Area resolution:** cone (Sweeping Cut, Fistful of Sand, Broadside),
-  around caster (Sweeping Cut during Roar, Millwheel), ground circle at a
-  landing point (Vaulting Strike) and around target with a one-enemy cap
-  (Two-Handed Arc); target caps with nearest-first choice.
+- **Area resolution:** cone with a 2-enemy cap (Broadside); around caster
+  with a per-enemy filter "carries one of the caster's listed debuffs" plus
+  the current target and a 3-enemy cap (Millwheel); ground circle at a
+  landing point gated by a caster aura, 3-enemy cap (Vaulting Strike);
+  nearest-first choice.
 - **Momentum generation rules:** gain on weapon blows dealt, on being hit by
-  weapon blows and melee abilities, on parries, and per extra enemy hit
+  weapon blows and melee abilities, on parries, and on control that lands
   (Spectacle); a decay of 10 per second after 6 s out of combat.
 - **Two-sided health condition with per-branch values:** above 80% OR below
   20%, with different damage on each branch (Decapitate).
-- **Per-class weapon blows:** swing interval, damage, resource gain and
-  cleave set by the class (Two-Handed Arc).
+- **Per-class weapon blows:** swing interval, damage and resource gain set
+  by the class (Two-Handed Arc).
 - **Channel while moving** with periodic area pulses that follow the caster
-  (Millwheel).
-- **Aura that modifies other abilities:** changes Sweeping Cut's shape and
-  multiplies resource gains (Roar of the Stands).
+  (Millwheel), and a start condition on the current target's distance.
+- **Aura that modifies other abilities:** turns on Vaulting Strike's
+  landing damage and multiplies resource gains (Roar of the Stands).
 - **Charge to a target** along the ground (Headlong) and **leap to a ground
-  point** with a visible landing marker (Vaulting Strike).
-- **Knockback** away from the caster (Broadside); its diminishing returns
-  rule.
+  point** with a visible landing marker that changes colour when it will
+  deal damage (Vaulting Strike).
+- **Knockback** away from the caster with the shared Displacement
+  diminishing returns kind (Broadside).
 - **Frontal parry:** facing check that negates melee damage from the front
   (Champion's Guard).
 - **Absorb shields and their removal, plus purging one buff** (Guardbreaker).
@@ -443,7 +476,8 @@ never give Decapitate a window.
 - **Target-conditional damage modifier:** less damage to everyone except
   the caster of the debuff (Champion's Challenge).
 - **Event triggers (procs):** Momentum on each hit taken under Grit or under
-  Champion's Challenge, and on each parry.
+  Champion's Challenge, on each parry, and on a successful interrupt, stun,
+  blind or knockback (Spectacle).
 - **Universal CC break** (Break Free) and **root/slow removal with
   immunity** (Unchained).
 - **Martial spell school** for interrupt lockouts and silence rules.
@@ -455,14 +489,16 @@ never give Decapitate a window.
   Martial abilities sit between the two.
 - Is the 80% opener window too strong at the start of every round, when every
   target is above 80%? A fixed opener of Headlong, Sweeping Cut and
-  Decapitate deals about 21 damage in two seconds.
-- Fistful of Sand is broken by the Gladiator's own Sweeping Cut and
-  Two-Handed Arc cleave. Is that an interesting skill test or a trap for new
-  players?
+  Decapitate deals about 22 damage in two seconds.
+- Is Millwheel's debuff filter readable enough for opponents, and is
+  marking a second enemy worth the GCD and Momentum, or will players only
+  ever spin on the kill target?
+- Is Vaulting Strike's Roar-only landing damage worth its complexity, or
+  should the Gladiator keep a single area damage ability (Millwheel)?
+- Does Spectacle feed too much Momentum during a control chain? Compare 10
+  per landed control against 5 in playtests.
 - Does Momentum from being hit make the Gladiator too forgiving to focus?
   Compare 3 per hit against 0 in playtests.
-- Does knockback share a diminishing returns category with other
-  displacement, or have none?
 - Champion's Guard parries only melee: is the Gladiator too weak into a
   double-caster team without a stronger spell defensive?
 - Is 20 actives too many for a melee class? Serrated Draw could fold into

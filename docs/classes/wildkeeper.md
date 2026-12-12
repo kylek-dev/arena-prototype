@@ -1,12 +1,12 @@
 # Wildkeeper
 
-**Role:** Healer · **Status:** Proposal, 2026-12-12
+**Role:** Healer · **Status:** Proposal, 2026-12-12 (revised: area limits)
 **Resource:** LifeEssence, 0 to 100. A round starts at 60. It regenerates
 1 per second at all times and does not decay. It is also gained by healing
 that lands: each Seedbloom tick that restores health gives 2 (ticks on a
 full-health ally give nothing), Briarcut gives 10 when it hits and each
-bite from the hound gives 1. Heals, area spells and most crowd control
-spend it. A keeper who pre-heals full-health allies builds nothing; one who
+bite from the hound gives 1. Heals, most crowd control and the bramble
+attack spend it. A keeper who pre-heals full-health allies builds nothing; one who
 mends real damage and keeps the hound working stays fed.
 **Range:** mid to long, 30 m for spells. The hound works up to 40 m from
 the keeper, so the kit reaches around pillars through it.
@@ -48,7 +48,7 @@ of sight. No other class heals from a second body.
 | Major Healing Cooldown | 1–2 | 1 | Pack Oath |
 | Mini Healing Cooldown | 1–2 | 1 | Lichen Mantle |
 | Emergency Save | 0–1 | 1 | Stand Over |
-| Damage (healer) | 1–2 | 2 | Briarcut, Gnawing Brambles |
+| Damage (healer) | 1–2 | 2 | Briarcut, Gnawing Brambles (both single target) |
 | **Healing & Throughput total** | 5–8 | **7** | |
 | Interrupt / Spell Lock | 1 | 1 | Sharp Bark |
 | Hard Stun | 1 | 1 | Bowl Over |
@@ -72,10 +72,18 @@ of sight. No other class heals from a second body.
 | **Buffs & Utility total** | 3–6 | **3** | |
 
 **Totals:** 22 actives (including the shared CC break), 2 passives (The
-Rootbound Hound, Through the Hound). **Area abilities (5):** Pack Oath
-(area heal), Gnawing Brambles (area damage), Bristling Howl (area fear),
-Heaving Roots (area knockback and root), Sheltering Canopy (area damage
-reduction zone).
+Rootbound Hound, Through the Hound). **Area abilities (4),** within the
+healer limits:
+
+- **Area heals (1 of 1–2):** Pack Oath (up to 3 allies, the keeper
+  included).
+- **Area damage:** none (healers have no area damage).
+- **Area crowd control (2 of 0–3):** Bristling Howl (fear, up to 2
+  enemies), Heaving Roots (knockback and root, up to 2 enemies;
+  Displacement diminishing returns).
+- **Team zone (1 of at most 1):** Sheltering Canopy (allies inside take
+  less damage; it neither heals nor slows, so it has no target cap and is
+  not area crowd control).
 
 ## Abilities
 
@@ -109,18 +117,22 @@ reduction zone).
   glowing gold at the centre, green sap beads at the edge.
 
 ### Pack Oath
-- **Category:** Major Healing Cooldown
+- **Category:** Major Healing Cooldown (area heal)
 - **Cast:** instant · **Cooldown:** 120 s · **GCD:** normal
 - **Cost:** 30 LifeEssence
 - **Range / target:** Self (centred on the hound; on the keeper if the
   hound is dead)
-- **Area:** around the hound 8 m, moves with it, lasts 12 s; every ally
-  inside (keeper and hound included), no cap; not telegraphed (a visible
-  green ring of moss and fireflies marks it)
-- **Effects:** every 1 s for 12 s, Nature heal of 2.5% to each ally inside
-  (up to 30% each). The hound takes 30% less damage for the duration.
+- **Area:** around the hound 8 m, moves with it, lasts 12 s; up to 3
+  allies inside (the keeper included), nearest to the hound first,
+  rechecked each tick; the hound itself is not healed and does not take a
+  slot; not telegraphed (a visible green ring of moss and fireflies marks
+  it)
+- **Effects:** every 1 s for 12 s, Nature heal of 2.5% to each of up to 3
+  allies inside (up to 30% each). The hound takes 30% less damage for the
+  duration instead of being healed.
 - **Use:** traded against the enemy's major burst; send the hound to the
-  ally being trained first so the ring sits on them.
+  ally being trained first so the ring sits on them. In 3v3 it covers the
+  whole team only if all three stand within 8 m of the hound.
 - **Icon brief:** a hound's paw print set in moss, ringed by small
   floating golden motes, deep forest green background.
 
@@ -165,19 +177,19 @@ reduction zone).
   dark red thorns, green motion streaks.
 
 ### Gnawing Brambles
-- **Category:** Damage (area) — tagged `damage`
+- **Category:** Damage (single target, damage over time) — tagged `damage`
 - **Cast:** instant · **Cooldown:** 20 s · **GCD:** normal
-- **Cost:** 20 LifeEssence
-- **Range / target:** 30 m, Ground
-- **Area:** ground circle 6 m, zone 6 s; every enemy inside, no cap;
-  telegraphed (bramble shoots outline the circle 0.5 s before the first
-  tick)
-- **Effects:** Nature damage of 2% each second to each enemy inside
-  (12% for a full stay). No slow.
-- **Use:** 3v3 pressure on stacked enemies, and to punish a healer
-  standing at a pillar.
-- **Icon brief:** a ring of black brambles erupting from cracked earth,
-  thorns curling inward, sickly green light.
+- **Cost:** 15 LifeEssence
+- **Range / target:** 30 m, Enemy
+- **Area:** single target
+- **Effects:** black brambles wrap the target: Nature damage over time of
+  2% each second for 6 s (12% total). No slow and no root. One Gnawing
+  Brambles per target from this keeper; recasting refreshes it. The wrap
+  is a visible aura on the target.
+- **Use:** instant pressure on one enemy while moving or between heals,
+  for example on the enemy healer while the partner presses their target.
+- **Icon brief:** black brambles coiling tight around a forearm, thorns
+  biting in, sickly green light.
 
 **Crowd Control & Disruption**
 
@@ -229,12 +241,12 @@ reduction zone).
 - **Cost:** 10 LifeEssence
 - **Range / target:** Self (centred on the hound); hound command (Beast
   school)
-- **Area:** around the hound 8 m; up to 3 enemies, nearest first;
-  telegraphed (the hound rears and bristles for 0.4 s first)
+- **Area:** around the hound 8 m; up to 2 enemies, nearest to the hound
+  first; telegraphed (the hound rears and bristles for 0.4 s first)
 - **Effects:** Fear for 3 s, running away from the hound. Each enemy hit
   takes its own Fear diminishing returns.
-- **Use:** peel melee off the ally the hound guards, or break up a stack
-  before a big heal.
+- **Use:** peel up to two melee off the ally the hound guards; against a
+  bigger stack, place the hound so the right two are nearest.
 - **Icon brief:** a hound with raised mossy hackles howling upward,
   green-white breath, dark trees behind.
 
@@ -262,12 +274,16 @@ reduction zone).
 - **Cast:** instant · **Cooldown:** 35 s · **GCD:** normal
 - **Cost:** 10 LifeEssence
 - **Range / target:** Self
-- **Area:** around the keeper 6 m; every enemy inside, no cap; not
-  telegraphed
+- **Area:** around the keeper 6 m; up to 2 enemies, nearest to the keeper
+  first; not telegraphed
 - **Effects:** roots burst from the ground and throw enemies 7 m away from
-  the keeper, then Root them for 2 s where they land. Root diminishing
-  returns per enemy; the knockback has none.
-- **Use:** the keeper's own peel when melee reaches them.
+  the keeper, then Root them for 2 s where they land. Each enemy hit takes
+  its own diminishing returns: Root for the root, and the shared
+  Displacement kind for the knockback (the second displacement within the
+  window throws 3.5 m, the third does not move them; the root still
+  applies with its own diminishing returns).
+- **Use:** the keeper's own peel when melee reaches them; it throws the
+  two closest, so a third diver stays on the keeper.
 - **Icon brief:** thick roots heaving up in a ring, clods of earth and
   small figures flying outward, warm brown and green.
 
@@ -381,9 +397,12 @@ reduction zone).
 - **Cast:** 1 s cast · **Cooldown:** 120 s · **GCD:** normal
 - **Cost:** 20 LifeEssence
 - **Range / target:** 30 m, Ground
-- **Area:** ground circle 6 m, zone 6 s; every ally inside, no cap;
-  visible (a leafy shadow on the ground)
+- **Area:** ground circle 6 m, zone 6 s; every ally inside, no cap (the
+  target caps apply to heals and crowd control; this zone does neither);
+  visible (a leafy shadow on the ground). The kit's one team zone.
 - **Effects:** allies inside take 20% less damage while they stay inside.
+  It does not heal and does not slow or affect enemies, so it is not area
+  crowd control.
 - **Use:** group mitigation for the ally out of personal defensives, or for
   the whole team when both enemy damage dealers press at once.
 - **Icon brief:** broad leaves forming a dome over small figures, dappled
@@ -412,7 +431,8 @@ reduction zone).
   crowd controlled. Range and line of sight are then checked from the
   hound at cast start and completion. A green thread runs from the keeper
   to the hound to the ally during a relayed cast, and the hound's muzzle
-  glows.
+  glows. Only these single-target spells relay; the keeper's one area
+  heal, Pack Oath, is already centred on the hound.
 - **Icon brief:** a glowing green thread looping from an open hand through
   a hound to a distant figure.
 
@@ -421,20 +441,22 @@ reduction zone).
 **Opener.** The keeper starts at 60 LifeEssence and sends the hound to
 Guard the ally most likely to be opened on, then stays near a pillar. Early
 Seedblooms on damaged allies and Briarcut on the enemy healer build
-essence. Drowsing Pollen on the enemy healer sets up the partner's first
+essence; Gnawing Brambles adds instant pressure on one target while the
+keeper moves. Drowsing Pollen on the enemy healer sets up the partner's first
 push.
 
 **Burst window.** When the team pushes, the keeper Bowls Over the kill
 target as the partner's cooldowns start, Sharp Bark stops the enemy
 healer's answer and Gnaw Away strips their shield. When the enemy pushes,
 the keeper answers with Lichen Mantle, then Heartwood Mend relayed through
-the hound, Pack Oath with the hound on the target and Stand Over if they
-fall below 30%.
+the hound, Pack Oath with the hound on the target (it heals at most three
+allies, so the team gathers near the hound) and Stand Over if they fall
+below 30%.
 
 **Defensive trade.** Mossguard meets the enemy's mini-burst; Sink to the
 Roots meets their major burst and lifts the keeper out beside the hound.
-Bristling Howl and Heaving Roots peel melee; Send the Hound to Harry keeps
-a 50% snare on them.
+Bristling Howl and Heaving Roots each peel at most two melee; Send the
+Hound to Harry keeps a 50% snare on one of them.
 
 **Reset.** Trade Ground or Loping Stride gets the keeper back behind cover;
 Seedbloom and Briarcut refill essence while cooldowns return. The hound is
@@ -444,11 +466,15 @@ moved back to the edge of a pillar so the next heals can relay.
 
 **Strengths.** Heals around line of sight through the hound; strong peel
 (Guard, Harry, Howl, Roots, Stand Over); hound commands work through
-silence and Nature lockout; steady heal over time and a group heal for 3v3.
+silence and Nature lockout; steady heal over time and a capped group heal
+(three allies) that rewards a team grouped around the hound.
 
 **Weaknesses.** Main heals have cast times and can be interrupted; the
 keeper has little mobility without the hound; no magic cleanse; essence
-runs dry if the keeper only casts big heals.
+runs dry if the keeper only casts big heals. No area damage: all of its
+pressure is single target. Its area peel catches at most two enemies, and
+repeated Heaving Roots knockbacks lose distance to Displacement
+diminishing returns.
 
 **Counterplay.** The hound is the key read and the key target. Stun, fear
 or kill it before a burst and the keeper loses the interrupt, stun,
@@ -456,16 +482,20 @@ emergency save, relay and swap. Its order is shown above it (shield for
 Guard, fang for Harry). A green thread shows a relayed cast: break the
 hound's line of sight or control it to stop the heal. Interrupt Heartwood
 Mend (2 s cast bar). The hound rears before Bristling Howl and arcs before
-Bowl Over, so both can be dodged by stepping away. Gnawing Brambles are
-outlined before they hurt. Lock out the Beast school to stop commands for a
+Bowl Over, so both can be dodged by stepping away. Spread out against Pack
+Oath: allies outside the hound's 8 m ring get nothing, and it heals only
+three. A third melee diver is never caught by Howl or Roots. Gnawing
+Brambles shows as a thorn wrap on its target. Lock out the Beast school to stop commands for a
 moment. Area spells hit the hound for half, so spread damage between the
 keeper and the hound wastes less than it seems; focus one of them.
 
 ## New mechanics
 
 - Area resolution: around caster, around a companion (moving centre),
-  ground circle, ground zones lasting several seconds, target caps
-  (nearest first), and telegraph markers.
+  ground circle, a ground zone lasting several seconds (Sheltering
+  Canopy), target caps (3 allies for Pack Oath, nearest to the hound and
+  excluding it; 2 enemies for Bristling Howl and Heaving Roots, nearest
+  first), and telegraph markers.
 - Persistent companion: one per keeper, 100 health, damage reduction
   (including a separate reduction against area effects), death and
   automatic regrowth after 25 s.
@@ -482,7 +512,8 @@ keeper and the hound wastes less than it seems; focus one of them.
 - Absorb shields (Lichen Mantle) with an on-consumed resource gain.
 - Damage transfer from an ally to the companion (Guard, Stand Over).
 - Immunity to damage and crowd control with an untargetable state.
-- Knockback (Heaving Roots).
+- Knockback (Heaving Roots) with the shared Displacement diminishing
+  returns kind.
 - Defensive cleanse by type (Poison and Blood effects, roots, slows) and
   offensive purge of an absorb shield or one buff (Gnaw Away).
 - Root and slow immunity (Loping Stride).
@@ -507,8 +538,15 @@ keeper and the hound wastes less than it seems; focus one of them.
   shut down?
 - Does generating essence only from effective Seedbloom ticks feel bad in
   quiet moments, or is Briarcut and the 1 per second regeneration enough?
-- Pack Oath has no target cap; check it in 3v3 against the other healers'
-  major cooldowns.
+- Pack Oath now heals at most 3 allies and not the hound; check in 3v3
+  whether 30% each over 12 s is still worth a 120 s cooldown next to the
+  other healers' major cooldowns.
+- Gnawing Brambles is now a single-target damage over time: does it need
+  its 20 s cooldown, or does it overlap Briarcut too much?
+- With Bristling Howl and Heaving Roots capped at 2 enemies, is the
+  keeper's peel enough against three melee in 3v3?
+- Sheltering Canopy has no target cap because it neither heals nor
+  controls; check that 20% for a whole stacked team is not too strong.
 - The data-format example **Renewal** (ABILITIES.md) is the Wildkeeper's
   big heal; this kit renames it Heartwood Mend because "Renewal" matches
   a talent name in another game. The example now uses the new name.
