@@ -174,9 +174,6 @@ Every gameplay number is data that can be tuned without changing code
 - **Kit percentages become amounts in data.** A kit's "5% damage" is
   written into the ability's data as 1,500 (5% of the reference pool), and
   tuned there from then on. The kit file stays the design intent.
-  Kits written before this decision sometimes give a bare number ("8
-  Shadow damage", "heals for 15"); those were written against 100 health
-  and mean the same percentage (8%, 15%).
 - **What lives in data, not code:**
   - per class: health pool, resources (maximum, starting value,
     regeneration, decay, gains), auto attack weapon, swing time, damage and
