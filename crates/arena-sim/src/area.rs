@@ -57,7 +57,7 @@ pub enum Order {
 
 /// Where a circle sits.
 ///
-/// The hook for "around another unit" (a summon, slice 1.10): that unit's
+/// Around another unit (a summon or a companion, ADR 0111): that unit's
 /// position becomes [`Placement::centre`] and the shape is a circle, so the
 /// selection here needs no change; only the arena resolves the centre.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -69,6 +69,14 @@ pub enum Centre {
     /// Around the ground point the cast names (ADR 0101): no unit comes
     /// first.
     Point,
+    /// Around one of the caster's living summons of `kind`, the one
+    /// nearest the target (ADR 0111: Carrion Bloom), which the arena picks
+    /// as the cast lands; with `consume` it is spent as the area acts. A
+    /// telegraph or zone follows it and ends if it falls.
+    Summon {
+        kind: crate::spells::SummonId,
+        consume: bool,
+    },
 }
 
 /// An area's shape, in millimetres and binary angles.
@@ -139,6 +147,9 @@ pub struct Placement {
     /// A unit that comes first when it qualifies: the target of a circle
     /// around it and the first link of a chain.
     pub first: Option<usize>,
+    /// A unit it never picks: the one a circle around a unit is centred on
+    /// (ADR 0111).
+    pub excluded: Option<usize>,
 }
 
 /// The units `area` picks at `at` from `candidates` (in any order), in the
@@ -173,7 +184,11 @@ pub fn select_up_to(
     };
     let mut inside: Vec<&Candidate> = candidates
         .iter()
-        .filter(|unit| contains(&area.shape, at, unit.position) && sight(from, unit.position))
+        .filter(|unit| {
+            Some(unit.actor) != at.excluded
+                && contains(&area.shape, at, unit.position)
+                && sight(from, unit.position)
+        })
         .collect();
     inside.sort_by(|a, b| {
         let first = |unit: &Candidate| Some(unit.actor) != at.first;
@@ -435,6 +450,7 @@ mod tests {
             centre: origin,
             direction,
             first: None,
+            excluded: None,
         }
     }
 
@@ -559,6 +575,7 @@ mod tests {
             centre: at(0, 0),
             direction: EAST,
             first: Some(5),
+            excluded: None,
         };
         // Actor 3 stands on the target's spot, but the target comes first.
         let units = [unit(3, at(0, 0)), unit(5, at(0, 0)), unit(7, at(1_000, 0))];
@@ -680,6 +697,7 @@ mod tests {
             centre: at(0, 0),
             direction: EAST,
             first: Some(1),
+            excluded: None,
         };
         let units = [
             unit(1, at(0, 0)),

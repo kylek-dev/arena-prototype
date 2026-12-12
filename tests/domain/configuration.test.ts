@@ -116,7 +116,9 @@ describe("offering new spells (ADR 0064)", () => {
     expect(config.offeredSpells).toEqual([...ABILITY_IDS]);
     expect(abilities(config.bars[0])).toEqual(ABILITY_IDS.slice(0, 12));
     expect(config.bars[1].id).toBe("bar-crowd-control");
-    expect(abilities(config.bars[1])).toEqual([...CROWD_CONTROL_TEST_ABILITIES]);
+    // A bar holds 12: the fixture's crowd control past that (ADR 0111's
+    // Test Bowl) stays in the spellbook.
+    expect(abilities(config.bars[1])).toEqual(CROWD_CONTROL_TEST_ABILITIES.slice(0, 12));
     expect(config.bars[1].rows).toBe(2);
     expect(config.bars[1].layout.x).toBe(1);
     // A saved profile from before the list gets them once, keys included.

@@ -275,6 +275,9 @@ pub struct Session {
     own: Option<Own>,
     /// The newest snapshot's state in server order, to reconcile with.
     newest_state: Option<(u64, Vec<Combatant>, Option<RoundResult>, u32)>,
+    /// The newest snapshot's roster length (players and summons, ADR
+    /// 0110), to name a targeted summon to the server (ADR 0111).
+    server_len: usize,
     /// Whether this seat's heading has been taken from the server yet.
     heading_taken: bool,
     /// Relayed per-seat locked looks in local actor order.
@@ -628,6 +631,7 @@ impl Session {
                         .map(FighterState::combatant)
                         .collect();
                     let result = snapshot.result.map(RoundResult::from);
+                    self.server_len = authoritative.len();
                     self.newest_state =
                         Some((snapshot.tick, authoritative.clone(), result, snapshot.ack));
                     if snapshot.tick > 0 {
@@ -957,6 +961,13 @@ impl Session {
         self.own.and(self.predictor.predicted())
     }
 
+    /// The server's actor at local place `local`, by the newest snapshot's
+    /// roster: a player by the order, a summon by its place (ADR 0111).
+    fn server_actor(&self, local: usize) -> Option<usize> {
+        SummonPlaces::new(&self.order, self.server_len.max(self.order.len()))
+            .server(&self.order, local)
+    }
+
     fn local_event(&self, event: WireEvent, my_team: usize) -> Option<Shown> {
         // A summon's place keeps its number, or swaps with its pair's when
         // the local teams swap parity (ADR 0110).
@@ -1082,6 +1093,7 @@ impl Session {
             // Summons show in the roster (ADR 0110).
             | WireEvent::Summoned { .. }
             | WireEvent::Despawned { .. }
+            | WireEvent::Regrown { .. }
             | WireEvent::AreaResolved { .. }
             | WireEvent::Died { .. } => return None,
         })
@@ -1184,10 +1196,11 @@ impl Session {
                     spell: spell.into(),
                     target: None,
                 },
+                // A player by the order, a summon by its place (ADR 0111:
+                // summons may be targeted).
                 Some(local) => self
-                    .order
-                    .get(local)
-                    .and_then(|&actor| u8::try_from(actor).ok())
+                    .server_actor(local)
+                    .and_then(|actor| u8::try_from(actor).ok())
                     .map_or(WireAction::None, |server_actor| WireAction::Cast {
                         spell: spell.into(),
                         target: Some(server_actor),
@@ -1683,6 +1696,17 @@ impl SummonPlaces {
         Self { seats, len, flip }
     }
 
+    /// The server's actor at the local place `local`: a player by the
+    /// order, a summon by its place (ADR 0111); `None` past the roster or
+    /// for a pad.
+    pub(crate) fn server(&self, order: &[usize], local: usize) -> Option<usize> {
+        if local < self.seats {
+            return order.get(local).copied();
+        }
+        let server = if self.flip { local ^ 1 } else { local };
+        (server >= self.seats && server < self.len).then_some(server)
+    }
+
     /// The local number of the server's actor `server`.
     pub(crate) fn local(&self, order: &[usize], server: usize) -> Option<usize> {
         if server < self.seats {
@@ -1750,6 +1774,9 @@ fn remap_unit(fighter: &mut Combatant, local: impl Fn(usize) -> Option<usize>) {
         },
         Order::Guard { ally } => Order::Guard {
             ally: local(ally).unwrap_or(ally),
+        },
+        Order::Hold { target } => Order::Hold {
+            target: local(target).unwrap_or(target),
         },
     };
     unit.focus = unit.focus.and_then(local);

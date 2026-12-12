@@ -1659,7 +1659,8 @@ summons = { unit = "test_ghoul", at_least = 1, consume_all = true }
 effects = [{ type = "Shield", amount = 3, duration_ms = 12_000, scale = { type = "PerSummon", percent_per = 8, max_percent = 24 } }]
 
 # Clutching Dead's shape: a 2.5 s stun, 4 s while one of the caster's Test
-# Ghouls stands within 3 m of the target.
+# Ghouls stands within 3 m of the target; that Ghoul (the nearest) holds
+# the target meanwhile and does not claw (ADR 0111).
 [[abilities]]
 id = "test_clutch"
 name = "Test Clutch"
@@ -1674,5 +1675,248 @@ cast_while_moving = true
 school = "Necromancy"
 dispel = "Magic"
 effects = [
-  { type = "Conditional", condition = { type = "SummonWithin", unit = "test_ghoul", within_mm = 3_000 }, then = [{ type = "ApplyCC", category = "Stun", duration_ms = 4_000 }], else = [{ type = "ApplyCC", category = "Stun", duration_ms = 2_500 }] },
+  { type = "Conditional", condition = { type = "SummonWithin", unit = "test_ghoul", within_mm = 3_000 }, then = [{ type = "ApplyCC", category = "Stun", duration_ms = 4_000 }, { type = "CommandSummons", unit = "test_ghoul", order = "Hold", duration_ms = 4_000, max = 1, within_mm = 3_000 }], else = [{ type = "ApplyCC", category = "Stun", duration_ms = 2_500 }] },
 ]
+
+# Slice 1.10c (ADR 0111): the companion, relays and the mirror. Test
+# values, not a design. Test Hound is the Rootbound Hound's shape: a
+# companion with the full reference pool, 30% less damage taken and 50%
+# less from areas, regrowing 25 s after it is killed, a 40 m leash, 3 m
+# behind its owner, a 2 m bite every 2 s for 2% as Pet damage. This
+# fixture raises it with Test Call Hound; a roster class gets its
+# companion at round start from a `Companion` passive instead (which would
+# raise one for every melee fixture in every test).
+[[units]]
+id = "test_hound"
+name = "Test Hound"
+health_percent = 100
+damage_taken_percent = -30
+speed_percent = 100
+lifetime_ms = 0
+cap = 1
+leash_mm = 40_000
+follow_mm = 3_000
+model = "hound"
+school = "Beast"
+attack = { reach_mm = 2_000, swing_ms = 2_000, damage = 600, categories = ["Pet"] }
+companion = { regrow_ms = 25_000, area_taken_percent = -50 }
+
+# Umbral Double's shape: an untargetable shade beside the target for 8 s
+# that repeats the owner's Test Cleave on that target at 40% as Shadow
+# damage, fading once the target is more than 25 m from the owner.
+[[units]]
+id = "test_shade"
+name = "Test Shade"
+health_percent = 10
+speed_percent = 100
+lifetime_ms = 8_000
+cap = 1
+leash_mm = 25_000
+follow_mm = 0
+model = "shade"
+school = "Umbral"
+untargetable = true
+attack = { reach_mm = 2_000, swing_ms = 1_000, damage = 1, categories = ["Shadow"] }
+mirror = { percent = 40, abilities = ["test_cleave"], categories = ["Shadow"] }
+
+# Raises the Test Hound beside the caster (a new one replaces the old).
+[[abilities]]
+id = "test_call_hound"
+name = "Test Call Hound"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Beast"
+dispel = "None"
+effects = [{ type = "Summon", unit = "test_hound" }]
+
+# Send the Hound's shape: Harry an enemy, Guard an ally, Heel on the
+# caster, until another order; a Beast command, usable while silenced.
+[[abilities]]
+id = "test_send"
+name = "Test Send"
+target_type = "EnemyOrFriendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 40_000
+cast_while_moving = true
+school = "Beast"
+dispel = "None"
+usable_while = ["Silence"]
+effects = [{ type = "CommandSummons", unit = "test_hound", order = "ByTarget" }]
+
+# Through the Hound's shape: a 1 s heal of 10% at 30 m that reaches an
+# ally out of the caster's range or sight within 15 m of the hound and in
+# its sight, checked at the start and the end of the cast.
+[[abilities]]
+id = "test_relay_mend"
+name = "Test Relay Mend"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 1_000
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Nature"
+dispel = "None"
+relay = { unit = "test_hound", mode = "Fallback", range_mm = 15_000 }
+effects = [{ type = "Heal", amount = 3_000 }]
+
+# Bowl Over's shape: the hound leaps to an enemy within 30 m of it and in
+# its sight and stuns it for 3 s with 3% Pet damage; refused while the
+# hound is down or has lost control; usable while silenced.
+[[abilities]]
+id = "test_bowl"
+name = "Test Bowl"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Beast"
+dispel = "None"
+usable_while = ["Silence"]
+relay = { unit = "test_hound" }
+effects = [
+  { type = "Leap", to = "Target", stop_mm = 1_000, speed_mm_per_s = 60_000, blocked_by_root = false, by = "Companion" },
+  { type = "ApplyCC", category = "Stun", duration_ms = 3_000 },
+  { type = "Damage", amount = 900, categories = ["Pet"] },
+]
+
+# Pack Oath's shape: a 4 s ring of 8 m around the hound (around the caster
+# while the hound is down), moving with it, healing up to 3 allies, the
+# caster included and never the hound, 500 a second.
+[[abilities]]
+id = "test_oath"
+name = "Test Oath"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "None"
+relay = { unit = "test_hound", mode = "Fallback" }
+effects = []
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 8_000 }
+affects = "Allies"
+max_targets = 3
+
+[abilities.area.zone]
+duration_ms = 4_000
+interval_ms = 1_000
+rules = [{ when = "Tick", effects = [{ type = "Heal", amount = 500 }] }]
+
+# Trade Ground's shape: the caster and its hound within 40 m (no sight
+# needed) swap places.
+[[abilities]]
+id = "test_trade"
+name = "Test Trade"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 40_000
+cast_while_moving = true
+school = "None"
+dispel = "None"
+relay = { unit = "test_hound" }
+effects = [{ type = "Swap", with = "Companion" }]
+
+# Sink to the Roots' rising: the caster teleports beside its hound if it
+# stands in control (else nothing happens).
+[[abilities]]
+id = "test_rise"
+name = "Test Rise"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "None"
+dispel = "None"
+relay = { unit = "test_hound", mode = "Fallback" }
+effects = [{ type = "Teleport", to = "Companion", offset_mm = 1_000 }]
+
+# Gnaw Away's shape: an enemy within 6 m of the hound loses one absorb
+# shield, or if none, its newest buff.
+[[abilities]]
+id = "test_gnaw"
+name = "Test Gnaw"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 6_000
+cast_while_moving = true
+school = "Beast"
+dispel = "None"
+usable_while = ["Silence"]
+relay = { unit = "test_hound" }
+effects = [{ type = "Purge", types = ["Magic"], priority = ["Shields", "Buffs"], max = 1, order = "Newest" }]
+
+# Umbral Double's shape: a Test Shade rises beside the target.
+[[abilities]]
+id = "test_umbral"
+name = "Test Umbral"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 5_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "Summon", unit = "test_shade", at = "Target" }]
+
+# Carrion Bloom's shape: the caster's Test Ghoul nearest the target within
+# 40 m swells for 0.5 s, then bursts for 10% to up to 3 enemies within 5 m
+# of it (none if it falls meanwhile) and is spent.
+[[abilities]]
+id = "test_bloom"
+name = "Test Bloom"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 40_000
+cast_while_moving = true
+school = "Necromancy"
+dispel = "None"
+effects = [{ type = "Damage", amount = 3_000, categories = ["Shadow"] }]
+
+[abilities.area]
+shape = { type = "AroundSummon", unit = "test_ghoul", radius_mm = 5_000, consume = true }
+affects = "Enemies"
+max_targets = 3
+delay_ms = 500
+warn_ms = 200

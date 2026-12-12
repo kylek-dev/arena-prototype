@@ -7,7 +7,9 @@
 //! fighter holds its own areas ([`crate::arena::Combatant::areas`]), at most
 //! [`MAX_FIGHTER_AREAS`] and one per spell: a new cast of the spell replaces
 //! the old area. The area's place is fixed when it lands (a circle's
-//! centre, a cone's or line's apex and aim); it never follows a unit.
+//! centre, a cone's or line's apex and aim), unless it is centred on a
+//! unit (a summon or a companion, ADR 0111): then it follows that unit,
+//! never picks it, and ends unacted when it falls.
 //!
 //! Timing, every tick after the one it landed on, in the arena's zone step:
 //!
@@ -134,6 +136,10 @@ pub struct GroundArea {
     /// The units a zone's `FirstEnter` rules have reached, one bit per
     /// actor (once per cast).
     pub entered: u64,
+    /// The unit it is centred on and follows (ADR 0111: around a summon or
+    /// a companion): it ends, unacted, when that unit falls, and never
+    /// picks it.
+    pub anchor: Option<usize>,
 }
 
 impl GroundArea {
@@ -174,6 +180,7 @@ impl GroundArea {
         };
         self.holders = remap(self.holders);
         self.entered = remap(self.entered);
+        self.anchor = self.anchor.map(map);
     }
 
     /// Whether the rules could hold this area in a roster of `roster_len`:
@@ -205,6 +212,9 @@ impl GroundArea {
         };
         timed
             && self.remaining_ticks > 0
+            && self.anchor.is_none_or(|anchor| {
+                anchor < roster_len && matches!(area.shape, Shape::Circle { .. })
+            })
             && !matches!(area.shape, Shape::Chain { .. })
             && (directed || self.aim == 0)
             && ground_point_in_bounds(self.centre)

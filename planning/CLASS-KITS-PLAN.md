@@ -469,7 +469,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
     snapshot rule from 1.10a ("at most one fighter sent in full") becomes
     "only units owned by the viewing player", so a player's pets carry
     their cooldowns and commands.
-  - [ ] **1.10c Companion, relays and mirror.** The persistent Wildkeeper
+  - [x] **1.10c Companion, relays and mirror.** Done: a persistent companion raised at round start that regrows after death (Heel, Harry, Guard, Hold, 40 m leash), relayed abilities (`Always`/`Fallback`, `NoCompanion`, a placeholder relay thread), companion leap, teleport to and swap with it, the untargetable mirror, areas around a summon (Carrion Bloom spends it; Pack Oath's ring falls back to the caster), and summons in the HUD (click and Tab targeting, nameplates, a pet frame, combat text; pending human review); protocol 33, rules 25, ADR 0111; Harry's bite, aura-end effects and the hound-down heal bonus (1.13), damage transfer (1.12) and Bristling Howl's fear (1.15) deferred. The persistent Wildkeeper
     hound (full pool, area reduction, regrows after 25 s, Heel / Guard /
     Harry, 40 m leash), abilities relayed through it (position, sight,
     usable while silenced, heal thread), hound leaps, teleport to and swap
@@ -506,7 +506,10 @@ abilities yet beyond fixtures. Each slice also builds every row that
   on resource gains (Sunwarden: at most 5 Zeal a second, from 1.9; it needs
   a per-fighter counter on the wire, so after 1.10's frame work), and auras
   refreshed by a summon's hits (Necromancer's Hollow Brand refreshed by
-  Ghoul claws, from 1.10b).
+  Ghoul claws, from 1.10b). From 1.10c: a pet swing that applies an aura
+  (Harry's slowing bite), an effect when an aura ends (Sink to the Roots'
+  teleport), and a passive modifier conditional on the companion being
+  down (heals 10% stronger while the hound is dead).
 - [ ] **1.14 Ground anchors.** Persistent owned ground objects (Riftcaller
   Tears) with caps, lifetimes and interactions.
 - [ ] **1.15 Aura rules and control behaviour.** An aura on only one target
@@ -589,7 +592,8 @@ Recipe per class (each step a slice or a short stack):
   scenario per class vs a fixed opponent.
 - [ ] **c. Bot play.** A data-driven priority list per class so bots use
   the kit sensibly (builders, spenders, interrupts, defensives at low
-  health, Break Free on long control). Proof: a bot-vs-bot headless run per
+  health, Break Free on long control, attacking enemy summons and
+  companions when sensible, from 1.10c). Proof: a bot-vs-bot headless run per
   class finishes with every active ability used at least once.
 - [ ] **d. Icons.** One per ability and passive, plus a class emblem, from
   the style brief; pending human review.

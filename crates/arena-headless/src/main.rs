@@ -24,7 +24,7 @@ use arena_sim::{Command, Duel, TICKS_PER_SECOND};
 
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources and summons scenarios; classes default to the test class)";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons and companion scenarios; classes default to the test class)";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -93,10 +93,14 @@ fn main() -> ExitCode {
                 eprintln!("arena-headless: resources scenario: {message}");
                 return ExitCode::FAILURE;
             }
-            match run_summons() {
+            if let Err(message) = run_summons() {
+                eprintln!("arena-headless: summons scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            match run_companion() {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(message) => {
-                    eprintln!("arena-headless: summons scenario: {message}");
+                    eprintln!("arena-headless: companion scenario: {message}");
                     ExitCode::FAILURE
                 }
             }
@@ -417,6 +421,28 @@ fn run_summons() -> Result<(), String> {
         report.killed,
         report.consumed,
         report.shield,
+        report.rejected
+    );
+    Ok(())
+}
+
+fn run_companion() -> Result<(), String> {
+    use arena_headless::companion;
+    println!("companion scenario (ADR 0111)");
+    let layout = arena_map::colosseum().layout;
+    let report = companion::run(&layout)?;
+    for (tick, event) in &report.log {
+        println!("tick={tick}: {event:?}");
+    }
+    companion::check(&report)?;
+    println!(
+        "hound {:?}: {} bites; died at {:?}, regrew at {:?}; heal (gap mm, amount) {:?}; bowled {}; refused {:?}",
+        report.hound,
+        report.bites.len(),
+        report.died_at,
+        report.regrown_at,
+        report.heal,
+        report.bowled,
         report.rejected
     );
     Ok(())

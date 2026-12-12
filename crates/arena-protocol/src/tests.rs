@@ -387,6 +387,8 @@ fn widest_area(spell: SpellId) -> arena_sim::zones::GroundArea {
         x: -arena_sim::arena::MAX_GROUND_COORD,
         z: arena_sim::arena::MAX_GROUND_COORD,
     };
+    // A circle may follow a unit (ADR 0111): one byte more.
+    let anchor = matches!(area.shape, arena_sim::area::Shape::Circle { .. }).then_some(0);
     match &area.zone {
         Some(zone) if area.delay_ticks == 0 => {
             let slots = usize::from(area.max_targets);
@@ -398,6 +400,7 @@ fn widest_area(spell: SpellId) -> arena_sim::zones::GroundArea {
                 remaining_ticks: zone.duration_ticks,
                 holders: all & !(all >> slots),
                 entered: all,
+                anchor,
             }
         }
         _ => GroundArea {
@@ -408,6 +411,7 @@ fn widest_area(spell: SpellId) -> arena_sim::zones::GroundArea {
             remaining_ticks: area.delay_ticks,
             holders: 0,
             entered: 0,
+            anchor,
         },
     }
 }
@@ -630,7 +634,9 @@ fn the_largest_world_snapshot_fits_a_frame() {
 /// `MAX_MATCH_FIGHTERS`, each summon at its widest (full shields, every
 /// diminishing-returns window, a move, an engagement, its own state with
 /// the longest varints), a full scoreboard and the most events, fits the
-/// frame limit with two-byte spell indices.
+/// frame limit with two-byte spell indices. Companions (ADR 0111) are
+/// summons in these places, a companion on every player included, and
+/// each player's areas carry an anchor (19,247 bytes at protocol 33).
 #[test]
 fn the_largest_match_with_summons_fits_a_frame() {
     let world = busy_world();
@@ -917,15 +923,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 32);
+    assert_eq!(PROTOCOL_VERSION, 33);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 32,
+            protocol: 33,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 32, 2, 0xAB, 0xCD, 0]
+        [0, 33, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -945,13 +951,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 32,
+            protocol: 33,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 32, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 32, ticket, Some
+            0, 33, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 33, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -981,9 +987,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 24, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 25, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 24, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 25, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -1090,8 +1096,10 @@ fn the_wire_layout_is_pinned() {
         remaining_ticks: 40,
         holders: 0b10,
         entered: 0b1010,
+        anchor: None,
     };
-    let area_bytes = [1, eddy_index, 3, 0xD8, 0x04, 0, 1, 40, 2, 10];
+    // 33: the unit it follows, none here (ADR 0111).
+    let area_bytes = [1, eddy_index, 3, 0xD8, 0x04, 0, 1, 40, 2, 10, 0];
     assert_eq!(
         postcard::to_allocvec(&WireAreas(vec![zone])).unwrap(),
         area_bytes
@@ -1400,7 +1408,7 @@ fn the_wire_layout_is_pinned() {
         Ok(Some(unit))
     );
     let mut bad_order = unit_bytes;
-    bad_order[6] = 3;
+    bad_order[6] = 4;
     assert!(postcard::from_bytes::<Option<WireUnit>>(&bad_order).is_err());
     // 32: why a summon left (0 expired .. 3 its owner died).
     assert_eq!(
@@ -1412,6 +1420,18 @@ fn the_wire_layout_is_pinned() {
         [23, 2, 3]
     );
     assert!(postcard::from_bytes::<WireDespawn>(&[4]).is_err());
+    // 33 (ADR 0111): `Regrown` is event variant 24: the owner, its unit;
+    // `Hold` is order 3, after `Guard`; `NoCompanion` the rejection after
+    // `NoSummons`.
+    assert_eq!(
+        postcard::to_allocvec(&WireEvent::Regrown { actor: 0, unit: 2 }).unwrap(),
+        [24, 0, 2]
+    );
+    assert_eq!(postcard::to_allocvec(&WireOrder::Hold(3)).unwrap(), [3, 3]);
+    assert_eq!(
+        postcard::to_allocvec(&WireRejection::NoCompanion).unwrap(),
+        [postcard::to_allocvec(&WireRejection::NoSummons).unwrap()[0] + 1]
+    );
     // 29: a fighter's lockouts are a list of (school, ticks left) for each
     // locked school, in school order (600 ticks is 0xD8 0x04), after the
     // GCD and before the cooldowns (ADR 0107).
@@ -1684,7 +1704,8 @@ fn malformed_frames_are_rejected_not_trusted() {
     );
     let mut bad_action = ClientMessage::Input(input(1)).encode();
     let action_tag = bad_action.len() - 5;
-    bad_action[action_tag] = 99;
+    // Past every spell the data holds (one varint byte).
+    bad_action[action_tag] = 127;
     assert_eq!(
         ClientMessage::decode(&bad_action),
         Err(DecodeError::Malformed)
@@ -3068,6 +3089,10 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                             WireEvent::Despawned { actor, .. } => {
                                 assert!(usize::from(actor) < count);
                             }
+                            WireEvent::Regrown { actor, unit } => {
+                                assert!(usize::from(actor) < count);
+                                assert!(usize::from(unit) < count);
+                            }
                             // 24: a telegraphed spell's area acted.
                             WireEvent::AreaResolved { actor, spell } => {
                                 assert!(usize::from(actor) < count);
@@ -3283,6 +3308,7 @@ fn snapshots_carry_areas_and_refuse_impossible_ones() {
         remaining_ticks: 20,
         holders: 0,
         entered: 0,
+        anchor: None,
     };
     let zone = GroundArea {
         spell: eddy,
@@ -3716,6 +3742,9 @@ fn events_the_rules_could_not_send_are_refused() {
             actor: 0,
             why: WireDespawn::Expired,
         },
+        // Only a player's summon regrows (ADR 0111).
+        WireEvent::Regrown { actor: 0, unit: 0 },
+        WireEvent::Regrown { actor: 1, unit: 0 },
         WireEvent::Died {
             actor: 1,
             killer: Some(2),
@@ -4748,12 +4777,16 @@ fn moves_round_trip_and_are_checked() {
         postcard::to_allocvec(&WireRejection::TooClose).unwrap(),
         [22]
     );
-    // 32: `NoSummons` (ADR 0110) the last.
+    // 32: `NoSummons` (ADR 0110); 33: `NoCompanion` (ADR 0111) the last.
     assert_eq!(
         postcard::to_allocvec(&WireRejection::NoSummons).unwrap(),
         [23]
     );
-    assert!(postcard::from_bytes::<WireRejection>(&[24]).is_err());
+    assert_eq!(
+        postcard::to_allocvec(&WireRejection::NoCompanion).unwrap(),
+        [24]
+    );
+    assert!(postcard::from_bytes::<WireRejection>(&[25]).is_err());
 }
 
 /// 30: a fighter's resource timing (ADR 0108) is its holds with trailing

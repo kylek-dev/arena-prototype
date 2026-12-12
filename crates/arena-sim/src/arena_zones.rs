@@ -25,6 +25,28 @@ pub(super) fn step(fighters: &mut [Combatant], before: Before, out: &mut Outcome
         let mut index = 0;
         while index < fighters[owner].areas.len() {
             let mut area = fighters[owner].areas[index];
+            // An area centred on a unit follows it (ADR 0111). Once the
+            // unit has fallen, one relayed through a companion carries on
+            // around its caster (Pack Oath: on the keeper if the hound is
+            // dead); any other ends unacted (a Ghoul's bloom).
+            if let Some(anchor) = area.anchor {
+                let standing = |at: usize| before.pre_combat.get(at).filter(|unit| unit.health > 0);
+                let follows = standing(anchor).map(|_| anchor).or_else(|| {
+                    (area.spell.spell().relay.is_some() && standing(owner).is_some())
+                        .then_some(owner)
+                });
+                match follows {
+                    Some(at) => {
+                        area.anchor = Some(at);
+                        area.centre = before.pre_combat[at].position;
+                    }
+                    None => {
+                        let gone = fighters[owner].areas.remove(index);
+                        release_all(fighters, owner, &gone, out.events);
+                        continue;
+                    }
+                }
+            }
             area.remaining_ticks = area.remaining_ticks.saturating_sub(1);
             let lasts = match area.stage {
                 Stage::Telegraph if area.remaining_ticks == 0 => {
@@ -47,8 +69,8 @@ pub(super) fn step(fighters: &mut [Combatant], before: Before, out: &mut Outcome
 /// in cast order). A caster's earlier area of the same spell is replaced:
 /// it ends without its `End` rules, its inside auras taken off (and any
 /// its holders were to get this tick dropped). A caster
-/// holding [`MAX_FIGHTER_AREAS`] already (never, with the loader's kit
-/// limit) loses its oldest the same way.
+/// holding [`MAX_FIGHTER_AREAS`] already (only a test fixture's kit may
+/// hold more lingering abilities, ADR 0111) loses its oldest the same way.
 pub(super) fn place(
     fighters: &mut [Combatant],
     placed: Vec<(usize, GroundArea)>,
@@ -97,12 +119,15 @@ fn release_all(
 
 /// Where a fixed area lies: its centre (a cone's or line's apex too) and
 /// its aim; no unit comes first.
-fn placement(area: &GroundArea) -> Placement {
+fn placement(owner: usize, area: &GroundArea) -> Placement {
     Placement {
         origin: area.centre,
         centre: area.centre,
         direction: facing_direction(area.aim),
         first: None,
+        // An area around a unit never picks it (ADR 0111); one carried on
+        // around its caster picks the caster as before.
+        excluded: area.anchor.filter(|&anchor| anchor != owner),
     }
 }
 
@@ -123,10 +148,14 @@ fn resolve(owner: usize, area: &mut GroundArea, before: Before, out: &mut Outcom
         actor: owner,
         spell,
     });
+    // A burst around a summon spends it (ADR 0111: Carrion Bloom).
+    if let (Some(anchor), Some(true)) = (area.anchor, super::around_summon(spell)) {
+        out.queued.consumed.push(anchor);
+    }
     for target in area_units(
         owner,
         shape,
-        &placement(area),
+        &placement(owner, area),
         usize::from(shape.max_targets),
         before.pre_combat,
         (before.slots, before.layout),
@@ -184,7 +213,7 @@ fn update_zone(
     let inside = area_presence(
         owner,
         shape,
-        &placement(area),
+        &placement(owner, area),
         usize::MAX,
         before.pre_combat,
         (before.slots, before.layout),

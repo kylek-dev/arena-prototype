@@ -34,6 +34,15 @@ button.nameplate {
   overflow: visible;
   touch-action: none;
 }
+/* A summon's or companion's plate (ADR 0111): the same bar, smaller, in
+   its side's colour. */
+button.nameplate.summon {
+  width: 64px;
+  height: 9px;
+}
+button.nameplate.summon .nameplate-name {
+  font-size: 0.85em;
+}
 button.nameplate::after,
 .nameplate-cast::after {
   content: "";

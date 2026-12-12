@@ -44,10 +44,14 @@ export function cycleSpectatorCamera(step: 1 | -1) {
   input.requestSpectatorCamera(next);
 }
 export function unitRoster(s: Snapshot, focused: string | null): UnitRoster {
+  // A standing summon or companion may be the target (ADR 0111).
+  const standing = s.summons?.filter((unit) => unit.health > 0) ?? [];
   return {
     player: s.player,
     target: s.roster
-      ? (s.roster.find((unit) => unit.actor === s.selectedActor) ?? null)
+      ? (s.roster.find((unit) => unit.actor === s.selectedActor) ??
+        standing.find((unit) => unit.actor === s.selectedActor) ??
+        null)
       : s.selected
         ? s.selectedPlayer
           ? s.player
@@ -56,6 +60,7 @@ export function unitRoster(s: Snapshot, focused: string | null): UnitRoster {
     focus: focused,
     opponents: s.roster?.filter((unit) => unit.tag.startsWith("Opponent")) ?? [s.target],
     team: s.roster?.filter((unit) => unit.tag.startsWith("Team") && unit.id !== s.player.id) ?? [],
+    summons: standing,
   };
 }
 export function interactUnit(tag: UnitTag, action: "target" | "focus") {
@@ -69,7 +74,9 @@ export function interactEntity(id: string, action: "target" | "focus") {
   const s = engine.get();
   if (draggingSpell.get() || error.get() || blocksGameplay() || !isEngineReady(s)) return;
   if (!s || s.spectating) return;
-  const unit = s.roster?.find((unit) => unit.id === id);
+  const unit =
+    s.roster?.find((unit) => unit.id === id) ??
+    s.summons?.find((unit) => unit.id === id && unit.health > 0);
   if (s.roster ? !unit : s.target.id !== id && s.player.id !== id) return;
   if (action === "focus") focus.set(id);
   else {

@@ -1553,3 +1553,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical. Important (fixed): pets broke their owner's and teammates' controls (orders and automatic targets now respect them); four Necromancer rules owned by this slice built (pet near, rises if none, Funeral March to pets, Soul per Ghoul); a session test with summons found and fixed seats counted from summons; summon targeting and HUD moved to 1.10c's Lane B part (no slice owned it). Minor (fixed): same-tick place reuse, the PerSummon same-tick note, kit open questions marked proposed, ADR list completed, a client renumbering test.
 - **Learnings:** a session-level test caught a real bug the sim tests could not (seats from summons).
 - **Next Recommended Slice:** 1.10c, companion, relays and mirror (`auto/mech-companion`).
+
+## 2026-12-12 — Class kits slice 1.10c: companion, relays and mirror
+- **Branch / Commit:** `auto/mech-companion`
+- **Base / PR:** `auto/mech-summons` (#196), stacked
+- **Lane:** A, with a Lane B part (summon targeting, nameplates, pet frame, relay thread; pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.10c, matrix rows M42, M44, M45 (ADR 0111 proposed).
+- **Changes:** companion units (`companion = { regrow_ms, area_taken_percent }`, a `Companion` passive, `Regrown`); orders Heel/Harry/Guard/Hold; `relay` on abilities; companion moves; the mirror shade; `AroundSummon` areas; summons tagged and listed in the HUD with click/Tab targeting, nameplates, `PetFrames`; casts at summons mapped to server numbers; protocol 32→33, rules 24→25.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1165 Rust, 60 Python, 75 node, 102 Vitest files / 729 tests; headless winner 0 and companion scenario; smoke 1139 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** round 1: Critical (fixed) casts at a selected summon sent nothing to the server; Important (fixed) Carrion Bloom now follows the kit (range applies to the Ghoul), relayed spells keep lag compensation unless the relay is used, round-start raising tested; three unowned kit rules assigned to 1.13 and bots versus summons to Phase 3c in the plan; seven Minor fixed. Round 2: no Critical or Important; a one-sided roster wire test added.
+- **Learnings:** a HUD that can select something must be tested all the way to the server message (selection worked, casting did not).
+- **Next Recommended Slice:** 1.10d, rule changes from the user's review (`auto/rule-review`).

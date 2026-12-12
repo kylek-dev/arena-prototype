@@ -9,6 +9,7 @@ import { Placed } from "../../ui/Placed";
 import { controlLabel, priorityControl } from "../../domain/units/auras";
 import { isAuraFrameRole, UnitAuras } from "../auras/UnitAuras";
 import { UnitFrame } from "./UnitFrame";
+import { PetFrames } from "./PetFrames";
 import { SAMPLE_CAST } from "../cast-bar/PlayerCastBar";
 import { hoveredFrame } from "../../runtime/unit-hover";
 import { IDLE_QUEUE } from "../../domain/matchmaking";
@@ -210,6 +211,8 @@ export function Frames() {
               showCast={role !== "player" || castBarAttached}
               portrait={frames[role].portrait !== false}
             />
+            {/* The player's summons and companion (ADR 0111). */}
+            {role === "player" && !editing && <PetFrames />}
           </Placed>
         );
       })}

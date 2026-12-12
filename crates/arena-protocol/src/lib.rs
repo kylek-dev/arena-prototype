@@ -140,7 +140,14 @@ use serde::{Deserialize, Serialize};
 ///     last event) says why a summon left without dying. A summon holds
 ///     nothing only its owner is sent, so the one-fighter-in-full rule
 ///     stands.
-pub const PROTOCOL_VERSION: u16 = 32;
+/// 33: companions, relays and mirrors (ADR 0111): a `Hold` order (a summon
+///     that stands on its target and never swings) after `Guard`; each
+///     area carries the unit it follows (`anchor`, an actor or none) after
+///     `entered`; the `NoCompanion` rejection after `NoSummons`; and the
+///     `Regrown` event (a player's killed companion stands again) after
+///     `Despawned`. A companion waiting to regrow is a summon of no health
+///     whose `expires` is the tick it regrows.
+pub const PROTOCOL_VERSION: u16 = 33;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -246,7 +253,17 @@ pub const PROTOCOL_VERSION: u16 = 32;
 ///    owner, dissolve at their lifetime's end and never decide a round;
 ///    the state hash covers each summon's state; the melee fixture's
 ///    summon spells.
-pub const RULES_VERSION: u32 = 24;
+/// 25: companions, relays and mirrors (ADR 0111): a persistent companion
+///    per owner (a class passive raises it as the round starts) that takes
+///    less damage from areas, regrows after it is killed, heels, harries
+///    within its leash, guards or holds; abilities relayed from the
+///    companion's position and sight (always, or as a fallback); companion
+///    leaps, teleports to it and swaps with it; areas centred on (and
+///    following) a summon, never picking it, that may spend it; the
+///    untargetable mirror that repeats its owner's listed blows at a share;
+///    orders until replaced and only within a distance; the state hash
+///    covers each area's anchor; the melee fixture's companion spells.
+pub const RULES_VERSION: u32 = 25;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -258,7 +275,10 @@ pub const MAX_CLIENT_FRAME: usize = 1024;
 /// locked and the longest resource timing on every fighter, is 19,065
 /// bytes (20,597 counting two-byte spell indices, measured by
 /// `the_largest_world_snapshot_fits_a_frame`); a full 3v3 snapshot is far
-/// smaller. The server never sends a larger frame.
+/// smaller. At protocol 33 (ADR 0111: an anchor on every area) they are
+/// 19,485 (21,017) bytes, and the largest match with summons, a companion
+/// on every player among them, 17,715 (19,247). The server never sends a
+/// larger frame.
 pub const MAX_SERVER_FRAME: usize = 32 * 1024;
 /// Largest join ticket accepted in `Hello`.
 pub const MAX_TICKET: usize = 512;
@@ -1164,7 +1184,8 @@ impl<'de> Deserialize<'de> for WireAuras {
 
 /// A fighter's telegraphs and zones on the wire (ADR 0102): a sequence of
 /// at most [`MAX_FIGHTER_AREAS`] `(spell, x, z, aim, stage, remaining_ticks,
-/// holders, entered)`, in the order the rules hold them. Decoding refuses
+/// holders, entered, anchor)`, in the order the rules hold them; `anchor`
+/// is the unit the area follows (ADR 0111, protocol 33). Decoding refuses
 /// longer lists and unknown stages; what each area may be is checked with
 /// the rest of the fighter by [`Combatant::is_valid`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -1181,6 +1202,7 @@ struct WireArea {
     remaining_ticks: u32,
     holders: u64,
     entered: u64,
+    anchor: Option<u8>,
 }
 
 impl Serialize for WireAreas {
@@ -1200,6 +1222,9 @@ impl Serialize for WireAreas {
                 remaining_ticks: area.remaining_ticks,
                 holders: area.holders,
                 entered: area.entered,
+                anchor: area
+                    .anchor
+                    .map(|anchor| u8::try_from(anchor).unwrap_or(u8::MAX)),
             })?;
         }
         seq.end()
@@ -1244,6 +1269,7 @@ impl<'de> Deserialize<'de> for WireAreas {
                         remaining_ticks: area.remaining_ticks,
                         holders: area.holders,
                         entered: area.entered,
+                        anchor: area.anchor.map(usize::from),
                     });
                 }
                 Ok(WireAreas(list))
@@ -1293,12 +1319,14 @@ pub struct WireUnit {
     pub focus: Option<u8>,
 }
 
-/// A summon's order (ADR 0110).
+/// A summon's order (ADR 0110); `Hold` stands on its target without
+/// swinging (ADR 0111, protocol 33).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WireOrder {
     Free,
     Attack(u8),
     Guard(u8),
+    Hold(u8),
 }
 
 impl WireUnit {
@@ -1314,6 +1342,7 @@ impl WireUnit {
                 Order::Free => WireOrder::Free,
                 Order::Attack { target } => WireOrder::Attack(actor(target)),
                 Order::Guard { ally } => WireOrder::Guard(actor(ally)),
+                Order::Hold { target } => WireOrder::Hold(actor(target)),
             },
             order_until: unit.order_until,
             swing_percent: u16::try_from(unit.swing_percent).unwrap_or(u16::MAX),
@@ -1334,6 +1363,9 @@ impl WireUnit {
                 },
                 WireOrder::Guard(ally) => Order::Guard {
                     ally: usize::from(ally),
+                },
+                WireOrder::Hold(target) => Order::Hold {
+                    target: usize::from(target),
                 },
             },
             order_until: self.order_until,
@@ -2331,6 +2363,12 @@ pub enum WireEvent {
         actor: u8,
         why: WireDespawn,
     },
+    /// The player `actor`'s killed companion `unit` stands again (ADR
+    /// 0111, protocol 33).
+    Regrown {
+        actor: u8,
+        unit: u8,
+    },
 }
 
 /// Why a summon is gone without being killed (ADR 0110).
@@ -2568,6 +2606,10 @@ impl WireEvent {
             ArenaEvent::Despawned { actor: index, why } => Some(Self::Despawned {
                 actor: actor(index)?,
                 why: why.into(),
+            }),
+            ArenaEvent::Regrown { actor: index, unit } => Some(Self::Regrown {
+                actor: actor(index)?,
+                unit: actor(unit)?,
             }),
             ArenaEvent::Died {
                 actor: index,
@@ -2967,6 +3009,9 @@ impl WireEvent {
                         .raises(arena_sim::spells::SummonId(kind))
             }
             Self::Despawned { actor, .. } => valid_actor(actor) && is_unit(actor),
+            Self::Regrown { actor, unit } => {
+                valid_actor(actor) && valid_actor(unit) && !is_unit(actor) && is_unit(unit)
+            }
             // Only a telegraphed area acts after a delay.
             Self::AreaResolved { actor, spell } => {
                 valid_actor(actor)
@@ -3035,6 +3080,9 @@ pub enum WireRejection {
     TooClose,
     /// The spell needs more of the caster's summons (ADR 0110, protocol 32).
     NoSummons,
+    /// The spell needs the caster's companion standing in control (ADR
+    /// 0111, protocol 33).
+    NoCompanion,
 }
 impl From<WireRejection> for Rejection {
     fn from(reason: WireRejection) -> Self {
@@ -3063,6 +3111,7 @@ impl From<WireRejection> for Rejection {
             WireRejection::Rooted => Self::Rooted,
             WireRejection::TooClose => Self::TooClose,
             WireRejection::NoSummons => Self::NoSummons,
+            WireRejection::NoCompanion => Self::NoCompanion,
         }
     }
 }
@@ -3093,6 +3142,7 @@ impl From<Rejection> for WireRejection {
             Rejection::Rooted => Self::Rooted,
             Rejection::TooClose => Self::TooClose,
             Rejection::NoSummons => Self::NoSummons,
+            Rejection::NoCompanion => Self::NoCompanion,
         }
     }
 }

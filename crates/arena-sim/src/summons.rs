@@ -49,6 +49,7 @@ pub static UNIT_KIT: ClassKit = ClassKit {
     gains: Vec::new(),
     thresholds: Vec::new(),
     beat_window: 0,
+    companion: None,
 };
 
 /// What a unit was ordered to do (ADR 0110, M43).
@@ -61,7 +62,14 @@ pub enum Order {
     Attack { target: usize },
     /// Stays by this ally and strikes enemies in reach.
     Guard { ally: usize },
+    /// Holds this enemy (ADR 0111: Clutching Dead's grappling Ghoul):
+    /// stands still and strikes nothing.
+    Hold { target: usize },
 }
+
+/// `order_until` of an order that lasts until another replaces it (a
+/// companion's, ADR 0111).
+pub const UNTIL_REPLACED: u64 = u64::MAX;
 
 /// What makes a fighter a summon (ADR 0110).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,6 +114,19 @@ impl Unit {
         }
     }
 
+    /// Whether it swings at `tick` (ADR 0111): a mirror never does, nor a
+    /// unit holding an enemy.
+    pub fn swings(&self, tick: u64) -> bool {
+        self.kind.unit().mirror.is_none() && !matches!(self.order_at(tick), Order::Hold { .. })
+    }
+
+    /// A companion's lifetime does not end (ADR 0111): while it stands its
+    /// `expires` is its `born`; once killed, `expires` is the tick it
+    /// regrows. Whether it is a fallen companion waiting to regrow.
+    pub fn awaits_regrowth(&self, health: u32) -> bool {
+        health == 0 && self.kind.unit().is_companion() && self.expires > self.born
+    }
+
     /// Ticks between its swings at `tick`, an order's haste included.
     pub fn swing_ticks(&self, tick: u64) -> u32 {
         let base = self.kind.unit().swing_ticks;
@@ -128,11 +149,16 @@ impl Unit {
             Order::Free => self.order_until == 0 && self.swing_percent == 0,
             Order::Attack { target } => target < roster_len,
             Order::Guard { ally } => ally < roster_len,
+            Order::Hold { target } => target < roster_len,
         };
+        // A companion's `expires` is its regrowth (ADR 0111), with no
+        // lifetime to bound it.
+        let lifetime = def.is_companion()
+            || self.expires.saturating_sub(self.born) <= u64::from(def.lifetime_ticks);
         aims && self.owner < roster_len
             && self.focus.is_none_or(|focus| focus < roster_len)
             && self.expires >= self.born
-            && self.expires - self.born <= u64::from(def.lifetime_ticks)
+            && lifetime
             && self.swing_percent <= 300
     }
 }
@@ -177,6 +203,21 @@ pub fn steer(
         return Steer::default();
     }
     let def = state.kind.unit();
+    // A mirror stands where it rose, facing the unit it repeats blows on
+    // (ADR 0111).
+    if def.mirror.is_some() {
+        let facing = match state.order {
+            Order::Attack { target } => fighters
+                .get(target)
+                .and_then(|bound| face(me.position, bound.position)),
+            _ => None,
+        };
+        return Steer {
+            movement: None,
+            facing,
+            engaged: None,
+        };
+    }
     let leash = i64::from(def.leash_mm).pow(2);
     let target_ok = |enemy: usize| {
         enemy != unit
@@ -209,19 +250,57 @@ pub fn steer(
         facing: None,
         engaged: None,
     };
+    // A companion harries only within its leash of its owner (ADR 0111);
+    // past it the order lapses at the end of the tick.
+    let leashed = |target: usize| {
+        !def.is_companion() || owner.position.distance_squared(fighters[target].position) <= leash
+    };
     match state.order_at(tick) {
         // An order chooses its target (breaking a teammate's control, as
         // the owner's own chosen swings do), never the owner's own fear or
         // incapacitate.
         Order::Attack { target }
-            if target_ok(target) && !held_by(&fighters[target], state.owner) =>
+            if target_ok(target) && !held_by(&fighters[target], state.owner) && leashed(target) =>
         {
             return chase(target, true);
         }
         Order::Guard { ally } if fighters.get(ally).is_some_and(|ally| ally.health > 0) => {
             return follow(fighters[ally].position);
         }
+        // Holding an enemy (ADR 0111): it stands still and swings at
+        // nobody.
+        Order::Hold { target } if fighters.get(target).is_some_and(|held| held.health > 0) => {
+            return Steer {
+                movement: None,
+                facing: face(me.position, fighters[target].position),
+                engaged: None,
+            };
+        }
         _ => {}
+    }
+    // A companion with no order heels (ADR 0111): it follows its owner and
+    // bites the nearest enemy striking its owner in melee (engaged with
+    // the owner, within melee reach of it).
+    if def.is_companion() {
+        let melee = i64::from(crate::data::CombatData::embedded().rules().melee_reach_mm).pow(2);
+        let biter = (0..fighters.len())
+            .filter(|&enemy| {
+                calm(enemy)
+                    && fighters[enemy]
+                        .engaged
+                        .is_some_and(|engaged| engaged.actor == state.owner)
+                    && owner.position.distance_squared(fighters[enemy].position) <= melee
+            })
+            .min_by_key(|&enemy| {
+                (
+                    me.position.distance_squared(fighters[enemy].position),
+                    enemy,
+                )
+            });
+        return match biter {
+            Some(enemy) => chase(enemy, false),
+            None => follow(owner.position),
+        };
     }
     // The enemy its owner chose (cast at, or engaged by a cast), then the
     // one its owner last cast at, then the one its owner swings at. None is

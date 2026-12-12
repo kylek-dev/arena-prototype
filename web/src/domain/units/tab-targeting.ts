@@ -23,7 +23,9 @@ export const TAB_HOLD_MS = 250;
  * the target follows it, so a slow press without turning still steps. */
 export const TAB_HOLD_TURN = 0.05;
 
-export type TabCandidate = { id: string; x: number; z: number };
+/** `rank`: lower first, before distance (a summon after the players, ADR
+ * 0111); 0 when absent. */
+export type TabCandidate = { id: string; x: number; z: number; rank?: number };
 export type TabView = { x: number; z: number; yaw: number };
 
 /** The candidates inside the cone and in range, nearest first (ties: the
@@ -44,9 +46,12 @@ export function inCone(
       if (distance > range) return [];
       // A unit standing on the player is straight ahead.
       const angle = distance === 0 ? 0 : Math.acos(clampUnit((dx * fx + dz * fz) / distance));
-      return angle <= halfAngle ? [{ id: unit.id, distance, angle }] : [];
+      return angle <= halfAngle ? [{ id: unit.id, distance, angle, rank: unit.rank ?? 0 }] : [];
     })
-    .sort((a, b) => a.distance - b.distance || a.angle - b.angle || compare(a.id, b.id));
+    .sort(
+      (a, b) =>
+        a.rank - b.rank || a.distance - b.distance || a.angle - b.angle || compare(a.id, b.id),
+    );
 }
 
 /** The enemy Tab (`step` 1) or Shift+Tab (`step` −1) selects: the next
@@ -70,7 +75,8 @@ export function stepTarget(
  * nearer one), or `null` when the cone is empty. */
 export function centredTarget(view: TabView, candidates: readonly TabCandidate[]) {
   const [best] = inCone(view, candidates).sort(
-    (a, b) => a.angle - b.angle || a.distance - b.distance || compare(a.id, b.id),
+    (a, b) =>
+      a.rank - b.rank || a.angle - b.angle || a.distance - b.distance || compare(a.id, b.id),
   );
   return best?.id ?? null;
 }

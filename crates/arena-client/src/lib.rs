@@ -26,6 +26,7 @@ mod occlusion;
 mod palette;
 mod prism;
 mod props;
+mod relay_thread;
 pub mod scenery;
 mod sky;
 mod skylight;
@@ -392,6 +393,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                     target_marker::place,
                     ground_reticle::place,
                     ground_areas::place,
+                    relay_thread::place,
                 ),
                 animation::animate,
                 character_animation::animate,
@@ -570,6 +572,7 @@ fn setup(
     target_marker::spawn(&mut commands, &mut meshes, &mut materials);
     ground_reticle::spawn(&mut commands, &mut meshes, &mut materials);
     commands.insert_resource(ground_areas::spawn(&mut meshes, &mut materials));
+    commands.insert_resource(relay_thread::spawn(&mut meshes, &mut materials));
     commands.spawn((
         lighting::ArenaLight::Key,
         DirectionalLight {
@@ -1267,6 +1270,8 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
         Err(arena_sim::arena::Rejection::TooClose) => "Too close",
         // A spell that needs the caster's summons (ADR 0110).
         Err(arena_sim::arena::Rejection::NoSummons) => "No summons",
+        // A spell relayed through the caster's companion (ADR 0111).
+        Err(arena_sim::arena::Rejection::NoCompanion) => "No companion",
         // The player is down while teammates may fight on: not the round's end.
         Err(arena_sim::arena::Rejection::InvalidActor) => "You are defeated",
         Err(_) => "Round complete",
@@ -1373,6 +1378,8 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::TooClose => "Too close · back off",
         // Too few of the caster's summons (ADR 0110).
         arena_sim::arena::Rejection::NoSummons => "You have no summons for that",
+        // A companion down or out of control (ADR 0111).
+        arena_sim::arena::Rejection::NoCompanion => "Your companion can't do that now",
         arena_sim::arena::Rejection::MatchOver => "Round complete · reset to play again",
         // The player's own fighter is down; in a team match the round goes on.
         arena_sim::arena::Rejection::InvalidActor => DEFEATED_FEEDBACK,
@@ -1931,7 +1938,8 @@ fn publish(
     json.push_str(r#","roster":["#);
     let mut first_unit = true;
     for (actor, fighter) in fighters.iter().enumerate() {
-        if tags[actor].is_empty() {
+        // Players only: summons have their own list (ADR 0111).
+        if tags[actor].is_empty() || fighter.unit.is_some() {
             continue;
         }
         if !first_unit {
@@ -1969,9 +1977,13 @@ fn publish(
         }
         json.push('}');
     }
+    json.push(']');
+    if !in_world {
+        write_summons_json(&mut json, &practice.arena, &tags);
+    }
     let _ = write!(
         json,
-        r#"],"tick":{},"frames":{},"player":{{"class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"lockoutSchool":{},"resources":"#,
+        r#","tick":{},"frames":{},"player":{{"class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"lockoutSchool":{},"resources":"#,
         practice.arena.tick(),
         practice.frames,
         player.class.index(),
@@ -2481,15 +2493,66 @@ fn actor_present(arena: &Arena, actor: usize) -> bool {
             .is_none_or(|slot| slot.occupant != arena_sim::arena::Occupant::Vacant)
 }
 
-/// Whether `actor` may be picked, by a click or the page: present, and no
-/// summon (ADR 0110: the page's frames and tags hold players only until
-/// summons have their own, deferred).
+/// Whether `actor` may be picked, by a click or the page: present. A
+/// standing summon or companion may be (ADR 0111: it has a tag, a plate
+/// and a frame); a cast at an untargetable one (a shade) is still refused.
 fn actor_selectable(arena: &Arena, actor: usize) -> bool {
-    actor_present(arena, actor)
-        && arena
-            .fighters()
-            .get(actor)
-            .is_some_and(|fighter| fighter.unit.is_none())
+    actor_present(arena, actor) && actor < arena.fighters().len()
+}
+
+/// A match's summons for the page (ADR 0110, ADR 0111), after the roster:
+/// each standing one (and each companion waiting to regrow, with the time
+/// left) with its tag, kind, owner, place, health, order and auras, so the
+/// page can plate, list and target it.
+fn write_summons_json(json: &mut String, arena: &Arena, tags: &[String]) {
+    use arena_sim::summons::Order;
+    use std::fmt::Write;
+    json.push_str(r#","summons":["#);
+    let mut first = true;
+    for (actor, fighter) in arena.fighters().iter().enumerate() {
+        let Some(unit) = fighter.unit else {
+            continue;
+        };
+        let waiting = unit.awaits_regrowth(fighter.health);
+        if fighter.health == 0 && !waiting {
+            continue;
+        }
+        let def = unit.kind.unit();
+        let companion = def.is_companion();
+        // A companion's free order is Heel and its attack Harry (ADR 0111).
+        let order = match (unit.order_at(arena.tick()), companion) {
+            (Order::Free, true) => "Heel",
+            (Order::Free, false) => "Free",
+            (Order::Attack { .. }, true) => "Harry",
+            (Order::Attack { .. }, false) => "Attack",
+            (Order::Guard { .. }, _) => "Guard",
+            (Order::Hold { .. }, _) => "Hold",
+        };
+        let regrow_ms = if waiting {
+            unit.expires.saturating_sub(arena.tick()) * 1000 / TICKS_PER_SECOND
+        } else {
+            0
+        };
+        if !first {
+            json.push(',');
+        }
+        first = false;
+        let _ = write!(
+            json,
+            r#"{{"actor":{actor},"tag":"Summon{actor}","kind":"{}","name":"{}","owner":{},"x":{},"z":{},"health":{},"maxHealth":{},"order":"{order}","companion":{companion},"regrowMs":{regrow_ms},"untargetable":{},"auras":"#,
+            arena_sim::data::CombatData::embedded().units()[unit.kind.index()].id,
+            arena_sim::data::CombatData::embedded().units()[unit.kind.index()].name,
+            unit.owner,
+            fighter.position.x,
+            fighter.position.z,
+            fighter.health,
+            def.max_health,
+            def.untargetable,
+        );
+        write_auras_json(json, &fighter.auras, tags);
+        json.push('}');
+    }
+    json.push(']');
 }
 
 /// Each local actor's unit tag for the page: in a match by parity (local
@@ -2498,18 +2561,16 @@ fn actor_selectable(arena: &Arena, actor: usize) -> bool {
 /// enemies (`Opponent1`, …) in local order, and empty for a vacant slot.
 fn unit_tags(arena: &Arena) -> Vec<String> {
     if arena.slots().is_empty() {
-        // A match's summons have no tag yet (ADR 0110): the page knows
-        // players only.
+        // A match's summons are `Summon{actor}` (ADR 0111): the page lists
+        // them apart from the players, and one gone has no tag.
         return arena
             .fighters()
             .iter()
             .enumerate()
-            .map(|(actor, fighter)| {
-                if fighter.unit.is_some() {
-                    String::new()
-                } else {
-                    unit_tag_string(actor)
-                }
+            .map(|(actor, fighter)| match fighter.unit {
+                Some(_) if fighter.health == 0 => String::new(),
+                Some(_) => format!("Summon{actor}"),
+                None => unit_tag_string(actor),
             })
             .collect();
     }

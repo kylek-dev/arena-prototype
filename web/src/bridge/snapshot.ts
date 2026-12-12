@@ -14,11 +14,12 @@ import {
   type ScoreboardEntry,
 } from "../domain/scoreboard";
 import type { Entity, UnitResource } from "../domain/units/selection";
-import type { UnitTag } from "../domain/units/tags";
+import type { SummonUnit, UnitTag } from "../domain/units/tags";
 import {
   CLASSES,
   SCHOOLS as SCHOOL_ROWS,
   SPELLS as SPELL_ROWS,
+  UNITS,
   type ClassRow,
 } from "../generated/spells.js";
 /** `x`/`z`: the unit's ground position in millimetres (the engine's rule
@@ -60,6 +61,9 @@ export type Snapshot = {
   hub?: boolean;
   selectedActor?: number | null;
   roster?: RosterEntry[];
+  /** A match's standing summons and companions after the players, and each
+   * companion waiting to regrow (ADR 0111); absent from older engines. */
+  summons?: SummonUnit[];
   /** A network match: the roster reports which players are attached. */
   networked?: boolean;
   /** True when watching a network match as a read-only spectator. */
@@ -220,9 +224,82 @@ const STARTUP_PHASES = new Set(["assets", "render", "warming", "ready"]);
 const CAST_OUTCOMES = new Set<CastOutcome>(["completed", "cancelled", "interrupted"]);
 const ROUND_RESULTS = new Set<RoundResult>(["won", "lost", "draw", "time_limit_draw"]);
 const CHARACTER_STATUSES = new Set(["ready", "failed", "placeholder", "loading"]);
-const HOVERED_UNIT_RE = /^(Player|Opponent[1-3]|Team[1-2])$/;
-const NAMEPLATE_TAG_RE = /^(Opponent|Team)[1-3]$/;
-const SPECTATOR_NAMEPLATE_TAG_RE = /^(Player|(Opponent|Team)[1-3])$/;
+const HOVERED_UNIT_RE = /^(Player|Opponent[1-3]|Team[1-2]|Summon([2-9]|[1-3]\d|4[0-3]))$/;
+const NAMEPLATE_TAG_RE = /^((Opponent|Team)[1-3]|Summon([2-9]|[1-3]\d|4[0-3]))$/;
+const SPECTATOR_NAMEPLATE_TAG_RE = /^(Player|(Opponent|Team)[1-3]|Summon([2-9]|[1-3]\d|4[0-3]))$/;
+/** A match holds its players and their summons within the roster (ADR
+ * 0110): the engine's `MAX_ROSTER`. */
+const MAX_MATCH_FIGHTERS = 44;
+const SUMMON_ORDERS = new Set(["Heel", "Harry", "Free", "Attack", "Guard", "Hold"]);
+const UNIT_BY_ID = new Map(UNITS.map((unit) => [unit.id, unit]));
+
+/** A match's summons (ADR 0111): after the `players` seats, each on its
+ * owner's side (actor parity), owned by a player, of a unit the data
+ * defines, its health within its kind's pool; a companion's order is Heel
+ * or Harry rather than Free or Attack, and only a companion waits to
+ * regrow (no health, time left). */
+function validateSummons(raw: unknown, players: number): SummonUnit[] {
+  if (!Array.isArray(raw) || raw.length > MAX_MATCH_FIGHTERS - players)
+    throw new Error("Invalid summons");
+  const seen = new Set<number>();
+  return raw.map((value) => {
+    const unit = value as Record<string, unknown>;
+    const actor = unit?.actor;
+    const owner = unit?.owner;
+    const row = typeof unit?.kind === "string" ? UNIT_BY_ID.get(unit.kind) : undefined;
+    const companion = unit?.companion;
+    const regrowMs = unit?.regrowMs;
+    if (
+      !row ||
+      !Number.isInteger(actor) ||
+      (actor as number) < players ||
+      (actor as number) >= MAX_MATCH_FIGHTERS ||
+      seen.has(actor as number) ||
+      unit.tag !== `Summon${actor}` ||
+      !Number.isInteger(owner) ||
+      (owner as number) < 0 ||
+      (owner as number) >= players ||
+      (owner as number) % 2 !== (actor as number) % 2 ||
+      typeof companion !== "boolean" ||
+      companion !== (row.regrowMs !== undefined) ||
+      typeof unit.order !== "string" ||
+      !SUMMON_ORDERS.has(unit.order) ||
+      (companion
+        ? unit.order === "Free" || unit.order === "Attack"
+        : unit.order === "Heel" || unit.order === "Harry") ||
+      unit.maxHealth !== row.maxHealth ||
+      !isHealth(unit.health, row.maxHealth) ||
+      !isNonNegativeSafeInt(regrowMs) ||
+      regrowMs > 0 !== (unit.health === 0) ||
+      // At most a tick past its regrowth time.
+      (regrowMs > 0 && (!companion || regrowMs > (row.regrowMs ?? 0) + 1000)) ||
+      unit.untargetable !== (row.untargetable === true) ||
+      !Number.isSafeInteger(unit.x) ||
+      !Number.isSafeInteger(unit.z)
+    )
+      throw new Error("Invalid summon");
+    seen.add(actor as number);
+    return {
+      id: `summon-${actor}`,
+      name: row.name,
+      actor: actor as number,
+      tag: `Summon${actor as number}` as const,
+      kind: row.id,
+      owner: owner as number,
+      // The player's side is even (local actor 0's).
+      friendly: (actor as number) % 2 === 0,
+      order: unit.order,
+      companion,
+      regrowMs,
+      untargetable: unit.untargetable === true,
+      health: unit.health as number,
+      maxHealth: row.maxHealth,
+      x: unit.x as number,
+      z: unit.z as number,
+      ...(unit.auras !== undefined ? { auras: validateAuras(unit.auras) } : {}),
+    };
+  });
+}
 /** A hub world (ADR 0057) holds up to 44 fighters: 40 players and the
  * training enemies, tagged by team in the engine's order. */
 const MAX_WORLD_FIGHTERS = 44;
@@ -435,6 +512,7 @@ export function needsImmediateDelivery(previous: Snapshot | null, next: Snapshot
     next.startup?.loaded !== previous.startup?.loaded ||
     next.startup?.warm !== previous.startup?.warm ||
     next.hoveredUnit !== previous.hoveredUnit ||
+    (next.summons?.length ?? 0) !== (previous.summons?.length ?? 0) ||
     next.cooldown > previous.cooldown ||
     (next.cooldown === 0) !== (previous.cooldown === 0) ||
     spellCooldownEdgesDiffer(previous.spells, next.spells) ||
@@ -628,7 +706,10 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
   if (r.hub !== undefined && typeof r.hub !== "boolean") throw new Error("Invalid hub flag");
   if (hub && r.spectating === true) throw new Error("Hub worlds have no spectators");
   if (r.nameplates !== undefined) {
-    if (!Array.isArray(r.nameplates) || r.nameplates.length > (hub ? MAX_WORLD_FIGHTERS - 1 : 6))
+    if (
+      !Array.isArray(r.nameplates) ||
+      r.nameplates.length > (hub ? MAX_WORLD_FIGHTERS - 1 : MAX_MATCH_FIGHTERS)
+    )
       throw new Error("Invalid nameplate projections");
     const tagRe = hub
       ? WORLD_TAG_RE
@@ -662,6 +743,7 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
   if (playerLimits.maxHealth !== maxHealth) throw new Error("Invalid player class");
   const targetLimits = unitLimits((r.target as { class?: unknown }).class, fallback, classes);
   let roster: RosterEntry[] | undefined;
+  let summons: SummonUnit[] | undefined;
   let networked = false;
   if (r.roster !== undefined && hub) {
     roster = worldRoster(r.roster, fallback, classes);
@@ -727,11 +809,17 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
         ...(conn === false ? { disconnected: true } : {}),
       };
     }
+    // A standing summon may be selected too (ADR 0111).
+    summons =
+      (raw as { summons?: unknown }).summons !== undefined
+        ? validateSummons((raw as { summons?: unknown }).summons, roster.length)
+        : undefined;
     if (
       r.selectedActor !== null &&
       (!Number.isInteger(r.selectedActor) ||
         (r.selectedActor as number) < 0 ||
-        (r.selectedActor as number) >= roster.length)
+        ((r.selectedActor as number) >= roster.length &&
+          !summons?.some((unit) => unit.actor === r.selectedActor && unit.health > 0)))
     )
       throw new Error("Invalid selected actor");
     if (r.selected !== (r.selectedActor !== null) || r.selectedPlayer !== (r.selectedActor === 0))
@@ -798,6 +886,7 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
     ...(scoreboard !== undefined ? { scoreboard } : {}),
     ...(castEnds !== undefined ? { castEnds } : {}),
     roster,
+    summons,
     networked,
     player: {
       ...r.player,

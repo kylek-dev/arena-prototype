@@ -24,6 +24,7 @@ import {
   nameplateScene,
 } from "../state/session";
 import { reconcileFocus } from "../domain/units/selection";
+import { focusableUnits } from "../domain/units/tags";
 import { installPointer } from "./pointer";
 import { installUnitHover } from "./unit-hover";
 import { interactUnit } from "./commands";
@@ -141,7 +142,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
           focus.set(
             reconcileFocus(
               currentFocus,
-              next.roster ?? [next.player, next.target],
+              focusableUnits(next),
               !!previous && (next.tick < previous.tick || next.teamSize !== previous.teamSize),
             ),
           );

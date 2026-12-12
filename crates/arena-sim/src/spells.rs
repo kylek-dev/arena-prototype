@@ -62,6 +62,8 @@ pub struct ClassKit {
     /// How long its beat lasts (its `OnBeat` rule's window, ticks); 0 for
     /// a class that keeps no beat (ADR 0108).
     pub beat_window: u32,
+    /// The companion it always has (its `Companion` passive, ADR 0111).
+    pub companion: Option<SummonId>,
 }
 
 /// A class's passive modifiers (ADR 0098), resolved from its `passives`.
@@ -246,6 +248,10 @@ impl ArenaKit {
                         .map(|rule| rule.window)
                         .max()
                         .unwrap_or(0),
+                    companion: passive_sources(data, file).find_map(|effect| match effect {
+                        PassiveEffectData::Companion { unit } => Some(summon_of(data, unit)),
+                        _ => None,
+                    }),
                 },
                 None => ClassKit {
                     class,
@@ -258,6 +264,7 @@ impl ArenaKit {
                     gains: Vec::new(),
                     thresholds: Vec::new(),
                     beat_window: 0,
+                    companion: None,
                 },
             })
             .collect();
@@ -428,7 +435,9 @@ fn passives_from_data(data: &'static CombatData, file: &data::ClassData) -> Pass
             }),
             // Resource passives are the kit's gain rules and thresholds
             // (ADR 0108).
-            PassiveEffectData::ResourceGain { .. } | PassiveEffectData::Threshold { .. } => None,
+            PassiveEffectData::ResourceGain { .. }
+            | PassiveEffectData::Threshold { .. }
+            | PassiveEffectData::Companion { .. } => None,
         })
         .collect();
     Passives { effects }
@@ -576,6 +585,11 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             },
             share: uses.share,
         }),
+        relay: ability.relay.as_ref().map(|relay| Relay {
+            summon: summon_of(data, &relay.unit),
+            mode: relay.mode,
+            range: relay.range_mm,
+        }),
         effects: ability
             .effects
             .iter()
@@ -596,6 +610,17 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
 /// The rules' [`Area`] from a validated `area` (ADR 0100).
 fn area_from_data(data: &'static CombatData, area: &AreaData) -> Area {
     let shape = match area.shape {
+        ShapeData::AroundSummon {
+            ref unit,
+            radius_mm,
+            consume,
+        } => Shape::Circle {
+            centre: Centre::Summon {
+                kind: summon_of(data, unit),
+                consume,
+            },
+            radius: radius_mm,
+        },
         ShapeData::AroundCaster { radius_mm } => Shape::Circle {
             centre: Centre::Caster,
             radius: radius_mm,
@@ -738,6 +763,20 @@ fn units_from_data(data: &'static CombatData) -> Vec<UnitKit> {
             swing_ticks: data::ticks(unit.attack.swing_ms).max(1),
             damage: unit.attack.damage,
             categories: unit.attack.categories.to_vec(),
+            companion: unit.companion.as_ref().map(|companion| CompanionKit {
+                regrow_ticks: data::ticks(companion.regrow_ms).max(1),
+                area_taken_percent: companion.area_taken_percent,
+            }),
+            untargetable: unit.untargetable,
+            mirror: unit.mirror.as_ref().map(|mirror| MirrorKit {
+                percent: mirror.percent,
+                spells: mirror
+                    .abilities
+                    .iter()
+                    .map(|id| data.spell_id(id).expect("validated ability id"))
+                    .collect(),
+                categories: mirror.categories.to_vec(),
+            }),
         })
         .collect()
 }
@@ -1067,6 +1106,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             pace: Pace::from_data(speed_mm_per_s, duration_ms),
             untargetable: false,
             blocked_by_root,
+            companion: false,
         },
         EffectData::Leap {
             to,
@@ -1076,6 +1116,8 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             duration_ms,
             blocked_by_root,
             untargetable,
+            stop_mm,
+            by,
         } => SpellEffect::SelfMove {
             kind: crate::arena::Displacement::Leap,
             goal: match to {
@@ -1084,10 +1126,12 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                     distance_mm,
                     standing,
                 },
+                crate::forced::LeapTo::Target => SelfGoal::Target { stop_mm },
             },
             pace: Pace::from_data(speed_mm_per_s, duration_ms),
             untargetable,
             blocked_by_root,
+            companion: by == data::Mover::Companion,
         },
         EffectData::Dash {
             distance_mm,
@@ -1105,6 +1149,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             pace: Pace::from_data(speed_mm_per_s, duration_ms),
             untargetable,
             blocked_by_root,
+            companion: false,
         },
         EffectData::Teleport {
             to,
@@ -1118,7 +1163,13 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             blocked_by_root,
         },
         EffectData::TeleportTarget { offset_mm } => SpellEffect::TeleportTarget { offset_mm },
-        EffectData::Swap { blocked_by_root } => SpellEffect::Swap { blocked_by_root },
+        EffectData::Swap {
+            blocked_by_root,
+            with,
+        } => SpellEffect::Swap {
+            blocked_by_root,
+            companion: with == data::SwapWith::Companion,
+        },
         EffectData::Summon {
             ref unit,
             count,
@@ -1141,12 +1192,14 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             duration_ms,
             swing_percent,
             max,
+            within_mm,
         } => SpellEffect::CommandSummons {
             summon: summon_of(data, unit),
             order,
             duration_ticks: ticks(duration_ms),
             swing_percent,
             max,
+            within_mm,
         },
         EffectData::Conditional {
             ref condition,
@@ -1348,6 +1401,48 @@ pub struct UnitKit {
     /// Damage of one swing before modifiers.
     pub damage: u32,
     pub categories: Vec<DamageCategory>,
+    /// A persistent companion's rules (ADR 0111, M44).
+    pub companion: Option<CompanionKit>,
+    /// Enemies cannot target it (ADR 0111, M42).
+    pub untargetable: bool,
+    /// A mirror's rules (ADR 0111, M42).
+    pub mirror: Option<MirrorKit>,
+}
+
+/// A companion's rules (ADR 0111, M44).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CompanionKit {
+    /// Ticks from its death until it regrows.
+    pub regrow_ticks: u32,
+    /// Damage it takes from areas changed by this percent, instead of its
+    /// `damage_taken_percent`.
+    pub area_taken_percent: i32,
+}
+
+/// A mirror's rules (ADR 0111, M42): `percent` of its owner's damage of
+/// `spells` on the unit it stands by, as `categories`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MirrorKit {
+    pub percent: u32,
+    pub spells: Vec<SpellId>,
+    pub categories: Vec<DamageCategory>,
+}
+
+impl UnitKit {
+    /// Whether it is a persistent companion (ADR 0111).
+    pub const fn is_companion(&self) -> bool {
+        self.companion.is_some()
+    }
+}
+
+/// An ability relayed through the caster's companion (ADR 0111, M45):
+/// `summon` (a companion), always from it or as a fallback within `range`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Relay {
+    pub summon: SummonId,
+    pub mode: crate::data::RelayMode,
+    /// `Fallback`: how far from the companion the target may be.
+    pub range: u32,
 }
 
 /// What a cast does with its caster's summons (ADR 0110): needs
@@ -1708,9 +1803,12 @@ pub enum SpellEffect {
     CommandSummons {
         summon: SummonId,
         order: crate::data::OrderKind,
+        /// 0: until another order replaces it (a companion's, ADR 0111).
         duration_ticks: u32,
         swing_percent: u32,
         max: Option<u32>,
+        /// Only units within this of the target take it (ADR 0111).
+        within_mm: Option<u32>,
     },
 
     GainResource {
@@ -1785,6 +1883,9 @@ pub enum SpellEffect {
         pace: crate::forced::Pace,
         untargetable: bool,
         blocked_by_root: bool,
+        /// The caster's companion moves instead (ADR 0111: the ability's
+        /// `relay` unit), from where it stands.
+        companion: bool,
     },
 
     /// Teleports the caster at once (ADR 0106).
@@ -1801,9 +1902,11 @@ pub enum SpellEffect {
         offset_mm: u32,
     },
 
-    /// The caster and its target swap places (ADR 0106).
+    /// The caster and its target (or with `companion`, its companion:
+    /// the ability's `relay` unit, ADR 0111) swap places (ADR 0106).
     Swap {
         blocked_by_root: bool,
+        companion: bool,
     },
 
     /// `effects` when `condition` holds as the spell resolves, else
@@ -2122,6 +2225,8 @@ pub struct Spell {
     pub leaf_rules: Vec<LeafRules>,
     /// What it needs or spends of the caster's summons (ADR 0110).
     pub summons: Option<SummonUse>,
+    /// Resolves through the caster's companion (ADR 0111).
+    pub relay: Option<Relay>,
     pub effects: Vec<SpellEffect>,
 }
 
@@ -2260,7 +2365,9 @@ impl Spell {
             | SpellEffect::Teleport {
                 blocked_by_root, ..
             }
-            | SpellEffect::Swap { blocked_by_root } => blocked_by_root,
+            | SpellEffect::Swap {
+                blocked_by_root, ..
+            } => blocked_by_root,
             _ => false,
         })
     }
@@ -2374,6 +2481,7 @@ impl Spell {
 
             conditions: Vec::new(),
             summons: None,
+            relay: None,
 
             can_cast_while_moving: false,
             school: None,
@@ -2458,7 +2566,15 @@ mod tests {
                     SpellType::Active
                 }
             );
-            assert_eq!(def.range > 0, def.target != SpellTarget::SelfTarget);
+            // A `Self` ability with an `Always` relay reaches its companion
+            // within its range (ADR 0111).
+            let companion_range = def
+                .relay
+                .is_some_and(|relay| relay.mode == crate::data::RelayMode::Always);
+            assert_eq!(
+                def.range > 0,
+                def.target != SpellTarget::SelfTarget || (companion_range && def.range > 0)
+            );
             // Only a zone may do nothing as it lands (ADR 0102).
             assert!(
                 !def.effects.is_empty()

@@ -97,11 +97,12 @@ export function Nameplates() {
       }
       aria-label="World health bars"
     >
-      {plates.map(({ tag, unit, x, y, friendly, actor, pressed }) => {
+      {plates.map(({ tag, unit, x, y, friendly, summon, actor, pressed }) => {
         return (
           <Nameplate
             key={tag}
             tag={tag}
+            summon={summon}
             unit={unit}
             x={x}
             y={y}
@@ -129,6 +130,7 @@ const PLATE_BELOW = 22;
  * bar with how the last cast ended. */
 function Nameplate({
   tag,
+  summon,
   unit,
   x,
   y,
@@ -140,6 +142,8 @@ function Nameplate({
   press,
 }: {
   tag: UnitTag;
+  /** A summon's or companion's smaller plate (ADR 0111). */
+  summon: boolean;
   /** How far up stacking moves it (px, zero or negative). */
   lift: number;
   unit: Entity;
@@ -166,7 +170,7 @@ function Nameplate({
   return (
     <button
       type="button"
-      className={`nameplate ${friendly ? "friendly" : "enemy"}${unit.disconnected ? " disconnected" : ""}${isLowHealth(unit, lowHealth) ? " low-health" : ""}${heal !== null ? " healing" : ""}`}
+      className={`nameplate ${friendly ? "friendly" : "enemy"}${summon ? " summon" : ""}${unit.disconnected ? " disconnected" : ""}${isLowHealth(unit, lowHealth) ? " low-health" : ""}${heal !== null ? " healing" : ""}`}
       style={{
         left: `${x * 100}%`,
         top: lift ? `calc(${y * 100}% + ${lift}px)` : `${y * 100}%`,

@@ -3987,6 +3987,7 @@ fn movement_effects_read_and_are_checked() {
             pace: Pace::Ticks(15),
             untargetable: true,
             blocked_by_root: false,
+            companion: false,
         }]
     );
     assert!(!probe.blocked_by_root());
@@ -4912,5 +4913,250 @@ range_mm = 40_000"#,
     assert_error(
         &load(FIXTURE_COMBAT, [&pd, &slow]).expect_err("a cast time is refused"),
         &["`unleash`", "instant"],
+    );
+}
+
+/// A companion, a shade and the abilities that relay through, move with,
+/// and centre areas on units (ADR 0111), added to the summons fixture.
+const COMPANIONS: &str = r#"
+[[units]]
+id = "hound"
+name = "Hound"
+health_percent = 100
+damage_taken_percent = -30
+speed_percent = 100
+lifetime_ms = 0
+cap = 1
+leash_mm = 40_000
+follow_mm = 3_000
+model = "hound"
+school = "Nature"
+attack = { reach_mm = 2_000, swing_ms = 2_000, damage = 600, categories = ["Pet"] }
+companion = { regrow_ms = 25_000, area_taken_percent = -50 }
+
+[[units]]
+id = "shade"
+name = "Shade"
+health_percent = 10
+speed_percent = 100
+lifetime_ms = 8_000
+cap = 1
+leash_mm = 25_000
+follow_mm = 0
+model = "shade"
+school = "Nature"
+untargetable = true
+attack = { reach_mm = 2_000, swing_ms = 1_000, damage = 1, categories = ["Shadow"] }
+mirror = { percent = 40, abilities = ["haft_strike"], categories = ["Shadow"] }
+
+[[abilities]]
+id = "bowl"
+name = "Bowl"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+dispel = "None"
+relay = { unit = "hound" }
+effects = [{ type = "Leap", to = "Target", stop_mm = 1_000, speed_mm_per_s = 60_000, blocked_by_root = false, by = "Companion" }]
+
+[[abilities]]
+id = "mend_through"
+name = "Mend Through"
+target_type = "Friendly"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 1_000
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Nature"
+dispel = "None"
+relay = { unit = "hound", mode = "Fallback", range_mm = 15_000 }
+effects = [{ type = "Heal", amount = 100 }]
+
+[[abilities]]
+id = "send"
+name = "Send"
+target_type = "EnemyOrFriendly"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 40_000
+cast_while_moving = true
+school = "Nature"
+dispel = "None"
+effects = [{ type = "CommandSummons", unit = "hound", order = "ByTarget" }]
+
+[[abilities]]
+id = "trade"
+name = "Trade"
+target_type = "Self"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 40_000
+cast_while_moving = true
+school = "Nature"
+dispel = "None"
+relay = { unit = "hound" }
+effects = [{ type = "Swap", with = "Companion" }]
+
+[[abilities]]
+id = "bloom"
+name = "Bloom"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 40_000
+cast_while_moving = true
+school = "Nature"
+dispel = "None"
+effects = [{ type = "Damage", amount = 100, categories = ["Shadow"] }]
+
+[abilities.area]
+shape = { type = "AroundSummon", unit = "thrall", radius_mm = 5_000, consume = true }
+affects = "Enemies"
+max_targets = 3
+
+[[passives]]
+id = "rootbound"
+name = "Rootbound"
+effects = [{ type = "Companion", unit = "hound" }]
+"#;
+
+fn companion_texts() -> [String; 2] {
+    let [pd, test] = summons_texts();
+    [pd, format!("{test}{COMPANIONS}")]
+}
+
+/// The companions fixture with one edit to its test class.
+fn with_companions(from: &str, to: &str) -> Vec<String> {
+    let [pd, test] = companion_texts();
+    let edited = edit(&test, from, to);
+    load(FIXTURE_COMBAT, [&pd, &edited]).expect_err("the edit must be rejected")
+}
+
+#[test]
+fn companions_relays_mirrors_and_unit_areas_load_into_the_spells() {
+    use crate::data::RelayMode;
+    use crate::spells::{SpellEffect, SummonId};
+    let [pd, test] = companion_texts();
+    let data: &'static CombatData = Box::leak(Box::new(
+        load(FIXTURE_COMBAT, [&pd, &test]).expect("the companions load"),
+    ));
+    let kit = ArenaKit::from_data(data);
+    let hound = data.unit_index("hound").unwrap();
+    let shade = data.unit_index("shade").unwrap();
+    let hound_kit = &kit.units[hound];
+    assert!(hound_kit.is_companion());
+    let companion = hound_kit.companion.unwrap();
+    assert_eq!(companion.regrow_ticks, 750);
+    assert_eq!(companion.area_taken_percent, -50);
+    let shade_kit = &kit.units[shade];
+    assert!(shade_kit.untargetable);
+    assert_eq!(shade_kit.mirror.as_ref().unwrap().percent, 40);
+    let spell = |key: &str| &kit.spells[data.spell_id(key).unwrap().index()];
+    // The class passive raises the hound as the round starts.
+    assert_eq!(
+        kit.class(Class::Test).companion,
+        Some(SummonId(hound as u16))
+    );
+    let relay = spell("mend_through").relay.unwrap();
+    assert_eq!(relay.mode, RelayMode::Fallback);
+    assert_eq!(relay.range, 15_000);
+    assert_eq!(relay.summon, SummonId(hound as u16));
+    assert_eq!(spell("bowl").relay.unwrap().mode, RelayMode::Always);
+    assert!(matches!(
+        spell("bowl").effects[0],
+        SpellEffect::SelfMove {
+            companion: true,
+            ..
+        }
+    ));
+    assert!(matches!(
+        spell("trade").effects[0],
+        SpellEffect::Swap {
+            companion: true,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn impossible_companions_relays_and_mirrors_are_rejected() {
+    let at = |id: &str| format!("unit `{id}`");
+    assert_error(
+        &with_companions("lifetime_ms = 0\ncap = 1", "lifetime_ms = 10_000\ncap = 1"),
+        &[&at("hound"), "no lifetime"],
+    );
+    assert_error(
+        &with_companions("area_taken_percent = -50", "area_taken_percent = -500"),
+        &[&at("hound"), "area_taken_percent"],
+    );
+    assert_error(
+        &with_companions(
+            r#"abilities = ["haft_strike"]"#,
+            r#"abilities = ["nothing"]"#,
+        ),
+        &[&at("shade"), "nothing"],
+    );
+    assert_error(
+        &with_companions(
+            r#"relay = { unit = "hound" }
+effects = [{ type = "Leap""#,
+            r#"relay = { unit = "thrall" }
+effects = [{ type = "Leap""#,
+        ),
+        &["`bowl`", "not a `companion`"],
+    );
+    assert_error(
+        &with_companions(
+            r#"relay = { unit = "hound" }
+effects = [{ type = "Leap""#,
+            r#"effects = [{ type = "Leap""#,
+        ),
+        &["`bowl`", "needs the ability's `relay`"],
+    );
+    assert_error(
+        &with_companions(
+            r#"{ unit = "hound", mode = "Fallback", range_mm = 15_000 }"#,
+            r#"{ unit = "hound", range_mm = 15_000 }"#,
+        ),
+        &["`mend_through`", "`relay.range_mm`"],
+    );
+    assert_error(
+        &with_companions(
+            r#"unit = "hound", order = "ByTarget""#,
+            r#"unit = "thrall", order = "ByTarget""#,
+        ),
+        &["`send`", "ByTarget"],
+    );
+    assert_error(
+        &with_companions(
+            r#"type = "Companion", unit = "hound""#,
+            r#"type = "Companion", unit = "thrall""#,
+        ),
+        &["`Companion` names `thrall`", "not a `companion`"],
+    );
+    assert_error(
+        &with_companions(
+            r#"type = "AroundSummon", unit = "thrall""#,
+            r#"type = "AroundSummon", unit = "ghost""#,
+        ),
+        &["`bloom`", "ghost"],
     );
 }

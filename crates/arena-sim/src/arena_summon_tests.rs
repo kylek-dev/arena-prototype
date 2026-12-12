@@ -667,6 +667,7 @@ fn a_place_a_summon_left_this_tick_is_not_taken_again_that_tick() {
         facing: 0,
         cost: None,
         min_total: 0,
+        bound: None,
     };
     let mut events = Vec::new();
     let mut gone = [false; MAX_ROSTER];

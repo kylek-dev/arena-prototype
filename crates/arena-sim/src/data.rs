@@ -123,8 +123,9 @@ pub const MAX_KIT_ABILITIES: usize = 33;
 /// players or bots. The frame budget test counts kits this long. Raised
 /// from 48 to 56 by the dispel fixtures (ADR 0105), to 68 by the
 /// movement fixtures (ADR 0106), to 74 by the resource fixtures
-/// (ADR 0108), and to 80 by the summon fixtures (ADR 0110).
-pub const MAX_FIXTURE_KIT_ABILITIES: usize = 80;
+/// (ADR 0108), to 80 by the summon fixtures (ADR 0110), and to 90 by the
+/// companion, relay and mirror fixtures (ADR 0111).
+pub const MAX_FIXTURE_KIT_ABILITIES: usize = 90;
 
 /// `combat.toml`: rules every class plays by.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -438,6 +439,47 @@ pub struct UnitData {
     /// count as.
     pub school: String,
     pub attack: UnitAttackData,
+    /// A persistent companion (ADR 0111, M44): one per owner, with no
+    /// lifetime (`lifetime_ms = 0`) and a cap of 1, raised by a
+    /// `Companion` passive at round start, it regrows beside its owner
+    /// `regrow_ms` after it is killed. Default none.
+    #[serde(default)]
+    pub companion: Option<CompanionData>,
+    /// No one, enemy or ally, can target it, and areas pass it by (ADR
+    /// 0111, M42: a shade). Default `false`.
+    #[serde(default)]
+    pub untargetable: bool,
+    /// A mirror (ADR 0111, M42): it stands by the unit it rose beside and
+    /// repeats its owner's damage of `abilities` on that unit at
+    /// `percent`, as `categories` in its own school; it fades when that
+    /// unit is farther than its `leash_mm` from the owner. A mirror walks
+    /// and swings nowhere. Default none.
+    #[serde(default)]
+    pub mirror: Option<MirrorData>,
+}
+
+/// A companion's own rules (ADR 0111, M44).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CompanionData {
+    /// Time from its death until it regrows beside its owner.
+    pub regrow_ms: u32,
+    /// Damage it takes from area abilities (and their zones) changed by
+    /// this percent, instead of `damage_taken_percent`. Default 0.
+    #[serde(default)]
+    pub area_taken_percent: i32,
+}
+
+/// A mirror's rules (ADR 0111, M42).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MirrorData {
+    /// Its copy's share of each mirrored blow, in percent (1–100).
+    pub percent: u32,
+    /// The owner's abilities whose damage it repeats.
+    pub abilities: Vec<String>,
+    /// Its copies' damage categories.
+    pub categories: DamageCategories,
 }
 
 /// A unit's own swing (ADR 0110), like a weapon's (ADR 0099).
@@ -509,13 +551,71 @@ pub enum SummonAt {
     Point,
 }
 
-/// What a `CommandSummons` orders (ADR 0110, M43).
+/// What a `CommandSummons` orders (ADR 0110, M43; ADR 0111).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum OrderKind {
     /// Attack the ability's enemy target.
     Attack,
     /// Stay by the ability's friendly target and strike enemies in reach.
     Guard,
+    /// Hold the ability's enemy target (ADR 0111: Clutching Dead's
+    /// grappling Ghoul): stand still beside it and strike nothing.
+    Hold,
+    /// By the target (ADR 0111: Send the Hound): `Attack` an enemy
+    /// (Harry), `Guard` an ally (Guard), and on the caster end every order
+    /// (Heel).
+    ByTarget,
+}
+
+/// Where a relayed ability resolves from (ADR 0111, M45).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize)]
+pub enum RelayMode {
+    /// Always from the companion: its range (the ability's `range_mm`)
+    /// and sight to the target, its place as an area's centre; refused
+    /// (`NoCompanion`) while the companion is down or has lost control (a
+    /// hound command).
+    #[default]
+    Always,
+    /// From the caster when the caster reaches and sees the target, else
+    /// from the companion within `range_mm` and in its sight, while it
+    /// stands in control (Through the Hound); an area around the caster
+    /// sits on a companion in control, else on the caster (Pack Oath).
+    Fallback,
+}
+
+/// An ability relayed through the caster's companion (ADR 0111, M45).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RelayData {
+    /// A companion unit (`[[units]]` with `companion`).
+    pub unit: String,
+    /// `Always` (default) or `Fallback`.
+    #[serde(default)]
+    pub mode: RelayMode,
+    /// `Fallback` only: how far from the companion the target may be.
+    #[serde(default)]
+    pub range_mm: u32,
+}
+
+/// Who a `Leap` moves (ADR 0111).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize)]
+pub enum Mover {
+    /// The caster (the default).
+    #[default]
+    Caster,
+    /// The caster's companion (the ability's `relay` unit): Bowl Over,
+    /// Stand Over.
+    Companion,
+}
+
+/// Who the caster swaps places with (ADR 0111).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize)]
+pub enum SwapWith {
+    /// Its target (the default).
+    #[default]
+    Target,
+    /// Its companion (the ability's `relay` unit): Trade Ground.
+    Companion,
 }
 
 /// A passive: always on for every fighter of its class (ADR 0098).
@@ -566,6 +666,10 @@ pub enum PassiveEffectData {
         at_least: u32,
         ability: String,
     },
+    /// The fighter always has one `unit`, a companion (ADR 0111, M44):
+    /// raised at round start, regrowing after it is killed. One per
+    /// class.
+    Companion { unit: String },
 }
 
 /// A modifier bonus that grows with the bearer's missing health (ADR 0103):
@@ -870,7 +974,7 @@ pub struct ZoneRuleData {
 }
 
 /// An area's shape; distances in millimetres.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(tag = "type", deny_unknown_fields)]
 pub enum ShapeData {
     /// Units within `radius_mm` of the caster.
@@ -897,6 +1001,16 @@ pub enum ShapeData {
     /// The target, then each next unit nearest the last within
     /// `jump_radius_mm`, none twice, up to `max_targets`.
     Chain { jump_radius_mm: u32 },
+    /// Units within `radius_mm` of the caster's living `unit` nearest the
+    /// target, within the ability's `range_mm` of the caster (ADR 0111:
+    /// Carrion Bloom). A telegraph or zone follows that unit and ends if
+    /// it falls; with `consume`, the unit is spent as the area acts.
+    AroundSummon {
+        unit: String,
+        radius_mm: u32,
+        #[serde(default)]
+        consume: bool,
+    },
 }
 
 /// Whether an ability triggers the global cooldown.
@@ -997,6 +1111,10 @@ pub struct AbilityData {
     /// none.
     #[serde(default)]
     pub summons: Option<SummonUseData>,
+    /// Resolves from the caster's companion (ADR 0111, M45): its place,
+    /// range and sight. Default none.
+    #[serde(default)]
+    pub relay: Option<RelayData>,
 }
 
 /// A finisher's spend (ADR 0108): all of `resource`, at least `min`.
@@ -1503,6 +1621,12 @@ pub enum EffectData {
         blocked_by_root: bool,
         #[serde(default)]
         untargetable: bool,
+        /// `to = "Target"` only: it lands `stop_mm` short of the target.
+        #[serde(default)]
+        stop_mm: u32,
+        /// Who leaps (ADR 0111): the caster (default) or its companion.
+        #[serde(default)]
+        by: Mover,
     },
     /// The caster dashes `distance_mm` in its movement direction
     /// (`standing` saying which way when it stands still), a timed move
@@ -1547,6 +1671,9 @@ pub enum EffectData {
     Swap {
         #[serde(default)]
         blocked_by_root: bool,
+        /// Its target (default) or its companion (ADR 0111).
+        #[serde(default)]
+        with: SwapWith,
     },
     /// Raises `count` of the caster's `unit` (ADR 0110) beside the caster,
     /// beside the unit the effect reaches (with an area, one set per unit
@@ -1576,11 +1703,18 @@ pub enum EffectData {
     CommandSummons {
         unit: String,
         order: OrderKind,
+        /// How long the order lasts; 0 (a companion's order only, ADR
+        /// 0111) until another replaces it. Default 0.
+        #[serde(default)]
         duration_ms: u32,
         #[serde(default)]
         swing_percent: u32,
         #[serde(default)]
         max: Option<u32>,
+        /// Only units within this of the target take it (ADR 0111).
+        /// Default any distance.
+        #[serde(default)]
+        within_mm: Option<u32>,
     },
     /// The effects of `then` when `condition` holds as the spell resolves,
     /// else those of `else` (ADR 0098). Branches hold plain effects (no
@@ -2859,9 +2993,11 @@ fn build_kits(
             kit.extend(owned_by(None));
         }
         // Each lingering ability holds at most one marker or zone per
-        // fighter (ADR 0102), so this bounds a fighter's areas.
+        // fighter (ADR 0102), so this bounds a fighter's areas. A test
+        // fixture may hold more (ADR 0111): past the bound its fighter's
+        // oldest area gives way to a new one.
         let lingering = kit.iter().filter(|spell| def(spell).lingers()).count();
-        if lingering > crate::zones::MAX_FIGHTER_AREAS {
+        if lingering > crate::zones::MAX_FIGHTER_AREAS && !class.fixture {
             errors.push(format!(
                 "{at}: the kit has {lingering} telegraphed or zone abilities counting `includes`, more than {}",
                 crate::zones::MAX_FIGHTER_AREAS
@@ -2984,8 +3120,14 @@ fn validate_ability(
             known.join(", ")
         ));
     }
+    // A `Self` ability with an `Always` relay reaches its companion within
+    // its range (ADR 0111: Trade Ground's 40 m).
+    let companion_range = ability
+        .relay
+        .as_ref()
+        .is_some_and(|relay| relay.mode == RelayMode::Always);
     if ability.target_type == TargetType::SelfTarget {
-        if ability.range_mm != 0 {
+        if ability.range_mm != 0 && !companion_range {
             errors.push(format!("{at}: `range_mm` must be 0 for a `Self` ability"));
         }
     } else {
@@ -3367,6 +3509,12 @@ fn validate_area(
             size(radius_mm, "radius_mm", errors);
             needs_target("`AroundTarget`", errors);
         }
+        // Around the caster's summon nearest the target (ADR 0111): the
+        // unit is checked with the units.
+        ShapeData::AroundSummon { radius_mm, .. } => {
+            size(radius_mm, "radius_mm", errors);
+            needs_target("`AroundSummon`", errors);
+        }
         ShapeData::Cone {
             radius_mm,
             angle_degrees,
@@ -3510,10 +3658,13 @@ fn validate_lingering(
     check_range(zone.duration_ms, 1, MAX_ZONE_MS, &at, "duration_ms", errors);
     if !matches!(
         area.shape,
-        ShapeData::AroundCaster { .. } | ShapeData::AroundTarget { .. } | ShapeData::AtPoint { .. }
+        ShapeData::AroundCaster { .. }
+            | ShapeData::AroundTarget { .. }
+            | ShapeData::AtPoint { .. }
+            | ShapeData::AroundSummon { .. }
     ) {
         errors.push(format!(
-            "{at}: a zone is a circle: its area's shape must be `AroundCaster`, `AroundTarget` or `AtPoint`"
+            "{at}: a zone is a circle: its area's shape must be `AroundCaster`, `AroundTarget`, `AtPoint` or `AroundSummon`"
         ));
     }
     let ticks = zone.rules.iter().any(|rule| rule.when == Trigger::Tick);
@@ -3762,7 +3913,72 @@ fn validate_units(
                 }
             }
             check_range(unit.speed_percent, 1, 300, &at, "speed_percent", errors);
-            check_time(unit.lifetime_ms, true, &at, "lifetime_ms", errors);
+            // A companion lasts until it is killed, one per owner, and
+            // regrows (ADR 0111).
+            if let Some(companion) = &unit.companion {
+                if unit.lifetime_ms != 0 || unit.cap != 1 || !unit.cap_raised_by.is_empty() {
+                    errors.push(format!(
+                        "{at}: a `companion` has no lifetime (`lifetime_ms = 0`), a `cap` of 1 and no `cap_raised_by`"
+                    ));
+                }
+                if unit.untargetable || unit.mirror.is_some() {
+                    errors.push(format!(
+                        "{at}: a `companion` is neither `untargetable` nor a `mirror`"
+                    ));
+                }
+                check_time(
+                    companion.regrow_ms,
+                    true,
+                    &at,
+                    "companion.regrow_ms",
+                    errors,
+                );
+                check_range(
+                    companion.regrow_ms,
+                    1,
+                    MAX_TIME_MS,
+                    &at,
+                    "companion.regrow_ms",
+                    errors,
+                );
+                if let Some(rules) = rules {
+                    let limits = &rules.modifier_limits;
+                    if !(limits.min_damage_percent..=limits.max_damage_percent)
+                        .contains(&companion.area_taken_percent)
+                    {
+                        errors.push(format!(
+                            "{at}: `companion.area_taken_percent` {} is outside `modifier_limits`",
+                            companion.area_taken_percent
+                        ));
+                    }
+                }
+            } else {
+                check_time(unit.lifetime_ms, true, &at, "lifetime_ms", errors);
+            }
+            if let Some(mirror) = &unit.mirror {
+                check_range(mirror.percent, 1, 100, &at, "mirror.percent", errors);
+                if mirror.abilities.is_empty() {
+                    errors.push(format!("{at}: a `mirror` names the abilities it repeats"));
+                }
+                for id in &mirror.abilities {
+                    match ability_of(id) {
+                        None => errors.push(format!(
+                            "{at}: `mirror.abilities` names `{id}`, which no class file defines"
+                        )),
+                        Some(ability)
+                            if !ability
+                                .leaves()
+                                .iter()
+                                .any(|effect| matches!(effect, EffectData::Damage { .. })) =>
+                        {
+                            errors.push(format!(
+                                "{at}: `mirror.abilities` names `{id}`, which deals no direct damage"
+                            ))
+                        }
+                        Some(_) => {}
+                    }
+                }
+            }
             check_range(unit.cap, 1, MAX_UNIT_CAP, &at, "cap", errors);
             let raised = unit
                 .cap_raised_by
@@ -3807,6 +4023,39 @@ fn validate_units(
             .iter()
             .any(|(_, class)| class.units.iter().any(|u| u.id == id))
     };
+    let units_by_id = |id: &str| {
+        classes
+            .iter()
+            .flat_map(|(_, class)| &class.units)
+            .find(|unit| unit.id == id)
+    };
+    // A `Companion` passive names a companion, one per class (ADR 0111).
+    for (path, class) in classes {
+        let named: Vec<&String> = class
+            .passives
+            .iter()
+            .flat_map(|passive| &passive.effects)
+            .filter_map(|effect| match effect {
+                PassiveEffectData::Companion { unit } => Some(unit),
+                _ => None,
+            })
+            .collect();
+        let at = format!("{path}: class `{}`", class.id);
+        if named.len() > 1 {
+            errors.push(format!("{at}: at most one `Companion` passive"));
+        }
+        for unit in named {
+            match units_by_id(unit) {
+                None => errors.push(format!(
+                    "{at}: `Companion` names unit `{unit}`, which no class file defines"
+                )),
+                Some(def) if def.companion.is_none() => errors.push(format!(
+                    "{at}: `Companion` names `{unit}`, which is not a `companion`"
+                )),
+                Some(_) => {}
+            }
+        }
+    }
     let every = classes
         .iter()
         .flat_map(|(path, class)| {
@@ -3831,6 +4080,57 @@ fn validate_units(
                 ));
             }
         };
+        // A relay goes through a companion (ADR 0111).
+        if let Some(relay) = &ability.relay {
+            match units_by_id(&relay.unit) {
+                None => unit_named(&relay.unit, "relay.unit", errors),
+                Some(unit) if unit.companion.is_none() => errors.push(format!(
+                    "{at}: `relay.unit` `{}` is not a `companion`",
+                    relay.unit
+                )),
+                Some(_) => {}
+            }
+            match relay.mode {
+                RelayMode::Always => {
+                    if relay.range_mm != 0 {
+                        errors.push(format!(
+                            "{at}: `relay.range_mm` is for `mode = \"Fallback\"`; an `Always` relay reaches the ability's `range_mm` from the companion"
+                        ));
+                    }
+                }
+                RelayMode::Fallback => {
+                    if targets_unit(ability.target_type) {
+                        check_range(
+                            relay.range_mm,
+                            1,
+                            ability.range_mm.max(1),
+                            &at,
+                            "relay.range_mm",
+                            errors,
+                        );
+                    } else if relay.range_mm != 0 {
+                        errors.push(format!(
+                            "{at}: `relay.range_mm` is for an ability with a unit target"
+                        ));
+                    }
+                }
+            }
+            if ability.target_type == TargetType::Ground {
+                errors.push(format!("{at}: a `Ground` ability is not relayed"));
+            }
+        }
+        if let Some(AreaData {
+            shape: ShapeData::AroundSummon { unit, .. },
+            ..
+        }) = &ability.area
+        {
+            unit_named(unit, "area.shape.unit", errors);
+            if ability.cast_time_ms > 0 {
+                errors.push(format!(
+                    "{at}: an area around a summon picks it as it is cast: the ability is instant"
+                ));
+            }
+        }
         if let Some(uses) = &ability.summons {
             unit_named(&uses.unit, "summons.unit", errors);
             check_range(
@@ -3959,21 +4259,44 @@ fn validate_units(
                     duration_ms,
                     swing_percent,
                     max,
+                    within_mm,
                 } => {
                     unit_named(unit, "unit", errors);
                     let fits = match order {
-                        OrderKind::Attack => ability.target_type == TargetType::Enemy,
+                        OrderKind::Attack | OrderKind::Hold => {
+                            ability.target_type == TargetType::Enemy
+                        }
                         OrderKind::Guard => matches!(
                             ability.target_type,
                             TargetType::Friendly | TargetType::FriendlyNotSelf
                         ),
+                        OrderKind::ByTarget => ability.target_type == TargetType::EnemyOrFriendly,
                     } && ability.area.is_none();
                     if !fits {
                         errors.push(format!(
-                            "{at}: a `CommandSummons` `{order:?}` names its unit target without an area (`Attack`: `Enemy`; `Guard`: `Friendly` or `FriendlyNotSelf`)"
+                            "{at}: a `CommandSummons` `{order:?}` names its unit target without an area (`Attack` and `Hold`: `Enemy`; `Guard`: `Friendly` or `FriendlyNotSelf`; `ByTarget`: `EnemyOrFriendly`)"
                         ));
                     }
-                    check_time(*duration_ms, true, &at, "duration_ms", errors);
+                    // Only a companion's order may last until replaced
+                    // (ADR 0111).
+                    let companion = units_by_id(unit).is_some_and(|def| def.companion.is_some());
+                    if *duration_ms == 0 {
+                        if !companion {
+                            errors.push(format!(
+                                "{at}: only a companion's order lasts until replaced: `duration_ms` must be positive"
+                            ));
+                        }
+                    } else {
+                        check_time(*duration_ms, true, &at, "duration_ms", errors);
+                    }
+                    if *order == OrderKind::ByTarget && !companion {
+                        errors.push(format!(
+                            "{at}: `ByTarget` orders a companion (Harry, Guard or Heel)"
+                        ));
+                    }
+                    if let Some(within) = within_mm {
+                        check_range(*within, 1, MAX_RANGE_MM, &at, "within_mm", errors);
+                    }
                     check_range(*swing_percent, 0, 300, &at, "swing_percent", errors);
                     if let Some(max) = max {
                         check_range(*max, 1, MAX_UNIT_CAP, &at, "max", errors);
@@ -4175,6 +4498,8 @@ fn validate_references(
                         }
                         gain_names(gain, &at, errors);
                     }
+                    // Checked with the units (ADR 0111).
+                    PassiveEffectData::Companion { .. } => {}
                     PassiveEffectData::Threshold {
                         resource,
                         at_least,
@@ -4712,10 +5037,36 @@ fn validate_effect(
             distance_mm,
             speed_mm_per_s,
             duration_ms,
+            stop_mm,
+            by,
             ..
         } => {
             use crate::forced::LeapTo;
+            if by == Mover::Companion && ability.relay.is_none() {
+                errors.push(format!(
+                    "{at}: a companion's `Leap` (`by = \"Companion\"`) needs the ability's `relay` (its companion)"
+                ));
+            }
+            if to != LeapTo::Target && stop_mm != 0 {
+                errors.push(format!("{at}: `stop_mm` is for a `Leap` to the `Target`"));
+            }
             let longest = match to {
+                LeapTo::Target => {
+                    if !targets_unit(ability.target_type) {
+                        errors.push(format!(
+                            "{at}: a `Leap` to the `Target` needs a unit target"
+                        ));
+                    }
+                    check_range(stop_mm, 0, MAX_RANGE_MM, at, "stop_mm", errors);
+                    if distance_mm != 0 {
+                        errors.push(format!(
+                            "{at}: `distance_mm` is for a `Leap` in the `Movement` direction"
+                        ));
+                    }
+                    // A companion leaps from where it stands: up to its
+                    // reach and the ability's range together.
+                    ability.range_mm.saturating_mul(2).min(MAX_RANGE_MM)
+                }
                 LeapTo::Point => {
                     if ability.target_type != TargetType::Ground {
                         errors.push(format!("{at}: a `Leap` to a `Point` is a `Ground` ability"));
@@ -4777,6 +5128,13 @@ fn validate_effect(
                     false,
                     true,
                 ),
+                // Beside the caster's companion (ADR 0111).
+                TeleportTo::Companion => (
+                    ability.target_type == TargetType::SelfTarget && ability.relay.is_some(),
+                    "a `Self` ability with a `relay` (its companion)",
+                    false,
+                    true,
+                ),
             };
             if !target_ok {
                 errors.push(format!("{at}: a `Teleport` to `{to:?}` is {wants}"));
@@ -4809,6 +5167,19 @@ fn validate_effect(
                 ));
             }
             check_range(offset_mm, 0, MAX_RANGE_MM, at, "offset_mm", errors);
+        }
+        EffectData::Swap {
+            with: SwapWith::Companion,
+            ..
+        } => {
+            if ability.target_type != TargetType::SelfTarget
+                || ability.relay.is_none()
+                || ability.area.is_some()
+            {
+                errors.push(format!(
+                    "{at}: a `Swap` with the companion is a `Self` ability with a `relay` (its companion), without an area"
+                ));
+            }
         }
         EffectData::Swap { .. } => {
             if !matches!(

@@ -246,6 +246,7 @@ mod tests {
             remaining_ticks,
             holders: 0,
             entered: 0,
+            anchor: None,
         }
     }
 

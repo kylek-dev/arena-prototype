@@ -190,7 +190,26 @@ fn the_fixtures_are_telegraphs_and_zones_of_the_melee_fixture_only() {
             .as_ref()
             .is_some_and(crate::area::Area::lingers)
     });
-    assert!(lingering.count() <= MAX_FIGHTER_AREAS);
+    // A fixture may hold more than a fighter holds at once (ADR 0111): its
+    // oldest area gives way.
+    assert!(lingering.count() > MAX_FIGHTER_AREAS);
+    for class in Class::ALL
+        .into_iter()
+        .filter(|&class| class != Class::TestMelee)
+    {
+        let held = class_kit(class)
+            .spells
+            .iter()
+            .filter(|spell| {
+                spell
+                    .spell()
+                    .area
+                    .as_ref()
+                    .is_some_and(crate::area::Area::lingers)
+            })
+            .count();
+        assert!(held <= MAX_FIGHTER_AREAS, "{class:?}");
+    }
     for spell in [
         "test_ground_flare",
         "test_ground_mire",
@@ -598,6 +617,7 @@ fn a_holder_that_falls_leaves_and_a_hub_leaver_is_forgotten() {
         remaining_ticks: 3,
         holders: 1 << b,
         entered: 1 << b,
+        anchor: None,
     });
     hub.leave(b).unwrap();
     assert_eq!(
@@ -776,6 +796,7 @@ fn a_hub_respawn_takes_its_zones_inside_auras_off_their_holders() {
         remaining_ticks: 60,
         holders: 1 << b,
         entered: 1 << b,
+        anchor: None,
     });
     hub.fighters[b].auras = crate::auras::Auras::from_list(&[crate::auras::Aura {
         spell: SpellId::named(spell),
@@ -874,6 +895,7 @@ fn restore_refuses_areas_the_rules_could_not_hold() {
         remaining_ticks: 1,
         holders: 0,
         entered: 0,
+        anchor: None,
     };
     type Break<'a> = &'a dyn Fn(&mut Vec<Combatant>);
     let bad: [Break; 12] = [

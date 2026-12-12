@@ -90,6 +90,9 @@ pub enum LeapTo {
     Point,
     /// `distance_mm` in the caster's movement direction this tick.
     Movement,
+    /// The ability's target, following it and landing `stop_mm` short
+    /// (ADR 0111: a companion's leap, Bowl Over and Stand Over).
+    Target,
 }
 
 /// Where a self teleport puts the caster (data `to`).
@@ -104,6 +107,9 @@ pub enum TeleportTo {
     BehindTarget,
     /// `offset_mm` from the target toward the caster (beside an ally).
     BesideTarget,
+    /// `offset_mm` from the caster's companion toward the caster (ADR
+    /// 0111): the ability's `relay` unit, which must stand.
+    Companion,
 }
 
 /// How fast a timed move goes: a speed, or a fixed time for the whole

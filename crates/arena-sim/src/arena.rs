@@ -447,9 +447,18 @@ impl Combatant {
     }
 
     /// Whether enemies cannot target it (ADR 0104): an untargetable
-    /// immunity, or a move that makes it so (a dash's flight, ADR 0106).
+    /// immunity, a move that makes it so (a dash's flight, ADR 0106), or
+    /// an untargetable unit (a shade, ADR 0111).
     pub fn untargetable(&self) -> bool {
-        self.auras.immunity().untargetable || self.motion.is_some_and(|motion| motion.untargetable)
+        self.auras.immunity().untargetable
+            || self.motion.is_some_and(|motion| motion.untargetable)
+            || self.unit.is_some_and(|unit| unit.kind.unit().untargetable)
+    }
+
+    /// Whether no one, ally or enemy, may target or pick it (ADR 0111):
+    /// an untargetable unit (a shade).
+    pub fn untargetable_by_all(&self) -> bool {
+        self.unit.is_some_and(|unit| unit.kind.unit().untargetable)
     }
 
     /// Whether `spell`'s own movement lets this fighter cast it now
@@ -888,6 +897,9 @@ pub enum Rejection {
     /// The spell needs more of the caster's summons than it has (ADR
     /// 0110).
     NoSummons,
+    /// The spell resolves through the caster's companion, which is down,
+    /// has lost control or stands too far (ADR 0111).
+    NoCompanion,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InterruptReason {
@@ -1175,6 +1187,13 @@ pub enum ArenaEvent {
         actor: usize,
         why: Despawn,
     },
+    /// `actor`'s companion `unit` stood up again beside it (ADR 0111): at
+    /// round start it is there already, and after it was killed it regrows
+    /// once its time is up.
+    Regrown {
+        actor: usize,
+        unit: usize,
+    },
     /// `actor`'s blow or harmful effect (`source`) did nothing to `target`,
     /// who is immune to it (ADR 0104): a hit, a pulse or a swing that dealt
     /// no damage, or a debuff, interrupt or strip refused. Refused crowd
@@ -1224,7 +1243,9 @@ impl ArenaEvent {
             | Self::Rejected { actor, .. }
             | Self::Despawned { actor, .. }
             | Self::AreaResolved { actor, .. } => [Some(actor), None, None],
-            Self::Summoned { actor, unit, .. } => [Some(actor), Some(unit), None],
+            Self::Summoned { actor, unit, .. } | Self::Regrown { actor, unit } => {
+                [Some(actor), Some(unit), None]
+            }
             Self::CastStarted { actor, target, .. } | Self::CastCompleted { actor, target, .. } => {
                 [Some(actor), target, None]
             }
@@ -1397,7 +1418,7 @@ impl Arena {
             .collect();
         let mut position_history = PositionHistory::default();
         position_history.push(&fighters);
-        Some(Self {
+        let mut arena = Self {
             tick: 0,
             max_round_ticks: MAX_ROUND_TICKS,
             layout,
@@ -1409,7 +1430,10 @@ impl Arena {
             next_id: 1,
             seed: 0,
             auto_attacks: true,
-        })
+        };
+        // Companions stand beside their owners from the start (ADR 0111).
+        arena.raise_companions();
+        Some(arena)
     }
 }
 /// A hub world (ADR 0057): [`Rules::Hub`] on the plaza.
@@ -1725,6 +1749,13 @@ impl Arena {
         gone: &mut [bool],
     ) {
         let fighter = &mut self.fighters[actor];
+        // A companion gone without dying does not regrow (ADR 0111),
+        // standing or waiting.
+        if let Some(unit) = &mut fighter.unit
+            && unit.kind.unit().is_companion()
+        {
+            unit.expires = unit.born;
+        }
         if fighter.unit.is_none() || fighter.health == 0 {
             return;
         }
@@ -1785,6 +1816,17 @@ impl Arena {
             return;
         }
         let kind = summon.kind;
+        // A new companion takes the place of one waiting to regrow (ADR
+        // 0111), which then never does.
+        for fighter in &mut self.fighters {
+            if let Some(unit) = &mut fighter.unit
+                && unit.owner == owner
+                && unit.kind == kind
+                && unit.awaits_regrowth(fighter.health)
+            {
+                unit.expires = unit.born;
+            }
+        }
         while self.owned(owner, kind).count() >= self.unit_cap(owner, kind) {
             let Some(oldest) = self.oldest(owner, |unit| unit.kind == kind) else {
                 return;
@@ -1796,17 +1838,17 @@ impl Arena {
             .rules()
             .summons
             .max_per_team as usize;
+        // Companions waiting to regrow keep their places and count (ADR
+        // 0111); another kind's rise never replaces a companion.
         let living = |fighters: &[Combatant]| {
             fighters
                 .iter()
                 .enumerate()
-                .filter(|(actor, fighter)| {
-                    actor % 2 == team && fighter.unit.is_some() && fighter.health > 0
-                })
+                .filter(|(actor, fighter)| actor % 2 == team && holds_place(fighter))
                 .count()
         };
         while living(&self.fighters) >= limit {
-            let Some(oldest) = self.oldest(owner, |_| true) else {
+            let Some(oldest) = self.oldest(owner, |unit| !unit.kind.unit().is_companion()) else {
                 return;
             };
             self.despawn(oldest, Despawn::Replaced, events, gone);
@@ -1817,7 +1859,7 @@ impl Arena {
         // turn.
         let free = (seats..self.fighters.len()).find(|&actor| {
             actor % 2 == team
-                && self.fighters[actor].health == 0
+                && !holds_place(&self.fighters[actor])
                 && !gone.get(actor).copied().unwrap_or(false)
                 && pre_combat
                     .get(actor)
@@ -1862,6 +1904,14 @@ impl Arena {
             (at, summon.facing),
             self.tick,
         );
+        // A mirror stands by the unit it rose beside for its whole life
+        // (ADR 0111).
+        if kind.unit().mirror.is_some()
+            && let (Some(target), Some(unit)) = (summon.bound, &mut self.fighters[place].unit)
+        {
+            unit.order = crate::summons::Order::Attack { target };
+            unit.order_until = unit.expires;
+        }
         events.push(ArenaEvent::Summoned {
             actor: owner,
             unit: place,
@@ -1916,7 +1966,8 @@ impl Arena {
                 if matches!(
                     unit.order,
                     crate::summons::Order::Attack { target: aim }
-                        | crate::summons::Order::Guard { ally: aim } if aim == actor
+                        | crate::summons::Order::Guard { ally: aim }
+                        | crate::summons::Order::Hold { target: aim } if aim == actor
                 ) {
                     unit.order = crate::summons::Order::Free;
                     unit.order_until = 0;
@@ -1930,7 +1981,18 @@ impl Arena {
     /// Gives `command`'s order to its owner's living summons of its kind
     /// (ADR 0110), at most `max`, nearest its target first.
     fn command(&mut self, command: &QueuedCommand) {
-        let mut owned: Vec<usize> = self.owned(command.owner, command.kind).collect();
+        let mut owned: Vec<usize> = self
+            .owned(command.owner, command.kind)
+            .filter(|&unit| {
+                command.within.is_none_or(|within| {
+                    command
+                        .at
+                        .distance_squared(self.fighters[unit].position)
+                        .unsigned_abs()
+                        <= u64::from(within).pow(2)
+                })
+            })
+            .collect();
         owned.sort_by_key(|&unit| {
             (
                 command.at.distance_squared(self.fighters[unit].position),
@@ -1940,18 +2002,109 @@ impl Arena {
         if let Some(max) = command.max {
             owned.truncate(max as usize);
         }
-        let until = self
-            .tick
-            .saturating_add(1)
-            .saturating_add(u64::from(command.ticks));
+        // A companion's order without a time lasts until replaced, and
+        // Heel ends every order (ADR 0111).
+        let (until, swing_percent) = match (command.order, command.ticks) {
+            (crate::summons::Order::Free, _) => (0, 0),
+            (_, 0) => (crate::summons::UNTIL_REPLACED, command.swing_percent),
+            (_, ticks) => (
+                self.tick.saturating_add(1).saturating_add(u64::from(ticks)),
+                command.swing_percent,
+            ),
+        };
         for unit in owned {
             if let Some(state) = &mut self.fighters[unit].unit {
                 state.order = command.order;
                 state.order_until = until;
-                state.swing_percent = command.swing_percent;
+                state.swing_percent = swing_percent;
             }
         }
     }
+}
+
+impl Arena {
+    /// The waiting companion at `actor` regrows beside its owner on
+    /// `tick` (ADR 0111): a fresh unit of its kind in its place, with no
+    /// order, and `Regrown` says so.
+    fn regrow(&mut self, actor: usize, tick: u64, events: &mut Vec<ArenaEvent>) {
+        let Some(unit) = self.fighters[actor].unit else {
+            return;
+        };
+        let owner = &self.fighters[unit.owner];
+        if owner.health == 0 {
+            return;
+        }
+        let (anchor, facing, class) = (owner.position, owner.facing, owner.class);
+        let at = summon_place(&self.layout, anchor, facing, actor);
+        self.clear_place(actor, at, events);
+        self.fighters[actor] =
+            Combatant::summoned(unit.kind, unit.owner, class, (at, facing), tick);
+        events.push(ArenaEvent::Regrown {
+            actor: unit.owner,
+            unit: actor,
+        });
+    }
+
+    /// Every player whose class has a companion gets it as the round
+    /// starts (ADR 0111): in a summon place of its parity, beside it.
+    fn raise_companions(&mut self) {
+        self.raise_companions_by(|class| class_kit(class).companion);
+    }
+
+    /// [`Self::raise_companions`] with the class's companion named by
+    /// `companion` (the class passive's, in play): each player whose class
+    /// has one gets it in the first free summon place of its parity (a
+    /// new one at the end, padded by a gone summon of the other team when
+    /// the parity needs it). Tests and tools name companions for classes
+    /// whose data has none.
+    pub fn raise_companions_by(
+        &mut self,
+        companion: impl Fn(Class) -> Option<crate::spells::SummonId>,
+    ) {
+        let seats = self.seats();
+        for owner in 0..seats {
+            let Some(kind) = companion(self.fighters[owner].class) else {
+                continue;
+            };
+            let team = owner % 2;
+            let place = match (seats..self.fighters.len())
+                .find(|&actor| actor % 2 == team && !holds_place(&self.fighters[actor]))
+            {
+                Some(place) => place,
+                None => {
+                    if self.fighters.len() % 2 != team {
+                        let mut pad = Combatant::summoned(
+                            kind,
+                            1 - team,
+                            self.fighters[1 - team].class,
+                            (Position { x: 0, z: 0 }, 0),
+                            self.tick,
+                        );
+                        pad.health = 0;
+                        self.fighters.push(pad);
+                    }
+                    self.fighters.push(vacant_fighter());
+                    self.fighters.len() - 1
+                }
+            };
+            let (anchor, facing, class) = {
+                let fighter = &self.fighters[owner];
+                (fighter.position, fighter.facing, fighter.class)
+            };
+            let at = summon_place(&self.layout, anchor, facing, place);
+            self.fighters[place] = Combatant::summoned(kind, owner, class, (at, facing), self.tick);
+        }
+        self.position_history.clear();
+        self.position_history.push(&self.fighters);
+    }
+}
+
+/// Whether a summon place is held (ADR 0110, ADR 0111): by a standing
+/// summon, or a companion waiting to regrow.
+fn holds_place(fighter: &Combatant) -> bool {
+    fighter
+        .unit
+        .is_some_and(|unit| fighter.health > 0 || unit.awaits_regrowth(fighter.health))
 }
 
 /// How many players lead `fighters` (ADR 0110): the fighters before the
@@ -2228,6 +2381,16 @@ impl Arena {
         {
             return Err(Rejection::NoSummons);
         }
+        // A relayed spell needs its companion, an area around a summon one
+        // in range (ADR 0111).
+        if let Some(reason) = companion_refusal(&self.fighters, actor, spell) {
+            return Err(reason);
+        }
+        if around_summon(spell).is_some()
+            && area_anchor(&self.fighters, actor, spell, target).is_none()
+        {
+            return Err(Rejection::NoSummons);
+        }
         let (combat, casting) = hydrate_casting(fighter, actor);
         let mut health = fighter.health;
         let mut resources = fighter.resource_map();
@@ -2245,8 +2408,13 @@ impl Arena {
             is_moving: fighter.height > 0 || fighter.motion.is_some(),
             ground: point.map(|point| ground_context(&self.layout, fighter.position, point)),
         };
-        let target_ctx = target
-            .and_then(|t| target_context(&self.fighters, &self.slots, &self.layout, actor, t));
+        let target_ctx = target.and_then(|t| {
+            if around_summon(spell).is_some() {
+                summon_area_context(&self.fighters, (&self.slots, &self.layout), actor, t)
+            } else {
+                relayed_context(&self.fighters, (&self.slots, &self.layout), actor, t, spell)
+            }
+        });
         casting
             .can_cast(&combat, &caster, &def, target_ctx.as_ref())
             .map(|_| ())
@@ -2661,10 +2829,32 @@ impl Arena {
                     ground_context(&self.layout, self.fighters[actor].position, point)
                 }),
             };
-            let target_ctx = active
-                .target
-                .and_then(|t| target_context(pre_combat, &self.slots, &self.layout, actor, t));
-            match casting.tick(&mut combat, &mut caster, target_ctx.as_ref()) {
+            // A relayed cast is checked from the companion again (ADR 0111),
+            // an area around a summon by the summon's reach.
+            let target_ctx = active.target.and_then(|t| {
+                if around_summon(active.spell).is_some() {
+                    summon_area_context(pre_combat, (&self.slots, &self.layout), actor, t)
+                } else {
+                    relayed_context(
+                        pre_combat,
+                        (&self.slots, &self.layout),
+                        actor,
+                        t,
+                        active.spell,
+                    )
+                }
+            });
+            let ticked = casting.tick(&mut combat, &mut caster, target_ctx.as_ref());
+            // A cast that must go through its companion fails as it would
+            // complete when the companion is gone or out of reach (ADR
+            // 0111): the relay is out of range.
+            let ticked = match ticked {
+                Ok(Some(_)) if companion_refusal(pre_combat, actor, active.spell).is_some() => {
+                    Err(CastError::OutOfRange)
+                }
+                other => other,
+            };
+            match ticked {
                 Ok(Some(prepared)) => {
                     // Timed casts pay their costs only when they complete.
                     let cost = self.fighters[actor].health.saturating_sub(health);
@@ -2847,17 +3037,27 @@ impl Arena {
                     ground_context(&self.layout, self.fighters[actor].position, point)
                 }),
             };
+            // A relayed spell sees from its companion where it actually
+            // reaches through it (ADR 0111), as things stand now; an area
+            // around a summon measures its range to the summon, not the
+            // target. Otherwise the lag-compensated view.
             let target_ctx = target.and_then(|t| {
-                target_context_with_lag_comp(
-                    pre_combat,
-                    &self.slots,
-                    &self.position_history,
-                    &self.layout,
-                    actor,
-                    t,
-                    def.range,
-                    rewind_ticks,
-                )
+                if around_summon(spell).is_some() {
+                    summon_area_context(pre_combat, (&self.slots, &self.layout), actor, t)
+                } else if relay_via(pre_combat, &self.layout, actor, t, spell).is_some() {
+                    relayed_context(pre_combat, (&self.slots, &self.layout), actor, t, spell)
+                } else {
+                    target_context_with_lag_comp(
+                        pre_combat,
+                        &self.slots,
+                        &self.position_history,
+                        &self.layout,
+                        actor,
+                        t,
+                        def.range,
+                        rewind_ticks,
+                    )
+                }
             });
             // A spell cast at an enemy engages a weapon with it (ADR 0099),
             // unless it applies a control damage breaks (an incapacitate):
@@ -2884,6 +3084,17 @@ impl Arena {
             if let Some(uses) = def.summons
                 && self.owned(actor, uses.summon).count() < uses.at_least as usize
             {
+                reject(&mut events, actor, Rejection::NoSummons);
+                continue;
+            }
+            // A relayed spell needs its companion, an area around a summon
+            // one in range (ADR 0111), before anything is paid.
+            if let Some(reason) = companion_refusal(pre_combat, actor, spell) {
+                reject(&mut events, actor, reason);
+                continue;
+            }
+            let anchor = area_anchor(pre_combat, actor, spell, target);
+            if around_summon(spell).is_some() && anchor.is_none() {
                 reject(&mut events, actor, Rejection::NoSummons);
                 continue;
             }
@@ -2939,6 +3150,17 @@ impl Arena {
                         owned.truncate(uses.consume.min(MAX_ROSTER as u32) as usize);
                         prepared.consumed = owned.len() as u32;
                         consumed.extend(owned);
+                    }
+                    // An area around a summon that acts at once spends it
+                    // (ADR 0111); a telegraph spends it as it acts.
+                    if around_summon(spell) == Some(true)
+                        && spell
+                            .spell()
+                            .area
+                            .as_ref()
+                            .is_some_and(|area| !area.lingers())
+                    {
+                        consumed.extend(anchor);
                     }
                     if at_enemy && let Some(target) = prepared.target_id {
                         focused.push((actor, target));
@@ -3165,6 +3387,7 @@ impl Arena {
                     self.fighters[actor].engaged = None;
                 }
                 if before.health == 0
+                    || before.unit.is_some_and(|unit| !unit.swings(self.tick))
                     || self.fighters[actor].swing_remaining > 0
                     || self.fighters[actor].active_cast.is_some()
                     || before.auras.controls().blocks_swings()
@@ -3788,7 +4011,7 @@ impl Arena {
         // fell this tick), then orders land. A summon gone this way did
         // not die.
         let mut gone = [false; MAX_ROSTER];
-        for &unit in &consumed {
+        for &unit in consumed.iter().chain(&queued.consumed) {
             self.despawn(unit, Despawn::Consumed, &mut events, &mut gone);
         }
         for summon in &queued.summons {
@@ -3832,6 +4055,20 @@ impl Arena {
                 });
             }
             let fighter = &mut self.fighters[actor];
+            // A companion killed this tick regrows once its time is up
+            // (ADR 0111).
+            if before.health > 0
+                && fighter.health == 0
+                && !gone[actor]
+                && let Some(unit) = &mut fighter.unit
+                && let Some(companion) = unit.kind.unit().companion
+            {
+                unit.expires = self
+                    .tick
+                    .saturating_add(1)
+                    .saturating_add(u64::from(companion.regrow_ticks))
+                    .max(unit.born.saturating_add(1));
+            }
             if fighter.health == 0 {
                 fighter.buffered_cast = None;
                 fighter.auras.clear();
@@ -3851,13 +4088,19 @@ impl Arena {
             }
         }
 
-        // Summons die with their owners (ADR 0110).
+        // Summons die with their owners (ADR 0110), and their companions
+        // waiting to regrow never do (ADR 0111).
         for actor in 0..self.fighters.len() {
             if let Some(unit) = self.fighters[actor].unit
-                && self.fighters[actor].health > 0
                 && self.fighters[unit.owner].health == 0
             {
-                self.despawn(actor, Despawn::OwnerDied, &mut events, &mut gone);
+                if self.fighters[actor].health > 0 {
+                    self.despawn(actor, Despawn::OwnerDied, &mut events, &mut gone);
+                } else if let Some(unit) = &mut self.fighters[actor].unit
+                    && unit.kind.unit().is_companion()
+                {
+                    unit.expires = unit.born;
+                }
             }
         }
 
@@ -3891,13 +4134,52 @@ impl Arena {
         // Threshold auras (ADR 0108) by the resources the tick's combat
         // left, before the auras count down.
         self.hold_thresholds(&mut events);
-        // Summons whose time is up dissolve (ADR 0110).
+        // Summons whose time is up dissolve (ADR 0110); a companion has no
+        // lifetime, and one waiting regrows once its time is up (ADR 0111).
+        // A mirror fades once the unit it stands by is down or farther
+        // than its leash from its owner, and a companion's harrying ends
+        // there too. Guarding a fallen ally ends: a unit goes free, a
+        // companion back to heel.
         let mut gone = [false; MAX_ROSTER];
         for actor in 0..self.fighters.len() {
-            if self.fighters[actor]
-                .unit
-                .is_some_and(|unit| next_tick >= unit.expires)
+            let Some(unit) = self.fighters[actor].unit else {
+                continue;
+            };
+            let def = unit.kind.unit();
+            let owner = &self.fighters[unit.owner];
+            let beyond = |aim: usize| {
+                self.fighters.get(aim).is_none_or(|aimed| {
+                    aimed.health == 0
+                        || owner
+                            .position
+                            .distance_squared(aimed.position)
+                            .unsigned_abs()
+                            > u64::from(def.leash_mm).pow(2)
+                })
+            };
+            let lapsed = match unit.order {
+                crate::summons::Order::Attack { target } => beyond(target),
+                _ => false,
+            };
+            if let crate::summons::Order::Guard { ally } = unit.order
+                && self.fighters[actor].health > 0
+                && self.fighters.get(ally).is_none_or(|ally| ally.health == 0)
             {
+                let state = self.fighters[actor].unit.as_mut().expect("a unit");
+                state.order = crate::summons::Order::Free;
+                state.order_until = 0;
+                state.swing_percent = 0;
+            }
+            if def.is_companion() {
+                if unit.awaits_regrowth(self.fighters[actor].health) && next_tick >= unit.expires {
+                    self.regrow(actor, next_tick, &mut events);
+                } else if lapsed && self.fighters[actor].health > 0 {
+                    let state = self.fighters[actor].unit.as_mut().expect("a unit");
+                    state.order = crate::summons::Order::Free;
+                    state.order_until = 0;
+                    state.swing_percent = 0;
+                }
+            } else if next_tick >= unit.expires || (def.mirror.is_some() && lapsed) {
                 self.despawn(actor, Despawn::Expired, &mut events, &mut gone);
             }
         }
@@ -4478,6 +4760,13 @@ impl Arena {
                 hash.write(&area.remaining_ticks.to_le_bytes());
                 hash.write(&area.holders.to_le_bytes());
                 hash.write(&area.entered.to_le_bytes());
+                // The unit it follows (ADR 0111).
+                hash.write(
+                    &area
+                        .anchor
+                        .map_or(u32::MAX, |anchor| anchor as u32)
+                        .to_le_bytes(),
+                );
             }
             // A timed move (ADR 0106).
             match fighter.motion {
@@ -4526,6 +4815,7 @@ impl Arena {
                         Order::Free => (0u8, 0u32),
                         Order::Attack { target } => (1, target as u32),
                         Order::Guard { ally } => (2, ally as u32),
+                        Order::Hold { target } => (3, target as u32),
                     };
                     hash.write(&[order]);
                     hash.write(&aim.to_le_bytes());
@@ -4590,7 +4880,8 @@ pub fn valid_match_roster(fighters: &[Combatant]) -> bool {
         if unit.owner >= seats || unit.owner % 2 != actor % 2 {
             return false;
         }
-        if fighter.health > 0 {
+        // A companion waiting to regrow keeps its place (ADR 0111).
+        if holds_place(fighter) {
             living[actor % 2] += 1;
         }
     }
@@ -4671,10 +4962,191 @@ fn target_context<'a>(
         has_line_of_sight: actor == target
             || layout.line_of_sight(attacker.position, defender.position),
         is_stunned: defender.auras.controls().has(Control::Stun),
-        // An enemy's untargetable immunity refuses the cast (ADR 0104).
-        untargetable: !is_friendly && defender.untargetable(),
+        // An enemy's untargetable immunity refuses the cast (ADR 0104);
+        // an untargetable unit refuses its allies' too (ADR 0111).
+        untargetable: (!is_friendly && defender.untargetable()) || defender.untargetable_by_all(),
         auras: &defender.auras,
     })
+}
+
+/// `owner`'s standing companion of `kind` (ADR 0111), if any.
+pub fn companion_of(
+    fighters: &[Combatant],
+    owner: usize,
+    kind: crate::spells::SummonId,
+) -> Option<usize> {
+    fighters.iter().position(|fighter| {
+        fighter.health > 0
+            && fighter
+                .unit
+                .is_some_and(|unit| unit.owner == owner && unit.kind == kind)
+    })
+}
+
+/// `owner`'s companion that can carry `relay` (ADR 0111): standing and in
+/// control (not stunned, incapacitated or feared).
+fn relay_companion(
+    fighters: &[Combatant],
+    owner: usize,
+    relay: crate::spells::Relay,
+) -> Option<usize> {
+    companion_of(fighters, owner, relay.summon)
+        .filter(|&companion| !fighters[companion].auras.controls().lost_control())
+}
+
+/// The companion `actor`'s `spell` at `target` resolves through (ADR 0111,
+/// M45): with an `Always` relay its companion in control, with a
+/// `Fallback` one only when the caster does not reach or see the target
+/// and the companion does within its relay range. `None` for a cast on
+/// the caster itself or one that is not relayed. Clients draw the relay
+/// thread from it.
+pub fn relay_via(
+    fighters: &[Combatant],
+    layout: &Layout,
+    actor: usize,
+    target: usize,
+    spell: SpellId,
+) -> Option<usize> {
+    let def = spell.spell();
+    let relay = def.relay?;
+    if target == actor || target >= fighters.len() {
+        return None;
+    }
+    let companion = relay_companion(fighters, actor, relay)?;
+    match relay.mode {
+        crate::data::RelayMode::Always => Some(companion),
+        crate::data::RelayMode::Fallback => {
+            let to = fighters[target].position;
+            let me = fighters[actor].position;
+            let reaches = |from: Position, range: u32| {
+                from.distance_squared(to).unsigned_abs() <= u64::from(range).pow(2)
+                    && (from == to || layout.line_of_sight(from, to))
+            };
+            if reaches(me, u32::from(def.range)) {
+                return None;
+            }
+            let from = fighters[companion].position;
+            (companion == target || reaches(from, relay.range)).then_some(companion)
+        }
+    }
+}
+
+/// What `actor` sees of `target` for `spell` (ADR 0111): through its
+/// companion when the spell is relayed there (distance and sight from the
+/// companion), else [`target_context`].
+fn relayed_context<'a>(
+    fighters: &'a [Combatant],
+    (slots, layout): (&[Slot], &Layout),
+    actor: usize,
+    target: usize,
+    spell: SpellId,
+) -> Option<TargetContext<'a>> {
+    let present = target_context(fighters, slots, layout, actor, target)?;
+    let Some(via) = relay_via(fighters, layout, actor, target, spell) else {
+        return Some(present);
+    };
+    let from = fighters[via].position;
+    let to = fighters[target].position;
+    Some(TargetContext {
+        distance_squared: from.distance_squared(to).unsigned_abs(),
+        has_line_of_sight: via == target || from == to || layout.line_of_sight(from, to),
+        ..present
+    })
+}
+
+/// What `actor` sees of `target` for an area around one of its summons
+/// (ADR 0111: Carrion Bloom): the ability's range and sight are the
+/// summon's to reach ([`area_anchor`], within range of the caster), so the
+/// target counts as in range and sight; the rest (side, targetable) as
+/// [`target_context`].
+fn summon_area_context<'a>(
+    fighters: &'a [Combatant],
+    (slots, layout): (&[Slot], &Layout),
+    actor: usize,
+    target: usize,
+) -> Option<TargetContext<'a>> {
+    let present = target_context(fighters, slots, layout, actor, target)?;
+    Some(TargetContext {
+        distance_squared: 0,
+        has_line_of_sight: true,
+        ..present
+    })
+}
+
+/// Why `actor` may not cast `spell` for want of its companion (ADR 0111):
+/// an `Always` relay with no companion standing in control
+/// (`NoCompanion`), or on a `Self` ability with a range, one farther than
+/// it (`OutOfRange`).
+fn companion_refusal(fighters: &[Combatant], actor: usize, spell: SpellId) -> Option<Rejection> {
+    let def = spell.spell();
+    let relay = def
+        .relay
+        .filter(|relay| relay.mode == crate::data::RelayMode::Always)?;
+    let Some(companion) = relay_companion(fighters, actor, relay) else {
+        return Some(Rejection::NoCompanion);
+    };
+    let far = fighters[actor]
+        .position
+        .distance_squared(fighters[companion].position)
+        .unsigned_abs()
+        > u64::from(def.range).pow(2);
+    (def.target == crate::spells::SpellTarget::SelfTarget && def.range > 0 && far)
+        .then_some(Rejection::OutOfRange)
+}
+
+/// The unit `actor`'s `spell` (at `target`) centres its area on (ADR 0111):
+/// for an area around a summon, the caster's living one of its kind
+/// nearest the target within the ability's range of the caster; for a
+/// relayed area around the caster, its companion in control. `None`
+/// otherwise (an area around a summon with none is refused,
+/// `NoSummons`).
+fn area_anchor(
+    fighters: &[Combatant],
+    actor: usize,
+    spell: SpellId,
+    target: Option<usize>,
+) -> Option<usize> {
+    use crate::area::{Centre, Shape};
+    let def = spell.spell();
+    match def.area.as_ref()?.shape {
+        Shape::Circle {
+            centre: Centre::Summon { kind, .. },
+            ..
+        } => {
+            let at = fighters.get(target?)?.position;
+            let me = fighters[actor].position;
+            let range = u64::from(def.range).pow(2);
+            fighters
+                .iter()
+                .enumerate()
+                .filter(|(_, fighter)| {
+                    fighter.health > 0
+                        && fighter
+                            .unit
+                            .is_some_and(|unit| unit.owner == actor && unit.kind == kind)
+                        && me.distance_squared(fighter.position).unsigned_abs() <= range
+                })
+                .min_by_key(|&(unit, fighter)| (at.distance_squared(fighter.position), unit))
+                .map(|(unit, _)| unit)
+        }
+        Shape::Circle {
+            centre: Centre::Caster,
+            ..
+        } => relay_companion(fighters, actor, def.relay?),
+        _ => None,
+    }
+}
+
+/// Whether `spell`'s area is centred on a summon (ADR 0111).
+fn around_summon(spell: SpellId) -> Option<bool> {
+    use crate::area::{Centre, Shape};
+    match spell.spell().area.as_ref()?.shape {
+        Shape::Circle {
+            centre: Centre::Summon { consume, .. },
+            ..
+        } => Some(consume),
+        _ => None,
+    }
 }
 
 /// What a caster standing at `from` sees of the ground `point` (ADR 0101):
@@ -4726,6 +5198,7 @@ fn area_candidates(
             on_side(slots, actor, unit, area.affects)
                 && pre_combat[unit].health > 0
                 && (untargetable || !untargetable_enemy(slots, pre_combat, actor, unit))
+                && !pre_combat[unit].untargetable_by_all()
                 && area.filters.iter().all(|filter| {
                     conditions::holds_in(filter, view(actor), Some(view(unit)), Some(pre_combat))
                 })
@@ -4804,6 +5277,7 @@ fn cast_placement(
     actor: usize,
     prepared: &PreparedCast,
     pre_combat: &[Combatant],
+    anchor: Option<usize>,
 ) -> Option<crate::area::Placement> {
     use crate::area::{self, Aim, Centre, Placement, Shape};
     let area = prepared.spell.area.as_ref()?;
@@ -4821,6 +5295,15 @@ fn cast_placement(
             centre: Centre::Point,
             ..
         } => (prepared.point.unwrap_or(caster.position), None),
+        // Around a summon, or a relayed circle around its companion (ADR
+        // 0111).
+        Shape::Circle {
+            centre: Centre::Summon { .. } | Centre::Caster,
+            ..
+        } => (
+            anchor.map_or(caster.position, |unit| pre_combat[unit].position),
+            None,
+        ),
         _ => (caster.position, None),
     };
     let direction = match area.shape {
@@ -4839,6 +5322,8 @@ fn cast_placement(
         centre,
         direction,
         first,
+        // An area around a unit never picks that unit (ADR 0111).
+        excluded: anchor,
     })
 }
 
@@ -4852,10 +5337,11 @@ fn spell_targets(
     prepared: &PreparedCast,
     pre_combat: &[Combatant],
     world: (&[Slot], &Layout),
+    anchor: Option<usize>,
 ) -> Vec<usize> {
     let (Some(area), Some(at)) = (
         prepared.spell.area.as_ref(),
-        cast_placement(actor, prepared, pre_combat),
+        cast_placement(actor, prepared, pre_combat, anchor),
     ) else {
         return prepared.target_id.into_iter().collect();
     };
@@ -4877,11 +5363,12 @@ fn landed_area(
     actor: usize,
     prepared: &PreparedCast,
     pre_combat: &[Combatant],
+    anchor: Option<usize>,
 ) -> Option<GroundArea> {
     use crate::area::{Aim, Shape};
     use crate::zones::Stage;
     let area = prepared.spell.area.as_ref().filter(|area| area.lingers())?;
-    let at = cast_placement(actor, prepared, pre_combat)?;
+    let at = cast_placement(actor, prepared, pre_combat, anchor)?;
     let caster = &pre_combat[actor];
     let aim = match area.shape {
         Shape::Cone { aim, .. } | Shape::Line { aim, .. } => match aim {
@@ -4916,6 +5403,8 @@ fn landed_area(
         remaining_ticks,
         holders: 0,
         entered: 0,
+        // It follows the unit it is centred on (ADR 0111).
+        anchor,
     })
 }
 
@@ -5068,6 +5557,9 @@ struct Queued {
     summons: Vec<QueuedSummon>,
     /// Orders to give summons (ADR 0110), after they rise.
     commands: Vec<QueuedCommand>,
+    /// Summons an area spends as it acts (ADR 0111: the unit a telegraph
+    /// around a summon was centred on), with those the casts spent.
+    consumed: Vec<usize>,
 }
 
 /// A `Summon` one tick's effects queued (ADR 0110): `count` of `kind`
@@ -5084,6 +5576,8 @@ struct QueuedSummon {
     cost: Option<crate::spells::ResourceAmount>,
     /// The fewest the cast raises in all when its area picks anyone.
     min_total: u32,
+    /// The unit it rose beside (`at = "Target"`): a mirror's (ADR 0111).
+    bound: Option<usize>,
 }
 
 /// A `CommandSummons` one tick's effects queued (ADR 0110).
@@ -5094,9 +5588,12 @@ struct QueuedCommand {
     order: crate::summons::Order,
     /// Where the ordered summons are counted from (nearest first).
     at: Position,
+    /// 0: until replaced (a companion's order, ADR 0111).
     ticks: u32,
     swing_percent: u32,
     max: Option<u32>,
+    /// Only units within this of `at` take it (ADR 0111).
+    within: Option<u32>,
 }
 
 /// A move one tick's effects queued (ADR 0106): `actor`'s `spell` moves
@@ -5263,14 +5760,21 @@ fn queue_spell_effects(
     if let Some(effect) = prepared.spell.caster_move() {
         queue_caster_move(actor, prepared, effect, before, out);
     }
+    // The unit its area is centred on, if any (ADR 0111).
+    let unit = area_anchor(
+        before.pre_combat,
+        actor,
+        prepared.spell.id,
+        prepared.target_id,
+    );
     // A knockback or pull `Centre` is the area's.
     let before = Before {
-        anchor: cast_placement(actor, prepared, before.pre_combat).map(|at| at.centre),
+        anchor: cast_placement(actor, prepared, before.pre_combat, unit).map(|at| at.centre),
         spent: prepared.spent,
         consumed: prepared.consumed,
         ..before
     };
-    if let Some(area) = landed_area(actor, prepared, before.pre_combat) {
+    if let Some(area) = landed_area(actor, prepared, before.pre_combat, unit) {
         placed.push((actor, area));
         if area.stage == crate::zones::Stage::Telegraph {
             return;
@@ -5283,6 +5787,7 @@ fn queue_spell_effects(
         prepared,
         before.pre_combat,
         (before.slots, before.layout),
+        unit,
     );
     // A spell that shares (ADR 0110) does to the caster's living summons
     // what it does to the caster.
@@ -5479,6 +5984,19 @@ fn queue_effects_on(
                     damage,
                     source,
                 });
+                // The caster's mirrors standing by the target repeat a
+                // mirrored ability's blow at their share (ADR 0111, M42).
+                for (mirror, share) in mirrors_of(pre_combat, actor, target, spell) {
+                    let copy = (u64::from(damage) * u64::from(share) / 100) as u32;
+                    if copy > 0 {
+                        out.events.push(ArenaEvent::Hit {
+                            actor: mirror,
+                            target,
+                            damage: copy,
+                            source,
+                        });
+                    }
+                }
                 // A weapon effect that landed is a weapon blow (ADR 0108).
                 if leaf.weapon {
                     out.queued.blows.push((actor, target, spell));
@@ -5566,6 +6084,7 @@ fn queue_effects_on(
                         (before.anchor.unwrap_or(caster.position), caster.facing)
                     }
                 };
+                let bound = (*at == crate::data::SummonAt::Target).then_some(target);
                 out.queued.summons.push(QueuedSummon {
                     owner: actor,
                     spell,
@@ -5575,6 +6094,7 @@ fn queue_effects_on(
                     facing,
                     cost: *cost,
                     min_total: *min_total,
+                    bound,
                 });
             }
             SpellEffect::CommandSummons {
@@ -5583,20 +6103,29 @@ fn queue_effects_on(
                 duration_ticks,
                 swing_percent,
                 max,
+                within_mm,
             } => {
+                use crate::data::OrderKind;
+                use crate::summons::Order;
+                let enemy = friendly(before.slots, actor, target) == Some(false);
                 out.queued.commands.push(QueuedCommand {
                     owner: actor,
                     kind: *summon,
                     order: match order {
-                        crate::data::OrderKind::Attack => crate::summons::Order::Attack { target },
-                        crate::data::OrderKind::Guard => {
-                            crate::summons::Order::Guard { ally: target }
-                        }
+                        OrderKind::Attack => Order::Attack { target },
+                        OrderKind::Guard => Order::Guard { ally: target },
+                        OrderKind::Hold => Order::Hold { target },
+                        // Harry an enemy, guard an ally, heel on the caster
+                        // (ADR 0111).
+                        OrderKind::ByTarget if target == actor => Order::Free,
+                        OrderKind::ByTarget if enemy => Order::Attack { target },
+                        OrderKind::ByTarget => Order::Guard { ally: target },
                     },
                     at: bearer.position,
                     ticks: *duration_ticks,
                     swing_percent: *swing_percent,
                     max: *max,
+                    within: *within_mm,
                 });
             }
             // An ability's gain is its caster's (ADR 0108), once per unit it
@@ -5731,10 +6260,27 @@ fn queue_caster_move(
     use crate::forced::{
         SelfGoal, Standing, TeleportTo, along, backward, distance, heading, travel,
     };
-    let caster = &before.pre_combat[actor];
+    // The caster's companion (ADR 0111): it leaps for a companion's move,
+    // and is the place of a teleport to it or a swap with it.
+    let companion = prepared
+        .spell
+        .relay
+        .and_then(|relay| relay_companion(before.pre_combat, actor, relay));
+    let mover = match *effect {
+        SpellEffect::SelfMove {
+            companion: true, ..
+        } => match companion {
+            Some(companion) => companion,
+            None => return,
+        },
+        _ => actor,
+    };
+    let caster = &before.pre_combat[mover];
     let at = caster.position;
     let facing = crate::area::facing_direction(caster.facing);
-    let target = prepared.target_id.filter(|&target| target != actor);
+    let target = prepared
+        .target_id
+        .filter(|&target| target != actor && target != mover);
     let what = match *effect {
         SpellEffect::SelfMove {
             kind,
@@ -5826,7 +6372,32 @@ fn queue_caster_move(
                 });
                 Moving::Teleport { to: landing, face }
             }
+            // Beside the caster's companion (ADR 0111), as beside an ally.
+            TeleportTo::Companion => {
+                let Some(companion) = companion else {
+                    return;
+                };
+                let unit = &before.pre_combat[companion];
+                let Some(landing) =
+                    beside_unit(before.layout, unit, at, TeleportTo::BesideTarget, offset_mm)
+                else {
+                    return;
+                };
+                Moving::Teleport {
+                    to: landing,
+                    face: None,
+                }
+            }
         },
+        // With its companion (ADR 0111) or its target.
+        SpellEffect::Swap {
+            companion: true, ..
+        } => {
+            let Some(with) = companion else {
+                return;
+            };
+            Moving::Swap { with }
+        }
         SpellEffect::Swap { .. } => {
             let Some(with) = target else {
                 return;
@@ -5838,7 +6409,7 @@ fn queue_caster_move(
     out.queued.moves.push(QueuedMove {
         actor,
         spell: prepared.spell.id,
-        unit: actor,
+        unit: mover,
         what,
     });
 }
@@ -5892,6 +6463,27 @@ fn beside_unit(
         .map(|(_, landing)| landing)
 }
 
+/// `owner`'s standing mirrors (ADR 0111, M42) bound to `target` that
+/// repeat `spell`, with their share in percent, in actor order.
+fn mirrors_of(
+    pre_combat: &[Combatant],
+    owner: usize,
+    target: usize,
+    spell: SpellId,
+) -> impl Iterator<Item = (usize, u32)> + '_ {
+    pre_combat
+        .iter()
+        .enumerate()
+        .filter_map(move |(actor, fighter)| {
+            let unit = fighter.unit.filter(|_| fighter.health > 0)?;
+            let mirror = unit.kind.unit().mirror.as_ref()?;
+            (unit.owner == owner
+                && unit.order == crate::summons::Order::Attack { target }
+                && mirror.spells.contains(&spell))
+            .then_some((actor, mirror.percent))
+        })
+}
+
 /// `amount` of a blow from `dealer` to `taker` (of `spell`, if a spell's,
 /// and `categories`) after the dealer's damage-done and the taker's
 /// damage-taken modifiers that count it (ADR 0103), against the state
@@ -5914,11 +6506,17 @@ fn blow_damage(
             .passives
             .damage_bonus_percent(spell, categories)
     });
-    // A summon's own damage taken (ADR 0110) joins its auras'.
+    // A summon's own damage taken (ADR 0110) joins its auras'; a
+    // companion's is its own against an area's blows (ADR 0111).
     let taker = &pre_combat[taker];
-    let own = taker
-        .unit
-        .map_or(0, |unit| unit.kind.unit().damage_taken_percent);
+    let from_area = spell.is_some_and(|spell| spell.spell().area.is_some());
+    let own = taker.unit.map_or(0, |unit| {
+        let def = unit.kind.unit();
+        match def.companion {
+            Some(companion) if from_area => companion.area_taken_percent,
+            _ => def.damage_taken_percent,
+        }
+    });
     modified_damage(
         amount,
         from.auras.damage_done_percent_for(blow, passives),
@@ -7437,7 +8035,7 @@ mod tests {
         assert_eq!(arena.state_hash(), GOLDEN_STATE_HASH);
         assert_eq!(arena.clone().state_hash(), arena.state_hash());
         let mut seen = vec![arena.state_hash()];
-        let mutations: [fn(&mut Arena); 49] = [
+        let mutations: [fn(&mut Arena); 50] = [
             |a| a.fighters[0].class = Class::PlagueDoctor,
             // Resource timing (ADR 0108): a hold, and a beat.
             |a| a.fighters[1].tempo.holds[1] = 30,
@@ -7553,6 +8151,7 @@ mod tests {
                     remaining_ticks: 9,
                     holders: 0,
                     entered: 0,
+                    anchor: None,
                 })
             },
             |a| a.fighters[0].areas[0].spell = SpellId::named("test_ground_mire"),
@@ -7562,6 +8161,8 @@ mod tests {
             |a| a.fighters[0].areas[0].remaining_ticks += 1,
             |a| a.fighters[0].areas[0].holders = 2,
             |a| a.fighters[0].areas[0].entered = 2,
+            // The unit it follows (ADR 0111).
+            |a| a.fighters[0].areas[0].anchor = Some(1),
             // A timed move (ADR 0106), each of its fields.
             |a| a.fighters[1].motion.as_mut().unwrap().kind = Displacement::Pull,
             |a| a.fighters[1].motion.as_mut().unwrap().spell = SpellId::named("rift_bolt"),
@@ -9064,7 +9665,7 @@ mod tests {
     // (ADR 0108). Slice 1.10b (rules 24): each fighter's summon state after
     // its beat, and the summon fixtures' cooldowns, Test Clutch's among
     // them (ADR 0110).
-    const GOLDEN_STATE_HASH: u64 = 15_717_681_312_404_890_556;
+    const GOLDEN_STATE_HASH: u64 = 5_048_317_320_437_844_188;
 }
 
 #[path = "arena_zones.rs"]
@@ -9125,3 +9726,7 @@ mod resource_tests;
 #[cfg(test)]
 #[path = "arena_summon_tests.rs"]
 mod summon_tests;
+
+#[cfg(test)]
+#[path = "arena_companion_tests.rs"]
+mod companion_tests;

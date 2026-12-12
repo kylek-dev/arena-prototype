@@ -572,8 +572,10 @@ fn effect_fields(effect: &EffectData) -> String {
             duration_ms,
             blocked_by_root,
             untargetable,
+            stop_mm,
+            by,
         } => format!(
-            "{{ type: \"Leap\", to: {}{}{}{}{}{} }}",
+            "{{ type: \"Leap\", to: {}{}{}{}{}{}{}{} }}",
             quote(&format!("{to:?}")),
             if distance_mm > 0 {
                 format!(", distanceMm: {distance_mm}")
@@ -585,6 +587,13 @@ fn effect_fields(effect: &EffectData) -> String {
             root(blocked_by_root, true),
             if untargetable {
                 ", untargetable: true"
+            } else {
+                ""
+            },
+            stop(stop_mm),
+            // ADR 0111: the caster's companion leaps.
+            if by == data::Mover::Companion {
+                ", by: \"Companion\""
             } else {
                 ""
             }
@@ -627,9 +636,19 @@ fn effect_fields(effect: &EffectData) -> String {
         EffectData::TeleportTarget { offset_mm } => {
             format!("{{ type: \"TeleportTarget\", offsetMm: {offset_mm} }}")
         }
-        EffectData::Swap { blocked_by_root } => {
-            format!("{{ type: \"Swap\"{} }}", root(blocked_by_root, false))
-        }
+        EffectData::Swap {
+            blocked_by_root,
+            with,
+        } => format!(
+            "{{ type: \"Swap\"{}{} }}",
+            root(blocked_by_root, false),
+            // ADR 0111: with the caster's companion.
+            if with == data::SwapWith::Companion {
+                ", with: \"Companion\""
+            } else {
+                ""
+            }
+        ),
         // ADR 0110.
         EffectData::Summon {
             ref unit,
@@ -663,6 +682,7 @@ fn effect_fields(effect: &EffectData) -> String {
             duration_ms,
             swing_percent,
             max,
+            within_mm,
         } => {
             let mut out = format!(
                 "{{ type: \"CommandSummons\", unit: {}, order: {}, durationMs: {duration_ms}",
@@ -674,6 +694,9 @@ fn effect_fields(effect: &EffectData) -> String {
             }
             if let Some(max) = max {
                 let _ = write!(out, ", max: {max}");
+            }
+            if let Some(within) = within_mm {
+                let _ = write!(out, ", withinMm: {within}");
             }
             out.push_str(" }");
             out
@@ -709,7 +732,7 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
     };
     // A ground spell's circle at its point (ADR 0101), for its tooltip and
     // the client's reticle.
-    let ground_radius = match ability.area.as_ref().map(|area| area.shape) {
+    let ground_radius = match ability.area.as_ref().map(|area| &area.shape) {
         Some(data::ShapeData::AtPoint { radius_mm }) => radius_mm.to_string(),
         _ => "null".to_owned(),
     };
@@ -752,6 +775,20 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
             "    summons: {{ unit: {}, atLeast: {}, consume: {consume}{share} }},",
             quote(&uses.unit),
             uses.at_least
+        );
+    }
+    // Relayed through the caster's companion (ADR 0111).
+    if let Some(relay) = &ability.relay {
+        let range = if relay.range_mm > 0 {
+            format!(", rangeMm: {}", relay.range_mm)
+        } else {
+            String::new()
+        };
+        let _ = writeln!(
+            resources,
+            "    relay: {{ unit: {}, mode: {}{range} }},",
+            quote(&relay.unit),
+            quote(&format!("{:?}", relay.mode))
         );
     }
     format!(
@@ -911,14 +948,26 @@ fn table(data: &CombatData) -> String {
         for unit in &class.units {
             let _ = writeln!(
                 out,
-                "  {{ id: {}, index: {index}, name: {}, class: {}, maxHealth: {}, lifetimeMs: {}, cap: {}, model: {} }},",
+                "  {{ id: {}, index: {index}, name: {}, class: {}, maxHealth: {}, lifetimeMs: {}, cap: {}, model: {}{}{} }},",
                 quote(&unit.id),
                 quote(&unit.name),
                 quote(&class.id),
                 reference * u64::from(unit.health_percent) / 100,
                 unit.lifetime_ms,
                 unit.cap,
-                quote(&unit.model)
+                quote(&unit.model),
+                // ADR 0111: a persistent companion and its regrowth, an
+                // untargetable shade.
+                unit.companion
+                    .as_ref()
+                    .map_or_else(String::new, |companion| {
+                        format!(", regrowMs: {}", companion.regrow_ms)
+                    }),
+                if unit.untargetable {
+                    ", untargetable: true"
+                } else {
+                    ""
+                }
             );
             index += 1;
         }
@@ -1154,8 +1203,12 @@ export type SpellEffectData = (
     }}
   | {{
       readonly type: \"Leap\" | \"Dash\";
-      /** A leap's: the ground point or the movement direction. */
-      readonly to?: \"Point\" | \"Movement\";
+      /** A leap's: the ground point, the movement direction or the target
+       * (ADR 0111). */
+      readonly to?: \"Point\" | \"Movement\" | \"Target\";
+      readonly stopMm?: number;
+      /** ADR 0111: the caster's companion leaps. */
+      readonly by?: \"Companion\";
       readonly distanceMm?: number;
       readonly standing?: \"Backward\";
       readonly speedMmPerS?: number;
@@ -1165,14 +1218,19 @@ export type SpellEffectData = (
     }}
   | {{
       readonly type: \"Teleport\";
-      readonly to: \"Point\" | \"Forward\" | \"BehindTarget\" | \"BesideTarget\";
+      readonly to: \"Point\" | \"Forward\" | \"BehindTarget\" | \"BesideTarget\" | \"Companion\";
       readonly distanceMm?: number;
       readonly offsetMm?: number;
       /** true: refused while rooted. */
       readonly blockedByRoot?: true;
     }}
   | {{ readonly type: \"TeleportTarget\"; readonly offsetMm: number }}
-  | {{ readonly type: \"Swap\"; readonly blockedByRoot?: true }}
+  | {{
+      readonly type: \"Swap\";
+      readonly blockedByRoot?: true;
+      /** ADR 0111: with the caster's companion. */
+      readonly with?: \"Companion\";
+    }}
   | {{
       /** Raises `count` of a unit of `UNITS` (ADR 0110). */
       readonly type: \"Summon\";
@@ -1188,10 +1246,13 @@ export type SpellEffectData = (
       /** Orders the caster's units (ADR 0110). */
       readonly type: \"CommandSummons\";
       readonly unit: string;
-      readonly order: \"Attack\" | \"Guard\";
+      readonly order: \"Attack\" | \"Guard\" | \"Hold\" | \"ByTarget\";
+      /** 0: until replaced (a companion's, ADR 0111). */
       readonly durationMs: number;
       readonly swingPercent?: number;
       readonly max?: number;
+      /** Only units within this of the target (ADR 0111). */
+      readonly withinMm?: number;
     }}
   | {{
       readonly type: \"Conditional\";
@@ -1264,6 +1325,13 @@ export type SpellRow = {{
     /** Its effects on the caster land on these units too. */
     readonly share?: true;
   }};
+  /** Resolved through the caster's companion (ADR 0111): always, or as a
+   * fallback within `rangeMm` of it. */
+  readonly relay?: {{
+    readonly unit: string;
+    readonly mode: \"Always\" | \"Fallback\";
+    readonly rangeMm?: number;
+  }};
   readonly effects: readonly SpellEffectData[];
 }};
 
@@ -1280,6 +1348,11 @@ export type UnitRow = {{
   readonly cap: number;
   /** A visual id for the client (a placeholder until it has a model). */
   readonly model: string;
+  /** A persistent companion: it regrows this long after it is killed
+   * (ADR 0111). */
+  readonly regrowMs?: number;
+  /** Enemies cannot target it (ADR 0111). */
+  readonly untargetable?: true;
 }};
 
 /** One spell school (ADR 0107); its index in `SCHOOLS` is its number on
