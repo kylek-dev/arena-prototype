@@ -103,8 +103,9 @@ root and slow).
 - **Effects:** Shadow damage over time, 2.5 every 2 s for 12 s (15 total).
   Every second tick (4 s, 8 s, 12 s) grants 1 Soul, so a full run yields
   3 Souls. During Gravetide every tick grants a Soul. Reapplying refreshes
-  the duration (one aura per caster). School: Shadow. Evolves the older
-  "Soul Rot" example in ABILITIES.md, renamed for originality.
+  the duration (one aura per caster). School: Shadow. Evolves the
+  Soulwither example in ABILITIES.md (formerly "Soul Rot", renamed for
+  originality).
 - **Use:** keep it on one or two enemies at all times; it is the Soul supply
   that the whole kit runs on, and it is castable while moving.
 - **Icon brief:** a translucent violet soul being pulled thread by thread out of a greying, cracked ribcage.

@@ -511,7 +511,6 @@ keeper and the hound wastes less than it seems; focus one of them.
   major cooldowns.
 - The data-format example **Renewal** (ABILITIES.md) is the Wildkeeper's
   big heal; this kit renames it Heartwood Mend because "Renewal" matches
-  a talent name in another game. Update the example when the kit is
-  accepted.
+  a talent name in another game. The example now uses the new name.
 - Guard's 15% damage transfer runs all the time; check whether it makes
   Guard the only order anyone uses.

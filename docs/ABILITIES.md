@@ -23,11 +23,11 @@ The file contains one `[[abilities]]` entry per ability.
 
 See `abilities.example.toml` for five proposed test abilities:
 
-- Soul Rot (Necromancer)
-- Grim Harvest (Necromancer)
+- Soulwither (Necromancer)
+- Reaper's Crescent (Necromancer)
 - Toxic Dart (PlagueDoctor)
 - Decapitate (Gladiator)
-- Renewal (Wildkeeper)
+- Heartwood Mend (Wildkeeper)
 
 These abilities are examples for testing the data format. Their damage, costs, cooldowns, and other values may change during balancing.
 
@@ -136,7 +136,7 @@ trigger = "OnDotTick"
 
 For v0.2, `OnDotTick` refers to the preceding `DamageOverTime` effect in the same ability.
 
-Soul Rot uses this mechanic to generate Souls whenever its damage-over-time effect ticks.
+Soulwither uses this mechanic to generate Souls whenever its damage-over-time effect ticks.
 
 The simulation must prevent resource generation beyond the resource's maximum capacity.
 
@@ -168,7 +168,7 @@ resource_cost = 1
 max_summons = 3
 ```
 
-Grim Harvest uses this effect.
+Reaper's Crescent uses this effect.
 
 It summons one Ghoul per valid enemy hit, consuming one Soul per Ghoul, up to three Ghouls per cast.
 
@@ -249,8 +249,8 @@ Certain effects may generate or consume additional resources.
 
 Example:
 
-- Soul Rot costs Pain and generates Souls.
-- Grim Harvest costs Pain and consumes Souls to summon Ghouls.
+- Soulwither costs Pain and generates Souls.
+- Reaper's Crescent costs Pain and consumes Souls to summon Ghouls.
 - Decapitate costs Momentum.
 
 Each resource must have a maximum capacity defined by the gameplay system.
@@ -358,14 +358,14 @@ The loader and validation tests are not implemented yet.
 
 ## 10. Example Ability Interactions
 
-### 10.1 Necromancer — Soul Rot
+### 10.1 Necromancer — Soulwither
 
 - Applies a Shadow damage-over-time effect.
 - Deals damage every 2 seconds for 12 seconds.
 - Generates one Soul per tick.
 - Souls can be spent on other abilities.
 
-### 10.2 Necromancer — Grim Harvest
+### 10.2 Necromancer — Reaper's Crescent
 
 - Sweeps a spectral scythe in a cone.
 - Damages valid enemies hit by the cone.
@@ -385,7 +385,7 @@ The loader and validation tests are not implemented yet.
 - Costs Mana.
 - Deals direct damage to an enemy.
 
-### 10.5 Wildkeeper — Renewal
+### 10.5 Wildkeeper — Heartwood Mend
 
 - Casted Nature healing ability.
 - Costs Mana.

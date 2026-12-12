@@ -5,9 +5,9 @@
 # NECROMANCER - Caster specialization
 
 [[abilities]]
-id = "necromancer_soul_rot"
+id = "necromancer_soulwither"
 class = "Necromancer"
-name = "Soul Rot"
+name = "Soulwither"
 cast_time_ms = 0
 cooldown_ms = 0
 gcd_ms = 1500
@@ -18,8 +18,8 @@ needs_los = true
 target_type = "Enemy"
 school = "Shadow"
 animation_clip = "cast_shadow"
-vfx_id = "soul_rot"
-icon_id = "soul_rot"
+vfx_id = "soulwither"
+icon_id = "soulwither"
 
 [[abilities.effects]]
 type = "DamageOverTime"
@@ -35,9 +35,9 @@ trigger = "OnDotTick"
 
 
 [[abilities]]
-id = "necromancer_grim_harvest"
+id = "necromancer_reapers_crescent"
 class = "Necromancer"
-name = "Grim Harvest"
+name = "Reaper's Crescent"
 cast_time_ms = 0
 cooldown_ms = 12000
 gcd_ms = 1500
@@ -47,9 +47,9 @@ range = 10.0
 needs_los = true
 target_type = "Cone"
 school = "Shadow"
-animation_clip = "grim_harvest"
-vfx_id = "grim_harvest"
-icon_id = "grim_harvest"
+animation_clip = "reapers_crescent"
+vfx_id = "reapers_crescent"
+icon_id = "reapers_crescent"
 cone_angle = 90.0
 
 [[abilities.effects]]
@@ -123,9 +123,9 @@ amount = 100
 # WILDKEEPER
 
 [[abilities]]
-id = "wildkeeper_renewal"
+id = "wildkeeper_heartwood_mend"
 class = "Wildkeeper"
-name = "Renewal"
+name = "Heartwood Mend"
 cast_time_ms = 1200
 cooldown_ms = 8000
 gcd_ms = 1500
@@ -136,8 +136,8 @@ needs_los = true
 target_type = "Ally"
 school = "Nature"
 animation_clip = "cast_heal"
-vfx_id = "renewal"
-icon_id = "renewal"
+vfx_id = "heartwood_mend"
+icon_id = "heartwood_mend"
 
 [[abilities.effects]]
 type = "Heal"
