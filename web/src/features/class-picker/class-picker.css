@@ -1,0 +1,134 @@
+/* The class picker (ADR 0097). Each entry's name is drawn in its class
+   colour (`--class-colour`, a palette swatch); the chosen entry shows it
+   with a full tinted border and a light tint of the stone, never a stripe
+   on one edge. Square corners, as the Play window's bracket rows. */
+.class-picker-groups {
+  display: grid;
+  gap: 12px;
+}
+.class-picker-group {
+  display: grid;
+  gap: 4px;
+}
+.class-picker-heading {
+  margin: 0;
+  padding: 0 2px;
+  color: var(--gray-11);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.class-picker-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 4px;
+}
+.class-picker-entry {
+  display: grid;
+  gap: 3px;
+  padding: 8px 12px;
+  color: var(--gray-12);
+  text-align: left;
+  font: inherit;
+  background: var(--pal-obsidian-3);
+  border: 1px solid var(--pal-obsidian-7);
+  border-radius: 0;
+  cursor: pointer;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+.class-picker-entry:not([aria-disabled]):hover {
+  background: var(--pal-obsidian-4);
+  border-color: color-mix(in srgb, var(--class-colour) 45%, var(--pal-obsidian-7));
+}
+.class-picker-entry:focus-visible {
+  outline: 2px solid var(--accent-8);
+  outline-offset: 1px;
+}
+.class-picker-entry[aria-checked="true"] {
+  background: color-mix(in srgb, var(--class-colour) 14%, var(--pal-obsidian-3));
+  border-color: var(--class-colour);
+}
+.class-picker-entry[aria-disabled="true"] {
+  cursor: default;
+}
+.class-picker-entry[aria-disabled="true"] > * {
+  opacity: 0.55;
+}
+.class-picker-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.class-picker-name {
+  color: var(--class-colour);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.class-picker-status {
+  color: var(--gray-11);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.class-picker-role {
+  color: var(--gray-11);
+  font-size: 12px;
+}
+.class-picker-summary {
+  color: var(--gray-12);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.class-picker-error {
+  margin: 0;
+  color: var(--red-11);
+  font-size: 12px;
+}
+/* The chosen class in one line (Queue and Host tabs). */
+.class-chosen {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+/* The compact choice (the challenge prompt). */
+.class-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.class-select-label {
+  color: var(--gray-11);
+}
+.class-select select {
+  color: var(--class-colour, var(--gray-12));
+  font-weight: 700;
+}
+.class-select option {
+  color: var(--class-colour, var(--gray-12));
+}
+/* The class line in the Play window's Queue and Host tabs. */
+.play-class {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  padding: 6px 10px;
+  background: var(--pal-obsidian-3);
+  border: 1px solid var(--pal-obsidian-7);
+}
+.play-class-label {
+  color: var(--gray-11);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}

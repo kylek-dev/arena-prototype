@@ -14,6 +14,8 @@ colour = "leaf-5"
 health_pool = 30_000
 # The kit (Phase 3) fills this in.
 abilities = []
+# The first sentence of the Identity section of docs/classes/wildkeeper.md.
+summary = "The Wildkeeper is a warden of the deep woods who fights beside the Rootbound Hound, a long-legged hound of black bark and moss with lichen-green eyes."
 guide = "TODO(Phase 3): how the Wildkeeper plays, from docs/classes/wildkeeper.md."
 
 # LifeEssence, 0–100, a round starts at 60 (docs/classes/wildkeeper.md).

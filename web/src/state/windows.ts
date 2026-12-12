@@ -7,7 +7,7 @@ export const friendsWindowVisible = createStore(false);
 export const hubWindowVisible = createStore(false);
 /** I: ranked standings, level, currencies and items (ADRs 0089, 0090). */
 export const inventoryWindowVisible = createStore(false);
-export type PlayTab = "practice" | "queue" | "host";
+export type PlayTab = "practice" | "queue" | "host" | "class";
 /** The Play window's tab, kept while it is closed. */
 export const playTab = createStore<PlayTab>("queue");
 /** Opens the Play window on `tab`. */

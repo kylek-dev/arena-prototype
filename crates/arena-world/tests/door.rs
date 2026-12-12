@@ -6,6 +6,7 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use arena_protocol::{ClientMessage, PROTOCOL_VERSION, ServerMessage};
+use arena_sim::classes::Class;
 use arena_world::door::{self, CreatedMatch, DoorConfig};
 use arena_world::ingress::Origins;
 use arena_world::ticket::{TicketKey, from_hex};
@@ -392,7 +393,13 @@ mod queue {
     }
 
     async fn door_and_server(ready: Duration) -> (door::DoorRunning, arena_world::Running) {
-        let key = TicketKey::random();
+        door_server_and_key(ready, TicketKey::random()).await
+    }
+
+    async fn door_server_and_key(
+        ready: Duration,
+        key: TicketKey,
+    ) -> (door::DoorRunning, arena_world::Running) {
         let mut server_config = Config::new(key.clone());
         server_config.bind = SocketAddr::from(([127, 0, 0, 1], 0));
         server_config.tick = Duration::from_millis(5);
@@ -422,6 +429,160 @@ mod queue {
             ServerMessage::Welcome(welcome) => (socket, welcome.actor),
             other => panic!("expected a welcome, got {other:?}"),
         }
+    }
+
+    /// A class the data does not let anyone play yet, if any is left.
+    fn unplayable() -> Option<Class> {
+        Class::ALL
+            .into_iter()
+            .find(|&class| !arena_world::ticket::is_seatable(class))
+    }
+
+    /// The class each seat of `ticket`'s match plays, checked with `key`.
+    fn seat_classes(key: &TicketKey, ticket: &str) -> Vec<Class> {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        key.verify(&from_hex(ticket).unwrap(), now)
+            .unwrap()
+            .seat_classes()
+            .unwrap()
+    }
+
+    fn refused(code: &str) -> Option<QueueMessage> {
+        Some(QueueMessage::Refused { code: code.into() })
+    }
+
+    /// The class choice (ADR 0097) on the queue: a class nobody may play
+    /// refuses the request, which then changes nothing; a playable one,
+    /// sent with the queue request or before it with `set_class`, is the
+    /// class the player's seat ticket signs.
+    #[tokio::test]
+    async fn queued_seats_play_the_class_each_player_chose() {
+        let key = TicketKey::random();
+        let (door, server) = door_server_and_key(Duration::from_secs(5), key.clone()).await;
+        let mut ann = Player::hello(door.addr, 201).await;
+        let mut bo = Player::hello(door.addr, 202).await;
+        ann.say(r#"{"type":"queue","mode":"1v1","class":"nope"}"#)
+            .await;
+        assert_eq!(ann.next_event().await, refused("unknown_class"));
+        bo.say(r#"{"type":"set_class","class":"Test"}"#).await;
+        assert_eq!(bo.next_event().await, refused("unknown_class"));
+        if let Some(unbuilt) = unplayable() {
+            let id = unbuilt.id();
+            ann.say(&format!(
+                r#"{{"type":"queue","mode":"1v1","class":"{id}"}}"#
+            ))
+            .await;
+            assert_eq!(ann.next_event().await, refused("class_unavailable"));
+            bo.say(&format!(r#"{{"type":"set_class","class":"{id}"}}"#))
+                .await;
+            assert_eq!(bo.next_event().await, refused("class_unavailable"));
+        }
+        // Bo picks a class first, then queues without naming one: the
+        // refused requests left Ann out of the queue, so Bo waits alone.
+        bo.say(r#"{"type":"set_class","class":"plaguedoctor"}"#)
+            .await;
+        bo.queue("1v1").await;
+        loop {
+            match bo.next().await {
+                Some(QueueMessage::Queued { waiting, .. }) => {
+                    assert_eq!(waiting, 1, "the refused queue requests queued nobody");
+                    break;
+                }
+                Some(QueueMessage::ReadyCheck { .. }) => panic!("Ann was queued"),
+                Some(_) => {}
+                None => panic!("the connection closed"),
+            }
+        }
+        // Ann chose the Plague Doctor too, then names the test class with
+        // the queue request: the latest choice counts.
+        ann.say(r#"{"type":"set_class","class":"plaguedoctor"}"#)
+            .await;
+        ann.say(r#"{"type":"queue","mode":"1v1","class":"test"}"#)
+            .await;
+        ann.confirm().await;
+        bo.confirm().await;
+        let (ann_seat, _, ann_ticket) = ann.seat().await;
+        let (bo_seat, _, bo_ticket) = bo.seat().await;
+        let classes = seat_classes(&key, &ann_ticket);
+        assert_eq!(classes, seat_classes(&key, &bo_ticket), "one match");
+        assert_eq!(classes[ann_seat], Class::Test);
+        assert_eq!(classes[bo_seat], Class::PlagueDoctor);
+        door.stop().await.unwrap();
+        server.stop().await.unwrap();
+    }
+
+    /// Custom lobbies take the class with `create_lobby` and `join_lobby`
+    /// (ADR 0097), refused like the queue's.
+    #[tokio::test]
+    async fn custom_lobby_seats_play_the_class_each_member_chose() {
+        let key = TicketKey::random();
+        let (door, server) = door_server_and_key(Duration::from_secs(5), key.clone()).await;
+        let mut host = Player::hello(door.addr, 211).await;
+        let mut guest = Player::hello(door.addr, 212).await;
+        host.say(r#"{"type":"create_lobby","mode":"1v1","class":"nope"}"#)
+            .await;
+        assert_eq!(host.next_event().await, refused("unknown_class"));
+        if let Some(unbuilt) = unplayable() {
+            let id = unbuilt.id();
+            host.say(&format!(
+                r#"{{"type":"create_lobby","mode":"1v1","class":"{id}"}}"#
+            ))
+            .await;
+            assert_eq!(host.next_event().await, refused("class_unavailable"));
+        }
+        host.say(r#"{"type":"create_lobby","mode":"1v1","class":"plaguedoctor"}"#)
+            .await;
+        let code = match host.next_event().await {
+            Some(QueueMessage::Lobby(view)) => view.code,
+            other => panic!("expected a lobby, got {other:?}"),
+        };
+        guest
+            .say(&format!(
+                r#"{{"type":"join_lobby","code":"{code}","class":"nope"}}"#
+            ))
+            .await;
+        assert_eq!(guest.next_event().await, refused("unknown_class"));
+        if let Some(unbuilt) = unplayable() {
+            let id = unbuilt.id();
+            guest
+                .say(&format!(
+                    r#"{{"type":"join_lobby","code":"{code}","class":"{id}"}}"#
+                ))
+                .await;
+            assert_eq!(guest.next_event().await, refused("class_unavailable"));
+        }
+        guest
+            .say(&format!(
+                r#"{{"type":"join_lobby","code":"{code}","class":"test"}}"#
+            ))
+            .await;
+        match guest.next_event().await {
+            Some(QueueMessage::Lobby(view)) => assert_eq!(view.members.len(), 2),
+            other => panic!("expected the lobby, got {other:?}"),
+        }
+        let _ = host.next_event().await;
+        host.say(r#"{"type":"start_lobby"}"#).await;
+        let mut tickets = Vec::new();
+        for player in [&mut host, &mut guest] {
+            loop {
+                match player.next_event().await {
+                    Some(QueueMessage::Match { seat, ticket, .. }) => {
+                        tickets.push((seat, ticket));
+                        break;
+                    }
+                    Some(QueueMessage::Lobby(_)) => {}
+                    other => panic!("expected a match, got {other:?}"),
+                }
+            }
+        }
+        let classes = seat_classes(&key, &tickets[0].1);
+        assert_eq!(classes[tickets[0].0], Class::PlagueDoctor);
+        assert_eq!(classes[tickets[1].0], Class::Test);
+        door.stop().await.unwrap();
+        server.stop().await.unwrap();
     }
 
     #[tokio::test]

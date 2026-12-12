@@ -14,6 +14,8 @@ colour = "sky-5"
 health_pool = 30_000
 # The kit (Phase 3) fills this in.
 abilities = []
+# The first sentence of the Identity section of docs/classes/riftcaller.md.
+summary = "The Riftcaller cuts the air open."
 guide = "TODO(Phase 3): how the Riftcaller plays, from docs/classes/riftcaller.md."
 
 # Flux, 0–100, starts at 0 (docs/classes/riftcaller.md). Gained by builders

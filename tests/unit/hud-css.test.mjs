@@ -290,3 +290,19 @@ test('cast labels sit over the fill, sized to it, and nameplate fills round less
   assert.match(plates, /\.nameplate-fill,\s*\.nameplate-cast-fill\s*\{[^}]*border-radius:\s*var\(--plate-inner-radius/);
   assert.doesNotMatch(plates, /\.nameplate-cast-label\s*\{[^}]*inset:/);
 });
+
+test('the class picker shows the class colour with full borders and tints, never an edge stripe or a circle (ADR 0097)', () => {
+  // Declarations only: comments may explain what must not be there.
+  const css = readFileSync(
+    new URL('../../web/src/features/class-picker/class-picker.css', import.meta.url),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(css, /border-(left|right|top|bottom)\s*:/);
+  assert.doesNotMatch(css, /inset/);
+  assert.doesNotMatch(css, /border-radius:\s*(50%|999)/);
+  assert.doesNotMatch(css, /(^|[\s;{])transform:/);
+  const chosen = css.match(/\.class-picker-entry\[aria-checked="true"\]\s*\{([^}]*)\}/)[1];
+  assert.match(chosen, /border-color:\s*var\(--class-colour\)/);
+  assert.match(chosen, /background:\s*color-mix\(in srgb, var\(--class-colour\)/);
+  assert.match(css, /\.class-picker-name\s*\{[^}]*color:\s*var\(--class-colour\)/);
+});

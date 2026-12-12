@@ -11,6 +11,7 @@ colour = "ochre-1"
 # Today's health (u16 in the rules until slice 0.4 widens it; the reference
 # pool for the kits is 30,000).
 health_pool = 100
+summary = "A synthetic class summary."
 guide = "TODO(Phase 3): how the PlagueDoctor plays, from docs/classes/plaguedoctor.md."
 
 [[resources]]

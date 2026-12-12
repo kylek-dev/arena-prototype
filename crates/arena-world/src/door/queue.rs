@@ -15,6 +15,13 @@
 //! - Host-only custom lobby controls: `move_lobby_member`, `kick_lobby_member`,
 //!   `transfer_lobby_host`, `set_lobby_mode`, `set_lobby_settings`, and
 //!   `start_lobby` (rate-limited per client address via `door.creations`).
+//! - `{"type":"set_class","class":"plaguedoctor"}`: the class (a data id) the
+//!   player plays in its next matches (ADR 0097). `queue`, `create_lobby`,
+//!   `join_lobby`, `challenge` and `answer_challenge` take the same optional
+//!   `class`. A class no class file has is refused `unknown_class`, one whose
+//!   kit is not built yet (`playable = false`) `class_unavailable`, and the
+//!   request then changes nothing. Without a choice a seat plays the default
+//!   class (ADR 0095).
 //!
 //! From the door:
 //! - `party` describes the player's party whenever it changes.
@@ -63,6 +70,7 @@ use crate::matchmaker::{
 use crate::metrics::Metrics;
 use crate::ticket::{self, Holder, MatchSettings};
 use arena_protocol::Handle;
+use arena_sim::classes::Class;
 
 /// Largest message a queue client may send: room for 200 characters of chat
 /// even when each is a 4-byte character escaped by the client.
@@ -90,6 +98,10 @@ enum FromClient {
     LeaveParty {},
     Queue {
         mode: String,
+        /// The class to play (a data id, ADR 0097); kept for the
+        /// connection's later matches too.
+        #[serde(default)]
+        class: Option<String>,
     },
     Cancel {},
     Accept {},
@@ -97,9 +109,13 @@ enum FromClient {
     CreateLobby {
         #[serde(default)]
         mode: Option<String>,
+        #[serde(default)]
+        class: Option<String>,
     },
     JoinLobby {
         code: String,
+        #[serde(default)]
+        class: Option<String>,
     },
     LeaveLobby {},
     SetLobbySlot {
@@ -156,14 +172,24 @@ enum FromClient {
     /// hub world to a 1v1 (ADR 0060).
     Challenge {
         handle: String,
+        #[serde(default)]
+        class: Option<String>,
     },
     /// Answer the challenge from the player named `from`.
     AnswerChallenge {
         from: String,
         accept: bool,
+        #[serde(default)]
+        class: Option<String>,
     },
     /// Take back this player's open challenge.
     WithdrawChallenge {},
+    /// Play `class` (a data id) in this connection's next matches (ADR
+    /// 0097): checked like the `class` of an entry request, and answered
+    /// only with a refusal.
+    SetClass {
+        class: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -430,6 +456,12 @@ pub(super) enum Command {
     },
     WithdrawChallenge {
         conn: QueueConn,
+    },
+    /// The connection's player plays `class` in its next matches (ADR
+    /// 0097); already checked by the connection.
+    SetClass {
+        conn: QueueConn,
+        class: Class,
     },
     /// The world server's instance directory answered exchange
     /// `generation` (`None` when it did not).
@@ -835,7 +867,8 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                                     |guest| super::auth::guest_handle_for(*guest),
                                 )),
                                 admin: false,
-                                class: None,
+                                // The class choice is the player's, not the account's.
+                                class: holder.class,
                             };
                             renamed.push(*conn);
                         }
@@ -1037,6 +1070,15 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                     now,
                 ),
                 Some(Command::WithdrawChallenge { conn }) => mm.withdraw_challenge(conn),
+                Some(Command::SetClass { conn, class }) => {
+                    // Signed into the seat tickets of this player's next
+                    // match (`issue_seats`); a match already issued keeps
+                    // the class it was issued with.
+                    if let Some(holder) = holders.get_mut(&conn) {
+                        holder.class = Some(class);
+                    }
+                    Vec::new()
+                }
                 Some(Command::Directory { generation, reply }) => {
                     if let Some(reply) = &reply {
                         directory.draining = reply.draining;
@@ -2717,21 +2759,21 @@ fn command(conn: QueueConn, message: FromClient) -> Result<Command, &'static str
             code: String::new(),
         },
         FromClient::LeaveParty {} => Command::LeaveParty { conn },
-        FromClient::Queue { mode } => Command::Queue {
+        FromClient::Queue { mode, .. } => Command::Queue {
             conn,
             mode: Queue::from_id(&mode).ok_or("Unknown queue.")?,
         },
         FromClient::Cancel {} => Command::Cancel { conn },
         FromClient::Accept {} => Command::Accept { conn },
         FromClient::Decline {} => Command::Decline { conn },
-        FromClient::CreateLobby { mode } => Command::CreateLobby {
+        FromClient::CreateLobby { mode, .. } => Command::CreateLobby {
             conn,
             mode: match mode {
                 Some(id) => Mode::from_id(&id).ok_or("Unknown match size.")?,
                 None => Mode::Duel,
             },
         },
-        FromClient::JoinLobby { code } if code.trim().len() == CODE_LENGTH => {
+        FromClient::JoinLobby { code, .. } if code.trim().len() == CODE_LENGTH => {
             Command::JoinLobby { conn, code }
         }
         FromClient::JoinLobby { .. } => Command::JoinLobby {
@@ -2770,14 +2812,14 @@ fn command(conn: QueueConn, message: FromClient) -> Result<Command, &'static str
         FromClient::WorldJoin { .. } => return Err("Join the hub through the connection."),
         FromClient::WorldLeave {} => Command::WorldLeave { conn },
         // No handle is longer; such a name matches nobody.
-        FromClient::Challenge { handle } if handle.len() <= MAX_HANDLE_TEXT => {
+        FromClient::Challenge { handle, .. } if handle.len() <= MAX_HANDLE_TEXT => {
             Command::Challenge { conn, handle }
         }
         FromClient::Challenge { .. } => Command::Challenge {
             conn,
             handle: String::new(),
         },
-        FromClient::AnswerChallenge { from, accept } if from.len() <= MAX_HANDLE_TEXT => {
+        FromClient::AnswerChallenge { from, accept, .. } if from.len() <= MAX_HANDLE_TEXT => {
             Command::AnswerChallenge { conn, from, accept }
         }
         FromClient::AnswerChallenge { accept, .. } => Command::AnswerChallenge {
@@ -2786,7 +2828,32 @@ fn command(conn: QueueConn, message: FromClient) -> Result<Command, &'static str
             accept,
         },
         FromClient::WithdrawChallenge {} => Command::WithdrawChallenge { conn },
+        // Checked by the connection first (`requested_class`).
+        FromClient::SetClass { .. } => return Err("Set the class through the connection."),
     })
+}
+
+/// The class a request asks to play (ADR 0097): `set_class`, or the
+/// optional `class` of an entry request (queue, custom lobby, challenge).
+fn requested_class(message: &FromClient) -> Option<&str> {
+    match message {
+        FromClient::SetClass { class } => Some(class),
+        FromClient::Queue { class, .. }
+        | FromClient::CreateLobby { class, .. }
+        | FromClient::JoinLobby { class, .. }
+        | FromClient::Challenge { class, .. }
+        | FromClient::AnswerChallenge { class, .. } => class.as_deref(),
+        _ => None,
+    }
+}
+
+/// The refusal for a class nobody may play: `unknown_class` for an id no
+/// class has, `class_unavailable` for a class whose kit is not built yet.
+fn class_refusal(error: &ticket::ClassError) -> &'static str {
+    match error {
+        ticket::ClassError::Unknown(_) => "unknown_class",
+        ticket::ClassError::NotPlayable(_) => "class_unavailable",
+    }
 }
 
 /// The friend to join beside: the handle asked for, and the friend's account
@@ -3053,6 +3120,30 @@ async fn connection(socket: &mut WebSocket, door: Arc<Door>, address: IpAddr, ho
                     }
                     other => other,
                 };
+                // A class to play is checked here (ADR 0097): one nobody may
+                // play refuses the whole request, which then changes nothing;
+                // a playable one is the player's before the request runs.
+                if let Ok(asked) = &message
+                    && let Some(id) = requested_class(asked)
+                {
+                    match ticket::seat_class(Some(id)) {
+                        Err(error) => {
+                            let code = class_refusal(&error);
+                            if !say(socket, &ToClient::Refused { code: code.into() }).await {
+                                break;
+                            }
+                            continue;
+                        }
+                        Ok(class) => {
+                            if door.queue.send(Command::SetClass { conn, class }).await.is_err() {
+                                break;
+                            }
+                        }
+                    }
+                    if matches!(asked, FromClient::SetClass { .. }) {
+                        continue;
+                    }
+                }
                 let command = match message.map_err(|()| "Unreadable message.").and_then(|m| command(conn, m)) {
                     Ok(command) => command,
                     Err(why) => {
@@ -3261,6 +3352,65 @@ mod tests {
         assert_eq!(parse_guest(&"0".repeat(33)), None);
         assert_eq!(parse_guest(&format!("+{}", "0".repeat(31))), None);
         assert_eq!(parse_guest(&"g".repeat(32)), None);
+    }
+
+    #[test]
+    fn class_choices_ride_on_entry_requests_and_are_checked() {
+        let parse = |text: &str| serde_json::from_str::<FromClient>(text).unwrap();
+        // Every entry request may name a class; without one it asks none.
+        for (text, class) in [
+            (
+                r#"{"type":"queue","mode":"1v1","class":"test"}"#,
+                Some("test"),
+            ),
+            (r#"{"type":"queue","mode":"1v1"}"#, None),
+            (
+                r#"{"type":"create_lobby","mode":"2v2","class":"plaguedoctor"}"#,
+                Some("plaguedoctor"),
+            ),
+            (r#"{"type":"create_lobby"}"#, None),
+            (
+                r#"{"type":"join_lobby","code":"K7P2QX","class":"gladiator"}"#,
+                Some("gladiator"),
+            ),
+            (
+                r#"{"type":"challenge","handle":"Rook#0042","class":"nope"}"#,
+                Some("nope"),
+            ),
+            (
+                r#"{"type":"answer_challenge","from":"Rook#0042","accept":true,"class":"test"}"#,
+                Some("test"),
+            ),
+            (r#"{"type":"set_class","class":"test"}"#, Some("test")),
+            (r#"{"type":"cancel"}"#, None),
+        ] {
+            assert_eq!(requested_class(&parse(text)), class, "{text}");
+        }
+        // The class still rides to the request it came with.
+        assert!(matches!(
+            command(3, parse(r#"{"type":"queue","mode":"2v2","class":"test"}"#)),
+            Ok(Command::Queue { conn: 3, .. })
+        ));
+        // `set_class` is the connection's alone.
+        assert!(command(3, parse(r#"{"type":"set_class","class":"test"}"#)).is_err());
+        for bad in [
+            r#"{"type":"set_class"}"#,
+            r#"{"type":"set_class","class":3}"#,
+            r#"{"type":"set_class","class":"test","seat":1}"#,
+            r#"{"type":"queue","mode":"1v1","class":4}"#,
+            r#"{"type":"accept","class":"test"}"#,
+        ] {
+            assert!(serde_json::from_str::<FromClient>(bad).is_err(), "{bad}");
+        }
+        // Refusal codes: unknown ids and unbuilt kits apart.
+        let unknown = ticket::seat_class(Some("nope")).unwrap_err();
+        assert_eq!(class_refusal(&unknown), "unknown_class");
+        // Any class the data marks unplayable (none once every kit is built).
+        if let Some(unbuilt) = Class::ALL.into_iter().find(|&c| !ticket::is_seatable(c)) {
+            let error = ticket::seat_class(Some(unbuilt.id())).unwrap_err();
+            assert_eq!(class_refusal(&error), "class_unavailable");
+        }
+        assert_eq!(ticket::seat_class(Some("test")), Ok(Class::DEFAULT));
     }
 
     #[test]

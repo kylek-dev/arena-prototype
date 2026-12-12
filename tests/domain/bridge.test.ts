@@ -379,6 +379,7 @@ describe("engine snapshot boundary", () => {
       name: `Class ${index}`,
       role: "caster" as const,
       colour: "arcane-5",
+      summary: "A synthetic class.",
       playable: true,
       healthPool,
       resources: resources.map((kind) => ({ ...kind, start: 0 })),

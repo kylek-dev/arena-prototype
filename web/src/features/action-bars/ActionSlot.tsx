@@ -11,12 +11,15 @@ import { beginSpellPress } from "../../runtime/spell-drag";
 import { useRef } from "react";
 import { Cooldown } from "./Cooldown";
 import { SpellIcon } from "../abilities/SpellIcon";
+import { ownKit } from "../../domain/classes";
 export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
   const state = useStore(engine, (s) => s),
     mode = useStore(interaction, (s) => s);
   const locked = useConfigSelector((c) => c.assignmentsLocked),
     pair = useConfigSelector((c) => c.bindings[`slot:${slot.id}`]);
-  const ability = slot.ability;
+  // A spell outside the player's own kit (ADR 0097) shows as an empty
+  // slot; the profile keeps it for a class that has it.
+  const ability = slot.ability && ownKit(state).has(slot.ability) ? slot.ability : null;
   const meta = ability ? SPELLS[ability] : null;
   const status = ability ? availability(state, ability) : "";
   const cooling = !!ability && spellCooldown(state, ability) > 0;

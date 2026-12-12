@@ -199,11 +199,12 @@ fn table(data: &CombatData) -> String {
         };
         let _ = writeln!(
             out,
-            "  {{\n    id: {},\n    index: {},\n    name: {},\n    role: \"{role}\",\n    colour: {},\n    playable: {},\n    healthPool: {},\n    resources: [",
+            "  {{\n    id: {},\n    index: {},\n    name: {},\n    role: \"{role}\",\n    colour: {},\n    summary: {},\n    playable: {},\n    healthPool: {},\n    resources: [",
             quote(&file.id),
             class.index(),
             quote(&file.name),
             quote(&file.colour),
+            quote(&file.summary),
             file.playable,
             file.health_pool,
         );
@@ -304,6 +305,8 @@ export type ClassRow = {{
   readonly role: \"melee\" | \"caster\" | \"healer\";
   /** A swatch id in docs/palette.json. */
   readonly colour: string;
+  /** One sentence on who the class is, for the class picker (ADR 0097). */
+  readonly summary: string;
   /** Whether a seat may play it. */
   readonly playable: boolean;
   readonly healthPool: number;

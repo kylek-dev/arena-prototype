@@ -385,3 +385,104 @@ async fn an_accepted_challenge_takes_both_players_into_a_1v1() {
     .await;
     assert_eq!(refusal(&mut bo).await, "challenge_gone");
 }
+
+/// The class each seat of `ticket`'s match plays, checked with `key`.
+fn seat_classes(key: &TicketKey, ticket: &str) -> Vec<arena_sim::classes::Class> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    key.verify(&from_hex(ticket).unwrap(), now)
+        .unwrap()
+        .seat_classes()
+        .unwrap()
+}
+
+/// Challenges take the class choice (ADR 0097) with `challenge` and
+/// `answer_challenge`: a class nobody may play refuses the request, which
+/// then changes nothing; the accepted 1v1 signs each player's choice.
+#[tokio::test]
+async fn a_challenge_seats_each_player_in_the_class_they_chose() {
+    use arena_sim::classes::Class;
+    let key = TicketKey::random();
+    let server = world_server(key.clone()).await;
+    let door = door_for(Some(&server), key.clone()).await;
+    // Guests 31 and 32 are Guest#0032 and Guest#0033.
+    let mut ann = connect(door.addr, 31).await;
+    let mut bo = connect(door.addr, 32).await;
+    let _ann_world = in_world(&mut ann).await;
+    let _bo_world = in_world(&mut bo).await;
+    tokio::time::sleep(Duration::from_millis(1_500)).await;
+    let unbuilt = Class::ALL
+        .into_iter()
+        .find(|&class| !arena_world::ticket::is_seatable(class));
+
+    say(
+        &mut ann,
+        r#"{"type":"challenge","handle":"Guest#0033","class":"nope"}"#.into(),
+    )
+    .await;
+    assert_eq!(refusal(&mut ann).await, "unknown_class");
+    if let Some(unbuilt) = unbuilt {
+        say(
+            &mut ann,
+            format!(
+                r#"{{"type":"challenge","handle":"Guest#0033","class":"{}"}}"#,
+                unbuilt.id()
+            ),
+        )
+        .await;
+        assert_eq!(refusal(&mut ann).await, "class_unavailable");
+    }
+    // The refused requests challenged nobody: the next one is the first.
+    say(
+        &mut ann,
+        r#"{"type":"challenge","handle":"Guest#0033","class":"plaguedoctor"}"#.into(),
+    )
+    .await;
+    until(&mut bo, |m| {
+        matches!(m, QueueMessage::Challenged { .. }).then_some(())
+    })
+    .await;
+    // The challenger changes class while the challenge waits: the newer
+    // choice is the one the match plays. A refused `set_class` after it
+    // proves the door has taken it (one connection's requests keep order).
+    say(&mut ann, r#"{"type":"set_class","class":"test"}"#.into()).await;
+    say(&mut ann, r#"{"type":"set_class","class":"nope"}"#.into()).await;
+    assert_eq!(refusal(&mut ann).await, "unknown_class");
+    say(
+        &mut bo,
+        r#"{"type":"answer_challenge","from":"Guest#0032","accept":true,"class":"nope"}"#.into(),
+    )
+    .await;
+    assert_eq!(refusal(&mut bo).await, "unknown_class");
+    // Still open: a refused answer did not answer it.
+    say(
+        &mut bo,
+        r#"{"type":"answer_challenge","from":"Guest#0032","accept":true,"class":"plaguedoctor"}"#
+            .into(),
+    )
+    .await;
+    let mut tickets = Vec::new();
+    for socket in [&mut ann, &mut bo] {
+        tickets.push(
+            until(socket, |m| match m {
+                QueueMessage::Match { seat, ticket, .. } => Some((seat, ticket)),
+                QueueMessage::Refused { code } => panic!("refused: {code}"),
+                _ => None,
+            })
+            .await,
+        );
+    }
+    let classes = seat_classes(&key, &tickets[0].1);
+    assert_eq!(
+        classes[tickets[0].0],
+        Class::Test,
+        "the challenger's latest choice, made after challenging"
+    );
+    assert_eq!(
+        classes[tickets[1].0],
+        Class::PlagueDoctor,
+        "the accepter's choice"
+    );
+}

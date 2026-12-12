@@ -92,6 +92,9 @@ export type Snapshot = {
   pulse: { damage: number; cooldown: number; range: number };
   /** Per-spell authoritative cooldowns, costs, ranges and readiness; absent from older clients. */
   spells?: Record<SpellKey, SpellSnapshot>;
+  /** The data id of the player's class (ADR 0095), whose kit the action
+   * bars and spellbook show (ADR 0097); absent from older engines. */
+  playerClass?: string;
 };
 
 /** One resource of the class every unit plays: its data id and maximum. */
@@ -734,8 +737,12 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
   const spells = r.spells !== undefined ? validateSpells(r.spells) : undefined;
   const opponent = roster?.find((unit) => unit.actor === 1);
   const castEnds = r.castEnds !== undefined ? validateCastEnds(r.castEnds, roster) : undefined;
+  const playerClass = classes.find(
+    (row) => row.index === (r.player as { class?: unknown }).class,
+  )?.id;
   return {
     ...r,
+    ...(playerClass !== undefined ? { playerClass } : {}),
     ...(maxResource !== undefined ? { maxResource } : {}),
     ...(resourceKinds !== undefined ? { resourceKinds } : {}),
     ...(spells !== undefined ? { spells } : {}),

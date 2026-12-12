@@ -12,6 +12,8 @@ colour = "ochre-1"
 # Health (ADR 0094): the reference pool for the kits.
 # proposed default (ADR 0091), user to tune
 health_pool = 30_000
+# The first sentence of the Identity section of docs/classes/plaguedoctor.md.
+summary = "A masked physician who carries the sickness instead of curing it."
 guide = "TODO(Phase 3): how the PlagueDoctor plays, from docs/classes/plaguedoctor.md."
 
 # The kit file gives Mana 2 a second; this is today's shared kit's rate,

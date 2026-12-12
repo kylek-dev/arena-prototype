@@ -1398,3 +1398,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important findings. Minor (fixed): event cap on match ticks, stricter decode for interrupts, broken auras and spell sources, practice feedback note, ADR notes on `vfx` changing the data version and on health costs keeping killing blows.
 - **Learnings:** the HUD reads auras from snapshots, so clearing auras without removal events (death, hub leave) leaves no stale icons; events are for logs and effects, not state.
 - **Next Recommended Slice:** 0.7, class choice in the game (`auto/class-choice-ui`, Lane B).
+
+## 2026-12-12 — Class kits slice 0.7: class choice in the game
+- **Branch / Commit:** `auto/class-choice-ui`
+- **Base / PR:** `auto/class-spell-events` (#182), stacked
+- **Lane:** B (pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 0.7 (ADR 0097 proposed).
+- **Changes:** class picker (Melee / Caster / Healer, then Test kit; names in class colour, chosen entry with a full tinted border; classes in development shown but not choosable; ARIA radio keys) in the Play window's Class tab, the Queue and Host tabs, the custom lobby and both challenge cards; choice saved in local storage (`arena.class.v1`) and sent with `set_class` and on queue, lobby and challenge messages; the door refuses unknown or unplayable classes (`unknown_class`, `class_unavailable`) and signs the holder's class into tickets; bots pick a playable class from their seed; the spellbook and bars show only the player's kit; class files gain `summary`.
+- **Checks Observed:** `run-critics.sh --auto` pass (813 Rust, 60 Python, 73 node, 95 Vitest files / 691 tests; headless winner 0; smoke 1141 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important findings. Minor (fixed): offline-queued requests resent an old class, focus return after a mouse pick and on the challenge list, ARIA radio arrow keys, a challenger's later class change pinned by a test, Test kit summary, self-contained CSS, `aria-controls`.
+- **Learnings:** the door keeps one class per connection (`holder.class`), set only by the checked `set_class`, and reads it at ticket time, so every flow (requeue, lobby start, rematch, challenge) picks up the latest valid choice without its own check.
+- **Next Recommended Slice:** 1.1, wire the written-but-unused code: diminishing returns and conditions (`auto/mech-dr-conditions`).

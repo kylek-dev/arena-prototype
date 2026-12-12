@@ -65,14 +65,23 @@ struct Found {
 }
 
 /// Waits in the queue until a seat is given.
-async fn find_seat(queue: &QueueScenario, guest: u128) -> Result<Found, String> {
+async fn find_seat(
+    queue: &QueueScenario,
+    guest: u128,
+    class: arena_sim::classes::Class,
+) -> Result<Found, String> {
     let url = format!("ws://{}/api/queue", queue.door);
     let (mut socket, _) = connect_async(&url)
         .await
         .map_err(|error| format!("cannot reach {url}: {error}"))?;
     for message in [
         format!(r#"{{"type":"hello","guest":"{guest:032x}"}}"#),
-        format!(r#"{{"type":"queue","mode":"{}"}}"#, queue.mode),
+        // The bot's class rides on the queue request (ADR 0097).
+        format!(
+            r#"{{"type":"queue","mode":"{}","class":"{}"}}"#,
+            queue.mode,
+            class.id()
+        ),
     ] {
         socket
             .send(Message::text(message))
@@ -125,9 +134,10 @@ pub(crate) async fn run_bot(
     let mut totals = Totals::default();
     let mut rng = Rng::new(scenario.seed ^ bot.wrapping_mul(0x9E37_79B9_7F4A_7C15));
     let guest = u128::from(rng.next_u64()) << 64 | u128::from(rng.next_u64());
+    let class = crate::pick_class(scenario.seed ^ bot);
     while Instant::now() < deadline {
         let found = tokio::select! {
-            found = find_seat(&queue, guest) => found?,
+            found = find_seat(&queue, guest, class) => found?,
             // Nobody else came before the run ended.
             _ = tokio::time::sleep_until(deadline) => break,
         };
@@ -160,6 +170,28 @@ pub(crate) async fn run_bot(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bots_pick_a_playable_class_from_their_seed() {
+        use arena_sim::classes::Class;
+        let data = arena_sim::data::CombatData::embedded();
+        let playable: Vec<Class> = Class::ALL
+            .into_iter()
+            .filter(|&class| data.is_playable(class))
+            .collect();
+        let picks: Vec<Class> = (0..64).map(crate::pick_class).collect();
+        // Only classes a seat may play, the same for the same seed, and
+        // every playable class for some seed.
+        assert!(picks.iter().all(|class| playable.contains(class)));
+        assert_eq!(picks, (0..64).map(crate::pick_class).collect::<Vec<_>>());
+        for class in &playable {
+            assert!(picks.contains(class), "{class:?} never picked");
+        }
+        // The door's own check takes every pick.
+        for class in picks {
+            assert_eq!(arena_world::ticket::seat_class(Some(class.id())), Ok(class));
+        }
+    }
 
     #[test]
     fn bots_connect_to_plain_play_endpoints_only() {

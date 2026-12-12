@@ -41,6 +41,20 @@ use fairness::{FairnessStats, TargetingFairnessReport};
 use link::{Link, Rng};
 use stats::{Samples, Summary};
 
+/// The class a bot plays (ADR 0097): one the combat data lets a seat play,
+/// chosen from `seed`, so a run with the same seed picks the same classes.
+/// The server checks it like a player's choice.
+pub fn pick_class(seed: u64) -> arena_sim::classes::Class {
+    use arena_sim::classes::Class;
+    let data = arena_sim::data::CombatData::embedded();
+    let playable: Vec<Class> = Class::ALL
+        .into_iter()
+        .filter(|&class| data.is_playable(class))
+        .collect();
+    // The data refuses a default class nobody may play, so one is left.
+    playable[(seed % playable.len() as u64) as usize]
+}
+
 #[derive(Clone, Debug)]
 pub struct Scenario {
     /// `host:port` of a server started with `--dev`.
@@ -629,13 +643,26 @@ async fn run_group(
     let mut totals = Totals::default();
     let mut rng = Rng::new(scenario.seed ^ group.wrapping_mul(0xA24B_AED4_963E_E407));
     while Instant::now() < deadline {
+        // Every seat a playable class, from the seed (ADR 0097); the
+        // server checks them as it checks a player's choice.
+        let round = totals.rounds_started;
+        let classes: Vec<&str> = (0..2 * scenario.team_size as u64)
+            .map(|seat| {
+                pick_class(scenario.seed ^ group.rotate_left(32) ^ round.rotate_left(16) ^ seat)
+                    .id()
+            })
+            .collect();
+        let classes = classes.join(",");
         let path = if scenario.spectators_per_match > 0 {
             format!(
-                "/dev/match?team_size={}&spectators={}",
+                "/dev/match?team_size={}&spectators={}&classes={classes}",
                 scenario.team_size, scenario.spectators_per_match
             )
         } else {
-            format!("/dev/match?team_size={}", scenario.team_size)
+            format!(
+                "/dev/match?team_size={}&classes={classes}",
+                scenario.team_size
+            )
         };
         let (status, body) = http(&scenario.server, "POST", &path).await?;
         if status != 200 {

@@ -14,6 +14,8 @@ colour = "gold-4"
 health_pool = 30_000
 # The kit (Phase 3) fills this in.
 abilities = []
+# The first sentence of the Identity section of docs/classes/sunwarden.md.
+summary = "The Sunwarden is a zealot of the kiln: someone who believes the sun is a furnace and that a fighter is metal to be tempered in it."
 guide = "TODO(Phase 3): how the Sunwarden plays, from docs/classes/sunwarden.md."
 
 # Zeal, 0–100, starts at 0 (docs/classes/sunwarden.md). Gained by landing

@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "7069fa3f09c1a356";
+export const DATA_VERSION = "2a900a40cbfa9b5f";
 
 /** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
 export const DEFAULT_CLASS = "test";
@@ -26,6 +26,7 @@ export const CLASSES = [
     name: "Gladiator",
     role: "melee",
     colour: "ember-5",
+    summary: "The Gladiator is the arena's champion: a fighter in scarred plate swinging a two-handed greatsword, playing to the stands.",
     playable: false,
     healthPool: 30000,
     resources: [
@@ -40,6 +41,7 @@ export const CLASSES = [
     name: "Nightblade",
     role: "melee",
     colour: "arcane-5",
+    summary: "The Nightblade is a shadow skirmisher who fights with a pair of short curved blades and the dark itself.",
     playable: false,
     healthPool: 30000,
     resources: [
@@ -55,6 +57,7 @@ export const CLASSES = [
     name: "Sunwarden",
     role: "melee",
     colour: "gold-4",
+    summary: "The Sunwarden is a zealot of the kiln: someone who believes the sun is a furnace and that a fighter is metal to be tempered in it.",
     playable: false,
     healthPool: 30000,
     resources: [
@@ -69,6 +72,7 @@ export const CLASSES = [
     name: "Necromancer",
     role: "caster",
     colour: "arcane-6",
+    summary: "The Necromancer is a pale grave-scholar who keeps an account of every wound.",
     playable: false,
     healthPool: 30000,
     resources: [
@@ -84,6 +88,7 @@ export const CLASSES = [
     name: "PlagueDoctor",
     role: "caster",
     colour: "ochre-1",
+    summary: "A masked physician who carries the sickness instead of curing it.",
     playable: true,
     healthPool: 30000,
     resources: [
@@ -99,6 +104,7 @@ export const CLASSES = [
     name: "Riftcaller",
     role: "caster",
     colour: "sky-5",
+    summary: "The Riftcaller cuts the air open.",
     playable: false,
     healthPool: 30000,
     resources: [
@@ -113,6 +119,7 @@ export const CLASSES = [
     name: "Wildkeeper",
     role: "healer",
     colour: "leaf-5",
+    summary: "The Wildkeeper is a warden of the deep woods who fights beside the Rootbound Hound, a long-legged hound of black bark and moss with lichen-green eyes.",
     playable: false,
     healthPool: 30000,
     resources: [
@@ -127,6 +134,7 @@ export const CLASSES = [
     name: "Bloodbinder",
     role: "healer",
     colour: "ember-3",
+    summary: "The Bloodbinder heals with its own life.",
     playable: false,
     healthPool: 30000,
     resources: [
@@ -141,6 +149,7 @@ export const CLASSES = [
     name: "Tidesinger",
     role: "healer",
     colour: "teal-4",
+    summary: "The Tidesinger is a sea-chanter who sings the water into motion.",
     playable: false,
     healthPool: 30000,
     resources: [
@@ -155,6 +164,7 @@ export const CLASSES = [
     name: "Test",
     role: "caster",
     colour: "night-11",
+    summary: "The PlagueDoctor's 4-spell kit plus one test spell per kind of effect.",
     playable: true,
     healthPool: 30000,
     resources: [

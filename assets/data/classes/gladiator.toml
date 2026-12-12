@@ -14,6 +14,8 @@ colour = "ember-5"
 health_pool = 30_000
 # The kit (Phase 3) fills this in.
 abilities = []
+# The first sentence of the Identity section of docs/classes/gladiator.md.
+summary = "The Gladiator is the arena's champion: a fighter in scarred plate swinging a two-handed greatsword, playing to the stands."
 guide = "TODO(Phase 3): how the Gladiator plays, from docs/classes/gladiator.md."
 
 # Momentum, 0–100, starts at 0 (docs/classes/gladiator.md). Gained by landing
