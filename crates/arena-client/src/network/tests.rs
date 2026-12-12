@@ -332,6 +332,83 @@ fn events_show_when_the_view_reaches_them_and_rejections_at_once() {
 }
 
 #[test]
+fn the_players_own_cast_and_timers_skip_the_interpolation_delay() {
+    use arena_protocol::WireSpell;
+    use arena_sim::arena::ActiveCastState;
+    use arena_sim::spells::SpellId;
+
+    let mut server = Arena::practice(layout(), 1).unwrap();
+    let mut session = joined(0, 1);
+    let mut frames = Vec::new();
+    for _ in 0..9 {
+        server.step(&[]);
+        frames.push(snapshot(&server, 0, vec![], &[true, true]));
+    }
+    // On the newest tick both fighters start casting and this player spent
+    // resource on a global cooldown.
+    let mut fighters = server.fighters().to_vec();
+    let cast = |target| ActiveCastState {
+        spell: SpellId::RiftBolt,
+        target: Some(target),
+        remaining_ticks: 45,
+        total_ticks: 45,
+    };
+    fighters[0].active_cast = Some(cast(1));
+    fighters[0].gcd_remaining = 45;
+    fighters[0].resource -= 10;
+    fighters[1].active_cast = Some(cast(0));
+    let newest = Arena::restore(layout(), 10, fighters.clone(), None).unwrap();
+    let started = |actor| TickEvent {
+        tick: 9,
+        event: WireEvent::CastStarted {
+            actor,
+            spell: WireSpell::RiftBolt,
+            target: Some(1 - actor),
+            duration_ticks: 45,
+        },
+    };
+    frames.push(snapshot(
+        &newest,
+        0,
+        vec![started(0), started(1)],
+        &[true, true],
+    ));
+    session.receive(&feed(1, frames), 0.0, &layout());
+    // The view trails at tick 7, yet the player's own cast, cooldown and
+    // resource are the newest snapshot's, and its cast start shows at once.
+    let view = session.view(0.0, 0.0).unwrap();
+    assert_eq!(view.tick, 7);
+    assert_eq!(view.fighters[0].active_cast, fighters[0].active_cast);
+    assert_eq!(view.fighters[0].gcd_remaining, 45);
+    assert_eq!(view.fighters[0].resource, fighters[0].resource);
+    assert_eq!(
+        view.shown,
+        vec![Shown::CastStarted {
+            actor: 0,
+            spell: SpellId::RiftBolt,
+            target: Some(1),
+            duration_ticks: 45,
+        }]
+    );
+    // The opponent stays in step with where it is drawn.
+    assert_eq!(view.fighters[1].active_cast, None);
+    let mut shown = Vec::new();
+    for frame in 1..=4 {
+        let now = f64::from(frame) / 30.0;
+        shown.extend(session.view(1.0 / 30.0, now).unwrap().shown);
+    }
+    assert_eq!(
+        shown,
+        vec![Shown::CastStarted {
+            actor: 1,
+            spell: SpellId::RiftBolt,
+            target: Some(0),
+            duration_ticks: 45,
+        }]
+    );
+}
+
+#[test]
 fn results_and_errors_are_reported_from_this_players_side() {
     let mut server = Arena::practice(layout(), 1).unwrap();
     server.step(&[]);

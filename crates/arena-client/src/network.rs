@@ -1202,15 +1202,35 @@ impl Session {
                 yaw(from.facing) + f32::from(turn) / 65536.0 * std::f32::consts::TAU * fraction
             })
             .collect();
-        // Events show once the view has passed the tick they happened on.
+        // The player's own casts, cooldowns and resource are not drawn in
+        // the world, so they skip the interpolation delay: the cast bar and
+        // action bar follow the newest snapshot (still the server's state).
+        let mut fighters = a.fighters.clone();
+        let fresh = (!self.spectator)
+            .then(|| self.snapshots.back()?.fighters.first().copied())
+            .flatten();
+        if let (Some(fresh), Some(own)) = (fresh, fighters.first_mut()) {
+            let merged = with_own_combat(*own, &fresh);
+            if merged.is_valid(a.fighters.len()) {
+                *own = merged;
+            }
+        }
+        // Events show once the view has passed the tick they happened on;
+        // the player's own cast starting or ending shows with the fresh
+        // state above, so its bar never vanishes before the ending plays.
         let mut shown = Vec::new();
         let passed = tick.floor() as u64;
-        while self.events.front().is_some_and(|(at, _)| *at < passed) {
-            shown.push(self.events.pop_front().expect("checked front").1);
-        }
+        let spectator = self.spectator;
+        self.events.retain(|&(at, event)| {
+            let due = at < passed || (!spectator && own_cast_event(event));
+            if due {
+                shown.push(event);
+            }
+            !due
+        });
         Some(View {
             tick: a.tick,
-            fighters: a.fighters.clone(),
+            fighters,
             connected: a.connected.clone(),
             result: a.result,
             scoreboard: a.scoreboard.clone(),
@@ -1452,6 +1472,30 @@ const STALL_SECONDS: f64 = 0.1;
 
 fn smooth(estimate: &mut Option<f64>, sample: f64) {
     *estimate = Some(estimate.map_or(sample, |value| value + (sample - value) / 8.0));
+}
+
+/// `view` with the player's own combat timers and resource taken from
+/// `fresh`, the newest snapshot's state of the same fighter.
+fn with_own_combat(view: Combatant, fresh: &Combatant) -> Combatant {
+    Combatant {
+        resource: fresh.resource,
+        gcd_remaining: fresh.gcd_remaining,
+        lockout_remaining: fresh.lockout_remaining,
+        cooldowns: fresh.cooldowns,
+        active_cast: fresh.active_cast,
+        buffered_cast: fresh.buffered_cast,
+        ..view
+    }
+}
+
+/// Whether an event starts or ends the local player's own cast.
+fn own_cast_event(event: Shown) -> bool {
+    matches!(
+        event,
+        Shown::CastStarted { actor: 0, .. }
+            | Shown::CastCompleted { actor: 0, .. }
+            | Shown::CastInterrupted { actor: 0, .. }
+    )
 }
 
 fn place(fighter: &Combatant) -> Vec3 {
