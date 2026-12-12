@@ -70,6 +70,20 @@ export type SpellKey =
   | "test_lye"
   | "test_pare"
   | "test_draw_taint"
+  | "test_shove"
+  | "test_haul"
+  | "test_rescue"
+  | "test_vortex"
+  | "test_rush"
+  | "test_vault"
+  | "test_ashen"
+  | "test_blink"
+  | "test_step"
+  | "test_shadestep"
+  | "test_misplace"
+  | "test_crossing"
+  | "test_hollow"
+  | "test_chainvault"
   | "break_free";
 
 export type DamageCategory = "Physical" | "Shadow" | "Poison" | "Blood" | "Nature" | "Pet";
@@ -126,7 +140,13 @@ export type SpellEffectData = (
       readonly durationMs: number;
       readonly tickIntervalMs: number;
     }
-  | { readonly type: "ApplyCC"; readonly category: ControlKind; readonly durationMs: number }
+  | {
+      readonly type: "ApplyCC";
+      readonly category: ControlKind;
+      readonly durationMs: number;
+      /** Timed from the landing of the move it rides with (ADR 0106). */
+      readonly afterMove?: true;
+    }
   | { readonly type: "MovementSpeed"; readonly percent: number; readonly durationMs: number }
   | {
       readonly type: "DamageDone" | "DamageTaken";
@@ -198,7 +218,7 @@ export type SpellEffectData = (
       readonly type: "Immunity";
       readonly durationMs: number;
       /** What the bearer is immune to (ADR 0104). */
-      readonly to: readonly ("Damage" | "Harmful" | "Control" | "RootsAndSlows")[];
+      readonly to: readonly ("Damage" | "Harmful" | "Control" | "RootsAndSlows" | "Displacement")[];
       /** Immune to damage of this one category. */
       readonly category?: DamageCategory;
       readonly untargetable?: true;
@@ -215,6 +235,51 @@ export type SpellEffectData = (
       readonly slows?: true;
     }
   | { readonly type: "RemovePeriodicDamage"; readonly category?: DamageCategory }
+  /* Movement (ADR 0106): a timed move has a speed or a duration. */
+  | {
+      readonly type: "Knockback";
+      readonly from: "Caster" | "Centre" | "Facing";
+      readonly distanceMm: number;
+      readonly speedMmPerS?: number;
+      readonly durationMs?: number;
+    }
+  | {
+      readonly type: "Pull";
+      readonly to: "Caster" | "CasterFront" | "Centre";
+      readonly distanceMm: number;
+      readonly stopMm?: number;
+      readonly speedMmPerS?: number;
+      readonly durationMs?: number;
+    }
+  | {
+      readonly type: "Charge";
+      readonly stopMm?: number;
+      readonly speedMmPerS?: number;
+      readonly durationMs?: number;
+      /** false: usable while rooted. */
+      readonly blockedByRoot?: false;
+    }
+  | {
+      readonly type: "Leap" | "Dash";
+      /** A leap's: the ground point or the movement direction. */
+      readonly to?: "Point" | "Movement";
+      readonly distanceMm?: number;
+      readonly standing?: "Backward";
+      readonly speedMmPerS?: number;
+      readonly durationMs?: number;
+      readonly blockedByRoot?: false;
+      readonly untargetable?: true;
+    }
+  | {
+      readonly type: "Teleport";
+      readonly to: "Point" | "Forward" | "BehindTarget" | "BesideTarget";
+      readonly distanceMm?: number;
+      readonly offsetMm?: number;
+      /** true: refused while rooted. */
+      readonly blockedByRoot?: true;
+    }
+  | { readonly type: "TeleportTarget"; readonly offsetMm: number }
+  | { readonly type: "Swap"; readonly blockedByRoot?: true }
   | {
       readonly type: "Conditional";
       readonly condition: SpellCondition;
@@ -236,7 +301,14 @@ export type SpellRow = {
   readonly class: string | null;
   /** "FriendlyNotSelf": a friend, never the caster (ADR 0100); "Ground": a
    * point on the floor (ADR 0101). */
-  readonly target: "Enemy" | "Friendly" | "FriendlyNotSelf" | "Self" | "Ground";
+  readonly target:
+    | "Enemy"
+    | "Friendly"
+    | "FriendlyNotSelf"
+    | "EnemyOrFriendly"
+    | "EnemyOrFriendlyNotSelf"
+    | "Self"
+    | "Ground";
   /** A resource of the class that defines it, or "None". */
   readonly resource: string;
   readonly cost: number;
@@ -245,6 +317,8 @@ export type SpellRow = {
   readonly gcd: "Normal" | "Off" | "Custom";
   readonly gcdMs: number | null;
   readonly rangeMm: number;
+  /** The nearest a target or point may be (ADR 0106), in mm; 0 is none. */
+  readonly minRangeMm: number;
   /** A ground spell's circle radius at its point (`AtPoint`, ADR 0101), in
    * mm; null for every other spell. */
   readonly groundRadiusMm: number | null;

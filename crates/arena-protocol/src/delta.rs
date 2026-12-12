@@ -12,7 +12,7 @@ use crate::cooldowns::{CooldownList, take_cooldown_list};
 use crate::{
     DecodeError, FighterScore, FighterState, MAX_EVENTS, MAX_FIGHTERS, MAX_SERVER_FRAME,
     MAX_WORLD_FIGHTERS, Snapshot, TickEvent, WireAreas, WireAuras, WireBufferedCast, WireCast,
-    WireClass, WireDiminishing, WireResources, WireResult, WireRoster, valid_snapshot,
+    WireClass, WireDiminishing, WireMotion, WireResources, WireResult, WireRoster, valid_snapshot,
 };
 
 /// Bitmask flags for [`FighterDelta`]. Most frequently changing fields occupy
@@ -51,8 +51,11 @@ pub const MASK_ENGAGED: u32 = 1 << 18;
 /// countdown (one acted, began, ended, or its slots changed; ADR 0102,
 /// protocol 24).
 pub const MASK_AREAS: u32 = 1 << 19;
+/// The timed move differs from the previous snapshot's after plain
+/// countdown (one began, ended early or changed; ADR 0106, protocol 28).
+pub const MASK_MOTION: u32 = 1 << 20;
 /// Every bit a mask may set.
-const MASK_ALL: u32 = (MASK_AREAS << 1) - 1;
+const MASK_ALL: u32 = (MASK_MOTION << 1) - 1;
 
 /// Per-field change counters accumulated across consecutive snapshots.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -128,6 +131,7 @@ pub struct FighterDelta {
     pub swing_remaining: u32,
     pub engaged: Option<crate::WireEngaged>,
     pub areas: WireAreas,
+    pub motion: Option<WireMotion>,
 }
 
 /// Lossless delta for one [`Snapshot`] relative to a prior snapshot.
@@ -221,6 +225,18 @@ fn expected_areas(prev: &WireAreas, tick_delta: u64) -> WireAreas {
             })
             .collect(),
     )
+}
+
+/// `prev`'s timed move after `tick_delta` ticks of plain countdown
+/// (ADR 0106): `tick_delta` shorter, gone once it would reach 0 (a move
+/// that ends early, on arrival or at a wall, is sent).
+fn expected_motion(prev: Option<WireMotion>, tick_delta: u64) -> Option<WireMotion> {
+    let motion = prev?;
+    let dt = u32::try_from(tick_delta).unwrap_or(u32::MAX);
+    (motion.remaining_ticks > dt).then_some(WireMotion {
+        remaining_ticks: motion.remaining_ticks - dt,
+        ..motion
+    })
 }
 
 /// `prev`'s diminishing returns after `tick_delta` ticks of plain decay: a
@@ -398,6 +414,10 @@ impl SnapshotDelta {
                 d.mask |= MASK_AREAS;
                 d.areas = c.areas.clone();
             }
+            if c.motion != expected_motion(p.motion, tick_delta) {
+                d.mask |= MASK_MOTION;
+                d.motion = c.motion;
+            }
             if c.connected != p.connected {
                 d.mask |= MASK_CONNECTED_FLIP;
                 counts.connected_changed += 1;
@@ -500,6 +520,9 @@ impl SnapshotDelta {
             if f.mask & MASK_AREAS != 0 {
                 out = postcard::to_extend(&f.areas, out).expect("areas encode");
             }
+            if f.mask & MASK_MOTION != 0 {
+                out = postcard::to_extend(&f.motion, out).expect("motion encodes");
+            }
         }
         postcard::to_extend(&self.events, out).expect("events encode")
     }
@@ -573,6 +596,9 @@ impl SnapshotDelta {
             }
             if f.mask & MASK_ENGAGED != 0 {
                 total += postcard_len(&f.engaged);
+            }
+            if f.mask & MASK_MOTION != 0 {
+                total += postcard_len(&f.motion);
             }
             if f.mask & MASK_AREAS != 0 {
                 total += postcard_len(&f.areas);
@@ -651,7 +677,7 @@ impl SnapshotDelta {
             let (mask, next) =
                 postcard::take_from_bytes::<u32>(rest).map_err(|_| DecodeError::Malformed)?;
             rest = next;
-            // Every bit up to `MASK_AREAS` names a field; a higher one is
+            // Every bit up to `MASK_MOTION` names a field; a higher one is
             // not a mask this protocol writes.
             if mask & !MASK_ALL != 0 {
                 return Err(DecodeError::Malformed);
@@ -671,6 +697,7 @@ impl SnapshotDelta {
                 diminishing: expected_diminishing(base.diminishing, tick_delta),
                 swing_remaining: expected_timer(base.swing_remaining, tick_delta),
                 areas: expected_areas(&base.areas, tick_delta),
+                motion: expected_motion(base.motion, tick_delta),
                 ..base.clone()
             };
             if mask & MASK_CLASS != 0 {
@@ -794,6 +821,12 @@ impl SnapshotDelta {
                     .map_err(|_| DecodeError::Malformed)?;
                 rest = next;
                 f.areas = areas;
+            }
+            if mask & MASK_MOTION != 0 {
+                let (motion, next) = postcard::take_from_bytes::<Option<WireMotion>>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.motion = motion;
             }
             if mask & MASK_CONNECTED_FLIP != 0 {
                 f.connected = !f.connected;
@@ -1522,7 +1555,7 @@ mod tests {
 
         // A mask bit no field names.
         let (mut delta, _) = SnapshotDelta::from_pair(&prev, &again).unwrap();
-        delta.fighters[0].mask |= MASK_AREAS << 1;
+        delta.fighters[0].mask |= MASK_MOTION << 1;
         assert_eq!(
             SnapshotDelta::apply(&prev, &delta.encode()),
             Err(DecodeError::Malformed)

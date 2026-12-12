@@ -105,6 +105,9 @@ an enemy's buffs. The rules:
 - **Bleed is the one physical exception:** it can be removed, but only by
   abilities that name Bleed. A cleanse that removes "any type" does not
   remove bleeds unless it says so.
+  A self-defensive that removes "all damage over time" on its caster
+  (Mithridate) does remove bleeds: its text covers them (the user's
+  decision, 2026-12-12).
 - **Magic crowd control can be dispelled.** Crowd control follows its
   dispel type like any other effect, so a Magic stun, incapacitate, fear,
   silence, root or slow can be cleansed. As a generalization, casters' and

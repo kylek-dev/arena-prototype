@@ -138,6 +138,7 @@ pub fn check(report: &MechanicsReport) -> Result<(), String> {
             SpellEffect::CrowdControl {
                 control: Control::Stun,
                 duration_ticks,
+                ..
             } => Some(duration_ticks),
             _ => None,
         })

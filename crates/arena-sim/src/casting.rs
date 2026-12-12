@@ -99,6 +99,9 @@ pub enum CastError {
     /// An immunity keeps the caster from casting (ADR 0104).
     CannotAct,
     OutOfRange,
+    /// The target or point is nearer than the spell's minimum range
+    /// (ADR 0106).
+    TooClose,
     NoLineOfSight,
     /// A ground cast's point is not open floor (ADR 0101).
     InvalidPoint,
@@ -459,11 +462,21 @@ fn resolve_target<'a>(
 
         SpellTarget::SelfTarget => Some(self_target),
 
-        SpellTarget::Enemy | SpellTarget::Friendly | SpellTarget::FriendlyNotSelf => {
+        SpellTarget::Enemy
+        | SpellTarget::Friendly
+        | SpellTarget::FriendlyNotSelf
+        | SpellTarget::EnemyOrFriendly
+        | SpellTarget::EnemyOrFriendlyNotSelf => {
             let requested = target.ok_or(CastError::InvalidTarget)?;
 
-            // "Friendly (not self)" refuses the caster (ADR 0100).
-            if requested.id == caster.id && spell.target == SpellTarget::FriendlyNotSelf {
+            // "Friendly (not self)" refuses the caster (ADR 0100), and so
+            // does "Enemy or Friendly (not self)" (ADR 0106).
+            if requested.id == caster.id
+                && matches!(
+                    spell.target,
+                    SpellTarget::FriendlyNotSelf | SpellTarget::EnemyOrFriendlyNotSelf
+                )
+            {
                 return Err(CastError::InvalidTarget);
             }
 
@@ -473,9 +486,10 @@ fn resolve_target<'a>(
                 *requested
             };
 
+            // A two-sided spell takes either side (ADR 0106).
             let needs_friendly = spell.target != SpellTarget::Enemy;
 
-            if target.is_friendly != needs_friendly {
+            if !spell.target.either_side() && target.is_friendly != needs_friendly {
                 return Err(CastError::InvalidTarget);
             }
 
@@ -507,11 +521,16 @@ fn check_target_geometry(
 ) -> Result<(), CastError> {
     // A ground point (ADR 0101): within range of the caster, then open
     // floor, then in its sight.
+    let min_range = u64::from(spell.min_range);
     if let Some(ground) = caster.ground {
         let range = u64::from(spell.range);
 
         if ground.distance_squared > range * range {
             return Err(CastError::OutOfRange);
+        }
+
+        if ground.distance_squared < min_range * min_range {
+            return Err(CastError::TooClose);
         }
 
         if !ground.on_floor {
@@ -530,6 +549,10 @@ fn check_target_geometry(
 
         if target.distance_squared > range * range {
             return Err(CastError::OutOfRange);
+        }
+
+        if target.distance_squared < min_range * min_range {
+            return Err(CastError::TooClose);
         }
 
         if !target.has_line_of_sight {

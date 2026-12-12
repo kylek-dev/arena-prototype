@@ -5,7 +5,11 @@
 // retuning or adding a spell does not break them.
 import { describe, expect, it } from "vitest";
 import { FALLBACK_SYMBOL, SPELL_ART, SPELLS } from "../../web/src/domain/abilities/catalog";
-import { fillTooltip, groundTargetText } from "../../web/src/domain/abilities/tooltip-template";
+import {
+  fillTooltip,
+  groundTargetText,
+  sidesText,
+} from "../../web/src/domain/abilities/tooltip-template";
 import {
   ABILITY_IDS,
   CROWD_CONTROL_TEST_ABILITIES,
@@ -50,6 +54,7 @@ function fixture(overrides: Partial<SpellRow> = {}): SpellRow {
     gcd: "Normal",
     gcdMs: null,
     rangeMm: 7500,
+    minRangeMm: 0,
     castWhileMoving: false,
     weapon: false,
     usableWhile: [],
@@ -136,13 +141,14 @@ describe("the generated spell table", () => {
       expect(meta.symbol).toBe(art?.symbol ?? FALLBACK_SYMBOL);
       // A ground spell opens with how it is aimed (ADR 0101).
       const text = art ? fillTooltip(art.tooltip, spell) : "";
-      const ground = groundTargetText(spell);
+      const ground = groundTargetText(spell) ?? sidesText(spell);
       expect(meta.description).toBe(ground ? `${ground}.${text ? ` ${text}` : ""}` : text);
       // Every placeholder was filled.
       expect(meta.description).not.toMatch(/[{}]/);
       // A range the text names is the data's.
       if (art?.tooltip.includes("{range}")) {
         expect(meta.description).toContain(`${spell.rangeMm / 1000} m`);
+        if (spell.minRangeMm > 0) expect(meta.description).toContain(`${spell.minRangeMm / 1000}–`);
       }
     }
   });
@@ -217,6 +223,33 @@ describe("tooltip templates", () => {
     expect(fillTooltip("by {percent} for {duration}", slow)).toBe("by 35% for 4 seconds");
     const stun = fixture({ effects: [{ type: "ApplyCC", category: "Stun", durationMs: 1500 }] });
     expect(fillTooltip("{duration}", stun)).toBe("1.5 seconds");
+  });
+
+  it("time a root after a move, not the move, and range from a minimum (ADR 0106)", () => {
+    const haul = fixture({
+      minRangeMm: 8000,
+      rangeMm: 25000,
+      effects: [
+        { type: "Pull", to: "CasterFront", distanceMm: 25000, durationMs: 300 },
+        { type: "ApplyCC", category: "Root", durationMs: 1000 },
+      ],
+    });
+    expect(fillTooltip("Rooted for {duration}, {range}.", haul)).toBe(
+      "Rooted for 1 second, 8–25 m.",
+    );
+    // A move alone still has its time.
+    const vault = fixture({ effects: [{ type: "Leap", to: "Point", durationMs: 600 }] });
+    expect(fillTooltip("{duration}", vault)).toBe("0.6 seconds");
+    expect(fillTooltip("{range}", vault)).toBe("7.5 m");
+  });
+
+  it("say a two-sided spell takes an enemy or a friend (ADR 0106)", () => {
+    expect(sidesText(fixture({ target: "EnemyOrFriendly" }))).toBe("Enemy or friendly target");
+    expect(sidesText(fixture({ target: "EnemyOrFriendlyNotSelf" }))).toBe(
+      "Enemy or friendly target, not yourself",
+    );
+    expect(sidesText(fixture())).toBeUndefined();
+    expect(SPELLS.test_shadestep.description).toBe("Enemy or friendly target, not yourself.");
   });
 
   it("refuse unknown placeholders and values the spell lacks", () => {

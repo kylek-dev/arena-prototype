@@ -517,13 +517,24 @@ fn the_largest_world_snapshot_fits_a_frame() {
                 },
             );
         }
+        // 28: a move to the floor's far corner at the longest step and
+        // time (ADR 0106).
+        let corner = arena_sim::arena::MAX_GROUND_COORD;
+        fighter.motion = Some(WireMotion {
+            kind: WireDisplacement::Dash,
+            spell: WireSpell::named("test_ashen"),
+            goal: WireMotionGoal::Point([-corner, -corner]),
+            step_mm: arena_sim::forced::MAX_MOTION_STEP_MM,
+            remaining_ticks: arena_sim::forced::MAX_MOTION_TICKS,
+            untargetable: true,
+        });
     }
     let frame = ServerMessage::Snapshot(snapshot).encode();
     // With more than 127 spells an index takes two bytes: each fighter's
-    // cast, auras and areas, both spells of each event, and at most seven
-    // cooldown gaps of 128 or more among a kit's entries.
+    // cast, auras, areas and move, both spells of each event, and at most
+    // seven cooldown gaps of 128 or more among a kit's entries.
     let wider = MAX_WORLD_FIGHTERS
-        * (1 + arena_sim::auras::MAX_AURAS + arena_sim::zones::MAX_FIGHTER_AREAS + 7)
+        * (2 + arena_sim::auras::MAX_AURAS + arena_sim::zones::MAX_FIGHTER_AREAS + 7)
         + 2 * MAX_EVENTS;
     println!(
         "largest world snapshot: {} bytes, {} with two-byte spell indices, limit {MAX_SERVER_FRAME}",
@@ -611,13 +622,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
             aura_caster: 0,
             aura: WireSpell::named("test_ward"),
         },
+        // 28: from a spell that moves that way, between points in bounds
+        // (ADR 0106).
         WireEvent::Displaced {
             actor: 1,
             target: 0,
-            spell: pulse,
+            spell: WireSpell::named("test_shove"),
             kind: WireDisplacement::Knockback,
-            from: [i32::MIN, 0],
-            to: [i32::MAX, -1],
+            from: [-arena_sim::arena::MAX_GROUND_COORD, 0],
+            to: [arena_sim::arena::MAX_GROUND_COORD, -1],
         },
         WireEvent::Summoned {
             actor: 1,
@@ -642,15 +655,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 27);
+    assert_eq!(PROTOCOL_VERSION, 28);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 27,
+            protocol: 28,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 27, 2, 0xAB, 0xCD, 0]
+        [0, 28, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -670,13 +683,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 27,
+            protocol: 28,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 27, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 27, ticket, Some
+            0, 28, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 28, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -706,9 +719,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 20, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 21, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 20, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 21, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -737,17 +750,52 @@ fn the_wire_layout_is_pinned() {
     );
     // 21: the swing timer, a varint, then the engagement (`None` 0, or
     // `Some` 1, actor, chosen) follow the diminishing returns (ADR 0099);
-    // 24: then the areas (an empty list 0) before `connected` (ADR 0102).
+    // 24: then the areas (an empty list 0) (ADR 0102); 28: then the timed
+    // move (`None` 0) before `connected` (ADR 0106).
     let mut fighter = snapshot.fighters[0].clone();
     fighter.swing_remaining = 300;
     let bytes = postcard::to_allocvec(&fighter).unwrap();
-    assert_eq!(bytes[bytes.len() - 5..], [0xAC, 0x02, 0, 0, 1]);
+    assert_eq!(bytes[bytes.len() - 6..], [0xAC, 0x02, 0, 0, 0, 1]);
     fighter.engaged = Some(WireEngaged {
         actor: 1,
         chosen: true,
     });
     let bytes = postcard::to_allocvec(&fighter).unwrap();
-    assert_eq!(bytes[bytes.len() - 7..], [0xAC, 0x02, 1, 1, 1, 0, 1]);
+    assert_eq!(bytes[bytes.len() - 8..], [0xAC, 0x02, 1, 1, 1, 0, 0, 1]);
+    // 28: a move is `Some` 1, its kind, spell index, goal (0 a point and
+    // its `[x, z]` as zigzag varints, or 1 a unit and its stop), step and
+    // ticks left as varints, and whether it makes its unit untargetable.
+    let shove = u8::try_from(SpellId::named("test_shove").index()).unwrap();
+    fighter.motion = Some(WireMotion {
+        kind: WireDisplacement::Knockback,
+        spell: WireSpell::named("test_shove"),
+        goal: WireMotionGoal::Point([1, -1]),
+        step_mm: 100,
+        remaining_ticks: 5,
+        untargetable: false,
+    });
+    let bytes = postcard::to_allocvec(&fighter).unwrap();
+    assert_eq!(
+        bytes[bytes.len() - 10..],
+        [1, 0, shove, 0, 2, 1, 100, 5, 0, 1]
+    );
+    fighter.motion = Some(WireMotion {
+        kind: WireDisplacement::Charge,
+        spell: WireSpell::named("test_rush"),
+        goal: WireMotionGoal::Unit {
+            actor: 1,
+            stop_mm: 1_500,
+        },
+        step_mm: 1_000,
+        remaining_ticks: 90,
+        untargetable: false,
+    });
+    let rush = u8::try_from(SpellId::named("test_rush").index()).unwrap();
+    let bytes = postcard::to_allocvec(&fighter).unwrap();
+    assert_eq!(
+        bytes[bytes.len() - 12..],
+        [1, 3, rush, 1, 1, 0xDC, 0x0B, 0xE8, 0x07, 90, 0, 1]
+    );
     // 25: an aura is its spell index, effect, caster, ticks left and what
     // it holds as a varint (a shield's amount, 0 for other auras; ADR 0103).
     let ward = WireSpell::named("test_ward");
@@ -1058,11 +1106,12 @@ fn the_wire_layout_is_pinned() {
     let encoded = postcard::to_allocvec(&fighter).unwrap();
     let auras = postcard::to_allocvec(&fighter.auras).unwrap();
     // 21: the swing timer and the engagement (0 and none here), and 24: the
-    // areas (none), sit between the DR and `connected`.
-    let tail = [&auras[..], &bytes[..], &[0, 0, 0], &[1]].concat();
+    // areas (none), and 28: the timed move (none), sit between the DR and
+    // `connected`.
+    let tail = [&auras[..], &bytes[..], &[0, 0, 0, 0], &[1]].concat();
     assert!(
         encoded.ends_with(&tail),
-        "auras, DR, swing timer, engagement, areas, connected"
+        "auras, DR, swing timer, engagement, areas, motion, connected"
     );
     // 16: a spell is its index in the combat data (ADR 0093), a varint; the
     // indices come from the data, so the bytes are built from them.
@@ -2649,6 +2698,7 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                                 assert!(usize::from(aura_caster) < count);
                             }
                             WireEvent::Displaced { actor, target, .. }
+                            | WireEvent::DisplacementResisted { actor, target, .. }
                             | WireEvent::Immune { actor, target, .. }
                             | WireEvent::Parried { actor, target, .. } => {
                                 assert!(usize::from(actor) < count);
@@ -3062,7 +3112,8 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
         (3, Some((4, 6))),
         (7, Some((6, 4))),
         (3, None),
-        (3, Some((4, 4))),
+        // 28: `Dash` is kind 5, so 6 is past the last.
+        (3, Some((4, 6))),
         (2, None),
         (6, Some((5, 4))),
         // 20: `ControlResisted`, its reason past `Immune` too (below).
@@ -3092,7 +3143,7 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
         };
         malformed(&bytes[..bytes.len() - 1]);
         let mut unknown = bytes.clone();
-        unknown[0] = 22;
+        unknown[0] = 23;
         malformed(&unknown);
         assert!(
             bytes[spell_at] < past,
@@ -4099,4 +4150,187 @@ fn fitting_events_drops_refused_pulses_with_the_periodic_ones() {
     fit_events(&mut events);
     assert_eq!(events.len(), MAX_EVENTS);
     assert_eq!(events.last(), Some(&blow));
+}
+
+/// Protocol 28 (ADR 0106): a fighter's timed move round trips in
+/// snapshots and deltas and is checked against the rules; `Displaced` only
+/// from a spell that moves that way between points in bounds;
+/// `DisplacementResisted` only from a spell that moves an enemy.
+#[test]
+fn moves_round_trip_and_are_checked() {
+    use delta::SnapshotDelta;
+    let base = Snapshot::capture(&colosseum(1), 0, Vec::new(), &[true, true]);
+    let knock = WireMotion {
+        kind: WireDisplacement::Knockback,
+        spell: WireSpell::named("test_shove"),
+        goal: WireMotionGoal::Point([3_000, -2_000]),
+        step_mm: 600,
+        remaining_ticks: 9,
+        untargetable: false,
+    };
+    let mut moving = base.clone();
+    moving.fighters[1].motion = Some(knock);
+    let frame = ServerMessage::Snapshot(moving.clone()).encode();
+    assert_eq!(
+        ServerMessage::decode(&frame),
+        Ok(ServerMessage::Snapshot(moving.clone()))
+    );
+    // Moves the rules could not hold: a knockback following a unit, a
+    // spell that does not move that way, an untargetable knockback, a step
+    // past the longest, no ticks left, a point off the bounds.
+    let bad = [
+        WireMotion {
+            goal: WireMotionGoal::Unit {
+                actor: 0,
+                stop_mm: 0,
+            },
+            ..knock
+        },
+        WireMotion {
+            spell: WireSpell::named("pulse"),
+            ..knock
+        },
+        WireMotion {
+            kind: WireDisplacement::Pull,
+            ..knock
+        },
+        WireMotion {
+            untargetable: true,
+            ..knock
+        },
+        WireMotion {
+            step_mm: arena_sim::forced::MAX_MOTION_STEP_MM + 1,
+            ..knock
+        },
+        WireMotion {
+            remaining_ticks: 0,
+            ..knock
+        },
+        WireMotion {
+            goal: WireMotionGoal::Point([i32::MAX, 0]),
+            ..knock
+        },
+        WireMotion {
+            kind: WireDisplacement::Charge,
+            spell: WireSpell::named("test_rush"),
+            goal: WireMotionGoal::Unit {
+                actor: 2,
+                stop_mm: 0,
+            },
+            ..knock
+        },
+    ];
+    for motion in bad {
+        let mut snapshot = base.clone();
+        snapshot.fighters[1].motion = Some(motion);
+        let frame = ServerMessage::Snapshot(snapshot).encode();
+        assert!(ServerMessage::decode(&frame).is_err(), "{motion:?}");
+    }
+    // A move in a delta: sent when it begins or changes, counted down
+    // otherwise, and gone when it ends.
+    let (delta, _) = SnapshotDelta::from_pair(&base, &moving).unwrap();
+    assert_eq!(
+        delta.fighters[1].mask & delta::MASK_MOTION,
+        delta::MASK_MOTION
+    );
+    assert_eq!(
+        SnapshotDelta::apply(&base, &delta.encode()),
+        Ok(moving.clone())
+    );
+    let mut later = moving.clone();
+    later.tick += 3;
+    later.fighters[1].motion = Some(WireMotion {
+        remaining_ticks: 6,
+        ..knock
+    });
+    let (delta, _) = SnapshotDelta::from_pair(&moving, &later).unwrap();
+    assert_eq!(delta.fighters[1].mask & delta::MASK_MOTION, 0);
+    assert_eq!(
+        SnapshotDelta::apply(&moving, &delta.encode()),
+        Ok(later.clone())
+    );
+    let mut stopped = later.clone();
+    stopped.tick += 1;
+    stopped.fighters[1].motion = None;
+    let (delta, _) = SnapshotDelta::from_pair(&later, &stopped).unwrap();
+    assert_eq!(
+        delta.fighters[1].mask & delta::MASK_MOTION,
+        delta::MASK_MOTION
+    );
+    assert_eq!(SnapshotDelta::apply(&later, &delta.encode()), Ok(stopped));
+    let classes: Vec<Class> = base.fighters.iter().map(|f| f.class.0).collect();
+    // Events.
+    let shove = WireSpell::named("test_shove");
+    let displaced = |spell, kind, to: [i32; 2]| WireEvent::Displaced {
+        actor: 0,
+        target: 1,
+        spell,
+        kind,
+        from: [0, 0],
+        to,
+    };
+    assert!(displaced(shove, WireDisplacement::Knockback, [5, 5]).is_valid(&classes));
+    assert!(
+        displaced(
+            WireSpell::named("test_ashen"),
+            WireDisplacement::Dash,
+            [5, 5]
+        )
+        .is_valid(&classes)
+    );
+    assert!(
+        displaced(
+            WireSpell::named("test_crossing"),
+            WireDisplacement::Teleport,
+            [5, 5]
+        )
+        .is_valid(&classes)
+    );
+    assert!(!displaced(shove, WireDisplacement::Pull, [5, 5]).is_valid(&classes));
+    assert!(
+        !displaced(
+            WireSpell::named("pulse"),
+            WireDisplacement::Knockback,
+            [5, 5]
+        )
+        .is_valid(&classes)
+    );
+    assert!(!displaced(shove, WireDisplacement::Knockback, [i32::MIN, 5]).is_valid(&classes));
+    let resisted = |spell, target| WireEvent::DisplacementResisted {
+        actor: 0,
+        target,
+        spell,
+        reason: WireResisted::Immune,
+    };
+    assert!(resisted(shove, 1).is_valid(&classes));
+    assert!(resisted(WireSpell::named("test_misplace"), 1).is_valid(&classes));
+    assert!(!resisted(shove, 0).is_valid(&classes));
+    assert!(!resisted(shove, 2).is_valid(&classes));
+    assert!(!resisted(WireSpell::named("test_ashen"), 1).is_valid(&classes));
+    assert!(!resisted(WireSpell::named("pulse"), 1).is_valid(&classes));
+    // `DisplacementResisted` is event variant 22: actor, target, spell,
+    // reason.
+    let index = u8::try_from(SpellId::named("test_shove").index()).unwrap();
+    let event = resisted(shove, 1);
+    assert_eq!(postcard::to_allocvec(&event).unwrap(), [22, 0, 1, index, 1]);
+    let snapshot = Snapshot {
+        events: vec![TickEvent { tick: 1, event }],
+        ..base.clone()
+    };
+    let frame = ServerMessage::Snapshot(snapshot.clone()).encode();
+    assert_eq!(
+        ServerMessage::decode(&frame),
+        Ok(ServerMessage::Snapshot(snapshot))
+    );
+    // `Rooted` is the rejection after `CannotAct`, and `TooClose` (variant
+    // 22) the last.
+    assert_eq!(
+        postcard::to_allocvec(&WireRejection::Rooted).unwrap(),
+        [postcard::to_allocvec(&WireRejection::CannotAct).unwrap()[0] + 1]
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireRejection::TooClose).unwrap(),
+        [22]
+    );
+    assert!(postcard::from_bytes::<WireRejection>(&[23]).is_err());
 }

@@ -103,6 +103,7 @@ fn control_spell(control: Control) -> (SpellId, u32) {
             SpellEffect::CrowdControl {
                 control: c,
                 duration_ticks,
+                ..
             } if c == control => Some(duration_ticks),
             _ => None,
         })

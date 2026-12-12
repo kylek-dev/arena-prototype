@@ -8,8 +8,9 @@
 # since slice 1.3b the ground-target fixtures (ADR 0101), and since slice
 # 1.3c the telegraph and zone fixtures (ADR 0102), since slice 1.4 the
 # shield and modifier fixtures (ADR 0103), since slice 1.5 the
-# immunity, removal and parry fixtures (ADR 0104), and since slice 1.6 the
-# dispel fixtures (ADR 0105). Every ability that leaves a debuff names its
+# immunity, removal and parry fixtures (ADR 0104), since slice 1.6 the
+# dispel fixtures (ADR 0105), and since slice 1.7 the movement fixtures
+# (ADR 0106). Every ability that leaves a debuff names its
 # dispel type (`dispel`; the choices are test values, within the rules:
 # physical and martial effects and healing reductions are `None`). Like every playable
 # class its kit closes with the shared Break Free (combat.toml).
@@ -27,7 +28,7 @@ colour = "night-11"
 health_pool = 30_000
 # The kit starts with every ability of these classes, in their order.
 includes = ["plaguedoctor"]
-summary = "A test fixture: the PlagueDoctor's 4-spell kit, a sap, and the area, ground, zone, shield, modifier, immunity, parry and dispel test spells, with a one-handed weapon."
+summary = "A test fixture: the PlagueDoctor's 4-spell kit, a sap, and the area, ground, zone, shield, modifier, immunity, parry, dispel and movement test spells, with a one-handed weapon."
 guide = "A test fixture for auto attacks: stand within melee reach of an enemy and the weapon swings on its own."
 
 # The PlagueDoctor's Mana, unchanged, so the included kit costs what it
@@ -503,7 +504,12 @@ effects = [{ type = "ApplyCC", category = "Root", duration_ms = 1_000 }]
 
 [[abilities.area.zone.rules]]
 when = "End"
-effects = [{ type = "Damage", amount = 900, categories = ["Shadow"] }]
+# Dragging Eddy's end pull since slice 1.7 (ADR 0106): those still inside
+# are drawn toward the centre.
+effects = [
+  { type = "Damage", amount = 900, categories = ["Shadow"] },
+  { type = "Pull", to = "Centre", distance_mm = 3_000, speed_mm_per_s = 30_000 },
+]
 
 # Shield and modifier fixtures (ADR 0103): one ability per shield, trigger,
 # healing and filtered-damage rule, for tests, the headless shield scenario
@@ -791,9 +797,10 @@ effects = [
   { type = "MovementSpeed", percent = -50, duration_ms = 5_000 },
 ]
 
-# Mithridate's rules: the bearer's Poison damage over time removed (M19:
-# its category's; physical effects and bleeds are never dispelled, ADR
-# 0105), then immune to Poison damage and taking less of the rest.
+# Mithridate's rules: all of the bearer's damage over time removed, bleeds
+# included, as the kit text says (a self-defensive removal, not a dispel:
+# decided 2026-12-12, ADR 0105), then immune to Poison damage and taking
+# less of the rest.
 [[abilities]]
 id = "test_antidote"
 name = "Test Antidote"
@@ -807,7 +814,7 @@ range_mm = 0
 cast_while_moving = true
 dispel = "None"
 effects = [
-  { type = "RemovePeriodicDamage", category = "Poison" },
+  { type = "RemovePeriodicDamage" },
   { type = "Immunity", duration_ms = 8_000, category = "Poison" },
   { type = "DamageTaken", percent = -50, duration_ms = 8_000 },
 ]
@@ -991,3 +998,260 @@ gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
 effects = [{ type = "Cleanse", types = ["Magic", "Poison", "Curse", "Bleed"], include_control = false, max = 2, transfer_percent = 50 }]
+
+# Movement fixtures (ADR 0106): knockbacks and pulls (timed moves of
+# another unit, Displacement diminishing returns on enemies), the caster's
+# charge, leap and dash (timed moves of itself), teleports and swaps. For
+# tests, the headless movement scenario and custom matches. Test values,
+# not a design; they cost nothing.
+
+# Broadside's and Repulse Seam's shape: enemies around the caster pushed
+# straight away from it.
+[[abilities]]
+id = "test_shove"
+name = "Test Shove"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+effects = [{ type = "Knockback", from = "Caster", distance_mm = 6_000, speed_mm_per_s = 20_000 }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 6_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Chain Haul's shape: the target pulled to the point 2 m in front of the
+# caster over 0.3 s, then rooted for 1 s from the landing (`after_move`; a
+# root does not stop a forced move).
+[[abilities]]
+id = "test_haul"
+name = "Test Haul"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+weapon = true
+dispel = "None"
+effects = [
+  { type = "Pull", to = "CasterFront", stop_mm = 2_000, distance_mm = 25_000, duration_ms = 300 },
+  { type = "ApplyCC", category = "Root", duration_ms = 1_000, after_move = true },
+]
+
+# Rescue Chain's shape: a friend pulled toward the caster, no diminishing
+# returns.
+[[abilities]]
+id = "test_rescue"
+name = "Test Rescue"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+effects = [{ type = "Pull", to = "Caster", stop_mm = 1_500, distance_mm = 20_000, duration_ms = 400 }]
+
+# Seam Collapse's and Dragging Eddy's shape: enemies near a point pulled
+# toward it.
+[[abilities]]
+id = "test_vortex"
+name = "Test Vortex"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "Pull", to = "Centre", distance_mm = 5_000, speed_mm_per_s = 30_000 }]
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 6_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Headlong's shape: a rush along the ground to a target 8 to 25 m away,
+# refused while rooted or too close.
+[[abilities]]
+id = "test_rush"
+name = "Test Rush"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 25_000
+min_range_mm = 8_000
+cast_while_moving = true
+effects = [{ type = "Charge", stop_mm = 1_500, speed_mm_per_s = 30_000 }]
+
+# Vaulting Strike's leap: to a point 6 to 18 m away over 0.6 s, its circle the landing
+# marker the reticle shows. (Its landing damage is a telegraph with
+# `delay_ms` equal to the flight, ADR 0106; this fixture leaves it out, as
+# the fixture kit already holds the most telegraphed or zone abilities.)
+[[abilities]]
+id = "test_vault"
+name = "Test Vault"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 18_000
+min_range_mm = 6_000
+cast_while_moving = true
+effects = [{ type = "Leap", to = "Point", duration_ms = 600 }]
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 3_000 }
+affects = "Enemies"
+max_targets = 1
+
+# Ashen Flight's shape: 14 m in the movement direction over 0.5 s,
+# untargetable in flight, usable while rooted and freeing roots.
+[[abilities]]
+id = "test_ashen"
+name = "Test Ashen"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+effects = [
+  { type = "Dash", distance_mm = 14_000, duration_ms = 500, untargetable = true, blocked_by_root = false },
+  { type = "RemoveControls", controls = ["Root"] },
+]
+
+# A teleport to a point on the floor.
+[[abilities]]
+id = "test_blink"
+name = "Test Blink"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "Teleport", to = "Point" }]
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 1_000 }
+affects = "Allies"
+max_targets = 1
+
+# Stepthrough's fallback: 10 m forward, stopped by walls, usable while
+# rooted and freeing roots.
+[[abilities]]
+id = "test_step"
+name = "Test Step"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 1_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+effects = [
+  { type = "Teleport", to = "Forward", distance_mm = 10_000 },
+  { type = "RemoveControls", controls = ["Root"] },
+]
+
+# Shadeslip's shape: 1.5 m behind an enemy or a friend (never oneself),
+# facing it; beside it when a wall stands behind.
+[[abilities]]
+id = "test_shadestep"
+name = "Test Shadestep"
+target_type = "EnemyOrFriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 25_000
+cast_while_moving = true
+effects = [{ type = "Teleport", to = "BehindTarget", offset_mm = 1_500 }]
+
+# Misplace's shape until Tears (slice 1.14): the enemy teleported to the
+# point 3 m in front of the caster (Displacement diminishing returns: the
+# second lands halfway).
+[[abilities]]
+id = "test_misplace"
+name = "Test Misplace"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "TeleportTarget", offset_mm = 3_000 }]
+
+# Crossing Seam's shape: the caster and a friend swap places.
+[[abilities]]
+id = "test_crossing"
+name = "Test Crossing"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "Swap" }]
+
+# Hollow of the Wave's shape: a friend immune to knockbacks and pulls and
+# taking less damage.
+[[abilities]]
+id = "test_hollow"
+name = "Test Hollow"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+dispel = "Magic"
+effects = [
+  { type = "Immunity", duration_ms = 6_000, to = ["Displacement"] },
+  { type = "DamageTaken", percent = -30, duration_ms = 6_000 },
+]
+
+# Chainvault's shape: the caster pulled over 0.4 s to 1.5 m short of an
+# enemy (a gap closer) or a friend (an escape). Moving oneself counts no
+# diminishing returns either way.
+[[abilities]]
+id = "test_chainvault"
+name = "Test Chainvault"
+target_type = "EnemyOrFriendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+weapon = true
+effects = [{ type = "Charge", stop_mm = 1_500, duration_ms = 400 }]

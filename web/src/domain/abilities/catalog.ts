@@ -1,7 +1,7 @@
 import type { Snapshot } from "../../bridge/snapshot";
 import type { AbilityId } from "../action-bars/model";
 import { SPELLS as GENERATED_SPELLS } from "../../generated/spells.js";
-import { fillTooltip, groundTargetText } from "./tooltip-template";
+import { fillTooltip, groundTargetText, sidesText } from "./tooltip-template";
 // Prepared by scripts/prepare_icons.py; Vite fingerprints the URLs.
 import pulseIcon1x from "../../../../assets/icons/spells/pulse-128.webp";
 import pulseIcon2x from "../../../../assets/icons/spells/pulse-256.webp";
@@ -160,7 +160,8 @@ export const SPELL_ART: Partial<Record<AbilityId, SpellArt>> = {
 export const SPELLS: Record<AbilityId, SpellMeta> = Object.fromEntries(
   GENERATED_SPELLS.map((spell) => {
     const art = SPELL_ART[spell.id];
-    const ground = groundTargetText(spell);
+    // How it is aimed: at the ground, or at either side (ADR 0101, 0106).
+    const ground = groundTargetText(spell) ?? sidesText(spell);
     const text = art ? fillTooltip(art.tooltip, spell) : "";
     const meta: SpellMeta = {
       id: spell.id,
@@ -253,7 +254,7 @@ export function actionTint(
       ((state.roster?.find((unit) => unit.actor === state.selectedActor) ?? state.target).health ===
         0 ||
         state.distance > (spec?.range ?? state.range))) ||
-    ["Invalid target", "Out of range", "Line of sight blocked"].includes(status)
+    ["Invalid target", "Out of range", "Too close", "Line of sight blocked"].includes(status)
   )
     return "target";
   return canActivate(state, ability) ? undefined : "unavailable";

@@ -387,8 +387,9 @@ fn category_immunity_takes_only_its_category_and_removal_takes_damage_over_time(
     // A Shadow blow lands.
     let events = cast(&mut arena, 0, "pulse", 1);
     assert_eq!(hits(&events).len(), 1);
-    // A bleed (Blood damage over time) is not its category: it stays
-    // (M19; bleeds go only to abilities naming Bleed, ADR 0105).
+    // Mithridate's removal takes every damage over time, bleeds included
+    // (its kit text; decided 2026-12-12, ADR 0105); the bleed's healing
+    // reduction is not damage over time and stays.
     let mut arena = fixture_match(1);
     cast(&mut arena, 0, "test_venom", 1);
     cast(&mut arena, 0, "test_gash", 1);
@@ -397,8 +398,47 @@ fn category_immunity_takes_only_its_category_and_removal_takes_damage_over_time(
         removed(&events, "test_venom"),
         [(1, AuraRemoval::Dispelled)]
     );
-    assert!(removed(&events, "test_gash").is_empty());
-    assert!(holds(&arena, 1, "test_gash"));
+    assert_eq!(removed(&events, "test_gash"), [(1, AuraRemoval::Dispelled)]);
+    let gash = SpellId::named("test_gash");
+    assert!(arena.fighters[1].auras.iter().all(|aura| aura.spell != gash
+        || !matches!(
+            aura.spec().map(|spec| spec.effect),
+            Some(AuraEffect::DamageOverTime { .. })
+        )));
+}
+
+#[test]
+fn a_category_removal_takes_only_that_categorys_damage_over_time() {
+    // The optional `category` of `RemovePeriodicDamage` (no fixture uses
+    // it since Mithridate takes all): Poison takes the venom, not the
+    // Blood bleed; no category takes both.
+    let mut arena = fixture_match(1);
+    cast(&mut arena, 0, "test_venom", 1);
+    cast(&mut arena, 0, "test_gash", 1);
+    let periodic: Vec<Aura> = arena.fighters[1]
+        .auras
+        .iter()
+        .filter(|aura| {
+            matches!(
+                aura.spec().map(|spec| spec.effect),
+                Some(AuraEffect::DamageOverTime { .. })
+            )
+        })
+        .copied()
+        .collect();
+    assert_eq!(periodic.len(), 2);
+    let poison = Removal::Periodic(Some(crate::spells::DamageCategory::Poison));
+    let taken: Vec<SpellId> = periodic
+        .iter()
+        .filter(|aura| poison.takes(aura))
+        .map(|aura| aura.spell)
+        .collect();
+    assert_eq!(taken, [SpellId::named("test_venom")]);
+    assert!(
+        periodic
+            .iter()
+            .all(|aura| Removal::Periodic(None).takes(aura))
+    );
 }
 
 #[test]

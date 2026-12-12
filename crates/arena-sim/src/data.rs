@@ -106,8 +106,9 @@ pub const MAX_KIT_ABILITIES: usize = 33;
 /// ADR 0104): the mechanic fixtures of every Phase 1 slice live on
 /// `test_melee`, which outgrew a roster kit; a fixture is never offered to
 /// players or bots. The frame budget test counts kits this long. Raised
-/// from 48 to 56 by the dispel fixtures (ADR 0105).
-pub const MAX_FIXTURE_KIT_ABILITIES: usize = 56;
+/// from 48 to 56 by the dispel fixtures (ADR 0105), and to 68 by the
+/// movement fixtures (ADR 0106).
+pub const MAX_FIXTURE_KIT_ABILITIES: usize = 68;
 
 /// `combat.toml`: rules every class plays by.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -451,6 +452,12 @@ pub enum TargetType {
     Friendly,
     /// A friend, never oneself (ADR 0100).
     FriendlyNotSelf,
+    /// An enemy or a friend (ADR 0106): Chainvault. Effects that are only
+    /// harmful or only helpful are refused on it; its moves count
+    /// diminishing returns on an enemy alone.
+    EnemyOrFriendly,
+    /// An enemy or a friend, never oneself (ADR 0106): Shadeslip.
+    EnemyOrFriendlyNotSelf,
     #[serde(rename = "Self")]
     SelfTarget,
     /// A point on the floor (ADR 0101): the cast names it, the server
@@ -592,6 +599,11 @@ pub struct AbilityData {
     pub gcd_ms: Option<u32>,
     /// 0 for `Self` abilities.
     pub range_mm: u32,
+    /// The nearest a target or a ground point may be (ADR 0106): a charge
+    /// or a leap that needs a run-up. Default 0, no minimum; below
+    /// `range_mm`, never on a `Self` ability.
+    #[serde(default)]
+    pub min_range_mm: u32,
     pub cast_while_moving: bool,
     /// A weapon blow (ADR 0099): a disarm stops it and a silence does not;
     /// every other ability is stopped by a silence and not by a disarm.
@@ -733,6 +745,12 @@ const fn include_control_default() -> bool {
     true
 }
 
+/// A default of `true` (a voluntary move is refused while rooted, ADR
+/// 0106).
+const fn yes() -> bool {
+    true
+}
+
 /// What an ability does (ADR 0064 effect kinds the rules resolve today).
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(tag = "type", deny_unknown_fields)]
@@ -775,6 +793,10 @@ pub enum EffectData {
         /// This effect's own dispel type, over the ability's (ADR 0105).
         #[serde(default)]
         dispel: Option<crate::dispel::DispelType>,
+        /// Timed from the landing of the knockback or pull the ability puts
+        /// on the same unit, not from the cast (ADR 0106). Default `false`.
+        #[serde(default)]
+        after_move: bool,
     },
     /// Negative slows, positive quickens.
     MovementSpeed {
@@ -979,6 +1001,114 @@ pub enum EffectData {
         #[serde(default)]
         category: Option<DamageCategory>,
     },
+    /// Pushes the unit `distance_mm` away (ADR 0106), a timed move at
+    /// `speed_mm_per_s` or over `duration_ms` (exactly one), stopped by
+    /// walls and pillars: away from the caster (`from = "Caster"`), the
+    /// area's centre (`"Centre"`) or along the caster's facing
+    /// (`"Facing"`). On an enemy it counts toward the Displacement
+    /// diminishing returns (the second moves half as far, the third not at
+    /// all) and displacement immunity refuses it.
+    Knockback {
+        distance_mm: u32,
+        from: crate::forced::KnockFrom,
+        #[serde(default)]
+        speed_mm_per_s: Option<u32>,
+        #[serde(default)]
+        duration_ms: Option<u32>,
+    },
+    /// Draws the unit at most `distance_mm` (ADR 0106) toward the caster
+    /// (`to = "Caster"`), to the point `stop_mm` in front of it
+    /// (`"CasterFront"`) or toward the area's centre (`"Centre"`), ending
+    /// `stop_mm` short; a timed move as `Knockback`, with its diminishing
+    /// returns and immunity on an enemy. A friend's pull counts neither.
+    Pull {
+        to: crate::forced::PullTo,
+        distance_mm: u32,
+        #[serde(default)]
+        stop_mm: u32,
+        #[serde(default)]
+        speed_mm_per_s: Option<u32>,
+        #[serde(default)]
+        duration_ms: Option<u32>,
+    },
+    /// The caster rushes along the ground to its target (ADR 0106),
+    /// following it as it moves and stopping `stop_mm` short; a timed move.
+    /// Refused while rooted unless `blocked_by_root = false`.
+    Charge {
+        #[serde(default)]
+        stop_mm: u32,
+        #[serde(default)]
+        speed_mm_per_s: Option<u32>,
+        #[serde(default)]
+        duration_ms: Option<u32>,
+        #[serde(default = "yes")]
+        blocked_by_root: bool,
+    },
+    /// The caster leaps to the ground point it is cast at (`to = "Point"`)
+    /// or `distance_mm` in its movement direction (`"Movement"`, `standing`
+    /// saying which way when it stands still); a timed move along the
+    /// ground path, stopped by walls and pillars (ADR 0106). Refused while
+    /// rooted unless `blocked_by_root = false`; with `untargetable`,
+    /// enemies cannot target it in the air.
+    Leap {
+        to: crate::forced::LeapTo,
+        #[serde(default)]
+        distance_mm: u32,
+        #[serde(default)]
+        standing: crate::forced::Standing,
+        #[serde(default)]
+        speed_mm_per_s: Option<u32>,
+        #[serde(default)]
+        duration_ms: Option<u32>,
+        #[serde(default = "yes")]
+        blocked_by_root: bool,
+        #[serde(default)]
+        untargetable: bool,
+    },
+    /// The caster dashes `distance_mm` in its movement direction
+    /// (`standing` saying which way when it stands still), a timed move
+    /// stopped by walls (ADR 0106); as `Leap { to = "Movement" }`.
+    Dash {
+        distance_mm: u32,
+        #[serde(default)]
+        standing: crate::forced::Standing,
+        #[serde(default)]
+        speed_mm_per_s: Option<u32>,
+        #[serde(default)]
+        duration_ms: Option<u32>,
+        #[serde(default = "yes")]
+        blocked_by_root: bool,
+        #[serde(default)]
+        untargetable: bool,
+    },
+    /// The caster teleports at once (ADR 0106): to the ground point it is
+    /// cast at (`to = "Point"`), `distance_mm` forward (`"Forward"`),
+    /// `offset_mm` behind its target facing it (`"BehindTarget"`) or beside
+    /// it toward the caster (`"BesideTarget"`), as far as walls let it
+    /// from where it starts. Usable while rooted unless
+    /// `blocked_by_root = true`.
+    Teleport {
+        to: crate::forced::TeleportTo,
+        #[serde(default)]
+        distance_mm: u32,
+        #[serde(default)]
+        offset_mm: u32,
+        #[serde(default)]
+        blocked_by_root: bool,
+    },
+    /// The target teleports at once to the point `offset_mm` in front of
+    /// the caster (ADR 0106; Tears are slice 1.14's anchors). On an enemy
+    /// it counts toward the Displacement diminishing returns (the second
+    /// lands halfway) and displacement immunity refuses it.
+    TeleportTarget {
+        offset_mm: u32,
+    },
+    /// The caster and its target swap places at once (ADR 0106); an
+    /// enemy's swap counts as its displacement.
+    Swap {
+        #[serde(default)]
+        blocked_by_root: bool,
+    },
     /// The effects of `then` when `condition` holds as the spell resolves,
     /// else those of `else` (ADR 0098). Branches hold plain effects (no
     /// `Conditional` or `Interrupt`).
@@ -1072,6 +1202,28 @@ impl EffectData {
         matches!(*self, Self::HealingTaken { percent, .. } if percent < 0)
     }
 
+    /// Whether this effect moves its caster (a charge, leap, dash,
+    /// teleport or swap, ADR 0106): it acts once per cast, not per unit.
+    pub const fn moves_caster(&self) -> bool {
+        matches!(
+            self,
+            Self::Charge { .. }
+                | Self::Leap { .. }
+                | Self::Dash { .. }
+                | Self::Teleport { .. }
+                | Self::Swap { .. }
+        )
+    }
+
+    /// Whether this effect moves a unit (ADR 0106).
+    pub const fn moves(&self) -> bool {
+        self.moves_caster()
+            || matches!(
+                self,
+                Self::Knockback { .. } | Self::Pull { .. } | Self::TeleportTarget { .. }
+            )
+    }
+
     /// Whether this effect leaves an aura (it lasts).
     pub const fn lasts(&self) -> bool {
         matches!(
@@ -1103,6 +1255,9 @@ pub enum ImmuneTo {
     Control,
     /// Roots and slows.
     RootsAndSlows,
+    /// Knockbacks, pulls, enemy teleports and swaps from enemies (ADR
+    /// 0106).
+    Displacement,
 }
 impl AbilityData {
     /// Every effect the ability may resolve, in aura order
@@ -2059,6 +2214,16 @@ fn validate_ability(
     } else {
         check_range(ability.range_mm, 1, MAX_RANGE_MM, &at, "range_mm", errors);
     }
+    if ability.min_range_mm != 0 {
+        if ability.target_type == TargetType::SelfTarget {
+            errors.push(format!("{at}: `min_range_mm` needs a target or a point"));
+        } else if ability.min_range_mm >= ability.range_mm {
+            errors.push(format!(
+                "{at}: `min_range_mm` is {}, must be below `range_mm` ({})",
+                ability.min_range_mm, ability.range_mm
+            ));
+        }
+    }
     let leaves = ability.leaves().len();
     let zone = ability
         .area
@@ -2091,6 +2256,21 @@ fn validate_ability(
         None => {}
     }
     validate_dispel_types(ability, &at, errors);
+    // One move of the caster (or of its target, for a teleport or a swap)
+    // per ability (ADR 0106).
+    if ability
+        .effects
+        .iter()
+        .filter(|effect| {
+            effect.moves_caster() || matches!(effect, EffectData::TeleportTarget { .. })
+        })
+        .count()
+        > 1
+    {
+        errors.push(format!(
+            "{at}: at most one `Charge`, `Leap`, `Dash`, `Teleport`, `TeleportTarget` or `Swap` per ability"
+        ));
+    }
     let side = ability.area.as_ref().map(|area| area.affects);
     for (index, effect) in ability.effects.iter().enumerate() {
         let at = format!("{at} effect {}", index + 1);
@@ -2169,6 +2349,9 @@ fn validate_ability(
                         EffectData::Cleanse { .. } | EffectData::Purge { .. } => errors.push(
                             format!("{at}: a `Cleanse` or `Purge` cannot be conditional"),
                         ),
+                        inner if inner.moves() => errors.push(format!(
+                            "{at}: a movement effect (ADR 0106) cannot be conditional"
+                        )),
                         _ => validate_effect(inner, ability, side, rules, &at, errors),
                     }
                 }
@@ -2188,6 +2371,13 @@ fn validate_area(
     errors: &mut Vec<String>,
 ) {
     let at = format!("{at} `area`");
+    // Which side an area picks is fixed in the data; a two-sided ability
+    // (ADR 0106) is single target.
+    if either_side(ability.target_type) {
+        errors.push(format!(
+            "{at}: an ability that targets an enemy or a friend has no area"
+        ));
+    }
     let size = |value: u32, field: &str, errors: &mut Vec<String>| {
         check_range(
             value,
@@ -2280,7 +2470,10 @@ fn validate_area(
         )
     });
     let controls = leaves.iter().any(|effect| match effect {
-        EffectData::ApplyCC { .. } | EffectData::Interrupt { .. } => true,
+        EffectData::ApplyCC { .. }
+        | EffectData::Interrupt { .. }
+        | EffectData::Knockback { .. }
+        | EffectData::Pull { .. } => true,
         EffectData::MovementSpeed { percent, .. } => *percent < 0,
         _ => false,
     });
@@ -2417,9 +2610,15 @@ fn validate_lingering(
                 | EffectData::Immunity { .. }
                 | EffectData::Parry { .. }
                 | EffectData::Cleanse { .. }
-                | EffectData::Purge { .. } => {
+                | EffectData::Purge { .. }
+                | EffectData::Charge { .. }
+                | EffectData::Leap { .. }
+                | EffectData::Dash { .. }
+                | EffectData::Teleport { .. }
+                | EffectData::TeleportTarget { .. }
+                | EffectData::Swap { .. } => {
                     errors.push(format!(
-                        "{at}: a zone rule holds plain effects (no `Conditional`, `Interrupt`, `Shield`, `GainResource`, `Immunity`, `Parry`, `Cleanse` or `Purge`)"
+                        "{at}: a zone rule holds plain effects (no `Conditional`, `Interrupt`, `Shield`, `GainResource`, `Immunity`, `Parry`, `Cleanse`, `Purge`, or a move of the caster or teleport; `Knockback` and `Pull` are allowed)"
                     ));
                     continue;
                 }
@@ -2698,6 +2897,9 @@ fn validate_effect(
         None if ability.target_type == TargetType::Enemy => {
             errors.push(format!("{at}: {kind} cannot target an `Enemy`"));
         }
+        None if either_side(ability.target_type) => errors.push(format!(
+            "{at}: {kind} cannot be on an ability that targets an enemy or a friend"
+        )),
         None => {}
     };
     let over_time = |amount: u32, duration_ms: u32, tick_ms: u32, errors: &mut Vec<String>| {
@@ -2765,9 +2967,25 @@ fn validate_effect(
             helpful(errors, "HealOverTime");
             over_time(amount, duration_ms, tick_interval_ms, errors);
         }
-        EffectData::ApplyCC { duration_ms, .. } => {
+        EffectData::ApplyCC {
+            duration_ms,
+            after_move,
+            ..
+        } => {
             harmful(errors, "ApplyCC");
             check_time(duration_ms, true, at, "duration_ms", errors);
+            // Timed from a landing (ADR 0106): the ability moves the unit.
+            let moves_target = ability.effects.iter().any(|effect| {
+                matches!(
+                    effect,
+                    EffectData::Knockback { .. } | EffectData::Pull { .. }
+                )
+            });
+            if after_move && !moves_target {
+                errors.push(format!(
+                    "{at}: `after_move` needs a `Knockback` or `Pull` in the same ability"
+                ));
+            }
         }
         EffectData::MovementSpeed {
             percent: value,
@@ -3037,6 +3255,258 @@ fn validate_effect(
             }
         }
         EffectData::RemovePeriodicDamage { .. } => helpful(errors, "RemovePeriodicDamage"),
+        EffectData::Knockback {
+            distance_mm,
+            from,
+            speed_mm_per_s,
+            duration_ms,
+        } => {
+            harmful(errors, "Knockback");
+            validate_moved(
+                ability,
+                from == crate::forced::KnockFrom::Centre,
+                "Knockback",
+                at,
+                errors,
+            );
+            check_range(distance_mm, 1, MAX_RANGE_MM, at, "distance_mm", errors);
+            validate_pace(speed_mm_per_s, duration_ms, distance_mm, at, errors);
+        }
+        EffectData::Pull {
+            to,
+            distance_mm,
+            stop_mm,
+            speed_mm_per_s,
+            duration_ms,
+        } => {
+            validate_moved(
+                ability,
+                to == crate::forced::PullTo::Centre,
+                "Pull",
+                at,
+                errors,
+            );
+            check_range(distance_mm, 1, MAX_RANGE_MM, at, "distance_mm", errors);
+            check_range(stop_mm, 0, MAX_RANGE_MM, at, "stop_mm", errors);
+            validate_pace(speed_mm_per_s, duration_ms, distance_mm, at, errors);
+        }
+        EffectData::Charge {
+            stop_mm,
+            speed_mm_per_s,
+            duration_ms,
+            ..
+        } => {
+            if !targets_unit(ability.target_type) {
+                errors.push(format!(
+                    "{at}: a `Charge` rushes to its target: `target_type` must name a unit"
+                ));
+            }
+            check_range(stop_mm, 0, MAX_RANGE_MM, at, "stop_mm", errors);
+            validate_pace(speed_mm_per_s, duration_ms, ability.range_mm, at, errors);
+        }
+        EffectData::Leap {
+            to,
+            distance_mm,
+            speed_mm_per_s,
+            duration_ms,
+            ..
+        } => {
+            use crate::forced::LeapTo;
+            let longest = match to {
+                LeapTo::Point => {
+                    if ability.target_type != TargetType::Ground {
+                        errors.push(format!("{at}: a `Leap` to a `Point` is a `Ground` ability"));
+                    }
+                    if distance_mm != 0 {
+                        errors.push(format!(
+                            "{at}: `distance_mm` is for a `Leap` in the `Movement` direction"
+                        ));
+                    }
+                    ability.range_mm
+                }
+                LeapTo::Movement => {
+                    if ability.target_type != TargetType::SelfTarget {
+                        errors.push(format!(
+                            "{at}: a `Leap` in the `Movement` direction is a `Self` ability"
+                        ));
+                    }
+                    check_range(distance_mm, 1, MAX_RANGE_MM, at, "distance_mm", errors);
+                    distance_mm
+                }
+            };
+            validate_pace(speed_mm_per_s, duration_ms, longest, at, errors);
+        }
+        EffectData::Dash {
+            distance_mm,
+            speed_mm_per_s,
+            duration_ms,
+            ..
+        } => {
+            if ability.target_type != TargetType::SelfTarget {
+                errors.push(format!("{at}: a `Dash` is a `Self` ability"));
+            }
+            check_range(distance_mm, 1, MAX_RANGE_MM, at, "distance_mm", errors);
+            validate_pace(speed_mm_per_s, duration_ms, distance_mm, at, errors);
+        }
+        EffectData::Teleport {
+            to,
+            distance_mm,
+            offset_mm,
+            ..
+        } => {
+            use crate::forced::TeleportTo;
+            let (target_ok, wants, distance, offset) = match to {
+                TeleportTo::Point => (
+                    ability.target_type == TargetType::Ground,
+                    "a `Ground` ability",
+                    false,
+                    false,
+                ),
+                TeleportTo::Forward => (
+                    ability.target_type == TargetType::SelfTarget,
+                    "a `Self` ability",
+                    true,
+                    false,
+                ),
+                TeleportTo::BehindTarget | TeleportTo::BesideTarget => (
+                    targets_unit(ability.target_type),
+                    "an ability with a unit target (`Enemy`, `Friendly`, `FriendlyNotSelf` or either side)",
+                    false,
+                    true,
+                ),
+            };
+            if !target_ok {
+                errors.push(format!("{at}: a `Teleport` to `{to:?}` is {wants}"));
+            }
+            if distance {
+                check_range(distance_mm, 1, MAX_RANGE_MM, at, "distance_mm", errors);
+            } else if distance_mm != 0 {
+                errors.push(format!(
+                    "{at}: `distance_mm` is only for a `Teleport` `Forward`"
+                ));
+            }
+            if offset {
+                check_range(offset_mm, 0, MAX_RANGE_MM, at, "offset_mm", errors);
+            } else if offset_mm != 0 {
+                errors.push(format!(
+                    "{at}: `offset_mm` is only for a `Teleport` behind or beside the target"
+                ));
+            }
+        }
+        EffectData::TeleportTarget { offset_mm } => {
+            if !matches!(
+                ability.target_type,
+                TargetType::Enemy
+                    | TargetType::FriendlyNotSelf
+                    | TargetType::EnemyOrFriendlyNotSelf
+            ) || ability.area.is_some()
+            {
+                errors.push(format!(
+                    "{at}: a `TeleportTarget` moves its target: `target_type` `Enemy`, `FriendlyNotSelf` or `EnemyOrFriendlyNotSelf`, without an area"
+                ));
+            }
+            check_range(offset_mm, 0, MAX_RANGE_MM, at, "offset_mm", errors);
+        }
+        EffectData::Swap { .. } => {
+            if !matches!(
+                ability.target_type,
+                TargetType::Enemy
+                    | TargetType::FriendlyNotSelf
+                    | TargetType::EnemyOrFriendlyNotSelf
+            ) || ability.area.is_some()
+            {
+                errors.push(format!(
+                    "{at}: a `Swap` trades places with its target: `target_type` `Enemy`, `FriendlyNotSelf` or `EnemyOrFriendlyNotSelf`, without an area"
+                ));
+            }
+        }
+    }
+}
+
+/// Checks who a knockback or pull moves (ADR 0106): units its area picks,
+/// or its unit target, never its caster; one from or to the `Centre` needs
+/// an area to have one.
+fn validate_moved(
+    ability: &AbilityData,
+    centre: bool,
+    name: &str,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    if ability.area.is_none() && !targets_unit(ability.target_type) {
+        errors.push(format!(
+            "{at}: a `{name}` moves the units its area picks or its unit target, never its caster"
+        ));
+    }
+    if centre && ability.area.is_none() {
+        errors.push(format!("{at}: a `{name}` at the `Centre` needs an `area`"));
+    }
+}
+
+/// Whether an ability of `target` names a unit other than (or besides) its
+/// caster.
+const fn targets_unit(target: TargetType) -> bool {
+    matches!(
+        target,
+        TargetType::Enemy
+            | TargetType::Friendly
+            | TargetType::FriendlyNotSelf
+            | TargetType::EnemyOrFriendly
+            | TargetType::EnemyOrFriendlyNotSelf
+    )
+}
+
+/// Whether an ability of `target` takes a unit of either side (ADR 0106).
+const fn either_side(target: TargetType) -> bool {
+    matches!(
+        target,
+        TargetType::EnemyOrFriendly | TargetType::EnemyOrFriendlyNotSelf
+    )
+}
+
+/// Checks a timed move's pace (ADR 0106): exactly one of `speed_mm_per_s`
+/// (within the engine's fastest) and `duration_ms` (whole ticks, at most
+/// `forced::MAX_MOTION_MS`), so that a path up to `longest` mm takes at
+/// most `MAX_MOTION_MS` and goes no faster than the fastest move.
+fn validate_pace(
+    speed_mm_per_s: Option<u32>,
+    duration_ms: Option<u32>,
+    longest: u32,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    use crate::forced::{MAX_MOTION_MS, MAX_MOTION_SPEED_MM_PER_S};
+    match (speed_mm_per_s, duration_ms) {
+        (Some(speed), None) => {
+            check_range(
+                speed,
+                1_000,
+                MAX_MOTION_SPEED_MM_PER_S,
+                at,
+                "speed_mm_per_s",
+                errors,
+            );
+            if speed > 0 && u64::from(longest) * 1_000 > u64::from(speed) * u64::from(MAX_MOTION_MS)
+            {
+                errors.push(format!(
+                    "{at}: {longest} mm at `speed_mm_per_s` {speed} takes longer than {MAX_MOTION_MS} ms (a move is a moment)"
+                ));
+            }
+        }
+        (None, Some(ms)) => {
+            check_time(ms, true, at, "duration_ms", errors);
+            check_range(ms, 1, MAX_MOTION_MS, at, "duration_ms", errors);
+            if ms > 0
+                && u64::from(longest) * 1_000 > u64::from(MAX_MOTION_SPEED_MM_PER_S) * u64::from(ms)
+            {
+                errors.push(format!(
+                    "{at}: {longest} mm in `duration_ms` {ms} is faster than {MAX_MOTION_SPEED_MM_PER_S} mm/s"
+                ));
+            }
+        }
+        _ => errors.push(format!(
+            "{at}: a timed move needs exactly one of `speed_mm_per_s` and `duration_ms`"
+        )),
     }
 }
 

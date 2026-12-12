@@ -50,6 +50,7 @@ use crate::conditions::{self, UnitView};
 use crate::data::CombatRules;
 use crate::diminishing::Diminishing;
 use crate::effects;
+use crate::forced::{ForcedMotion, MotionGoal, Pace};
 use crate::map::{Layout, MAX_TEAM};
 use crate::specs::Specialisation;
 use crate::spells::{Control, Hindrance};
@@ -356,6 +357,9 @@ pub struct Combatant {
     /// in the order they landed. They outlive a fallen caster, as its
     /// auras on others do.
     pub areas: Vec<GroundArea>,
+    /// A timed move in progress (ADR 0106): a knockback or pull on it, or
+    /// its own charge, leap or dash. Its own walking and jumping wait.
+    pub motion: Option<ForcedMotion>,
 }
 impl Combatant {
     /// A fresh standing fighter of the default class ([`Class::DEFAULT`])
@@ -386,7 +390,35 @@ impl Combatant {
             swing_remaining: 0,
             engaged: None,
             areas: Vec::new(),
+            motion: None,
         }
+    }
+
+    /// Whether enemies cannot target it (ADR 0104): an untargetable
+    /// immunity, or a move that makes it so (a dash's flight, ADR 0106).
+    pub fn untargetable(&self) -> bool {
+        self.auras.immunity().untargetable || self.motion.is_some_and(|motion| motion.untargetable)
+    }
+
+    /// Whether `spell`'s own movement lets this fighter cast it now
+    /// (ADR 0106): a movement ability a root stops is refused while
+    /// rooted, and a charge, leap or dash while a timed move still carries
+    /// the fighter; teleports and swaps are not (unless their data says a
+    /// root stops them).
+    pub fn movement_gate(&self, spell: SpellId) -> Result<(), Rejection> {
+        if self.health == 0 {
+            return Ok(());
+        }
+        let rules = spell.spell();
+        if rules.blocked_by_root() && self.auras.controls().has(Control::Root) {
+            return Err(Rejection::Rooted);
+        }
+        if matches!(rules.caster_move(), Some(SpellEffect::SelfMove { .. }))
+            && self.motion.is_some()
+        {
+            return Err(Rejection::Moving);
+        }
+        Ok(())
     }
 
     /// Position, height and momentum: the part `crate::motion` moves.
@@ -576,6 +608,13 @@ impl Combatant {
         {
             return false;
         }
+        // A timed move (ADR 0106) on the living only.
+        if self
+            .motion
+            .is_some_and(|motion| self.health == 0 || !motion.is_valid(roster_len))
+        {
+            return false;
+        }
         // Its telegraphs and zones (ADR 0102), of spells it knows.
         crate::zones::valid_areas(&self.areas, roster_len, |spell| self.knows(spell))
     }
@@ -736,6 +775,11 @@ pub enum Rejection {
     /// An immunity keeps the fighter from acting (ADR 0104): no casts but
     /// a recast that ends it, and no jumps when it cannot move.
     CannotAct,
+    /// A root stops this movement ability (ADR 0106).
+    Rooted,
+    /// The target or point is nearer than the spell's minimum range
+    /// (ADR 0106).
+    TooClose,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InterruptReason {
@@ -816,15 +860,38 @@ pub enum Resisted {
     /// The target is immune to crowd control (ADR 0104).
     Immune,
 }
-/// How a displacement moved its target. Reserved: no displacement yet
-/// (slice 1.7).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// How a displacement moved its target (ADR 0106).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Displacement {
     Knockback,
     Pull,
+    /// Instant: a teleport or a swap.
     Teleport,
-    /// A charge, leap or dash: the caster moving itself.
+    /// The caster rushing to its target along the ground.
     Charge,
+    /// The caster leaping to a point or in its movement direction.
+    Leap,
+    /// The caster dashing in its movement direction.
+    Dash,
+}
+impl Displacement {
+    /// Its number in the state hash and on the wire.
+    pub const fn index(self) -> u8 {
+        match self {
+            Self::Knockback => 0,
+            Self::Pull => 1,
+            Self::Teleport => 2,
+            Self::Charge => 3,
+            Self::Leap => 4,
+            Self::Dash => 5,
+        }
+    }
+
+    /// Whether the caster moves itself (no diminishing returns, no
+    /// immunity).
+    pub const fn is_own(self) -> bool {
+        matches!(self, Self::Charge | Self::Leap | Self::Dash)
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum RoundResult {
@@ -952,8 +1019,10 @@ pub enum ArenaEvent {
         aura_caster: usize,
         aura: SpellId,
     },
-    /// `actor`'s `spell` moved `target`. Reserved: no displacement yet
-    /// (slice 1.7).
+    /// `actor`'s `spell` moved `target` (ADR 0106) as `kind`: a timed move
+    /// starting at `from` toward `to` (where its target stood, for a
+    /// charge; walls may end it sooner), or a teleport or swap from `from`
+    /// to `to`.
     Displaced {
         actor: usize,
         target: usize,
@@ -961,6 +1030,15 @@ pub enum ArenaEvent {
         kind: Displacement,
         from: Position,
         to: Position,
+    },
+    /// `actor`'s `spell` would have moved `target` (ADR 0106), which did
+    /// not move: immune to displacement, or at the immune step of its
+    /// Displacement diminishing returns.
+    DisplacementResisted {
+        actor: usize,
+        target: usize,
+        spell: SpellId,
+        reason: Resisted,
     },
     /// `actor`'s `spell` raised a summon of kind `kind`. Reserved: no
     /// summons yet (slice 1.10); the kind numbers its future registry.
@@ -1030,6 +1108,7 @@ impl ArenaEvent {
             | Self::ControlApplied { actor, target, .. }
             | Self::ControlResisted { actor, target, .. }
             | Self::Displaced { actor, target, .. }
+            | Self::DisplacementResisted { actor, target, .. }
             | Self::Immune { actor, target, .. }
             | Self::Parried { actor, target, .. } => [Some(actor), Some(target), None],
             Self::ControlBroken {
@@ -1450,6 +1529,7 @@ impl Arena {
         for (slot, fighter) in self.slots.iter().zip(&mut self.fighters) {
             if slot.occupant == Occupant::TrainingEnemy {
                 fighter.set_motion(crate::motion::Motion::standing(slot.home));
+                fighter.motion = None;
                 fighter.facing = slot.home_facing;
             }
         }
@@ -1708,6 +1788,7 @@ impl Arena {
         if self.rules == Rules::Hub && self.slots[actor].occupant != Occupant::Player {
             return Err(Rejection::InvalidActor);
         }
+        fighter.movement_gate(spell)?;
         let def = fighter.spell(spell);
         let (combat, casting) = hydrate_casting(fighter, actor);
         let mut health = fighter.health;
@@ -1723,7 +1804,7 @@ impl Arena {
             cannot_cast: fighter.auras.immunity().cannot_cast,
             silence_blocks_spell: silence_blocks(fighter, spell),
             disarm_blocks_spell: disarm_blocks(fighter, spell),
-            is_moving: fighter.height > 0,
+            is_moving: fighter.height > 0 || fighter.motion.is_some(),
             ground: point.map(|point| ground_context(&self.layout, fighter.position, point)),
         };
         let target_ctx = target
@@ -1862,11 +1943,80 @@ impl Arena {
         // order independent.
         let mut carried = [Position { x: 0, z: 0 }; MAX_ROSTER];
 
-        // 1. Existing airborne momentum resolves first. Ground momentum
-        // expires without a Move, preventing stale running jumps.
-        // The motion itself is shared with the hub (`crate::motion`).
+        // 1. Timed moves (ADR 0106) go one step toward their goals, a
+        // charge's goal read where its target stood as the tick began (so
+        // actor order never matters); a unit moved so carries no momentum
+        // and walks, flees and jumps nowhere this tick. Then existing
+        // airborne momentum resolves. Ground momentum expires without a
+        // Move, preventing stale running jumps. The motion itself is
+        // shared with the hub (`crate::motion`).
+        let mut forced = [false; MAX_ROSTER];
+        let mut goals = [None::<Position>; MAX_ROSTER];
+        for (actor, fighter) in self.fighters.iter().enumerate() {
+            let Some(motion) = fighter.motion else {
+                continue;
+            };
+            forced[actor] = true;
+            // A charge, leap or dash a root stops ends when a root, or a
+            // control that stops walking, holds its unit (ADR 0106); a
+            // knockback or pull carries on through one.
+            if motion.kind.is_own()
+                && motion.spell.spell().blocked_by_root()
+                && fighter.auras.controls().cannot_walk()
+            {
+                continue;
+            }
+            goals[actor] = match motion.goal {
+                MotionGoal::Point(point) => Some(point),
+                // A charge ends when its target falls or turns
+                // untargetable to it.
+                MotionGoal::Unit {
+                    actor: unit,
+                    stop_mm,
+                } => self
+                    .fighters
+                    .get(unit)
+                    .filter(|target| {
+                        target.health > 0
+                            && !(friendly(&self.slots, actor, unit) == Some(false)
+                                && target.untargetable())
+                    })
+                    .map(|target| {
+                        crate::forced::short_of(fighter.position, target.position, stop_mm)
+                    }),
+            };
+        }
         let layout = &self.layout;
         for (actor, fighter) in self.fighters.iter_mut().enumerate() {
+            if let Some(mut motion) = fighter.motion {
+                let ended = match goals[actor] {
+                    None => true,
+                    Some(goal) => {
+                        // The last tick of a move to a point takes up to a
+                        // second step, so per-tick rounding never leaves it
+                        // short of its point.
+                        let step = if motion.remaining_ticks == 1
+                            && matches!(motion.goal, MotionGoal::Point(_))
+                        {
+                            (motion.step_mm * 2).min(crate::forced::MAX_MOTION_STEP_MM)
+                        } else {
+                            motion.step_mm
+                        };
+                        let (next, arrived) =
+                            crate::forced::advance(layout, fighter.position, goal, step);
+                        if next != fighter.position {
+                            moving[actor] = true;
+                        }
+                        fighter.position = next;
+                        arrived
+                    }
+                };
+                fighter.momentum = Position { x: 0, z: 0 };
+                motion.remaining_ticks = motion.remaining_ticks.saturating_sub(1);
+                fighter.motion = (!ended && motion.remaining_ticks > 0).then_some(motion);
+                carried[actor] = fighter.position;
+                continue;
+            }
             let mut motion = fighter.motion();
             if motion.carry(|at, by| layout.slide(at, by)) {
                 moving[actor] = true;
@@ -1893,7 +2043,11 @@ impl Arena {
                     || !(-AXIS_LIMIT..=AXIS_LIMIT).contains(&z)
                 {
                     reject(&mut events, actor, Rejection::InvalidMovement);
-                } else if self.fighters[actor].height == 0 && !controls.cannot_walk() && !held {
+                } else if self.fighters[actor].height == 0
+                    && !controls.cannot_walk()
+                    && !held
+                    && !forced[actor]
+                {
                     if self.walk(actor, Axes { x, z }) {
                         *moved = true;
                     }
@@ -1910,6 +2064,7 @@ impl Arena {
                 && !controls.has(Control::Incapacitate)
                 && !controls.has(Control::Root)
                 && !held
+                && !forced[actor]
             {
                 let at = self.fighters[actor].position;
                 let away = carried
@@ -1947,6 +2102,10 @@ impl Arena {
                 reject(&mut events, actor, Rejection::Stunned);
             } else if fighter.auras.immunity().cannot_move {
                 reject(&mut events, actor, Rejection::CannotAct);
+            } else if forced[actor] {
+                // A unit under a timed move (ADR 0106) does not jump; the
+                // key held through it is ignored, as crowd control ignores
+                // walking.
             } else {
                 let mut motion = fighter.motion();
                 if motion.jump() {
@@ -2084,6 +2243,7 @@ impl Arena {
                 layout: &self.layout,
                 rolls,
                 still_casting: &still_casting_after_4a,
+                anchor: None,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -2171,6 +2331,10 @@ impl Arena {
                 });
                 continue;
             }
+            if let Err(reason) = self.fighters[actor].movement_gate(spell) {
+                reject(&mut events, actor, reason);
+                continue;
+            }
             let def = self.fighters[actor].spell(spell);
             let (mut combat, mut casting) = hydrate_casting(&self.fighters[actor], actor);
             let mut health = self.fighters[actor].health;
@@ -2226,6 +2390,8 @@ impl Arena {
                     })
             })
             .flatten();
+            // A two-sided spell is hostile at an enemy only (ADR 0106).
+            let at_enemy = target_ctx.as_ref().is_some_and(|seen| !seen.is_friendly);
             match casting.try_cast(&mut combat, &mut caster, &def, target_ctx.as_ref()) {
                 Err(error) => {
                     reject(&mut events, actor, rejection_from(error));
@@ -2234,7 +2400,7 @@ impl Arena {
                     let pending_target = casting.pending_target_id();
                     let active = combat.active_cast().copied().expect("timed cast started");
                     let fighter = &mut self.fighters[actor];
-                    if def.is_hostile() {
+                    if def.is_hostile_at(at_enemy) {
                         end_on_hostile(fighter, actor, &mut events);
                     }
                     if let Some(engaged) = engage {
@@ -2259,7 +2425,7 @@ impl Arena {
                 }
                 Ok(Some(prepared)) => {
                     let fighter = &mut self.fighters[actor];
-                    if def.is_hostile() {
+                    if def.is_hostile_at(at_enemy) {
                         end_on_hostile(fighter, actor, &mut events);
                     }
                     if let Some(engaged) = engage {
@@ -2286,6 +2452,7 @@ impl Arena {
                         layout: &self.layout,
                         rolls,
                         still_casting: &still_casting_after_4a,
+                        anchor: None,
                     };
                     let mut out = Outcome {
                         queued: &mut queued,
@@ -2379,6 +2546,7 @@ impl Arena {
                 layout: &self.layout,
                 rolls,
                 still_casting: &still_casting_after_4a,
+                anchor: None,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -2404,6 +2572,7 @@ impl Arena {
                 layout: &self.layout,
                 rolls,
                 still_casting: &still_casting_after_4a,
+                anchor: None,
             };
             for (actor, before) in pre_combat.iter().enumerate() {
                 let Some(attack) = class_kit(before.class).auto_attack else {
@@ -2415,7 +2584,7 @@ impl Arena {
                     && friendly(&self.slots, actor, engaged.actor) == Some(false)
                     && pre_combat
                         .get(engaged.actor)
-                        .is_some_and(|enemy| enemy.auras.immunity().untargetable)
+                        .is_some_and(Combatant::untargetable)
                 {
                     self.fighters[actor].engaged = None;
                 }
@@ -2652,6 +2821,7 @@ impl Arena {
                 layout: &self.layout,
                 rolls,
                 still_casting: &still_casting_after_4a,
+                anchor: None,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -2687,6 +2857,7 @@ impl Arena {
                     layout: &self.layout,
                     rolls,
                     still_casting: &still_casting_after_4a,
+                    anchor: None,
                 };
                 let mut out = Outcome {
                     queued: &mut queued,
@@ -2767,6 +2938,7 @@ impl Arena {
             layout: &self.layout,
             rolls,
             still_casting: &still_casting_after_4a,
+            anchor: None,
         };
         for &(target, mut aura) in &applications {
             if self.fighters[target].health == 0 {
@@ -3031,6 +3203,11 @@ impl Arena {
                 );
             }
         }
+        // Moves (ADR 0106), in the order queued, after this tick's damage
+        // and auras, for the living.
+        for &queued_move in &queued.moves {
+            self.apply_move(queued_move, pre_combat, &mut events);
+        }
         for (actor, before) in pre_combat.iter().enumerate() {
             if before.health > 0 && self.fighters[actor].health == 0 {
                 let blow = killing_blow(&events, actor, before.health);
@@ -3046,6 +3223,7 @@ impl Arena {
                 fighter.auras.clear();
                 fighter.diminishing.clear();
                 fighter.engaged = None;
+                fighter.motion = None;
             }
             if fighter.health == 0
                 && let Some(active) = fighter.end_cast_early()
@@ -3129,6 +3307,182 @@ impl Arena {
         }
         self.tick = next_tick;
         events
+    }
+
+    /// Applies one queued move (ADR 0106). An enemy's knockback, pull,
+    /// teleport or swap is refused by displacement immunity (and immunity
+    /// to crowd control or harmful effects), as the tick began, and counts
+    /// toward the unit's Displacement diminishing returns: a diminished one
+    /// moves its share of the way, an immune step not at all (a swap moves
+    /// fully or not at all). A friend's move and the caster's own count
+    /// neither. A timed move replaces any move in progress; a teleport ends
+    /// it. Each move that lands sends `Displaced`, each refusal
+    /// `DisplacementResisted`.
+    fn apply_move(
+        &mut self,
+        QueuedMove {
+            actor,
+            spell,
+            unit,
+            what,
+        }: QueuedMove,
+        pre_combat: &[Combatant],
+        events: &mut Vec<ArenaEvent>,
+    ) {
+        use crate::diminishing::DrKind;
+        use crate::forced::{distance, toward, travel};
+        let rules = crate::data::CombatData::embedded().rules();
+        let moved = match what {
+            Moving::Swap { with } => with,
+            _ => unit,
+        };
+        if self.fighters[unit].health == 0 || self.fighters[moved].health == 0 {
+            return;
+        }
+        // A hub's training enemies stand on their posts (ADR 0075): nothing
+        // moves them, a swap included, and nothing says it did.
+        let pinned = |unit: usize| {
+            self.slots
+                .get(unit)
+                .is_some_and(|slot| slot.occupant == Occupant::TrainingEnemy)
+        };
+        if pinned(moved) || pinned(unit) {
+            return;
+        }
+        let from = self.fighters[moved].position;
+        // How far an enemy's move of `full` mm may go: `None` refused.
+        let allowed = |full: u32, fighters: &mut [Combatant], events: &mut Vec<ArenaEvent>| {
+            if moved == actor || friendly(&self.slots, actor, moved) != Some(false) {
+                return Some(full);
+            }
+            let reason = if pre_combat[moved].auras.immunity().refuses_displacement() {
+                Resisted::Immune
+            } else if let Some(share) =
+                fighters[moved]
+                    .diminishing
+                    .apply(DrKind::Displacement, full.max(1), rules)
+            {
+                return Some(share.min(full));
+            } else {
+                Resisted::Diminished
+            };
+            events.push(ArenaEvent::DisplacementResisted {
+                actor,
+                target: moved,
+                spell,
+                reason,
+            });
+            None
+        };
+        match what {
+            Moving::Timed {
+                kind,
+                goal,
+                length,
+                pace,
+                untargetable,
+            } => {
+                let Some(share) = allowed(length, &mut self.fighters, events) else {
+                    return;
+                };
+                let (goal, to) = match goal {
+                    MotionGoal::Point(point) => {
+                        let end = toward(from, point, share);
+                        (MotionGoal::Point(end), end)
+                    }
+                    MotionGoal::Unit { actor: target, .. } => {
+                        (goal, self.fighters[target].position)
+                    }
+                };
+                let (step_mm, mut remaining_ticks) = pace.plan(share);
+                // A charge at a speed follows its target until it arrives,
+                // however it runs, for at most the longest move.
+                if matches!(goal, MotionGoal::Unit { .. }) && matches!(pace, Pace::Step(_)) {
+                    remaining_ticks = crate::forced::MAX_MOTION_TICKS;
+                }
+                let fighter = &mut self.fighters[moved];
+                fighter.motion = Some(ForcedMotion {
+                    kind,
+                    spell,
+                    goal,
+                    step_mm,
+                    remaining_ticks,
+                    untargetable,
+                });
+                fighter.momentum = Position { x: 0, z: 0 };
+                // Crowd control this cast put on the unit it moves, timed
+                // from the landing (`after_move`): it waits out the move.
+                if moved != actor {
+                    hold_through_move(&mut fighter.auras, spell, actor, remaining_ticks);
+                }
+                events.push(ArenaEvent::Displaced {
+                    actor,
+                    target: moved,
+                    spell,
+                    kind,
+                    from,
+                    to,
+                });
+            }
+            Moving::Teleport { to, face } => {
+                let full = distance(from, to);
+                let Some(share) = allowed(full, &mut self.fighters, events) else {
+                    return;
+                };
+                // A diminished teleport lands its share of the way, or as
+                // near it as the walls let it: walked to that point from
+                // the full landing and from the start, whichever gets
+                // nearer (the start on a tie). Never past a wall into a
+                // building, even onto open floor there.
+                let to = if share >= full {
+                    to
+                } else {
+                    let part = toward(from, to, share);
+                    let back = travel(&self.layout, to, part);
+                    let out = travel(&self.layout, from, part);
+                    if distance(back, part) < distance(out, part) {
+                        back
+                    } else {
+                        out
+                    }
+                };
+                let fighter = &mut self.fighters[moved];
+                fighter.position = to;
+                fighter.momentum = Position { x: 0, z: 0 };
+                fighter.motion = None;
+                if let Some(face) = face {
+                    fighter.facing = face;
+                }
+                events.push(ArenaEvent::Displaced {
+                    actor,
+                    target: moved,
+                    spell,
+                    kind: Displacement::Teleport,
+                    from,
+                    to,
+                });
+            }
+            Moving::Swap { with } => {
+                let mine = self.fighters[unit].position;
+                if allowed(distance(mine, from), &mut self.fighters, events).is_none() {
+                    return;
+                }
+                for (who, from, to) in [(unit, mine, from), (with, from, mine)] {
+                    let fighter = &mut self.fighters[who];
+                    fighter.position = to;
+                    fighter.momentum = Position { x: 0, z: 0 };
+                    fighter.motion = None;
+                    events.push(ArenaEvent::Displaced {
+                        actor,
+                        target: who,
+                        spell,
+                        kind: Displacement::Teleport,
+                        from,
+                        to,
+                    });
+                }
+            }
+        }
     }
 
     /// One tick of `actor` walking along `axes` at their aura-adjusted speed
@@ -3295,6 +3649,28 @@ impl Arena {
                 hash.write(&area.holders.to_le_bytes());
                 hash.write(&area.entered.to_le_bytes());
             }
+            // A timed move (ADR 0106).
+            match fighter.motion {
+                None => hash.write(&[0]),
+                Some(motion) => {
+                    hash.write(&[1, motion.kind.index(), u8::from(motion.untargetable)]);
+                    hash.write_spell(motion.spell);
+                    match motion.goal {
+                        MotionGoal::Point(point) => {
+                            hash.write(&[0]);
+                            hash.write(&point.x.to_le_bytes());
+                            hash.write(&point.z.to_le_bytes());
+                        }
+                        MotionGoal::Unit { actor, stop_mm } => {
+                            hash.write(&[1]);
+                            hash.write(&(actor as u32).to_le_bytes());
+                            hash.write(&stop_mm.to_le_bytes());
+                        }
+                    }
+                    hash.write(&motion.step_mm.to_le_bytes());
+                    hash.write(&motion.remaining_ticks.to_le_bytes());
+                }
+            }
         }
         hash.0
     }
@@ -3395,7 +3771,7 @@ fn target_context<'a>(
             || layout.line_of_sight(attacker.position, defender.position),
         is_stunned: defender.auras.controls().has(Control::Stun),
         // An enemy's untargetable immunity refuses the cast (ADR 0104).
-        untargetable: !is_friendly && defender.auras.immunity().untargetable,
+        untargetable: !is_friendly && defender.untargetable(),
         auras: &defender.auras,
     })
 }
@@ -3471,7 +3847,7 @@ pub(crate) fn untargetable_enemy(
     actor: usize,
     unit: usize,
 ) -> bool {
-    friendly(slots, actor, unit) == Some(false) && pre_combat[unit].auras.immunity().untargetable
+    friendly(slots, actor, unit) == Some(false) && pre_combat[unit].untargetable()
 }
 
 /// Whether `unit` is on `side` as `actor` sees it (a vacant hub slot is on
@@ -3746,6 +4122,9 @@ struct Before<'a> {
     layout: &'a Layout,
     rolls: Rolls,
     still_casting: &'a [bool; MAX_ROSTER],
+    /// The centre of the area the effects come from (ADR 0106: what a
+    /// knockback or pull `Centre` means), if any.
+    anchor: Option<Position>,
 }
 
 /// What one tick's combat queues to apply together in 4c, and its events.
@@ -3775,6 +4154,37 @@ struct Queued {
     /// time to take off the target (ADR 0104), or a cleanse's harmful
     /// auras (ADR 0105).
     cleanses: Vec<(usize, SpellId, usize, Removal)>,
+    /// Knockbacks, pulls, the caster's own moves, teleports and swaps
+    /// (ADR 0106), applied in this order after this tick's auras.
+    moves: Vec<QueuedMove>,
+}
+
+/// A move one tick's effects queued (ADR 0106): `actor`'s `spell` moves
+/// `unit` (the caster itself for its own moves and swaps).
+#[derive(Clone, Copy, Debug)]
+struct QueuedMove {
+    actor: usize,
+    spell: SpellId,
+    unit: usize,
+    what: Moving,
+}
+
+/// What a [`QueuedMove`] does.
+#[derive(Clone, Copy, Debug)]
+enum Moving {
+    /// A timed move toward `goal`, `length` mm long at full strength.
+    Timed {
+        kind: Displacement,
+        goal: MotionGoal,
+        length: u32,
+        pace: crate::forced::Pace,
+        untargetable: bool,
+    },
+    /// An instant move to `to` (reached from where it starts or from its
+    /// anchor, so never inside a wall), turning to `face`.
+    Teleport { to: Position, face: Option<u16> },
+    /// The unit and `with` trade places.
+    Swap { with: usize },
 }
 
 /// What a removal effect takes off its target (ADR 0104, ADR 0105).
@@ -3908,6 +4318,16 @@ fn queue_spell_effects(
     out: &mut Outcome,
     placed: &mut Vec<(usize, GroundArea)>,
 ) {
+    // The caster's own move (ADR 0106) acts once, whoever the area picks,
+    // and before a telegraph waits: a leap lands under its marker.
+    if let Some(effect) = prepared.spell.caster_move() {
+        queue_caster_move(actor, prepared, effect, before, out);
+    }
+    // A knockback or pull `Centre` is the area's.
+    let before = Before {
+        anchor: cast_placement(actor, prepared, before.pre_combat).map(|at| at.centre),
+        ..before
+    };
     if let Some(area) = landed_area(actor, prepared, before.pre_combat) {
         placed.push((actor, area));
         if area.stage == crate::zones::Stage::Telegraph {
@@ -4143,9 +4563,270 @@ fn queue_effects_on(
                     .cleanses
                     .push((actor, spell, target, Removal::Periodic(*category)));
             }
+            // Moves of another unit (ADR 0106); the caster's own are
+            // `queue_caster_move`'s.
+            SpellEffect::Knockback { .. }
+            | SpellEffect::Pull { .. }
+            | SpellEffect::TeleportTarget { .. }
+                if target != actor =>
+            {
+                if let Some(what) = forced_move(actor, effect, target, before) {
+                    out.queued.moves.push(QueuedMove {
+                        actor,
+                        spell,
+                        unit: target,
+                        what,
+                    });
+                }
+            }
             _ => {}
         }
     }
+}
+
+/// Where `actor`'s knockback, pull or target teleport `effect` sends
+/// `target` (ADR 0106), by the positions after this tick's movement: a
+/// knockback `distance_mm` straight away from the caster, the area's
+/// centre or along the caster's facing; a pull toward the caster, the
+/// point in front of it or the area's centre, at most `distance_mm` and
+/// `stop_mm` short; a teleport to the point in front of the caster that
+/// the walls let it reach. `None` when it would not move.
+fn forced_move(
+    actor: usize,
+    effect: &SpellEffect,
+    target: usize,
+    before: Before,
+) -> Option<Moving> {
+    use crate::forced::{KnockFrom, MotionGoal, PullTo, along, distance, short_of, toward};
+    let caster = &before.pre_combat[actor];
+    let at = before.pre_combat[target].position;
+    let facing = crate::area::facing_direction(caster.facing);
+    let centre = before.anchor.unwrap_or(caster.position);
+    let timed = |kind, goal: Position, pace| {
+        let length = distance(at, goal);
+        (length > 0).then_some(Moving::Timed {
+            kind,
+            goal: MotionGoal::Point(goal),
+            length,
+            pace,
+            untargetable: false,
+        })
+    };
+    match *effect {
+        SpellEffect::Knockback {
+            distance_mm,
+            from,
+            pace,
+        } => {
+            let direction = match from {
+                KnockFrom::Facing => facing,
+                KnockFrom::Caster => {
+                    crate::area::direction_to(caster.position, at).unwrap_or(facing)
+                }
+                KnockFrom::Centre => crate::area::direction_to(centre, at).unwrap_or(facing),
+            };
+            timed(
+                Displacement::Knockback,
+                along(at, direction, i64::from(distance_mm)),
+                pace,
+            )
+        }
+        SpellEffect::Pull {
+            to,
+            distance_mm,
+            stop_mm,
+            pace,
+        } => {
+            let end = match to {
+                PullTo::Caster => short_of(at, caster.position, stop_mm),
+                PullTo::CasterFront => along(caster.position, facing, i64::from(stop_mm)),
+                PullTo::Centre => short_of(at, centre, stop_mm),
+            };
+            timed(Displacement::Pull, toward(at, end, distance_mm), pace)
+        }
+        SpellEffect::TeleportTarget { offset_mm } => {
+            let wanted = along(caster.position, facing, i64::from(offset_mm));
+            let to = crate::forced::travel(before.layout, caster.position, wanted);
+            (to != at).then_some(Moving::Teleport { to, face: None })
+        }
+        _ => None,
+    }
+}
+
+/// Queues `actor`'s own move from `prepared` (ADR 0106): a charge at its
+/// target, a leap or dash (to the cast's point, or in the direction it
+/// walked this tick, else by its facing), a teleport (to the point,
+/// forward, behind or beside its target, as far as walls let it), or a
+/// swap with its target.
+fn queue_caster_move(
+    actor: usize,
+    prepared: &PreparedCast,
+    effect: &SpellEffect,
+    before: Before,
+    out: &mut Outcome,
+) {
+    use crate::forced::{
+        SelfGoal, Standing, TeleportTo, along, backward, distance, heading, travel,
+    };
+    let caster = &before.pre_combat[actor];
+    let at = caster.position;
+    let facing = crate::area::facing_direction(caster.facing);
+    let target = prepared.target_id.filter(|&target| target != actor);
+    let what = match *effect {
+        SpellEffect::SelfMove {
+            kind,
+            goal,
+            pace,
+            untargetable,
+            ..
+        } => {
+            let (goal, length) = match goal {
+                SelfGoal::Target { stop_mm } => {
+                    let Some(target) = target else {
+                        return;
+                    };
+                    let length =
+                        distance(at, before.pre_combat[target].position).saturating_sub(stop_mm);
+                    (
+                        MotionGoal::Unit {
+                            actor: target,
+                            stop_mm,
+                        },
+                        length,
+                    )
+                }
+                SelfGoal::Point => {
+                    let Some(point) = prepared.point else {
+                        return;
+                    };
+                    (MotionGoal::Point(point), distance(at, point))
+                }
+                SelfGoal::Movement {
+                    distance_mm,
+                    standing,
+                } => {
+                    let direction = heading(caster.momentum).unwrap_or(match standing {
+                        Standing::Facing => facing,
+                        Standing::Backward => backward(caster.facing),
+                    });
+                    (
+                        MotionGoal::Point(along(at, direction, i64::from(distance_mm))),
+                        distance_mm,
+                    )
+                }
+            };
+            if length == 0 {
+                return;
+            }
+            Moving::Timed {
+                kind,
+                goal,
+                length,
+                pace,
+                untargetable,
+            }
+        }
+        SpellEffect::Teleport {
+            to,
+            distance_mm,
+            offset_mm,
+            ..
+        } => match to {
+            TeleportTo::Point => {
+                let Some(point) = prepared.point else {
+                    return;
+                };
+                Moving::Teleport {
+                    to: point,
+                    face: None,
+                }
+            }
+            TeleportTo::Forward => Moving::Teleport {
+                to: travel(before.layout, at, along(at, facing, i64::from(distance_mm))),
+                face: None,
+            },
+            TeleportTo::BehindTarget | TeleportTo::BesideTarget => {
+                let Some(target) = target else {
+                    return;
+                };
+                let unit = &before.pre_combat[target];
+                let Some(landing) = beside_unit(before.layout, unit, at, to, offset_mm) else {
+                    return;
+                };
+                // Behind it, it turns to face the target, wherever a wall
+                // made it land.
+                let face = (to == TeleportTo::BehindTarget).then(|| {
+                    binary_atan2(
+                        i64::from(landing.x) - i64::from(unit.position.x),
+                        i64::from(landing.z) - i64::from(unit.position.z),
+                    )
+                });
+                Moving::Teleport { to: landing, face }
+            }
+        },
+        SpellEffect::Swap { .. } => {
+            let Some(with) = target else {
+                return;
+            };
+            Moving::Swap { with }
+        }
+        _ => return,
+    };
+    out.queued.moves.push(QueuedMove {
+        actor,
+        spell: prepared.spell.id,
+        unit: actor,
+        what,
+    });
+}
+
+/// Where a teleport `offset_mm` behind (or beside) `unit` lands (ADR 0106):
+/// behind it (beside it on the caster's side, standing at `caster`), else
+/// on its flanks, else on the caster's side, the first that walls leave
+/// room for without the two bodies overlapping; with none, the roomiest.
+/// `None` when no way out from the unit is open at all.
+fn beside_unit(
+    layout: &Layout,
+    unit: &Combatant,
+    caster: Position,
+    to: crate::forced::TeleportTo,
+    offset_mm: u32,
+) -> Option<Position> {
+    use crate::area::{QUARTER_TURN, direction_to, facing_direction};
+    use crate::forced::{TeleportTo, along, backward, distance, travel};
+    let caster_side = direction_to(unit.position, caster);
+    let first = match to {
+        TeleportTo::BehindTarget => Some(backward(unit.facing)),
+        _ => caster_side.or_else(|| Some(backward(unit.facing))),
+    };
+    let flank = |turn: u16| Some(facing_direction(unit.facing.wrapping_add(turn)));
+    let room = (2 * BODY_RADIUS as u32).min(offset_mm);
+    let mut roomiest: Option<(u32, Position)> = None;
+    for direction in [
+        first,
+        flank(QUARTER_TURN),
+        flank(QUARTER_TURN.wrapping_neg()),
+        caster_side,
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let landing = travel(
+            layout,
+            unit.position,
+            along(unit.position, direction, i64::from(offset_mm)),
+        );
+        let gap = distance(unit.position, landing);
+        if gap >= room {
+            return Some(landing);
+        }
+        if roomiest.is_none_or(|(best, _)| gap > best) {
+            roomiest = Some((gap, landing));
+        }
+    }
+    roomiest
+        .filter(|&(gap, _)| gap > 0)
+        .map(|(_, landing)| landing)
 }
 
 /// `amount` of a blow from `dealer` to `taker` (of `spell`, if a spell's,
@@ -4412,6 +5093,7 @@ fn rejection_from(error: CastError) -> Rejection {
         CastError::Disarmed => Rejection::Disarmed,
         CastError::Moving => Rejection::Moving,
         CastError::OutOfRange => Rejection::OutOfRange,
+        CastError::TooClose => Rejection::TooClose,
         CastError::NoLineOfSight => Rejection::LineOfSight,
         CastError::InvalidPoint => Rejection::InvalidPoint,
         CastError::NotEnoughResource(_)
@@ -4433,6 +5115,32 @@ fn interrupt_reason_from(error: CastError) -> InterruptReason {
         CastError::Untargetable => InterruptReason::Untargetable,
         CastError::CasterDead | CastError::InvalidHealth => InterruptReason::CasterDead,
         _ => InterruptReason::Cancelled,
+    }
+}
+
+/// Lengthens the crowd control `caster`'s `spell` left on a unit by the
+/// `ticks` of the move it starts on that unit, for each effect marked
+/// `after_move` (ADR 0106): a root that lasts its full time after the pull
+/// lands, not from the cast. An aura's time stays within
+/// [`crate::auras::AuraSpec::longest_ticks`].
+fn hold_through_move(auras: &mut crate::auras::Auras, spell: SpellId, caster: usize, ticks: u32) {
+    let leaves = spell.spell().leaves();
+    for slot in 0..auras.len() {
+        let Some(aura) = auras.get_mut(slot) else {
+            continue;
+        };
+        let after_move = leaves.get(usize::from(aura.effect)).is_some_and(|effect| {
+            matches!(
+                effect,
+                SpellEffect::CrowdControl {
+                    after_move: true,
+                    ..
+                }
+            )
+        });
+        if aura.spell == spell && aura.caster == caster && after_move {
+            aura.remaining_ticks = aura.remaining_ticks.saturating_add(ticks);
+        }
     }
 }
 
@@ -5537,6 +6245,7 @@ mod tests {
                     swing_remaining: 0,
                     engaged: None,
                     areas: Vec::new(),
+                    motion: None,
                 },
                 Combatant {
                     class: Class::Test,
@@ -5592,6 +6301,18 @@ mod tests {
                     swing_remaining: 0,
                     engaged: None,
                     areas: Vec::new(),
+                    // A knockback in flight (ADR 0106).
+                    motion: Some(ForcedMotion {
+                        kind: Displacement::Knockback,
+                        spell: SpellId::named("pulse"),
+                        goal: MotionGoal::Point(Position {
+                            x: 4_000,
+                            z: -2_000,
+                        }),
+                        step_mm: 600,
+                        remaining_ticks: 5,
+                        untargetable: false,
+                    }),
                 },
             ],
             result: None,
@@ -5601,7 +6322,7 @@ mod tests {
         assert_eq!(arena.state_hash(), GOLDEN_STATE_HASH);
         assert_eq!(arena.clone().state_hash(), arena.state_hash());
         let mut seen = vec![arena.state_hash()];
-        let mutations: [fn(&mut Arena); 38] = [
+        let mutations: [fn(&mut Arena); 46] = [
             |a| a.fighters[0].class = Class::PlagueDoctor,
             // What a shield holds (ADR 0103).
             |a| {
@@ -5709,6 +6430,25 @@ mod tests {
             |a| a.fighters[0].areas[0].remaining_ticks += 1,
             |a| a.fighters[0].areas[0].holders = 2,
             |a| a.fighters[0].areas[0].entered = 2,
+            // A timed move (ADR 0106), each of its fields.
+            |a| a.fighters[1].motion.as_mut().unwrap().kind = Displacement::Pull,
+            |a| a.fighters[1].motion.as_mut().unwrap().spell = SpellId::named("rift_bolt"),
+            |a| {
+                a.fighters[1].motion.as_mut().unwrap().goal = MotionGoal::Point(Position {
+                    x: 4_000,
+                    z: -1_999,
+                })
+            },
+            |a| {
+                a.fighters[1].motion.as_mut().unwrap().goal = MotionGoal::Unit {
+                    actor: 0,
+                    stop_mm: 1_500,
+                }
+            },
+            |a| a.fighters[1].motion.as_mut().unwrap().step_mm += 1,
+            |a| a.fighters[1].motion.as_mut().unwrap().remaining_ticks -= 1,
+            |a| a.fighters[1].motion.as_mut().unwrap().untargetable = true,
+            |a| a.fighters[1].motion = None,
             |a| a.tick += 1,
             |a| a.result = Some(RoundResult::Draw),
             |a| a.result = Some(RoundResult::TimeLimitDraw),
@@ -7178,8 +7918,10 @@ mod tests {
     // layout, with the cooldowns of the immunity fixtures and the shared
     // Break Free (ADR 0104) at the end of each fighter's list. Slice 1.6
     // (rules 20): the same layout, with the cooldowns of the dispel
-    // fixtures (ADR 0105) before Break Free's.
-    const GOLDEN_STATE_HASH: u64 = 18_291_943_574_504_971_123;
+    // fixtures (ADR 0105) before Break Free's. Slice 1.7 (rules 21): each
+    // fighter's timed move after its areas, and the cooldowns of the
+    // movement fixtures before Break Free's (ADR 0106).
+    const GOLDEN_STATE_HASH: u64 = 15_153_973_909_992_656_964;
 }
 
 #[path = "arena_zones.rs"]
@@ -7224,3 +7966,7 @@ mod immunity_tests;
 #[cfg(test)]
 #[path = "arena_dispel_tests.rs"]
 mod dispel_tests;
+
+#[cfg(test)]
+#[path = "arena_movement_tests.rs"]
+mod movement_tests;

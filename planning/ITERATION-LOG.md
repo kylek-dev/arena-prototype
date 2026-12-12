@@ -1498,3 +1498,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important findings. Minor (fixed): transfers refuse crowd control, stale comments, the ADR's event bound, a dispel-specific error, the purge-before-damage open item, hand-typing martial abilities until 1.8, formatting churn reverted, the antidote fixture limited to its category. Kit conflicts with the new rules (Draw the Taint, Gloomscar, Draw Out the Venom, Burn Clean, Mithridate) listed in the backlog for the user.
 - **Learnings:** user rules arriving mid-slice were folded in by messaging the running implementer; the template is the place they live, and the reviewer checks kits against it.
 - **Next Recommended Slice:** 1.7, movement (`auto/mech-movement`).
+
+## 2026-12-12 — Class kits slice 1.7: movement
+- **Branch / Commit:** `auto/mech-movement`
+- **Base / PR:** `auto/mech-dispels` (#191), stacked
+- **Lane:** A, with a Lane B part (rendered forced moves, teleport snaps, the too-close reticle; pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.7, matrix rows M03 and M27–M31 (ADR 0106 proposed); plus the user's Mithridate decision (all damage over time, bleeds included).
+- **Changes:** timed motion state per fighter for knockbacks, pulls, charges, leaps and dashes, walked in ≤200 mm pieces that slide along walls; instant teleports (point, forward, behind target, enemy to point, swap, to ally) landing only on walkable ground; Displacement DR and displacement immunity with `DisplacementResisted`; roots refuse voluntary moves; `min_range_mm` with `TooClose`; `EnemyOrFriendly` target types; `ApplyCC { after_move }`; client replay of moves and snaps on teleports; protocol 27→28, rules 20→21.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1053 Rust, 60 Python, 75 node, 99 Vitest files / 716 tests; headless winner 0 and movement scenario requiring its knockback; smoke 1138 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** round 1: Critical (fixed) timed moves tunnelled through thin walls and pillars (one slide per tick of up to 4 m); Important (fixed) minimum range, two-sided targets and landing-timed roots built here rather than left unowned; five Minor fixed. Round 2: Important (fixed) the piecewise walk stopped glancing moves after half a metre; two Minor fixed. The circuit breaker's two rounds are used.
+- **Learnings:** any per-tick move longer than the thinnest obstacle plus the body radius must be walked in pieces; the frame now has ~2.4 KB headroom, so 1.10 starts by sending cooldowns to their owner only (plan updated).
+- **Next Recommended Slice:** 1.8, interrupt schools (`auto/mech-schools`).

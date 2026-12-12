@@ -109,6 +109,11 @@ fn placement(area: &GroundArea) -> Placement {
 /// A telegraph whose delay ended: its effects reach the units its area
 /// picks now; it becomes its zone, or ends (`false`).
 fn resolve(owner: usize, area: &mut GroundArea, before: Before, out: &mut Outcome) -> bool {
+    // A knockback or pull `Centre` is the area's (ADR 0106).
+    let before = Before {
+        anchor: Some(area.centre),
+        ..before
+    };
     let spell = area.spell;
     let def = spell.spell();
     let Some(shape) = def.area.as_ref() else {
@@ -161,6 +166,11 @@ fn update_zone(
     before: Before,
     out: &mut Outcome,
 ) -> bool {
+    // A knockback or pull `Centre` is the zone's (ADR 0106).
+    let before = Before {
+        anchor: Some(area.centre),
+        ..before
+    };
     let spell = area.spell;
     let def = spell.spell();
     let Some((shape, zone)) = def

@@ -1629,3 +1629,70 @@ fn a_countdown_is_reported_while_waiting_and_cleared_at_the_start() {
     again.receive(&feed(1, vec![welcome(0, 1)]), 0.5, &layout());
     assert_eq!(countdown_ms(&again), None);
 }
+
+/// ADR 0106: a correction while the predicted fighter is under a timed
+/// move eases however large; otherwise a large one snaps. A remote
+/// fighter snaps where a teleport or swap put it (its `Displaced` event of
+/// kind `Teleport`), and a charge's goal names the unit in local order.
+#[test]
+fn timed_moves_ease_and_teleports_snap() {
+    use arena_protocol::{WireDisplacement, WireSpell};
+    use arena_sim::forced::{ForcedMotion, MotionGoal};
+    let mut fighter = Arena::practice(layout(), 1).unwrap().fighters()[0].clone();
+    let big = Vec3::new(CORRECTION_SNAP + 1.0, 0.0, 0.0);
+    let small = Vec3::new(CORRECTION_SNAP / 2.0, 0.0, 0.0);
+    assert_eq!(settle(big, Some(&fighter)), Vec3::ZERO);
+    assert_eq!(settle(small, Some(&fighter)), small);
+    assert_eq!(settle(big, None), Vec3::ZERO);
+    fighter.motion = Some(ForcedMotion {
+        kind: arena_sim::arena::Displacement::Dash,
+        spell: SpellId::named("test_ashen"),
+        goal: MotionGoal::Point(arena_sim::arena::Position { x: 0, z: 0 }),
+        step_mm: 900,
+        remaining_ticks: 10,
+        untargetable: true,
+    });
+    assert_eq!(settle(big, Some(&fighter)), big);
+
+    let displaced = |target: u8, kind: WireDisplacement| TickEvent {
+        tick: 1,
+        event: WireEvent::Displaced {
+            actor: 0,
+            target,
+            spell: WireSpell::named("test_misplace"),
+            kind,
+            from: [0, 0],
+            to: [0, 0],
+        },
+    };
+    let events = [
+        displaced(1, WireDisplacement::Teleport),
+        displaced(2, WireDisplacement::Pull),
+        displaced(3, WireDisplacement::Teleport),
+    ];
+    // Server actors 1 and 3 teleported; locally the order is reversed.
+    assert_eq!(teleported(&events, Some), 0b1010);
+    assert_eq!(teleported(&events, |server| Some(3 - server)), 0b0101);
+    assert_eq!(teleported(&events, |_| None), 0);
+    // A charge at server actor 3 follows local unit 0.
+    let mut charger = fighter.clone();
+    charger.motion = Some(ForcedMotion {
+        kind: arena_sim::arena::Displacement::Charge,
+        spell: SpellId::named("test_rush"),
+        goal: MotionGoal::Unit {
+            actor: 3,
+            stop_mm: 1_500,
+        },
+        step_mm: 1_000,
+        remaining_ticks: 90,
+        untargetable: false,
+    });
+    remap_motion(&mut charger, |server| Some(3 - server));
+    assert_eq!(
+        charger.motion.unwrap().goal,
+        MotionGoal::Unit {
+            actor: 0,
+            stop_mm: 1_500
+        }
+    );
+}
