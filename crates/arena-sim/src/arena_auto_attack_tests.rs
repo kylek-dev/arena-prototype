@@ -369,7 +369,7 @@ fn an_interrupt_lockout_does_not_stop_swings() {
 /// A swing is a hit like any other: damage modifiers apply, it breaks an
 /// incapacitate, and a killing swing names its swinger and `AutoAttack`.
 #[test]
-fn swings_take_modifiers_break_incapacitates_and_kill() {
+fn swings_take_modifiers_pause_on_incapacitates_and_kill() {
     let damage = attack_of(Class::TestMelee).damage;
     let done = SpellId::named("fervor");
     let taken = SpellId::named("mark_of_ruin");
@@ -396,10 +396,39 @@ fn swings_take_modifiers_break_incapacitates_and_kill() {
     assert_ne!(expected, damage, "the modifiers change it");
     assert_eq!(swings(&arena.step(&[])), [(0, 1, expected)]);
 
-    // A swing at an enemy the fighter chose (cast at) breaks its
-    // incapacitate; see `swings_never_pick_an_enemy_whose_control_they_break`.
+    // A chosen enemy (cast at) under an incapacitate, anyone's, is not
+    // swung at (changed by the user, 2026-12-12): the swings pause with the
+    // timer ready, the engagement stays, and they resume when it ends.
     let mut arena = duel(Class::TestMelee, 1_000);
     let slumber = SpellId::named("slumber");
+    let held = 20;
+    arena.fighters[1].auras.apply(Aura {
+        spell: slumber,
+        effect: 0,
+        caster: 0,
+        remaining_ticks: held,
+        amount: 0,
+    });
+    let chosen = Some(Engaged {
+        actor: 1,
+        chosen: true,
+    });
+    arena.fighters[0].engaged = chosen;
+    let (at, events) = swing_ticks(&mut arena, held - 1);
+    assert!(at.is_empty(), "{at:?}");
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, ArenaEvent::ControlBroken { .. }))
+    );
+    assert_eq!(arena.fighters[0].engaged, chosen);
+    assert_eq!(arena.fighters[0].swing_remaining, 0);
+    let (at, events) = swing_ticks(&mut arena, 3);
+    assert_eq!(at.len(), 1, "{at:?}");
+    assert_eq!(swings(&events), [(0, 1, damage)]);
+    assert_eq!(arena.fighters[0].engaged, chosen);
+    // A spell still breaks it on purpose, and the swings follow.
+    let mut arena = duel(Class::TestMelee, 1_000);
     arena.fighters[1].auras.apply(Aura {
         spell: slumber,
         effect: 0,
@@ -407,11 +436,13 @@ fn swings_take_modifiers_break_incapacitates_and_kill() {
         remaining_ticks: 90,
         amount: 0,
     });
-    arena.fighters[0].engaged = Some(Engaged {
-        actor: 1,
-        chosen: true,
-    });
-    let events = arena.step(&[]);
+    arena.fighters[0].engaged = chosen;
+    let events = arena.step(&[ArenaCommand::Cast {
+        actor: 0,
+        spell: SpellId::attack(),
+        target: Some(1),
+    }]);
+    assert!(swings(&events).is_empty());
     assert!(events.contains(&ArenaEvent::ControlBroken {
         actor: 0,
         target: 1,
@@ -419,6 +450,7 @@ fn swings_take_modifiers_break_incapacitates_and_kill() {
         control: Control::Incapacitate,
         by: Some(0),
     }));
+    assert_eq!(swings(&arena.step(&[])), [(0, 1, damage)]);
 
     let mut arena = duel(Class::TestMelee, 1_000);
     arena.fighters[1].health = damage;
@@ -538,9 +570,9 @@ fn melee_2v2(xs: [i32; 2]) -> Arena {
     arena
 }
 
-/// A swing never picks an enemy under a control damage breaks, so a
+/// A swing never hits an enemy under a control damage breaks, so a
 /// teammate's slumber holds: the melee fighter swings at the other enemy,
-/// or at nobody (ADR 0099).
+/// or at nobody, or pauses on the enemy it chose (ADR 0099).
 #[test]
 fn swings_never_pick_an_enemy_whose_control_they_break() {
     let slumbered = |arena: &Arena| {
@@ -602,6 +634,26 @@ fn swings_never_pick_an_enemy_whose_control_they_break() {
     let (_, events) = swing_ticks(&mut arena, 2 * s);
     assert!(slumbered(&arena));
     assert!(swings(&events).iter().all(|&(_, target, _)| target == 3));
+    // An enemy the fighter chose (cast at) and a teammate then slumbers:
+    // the swings pause, on the other enemy too, and the engagement stays
+    // (changed by the user, 2026-12-12).
+    let mut arena = melee_2v2([500, 1_500]);
+    let chosen = Some(Engaged {
+        actor: 1,
+        chosen: true,
+    });
+    arena.fighters[0].engaged = chosen;
+    arena.fighters[1].auras.apply(Aura {
+        spell: SpellId::named("slumber"),
+        effect: 0,
+        caster: 2,
+        remaining_ticks: 3 * s,
+        amount: 0,
+    });
+    let (at, _) = swing_ticks(&mut arena, 2 * s);
+    assert!(at.is_empty(), "{at:?}");
+    assert!(slumbered(&arena));
+    assert_eq!(arena.fighters[0].engaged, chosen);
 }
 
 /// A spell cast at an enemy engages the weapon with it: the swings go to

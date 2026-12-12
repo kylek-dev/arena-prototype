@@ -147,7 +147,11 @@ use serde::{Deserialize, Serialize};
 ///     `Regrown` event (a player's killed companion stands again) after
 ///     `Despawned`. A companion waiting to regrow is a summon of no health
 ///     whose `expires` is the tick it regrows.
-pub const PROTOCOL_VERSION: u16 = 33;
+/// 34: the user's rule review (2026-12-12): the `Rooted` resist reason
+///     after `Immune`, sent in a `DisplacementResisted` when a root held its
+///     target against a knockback or a pull (decoding refuses it in a
+///     `ControlResisted`, and from a spell that only teleports).
+pub const PROTOCOL_VERSION: u16 = 34;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -263,7 +267,15 @@ pub const PROTOCOL_VERSION: u16 = 33;
 ///    untargetable mirror that repeats its owner's listed blows at a share;
 ///    orders until replaced and only within a distance; the state hash
 ///    covers each area's anchor; the melee fixture's companion spells.
-pub const RULES_VERSION: u32 = 25;
+/// 26: the user's rule review (2026-12-12): healing-taken increases and
+///    reductions all stack (summed, then clamped); a cleanse, transfer or
+///    purge tier that cannot take every match picks at random from the
+///    match's seeded rolls; a root held as the tick began refuses
+///    knockbacks and pulls (anyone's, no DR counted); swings never hit a
+///    unit under a control damage breaks, pausing on a chosen enemy; the
+///    damage break, swings and pets read a control's breaks-on-damage
+///    property.
+pub const RULES_VERSION: u32 = 26;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -2048,12 +2060,16 @@ pub enum WireResisted {
     Diminished,
     /// The target is immune to it (ADR 0104).
     Immune,
+    /// A root held the target against a knockback or a pull (ADR 0106,
+    /// protocol 34): displacements only.
+    Rooted,
 }
 impl From<Resisted> for WireResisted {
     fn from(reason: Resisted) -> Self {
         match reason {
             Resisted::Diminished => Self::Diminished,
             Resisted::Immune => Self::Immune,
+            Resisted::Rooted => Self::Rooted,
         }
     }
 }
@@ -2062,6 +2078,7 @@ impl From<WireResisted> for Resisted {
         match reason {
             WireResisted::Diminished => Self::Diminished,
             WireResisted::Immune => Self::Immune,
+            WireResisted::Rooted => Self::Rooted,
         }
     }
 }
@@ -2349,8 +2366,9 @@ pub enum WireEvent {
         source: WireSource,
     },
     /// `actor`'s `spell` would have moved `target`, who did not move:
-    /// immune, or at the immune step of its Displacement diminishing
-    /// returns (ADR 0106, protocol 28).
+    /// immune, at the immune step of its Displacement diminishing returns
+    /// (ADR 0106, protocol 28), or held by a root against a knockback or a
+    /// pull (protocol 34).
     DisplacementResisted {
         actor: u8,
         target: u8,
@@ -2889,13 +2907,19 @@ impl WireEvent {
                     && by.is_none_or(valid_actor)
                     && applies(spell, control)
             }
+            // A root refuses displacements only.
             Self::ControlResisted {
                 actor,
                 target,
                 spell,
                 control,
-                ..
-            } => valid_actor(actor) && valid_actor(target) && applies(spell, control),
+                reason,
+            } => {
+                valid_actor(actor)
+                    && valid_actor(target)
+                    && applies(spell, control)
+                    && reason != WireResisted::Rooted
+            }
             Self::Absorbed {
                 actor,
                 target,
@@ -2976,20 +3000,26 @@ impl WireEvent {
                     && in_bounds(from)
                     && in_bounds(to)
             }
-            // Only a spell that knocks back, pulls or teleports an enemy.
+            // Only a spell that knocks back, pulls or teleports an enemy;
+            // a root refuses only a knockback or a pull (anyone's).
             Self::DisplacementResisted {
                 actor,
                 target,
                 spell,
-                ..
+                reason,
             } => {
                 use arena_sim::arena::Displacement as Kind;
+                let kinds: &[Kind] = if reason == WireResisted::Rooted {
+                    &[Kind::Knockback, Kind::Pull]
+                } else {
+                    &[Kind::Knockback, Kind::Pull, Kind::Teleport]
+                };
                 valid_actor(actor)
                     && valid_actor(target)
                     && actor != target
-                    && [Kind::Knockback, Kind::Pull, Kind::Teleport]
-                        .into_iter()
-                        .any(|kind| SpellId::from(spell).spell().displaces(kind))
+                    && kinds
+                        .iter()
+                        .any(|&kind| SpellId::from(spell).spell().displaces(kind))
             }
             // Only a spell that raises that kind, a player raising a
             // summon (ADR 0110).

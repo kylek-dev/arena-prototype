@@ -360,7 +360,7 @@ Kits use these so they can be built from data later. Source:
   data's cap per unit, a recast starting the shield over or adding to it
   up to its own cap, drained in the data's order, with effects when
   drained or stripped),
-  stripping shields, healing reduction (the strongest one counts) and its
+  stripping shields, healing reduction (every one stacks, summed within the healing limits: decided 2026-12-12) and its
   refresh by another ability, healing done scaled by missing health, and
   damage modifiers limited to one category or leaving out their caster are
   played from slice 1.4

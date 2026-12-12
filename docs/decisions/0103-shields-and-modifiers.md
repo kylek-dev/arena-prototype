@@ -13,7 +13,7 @@ Matrix rows M13 (absorb shields), M14 (shield break triggers), M15 (healing redu
 One order for every blow and heal, written down so kits can reason about it:
 
 - **Damage:** base amount (with its count scale) → the dealer's damage-done modifiers (its auras whose filter passes this blow, plus its passives' spell and category bonuses; one sum, clamped to `modifier_limits`) → the taker's damage-taken modifiers (auras whose filter passes; one sum, clamped) → crit and resilience, when enabled → **shields** → health. The two modifier sums multiply, rounding down (`modified_damage`).
-- **Healing:** base amount → the healer's healing done (its `HealingDone` auras, each with its missing-health bonus, plus its passives; one sum clamped to `min_healing_percent`..`max_healing_percent`) → the target's healing taken (the strongest increase plus the strongest reduction; reductions do not stack) → health, up to maximum.
+- **Healing:** base amount → the healer's healing done (its `HealingDone` auras, each with its missing-health bonus, plus its passives; one sum clamped to `min_healing_percent`..`max_healing_percent`) → the target's healing taken (every increase and every reduction summed, like damage taken, then clamped to the healing limits; changed by the user 2026-12-12, below) → health, up to maximum.
 - Modifiers read the state before the tick's damage (simultaneous resolution): an aura landing this tick changes nothing until the next. Damage over time and heals over time run the same pipeline on each pulse. Swings are `Physical` blows with no spell (no passives).
 
 ### Shields (M13)
@@ -73,7 +73,11 @@ On `test_melee` only: `test_ward` (a 6,000 shield), `test_clot_ward` (3,000; dep
 
 ## Open items
 
-- Proposed for the user to confirm: consume order `Oldest`, cap 50% of maximum health, healing limits −90/+200, reductions not stacking, a shield without room not landing, removal before same-tick damage, a recast shield draining as the newest.
-- Healing taken counts only the strongest increase (and the strongest reduction), where damage-taken modifiers are summed. Summing increases would match damage; strongest-only keeps stacked healing buffs in check. For the user to choose.
+- Proposed for the user to confirm: consume order `Oldest`, cap 50% of maximum health, healing limits −90/+200, a shield without room not landing, removal before same-tick damage, a recast shield draining as the newest.
+- ~~Healing taken counts only the strongest increase (and the strongest reduction), where damage-taken modifiers are summed. Summing increases would match damage; strongest-only keeps stacked healing buffs in check. For the user to choose.~~ Decided by the user (2026-12-12): they all stack (below).
 - Absorbed damage is not credited on the scoreboard: `damage_done` and `damage_taken` count health lost only, and nobody gets credit for absorbing. Whether to count absorbs (as damage done, damage prevented, or healing-like credit for the shield's caster) is for the user to choose.
 - For human review in the browser (`docs/UI-REVIEW.md`): the absorb band on health bars and nameplates, its overfull placement, and the "Absorbed" text.
+
+## Changed by the user, 2026-12-12
+
+- **Healing-taken modifiers all stack.** Every `HealingTaken` increase and every reduction on the target is summed, like damage taken, and the sum is clamped to `modifier_limits.min_healing_percent`..`max_healing_percent` (−90…+200); before, only the strongest increase and the strongest reduction counted. Two healing reductions from different casters now cut twice as deep, down to the floor. `Auras::healing_taken_percent` sums them; `RULES_VERSION` 26 (outcomes change, the wire does not).

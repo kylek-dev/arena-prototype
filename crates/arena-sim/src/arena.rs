@@ -17,9 +17,10 @@
 //!    interrupts, damage, healing, death-interrupts and round completion land
 //!    together; damage and healing over time pulse with them, weapons swing
 //!    with them (auto attacks, ADR 0099: a fighter with a weapon whose swing
-//!    timer is ready hits its engaged enemy, or the nearest in melee reach
-//!    not under an incapacitate, unless it is casting, disarmed or out of
-//!    control; no swings in a hub world), damage breaks incapacitates, and
+//!    timer is ready hits its engaged enemy, or the nearest in melee reach,
+//!    never one under a control damage breaks (pausing on a chosen enemy
+//!    under one), unless it is casting, disarmed or out of control; no
+//!    swings in a hub world), damage breaks incapacitates, and
 //!    new auras (buffs and debuffs, ADR 0064) land after;
 //! 5. vertical motion;
 //! 6. end-of-tick GCD, cooldown, lockout, swing timer and aura decay plus
@@ -87,9 +88,49 @@ pub fn shield_cap(max_health: u32) -> u32 {
     (u64::from(max_health) * u64::from(percent) / 100).min(u64::from(u32::MAX)) as u32
 }
 
-/// Health of a fighter of `class`: its pool in combat data.
+/// Health of a fighter of `class`: its pool in combat data (`health_pool`,
+/// one per class: pools may differ, the user's decision 2026-12-12; kit
+/// percentages are written against the 30,000 reference pool, while an
+/// effect sized by a unit's health reads that unit's own pool).
 pub fn max_health(class: Class) -> u32 {
+    #[cfg(test)]
+    if let Some(pool) = test_pools::pool(class) {
+        return pool;
+    }
     class_kit(class).max_health
+}
+
+/// Per-thread class pools for tests that need two classes with different
+/// health in one match while every shipped pool is the same (Phase 3a sets
+/// them); a test sets them before seating and they end with its thread.
+#[cfg(test)]
+pub(crate) mod test_pools {
+    use std::cell::RefCell;
+
+    use crate::classes::Class;
+
+    thread_local! {
+        static POOLS: RefCell<Vec<(Class, u32)>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// Gives `class` a pool of `pool` on this thread.
+    pub fn set(class: Class, pool: u32) {
+        POOLS.with(|pools| {
+            let mut pools = pools.borrow_mut();
+            pools.retain(|&(held, _)| held != class);
+            pools.push((class, pool));
+        });
+    }
+
+    pub(super) fn pool(class: Class) -> Option<u32> {
+        POOLS.with(|pools| {
+            pools
+                .borrow()
+                .iter()
+                .find(|&&(held, _)| held == class)
+                .map(|&(_, pool)| pool)
+        })
+    }
 }
 /// Longest a round may last: twenty minutes of ticks. A round still running
 /// at its last tick ends in a draw, so passive play cannot hold a match (and
@@ -993,6 +1034,9 @@ pub enum Resisted {
     Diminished,
     /// The target is immune to crowd control (ADR 0104).
     Immune,
+    /// A root holds the target: knockbacks and pulls do not move it (ADR
+    /// 0106, changed by the user 2026-12-12). Displacements only.
+    Rooted,
 }
 /// How a displacement moved its target (ADR 0106).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -2597,7 +2641,9 @@ impl Arena {
             forced[actor] = true;
             // A charge, leap or dash a root stops ends when a root, or a
             // control that stops walking, holds its unit (ADR 0106); a
-            // knockback or pull carries on through one.
+            // knockback or pull a root refuses at its start (`apply_move`,
+            // the user's decision 2026-12-12) carries on through one that
+            // lands during it, its own cast's `after_move` root included.
             if motion.kind.is_own()
                 && motion.spell.spell().blocked_by_root()
                 && fighter.auras.controls().cannot_walk()
@@ -3070,7 +3116,7 @@ impl Arena {
                     .as_ref()
                     .filter(|seen| !seen.is_friendly)
                     .map(|seen| {
-                        (!spell.spell().applies_control(Control::Incapacitate)).then_some(Engaged {
+                        (!spell.spell().applies_breakable_control()).then_some(Engaged {
                             actor: seen.id,
                             chosen: true,
                         })
@@ -3338,7 +3384,9 @@ impl Arena {
         // and whose timer is ready swings at its engaged enemy, or else the
         // nearest living enemy in melee reach and sight under no control a
         // swing would break, against the same pre-damage state, unless it is
-        // casting after this tick's casts, disarmed or out of control.
+        // casting after this tick's casts, disarmed or out of control. A
+        // chosen enemy under such a control (anyone's) pauses the swings,
+        // still engaged (the user's decision, 2026-12-12).
         if self.auto_attacks {
             let reach = crate::data::CombatData::embedded().rules().melee_reach_mm;
             let state = Before {
@@ -3414,7 +3462,7 @@ impl Arena {
                         in_sight: seen.has_line_of_sight,
                         // A summon leaves alone what its owner holds under
                         // a fear or an incapacitate (ADR 0110).
-                        breakable: seen.auras.controls().breaks_on_damage()
+                        breakable: seen.auras.under_breakable_control()
                             || owner.is_some_and(|owner| {
                                 crate::summons::held_by(&pre_combat[seen.id], owner)
                             }),
@@ -3500,7 +3548,9 @@ impl Arena {
             else {
                 continue;
             };
-            let taken = rule.pick(&fighter.auras);
+            let taken = rule.pick(&fighter.auras, |index| {
+                rolls.draw(actor, target, spell, leaf, index)
+            });
             fighter.auras.remove_where(|aura| taken.contains(aura));
             for aura in taken {
                 purged.push((actor, spell, leaf, target));
@@ -3713,15 +3763,16 @@ impl Arena {
             }
             let mut broken = Vec::new();
             self.fighters[target].auras.remove_where(|aura| {
-                let breaks = aura
-                    .spec()
-                    .is_some_and(|spec| spec.effect == AuraEffect::Control(Control::Incapacitate));
-                if breaks {
-                    broken.push(*aura);
+                let control = aura.spec().and_then(|spec| match spec.effect {
+                    AuraEffect::Control(control) if spec.breaks_on_damage() => Some(control),
+                    _ => None,
+                });
+                if let Some(control) = control {
+                    broken.push((*aura, control));
                 }
-                breaks
+                control.is_some()
             });
-            for aura in broken {
+            for (aura, control) in broken {
                 events.push(ArenaEvent::AuraRemoved {
                     actor: aura.caster,
                     target,
@@ -3733,7 +3784,7 @@ impl Arena {
                     actor: aura.caster,
                     target,
                     spell: aura.spell,
-                    control: Control::Incapacitate,
+                    control,
                     by,
                 });
             }
@@ -3891,15 +3942,19 @@ impl Arena {
                 continue;
             }
             let taken: Vec<Aura> = match removal {
-                Removal::Dispel { rule, .. } => {
+                Removal::Dispel { rule, leaf } => {
                     let receiver_down = self.fighters[actor].health == 0;
-                    rule.pick(&self.fighters[target].auras, |aura| {
-                        rule.transfer_percent.is_some()
-                            && (receiver_down
-                                || aura.spec().is_some_and(|spec| {
-                                    refuses_aura(state, aura.caster, actor, spec)
-                                }))
-                    })
+                    rule.pick(
+                        &self.fighters[target].auras,
+                        |aura| {
+                            rule.transfer_percent.is_some()
+                                && (receiver_down
+                                    || aura.spec().is_some_and(|spec| {
+                                        refuses_aura(state, aura.caster, actor, spec)
+                                    }))
+                        },
+                        |index| rolls.draw(actor, target, spell, leaf, index),
+                    )
                 }
                 _ => self.fighters[target]
                     .auras
@@ -4412,8 +4467,13 @@ impl Arena {
     /// toward the unit's Displacement diminishing returns: a diminished one
     /// moves its share of the way, an immune step not at all (a swap moves
     /// fully or not at all). A friend's move and the caster's own count
-    /// neither. A timed move replaces any move in progress; a teleport ends
-    /// it. Each move that lands sends `Displaced`, each refusal
+    /// neither. A knockback or a pull, anyone's, is refused by a root the
+    /// unit held as the tick began (the user's decision, 2026-12-12), after
+    /// immunity and before diminishing returns, so it counts no DR; a root
+    /// landing this tick (the same cast's `after_move` root) or during the
+    /// move does not stop it, and teleports and swaps ignore roots. A
+    /// timed move replaces any move in progress; a teleport ends it. Each
+    /// move that lands sends `Displaced`, each refusal
     /// `DisplacementResisted`.
     fn apply_move(
         &mut self,
@@ -4447,13 +4507,25 @@ impl Arena {
             return;
         }
         let from = self.fighters[moved].position;
-        // How far an enemy's move of `full` mm may go: `None` refused.
+        // Whether a root holds this move's unit (knockbacks and pulls).
+        let held = match what {
+            Moving::Timed { kind, .. } => {
+                matches!(kind, Displacement::Knockback | Displacement::Pull)
+                    && moved != actor
+                    && pre_combat[moved].auras.controls().has(Control::Root)
+            }
+            _ => false,
+        };
+        // How far a move of `full` mm may go: `None` refused.
         let allowed = |full: u32, fighters: &mut [Combatant], events: &mut Vec<ArenaEvent>| {
-            if moved == actor || friendly(&self.slots, actor, moved) != Some(false) {
+            let enemy = moved != actor && friendly(&self.slots, actor, moved) == Some(false);
+            if !enemy && !held {
                 return Some(full);
             }
-            let reason = if pre_combat[moved].auras.immunity().refuses_displacement() {
+            let reason = if enemy && pre_combat[moved].auras.immunity().refuses_displacement() {
                 Resisted::Immune
+            } else if held {
+                Resisted::Rooted
             } else if let Some(share) =
                 fighters[moved]
                     .diminishing
@@ -5458,8 +5530,11 @@ fn target_context_with_lag_comp<'a>(
     Some(present)
 }
 
+/// The salt of a removal's draws: crits and resilience use 0 to 2.
+const DRAW_SALT: u8 = 3;
+
 /// What critical strikes and resilience roll from (ADR 0098): the match
-/// seed and the tick.
+/// seed and the tick. Removals that pick at random draw from it too.
 #[derive(Clone, Copy, Debug)]
 struct Rolls {
     seed: u64,
@@ -5469,11 +5544,24 @@ impl Rolls {
     /// A roll from 0 to 99 for one hit: the same seed, tick, hit and `salt`
     /// always roll the same, independent of command order.
     fn percent(self, actor: usize, target: usize, spell: SpellId, effect: usize, salt: u8) -> u8 {
+        (self.hash(actor, target, spell, effect, salt) % 100) as u8
+    }
+
+    /// The `index`th random draw of a removal that cannot take every aura
+    /// it matches (ADR 0105, changed by the user 2026-12-12): like
+    /// [`Self::percent`], salted apart from crits and resilience.
+    fn draw(self, actor: usize, target: usize, spell: SpellId, effect: usize, index: u8) -> u64 {
+        let mut hash = Fnv(self.hash(actor, target, spell, effect, DRAW_SALT));
+        hash.write(&[index]);
+        hash.0
+    }
+
+    fn hash(self, actor: usize, target: usize, spell: SpellId, effect: usize, salt: u8) -> u64 {
         let mut hash = Fnv(self.seed ^ 0x9e37_79b9_7f4a_7c15);
         hash.write(&self.tick.to_le_bytes());
         hash.write(&[actor as u8, target as u8, effect as u8, salt]);
         hash.write_spell(spell);
-        (hash.0 % 100) as u8
+        hash.0
     }
 
     /// `damage` after a critical strike and resilience, each only when the

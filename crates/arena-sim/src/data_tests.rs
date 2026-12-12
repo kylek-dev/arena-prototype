@@ -3327,7 +3327,7 @@ fn shields_and_modifiers_load_into_the_rules() {
                 types: crate::dispel::DispelType::Magic.bit(),
                 tiers: [Some(crate::dispel::PurgeTier::Shields), None, None],
                 max: Some(1),
-                order: crate::dispel::RemovalOrder::Newest,
+                order: crate::dispel::RemovalOrder::Random,
             },
             on_each: Vec::new(),
         }
@@ -3715,7 +3715,7 @@ fn dispels_read_and_are_checked() {
                     Some(PurgeTier::Buffs)
                 ],
                 max: Some(1),
-                order: RemovalOrder::Newest,
+                order: RemovalOrder::Random,
             },
             on_each: Vec::new(),
         }]

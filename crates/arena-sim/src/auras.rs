@@ -212,6 +212,13 @@ pub struct AuraSpec {
     pub longest_ticks: u32,
     pub polarity: Polarity,
 }
+impl AuraSpec {
+    /// Whether any damage breaks this aura: a control that breaks on
+    /// damage ([`Control::breaks_on_damage`]).
+    pub const fn breaks_on_damage(&self) -> bool {
+        matches!(self.effect, AuraEffect::Control(control) if control.breaks_on_damage())
+    }
+}
 
 type SpecTable = Vec<[Option<AuraSpec>; MAX_SPELL_EFFECTS]>;
 
@@ -369,11 +376,6 @@ impl Controls {
     /// that has lost control does not swing.
     pub const fn blocks_swings(self) -> bool {
         self.lost_control() || self.has(Control::Disarm)
-    }
-    /// Whether damage would break one of these controls (an incapacitate,
-    /// ADR 0064), so a swing never picks the bearer by itself (ADR 0099).
-    pub const fn breaks_on_damage(self) -> bool {
-        self.has(Control::Incapacitate)
     }
 }
 
@@ -695,8 +697,14 @@ impl Auras {
         clamp_healing_percent(sum)
     }
 
-    /// The healing-taken modifier (ADR 0103): the strongest increase plus
-    /// the strongest reduction (healing reductions do not stack), clamped.
+    /// Whether the bearer is under a control damage breaks, from anyone
+    /// (an incapacitate today): swings pause on it and pets leave it alone
+    /// (ADR 0099, changed by the user 2026-12-12; ADR 0110).
+    pub fn under_breakable_control(&self) -> bool {
+        self.iter()
+            .any(|aura| aura.spec().is_some_and(|spec| spec.breaks_on_damage()))
+    }
+
     /// The `ResourceRates` auras on `resource` (ADR 0108).
     fn rates(
         &self,
@@ -733,15 +741,14 @@ impl Auras {
         self.rates(resource).any(|rates| rates.pause_decay)
     }
 
+    /// The healing-taken modifier (ADR 0103): every increase and every
+    /// reduction summed, like damage taken, then clamped to the healing
+    /// limits (changed by the user, 2026-12-12: they all stack).
     pub fn healing_taken_percent(&self) -> i32 {
-        let (mut most, mut least) = (0i32, 0i32);
-        for aura in self.iter() {
-            if let Some(AuraEffect::HealingTaken(change)) = aura.spec().map(|spec| spec.effect) {
-                most = most.max(i32::from(change));
-                least = least.min(i32::from(change));
-            }
-        }
-        clamp_healing_percent(most + least)
+        clamp_healing_percent(self.modifier_sum(|_, effect| match effect {
+            AuraEffect::HealingTaken(change) => Some(change),
+            _ => None,
+        }))
     }
 
     fn modifier_sum(&self, pick: impl Fn(&Aura, AuraEffect) -> Option<i16>) -> i32 {
@@ -1023,10 +1030,10 @@ mod tests {
         let slumbering = Auras::from_list(&[aura(SpellId::named("slumber"), 1, 10)]).unwrap();
         assert!(slumbering.controls().blocks_swings());
         // Only an incapacitate breaks on damage, so only its bearer is never
-        // picked by a swing (ADR 0099).
-        assert!(slumbering.controls().breaks_on_damage());
+        // swung at (ADR 0099).
+        assert!(slumbering.under_breakable_control());
         for other in [&disarmed, &stunned, &feared] {
-            assert!(!other.controls().breaks_on_damage());
+            assert!(!other.under_breakable_control());
         }
         assert_eq!(stunned.fear_source(), None);
         assert_eq!(modified_damage(100, 25, 20), 150);

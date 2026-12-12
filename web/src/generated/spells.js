@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "8b99c734ffba483e";
+export const DATA_VERSION = "813a7cf13f05bbe6";
 
 /** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
 export const DEFAULT_CLASS = "test";
@@ -2865,7 +2865,7 @@ export const SPELLS = [
     usableWhile: ["Silence"],
     conditions: [],
     effects: [
-      { type: "Purge", types: ["Magic"], priority: ["Shields", "Buffs"], max: 1 },
+      { type: "Purge", types: ["Magic"], priority: ["Shields", "Buffs"], max: 1, order: "Newest" },
     ],
   },
   {

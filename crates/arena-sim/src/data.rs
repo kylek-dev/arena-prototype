@@ -204,7 +204,8 @@ pub struct ResourceRules {
 #[serde(deny_unknown_fields)]
 pub struct SummonRules {
     /// The reference health pool a unit's `health_percent` is a share of
-    /// (ADR 0091: the pool every class starts with).
+    /// (ADR 0091: the pool kit percentages are written against; class
+    /// pools may differ, decided 2026-12-12).
     pub reference_health: u32,
     /// Most living summons one team of a match has at once: a summon past
     /// it replaces its owner's oldest, or does not rise. With two teams and
@@ -380,7 +381,9 @@ pub struct ClassData {
     pub includes: Vec<String>,
     /// Class colour: a swatch id in `docs/palette.json`.
     pub colour: String,
-    /// Health of a fighter of this class.
+    /// Health of a fighter of this class: each class has its own pool, a
+    /// balance lever (the user's decision, 2026-12-12; values set in Phase
+    /// 3a), 1 to `MAX_AMOUNT`.
     pub health_pool: u32,
     /// One sentence on who the class is, for the class picker (ADR 0097):
     /// the first sentence of the class file's Identity section.
@@ -1421,8 +1424,9 @@ pub enum EffectData {
     /// `roots_and_slows` roots and slows; never one typed `None`, and a
     /// bleed only when `types` names `Bleed`. Crowd control follows its
     /// type; `include_control = false` leaves it (roots excepted with
-    /// `roots_and_slows`). At most `max` (all without), newest first unless
-    /// `order = "Oldest"`. `on_each` fires once per aura taken;
+    /// `roots_and_slows`). At most `max` (all without); one that cannot
+    /// take every match picks at random (seeded, deterministic) unless
+    /// `order = "Newest"` or `"Oldest"`. `on_each` fires once per aura taken;
     /// `transfer_percent` moves what it takes onto the caster with that
     /// percent of its time left (Shoulder the Wound), and with
     /// `include_healing_reduction` healing reductions too (only on a
@@ -1449,8 +1453,9 @@ pub enum EffectData {
     },
     /// Takes buffs off an enemy (ADR 0105), tier by tier in `priority`
     /// (`Shields`, `HealsOverTime`, `Buffs`: any buff left), at most `max`
-    /// in all (every buff its tiers match without), newest first unless
-    /// `order = "Oldest"`; only buffs of its dispel `types` (a buff is
+    /// in all (every buff its tiers match without), at random within a tier
+    /// it cannot take in full unless `order = "Newest"` or `"Oldest"`; only
+    /// buffs of its dispel `types` (a buff is
     /// `Magic` or `None`). A stripped shield fires its `on_removed`;
     /// `on_each` fires once per aura taken.
     Purge {

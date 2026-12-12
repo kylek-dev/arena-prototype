@@ -480,7 +480,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
     click and Tab targeting of units, their nameplates, a pet frame for the
     owner, and combat text, so enemy summons can be answered (needed
     before the Phase 3 Necromancer and Wildkeeper).
-  - [ ] **1.10d Rule changes from the user's review (2026-12-12).**
+  - [x] **1.10d Rule changes from the user's review (2026-12-12).** Done: healing-taken modifiers summed, random cleanse and purge picks from the match seed (data may still set `Newest`/`Oldest`), roots refuse every knockback and pull (friendly ones too, the user's decision) with a `Rooted` resist, swings pause on damage-breakable controls (via `breaks_on_damage`), differing health pools tested; protocol 34, rules 26.
     Healing-taken increases and reductions all stack (summed, within the
     healing limits), like damage taken; a cleanse that cannot take every
     matching effect picks at random (the sim's seeded random, so

@@ -15,13 +15,17 @@
 //! control follows its type like any aura (a Magic stun is cleansed),
 //! unless the cleanse says `include_control = false`.
 //! A [`PurgeRule`] takes buffs off an enemy, tier by tier (shields, heals
-//! over time, any buff). Both pick newest first unless the data says
-//! `Oldest`, up to their `max` (all without one). The order is the order
+//! over time, any buff). Both take up to their `max` (all without one).
+//! When they cannot take every aura they match (a purge: every aura of a
+//! tier), they pick at random from the match's seeded rolls, the same on
+//! every client and in replays (changed by the user, 2026-12-12: random
+//! is better than newest first when a cleanse will not take everything);
+//! the data may name `Newest` or `Oldest` instead. The order is the order
 //! auras landed on the unit; a refresh keeps an aura's place (a recast
 //! shield moves to the end, ADR 0103).
 //!
-//! These are pure functions of an aura list; the arena decides when they
-//! run and what they emit.
+//! These are pure functions of an aura list and a source of draws; the
+//! arena decides when they run, rolls the draws and emits the events.
 
 use serde::Deserialize;
 
@@ -61,11 +65,14 @@ impl DispelType {
     }
 }
 
-/// Which auras a removal takes first (ADR 0105): the newest (the default)
-/// or the oldest, by when they landed on the unit.
+/// Which auras a removal takes when it cannot take every one it matches
+/// (ADR 0105): picked at random from the match's seeded rolls (the
+/// default, the user's decision 2026-12-12), or the newest or the oldest
+/// by when they landed on the unit.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize)]
 pub enum RemovalOrder {
     #[default]
+    Random,
     Newest,
     Oldest,
 }
@@ -168,12 +175,18 @@ impl CleanseRule {
 
     /// The auras of `auras` it takes, in its order and up to its `max`,
     /// leaving out those `refused` picks (a transfer's receiver would
-    /// refuse them).
-    pub fn pick(&self, auras: &Auras, refused: impl Fn(&Aura) -> bool) -> Vec<Aura> {
+    /// refuse them). `draw(n)` is the match's `n`th random draw for this
+    /// removal, used only when `max` leaves some behind.
+    pub fn pick(
+        &self,
+        auras: &Auras,
+        refused: impl Fn(&Aura) -> bool,
+        draw: impl Fn(u8) -> u64,
+    ) -> Vec<Aura> {
         let matched = auras
             .iter()
             .filter(|aura| self.takes(aura) && !refused(aura));
-        ordered(matched, self.order, self.max)
+        ordered(matched, self.order, self.max, draw)
     }
 }
 
@@ -191,8 +204,10 @@ pub struct PurgeRule {
 }
 impl PurgeRule {
     /// The buffs of `auras` it takes: each tier in turn, in its order,
-    /// until `max` are taken; only buffs of its types (`None` never).
-    pub fn pick(&self, auras: &Auras) -> Vec<Aura> {
+    /// until `max` are taken; only buffs of its types (`None` never). A
+    /// tier it cannot take in full is picked from with `draw` (see
+    /// [`CleanseRule::pick`]); draws run on across tiers.
+    pub fn pick(&self, auras: &Auras, draw: impl Fn(u8) -> u64) -> Vec<Aura> {
         let limit = self.max.map_or(usize::MAX, usize::from);
         let mut taken: Vec<Aura> = Vec::new();
         for tier in self.tiers.iter().flatten() {
@@ -206,7 +221,10 @@ impl PurgeRule {
                 .filter(|aura| aura.spec().is_some_and(|spec| tier.holds(spec.effect)))
                 .copied()
                 .collect();
-            taken.extend(ordered(matched.iter(), self.order, Some(left)));
+            let first = taken.len() as u8;
+            taken.extend(ordered(matched.iter(), self.order, Some(left), |n| {
+                draw(first.saturating_add(n))
+            }));
         }
         taken
     }
@@ -237,17 +255,31 @@ fn periodic_categories(aura: &Aura) -> u16 {
     }
 }
 
-/// `auras` (in the order they landed) in `order`, at most `max`.
+/// `auras` (in the order they landed) in `order`, at most `max`. A random
+/// order with room for all of them takes them newest first; with less
+/// room it picks `max` of them by a partial Fisher-Yates shuffle over
+/// `draw(0)`, `draw(1)`…, in the order drawn.
 fn ordered<'a>(
     auras: impl Iterator<Item = &'a Aura>,
     order: RemovalOrder,
     max: Option<u8>,
+    draw: impl Fn(u8) -> u64,
 ) -> Vec<Aura> {
     let mut list: Vec<Aura> = auras.copied().collect();
-    if order == RemovalOrder::Newest {
-        list.reverse();
+    let limit = max.map_or(usize::MAX, usize::from);
+    match order {
+        RemovalOrder::Oldest => {}
+        RemovalOrder::Newest => list.reverse(),
+        RemovalOrder::Random if limit >= list.len() => list.reverse(),
+        RemovalOrder::Random => {
+            for index in 0..limit {
+                let left = (list.len() - index) as u64;
+                let other = index + (draw(index as u8) % left) as usize;
+                list.swap(index, other);
+            }
+        }
     }
-    list.truncate(max.map_or(usize::MAX, usize::from));
+    list.truncate(limit);
     list
 }
 
@@ -267,6 +299,11 @@ mod tests {
                 crate::auras::aura_spec(spell, effect).unwrap().effect == AuraEffect::Shield,
             ),
         }
+    }
+
+    /// Draws for rules that never need one (`Newest`, `Oldest`).
+    fn no_draw(_: u8) -> u64 {
+        unreachable!("an ordered removal draws nothing")
     }
 
     fn cleanse(types: &[DispelType]) -> CleanseRule {
@@ -309,7 +346,7 @@ mod tests {
         let magic = cleanse(&[DispelType::Magic]);
         // Magic crowd control is cleansed like any Magic effect.
         assert_eq!(
-            magic.pick(&auras, |_| false),
+            magic.pick(&auras, |_| false, no_draw),
             [
                 aura("test_pin", 1, 1),
                 aura("test_pin", 0, 1),
@@ -324,7 +361,7 @@ mod tests {
             ..magic
         };
         assert_eq!(
-            gentle.pick(&auras, |_| false),
+            gentle.pick(&auras, |_| false, no_draw),
             [aura("test_pin", 1, 1), aura("test_brand", 0, 1)]
         );
         let one = CleanseRule {
@@ -332,7 +369,10 @@ mod tests {
             order: RemovalOrder::Oldest,
             ..magic
         };
-        assert_eq!(one.pick(&auras, |_| false), [aura("test_brand", 0, 1)]);
+        assert_eq!(
+            one.pick(&auras, |_| false, no_draw),
+            [aura("test_brand", 0, 1)]
+        );
         // Roots and slows by the switch, whatever their type (here Magic).
         let free = CleanseRule {
             roots_and_slows: true,
@@ -340,7 +380,7 @@ mod tests {
             ..cleanse(&[DispelType::Poison])
         };
         assert_eq!(
-            free.pick(&auras, |_| false),
+            free.pick(&auras, |_| false, no_draw),
             [
                 aura("test_pin", 1, 1),
                 aura("test_pin", 0, 1),
@@ -352,7 +392,10 @@ mod tests {
             categories: DamageCategory::Poison.bit(),
             ..cleanse(&[])
         };
-        assert_eq!(poison.pick(&auras, |_| false), [aura("test_venom", 0, 1)]);
+        assert_eq!(
+            poison.pick(&auras, |_| false, no_draw),
+            [aura("test_venom", 0, 1)]
+        );
     }
 
     #[test]
@@ -386,7 +429,10 @@ mod tests {
         };
         assert!(!blood.takes(&aura("test_gash", 0, 1)));
         let bleed = cleanse(&[DispelType::Bleed]);
-        assert_eq!(bleed.pick(&auras, |_| false), [aura("test_gash", 0, 1)]);
+        assert_eq!(
+            bleed.pick(&auras, |_| false, no_draw),
+            [aura("test_gash", 0, 1)]
+        );
         // A healing reduction is `None` whatever its ability says.
         assert_eq!(
             dispel_type(&aura("test_gash", 1, 1)),
@@ -450,13 +496,13 @@ mod tests {
             max: Some(1),
             order: RemovalOrder::Newest,
         };
-        assert_eq!(rule.pick(&auras), [aura("test_tithe_ward", 0, 0)]);
+        assert_eq!(rule.pick(&auras, no_draw), [aura("test_tithe_ward", 0, 0)]);
         let three = PurgeRule {
             max: Some(3),
             ..rule
         };
         assert_eq!(
-            three.pick(&auras),
+            three.pick(&auras, no_draw),
             [
                 aura("test_tithe_ward", 0, 0),
                 aura("test_ward", 0, 0),
@@ -464,20 +510,23 @@ mod tests {
             ]
         );
         let all = PurgeRule { max: None, ..rule };
-        assert_eq!(all.pick(&auras).len(), 4);
+        assert_eq!(all.pick(&auras, no_draw).len(), 4);
         let newest = PurgeRule {
             tiers: [Some(PurgeTier::Buffs), None, None],
             ..rule
         };
-        assert_eq!(newest.pick(&auras), [aura("test_tithe_ward", 0, 0)]);
+        assert_eq!(
+            newest.pick(&auras, no_draw),
+            [aura("test_tithe_ward", 0, 0)]
+        );
         let oldest = PurgeRule {
             order: RemovalOrder::Oldest,
             ..newest
         };
-        assert_eq!(oldest.pick(&auras), [aura("test_renew", 0, 0)]);
+        assert_eq!(oldest.pick(&auras, no_draw), [aura("test_renew", 0, 0)]);
         // A `None` buff (a parry stance, martial) stays.
         let stance = Auras::from_list(&[aura("test_guard", 0, 0)]).unwrap();
-        assert!(all.pick(&stance).is_empty());
+        assert!(all.pick(&stance, no_draw).is_empty());
         assert!(!purgeable(
             &aura("test_guard", 0, 0),
             DispelType::Magic.bit()
@@ -488,6 +537,70 @@ mod tests {
         ));
         // Debuffs are never purged.
         let debuffs = Auras::from_list(&[aura("test_brand", 0, 1)]).unwrap();
-        assert!(all.pick(&debuffs).is_empty());
+        assert!(all.pick(&debuffs, no_draw).is_empty());
+    }
+
+    #[test]
+    fn a_removal_that_cannot_take_everything_picks_at_random() {
+        let auras = debuffs();
+        let magic = CleanseRule {
+            max: Some(2),
+            order: RemovalOrder::Random,
+            ..cleanse(&[DispelType::Magic])
+        };
+        // Matched in landed order: brand, hush, slumber, pin root, pin slow.
+        let draws = |values: [u64; 2]| move |n: u8| values[usize::from(n)];
+        assert_eq!(
+            magic.pick(&auras, |_| false, draws([0, 0])),
+            [aura("test_brand", 0, 1), aura("hush", 0, 1)]
+        );
+        // The first draw swaps the fifth to the front; the second then
+        // swaps the fourth (the root) into second place.
+        assert_eq!(
+            magic.pick(&auras, |_| false, draws([4, 2])),
+            [aura("test_pin", 1, 1), aura("test_pin", 0, 1)]
+        );
+        // Room for everything: no draw, newest first as before.
+        let all = CleanseRule {
+            max: Some(5),
+            ..magic
+        };
+        assert_eq!(
+            all.pick(&auras, |_| false, no_draw),
+            cleanse(&[DispelType::Magic]).pick(&auras, |_| false, no_draw)
+        );
+        // Random is the default when the data names no order.
+        assert_eq!(RemovalOrder::default(), RemovalOrder::Random);
+        // A purge keeps its tiers: only a tier it cannot take in full is
+        // drawn from, and draws run on across tiers.
+        let buffs = Auras::from_list(&[
+            aura("test_renew", 0, 0),
+            aura("test_ward", 0, 0),
+            aura("test_bled_thin", 0, 0),
+            aura("test_tithe_ward", 0, 0),
+        ])
+        .unwrap();
+        let purge = PurgeRule {
+            types: DispelType::Magic.bit(),
+            tiers: [Some(PurgeTier::Shields), Some(PurgeTier::Buffs), None],
+            max: Some(3),
+            order: RemovalOrder::Random,
+        };
+        let seen = std::cell::RefCell::new(Vec::new());
+        let taken = purge.pick(&buffs, |n| {
+            seen.borrow_mut().push(n);
+            1
+        });
+        // Both shields (no draw), then one of the two other buffs by the
+        // third draw: 1 % 2 swaps the bled-thin buff to the front.
+        assert_eq!(
+            taken,
+            [
+                aura("test_tithe_ward", 0, 0),
+                aura("test_ward", 0, 0),
+                aura("test_bled_thin", 0, 0)
+            ]
+        );
+        assert_eq!(*seen.borrow(), [2]);
     }
 }

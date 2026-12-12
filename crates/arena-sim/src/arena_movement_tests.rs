@@ -459,6 +459,81 @@ fn a_root_after_a_pull_lasts_its_full_time_from_the_landing() {
     assert_eq!(root_left(&arena), Some(root - 1));
 }
 
+/// A root stops knockbacks and pulls, an enemy's or a friend's (the
+/// user's decision, 2026-12-12): refused as `Rooted`, counting no
+/// diminishing returns; teleports and swaps still move a rooted unit.
+#[test]
+fn a_root_refuses_knockbacks_and_pulls_but_not_teleports_or_swaps() {
+    let mut arena = fixture_match(2, &[(0, 0), (2_000, 0), (0, 12_000), (30_000, 9_000)]);
+    let rooted =
+        |arena: &Arena, actor: usize| arena.fighters[actor].auras.controls().has(Control::Root);
+    let dr = |arena: &Arena, actor: usize| {
+        arena.fighters[actor]
+            .diminishing
+            .entry(DrKind::Displacement)
+            .applications
+    };
+    cast(&mut arena, 2, "test_pin", 1);
+    assert!(rooted(&arena, 1));
+    // An enemy's knockback: refused, nothing moves, no DR.
+    let events = cast(&mut arena, 0, "test_shove", 0);
+    assert_eq!(resisted(&events), [(0, 1, Resisted::Rooted)]);
+    assert!(displaced(&events).is_empty());
+    assert!(arena.fighters[1].motion.is_none());
+    assert_eq!(at(&arena, 1), (2_000, 0));
+    assert_eq!(dr(&arena, 1), 0);
+    // An enemy's pull: refused; the cast's own root (from the landing)
+    // lands with its own time (halved here by root DR from the pin), never
+    // held through a move, as when a pull is resisted.
+    let haul = SpellId::named("test_haul");
+    let root = match haul.spell().effects[1] {
+        SpellEffect::CrowdControl {
+            control: Control::Root,
+            duration_ticks,
+            ..
+        } => duration_ticks,
+        _ => panic!("the haul roots"),
+    };
+    let second_root = |full: u32| {
+        let rules = CombatData::embedded().rules();
+        let mut dr = crate::diminishing::Diminishing::EMPTY;
+        dr.apply(DrKind::Root, full, rules);
+        dr.apply(DrKind::Root, full, rules)
+            .expect("a second root lands")
+    };
+    arena.fighters[0].facing = EAST;
+    arena.fighters[1].position = Position { x: 12_000, z: 0 };
+    let events = cast(&mut arena, 0, "test_haul", 1);
+    assert_eq!(resisted(&events), [(0, 1, Resisted::Rooted)]);
+    assert!(arena.fighters[1].motion.is_none());
+    assert_eq!(at(&arena, 1), (12_000, 0));
+    assert_eq!(dr(&arena, 1), 0);
+    assert_eq!(
+        arena.fighters[1]
+            .auras
+            .iter()
+            .find(|aura| aura.spell == haul)
+            .map(|aura| aura.remaining_ticks),
+        Some(second_root(root) - 1)
+    );
+    // An enemy's teleport still moves it (and counts DR as before).
+    let events = cast(&mut arena, 0, "test_misplace", 1);
+    assert!(resisted(&events).is_empty());
+    assert_eq!(displaced(&events).len(), 1);
+    assert_eq!(displaced(&events)[0].2, Displacement::Teleport);
+    assert_eq!(dr(&arena, 1), 1);
+    // A friend's pull on a rooted friend is refused too; a swap is not.
+    cast(&mut arena, 1, "test_pin", 2);
+    assert!(rooted(&arena, 2));
+    let events = cast(&mut arena, 0, "test_rescue", 2);
+    assert_eq!(resisted(&events), [(0, 2, Resisted::Rooted)]);
+    assert!(arena.fighters[2].motion.is_none());
+    let events = cast(&mut arena, 0, "test_crossing", 2);
+    assert!(resisted(&events).is_empty());
+    assert_eq!(displaced(&events).len(), 2);
+    assert_eq!(at(&arena, 2), (0, 0));
+}
+
 #[test]
 fn a_friendly_pull_counts_no_diminishing_returns() {
     let stop_at = stop("test_rescue");

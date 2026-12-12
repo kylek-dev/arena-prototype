@@ -1,14 +1,17 @@
 //! A scripted rules scenario for slice 1.6 (ADR 0105): in a 2v2 of the
 //! melee test fixture (`test_melee`, which carries the dispel test spells)
 //! units 1 and 3 lay a Magic root and slow, Magic and Poison debuffs on
-//! unit 0; unit 2 rinses the two newest Magic ones (healing unit 0 for
-//! each), salts away the poison and the newer of root and slow, then
-//! shoulders a bleed and its healing reduction onto itself at half their
-//! time (a transfer that names healing reduction, which no cleanse takes),
-//! leaving the root (crowd control, which the transfer leaves). On the other side, unit 0 purges unit 1's Magic buffs: the
-//! shield first, then the newest buff, then every shield and the newest
-//! other buff at once; a purge on unit 1 under harmful immunity is
-//! refused.
+//! unit 0; unit 2 rinses two of the Magic ones (healing unit 0 for each),
+//! salts away the poison and one of root and slow, then shoulders a bleed
+//! and its healing reduction onto itself at half their time (a transfer
+//! that names healing reduction, which no cleanse takes), leaving the root
+//! (crowd control, which the transfer leaves). A removal that cannot take
+//! every match draws at random from the match's seeded rolls (the user's
+//! decision, 2026-12-12), so the names below are the draws of this
+//! scenario's seed (0), the same on every run. On the other side, unit 0
+//! purges unit 1's Magic buffs: the shield first, then a buff, then every
+//! shield and one other buff at once; a purge on unit 1 under harmful
+//! immunity is refused.
 //!
 //! It runs on the embedded data and the colosseum with no other input, and
 //! the check names spells, never amounts, so retuning keeps it true.
@@ -169,20 +172,21 @@ pub fn check(report: &DispelReport) -> Result<(), String> {
         return Err(format!("{} of {} casts", report.casts.len(), SCRIPT.len()));
     }
     let expected = [
-        // Two Magic debuffs, newest first.
-        (2, spell("test_rinse"), spell("test_hex")),
+        // Two of the three Magic debuffs (the pin counts once a spell), as
+        // drawn.
         (2, spell("test_rinse"), spell("test_brand")),
-        // Every Poison damage over time, then the newer of root and slow.
+        (2, spell("test_rinse"), spell("test_hex")),
+        // Every Poison damage over time, then one of root and slow.
         (2, spell("test_salts"), spell("test_venom")),
         (2, spell("test_salts"), spell("test_pin")),
         // The bleed's healing reduction (newest) and the bleed, not the
         // root.
         (2, spell("test_shoulder"), spell("test_gash")),
         (2, spell("test_shoulder"), spell("test_gash")),
-        // A shield before an older buff, then the newest buff.
+        // A shield before an older buff, then a buff, as drawn.
         (0, spell("test_lye"), spell("test_ward")),
         (0, spell("test_pare"), spell("test_bled_thin")),
-        // Every shield, then the newest other buff.
+        // Every shield, then one other buff, as drawn.
         (0, spell("test_guardbreak"), spell("test_tithe_ward")),
         (0, spell("test_guardbreak"), spell("test_renew")),
     ];

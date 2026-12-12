@@ -406,8 +406,8 @@ fn effect_fields(effect: &EffectData) -> String {
             if let Some(max) = max {
                 let _ = write!(out, ", max: {max}");
             }
-            if order == arena_sim::dispel::RemovalOrder::Oldest {
-                out.push_str(", order: \"Oldest\"");
+            if order != arena_sim::dispel::RemovalOrder::Random {
+                let _ = write!(out, ", order: \"{order:?}\"");
             }
             if let Some(percent) = transfer_percent {
                 let _ = write!(out, ", transferPercent: {percent}");
@@ -439,8 +439,8 @@ fn effect_fields(effect: &EffectData) -> String {
             if let Some(max) = max {
                 let _ = write!(out, ", max: {max}");
             }
-            if order == arena_sim::dispel::RemovalOrder::Oldest {
-                out.push_str(", order: \"Oldest\"");
+            if order != arena_sim::dispel::RemovalOrder::Random {
+                let _ = write!(out, ", order: \"{order:?}\"");
             }
             out.push_str(&each(on_each));
             out.push_str(" }");
@@ -1129,7 +1129,7 @@ export type SpellEffectData = (
       /** false: it leaves crowd control (roots excepted with rootsAndSlows). */
       readonly includeControl?: false;
       readonly max?: number;
-      readonly order?: \"Oldest\";
+      readonly order?: \"Random\" | \"Newest\" | \"Oldest\";
       readonly transferPercent?: number;
       /** A transfer that moves healing reductions too (never a plain
        * cleanse). */
@@ -1142,7 +1142,7 @@ export type SpellEffectData = (
       readonly types: readonly DispelType[];
       readonly priority: readonly (\"Shields\" | \"HealsOverTime\" | \"Buffs\")[];
       readonly max?: number;
-      readonly order?: \"Oldest\";
+      readonly order?: \"Random\" | \"Newest\" | \"Oldest\";
       readonly onEach?: readonly ShieldTrigger[];
     }}
   | {{ readonly type: \"RefreshAura\"; readonly ability: SpellKey }}

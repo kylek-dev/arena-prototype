@@ -923,15 +923,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 33);
+    assert_eq!(PROTOCOL_VERSION, 34);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 33,
+            protocol: 34,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 33, 2, 0xAB, 0xCD, 0]
+        [0, 34, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -951,13 +951,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 33,
+            protocol: 34,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 33, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 33, ticket, Some
+            0, 34, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 34, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -987,9 +987,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 25, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 26, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 25, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 26, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -3591,14 +3591,20 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
     let mut far = bytes.clone();
     far[1] = 2;
     assert!(ServerMessage::decode(&frame_with_event_bytes(&far)).is_err());
-    // 20: a resist reason past `Immune`.
+    // 20: a resist reason past `Rooted` (34) is malformed; `Rooted` in a
+    // `ControlResisted` is one the rules never send.
     let resisted = reserved_and_new_events().pop().unwrap();
     let mut bytes = postcard::to_allocvec(&resisted).unwrap();
     assert_eq!(bytes[0], 18);
-    bytes[5] = 2;
+    bytes[5] = 3;
     assert_eq!(
         ServerMessage::decode(&frame_with_event_bytes(&bytes)),
         Err(DecodeError::Malformed)
+    );
+    bytes[5] = 2;
+    assert_eq!(
+        ServerMessage::decode(&frame_with_event_bytes(&bytes)),
+        Err(DecodeError::OverLimit)
     );
 }
 
@@ -4753,6 +4759,19 @@ fn moves_round_trip_and_are_checked() {
     assert!(!resisted(shove, 2).is_valid(&classes));
     assert!(!resisted(WireSpell::named("test_ashen"), 1).is_valid(&classes));
     assert!(!resisted(WireSpell::named("pulse"), 1).is_valid(&classes));
+    // 34: a root refuses a knockback or a pull, never a teleport.
+    let rooted = |spell| WireEvent::DisplacementResisted {
+        actor: 0,
+        target: 1,
+        spell,
+        reason: WireResisted::Rooted,
+    };
+    assert!(rooted(shove).is_valid(&classes));
+    assert!(!rooted(WireSpell::named("test_misplace")).is_valid(&classes));
+    assert_eq!(
+        postcard::to_allocvec(&WireResisted::Rooted).unwrap(),
+        [postcard::to_allocvec(&WireResisted::Immune).unwrap()[0] + 1]
+    );
     // `DisplacementResisted` is event variant 22: actor, target, spell,
     // reason.
     let index = u8::try_from(SpellId::named("test_shove").index()).unwrap();

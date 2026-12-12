@@ -1620,6 +1620,14 @@ impl Control {
     pub const fn loses_control(self) -> bool {
         matches!(self, Self::Stun | Self::Incapacitate | Self::Fear)
     }
+
+    /// Whether any damage breaks this control: the category's default (an
+    /// incapacitate, ADR 0064). Swings, pets and the damage break all ask
+    /// this, never the kind, so per-effect break rules (slice 1.15:
+    /// thresholds, overrides) plug in here.
+    pub const fn breaks_on_damage(self) -> bool {
+        matches!(self, Self::Incapacitate)
+    }
 }
 
 /// Whether a timed aura helps (a buff) or harms (a debuff) its bearer.
@@ -2326,6 +2334,14 @@ impl Spell {
         self.leaves().into_iter().any(
             |effect| matches!(effect, SpellEffect::CrowdControl { control: c, .. } if *c == control),
         )
+    }
+
+    /// Whether any of its effects applies a control damage breaks
+    /// ([`Control::breaks_on_damage`]).
+    pub fn applies_breakable_control(&self) -> bool {
+        self.leaves().into_iter().any(|effect| {
+            matches!(effect, SpellEffect::CrowdControl { control, .. } if control.breaks_on_damage())
+        })
     }
 
     /// Whether casting it is a hostile action (ADR 0104: one that ends an

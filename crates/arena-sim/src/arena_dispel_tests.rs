@@ -307,18 +307,19 @@ fn a_category_cleanse_takes_all_its_damage_over_time_and_one_root_or_slow() {
             (2, 0, salts, SpellId::named("test_venom")),
             (2, 0, salts, pin)
         ],
-        "the Poison damage over time, then the newest of root and slow"
+        "the Poison damage over time, then one of root and slow"
     );
-    // The slow (test_pin's second effect, the newer) went; the root stays.
+    // One of the root and the slow went, drawn from the match's seeded
+    // rolls (the user's decision, 2026-12-12); the other stays.
     let pin_effects: Vec<u8> = arena.fighters[0]
         .auras
         .iter()
         .filter(|aura| aura.spell == pin)
         .map(|aura| aura.effect)
         .collect();
-    assert_eq!(pin_effects, [0]);
+    assert_eq!(pin_effects.len(), 1);
     assert!(holds(&arena, 0, "test_gash") && holds(&arena, 0, "test_hex"));
-    // Again: the root goes.
+    // Again: the other goes.
     let events = cast(&mut arena, 2, "test_salts", 0);
     assert_eq!(dispelled(&events), [(2, 0, salts, pin)]);
     assert!(!holds(&arena, 0, "test_pin"));
@@ -351,30 +352,34 @@ fn a_transfer_moves_two_non_control_effects_to_the_caster_at_half_time() {
     let before: Vec<Aura> = arena.fighters[0].auras.iter().copied().collect();
     let events = cast(&mut arena, 2, "test_shoulder", 0);
     let draw = SpellId::named("test_shoulder");
-    // Up to two, newest first: the hex, then the bleed's healing cut
-    // (never dispelled, but this transfer names healing reduction).
-    assert_eq!(
-        dispelled(&events),
-        [
-            (2, 0, draw, SpellId::named("test_hex")),
-            (2, 0, draw, SpellId::named("test_gash"))
-        ]
-    );
+    // Two of the four it may take: the slow, the bleed, the bleed's
+    // healing cut (never dispelled, but this transfer names healing
+    // reduction) and the hex, drawn at random from the match's seeded
+    // rolls (the user's decision, 2026-12-12). The root is control.
+    let same = |a: &Aura, b: &Aura| a.spell == b.spell && a.effect == b.effect;
     let moved: Vec<Aura> = before
         .iter()
-        .rev()
-        .filter(|aura| {
-            aura.spell == SpellId::named("test_hex")
-                || (aura.spell == SpellId::named("test_gash") && aura.effect == 1)
-        })
+        .filter(|aura| !arena.fighters[0].auras.iter().any(|held| same(held, aura)))
         .copied()
         .collect();
     assert_eq!(moved.len(), 2);
+    assert_eq!(dispelled(&events).len(), 2);
+    let takeable = [
+        ("test_pin", 1),
+        ("test_gash", 0),
+        ("test_gash", 1),
+        ("test_hex", 0),
+    ];
+    assert!(moved.iter().all(|aura| {
+        takeable
+            .iter()
+            .any(|&(spell, effect)| aura.spell == SpellId::named(spell) && aura.effect == effect)
+    }));
     let percent = match draw.spell().effects[0] {
         SpellEffect::Cleanse { rule, .. } => rule.transfer_percent.unwrap(),
         _ => panic!("a cleanse"),
     };
-    for aura in moved {
+    for &aura in &moved {
         // It moved with part of the time it had as the tick began, and has
         // run down a tick since.
         let carried = crate::dispel::transferred_ticks(aura.remaining_ticks, percent);
@@ -397,17 +402,62 @@ fn a_transfer_moves_two_non_control_effects_to_the_caster_at_half_time() {
                 if spell == aura.spell && effect == aura.effect
         )));
     }
-    // The root (control), the slow (third) and the bleed stay.
-    assert_eq!(held(&arena, 0), ids(&["test_pin", "test_pin", "test_gash"]));
-    // The hex now pulses on the caster as its original caster's.
+    // The root (control) and the two not drawn stay.
+    assert_eq!(arena.fighters[0].auras.len(), before.len() - 2);
+    assert!(
+        arena.fighters[0]
+            .auras
+            .iter()
+            .any(|aura| aura.spell == SpellId::named("test_pin") && aura.effect == 0)
+    );
+    // A moved hex pulses on the caster as its original caster's.
+    let hex = SpellId::named("test_hex");
+    let bearer = if moved.iter().any(|aura| aura.spell == hex) {
+        2
+    } else {
+        0
+    };
     let pulses: Vec<_> = idle(&mut arena, 60)
         .into_iter()
         .filter(|event| {
-            matches!(event, ArenaEvent::Hit { actor: 1, target: 2, source, .. }
-                if *source == Source::Periodic(SpellId::named("test_hex")))
+            matches!(*event, ArenaEvent::Hit { actor: 1, target, source, .. }
+                if target == bearer && source == Source::Periodic(hex))
         })
         .collect();
     assert!(!pulses.is_empty());
+}
+
+/// A removal that cannot take every match draws from the match's seed and
+/// tick (the user's decision, 2026-12-12): the same seed always takes the
+/// same auras, on every client and in replays; other seeds take others.
+#[test]
+fn a_limited_cleanse_draws_from_the_match_seed() {
+    let taken = |seed: u64| {
+        let mut arena = fixture_match(2).with_seed(seed);
+        for spell in ["test_pin", "test_gash", "test_hex"] {
+            cast(&mut arena, 1, spell, 0);
+        }
+        let events = cast(&mut arena, 2, "test_shoulder", 0);
+        let removed: Vec<(SpellId, u8)> = events
+            .iter()
+            .filter_map(|event| match *event {
+                ArenaEvent::AuraRemoved {
+                    target: 0,
+                    spell,
+                    effect,
+                    reason: AuraRemoval::Dispelled,
+                    ..
+                } => Some((spell, effect)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(removed.len(), 2);
+        (removed, arena.state_hash())
+    };
+    assert_eq!(taken(0), taken(0));
+    assert_eq!(taken(7), taken(7));
+    let picks: std::collections::BTreeSet<_> = (0..16).map(|seed| taken(seed).0).collect();
+    assert!(picks.len() > 1, "{picks:?}");
 }
 
 #[test]

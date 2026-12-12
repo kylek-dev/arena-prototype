@@ -250,7 +250,7 @@ export type SpellEffectData = (
       /** false: it leaves crowd control (roots excepted with rootsAndSlows). */
       readonly includeControl?: false;
       readonly max?: number;
-      readonly order?: "Oldest";
+      readonly order?: "Random" | "Newest" | "Oldest";
       readonly transferPercent?: number;
       /** A transfer that moves healing reductions too (never a plain
        * cleanse). */
@@ -263,7 +263,7 @@ export type SpellEffectData = (
       readonly types: readonly DispelType[];
       readonly priority: readonly ("Shields" | "HealsOverTime" | "Buffs")[];
       readonly max?: number;
-      readonly order?: "Oldest";
+      readonly order?: "Random" | "Newest" | "Oldest";
       readonly onEach?: readonly ShieldTrigger[];
     }
   | { readonly type: "RefreshAura"; readonly ability: SpellKey }

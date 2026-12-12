@@ -33,3 +33,7 @@ After slice 0.3 every fighter had 100 health and one resource, both `u16` in the
 - **`u64` health:** no pool needs it, and it would cost the page exactness past 2^53.
 - **A `Vec` of resources:** allocation per fighter per tick clone, and a second encoding of "no resources"; the inline array is bounded like everything else on the wire.
 - **One bar per resource on every frame now:** layout risk on frames the user has reviewed; deferred to a reviewed change.
+
+## Changed by the user, 2026-12-12
+
+- **Health differs by class**, as a balance lever: each class file's `health_pool` is its own (it always was per class in the data, ADR 0095); the shipped values stay the reference 30,000 until Phase 3a sets them. Kit percentages stay written against the 30,000 reference pool (`summons.reference_health` in `combat.toml`), while effects sized by a unit's health at run time (scaled shields, the shield cap, health conditions, Blood per share of health lost) read that unit's own pool. The loader keeps each pool in 1..=`MAX_AMOUNT`; the page sizes every unit by its own class's pool (ADR 0095). A rules test seats two classes with different pools in one match (`classes_with_different_health_pools_share_a_match`, using a test-only per-thread pool override since the shipped pools are equal). No version change of its own.

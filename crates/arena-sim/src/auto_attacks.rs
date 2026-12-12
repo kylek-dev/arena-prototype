@@ -15,9 +15,11 @@
 //!   in line of sight. Otherwise it engages the nearest such enemy (ties to
 //!   the lowest actor index) that is **not** under a control damage breaks
 //!   (an incapacitate), so it never breaks its team's crowd control by
-//!   itself; an enemy it chose by casting at it still takes its swings. This
-//!   is the server's stand-in for "the selected enemy" until inputs carry a
-//!   target.
+//!   itself. A swing never hits a unit under such a control, whoever cast
+//!   it (changed by the user, 2026-12-12): an enemy it chose by casting at
+//!   it stays engaged and its swings pause until the control ends; a spell
+//!   may still break the control on purpose. This is the server's stand-in
+//!   for "the selected enemy" until inputs carry a target.
 //! - **Timer:** one per fighter (`Combatant::swing_remaining`). It starts a
 //!   round ready, so the first swing lands the tick an enemy comes within
 //!   reach; a swing restarts it at the full swing time; it counts down every
@@ -75,7 +77,8 @@ pub struct Engaged {
     /// Its actor index: an enemy of the fighter.
     pub actor: usize,
     /// The fighter cast a spell at it (rather than picking it by itself):
-    /// swings stay on it even under a control they break.
+    /// swings stay on it, and pause while it is under a control they would
+    /// break (the user's decision, 2026-12-12), resuming when it ends.
     pub chosen: bool,
 }
 
@@ -99,10 +102,13 @@ pub struct Candidate {
 }
 
 /// The fighter a swing hits and the engagement after it (ADR 0099): the
-/// `engaged` enemy if it is a living enemy within `reach_mm` and in sight
-/// (unless it was picked automatically and is now under a control a swing
-/// would break), else the nearest such enemy under no breakable control,
-/// ties to the lowest actor index; `None` when no enemy qualifies.
+/// `engaged` enemy if it is a living enemy within `reach_mm` and in sight,
+/// else the nearest such enemy under no breakable control, ties to the
+/// lowest actor index; `None` when no enemy qualifies. A swing never hits
+/// a unit under a control damage breaks, whoever cast it (changed by the
+/// user, 2026-12-12): a chosen enemy under one pauses the swing (`None`,
+/// the engagement kept, so swings resume when the control ends); one the
+/// fighter picked by itself gives way to the nearest other.
 pub fn swing_target(
     candidates: impl IntoIterator<Item = Candidate>,
     reach_mm: u32,
@@ -121,9 +127,13 @@ pub fn swing_target(
         }
         if let Some(engaged) = engaged
             && engaged.actor == candidate.actor
-            && (engaged.chosen || !candidate.breakable)
         {
-            return Some(engaged);
+            if !candidate.breakable {
+                return Some(engaged);
+            }
+            if engaged.chosen {
+                return None;
+            }
         }
         let key = |c: &Candidate| (c.distance_squared, c.actor);
         if !candidate.breakable && nearest.is_none_or(|best| key(&candidate) < key(&best)) {
@@ -267,8 +277,9 @@ mod tests {
         assert_eq!(pick([slumbering, candidate(3, 1_500)], reach), Some(3));
     }
 
-    /// The engaged enemy keeps the swings while it stays in reach; a chosen
-    /// one even under a control a swing breaks, a picked one not.
+    /// The engaged enemy keeps the swings while it stays in reach; under a
+    /// control a swing breaks, a chosen one pauses them and a picked one
+    /// gives way.
     #[test]
     fn swings_stay_on_the_engaged_enemy() {
         let reach = 2_000;
@@ -293,17 +304,16 @@ mod tests {
         ] {
             assert_eq!(swing_target([near, gone], reach, on(3, true)), on(1, false));
         }
-        // Under a breakable control: a chosen enemy is still swung at, a
-        // picked one is left for another enemy, or for nobody.
+        // Under a breakable control from anyone: a chosen enemy pauses the
+        // swings (nobody else is hit, the engagement is kept by the
+        // caller), a picked one is left for another enemy, or for nobody.
         let slumbering = Candidate {
             breakable: true,
             untargetable: false,
             ..far
         };
-        assert_eq!(
-            swing_target([near, slumbering], reach, on(3, true)),
-            on(3, true)
-        );
+        assert_eq!(swing_target([near, slumbering], reach, on(3, true)), None);
+        assert_eq!(swing_target([slumbering, near], reach, on(3, true)), None);
         assert_eq!(
             swing_target([near, slumbering], reach, on(3, false)),
             on(1, false)

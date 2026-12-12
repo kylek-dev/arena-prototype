@@ -233,7 +233,7 @@ pub fn steer(
     };
     // Unordered, a summon leaves alone any enemy under a control that
     // damage breaks, whoever cast it (a teammate's sap included).
-    let calm = |enemy: usize| free(enemy) && !fighters[enemy].auras.controls().breaks_on_damage();
+    let calm = |enemy: usize| free(enemy) && !fighters[enemy].auras.under_breakable_control();
     let reach = i64::from(def.reach_mm);
     // Close to well within reach, so the swing that follows reaches.
     let stop = reach - (reach / 4).min(300);
@@ -256,9 +256,11 @@ pub fn steer(
         !def.is_companion() || owner.position.distance_squared(fighters[target].position) <= leash
     };
     match state.order_at(tick) {
-        // An order chooses its target (breaking a teammate's control, as
-        // the owner's own chosen swings do), never the owner's own fear or
-        // incapacitate.
+        // An order chooses its target, never the owner's own fear or
+        // incapacitate; like the owner's own chosen swings, its claws pause
+        // while the target is under any control damage breaks (a
+        // teammate's sap included) and resume when it ends (ADR 0099,
+        // changed by the user 2026-12-12).
         Order::Attack { target }
             if target_ok(target) && !held_by(&fighters[target], state.owner) && leashed(target) =>
         {

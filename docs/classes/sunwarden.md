@@ -356,7 +356,7 @@ target.
 - **Area:** single target
 - **Effects:** 3% Radiant damage, then removes one beneficial aura from the
   target: absorb shields first, then heal-over-time, then other buffs
-  (newest first). School: Radiant.
+  (at random within each group). School: Radiant.
 - **Use:** strips a shield or a HoT before Searbrand or Sundown lands.
 - **Icon brief:** a lash of white flame peeling a translucent shield off a
   silhouette like a shell, bright on dark blue.
@@ -369,7 +369,7 @@ target.
 - **Area:** single target
 - **Effects:** removes one harmful damage-over-time aura (Poison, Blood,
   Shadow, Nature or Bleed: the flame cauterises a wound) from the target,
-  newest first. School: Radiant.
+  chosen at random. School: Radiant.
 - **Use:** burns off a dangerous DoT or a contagion before it spreads; a
   slow cleanse compared with a healer's.
 - **Icon brief:** green rot curling away in a clean white flame on an open

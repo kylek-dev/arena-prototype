@@ -32,7 +32,7 @@ Server-side and deterministic, run each tick from the state as it began, before 
 3. Else the nearest enemy player, then the nearest enemy summon, within the leash.
 4. Else back to its owner, within `follow_mm`.
 
-It never picks, and never swings at, an enemy its owner holds under a fear or an incapacitate, even under an order. Unordered, it also leaves alone an enemy under any control that damage breaks, whoever cast it (a partner's sap or fear: the proposed answer to the kit's open question), so steps 2 and 3 skip such enemies and its engagement is never "chosen". An `Attack` order chooses its target, like its owner's own chosen swings: it may break a partner's control, never its owner's. Once it has an enemy it swings only at that enemy, not at those it passes. It walks with the map's slide like any fighter; crowd control stops it as it stops anyone.
+It never picks, and never swings at, an enemy its owner holds under a fear or an incapacitate, even under an order. Unordered, it also leaves alone an enemy under any control that damage breaks, whoever cast it (a partner's sap or fear: the proposed answer to the kit's open question), so steps 2 and 3 skip such enemies and its engagement is never "chosen". An `Attack` order chooses its target, like its owner's own chosen swings: ~~it may break a partner's control, never its owner's~~ since the user's decision of 2026-12-12 ([ADR 0099](0099-melee-auto-attacks.md)) its claws pause on an enemy under any control that damage breaks, whoever cast it, and resume when the control ends (the order and the chase stay); its owner's fear stays off limits as before. Once it has an enemy it swings only at that enemy, not at those it passes. It walks with the map's slide like any fighter; crowd control stops it as it stops anyone.
 
 ### Consuming
 
@@ -67,7 +67,7 @@ Every summon rule of the Necromancer's kit is expressible except these:
 - Dread Visitation's fear breaking after 15% damage taken, Ghoul claws included (a damage threshold on a control; not a summon rule, so not this slice's).
 - The persistent companion, relayed abilities and the mirror summon (slice 1.10c), and targeting summons by click and Tab, their frames and nameplates (1.10c).
 
-Proposed defaults the kit's open questions leave to playtests: summons count toward area caps, nearest first (above); summons leave alone any breakable control, a partner's included, unless ordered (above); and an enemy hit by a claw gains its swing-taken resource (`OnSwingTaken`), since a claw is a swing.
+Proposed defaults the kit's open questions leave to playtests: summons count toward area caps, nearest first (above); summons leave alone any breakable control, a partner's included, ~~unless ordered~~ ordered or not (since 2026-12-12: an ordered summon's claws pause on it, above); and an enemy hit by a claw gains its swing-taken resource (`OnSwingTaken`), since a claw is a swing.
 
 ## Consequences
 

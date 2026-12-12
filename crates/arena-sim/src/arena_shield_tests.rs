@@ -630,7 +630,7 @@ fn a_bearer_felled_through_its_shield_fires_no_trigger() {
 }
 
 #[test]
-fn healing_reduction_cuts_heals_and_reductions_do_not_stack() {
+fn healing_reduction_cuts_heals_and_reductions_stack() {
     let mut arena = fixture_match(2);
     let succor = SpellId::named("test_succor").spell().heal();
     let SpellEffect::HealingTaken { percentage, .. } =
@@ -647,7 +647,8 @@ fn healing_reduction_cuts_heals_and_reductions_do_not_stack() {
     assert!(reduced < succor);
     let events = cast(&mut arena, 2, "test_succor", 0);
     assert_eq!(heals(&events), [(0, reduced)]);
-    // A second reduction from another caster: only the strongest counts.
+    // A second reduction from another caster stacks: every healing-taken
+    // change is summed, then clamped (changed by the user, 2026-12-12).
     cast(&mut arena, 3, "test_sear", 0);
     assert_eq!(
         arena.fighters[0]
@@ -658,8 +659,12 @@ fn healing_reduction_cuts_heals_and_reductions_do_not_stack() {
         2
     );
     arena.fighters[0].health = 1;
+    let twice = clamp_healing_percent(2 * i32::from(percentage));
+    assert_eq!(arena.fighters[0].auras.healing_taken_percent(), twice);
+    let stacked = modified_amount(succor, 0, twice);
+    assert!(stacked < reduced);
     let events = cast(&mut arena, 2, "test_succor", 0);
-    assert_eq!(heals(&events), [(0, reduced)]);
+    assert_eq!(heals(&events), [(0, stacked)]);
     // A spread copy's cap is data, for slice 1.13.
     assert!(matches!(
         SpellId::named("test_sear").spell().effects[0],
@@ -927,8 +932,16 @@ fn modifiers_clamp_to_the_data_limits() {
     else {
         panic!();
     };
+    // Healing-taken changes sum (the user's decision, 2026-12-12), then
+    // clamp to the limits.
     assert_eq!(
         Auras::from_list(&sears).unwrap().healing_taken_percent(),
+        clamp_healing_percent(4 * i32::from(percentage))
+    );
+    assert_eq!(
+        Auras::from_list(&sears[..1])
+            .unwrap()
+            .healing_taken_percent(),
         clamp_healing_percent(i32::from(percentage))
     );
 }
@@ -993,4 +1006,69 @@ fn restores_and_hashes_cover_what_shields_hold() {
     }])
     .unwrap();
     assert!(Arena::restore(fixture(), 0, bad, None).is_none());
+}
+
+/// Health differs by class (the user's decision, 2026-12-12): two classes
+/// with different pools in one match each start at, heal to, and are
+/// checked against their own pool, and effects sized by health read the
+/// unit's own pool (a scaled shield, the shield cap). The shipped pools
+/// are all the reference 30,000 until Phase 3a, so the test sets two.
+#[test]
+fn classes_with_different_health_pools_share_a_match() {
+    use crate::arena::test_pools;
+    let (big, small) = (45_000, 24_000);
+    test_pools::set(Class::TestMelee, big);
+    test_pools::set(Class::DEFAULT, small);
+    let classes = [
+        Class::TestMelee,
+        Class::TestMelee,
+        Class::DEFAULT,
+        Class::DEFAULT,
+        Class::TestMelee,
+        Class::TestMelee,
+    ];
+    let mut arena = Arena::seated(fixture(), &classes).unwrap();
+    arena.set_auto_attacks(false);
+    for (actor, fighter) in arena.fighters.iter_mut().enumerate() {
+        fighter.position = Position {
+            x: 45_000,
+            z: -30_000 + actor as i32 * 1_200,
+        };
+    }
+    // Each starts full at its own pool.
+    let pools: Vec<_> = arena.fighters.iter().map(Combatant::max_health).collect();
+    assert_eq!(pools, [big, big, small, small, big, big]);
+    assert!(arena.fighters.iter().all(|f| f.health == f.max_health()));
+    // A heal stops at the healed unit's own pool.
+    arena.fighters[2].health = small - 100;
+    arena.fighters[0].health = big - 100;
+    let events = cast(&mut arena, 0, "test_succor", 2);
+    assert_eq!(heals(&events), [(2, 100)]);
+    let events = cast(&mut arena, 4, "test_succor", 0);
+    assert_eq!(heals(&events), [(0, 100)]);
+    assert_eq!(
+        (arena.fighters[0].health, arena.fighters[2].health),
+        (big, small)
+    );
+    // A shield scaled by the caster's health reads its own pool, within
+    // its own cap.
+    let SpellEffect::Shield {
+        amount,
+        scale: Some(scale),
+        ..
+    } = SpellId::named("test_hide").spell().effects[0]
+    else {
+        panic!("the hide is scaled");
+    };
+    let hide = (amount + scale.bonus((big, big), big, 0)).min(shield_cap(big));
+    assert_ne!(hide, amount + scale.bonus((30_000, 30_000), 30_000, 0));
+    cast(&mut arena, 0, "test_hide", 0);
+    assert_eq!(shields(&arena, 0), [(SpellId::named("test_hide"), 0, hide)]);
+    // Checked against its own pool: the larger pool's health on the
+    // smaller class is refused.
+    let mut fighters = arena.fighters.clone();
+    assert!(fighters.iter().all(|f| f.is_valid(fighters.len())));
+    fighters[2].health = small + 1;
+    assert!(!fighters[2].is_valid(fighters.len()));
+    assert!(Arena::restore(fixture(), arena.tick(), fighters, None).is_none());
 }

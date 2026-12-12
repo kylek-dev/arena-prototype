@@ -391,8 +391,8 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Cost:** 15 Flux
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
-- **Effects:** Removes the target's newest buff, or its absorb shield if it
-  has one. School: Arcane.
+- **Effects:** Removes the target's absorb shield if it has one, or else
+  one buff chosen at random. School: Arcane.
 - **Use:** strip a heal over time, a shield or a damage buff before a
   Sundering Lance.
 - **Icon brief:** a thin blade of violet light peeling a glowing layer off
@@ -544,7 +544,7 @@ window where the next one is weak.
   share one DR kind: half distance on the second, no movement on the
   third.
 - **Healing reduction debuff:** Unravelled (25% less healing received).
-- **Offensive purge:** remove the newest buff or absorb (Pare Away).
+- **Offensive purge:** remove an absorb, or else a random buff (Pare Away).
 - **Absorb shields:** needed so Pare Away can strip them (owned by other
   kits).
 - **Immunity / untargetable state:** Interstice (damage and CC immunity,

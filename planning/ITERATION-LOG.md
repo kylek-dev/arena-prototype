@@ -1564,3 +1564,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** round 1: Critical (fixed) casts at a selected summon sent nothing to the server; Important (fixed) Carrion Bloom now follows the kit (range applies to the Ghoul), relayed spells keep lag compensation unless the relay is used, round-start raising tested; three unowned kit rules assigned to 1.13 and bots versus summons to Phase 3c in the plan; seven Minor fixed. Round 2: no Critical or Important; a one-sided roster wire test added.
 - **Learnings:** a HUD that can select something must be tested all the way to the server message (selection worked, casting did not).
 - **Next Recommended Slice:** 1.10d, rule changes from the user's review (`auto/rule-review`).
+
+## 2026-12-12 — Class kits slice 1.10d: rule changes from the user's review
+- **Branch / Commit:** `auto/rule-review`
+- **Base / PR:** `auto/mech-companion` (#197), stacked
+- **Lane:** A
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.10d: the user's changes to the proposed defaults (healing stacking, random cleanses, roots and pulls, swings on controlled targets, health per class).
+- **Changes:** healing-taken summed and clamped (ADR 0103); cleanse, transfer and in-tier purge picks at random from the stateless match-seed roll (ADR 0105); a unit rooted at the tick's start refuses knockbacks and pulls from anyone, `Rooted` resist, no DR (ADR 0106); swings and ordered pets pause on `breaks_on_damage` controls and resume after (ADRs 0099, 0110); two classes with different pools in one match tested (ADR 0094); kit texts for Pare Away, Scour, the hound's strip and Burn Clean say random; protocol 33→34, rules 25→26.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1170 Rust, 60 Python, 75 node, 102 Vitest files / 729 tests; headless winner 0; smoke 1140 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical. Important (fixed): ordered pets now pause on a partner's control, so ADR 0110 and the code comment were amended and a test added. Asked the user: friendly rescue pulls on a rooted ally (decided: refused) and the four newest-first kit texts (decided: random). Minor (fixed): ADR 0105 wording, the generated `order` type.
+- **Learnings:** random picks reuse the stateless per-event roll, so they never shift other rolls and need no stored state.
+- **Next Recommended Slice:** 1.11, stealth (`auto/mech-stealth`).

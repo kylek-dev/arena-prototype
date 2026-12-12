@@ -374,7 +374,7 @@ healer limits:
   school)
 - **Area:** single target
 - **Effects:** the hound tears at the target and removes one absorb
-  shield, or if none, one beneficial aura (newest first).
+  shield, or if none, one beneficial aura (chosen at random).
 - **Use:** strip a shield or heal over time before the partner's burst.
 - **Icon brief:** hound jaws tearing a glowing shield into shards,
   splinters of blue light, aggressive mood.

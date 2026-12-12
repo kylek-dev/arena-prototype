@@ -624,6 +624,50 @@ fn an_attack_order_stops_at_its_owners_own_incapacitate() {
     );
 }
 
+/// An ordered summon's claws pause on its target while a teammate's sap
+/// holds it, and resume once the control ends, the order running on (the
+/// user's decision, 2026-12-12: swings never hit a unit under a control
+/// damage breaks, whoever cast it).
+#[test]
+fn an_attack_order_pauses_on_a_teammates_incapacitate_and_resumes() {
+    let mut arena = fixture_match(2, true);
+    let unit = raise(&mut arena, 0, 1)[0];
+    cast(&mut arena, 0, "test_unleash", 1);
+    let events = idle(&mut arena, 45);
+    assert!(claws_on(&events, unit, 1) > 0, "the order sent it at 1");
+    let sap = SpellId::named("test_melee_sap");
+    cast(&mut arena, 2, "test_melee_sap", 1);
+    let events = idle(&mut arena, 30);
+    assert_eq!(claws_on(&events, unit, 1), 0, "{events:?}");
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, ArenaEvent::ControlBroken { .. }))
+    );
+    assert!(
+        arena.fighters[1].auras.iter().any(|aura| aura.spell == sap),
+        "the teammate's sap held"
+    );
+    assert!(matches!(
+        arena.fighters[unit].unit.unwrap().order_at(arena.tick),
+        crate::summons::Order::Attack { target: 1 }
+    ));
+    assert_eq!(
+        arena.fighters[unit].engaged,
+        Some(Engaged {
+            actor: 1,
+            chosen: true
+        })
+    );
+    // The control ends (as if run out): the claws resume on the order's
+    // target.
+    arena.fighters[1]
+        .auras
+        .remove_where(|aura| aura.spell == sap);
+    let events = idle(&mut arena, 30);
+    assert!(claws_on(&events, unit, 1) > 0, "{events:?}");
+}
+
 #[test]
 fn the_pet_ai_spares_a_teammates_incapacitate_even_on_its_owners_target() {
     let mut arena = fixture_match(2, true);
