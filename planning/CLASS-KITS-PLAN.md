@@ -456,6 +456,25 @@ abilities yet beyond fixtures. Each slice also builds every row that
   snapshot is about 30.4 of 32 KiB, so before adding units, send kit
   cooldowns and the buffered cast only to their owner (or choose another
   frame strategy, recorded in an ADR) and re-measure.
+  Split into three stacked slices (like 1.3):
+  - [x] **1.10a Frame room.** Done: world snapshots are per viewer; others get a concealed copy (only the attack spell's cooldown, no buffered cast), spectators see everyone concealed, the snapshot hash covers the concealed state; worst case 20,597 of 32,768 bytes (was 32,291); protocol 31, ADR 0109. Kit cooldowns and the buffered cast go only
+    to their owner in world snapshots (others get what the HUD shows of
+    them, if anything); client prediction adjusted; re-measure; ADR.
+  - [ ] **1.10b Summons and pet AI.** Unit registry in data, non-player
+    units in the sim and on the wire (`MAX_FIGHTERS` or a unit list),
+    lifetime, dies with owner, caps (oldest replaced) and cap modifiers,
+    count per enemy hit, pet AI (follow the owner's target, avoid feared
+    enemies, nearest enemy, return), commands (attack, attack speed,
+    guard), consuming own summons with count scaling, damage transfer to
+    pets, pet hit and pet death resource triggers (M41, M43, M46). The
+    snapshot rule from 1.10a ("at most one fighter sent in full") becomes
+    "only units owned by the viewing player", so a player's pets carry
+    their cooldowns and commands.
+  - [ ] **1.10c Companion, relays and mirror.** The persistent Wildkeeper
+    hound (full pool, area reduction, regrows after 25 s, Heel / Guard /
+    Harry, 40 m leash), abilities relayed through it (position, sight,
+    usable while silenced, heal thread), hound leaps, teleport to and swap
+    with it, the Umbral Double mirror (M42, M44, M45), Gnaw Away.
 - [ ] **1.11 Stealth.** Enter and break rules, detection range, dropping
   enemy targets, abilities usable only from stealth, ambush bonuses, the
   behind-the-target check.

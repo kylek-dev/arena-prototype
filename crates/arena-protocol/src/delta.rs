@@ -923,7 +923,8 @@ mod tests {
         let layout = arena_map::colosseum().layout;
         let mut arena = Arena::practice(layout, 3).unwrap();
         let connected = [true, true, true, true, false, true];
-        let mut prev = Snapshot::capture(&arena, 0, Vec::new(), &connected);
+        // Actor 2's view (ADR 0109): its held Mend is sent, others concealed.
+        let mut prev = Snapshot::capture(&arena, 0, Vec::new(), &connected).view(Some(2));
         let mut prev_every_2 = prev.clone();
         let mut total_full = 0usize;
         let mut total_delta = 0usize;
@@ -988,7 +989,7 @@ mod tests {
             if step >= 50 {
                 conn[4] = true;
             }
-            let curr = Snapshot::capture(&arena, step, events, &conn);
+            let curr = Snapshot::capture(&arena, step, events, &conn).view(Some(2));
             buffered_ticks += usize::from(curr.fighters[2].buffered_cast.is_some());
 
             // Verify zero-alloc full size helper equals `ServerMessage::encode`.
@@ -1031,7 +1032,7 @@ mod tests {
     fn timer_and_cast_decay_prediction_omits_steady_countdown_fields() {
         let layout = arena_map::colosseum().layout;
         let arena = Arena::practice(layout, 1).unwrap();
-        let mut prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]);
+        let mut prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]).view(Some(0));
         prev.tick = 10;
         prev.fighters[0].gcd_remaining = 20;
         // Two schools locked (ADR 0107), one running out this tick.
@@ -1210,13 +1211,13 @@ mod tests {
         let layout = arena_map::colosseum().layout;
         let a1 = Arena::practice(layout.clone(), 1).unwrap();
         let a2 = Arena::practice(layout, 2).unwrap();
-        let mut s1 = Snapshot::capture(&a1, 1, Vec::new(), &[true, true]);
+        let mut s1 = Snapshot::capture(&a1, 1, Vec::new(), &[true, true]).view(Some(0));
         s1.tick = 5;
         let mut rewind = s1.clone();
         rewind.tick = 4;
         assert!(SnapshotDelta::from_pair(&s1, &rewind).is_none());
 
-        let s2 = Snapshot::capture(&a2, 1, Vec::new(), &[true; 4]);
+        let s2 = Snapshot::capture(&a2, 1, Vec::new(), &[true; 4]).view(Some(0));
         assert!(SnapshotDelta::from_pair(&s1, &s2).is_none());
 
         // Oversized or odd/empty rosters are refused by `from_pair`.
@@ -1383,7 +1384,7 @@ mod tests {
     fn delta_round_trips_finished_snapshot_with_scoreboard() {
         let layout = arena_map::colosseum().layout;
         let arena = Arena::practice(layout, 1).unwrap();
-        let prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]);
+        let prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]).view(Some(0));
         let mut finished = prev.clone();
         finished.tick = 42;
         finished.ack = 40;
@@ -1418,7 +1419,7 @@ mod tests {
     fn a_change_to_the_second_resource_alone_round_trips() {
         let layout = arena_map::colosseum().layout;
         let arena = Arena::practice(layout, 1).unwrap();
-        let prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]);
+        let prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]).view(Some(0));
         assert!(
             prev.fighters[1].resources.0.len() >= 2,
             "the class has two resources"
@@ -1449,7 +1450,7 @@ mod tests {
     fn health_past_sixteen_bits_travels_whole() {
         let layout = arena_map::colosseum().layout;
         let arena = Arena::practice(layout, 1).unwrap();
-        let prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]);
+        let prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]).view(Some(0));
         let mut big = prev.clone();
         big.tick += 1;
         big.fighters[1].health = 70_000;
@@ -1490,7 +1491,7 @@ mod tests {
             .auto_attack
             .unwrap()
             .swing_ticks;
-        let mut prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]);
+        let mut prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]).view(Some(0));
         prev.fighters[0].swing_remaining = 10;
         let mut decayed = prev.clone();
         decayed.tick += 4;
@@ -1551,7 +1552,7 @@ mod tests {
         use arena_sim::diminishing::{DrEntry, DrKind};
         let layout = arena_map::colosseum().layout;
         let arena = Arena::practice(layout, 1).unwrap();
-        let mut prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]);
+        let mut prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]).view(Some(0));
         prev.fighters[1].diminishing.0.set(
             DrKind::Stun,
             DrEntry {
@@ -1639,7 +1640,8 @@ mod tempo_tests {
             &[arena_sim::classes::Class::TestMelee; 2],
         )
         .unwrap();
-        let prev = Snapshot::capture(&arena, 1, Vec::new(), &[true; crate::MAX_FIGHTERS]);
+        let prev =
+            Snapshot::capture(&arena, 1, Vec::new(), &[true; crate::MAX_FIGHTERS]).view(Some(0));
         let school = arena_sim::spells::SpellId::named("test_cone")
             .spell()
             .school

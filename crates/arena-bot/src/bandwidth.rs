@@ -354,7 +354,7 @@ mod tests {
                 .filter_map(|e| WireEvent::for_recipient(e, 0))
                 .map(|event| TickEvent { tick, event })
                 .collect();
-            let snap = Snapshot::capture(&arena, step, events, &[true; 6]);
+            let snap = Snapshot::capture(&arena, step, events, &[true; 6]).view(Some(0));
             let frame_len = ServerMessage::Snapshot(snap.clone()).encode().len();
             tracker.observe(&mut stats, &snap, frame_len);
         }

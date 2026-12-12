@@ -1531,3 +1531,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical. Important (fixed): Hiltfall's stepped stun and Gravetide's every-tick Soul had no owning slice, so built here; the Zeal per-second cap and Exchanged Hearts' cap assigned to 1.13 and 1.12 in the plan. Minor (fixed): swings no longer double-count as weapon blows (with a new `OnSwingTaken` so Gladiator's Momentum from enemy swings stays expressible), extended auras' pulse index, ADR wording, the beat window's last tick.
 - **Learnings:** the frame has 477 bytes left with two-byte spell indices; fixes extended existing fixtures instead of adding abilities. 1.10 must start with owner-only cooldowns.
 - **Next Recommended Slice:** 1.10, summons and companions (`auto/mech-summons`), first commit the frame work.
+
+## 2026-12-12 — Class kits slice 1.10a: frame room
+- **Branch / Commit:** `auto/mech-frame-room`
+- **Base / PR:** `auto/mech-resources` (#194), stacked
+- **Lane:** A
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.10a (ADR 0109 proposed): make room in the world snapshot before summons put more units on the wire.
+- **Changes:** per-viewer world snapshots and deltas: each fighter's kit cooldowns and buffered cast go only to its owner; others get a concealed copy keeping the attack spell's cooldown (cast animations of instant casts); spectators see all concealed; `Snapshot.hash` is the concealed state's hash (same on every seat); decode refuses more than one full fighter; hub worlds conceal once per tick and swap in each player's fighter; protocol 30→31 (layout unchanged).
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1105 Rust, 60 Python, 75 node, 101 Vitest files / 724 tests; headless winner 0; smoke 1138 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important findings; no leak on any send path. Minor (fixed): ADR lists the deliberately public timers, the `pulse` cue and the 1.10b owner rule; hub conceals once per tick; delta tests based on viewer views.
+- **Learnings:** worst case 32,291 → 20,597 bytes (12,171 free).
+- **Next Recommended Slice:** 1.10b, summons and pet AI (`auto/mech-summons`).

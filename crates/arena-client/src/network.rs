@@ -34,7 +34,7 @@ use arena_protocol::{
     WireEvent,
 };
 use arena_sim::arena::{
-    ActorInput, Arena, Axes, CastAction, Combatant, InterruptReason, Interrupter, MAX_ROUND_TICKS,
+    ActorInput, Axes, CastAction, Combatant, InterruptReason, Interrupter, MAX_ROUND_TICKS,
     Occupant, Rejection, RoundResult, Slot, Source,
 };
 use arena_sim::map::Layout;
@@ -638,9 +638,11 @@ impl Session {
                             self.stats.queued_min = self.pacer.minimum();
                         }
                     }
+                    // The hash covers what every recipient is sent (ADR 0109).
                     if (2..=arena_protocol::MAX_FIGHTERS).contains(&authoritative.len())
                         && authoritative.len().is_multiple_of(2)
-                        && Arena::hash_state(snapshot.tick, &authoritative, result) != snapshot.hash
+                        && arena_protocol::shared_hash(snapshot.tick, &authoritative, result, None)
+                            != snapshot.hash
                     {
                         self.stats.hash_mismatches += 1;
                     }
@@ -1391,9 +1393,7 @@ impl Session {
                 smooth(&mut self.stats.input_ms, (now - sent) * 1000.0);
             }
         }
-        let mismatched = snapshot
-            .hub_arena()
-            .is_none_or(|world| world.state_hash() != snapshot.hash);
+        let mismatched = snapshot.hub_arena().is_none() || snapshot.shared_hash() != snapshot.hash;
         if mismatched {
             self.stats.hash_mismatches += 1;
         }

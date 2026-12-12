@@ -36,7 +36,7 @@ fn a_world_snapshot_round_trips_and_rebuilds_the_world() {
         arena.advance(&[]);
     }
     let sent = snapshot(&arena);
-    assert_eq!(sent.hash, arena.state_hash());
+    assert_eq!(sent.hash, arena_protocol::shared_state_hash(&arena));
     let frame = ServerMessage::Snapshot(sent.clone()).encode();
     assert!(frame.len() <= MAX_SERVER_FRAME);
     let Ok(ServerMessage::Snapshot(received)) = ServerMessage::decode(&frame) else {
@@ -44,7 +44,7 @@ fn a_world_snapshot_round_trips_and_rebuilds_the_world() {
     };
     assert_eq!(received, sent);
     let rebuilt = received.hub_arena().expect("a valid world");
-    assert_eq!(rebuilt.state_hash(), received.hash);
+    assert_eq!(received.shared_hash(), received.hash);
     assert_eq!(rebuilt.slots(), arena.slots());
     assert_eq!(rebuilt.fighters(), arena.fighters());
     assert_eq!(

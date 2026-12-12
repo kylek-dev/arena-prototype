@@ -90,7 +90,10 @@ fn arrivals_are_welcomed_into_a_slot_and_hear_who_is_there() {
     assert_eq!(member_ids(&messages), vec![first_id]);
     let snapshot = snapshot_for(&out, 10);
     assert!(snapshot.hub_arena().is_some());
-    assert_eq!(snapshot.hash, world.arena().state_hash());
+    assert_eq!(
+        snapshot.hash,
+        arena_protocol::shared_state_hash(world.arena())
+    );
 
     // The second arrival: the first hears of them, they hear of both.
     let out = join(&mut world, 2, 20);
@@ -273,13 +276,19 @@ fn blocked_players_never_see_each_other() {
         )]
     );
     // What A sees is a world the rules could hold, and the hash is its own.
-    assert_eq!(seen_by_a.hash, seen_by_a.hub_arena().unwrap().state_hash());
-    assert_ne!(seen_by_a.hash, world.arena().state_hash());
+    assert_eq!(seen_by_a.hash, seen_by_a.shared_hash());
+    assert_ne!(
+        seen_by_a.hash,
+        arena_protocol::shared_state_hash(world.arena())
+    );
     let decoded = ServerMessage::decode(&ServerMessage::Snapshot(seen_by_a).encode());
     assert!(decoded.is_ok());
     // C sees everyone, with the true hash.
     let seen_by_c = snapshot_for(&out, 30);
-    assert_eq!(seen_by_c.hash, world.arena().state_hash());
+    assert_eq!(
+        seen_by_c.hash,
+        arena_protocol::shared_state_hash(world.arena())
+    );
     assert!(!seen_by_c.events.is_empty());
 
     // Unblocked: they see each other again.
@@ -401,7 +410,7 @@ fn a_hidden_players_auras_on_others_are_hidden_too() {
         seen_by_a.fighters[c].auras.0.is_empty(),
         "nothing of B shows"
     );
-    assert_eq!(seen_by_a.hash, seen_by_a.hub_arena().unwrap().state_hash());
+    assert_eq!(seen_by_a.hash, seen_by_a.shared_hash());
     let seen_by_c = snapshot_for(&out, 30);
     assert_eq!(seen_by_c.fighters[c].auras.0.len(), 1);
 }
@@ -498,7 +507,7 @@ fn snapshots_go_as_deltas_between_keyframes_and_in_full_after_a_drop() {
             other => panic!("{other:?}"),
         }
         assert_eq!(Some(&client), world.players[0].sent.as_ref());
-        assert_eq!(client.hash, client.hub_arena().unwrap().state_hash());
+        assert_eq!(client.hash, client.shared_hash());
         if seq == 6 {
             // The connection could not take a frame: the next goes in full.
             world.resend_full(10);
@@ -599,7 +608,7 @@ fn a_delta_chain_follows_someone_out_of_view_and_back() {
             ServerMessage::Snapshot(snapshot) => client_a = snapshot,
             other => panic!("{other:?}"),
         }
-        assert_eq!(client_a.hash, client_a.hub_arena().unwrap().state_hash());
+        assert_eq!(client_a.hash, client_a.shared_hash());
         let shown = client_a.roster.as_ref().unwrap().slots[b].occupant != WireOccupant::Vacant;
         if !shown {
             assert!(
@@ -613,4 +622,80 @@ fn a_delta_chain_follows_someone_out_of_view_and_back() {
         seen.push(shown);
     }
     assert_eq!(seen, [true, true, false, false, true, true]);
+}
+
+/// Gives every fighter in `slots` a Quell cooldown of `300 + slot` ticks
+/// (ADR 0109).
+fn cool_down(world: &mut World, slots: &[usize]) {
+    let quell = arena_sim::spells::SpellId::named("quell").index();
+    let mut fighters = world.arena.fighters().to_vec();
+    for &slot in slots {
+        fighters[slot].cooldowns[quell] = 300 + slot as u32;
+    }
+    world.arena = Arena::restore_hub(
+        world.arena.tick(),
+        world.arena.slots().to_vec(),
+        fighters,
+        world.arena.next_id(),
+    )
+    .unwrap();
+}
+
+fn quell_of(snapshot: &Snapshot, slot: usize) -> u32 {
+    snapshot.fighters[slot].cooldowns[arena_sim::spells::SpellId::named("quell").index()]
+}
+
+#[test]
+fn each_player_is_sent_only_their_own_kit_cooldowns_also_after_a_rejoin() {
+    let mut world = World::new(
+        1,
+        Arc::default(),
+        None,
+        WorldLimits {
+            keyframe_every: 4,
+            ..LIMITS
+        },
+        Arc::default(),
+    );
+    let mut clients = Vec::new();
+    for player in 1..=3u64 {
+        let out = join(&mut world, player, 10 + player);
+        clients.push(snapshot_for(&out, 10 + player));
+    }
+    let slots: Vec<usize> = world.players.iter().map(|player| player.slot).collect();
+    cool_down(&mut world, &slots);
+    for _ in 0..6 {
+        let out = world.tick();
+        let hash = arena_protocol::shared_state_hash(world.arena());
+        for (index, client) in clients.iter_mut().enumerate() {
+            let conn = 11 + index as ConnId;
+            *client = match sent(&out, conn).pop().unwrap() {
+                ServerMessage::Snapshot(snapshot) => snapshot,
+                ServerMessage::WorldDelta(delta) => delta.apply(client).unwrap(),
+                other => panic!("{other:?}"),
+            };
+            for (other, &slot) in slots.iter().enumerate() {
+                assert_eq!(quell_of(client, slot) > 0, other == index);
+            }
+            // Every player gets the same hash and can check it.
+            assert_eq!(client.hash, hash);
+            assert_eq!(client.shared_hash(), hash);
+        }
+    }
+    // A rejoin's first snapshot carries the player's own cooldowns again.
+    world.detach(12);
+    world.tick();
+    let out = join(&mut world, 2, 99);
+    let back = snapshot_for(&out, 99);
+    assert_eq!(
+        quell_of(&back, slots[1]),
+        world.arena().fighters()[slots[1]].cooldowns
+            [arena_sim::spells::SpellId::named("quell").index()]
+    );
+    assert!(quell_of(&back, slots[1]) > 0);
+    assert_eq!(quell_of(&back, slots[0]), 0);
+    assert_eq!(
+        ServerMessage::decode(&ServerMessage::Snapshot(back.clone()).encode()),
+        Ok(ServerMessage::Snapshot(back))
+    );
 }

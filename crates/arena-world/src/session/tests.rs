@@ -1,6 +1,7 @@
 use super::*;
 use arena_protocol::{FighterState, WireInterrupter, WireRejection};
 use arena_sim::arena::{ArenaCommand, MAX_ROUND_TICKS, attack_cooldown, attack_damage, max_health};
+use arena_sim::spells::SpellId;
 
 const LIMITS: Limits = Limits {
     queue: 3,
@@ -156,7 +157,10 @@ fn inputs_apply_one_per_tick_in_order_and_only_to_their_seat() {
         replay.advance(&[slot]);
         assert_eq!(session.arena(), &replay);
         let own = snapshot(&out, conn(0)).unwrap();
-        assert_eq!((own.ack, own.hash), (expected_ack, replay.state_hash()));
+        assert_eq!(
+            (own.ack, own.hash),
+            (expected_ack, arena_protocol::shared_state_hash(&replay))
+        );
         assert_eq!(
             own.fighters[0],
             FighterState::new(&replay.fighters()[0], true)
@@ -2601,4 +2605,91 @@ fn auto_attacks_credit_damage_and_the_killing_blow() {
         assert_eq!(fighter.swing_remaining, 0);
         assert_eq!(fighter.engaged, None);
     }
+}
+
+/// A 2v2 where every fighter has a kit spell (and seat 0 its attack)
+/// cooling down (ADR 0109).
+fn cooling(team_size: usize) -> Arena {
+    let arena = arena(team_size);
+    let mut fighters = arena.fighters().to_vec();
+    for (index, fighter) in fighters.iter_mut().enumerate() {
+        fighter.cooldowns[SpellId::named("quell").index()] = 300 + index as u32;
+    }
+    fighters[0].cooldowns[SpellId::attack().index()] = 300;
+    Arena::restore(arena.layout().clone(), 0, fighters, None).unwrap()
+}
+
+/// What `seat` was sent of each fighter's Quell cooldown.
+fn quells(snapshot: &Snapshot) -> Vec<u32> {
+    let quell = SpellId::named("quell").index();
+    snapshot
+        .fighters
+        .iter()
+        .map(|fighter| fighter.cooldowns[quell])
+        .collect()
+}
+
+#[test]
+fn each_seat_is_sent_only_its_own_kit_cooldowns_and_every_seat_the_same_hash() {
+    let mut session = running(cooling(2));
+    let mut encoded = running(cooling(2));
+    let spectator = 900;
+    session.attach_spectator(7, spectator);
+    encoded.attach_spectator(7, spectator);
+    for _ in 0..3 {
+        let out = session.tick();
+        let mut frames = Vec::new();
+        encoded.tick_encoded(|out| match out {
+            EncodedOut::Frame { conn, frame } => frames.push((conn, frame)),
+            EncodedOut::SharedFrame { conn, frame } => frames.push((conn, frame.to_vec())),
+            EncodedOut::Close { .. } => panic!("unexpected close"),
+        });
+        let hash = arena_protocol::shared_state_hash(session.arena());
+        assert_ne!(hash, session.arena().state_hash(), "cooldowns left out");
+        for seat in 0..4 {
+            let sent = snapshot(&out, conn(seat)).unwrap();
+            let cooling = quells(sent);
+            for (index, &ticks) in cooling.iter().enumerate() {
+                assert_eq!(ticks > 0, index == seat, "seat {seat}: {cooling:?}");
+            }
+            // Seat 0's attack cooldown is everyone's (the cast clip's cue).
+            assert!(sent.fighters[0].cooldowns[SpellId::attack().index()] > 0);
+            // The hash is the same for every seat, and each can check it.
+            assert_eq!(sent.hash, hash);
+            assert_eq!(sent.shared_hash(), hash);
+            // The encoded path sends the same bytes.
+            let frame = &frames.iter().find(|(to, _)| *to == conn(seat)).unwrap().1;
+            assert_eq!(*frame, ServerMessage::Snapshot(sent.clone()).encode());
+        }
+        // A spectator sees no fighter's kit cooldowns.
+        let watched = snapshot(&out, spectator).unwrap();
+        assert_eq!(quells(watched), vec![0; 4]);
+        assert!(watched.fighters.iter().all(FighterState::is_concealed));
+        assert_eq!(watched.hash, hash);
+        let frame = &frames.iter().find(|(to, _)| *to == spectator).unwrap().1;
+        assert_eq!(*frame, ServerMessage::Snapshot(watched.clone()).encode());
+    }
+}
+
+#[test]
+fn a_rejoining_seat_gets_its_own_cooldowns_back() {
+    let mut session = running(cooling(1));
+    session.tick();
+    session.detach(1, conn(1));
+    session.tick();
+    let out = session.attach(1, 555);
+    let sent = snapshot(&out, 555).unwrap();
+    let cooling = quells(sent);
+    assert_eq!(cooling[0], 0, "not the other seat's");
+    assert_eq!(
+        cooling[1],
+        session.arena().fighters()[1].cooldowns[SpellId::named("quell").index()]
+    );
+    assert!(cooling[1] > 0);
+    // It decodes: only its own fighter is in full.
+    let frame = ServerMessage::Snapshot(sent.clone()).encode();
+    assert_eq!(
+        ServerMessage::decode(&frame),
+        Ok(ServerMessage::Snapshot(sent.clone()))
+    );
 }

@@ -3758,13 +3758,27 @@ impl Arena {
     /// A hub world's digest also covers its slots and next fighter id; a
     /// match's is exactly [`Self::hash_state`].
     pub fn state_hash(&self) -> u64 {
-        let digest = Self::hash_state(self.tick, &self.fighters, self.result);
-        if self.rules == Rules::Match {
+        let hub = (self.rules != Rules::Match).then_some((self.slots.as_slice(), self.next_id));
+        Self::hash_world(self.tick, &self.fighters, self.result, hub)
+    }
+
+    /// [`Self::state_hash`] from components: a match's (`hub` `None`) is
+    /// [`Self::hash_state`]; a hub world's also covers its slots and next
+    /// fighter id. A server hashing what it shows of fighters (ADR 0109)
+    /// passes them as shown.
+    pub fn hash_world(
+        tick: u64,
+        fighters: &[Combatant],
+        result: Option<RoundResult>,
+        hub: Option<(&[Slot], u32)>,
+    ) -> u64 {
+        let digest = Self::hash_state(tick, fighters, result);
+        let Some((slots, next_id)) = hub else {
             return digest;
-        }
+        };
         let mut hash = Fnv(digest);
         hash.write(&[0x48]);
-        for slot in &self.slots {
+        for slot in slots {
             hash.write(&[slot.occupant as u8]);
             hash.write(&slot.id.to_le_bytes());
             hash.write(&slot.home.x.to_le_bytes());
@@ -3778,7 +3792,7 @@ impl Arena {
                 }
             }
         }
-        hash.write(&self.next_id.to_le_bytes());
+        hash.write(&next_id.to_le_bytes());
         hash.0
     }
 

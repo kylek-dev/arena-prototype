@@ -443,14 +443,12 @@ impl Session {
                 hub: false,
             }),
         });
+        // A rejoin gets its own kit's cooldowns back (ADR 0109).
         out.push(Out::Send {
             conn,
-            message: ServerMessage::Snapshot(Snapshot::capture(
-                &self.arena,
-                ack,
-                Vec::new(),
-                &self.connected(),
-            )),
+            message: ServerMessage::Snapshot(
+                Snapshot::capture(&self.arena, ack, Vec::new(), &self.connected()).view(Some(seat)),
+            ),
         });
         if let Some(message) = self.countdown_left(0) {
             out.push(Out::Send { conn, message });
@@ -544,12 +542,9 @@ impl Session {
             Phase::Waiting => {
                 out.push(Out::Send {
                     conn,
-                    message: ServerMessage::Snapshot(Snapshot::capture(
-                        &self.arena,
-                        0,
-                        Vec::new(),
-                        &self.connected(),
-                    )),
+                    message: ServerMessage::Snapshot(
+                        Snapshot::capture(&self.arena, 0, Vec::new(), &self.connected()).view(None),
+                    ),
                 });
                 if let Some(message) = self.countdown_left(self.limits.spectator_delay) {
                     out.push(Out::Send { conn, message });
@@ -558,12 +553,9 @@ impl Session {
             Phase::Running if self.limits.spectator_delay == 0 => {
                 out.push(Out::Send {
                     conn,
-                    message: ServerMessage::Snapshot(Snapshot::capture(
-                        &self.arena,
-                        0,
-                        Vec::new(),
-                        &self.connected(),
-                    )),
+                    message: ServerMessage::Snapshot(
+                        Snapshot::capture(&self.arena, 0, Vec::new(), &self.connected()).view(None),
+                    ),
                 });
             }
             Phase::Running | Phase::Finished { .. } => {
@@ -754,7 +746,7 @@ impl Session {
                 let any_seat = self.seats.iter().any(|seat| seat.conn.is_some());
                 let any_spec = !self.spectators.is_empty();
                 if any_seat || any_spec {
-                    let hash = self.arena.state_hash();
+                    let hash = arena_protocol::shared_state_hash(&self.arena);
                     let result = self.arena.result().map(WireResult::from);
                     let mut fighters = vec![FighterState::default(); MAX_FIGHTERS];
                     let count = self.arena.fighters().len();
@@ -808,11 +800,13 @@ impl Session {
                                 );
                                 arena_protocol::fit_events(&mut seat_events);
                             }
-                            let frame = body.encode_for_seat(seat.ack, queued, &seat_events);
+                            let frame =
+                                body.encode_for_seat(Some(index), seat.ack, queued, &seat_events);
                             emit(EncodedOut::Frame { conn, frame });
                         }
                     }
                     if any_spec {
+                        // Spectators see every fighter concealed (ADR 0109).
                         let snap = Snapshot {
                             tick: self.arena.tick(),
                             ack: 0,
@@ -823,7 +817,8 @@ impl Session {
                             scoreboard: scoreboard.map(|s| s.to_vec()),
                             roster: None,
                             events: shared_events,
-                        };
+                        }
+                        .view(None);
                         self.enqueue_spectator_snapshot(snap);
                     }
                 }
@@ -1122,7 +1117,7 @@ impl Session {
         if !any_seat && !any_spec {
             return Vec::new();
         }
-        let hash = self.arena.state_hash();
+        let hash = arena_protocol::shared_state_hash(&self.arena);
         let result = self.arena.result().map(WireResult::from);
         let fighters: Vec<FighterState> = self
             .arena
@@ -1152,17 +1147,20 @@ impl Session {
         let scoreboard = result.map(|_| self.scoreboard());
         let arena_tick = self.arena.tick();
         if any_spec {
-            self.enqueue_spectator_snapshot(Snapshot {
-                tick: arena_tick,
-                ack: 0,
-                queued: 0,
-                hash,
-                result,
-                fighters: fighters.clone(),
-                scoreboard: scoreboard.clone(),
-                roster: None,
-                events: public_events.clone(),
-            });
+            self.enqueue_spectator_snapshot(
+                Snapshot {
+                    tick: arena_tick,
+                    ack: 0,
+                    queued: 0,
+                    hash,
+                    result,
+                    fighters: fighters.clone(),
+                    scoreboard: scoreboard.clone(),
+                    roster: None,
+                    events: public_events.clone(),
+                }
+                .view(None),
+            );
         }
         self.seats
             .iter()
@@ -1182,17 +1180,20 @@ impl Session {
                 };
                 Some(Out::Send {
                     conn,
-                    message: ServerMessage::Snapshot(Snapshot {
-                        tick: arena_tick,
-                        ack: seat.ack,
-                        queued: u8::try_from(seat.pending.len()).unwrap_or(u8::MAX),
-                        hash,
-                        result,
-                        fighters: fighters.clone(),
-                        scoreboard: scoreboard.clone(),
-                        roster: None,
-                        events,
-                    }),
+                    message: ServerMessage::Snapshot(
+                        Snapshot {
+                            tick: arena_tick,
+                            ack: seat.ack,
+                            queued: u8::try_from(seat.pending.len()).unwrap_or(u8::MAX),
+                            hash,
+                            result,
+                            fighters: fighters.clone(),
+                            scoreboard: scoreboard.clone(),
+                            roster: None,
+                            events,
+                        }
+                        .view(Some(index)),
+                    ),
                 })
             })
             .collect()

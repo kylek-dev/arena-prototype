@@ -1696,3 +1696,32 @@ fn timed_moves_ease_and_teleports_snap() {
         }
     );
 }
+
+#[test]
+fn a_seat_sees_its_own_kit_cooldowns_and_checks_the_shared_hash() {
+    // ADR 0109: only the recipient's fighter carries its kit's cooldowns;
+    // the hash covers what everyone is sent, so the check still holds.
+    let quell = arena_sim::spells::SpellId::named("quell").index();
+    let practice = Arena::practice(layout(), 1).unwrap();
+    let mut fighters = practice.fighters().to_vec();
+    fighters[0].cooldowns[quell] = 120;
+    fighters[1].cooldowns[quell] = 240;
+    let server = Arena::restore(layout(), 3, fighters, None).unwrap();
+    assert_ne!(
+        arena_protocol::shared_state_hash(&server),
+        server.state_hash()
+    );
+    let mut session = joined(1, 1);
+    let sent = Snapshot::capture(&server, 0, vec![], &[true, true]).view(Some(1));
+    session.receive(
+        &feed(1, vec![ServerMessage::Snapshot(sent).encode()]),
+        0.0,
+        &layout(),
+    );
+    assert_eq!(session.phase, Phase::Playing);
+    assert_eq!(session.stats.hash_mismatches, 0);
+    let view = session.view(0.0, 0.0).unwrap();
+    // Local 0 is server actor 1: its own Quell; the enemy's is not sent.
+    assert_eq!(view.fighters[0].cooldowns[quell], 240);
+    assert_eq!(view.fighters[1].cooldowns[quell], 0);
+}

@@ -124,7 +124,14 @@ use serde::{Deserialize, Serialize};
 ///     more holds than `MAX_RESOURCES`, a school the data lacks and a beat
 ///     of 0 ticks. An interrupt of a cast in a school no interrupt locks
 ///     (Weapon) locks nothing.
-pub const PROTOCOL_VERSION: u16 = 30;
+/// 31: owner-only kit state (ADR 0109): only the recipient's own fighter
+///     carries its cooldowns and buffered cast; every other fighter is sent
+///     concealed (its attack spell's cooldown only, no buffered cast), and
+///     decoding refuses a snapshot (or a delta's result) with more than one
+///     fighter in full. `Snapshot.hash` is the hash of the state with every
+///     fighter concealed (`shared_hash`), the same for every recipient. The
+///     byte layout is unchanged.
+pub const PROTOCOL_VERSION: u16 = 31;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -223,10 +230,13 @@ pub const RULES_VERSION: u32 = 23;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
-/// world with full kits cooling down was about 17 KiB at worst then, and is
-/// 30,503 bytes with the fixture kit's 74 abilities, a move, every
-/// lockable school locked and the longest resource timing on every fighter
-/// (protocol 30; 32,291 bytes counting two-byte spell indices, measured by
+/// world with full kits cooling down was about 17 KiB at worst then, and
+/// 30,503 bytes with every fighter's fixture kit of 74 abilities cooling
+/// down at protocol 30 (32,291 counting two-byte spell indices). Since
+/// protocol 31 only the recipient's own kit is sent (ADR 0109): one
+/// player's view of a full world, with a move, every lockable school
+/// locked and the longest resource timing on every fighter, is 19,065
+/// bytes (20,597 counting two-byte spell indices, measured by
 /// `the_largest_world_snapshot_fits_a_frame`); a full 3v3 snapshot is far
 /// smaller. The server never sends a larger frame.
 pub const MAX_SERVER_FRAME: usize = 32 * 1024;
@@ -748,11 +758,14 @@ pub struct Snapshot {
     /// The recipient's inputs still queued after this tick. Clients pace
     /// their sending to keep it near one (`prediction::Pacer`).
     pub queued: u8,
-    /// `Arena::state_hash()` of this state.
+    /// [`shared_hash`] of this state (ADR 0109; `Arena::state_hash()`
+    /// before protocol 31): the same for every recipient of a tick.
     pub hash: u64,
     pub result: Option<WireResult>,
     /// Every fighter in actor order, with enough state to rebuild the
-    /// arena for prediction and to check `hash`.
+    /// arena for prediction and to check `hash`. Only the recipient's own
+    /// fighter carries its kit's cooldowns and buffered cast; every other
+    /// is [`FighterState::conceal`]ed (ADR 0109, protocol 31).
     pub fighters: Vec<FighterState>,
     /// Authoritative end-of-match per-seat totals in server actor order.
     /// Always `None` while the match is running; populated on the final
@@ -846,16 +859,18 @@ impl WireRoster {
 }
 
 impl Snapshot {
-    /// The arena's current state for one recipient, carrying `events`
+    /// The arena's current state, every fighter in full, carrying `events`
     /// already filtered with [`WireEvent::for_recipient`]. `connected[i]`
     /// says whether actor `i`'s player is attached; missing entries are
-    /// disconnected.
+    /// disconnected. A server sends a recipient its [`Self::view`]
+    /// (ADR 0109): decoding refuses a snapshot with more than one fighter
+    /// in full.
     pub fn capture(arena: &Arena, ack: u32, events: Vec<TickEvent>, connected: &[bool]) -> Self {
         Self {
             tick: arena.tick(),
             ack,
             queued: 0,
-            hash: arena.state_hash(),
+            hash: shared_state_hash(arena),
             result: arena.result().map(WireResult::from),
             fighters: arena
                 .fighters()
@@ -869,6 +884,30 @@ impl Snapshot {
             roster: WireRoster::of(arena),
             events,
         }
+    }
+
+    /// This snapshot as `viewer`'s player is sent it (ADR 0109): every
+    /// other fighter [`FighterState::conceal`]ed. `None` (a spectator)
+    /// conceals every fighter. The hash is already the same for everyone.
+    pub fn view(mut self, viewer: Option<usize>) -> Self {
+        for (index, fighter) in self.fighters.iter_mut().enumerate() {
+            if Some(index) != viewer {
+                fighter.conceal();
+            }
+        }
+        self
+    }
+
+    /// [`shared_hash`] of what this snapshot shows: what its `hash` must
+    /// be, whoever received it.
+    pub fn shared_hash(&self) -> u64 {
+        let fighters: Vec<Combatant> = self.fighters.iter().map(FighterState::combatant).collect();
+        shared_hash(
+            self.tick,
+            &fighters,
+            self.result.map(RoundResult::from),
+            self.roster.as_ref(),
+        )
     }
 
     /// Rebuilds the hub world this snapshot shows (`None` for a match or an
@@ -1591,6 +1630,87 @@ impl FighterState {
             connected,
         }
     }
+}
+
+/// Leaves out of `fighter` what only its own player is sent (ADR 0109,
+/// protocol 31): every cooldown but the attack spell's, and the buffered
+/// cast. The attack's cooldown stays because every client plays a fighter's
+/// cast clip when it starts (`arena-client`'s `character_animation`); no
+/// other part of any client shows another unit's cooldowns or held cast.
+pub fn conceal(fighter: &mut Combatant) {
+    conceal_cooldowns(&mut fighter.cooldowns);
+    fighter.buffered_cast = None;
+}
+
+fn conceal_cooldowns(cooldowns: &mut [u32]) {
+    let attack = SpellId::attack().index();
+    for (index, ticks) in cooldowns.iter_mut().enumerate() {
+        if index != attack {
+            *ticks = 0;
+        }
+    }
+}
+
+/// Whether `cooldowns` and `buffered` hold nothing [`conceal`] leaves out.
+fn is_concealed(cooldowns: &[u32], buffered: bool) -> bool {
+    let attack = SpellId::attack().index();
+    !buffered
+        && cooldowns
+            .iter()
+            .enumerate()
+            .all(|(index, &ticks)| ticks == 0 || index == attack)
+}
+
+impl FighterState {
+    /// This fighter as every recipient but its own player is sent it
+    /// ([`conceal`], ADR 0109).
+    pub fn conceal(&mut self) {
+        conceal_cooldowns(&mut self.cooldowns.0);
+        self.buffered_cast = None;
+    }
+
+    /// Whether this holds nothing only its own player is sent: what every
+    /// fighter of a snapshot but the recipient's own is (ADR 0109).
+    pub fn is_concealed(&self) -> bool {
+        is_concealed(&self.cooldowns.0, self.buffered_cast.is_some())
+    }
+}
+
+/// The hash a snapshot carries (ADR 0109): [`Arena::hash_world`] of the
+/// state with every fighter [`conceal`]ed, so it is the same for every
+/// recipient of a tick and each one can check it from what it was sent.
+/// `roster` is a hub world's (`None` for a match).
+pub fn shared_hash(
+    tick: u64,
+    fighters: &[Combatant],
+    result: Option<RoundResult>,
+    roster: Option<&WireRoster>,
+) -> u64 {
+    let shown: Vec<Combatant> = fighters
+        .iter()
+        .map(|fighter| {
+            let mut fighter = fighter.clone();
+            conceal(&mut fighter);
+            fighter
+        })
+        .collect();
+    let slots = roster.map(WireRoster::slots);
+    Arena::hash_world(
+        tick,
+        &shown,
+        result,
+        slots.as_deref().zip(roster.map(|roster| roster.next_id)),
+    )
+}
+
+/// [`shared_hash`] of `arena`'s state now.
+pub fn shared_state_hash(arena: &Arena) -> u64 {
+    shared_hash(
+        arena.tick(),
+        arena.fighters(),
+        arena.result(),
+        WireRoster::of(arena).as_ref(),
+    )
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -2900,6 +3020,18 @@ fn valid_snapshot(snapshot: &Snapshot) -> bool {
     if snapshot.events.len() > MAX_EVENTS {
         return false;
     }
+    // Only the recipient's own fighter is sent in full (ADR 0109). Slice
+    // 1.10b's summons change this to "only units one player owns" (the
+    // recipient's fighter and its pets), so it must not stay a count of one.
+    if snapshot
+        .fighters
+        .iter()
+        .filter(|fighter| !fighter.is_concealed())
+        .count()
+        > 1
+    {
+        return false;
+    }
     if let Some(roster) = &snapshot.roster {
         // A hub world: no round, no scoreboard, a roster the rules could
         // have produced (the sim's own check).
@@ -3019,20 +3151,28 @@ pub fn peek_hello_protocol(frame: &[u8]) -> Option<u16> {
         .map(|(protocol, _)| protocol)
 }
 
-/// Pre-encoded common fields of one tick's [`Snapshot`] (`hash`, `result`,
-/// `fighters`, `scoreboard`, `roster`, and optionally shared `events`) so a server
-/// encodes them once per tick instead of once per connected seat.
+/// Pre-encoded fields of one tick's [`Snapshot`] (`hash`, `result`,
+/// `fighters`, `scoreboard`, `roster`, and optionally shared `events`) so a
+/// server encodes them once per tick instead of once per connected seat.
+/// Fighters are encoded as every recipient but their own player is sent
+/// them, and a fighter with more for its own player again in full
+/// (ADR 0109): a seat's frame splices its own in.
 #[derive(Clone, Debug)]
 pub struct EncodedSnapshotBody {
     tick: u64,
-    /// Postcard bytes for `(hash, result, fighters, scoreboard, roster)`,
-    /// followed by `events` when `includes_events` is true.
+    /// Postcard bytes for `(hash, result)`, the fighter count, every
+    /// fighter concealed, then `(scoreboard, roster)`, followed by `events`
+    /// when `includes_events` is true.
     tail: Vec<u8>,
+    /// Each fighter's byte range in `tail`, and its encoding in full when
+    /// that differs.
+    fighters: Vec<(std::ops::Range<usize>, Option<Vec<u8>>)>,
     includes_events: bool,
 }
 
 impl EncodedSnapshotBody {
     /// Encodes the seat-independent fields of a tick's snapshot once.
+    /// `fighters` are in full; each is concealed for everyone else.
     /// Pass `shared_events = Some(events)` when every seat receives the exact
     /// same event slice (e.g. when no per-seat rejection occurred).
     pub fn new(
@@ -3050,8 +3190,24 @@ impl EncodedSnapshotBody {
                 + roster.map_or(1, |r| r.slots.len() * 16 + 6)
                 + shared_events.map_or(0, |e| e.len() * 10 + 1),
         );
-        tail = postcard::to_extend(&(hash, result, fighters, scoreboard, roster), tail)
-            .expect("snapshot body always encodes");
+        tail = postcard::to_extend(&(hash, result, fighters.len()), tail)
+            .expect("snapshot head always encodes");
+        let mut ranges = Vec::with_capacity(fighters.len());
+        for fighter in fighters {
+            let start = tail.len();
+            let full = if fighter.is_concealed() {
+                tail = postcard::to_extend(fighter, tail).expect("fighters always encode");
+                None
+            } else {
+                let mut shown = fighter.clone();
+                shown.conceal();
+                tail = postcard::to_extend(&shown, tail).expect("fighters always encode");
+                Some(postcard::to_extend(fighter, Vec::new()).expect("fighters always encode"))
+            };
+            ranges.push((start..tail.len(), full));
+        }
+        tail =
+            postcard::to_extend(&(scoreboard, roster), tail).expect("snapshot body always encodes");
         let includes_events = if let Some(events) = shared_events {
             tail = postcard::to_extend(events, tail).expect("snapshot events always encode");
             true
@@ -3061,23 +3217,44 @@ impl EncodedSnapshotBody {
         Self {
             tick,
             tail,
+            fighters: ranges,
             includes_events,
         }
     }
 
-    /// Produces the exact wire frame of `ServerMessage::Snapshot` for one seat.
-    /// When [`Self::new`] already encoded shared events, `events` is ignored.
-    pub fn encode_for_seat(&self, ack: u32, queued: u8, events: &[TickEvent]) -> Vec<u8> {
+    /// Produces the exact wire frame of `ServerMessage::Snapshot` for one
+    /// recipient: the snapshot's [`Snapshot::view`] for `viewer` (the seat,
+    /// or `None` for a spectator). When [`Self::new`] already encoded
+    /// shared events, `events` is ignored.
+    pub fn encode_for_seat(
+        &self,
+        viewer: Option<usize>,
+        ack: u32,
+        queued: u8,
+        events: &[TickEvent],
+    ) -> Vec<u8> {
         let extra = if self.includes_events {
             0
         } else {
             events.len() * 10 + 2
         };
-        let mut frame = Vec::with_capacity(18 + self.tail.len() + extra);
+        let own = viewer
+            .and_then(|seat| self.fighters.get(seat))
+            .and_then(|(range, full)| Some((range.clone(), full.as_deref()?)));
+        let mut frame = Vec::with_capacity(
+            18 + self.tail.len() + extra + own.as_ref().map_or(0, |(_, full)| full.len()),
+        );
         // ServerMessage::Snapshot is variant 1, followed by tick, ack, queued.
         frame = postcard::to_extend(&(1u32, self.tick, ack, queued), frame)
             .expect("snapshot header always encodes");
-        frame.extend_from_slice(&self.tail);
+        match own {
+            Some((range, full)) => {
+                frame.extend_from_slice(&self.tail[..range.start]);
+                frame.extend_from_slice(full);
+                frame.extend_from_slice(&self.tail[range.end..]);
+            }
+            None => frame.extend_from_slice(&self.tail),
+        }
         if !self.includes_events {
             frame = postcard::to_extend(events, frame).expect("snapshot events always encode");
         }

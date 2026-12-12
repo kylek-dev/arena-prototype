@@ -224,13 +224,19 @@ fn busy_snapshot() -> Snapshot {
         };
         MAX_FIGHTERS
     ]);
-    for fighter in &mut snapshot.fighters {
+    for (index, fighter) in snapshot.fighters.iter_mut().enumerate() {
         // Worst-case varints everywhere while respecting valid invariants.
         fighter.x = i32::MIN;
         fighter.z = i32::MAX;
         fighter.gcd_remaining = u32::MAX;
         fighter.lockouts = every_lock(fighter.class.0);
+        // Seat 0's view (ADR 0109): its own kit cooling down, every other
+        // fighter's attack only.
         fighter.cooldowns = WireCooldowns(vec![u32::MAX; SpellId::count()]);
+        if index > 0 {
+            fighter.conceal();
+            fighter.cooldowns[SpellId::attack().index()] = u32::MAX;
+        }
         fighter.active_cast = Some(WireCast {
             spell: WireSpell::named("rift_bolt"),
             target: Some(5),
@@ -340,7 +346,18 @@ fn busy_world() -> Snapshot {
             .collect(),
         );
     }
-    snapshot.hash = snapshot.hub_arena().unwrap().state_hash();
+    // One player's view (ADR 0109): the last player's own kit and
+    // buffered cast in full, every other fighter concealed but for its
+    // attack's cooldown, as long as any.
+    let viewer = *players.last().unwrap();
+    snapshot = snapshot.view(Some(viewer));
+    for (index, fighter) in snapshot.fighters.iter_mut().enumerate() {
+        if index != viewer && players[1..].contains(&index) {
+            fighter.cooldowns[SpellId::attack().index()] = longest;
+        }
+    }
+    snapshot.hub_arena().unwrap();
+    snapshot.hash = snapshot.shared_hash();
     // The most events a snapshot carries, naming the last slots.
     snapshot.events = (0..MAX_EVENTS)
         .map(|index| TickEvent {
@@ -502,7 +519,10 @@ fn every_message_round_trips_within_its_frame_limit() {
 /// [`busy_world`] with every diminishing-returns window as long as data
 /// may make it (ten minutes) and every aura a full shield (ADR 0103), plus
 /// the bytes two-byte spell indices would
-/// add with data of up to `MAX_SPELLS` spells, fits the frame limit.
+/// add with data of up to `MAX_SPELLS` spells, fits the frame limit. Since
+/// protocol 31 (ADR 0109) it is one player's view: their own full kit
+/// cooling down and their buffered cast, and every other fighter with its
+/// attack's cooldown only.
 #[test]
 fn the_largest_world_snapshot_fits_a_frame() {
     let mut snapshot = busy_world();
@@ -568,12 +588,23 @@ fn the_largest_world_snapshot_fits_a_frame() {
             }),
         });
     }
+    // Exactly one fighter in full (ADR 0109), the rest concealed.
+    assert_eq!(
+        snapshot
+            .fighters
+            .iter()
+            .filter(|fighter| !fighter.is_concealed())
+            .count(),
+        1
+    );
     let frame = ServerMessage::Snapshot(snapshot).encode();
     // With more than 127 spells an index takes two bytes: each fighter's
-    // cast, auras, areas and move, both spells of each event, and at most
-    // seven cooldown gaps of 128 or more among a kit's entries.
+    // cast, auras, areas, move and attack cooldown gap, both spells of each
+    // event, and the recipient's buffered cast and at most seven cooldown
+    // gaps of 128 or more among its kit's entries.
     let wider = MAX_WORLD_FIGHTERS
-        * (2 + arena_sim::auras::MAX_AURAS + arena_sim::zones::MAX_FIGHTER_AREAS + 7)
+        * (3 + arena_sim::auras::MAX_AURAS + arena_sim::zones::MAX_FIGHTER_AREAS)
+        + (1 + 7)
         + 2 * MAX_EVENTS;
     println!(
         "largest world snapshot: {} bytes, {} with two-byte spell indices, limit {MAX_SERVER_FRAME}",
@@ -694,15 +725,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 30);
+    assert_eq!(PROTOCOL_VERSION, 31);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 30,
+            protocol: 31,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 30, 2, 0xAB, 0xCD, 0]
+        [0, 31, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -722,13 +753,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 30,
+            protocol: 31,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 30, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 30, ticket, Some
+            0, 31, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 31, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -2015,7 +2046,7 @@ fn snapshots_carry_the_authoritative_state_and_its_hash() {
     let snapshot = Snapshot::capture(&arena, 41, Vec::new(), &[true, false, true]);
     assert_eq!(snapshot.tick, 1);
     assert_eq!(snapshot.ack, 41);
-    assert_eq!(snapshot.hash, arena.state_hash());
+    assert_eq!(snapshot.hash, shared_state_hash(&arena));
     assert_eq!(snapshot.result, None);
     assert_eq!(snapshot.fighters.len(), 4);
     for (index, (wire, fighter)) in snapshot.fighters.iter().zip(arena.fighters()).enumerate() {
@@ -2125,7 +2156,8 @@ fn encoded_snapshot_body_matches_full_server_message_bytes() {
     snapshots.push(busy_world());
 
     for snapshot in snapshots {
-        let expected = ServerMessage::Snapshot(snapshot.clone()).encode();
+        // The body holds every fighter in full; each recipient's frame is
+        // its own view (ADR 0109): a seat's or a spectator's.
         let with_shared = EncodedSnapshotBody::new(
             snapshot.tick,
             snapshot.hash,
@@ -2134,10 +2166,6 @@ fn encoded_snapshot_body_matches_full_server_message_bytes() {
             snapshot.scoreboard.as_deref(),
             snapshot.roster.as_ref(),
             Some(&snapshot.events),
-        );
-        assert_eq!(
-            with_shared.encode_for_seat(snapshot.ack, snapshot.queued, &[]),
-            expected
         );
         let with_per_seat = EncodedSnapshotBody::new(
             snapshot.tick,
@@ -2148,10 +2176,28 @@ fn encoded_snapshot_body_matches_full_server_message_bytes() {
             snapshot.roster.as_ref(),
             None,
         );
-        assert_eq!(
-            with_per_seat.encode_for_seat(snapshot.ack, snapshot.queued, &snapshot.events),
-            expected
-        );
+        let viewers = std::iter::once(None).chain((0..snapshot.fighters.len()).map(Some));
+        for viewer in viewers {
+            let view = snapshot.clone().view(viewer);
+            let expected = ServerMessage::Snapshot(view.clone()).encode();
+            assert_eq!(
+                with_shared.encode_for_seat(viewer, snapshot.ack, snapshot.queued, &[]),
+                expected
+            );
+            assert_eq!(
+                with_per_seat.encode_for_seat(
+                    viewer,
+                    snapshot.ack,
+                    snapshot.queued,
+                    &snapshot.events
+                ),
+                expected
+            );
+            assert_eq!(
+                ServerMessage::decode(&expected),
+                Ok(ServerMessage::Snapshot(view))
+            );
+        }
     }
 }
 
@@ -2825,8 +2871,14 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                         snapshot.roster.as_ref(),
                         Some(&snapshot.events),
                     );
+                    // At most one fighter is in full (ADR 0109): the
+                    // recipient's own.
+                    let viewer = snapshot
+                        .fighters
+                        .iter()
+                        .position(|fighter| !fighter.is_concealed());
                     assert_eq!(
-                        body.encode_for_seat(snapshot.ack, snapshot.queued, &[]),
+                        body.encode_for_seat(viewer, snapshot.ack, snapshot.queued, &[]),
                         message.encode()
                     );
                 }
@@ -4490,4 +4542,113 @@ fn tempo_is_pinned_and_checked() {
     });
     let frame = ServerMessage::Snapshot(snapshot).encode();
     assert!(ServerMessage::decode(&frame).is_err());
+}
+
+/// A 1v1 where both fighters have a kit spell and their attack cooling
+/// down and a buffered cast (ADR 0109).
+fn cooling_arena() -> Arena {
+    let arena = colosseum(1);
+    let mut fighters = arena.fighters().to_vec();
+    for (index, fighter) in fighters.iter_mut().enumerate() {
+        fighter.cooldowns[SpellId::named("quell").index()] = 200 + index as u32;
+        fighter.cooldowns[SpellId::attack().index()] = 20 + index as u32;
+        fighter.gcd_remaining = 10;
+        fighter.buffered_cast = Some(BufferedCast {
+            spell: SpellId::named("mend"),
+            target: Some(index),
+            point: None,
+        });
+    }
+    Arena::restore(arena.layout().clone(), 7, fighters, None).unwrap()
+}
+
+#[test]
+fn only_the_owner_is_sent_its_kit_cooldowns_and_buffered_cast() {
+    let arena = cooling_arena();
+    let quell = SpellId::named("quell").index();
+    let attack = SpellId::attack().index();
+    let full = Snapshot::capture(&arena, 0, Vec::new(), &[true, true]);
+    // Two fighters in full is never sent: decoding refuses it.
+    assert_eq!(
+        ServerMessage::decode(&ServerMessage::Snapshot(full.clone()).encode()),
+        Err(DecodeError::OverLimit)
+    );
+    for seat in 0..2 {
+        let view = full.clone().view(Some(seat));
+        let other = 1 - seat;
+        let own = &view.fighters[seat];
+        assert_eq!(own.cooldowns[quell], 200 + seat as u32);
+        assert_eq!(own.cooldowns[attack], 20 + seat as u32);
+        assert!(own.buffered_cast.is_some());
+        assert!(!own.is_concealed());
+        // The other fighter: its attack's cooldown (the cast clip's cue)
+        // and nothing else of its kit, and no buffered cast.
+        let theirs = &view.fighters[other];
+        assert!(theirs.is_concealed());
+        assert_eq!(theirs.cooldowns[quell], 0);
+        assert_eq!(theirs.cooldowns[attack], 20 + other as u32);
+        assert_eq!(theirs.buffered_cast, None);
+        let frame = ServerMessage::Snapshot(view.clone()).encode();
+        assert_eq!(
+            ServerMessage::decode(&frame),
+            Ok(ServerMessage::Snapshot(view.clone()))
+        );
+        // Every seat gets the same hash, which each can check from what it
+        // was sent; it leaves out what only owners see.
+        assert_eq!(view.hash, full.hash);
+        assert_eq!(view.shared_hash(), view.hash);
+        assert_eq!(view.hash, shared_state_hash(&arena));
+        assert_ne!(view.hash, arena.state_hash());
+    }
+    // A spectator: every fighter concealed, and the same hash.
+    let watching = full.clone().view(None);
+    assert!(watching.fighters.iter().all(FighterState::is_concealed));
+    assert_eq!(watching.shared_hash(), full.hash);
+    // A concealed view is smaller than the full state.
+    assert!(
+        ServerMessage::Snapshot(watching).encode().len()
+            < ServerMessage::Snapshot(full).encode().len()
+    );
+}
+
+#[test]
+fn world_deltas_stay_lossless_when_whose_view_changes() {
+    let (mut arena, players) = {
+        let mut arena = Arena::hub();
+        let players: Vec<usize> = (0..4).map(|_| arena.join().unwrap()).collect();
+        (arena, players)
+    };
+    arena.advance(&[]);
+    let mut fighters = arena.fighters().to_vec();
+    for &slot in &players {
+        fighters[slot].cooldowns[SpellId::named("quell").index()] = 90 + slot as u32;
+        fighters[slot].cooldowns[SpellId::attack().index()] = 9;
+    }
+    let base_arena = Arena::restore_hub(
+        arena.tick(),
+        arena.slots().to_vec(),
+        fighters,
+        arena.next_id(),
+    )
+    .unwrap();
+    let mut next_arena = base_arena.clone();
+    next_arena.advance(&[]);
+    let capture = |arena: &Arena| Snapshot::capture(arena, 0, Vec::new(), &[true; 64]);
+    let (base, next) = (capture(&base_arena), capture(&next_arena));
+    // The same viewer (cooldowns counting down), a different one (another
+    // fighter now in full), and from or to a spectator's view.
+    let pairs = [
+        (Some(players[0]), Some(players[0])),
+        (Some(players[0]), Some(players[1])),
+        (None, Some(players[2])),
+        (Some(players[3]), None),
+    ];
+    for (from, to) in pairs {
+        let prev = base.clone().view(from);
+        let curr = next.clone().view(to);
+        let (delta, _) = delta::SnapshotDelta::from_pair(&prev, &curr).expect("a delta");
+        let rebuilt = delta::SnapshotDelta::apply(&prev, &delta.encode()).expect("applies");
+        assert_eq!(rebuilt, curr, "{from:?} -> {to:?}");
+        assert_eq!(rebuilt.shared_hash(), rebuilt.hash);
+    }
 }

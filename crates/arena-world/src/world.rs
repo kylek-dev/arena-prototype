@@ -357,7 +357,8 @@ impl World {
             }
         }
         let hidden = self.unseen_by(index);
-        if let Some(snapshot) = self.view_for(index, &hidden) {
+        let world = self.capture();
+        if let Some(snapshot) = self.view_for(index, &world, &hidden) {
             self.players[index].sent = None;
             let message = self.framed(index, snapshot);
             out.push(Out::Send { conn, message });
@@ -553,6 +554,8 @@ impl World {
         }));
         Metrics::add(&self.metrics.ticks, 1);
 
+        // The world in full once a tick; each player is sent their view.
+        let world = self.capture();
         for index in 0..self.players.len() {
             let Some(conn) = self.players[index].conn else {
                 continue;
@@ -569,7 +572,7 @@ impl World {
                 .map(|event| TickEvent { tick, event })
                 .collect();
             arena_protocol::fit_events(&mut mine);
-            if let Some(mut snapshot) = self.view_for(index, &hidden) {
+            if let Some(mut snapshot) = self.view_for(index, &world, &hidden) {
                 snapshot.events = mine;
                 let message = self.framed(index, snapshot);
                 out.push(Out::Send { conn, message });
@@ -614,16 +617,31 @@ impl World {
         events
     }
 
-    /// What player `index` may see of the world now (no events): their
-    /// acknowledgement and queue, and every slot in `hidden` shown vacant,
-    /// with aims at it dropped and the hash of what they see.
-    fn view_for(&self, index: usize, hidden: &[usize]) -> Option<Snapshot> {
-        let player = &self.players[index];
+    /// The world now (no events, no acknowledgement), concealed once a
+    /// tick: what [`Self::view_for`] makes each player's view of.
+    fn capture(&self) -> Shown {
         let mut connected = vec![false; self.arena.fighters().len()];
         for other in &self.players {
             connected[other.slot] = other.conn.is_some();
         }
-        let mut snapshot = Snapshot::capture(&self.arena, player.ack, Vec::new(), &connected);
+        let world = Snapshot::capture(&self.arena, 0, Vec::new(), &connected);
+        let full = world.fighters.clone();
+        Shown {
+            shared: world.view(None),
+            full,
+        }
+    }
+
+    /// What player `index` may see of `world` (no events): their
+    /// acknowledgement and queue, only their own fighter's cooldowns and
+    /// buffered cast (ADR 0109), and every slot in `hidden` shown vacant,
+    /// with aims at it dropped and the hash of what they see.
+    fn view_for(&self, index: usize, world: &Shown, hidden: &[usize]) -> Option<Snapshot> {
+        let player = &self.players[index];
+        let mut snapshot = world.shared.clone();
+        // Their own fighter in full; everyone else stays concealed.
+        snapshot.fighters[player.slot] = world.full.get(player.slot)?.clone();
+        snapshot.ack = player.ack;
         snapshot.queued = u8::try_from(player.pending.len()).unwrap_or(u8::MAX);
         if hidden.is_empty() {
             return Some(snapshot);
@@ -655,9 +673,18 @@ impl World {
         }
         // The hash of the world as this player sees it, so their check of
         // it holds. A view the rules could not restore is never sent.
-        snapshot.hash = snapshot.hub_arena()?.state_hash();
+        snapshot.hub_arena()?;
+        snapshot.hash = snapshot.shared_hash();
         Some(snapshot)
     }
+}
+
+/// One tick's world as players are sent it (ADR 0109): every fighter
+/// concealed, as a spectator would see it, and every fighter in full, from
+/// which each player's own is swapped in.
+struct Shown {
+    shared: Snapshot,
+    full: Vec<FighterState>,
 }
 
 /// Whether `event` names any of `slots` (as actor, target, interrupter,

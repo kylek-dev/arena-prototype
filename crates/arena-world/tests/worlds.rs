@@ -145,7 +145,7 @@ async fn hub_tickets_join_one_world_where_players_see_each_other() {
     let snapshot = first.snapshot().await;
     let world = snapshot.hub_arena().expect("a valid world");
     assert_eq!(world.players(), 2);
-    assert_eq!(snapshot.hash, world.state_hash());
+    assert_eq!(snapshot.hash, snapshot.shared_hash());
     let _ = second.snapshot().await;
 
     // A different instance is a different world.
