@@ -251,9 +251,11 @@ Kits use these so they can be built from data later. Source:
   the target), line (a cap of 1 hits only the first unit) and chain, with
   the target caps and the 15 s area damage cooldown checked on load,
   nearest to the centre first (or lowest health first), per-unit filters,
-  and each unit its own diminishing returns. Ground circles and ground
-  aiming (1.3b), telegraphs and lasting zones (1.3c) and areas around a
-  summon (1.10) are still to come: list those under "New mechanics".
+  and each unit its own diminishing returns. Ground circles cast at a
+  point with ground aiming are played from slice 1.3b
+  ([ADR 0101](../decisions/0101-ground-point-targeting.md)). Telegraphs
+  and lasting zones (1.3c) and areas around a summon (1.10) are still to
+  come: list those under "New mechanics".
 
 Anything else (ground, telegraph and zone areas, absorb shields, immunity, knockback, pull, charge, leap,
 teleport, stealth, dispel/purge/cleanse, healing reduction, damage

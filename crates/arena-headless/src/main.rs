@@ -52,10 +52,14 @@ fn main() -> ExitCode {
                 eprintln!("arena-headless: melee scenario: {message}");
                 return ExitCode::FAILURE;
             }
-            match run_area() {
+            if let Err(message) = run_area() {
+                eprintln!("arena-headless: area scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            match run_ground() {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(message) => {
-                    eprintln!("arena-headless: area scenario: {message}");
+                    eprintln!("arena-headless: ground scenario: {message}");
                     ExitCode::FAILURE
                 }
             }
@@ -186,6 +190,35 @@ fn run_area() -> Result<(), String> {
             cast.tick,
             cast.reached
         );
+    }
+    Ok(())
+}
+
+fn run_ground() -> Result<(), String> {
+    use arena_headless::ground;
+    println!("ground scenario (ADR 0101)");
+    let layout = arena_map::colosseum().layout;
+    let report = ground::run(&layout)?;
+    for (tick, event) in &report.log {
+        println!("tick={tick}: {event:?}");
+    }
+    ground::check(&report, &layout)?;
+    for cast in &report.casts {
+        match cast.refused {
+            Some(reason) => println!(
+                "{} at {:?} (tick {}) refused: {reason:?}",
+                cast.spell.key(),
+                cast.point,
+                cast.tick
+            ),
+            None => println!(
+                "{} at {:?} (tick {}) reached (unit, amount) {:?}",
+                cast.spell.key(),
+                cast.point,
+                cast.tick,
+                cast.reached
+            ),
+        }
     }
     Ok(())
 }

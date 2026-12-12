@@ -79,6 +79,9 @@ export type Config = {
   /** How early a spell may be pressed before the GCD or the current cast
    * ends and still be cast the moment it ends (ms; 0 = off; ADR 0058). */
   castBufferMs: number;
+  /** Ground spells cast at the cursor the moment their key is pressed,
+   * instead of showing the reticle to aim first (ADR 0101). */
+  groundCastAtCursor: boolean;
   nameplates: { friendly: boolean; enemy: boolean };
   /** The whole interface's size: every HUD frame's own scale is
    * multiplied by it, and nameplates and windows follow it. */
@@ -165,6 +168,7 @@ export function defaultConfig(): Config {
     assignmentsLocked: false,
     showEmptySlots: true,
     castBufferMs: CAST_BUFFER_MS.initial,
+    groundCastAtCursor: false,
     nameplates: { friendly: true, enemy: true },
     uiScale: UI_SCALE.initial,
     barText: { ...DEFAULT_BAR_TEXT },
@@ -430,6 +434,7 @@ export function validateConfig(value: unknown): Config {
     castBufferMs: Math.round(
       num(r.castBufferMs, CAST_BUFFER_MS.initial, CAST_BUFFER_MS.min, CAST_BUFFER_MS.max),
     ),
+    groundCastAtCursor: bool(r.groundCastAtCursor, false),
     nameplates: {
       friendly: bool(record(r.nameplates).friendly, true),
       enemy: bool(record(r.nameplates).enemy, true),

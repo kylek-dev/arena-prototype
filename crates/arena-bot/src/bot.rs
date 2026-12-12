@@ -656,6 +656,10 @@ pub fn decide(actor: usize, snapshot: &Snapshot, rng: &mut Rng) -> InputFrame {
             spell: spell.into(),
             target: target.and_then(|t| u8::try_from(t).ok()),
         },
+        Some(CastAction::CastAt { spell, point }) => WireAction::CastAt {
+            spell: spell.into(),
+            point: point.into(),
+        },
     };
     InputFrame {
         seq: 0,
@@ -773,6 +777,7 @@ mod tests {
         self_casting.active_cast = Some(WireCast {
             spell: WireSpell::named("rift_bolt"),
             target: Some(1),
+            point: None,
             remaining_ticks: 20,
             total_ticks: 45,
         });
@@ -788,6 +793,7 @@ mod tests {
         early_casting_enemy.active_cast = Some(WireCast {
             spell: WireSpell::named("rift_bolt"),
             target: Some(0),
+            point: None,
             remaining_ticks: 43,
             total_ticks: 45,
         });
@@ -803,6 +809,7 @@ mod tests {
         casting_enemy.active_cast = Some(WireCast {
             spell: WireSpell::named("rift_bolt"),
             target: Some(0),
+            point: None,
             remaining_ticks: 20,
             total_ticks: 45,
         });

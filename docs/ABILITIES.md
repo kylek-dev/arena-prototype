@@ -167,7 +167,7 @@ Implemented (every field required unless marked optional):
 | `conditions` | array of tables, optional | Conditions that must all hold for the cast to start and complete (§5); a failed one refuses the cast |
 | `vfx` | string, optional | The visual each direct hit of the ability draws in the client; presentation only, the rules never read it. Known keys: `lightning` (forking lightning from the caster's hand to the target; Pulse's). Any other value is rejected. Combat events name the spell, so the client picks the visual by spell, never by amount ([ADR 0096](decisions/0096-spell-aware-combat-events.md)); slice 2.3 replaces this key with the full visual registry |
 
-Proposed, not accepted by the loader yet (unknown fields are rejected): `class` (the file says it), `spec`, `needs_los` (every ability needs line of sight today), `school` (slice 1.8), `animation_clip`, `vfx_id` (slice 2.3, replacing `vfx`), `icon_id` (slice 2.1). The draft's `condition` table is implemented as `conditions` (§5), its `Cone` target type and `cone_angle` as an `area` with a `Cone` shape (§3.2), its `Ally` as `Friendly` and `FriendlyNotSelf`, and its `Ground` target waits for slice 1.3b.
+Proposed, not accepted by the loader yet (unknown fields are rejected): `class` (the file says it), `spec`, `needs_los` (every ability needs line of sight today), `school` (slice 1.8), `animation_clip`, `vfx_id` (slice 2.3, replacing `vfx`), `icon_id` (slice 2.1). The draft's `condition` table is implemented as `conditions` (§5), its `Cone` target type and `cone_angle` as an `area` with a `Cone` shape (§3.2), its `Ally` as `Friendly` and `FriendlyNotSelf`, and its `Ground` target is implemented with an `AtPoint` area (§3.1, §3.2).
 
 The draft table:
 
@@ -199,7 +199,15 @@ Damage, healing, and resource values are fixed prototype numbers. Scaling formul
 
 ### 3.1 Target Types
 
-Implemented: `Enemy` (an enemy unit), `Friendly` (a friendly unit or oneself), `FriendlyNotSelf` (a friendly unit other than the caster, slice 1.3a) and `Self` (the caster). Draft, not yet: `Ground` (a position in the world, slice 1.3b). The draft's `Cone` is an area shape (§3.2), not a target type.
+Implemented: `Enemy` (an enemy unit), `Friendly` (a friendly unit or oneself), `FriendlyNotSelf` (a friendly unit other than the caster, slice 1.3a), `Self` (the caster) and `Ground` (a point on the floor, slice 1.3b). The draft's `Cone` is an area shape (§3.2), not a target type.
+
+A `Ground` ability is cast at a point, not a unit ([ADR 0101](decisions/0101-ground-point-targeting.md)). It needs an `area` with the `AtPoint` shape and reaches the units that area picks around the point; its `conditions` cannot read a target (filter the units with `area.filters`). The cast names the point in whole millimetres on the floor (`x`, `z`; the floor is flat), and the server checks, at the start of the cast and again when a cast time ends:
+
+1. Range: the point is within `range_mm` of the caster (a point exactly at the range is in range). Refused `OutOfRange`.
+2. The floor: the point is open floor a unit could stand on (inside the arena's edges, clear of pillars and blocks). Refused `InvalidPoint` ("Can't target that location").
+3. Line of sight from the caster to the point (pillars and walls block it, as for casts at units). Refused `LineOfSight`.
+
+A point is never sent with a unit spell and a ground spell is never sent without one; such a message, or a point more than 1,000 m from the centre, is malformed and refused when decoded. The client aims a ground spell with a reticle the size of its area (ADR 0101).
 
 The client supplies its target and facing, but the server determines which units are actually hit.
 
@@ -226,6 +234,7 @@ max_targets = 3
 |---|---|---|
 | `AroundCaster` | `radius_mm` | Units within the radius of the caster |
 | `AroundTarget` | `radius_mm` | Units within the radius of the target, the target first; not on `Self` abilities |
+| `AtPoint` | `radius_mm` | Units within the radius of the point the cast names; only and always on `Ground` abilities (§3.1), which take no other shape |
 | `Cone` | `radius_mm`, `angle_degrees` (1–180, the full width), `aim` | Units within the radius of the caster and at most half the angle from the aim (180° is the half-plane ahead) |
 | `Line` | `length_mm`, `width_mm`, `aim` | Units in the rectangle `length_mm` long and `width_mm` wide that starts at the caster and runs along the aim |
 | `Chain` | `jump_radius_mm` | The target, then again and again the unit nearest the last one within the jump radius, never one already hit, until `max_targets` (so `max_targets − 1` jumps) or none is in reach; `affects` must be the target's side (`Enemies` for `Enemy`, `Allies` otherwise), `order` must be `Nearest`, not on `Self` abilities |
@@ -235,10 +244,10 @@ max_targets = 3
 How the units are picked, against the state before the tick's damage like every other effect:
 
 1. Every living unit on the affected side (the caster's team by actor parity in a match, by slot in a hub world) that meets every filter.
-2. Those inside the shape (a unit is its position, as for ranges; on an edge counts as inside, within rounding: a cone's half angle to about 0.005°, an aimed direction to about 1/16384 of the distance across a diagonal) and in line of sight of where the area starts: the centre of a circle, the caster for a cone or a line, the last link for a chain (pillars and walls block it, as for casts).
+2. Those inside the shape (a unit is its position, as for ranges; on an edge counts as inside, within rounding: a cone's half angle to about 0.005°, an aimed direction to about 1/16384 of the distance across a diagonal) and in line of sight of where the area starts: the centre of a circle (the point for `AtPoint`), the caster for a cone or a line, the last link for a chain (pillars and walls block it, as for casts).
 3. In order: the target of `AroundTarget` first, then by `order`, ties to the nearer to the centre, then to the lower actor index; at most `max_targets`.
 
-Each picked unit takes every effect as if it were the spell's target: a `Conditional` decides for that unit, a scaled amount counts that unit's auras, each crowd control counts toward that unit's own diminishing returns (§8), and each hit, heal and aura is its own combat event (`Hit`, `Healed`, `AuraApplied`, `ControlApplied`) naming the spell. Geometry is integer only (ADR 0100). Not yet: ground circles and ground targeting (slice 1.3b), telegraphs and lasting zones (1.3c), areas around another unit such as a summon (the shape hook exists; slice 1.10), and per-effect targeting within an area (the main target only, or the others only).
+Each picked unit takes every effect as if it were the spell's target: a `Conditional` decides for that unit, a scaled amount counts that unit's auras, each crowd control counts toward that unit's own diminishing returns (§8), and each hit, heal and aura is its own combat event (`Hit`, `Healed`, `AuraApplied`, `ControlApplied`) naming the spell. Geometry is integer only (ADR 0100). Not yet: telegraphs and lasting zones (1.3c), areas around another unit such as a summon (the shape hook exists; slice 1.10), and per-effect targeting within an area (the main target only, or the others only).
 
 ## 4. Effect Types
 
@@ -476,7 +485,7 @@ The team still needs to decide:
 - ~~Whether cooldowns and GCD start at cast start or completion.~~ Decided for the current kit in [ADR 0048](decisions/0048-server-authoritative-casting-and-resources.md): GCD at start, personal cooldown on completion; a cast that does not complete refunds its GCD.
 - ~~When resources are spent and whether interrupted casts receive refunds.~~ Decided for the current kit in [ADR 0048](decisions/0048-server-authoritative-casting-and-resources.md): costs are checked at cast start and charged at completion, so interrupted casts spend nothing.
 - ~~Whether range and LoS are rechecked at cast completion.~~ Decided in [ADR 0048](decisions/0048-server-authoritative-casting-and-resources.md): yes.
-- How ground-target positions are represented.
+- ~~How ground-target positions are represented.~~ Decided in [ADR 0101](decisions/0101-ground-point-targeting.md): whole millimetres on the flat floor (`x`, `z`), validated for range, open floor and line of sight at the start and the end of a cast.
 - Whether DoTs refresh, stack, or overwrite existing applications.
 - How temporary shields stack.
 - Whether failed secondary effects affect the rest of an ability.
@@ -647,12 +656,14 @@ Implemented in slice 1.2 ([ADR 0099](decisions/0099-melee-auto-attacks.md)): aut
 
 Implemented in slice 1.3a ([ADR 0100](decisions/0100-area-shapes-caps-and-friendly-rules.md)): the ability `area` (§3.2: around the caster or the target, cones, lines and chains; caps, order and filters), `area_caps` in use with `min_damage_cooldown_ms` (§2.1), and the `FriendlyNotSelf` target type (§3.1). The area test spells are on the `test_melee` fixture class only, so the default class plays as before. A kit holds at most 33 abilities (§9). `RULES_VERSION` 15, `PROTOCOL_VERSION` 22 (server frames up to 32 KiB; the messages are unchanged).
 
+Implemented in slice 1.3b ([ADR 0101](decisions/0101-ground-point-targeting.md)): the `Ground` target type (§3.1) with the `AtPoint` area shape (§3.2), a cast at a point on the wire (`CastAt`), the server's range, open floor and line of sight checks for the point, the `InvalidPoint` refusal, and the client's aiming reticle. The ground test spells (`test_ground_blast`, `test_ground_mend`, `test_ground_snare`) are on the `test_melee` fixture class only. `RULES_VERSION` 16, `PROTOCOL_VERSION` 23.
+
 Not yet: the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 
 Before implementing the rest, the team should review:
 
 1. Ability field names and supported effect types.
 2. Resource identifiers and class/spec restrictions.
-3. Ground targeting, telegraphs and zones (slices 1.3b and 1.3c).
+3. Telegraphs and zones (slice 1.3c).
 4. DoT and summon behavior.
 5. Casting, cooldown, and DR rules.

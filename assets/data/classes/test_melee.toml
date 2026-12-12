@@ -4,7 +4,8 @@
 # (`/dev/match?classes=`) play auto attacks before then: the PlagueDoctor's
 # shared 4-spell kit (`includes`) and a sap, with a one-handed weapon. Since
 # slice 1.3a it also carries the area fixtures (ADR 0100), one per area
-# shape, kept off the default `test` class so default gameplay is unchanged.
+# shape, kept off the default `test` class so default gameplay is unchanged,
+# and since slice 1.3b the ground-target fixtures (ADR 0101).
 # `fixture = true` keeps it out of the class picker and away from bots.
 # Format: docs/ABILITIES.md.
 
@@ -19,7 +20,7 @@ colour = "night-11"
 health_pool = 30_000
 # The kit starts with every ability of these classes, in their order.
 includes = ["plaguedoctor"]
-summary = "A test fixture: the PlagueDoctor's 4-spell kit, a sap and the area test spells, with a one-handed weapon."
+summary = "A test fixture: the PlagueDoctor's 4-spell kit, a sap, and the area and ground-target test spells, with a one-handed weapon."
 guide = "A test fixture for auto attacks: stand within melee reach of an enemy and the weapon swings on its own."
 
 # The PlagueDoctor's Mana, unchanged, so the included kit costs what it
@@ -286,3 +287,67 @@ gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
 effects = [{ type = "Heal", amount = 1_500 }]
+
+# Ground fixtures (ADR 0101): cast at a point on the floor the player aims
+# at, the area a circle at that point. For tests, the headless ground
+# scenario and custom matches. Test values, not a design; they cost nothing.
+
+# Instant area damage at a point.
+[[abilities]]
+id = "test_ground_blast"
+name = "Test Ground Blast"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }]
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 5_000 }
+affects = "Enemies"
+max_targets = 3
+
+# A timed area heal at a point: range and sight to the point are checked
+# again when the cast completes.
+[[abilities]]
+id = "test_ground_mend"
+name = "Test Ground Mend"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 1_500
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+effects = [{ type = "Heal", amount = 1_500 }]
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 6_000 }
+affects = "Allies"
+max_targets = 3
+
+# A slow at a point that reaches only the enemies carrying the caster's
+# brand (an area filter).
+[[abilities]]
+id = "test_ground_snare"
+name = "Test Ground Snare"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 4_000 }]
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 5_000 }
+affects = "Enemies"
+max_targets = 3
+filters = [{ type = "TargetHasAura", ability = "test_brand", own = true }]

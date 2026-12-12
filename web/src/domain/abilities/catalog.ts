@@ -1,7 +1,7 @@
 import type { Snapshot } from "../../bridge/snapshot";
 import type { AbilityId } from "../action-bars/model";
 import { SPELLS as GENERATED_SPELLS } from "../../generated/spells.js";
-import { fillTooltip } from "./tooltip-template";
+import { fillTooltip, groundTargetText } from "./tooltip-template";
 // Prepared by scripts/prepare_icons.py; Vite fingerprints the URLs.
 import pulseIcon1x from "../../../../assets/icons/spells/pulse-128.webp";
 import pulseIcon2x from "../../../../assets/icons/spells/pulse-256.webp";
@@ -130,17 +130,36 @@ export const SPELL_ART: Partial<Record<AbilityId, SpellArt>> = {
     tooltip:
       "Test spell · disarm (debuff). Disarm an opponent within {range} for {duration}: no weapon blows. Instant.",
   },
+  test_ground_blast: {
+    symbol: "✺\uFE0E",
+    tooltip:
+      "Test spell · ground area. Blast the ground up to {range} away: up to 3 opponents within {radius} of the point take {damage} Shadow damage. Instant.",
+  },
+  test_ground_mend: {
+    symbol: "❉\uFE0E",
+    tooltip:
+      "Test spell · ground area. Heal up to 3 allies within {radius} of a point up to {range} away for {heal}. {cast} cast; stand still.",
+  },
+  test_ground_snare: {
+    symbol: "⌗\uFE0E",
+    tooltip:
+      "Test spell · ground area. Slow opponents you have branded within {radius} of a point up to {range} away by {percent} for {duration}. Instant.",
+  },
 };
 
-/** Every spell of the generated table with its look and filled-in tooltip. */
+/** Every spell of the generated table with its look and filled-in tooltip.
+ * A ground spell's tooltip opens with how it is aimed and its radius, from
+ * the data (ADR 0101). */
 export const SPELLS: Record<AbilityId, SpellMeta> = Object.fromEntries(
   GENERATED_SPELLS.map((spell) => {
     const art = SPELL_ART[spell.id];
+    const ground = groundTargetText(spell);
+    const text = art ? fillTooltip(art.tooltip, spell) : "";
     const meta: SpellMeta = {
       id: spell.id,
       name: spell.name,
       symbol: art?.symbol ?? FALLBACK_SYMBOL,
-      description: art ? fillTooltip(art.tooltip, spell) : "",
+      description: ground ? (text ? `${ground}. ${text}` : `${ground}.`) : text,
     };
     if (art?.icon) meta.icon = art.icon;
     if (spell.target !== "Enemy") meta.friendly = true;

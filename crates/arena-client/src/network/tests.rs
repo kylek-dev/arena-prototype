@@ -203,6 +203,33 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             cast_buffer: 12,
         }))
     );
+    // A ground cast's point is a world position, sent as it is with the
+    // buffer (ADR 0101).
+    let point = arena_sim::arena::Position {
+        x: -4_250,
+        z: 9_000,
+    };
+    let ground = session
+        .input_action(
+            [0, 0],
+            0x4000,
+            false,
+            Some(arena_sim::arena::CastAction::CastAt {
+                spell: SpellId::named("test_ground_blast"),
+                point,
+            }),
+            0.025,
+        )
+        .unwrap();
+    assert!(matches!(
+        ClientMessage::decode(&ground),
+        Ok(ClientMessage::Input(InputFrame {
+            action: arena_protocol::WireAction::CastAt { spell, point: sent },
+            cast_buffer: 12,
+            ..
+        })) if spell == arena_protocol::WireSpell::named("test_ground_blast")
+            && arena_sim::arena::Position::from(sent) == point
+    ));
     // A frame without a cast never carries the buffer.
     let idle = session
         .input_action([0, 0], 0x4000, false, None, 0.03)
@@ -356,6 +383,7 @@ fn the_players_own_cast_and_timers_skip_the_interpolation_delay() {
     let cast = |target| ActiveCastState {
         spell: SpellId::named("rift_bolt"),
         target: Some(target),
+        point: None,
         remaining_ticks: 45,
         total_ticks: 45,
     };
@@ -919,12 +947,14 @@ fn cast_and_interrupt_events_and_active_cast_targets_translate_to_local_numberin
     fighters[0].active_cast = Some(ActiveCastState {
         spell: SpellId::named("rift_bolt"),
         target: Some(1),
+        point: None,
         remaining_ticks: 20,
         total_ticks: 45,
     });
     fighters[0].buffered_cast = Some(arena_sim::arena::BufferedCast {
         spell: SpellId::named("pulse"),
         target: Some(1),
+        point: None,
     });
     server = Arena::restore(layout(), 1, fighters, None).unwrap();
     // Join as seat 1: server actor 1 -> local 0, server actor 0 -> local 1.

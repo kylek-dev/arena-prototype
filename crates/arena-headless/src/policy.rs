@@ -262,6 +262,7 @@ mod tests {
         caster.active_cast = Some(ActiveCastState {
             spell: SpellId::named("rift_bolt"),
             target: Some(1),
+            point: None,
             remaining_ticks: 20,
             total_ticks: 45,
         });
@@ -275,6 +276,7 @@ mod tests {
         enemy_early.active_cast = Some(ActiveCastState {
             spell: SpellId::named("rift_bolt"),
             target: Some(0),
+            point: None,
             remaining_ticks: 43,
             total_ticks: 45,
         });
@@ -292,6 +294,7 @@ mod tests {
         enemy_late.active_cast = Some(ActiveCastState {
             spell: SpellId::named("rift_bolt"),
             target: Some(0),
+            point: None,
             remaining_ticks: 20,
             total_ticks: 45,
         });

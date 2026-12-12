@@ -66,6 +66,9 @@ pub enum Centre {
     Caster,
     /// Around the spell's target, which comes first when it qualifies.
     Target,
+    /// Around the ground point the cast names (ADR 0101): no unit comes
+    /// first.
+    Point,
 }
 
 /// An area's shape, in millimetres and binary angles.
@@ -116,7 +119,7 @@ pub struct Candidate {
 pub struct Placement {
     /// The caster's position: the apex of a cone, the start of a line.
     pub origin: Position,
-    /// A circle's centre.
+    /// A circle's centre (the caster, the target or the ground point).
     pub centre: Position,
     /// A cone's or line's direction, a unit vector times [`UNIT`] (x, z).
     pub direction: (i64, i64),

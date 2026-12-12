@@ -856,12 +856,14 @@ mod tests {
         fighters[0].active_cast = Some(ActiveCastState {
             spell: SpellId::named("rift_bolt"),
             target: Some(1),
+            point: None,
             remaining_ticks: 1,
             total_ticks: 45,
         });
         fighters[1].active_cast = Some(ActiveCastState {
             spell: SpellId::named("rift_bolt"),
             target: Some(0),
+            point: None,
             remaining_ticks: 1,
             total_ticks: 45,
         });
@@ -923,6 +925,7 @@ mod tests {
             fighters[0].buffered_cast = Some(BufferedCast {
                 spell,
                 target: Some(1),
+                point: None,
             });
             let resource = fighters[0].resource(arena_sim::classes::Resource::Mana);
 

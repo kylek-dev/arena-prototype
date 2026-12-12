@@ -60,6 +60,20 @@ fn client_samples() -> Vec<ClientMessage> {
             ..InputFrame::default()
         }),
         ClientMessage::Input(InputFrame::default()),
+        // A ground cast at the farthest point the wire allows (ADR 0101).
+        ClientMessage::Input(InputFrame {
+            seq: u32::MAX,
+            action: WireAction::CastAt {
+                spell: WireSpell::named("test_ground_blast"),
+                point: WirePoint {
+                    x: -arena_sim::arena::MAX_GROUND_COORD,
+                    z: arena_sim::arena::MAX_GROUND_COORD,
+                },
+            },
+            cast_buffer: u8::MAX,
+            view_tick: u64::MAX,
+            ..InputFrame::default()
+        }),
         ClientMessage::Ping { nonce: 0xDEAD_BEEF },
     ]
 }
@@ -206,6 +220,7 @@ fn busy_snapshot() -> Snapshot {
         fighter.active_cast = Some(WireCast {
             spell: WireSpell::named("rift_bolt"),
             target: Some(5),
+            point: None,
             remaining_ticks: 45,
             total_ticks: 45,
         });
@@ -256,11 +271,29 @@ fn busy_world() -> Snapshot {
                 },
             );
         }
+        // The widest casts (ADR 0101): a ground cast and a held ground
+        // cast, each at a point as far out as the wire allows, so the class
+        // that has ground spells.
+        fighter.class = WireClass(arena_sim::classes::Class::TestMelee);
+        fighter.resources = WireResources(arena_sim::arena::Resources::start(
+            arena_sim::classes::Class::TestMelee,
+        ));
+        let far = WirePoint {
+            x: -arena_sim::arena::MAX_GROUND_COORD,
+            z: arena_sim::arena::MAX_GROUND_COORD,
+        };
+        let mend = SpellId::named("test_ground_mend").definition().cast_ticks;
         fighter.active_cast = Some(WireCast {
-            spell: WireSpell::named("mend"),
-            target: Some(players[1] as u8),
-            remaining_ticks: 45,
-            total_ticks: 45,
+            spell: WireSpell::named("test_ground_mend"),
+            target: None,
+            point: Some(far),
+            remaining_ticks: mend,
+            total_ticks: mend,
+        });
+        fighter.buffered_cast = Some(WireBufferedCast {
+            spell: WireSpell::named("test_ground_blast"),
+            target: None,
+            point: Some(far),
         });
         // A full set of the longest auras, each from another player.
         let auras: Vec<arena_sim::auras::Aura> = players[1..=arena_sim::auras::MAX_AURAS]
@@ -541,15 +574,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 22);
+    assert_eq!(PROTOCOL_VERSION, 23);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 22,
+            protocol: 23,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 22, 2, 0xAB, 0xCD, 0]
+        [0, 23, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -569,13 +602,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 22,
+            protocol: 23,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 22, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 22, ticket, Some
+            0, 23, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 23, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -605,9 +638,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 15, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 16, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 15, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 16, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -651,6 +684,45 @@ fn the_wire_layout_is_pinned() {
     assert_eq!(
         postcard::to_allocvec(&WireRejection::NotInKit).unwrap(),
         [17]
+    );
+    // 23: `InvalidPoint` follows it; a ground cast is `WireAction` variant 3,
+    // the spell index then the point's x and z as zigzag varints
+    // (−2 is 3, 300 is 0xD8 0x04); a cast's point follows its target, `None`
+    // 0 or `Some` 1 and the point (ADR 0101).
+    assert_eq!(
+        postcard::to_allocvec(&WireRejection::InvalidPoint).unwrap(),
+        [18]
+    );
+    let blast = WireSpell::named("test_ground_blast");
+    let blast_index = u8::try_from(blast.index()).unwrap();
+    assert_eq!(
+        postcard::to_allocvec(&WireAction::CastAt {
+            spell: blast,
+            point: WirePoint { x: -2, z: 300 },
+        })
+        .unwrap(),
+        [3, blast_index, 3, 0xD8, 0x04]
+    );
+    let mend_index = u8::try_from(WireSpell::named("test_ground_mend").index()).unwrap();
+    assert_eq!(
+        postcard::to_allocvec(&WireCast {
+            spell: WireSpell::named("test_ground_mend"),
+            target: None,
+            point: Some(WirePoint { x: 1, z: -1 }),
+            remaining_ticks: 20,
+            total_ticks: 45,
+        })
+        .unwrap(),
+        [mend_index, 0, 1, 2, 1, 20, 45]
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireBufferedCast {
+            spell: blast,
+            target: None,
+            point: None,
+        })
+        .unwrap(),
+        [blast_index, 0, 0]
     );
     // 17: resources are a length-prefixed list of varints, one per resource
     // of the class (30,000 is 0xB0 0xEA 0x01); more than MAX_RESOURCES is
@@ -1276,6 +1348,7 @@ fn malformed_frames_are_rejected_not_trusted() {
             s.fighters[0].active_cast = Some(WireCast {
                 spell: WireSpell::named("pulse"),
                 target: Some(1),
+                point: None,
                 remaining_ticks: 1,
                 total_ticks: 1,
             });
@@ -1286,6 +1359,7 @@ fn malformed_frames_are_rejected_not_trusted() {
             s.fighters[0].active_cast = Some(WireCast {
                 spell: WireSpell::named("rift_bolt"),
                 target: Some(1),
+                point: None,
                 remaining_ticks: 0,
                 total_ticks: 45,
             });
@@ -1296,6 +1370,7 @@ fn malformed_frames_are_rejected_not_trusted() {
             s.fighters[0].active_cast = Some(WireCast {
                 spell: WireSpell::named("rift_bolt"),
                 target: Some(1),
+                point: None,
                 remaining_ticks: 46,
                 total_ticks: 45,
             });
@@ -1306,6 +1381,7 @@ fn malformed_frames_are_rejected_not_trusted() {
             s.fighters[0].active_cast = Some(WireCast {
                 spell: WireSpell::named("rift_bolt"),
                 target: Some(2),
+                point: None,
                 remaining_ticks: 10,
                 total_ticks: 45,
             });
@@ -1317,6 +1393,7 @@ fn malformed_frames_are_rejected_not_trusted() {
             s.fighters[0].active_cast = Some(WireCast {
                 spell: WireSpell::named("rift_bolt"),
                 target: Some(1),
+                point: None,
                 remaining_ticks: 10,
                 total_ticks: 45,
             });
@@ -2612,6 +2689,7 @@ fn seat_classes_decode_within_bounds() {
     outside.fighters[0].active_cast = Some(WireCast {
         spell: SpellId::named("slumber").into(),
         target: Some(1),
+        point: None,
         remaining_ticks: 10,
         total_ticks: 45,
     });
@@ -3262,4 +3340,139 @@ fn snapshots_refuse_impossible_diminishing_returns() {
         assert_eq!(with(bad, None), Err(DecodeError::OverLimit), "{bad:?}");
     }
     assert_eq!(with(good, Some(0)), Err(DecodeError::OverLimit));
+}
+
+/// Ground casts on the wire (ADR 0101): a point round-trips and merges into
+/// the rules' `CastAt`; decoding refuses a point beyond the bounds, a point
+/// on a spell that is not a ground spell, a ground spell without a point,
+/// and a snapshot whose cast breaks the same rule.
+#[test]
+fn ground_points_decode_only_for_ground_spells_and_in_bounds() {
+    let blast = WireSpell::named("test_ground_blast");
+    let frame = |action: WireAction| {
+        ClientMessage::Input(InputFrame {
+            seq: 1,
+            action,
+            cast_buffer: 4,
+            ..InputFrame::default()
+        })
+    };
+    let edge = arena_sim::arena::MAX_GROUND_COORD;
+    for point in [
+        WirePoint { x: 0, z: 0 },
+        WirePoint { x: edge, z: -edge },
+        WirePoint { x: -edge, z: edge },
+    ] {
+        let message = frame(WireAction::CastAt {
+            spell: blast,
+            point,
+        });
+        assert_eq!(
+            ClientMessage::decode(&message.encode()),
+            Ok(message.clone())
+        );
+        let ClientMessage::Input(input) = message else {
+            unreachable!()
+        };
+        let mut slot = ActorInput::default();
+        input.merge_into(&mut slot);
+        assert_eq!(
+            slot.action,
+            Some(CastAction::CastAt {
+                spell: SpellId::named("test_ground_blast"),
+                point: point.into(),
+            })
+        );
+        assert_eq!(slot.cast_buffer_ticks, 4.min(max_cast_buffer_ticks()));
+    }
+    // A coordinate a millimetre past the bounds, either way, on either axis.
+    for point in [
+        WirePoint { x: edge + 1, z: 0 },
+        WirePoint { x: 0, z: -edge - 1 },
+        WirePoint {
+            x: i32::MIN,
+            z: i32::MAX,
+        },
+    ] {
+        assert_eq!(
+            ClientMessage::decode(
+                &frame(WireAction::CastAt {
+                    spell: blast,
+                    point
+                })
+                .encode()
+            ),
+            Err(DecodeError::Malformed),
+            "{point:?}"
+        );
+        assert!(
+            postcard::from_bytes::<WirePoint>(&postcard::to_allocvec(&point).unwrap()).is_err()
+        );
+    }
+    // A point on a unit spell, and a ground spell at a unit or at nothing.
+    for action in [
+        WireAction::CastAt {
+            spell: WireSpell::named("pulse"),
+            point: WirePoint { x: 0, z: 0 },
+        },
+        WireAction::Cast {
+            spell: blast,
+            target: Some(1),
+        },
+        WireAction::Cast {
+            spell: blast,
+            target: None,
+        },
+    ] {
+        assert_eq!(
+            ClientMessage::decode(&frame(action).encode()),
+            Err(DecodeError::OverLimit),
+            "{action:?}"
+        );
+    }
+    // Snapshots: a ground cast keeps its point, and a cast breaking the rule
+    // (a ground cast without a point, a point on another spell) is refused.
+    let mut arena = Arena::seated(
+        arena_map::colosseum().layout,
+        &[
+            arena_sim::classes::Class::TestMelee,
+            arena_sim::classes::Class::Test,
+        ],
+    )
+    .unwrap();
+    let point = arena_sim::arena::Position {
+        x: arena.fighters()[0].position.x,
+        z: arena.fighters()[0].position.z + 4_000,
+    };
+    let events = arena.step(&[ArenaCommand::CastAt {
+        actor: 0,
+        spell: SpellId::named("test_ground_mend"),
+        point,
+    }]);
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, ArenaEvent::Rejected { .. })),
+        "{events:?}"
+    );
+    let snapshot = Snapshot::capture(&arena, 0, Vec::new(), &[true, true]);
+    assert_eq!(
+        snapshot.fighters[0].active_cast.and_then(|cast| cast.point),
+        Some(point.into())
+    );
+    let message = ServerMessage::Snapshot(snapshot.clone());
+    assert_eq!(ServerMessage::decode(&message.encode()), Ok(message));
+    let broken = |edit: fn(&mut WireCast)| {
+        let mut snapshot = snapshot.clone();
+        edit(snapshot.fighters[0].active_cast.as_mut().unwrap());
+        ServerMessage::decode(&ServerMessage::Snapshot(snapshot).encode())
+    };
+    assert_eq!(
+        broken(|cast| cast.point = None),
+        Err(DecodeError::OverLimit)
+    );
+    assert_eq!(
+        broken(|cast| cast.target = Some(1)),
+        Err(DecodeError::OverLimit)
+    );
 }

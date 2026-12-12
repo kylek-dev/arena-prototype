@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use crate::arena::Position;
 use crate::auras::Auras;
 use crate::classes::Resource;
 use crate::combat_state::{CastStart, CastStateError, CombatState};
@@ -29,6 +30,22 @@ pub struct CasterContext<'a> {
     pub disarm_blocks_spell: bool,
 
     pub is_moving: bool,
+
+    /// The point a ground cast names, as the caster sees it (ADR 0101);
+    /// `None` for a cast at a unit.
+    pub ground: Option<GroundContext>,
+}
+
+/// A ground cast's point as its caster sees it (ADR 0101), supplied by the
+/// arena from the map.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GroundContext {
+    pub point: Position,
+    /// From the caster, squared, in the units of `Spell::range`.
+    pub distance_squared: u64,
+    pub has_line_of_sight: bool,
+    /// Whether the point is open floor: where a body could stand.
+    pub on_floor: bool,
 }
 
 // Supply a fresh view from the arena when checking a target.
@@ -54,6 +71,8 @@ pub struct PreparedCast {
     pub spell: Spell,
     pub caster_id: UnitId,
     pub target_id: Option<UnitId>,
+    /// The ground point of a `Ground` spell (ADR 0101).
+    pub point: Option<Position>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,6 +90,8 @@ pub enum CastError {
     TargetDead,
     OutOfRange,
     NoLineOfSight,
+    /// A ground cast's point is not open floor (ADR 0101).
+    InvalidPoint,
     ConditionNotMet,
     NotEnoughHealth,
     NotEnoughResource(Resource),
@@ -134,6 +155,7 @@ impl CastingState {
             spell: spell.clone(),
             caster_id: caster.id,
             target_id,
+            point: caster.ground.map(|ground| ground.point),
         };
 
         let started = combat.start_cast(spell).map_err(CastError::Timing)?;
@@ -191,7 +213,7 @@ impl CastingState {
 
         combat.can_cast(spell).map_err(CastError::Timing)?;
 
-        check_target_geometry(spell, caster.id, resolved.as_ref())?;
+        check_target_geometry(spell, caster, resolved.as_ref())?;
 
         let conditions_met = spell
             .conditions
@@ -249,7 +271,9 @@ impl CastingState {
             if validation.is_ok() && active.is_some_and(|cast| cast.remaining_ticks <= 1) {
                 validation = validate_cast(&pending.spell, caster, target)
                     .and_then(|target_id| {
-                        if target_id == pending.target_id {
+                        if target_id == pending.target_id
+                            && caster.ground.map(|ground| ground.point) == pending.point
+                        {
                             Ok(())
                         } else {
                             Err(CastError::InvalidTarget)
@@ -409,8 +433,14 @@ fn resolve_target<'a>(
         auras: caster.auras,
     };
 
+    // A point only for a ground spell, and a ground spell only at a point
+    // (ADR 0101; the wire refuses both already).
+    if caster.ground.is_some() != (spell.target == SpellTarget::Ground) {
+        return Err(CastError::InvalidTarget);
+    }
+
     let resolved = match spell.target {
-        SpellTarget::NoTarget => None,
+        SpellTarget::NoTarget | SpellTarget::Ground => None,
 
         SpellTarget::SelfTarget => Some(self_target),
 
@@ -453,11 +483,29 @@ fn resolve_target<'a>(
 
 fn check_target_geometry(
     spell: &Spell,
-    caster_id: UnitId,
+    caster: &CasterContext<'_>,
     resolved: Option<&TargetContext<'_>>,
 ) -> Result<(), CastError> {
+    // A ground point (ADR 0101): within range of the caster, then open
+    // floor, then in its sight.
+    if let Some(ground) = caster.ground {
+        let range = u64::from(spell.range);
+
+        if ground.distance_squared > range * range {
+            return Err(CastError::OutOfRange);
+        }
+
+        if !ground.on_floor {
+            return Err(CastError::InvalidPoint);
+        }
+
+        if !ground.has_line_of_sight {
+            return Err(CastError::NoLineOfSight);
+        }
+    }
+
     if let Some(target) = resolved
-        && target.id != caster_id
+        && target.id != caster.id
     {
         let range = u64::from(spell.range);
 
@@ -485,7 +533,7 @@ fn validate_cast(
     }
 
     let resolved = resolve_target(spell, caster, target)?;
-    check_target_geometry(spell, caster.id, resolved.as_ref())?;
+    check_target_geometry(spell, caster, resolved.as_ref())?;
 
     let conditions_met = spell
         .conditions
@@ -562,6 +610,7 @@ mod tests {
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
             is_moving: false,
+            ground: None,
         };
 
         assert_eq!(
@@ -607,6 +656,7 @@ mod tests {
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
             is_moving: false,
+            ground: None,
         };
 
         // Resource drained mid-cast: completion fails and spends nothing.
@@ -701,6 +751,7 @@ mod tests {
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
             is_moving: false,
+            ground: None,
         };
 
         assert_eq!(
@@ -770,6 +821,7 @@ mod tests {
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
             is_moving: false,
+            ground: None,
         };
 
         assert_eq!(
@@ -849,6 +901,7 @@ mod tests {
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
             is_moving: false,
+            ground: None,
         };
 
         assert_eq!(
@@ -894,6 +947,7 @@ mod tests {
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
             is_moving: false,
+            ground: None,
         };
 
         // Start cast directly on combat without going through casting.
@@ -928,6 +982,7 @@ mod tests {
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
             is_moving: false,
+            ground: None,
         };
         assert_eq!(
             casting.can_cast(&combat, &caster, &bolt, Some(&target)),

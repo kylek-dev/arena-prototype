@@ -173,6 +173,13 @@ fn row(index: usize, class: &str, ability: &AbilityData) -> String {
         TargetType::Friendly => "Friendly",
         TargetType::FriendlyNotSelf => "FriendlyNotSelf",
         TargetType::SelfTarget => "Self",
+        TargetType::Ground => "Ground",
+    };
+    // A ground spell's circle at its point (ADR 0101), for its tooltip and
+    // the client's reticle.
+    let ground_radius = match ability.area.as_ref().map(|area| area.shape) {
+        Some(data::ShapeData::AtPoint { radius_mm }) => radius_mm.to_string(),
+        _ => "null".to_owned(),
     };
     let gcd = match ability.gcd {
         Gcd::Normal => "Normal",
@@ -185,7 +192,7 @@ fn row(index: usize, class: &str, ability: &AbilityData) -> String {
     let effects: Vec<_> = ability.effects.iter().map(effect).collect();
     let conditions: Vec<_> = ability.conditions.iter().map(condition).collect();
     format!(
-        "  {{\n    id: {},\n    index: {index},\n    name: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    castWhileMoving: {},\n    weapon: {},\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
+        "  {{\n    id: {},\n    index: {index},\n    name: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    groundRadiusMm: {ground_radius},\n    castWhileMoving: {},\n    weapon: {},\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
         quote(&ability.id),
         quote(&ability.name),
         quote(class),
@@ -380,8 +387,9 @@ export type SpellRow = {{
   readonly name: string;
   /** The class file that defines it. */
   readonly class: string;
-  /** \"FriendlyNotSelf\": a friend, never the caster (ADR 0100). */
-  readonly target: \"Enemy\" | \"Friendly\" | \"FriendlyNotSelf\" | \"Self\";
+  /** \"FriendlyNotSelf\": a friend, never the caster (ADR 0100); \"Ground\": a
+   * point on the floor (ADR 0101). */
+  readonly target: \"Enemy\" | \"Friendly\" | \"FriendlyNotSelf\" | \"Self\" | \"Ground\";
   /** A resource of the class that defines it, or \"None\". */
   readonly resource: string;
   readonly cost: number;
@@ -390,6 +398,9 @@ export type SpellRow = {{
   readonly gcd: \"Normal\" | \"Off\" | \"Custom\";
   readonly gcdMs: number | null;
   readonly rangeMm: number;
+  /** A ground spell's circle radius at its point (`AtPoint`, ADR 0101), in
+   * mm; null for every other spell. */
+  readonly groundRadiusMm: number | null;
   readonly castWhileMoving: boolean;
   /** A weapon blow (ADR 0099): a disarm stops it, a silence does not. */
   readonly weapon: boolean;

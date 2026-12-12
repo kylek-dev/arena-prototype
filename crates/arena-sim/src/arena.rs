@@ -41,7 +41,9 @@ use crate::TICKS_PER_SECOND;
 use crate::auras::{Aura, AuraEffect, Auras, Landed, modified_damage};
 pub use crate::auto_attacks::Engaged;
 use crate::auto_attacks::{Candidate, swing_target};
-use crate::casting::{CastError, CasterContext, CastingState, PreparedCast, TargetContext};
+use crate::casting::{
+    CastError, CasterContext, CastingState, GroundContext, PreparedCast, TargetContext,
+};
 use crate::classes::{Class, Resource};
 use crate::combat_state::{ActiveCast, CastStateError, CombatState};
 use crate::conditions::{self, UnitView};
@@ -186,11 +188,27 @@ impl Position {
     }
 }
 
+/// Farthest a ground point may lie from the origin on either axis (mm,
+/// ADR 0101): 1 km, far beyond any map the layout validator accepts (a
+/// floor at most 200 m from its middle, rooms at most 60 m deep). The wire
+/// refuses points beyond it; the rules then judge the point against the
+/// map and the caster's range.
+pub const MAX_GROUND_COORD: i32 = 1_000_000;
+
+/// Whether `point` lies within [`MAX_GROUND_COORD`] on both axes.
+pub const fn ground_point_in_bounds(point: Position) -> bool {
+    // `unsigned_abs`: `i32::MIN.abs()` overflows.
+    point.x.unsigned_abs() <= MAX_GROUND_COORD as u32
+        && point.z.unsigned_abs() <= MAX_GROUND_COORD as u32
+}
+
 /// A cast intent held until the caster's GCD or active cast ends (ADR 0058).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BufferedCast {
     pub spell: SpellId,
     pub target: Option<usize>,
+    /// The point of a ground spell (ADR 0101), `None` for every other.
+    pub point: Option<Position>,
 }
 
 /// Authoritative in-progress timed cast on a [`Combatant`].
@@ -198,6 +216,8 @@ pub struct BufferedCast {
 pub struct ActiveCastState {
     pub spell: SpellId,
     pub target: Option<usize>,
+    /// The point of a ground spell (ADR 0101), `None` for every other.
+    pub point: Option<Position>,
     pub remaining_ticks: u32,
     pub total_ticks: u32,
 }
@@ -522,6 +542,7 @@ impl Combatant {
                 || cast.remaining_ticks == 0
                 || cast.remaining_ticks > cast.total_ticks
                 || cast.target.is_some_and(|t| t >= roster_len)
+                || !valid_point(cast.spell, cast.target, cast.point)
             {
                 return false;
             }
@@ -529,11 +550,22 @@ impl Combatant {
         if let Some(buffered) = self.buffered_cast
             && (self.health == 0
                 || !self.knows(buffered.spell)
-                || buffered.target.is_some_and(|t| t >= roster_len))
+                || buffered.target.is_some_and(|t| t >= roster_len)
+                || !valid_point(buffered.spell, buffered.target, buffered.point))
         {
             return false;
         }
         true
+    }
+}
+
+/// Whether a cast of `spell` may carry `target` and `point` (ADR 0101): a
+/// ground spell a point within [`MAX_GROUND_COORD`] and no unit, every
+/// other spell no point.
+pub fn valid_point(spell: SpellId, target: Option<usize>, point: Option<Position>) -> bool {
+    match point {
+        Some(point) => spell.targets_ground() && target.is_none() && ground_point_in_bounds(point),
+        None => !spell.targets_ground(),
     }
 }
 
@@ -551,6 +583,11 @@ pub enum CastAction {
     Cast {
         spell: SpellId,
         target: Option<usize>,
+    },
+    /// A ground spell cast at a point on the floor (ADR 0101).
+    CastAt {
+        spell: SpellId,
+        point: Position,
     },
     Cancel,
 }
@@ -620,6 +657,12 @@ pub enum ArenaCommand {
         spell: SpellId,
         target: Option<usize>,
     },
+    /// A ground spell cast at `point` (ADR 0101).
+    CastAt {
+        actor: usize,
+        spell: SpellId,
+        point: Position,
+    },
     CancelCast {
         actor: usize,
     },
@@ -634,6 +677,7 @@ impl ArenaCommand {
             | Self::Face { actor, .. }
             | Self::Attack { actor, .. }
             | Self::Cast { actor, .. }
+            | Self::CastAt { actor, .. }
             | Self::CancelCast { actor }
             | Self::Jump { actor } => actor,
         }
@@ -663,6 +707,8 @@ pub enum Rejection {
     LineOfSight,
     /// The spell is not in the caster's class kit (ADR 0095).
     NotInKit,
+    /// A ground cast's point is off the map or not open floor (ADR 0101).
+    InvalidPoint,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InterruptReason {
@@ -1552,6 +1598,27 @@ impl Arena {
         spell: SpellId,
         target: Option<usize>,
     ) -> Result<(), Rejection> {
+        self.check_cast(actor, spell, target, None)
+    }
+
+    /// Read-only validation of `actor` casting the ground spell `spell` at
+    /// `point` (standing still, ADR 0101).
+    pub fn can_cast_at(
+        &self,
+        actor: usize,
+        spell: SpellId,
+        point: Position,
+    ) -> Result<(), Rejection> {
+        self.check_cast(actor, spell, None, Some(point))
+    }
+
+    fn check_cast(
+        &self,
+        actor: usize,
+        spell: SpellId,
+        target: Option<usize>,
+        point: Option<Position>,
+    ) -> Result<(), Rejection> {
         if self.result.is_some() {
             return Err(Rejection::MatchOver);
         }
@@ -1576,6 +1643,7 @@ impl Arena {
             silence_blocks_spell: silence_blocks(fighter, spell),
             disarm_blocks_spell: disarm_blocks(fighter, spell),
             is_moving: fighter.height > 0,
+            ground: point.map(|point| ground_context(&self.layout, fighter.position, point)),
         };
         let target_ctx = target
             .and_then(|t| target_context(&self.fighters, &self.slots, &self.layout, actor, t));
@@ -1634,6 +1702,12 @@ impl Arena {
                 ArenaCommand::Cast { spell, target, .. } => {
                     slot.action.is_none() && {
                         slot.action = Some(CastAction::Cast { spell, target });
+                        true
+                    }
+                }
+                ArenaCommand::CastAt { spell, point, .. } => {
+                    slot.action.is_none() && {
+                        slot.action = Some(CastAction::CastAt { spell, point });
                         true
                     }
                 }
@@ -1856,6 +1930,10 @@ impl Arena {
                 silence_blocks_spell: silence_blocks(&self.fighters[actor], active.spell),
                 disarm_blocks_spell: disarm_blocks(&self.fighters[actor], active.spell),
                 is_moving: moving[actor],
+                // The point is rechecked from where the caster stands now.
+                ground: active.point.map(|point| {
+                    ground_context(&self.layout, self.fighters[actor].position, point)
+                }),
             };
             let target_ctx = active
                 .target
@@ -1880,6 +1958,7 @@ impl Arena {
                         self.fighters[actor].active_cast = Some(ActiveCastState {
                             spell: active.spell,
                             target: active.target,
+                            point: active.point,
                             remaining_ticks: updated.remaining_ticks,
                             total_ticks: updated.total_ticks,
                         });
@@ -1925,18 +2004,25 @@ impl Arena {
         // visited: a held spell fires on ticks its player sends nothing.
         for (actor, &actor_moving) in moving.iter().enumerate().take(count) {
             let input = inputs.get(actor).copied().unwrap_or_default();
-            let (spell, target, rewind_ticks, buffer_ticks) = match input.action {
+            let (spell, target, point, rewind_ticks, buffer_ticks) = match input.action {
                 Some(CastAction::Cast { spell, target }) => {
                     self.fighters[actor].buffered_cast = None;
                     let buffer = input.cast_buffer_ticks.min(max_cast_buffer_ticks());
-                    (spell, target, input.rewind_ticks, buffer)
+                    (spell, target, None, input.rewind_ticks, buffer)
+                }
+                // A ground cast (ADR 0101): a point, never a unit; the point
+                // stands still, so no rewind applies to it.
+                Some(CastAction::CastAt { spell, point }) => {
+                    self.fighters[actor].buffered_cast = None;
+                    let buffer = input.cast_buffer_ticks.min(max_cast_buffer_ticks());
+                    (spell, None, Some(point), 0, buffer)
                 }
                 _ => match self.fighters[actor].buffered_cast {
                     Some(buffered)
                         if self.fighters[actor].ticks_until_free(buffered.spell) == 0 =>
                     {
                         self.fighters[actor].buffered_cast = None;
-                        (buffered.spell, buffered.target, 0, 0)
+                        (buffered.spell, buffered.target, buffered.point, 0, 0)
                     }
                     _ => continue,
                 },
@@ -1952,8 +2038,18 @@ impl Arena {
             // range, movement, costs and the rest are checked when it fires,
             // as for a press made on that tick.
             let wait = self.fighters[actor].ticks_until_free(spell);
-            if self.fighters[actor].health > 0 && wait > 0 && wait <= u32::from(buffer_ticks) {
-                self.fighters[actor].buffered_cast = Some(BufferedCast { spell, target });
+            // Only a well-formed cast is held: a point for a ground spell
+            // alone, within the bounds (the wire checks the same).
+            if self.fighters[actor].health > 0
+                && wait > 0
+                && wait <= u32::from(buffer_ticks)
+                && valid_point(spell, target, point)
+            {
+                self.fighters[actor].buffered_cast = Some(BufferedCast {
+                    spell,
+                    target,
+                    point,
+                });
                 continue;
             }
             let def = self.fighters[actor].spell(spell);
@@ -1972,6 +2068,9 @@ impl Arena {
                 silence_blocks_spell: silence_blocks(&self.fighters[actor], spell),
                 disarm_blocks_spell: disarm_blocks(&self.fighters[actor], spell),
                 is_moving: actor_moving,
+                ground: point.map(|point| {
+                    ground_context(&self.layout, self.fighters[actor].position, point)
+                }),
             };
             let target_ctx = target.and_then(|t| {
                 target_context_with_lag_comp(
@@ -2020,6 +2119,7 @@ impl Arena {
                     fighter.active_cast = Some(ActiveCastState {
                         spell,
                         target: pending_target,
+                        point,
                         remaining_ticks: active.remaining_ticks,
                         total_ticks: active.total_ticks,
                     });
@@ -2503,6 +2603,7 @@ impl Arena {
                         None => hash.write(&[0]),
                         Some(target) => hash.write(&[1, target as u8]),
                     }
+                    hash_point(&mut hash, cast.point);
                     hash.write(&cast.remaining_ticks.to_le_bytes());
                     hash.write(&cast.total_ticks.to_le_bytes());
                 }
@@ -2517,6 +2618,7 @@ impl Arena {
                         None => hash.write(&[0]),
                         Some(target) => hash.write(&[1, target as u8]),
                     }
+                    hash_point(&mut hash, buffered.point);
                 }
             }
             hash.write(&[fighter.auras.len() as u8]);
@@ -2542,6 +2644,18 @@ impl Arena {
             }
         }
         hash.0
+    }
+}
+
+/// A cast's ground point in the state hash (ADR 0101).
+fn hash_point(hash: &mut Fnv, point: Option<Position>) {
+    match point {
+        None => hash.write(&[0]),
+        Some(point) => {
+            hash.write(&[1]);
+            hash.write(&point.x.to_le_bytes());
+            hash.write(&point.z.to_le_bytes());
+        }
     }
 }
 
@@ -2589,6 +2703,7 @@ fn hydrate_casting(fighter: &Combatant, actor: usize) -> (CombatState, CastingSt
                     spell: def,
                     caster_id: actor,
                     target_id: cast.target,
+                    point: cast.point,
                 }),
             )
         }
@@ -2628,6 +2743,19 @@ fn target_context<'a>(
         is_stunned: defender.auras.controls().has(Control::Stun),
         auras: &defender.auras,
     })
+}
+
+/// What a caster standing at `from` sees of the ground `point` (ADR 0101):
+/// its distance, whether the map's line of sight reaches it, and whether
+/// it is open floor (where a body could stand: inside the floor, a room or
+/// an area, clear of pillars and blocks, `Layout::walkable`).
+fn ground_context(layout: &Layout, from: Position, point: Position) -> GroundContext {
+    GroundContext {
+        point,
+        distance_squared: from.distance_squared(point).unsigned_abs(),
+        has_line_of_sight: from == point || layout.line_of_sight(from, point),
+        on_floor: layout.walkable(point),
+    }
 }
 
 /// Whether `target` is on `actor`'s team: actor parity in a match (no
@@ -2693,6 +2821,11 @@ fn spell_targets(
             ..
         }
         | Shape::Chain { .. } => (target.unwrap_or(caster.position), prepared.target_id),
+        // A ground circle at the cast's point (ADR 0101); no unit first.
+        Shape::Circle {
+            centre: Centre::Point,
+            ..
+        } => (prepared.point.unwrap_or(caster.position), None),
         _ => (caster.position, None),
     };
     let direction = match area.shape {
@@ -3040,6 +3173,7 @@ fn rejection_from(error: CastError) -> Rejection {
         CastError::Moving => Rejection::Moving,
         CastError::OutOfRange => Rejection::OutOfRange,
         CastError::NoLineOfSight => Rejection::LineOfSight,
+        CastError::InvalidPoint => Rejection::InvalidPoint,
         CastError::NotEnoughResource(_)
         | CastError::InvalidResourceCost
         | CastError::NotEnoughHealth => Rejection::NotEnoughResource,
@@ -3784,6 +3918,7 @@ mod tests {
         original.fighters[0].active_cast = Some(ActiveCastState {
             spell: SpellId::named("rift_bolt"),
             target: Some(1),
+            point: None,
             remaining_ticks: 2,
             total_ticks: SpellId::named("rift_bolt").spell().cast_ticks,
         });
@@ -4177,12 +4312,14 @@ mod tests {
                     active_cast: Some(ActiveCastState {
                         spell: SpellId::named("rift_bolt"),
                         target: Some(0),
+                        point: None,
                         remaining_ticks: 20,
                         total_ticks: 45,
                     }),
                     buffered_cast: Some(BufferedCast {
                         spell: SpellId::named("pulse"),
                         target: Some(0),
+                        point: None,
                     }),
                     facing: HALF_TURN,
                     auras: Auras::from_list(&[Aura {
@@ -4214,7 +4351,7 @@ mod tests {
         assert_eq!(arena.state_hash(), GOLDEN_STATE_HASH);
         assert_eq!(arena.clone().state_hash(), arena.state_hash());
         let mut seen = vec![arena.state_hash()];
-        let mutations: [fn(&mut Arena); 25] = [
+        let mutations: [fn(&mut Arena); 28] = [
             |a| a.fighters[0].class = Class::PlagueDoctor,
             |a| {
                 a.fighters[1].auras = Auras::from_list(&[Aura {
@@ -4266,7 +4403,11 @@ mod tests {
             |a| a.fighters[1].lockout_remaining += 1,
             |a| a.fighters[1].cooldowns[SpellId::named("pulse").index()] += 1,
             |a| a.fighters[1].active_cast.as_mut().unwrap().remaining_ticks -= 1,
+            // A ground cast's point (ADR 0101), present and moved.
+            |a| a.fighters[1].active_cast.as_mut().unwrap().point = Some(Position { x: 5, z: 6 }),
+            |a| a.fighters[1].active_cast.as_mut().unwrap().point = Some(Position { x: 5, z: 7 }),
             |a| a.fighters[1].active_cast = None,
+            |a| a.fighters[1].buffered_cast.as_mut().unwrap().point = Some(Position { x: 5, z: 6 }),
             |a| a.fighters[1].buffered_cast.as_mut().unwrap().target = None,
             |a| a.fighters[1].buffered_cast = None,
             |a| a.fighters[1].swing_remaining += 1,
@@ -4456,6 +4597,7 @@ mod tests {
             Some(ActiveCastState {
                 spell: SpellId::named("rift_bolt"),
                 target: Some(1),
+                point: None,
                 remaining_ticks: SpellId::named("rift_bolt").spell().cast_ticks,
                 total_ticks: SpellId::named("rift_bolt").spell().cast_ticks,
             })
@@ -4716,6 +4858,7 @@ mod tests {
         let buffered = Some(BufferedCast {
             spell: SpellId::named("rift_bolt"),
             target: Some(1),
+            point: None,
         });
         let mut arena = close_quarters(1, 5_000);
         arena.advance(&[press(SpellId::named("pulse"), 0)]);
@@ -4773,6 +4916,7 @@ mod tests {
             Some(BufferedCast {
                 spell: SpellId::named("mend"),
                 target: Some(0),
+                point: None,
             })
         );
 
@@ -5206,6 +5350,7 @@ mod tests {
                 f[0].active_cast = Some(ActiveCastState {
                     spell: SpellId::named("pulse"), // instant spell cannot be active cast
                     target: Some(1),
+                    point: None,
                     remaining_ticks: 1,
                     total_ticks: 1,
                 });
@@ -5216,6 +5361,7 @@ mod tests {
                 f[0].active_cast = Some(ActiveCastState {
                     spell: SpellId::named("rift_bolt"),
                     target: Some(1),
+                    point: None,
                     remaining_ticks: 0,
                     total_ticks: 45,
                 });
@@ -5226,6 +5372,7 @@ mod tests {
                 f[0].active_cast = Some(ActiveCastState {
                     spell: SpellId::named("rift_bolt"),
                     target: Some(1),
+                    point: None,
                     remaining_ticks: 46,
                     total_ticks: 45,
                 });
@@ -5237,6 +5384,7 @@ mod tests {
                     spell: SpellId::named("rift_bolt"),
                     target: Some(2), // out of bounds target
                     remaining_ticks: 10,
+                    point: None,
                     total_ticks: 45,
                 });
                 f
@@ -5247,6 +5395,7 @@ mod tests {
                 f[0].active_cast = Some(ActiveCastState {
                     spell: SpellId::named("rift_bolt"),
                     target: Some(1),
+                    point: None,
                     remaining_ticks: 10,
                     total_ticks: 45,
                 });
@@ -5265,6 +5414,7 @@ mod tests {
                 fighter.active_cast = Some(ActiveCastState {
                     spell: SpellId::named("slumber"),
                     target: Some(1),
+                    point: None,
                     remaining_ticks: 10,
                     total_ticks: SpellId::named("slumber").spell().cast_ticks,
                 });
@@ -5273,6 +5423,7 @@ mod tests {
                 fighter.buffered_cast = Some(BufferedCast {
                     spell: SpellId::named("blight"),
                     target: Some(1),
+                    point: None,
                 });
             },
         ];
@@ -5725,8 +5876,10 @@ mod tests {
     // Slice 1.2 (rules 14): the hash also covers each fighter's swing timer
     // and engaged enemy, and the cooldown of the fixture's `test_melee_sap`.
     // Slice 1.3a (rules 15): the same layout, with the cooldowns of the area
-    // fixtures (ADR 0100) at the end of each fighter's list.
-    const GOLDEN_STATE_HASH: u64 = 9_023_184_723_373_430_065;
+    // fixtures (ADR 0100) at the end of each fighter's list. Slice 1.3b
+    // (rules 16): a cast's ground point after its target, active and
+    // buffered (ADR 0101), and the ground fixtures' cooldowns.
+    const GOLDEN_STATE_HASH: u64 = 16_196_718_260_229_622_931;
 }
 
 #[cfg(test)]
@@ -5748,3 +5901,7 @@ mod auto_attack_tests;
 #[cfg(test)]
 #[path = "arena_area_tests.rs"]
 mod area_tests;
+
+#[cfg(test)]
+#[path = "arena_ground_tests.rs"]
+mod ground_tests;

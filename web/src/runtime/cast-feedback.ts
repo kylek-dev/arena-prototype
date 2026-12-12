@@ -21,6 +21,24 @@ export function clearCastFeedback() {
   castError.set(null);
 }
 
+/** The engine's feedback lines that name why a submitted cast was refused. */
+const REJECTED_FEEDBACK = [
+  "Select a target first",
+  "Out of range · move closer",
+  "Pulse is recharging",
+  "Global cooldown active",
+  "Already casting",
+  "Not enough resource",
+  "Stand still to cast",
+  "Casting locked out",
+  "Line of sight blocked by pillar",
+  "Can't target that location",
+  "Aim at the ground",
+  "Round complete · reset to play again",
+  "You are defeated · your team fights on",
+  "Command rejected",
+];
+
 // Observe only submitted attempts, never turn passive availability into an error.
 export function observeCastResult(next: Snapshot) {
   if (!pending) return;
@@ -30,6 +48,16 @@ export function observeCastResult(next: Snapshot) {
   }
   if (next.tick === pending.snapshot.tick) return;
   const { snapshot: previous, ability } = pending;
+  // A ground spell being aimed (ADR 0101): nothing is cast until the click,
+  // so keep watching until it is cast, refused or the aim is cancelled. A
+  // refusal while still aiming ("Aim at the ground") shows at once.
+  if (next.aiming?.spell === ability) {
+    if (next.feedback !== previous.feedback && REJECTED_FEEDBACK.includes(next.feedback)) {
+      castError.set({ message: next.feedback });
+    }
+    pending = { snapshot: next, ability };
+    return;
+  }
   // Held by the cast buffer: keep watching until it fires or fails.
   if (next.player.buffered === ability) {
     pending = { snapshot: next, ability };
@@ -42,22 +70,8 @@ export function observeCastResult(next: Snapshot) {
     next.target.health < previous.target.health
   )
     return;
-  const rejectedFeedback = [
-    "Select a target first",
-    "Out of range · move closer",
-    "Pulse is recharging",
-    "Global cooldown active",
-    "Already casting",
-    "Not enough resource",
-    "Stand still to cast",
-    "Casting locked out",
-    "Line of sight blocked by pillar",
-    "Round complete · reset to play again",
-    "You are defeated · your team fights on",
-    "Command rejected",
-  ];
   const status = next.spells?.[ability].status ?? next.attackStatus;
-  if (next.feedback !== previous.feedback && rejectedFeedback.includes(next.feedback)) {
+  if (next.feedback !== previous.feedback && REJECTED_FEEDBACK.includes(next.feedback)) {
     rejectCast(next.feedback);
   } else if (status !== "Ready") {
     rejectCast(status);

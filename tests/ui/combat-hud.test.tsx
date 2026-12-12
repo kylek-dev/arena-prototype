@@ -14,6 +14,7 @@ import { LayoutSettings } from "../../web/src/features/layout-editor/LayoutSetti
 import { snapshot } from "./fixtures";
 import { activateSlot, dispatch, input } from "../../web/src/runtime/commands";
 import {
+  beginCast,
   castError,
   clearCastFeedback,
   observeCastResult,
@@ -151,6 +152,29 @@ it("reports authoritative rejections only for submitted casts, not passive feedb
   activateSlot("bar-1-s1");
   observeCastResult(snapshot({ tick: 0 }));
   expect(castError.get()).toBeNull();
+});
+
+it("waits while a ground spell is aimed and names its refusals (ADR 0101)", () => {
+  const aimed = { spell: "test_ground_blast" as const, placeable: true };
+  // Aiming: nothing cast yet, no error, however long it takes.
+  beginCast(snapshot({ tick: 30 }), "test_ground_blast");
+  observeCastResult(snapshot({ tick: 31, aiming: aimed }));
+  observeCastResult(snapshot({ tick: 40, aiming: { ...aimed, placeable: false } }));
+  expect(castError.get()).toBeNull();
+  // Confirming off the floor: told at once, and still aiming.
+  observeCastResult(
+    snapshot({ tick: 41, aiming: { ...aimed, placeable: null }, feedback: "Aim at the ground" }),
+  );
+  expect(castError.get()?.message).toBe("Aim at the ground");
+  // Still watched: the server's refusal of the point, once aiming ends.
+  observeCastResult(snapshot({ tick: 42, feedback: "Can't target that location" }));
+  expect(castError.get()?.message).toBe("Can't target that location");
+  clearCastFeedback();
+  // Escape ends the aim before anything else, then goes on as usual.
+  engine.set(snapshot({ aiming: aimed }));
+  const stop = vi.spyOn(input, "requestStopCast");
+  dispatch("stopCasting");
+  expect(stop).toHaveBeenCalledTimes(1);
 });
 
 it("sends a press blocked by the GCD to the cast buffer and watches it until it fires", () => {

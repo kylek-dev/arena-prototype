@@ -941,6 +941,7 @@ mod tests {
         prev.fighters[0].active_cast = Some(WireCast {
             spell: SpellId::named("rift_bolt").into(),
             target: Some(1),
+            point: None,
             remaining_ticks: 40,
             total_ticks: 45,
         });
@@ -965,6 +966,7 @@ mod tests {
         curr.fighters[0].active_cast = Some(WireCast {
             spell: SpellId::named("rift_bolt").into(),
             target: Some(1),
+            point: None,
             remaining_ticks: 39,
             total_ticks: 45,
         });
@@ -1039,6 +1041,7 @@ mod tests {
         completing_prev.fighters[0].active_cast = Some(WireCast {
             spell: SpellId::named("rift_bolt").into(),
             target: Some(1),
+            point: None,
             remaining_ticks: 1,
             total_ticks: 45,
         });

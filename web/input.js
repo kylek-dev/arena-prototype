@@ -13,6 +13,7 @@ export class InputState {
     this.held = new Set();
     this.pointerWasLocked = false;
     this.castBufferMs = 0;
+    this.groundAtCursor = false;
     this.cancel();
   }
 
@@ -47,7 +48,13 @@ export class InputState {
   setCastBuffer(ms) {
     this.castBufferMs = Number.isFinite(ms) && ms >= 0 ? ms : 0;
   }
-  /** Cancels the local player's active cast on the next tick (ABI field 21). */
+  /** Whether ground spells cast at the cursor at once instead of aiming
+   * (ABI field 23, ADR 0101), sent every frame. */
+  setGroundAtCursor(on) {
+    this.groundAtCursor = on === true;
+  }
+  /** Cancels the local player's active cast, or ends ground aiming first,
+   * on the next tick (ABI field 21). */
   requestStopCast() { this.stopCast = true; }
   requestReset() { this.cancel(); this.reset = true; }
   requestSpectatorCamera(target) {
@@ -134,6 +141,7 @@ export class InputState {
     input.push(this.spectatorCmd);
     input.push(Number(this.stopCast));
     input.push(this.castBufferMs ?? 0);
+    input.push(Number(this.groundAtCursor === true));
     this.stopCast = false;
     this.spectatorCmd = -2;
     this.castSpell = 0;
