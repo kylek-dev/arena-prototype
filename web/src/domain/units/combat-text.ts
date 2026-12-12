@@ -1,4 +1,4 @@
-import { MAX_AMOUNT } from "../../generated/spells.js";
+import { MAX_AMOUNT, SPELLS, type SpellKey, type SpellRow } from "../../generated/spells.js";
 import { formatShort } from "../numbers";
 
 /** A floating number's text: healing with a `+`, damage bare, both short
@@ -12,10 +12,23 @@ export type CombatTextProjection = {
   source: string;
   target: string;
   delta: number;
+  /** The spell that dealt it, by data id, or null for a source without one
+   * (an auto attack, the world; ADR 0096). */
+  spell?: SpellKey | null;
+  /** A pulse of the spell's damage or healing over time. */
+  periodic?: boolean;
   x: number;
   y: number;
   progress: number;
 };
+
+const SPELL_BY_KEY: ReadonlyMap<string, SpellRow> = new Map(SPELLS.map((row) => [row.id, row]));
+
+/** The spell a floating number names, from the generated tables (its name,
+ * for a tooltip or a combat log), or null. */
+export function combatTextSpell(entry: CombatTextProjection): SpellRow | null {
+  return (entry.spell && SPELL_BY_KEY.get(entry.spell)) || null;
+}
 
 export function validCombatText(value: CombatTextProjection): boolean {
   return (
@@ -26,6 +39,13 @@ export function validCombatText(value: CombatTextProjection): boolean {
     typeof value.target === "string" &&
     Number.isSafeInteger(value.delta) &&
     value.delta !== 0 &&
+    (value.spell === undefined ||
+      value.spell === null ||
+      (typeof value.spell === "string" && SPELL_BY_KEY.has(value.spell))) &&
+    (value.periodic === undefined ||
+      value.periodic === false ||
+      // A pulse over time always names its spell.
+      (value.periodic === true && typeof value.spell === "string")) &&
     // One hit or heal changes health by at most a whole pool, and no pool
     // exceeds the data's limit (ADR 0094).
     Math.abs(value.delta) <= MAX_AMOUNT &&

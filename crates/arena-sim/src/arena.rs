@@ -34,7 +34,7 @@
 use std::collections::BTreeMap;
 
 use crate::TICKS_PER_SECOND;
-use crate::auras::{Aura, AuraEffect, Auras, MAX_AURAS, modified_damage};
+use crate::auras::{Aura, AuraEffect, Auras, Landed, MAX_AURAS, modified_damage};
 use crate::casting::{CastError, CasterContext, CastingState, PreparedCast, TargetContext};
 use crate::classes::{Class, Resource};
 use crate::combat_state::{ActiveCast, CastStateError, CombatState};
@@ -625,6 +625,65 @@ pub enum InterruptReason {
     /// Disarmed mid-cast (ADR 0064).
     Disarmed,
 }
+/// What dealt a hit, a heal or an absorbed blow (ADR 0096).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    /// A spell's direct effect.
+    Spell(SpellId),
+    /// One pulse of the damage or healing over time a spell left as an aura.
+    Periodic(SpellId),
+    /// A weapon swing between casts. Reserved: auto attacks are not in the
+    /// rules yet.
+    AutoAttack,
+    /// The world itself (a fall, a hazard). Reserved: nothing emits it yet.
+    Environment,
+}
+impl Source {
+    /// The spell behind it, direct or over time.
+    pub const fn spell(self) -> Option<SpellId> {
+        match self {
+            Self::Spell(spell) | Self::Periodic(spell) => Some(spell),
+            Self::AutoAttack | Self::Environment => None,
+        }
+    }
+
+    /// Whether it is a pulse of an over-time aura.
+    pub const fn is_periodic(self) -> bool {
+        matches!(self, Self::Periodic(_))
+    }
+}
+/// Who stopped a cast with an interrupt, with which spell, and the lockout
+/// it imposed (one global lock today; per-school lockouts come with
+/// spell schools, slice 1.8).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Interrupter {
+    pub actor: usize,
+    pub spell: SpellId,
+    pub lockout_ticks: u32,
+}
+/// Why an aura left its bearer (ADR 0096). A death clears every aura of the
+/// fallen without an `AuraRemoved` each: [`ArenaEvent::Died`] says it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AuraRemoval {
+    /// Its time ran out.
+    Expired,
+    /// A dispel or purge took it. Reserved: no dispels yet (slice 1.6).
+    Dispelled,
+    /// Damage broke it (an incapacitate).
+    Broken,
+    /// A new aura took its slot on a bearer with every slot full.
+    Replaced,
+}
+/// How a displacement moved its target. Reserved: no displacement yet
+/// (slice 1.7).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Displacement {
+    Knockback,
+    Pull,
+    Teleport,
+    /// A charge, leap or dash: the caster moving itself.
+    Charge,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum RoundResult {
     /// Every member of the other team is defeated. Teams are actor parity.
@@ -659,11 +718,12 @@ pub enum ArenaEvent {
         spell: SpellId,
         target: Option<usize>,
     },
+    /// `by` is set for an interrupt (`reason` `Interrupted`).
     CastInterrupted {
         actor: usize,
         spell: SpellId,
         reason: InterruptReason,
-        by: Option<usize>,
+        by: Option<Interrupter>,
     },
     /// `damage` is this hit's own amount against the target's health before
     /// the combat phase; simultaneous hits never see each other.
@@ -671,11 +731,99 @@ pub enum ArenaEvent {
         actor: usize,
         target: usize,
         damage: u32,
+        source: Source,
     },
     Healed {
         actor: usize,
         target: usize,
         amount: u32,
+        source: Source,
+    },
+    /// `actor`'s aura from `spell`'s effect number `effect` landed on
+    /// `target`, new, for `duration_ticks`.
+    AuraApplied {
+        actor: usize,
+        target: usize,
+        spell: SpellId,
+        effect: u8,
+        duration_ticks: u32,
+    },
+    /// The same caster's aura from the same spell effect landed again and
+    /// starts over at `duration_ticks`.
+    AuraRefreshed {
+        actor: usize,
+        target: usize,
+        spell: SpellId,
+        effect: u8,
+        duration_ticks: u32,
+    },
+    /// `actor`'s aura left `target`.
+    AuraRemoved {
+        actor: usize,
+        target: usize,
+        spell: SpellId,
+        effect: u8,
+        reason: AuraRemoval,
+    },
+    /// Crowd control landed (or landed again): sent with the aura's own
+    /// `AuraApplied` or `AuraRefreshed`.
+    ControlApplied {
+        actor: usize,
+        target: usize,
+        spell: SpellId,
+        control: Control,
+        duration_ticks: u32,
+    },
+    /// Damage from `by` broke `actor`'s crowd control on `target` early.
+    ControlBroken {
+        actor: usize,
+        target: usize,
+        spell: SpellId,
+        control: Control,
+        by: Option<usize>,
+    },
+    /// A shield (`shield_caster`'s `shield`) took `amount` of a blow from
+    /// `actor` to `target`. Reserved: no absorbs yet (slice 1.4).
+    Absorbed {
+        actor: usize,
+        target: usize,
+        amount: u32,
+        source: Source,
+        shield_caster: usize,
+        shield: SpellId,
+    },
+    /// `actor`'s `spell` removed `aura_caster`'s `aura` from `target`.
+    /// Reserved: no dispels yet (slice 1.6).
+    Dispelled {
+        actor: usize,
+        target: usize,
+        spell: SpellId,
+        aura_caster: usize,
+        aura: SpellId,
+    },
+    /// `actor`'s `spell` moved `target`. Reserved: no displacement yet
+    /// (slice 1.7).
+    Displaced {
+        actor: usize,
+        target: usize,
+        spell: SpellId,
+        kind: Displacement,
+        from: Position,
+        to: Position,
+    },
+    /// `actor`'s `spell` raised a summon of kind `kind`. Reserved: no
+    /// summons yet (slice 1.10); the kind numbers its future registry.
+    Summoned {
+        actor: usize,
+        spell: SpellId,
+        kind: u16,
+    },
+    /// `actor` fell this tick. `killer` and `source` name the killing blow:
+    /// the hit that took the last of its health, in event order.
+    Died {
+        actor: usize,
+        killer: Option<usize>,
+        source: Option<Source>,
     },
     Finished(RoundResult),
     /// `actor` is the slot (or the actor a scripted command named) whose
@@ -684,6 +832,46 @@ pub enum ArenaEvent {
         actor: usize,
         reason: Rejection,
     },
+}
+impl ArenaEvent {
+    /// Every actor the event names (actor, target, interrupter, breaker,
+    /// shield or aura caster, killer), for routing and filtering.
+    pub fn actors(&self) -> [Option<usize>; 3] {
+        match *self {
+            Self::Jumped { actor }
+            | Self::Moved { actor }
+            | Self::Rejected { actor, .. }
+            | Self::Summoned { actor, .. } => [Some(actor), None, None],
+            Self::CastStarted { actor, target, .. } | Self::CastCompleted { actor, target, .. } => {
+                [Some(actor), target, None]
+            }
+            Self::CastInterrupted { actor, by, .. } => [Some(actor), by.map(|by| by.actor), None],
+            Self::Hit { actor, target, .. }
+            | Self::Healed { actor, target, .. }
+            | Self::AuraApplied { actor, target, .. }
+            | Self::AuraRefreshed { actor, target, .. }
+            | Self::AuraRemoved { actor, target, .. }
+            | Self::ControlApplied { actor, target, .. }
+            | Self::Displaced { actor, target, .. } => [Some(actor), Some(target), None],
+            Self::ControlBroken {
+                actor, target, by, ..
+            } => [Some(actor), Some(target), by],
+            Self::Absorbed {
+                actor,
+                target,
+                shield_caster,
+                ..
+            } => [Some(actor), Some(target), Some(shield_caster)],
+            Self::Dispelled {
+                actor,
+                target,
+                aura_caster,
+                ..
+            } => [Some(actor), Some(target), Some(aura_caster)],
+            Self::Died { actor, killer, .. } => [Some(actor), killer, None],
+            Self::Finished(_) => [None, None, None],
+        }
+    }
 }
 /// Fixed-size ring buffer of past authoritative planar fighter positions for
 /// bounded server-side targeting lag compensation (ADR 0049). Zero heap
@@ -1502,11 +1690,11 @@ impl Arena {
         let mut incoming_damage = [0u32; MAX_ROSTER];
         // A cast's heal and a completed cast's per fighter, plus every
         // healing-over-time pulse.
-        let mut heals = [(0usize, 0usize, 0u32); MAX_ROSTER * (2 + MAX_AURAS)];
+        let mut heals = [(0usize, 0usize, 0u32, Source::Environment); MAX_ROSTER * (2 + MAX_AURAS)];
         let mut applications: Vec<(usize, Aura)> = Vec::new();
         let mut heal_count = 0usize;
         let mut still_casting_after_4a = [false; MAX_ROSTER];
-        let mut interrupts = [None::<(usize, u32)>; MAX_ROSTER];
+        let mut interrupts = [None::<Interrupter>; MAX_ROSTER];
 
         // 4a. Explicit cancellations and in-progress timed casts.
         // Collect completed casts first so `still_casting_after_4a` is finalized
@@ -1756,6 +1944,7 @@ impl Arena {
                                 actor: aura.caster,
                                 target,
                                 damage,
+                                source: Source::Periodic(aura.spell),
                             });
                         }
                     }
@@ -1765,7 +1954,8 @@ impl Arena {
                     }) if aura.remaining_ticks.is_multiple_of(interval)
                         && heal_count < heals.len() =>
                     {
-                        heals[heal_count] = (aura.caster, target, per_pulse);
+                        heals[heal_count] =
+                            (aura.caster, target, per_pulse, Source::Periodic(aura.spell));
                         heal_count += 1;
                     }
                     _ => {}
@@ -1779,11 +1969,11 @@ impl Arena {
 
         // 4c. Apply interrupts, damage, healing, death interrupts, and check round end.
         for (target, pending) in interrupts[..count].iter().enumerate() {
-            if let Some((by, lockout_ticks)) = *pending
+            if let Some(by) = *pending
                 && let Some(active) = self.fighters[target].end_cast_early()
             {
                 let fighter = &mut self.fighters[target];
-                fighter.lockout_remaining = fighter.lockout_remaining.max(lockout_ticks);
+                fighter.lockout_remaining = fighter.lockout_remaining.max(by.lockout_ticks);
                 events.push(ArenaEvent::CastInterrupted {
                     actor: target,
                     spell: active.spell,
@@ -1795,7 +1985,7 @@ impl Arena {
         for (fighter, &damage) in self.fighters.iter_mut().zip(&incoming_damage[..count]) {
             fighter.health = fighter.health.saturating_sub(damage);
         }
-        for &(actor, target, amount) in &heals[..heal_count] {
+        for &(actor, target, amount, source) in &heals[..heal_count] {
             let max = self.fighters[target].max_health();
             let restored = effects::apply_heal(&mut self.fighters[target].health, max, amount);
             if restored > 0 {
@@ -1803,24 +1993,62 @@ impl Arena {
                     actor,
                     target,
                     amount: restored,
+                    source,
                 });
             }
         }
         // Any damage breaks an incapacitate (ADR 0064); then this tick's
-        // auras land, refreshing or adding.
-        for (fighter, &damage) in self.fighters.iter_mut().zip(&incoming_damage[..count]) {
-            if damage > 0 {
-                fighter.auras.remove_where(|aura| {
-                    aura.spec().is_some_and(|spec| {
-                        spec.effect == AuraEffect::Control(Control::Incapacitate)
-                    })
+        // auras land, refreshing or adding. The fallen lose every aura below,
+        // so nothing breaks or lands on them.
+        for (target, &damage) in incoming_damage[..count].iter().enumerate() {
+            if damage == 0 || self.fighters[target].health == 0 {
+                continue;
+            }
+            let by = first_hit_on(&events, target);
+            let mut broken = Vec::new();
+            self.fighters[target].auras.remove_where(|aura| {
+                let breaks = aura
+                    .spec()
+                    .is_some_and(|spec| spec.effect == AuraEffect::Control(Control::Incapacitate));
+                if breaks {
+                    broken.push(*aura);
+                }
+                breaks
+            });
+            for aura in broken {
+                events.push(ArenaEvent::AuraRemoved {
+                    actor: aura.caster,
+                    target,
+                    spell: aura.spell,
+                    effect: aura.effect,
+                    reason: AuraRemoval::Broken,
+                });
+                events.push(ArenaEvent::ControlBroken {
+                    actor: aura.caster,
+                    target,
+                    spell: aura.spell,
+                    control: Control::Incapacitate,
+                    by,
                 });
             }
         }
         for &(target, aura) in &applications {
-            self.fighters[target].auras.apply(aura);
+            if self.fighters[target].health == 0 {
+                continue;
+            }
+            let landed = self.fighters[target].auras.apply(aura);
+            push_landed(&mut events, target, aura, landed);
         }
-        for (actor, fighter) in self.fighters.iter_mut().enumerate() {
+        for (actor, before) in pre_combat.iter().enumerate() {
+            if before.health > 0 && self.fighters[actor].health == 0 {
+                let blow = killing_blow(&events, actor, before.health);
+                events.push(ArenaEvent::Died {
+                    actor,
+                    killer: blow.map(|(killer, _)| killer),
+                    source: blow.map(|(_, source)| source),
+                });
+            }
+            let fighter = &mut self.fighters[actor];
             if fighter.health == 0 {
                 fighter.buffered_cast = None;
                 fighter.auras.clear();
@@ -1864,13 +2092,21 @@ impl Arena {
             rate.filter(|rate| next_tick.is_multiple_of(rate.every_ticks))
                 .map_or(0, |rate| rate.amount)
         };
-        for fighter in &mut self.fighters {
+        for (target, fighter) in self.fighters.iter_mut().enumerate() {
             fighter.gcd_remaining = fighter.gcd_remaining.saturating_sub(1);
             fighter.lockout_remaining = fighter.lockout_remaining.saturating_sub(1);
             for cd in &mut fighter.cooldowns {
                 *cd = cd.saturating_sub(1);
             }
-            fighter.auras.decay();
+            for aura in fighter.auras.decay().iter() {
+                events.push(ArenaEvent::AuraRemoved {
+                    actor: aura.caster,
+                    target,
+                    spell: aura.spell,
+                    effect: aura.effect,
+                    reason: AuraRemoval::Expired,
+                });
+            }
             if fighter.health > 0 {
                 for (value, kit) in fighter
                     .resources
@@ -2158,9 +2394,9 @@ fn queue_spell_effects(
     prepared: &PreparedCast,
     pre_combat: &[Combatant],
     incoming_damage: &mut [u32; MAX_ROSTER],
-    heals: &mut [(usize, usize, u32)],
+    heals: &mut [(usize, usize, u32, Source)],
     heal_count: &mut usize,
-    interrupts: &mut [Option<(usize, u32)>; MAX_ROSTER],
+    interrupts: &mut [Option<Interrupter>; MAX_ROSTER],
     still_casting_after_4a: &[bool; MAX_ROSTER],
     applications: &mut Vec<(usize, Aura)>,
     events: &mut Vec<ArenaEvent>,
@@ -2195,26 +2431,110 @@ fn queue_spell_effects(
                     actor,
                     target,
                     damage,
+                    source: Source::Spell(prepared.spell.id),
                 });
             }
             SpellEffect::Heal { amount } => {
                 if *heal_count < heals.len() {
-                    heals[*heal_count] = (actor, target, amount);
+                    heals[*heal_count] = (actor, target, amount, Source::Spell(prepared.spell.id));
                     *heal_count += 1;
                 }
             }
             SpellEffect::Interrupt { lockout_ticks } if still_casting_after_4a[target] => {
+                // The first interrupter is credited; the longest lockout holds.
                 match &mut interrupts[target] {
-                    Some((_, existing)) => {
-                        *existing = (*existing).max(lockout_ticks);
+                    Some(existing) => {
+                        existing.lockout_ticks = existing.lockout_ticks.max(lockout_ticks);
                     }
                     slot @ None => {
-                        *slot = Some((actor, lockout_ticks));
+                        *slot = Some(Interrupter {
+                            actor,
+                            spell: prepared.spell.id,
+                            lockout_ticks,
+                        });
                     }
                 }
             }
             _ => {}
         }
+    }
+}
+
+/// The actor of the first hit on `target` that did damage, in event order.
+fn first_hit_on(events: &[ArenaEvent], target: usize) -> Option<usize> {
+    events.iter().find_map(|event| match *event {
+        ArenaEvent::Hit {
+            actor,
+            target: hit,
+            damage,
+            ..
+        } if hit == target && damage > 0 => Some(actor),
+        _ => None,
+    })
+}
+
+/// The killing blow on `target`, who had `health` before this tick's
+/// combat: the hit, in event order, that took the last of it.
+///
+/// Only hits take health today (health costs are never lethal). The slice
+/// that adds spending health (Bloodbinder, 1.9) must keep a cost from
+/// taking the last of it, or report it as a hit, so `Died` keeps its killer
+/// (ADR 0096).
+fn killing_blow(events: &[ArenaEvent], target: usize, health: u32) -> Option<(usize, Source)> {
+    let mut remaining = health;
+    events.iter().find_map(|event| match *event {
+        ArenaEvent::Hit {
+            actor,
+            target: hit,
+            damage,
+            source,
+        } if hit == target && damage > 0 && remaining > 0 => {
+            remaining = remaining.saturating_sub(damage);
+            (remaining == 0).then_some((actor, source))
+        }
+        _ => None,
+    })
+}
+
+/// The events for `aura` landing on `target` as `landed` says: a replaced
+/// aura's removal, the aura's own, and crowd control's.
+fn push_landed(events: &mut Vec<ArenaEvent>, target: usize, aura: Aura, landed: Landed) {
+    let duration_ticks = aura.remaining_ticks;
+    if let Landed::Replaced(old) = landed {
+        events.push(ArenaEvent::AuraRemoved {
+            actor: old.caster,
+            target,
+            spell: old.spell,
+            effect: old.effect,
+            reason: AuraRemoval::Replaced,
+        });
+    }
+    let (actor, spell, effect) = (aura.caster, aura.spell, aura.effect);
+    events.push(if landed == Landed::Refreshed {
+        ArenaEvent::AuraRefreshed {
+            actor,
+            target,
+            spell,
+            effect,
+            duration_ticks,
+        }
+    } else {
+        ArenaEvent::AuraApplied {
+            actor,
+            target,
+            spell,
+            effect,
+            duration_ticks,
+        }
+    });
+    if let Some(AuraEffect::Control(control)) = aura.spec().map(|spec| spec.effect) {
+        events.push(ArenaEvent::ControlApplied {
+            actor,
+            target,
+            spell,
+            control,
+            duration_ticks,
+        });
     }
 }
 
@@ -2553,7 +2873,8 @@ mod tests {
                 ArenaEvent::Hit {
                     actor: 1,
                     target: 0,
-                    damage: attack_damage()
+                    damage: attack_damage(),
+                    source: Source::Spell(SpellId::attack()),
                 },
             ]
         );
@@ -3044,12 +3365,24 @@ mod tests {
                 ArenaEvent::Hit {
                     actor: 0,
                     target: 1,
-                    damage: attack_damage()
+                    damage: attack_damage(),
+                    source: Source::Spell(SpellId::attack()),
                 },
                 ArenaEvent::Hit {
                     actor: 1,
                     target: 0,
-                    damage: attack_damage()
+                    damage: attack_damage(),
+                    source: Source::Spell(SpellId::attack()),
+                },
+                ArenaEvent::Died {
+                    actor: 0,
+                    killer: Some(1),
+                    source: Some(Source::Spell(SpellId::attack())),
+                },
+                ArenaEvent::Died {
+                    actor: 1,
+                    killer: Some(0),
+                    source: Some(Source::Spell(SpellId::attack())),
                 },
                 ArenaEvent::Finished(RoundResult::Draw),
             ]
@@ -3098,17 +3431,27 @@ mod tests {
                 ArenaEvent::Hit {
                     actor: 0,
                     target: 1,
-                    damage: attack_damage()
+                    damage: attack_damage(),
+                    source: Source::Spell(SpellId::attack()),
                 },
                 ArenaEvent::Hit {
                     actor: 1,
                     target: 0,
-                    damage: attack_damage()
+                    damage: attack_damage(),
+                    source: Source::Spell(SpellId::attack()),
                 },
                 ArenaEvent::Hit {
                     actor: 3,
                     target: 0,
-                    damage: attack_damage()
+                    damage: attack_damage(),
+                    source: Source::Spell(SpellId::attack()),
+                },
+                // Two hits took the fallen's last health: the second, in
+                // event order, is the killing blow.
+                ArenaEvent::Died {
+                    actor: 0,
+                    killer: Some(3),
+                    source: Some(Source::Spell(SpellId::attack())),
                 },
             ]
         );
@@ -3490,7 +3833,8 @@ mod tests {
                 ArenaEvent::Hit {
                     actor: 0,
                     target: 1,
-                    damage: attack_damage()
+                    damage: attack_damage(),
+                    source: Source::Spell(SpellId::attack()),
                 },
                 ArenaEvent::Finished(RoundResult::TimeLimitDraw)
             ]
@@ -3617,6 +3961,7 @@ mod tests {
                     actor: 0,
                     target: 1,
                     damage: SpellId::named("rift_bolt").spell().damage(),
+                    source: Source::Spell(SpellId::named("rift_bolt")),
                 },
             ]
         );
@@ -3771,6 +4116,7 @@ mod tests {
                     actor: 0,
                     target: 2,
                     amount: SpellId::named("mend").spell().heal(),
+                    source: Source::Spell(SpellId::named("mend")),
                 },
             ]
         );
@@ -3951,6 +4297,7 @@ mod tests {
                 actor: 0,
                 target: 1,
                 damage: attack_damage(),
+                source: Source::Spell(SpellId::attack()),
             }) {
                 fired = Some(tick);
                 break;
@@ -4002,11 +4349,13 @@ mod tests {
                     actor: 0,
                     target: 1,
                     damage: SpellId::named("rift_bolt").spell().damage(),
+                    source: Source::Spell(SpellId::named("rift_bolt")),
                 },
                 ArenaEvent::Hit {
                     actor: 0,
                     target: 1,
                     damage: attack_damage(),
+                    source: Source::Spell(SpellId::attack()),
                 },
             ]
         );
@@ -4063,6 +4412,7 @@ mod tests {
                 actor: 0,
                 target: 1,
                 damage: SpellId::named("pulse").spell().damage(),
+                source: Source::Spell(SpellId::named("pulse")),
             }));
         }
 
@@ -4114,6 +4464,7 @@ mod tests {
             actor: 1,
             target: 0,
             damage: attack_damage(),
+            source: Source::Spell(SpellId::attack()),
         }));
         // Actor 1 is on GCD (28 ticks left) and cannot cast Rift Bolt,
         // but CAN cast off-GCD Quell to interrupt Actor 0!
@@ -4139,7 +4490,11 @@ mod tests {
                     actor: 0,
                     spell: SpellId::named("rift_bolt"),
                     reason: InterruptReason::Interrupted,
-                    by: Some(1),
+                    by: Some(Interrupter {
+                        actor: 1,
+                        spell: SpellId::named("quell"),
+                        lockout_ticks: SpellId::named("quell").spell().interrupt_lockout_ticks(),
+                    }),
                 },
             ]
         );
@@ -4593,6 +4948,7 @@ mod tests {
                 actor: 0,
                 target: 1,
                 damage: attack_damage(),
+                source: Source::Spell(SpellId::attack()),
             }]
         );
 
@@ -4839,3 +5195,7 @@ mod tests {
 #[cfg(test)]
 #[path = "arena_effects_tests.rs"]
 mod effects_tests;
+
+#[cfg(test)]
+#[path = "arena_events_tests.rs"]
+mod events_tests;

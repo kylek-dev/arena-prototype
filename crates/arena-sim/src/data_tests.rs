@@ -1614,3 +1614,26 @@ fn costs_name_a_resource_of_their_class() {
     assert_eq!(mend.cost(Resource::Mana), 0);
     assert_eq!(mend.class, Class::PlagueDoctor);
 }
+
+#[test]
+fn a_spell_visual_is_a_known_vfx_key() {
+    let mut texts = FIXTURE_CLASSES.map(str::to_owned);
+    texts[PD] = edit(
+        &texts[PD],
+        "id = \"rift_bolt\"\nname = \"Rift Bolt\"\n",
+        "id = \"rift_bolt\"\nname = \"Rift Bolt\"\nvfx = \"lightning\"\n",
+    );
+    let data = load(FIXTURE_COMBAT, [&texts[PD], &texts[TEST]]).expect("a known visual loads");
+    let rift_bolt = data.spell_id("rift_bolt").unwrap();
+    assert_eq!(data.ability(rift_bolt).1.vfx, Some(Vfx::Lightning));
+    let quell = data.spell_id("quell").unwrap();
+    assert_eq!(data.ability(quell).1.vfx, None, "no key, no visual");
+    assert_error(
+        &with_class(
+            PD,
+            "id = \"rift_bolt\"\nname = \"Rift Bolt\"\n",
+            "id = \"rift_bolt\"\nname = \"Rift Bolt\"\nvfx = \"fireworks\"\n",
+        ),
+        &[FIXTURE_PATHS[PD], "fireworks"],
+    );
+}

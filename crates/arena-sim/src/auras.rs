@@ -177,6 +177,18 @@ impl Controls {
     }
 }
 
+/// What landing an aura did ([`Auras::apply`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Landed {
+    /// A new aura in a free slot.
+    Added,
+    /// The same caster's aura from the same spell effect, started over.
+    Refreshed,
+    /// A new aura that took the slot of this one, the one with the least
+    /// time left, because every slot was full.
+    Replaced(Aura),
+}
+
 /// A fighter's auras, packed at the front in the order they landed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Auras {
@@ -223,24 +235,26 @@ impl Auras {
 
     /// Lands `aura`: refreshes this caster's aura from the same spell effect,
     /// or adds it, replacing the aura with the least time left (the first of
-    /// equals) when every slot is taken.
-    pub fn apply(&mut self, aura: Aura) {
+    /// equals) when every slot is taken. Says which it did.
+    pub fn apply(&mut self, aura: Aura) -> Landed {
         let len = self.len();
         if let Some(same) = self.slots[..len].iter_mut().flatten().find(|held| {
             held.spell == aura.spell && held.effect == aura.effect && held.caster == aura.caster
         }) {
             *same = aura;
-            return;
+            return Landed::Refreshed;
         }
         if len < MAX_AURAS {
             self.slots[len] = Some(aura);
-            return;
+            return Landed::Added;
         }
         let shortest = (0..MAX_AURAS)
             .min_by_key(|&index| self.slots[index].map_or(0, |held| held.remaining_ticks))
             .unwrap_or(0);
+        let replaced = self.slots[shortest].expect("every slot is taken");
         self.remove_at(shortest);
         self.slots[MAX_AURAS - 1] = Some(aura);
+        Landed::Replaced(replaced)
     }
 
     /// Removes every aura `remove` picks, keeping the rest packed in order.
@@ -270,11 +284,22 @@ impl Auras {
     }
 
     /// End-of-tick decay: an aura at `0` expires, the rest lose a tick.
-    pub fn decay(&mut self) {
-        self.remove_where(|aura| aura.remaining_ticks == 0);
+    /// Returns the auras that expired, in order.
+    pub fn decay(&mut self) -> Self {
+        let mut expired = Self::EMPTY;
+        let mut count = 0;
+        self.remove_where(|aura| {
+            let done = aura.remaining_ticks == 0;
+            if done {
+                expired.slots[count] = Some(*aura);
+                count += 1;
+            }
+            done
+        });
         for aura in self.slots.iter_mut().flatten() {
             aura.remaining_ticks -= 1;
         }
+        expired
     }
 
     /// The crowd control these auras impose.

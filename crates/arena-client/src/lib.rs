@@ -38,11 +38,9 @@ use arena_map::MapFile;
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{
     ARENA_HASTE_PERCENTAGE, ActiveCastState, ActorInput, Arena, ArenaEvent, Axes, BufferedCast,
-    CastAction, Combatant, Position, attack_cooldown, attack_damage, attack_range,
+    CastAction, Combatant, Position, Source, attack_cooldown, attack_damage, attack_range,
 };
-use arena_sim::spells::{
-    ATTACK_SPELL, GcdType, SpellId, SpellTarget, calculate_gcd_ticks, max_resource,
-};
+use arena_sim::spells::{GcdType, SpellId, SpellTarget, calculate_gcd_ticks, max_resource};
 use bevy::{asset::AssetMetaCheck, core_pipeline::tonemapping::Tonemapping, prelude::*};
 
 /// Fighters the client can draw at once: a hub world's roster (ADR 0057),
@@ -1017,26 +1015,14 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 actor,
                 target,
                 damage,
-            } => {
-                practice
-                    .combat_text
-                    .record(actor, target, -i64::from(damage));
-                practice.feedback = hit_feedback(damage);
-                let tick = practice.arena.tick();
-                practice.push_zap(lightning::Zap::new(actor, target, tick));
-            }
+                source,
+            } => show_hit(practice, actor, target, damage, source),
             ArenaEvent::Healed {
                 actor,
                 target,
                 amount,
-            } => {
-                practice
-                    .combat_text
-                    .record(actor, target, i64::from(amount));
-                if actor == 0 {
-                    practice.feedback = heal_feedback(amount);
-                }
-            }
+                source,
+            } => show_heal(practice, actor, target, amount, source),
             ArenaEvent::CastCompleted { actor, spell, .. } => {
                 practice
                     .cast_ends
@@ -1115,61 +1101,57 @@ fn attack_status(arena: &Arena, target: usize) -> &'static str {
 /// Feedback when a defeated player tries to act while the round goes on.
 const DEFEATED_FEEDBACK: &str = "You are defeated · your team fights on";
 
-/// Feedback lines for the kit's spells, with their names and amounts from
-/// the combat data, made once: `(amount, is_heal, line)`. Hits and heals
-/// carry no spell yet, so a hit or heal of exactly a spell's amount is taken
-/// for that spell (slice 0.6 sends spell ids instead).
-fn kit_feedback() -> &'static [(u32, bool, String)] {
-    static LINES: std::sync::OnceLock<Vec<(u32, bool, String)>> = std::sync::OnceLock::new();
-    LINES.get_or_init(|| {
-        let hit = |key: &str| {
-            let spell = SpellId::named(key).spell();
-            let damage = spell.damage();
-            (
-                damage,
-                false,
-                format!("{} hit · {} damage", spell.name, thousands(damage)),
-            )
-        };
-        let mend = SpellId::named("mend").spell();
-        vec![
-            hit("rift_bolt"),
-            hit(ATTACK_SPELL),
-            (
-                mend.heal(),
-                true,
-                format!("{} healed · {} health", mend.name, thousands(mend.heal())),
-            ),
-        ]
-    })
-}
-
-/// `value` with a comma between each group of three digits (`12,000`), as
-/// the page formats exact amounts (`web/src/domain/numbers.ts`).
-fn thousands(value: u32) -> String {
-    let digits = value.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
+/// A hit as the player sees it (ADR 0096): a floating number naming its
+/// spell, the player's own feedback line, and the spell's visual (`vfx` in
+/// the data; only direct hits draw it, never a pulse over time).
+fn show_hit(practice: &mut Practice, actor: usize, target: usize, damage: u32, source: Source) {
+    practice
+        .combat_text
+        .record(actor, target, -i64::from(damage), source);
+    if actor == 0 {
+        practice.feedback = source_feedback(source, false);
     }
-    out
+    if draws_lightning(source) {
+        let tick = practice.arena.tick();
+        practice.push_zap(lightning::Zap::new(actor, target, tick));
+    }
 }
 
-fn hit_feedback(damage: u32) -> &'static str {
-    kit_feedback()
-        .iter()
-        .find(|(amount, heal, _)| !heal && *amount == damage)
-        .map_or("Spell hit", |(_, _, line)| line.as_str())
+/// A heal as the player sees it: a floating number naming its spell and
+/// the player's own feedback line.
+fn show_heal(practice: &mut Practice, actor: usize, target: usize, amount: u32, source: Source) {
+    practice
+        .combat_text
+        .record(actor, target, i64::from(amount), source);
+    if actor == 0 {
+        practice.feedback = source_feedback(source, true);
+    }
 }
 
-fn heal_feedback(amount: u32) -> &'static str {
-    kit_feedback()
-        .iter()
-        .find(|(healed, heal, _)| *heal && *healed == amount)
-        .map_or("Spell healed", |(_, _, line)| line.as_str())
+/// Whether a hit from `source` draws the lightning bolt: a direct hit of a
+/// spell whose data says `vfx = "lightning"`.
+fn draws_lightning(source: Source) -> bool {
+    matches!(source, Source::Spell(spell) if spell.vfx() == Some(arena_sim::data::Vfx::Lightning))
+}
+
+/// The player's feedback line for a hit or heal from `source`, named from
+/// the combat data (`Rift Bolt hit`, `Mend healed`), made once per spell.
+fn source_feedback(source: Source, heal: bool) -> &'static str {
+    static LINES: std::sync::OnceLock<Vec<[String; 2]>> = std::sync::OnceLock::new();
+    let lines = LINES.get_or_init(|| {
+        SpellId::all()
+            .iter()
+            .map(|spell| {
+                let name = &spell.spell().name;
+                [format!("{name} hit"), format!("{name} healed")]
+            })
+            .collect()
+    });
+    match source.spell() {
+        Some(spell) => lines[spell.index()][usize::from(heal)].as_str(),
+        None if heal => "Healed",
+        None => "Hit",
+    }
 }
 
 fn interrupt_feedback(reason: arena_sim::arena::InterruptReason) -> &'static str {
@@ -1371,28 +1353,14 @@ fn network_receive(
                     actor,
                     target,
                     damage,
-                } => {
-                    practice
-                        .combat_text
-                        .record(actor, target, -i64::from(damage));
-                    if actor == 0 {
-                        practice.feedback = hit_feedback(damage);
-                    }
-                    let tick = practice.arena.tick();
-                    practice.push_zap(lightning::Zap::new(actor, target, tick));
-                }
+                    source,
+                } => show_hit(&mut practice, actor, target, damage, source),
                 network::Shown::Healed {
                     actor,
                     target,
                     amount,
-                } => {
-                    practice
-                        .combat_text
-                        .record(actor, target, i64::from(amount));
-                    if actor == 0 {
-                        practice.feedback = heal_feedback(amount);
-                    }
-                }
+                    source,
+                } => show_heal(&mut practice, actor, target, amount, source),
                 network::Shown::CastCompleted { actor, spell, .. } => {
                     practice
                         .cast_ends
@@ -1884,12 +1852,20 @@ fn publish(
                 json.push(',');
             }
             first = false;
+            // The spell by its data id (the page's generated tables name
+            // it), or null for a source without one.
+            let spell = entry.source.spell().map_or_else(
+                || "null".to_owned(),
+                |spell| format!(r#""{}""#, spell.key()),
+            );
             let _ = write!(
                 json,
-                r#"{{"id":{},"source":"Player","target":"{}","delta":{},"x":{},"y":{},"progress":{}}}"#,
+                r#"{{"id":{},"source":"Player","target":"{}","delta":{},"spell":{},"periodic":{},"x":{},"y":{},"progress":{}}}"#,
                 entry.id,
                 tags.get(entry.target).map_or("", String::as_str),
                 entry.delta,
+                spell,
+                entry.source.is_periodic(),
                 point.x,
                 point.y,
                 entry.age / 1.2
@@ -2463,6 +2439,7 @@ fn focus_cursor(x: f32, y: f32) -> Option<Vec2> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arena_sim::spells::ATTACK_SPELL;
     use arena_sim::spells::SpellId;
 
     #[test]
@@ -3285,6 +3262,73 @@ mod tests {
     }
 
     #[test]
+    fn lightning_fires_only_for_direct_hits_of_spells_whose_data_asks_for_it() {
+        use arena_sim::data::Vfx;
+        let all = SpellId::all();
+        assert!(
+            all.iter().any(|spell| spell.vfx() == Some(Vfx::Lightning)),
+            "some spell draws the lightning"
+        );
+        for &spell in all {
+            for source in [Source::Spell(spell), Source::Periodic(spell)] {
+                let mut practice = Practice::new(&arena_map::colosseum(), 1);
+                apply_practice_events(
+                    &mut practice,
+                    vec![ArenaEvent::Hit {
+                        actor: 0,
+                        target: 1,
+                        damage: 7,
+                        source,
+                    }],
+                );
+                let drawn = source == Source::Spell(spell) && spell.vfx() == Some(Vfx::Lightning);
+                assert_eq!(practice.zaps.len(), usize::from(drawn), "{source:?}");
+                // The line and the number name the spell, whatever the amount.
+                assert_eq!(practice.feedback, format!("{} hit", spell.spell().name));
+                let entry = &practice.combat_text.entries[0];
+                assert_eq!((entry.delta, entry.source), (-7, source));
+            }
+        }
+        // No spell, no bolt, and a plain line.
+        for source in [Source::AutoAttack, Source::Environment] {
+            let mut practice = Practice::new(&arena_map::colosseum(), 1);
+            apply_practice_events(
+                &mut practice,
+                vec![
+                    ArenaEvent::Hit {
+                        actor: 0,
+                        target: 1,
+                        damage: 7,
+                        source,
+                    },
+                    ArenaEvent::Healed {
+                        actor: 0,
+                        target: 1,
+                        amount: 3,
+                        source,
+                    },
+                ],
+            );
+            assert!(practice.zaps.is_empty());
+            assert_eq!(practice.feedback, "Healed");
+        }
+        let mut practice = Practice::new(&arena_map::colosseum(), 1);
+        apply_practice_events(
+            &mut practice,
+            vec![ArenaEvent::Healed {
+                actor: 0,
+                target: 1,
+                amount: 3,
+                source: Source::Periodic(SpellId::named("wellspring")),
+            }],
+        );
+        assert_eq!(
+            practice.feedback,
+            format!("{} healed", SpellId::named("wellspring").spell().name)
+        );
+    }
+
+    #[test]
     fn every_units_cast_endings_reach_the_page_and_only_the_players_set_feedback() {
         use arena_sim::arena::InterruptReason;
         let mut practice = Practice::new(&arena_map::colosseum(), 2);
@@ -3307,7 +3351,11 @@ mod tests {
                     actor: 3,
                     spell: SpellId::named("mend"),
                     reason: InterruptReason::Interrupted,
-                    by: Some(0),
+                    by: Some(arena_sim::arena::Interrupter {
+                        actor: 0,
+                        spell: SpellId::named("quell"),
+                        lockout_ticks: SpellId::named("quell").spell().interrupt_lockout_ticks(),
+                    }),
                 },
                 ArenaEvent::CastInterrupted {
                     actor: 2,

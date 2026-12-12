@@ -135,9 +135,19 @@ Facts the slices build on, with places to read:
   `effects::apply_spell_effects`, auto attacks (`auto_attacks.rs`), spell
   conditions (`active_effects` is always empty), passive spell modifiers,
   `area_radius`.
-- **Wire events:** `Hit` and `Healed` carry no spell id; no aura applied or
-  removed events. The client fires the Pulse lightning on every `Hit` and
-  guesses spells from damage values (`arena-client/src/lib.rs`).
+- **Wire events** (since slice 0.6, protocol 19,
+  [ADR 0096](../docs/decisions/0096-spell-aware-combat-events.md)): `Hit` and
+  `Healed` carry a `Source` (`Spell`, `Periodic` pulse, `AutoAttack`,
+  `Environment`); `CastInterrupted.by` names the interrupter, its spell and
+  lockout; the rules emit `AuraApplied`/`AuraRefreshed`/`AuraRemoved`
+  (`Expired`, `Broken`, `Replaced`), `ControlApplied`/`ControlBroken` and
+  `Died` (killer and killing spell; the scoreboard counts it). `Absorbed`,
+  `Dispelled`, `Displaced`, `Summoned`, `Source::AutoAttack`/`Environment` and
+  `AuraRemoval::Dispelled` are on the wire but reserved: slices 1.4, 1.6, 1.7
+  and 1.10 only emit them. The client names spells from the event (no
+  damage-value guess) and draws the lightning only for direct hits of spells
+  with `vfx = "lightning"` in the data (Pulse); floating combat text carries
+  the spell id. Clients ignore aura, control and death events so far.
 - **HUD (React, `web/src`):** action bars, spellbook, cast bars, aura icons,
   control alert, floating combat text and tooltips exist
   (`features/abilities/SpellDetails.tsx` hardcodes "mana"). No combat log,
@@ -217,7 +227,7 @@ a proposed ADR where a slice makes a significant choice.
   class (protocol), defaulting to the test class. Proof: a fighter cannot
   cast another class's spell (test); headless scenario with two different
   classes.
-- [ ] **0.6 Spell-aware combat events.** `Hit`, `Healed` and new events
+- [x] **0.6 Spell-aware combat events.** Done: `Source` on hits and heals, aura/CC/interrupt/death events emitted, absorb/dispel/displace/summon reserved, lightning by `vfx` data, protocol 19, ADR 0096. `Hit`, `Healed` and new events
   (aura applied/refreshed/removed, interrupted, CC applied/broken,
   absorbed, dispelled, displaced, summoned, died) carry spell id, source
   and target. Client uses the spell id instead of guessing from damage

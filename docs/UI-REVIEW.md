@@ -346,3 +346,11 @@ This approves every entry above still marked **pending human review** after the 
 - **Scoreboard.** Damage and healing totals with separators.
 
 Automated DOM and domain tests, frontend checks, WASM Clippy and the web build passed locally; no browser was launched and no rendered pass is claimed.
+
+2026-12-12: **pending human review.** Spell-aware combat events ([ADR 0096](decisions/0096-spell-aware-combat-events.md), slice 0.6 of the class kits plan). What to check in a match and in practice:
+
+- **Lightning only for Pulse.** The forking lightning now fires only for a direct hit of a spell whose data says `vfx = "lightning"` (Pulse today). Rift Bolt hits and damage-over-time pulses (Blight, from the test class) no longer draw a bolt; before, every hit did.
+- **Feedback line.** The player's own hit or heal line names the spell from the event (`Rift Bolt hit`, `Mend healed`) and no longer shows an amount; the floating number carries the amount. In practice mode the line now shows only the player's own hits: a training dummy's or other unit's hits no longer replace it (as in network matches already).
+- **Floating text.** Unchanged look; each number now carries its spell's id (`data-spell`, and `data-periodic` on pulses over time) for later tooltips and styling.
+
+Automated Rust, DOM and domain tests passed locally; no browser was launched and no rendered pass is claimed.

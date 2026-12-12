@@ -423,6 +423,7 @@ impl FairnessTracker {
                         actor: a,
                         target: t,
                         damage,
+                        ..
                     } => {
                         if usize::from(a) == actor {
                             saw_cast_effect = true;
@@ -725,6 +726,9 @@ mod tests {
                     actor: 0,
                     target: 1,
                     damage: 25,
+                    source: arena_protocol::WireSource::Spell(arena_protocol::WireSpell::named(
+                        "pulse",
+                    )),
                 },
             }],
         );
@@ -802,6 +806,9 @@ mod tests {
                     actor: 0,
                     target: 1,
                     damage: 25,
+                    source: arena_protocol::WireSource::Spell(arena_protocol::WireSpell::named(
+                        "pulse",
+                    )),
                 },
             }],
         );

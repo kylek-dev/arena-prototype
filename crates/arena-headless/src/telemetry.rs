@@ -290,7 +290,20 @@ pub struct CombatMetrics {
 impl CombatMetrics {
     pub fn record_arena_event(&mut self, event: &ArenaEvent) {
         match *event {
-            ArenaEvent::Moved { .. } | ArenaEvent::Finished(_) => {}
+            // Aura, control, death and the reserved events (ADR 0096) are
+            // not combat metrics yet.
+            ArenaEvent::Moved { .. }
+            | ArenaEvent::Finished(_)
+            | ArenaEvent::AuraApplied { .. }
+            | ArenaEvent::AuraRefreshed { .. }
+            | ArenaEvent::AuraRemoved { .. }
+            | ArenaEvent::ControlApplied { .. }
+            | ArenaEvent::ControlBroken { .. }
+            | ArenaEvent::Absorbed { .. }
+            | ArenaEvent::Dispelled { .. }
+            | ArenaEvent::Displaced { .. }
+            | ArenaEvent::Summoned { .. }
+            | ArenaEvent::Died { .. } => {}
             ArenaEvent::Jumped { .. } => self.record_jump(),
             ArenaEvent::CastStarted { spell, .. } => self.record_cast_started(spell),
             ArenaEvent::CastCompleted { spell, .. } => self.record_cast_completed(spell),
@@ -659,7 +672,11 @@ mod tests {
             actor: 1,
             spell: SpellId::named("mend"),
             reason: InterruptReason::Interrupted,
-            by: Some(0),
+            by: Some(arena_sim::arena::Interrupter {
+                actor: 0,
+                spell: SpellId::named("quell"),
+                lockout_ticks: 60,
+            }),
         });
         a.record_arena_event(&ArenaEvent::CastCompleted {
             actor: 0,
@@ -670,11 +687,13 @@ mod tests {
             actor: 0,
             target: 1,
             damage: 25,
+            source: arena_sim::arena::Source::Spell(SpellId::named("pulse")),
         });
         a.record_arena_event(&ArenaEvent::Healed {
             actor: 1,
             target: 1,
             amount: 20,
+            source: arena_sim::arena::Source::Spell(SpellId::named("mend")),
         });
         a.record_arena_event(&ArenaEvent::Rejected {
             actor: 0,

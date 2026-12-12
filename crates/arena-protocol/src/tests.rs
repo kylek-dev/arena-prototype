@@ -85,23 +85,28 @@ fn scaled_snapshot() -> Snapshot {
             actor: 1,
             target: 0,
             damage: arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT) / 3,
+            source: WireSource::Spell(WireSpell::named("pulse")),
         },
     }];
     Snapshot::capture(&arena, 9, events, &[true, true])
 }
 
-/// A full 3v3 snapshot with every event kind, at the event limit.
+/// A full 3v3 snapshot with every event kind (protocol 19's new and reserved
+/// ones too), at the event limit.
 fn busy_snapshot() -> Snapshot {
     let mut arena = colosseum(3);
     arena.step(&[ArenaCommand::Jump { actor: 4 }]);
     let mut events = Vec::new();
+    let added = reserved_and_new_events();
     for index in 0..MAX_EVENTS {
-        let event = match index % 8 {
+        let event = match index % (8 + added.len()) {
+            extra @ 8.. => added[extra - 8],
             0 => WireEvent::Jumped { actor: 5 },
             1 => WireEvent::Hit {
                 actor: 1,
                 target: 4,
                 damage: u32::MAX,
+                source: WireSource::Spell(WireSpell::named("pulse")),
             },
             2 => WireEvent::Rejected(WireRejection::LineOfSight),
             3 => WireEvent::Finished(WireResult::Won { team: 1 }),
@@ -120,12 +125,17 @@ fn busy_snapshot() -> Snapshot {
                 actor: 2,
                 spell: WireSpell::named("mend"),
                 reason: WireInterruptReason::Interrupted,
-                by: Some(3),
+                by: Some(WireInterrupter {
+                    actor: 3,
+                    spell: WireSpell::named("quell"),
+                    lockout_ticks: 60,
+                }),
             },
             _ => WireEvent::Healed {
                 actor: 2,
                 target: 0,
                 amount: 30,
+                source: WireSource::Spell(WireSpell::named("mend")),
             },
         };
         events.push(TickEvent {
@@ -209,8 +219,12 @@ fn busy_world() -> Snapshot {
             event: WireEvent::CastInterrupted {
                 actor: (MAX_WORLD_FIGHTERS - 1 - index % 4) as u8,
                 spell: WireSpell::named("mend"),
-                reason: WireInterruptReason::TargetDead,
-                by: Some((MAX_WORLD_FIGHTERS - 1) as u8),
+                reason: WireInterruptReason::Interrupted,
+                by: Some(WireInterrupter {
+                    actor: (MAX_WORLD_FIGHTERS - 1) as u8,
+                    spell: WireSpell::named("quell"),
+                    lockout_ticks: 60,
+                }),
             },
         })
         .collect();
@@ -335,18 +349,96 @@ fn ordinary_traffic_is_small() {
     assert!(quiet.encode().len() <= 256, "{}", quiet.encode().len());
 }
 
+/// One of each event added in protocol 19, in variant order, each valid in
+/// a 1v1 (actors 0 and 1).
+fn reserved_and_new_events() -> Vec<WireEvent> {
+    let pulse = WireSpell::named("pulse");
+    let blight = WireSpell::named("blight");
+    let slumber = WireSpell::named("slumber");
+    vec![
+        WireEvent::AuraApplied {
+            actor: 0,
+            target: 1,
+            spell: blight,
+            effect: 0,
+            duration_ticks: 180,
+        },
+        WireEvent::AuraRefreshed {
+            actor: 0,
+            target: 1,
+            spell: blight,
+            effect: 0,
+            duration_ticks: 180,
+        },
+        WireEvent::AuraRemoved {
+            actor: 0,
+            target: 1,
+            spell: blight,
+            effect: 0,
+            reason: WireAuraRemoval::Expired,
+        },
+        WireEvent::ControlApplied {
+            actor: 0,
+            target: 1,
+            spell: slumber,
+            control: WireControl::Incapacitate,
+            duration_ticks: 180,
+        },
+        WireEvent::ControlBroken {
+            actor: 0,
+            target: 1,
+            spell: slumber,
+            control: WireControl::Incapacitate,
+            by: Some(1),
+        },
+        WireEvent::Absorbed {
+            actor: 1,
+            target: 0,
+            amount: 30_000,
+            source: WireSource::Spell(pulse),
+            shield_caster: 0,
+            shield: pulse,
+        },
+        WireEvent::Dispelled {
+            actor: 1,
+            target: 0,
+            spell: pulse,
+            aura_caster: 0,
+            aura: blight,
+        },
+        WireEvent::Displaced {
+            actor: 1,
+            target: 0,
+            spell: pulse,
+            kind: WireDisplacement::Knockback,
+            from: [i32::MIN, 0],
+            to: [i32::MAX, -1],
+        },
+        WireEvent::Summoned {
+            actor: 1,
+            spell: pulse,
+            kind: u16::MAX,
+        },
+        WireEvent::Died {
+            actor: 1,
+            killer: Some(0),
+            source: Some(WireSource::Periodic(blight)),
+        },
+    ]
+}
+
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 18);
+    assert_eq!(PROTOCOL_VERSION, 19);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 18,
+            protocol: 19,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 18, 2, 0xAB, 0xCD, 0]
+        [0, 19, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -366,13 +458,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 18,
+            protocol: 19,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 18, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 18, ticket, Some
+            0, 19, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 19, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -453,23 +545,98 @@ fn the_wire_layout_is_pinned() {
     assert!(postcard::from_bytes::<WireResources>(&too_many).is_err());
     // 17: health and amounts are u32 varints: a hit of 30,000 and one of
     // u32::MAX (five bytes) in a Hit event (variant 4).
+    // 19: then the source: variant 0 `Spell` or 1 `Periodic` and the spell
+    // index (one byte below 128), or 2 `AutoAttack`, 3 `Environment`.
+    let pulse = u8::try_from(SpellId::named("pulse").index()).unwrap();
+    let mend = u8::try_from(SpellId::named("mend").index()).unwrap();
+    let blight = u8::try_from(SpellId::named("blight").index()).unwrap();
     assert_eq!(
         postcard::to_allocvec(&WireEvent::Hit {
             actor: 1,
             target: 2,
             damage: 30_000,
+            source: WireSource::Spell(WireSpell::named("pulse")),
         })
         .unwrap(),
-        [4, 1, 2, 0xB0, 0xEA, 0x01]
+        [4, 1, 2, 0xB0, 0xEA, 0x01, 0, pulse]
     );
     assert_eq!(
         postcard::to_allocvec(&WireEvent::Healed {
             actor: 1,
             target: 2,
             amount: u32::MAX,
+            source: WireSource::Spell(WireSpell::named("mend")),
         })
         .unwrap(),
-        [5, 1, 2, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F]
+        [5, 1, 2, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F, 0, mend]
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireEvent::Hit {
+            actor: 0,
+            target: 1,
+            damage: 5,
+            source: WireSource::Periodic(WireSpell::named("blight")),
+        })
+        .unwrap(),
+        [4, 0, 1, 5, 1, blight]
+    );
+    assert_eq!(postcard::to_allocvec(&WireSource::AutoAttack).unwrap(), [2]);
+    assert_eq!(
+        postcard::to_allocvec(&WireSource::Environment).unwrap(),
+        [3]
+    );
+    // 19: an interrupter is (actor, spell, lockout ticks) after `Some`.
+    let quell = u8::try_from(SpellId::named("quell").index()).unwrap();
+    let rift_bolt = u8::try_from(SpellId::named("rift_bolt").index()).unwrap();
+    assert_eq!(
+        postcard::to_allocvec(&WireEvent::CastInterrupted {
+            actor: 1,
+            spell: WireSpell::named("rift_bolt"),
+            reason: WireInterruptReason::Interrupted,
+            by: Some(WireInterrupter {
+                actor: 0,
+                spell: WireSpell::named("quell"),
+                lockout_ticks: 60,
+            }),
+        })
+        .unwrap(),
+        [3, 1, rift_bolt, 2, 1, 0, quell, 60]
+    );
+    // 19: the new events follow `Rejected` (7), in this order.
+    assert_eq!(
+        postcard::to_allocvec(&WireEvent::AuraApplied {
+            actor: 0,
+            target: 1,
+            spell: WireSpell::named("blight"),
+            effect: 0,
+            duration_ticks: 180,
+        })
+        .unwrap(),
+        [8, 0, 1, blight, 0, 0xB4, 0x01]
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireEvent::AuraRemoved {
+            actor: 0,
+            target: 1,
+            spell: WireSpell::named("blight"),
+            effect: 0,
+            reason: WireAuraRemoval::Replaced,
+        })
+        .unwrap(),
+        [10, 0, 1, blight, 0, 3]
+    );
+    let first_bytes = |event: WireEvent| postcard::to_allocvec(&event).unwrap()[0];
+    for (variant, event) in reserved_and_new_events().into_iter().enumerate() {
+        assert_eq!(usize::from(first_bytes(event)), 8 + variant, "{event:?}");
+    }
+    assert_eq!(
+        postcard::to_allocvec(&WireEvent::Died {
+            actor: 1,
+            killer: Some(0),
+            source: Some(WireSource::Spell(WireSpell::named("pulse"))),
+        })
+        .unwrap(),
+        [17, 1, 1, 0, 1, 0, pulse]
     );
     // 16: a spell is its index in the combat data (ADR 0093), a varint; the
     // indices come from the data, so the bytes are built from them.
@@ -1202,7 +1369,11 @@ fn recipients_see_only_their_own_rejections_and_no_movement_noise() {
                 actor: 0,
                 spell: SpellId::named("rift_bolt"),
                 reason: InterruptReason::Interrupted,
-                by: Some(1),
+                by: Some(Interrupter {
+                    actor: 1,
+                    spell: SpellId::named("quell"),
+                    lockout_ticks: 60
+                }),
             },
             0
         ),
@@ -1210,7 +1381,11 @@ fn recipients_see_only_their_own_rejections_and_no_movement_noise() {
             actor: 0,
             spell: WireSpell::named("rift_bolt"),
             reason: WireInterruptReason::Interrupted,
-            by: Some(1),
+            by: Some(WireInterrupter {
+                actor: 1,
+                spell: WireSpell::named("quell"),
+                lockout_ticks: 60
+            }),
         })
     );
     assert_eq!(
@@ -1219,6 +1394,7 @@ fn recipients_see_only_their_own_rejections_and_no_movement_noise() {
                 actor: 0,
                 target: 2,
                 amount: 30,
+                source: Source::Spell(SpellId::named("mend")),
             },
             1
         ),
@@ -1226,6 +1402,7 @@ fn recipients_see_only_their_own_rejections_and_no_movement_noise() {
             actor: 0,
             target: 2,
             amount: 30,
+            source: WireSource::Spell(WireSpell::named("mend")),
         })
     );
     // Scripted commands naming impossible actors never reach anyone.
@@ -1483,6 +1660,7 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
             actor: 0,
             target: 1,
             damage: 25,
+            source: Source::Spell(SpellId::named("pulse")),
         })
         .is_some()
     );
@@ -1529,6 +1707,7 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
                     actor: 0,
                     target: 3,
                     damage: 10,
+                    source: WireSource::Spell(WireSpell::named("pulse")),
                 },
             }],
             ..base_snap.clone()
@@ -1540,6 +1719,7 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
                     actor: 2,
                     target: 0,
                     amount: 10,
+                    source: WireSource::Spell(WireSpell::named("mend")),
                 },
             }],
             ..base_snap.clone()
@@ -1562,7 +1742,11 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
                     actor: 0,
                     spell: WireSpell::named("rift_bolt"),
                     reason: WireInterruptReason::Interrupted,
-                    by: Some(2),
+                    by: Some(WireInterrupter {
+                        actor: 2,
+                        spell: WireSpell::named("quell"),
+                        lockout_ticks: 60,
+                    }),
                 },
             }],
             ..base_snap.clone()
@@ -1602,7 +1786,11 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
                     actor: 0,
                     spell: WireSpell::named("pulse"),
                     reason: WireInterruptReason::Interrupted,
-                    by: Some(1),
+                    by: Some(WireInterrupter {
+                        actor: 1,
+                        spell: WireSpell::named("quell"),
+                        lockout_ticks: 60,
+                    }),
                 },
             }],
             ..base_snap.clone()
@@ -1902,13 +2090,115 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                                 actor, spell, by, ..
                             } => {
                                 assert!(usize::from(actor) < count);
-                                assert!(by.is_none_or(|b| usize::from(b) < count));
+                                assert!(by.is_none_or(|b| usize::from(b.actor) < count));
                                 assert!(SpellId::from(spell).definition().cast_ticks > 0);
                             }
-                            WireEvent::Hit { actor, target, .. }
-                            | WireEvent::Healed { actor, target, .. } => {
+                            WireEvent::Hit {
+                                actor,
+                                target,
+                                source,
+                                ..
+                            }
+                            | WireEvent::Healed {
+                                actor,
+                                target,
+                                source,
+                                ..
+                            } => {
                                 assert!(usize::from(actor) < count);
                                 assert!(usize::from(target) < count);
+                                if let WireSource::Periodic(spell) = source {
+                                    assert!(SpellId::from(spell).spell().effects.iter().any(
+                                        |effect| matches!(
+                                            effect,
+                                            SpellEffect::DamageOverTime { .. }
+                                                | SpellEffect::HealOverTime { .. }
+                                        )
+                                    ));
+                                }
+                            }
+                            WireEvent::AuraApplied {
+                                actor,
+                                target,
+                                spell,
+                                effect,
+                                duration_ticks,
+                            }
+                            | WireEvent::AuraRefreshed {
+                                actor,
+                                target,
+                                spell,
+                                effect,
+                                duration_ticks,
+                            } => {
+                                assert!(usize::from(actor) < count);
+                                assert!(usize::from(target) < count);
+                                assert!(aura_spec(spell.into(), effect).is_some());
+                                assert!(duration_ticks > 0);
+                            }
+                            WireEvent::AuraRemoved {
+                                actor,
+                                target,
+                                spell,
+                                effect,
+                                ..
+                            } => {
+                                assert!(usize::from(actor) < count);
+                                assert!(usize::from(target) < count);
+                                assert!(aura_spec(spell.into(), effect).is_some());
+                            }
+                            WireEvent::ControlApplied {
+                                actor,
+                                target,
+                                duration_ticks,
+                                ..
+                            } => {
+                                assert!(usize::from(actor) < count);
+                                assert!(usize::from(target) < count);
+                                assert!(duration_ticks > 0);
+                            }
+                            WireEvent::ControlBroken {
+                                actor, target, by, ..
+                            } => {
+                                assert!(usize::from(actor) < count);
+                                assert!(usize::from(target) < count);
+                                assert!(by.is_none_or(|b| usize::from(b) < count));
+                            }
+                            WireEvent::Absorbed {
+                                actor,
+                                target,
+                                shield_caster,
+                                ..
+                            } => {
+                                assert!(usize::from(actor) < count);
+                                assert!(usize::from(target) < count);
+                                assert!(usize::from(shield_caster) < count);
+                            }
+                            WireEvent::Dispelled {
+                                actor,
+                                target,
+                                aura_caster,
+                                ..
+                            } => {
+                                assert!(usize::from(actor) < count);
+                                assert!(usize::from(target) < count);
+                                assert!(usize::from(aura_caster) < count);
+                            }
+                            WireEvent::Displaced { actor, target, .. } => {
+                                assert!(usize::from(actor) < count);
+                                assert!(usize::from(target) < count);
+                            }
+                            WireEvent::Summoned { actor, .. } => {
+                                assert!(usize::from(actor) < count);
+                            }
+                            WireEvent::Died {
+                                actor,
+                                killer,
+                                source,
+                            } => {
+                                assert!(usize::from(actor) < count);
+                                assert_eq!(killer.is_some(), source.is_some());
+                                assert!(killer.is_none_or(|k| usize::from(k) < count));
                             }
                             WireEvent::Finished(WireResult::Won { team }) => assert!(team <= 1),
                             WireEvent::Finished(_) | WireEvent::Rejected(_) => {}
@@ -2109,4 +2399,432 @@ fn seat_classes_decode_within_bounds() {
         ServerMessage::decode(&ServerMessage::Snapshot(outside).encode()),
         Err(DecodeError::OverLimit)
     );
+}
+
+/// A 1v1 snapshot frame carrying exactly the event encoded as `event`
+/// (bytes), at tick 1: the frame of a snapshot without events, with its
+/// empty event list replaced.
+fn frame_with_event_bytes(event: &[u8]) -> Vec<u8> {
+    let base = Snapshot::capture(&colosseum(1), 0, Vec::new(), &[true, true]);
+    let mut frame = ServerMessage::Snapshot(base).encode();
+    assert_eq!(frame.pop(), Some(0), "events are last, empty");
+    frame.extend([1, 1]);
+    frame.extend(event);
+    frame
+}
+
+#[test]
+fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
+    let base = Snapshot::capture(&colosseum(1), 0, Vec::new(), &[true, true]);
+    let past = u8::try_from(SpellId::count()).unwrap();
+    assert!(past < 0x80, "a one-byte spell index");
+    // Per event: the byte of a spell index, and the byte of an enum with its
+    // first value out of range.
+    let at: [(usize, Option<(usize, u8)>); 10] = [
+        (3, None),
+        (3, None),
+        (3, Some((5, 4))),
+        (3, Some((4, 6))),
+        (3, Some((4, 6))),
+        (7, Some((6, 4))),
+        (3, None),
+        (3, Some((4, 4))),
+        (2, None),
+        (6, Some((5, 4))),
+    ];
+    for (event, (spell_at, enum_at)) in reserved_and_new_events().into_iter().zip(at) {
+        let snapshot = Snapshot {
+            events: vec![TickEvent { tick: 1, event }],
+            ..base.clone()
+        };
+        let frame = ServerMessage::Snapshot(snapshot.clone()).encode();
+        assert_eq!(
+            ServerMessage::decode(&frame),
+            Ok(ServerMessage::Snapshot(snapshot)),
+            "{event:?}"
+        );
+        let bytes = postcard::to_allocvec(&event).unwrap();
+        assert_eq!(frame_with_event_bytes(&bytes), frame);
+        // Truncated, an unknown event variant, a spell the data lacks, an
+        // enum past its last value: all malformed.
+        let malformed = |bytes: &[u8]| {
+            assert_eq!(
+                ServerMessage::decode(&frame_with_event_bytes(bytes)),
+                Err(DecodeError::Malformed),
+                "{event:?} as {bytes:?}"
+            );
+        };
+        malformed(&bytes[..bytes.len() - 1]);
+        let mut unknown = bytes.clone();
+        unknown[0] = 18;
+        malformed(&unknown);
+        assert!(
+            bytes[spell_at] < past,
+            "{event:?}: byte {spell_at} is a spell"
+        );
+        let mut spell = bytes.clone();
+        spell[spell_at] = past;
+        malformed(&spell);
+        if let Some((at, value)) = enum_at {
+            let mut out_of_range = bytes.clone();
+            out_of_range[at] = value;
+            malformed(&out_of_range);
+        }
+    }
+}
+
+#[test]
+fn events_the_rules_could_not_send_are_refused() {
+    let base = Snapshot::capture(&colosseum(1), 0, Vec::new(), &[true, true]);
+    let pulse = WireSpell::named("pulse");
+    let blight = WireSpell::named("blight");
+    let slumber = WireSpell::named("slumber");
+    let wellspring = WireSpell::named("wellspring");
+    let aura = |actor, target, spell, effect, duration_ticks| WireEvent::AuraApplied {
+        actor,
+        target,
+        spell,
+        effect,
+        duration_ticks,
+    };
+    let bad = [
+        // Actors outside the roster, in every field that names one.
+        aura(2, 1, blight, 0, 180),
+        WireEvent::AuraRefreshed {
+            actor: 0,
+            target: 2,
+            spell: blight,
+            effect: 0,
+            duration_ticks: 180,
+        },
+        WireEvent::ControlBroken {
+            actor: 0,
+            target: 1,
+            spell: slumber,
+            control: WireControl::Incapacitate,
+            by: Some(2),
+        },
+        WireEvent::Absorbed {
+            actor: 1,
+            target: 0,
+            amount: 1,
+            source: WireSource::AutoAttack,
+            shield_caster: 2,
+            shield: pulse,
+        },
+        WireEvent::Dispelled {
+            actor: 1,
+            target: 0,
+            spell: pulse,
+            aura_caster: 2,
+            aura: blight,
+        },
+        WireEvent::Displaced {
+            actor: 1,
+            target: 2,
+            spell: pulse,
+            kind: WireDisplacement::Pull,
+            from: [0, 0],
+            to: [0, 0],
+        },
+        WireEvent::Summoned {
+            actor: 2,
+            spell: pulse,
+            kind: 0,
+        },
+        WireEvent::Died {
+            actor: 1,
+            killer: Some(2),
+            source: Some(WireSource::Spell(pulse)),
+        },
+        WireEvent::CastInterrupted {
+            actor: 0,
+            spell: WireSpell::named("rift_bolt"),
+            reason: WireInterruptReason::Interrupted,
+            by: Some(WireInterrupter {
+                actor: 2,
+                spell: WireSpell::named("quell"),
+                lockout_ticks: 60,
+            }),
+        },
+        // An aura its spell does not leave, an effect index past the
+        // spell's or the limit, and a zero duration.
+        aura(0, 1, pulse, 0, 180),
+        aura(0, 1, blight, 1, 180),
+        aura(0, 1, blight, u8::MAX, 180),
+        aura(0, 1, blight, 0, 0),
+        WireEvent::AuraRemoved {
+            actor: 0,
+            target: 1,
+            spell: blight,
+            effect: 3,
+            reason: WireAuraRemoval::Expired,
+        },
+        // Crowd control its spell does not apply.
+        WireEvent::ControlApplied {
+            actor: 0,
+            target: 1,
+            spell: slumber,
+            control: WireControl::Stun,
+            duration_ticks: 180,
+        },
+        WireEvent::ControlApplied {
+            actor: 0,
+            target: 1,
+            spell: slumber,
+            control: WireControl::Incapacitate,
+            duration_ticks: 0,
+        },
+        WireEvent::ControlBroken {
+            actor: 0,
+            target: 1,
+            spell: blight,
+            control: WireControl::Incapacitate,
+            by: None,
+        },
+        // A periodic pulse of a spell that does not pulse that way.
+        WireEvent::Hit {
+            actor: 0,
+            target: 1,
+            damage: 5,
+            source: WireSource::Periodic(pulse),
+        },
+        WireEvent::Hit {
+            actor: 0,
+            target: 1,
+            damage: 5,
+            source: WireSource::Periodic(wellspring),
+        },
+        WireEvent::Healed {
+            actor: 0,
+            target: 1,
+            amount: 5,
+            source: WireSource::Periodic(blight),
+        },
+        // A killing blow with a killer but no source, or a source but no
+        // killer.
+        WireEvent::Died {
+            actor: 1,
+            killer: Some(0),
+            source: None,
+        },
+        WireEvent::Died {
+            actor: 1,
+            killer: None,
+            source: Some(WireSource::Environment),
+        },
+    ];
+    for event in bad {
+        let snapshot = Snapshot {
+            events: vec![TickEvent { tick: 1, event }],
+            ..base.clone()
+        };
+        assert_eq!(
+            ServerMessage::decode(&ServerMessage::Snapshot(snapshot).encode()),
+            Err(DecodeError::OverLimit),
+            "{event:?}"
+        );
+    }
+    // The same kinds, valid: periodic pulses of the right kind, and a death
+    // with no killing blow known.
+    for event in [
+        WireEvent::Hit {
+            actor: 0,
+            target: 1,
+            damage: 5,
+            source: WireSource::Periodic(blight),
+        },
+        WireEvent::Healed {
+            actor: 0,
+            target: 1,
+            amount: 5,
+            source: WireSource::Periodic(wellspring),
+        },
+        WireEvent::Died {
+            actor: 1,
+            killer: None,
+            source: None,
+        },
+    ] {
+        assert!(event.is_valid(2), "{event:?}");
+    }
+}
+
+#[test]
+fn every_rules_event_reaches_players_and_spectators_alike() {
+    // New events are public (auras are in every fighter's state already);
+    // only rejections stay private to their actor.
+    let spell = SpellId::named("blight");
+    let events = [
+        ArenaEvent::AuraApplied {
+            actor: 0,
+            target: 1,
+            spell,
+            effect: 0,
+            duration_ticks: 180,
+        },
+        ArenaEvent::AuraRemoved {
+            actor: 0,
+            target: 1,
+            spell: SpellId::named("slumber"),
+            effect: 0,
+            reason: AuraRemoval::Broken,
+        },
+        ArenaEvent::ControlApplied {
+            actor: 0,
+            target: 1,
+            spell: SpellId::named("slumber"),
+            control: Control::Incapacitate,
+            duration_ticks: 180,
+        },
+        ArenaEvent::Died {
+            actor: 1,
+            killer: Some(0),
+            source: Some(Source::Periodic(spell)),
+        },
+    ];
+    for event in events {
+        let seen = WireEvent::for_spectator(&event).expect("public");
+        assert_eq!(WireEvent::for_recipient(&event, 1), Some(seen));
+        assert!(seen.is_valid(2));
+    }
+    // An actor past the wire's range is withheld, not truncated.
+    assert_eq!(
+        WireEvent::for_recipient(
+            &ArenaEvent::Died {
+                actor: 1,
+                killer: Some(MAX_WORLD_FIGHTERS),
+                source: Some(Source::Environment),
+            },
+            0
+        ),
+        None
+    );
+}
+
+#[test]
+fn a_tick_past_the_event_limit_drops_aura_bookkeeping_first_and_keeps_finished() {
+    let tick = |event| TickEvent { tick: 1, event };
+    let hit = WireEvent::Hit {
+        actor: 0,
+        target: 1,
+        damage: 5,
+        source: WireSource::Periodic(WireSpell::named("blight")),
+    };
+    let expired = WireEvent::AuraRemoved {
+        actor: 0,
+        target: 1,
+        spell: WireSpell::named("blight"),
+        effect: 0,
+        reason: WireAuraRemoval::Expired,
+    };
+    let finished = WireEvent::Finished(WireResult::Draw);
+
+    // Under the limit: untouched.
+    let mut events = vec![tick(hit); MAX_EVENTS];
+    fit_events(&mut events);
+    assert_eq!(events, vec![tick(hit); MAX_EVENTS]);
+
+    // Over it with aura events: the latest aura events go, the rest stay in order.
+    let mut events = vec![tick(expired); 10];
+    events.extend(vec![tick(hit); MAX_EVENTS]);
+    events.push(tick(expired));
+    events.push(tick(finished));
+    fit_events(&mut events);
+    assert_eq!(events.len(), MAX_EVENTS);
+    assert_eq!(events.first(), Some(&tick(hit)));
+    assert_eq!(events.last(), Some(&tick(finished)));
+    assert!(!events.contains(&tick(expired)));
+
+    // Still over with no aura events left: the latest go, `Finished` stays.
+    let mut events = vec![tick(hit); MAX_EVENTS + 40];
+    events.push(tick(finished));
+    fit_events(&mut events);
+    assert_eq!(events.len(), MAX_EVENTS);
+    assert_eq!(events.last(), Some(&tick(finished)));
+
+    // Whatever was fitted decodes.
+    let base = Snapshot::capture(&colosseum(1), 0, Vec::new(), &[true, true]);
+    let snapshot = Snapshot { events, ..base };
+    assert_eq!(
+        ServerMessage::decode(&ServerMessage::Snapshot(snapshot.clone()).encode()),
+        Ok(ServerMessage::Snapshot(snapshot))
+    );
+}
+
+#[test]
+fn emitted_events_must_match_what_their_spells_do() {
+    let base = Snapshot::capture(&colosseum(1), 0, Vec::new(), &[true, true]);
+    let spell = WireSpell::named;
+    let interrupted = |reason, by_spell: &str, lockout_ticks| WireEvent::CastInterrupted {
+        actor: 0,
+        spell: spell("rift_bolt"),
+        reason,
+        by: Some(WireInterrupter {
+            actor: 1,
+            spell: spell(by_spell),
+            lockout_ticks,
+        }),
+    };
+    let removed = |aura: &str, reason| WireEvent::AuraRemoved {
+        actor: 0,
+        target: 1,
+        spell: spell(aura),
+        effect: 0,
+        reason,
+    };
+    let hit = |source| WireEvent::Hit {
+        actor: 0,
+        target: 1,
+        damage: 5,
+        source,
+    };
+    let healed = |source| WireEvent::Healed {
+        actor: 0,
+        target: 1,
+        amount: 5,
+        source,
+    };
+    let bad = [
+        // An interrupter on a cast that ended for another reason, one whose
+        // spell does not interrupt, and one with no lockout.
+        interrupted(WireInterruptReason::Moved, "quell", 60),
+        interrupted(WireInterruptReason::Interrupted, "pulse", 60),
+        interrupted(WireInterruptReason::Interrupted, "quell", 0),
+        // Damage breaks only an incapacitate.
+        removed("clout", WireAuraRemoval::Broken),
+        removed("blight", WireAuraRemoval::Broken),
+        // A direct hit from a spell that deals no direct damage, a direct
+        // heal from one that does not heal.
+        hit(WireSource::Spell(spell("mend"))),
+        hit(WireSource::Spell(spell("blight"))),
+        healed(WireSource::Spell(spell("pulse"))),
+        healed(WireSource::Spell(spell("wellspring"))),
+        // A killing blow from a spell that deals no damage.
+        WireEvent::Died {
+            actor: 1,
+            killer: Some(0),
+            source: Some(WireSource::Spell(spell("mend"))),
+        },
+    ];
+    for event in bad {
+        let snapshot = Snapshot {
+            events: vec![TickEvent { tick: 1, event }],
+            ..base.clone()
+        };
+        assert_eq!(
+            ServerMessage::decode(&ServerMessage::Snapshot(snapshot).encode()),
+            Err(DecodeError::OverLimit),
+            "{event:?}"
+        );
+    }
+    for good in [
+        interrupted(WireInterruptReason::Interrupted, "quell", 60),
+        removed("slumber", WireAuraRemoval::Broken),
+        removed("clout", WireAuraRemoval::Expired),
+        hit(WireSource::Spell(spell("pulse"))),
+        healed(WireSource::Spell(spell("mend"))),
+    ] {
+        assert!(good.is_valid(2), "{good:?}");
+    }
 }

@@ -764,7 +764,7 @@ impl Session {
                     let has_rejections = events
                         .iter()
                         .any(|event| matches!(event, ArenaEvent::Rejected { .. }));
-                    let shared_events: Vec<TickEvent> = if has_rejections && !any_spec {
+                    let mut shared_events: Vec<TickEvent> = if has_rejections && !any_spec {
                         Vec::new()
                     } else {
                         events
@@ -773,6 +773,7 @@ impl Session {
                             .map(|event| TickEvent { tick, event })
                             .collect()
                     };
+                    arena_protocol::fit_events(&mut shared_events);
                     let mut scoreboard_buf = [FighterScore::default(); MAX_FIGHTERS];
                     let scoreboard = result.map(|_| {
                         for (dst, seat) in scoreboard_buf[..count].iter_mut().zip(&self.seats) {
@@ -804,6 +805,7 @@ impl Session {
                                         .filter_map(|event| WireEvent::for_recipient(event, index))
                                         .map(|event| TickEvent { tick, event }),
                                 );
+                                arena_protocol::fit_events(&mut seat_events);
                             }
                             let frame = body.encode_for_seat(seat.ack, queued, &seat_events);
                             emit(EncodedOut::Frame { conn, frame });
@@ -985,13 +987,9 @@ impl Session {
                     Metrics::add(&self.metrics.inputs_folded, folded);
                 }
                 self.metrics.record_arrivals_batch(arrivals);
-                let mut pre_health = [0u32; MAX_FIGHTERS];
-                for (dst, fighter) in pre_health[..count].iter_mut().zip(self.arena.fighters()) {
-                    *dst = fighter.health;
-                }
                 let tick = self.arena.tick();
                 let events = self.arena.advance(&inputs[..count]);
-                self.record_tick_scores(&pre_health[..count], &events);
+                self.record_tick_scores(&events);
                 Metrics::add(&self.metrics.ticks, 1);
                 if let Some(result) = self.arena.result() {
                     self.phase = Phase::Finished { at: self.clock };
@@ -1054,40 +1052,37 @@ impl Session {
         self.end(Some(ErrorCode::ServerShutdown))
     }
 
-    fn record_tick_scores(&mut self, pre_health: &[u32], events: &[ArenaEvent]) {
+    /// Adds one tick's hits, heals and killing blows to the seats' totals.
+    /// The rules name each death's killing blow (`Died`, ADR 0096): the hit,
+    /// in event order, that took the fallen's last health.
+    fn record_tick_scores(&mut self, events: &[ArenaEvent]) {
         let count = self.seats.len();
-        let mut remaining = [0u32; MAX_FIGHTERS];
-        remaining[..count].copy_from_slice(pre_health);
-        let mut kill_credited = [false; MAX_FIGHTERS];
         for event in events {
             match *event {
                 ArenaEvent::Hit {
                     actor,
                     target,
                     damage,
+                    ..
                 } if actor < count && target < count => {
                     let amount = damage;
                     self.seats[actor].score.damage_done =
                         self.seats[actor].score.damage_done.saturating_add(amount);
                     self.seats[target].score.damage_taken =
                         self.seats[target].score.damage_taken.saturating_add(amount);
-                    if damage > 0
-                        && pre_health[target] > 0
-                        && self.arena.fighters()[target].health == 0
-                        && !kill_credited[target]
-                    {
-                        remaining[target] = remaining[target].saturating_sub(damage);
-                        if remaining[target] == 0 {
-                            kill_credited[target] = true;
-                            self.seats[actor].score.killing_blows =
-                                self.seats[actor].score.killing_blows.saturating_add(1);
-                        }
-                    }
+                }
+                ArenaEvent::Died {
+                    killer: Some(killer),
+                    ..
+                } if killer < count => {
+                    self.seats[killer].score.killing_blows =
+                        self.seats[killer].score.killing_blows.saturating_add(1);
                 }
                 ArenaEvent::Healed {
                     actor,
                     target,
                     amount,
+                    ..
                 } if actor < count && target < count => {
                     let value = amount;
                     self.seats[actor].score.healing_done =
@@ -1143,7 +1138,7 @@ impl Session {
         let has_rejections = events
             .iter()
             .any(|event| matches!(event, ArenaEvent::Rejected { .. }));
-        let public_events: Vec<TickEvent> = if has_rejections && !any_spec {
+        let mut public_events: Vec<TickEvent> = if has_rejections && !any_spec {
             Vec::new()
         } else {
             events
@@ -1152,6 +1147,7 @@ impl Session {
                 .map(|event| TickEvent { tick, event })
                 .collect()
         };
+        arena_protocol::fit_events(&mut public_events);
         let scoreboard = result.map(|_| self.scoreboard());
         let arena_tick = self.arena.tick();
         if any_spec {
@@ -1173,11 +1169,13 @@ impl Session {
             .filter_map(|(index, seat)| {
                 let conn = seat.conn?;
                 let events = if has_rejections {
-                    events
+                    let mut mine: Vec<TickEvent> = events
                         .iter()
                         .filter_map(|event| WireEvent::for_recipient(event, index))
                         .map(|event| TickEvent { tick, event })
-                        .collect()
+                        .collect();
+                    arena_protocol::fit_events(&mut mine);
+                    mine
                 } else {
                     public_events.clone()
                 };

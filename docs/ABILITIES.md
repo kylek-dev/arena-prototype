@@ -142,8 +142,9 @@ Implemented (every field required unless marked optional):
 | `range_mm` | integer | Maximum range; 0 for `Self`, 1–65,535 otherwise |
 | `cast_while_moving` | boolean | Whether moving does not stop the cast |
 | `effects` | array of tables | Effects applied when the ability succeeds (§4), one to four |
+| `vfx` | string, optional | The visual each direct hit of the ability draws in the client; presentation only, the rules never read it. Known keys: `lightning` (forking lightning from the caster's hand to the target; Pulse's). Any other value is rejected. Combat events name the spell, so the client picks the visual by spell, never by amount ([ADR 0096](decisions/0096-spell-aware-combat-events.md)); slice 2.3 replaces this key with the full visual registry |
 
-Proposed, not accepted by the loader yet (unknown fields are rejected): `class` (the file says it), `spec`, `needs_los` (every ability needs line of sight today), `school` (slice 1.8), `animation_clip`, `vfx_id` (slice 2.3), `icon_id` (slice 2.1), `condition` (slice 1.1), `cone_angle` (slice 1.3).
+Proposed, not accepted by the loader yet (unknown fields are rejected): `class` (the file says it), `spec`, `needs_los` (every ability needs line of sight today), `school` (slice 1.8), `animation_clip`, `vfx_id` (slice 2.3, replacing `vfx`), `icon_id` (slice 2.1), `condition` (slice 1.1), `cone_angle` (slice 1.3).
 
 The draft table:
 
@@ -587,6 +588,8 @@ Implemented in slice 0.3 ([ADR 0093](decisions/0093-one-spell-list.md)): the dat
 Implemented in slice 0.4 ([ADR 0094](decisions/0094-health-at-scale.md)): 32-bit health and amounts, the class's `health_pool` (30,000 proposed by default, spell amounts scaled to it), and every resource of the class on each fighter (at most 4), each regenerating and decaying by its own rate.
 
 Implemented in slice 0.5 ([ADR 0095](decisions/0095-classes-and-per-player-kits.md)): a file for every class (`playable = false` for the eight without a kit yet), kits shared by reference (`includes`), and per-player classes: each fighter has a class, its resources and health pool, and casts only from its kit; the server gives each seat its class (default `test`).
+
+Implemented in slice 0.6 ([ADR 0096](decisions/0096-spell-aware-combat-events.md)): the optional `vfx` key (`lightning`, Pulse's), which the client reads by the spell each combat event names.
 
 Not yet: the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 

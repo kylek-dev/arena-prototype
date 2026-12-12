@@ -561,14 +561,14 @@ impl World {
             let slot = self.players[index].slot;
             // A world's damage and healing over time can pulse more events
             // in one tick than a snapshot may carry (ADR 0064); the rest are
-            // dropped rather than the snapshot refused.
-            let mine: Vec<TickEvent> = events
+            // dropped rather than the snapshot refused (`fit_events`).
+            let mut mine: Vec<TickEvent> = events
                 .iter()
                 .filter(|event| !names_any(event, &hidden))
                 .filter_map(|event| WireEvent::for_recipient(event, slot))
                 .map(|event| TickEvent { tick, event })
-                .take(arena_protocol::MAX_EVENTS)
                 .collect();
+            arena_protocol::fit_events(&mut mine);
             if let Some(mut snapshot) = self.view_for(index, &hidden) {
                 snapshot.events = mine;
                 let message = self.framed(index, snapshot);
@@ -660,27 +660,15 @@ impl World {
     }
 }
 
-/// Whether `event` names any of `slots` (as actor, target or interrupter).
+/// Whether `event` names any of `slots` (as actor, target, interrupter,
+/// killer or any other actor it involves).
 fn names_any(event: &ArenaEvent, slots: &[usize]) -> bool {
-    if slots.is_empty() {
-        return false;
-    }
-    let named: [Option<usize>; 3] = match *event {
-        ArenaEvent::Jumped { actor }
-        | ArenaEvent::Moved { actor }
-        | ArenaEvent::Rejected { actor, .. } => [Some(actor), None, None],
-        ArenaEvent::CastStarted { actor, target, .. }
-        | ArenaEvent::CastCompleted { actor, target, .. } => [Some(actor), target, None],
-        ArenaEvent::CastInterrupted { actor, by, .. } => [Some(actor), by, None],
-        ArenaEvent::Hit { actor, target, .. } | ArenaEvent::Healed { actor, target, .. } => {
-            [Some(actor), Some(target), None]
-        }
-        ArenaEvent::Finished(_) => [None, None, None],
-    };
-    named
-        .into_iter()
-        .flatten()
-        .any(|slot| slots.contains(&slot))
+    !slots.is_empty()
+        && event
+            .actors()
+            .into_iter()
+            .flatten()
+            .any(|slot| slots.contains(&slot))
 }
 
 #[cfg(test)]

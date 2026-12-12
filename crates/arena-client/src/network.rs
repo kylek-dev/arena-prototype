@@ -33,8 +33,8 @@ use arena_protocol::{
     ServerMessage, Snapshot, Tags, WireAction, WireAppearance, WireEvent,
 };
 use arena_sim::arena::{
-    ActorInput, Arena, Axes, CastAction, Combatant, InterruptReason, MAX_ROUND_TICKS, Occupant,
-    Rejection, RoundResult, Slot,
+    ActorInput, Arena, Axes, CastAction, Combatant, InterruptReason, Interrupter, MAX_ROUND_TICKS,
+    Occupant, Rejection, RoundResult, Slot, Source,
 };
 use arena_sim::map::Layout;
 use arena_sim::spells::SpellId;
@@ -105,17 +105,19 @@ pub enum Shown {
         actor: usize,
         spell: SpellId,
         reason: InterruptReason,
-        by: Option<usize>,
+        by: Option<Interrupter>,
     },
     Hit {
         actor: usize,
         target: usize,
         damage: u32,
+        source: Source,
     },
     Healed {
         actor: usize,
         target: usize,
         amount: u32,
+        source: Source,
     },
     Jumped {
         actor: usize,
@@ -950,25 +952,32 @@ impl Session {
                 actor: local(actor)?,
                 spell: spell.into(),
                 reason: reason.into(),
-                by: opt_local(by)?,
+                by: match by {
+                    None => None,
+                    Some(by) => Some(by.interrupter(local)?),
+                },
             },
             WireEvent::Hit {
                 actor,
                 target,
                 damage,
+                source,
             } => Shown::Hit {
                 actor: local(actor)?,
                 target: local(target)?,
                 damage,
+                source: source.into(),
             },
             WireEvent::Healed {
                 actor,
                 target,
                 amount,
+                source,
             } => Shown::Healed {
                 actor: local(actor)?,
                 target: local(target)?,
                 amount,
+                source: source.into(),
             },
             WireEvent::Jumped { actor } => Shown::Jumped {
                 actor: local(actor)?,
@@ -981,7 +990,19 @@ impl Session {
                     RoundResult::TimeLimitDraw => Outcome::TimeLimitDraw,
                 },
             },
-            WireEvent::Rejected(_) => return None,
+            // Auras show in the fighters' state; the HUD has no use for
+            // these events yet (ADR 0096).
+            WireEvent::Rejected(_)
+            | WireEvent::AuraApplied { .. }
+            | WireEvent::AuraRefreshed { .. }
+            | WireEvent::AuraRemoved { .. }
+            | WireEvent::ControlApplied { .. }
+            | WireEvent::ControlBroken { .. }
+            | WireEvent::Absorbed { .. }
+            | WireEvent::Dispelled { .. }
+            | WireEvent::Displaced { .. }
+            | WireEvent::Summoned { .. }
+            | WireEvent::Died { .. } => return None,
         })
     }
 
