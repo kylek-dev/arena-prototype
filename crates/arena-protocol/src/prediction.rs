@@ -534,6 +534,8 @@ fn strip_unpredicted(fighter: &mut Combatant) {
     use arena_sim::auras::AuraEffect;
     fighter.active_cast = None;
     fighter.buffered_cast = None;
+    // Telegraphs and zones act on others (ADR 0102): never replayed.
+    fighter.areas.clear();
     fighter.auras.remove_where(|aura| {
         !matches!(
             aura.spec().map(|spec| spec.effect),
@@ -568,6 +570,7 @@ impl Predictor {
             fighter.active_cast = None;
             fighter.buffered_cast = None;
             fighter.auras = crate::WireAuras(combatant.auras);
+            fighter.areas = crate::WireAreas::default();
         }
         let Some(mut arena) = stripped.hub_arena() else {
             self.arena = None;

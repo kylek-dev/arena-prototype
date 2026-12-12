@@ -38,7 +38,11 @@ export type SpellKey =
   | "test_succor"
   | "test_ground_blast"
   | "test_ground_mend"
-  | "test_ground_snare";
+  | "test_ground_snare"
+  | "test_ground_flare"
+  | "test_ground_mire"
+  | "test_ground_font"
+  | "test_ground_eddy";
 
 export type DamageCategory = "Physical" | "Shadow" | "Poison" | "Blood" | "Nature" | "Pet";
 export type ControlKind = "Stun" | "Incapacitate" | "Fear" | "Silence" | "Root" | "Disarm";

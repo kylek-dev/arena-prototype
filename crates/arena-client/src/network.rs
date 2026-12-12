@@ -645,6 +645,15 @@ impl Session {
                                     .position(|&a| a == server_caster)
                                     .unwrap_or(server_caster)
                             });
+                            // A zone's slots name units too (ADR 0102).
+                            for area in &mut fighter.areas {
+                                area.remap_units(|server| {
+                                    self.order
+                                        .iter()
+                                        .position(|&a| a == server)
+                                        .unwrap_or(server)
+                                });
+                            }
                             fighter
                         })
                         .collect();
@@ -1003,6 +1012,7 @@ impl Session {
             | WireEvent::Dispelled { .. }
             | WireEvent::Displaced { .. }
             | WireEvent::Summoned { .. }
+            | WireEvent::AreaResolved { .. }
             | WireEvent::Died { .. } => return None,
         })
     }
@@ -1352,6 +1362,9 @@ impl Session {
                 fighter
                     .auras
                     .remap_casters(|server| local(server).unwrap_or(server));
+                for area in &mut fighter.areas {
+                    area.remap_units(|server| local(server).unwrap_or(server));
+                }
                 fighter
             })
             .collect();

@@ -380,3 +380,14 @@ Automated Rust, DOM and domain tests passed locally; no browser was launched and
 - **Tooltips.** The three spells' tooltips open with "Ground target, radius 5 m." (6 m for the mend).
 
 Automated Rust, DOM and domain tests passed locally; no browser was launched and no rendered pass is claimed.
+
+2026-12-12: **pending human review.** Telegraphs and ground zones ([ADR 0102](decisions/0102-telegraphs-and-ground-zones.md), slice 1.3c of the class kits plan). The zone test spells (`test_ground_flare`, `test_ground_mire`, `test_ground_font`, `test_ground_eddy`) are on the `test_melee` fixture only: seat it with `POST /dev/match?team_size=1&classes=test_melee,test_melee` on a `--dev` world server (so both sides have zones) and put them on the bars from the spellbook. What to check, in both the WebGPU and WebGL2 builds:
+
+- **Decal look.** Each area lies on the floor as a ring with a translucent fill the size of its circle (5 m for the flare, font and eddy, 6 m for the mire), flat, without flicker, readable on the arena floor and in shade, and under the aiming reticle when both show.
+- **Ally against enemy.** Your own and your team's areas are teal; the other side's are ember, matching the target marker's colours.
+- **Telegraph, warning, zone.** A telegraph (the flare's first second, the mire's first 0.6 s) is a thin bright ring with a faint fill; the flare's last 0.3 s brightens as a warning; a zone (the mire after its delay, the font, the eddy) has a wider, darker ring and a fuller fill. The flare's decal vanishes as it hits; the mire's turns into its zone.
+- **Overlap.** Two areas overlapping (cast the font and the eddy on one spot) stay distinct, with no z-fighting where they cross.
+- **Timing.** A unit that steps out of the flare's ring before it turns bright and goes is not hit; the font's heals land once a second for three seconds; the decal disappears when the zone ends. A recast of the same spell moves its area rather than adding a second.
+- **Tooltips.** The zone spells have no zone wording in their tooltips yet (slice 2.2).
+
+Automated Rust, DOM and domain tests passed locally; no browser was launched and no rendered pass is claimed.

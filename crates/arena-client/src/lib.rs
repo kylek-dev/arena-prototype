@@ -11,6 +11,7 @@ mod character_animation;
 mod combat_text;
 mod fire;
 mod graphics;
+mod ground_areas;
 mod ground_reticle;
 mod held_weapon;
 mod heraldry;
@@ -384,7 +385,11 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 sky::attach,
                 startup::update,
                 present,
-                (target_marker::place, ground_reticle::place),
+                (
+                    target_marker::place,
+                    ground_reticle::place,
+                    ground_areas::place,
+                ),
                 animation::animate,
                 character_animation::animate,
                 weapons::fit_to_body,
@@ -561,6 +566,7 @@ fn setup(
     lightning::spawn(&mut commands, &mut meshes, &mut materials);
     target_marker::spawn(&mut commands, &mut meshes, &mut materials);
     ground_reticle::spawn(&mut commands, &mut meshes, &mut materials);
+    commands.insert_resource(ground_areas::spawn(&mut meshes, &mut materials));
     commands.spawn((
         lighting::ArenaLight::Key,
         DirectionalLight {

@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "bab2b1c8743370f5";
+export const DATA_VERSION = "015e58f1a5277277";
 
 /** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
 export const DEFAULT_CLASS = "test";
@@ -199,7 +199,7 @@ export const CLASSES = [
       { id: "Energy", max: 100, start: 0 },
     ],
     includes: ["plaguedoctor"],
-    kit: [0, 1, 2, 3, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36],
+    kit: [0, 1, 2, 3, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40],
   },
 ];
 
@@ -980,6 +980,90 @@ export const SPELLS = [
     conditions: [],
     effects: [
       { type: "MovementSpeed", percent: -50, durationMs: 4000 },
+    ],
+  },
+  {
+    id: "test_ground_flare",
+    index: 37,
+    name: "Test Ground Flare",
+    class: "test_melee",
+    target: "Ground",
+    resource: "None",
+    cost: 0,
+    castMs: 0,
+    cooldownMs: 15000,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 30000,
+    groundRadiusMm: 5000,
+    castWhileMoving: true,
+    weapon: false,
+    conditions: [],
+    effects: [
+      { type: "Damage", amount: 1500, categories: ["Shadow"] },
+    ],
+  },
+  {
+    id: "test_ground_mire",
+    index: 38,
+    name: "Test Ground Mire",
+    class: "test_melee",
+    target: "Ground",
+    resource: "None",
+    cost: 0,
+    castMs: 0,
+    cooldownMs: 20000,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 30000,
+    groundRadiusMm: 6000,
+    castWhileMoving: true,
+    weapon: false,
+    conditions: [],
+    effects: [
+
+    ],
+  },
+  {
+    id: "test_ground_font",
+    index: 39,
+    name: "Test Ground Font",
+    class: "test_melee",
+    target: "Ground",
+    resource: "None",
+    cost: 0,
+    castMs: 0,
+    cooldownMs: 10000,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 30000,
+    groundRadiusMm: 5000,
+    castWhileMoving: true,
+    weapon: false,
+    conditions: [],
+    effects: [
+
+    ],
+  },
+  {
+    id: "test_ground_eddy",
+    index: 40,
+    name: "Test Ground Eddy",
+    class: "test_melee",
+    target: "Ground",
+    resource: "None",
+    cost: 0,
+    castMs: 0,
+    cooldownMs: 15000,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 30000,
+    groundRadiusMm: 5000,
+    castWhileMoving: true,
+    weapon: false,
+    conditions: [],
+    effects: [
+
     ],
   },
 ];

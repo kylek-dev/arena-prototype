@@ -25,8 +25,9 @@ use crate::spells::{Control, Polarity, SpellEffect, SpellId};
 
 /// Most auras one fighter carries at once.
 pub const MAX_AURAS: usize = 16;
-/// Most effects one spell may list (an aura's effect index is below this).
-pub const MAX_SPELL_EFFECTS: usize = 4;
+/// Most effects one spell may list, its zone rules' counted (an aura's
+/// effect index is below this; ADR 0102 raised it from 4).
+pub const MAX_SPELL_EFFECTS: usize = 8;
 
 /// Where summed auras clamp: `modifier_limits` in `assets/data/combat.toml`.
 fn limits() -> &'static crate::data::ModifierLimits {
@@ -271,6 +272,34 @@ impl Auras {
         self.remove_at(shortest);
         self.slots[MAX_AURAS - 1] = Some(aura);
         Landed::Replaced(replaced)
+    }
+
+    /// Starts `caster`'s aura from `spell`'s effect number `effect` over at
+    /// `remaining_ticks` if it is held with at most `at_most` ticks left,
+    /// quietly (a zone keeping its inside aura from running out, ADR
+    /// 0102). Says whether it was held.
+    pub fn top_up(
+        &mut self,
+        spell: SpellId,
+        effect: u8,
+        caster: usize,
+        remaining_ticks: u32,
+        at_most: u32,
+    ) -> bool {
+        match self
+            .slots
+            .iter_mut()
+            .flatten()
+            .find(|held| held.spell == spell && held.effect == effect && held.caster == caster)
+        {
+            Some(held) => {
+                if held.remaining_ticks <= at_most {
+                    held.remaining_ticks = remaining_ticks;
+                }
+                true
+            }
+            None => false,
+        }
     }
 
     /// Removes every aura `remove` picks, keeping the rest packed in order.

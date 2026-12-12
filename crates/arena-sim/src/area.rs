@@ -102,6 +102,19 @@ pub struct Area {
     /// Conditions each unit must meet, read with the unit as the target
     /// (ADR 0098 conditions; "carries the caster's debuff").
     pub filters: Vec<SpellCondition>,
+    /// A telegraph's delay (ADR 0102): the area acts this many ticks after
+    /// the cast lands; 0 acts at once.
+    pub delay_ticks: u32,
+    /// The last ticks of the delay a marker shows as about to act.
+    pub warn_ticks: u32,
+    /// The lasting zone the area leaves once it has acted (ADR 0102).
+    pub zone: Option<crate::zones::Zone>,
+}
+impl Area {
+    /// Whether it leaves a marker or a zone on the ground (ADR 0102).
+    pub const fn lingers(&self) -> bool {
+        self.delay_ticks > 0 || self.zone.is_some()
+    }
 }
 
 /// A unit an area may pick: alive, on the affected side and passing the
@@ -139,7 +152,18 @@ pub fn select(
     candidates: &[Candidate],
     sight: impl Fn(Position, Position) -> bool,
 ) -> Vec<usize> {
-    let max = usize::from(area.max_targets);
+    select_up_to(area, at, candidates, sight, usize::from(area.max_targets))
+}
+
+/// [`select`] with a cap of `max` instead of the area's: every unit inside
+/// in order with `usize::MAX` (a zone choosing its slot holders, ADR 0102).
+pub fn select_up_to(
+    area: &Area,
+    at: &Placement,
+    candidates: &[Candidate],
+    sight: impl Fn(Position, Position) -> bool,
+    max: usize,
+) -> Vec<usize> {
     if let Shape::Chain { jump_radius } = area.shape {
         return chain(jump_radius, max, at, candidates, sight);
     }
@@ -364,6 +388,9 @@ mod tests {
             max_targets,
             order: Order::Nearest,
             filters: Vec::new(),
+            delay_ticks: 0,
+            warn_ticks: 0,
+            zone: None,
         }
     }
 

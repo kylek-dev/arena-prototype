@@ -211,6 +211,7 @@ impl Shared {
                         | WireEvent::Dispelled { .. }
                         | WireEvent::Displaced { .. }
                         | WireEvent::Summoned { .. }
+                        | WireEvent::AreaResolved { .. }
                         | WireEvent::Died { .. } => {}
                     }
                 }

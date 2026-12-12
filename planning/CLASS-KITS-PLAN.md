@@ -184,6 +184,21 @@ Facts the slices build on, with places to read:
   once. Tooltips read "Ground target, radius X m" from the data. The
   ground test spells are on the `test_melee` fixture class;
   `arena-headless` with no arguments also runs a ground scenario.
+- **Wired in slice 1.3c** ([ADR 0102](../docs/decisions/0102-telegraphs-and-ground-zones.md),
+  rules 17, protocol 24): telegraphs and ground zones. An area's
+  `delay_ms` makes it act that long after landing, on the units inside it
+  then (`warn_ms` marks a warning phase); its `zone` makes it stay, a
+  circle with `Nearest` or `FirstIn` slots (the area's cap) and rules on
+  `Tick`, `Inside` (auras held inside, lingering or not), `Enter`,
+  `FirstEnter`, `Leave` and `End`, each for one side. Areas are fixed where
+  they land, one per spell per caster (a new cast replaces it), outlive
+  their caster, and live in the caster's state (`Combatant.areas`, at most
+  4, hashed, on the wire behind `MASK_AREAS`); `AreaResolved` marks a
+  telegraph acting. Kits hold at most 4 telegraphed or zone abilities and
+  8 effects per ability. The client draws a decal per area (ember for
+  enemies, teal for allies; telegraph, warning and zone looks; pending
+  human review). The zone test spells are on the `test_melee` fixture
+  class; `arena-headless` with no arguments also runs a zone scenario.
 - **Wire events** (since slice 0.6, protocol 19,
   [ADR 0096](../docs/decisions/0096-spell-aware-combat-events.md)): `Hit` and
   `Healed` carry a `Source` (`Spell`, `Periodic` pulse, `AutoAttack`,
@@ -313,7 +328,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
   damage and resource per swing from class data (two-handed 3 s, one-handed
   1 s); stops while casting, under disarm and loss of control; weapon blows
   as a spell tag that Disarm blocks and Silence allows.
-- [ ] **1.3 Area resolution** (split in three on 2026-12-12 to keep each PR
+- [x] **1.3 Area resolution** (split in three on 2026-12-12 to keep each PR
   focused):
   - [x] **1.3a Area shapes, caps and friendly rules.** Done: `[abilities.area]` shapes in integer geometry, caps and filters, `LowestHealth`, `FriendlyNotSelf`, kit limit 33, frame limit 32 KiB, protocol 22, rules 15, ADR 0100. Shapes: around
     caster, around target or another unit, cone, line (optionally first
@@ -324,7 +339,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
     command with range checked to the point, ground circle shape, and
     aiming input in the client (Lane B part: the aiming reticle and its
     review entry) (M09).
-  - [ ] **1.3c Telegraphs and ground zones.** Delayed areas with a marker
+  - [x] **1.3c Telegraphs and ground zones.** Done: `delay_ms`/`warn_ms` telegraphs acting on who is inside when they act, circle zones with slots and `Tick`/`Inside`/`Enter`/`FirstEnter`/`Leave`/`End` rules per side, replacement, zones outliving the caster, ground decals (pending human review), protocol 24, rules 17, ADR 0102; per-side caps, per-cast application caps and unit-anchored areas deferred. Delayed areas with a marker
     sent to clients; lasting zones with per-tick effects, inside auras,
     enter/leave and once-per-cast entry effects, ally- or enemy-only
     effects, zone-wide caps with slots, end triggers (M10, M11).

@@ -1043,9 +1043,9 @@ fn every_rule_rejects_its_bad_value() {
     }
 
     let pulse = "effects = [{ type = \"Damage\", amount = 25, categories = [\"Shadow\"] }]";
-    let five_effects = format!(
+    let nine_effects = format!(
         "effects = [{}]",
-        ["{ type = \"Damage\", amount = 25, categories = [\"Shadow\"] }"; 5].join(", ")
+        ["{ type = \"Damage\", amount = 25, categories = [\"Shadow\"] }"; 9].join(", ")
     );
     let classes: &[(usize, &str, &str, &[&str])] = &[
         (
@@ -1186,8 +1186,8 @@ fn every_rule_rejects_its_bad_value() {
         (
             PD,
             pulse,
-            &five_effects,
-            &["ability `pulse`", "`effects` lists 5, at most 4"],
+            &nine_effects,
+            &["ability `pulse`", "`effects` lists 9, at most 8"],
         ),
         (
             TEST,
@@ -1933,6 +1933,10 @@ fn conditions_scales_and_passives_load_into_the_rules() {
 #[test]
 fn bad_conditions_scales_and_passives_are_rejected() {
     let at = |ability: &str| format!("ability `{ability}`");
+    let seven_damages = format!(
+        "then = [{}]",
+        ["{ type = \"Damage\", amount = 1, categories = [\"Shadow\"] }"; 7].join(", ")
+    );
     let cases: &[(&str, &str, &[&str])] = &[
         (
             "percent = 80 }, { type = \"TargetHealthBelow\", percent = 20 }",
@@ -1961,8 +1965,8 @@ fn bad_conditions_scales_and_passives_are_rejected() {
         ),
         (
             "then = [{ type = \"Damage\", amount = 16, categories = [\"Shadow\"] }]",
-            "then = [{ type = \"Damage\", amount = 1, categories = [\"Shadow\"] }, { type = \"Damage\", amount = 1, categories = [\"Shadow\"] }, { type = \"Damage\", amount = 1, categories = [\"Shadow\"] }]",
-            &["`effects` lists 5, at most 4"],
+            &seven_damages,
+            &["`effects` lists 9, at most 8"],
         ),
         (
             "ability = \"wellspring\", own = true }",
@@ -2224,6 +2228,9 @@ fn area_shapes_read_into_the_rules_area() {
                 max_targets,
                 order: Order::Nearest,
                 filters: Vec::new(),
+                delay_ticks: 0,
+                warn_ticks: 0,
+                zone: None,
             }),
             "{area}"
         );
@@ -2783,6 +2790,260 @@ fn ground_targets_read_and_are_checked() {
         assert_error(
             &with_ability(&gated(condition)).expect_err(condition),
             &["`area_probe`", "a `Ground` ability has no target to test"],
+        );
+    }
+}
+
+/// A telegraph and a zone read into the rules' area (ADR 0102): delay and
+/// warning in ticks, the zone's duration, interval and slots, each rule's
+/// side (the area's unless narrowed), and its effects numbered after the
+/// ability's own among the spell's leaves.
+#[test]
+fn telegraphs_and_zones_read_into_the_rules_area() {
+    use crate::area::Side;
+    use crate::zones::{SlotOrder, Trigger};
+    let area = r#"{ shape = { type = "AroundCaster", radius_mm = 6_000 }, affects = "Both", max_targets = 3, delay_ms = 1_000, warn_ms = 300, zone = { duration_ms = 4_000, interval_ms = 1_000, slots = "FirstIn", rules = [{ when = "Inside", affects = "Enemies", linger = true, effects = [{ type = "MovementSpeed", percent = -30, duration_ms = 1_000 }] }, { when = "Tick", affects = "Allies", effects = [{ type = "Heal", amount = 10 }] }, { when = "End", affects = "Enemies", effects = [{ type = "Damage", amount = 10, categories = ["Shadow"] }, { type = "ApplyCC", category = "Root", duration_ms = 1_000 }] }] } }"#;
+    let data = with_ability(&area_ability(
+        "Self",
+        15_000,
+        r#"[{ type = "MovementSpeed", percent = 20, duration_ms = 2_000 }]"#,
+        area,
+    ))
+    .unwrap();
+    let data: &'static CombatData = Box::leak(Box::new(data));
+    let kit = ArenaKit::from_data(data);
+    let probe = data.spell_id("area_probe").unwrap();
+    let spell = &kit.spells[probe.index()];
+    let area = spell.area.as_ref().unwrap();
+    assert_eq!((area.delay_ticks, area.warn_ticks), (30, 9));
+    assert!(area.lingers());
+    let zone = area.zone.as_ref().unwrap();
+    assert_eq!(
+        (zone.duration_ticks, zone.interval_ticks, zone.slots),
+        (120, 30, SlotOrder::FirstIn)
+    );
+    let rules: Vec<_> = zone
+        .rules
+        .iter()
+        .map(|rule| {
+            (
+                rule.when,
+                rule.affects,
+                rule.linger,
+                rule.first_leaf,
+                rule.effects.len(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        rules,
+        [
+            (Trigger::Inside, Side::Enemies, true, 1, 1),
+            (Trigger::Tick, Side::Allies, false, 2, 1),
+            (Trigger::End, Side::Enemies, false, 3, 2),
+        ]
+    );
+    // The leaves: the ability's own effect, then each rule's in order.
+    assert_eq!(spell.leaves().len(), 5);
+    assert_eq!(spell.zone_rules().count(), 3);
+    assert!(data.ability(probe).1.lingers());
+    // A zone may land without effects of its own.
+    let quiet = r#"{ shape = { type = "AroundCaster", radius_mm = 6_000 }, affects = "Allies", max_targets = 3, zone = { duration_ms = 2_000, rules = [{ when = "Enter", effects = [{ type = "Heal", amount = 10 }] }] } }"#;
+    assert!(with_ability(&area_ability("Self", 0, "[]", quiet)).is_ok());
+    // Without a zone, an ability still needs effects.
+    let plain = r#"{ shape = { type = "AroundCaster", radius_mm = 6_000 }, affects = "Allies", max_targets = 3, delay_ms = 500 }"#;
+    assert_error(
+        &with_ability(&area_ability("Self", 0, "[]", plain)).unwrap_err(),
+        &["`effects` is empty"],
+    );
+}
+
+/// The loader refuses telegraphs and zones the rules cannot play (ADR
+/// 0102), and counts what a zone does toward the area caps and the area
+/// damage cooldown.
+#[test]
+fn telegraphs_and_zones_are_checked() {
+    let circle = r#"shape = { type = "AroundCaster", radius_mm = 6_000 }"#;
+    let slow = r#"{ type = "MovementSpeed", percent = -30, duration_ms = 1_000 }"#;
+    let hit = r#"{ type = "Damage", amount = 10, categories = ["Shadow"] }"#;
+    let cases: Vec<(String, &str)> = vec![
+        (
+            format!(r#"{{ {circle}, affects = "Enemies", max_targets = 3, delay_ms = 1_010 }}"#),
+            "`delay_ms` 1010 ms is not a whole number of ticks",
+        ),
+        (
+            format!(r#"{{ {circle}, affects = "Enemies", max_targets = 3, delay_ms = 10_100 }}"#),
+            "`delay_ms` is 10100, must be 1 to 10000",
+        ),
+        (
+            format!(
+                r#"{{ {circle}, affects = "Enemies", max_targets = 3, delay_ms = 500, warn_ms = 600 }}"#
+            ),
+            "`warn_ms` 600 is longer than `delay_ms` 500",
+        ),
+        (
+            format!(r#"{{ {circle}, affects = "Enemies", max_targets = 3, warn_ms = 300 }}"#),
+            "`warn_ms` 300 is longer than `delay_ms` 0",
+        ),
+        (
+            format!(
+                r#"{{ shape = {{ type = "Cone", radius_mm = 4_000, angle_degrees = 90, aim = "Facing" }}, affects = "Enemies", max_targets = 3, zone = {{ duration_ms = 1_000, rules = [{{ when = "Inside", effects = [{slow}] }}] }} }}"#
+            ),
+            "a zone is a circle",
+        ),
+        (
+            format!(
+                r#"{{ {circle}, affects = "Enemies", max_targets = 3, zone = {{ duration_ms = 0, rules = [{{ when = "Inside", effects = [{slow}] }}] }} }}"#
+            ),
+            "`duration_ms` must be above 0",
+        ),
+        (
+            format!(
+                r#"{{ {circle}, affects = "Enemies", max_targets = 3, zone = {{ duration_ms = 61_000, rules = [{{ when = "Inside", effects = [{slow}] }}] }} }}"#
+            ),
+            "`duration_ms` is 61000, must be 1 to 60000",
+        ),
+        (
+            format!(
+                r#"{{ {circle}, affects = "Enemies", max_targets = 3, zone = {{ duration_ms = 1_000, rules = [{{ when = "Tick", effects = [{slow}] }}] }} }}"#
+            ),
+            "`interval_ms` must be above 0",
+        ),
+        (
+            format!(
+                r#"{{ {circle}, affects = "Enemies", max_targets = 3, zone = {{ duration_ms = 1_000, interval_ms = 300, rules = [{{ when = "Tick", effects = [{slow}] }}] }} }}"#
+            ),
+            "`duration_ms` 1000 is not a whole number of `interval_ms` 300",
+        ),
+        (
+            format!(
+                r#"{{ {circle}, affects = "Enemies", max_targets = 3, zone = {{ duration_ms = 1_000, interval_ms = 500, rules = [{{ when = "Inside", effects = [{slow}] }}] }} }}"#
+            ),
+            "`interval_ms` is only for a zone with a `Tick` rule",
+        ),
+        (
+            format!(
+                r#"{{ {circle}, affects = "Enemies", max_targets = 3, zone = {{ duration_ms = 1_000, rules = [] }} }}"#
+            ),
+            "`rules` is empty",
+        ),
+        (
+            format!(
+                r#"{{ {circle}, affects = "Enemies", max_targets = 3, zone = {{ duration_ms = 1_000, rules = [{{ when = "Enter", effects = [] }}] }} }}"#
+            ),
+            "rule 1: `effects` is empty",
+        ),
+        (
+            format!(
+                r#"{{ {circle}, affects = "Enemies", max_targets = 3, zone = {{ duration_ms = 1_000, rules = [{{ when = "Enter", linger = true, effects = [{slow}] }}] }} }}"#
+            ),
+            "`linger` is only for an `Inside` rule",
+        ),
+        (
+            format!(
+                r#"{{ {circle}, affects = "Enemies", max_targets = 3, zone = {{ duration_ms = 1_000, rules = [{{ when = "Inside", effects = [{{ type = "ApplyCC", category = "Root", duration_ms = 1_000 }}] }}] }} }}"#
+            ),
+            "an `Inside` rule holds auras that modify",
+        ),
+        (
+            format!(
+                r#"{{ {circle}, affects = "Enemies", max_targets = 3, zone = {{ duration_ms = 1_000, rules = [{{ when = "Enter", effects = [{{ type = "Interrupt", lockout_ms = 1_000 }}] }}] }} }}"#
+            ),
+            "a zone rule holds plain effects",
+        ),
+        (
+            format!(
+                r#"{{ {circle}, affects = "Enemies", max_targets = 3, zone = {{ duration_ms = 1_000, rules = [{{ when = "Enter", affects = "Allies", effects = [{slow}] }}] }} }}"#
+            ),
+            "`affects` `Allies` is outside the area's `Enemies`",
+        ),
+        (
+            format!(
+                r#"{{ {circle}, affects = "Both", max_targets = 3, zone = {{ duration_ms = 1_000, rules = [{{ when = "Inside", affects = "Allies", effects = [{slow}] }}] }} }}"#
+            ),
+            "A slow (negative `MovementSpeed`) needs `area.affects = \"Enemies\"`",
+        ),
+        (
+            format!(
+                r#"{{ {circle}, affects = "Both", max_targets = 3, zone = {{ duration_ms = 1_000, rules = [{{ when = "Tick", effects = [{{ type = "Heal", amount = 10 }}] }}] }} }}"#
+            ),
+            "Heal needs `area.affects = \"Allies\"`",
+        ),
+        (
+            // A zone's slow is area crowd control (TEMPLATE.md), capped so.
+            format!(
+                r#"{{ {circle}, affects = "Enemies", max_targets = 4, zone = {{ duration_ms = 1_000, rules = [{{ when = "Inside", effects = [{slow}] }}] }} }}"#
+            ),
+            "`max_targets` is 4, must be 1 to 3 (`area_caps.crowd_control`)",
+        ),
+        (
+            r#"{ shape = { type = "Chain", jump_radius_mm = 8_000 }, affects = "Enemies", max_targets = 3, delay_ms = 500 }"#
+                .to_string(),
+            "a `Chain` has no fixed place",
+        ),
+    ];
+    for (area, message) in &cases {
+        let target = if area.contains("Chain") {
+            "Enemy"
+        } else {
+            "Self"
+        };
+        let errors = with_ability(&area_ability(target, 20_000, AREA_STUN, area)).expect_err(area);
+        assert_error(&errors, &["ability `area_probe` `area`", message]);
+    }
+    // Zone damage is area damage: it needs the area damage cooldown.
+    let ticking = format!(
+        r#"{{ {circle}, affects = "Enemies", max_targets = 3, zone = {{ duration_ms = 1_000, interval_ms = 500, rules = [{{ when = "Tick", effects = [{hit}] }}] }} }}"#
+    );
+    assert_error(
+        &with_ability(&area_ability("Self", 1_000, AREA_STUN, &ticking)).unwrap_err(),
+        &["area damage needs `cooldown_ms` of at least"],
+    );
+    // Unknown fields, triggers and slot orders are refused by the parser.
+    for zone in [
+        r#"zone = { duration_ms = 1_000, rules = [], pulse = 1 }"#,
+        r#"zone = { duration_ms = 1_000, rules = [{ when = "Always", effects = [] }] }"#,
+        r#"zone = { duration_ms = 1_000, slots = "Random", rules = [] }"#,
+    ] {
+        let area = format!(r#"{{ {circle}, affects = "Enemies", max_targets = 3, {zone} }}"#);
+        assert_error(
+            &with_ability(&area_ability("Self", 20_000, AREA_STUN, &area)).unwrap_err(),
+            &[FIXTURE_PATHS[TEST]],
+        );
+    }
+    // A kit holds at most `MAX_FIGHTER_AREAS` telegraphed or zone abilities.
+    let marked = format!(r#"{{ {circle}, affects = "Enemies", max_targets = 3, delay_ms = 500 }}"#);
+    let many: String = (0..=crate::zones::MAX_FIGHTER_AREAS)
+        .map(|index| {
+            area_ability("Self", 20_000, AREA_STUN, &marked)
+                .replace("area_probe", &format!("area_probe_{index}"))
+        })
+        .collect();
+    assert_error(
+        &with_ability(&many).unwrap_err(),
+        &["telegraphed or zone abilities counting `includes`, more than 4"],
+    );
+    // At most one team zone (allies inside take less damage) a kit; a heal
+    // zone, or a zone making enemies take more, is not one.
+    let ward = |affects: &str, percent: i32| {
+        format!(
+            r#"{{ {circle}, affects = "{affects}", max_targets = 3, zone = {{ duration_ms = 1_000, rules = [{{ when = "Inside", effects = [{{ type = "DamageTaken", percent = {percent}, duration_ms = 1_000 }}] }}] }} }}"#
+        )
+    };
+    let named = |name: &str, area: &str| {
+        area_ability("Self", 20_000, "[]", area).replace("area_probe", name)
+    };
+    let heal = format!(
+        r#"{{ {circle}, affects = "Allies", max_targets = 3, zone = {{ duration_ms = 1_000, interval_ms = 500, rules = [{{ when = "Tick", effects = [{{ type = "Heal", amount = 10 }}] }}] }} }}"#
+    );
+    let one = named("ward_a", &ward("Allies", -20)) + &named("font", &heal);
+    assert!(with_ability(&(one.clone() + &named("hex", &ward("Enemies", 20)))).is_ok());
+    for second in [ward("Allies", -10), ward("Both", -10)] {
+        assert_error(
+            &with_ability(&(one.clone() + &named("ward_b", &second))).unwrap_err(),
+            &[
+                "the kit has 2 team zones (allies inside take less damage) counting `includes`, more than 1",
+            ],
         );
     }
 }

@@ -54,6 +54,7 @@ use crate::map::{Layout, MAX_TEAM};
 use crate::specs::Specialisation;
 use crate::spells::Control;
 use crate::spells::{GcdType, MAX_RESOURCES, Spell, SpellEffect, SpellId, class_kit};
+use crate::zones::GroundArea;
 
 /// 7.2 m/s at 30 Hz.
 pub const MOVE_PER_TICK: i32 = 240;
@@ -340,6 +341,11 @@ pub struct Combatant {
     /// it cast a spell at (chosen) or swung at. Only a class with a weapon
     /// in a match engages; the fallen engage nobody.
     pub engaged: Option<Engaged>,
+    /// The telegraphs and ground zones this fighter's casts left (ADR
+    /// 0102), at most [`crate::zones::MAX_FIGHTER_AREAS`] and one per spell,
+    /// in the order they landed. They outlive a fallen caster, as its
+    /// auras on others do.
+    pub areas: Vec<GroundArea>,
 }
 impl Combatant {
     /// A fresh standing fighter of the default class ([`Class::DEFAULT`])
@@ -369,6 +375,7 @@ impl Combatant {
             diminishing: Diminishing::EMPTY,
             swing_remaining: 0,
             engaged: None,
+            areas: Vec::new(),
         }
     }
 
@@ -555,7 +562,8 @@ impl Combatant {
         {
             return false;
         }
-        true
+        // Its telegraphs and zones (ADR 0102), of spells it knows.
+        crate::zones::valid_areas(&self.areas, roster_len, |spell| self.knows(spell))
     }
 }
 
@@ -936,6 +944,13 @@ pub enum ArenaEvent {
         spell: SpellId,
         kind: u16,
     },
+    /// `actor`'s telegraph of `spell` acted (ADR 0102): its delay ended and
+    /// its effects reached the units inside it now (each as its own `Hit`,
+    /// `Healed` or aura event), for a visual to flash its marker.
+    AreaResolved {
+        actor: usize,
+        spell: SpellId,
+    },
     /// `actor` fell this tick. `killer` and `source` name the killing blow:
     /// the hit that took the last of its health, in event order.
     Died {
@@ -959,7 +974,8 @@ impl ArenaEvent {
             Self::Jumped { actor }
             | Self::Moved { actor }
             | Self::Rejected { actor, .. }
-            | Self::Summoned { actor, .. } => [Some(actor), None, None],
+            | Self::Summoned { actor, .. }
+            | Self::AreaResolved { actor, .. } => [Some(actor), None, None],
             Self::CastStarted { actor, target, .. } | Self::CastCompleted { actor, target, .. } => {
                 [Some(actor), target, None]
             }
@@ -1255,10 +1271,12 @@ impl Arena {
         }
         self.slots[actor] = Slot::VACANT;
         self.fighters[actor] = vacant_fighter();
-        // Nothing the leaver cast lingers for whoever takes the slot next.
+        // Nothing the leaver cast lingers for whoever takes the slot next,
+        // and no zone remembers the leaver (ADR 0102).
         for fighter in &mut self.fighters {
             fighter.auras.remove_where(|aura| aura.caster == actor);
         }
+        self.forget_in_zones(actor);
         let mut events = Vec::new();
         for (caster, fighter) in self.fighters.iter_mut().enumerate() {
             if fighter
@@ -1341,14 +1359,32 @@ impl Arena {
         };
         self.fighters[index] = Combatant::new(home, facing);
         self.position_history.reset_actor(index, home);
+        self.forget_in_zones(index);
         Some(index)
     }
 
-    /// Hub worlds only: fallen occupants whose time is up stand up at home.
-    fn stand_up_the_fallen(&mut self) {
+    /// Clears `actor` from every zone's slots and once-per-cast record
+    /// (ADR 0102): someone new holds the slot, or nobody.
+    fn forget_in_zones(&mut self, actor: usize) {
+        let Some(bit) = 1u64.checked_shl(actor as u32) else {
+            return;
+        };
+        for fighter in &mut self.fighters {
+            for area in &mut fighter.areas {
+                area.holders &= !bit;
+                area.entered &= !bit;
+            }
+        }
+    }
+
+    /// Hub worlds only: fallen occupants whose time is up stand up at home,
+    /// their telegraphs and zones gone (whoever held one of their zones
+    /// lets go of its inside auras, ADR 0102).
+    fn stand_up_the_fallen(&mut self, events: &mut Vec<ArenaEvent>) {
         for (actor, slot) in self.slots.iter_mut().enumerate() {
             if slot.respawn_at.is_some_and(|at| self.tick >= at) {
                 slot.respawn_at = None;
+                zone_step::drop_all(&mut self.fighters, actor, events);
                 self.fighters[actor] = Combatant::new(slot.home, slot.home_facing);
                 self.position_history.reset_actor(actor, slot.home);
             }
@@ -1760,7 +1796,7 @@ impl Arena {
         // vacant slots are refused, command by command.
         let mut accepted = [ActorInput::default(); MAX_ROSTER];
         let inputs = if self.rules == Rules::Hub {
-            self.stand_up_the_fallen();
+            self.stand_up_the_fallen(&mut events);
             for (actor, input) in inputs.iter().enumerate() {
                 if self.slots[actor].occupant == Occupant::Player {
                     accepted[actor] = *input;
@@ -1982,20 +2018,26 @@ impl Arena {
             seed: self.seed,
             tick: self.tick,
         };
+        // Telegraphs and zones this tick's casts put down (ADR 0102): they
+        // join their casters' areas after the zone step, so they first act
+        // on the next tick.
+        let mut placed: Vec<(usize, GroundArea)> = Vec::new();
         for (actor, prepared) in &completed_casts {
-            queue_spell_effects(
-                *actor,
-                prepared,
-                rolls,
+            let before = Before {
                 pre_combat,
-                (&self.slots, &self.layout),
-                &mut incoming_damage,
-                &mut heals,
-                &mut interrupts,
-                &still_casting_after_4a,
-                &mut applications,
-                &mut events,
-            );
+                slots: &self.slots,
+                layout: &self.layout,
+                rolls,
+                still_casting: &still_casting_after_4a,
+            };
+            let mut out = Outcome {
+                incoming_damage: &mut incoming_damage,
+                heals: &mut heals,
+                interrupts: &mut interrupts,
+                applications: &mut applications,
+                events: &mut events,
+            };
+            queue_spell_effects(*actor, prepared, before, &mut out, &mut placed);
         }
 
         // 4b. New spell intents, and buffered spells whose wait is over. A
@@ -2150,19 +2192,21 @@ impl Arena {
                             target: prepared.target_id,
                         });
                     }
-                    queue_spell_effects(
-                        actor,
-                        &prepared,
-                        rolls,
+                    let before = Before {
                         pre_combat,
-                        (&self.slots, &self.layout),
-                        &mut incoming_damage,
-                        &mut heals,
-                        &mut interrupts,
-                        &still_casting_after_4a,
-                        &mut applications,
-                        &mut events,
-                    );
+                        slots: &self.slots,
+                        layout: &self.layout,
+                        rolls,
+                        still_casting: &still_casting_after_4a,
+                    };
+                    let mut out = Outcome {
+                        incoming_damage: &mut incoming_damage,
+                        heals: &mut heals,
+                        interrupts: &mut interrupts,
+                        applications: &mut applications,
+                        events: &mut events,
+                    };
+                    queue_spell_effects(actor, &prepared, before, &mut out, &mut placed);
                 }
             }
         }
@@ -2220,6 +2264,28 @@ impl Arena {
                     _ => {}
                 }
             }
+        }
+
+        // 4z. Telegraphs and ground zones (ADR 0102), by caster then in the
+        // order they landed, against the same pre-damage state; then the
+        // areas this tick's casts put down join their casters.
+        {
+            let before = Before {
+                pre_combat,
+                slots: &self.slots,
+                layout: &self.layout,
+                rolls,
+                still_casting: &still_casting_after_4a,
+            };
+            let mut out = Outcome {
+                incoming_damage: &mut incoming_damage,
+                heals: &mut heals,
+                interrupts: &mut interrupts,
+                applications: &mut applications,
+                events: &mut events,
+            };
+            zone_step::step(&mut self.fighters, before, &mut out);
+            zone_step::place(&mut self.fighters, placed, &mut out);
         }
 
         // 4s. Auto attacks (ADR 0099): every fighter whose class has a weapon
@@ -2642,6 +2708,18 @@ impl Arena {
                     hash.write(&(engaged.actor as u32).to_le_bytes());
                 }
             }
+            // Telegraphs and zones (ADR 0102).
+            hash.write(&[fighter.areas.len() as u8]);
+            for area in &fighter.areas {
+                hash.write_spell(area.spell);
+                hash.write(&area.centre.x.to_le_bytes());
+                hash.write(&area.centre.z.to_le_bytes());
+                hash.write(&area.aim.to_le_bytes());
+                hash.write(&[area.stage as u8]);
+                hash.write(&area.remaining_ticks.to_le_bytes());
+                hash.write(&area.holders.to_le_bytes());
+                hash.write(&area.entered.to_le_bytes());
+            }
         }
         hash.0
     }
@@ -2770,35 +2848,24 @@ fn friendly(slots: &[Slot], actor: usize, target: usize) -> Option<bool> {
     }
 }
 
-/// Who `prepared`'s effects reach, in the order they apply: its target,
-/// or with an area (ADR 0100) every unit the area picks from the living
-/// units of the side it affects that pass its filters, placed at the
-/// caster or the target and aimed by the caster's facing or toward the
-/// target, against the same pre-damage state as every effect of the tick.
-fn spell_targets(
+/// The units of `area` (cast by `actor`) that may be picked: living, on
+/// its side, and passing its filters, against the pre-damage state.
+fn area_candidates(
     actor: usize,
-    prepared: &PreparedCast,
+    area: &crate::area::Area,
     pre_combat: &[Combatant],
-    (slots, layout): (&[Slot], &Layout),
-) -> Vec<usize> {
-    use crate::area::{self, Aim, Candidate, Centre, Placement, Shape, Side};
-    let Some(area) = &prepared.spell.area else {
-        return prepared.target_id.into_iter().collect();
-    };
+    slots: &[Slot],
+) -> Vec<crate::area::Candidate> {
+    use crate::area::Candidate;
     let view = |unit: usize| UnitView {
         id: unit,
         health: pre_combat[unit].health,
         max_health: pre_combat[unit].max_health(),
         auras: &pre_combat[unit].auras,
     };
-    let candidates: Vec<Candidate> = (0..pre_combat.len())
+    (0..pre_combat.len())
         .filter(|&unit| {
-            let on_side = friendly(slots, actor, unit).is_some_and(|ally| match area.affects {
-                Side::Enemies => !ally,
-                Side::Allies => ally,
-                Side::Both => true,
-            });
-            on_side
+            on_side(slots, actor, unit, area.affects)
                 && pre_combat[unit].health > 0
                 && area
                     .filters
@@ -2811,7 +2878,50 @@ fn spell_targets(
             health: pre_combat[unit].health,
             max_health: pre_combat[unit].max_health(),
         })
-        .collect();
+        .collect()
+}
+
+/// Whether `unit` is on `side` as `actor` sees it (a vacant hub slot is on
+/// no side).
+fn on_side(slots: &[Slot], actor: usize, unit: usize, side: crate::area::Side) -> bool {
+    use crate::area::Side;
+    friendly(slots, actor, unit).is_some_and(|ally| match side {
+        Side::Enemies => !ally,
+        Side::Allies => ally,
+        Side::Both => true,
+    })
+}
+
+/// The units `actor`'s `area` placed `at` picks, at most `max`, in the
+/// order its effects apply (ADR 0100), in sight by the map.
+fn area_units(
+    actor: usize,
+    area: &crate::area::Area,
+    at: &crate::area::Placement,
+    max: usize,
+    pre_combat: &[Combatant],
+    (slots, layout): (&[Slot], &Layout),
+) -> Vec<usize> {
+    let candidates = area_candidates(actor, area, pre_combat, slots);
+    crate::area::select_up_to(
+        area,
+        at,
+        &candidates,
+        |from, to| from == to || layout.line_of_sight(from, to),
+        max,
+    )
+}
+
+/// Where `prepared`'s area lies as it resolves (ADR 0100): placed at the
+/// caster, the target or the ground point and aimed by the caster's facing
+/// or toward the target.
+fn cast_placement(
+    actor: usize,
+    prepared: &PreparedCast,
+    pre_combat: &[Combatant],
+) -> Option<crate::area::Placement> {
+    use crate::area::{self, Aim, Centre, Placement, Shape};
+    let area = prepared.spell.area.as_ref()?;
     let caster = &pre_combat[actor];
     let target = prepared.target_id.map(|target| pre_combat[target].position);
     let facing = area::facing_direction(caster.facing);
@@ -2839,14 +2949,88 @@ fn spell_targets(
             .unwrap_or(facing),
         _ => facing,
     };
-    let placement = Placement {
+    Some(Placement {
         origin: caster.position,
         centre,
         direction,
         first,
+    })
+}
+
+/// Who `prepared`'s effects reach, in the order they apply: its target,
+/// or with an area (ADR 0100) every unit the area picks from the living
+/// units of the side it affects that pass its filters, placed at the
+/// caster or the target and aimed by the caster's facing or toward the
+/// target, against the same pre-damage state as every effect of the tick.
+fn spell_targets(
+    actor: usize,
+    prepared: &PreparedCast,
+    pre_combat: &[Combatant],
+    world: (&[Slot], &Layout),
+) -> Vec<usize> {
+    let (Some(area), Some(at)) = (
+        prepared.spell.area.as_ref(),
+        cast_placement(actor, prepared, pre_combat),
+    ) else {
+        return prepared.target_id.into_iter().collect();
     };
-    area::select(area, &placement, &candidates, |from, to| {
-        from == to || layout.line_of_sight(from, to)
+    area_units(
+        actor,
+        area,
+        &at,
+        usize::from(area.max_targets),
+        pre_combat,
+        world,
+    )
+}
+
+/// The telegraph or zone `prepared`'s area leaves when it lands (ADR
+/// 0102), its place fixed now: a circle's centre (the caster, the target
+/// or the ground point), a cone's or line's apex at the caster and its aim
+/// as a binary angle. `None` for an area that acts once and is gone.
+fn landed_area(
+    actor: usize,
+    prepared: &PreparedCast,
+    pre_combat: &[Combatant],
+) -> Option<GroundArea> {
+    use crate::area::{Aim, Shape};
+    use crate::zones::Stage;
+    let area = prepared.spell.area.as_ref().filter(|area| area.lingers())?;
+    let at = cast_placement(actor, prepared, pre_combat)?;
+    let caster = &pre_combat[actor];
+    let aim = match area.shape {
+        Shape::Cone { aim, .. } | Shape::Line { aim, .. } => match aim {
+            Aim::Facing => caster.facing,
+            Aim::Target => prepared
+                .target_id
+                .map(|target| pre_combat[target].position)
+                .filter(|&target| target != caster.position)
+                .map_or(caster.facing, |target| {
+                    // Facing θ looks along (−sin θ, −cos θ).
+                    binary_atan2(
+                        i64::from(caster.position.x) - i64::from(target.x),
+                        i64::from(caster.position.z) - i64::from(target.z),
+                    )
+                }),
+        },
+        _ => 0,
+    };
+    let centre = match area.shape {
+        Shape::Circle { .. } => at.centre,
+        _ => at.origin,
+    };
+    let (stage, remaining_ticks) = match (area.delay_ticks, &area.zone) {
+        (0, Some(zone)) => (Stage::Zone, zone.duration_ticks),
+        (delay, _) => (Stage::Telegraph, delay),
+    };
+    Some(GroundArea {
+        spell: prepared.spell.id,
+        centre,
+        aim,
+        stage,
+        remaining_ticks,
+        holders: 0,
+        entered: 0,
     })
 }
 
@@ -2944,29 +3128,80 @@ impl Rolls {
     }
 }
 
+/// What one tick's combat reads: the state before any damage, the world,
+/// the rolls, and who is still casting after 4a.
+#[derive(Clone, Copy)]
+struct Before<'a> {
+    pre_combat: &'a [Combatant],
+    slots: &'a [Slot],
+    layout: &'a Layout,
+    rolls: Rolls,
+    still_casting: &'a [bool; MAX_ROSTER],
+}
+
+/// What one tick's combat queues to apply together in 4c, and its events.
+struct Outcome<'a> {
+    incoming_damage: &'a mut [u32; MAX_ROSTER],
+    heals: &'a mut Vec<(usize, usize, u32, Source)>,
+    interrupts: &'a mut [Option<Interrupter>; MAX_ROSTER],
+    applications: &'a mut Vec<(usize, Aura)>,
+    events: &'a mut Vec<ArenaEvent>,
+}
+
 /// Queues what `actor`'s resolved cast does (ADR 0064, ADR 0098) to each
 /// unit it reaches ([`spell_targets`]: its target, or each unit its area
-/// picks, ADR 0100): every effect in order, each `Conditional` deciding its
-/// branch for that unit against the pre-damage state, auras (numbered by
-/// the spell's leaves) queued to land in 4c, and damage after count
-/// scaling, the caster's passives, auras, and critical strikes and
-/// resilience when the data enables them.
-#[allow(clippy::too_many_arguments)]
+/// picks, ADR 0100). A telegraphed or zone area (ADR 0102) is also put
+/// down in `placed`; a telegraphed one does nothing more until its delay
+/// ends.
 fn queue_spell_effects(
     actor: usize,
     prepared: &PreparedCast,
-    rolls: Rolls,
-    pre_combat: &[Combatant],
-    world: (&[Slot], &Layout),
-    incoming_damage: &mut [u32; MAX_ROSTER],
-    heals: &mut Vec<(usize, usize, u32, Source)>,
-    interrupts: &mut [Option<Interrupter>; MAX_ROSTER],
-    still_casting_after_4a: &[bool; MAX_ROSTER],
-    applications: &mut Vec<(usize, Aura)>,
-    events: &mut Vec<ArenaEvent>,
+    before: Before,
+    out: &mut Outcome,
+    placed: &mut Vec<(usize, GroundArea)>,
+) {
+    if let Some(area) = landed_area(actor, prepared, before.pre_combat) {
+        placed.push((actor, area));
+        if area.stage == crate::zones::Stage::Telegraph {
+            return;
+        }
+    }
+    let spell = prepared.spell.id;
+    for target in spell_targets(
+        actor,
+        prepared,
+        before.pre_combat,
+        (before.slots, before.layout),
+    ) {
+        queue_effects_on(
+            actor,
+            spell,
+            (&prepared.spell.effects, 0),
+            target,
+            Source::Spell(spell),
+            before,
+            out,
+        );
+    }
+}
+
+/// Queues `effects` of `actor`'s `spell` (numbered from `first_leaf` among
+/// its leaves) on `target`: every effect in order, each `Conditional`
+/// deciding its branch for that unit against the pre-damage state, auras
+/// queued to land in 4c, and damage after count scaling, the caster's
+/// passives, auras, and critical strikes and resilience when the data
+/// enables them. Hits and heals carry `source`.
+fn queue_effects_on(
+    actor: usize,
+    spell: SpellId,
+    (effects, first_leaf): (&[SpellEffect], usize),
+    target: usize,
+    source: Source,
+    before: Before,
+    out: &mut Outcome,
 ) {
     let rules = crate::data::CombatData::embedded().rules();
-    let spell = prepared.spell.id;
+    let pre_combat = before.pre_combat;
     let caster = &pre_combat[actor];
     let view = |unit: usize| UnitView {
         id: unit,
@@ -2974,108 +3209,108 @@ fn queue_spell_effects(
         max_health: pre_combat[unit].max_health(),
         auras: &pre_combat[unit].auras,
     };
-    for target in spell_targets(actor, prepared, pre_combat, world) {
-        let bearer = &pre_combat[target];
-        // Resolve the leaves to apply, each with its aura index.
-        let mut resolved: Vec<(usize, &SpellEffect)> = Vec::new();
-        let mut leaf = 0usize;
-        for effect in &prepared.spell.effects {
-            match effect {
-                SpellEffect::Conditional {
-                    condition,
-                    effects,
-                    otherwise,
-                } => {
-                    let holds = conditions::holds(condition, view(actor), Some(view(target)));
-                    let first = leaf;
-                    let second = leaf + effects.len();
-                    let (start, taken) = if holds {
-                        (first, effects)
-                    } else {
-                        (second, otherwise)
-                    };
-                    resolved.extend(taken.iter().enumerate().map(|(i, e)| (start + i, e)));
-                    leaf = second + otherwise.len();
-                }
-                other => {
-                    resolved.push((leaf, other));
-                    leaf += 1;
-                }
+    let bearer = &pre_combat[target];
+    // Resolve the leaves to apply, each with its aura index.
+    let mut resolved: Vec<(usize, &SpellEffect)> = Vec::new();
+    let mut leaf = first_leaf;
+    for effect in effects {
+        match effect {
+            SpellEffect::Conditional {
+                condition,
+                effects,
+                otherwise,
+            } => {
+                let holds = conditions::holds(condition, view(actor), Some(view(target)));
+                let first = leaf;
+                let second = leaf + effects.len();
+                let (start, taken) = if holds {
+                    (first, effects)
+                } else {
+                    (second, otherwise)
+                };
+                resolved.extend(taken.iter().enumerate().map(|(i, e)| (start + i, e)));
+                leaf = second + otherwise.len();
+            }
+            other => {
+                resolved.push((leaf, other));
+                leaf += 1;
             }
         }
-        let scaled = |amount: u32, scale: &Option<crate::spells::AmountScale>| {
-            scale.as_ref().map_or(amount, |scale| {
-                scale.amount(
-                    amount,
-                    conditions::count_own_auras(&bearer.auras, &scale.auras, actor),
-                )
-            })
-        };
-        for (index, effect) in resolved {
-            if let Some(duration) = effect.aura_duration() {
-                // Lands in 4c, after this tick's damage (ADR 0064).
-                applications.push((
+    }
+    let scaled = |amount: u32, scale: &Option<crate::spells::AmountScale>| {
+        scale.as_ref().map_or(amount, |scale| {
+            scale.amount(
+                amount,
+                conditions::count_own_auras(&bearer.auras, &scale.auras, actor),
+            )
+        })
+    };
+    for (index, effect) in resolved {
+        if let Some(duration) = effect.aura_duration() {
+            // Lands in 4c, after this tick's damage (ADR 0064).
+            out.applications.push((
+                target,
+                Aura {
+                    spell,
+                    effect: index as u8,
+                    caster: actor,
+                    remaining_ticks: duration,
+                },
+            ));
+            continue;
+        }
+        match effect {
+            SpellEffect::Damage {
+                amount,
+                categories,
+                scale,
+            } => {
+                // Passives join the damage-done auras, the total clamped
+                // to `modifier_limits` (ADR 0098).
+                let done = caster.auras.damage_done_percent_plus(
+                    class_kit(caster.class)
+                        .passives
+                        .damage_bonus_percent(spell, categories),
+                );
+                let damage = modified_damage(
+                    scaled(*amount, scale),
+                    done,
+                    bearer.auras.damage_taken_percent(),
+                );
+                let damage = before
+                    .rolls
+                    .damage(rules, damage, actor, target, spell, index)
+                    .min(bearer.health);
+                out.incoming_damage[target] = out.incoming_damage[target].saturating_add(damage);
+                out.events.push(ArenaEvent::Hit {
+                    actor,
                     target,
-                    Aura {
-                        spell,
-                        effect: index as u8,
-                        caster: actor,
-                        remaining_ticks: duration,
-                    },
-                ));
-                continue;
+                    damage,
+                    source,
+                });
             }
-            match effect {
-                SpellEffect::Damage {
-                    amount,
-                    categories,
-                    scale,
-                } => {
-                    // Passives join the damage-done auras, the total clamped
-                    // to `modifier_limits` (ADR 0098).
-                    let done = caster.auras.damage_done_percent_plus(
-                        class_kit(caster.class)
-                            .passives
-                            .damage_bonus_percent(spell, categories),
-                    );
-                    let damage = modified_damage(
-                        scaled(*amount, scale),
-                        done,
-                        bearer.auras.damage_taken_percent(),
-                    );
-                    let damage = rolls
-                        .damage(rules, damage, actor, target, spell, index)
-                        .min(bearer.health);
-                    incoming_damage[target] = incoming_damage[target].saturating_add(damage);
-                    events.push(ArenaEvent::Hit {
-                        actor,
-                        target,
-                        damage,
-                        source: Source::Spell(spell),
-                    });
-                }
-                SpellEffect::Heal { amount, scale } => {
-                    heals.push((actor, target, scaled(*amount, scale), Source::Spell(spell)));
-                }
-                SpellEffect::Interrupt { lockout_ticks } if still_casting_after_4a[target] => {
-                    let lockout_ticks = *lockout_ticks;
-                    // The first interrupter is credited; the longest lockout
-                    // holds.
-                    match &mut interrupts[target] {
-                        Some(existing) => {
-                            existing.lockout_ticks = existing.lockout_ticks.max(lockout_ticks);
-                        }
-                        slot @ None => {
-                            *slot = Some(Interrupter {
-                                actor,
-                                spell,
-                                lockout_ticks,
-                            });
-                        }
+            SpellEffect::Heal { amount, scale } => {
+                out.heals
+                    .push((actor, target, scaled(*amount, scale), source));
+            }
+            SpellEffect::Interrupt { lockout_ticks } if before.still_casting[target] => {
+                let lockout_ticks = *lockout_ticks;
+                // The first interrupter is credited; the longest lockout
+                // holds.
+                match &mut out.interrupts[target] {
+                    Some(existing) => {
+                        existing.lockout_ticks = existing.lockout_ticks.max(lockout_ticks);
+                    }
+                    slot @ None => {
+                        *slot = Some(Interrupter {
+                            actor,
+                            spell,
+                            lockout_ticks,
+                        });
                     }
                 }
-                _ => {}
             }
+            _ => {}
         }
     }
 }
@@ -4289,6 +4524,7 @@ mod tests {
                     diminishing: Diminishing::EMPTY,
                     swing_remaining: 0,
                     engaged: None,
+                    areas: Vec::new(),
                 },
                 Combatant {
                     class: Class::Test,
@@ -4342,6 +4578,7 @@ mod tests {
                     },
                     swing_remaining: 0,
                     engaged: None,
+                    areas: Vec::new(),
                 },
             ],
             result: None,
@@ -4351,7 +4588,7 @@ mod tests {
         assert_eq!(arena.state_hash(), GOLDEN_STATE_HASH);
         assert_eq!(arena.clone().state_hash(), arena.state_hash());
         let mut seen = vec![arena.state_hash()];
-        let mutations: [fn(&mut Arena); 28] = [
+        let mutations: [fn(&mut Arena); 36] = [
             |a| a.fighters[0].class = Class::PlagueDoctor,
             |a| {
                 a.fighters[1].auras = Auras::from_list(&[Aura {
@@ -4417,6 +4654,25 @@ mod tests {
                     chosen: false,
                 })
             },
+            // A telegraph or zone (ADR 0102), and each of its fields.
+            |a| {
+                a.fighters[0].areas.push(GroundArea {
+                    spell: SpellId::named("test_ground_flare"),
+                    centre: Position { x: 1, z: 2 },
+                    aim: 0,
+                    stage: crate::zones::Stage::Telegraph,
+                    remaining_ticks: 9,
+                    holders: 0,
+                    entered: 0,
+                })
+            },
+            |a| a.fighters[0].areas[0].spell = SpellId::named("test_ground_mire"),
+            |a| a.fighters[0].areas[0].centre.z += 1,
+            |a| a.fighters[0].areas[0].aim += 1,
+            |a| a.fighters[0].areas[0].stage = crate::zones::Stage::Zone,
+            |a| a.fighters[0].areas[0].remaining_ticks += 1,
+            |a| a.fighters[0].areas[0].holders = 2,
+            |a| a.fighters[0].areas[0].entered = 2,
             |a| a.tick += 1,
             |a| a.result = Some(RoundResult::Draw),
             |a| a.result = Some(RoundResult::TimeLimitDraw),
@@ -5878,9 +6134,14 @@ mod tests {
     // Slice 1.3a (rules 15): the same layout, with the cooldowns of the area
     // fixtures (ADR 0100) at the end of each fighter's list. Slice 1.3b
     // (rules 16): a cast's ground point after its target, active and
-    // buffered (ADR 0101), and the ground fixtures' cooldowns.
-    const GOLDEN_STATE_HASH: u64 = 16_196_718_260_229_622_931;
+    // buffered (ADR 0101), and the ground fixtures' cooldowns. Slice 1.3c
+    // (rules 17): each fighter's telegraphs and zones after its engaged
+    // enemy (ADR 0102), and the zone fixtures' cooldowns.
+    const GOLDEN_STATE_HASH: u64 = 11_527_453_537_365_448_627;
 }
+
+#[path = "arena_zones.rs"]
+mod zone_step;
 
 #[cfg(test)]
 #[path = "arena_effects_tests.rs"]
@@ -5905,3 +6166,7 @@ mod area_tests;
 #[cfg(test)]
 #[path = "arena_ground_tests.rs"]
 mod ground_tests;
+
+#[cfg(test)]
+#[path = "arena_zone_tests.rs"]
+mod zone_tests;

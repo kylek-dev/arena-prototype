@@ -304,6 +304,7 @@ impl CombatMetrics {
             | ArenaEvent::Dispelled { .. }
             | ArenaEvent::Displaced { .. }
             | ArenaEvent::Summoned { .. }
+            | ArenaEvent::AreaResolved { .. }
             | ArenaEvent::Died { .. } => {}
             ArenaEvent::Jumped { .. } => self.record_jump(),
             ArenaEvent::CastStarted { spell, .. } => self.record_cast_started(spell),
