@@ -85,9 +85,9 @@ damage 1–2, area CC 0–3):
   most 3 enemies per strain; Plague Bell speeds it up but does not raise
   the cap) and Fume Flask (ground zone, 40 s cooldown, at most 3
   enemies).
-- **Area CC (3):** Choke Spores (cone silence, at most 2 enemies), Resin
-  Bloom (root around the caster, at most 2 enemies), Censer Vault's smoke
-  patch (slow, at most 2 enemies).
+- **Area CC (3):** Choke Spores (cone silence, at most 3 enemies), Resin
+  Bloom (root around the caster, at most 3 enemies), Censer Vault's smoke
+  patch (slow, at most 3 enemies).
 - **Team zone:** none.
 
 Everything else is single target, including Caustic Rupture.
@@ -239,16 +239,16 @@ Everything else is single target, including Caustic Rupture.
 - **Cast:** instant · **Cooldown:** 45 s · **GCD:** normal
 - **Cost:** 10 Mana
 - **Range / target:** Cone 70°, 10 m reach
-- **Area:** cone 10 m / 70°; at most 2 enemies, nearest to the caster
+- **Area:** cone 10 m / 70°; at most 3 enemies, nearest to the caster
   first; not telegraphed (short reach and a visible spore puff are the
   tell)
-- **Effects:** Silence for 3 s on up to 2 enemies in the cone (a coughing
+- **Effects:** Silence for 3 s on up to 3 enemies in the cone (a coughing
   fit: no spells, weapon blows allowed). Each unit hit has its own
   diminishing returns for Silence. School: Nature.
 - **Use:** stop two casters at once, or silence a healer and a nearby
   caster to start a push. Shorter than the kit's single-target control
   (Rigor Dart 4 s on the same 45 s cooldown, Slumber Phial 7 s), because
-  it can catch two enemies.
+  it can catch three enemies.
 - **Icon brief:** a fan of ochre spores bursting from a split seed pod,
   choking yellow-brown cloud, dry and harsh.
 
@@ -270,10 +270,10 @@ Everything else is single target, including Caustic Rupture.
 - **Cast:** instant · **Cooldown:** 30 s · **GCD:** normal
 - **Cost:** 8 Mana
 - **Range / target:** Self
-- **Area:** around caster 6 m; at most 2 enemies, nearest first; not
+- **Area:** around caster 6 m; at most 3 enemies, nearest first; not
   telegraphed (amber resin visibly bursts from the ground on the units
   hit)
-- **Effects:** Root for 3 s on up to 2 enemies within 6 m. Damage does
+- **Effects:** Root for 3 s on up to 3 enemies within 6 m. Damage does
   not break it. Each unit hit has its own diminishing returns for Root.
   School: Nature.
 - **Use:** peel up to two melee off yourself or your healer, then step
@@ -345,11 +345,11 @@ Everything else is single target, including Caustic Rupture.
 - **Cost:** 5 Mana
 - **Range / target:** Self
 - **Area:** a ground circle of 4 m left at the take-off point (zone 5 s);
-  at most 2 enemies slowed at a time, the first to enter; telegraphed
+  at most 3 enemies slowed at a time, the first to enter; telegraphed
   (visible smoke)
 - **Effects:** leaps 12 m in the movement direction (backwards when
   standing still). The swung censer leaves a smoke patch where the leap
-  started: up to 2 enemies inside are slowed by 30% while they stay
+  started: up to 3 enemies inside are slowed by 30% while they stay
   (weaker than Numbroot Dart's 50%). The smoke deals no damage and
   spreads no strain.
 - **Use:** break away from melee and make them chase through the smoke,
@@ -531,7 +531,7 @@ sustained melee pressure once Censer Vault and Resin Bloom are spent.
   representation.
 - **Area target caps:** nearest to the centre (or caster) first, 3 for
   Fume Flask ticks, 2 for Choke Spores and Resin Bloom; for the Censer
-  Vault zone, at most 2 enemies affected at a time, the first to enter.
+  Vault zone, at most 3 enemies affected at a time, the first to enter.
 - **Spreading damage-over-time (Catching Fever):** periodic jump of an
   aura to the nearest unaffected enemy within a radius and line of sight,
   copying remaining duration, with a fixed per-caster host cap of 3 and

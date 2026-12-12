@@ -35,7 +35,7 @@ target.
 **Signature mechanic: Tears.** These are persistent ground anchors that
 both teams can see. The Riftcaller has at most 2 at a time (3 during
 Seamrend), and each lasts 15 s. Stepthrough and Misplace use the newest
-Tear. Seam Collapse uses all of them, but still catches at most 2 enemies.
+Tear. Seam Collapse uses all of them, but still catches at most 3 enemies.
 No other class places anchors that later move units.
 
 Its pressure is single target. Area effects are few and capped: two area
@@ -76,10 +76,10 @@ it half as far, then not at all.
 
 **Totals:** 23 actives (22 class abilities and the shared CC break), 2
 passives (Restless Space, Brimming). **Area abilities (4):**
-- **Area damage (2 of 1–2):** Seam Collapse (15 s, max 2 enemies), Ashfall
+- **Area damage (2 of 1–2):** Seam Collapse (15 s, max 3 enemies), Ashfall
   Breach (40 s, max 3 enemies).
-- **Area crowd control (3 of 0–3):** Seam Collapse (pull, max 2), Repulse
-  Seam (knockback and slow, max 2), Bent Haven (enemy slow, max 2).
+- **Area crowd control (3 of 0–3):** Seam Collapse (pull, max 3), Repulse
+  Seam (knockback and slow, max 3), Bent Haven (enemy slow, max 3).
 - **Team zone (1 of at most 1):** Bent Haven (counted as area crowd control
   because it slows enemies).
 
@@ -138,11 +138,11 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Cast:** instant · **Cooldown:** 15 s · **GCD:** normal
 - **Cost:** 30 Flux
 - **Range / target:** Self (acts on all of the caster's Tears; no range limit)
-- **Area:** around each Tear 5 m; at most 2 enemies in total across all
+- **Area:** around each Tear 5 m; at most 3 enemies in total across all
   Tears (area damage and area CC cap), nearest to a Tear first;
   telegraphed. Tears flare for 0.4 s before they collapse, and Tears are
   always visible.
-- **Effects:** After 0.4 s, every Tear collapses. Up to 2 enemies within
+- **Effects:** After 0.4 s, every Tear collapses. Up to 3 enemies within
   5 m of a Tear take 14 Arcane damage and are pulled to that Tear's centre.
   A unit near two Tears is hit once, by the nearest. The pull uses
   Displacement DR per unit: a second displacement within the window pulls
@@ -150,7 +150,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
   All Tears are consumed, even during Seamrend with 3 Tears out. School:
   Rift.
 - **Use:** pull a melee back off your healer onto a Tear you placed
-  earlier, or catch two enemies standing near your Tears. The pull is
+  earlier, or catch three enemies standing near your Tears. The pull is
   weaker than Misplace (5 m at most, no root), which pays for its shorter
   cooldown.
 - **Icon brief:** two violet rifts folding inward into one bright amber
@@ -271,9 +271,9 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Cast:** instant · **Cooldown:** 40 s · **GCD:** normal
 - **Cost:** none
 - **Range / target:** Self
-- **Area:** around caster 6 m; at most 2 enemies, nearest first; not
+- **Area:** around caster 6 m; at most 3 enemies, nearest first; not
   telegraphed (instant peel; the long cooldown makes up for it)
-- **Effects:** Space bursts outward. Up to 2 enemies within 6 m are knocked
+- **Effects:** Space bursts outward. Up to 3 enemies within 6 m are knocked
   back 6 m away from the caster and slowed 50% for 3 s. The knockback uses
   Displacement DR per unit (second within the window: 3 m; third: no
   movement); the slow is shorter than Stretched Mile's and, like other
@@ -417,9 +417,9 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Cost:** none
 - **Range / target:** 30 m, Ground
 - **Area:** ground circle 5 m, zone 6 s; the kit's one team zone; the
-  enemy slow reaches at most 2 enemies at a time, nearest to the centre
+  enemy slow reaches at most 3 enemies at a time, nearest to the centre
   first; telegraphed (a visible dome of bent light for its whole duration)
-- **Effects:** Allies inside take 20% less damage. Up to 2 enemies inside
+- **Effects:** Allies inside take 20% less damage. Up to 3 enemies inside
   move 40% slower (weaker than Stretched Mile's 50%; slows have no DR).
   Neither effect stays after the unit leaves the zone. Because it slows
   enemies, it counts as area crowd control. School: Rift.
@@ -432,8 +432,8 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 
 ### Restless Space
 - **Effects:** Each enemy the Riftcaller moves with Repulse Seam, Seam
-  Collapse or Misplace grants 8 Flux, at most 16 per ability use (the area
-  crowd control cap is 2 enemies). A unit counts only if it actually moves:
+  Collapse or Misplace grants 8 Flux, at most 24 per ability use (the area
+  crowd control cap is 3 enemies). A unit counts only if it actually moves:
   a half-distance move under Displacement DR still grants 8, but a unit
   that does not move (third displacement, or immune) grants nothing.
 - **Use:** displacement feeds damage, so the control plays and the damage
@@ -572,8 +572,6 @@ window where the next one is weak.
   enemies. Is that too much for a niche area kit, or should Ashfall Breach
   become a single-target spell (a rift over one enemy) and leave Seam
   Collapse as the only area damage?
-- Should Seam Collapse's damage reach 3 enemies (the area damage cap) while
-  its pull stays at 2, or keep one cap of 2 for clarity (current)?
 - Should Misplace's teleport share Displacement DR (current), or stay
   outside it as the single-target signature move?
 - Is the 6 s Flux decay delay long enough to carry Flux between pillar

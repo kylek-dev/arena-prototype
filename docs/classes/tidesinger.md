@@ -32,7 +32,7 @@ She plays as a flowing mid-range healer who keeps moving, weaves instant
 Song spells between Tide casts and peels with water: a ring of spray, a
 dragging eddy and a line wave that push one or two melee off her partner.
 Her area spells are small and niche (heals reach at most three allies,
-control at most two enemies) and she has no area damage. She is the best
+control at most three enemies) and she has no area damage. She is the best
 single-target cleanser in the roster: an 8-second cleanse that removes up
 to three harmful effects of any type, backed by a slow sung rain that
 rinses one effect from herself and one partner.
@@ -81,7 +81,7 @@ Cadence).
 1 passive (Call and Response). **Area abilities (6):**
 - **Area heals (2 of 1–2, cap 3 allies, self included):** Brimwater,
   Floodtide Canticle.
-- **Area crowd control (3 of 0–3, cap 2 enemies):** Rolling Breaker (line
+- **Area crowd control (3 of 0–3, cap 3 enemies):** Rolling Breaker (line
   push), Dragging Eddy (slow zone and pull), Spindrift Ring (knockback).
 - **Team zone:** none.
 - **Other area:** Clearing Refrain (area cleanse, cap 2 allies).
@@ -244,11 +244,11 @@ Cadence).
 - **Cast:** instant · **Cooldown:** 12 s · **GCD:** normal
 - **Cost:** 15 Cadence
 - **Range / target:** 35 m, Ground
-- **Area:** ground circle 7 m, zone 6 s; cap 2 enemies (the first two
+- **Area:** ground circle 7 m, zone 6 s; cap 3 enemies (the first three
   inside, nearest to the centre when placed; a slot frees when an enemy
   leaves); telegraphed: a visible whirlpool on the ground for the whole
   zone
-- **Effects:** Tide school. Up to 2 enemies inside are slowed 50% (lingers
+- **Effects:** Tide school. Up to 3 enemies inside are slowed 50% (lingers
   1 s after leaving). When the zone ends, those still inside are pulled
   3 m toward the centre (Displacement DR).
 - **Use:** keeps melee off the healer or pins casters away from a pillar;
@@ -261,7 +261,7 @@ Cadence).
 - **Cast:** instant · **Cooldown:** 25 s · **GCD:** normal
 - **Cost:** 20 Cadence
 - **Range / target:** Self
-- **Area:** around caster 8 m; cap 2 enemies, nearest first; not
+- **Area:** around caster 8 m; cap 3 enemies, nearest first; not
   telegraphed (instant), but short range
 - **Effects:** Tide school. Pushes the 2 nearest enemies within 8 m 8 m
   away from the caster. No damage. Displacement DR, each unit its own: the
@@ -278,10 +278,10 @@ Cadence).
 - **Cast:** 1.5 s cast · **Cooldown:** 24 s · **GCD:** normal
 - **Cost:** 20 Cadence
 - **Range / target:** Line from the caster in the facing direction
-- **Area:** line 18 m × 4 m; cap 2 enemies, nearest to the caster first;
+- **Area:** line 18 m × 4 m; cap 3 enemies, nearest to the caster first;
   telegraphed by a foam strip on the ground during the cast
 - **Effects:** Tide school. 8% Water damage to the first enemy in the line
-  only, then pushes the first 2 enemies 5 m away from the caster along the
+  only, then pushes the first 3 enemies 5 m away from the caster along the
   line (Displacement DR, each unit its own).
 - **Use:** a ranged peel: clears a melee off a partner who is out of
   Spindrift Ring's reach; the telegraph lets alert opponents sidestep.
@@ -464,7 +464,7 @@ Floodtide Canticle and Sink Beneath before taking the next fight.
   Necromancer) and root-and-kite plans lose value against her.
 - Two schools: a single interrupt does not stop her healing.
 - Peels: three small area peels (Rolling Breaker, Spindrift Ring, Dragging
-  Eddy), each moving or slowing up to two enemies, are strong against
+  Eddy), each moving or slowing up to three enemies, are strong against
   double-melee teams.
 
 **Weaknesses.**
@@ -474,7 +474,7 @@ Floodtide Canticle and Sink Beneath before taking the next fight.
   without Tide spells when the burst lands.
 - Her group heal is a 4-second channel that must stand still.
 - Niche area: no area damage, area heals reach at most three allies and
-  area peels at most two enemies; her area cleanse takes one effect from
+  area peels at most three enemies; her area cleanse takes one effect from
   two allies every 60 s and never lifts crowd control.
 - Displacement shares one DR, so her peels lose strength if she uses them
   back to back.
@@ -507,7 +507,7 @@ Floodtide Canticle and Sink Beneath before taking the next fight.
 - **Area effects:** around caster (Spindrift Ring, Floodtide Canticle),
   ground circle (Brimwater, Clearing Refrain), line (Rolling Breaker, with
   a first-target-only damage component); target caps chosen nearest to
-  the centre or caster first (3 allies for heals, 2 enemies for crowd
+  the centre or caster first (3 allies for heals, 3 enemies for crowd
   control, 2 allies for the cleanse); telegraph markers during casts.
 - **Ground zones:** persistent area with per-tick effects, a capped number
   of affected enemies (slots that free when an enemy leaves) and an

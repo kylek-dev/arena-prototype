@@ -63,7 +63,7 @@ passives (Lifeprice, Bled Thin). **Area abilities (4),** within the healer
 limits in TEMPLATE.md:
 - **Area heals (2 of 1–2, at most 3 allies each):** Crimson Font, Communion
   of Blood (heal and damage-sharing link).
-- **Area crowd control (2 of 0–3, at most 2 enemies each):** Vertigo Bloom
+- **Area crowd control (2 of 0–3, at most 3 enemies each):** Vertigo Bloom
   (incapacitate), Congealing Pool (root).
 - **Team zone:** none (Communion of Blood is a link, not a zone).
 - **Area damage:** none, as for every healer; Bursting Vessels is single
@@ -242,7 +242,7 @@ limits in TEMPLATE.md:
 - **Cast:** instant · **Cooldown:** 40 s · **GCD:** normal
 - **Cost:** 10 health (generates 10 Blood)
 - **Range / target:** Self
-- **Area:** around caster 7 m; at most 2 enemies in range, nearest first;
+- **Area:** around caster 7 m; at most 3 enemies in range, nearest first;
   not telegraphed, the short range is the counterplay
 - **Effects:** drops the blood pressure of everyone nearby: Incapacitate 3 s
   on each enemy hit; any damage breaks it on that unit. Each enemy hit has its
@@ -250,7 +250,7 @@ limits in TEMPLATE.md:
   school.
 - **Use:** peels melee off the Bloodbinder or its partner, or stops two
   enemies at once to cast a Red Wellspring. Shorter and on a longer cooldown
-  than Bloodless Swoon because it can hit two enemies.
+  than Bloodless Swoon because it can hit three enemies.
 - **Icon brief:** a red flower of light blooming outward in a ring, figures
   at its edge reeling, dizzy spiral lines.
 
@@ -273,7 +273,7 @@ limits in TEMPLATE.md:
 - **Cast:** instant · **Cooldown:** 30 s · **GCD:** normal
 - **Cost:** 15 Blood
 - **Range / target:** 30 m, Ground
-- **Area:** ground circle 5 m (zone 4 s); at most 2 enemies rooted per
+- **Area:** ground circle 5 m (zone 4 s); at most 3 enemies rooted per
   cast; telegraphed: a dark puddle spreads for 1 s before it sets
 - **Effects:** after the 1 s warning, Root 3 s on the enemies inside, nearest
   to the centre first. For the rest of the 4 s zone, an enemy who walks in is
@@ -532,7 +532,7 @@ escape. No area damage: its offence is single target and costs Blood.
   health point it spends worth less.
 - **Telegraphs.** Congealing Pool spreads for 1 s before it roots: step out.
   Vertigo Bloom reaches only 7 m: melee who stay at the edge or come in with
-  a CC break ready take less risk. Each catches at most two enemies, so
+  a CC break ready take less risk. Each catches at most three enemies, so
   spreading out keeps a third free.
 
 ## New mechanics
@@ -542,7 +542,7 @@ escape. No area damage: its offence is single target and costs Blood.
   per-unit diminishing returns.
 - **Area target caps:** nearest to the centre first; area heals at most 3
   allies (Crimson Font; Communion of Blood 3 linked units including the
-  Bloodbinder), area crowd control at most 2 enemies (Vertigo Bloom,
+  Bloodbinder), area crowd control at most 3 enemies (Vertigo Bloom,
   Congealing Pool, counted across the whole zone).
 - **Ground zones:** a lasting circle that heals up to 3 units in it each tick
   (Crimson Font) or roots units on entry once per cast up to the cap
@@ -601,8 +601,8 @@ escape. No area damage: its offence is single target and costs Blood.
   death?
 - Should Bled Thin show on the HUD (for example a red glow scaling with the
   bonus) so the opponent can read it?
-- Congealing Pool's cap of 2 counts walk-ins after it sets: should the cap
-  apply only when it sets, with walk-ins free, or is a hard 2 per cast
+- Congealing Pool's cap of 3 counts walk-ins after it sets: should the cap
+  apply only when it sets, with walk-ins free, or is a hard 3 per cast
   clearer to read?
 - With Bursting Vessels single target, is 12 damage plus a bleed for 20
   Blood on a 12 s cooldown worth pressing over Red Wellspring, or should it

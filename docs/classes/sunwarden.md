@@ -73,7 +73,7 @@ other class turns its offence directly into team protection.
 passives (Sun Tithe, White Heat). **Area abilities (3):** area damage (1):
 Molten Vigil (only during the burst cooldown, Searbrand splashes around its
 target, at most 2 extra enemies); area CC (1): Kiln Flash (around caster
-6 m, at most 2 enemies); team zone (1): Hearthring (ground circle, allies
+6 m, at most 3 enemies); team zone (1): Hearthring (ground circle, allies
 take less damage; no effect on enemies). Every other ability is single
 target.
 
@@ -198,7 +198,7 @@ target.
 - **Cast:** 0.4 s cast · **Cooldown:** 60 s · **GCD:** normal
 - **Cost:** none
 - **Range / target:** Self
-- **Area:** around caster 6 m; at most 2 enemies, nearest first;
+- **Area:** around caster 6 m; at most 3 enemies, nearest first;
   telegraphed by the cast bar and a swelling white glow on the Sunwarden.
   The kit's only area crowd control.
 - **Effects:** a blinding pulse of furnace light: Incapacitate for 2.5 s
@@ -473,7 +473,7 @@ hauls and vault).
 
 **Weaknesses.** Lower single-target burst than the Gladiator, and slower
 to start (needs Zeal). Little area damage: outside Molten Vigil it cannot
-punish a stacked team, and Kiln Flash catches at most two enemies. Almost
+punish a stacked team, and Kiln Flash catches at most three enemies. Almost
 all damage and protection is Radiant, so a Radiant lockout or a silence
 reduces it to Anvil Blow, Chainsweep and its chain tools. Disarm stops
 its weapon blows and chain techniques. Sun Tithe needs allies within 12 m; a split team loses most of its value. Zeal decays,
@@ -503,7 +503,7 @@ is being shielded and how often, a cue for purges.
 - **Schools for lockout:** Radiant and Weapon schools; Weapon abilities
   count as weapon blows (blocked by Disarm, allowed under Silence).
 - **Area resolution:** around caster with a target cap, nearest first
-  (Kiln Flash 6 m, 2 enemies), around target splash with a target cap
+  (Kiln Flash 6 m, 3 enemies), around target splash with a target cap
   (Molten Vigil 3 m, 2 extra), ground circle zone with enter/leave effects
   on allies only (Hearthring 6 m, 8 s).
 - **Displacement DR kind** for the Chain Haul pull (shared with other
@@ -533,8 +533,8 @@ is being shielded and how often, a cue for purges.
 - Does Witness Zeal (from allies being hurt) reward the enemy for ignoring
   the Sunwarden? Watch whether teams just tunnel its partner.
 - Kiln Flash: 2.5 s area incapacitate on a 60 s cooldown, or 2 s and 60 s?
-  With a cap of 2 it must stay weaker than Shackle Wrap; check whether it
-  still peels a double dive.
+  With a cap of 3 it must stay weaker than Shackle Wrap; check whether it
+  is too strong against a full team dive.
 - Molten Vigil splash: Searbrand has no cooldown, so the splash can land
   several times in 15 s. If that reads as spammable area damage, limit it
   to one splash every 3 s or the first three Searbrands.

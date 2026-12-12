@@ -82,9 +82,9 @@ within the caster limits:**
   3 enemies, 15 s), Carrion Bloom (5 m around a Ghoul, max 3 enemies, 30 s).
   No area filler; both cooldowns are 15 s or more.
 - **Area crowd control (2 of 0–3):** Choir of the Unburied (Fear 3 s, 8 m
-  around the caster, max 2 enemies, 45 s; the single-target Dread
+  around the caster, max 3 enemies, 45 s; the single-target Dread
   Visitation fears 6 s), Gravemire (Root 2 s then a 50% slow zone, 7 m
-  ground circle, max 2 enemies, 40 s).
+  ground circle, max 3 enemies, 40 s).
 - **Team zone (0 of 0–1):** none.
 
 ## Abilities
@@ -253,15 +253,15 @@ within the caster limits:**
 - **Cast:** instant · **Cooldown:** 45 s · **GCD:** normal
 - **Cost:** none
 - **Range / target:** Self
-- **Area:** around caster, radius 8 m; at most 2 enemies, nearest to the
+- **Area:** around caster, radius 8 m; at most 3 enemies, nearest to the
   Necromancer first; not telegraphed (instant), the wail shows as a pale
   ring.
-- **Effects:** Fear 3 s on up to 2 enemies within 8 m (half of Dread
+- **Effects:** Fear 3 s on up to 3 enemies within 8 m (half of Dread
   Visitation's 6 s). Each unit hit gets its
   own diminishing returns, shared with Dread Visitation (a target feared by
   Dread Visitation shortly before gets 1.5 s). Breaks on the same 15-damage
   rule. School: Shadow.
-- **Use:** peel melee that reached the Necromancer, or scatter two enemies
+- **Use:** peel melee that reached the Necromancer, or scatter three enemies
   stacked on a partner; shorter than the single-target fear and on a 45 s
   cooldown because it can hit two at once, and a third enemy is never
   caught.
@@ -285,15 +285,15 @@ within the caster limits:**
 - **Cast:** instant · **Cooldown:** 40 s · **GCD:** normal
 - **Cost:** none
 - **Range / target:** 35 m, Ground
-- **Area:** ground circle, radius 7 m; at most 2 enemies, nearest to the
+- **Area:** ground circle, radius 7 m; at most 3 enemies, nearest to the
   centre first; telegraphed: grasping hands and a dark ring show for 1 s
   before it closes. Lingers as a zone for 4 s.
-- **Effects:** after 1 s, Root 2 s on up to 2 enemies inside. The ground
-  then stays a mire for 4 s: at most 2 enemies in it at a time (nearest the
+- **Effects:** after 1 s, Root 2 s on up to 3 enemies inside. The ground
+  then stays a mire for 4 s: at most 3 enemies in it at a time (nearest the
   centre first) move 50% slower. The kit's only root, kept short (2 s) on a
   40 s cooldown; the mire is weaker than Weight of Years (8 s, single
   target). Root diminishing returns per unit hit. School: Shadow.
-- **Use:** pin two enemies on an open floor for a Crescent sweep, or drop it
+- **Use:** pin three enemies on an open floor for a Crescent sweep, or drop it
   behind the Necromancer while retreating; alert enemies can leave during
   the 1 s warning.
 - **Icon brief:** black mud circle full of reaching pale arms, mist curling over the rim.
@@ -493,7 +493,7 @@ Ghoul refreshes keeps healing reduced; two pressure sources (caster and
 Ghouls) split the enemy's attention and line-of-sight play (Ghouls walk
 around pillars). Strong in long fights where the Soul economy builds.
 Its area tools are capped and slow (area damage at most 3 enemies on 15 s
-or longer cooldowns, area control at most 2), so it controls two enemies
+or longer cooldowns, area control at most 3), so it controls three enemies
 at a time, never a whole team.
 
 **Weak against:** area damage that wipes 20-health Ghouls, which also
@@ -599,7 +599,7 @@ class has no execute and a slow opener.
   a Ghoul can soak a capped area hit meant for a player (nearest first);
   if not, caps should pick players before summons. Same question for the
   enemy's Suffering-style resource gains (free resource for melee).
-- Should Gravemire's capped slow follow the two units it rooted, or any two
+- Should Gravemire's capped slow follow the three units it rooted, or any three
   enemies nearest the centre while the zone lasts (current text)?
 - Fear breaking at 15 damage: should Ghouls refuse to attack any feared
   enemy, including fears from a partner?

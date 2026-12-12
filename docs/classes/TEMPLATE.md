@@ -114,7 +114,7 @@ separate category: the abilities above can be area abilities.
   or moves enemies: stun, incapacitate, fear, silence, disarm, root,
   knockback, pull, or a field that slows enemies.
 - **Target caps:** area damage hits at most 3 enemies; area crowd
-  control at most 2; area heals at most 3 allies (the healer included).
+  control at most 3; area heals at most 3 allies (the healer included).
   Nearest to the centre first unless the ability says otherwise.
 - **Weaker than single target:** area crowd control lasts shorter or has a
   longer cooldown than the class's single-target equivalent; each unit hit
