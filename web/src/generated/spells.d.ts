@@ -23,7 +23,19 @@ export type SpellKey =
   | "test_verdict"
   | "test_mercy"
   | "test_tend"
-  | "test_melee_sap";
+  | "test_melee_sap"
+  | "test_nova"
+  | "test_burst"
+  | "test_cone"
+  | "test_sweep"
+  | "test_line"
+  | "test_lance"
+  | "test_chain"
+  | "test_brand"
+  | "test_reap"
+  | "test_mend_ring"
+  | "test_tithe"
+  | "test_succor";
 
 export type DamageCategory = "Physical" | "Shadow" | "Poison" | "Blood" | "Nature" | "Pet";
 export type ControlKind = "Stun" | "Incapacitate" | "Fear" | "Silence" | "Root" | "Disarm";
@@ -86,7 +98,8 @@ export type SpellRow = {
   readonly name: string;
   /** The class file that defines it. */
   readonly class: string;
-  readonly target: "Enemy" | "Friendly" | "Self";
+  /** "FriendlyNotSelf": a friend, never the caster (ADR 0100). */
+  readonly target: "Enemy" | "Friendly" | "FriendlyNotSelf" | "Self";
   /** A resource of the class that defines it, or "None". */
   readonly resource: string;
   readonly cost: number;

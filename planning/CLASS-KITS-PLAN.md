@@ -155,7 +155,21 @@ Facts the slices build on, with places to read:
   `test_melee` class (`fixture = true`: hidden from the picker and bots)
   plays them until the melee kits; bots with a weapon close to melee reach,
   and `arena-headless` with no arguments also runs a melee scenario.
-- **Written but never called:** `area_radius`.
+- **Wired in slice 1.3a** ([ADR 0100](../docs/decisions/0100-area-shapes-caps-and-friendly-rules.md),
+  rules 15, protocol 22 for a 32 KiB server frame): an ability's `area` (`arena_sim::area`;
+  around the caster or the target, cone and line aimed by facing or at the
+  target, chain) applies its effects to each unit picked: living units of
+  the affected side meeting the area's `filters`, inside the shape and in
+  sight of its centre, the target first, then nearest (or `LowestHealth`),
+  ties by actor, cut at `max_targets`. Validation caps `max_targets` by
+  `area_caps` for what the ability does and needs
+  `area_caps.min_damage_cooldown_ms` (15 s, proposed) on area damage. The
+  `FriendlyNotSelf` target type. Kits hold at most 33 abilities
+  (`MAX_KIT_ABILITIES`); the server never sends a frame over the limit
+  (`frames_oversized_total`). The area test spells are on the
+  `test_melee` fixture class; `arena-headless` with no arguments also runs
+  an area scenario. `area_radius` is gone (replaced by `area`); the
+  passive `BecomeAoE` is still unused.
 - **Wire events** (since slice 0.6, protocol 19,
   [ADR 0096](../docs/decisions/0096-spell-aware-combat-events.md)): `Hit` and
   `Healed` carry a `Source` (`Spell`, `Periodic` pulse, `AutoAttack`,
@@ -285,10 +299,21 @@ abilities yet beyond fixtures. Each slice also builds every row that
   damage and resource per swing from class data (two-handed 3 s, one-handed
   1 s); stops while casting, under disarm and loss of control; weapon blows
   as a spell tag that Disarm blocks and Silence allows.
-- [ ] **1.3 Area resolution.** Shapes: around caster, ground circle, cone,
-  line, around target, chain. Target caps, nearest first; ground-target
-  aiming input; telegraph delay; persistent zones with per-tick effects and
-  enter/leave. Area CC gets its own DR per unit.
+- [ ] **1.3 Area resolution** (split in three on 2026-12-12 to keep each PR
+  focused):
+  - [x] **1.3a Area shapes, caps and friendly rules.** Done: `[abilities.area]` shapes in integer geometry, caps and filters, `LowestHealth`, `FriendlyNotSelf`, kit limit 33, frame limit 32 KiB, protocol 22, rules 15, ADR 0100. Shapes: around
+    caster, around target or another unit, cone, line (optionally first
+    target only), chain; target caps nearest first with per-unit filters;
+    area CC gets its own DR per unit; lowest-health ally in a radius and
+    "Friendly (not self)" (matrix M07, M08, M12).
+  - [ ] **1.3b Ground-point targeting.** A world point in the cast
+    command with range checked to the point, ground circle shape, and
+    aiming input in the client (Lane B part: the aiming reticle and its
+    review entry) (M09).
+  - [ ] **1.3c Telegraphs and ground zones.** Delayed areas with a marker
+    sent to clients; lasting zones with per-tick effects, inside auras,
+    enter/leave and once-per-cast entry effects, ally- or enemy-only
+    effects, zone-wide caps with slots, end triggers (M10, M11).
 - [ ] **1.4 Shields and modifiers.** Absorb shields (stacking and order
   rules), healing done, healing received and healing reduction, damage
   taken modifiers that exclude a source, shields that trigger when broken.

@@ -38,7 +38,7 @@
 use std::collections::BTreeMap;
 
 use crate::TICKS_PER_SECOND;
-use crate::auras::{Aura, AuraEffect, Auras, Landed, MAX_AURAS, modified_damage};
+use crate::auras::{Aura, AuraEffect, Auras, Landed, modified_damage};
 pub use crate::auto_attacks::Engaged;
 use crate::auto_attacks::{Candidate, swing_target};
 use crate::casting::{CastError, CasterContext, CastingState, PreparedCast, TargetContext};
@@ -1805,11 +1805,10 @@ impl Arena {
         let pre_combat = &pre_combat[..count];
 
         let mut incoming_damage = [0u32; MAX_ROSTER];
-        // A cast's heal and a completed cast's per fighter, plus every
-        // healing-over-time pulse.
-        let mut heals = [(0usize, 0usize, 0u32, Source::Environment); MAX_ROSTER * (2 + MAX_AURAS)];
+        // Every heal of this tick's casts (an area heal one per ally it
+        // reaches, ADR 0100) and every healing-over-time pulse, in order.
+        let mut heals: Vec<(usize, usize, u32, Source)> = Vec::new();
         let mut applications: Vec<(usize, Aura)> = Vec::new();
-        let mut heal_count = 0usize;
         let mut still_casting_after_4a = [false; MAX_ROSTER];
         let mut interrupts = [None::<Interrupter>; MAX_ROSTER];
 
@@ -1910,9 +1909,9 @@ impl Arena {
                 prepared,
                 rolls,
                 pre_combat,
+                (&self.slots, &self.layout),
                 &mut incoming_damage,
                 &mut heals,
-                &mut heal_count,
                 &mut interrupts,
                 &still_casting_after_4a,
                 &mut applications,
@@ -2056,9 +2055,9 @@ impl Arena {
                         &prepared,
                         rolls,
                         pre_combat,
+                        (&self.slots, &self.layout),
                         &mut incoming_damage,
                         &mut heals,
-                        &mut heal_count,
                         &mut interrupts,
                         &still_casting_after_4a,
                         &mut applications,
@@ -2115,12 +2114,8 @@ impl Arena {
                     Some(AuraEffect::HealOverTime {
                         per_pulse,
                         interval,
-                    }) if aura.remaining_ticks.is_multiple_of(interval)
-                        && heal_count < heals.len() =>
-                    {
-                        heals[heal_count] =
-                            (aura.caster, target, per_pulse, Source::Periodic(aura.spell));
-                        heal_count += 1;
+                    }) if aura.remaining_ticks.is_multiple_of(interval) => {
+                        heals.push((aura.caster, target, per_pulse, Source::Periodic(aura.spell)));
                     }
                     _ => {}
                 }
@@ -2215,7 +2210,7 @@ impl Arena {
         for (fighter, &damage) in self.fighters.iter_mut().zip(&incoming_damage[..count]) {
             fighter.health = fighter.health.saturating_sub(damage);
         }
-        for &(actor, target, amount, source) in &heals[..heal_count] {
+        for &(actor, target, amount, source) in &heals {
             let max = self.fighters[target].max_health();
             let restored = effects::apply_heal(&mut self.fighters[target].health, max, amount);
             if restored > 0 {
@@ -2621,12 +2616,7 @@ fn target_context<'a>(
 ) -> Option<TargetContext<'a>> {
     let attacker = fighters.get(actor)?;
     let defender = fighters.get(target)?;
-    let is_friendly = if slots.is_empty() {
-        actor % 2 == target % 2
-    } else {
-        let team = slots.get(target)?.team()?;
-        slots.get(actor)?.team() == Some(team)
-    };
+    let is_friendly = friendly(slots, actor, target)?;
     Some(TargetContext {
         id: target,
         is_friendly,
@@ -2637,6 +2627,93 @@ fn target_context<'a>(
             || layout.line_of_sight(attacker.position, defender.position),
         is_stunned: defender.auras.controls().has(Control::Stun),
         auras: &defender.auras,
+    })
+}
+
+/// Whether `target` is on `actor`'s team: actor parity in a match (no
+/// `slots`), the slots' teams in a hub world, where a vacant slot is on no
+/// team (`None`).
+fn friendly(slots: &[Slot], actor: usize, target: usize) -> Option<bool> {
+    if slots.is_empty() {
+        Some(actor % 2 == target % 2)
+    } else {
+        let team = slots.get(target)?.team()?;
+        Some(slots.get(actor)?.team() == Some(team))
+    }
+}
+
+/// Who `prepared`'s effects reach, in the order they apply: its target,
+/// or with an area (ADR 0100) every unit the area picks from the living
+/// units of the side it affects that pass its filters, placed at the
+/// caster or the target and aimed by the caster's facing or toward the
+/// target, against the same pre-damage state as every effect of the tick.
+fn spell_targets(
+    actor: usize,
+    prepared: &PreparedCast,
+    pre_combat: &[Combatant],
+    (slots, layout): (&[Slot], &Layout),
+) -> Vec<usize> {
+    use crate::area::{self, Aim, Candidate, Centre, Placement, Shape, Side};
+    let Some(area) = &prepared.spell.area else {
+        return prepared.target_id.into_iter().collect();
+    };
+    let view = |unit: usize| UnitView {
+        id: unit,
+        health: pre_combat[unit].health,
+        max_health: pre_combat[unit].max_health(),
+        auras: &pre_combat[unit].auras,
+    };
+    let candidates: Vec<Candidate> = (0..pre_combat.len())
+        .filter(|&unit| {
+            let on_side = friendly(slots, actor, unit).is_some_and(|ally| match area.affects {
+                Side::Enemies => !ally,
+                Side::Allies => ally,
+                Side::Both => true,
+            });
+            on_side
+                && pre_combat[unit].health > 0
+                && area
+                    .filters
+                    .iter()
+                    .all(|filter| conditions::holds(filter, view(actor), Some(view(unit))))
+        })
+        .map(|unit| Candidate {
+            actor: unit,
+            position: pre_combat[unit].position,
+            health: pre_combat[unit].health,
+            max_health: pre_combat[unit].max_health(),
+        })
+        .collect();
+    let caster = &pre_combat[actor];
+    let target = prepared.target_id.map(|target| pre_combat[target].position);
+    let facing = area::facing_direction(caster.facing);
+    let (centre, first) = match area.shape {
+        Shape::Circle {
+            centre: Centre::Target,
+            ..
+        }
+        | Shape::Chain { .. } => (target.unwrap_or(caster.position), prepared.target_id),
+        _ => (caster.position, None),
+    };
+    let direction = match area.shape {
+        Shape::Cone {
+            aim: Aim::Target, ..
+        }
+        | Shape::Line {
+            aim: Aim::Target, ..
+        } => target
+            .and_then(|target| area::direction_to(caster.position, target))
+            .unwrap_or(facing),
+        _ => facing,
+    };
+    let placement = Placement {
+        origin: caster.position,
+        centre,
+        direction,
+        first,
+    };
+    area::select(area, &placement, &candidates, |from, to| {
+        from == to || layout.line_of_sight(from, to)
     })
 }
 
@@ -2734,140 +2811,138 @@ impl Rolls {
     }
 }
 
-/// Queues what `actor`'s resolved cast does (ADR 0064, ADR 0098): every
-/// effect in order, each `Conditional` deciding its branch against the
-/// pre-damage state, auras (numbered by the spell's leaves) queued to land
-/// in 4c, and damage after count scaling, the caster's passives, auras,
-/// and critical strikes and resilience when the data enables them.
+/// Queues what `actor`'s resolved cast does (ADR 0064, ADR 0098) to each
+/// unit it reaches ([`spell_targets`]: its target, or each unit its area
+/// picks, ADR 0100): every effect in order, each `Conditional` deciding its
+/// branch for that unit against the pre-damage state, auras (numbered by
+/// the spell's leaves) queued to land in 4c, and damage after count
+/// scaling, the caster's passives, auras, and critical strikes and
+/// resilience when the data enables them.
 #[allow(clippy::too_many_arguments)]
 fn queue_spell_effects(
     actor: usize,
     prepared: &PreparedCast,
     rolls: Rolls,
     pre_combat: &[Combatant],
+    world: (&[Slot], &Layout),
     incoming_damage: &mut [u32; MAX_ROSTER],
-    heals: &mut [(usize, usize, u32, Source)],
-    heal_count: &mut usize,
+    heals: &mut Vec<(usize, usize, u32, Source)>,
     interrupts: &mut [Option<Interrupter>; MAX_ROSTER],
     still_casting_after_4a: &[bool; MAX_ROSTER],
     applications: &mut Vec<(usize, Aura)>,
     events: &mut Vec<ArenaEvent>,
 ) {
-    let Some(target) = prepared.target_id else {
-        return;
-    };
     let rules = crate::data::CombatData::embedded().rules();
     let spell = prepared.spell.id;
     let caster = &pre_combat[actor];
-    let bearer = &pre_combat[target];
     let view = |unit: usize| UnitView {
         id: unit,
         health: pre_combat[unit].health,
         max_health: pre_combat[unit].max_health(),
         auras: &pre_combat[unit].auras,
     };
-    // Resolve the leaves to apply, each with its aura index.
-    let mut resolved: Vec<(usize, &SpellEffect)> = Vec::new();
-    let mut leaf = 0usize;
-    for effect in &prepared.spell.effects {
-        match effect {
-            SpellEffect::Conditional {
-                condition,
-                effects,
-                otherwise,
-            } => {
-                let holds = conditions::holds(condition, view(actor), Some(view(target)));
-                let first = leaf;
-                let second = leaf + effects.len();
-                let (start, taken) = if holds {
-                    (first, effects)
-                } else {
-                    (second, otherwise)
-                };
-                resolved.extend(taken.iter().enumerate().map(|(i, e)| (start + i, e)));
-                leaf = second + otherwise.len();
-            }
-            other => {
-                resolved.push((leaf, other));
-                leaf += 1;
+    for target in spell_targets(actor, prepared, pre_combat, world) {
+        let bearer = &pre_combat[target];
+        // Resolve the leaves to apply, each with its aura index.
+        let mut resolved: Vec<(usize, &SpellEffect)> = Vec::new();
+        let mut leaf = 0usize;
+        for effect in &prepared.spell.effects {
+            match effect {
+                SpellEffect::Conditional {
+                    condition,
+                    effects,
+                    otherwise,
+                } => {
+                    let holds = conditions::holds(condition, view(actor), Some(view(target)));
+                    let first = leaf;
+                    let second = leaf + effects.len();
+                    let (start, taken) = if holds {
+                        (first, effects)
+                    } else {
+                        (second, otherwise)
+                    };
+                    resolved.extend(taken.iter().enumerate().map(|(i, e)| (start + i, e)));
+                    leaf = second + otherwise.len();
+                }
+                other => {
+                    resolved.push((leaf, other));
+                    leaf += 1;
+                }
             }
         }
-    }
-    let scaled = |amount: u32, scale: &Option<crate::spells::AmountScale>| {
-        scale.as_ref().map_or(amount, |scale| {
-            scale.amount(
-                amount,
-                conditions::count_own_auras(&bearer.auras, &scale.auras, actor),
-            )
-        })
-    };
-    for (index, effect) in resolved {
-        if let Some(duration) = effect.aura_duration() {
-            // Lands in 4c, after this tick's damage (ADR 0064).
-            applications.push((
-                target,
-                Aura {
-                    spell,
-                    effect: index as u8,
-                    caster: actor,
-                    remaining_ticks: duration,
-                },
-            ));
-            continue;
-        }
-        match effect {
-            SpellEffect::Damage {
-                amount,
-                categories,
-                scale,
-            } => {
-                // Passives join the damage-done auras, the total clamped to
-                // `modifier_limits` (ADR 0098).
-                let done = caster.auras.damage_done_percent_plus(
-                    class_kit(caster.class)
-                        .passives
-                        .damage_bonus_percent(spell, categories),
-                );
-                let damage = modified_damage(
-                    scaled(*amount, scale),
-                    done,
-                    bearer.auras.damage_taken_percent(),
-                );
-                let damage = rolls
-                    .damage(rules, damage, actor, target, spell, index)
-                    .min(bearer.health);
-                incoming_damage[target] = incoming_damage[target].saturating_add(damage);
-                events.push(ArenaEvent::Hit {
-                    actor,
+        let scaled = |amount: u32, scale: &Option<crate::spells::AmountScale>| {
+            scale.as_ref().map_or(amount, |scale| {
+                scale.amount(
+                    amount,
+                    conditions::count_own_auras(&bearer.auras, &scale.auras, actor),
+                )
+            })
+        };
+        for (index, effect) in resolved {
+            if let Some(duration) = effect.aura_duration() {
+                // Lands in 4c, after this tick's damage (ADR 0064).
+                applications.push((
                     target,
-                    damage,
-                    source: Source::Spell(spell),
-                });
+                    Aura {
+                        spell,
+                        effect: index as u8,
+                        caster: actor,
+                        remaining_ticks: duration,
+                    },
+                ));
+                continue;
             }
-            SpellEffect::Heal { amount, scale } => {
-                if *heal_count < heals.len() {
-                    heals[*heal_count] =
-                        (actor, target, scaled(*amount, scale), Source::Spell(spell));
-                    *heal_count += 1;
+            match effect {
+                SpellEffect::Damage {
+                    amount,
+                    categories,
+                    scale,
+                } => {
+                    // Passives join the damage-done auras, the total clamped
+                    // to `modifier_limits` (ADR 0098).
+                    let done = caster.auras.damage_done_percent_plus(
+                        class_kit(caster.class)
+                            .passives
+                            .damage_bonus_percent(spell, categories),
+                    );
+                    let damage = modified_damage(
+                        scaled(*amount, scale),
+                        done,
+                        bearer.auras.damage_taken_percent(),
+                    );
+                    let damage = rolls
+                        .damage(rules, damage, actor, target, spell, index)
+                        .min(bearer.health);
+                    incoming_damage[target] = incoming_damage[target].saturating_add(damage);
+                    events.push(ArenaEvent::Hit {
+                        actor,
+                        target,
+                        damage,
+                        source: Source::Spell(spell),
+                    });
                 }
-            }
-            SpellEffect::Interrupt { lockout_ticks } if still_casting_after_4a[target] => {
-                let lockout_ticks = *lockout_ticks;
-                // The first interrupter is credited; the longest lockout holds.
-                match &mut interrupts[target] {
-                    Some(existing) => {
-                        existing.lockout_ticks = existing.lockout_ticks.max(lockout_ticks);
-                    }
-                    slot @ None => {
-                        *slot = Some(Interrupter {
-                            actor,
-                            spell,
-                            lockout_ticks,
-                        });
+                SpellEffect::Heal { amount, scale } => {
+                    heals.push((actor, target, scaled(*amount, scale), Source::Spell(spell)));
+                }
+                SpellEffect::Interrupt { lockout_ticks } if still_casting_after_4a[target] => {
+                    let lockout_ticks = *lockout_ticks;
+                    // The first interrupter is credited; the longest lockout
+                    // holds.
+                    match &mut interrupts[target] {
+                        Some(existing) => {
+                            existing.lockout_ticks = existing.lockout_ticks.max(lockout_ticks);
+                        }
+                        slot @ None => {
+                            *slot = Some(Interrupter {
+                                actor,
+                                spell,
+                                lockout_ticks,
+                            });
+                        }
                     }
                 }
+                _ => {}
             }
-            _ => {}
         }
     }
 }
@@ -5649,7 +5724,9 @@ mod tests {
 
     // Slice 1.2 (rules 14): the hash also covers each fighter's swing timer
     // and engaged enemy, and the cooldown of the fixture's `test_melee_sap`.
-    const GOLDEN_STATE_HASH: u64 = 7_279_149_296_491_576_945;
+    // Slice 1.3a (rules 15): the same layout, with the cooldowns of the area
+    // fixtures (ADR 0100) at the end of each fighter's list.
+    const GOLDEN_STATE_HASH: u64 = 9_023_184_723_373_430_065;
 }
 
 #[cfg(test)]
@@ -5667,3 +5744,7 @@ mod mechanics_tests;
 #[cfg(test)]
 #[path = "arena_auto_attack_tests.rs"]
 mod auto_attack_tests;
+
+#[cfg(test)]
+#[path = "arena_area_tests.rs"]
+mod area_tests;

@@ -851,6 +851,18 @@ fn resolve_cast_target(arena: &Arena, spell: SpellId, selected: Option<usize>) -
             }
             _ => Some(0),
         },
+        // "Friendly (not self)" (ADR 0100) goes to a selected friend; with
+        // none it is sent at the player, so the server's refusal names why.
+        SpellTarget::FriendlyNotSelf => match selected {
+            Some(actor)
+                if actor != 0
+                    && arena.team(actor).is_some()
+                    && arena.team(actor) == arena.team(0) =>
+            {
+                Some(actor)
+            }
+            _ => Some(0),
+        },
         // Self buffs (Quicken, Fervor) go to the player whoever is
         // selected; the rules aim them at the caster anyway. `None` would
         // read as "no target" and the press would never be sent.

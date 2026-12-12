@@ -76,7 +76,9 @@ use serde::{Deserialize, Serialize};
 ///     hits are sent, and decoding accepts one (and a killing blow or
 ///     absorb naming it) only from a fighter whose class has a weapon, and
 ///     never as a heal. The `test_melee` class (index 10) is on the wire.
-pub const PROTOCOL_VERSION: u16 = 21;
+/// 22: server frames up to 32 KiB (`MAX_SERVER_FRAME`, was 16 KiB): a full
+///     hub world with full kits cooling down outgrew 16 KiB (ADR 0100).
+pub const PROTOCOL_VERSION: u16 = 22;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -106,11 +108,19 @@ pub const PROTOCOL_VERSION: u16 = 21;
 ///    each swing granting its `OnSwing` resources; abilities are weapon
 ///    blows by their data `weapon` tag, not by Physical damage; the state
 ///    hash covers the swing timer and the engagement.
-pub const RULES_VERSION: u32 = 14;
+/// 15: area abilities (ADR 0100): an ability's area (around the caster or
+///    its target, a cone, a line or a chain) applies its effects to each
+///    unit it picks, nearest first within the data's caps and filters, with
+///    sight from the area's centre; "Friendly (not self)" targets; the melee
+///    fixture's area test spells.
+pub const RULES_VERSION: u32 = 15;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
-/// Largest frame the server sends; a full 3v3 snapshot is far smaller.
-pub const MAX_SERVER_FRAME: usize = 16 * 1024;
+/// Largest frame the server sends (protocol 22, ADR 0100): a full hub
+/// world with full kits cooling down is about 17 KiB at worst (measured by
+/// `the_largest_world_snapshot_fits_a_frame`), so this leaves room; a full
+/// 3v3 snapshot is far smaller. The server never sends a larger frame.
+pub const MAX_SERVER_FRAME: usize = 32 * 1024;
 /// Largest join ticket accepted in `Hello`.
 pub const MAX_TICKET: usize = 512;
 /// Longest pre-round countdown a server announces: a minute.

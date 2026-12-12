@@ -277,7 +277,8 @@ fn fixture_rules_convert_like_the_old_constants() {
         AreaCaps {
             damage: 3,
             crowd_control: 3,
-            heal: 3
+            heal: 3,
+            min_damage_cooldown_ms: 15_000,
         }
     );
     // The diminishing-returns formula is unchanged: full, half (rounded
@@ -1481,12 +1482,34 @@ fn shipped_classes_have_their_kits() {
     }
     let shared = ["pulse", "rift_bolt", "quell", "mend"].map(SpellId::named);
     assert_eq!(data.kit_of(Class::PlagueDoctor), shared);
-    // The test class knows every spell but the melee fixture's own, which
-    // come last (ADR 0099).
+    // The test class knows every spell but the melee fixture's own (its sap
+    // and the area fixtures, ADR 0099 and ADR 0100), which come last.
     let sap = SpellId::named("test_melee_sap");
-    let every: Vec<_> = data.spell_ids().filter(|&spell| spell != sap).collect();
-    assert_eq!(sap.index(), data.spell_count() - 1);
+    let own = data
+        .class_of(Class::TestMelee)
+        .unwrap()
+        .abilities
+        .iter()
+        .map(|ability| SpellId::named(&ability.id))
+        .collect::<Vec<_>>();
+    assert_eq!(own[0], sap);
+    assert_eq!(
+        own.last().map(|spell| spell.index()),
+        Some(data.spell_count() - 1)
+    );
+    let every: Vec<_> = data
+        .spell_ids()
+        .filter(|spell| !own.contains(spell))
+        .collect();
     assert_eq!(data.kit_of(Class::Test), every);
+    // Every area fixture is on the melee fixture only (ADR 0100).
+    for spell in data.spell_ids() {
+        let (class, ability) = data.ability(spell);
+        if ability.area.is_some() {
+            assert_eq!(class.id, "test_melee", "{}", ability.id);
+            assert!(ability.id.starts_with("test_"), "{}", ability.id);
+        }
+    }
     assert_eq!(data.kit("test"), Some(every.as_slice()));
     assert_eq!(data.kit("paladin"), None);
     // Melee classes carry their weapons (ADR 0099), the test fixture too.
@@ -1514,10 +1537,10 @@ fn shipped_classes_have_their_kits() {
     assert_eq!(resources(Class::Riftcaller), ["Flux"]);
     assert_eq!(resources(Class::Tidesinger), ["Cadence"]);
     assert_eq!(resources(Class::Test), resources(Class::PlagueDoctor));
-    // The melee fixture's kit is the shared one and its sap; it pays in
-    // Mana.
+    // The melee fixture's kit is the shared one, then its sap and the area
+    // fixtures; it pays in Mana.
     assert_eq!(data.kit_of(Class::TestMelee)[..4], shared);
-    assert_eq!(data.kit_of(Class::TestMelee)[4..], [sap]);
+    assert_eq!(data.kit_of(Class::TestMelee)[4..], own);
     assert_eq!(resources(Class::TestMelee)[0], "Mana");
 }
 
@@ -2108,4 +2131,522 @@ fn crit_resilience_and_dr_kinds_are_checked() {
     // Crits and resilience are off in the fixture, as in matches before.
     let rules = fixture().rules().clone();
     assert!(!rules.crit.enabled && !rules.resilience.enabled);
+}
+
+/// An ability for the fixture's test class (`target_type`, `cooldown_ms`,
+/// `effects` and `area` as TOML values; `area` may be empty), ADR 0100.
+fn area_ability(target: &str, cooldown_ms: u32, effects: &str, area: &str) -> String {
+    let range = if target == "Self" { 0 } else { 20_000 };
+    let area = if area.is_empty() {
+        String::new()
+    } else {
+        format!("area = {area}\n")
+    };
+    format!(
+        "\n[[abilities]]\nid = \"area_probe\"\nname = \"Area Probe\"\ntarget_type = \"{target}\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = {cooldown_ms}\ngcd = \"Normal\"\nrange_mm = {range}\ncast_while_moving = true\neffects = {effects}\n{area}"
+    )
+}
+
+/// The fixture with `ability` added to the end of its test class.
+fn with_ability(ability: &str) -> Result<CombatData, Vec<String>> {
+    let test = format!("{}{ability}", FIXTURE_CLASSES[TEST]);
+    load(FIXTURE_COMBAT, [FIXTURE_CLASSES[PD], &test])
+}
+
+const AREA_DAMAGE: &str = r#"[{ type = "Damage", amount = 10, categories = ["Shadow"] }]"#;
+const AREA_STUN: &str = r#"[{ type = "ApplyCC", category = "Stun", duration_ms = 2_000 }]"#;
+const AREA_HEAL: &str = r#"[{ type = "Heal", amount = 10 }]"#;
+
+/// Every shape reads into the rules' area (ADR 0100): the circle around
+/// the caster or the target, the cone with its half angle in binary units,
+/// the line, the chain; the side, cap, order and filters as written.
+#[test]
+fn area_shapes_read_into_the_rules_area() {
+    use crate::area::{Aim, Area, Centre, Order, Shape, Side};
+    let cases = [
+        (
+            "Self",
+            AREA_STUN,
+            r#"{ shape = { type = "AroundCaster", radius_mm = 6_000 }, affects = "Enemies", max_targets = 3 }"#,
+            Shape::Circle {
+                centre: Centre::Caster,
+                radius: 6_000,
+            },
+        ),
+        (
+            "Enemy",
+            AREA_STUN,
+            r#"{ shape = { type = "AroundTarget", radius_mm = 3_000 }, affects = "Enemies", max_targets = 2 }"#,
+            Shape::Circle {
+                centre: Centre::Target,
+                radius: 3_000,
+            },
+        ),
+        (
+            "Self",
+            AREA_STUN,
+            r#"{ shape = { type = "Cone", radius_mm = 4_000, angle_degrees = 120, aim = "Facing" }, affects = "Enemies", max_targets = 3 }"#,
+            Shape::Cone {
+                radius: 4_000,
+                half_angle: 10_923,
+                aim: Aim::Facing,
+            },
+        ),
+        (
+            "Enemy",
+            AREA_STUN,
+            r#"{ shape = { type = "Line", length_mm = 18_000, width_mm = 4_000, aim = "Target" }, affects = "Enemies", max_targets = 1 }"#,
+            Shape::Line {
+                length: 18_000,
+                width: 4_000,
+                aim: Aim::Target,
+            },
+        ),
+        (
+            "Enemy",
+            AREA_STUN,
+            r#"{ shape = { type = "Chain", jump_radius_mm = 8_000 }, affects = "Enemies", max_targets = 3 }"#,
+            Shape::Chain { jump_radius: 8_000 },
+        ),
+    ];
+    for (target, effects, area, shape) in cases {
+        let data = with_ability(&area_ability(target, 0, effects, area)).unwrap();
+        let data: &'static CombatData = Box::leak(Box::new(data));
+        let kit = ArenaKit::from_data(data);
+        let probe = data.spell_id("area_probe").unwrap();
+        let spell = &kit.spells[probe.index()];
+        let max_targets = data.ability(probe).1.area.as_ref().unwrap().max_targets as u8;
+        assert_eq!(
+            spell.area,
+            Some(Area {
+                shape,
+                affects: Side::Enemies,
+                max_targets,
+                order: Order::Nearest,
+                filters: Vec::new(),
+            }),
+            "{area}"
+        );
+    }
+    // Lowest health first and a filter on the caster's own aura.
+    let data = with_ability(&area_ability(
+        "Self",
+        0,
+        AREA_HEAL,
+        r#"{ shape = { type = "AroundCaster", radius_mm = 12_000 }, affects = "Allies", max_targets = 1, order = "LowestHealth", filters = [{ type = "TargetHasAura", ability = "wellspring", own = true }] }"#,
+    ))
+    .unwrap();
+    let data: &'static CombatData = Box::leak(Box::new(data));
+    let kit = ArenaKit::from_data(data);
+    let spell = &kit.spells[data.spell_id("area_probe").unwrap().index()];
+    let area = spell.area.as_ref().unwrap();
+    assert_eq!(
+        (area.affects, area.order),
+        (Side::Allies, Order::LowestHealth)
+    );
+    assert_eq!(
+        area.filters,
+        [crate::spells::SpellCondition::TargetHasAura {
+            spell: data.spell_id("wellspring").unwrap(),
+            own: true,
+        }]
+    );
+    // Abilities without an area stay single target.
+    assert!(
+        fixture_kit()
+            .spells
+            .iter()
+            .all(|spell| spell.area.is_none())
+    );
+}
+
+/// Target caps (TEMPLATE.md "Area effects"): area damage, area crowd
+/// control (a slow of enemies counts) and area heals stop at their global
+/// caps; an area doing none of these only at the roster size.
+#[test]
+fn area_caps_bound_max_targets_by_what_the_ability_does() {
+    let around = |affects: &str, max: u32| {
+        format!(
+            r#"{{ shape = {{ type = "AroundCaster", radius_mm = 6_000 }}, affects = "{affects}", max_targets = {max} }}"#
+        )
+    };
+    let over = [
+        (AREA_DAMAGE, "Enemies", "`area_caps.damage`"),
+        (AREA_STUN, "Enemies", "`area_caps.crowd_control`"),
+        (
+            r#"[{ type = "MovementSpeed", percent = -50, duration_ms = 4_000 }]"#,
+            "Enemies",
+            "`area_caps.crowd_control`",
+        ),
+        (AREA_HEAL, "Allies", "`area_caps.heal`"),
+    ];
+    for (effects, affects, cap) in over {
+        // At the cap it loads; one more is refused, naming the cap.
+        with_ability(&area_ability("Self", 15_000, effects, &around(affects, 3))).unwrap();
+        let errors = with_ability(&area_ability("Self", 15_000, effects, &around(affects, 4)))
+            .expect_err("over the cap");
+        assert_error(
+            &errors,
+            &[
+                "ability `area_probe` `area`",
+                "`max_targets` is 4, must be 1 to 3",
+                cap,
+            ],
+        );
+    }
+    // A cap of 0 is refused too.
+    assert_error(
+        &with_ability(&area_ability(
+            "Self",
+            15_000,
+            AREA_STUN,
+            &around("Enemies", 0),
+        ))
+        .expect_err("no targets"),
+        &["`max_targets` is 0"],
+    );
+    // A buff for allies is not capped by the area caps, only the roster.
+    let buff = r#"[{ type = "DamageDone", percent = 10, duration_ms = 4_000 }]"#;
+    with_ability(&area_ability("Self", 0, buff, &around("Both", 6))).unwrap();
+    assert_error(
+        &with_ability(&area_ability("Self", 0, buff, &around("Allies", 45)))
+            .expect_err("over the roster"),
+        &["`max_targets` is 45, must be 1 to 44 (the roster size)"],
+    );
+    // The caps come from the rules file.
+    let errors = load(
+        &edit(FIXTURE_COMBAT, "crowd_control = 3", "crowd_control = 2"),
+        [
+            FIXTURE_CLASSES[PD],
+            &format!(
+                "{}{}",
+                FIXTURE_CLASSES[TEST],
+                area_ability("Self", 0, AREA_STUN, &around("Enemies", 3))
+            ),
+        ],
+    )
+    .expect_err("over the edited cap");
+    assert_error(&errors, &["must be 1 to 2", "`area_caps.crowd_control`"]);
+}
+
+/// No spammable area damage: an ability that damages more than one enemy
+/// needs `area_caps.min_damage_cooldown_ms`; one that damages a single
+/// unit (a line hitting only the first) does not.
+#[test]
+fn area_damage_needs_the_minimum_cooldown() {
+    let area = |max: u32| {
+        format!(
+            r#"{{ shape = {{ type = "Line", length_mm = 10_000, width_mm = 2_000, aim = "Facing" }}, affects = "Enemies", max_targets = {max} }}"#
+        )
+    };
+    assert_error(
+        &with_ability(&area_ability("Self", 14_900, AREA_DAMAGE, &area(2))).expect_err("spammable"),
+        &[
+            "ability `area_probe` `area`",
+            "area damage needs `cooldown_ms` of at least 15000",
+            "not 14900",
+        ],
+    );
+    let dot = r#"[{ type = "DamageOverTime", amount = 5, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Poison"] }]"#;
+    assert_error(
+        &with_ability(&area_ability("Self", 0, dot, &area(3))).expect_err("spammable"),
+        &["area damage needs `cooldown_ms`"],
+    );
+    with_ability(&area_ability("Self", 15_000, AREA_DAMAGE, &area(3))).unwrap();
+    with_ability(&area_ability("Self", 0, AREA_DAMAGE, &area(1))).unwrap();
+    // Area crowd control without damage has no such floor.
+    with_ability(&area_ability("Self", 0, AREA_STUN, &area(3))).unwrap();
+    // The floor is data, in whole ticks.
+    let errors = load(
+        &edit(
+            FIXTURE_COMBAT,
+            "min_damage_cooldown_ms = 15_000",
+            "min_damage_cooldown_ms = 15_050",
+        ),
+        FIXTURE_CLASSES,
+    )
+    .expect_err("not whole ticks");
+    assert_error(
+        &errors,
+        &[COMBAT.path, "`area_caps.min_damage_cooldown_ms`", "whole"],
+    );
+}
+
+/// Shapes check their sizes and what they need: a target for shapes placed
+/// on it or aimed at it, a chain on its target's side, nearest first.
+#[test]
+fn area_shapes_are_checked() {
+    let cases = [
+        (
+            "Self",
+            r#"{ shape = { type = "AroundCaster", radius_mm = 0 }, affects = "Enemies", max_targets = 3 }"#,
+            "`shape.radius_mm` is 0",
+        ),
+        (
+            "Enemy",
+            r#"{ shape = { type = "AroundTarget", radius_mm = 65_536 }, affects = "Enemies", max_targets = 3 }"#,
+            "`shape.radius_mm` is 65536",
+        ),
+        (
+            "Self",
+            r#"{ shape = { type = "Cone", radius_mm = 4_000, angle_degrees = 0, aim = "Facing" }, affects = "Enemies", max_targets = 3 }"#,
+            "`shape.angle_degrees` is 0, must be 1 to 180",
+        ),
+        (
+            "Self",
+            r#"{ shape = { type = "Cone", radius_mm = 4_000, angle_degrees = 181, aim = "Facing" }, affects = "Enemies", max_targets = 3 }"#,
+            "`shape.angle_degrees` is 181",
+        ),
+        (
+            "Self",
+            r#"{ shape = { type = "Line", length_mm = 4_000, width_mm = 0, aim = "Facing" }, affects = "Enemies", max_targets = 3 }"#,
+            "`shape.width_mm` is 0",
+        ),
+        (
+            "Self",
+            r#"{ shape = { type = "Chain", jump_radius_mm = 0 }, affects = "Enemies", max_targets = 3 }"#,
+            "`shape.jump_radius_mm` is 0",
+        ),
+        (
+            "Self",
+            r#"{ shape = { type = "AroundTarget", radius_mm = 3_000 }, affects = "Enemies", max_targets = 3 }"#,
+            "`AroundTarget` needs a target",
+        ),
+        (
+            "Self",
+            r#"{ shape = { type = "Cone", radius_mm = 4_000, angle_degrees = 90, aim = "Target" }, affects = "Enemies", max_targets = 3 }"#,
+            "`aim = \"Target\"` needs a target",
+        ),
+        (
+            "Self",
+            r#"{ shape = { type = "Line", length_mm = 4_000, width_mm = 1_000, aim = "Target" }, affects = "Enemies", max_targets = 3 }"#,
+            "`aim = \"Target\"` needs a target",
+        ),
+        (
+            "Self",
+            r#"{ shape = { type = "Chain", jump_radius_mm = 8_000 }, affects = "Enemies", max_targets = 3 }"#,
+            "`Chain` needs a target",
+        ),
+        (
+            "Friendly",
+            r#"{ shape = { type = "Chain", jump_radius_mm = 8_000 }, affects = "Enemies", max_targets = 3 }"#,
+            "a `Chain` starts at its target, so `affects` must be `Allies`",
+        ),
+        (
+            "Enemy",
+            r#"{ shape = { type = "Chain", jump_radius_mm = 8_000 }, affects = "Enemies", max_targets = 3, order = "LowestHealth" }"#,
+            "`order` must be `Nearest`",
+        ),
+    ];
+    for (target, area, message) in cases {
+        let effects = if target == "Friendly" {
+            r#"[{ type = "MovementSpeed", percent = 40, duration_ms = 4_000 }]"#
+        } else {
+            AREA_STUN
+        };
+        let errors = with_ability(&area_ability(target, 0, effects, area)).expect_err(area);
+        assert_error(&errors, &["ability `area_probe` `area`", message]);
+    }
+    // Unknown fields and shapes are refused by the parser.
+    for area in [
+        r#"{ shape = { type = "AroundCaster", radius_mm = 6_000 }, affects = "Enemies", max_targets = 3, cleave = true }"#,
+        r#"{ shape = { type = "AroundCaster", radius = 6_000 }, affects = "Enemies", max_targets = 3 }"#,
+        r#"{ shape = { type = "Ring", radius_mm = 6_000 }, affects = "Enemies", max_targets = 3 }"#,
+        r#"{ shape = { type = "AroundCaster", radius_mm = 6_000 }, affects = "Foes", max_targets = 3 }"#,
+        r#"{ shape = { type = "AroundCaster", radius_mm = 6_000 }, affects = "Enemies" }"#,
+    ] {
+        assert_error(
+            &with_ability(&area_ability("Self", 0, AREA_STUN, area)).expect_err(area),
+            &[FIXTURE_PATHS[TEST]],
+        );
+    }
+}
+
+/// With an area the effects reach the units it picks, so its side, not the
+/// target type, decides what may harm or heal (ADR 0100); a filter names
+/// abilities that leave auras, like every condition.
+#[test]
+fn area_sides_and_filters_are_checked() {
+    let around = |affects: &str| {
+        format!(
+            r#"{{ shape = {{ type = "AroundCaster", radius_mm = 6_000 }}, affects = "{affects}", max_targets = 3 }}"#
+        )
+    };
+    // A `Self` ability may stun the enemies around the caster.
+    with_ability(&area_ability("Self", 0, AREA_STUN, &around("Enemies"))).unwrap();
+    // But harm only enemies and heal only allies.
+    for (effects, affects, message) in [
+        (
+            AREA_STUN,
+            "Allies",
+            "ApplyCC needs `area.affects = \"Enemies\"`",
+        ),
+        (
+            AREA_DAMAGE,
+            "Both",
+            "Damage needs `area.affects = \"Enemies\"`",
+        ),
+        (
+            AREA_HEAL,
+            "Enemies",
+            "Heal needs `area.affects = \"Allies\"`",
+        ),
+        (AREA_HEAL, "Both", "Heal needs `area.affects = \"Allies\"`"),
+    ] {
+        let errors = with_ability(&area_ability("Self", 15_000, effects, &around(affects)))
+            .expect_err(message);
+        assert_error(&errors, &["ability `area_probe` effect 1", message]);
+    }
+    // Filters are conditions on each unit.
+    let filtered = |filter: &str| {
+        format!(
+            r#"{{ shape = {{ type = "AroundCaster", radius_mm = 6_000 }}, affects = "Enemies", max_targets = 3, filters = [{filter}] }}"#
+        )
+    };
+    with_ability(&area_ability(
+        "Self",
+        0,
+        AREA_STUN,
+        &filtered(r#"{ type = "TargetHasAura", ability = "blight", own = true }"#),
+    ))
+    .unwrap();
+    for (filter, message) in [
+        (
+            r#"{ type = "TargetHasAura", ability = "no_such" }"#,
+            "names `no_such`, which no class file defines",
+        ),
+        (
+            r#"{ type = "TargetHasAura", ability = "haft_strike" }"#,
+            "names `haft_strike`, which leaves no aura",
+        ),
+        (
+            r#"{ type = "TargetHealthBelow", percent = 0 }"#,
+            "`area` filter 1: `percent` is 0",
+        ),
+        (
+            r#"{ type = "Any", conditions = [] }"#,
+            "`conditions` is empty",
+        ),
+    ] {
+        let errors =
+            with_ability(&area_ability("Self", 0, AREA_STUN, &filtered(filter))).expect_err(filter);
+        assert_error(&errors, &["ability `area_probe`", message]);
+    }
+}
+
+/// "Friendly (not self)" (M12) reads as its own target type and is
+/// helpful like `Friendly`: it may heal, never harm, and needs a range.
+#[test]
+fn friendly_not_self_is_a_helpful_target_type() {
+    let data = with_ability(&area_ability("FriendlyNotSelf", 0, AREA_HEAL, "")).unwrap();
+    let data: &'static CombatData = Box::leak(Box::new(data));
+    let probe = data.spell_id("area_probe").unwrap();
+    assert_eq!(
+        data.ability(probe).1.target_type,
+        TargetType::FriendlyNotSelf
+    );
+    assert_eq!(
+        ArenaKit::from_data(data).spells[probe.index()].target,
+        SpellTarget::FriendlyNotSelf
+    );
+    assert_error(
+        &with_ability(&area_ability("FriendlyNotSelf", 0, AREA_DAMAGE, "")).expect_err("harmful"),
+        &[
+            "ability `area_probe` effect 1",
+            "Damage needs `target_type = \"Enemy\"`",
+        ],
+    );
+    let no_range = area_ability("FriendlyNotSelf", 0, AREA_HEAL, "")
+        .replace("range_mm = 20000", "range_mm = 0");
+    assert_error(
+        &with_ability(&no_range).expect_err("no range"),
+        &["ability `area_probe`", "`range_mm` is 0"],
+    );
+}
+
+/// In an area, slows, less damage done and more damage taken are harmful:
+/// they reach enemies only; their opposites may reach allies or everyone;
+/// an interrupt and a slow count as crowd control for the cap (ADR 0100).
+#[test]
+fn area_debuffs_reach_enemies_and_interrupts_count_as_control() {
+    let around = |affects: &str, max: u32| {
+        format!(
+            r#"{{ shape = {{ type = "AroundCaster", radius_mm = 6_000 }}, affects = "{affects}", max_targets = {max} }}"#
+        )
+    };
+    let slow = r#"[{ type = "MovementSpeed", percent = -50, duration_ms = 2_000 }]"#;
+    let weaken = r#"[{ type = "DamageDone", percent = -20, duration_ms = 2_000 }]"#;
+    let expose = r#"[{ type = "DamageTaken", percent = 10, duration_ms = 2_000 }]"#;
+    let haste = r#"[{ type = "MovementSpeed", percent = 30, duration_ms = 2_000 }]"#;
+    let empower = r#"[{ type = "DamageDone", percent = 20, duration_ms = 2_000 }]"#;
+    let shield = r#"[{ type = "DamageTaken", percent = -20, duration_ms = 2_000 }]"#;
+    for (effects, message) in [
+        (
+            slow,
+            "A slow (negative `MovementSpeed`) needs `area.affects = \"Enemies\"`",
+        ),
+        (
+            weaken,
+            "Less damage done (negative `DamageDone`) needs `area.affects = \"Enemies\"`",
+        ),
+        (
+            expose,
+            "More damage taken (positive `DamageTaken`) needs `area.affects = \"Enemies\"`",
+        ),
+    ] {
+        with_ability(&area_ability("Self", 0, effects, &around("Enemies", 3))).unwrap();
+        for side in ["Allies", "Both"] {
+            let errors = with_ability(&area_ability("Self", 0, effects, &around(side, 3)))
+                .expect_err(message);
+            assert_error(&errors, &["ability `area_probe` effect 1", message]);
+        }
+    }
+    // Buffs may reach allies or everyone, capped by the roster alone.
+    for effects in [haste, empower, shield] {
+        for side in ["Allies", "Both"] {
+            with_ability(&area_ability("Self", 0, effects, &around(side, 10))).unwrap();
+        }
+    }
+    // Without an area a single-target debuff keeps its target type.
+    with_ability(&area_ability("Friendly", 0, slow, "")).unwrap();
+    // An interrupt and a slow are capped as crowd control.
+    let interrupt = r#"[{ type = "Interrupt", lockout_ms = 2_000 }]"#;
+    for effects in [interrupt, slow] {
+        with_ability(&area_ability("Self", 0, effects, &around("Enemies", 3))).unwrap();
+        let errors = with_ability(&area_ability("Self", 0, effects, &around("Enemies", 4)))
+            .expect_err("over the control cap");
+        assert_error(
+            &errors,
+            &["`max_targets` is 4, must be 1 to 3 (`area_caps.crowd_control`)"],
+        );
+    }
+}
+
+/// A kit holds at most `MAX_KIT_ABILITIES`, included classes' abilities
+/// counted (ADR 0100): one more is refused.
+#[test]
+fn kits_hold_at_most_the_template_maximum() {
+    let filler = |count: usize| -> String {
+        (0..count)
+            .map(|index| {
+                format!(
+                    "\n[[abilities]]\nid = \"filler_{index}\"\nname = \"Filler {index}\"\ntarget_type = \"Enemy\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 0\ngcd = \"Normal\"\nrange_mm = 20_000\ncast_while_moving = true\neffects = {AREA_DAMAGE}\n"
+                )
+            })
+            .collect()
+    };
+    let room = MAX_KIT_ABILITIES - fixture().kit("test").unwrap().len();
+    let full = with_ability(&filler(room)).unwrap();
+    assert_eq!(full.kit("test").unwrap().len(), MAX_KIT_ABILITIES);
+    let errors = with_ability(&filler(room + 1)).expect_err("one too many");
+    assert_error(
+        &errors,
+        &[
+            "class `test`",
+            &format!(
+                "the kit has {} abilities counting `includes`, more than {MAX_KIT_ABILITIES}",
+                MAX_KIT_ABILITIES + 1
+            ),
+        ],
+    );
 }

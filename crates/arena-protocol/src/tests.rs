@@ -1,5 +1,6 @@
 use super::*;
 use arena_sim::arena::ArenaCommand;
+use arena_sim::data::MAX_KIT_ABILITIES;
 
 fn colosseum(team_size: usize) -> Arena {
     Arena::practice(arena_map::colosseum().layout, team_size).unwrap()
@@ -224,13 +225,37 @@ fn busy_world() -> Snapshot {
     let roster = snapshot.roster.as_mut().unwrap();
     roster.slots[0].respawn_at = Some(u64::MAX);
     snapshot.fighters[0].health = 0;
+    let longest = arena_sim::data::ticks(arena_sim::data::MAX_TIME_MS);
+    let dr = &arena_sim::data::CombatData::embedded()
+        .rules()
+        .diminishing_returns;
+    let landing = dr.steps_percent.iter().filter(|&&step| step > 0).count() as u8;
+    let window = arena_sim::data::ticks(dr.reset_window_ms);
     for &player in &players[1..] {
         let fighter = &mut snapshot.fighters[player];
         fighter.x = i32::MIN;
         fighter.z = i32::MAX;
         fighter.gcd_remaining = u32::MAX;
         fighter.lockout_remaining = u32::MAX;
-        fighter.cooldowns = WireCooldowns(vec![u32::MAX; SpellId::count()]);
+        // A full kit cooling down (ADR 0100): the rules start a cooldown
+        // only on a spell of the fighter's kit, which holds at most
+        // `MAX_KIT_ABILITIES`, and none longer than the data's longest time.
+        let mut cooldowns = vec![0; SpellId::count()];
+        for ticks in cooldowns.iter_mut().take(MAX_KIT_ABILITIES) {
+            *ticks = longest;
+        }
+        fighter.cooldowns = WireCooldowns(cooldowns);
+        // Every diminishing-returns kind running, as long as the data's
+        // window lets it.
+        for kind in arena_sim::diminishing::DrKind::ALL {
+            fighter.diminishing.0.set(
+                kind,
+                arena_sim::diminishing::DrEntry {
+                    applications: landing,
+                    ticks_left: window,
+                },
+            );
+        }
         fighter.active_cast = Some(WireCast {
             spell: WireSpell::named("mend"),
             target: Some(players[1] as u8),
@@ -374,6 +399,43 @@ fn every_message_round_trips_within_its_frame_limit() {
     }
 }
 
+/// The largest frame the server can send (ADR 0100): a full hub world of
+/// [`busy_world`] with every diminishing-returns window as long as data
+/// may make it (ten minutes), plus the bytes two-byte spell indices would
+/// add with data of up to `MAX_SPELLS` spells, fits the frame limit.
+#[test]
+fn the_largest_world_snapshot_fits_a_frame() {
+    let mut snapshot = busy_world();
+    let longest = arena_sim::data::ticks(arena_sim::data::MAX_TIME_MS);
+    for fighter in &mut snapshot.fighters[1..] {
+        let active: Vec<_> = fighter.diminishing.0.active().collect();
+        for (kind, entry) in active {
+            fighter.diminishing.0.set(
+                kind,
+                arena_sim::diminishing::DrEntry {
+                    ticks_left: longest,
+                    ..entry
+                },
+            );
+        }
+    }
+    let frame = ServerMessage::Snapshot(snapshot).encode();
+    // With more than 127 spells an index takes two bytes: each fighter's
+    // cast and auras, both spells of each event, and at most seven
+    // cooldown gaps of 128 or more among a kit's entries.
+    let wider = MAX_WORLD_FIGHTERS * (1 + arena_sim::auras::MAX_AURAS + 7) + 2 * MAX_EVENTS;
+    println!(
+        "largest world snapshot: {} bytes, {} with two-byte spell indices, limit {MAX_SERVER_FRAME}",
+        frame.len(),
+        frame.len() + wider
+    );
+    assert!(
+        frame.len() + wider <= MAX_SERVER_FRAME,
+        "{} + {wider} bytes",
+        frame.len()
+    );
+}
+
 #[test]
 fn ordinary_traffic_is_small() {
     // Budgets, not measurements of a network: at 30 Hz a 3v3 snapshot
@@ -479,15 +541,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 21);
+    assert_eq!(PROTOCOL_VERSION, 22);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 21,
+            protocol: 22,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 21, 2, 0xAB, 0xCD, 0]
+        [0, 22, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -507,13 +569,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 21,
+            protocol: 22,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 21, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 21, ticket, Some
+            0, 22, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 22, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -543,9 +605,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 14, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 15, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 14, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 15, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).

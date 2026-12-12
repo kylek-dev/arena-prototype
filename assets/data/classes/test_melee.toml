@@ -2,8 +2,10 @@
 # melee class of the roster waits for its kit (`playable = false`), so this
 # class lets tests, `arena-headless --classes` and custom matches
 # (`/dev/match?classes=`) play auto attacks before then: the PlagueDoctor's
-# shared 4-spell kit (`includes`) and a sap, with a one-handed weapon. `fixture = true`
-# keeps it out of the class picker and away from bots.
+# shared 4-spell kit (`includes`) and a sap, with a one-handed weapon. Since
+# slice 1.3a it also carries the area fixtures (ADR 0100), one per area
+# shape, kept off the default `test` class so default gameplay is unchanged.
+# `fixture = true` keeps it out of the class picker and away from bots.
 # Format: docs/ABILITIES.md.
 
 id = "test_melee"
@@ -17,7 +19,7 @@ colour = "night-11"
 health_pool = 30_000
 # The kit starts with every ability of these classes, in their order.
 includes = ["plaguedoctor"]
-summary = "A test fixture: the PlagueDoctor's 4-spell kit and a sap, with a one-handed weapon."
+summary = "A test fixture: the PlagueDoctor's 4-spell kit, a sap and the area test spells, with a one-handed weapon."
 guide = "A test fixture for auto attacks: stand within melee reach of an enemy and the weapon swings on its own."
 
 # The PlagueDoctor's Mana, unchanged, so the included kit costs what it
@@ -57,3 +59,230 @@ gcd = "Normal"
 range_mm = 2_000
 cast_while_moving = false
 effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 6_000 }]
+
+# Area fixtures (ADR 0100): one ability per area shape, cap, order, filter
+# and target rule, for tests, the headless area scenario and custom
+# matches. Not a design: their numbers are arbitrary test values. They cost
+# nothing so tests need not manage resources.
+
+# Around the caster: area crowd control, each enemy its own DR.
+[[abilities]]
+id = "test_nova"
+name = "Test Nova"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 3_000 }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 12_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Around the target: area damage, the target first.
+[[abilities]]
+id = "test_burst"
+name = "Test Burst"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }]
+
+[abilities.area]
+shape = { type = "AroundTarget", radius_mm = 4_000 }
+affects = "Enemies"
+max_targets = 3
+
+# A cone along the caster's facing.
+[[abilities]]
+id = "test_cone"
+name = "Test Cone"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+effects = [{ type = "Damage", amount = 1_500, categories = ["Physical"] }]
+
+[abilities.area]
+shape = { type = "Cone", radius_mm = 10_000, angle_degrees = 90, aim = "Facing" }
+affects = "Enemies"
+max_targets = 3
+
+# A cone toward the target: a slow of enemies, which counts as area crowd
+# control.
+[[abilities]]
+id = "test_sweep"
+name = "Test Sweep"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 20_000
+gcd = "Normal"
+range_mm = 10_000
+cast_while_moving = true
+effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 4_000 }]
+
+[abilities.area]
+shape = { type = "Cone", radius_mm = 10_000, angle_degrees = 120, aim = "Target" }
+affects = "Enemies"
+max_targets = 3
+
+# A line toward the target.
+[[abilities]]
+id = "test_line"
+name = "Test Line"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 18_000
+cast_while_moving = true
+effects = [{ type = "Damage", amount = 1_500, categories = ["Nature"] }]
+
+[abilities.area]
+shape = { type = "Line", length_mm = 18_000, width_mm = 4_000, aim = "Target" }
+affects = "Enemies"
+max_targets = 3
+
+# A line along the facing that hits only the first enemy in it (a cap of
+# one), so it is not area damage and needs no long cooldown.
+[[abilities]]
+id = "test_lance"
+name = "Test Lance"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 6_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+effects = [{ type = "Damage", amount = 2_400, categories = ["Physical"] }]
+
+[abilities.area]
+shape = { type = "Line", length_mm = 18_000, width_mm = 2_000, aim = "Facing" }
+affects = "Enemies"
+max_targets = 1
+
+# A chain from the target: two jumps at most (a cap of three).
+[[abilities]]
+id = "test_chain"
+name = "Test Chain"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "Damage", amount = 1_200, categories = ["Nature"] }]
+
+[abilities.area]
+shape = { type = "Chain", jump_radius_mm = 8_000 }
+affects = "Enemies"
+max_targets = 3
+
+# A single-target debuff the next fixture's filter looks for.
+[[abilities]]
+id = "test_brand"
+name = "Test Brand"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "DamageTaken", percent = 10, duration_ms = 10_000 }]
+
+# Around the caster, only enemies that carry the caster's own brand.
+[[abilities]]
+id = "test_reap"
+name = "Test Reap"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+effects = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 12_000 }
+affects = "Enemies"
+max_targets = 3
+filters = [{ type = "TargetHasAura", ability = "test_brand", own = true }]
+
+# An area heal around the caster: the caster and its allies, nearest first.
+[[abilities]]
+id = "test_mend_ring"
+name = "Test Mend Ring"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+effects = [{ type = "Heal", amount = 1_500 }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 12_000 }
+affects = "Allies"
+max_targets = 3
+
+# The lowest-health ally within reach (M12), the caster included.
+[[abilities]]
+id = "test_tithe"
+name = "Test Tithe"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+effects = [{ type = "Heal", amount = 3_000 }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 12_000 }
+affects = "Allies"
+max_targets = 1
+order = "LowestHealth"
+
+# "Friendly (not self)" (M12): heals an ally, never the caster.
+[[abilities]]
+id = "test_succor"
+name = "Test Succor"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "Heal", amount = 1_500 }]

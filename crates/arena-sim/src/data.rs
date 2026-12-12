@@ -17,6 +17,7 @@ use crate::TICKS_PER_SECOND;
 use crate::classes::{Class, Resource};
 use std::collections::BTreeMap;
 
+use crate::area::{Aim, Order, Side};
 use crate::diminishing::DrKind;
 use crate::spells::{ATTACK_SPELL, Control, DamageCategory, MAX_RESOURCES, MAX_SPELLS, SpellId};
 
@@ -92,7 +93,13 @@ pub const MAX_AMOUNT: u32 = 4_000_000;
 /// `u16`).
 const MAX_RANGE_MM: u32 = u16::MAX as u32;
 /// Longest time any field may name: ten minutes.
-const MAX_TIME_MS: u32 = 600_000;
+pub const MAX_TIME_MS: u32 = 600_000;
+/// Most abilities one class's kit may hold, included classes' counted
+/// (ADR 0100): the sum of TEMPLATE.md's category maxima (8 damage or
+/// healing, 9 control, 6 defensives, 4 mobility, 6 team utility), which keeps
+/// a full hub world's snapshot within its frame (`arena-protocol`'s worst
+/// case test).
+pub const MAX_KIT_ABILITIES: usize = 33;
 
 /// `combat.toml`: rules every class plays by.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -198,12 +205,19 @@ impl ControlKinds {
     }
 }
 
+/// Limits on area abilities (TEMPLATE.md "Area effects", ADR 0100).
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AreaCaps {
+    /// Most enemies one area damage ability hits.
     pub damage: u8,
+    /// Most enemies one area crowd control ability affects.
     pub crowd_control: u8,
+    /// Most allies one area heal reaches, the healer included.
     pub heal: u8,
+    /// Shortest cooldown of an area damage ability (no spammable area
+    /// damage).
+    pub min_damage_cooldown_ms: u32,
 }
 
 /// A class's one role (ADR 0091).
@@ -370,8 +384,56 @@ pub enum TargetType {
     Enemy,
     /// A friend or oneself.
     Friendly,
+    /// A friend, never oneself (ADR 0100).
+    FriendlyNotSelf,
     #[serde(rename = "Self")]
     SelfTarget,
+}
+
+/// An ability's area (ADR 0100): the shape it reaches, whose units, how
+/// many, in what order and which ones.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AreaData {
+    pub shape: ShapeData,
+    /// Enemies, allies (the caster included) or both.
+    pub affects: Side,
+    /// Most units it affects, within the global `area_caps`.
+    pub max_targets: u32,
+    /// Which units come first: nearest to the centre (default) or lowest
+    /// health first.
+    #[serde(default)]
+    pub order: Order,
+    /// Conditions each unit must meet, read with the unit as the target.
+    #[serde(default)]
+    pub filters: Vec<ConditionData>,
+}
+
+/// An area's shape; distances in millimetres.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "type", deny_unknown_fields)]
+pub enum ShapeData {
+    /// Units within `radius_mm` of the caster.
+    AroundCaster { radius_mm: u32 },
+    /// Units within `radius_mm` of the target, the target first.
+    AroundTarget { radius_mm: u32 },
+    /// Units within `radius_mm` of the caster and `angle_degrees` wide
+    /// (1–180) around the aim.
+    Cone {
+        radius_mm: u32,
+        angle_degrees: u32,
+        aim: Aim,
+    },
+    /// Units in a `length_mm` × `width_mm` rectangle from the caster along
+    /// the aim.
+    Line {
+        length_mm: u32,
+        width_mm: u32,
+        aim: Aim,
+    },
+    /// The target, then each next unit nearest the last within
+    /// `jump_radius_mm`, none twice, up to `max_targets`.
+    Chain { jump_radius_mm: u32 },
 }
 
 /// Whether an ability triggers the global cooldown.
@@ -417,8 +479,13 @@ pub struct AbilityData {
     /// again when a timed cast completes. Default none.
     #[serde(default)]
     pub conditions: Vec<ConditionData>,
-    /// Applied in order.
+    /// Applied in order, to the target or, with an `area`, to each unit
+    /// the area picks.
     pub effects: Vec<EffectData>,
+    /// The units the effects reach instead of the target alone (ADR 0100).
+    /// Default none.
+    #[serde(default)]
+    pub area: Option<AreaData>,
     /// The visual its hits show, if any (presentation only; the full
     /// registry comes with slice 2.3).
     #[serde(default)]
@@ -982,6 +1049,13 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
             ));
         }
     }
+    check_time(
+        rules.area_caps.min_damage_cooldown_ms,
+        false,
+        path,
+        "area_caps.min_damage_cooldown_ms",
+        errors,
+    );
     for (field, cap) in [
         ("area_caps.damage", rules.area_caps.damage),
         ("area_caps.crowd_control", rules.area_caps.crowd_control),
@@ -1270,6 +1344,12 @@ fn build_kits(
                 .filter(|(_, (owner, _))| Some(*owner) == own)
                 .map(|(spell, _)| SpellId::new(spell as u16)),
         );
+        if kit.len() > MAX_KIT_ABILITIES {
+            errors.push(format!(
+                "{at}: the kit has {} abilities counting `includes`, more than {MAX_KIT_ABILITIES} (TEMPLATE.md's category maxima)",
+                kit.len()
+            ));
+        }
         if class.playable
             && let Some(attack) = keys.get(ATTACK_SPELL)
             && !kit.contains(attack)
@@ -1350,6 +1430,9 @@ fn validate_ability(
         let at = format!("{at} condition {}", index + 1);
         validate_condition(condition, &at, 1, errors);
     }
+    if let Some(area) = &ability.area {
+        validate_area(ability, area, rules, &at, errors);
+    }
     for (index, effect) in ability.effects.iter().enumerate() {
         let at = format!("{at} effect {}", index + 1);
         validate_effect(effect, ability, rules, &at, errors);
@@ -1378,6 +1461,134 @@ fn validate_ability(
                 }
             }
         }
+    }
+}
+
+/// Checks an ability's area (ADR 0100): its shape's sizes, shapes that need
+/// a target, a chain's side, the target cap against `area_caps` for what
+/// the ability does, the cooldown of area damage, and its filters.
+fn validate_area(
+    ability: &AbilityData,
+    area: &AreaData,
+    rules: Option<&CombatRules>,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    let at = format!("{at} `area`");
+    let size = |value: u32, field: &str, errors: &mut Vec<String>| {
+        check_range(
+            value,
+            1,
+            MAX_RANGE_MM,
+            &at,
+            &format!("shape.{field}"),
+            errors,
+        );
+    };
+    let needs_target = |what: &str, errors: &mut Vec<String>| {
+        if ability.target_type == TargetType::SelfTarget {
+            errors.push(format!(
+                "{at}: {what} needs a target; a `Self` ability uses `AroundCaster` or `aim = \"Facing\"`"
+            ));
+        }
+    };
+    match area.shape {
+        ShapeData::AroundCaster { radius_mm } => size(radius_mm, "radius_mm", errors),
+        ShapeData::AroundTarget { radius_mm } => {
+            size(radius_mm, "radius_mm", errors);
+            needs_target("`AroundTarget`", errors);
+        }
+        ShapeData::Cone {
+            radius_mm,
+            angle_degrees,
+            aim,
+        } => {
+            size(radius_mm, "radius_mm", errors);
+            check_range(angle_degrees, 1, 180, &at, "shape.angle_degrees", errors);
+            if aim == Aim::Target {
+                needs_target("`aim = \"Target\"`", errors);
+            }
+        }
+        ShapeData::Line {
+            length_mm,
+            width_mm,
+            aim,
+        } => {
+            size(length_mm, "length_mm", errors);
+            size(width_mm, "width_mm", errors);
+            if aim == Aim::Target {
+                needs_target("`aim = \"Target\"`", errors);
+            }
+        }
+        ShapeData::Chain { jump_radius_mm } => {
+            size(jump_radius_mm, "jump_radius_mm", errors);
+            needs_target("`Chain`", errors);
+            let side = if ability.target_type == TargetType::Enemy {
+                Side::Enemies
+            } else {
+                Side::Allies
+            };
+            if ability.target_type != TargetType::SelfTarget && area.affects != side {
+                errors.push(format!(
+                    "{at}: a `Chain` starts at its target, so `affects` must be `{side:?}` for this target type"
+                ));
+            }
+            if area.order != Order::Nearest {
+                errors.push(format!(
+                    "{at}: a `Chain` always jumps to the nearest unit; `order` must be `Nearest`"
+                ));
+            }
+        }
+    }
+    // The global caps by what the ability does to the units it picks
+    // (TEMPLATE.md "Area effects"): damage, crowd control (interrupts and
+    // slows count; a slow reaches only enemies, `validate_effect`) and
+    // healing; an area doing none of these is capped by the roster alone,
+    // allies and enemies together for `Both`.
+    let leaves = ability.leaves();
+    let damages = leaves.iter().any(|effect| {
+        matches!(
+            effect,
+            EffectData::Damage { .. } | EffectData::DamageOverTime { .. }
+        )
+    });
+    let controls = leaves.iter().any(|effect| match effect {
+        EffectData::ApplyCC { .. } | EffectData::Interrupt { .. } => true,
+        EffectData::MovementSpeed { percent, .. } => *percent < 0,
+        _ => false,
+    });
+    let heals = leaves.iter().any(|effect| {
+        matches!(
+            effect,
+            EffectData::Heal { .. } | EffectData::HealOverTime { .. }
+        )
+    });
+    let mut cap = (crate::arena::MAX_ROSTER as u32, "the roster size");
+    if let Some(caps) = rules.map(|rules| &rules.area_caps) {
+        for (applies, limit, field) in [
+            (damages, caps.damage, "`area_caps.damage`"),
+            (controls, caps.crowd_control, "`area_caps.crowd_control`"),
+            (heals, caps.heal, "`area_caps.heal`"),
+        ] {
+            if applies && u32::from(limit) < cap.0 {
+                cap = (u32::from(limit), field);
+            }
+        }
+        if damages && area.max_targets > 1 && ability.cooldown_ms < caps.min_damage_cooldown_ms {
+            errors.push(format!(
+                "{at}: area damage needs `cooldown_ms` of at least {} (`area_caps.min_damage_cooldown_ms`: no spammable area damage), not {}",
+                caps.min_damage_cooldown_ms, ability.cooldown_ms
+            ));
+        }
+    }
+    if area.max_targets == 0 || area.max_targets > cap.0 {
+        errors.push(format!(
+            "{at}: `max_targets` is {}, must be 1 to {} ({})",
+            area.max_targets, cap.0, cap.1
+        ));
+    }
+    for (index, filter) in area.filters.iter().enumerate() {
+        validate_condition(filter, &format!("{at} filter {}", index + 1), 1, errors);
     }
 }
 
@@ -1462,7 +1673,11 @@ fn validate_references(
         for ability in &class.abilities {
             let at = format!("{path}: class `{}` ability `{}`", class.id, ability.id);
             let mut named = Vec::new();
-            for condition in &ability.conditions {
+            for condition in ability
+                .conditions
+                .iter()
+                .chain(ability.area.iter().flat_map(|area| &area.filters))
+            {
                 condition_abilities(condition, &mut named);
             }
             for effect in &ability.effects {
@@ -1575,15 +1790,24 @@ fn validate_effect(
     at: &str,
     errors: &mut Vec<String>,
 ) {
-    let harmful = |errors: &mut Vec<String>, kind: &str| {
-        if ability.target_type != TargetType::Enemy {
+    // With an area the effects reach the units it picks, so its side
+    // decides; without one, the target type (ADR 0100).
+    let side = ability.area.as_ref().map(|area| area.affects);
+    let harmful = |errors: &mut Vec<String>, kind: &str| match side {
+        Some(Side::Enemies) => {}
+        Some(_) => errors.push(format!("{at}: {kind} needs `area.affects = \"Enemies\"`")),
+        None if ability.target_type != TargetType::Enemy => {
             errors.push(format!("{at}: {kind} needs `target_type = \"Enemy\"`"));
         }
+        None => {}
     };
-    let helpful = |errors: &mut Vec<String>, kind: &str| {
-        if ability.target_type == TargetType::Enemy {
+    let helpful = |errors: &mut Vec<String>, kind: &str| match side {
+        Some(Side::Allies) => {}
+        Some(_) => errors.push(format!("{at}: {kind} needs `area.affects = \"Allies\"`")),
+        None if ability.target_type == TargetType::Enemy => {
             errors.push(format!("{at}: {kind} cannot target an `Enemy`"));
         }
+        None => {}
     };
     let over_time = |amount: u32, duration_ms: u32, tick_ms: u32, errors: &mut Vec<String>| {
         check_range(amount, 1, MAX_AMOUNT, at, "amount", errors);
@@ -1654,17 +1878,32 @@ fn validate_effect(
             percent: value,
             duration_ms,
         } => {
+            // In an area a slow, like the debuffs below, is harmful: it
+            // reaches enemies only (ADR 0100). A single-target one keeps
+            // its target type.
+            if value < 0 && side.is_some() {
+                harmful(errors, "A slow (negative `MovementSpeed`)");
+            }
             percent(value, speed_range, errors);
             check_time(duration_ms, true, at, "duration_ms", errors);
         }
         EffectData::DamageDone {
             percent: value,
             duration_ms,
+        } => {
+            if value < 0 && side.is_some() {
+                harmful(errors, "Less damage done (negative `DamageDone`)");
+            }
+            percent(value, damage_range, errors);
+            check_time(duration_ms, true, at, "duration_ms", errors);
         }
-        | EffectData::DamageTaken {
+        EffectData::DamageTaken {
             percent: value,
             duration_ms,
         } => {
+            if value > 0 && side.is_some() {
+                harmful(errors, "More damage taken (positive `DamageTaken`)");
+            }
             percent(value, damage_range, errors);
             check_time(duration_ms, true, at, "duration_ms", errors);
         }

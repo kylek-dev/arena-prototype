@@ -133,6 +133,9 @@ pub struct Metrics {
     pub inputs_starved: AtomicU64,
     /// Outgoing frames dropped because a client's send queue was full.
     pub frames_dropped: AtomicU64,
+    /// Outgoing frames not sent for being over `MAX_SERVER_FRAME` (a bug:
+    /// the client would drop the connection).
+    pub frames_oversized: AtomicU64,
     _pad_bytes: [u64; 8],
     pub bytes_out: AtomicU64,
     /// Connections refused before upgrading for their page origin.
@@ -344,6 +347,12 @@ impl Metrics {
             "counter",
             "Outgoing frames dropped for slow clients.",
             get(&self.frames_dropped),
+        );
+        line(
+            "frames_oversized_total",
+            "counter",
+            "Outgoing frames not sent for being over the protocol's frame limit.",
+            get(&self.frames_oversized),
         );
         line(
             "bytes_out_total",
