@@ -149,7 +149,7 @@ fn locomotion(velocity: Vec2, previous: Option<Clip>) -> Clip {
 
 /// Map the rule-owned flight onto the authored takeoff-to-landing segment.
 /// Jump root translation is removed at build time; this only poses the limbs.
-fn jump_seek(timing: Timing, fighter: Combatant, overstep: f32) -> f32 {
+fn jump_seek(timing: Timing, fighter: &Combatant, overstep: f32) -> f32 {
     let phase = flight_phase(fighter, overstep);
     let (takeoff, landing) = timing.jump;
     takeoff + (landing - takeoff) * phase
@@ -169,7 +169,7 @@ fn carried_seek(from: Clip, time: f32, to: Clip, cycle: f32) -> Option<f32> {
     pose_phase(to, pose_phase(from, time, cycle)?, cycle)
 }
 
-fn flight_phase(fighter: Combatant, overstep: f32) -> f32 {
+fn flight_phase(fighter: &Combatant, overstep: f32) -> f32 {
     let flight_ticks = 2.0 * JUMP_SPEED as f32 / GRAVITY as f32 + 1.0;
     let elapsed = if fighter.height > 0 {
         (JUMP_SPEED - fighter.vertical_velocity) as f32 / GRAVITY as f32 - 1.0
@@ -212,7 +212,9 @@ impl Controller {
             || sample.tick < self.tick
             || !(0.0..=0.1).contains(&sample.dt)
             || delta.xz().length() > 1.0;
-        let pulse_cd = sample.fighter.cooldown_remaining(SpellId::Pulse);
+        let pulse_cd = sample
+            .fighter
+            .cooldown_remaining(SpellId::named(arena_sim::spells::ATTACK_SPELL));
         let pulse_started = !reset && pulse_cd > self.pulse_cd;
         let channeling = !reset && sample.fighter.active_cast.is_some();
         let channel_started = channeling && !self.was_channeling;
@@ -255,7 +257,7 @@ impl Controller {
         }
         // Start follows the first part of actual rule flight: never delay takeoff
         // or play anticipation while the rules say the player is still grounded.
-        let phase = flight_phase(sample.fighter, sample.overstep);
+        let phase = flight_phase(&sample.fighter, sample.overstep);
         let flight_seconds =
             (2.0 * JUMP_SPEED as f32 / GRAVITY as f32 + 1.0) / arena_sim::TICKS_PER_SECOND as f32;
         let clip = if airborne {
@@ -295,7 +297,7 @@ impl Controller {
                     (self.timing.jump.0 + (phase - TAKEOFF_SHARE).max(0.0) * flight_seconds)
                         .min(self.timing.jump.1),
                 ),
-                Clip::Jump => Some(jump_seek(self.timing, sample.fighter, sample.overstep)),
+                Clip::Jump => Some(jump_seek(self.timing, &sample.fighter, sample.overstep)),
                 Clip::JumpStart => self.timing.jump_edges.map(|edges| {
                     edges.start.0
                         + (edges.start.1 - edges.start.0) * (phase / TAKEOFF_SHARE).clamp(0.0, 1.0)
@@ -336,7 +338,7 @@ pub(crate) fn animate(
     let roster = practice.arena.fighters();
     for (mut controller, mut player, mut transitions) in &mut players {
         let actor = controller.actor;
-        let Some(&fighter) = roster.get(actor) else {
+        let Some(fighter) = roster.get(actor).cloned() else {
             continue;
         };
         let Some(transform) = transforms.get(actor).copied().flatten() else {
@@ -422,7 +424,8 @@ mod tests {
             tick,
             fighter: Arena::practice(arena_map::colosseum().layout, 1)
                 .unwrap()
-                .fighters()[0],
+                .fighters()[0]
+                .clone(),
             overstep: 0.5,
             dt: 1.0 / 60.0,
         }
@@ -457,13 +460,14 @@ mod tests {
         controller.step(sample(Vec3::ZERO, 0));
         assert_eq!(controller.step(sample(Vec3::ZERO, 1)).clip, Clip::Idle);
         let mut accepted = sample(Vec3::ZERO, 2);
-        accepted.fighter.cooldowns[SpellId::Pulse.index()] = 29;
+        accepted.fighter.cooldowns[SpellId::named("pulse").index()] = 29;
         let playback = controller.step(accepted);
         assert_eq!(playback.clip, Clip::Cast);
         assert!(playback.cast_started);
         for tick in 3..80 {
             let mut unchanged = sample(Vec3::ZERO, tick);
-            unchanged.fighter.cooldowns[SpellId::Pulse.index()] = 32u32.saturating_sub(tick as u32);
+            unchanged.fighter.cooldowns[SpellId::named("pulse").index()] =
+                32u32.saturating_sub(tick as u32);
             assert!(!controller.step(unchanged).cast_started);
         }
         assert_eq!(controller.cast_remaining, 0.0);
@@ -476,7 +480,7 @@ mod tests {
             let mut controller = controller();
             controller.step(sample(Vec3::ZERO, 20));
             let mut accepted = sample(Vec3::ZERO, 21);
-            accepted.fighter.cooldowns[SpellId::Pulse.index()] = 29;
+            accepted.fighter.cooldowns[SpellId::named("pulse").index()] = 29;
             assert_eq!(controller.step(accepted).clip, Clip::Cast);
             let mut reset = sample(Vec3::ZERO, 22);
             if mode == 0 {
@@ -513,7 +517,7 @@ mod tests {
             let mut previous_seek = 0.0;
             let mut seeks = Vec::new();
             for _ in 0..23 {
-                let fighter = arena.fighters()[0];
+                let fighter = arena.fighters()[0].clone();
                 if fighter.height > 0 {
                     let mut airborne =
                         sample(Vec3::Y * fighter.height as f32 / 1000.0, arena.tick());
@@ -549,7 +553,7 @@ mod tests {
         let mut arena = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
         let mut controller = Controller::new(timing);
         let rule_sample = |arena: &Arena| {
-            let fighter = arena.fighters()[0];
+            let fighter = arena.fighters()[0].clone();
             let mut value = sample(Vec3::Y * fighter.height as f32 / 1000.0, arena.tick());
             value.fighter = fighter;
             value.dt = 1.0 / arena_sim::TICKS_PER_SECOND as f32;
@@ -623,7 +627,7 @@ mod tests {
         let run = |arena: &mut Arena, controller: &mut Controller, x: &mut f32, steps, moving| {
             let mut clips = Vec::new();
             for _ in 0..steps {
-                let fighter = arena.fighters()[0];
+                let fighter = arena.fighters()[0].clone();
                 let mut value = sample(
                     Vec3::new(*x, fighter.height as f32 / 1000.0, 0.0),
                     arena.tick(),
@@ -749,7 +753,7 @@ mod tests {
         jump_again.fighter.vertical_velocity = JUMP_SPEED - GRAVITY;
         assert_eq!(controller.step(jump_again).clip, Clip::JumpStart);
         let mut successful_cast = sample(Vec3::ZERO, 14);
-        successful_cast.fighter.cooldowns[SpellId::Pulse.index()] = 29;
+        successful_cast.fighter.cooldowns[SpellId::named("pulse").index()] = 29;
         assert_eq!(controller.step(successful_cast).clip, Clip::Cast);
         // A reset discards both the cast and any pending landing recovery.
         assert_eq!(controller.step(sample(Vec3::ZERO, 0)).clip, Clip::Idle);
@@ -772,7 +776,7 @@ mod tests {
             let mut controller = Controller::new(timing);
             controller.step(sample(Vec3::ZERO, 0));
             let mut accepted = sample(Vec3::ZERO, 1);
-            accepted.fighter.cooldowns[SpellId::Pulse.index()] = 29;
+            accepted.fighter.cooldowns[SpellId::named("pulse").index()] = 29;
             let playback = controller.step(accepted);
             assert_eq!(playback.clip, Clip::Cast);
             assert_eq!(playback.seek, Some(timing.cast.0));
@@ -786,7 +790,7 @@ mod tests {
     #[test]
     fn late_asset_loading_does_not_replay_an_old_cast() {
         let mut first = sample(Vec3::ZERO, 100);
-        first.fighter.cooldowns[SpellId::Pulse.index()] = 10;
+        first.fighter.cooldowns[SpellId::named("pulse").index()] = 10;
         let playback = controller().step(first);
         assert!(playback.reset);
         assert_eq!(playback.clip, Clip::Idle);
@@ -799,7 +803,7 @@ mod tests {
         controller.step(sample(Vec3::ZERO, 0));
         let mut channeling = sample(Vec3::ZERO, 1);
         channeling.fighter.active_cast = Some(ActiveCastState {
-            spell: SpellId::RiftBolt,
+            spell: SpellId::named("rift_bolt"),
             target: Some(1),
             remaining_ticks: 44,
             total_ticks: 45,
@@ -810,7 +814,7 @@ mod tests {
         assert_eq!(started.speed, CHANNEL_SPEED);
         let mut continuing = sample(Vec3::ZERO, 2);
         continuing.fighter.active_cast = Some(ActiveCastState {
-            spell: SpellId::RiftBolt,
+            spell: SpellId::named("rift_bolt"),
             target: Some(1),
             remaining_ticks: 43,
             total_ticks: 45,

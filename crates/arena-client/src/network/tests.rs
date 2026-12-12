@@ -19,6 +19,7 @@ fn welcome_with_limit(actor: u8, team_size: u8, round_ticks: u64) -> Vec<u8> {
         tick_rate: 30,
         round_ticks,
         rules: arena_protocol::RULES_VERSION,
+        data: arena_protocol::data_version(),
         map: 7,
         spectator: false,
         hub: false,
@@ -154,7 +155,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             0x4000,
             false,
             Some(arena_sim::arena::CastAction::Cast {
-                spell: SpellId::RiftBolt,
+                spell: SpellId::named("rift_bolt"),
                 target: Some(1),
             }),
             0.01,
@@ -168,7 +169,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             facing: 0x4000,
             jump: false,
             action: arena_protocol::WireAction::Cast {
-                spell: arena_protocol::WireSpell::RiftBolt,
+                spell: arena_protocol::WireSpell::named("rift_bolt"),
                 target: Some(0),
             },
             view_tick: 0,
@@ -181,7 +182,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             0x4000,
             false,
             Some(arena_sim::arena::CastAction::Cast {
-                spell: SpellId::Mend,
+                spell: SpellId::named("mend"),
                 target: Some(0),
             }),
             0.02,
@@ -195,7 +196,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             facing: 0x4000,
             jump: false,
             action: arena_protocol::WireAction::Cast {
-                spell: arena_protocol::WireSpell::Mend,
+                spell: arena_protocol::WireSpell::named("mend"),
                 target: Some(1),
             },
             view_tick: 0,
@@ -348,7 +349,7 @@ fn the_players_own_cast_and_timers_skip_the_interpolation_delay() {
     // resource on a global cooldown.
     let mut fighters = server.fighters().to_vec();
     let cast = |target| ActiveCastState {
-        spell: SpellId::RiftBolt,
+        spell: SpellId::named("rift_bolt"),
         target: Some(target),
         remaining_ticks: 45,
         total_ticks: 45,
@@ -362,7 +363,7 @@ fn the_players_own_cast_and_timers_skip_the_interpolation_delay() {
         tick: 9,
         event: WireEvent::CastStarted {
             actor,
-            spell: WireSpell::RiftBolt,
+            spell: WireSpell::named("rift_bolt"),
             target: Some(1 - actor),
             duration_ticks: 45,
         },
@@ -385,7 +386,7 @@ fn the_players_own_cast_and_timers_skip_the_interpolation_delay() {
         view.shown,
         vec![Shown::CastStarted {
             actor: 0,
-            spell: SpellId::RiftBolt,
+            spell: SpellId::named("rift_bolt"),
             target: Some(1),
             duration_ticks: 45,
         }]
@@ -401,7 +402,7 @@ fn the_players_own_cast_and_timers_skip_the_interpolation_delay() {
         shown,
         vec![Shown::CastStarted {
             actor: 1,
-            spell: SpellId::RiftBolt,
+            spell: SpellId::named("rift_bolt"),
             target: Some(0),
             duration_ticks: 45,
         }]
@@ -520,6 +521,40 @@ fn results_and_errors_are_reported_from_this_players_side() {
 }
 
 /// A running 1v1 seen from seat 0: one server tick so far.
+#[test]
+fn a_server_playing_by_other_combat_data_is_refused() {
+    let other = ServerMessage::Welcome(Welcome {
+        protocol: PROTOCOL_VERSION,
+        actor: 0,
+        team_size: 1,
+        tick: 0,
+        tick_rate: 30,
+        round_ticks: arena_sim::arena::MAX_ROUND_TICKS,
+        rules: arena_protocol::RULES_VERSION,
+        data: arena_protocol::data_version() ^ 1,
+        map: 7,
+        spectator: false,
+        hub: false,
+    })
+    .encode();
+    let arena = Arena::practice(layout(), 1).unwrap();
+    let mut session = Session::default();
+    // Nothing after the welcome is read: spell indices would mean other spells.
+    session.receive(
+        &feed(
+            1,
+            vec![other, snapshot(&arena, 0, Vec::new(), &[true, true])],
+        ),
+        0.0,
+        &layout(),
+    );
+    assert_eq!(session.phase, Phase::Closed(ErrorCode::VersionMismatch));
+    assert!(!session.joined());
+    // A new connection to a server with the same data joins.
+    session.receive(&feed(2, vec![welcome(0, 1)]), 0.0, &layout());
+    assert_eq!(session.phase, Phase::Waiting);
+}
+
 fn running_session() -> (Session, Arena) {
     let mut server = Arena::practice(layout(), 1).unwrap();
     server.step(&[]);
@@ -569,7 +604,7 @@ fn the_players_own_fighter_moves_at_once_and_agrees_with_the_server() {
     assert_eq!(session.stats.predicted_ticks, 0);
     assert_eq!(session.own().unwrap().current, own.current);
     assert_eq!(session.own().unwrap().offset, Vec3::ZERO);
-    assert_eq!(session.predicted(), Some(server.fighters()[0]));
+    assert_eq!(session.predicted(), Some(server.fighters()[0].clone()));
     // The HUD and rendering show the predicted fighter, not the delayed view.
     let view = session.view(0.0, 0.05).unwrap();
     assert_ne!(view.positions[0], own.current, "the view itself is delayed");
@@ -642,7 +677,7 @@ fn nothing_is_predicted_while_waiting_and_a_new_socket_starts_over() {
     );
     assert_eq!(session.phase, Phase::Playing);
     assert_eq!(session.stats.corrections, 0);
-    assert_eq!(session.predicted(), Some(server.fighters()[0]));
+    assert_eq!(session.predicted(), Some(server.fighters()[0].clone()));
     let (mut session, _) = running_session();
     session.input([0, -1000], 0, false, None, 0.0).unwrap();
     assert!(session.own().is_some());
@@ -876,13 +911,13 @@ fn cast_and_interrupt_events_and_active_cast_targets_translate_to_local_numberin
     let mut server = Arena::practice(layout(), 1).unwrap();
     let mut fighters = server.fighters().to_vec();
     fighters[0].active_cast = Some(ActiveCastState {
-        spell: SpellId::RiftBolt,
+        spell: SpellId::named("rift_bolt"),
         target: Some(1),
         remaining_ticks: 20,
         total_ticks: 45,
     });
     fighters[0].buffered_cast = Some(arena_sim::arena::BufferedCast {
-        spell: SpellId::Pulse,
+        spell: SpellId::named("pulse"),
         target: Some(1),
     });
     server = Arena::restore(layout(), 1, fighters, None).unwrap();
@@ -893,7 +928,7 @@ fn cast_and_interrupt_events_and_active_cast_targets_translate_to_local_numberin
             tick: 0,
             event: WireEvent::CastStarted {
                 actor: 0,
-                spell: WireSpell::RiftBolt,
+                spell: WireSpell::named("rift_bolt"),
                 target: Some(1),
                 duration_ticks: 45,
             },
@@ -902,7 +937,7 @@ fn cast_and_interrupt_events_and_active_cast_targets_translate_to_local_numberin
             tick: 0,
             event: WireEvent::CastInterrupted {
                 actor: 0,
-                spell: WireSpell::RiftBolt,
+                spell: WireSpell::named("rift_bolt"),
                 reason: WireInterruptReason::Interrupted,
                 by: Some(1),
             },
@@ -923,13 +958,13 @@ fn cast_and_interrupt_events_and_active_cast_targets_translate_to_local_numberin
         vec![
             Shown::CastStarted {
                 actor: 1,
-                spell: SpellId::RiftBolt,
+                spell: SpellId::named("rift_bolt"),
                 target: Some(0),
                 duration_ticks: 45,
             },
             Shown::CastInterrupted {
                 actor: 1,
-                spell: SpellId::RiftBolt,
+                spell: SpellId::named("rift_bolt"),
                 reason: InterruptReason::Interrupted,
                 by: Some(0),
             },
@@ -1120,6 +1155,7 @@ fn finished_scoreboard_is_renumbered_into_local_order_and_cleared_on_rematch() {
         tick_rate: 30,
         round_ticks: arena_sim::arena::MAX_ROUND_TICKS,
         rules: arena_protocol::RULES_VERSION,
+        data: arena_protocol::data_version(),
         map: 7,
         spectator: false,
         hub: false,
@@ -1209,6 +1245,7 @@ fn spectator_session_keeps_server_order_never_sends_inputs_and_reports_spectator
         tick_rate: 30,
         round_ticks: arena_sim::arena::MAX_ROUND_TICKS,
         rules: arena_protocol::RULES_VERSION,
+        data: arena_protocol::data_version(),
         map: 7,
         spectator: true,
         hub: false,
@@ -1320,6 +1357,7 @@ fn hub_welcome(slot: u8) -> Vec<u8> {
         tick_rate: 30,
         round_ticks: arena_sim::arena::MAX_ROUND_TICKS,
         rules: arena_protocol::RULES_VERSION,
+        data: arena_protocol::data_version(),
         map: 7,
         spectator: false,
         hub: true,

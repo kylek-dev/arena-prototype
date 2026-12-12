@@ -1,0 +1,81 @@
+// Tooltip text with its numbers filled in from the combat data (ADR 0093):
+// templates name values with placeholders, so retuning a spell's data changes
+// its tooltip without touching the text. Pure; no DOM or engine.
+import type { SpellRow } from "../casting";
+
+const seconds = (ms: number) => {
+  const s = ms / 1000;
+  return `${s} ${s === 1 ? "second" : "seconds"}`;
+};
+
+/** Every placeholder a template may use, and how it reads from the spell. */
+const PLACEHOLDERS: Record<string, (spell: SpellRow) => string | undefined> = {
+  /** Range in metres, with its unit ("5 m"). */
+  range: (spell) => `${spell.rangeMm / 1000} m`,
+  /** Cast time in seconds, with its unit ("1.5 s"). */
+  cast: (spell) => `${spell.castMs / 1000} s`,
+  /** Cooldown ("6 seconds"). */
+  cooldown: (spell) => seconds(spell.cooldownMs),
+  /** Resource cost. */
+  cost: (spell) => `${spell.cost}`,
+  /** Instant damage. */
+  damage: (spell) => sum(spell, (e) => (e.type === "Damage" ? e.amount : undefined)),
+  /** Instant healing. */
+  heal: (spell) => sum(spell, (e) => (e.type === "Heal" ? e.amount : undefined)),
+  /** Damage or healing over time, in all. */
+  total: (spell) =>
+    sum(spell, (e) =>
+      e.type === "DamageOverTime" || e.type === "HealOverTime"
+        ? e.amount * Math.floor(e.durationMs / e.tickIntervalMs)
+        : undefined,
+    ),
+  /** Damage or healing per pulse of an over-time effect. */
+  per_tick: (spell) =>
+    first(spell, (e) =>
+      e.type === "DamageOverTime" || e.type === "HealOverTime" ? `${e.amount}` : undefined,
+    ),
+  /** How often an over-time effect pulses ("each second", "every 2 seconds"). */
+  each: (spell) =>
+    first(spell, (e) =>
+      e.type === "DamageOverTime" || e.type === "HealOverTime"
+        ? e.tickIntervalMs === 1000
+          ? "each second"
+          : `every ${seconds(e.tickIntervalMs)}`
+        : undefined,
+    ),
+  /** How long the first lasting effect lasts ("6 seconds"). */
+  duration: (spell) => first(spell, (e) => ("durationMs" in e ? seconds(e.durationMs) : undefined)),
+  /** The first percentage modifier, without its sign ("50%"). */
+  percent: (spell) => first(spell, (e) => ("percent" in e ? `${Math.abs(e.percent)}%` : undefined)),
+  /** An interrupt's lockout ("2 seconds"). */
+  lockout: (spell) =>
+    first(spell, (e) => (e.type === "Interrupt" ? seconds(e.lockoutMs) : undefined)),
+};
+
+type Effect = SpellRow["effects"][number];
+
+function first(spell: SpellRow, read: (effect: Effect) => string | undefined) {
+  for (const effect of spell.effects) {
+    const value = read(effect);
+    if (value !== undefined) return value;
+  }
+  return undefined;
+}
+
+function sum(spell: SpellRow, read: (effect: Effect) => number | undefined) {
+  const amounts = spell.effects.map(read).filter((n): n is number => n !== undefined);
+  return amounts.length ? `${amounts.reduce((a, b) => a + b, 0)}` : undefined;
+}
+
+/** `template` with each `{name}` replaced by the spell's value. Throws on an
+ * unknown placeholder or one the spell has no value for, so a template that
+ * no longer fits its data fails the tests rather than showing a blank. */
+export function fillTooltip(template: string, spell: SpellRow): string {
+  return template.replace(/\{([a-z_]+)\}/g, (_, name: string) => {
+    const read = PLACEHOLDERS[name];
+    if (!read) throw new Error(`${spell.id}: unknown tooltip placeholder {${name}}`);
+    const value = read(spell);
+    if (value === undefined) throw new Error(`${spell.id}: no value for {${name}}`);
+    return value;
+  });
+}

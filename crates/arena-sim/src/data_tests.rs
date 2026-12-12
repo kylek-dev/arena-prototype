@@ -85,9 +85,9 @@ fn shipped_files_load_and_validate() {
         .map(|class| class.id.as_str())
         .collect();
     assert_eq!(ids, ["plaguedoctor", "test"]);
-    // Every spell the rules know is defined once, by its key.
-    for spell in SpellId::ALL {
-        assert_eq!(data.ability(spell).1.id, spell.key());
+    // Every ability is one spell, found by its id.
+    for spell in data.spell_ids() {
+        assert_eq!(data.spell_id(&data.ability(spell).1.id), Some(spell));
         assert_eq!(SpellId::from_key(spell.key()), Some(spell));
     }
     assert_eq!(SpellId::from_key("nope"), None);
@@ -97,8 +97,9 @@ fn shipped_files_load_and_validate() {
             .iter()
             .map(|class| class.abilities.len())
             .sum::<usize>(),
-        SpellId::COUNT
+        data.spell_count()
     );
+    assert_eq!(data.spell_count(), SpellId::count());
 }
 
 #[test]
@@ -108,12 +109,119 @@ fn fixture_class_reads_as_written() {
     assert_eq!(pd.colour, "ochre-1");
     assert_eq!(pd.role, Role::Caster);
     assert_eq!(pd.auto_attack.weapon, Weapon::None);
+    assert_eq!(data.spell_count(), 18);
+}
+
+/// Spell indices are the class files in order, then each file's abilities
+/// in the order written (ADR 0093): the fixture's are the old enum's.
+#[test]
+fn spell_indices_follow_the_order_of_the_files() {
+    let data = fixture();
+    let keys: Vec<_> = data
+        .spell_ids()
+        .map(|id| data.ability(id).1.id.as_str())
+        .collect();
     assert_eq!(
-        data.classes()
-            .iter()
-            .map(|class| class.abilities.len())
-            .sum::<usize>(),
-        SpellId::COUNT
+        keys,
+        [
+            "pulse",
+            "rift_bolt",
+            "quell",
+            "mend",
+            "haft_strike",
+            "blight",
+            "wellspring",
+            "clout",
+            "slumber",
+            "dread",
+            "hush",
+            "thornbind",
+            "wrench",
+            "hobble",
+            "quicken",
+            "fervor",
+            "mark_of_ruin",
+            "bulwark",
+        ]
+    );
+    for (index, id) in data.spell_ids().enumerate() {
+        assert_eq!(id.index(), index);
+        assert_eq!(data.spell_id(keys[index]), Some(id));
+    }
+    assert_eq!(data.spell_id("nope"), None);
+}
+
+/// A synthetic third class file with `count` abilities `extra_0`, ...
+fn class_with_abilities(count: usize) -> String {
+    let mut text = String::from(
+        "id = \"riftcaller\"\nname = \"Riftcaller\"\nrole = \"caster\"\ncolour = \"sky-5\"\n\
+         health_pool = 100\nguide = \"synthetic\"\n\n[[resources]]\nid = \"Mana\"\nmax = 100\n\
+         start = 100\ngains = []\n\n[auto_attack]\nweapon = \"none\"\n",
+    );
+    for n in 0..count {
+        text.push_str(&format!(
+            "\n[[abilities]]\nid = \"extra_{n}\"\nname = \"Extra {n}\"\ntarget_type = \"Enemy\"\n\
+             resource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 1_000\n\
+             gcd = \"Normal\"\nrange_mm = 6_000\ncast_while_moving = true\n\
+             effects = [{{ type = \"Damage\", amount = {}, categories = [\"Shadow\"] }}]\n",
+            n + 1
+        ));
+    }
+    text
+}
+
+/// The fixture plus a third class file of `extra` abilities.
+fn load_with_extra(extra: &str) -> Result<CombatData, Vec<String>> {
+    CombatData::from_sources(
+        Source {
+            path: COMBAT.path,
+            text: FIXTURE_COMBAT,
+        },
+        &[
+            Source {
+                path: CLASSES[PD].path,
+                text: FIXTURE_CLASSES[PD],
+            },
+            Source {
+                path: CLASSES[TEST].path,
+                text: FIXTURE_CLASSES[TEST],
+            },
+            Source {
+                path: "assets/data/classes/riftcaller.toml",
+                text: extra,
+            },
+        ],
+    )
+}
+
+/// No 32-spell limit (ADR 0093): 40 abilities load, each with its own
+/// index, and a kit is built for every one.
+#[test]
+fn more_than_32_abilities_load() {
+    let data = load_with_extra(&class_with_abilities(22)).expect("40 abilities are valid");
+    assert_eq!(data.spell_count(), 40);
+    let extra = data.spell_id("extra_21").unwrap();
+    assert_eq!(extra.index(), 39);
+    assert_eq!(data.ability(extra).0.id, "riftcaller");
+    assert_eq!(data.ability(extra).1.effects.len(), 1);
+    let data: &'static CombatData = Box::leak(Box::new(data));
+    let kit = ArenaKit::from_data(data);
+    assert_eq!(kit.spells.len(), 40);
+    assert_eq!(kit.ids.len(), 40);
+    assert_eq!(kit.spells[39].id, extra);
+    assert_eq!(kit.spells[39].damage(), 22);
+}
+
+#[test]
+fn more_than_max_spells_abilities_are_rejected() {
+    let errors =
+        load_with_extra(&class_with_abilities(MAX_SPELLS)).expect_err("too many abilities");
+    assert_error(
+        &errors,
+        &[
+            "riftcaller.toml",
+            &format!("more than {MAX_SPELLS} abilities"),
+        ],
     );
 }
 
@@ -191,6 +299,8 @@ fn fixture_spells_keep_their_old_values() {
     use crate::spells::{Control, DamageCategory};
     use SpellTarget::{Enemy, Friendly, SelfTarget};
     const S: u32 = 30;
+    let data = fixture();
+    let id = |key: &str| data.spell_id(key).expect("the fixture defines it");
     let spell = |id: SpellId,
                  name: &'static str,
                  target: SpellTarget,
@@ -221,7 +331,7 @@ fn fixture_spells_keep_their_old_values() {
     };
     let expected = [
         spell(
-            SpellId::Pulse,
+            id("pulse"),
             "Pulse",
             Enemy,
             (10, 0, S, 6_000),
@@ -229,7 +339,7 @@ fn fixture_spells_keep_their_old_values() {
             damage(25, DamageCategory::Shadow),
         ),
         spell(
-            SpellId::RiftBolt,
+            id("rift_bolt"),
             "Rift Bolt",
             Enemy,
             (35, S * 3 / 2, 2 * S, 12_000),
@@ -237,7 +347,7 @@ fn fixture_spells_keep_their_old_values() {
             damage(40, DamageCategory::Shadow),
         ),
         spell(
-            SpellId::Quell,
+            id("quell"),
             "Quell",
             Enemy,
             (15, 0, 6 * S, 8_000),
@@ -247,7 +357,7 @@ fn fixture_spells_keep_their_old_values() {
             },
         ),
         spell(
-            SpellId::Mend,
+            id("mend"),
             "Mend",
             Friendly,
             (40, S * 3 / 2, 3 * S, 12_000),
@@ -255,7 +365,7 @@ fn fixture_spells_keep_their_old_values() {
             SpellEffect::Heal { amount: 30 },
         ),
         spell(
-            SpellId::HaftStrike,
+            id("haft_strike"),
             "Haft Strike",
             Enemy,
             (5, 0, 0, 5_000),
@@ -263,7 +373,7 @@ fn fixture_spells_keep_their_old_values() {
             damage(12, DamageCategory::Physical),
         ),
         spell(
-            SpellId::Blight,
+            id("blight"),
             "Blight",
             Enemy,
             (15, 0, 0, 12_000),
@@ -276,7 +386,7 @@ fn fixture_spells_keep_their_old_values() {
             },
         ),
         spell(
-            SpellId::Wellspring,
+            id("wellspring"),
             "Wellspring",
             Friendly,
             (20, 0, 0, 12_000),
@@ -288,7 +398,7 @@ fn fixture_spells_keep_their_old_values() {
             },
         ),
         spell(
-            SpellId::Clout,
+            id("clout"),
             "Clout",
             Enemy,
             (15, 0, 10 * S, 6_000),
@@ -296,7 +406,7 @@ fn fixture_spells_keep_their_old_values() {
             control(Control::Stun, 2 * S),
         ),
         spell(
-            SpellId::Slumber,
+            id("slumber"),
             "Slumber",
             Enemy,
             (20, S * 3 / 2, 12 * S, 12_000),
@@ -304,7 +414,7 @@ fn fixture_spells_keep_their_old_values() {
             control(Control::Incapacitate, 6 * S),
         ),
         spell(
-            SpellId::Dread,
+            id("dread"),
             "Dread",
             Enemy,
             (20, S * 3 / 2, 12 * S, 12_000),
@@ -312,7 +422,7 @@ fn fixture_spells_keep_their_old_values() {
             control(Control::Fear, 4 * S),
         ),
         spell(
-            SpellId::Hush,
+            id("hush"),
             "Hush",
             Enemy,
             (15, 0, 12 * S, 12_000),
@@ -320,7 +430,7 @@ fn fixture_spells_keep_their_old_values() {
             control(Control::Silence, 3 * S),
         ),
         spell(
-            SpellId::Thornbind,
+            id("thornbind"),
             "Thornbind",
             Enemy,
             (10, 0, 8 * S, 12_000),
@@ -328,7 +438,7 @@ fn fixture_spells_keep_their_old_values() {
             control(Control::Root, 4 * S),
         ),
         spell(
-            SpellId::Wrench,
+            id("wrench"),
             "Wrench",
             Enemy,
             (10, 0, 15 * S, 6_000),
@@ -336,7 +446,7 @@ fn fixture_spells_keep_their_old_values() {
             control(Control::Disarm, 5 * S),
         ),
         spell(
-            SpellId::Hobble,
+            id("hobble"),
             "Hobble",
             Enemy,
             (10, 0, 0, 12_000),
@@ -347,7 +457,7 @@ fn fixture_spells_keep_their_old_values() {
             },
         ),
         spell(
-            SpellId::Quicken,
+            id("quicken"),
             "Quicken",
             SelfTarget,
             (10, 0, 12 * S, 0),
@@ -358,7 +468,7 @@ fn fixture_spells_keep_their_old_values() {
             },
         ),
         spell(
-            SpellId::Fervor,
+            id("fervor"),
             "Fervor",
             SelfTarget,
             (10, 0, 20 * S, 0),
@@ -369,7 +479,7 @@ fn fixture_spells_keep_their_old_values() {
             },
         ),
         spell(
-            SpellId::MarkOfRuin,
+            id("mark_of_ruin"),
             "Mark of Ruin",
             Enemy,
             (10, 0, 10 * S, 12_000),
@@ -380,7 +490,7 @@ fn fixture_spells_keep_their_old_values() {
             },
         ),
         spell(
-            SpellId::Bulwark,
+            id("bulwark"),
             "Bulwark",
             Friendly,
             (15, 0, 20 * S, 12_000),
@@ -392,13 +502,18 @@ fn fixture_spells_keep_their_old_values() {
         ),
     ];
     let kit = fixture_kit();
-    for (id, expected) in SpellId::ALL.into_iter().zip(expected) {
-        assert_eq!(kit.spells[id.index()], expected, "{id:?}");
+    assert_eq!(kit.spells.len(), expected.len());
+    for expected in expected {
+        assert_eq!(
+            kit.spells[expected.id.index()],
+            expected,
+            "{:?}",
+            expected.id
+        );
     }
     // The four-spell kit lives in the PlagueDoctor's file, the rest in the
     // test class's.
-    let data = fixture();
-    for id in SpellId::ALL {
+    for id in data.spell_ids() {
         let class = if id.index() < 4 {
             "plaguedoctor"
         } else {
@@ -495,14 +610,23 @@ fn unknown_kinds_are_rejected() {
 }
 
 #[test]
-fn spell_ids_must_match_the_rules() {
-    // An id the rules do not know (and so `quell` is missing).
-    let errors = with_class(PD, "id = \"quell\"", "id = \"quelll\"");
+fn spell_ids_are_unique_and_include_the_attack() {
+    // Any id is a spell now (ADR 0093); renaming one keeps its index.
+    let renamed = edit(FIXTURE_CLASSES[PD], "id = \"quell\"", "id = \"quelll\"");
+    let data = load(FIXTURE_COMBAT, [&renamed, FIXTURE_CLASSES[TEST]]).unwrap();
+    assert_eq!(data.spell_id("quelll").map(SpellId::index), Some(2));
+    assert_eq!(data.spell_id("quell"), None);
+    // The rules' attack must exist.
+    let errors = with_class(PD, "id = \"pulse\"", "id = \"pulsar\"");
     assert_error(
         &errors,
-        &[CLASSES[PD].path, "`quelll`", "`id` is not a spell"],
+        &["no class file defines ability `pulse`", "the rules need"],
     );
-    assert_error(&errors, &["no class file defines ability `quell`"]);
+    // An empty id.
+    assert_error(
+        &with_class(PD, "id = \"mend\"", "id = \" \""),
+        &[CLASSES[PD].path, "`id` is empty"],
+    );
     // A duplicate.
     let errors = with_class(TEST, "id = \"hush\"", "id = \"mend\"");
     assert_error(
@@ -514,7 +638,6 @@ fn spell_ids_must_match_the_rules() {
             CLASSES[PD].path,
         ],
     );
-    assert_error(&errors, &["no class file defines ability `hush`"]);
 }
 
 #[test]

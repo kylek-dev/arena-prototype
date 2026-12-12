@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { InputState } from '../../web/input.js';
+import { SPELLS } from '../../web/src/generated/spells.js';
 
 const sample = (input) => {
   const [x, z, attack, select, clear, reset, orbitX, orbitY, zoom, clickX, clickY, steer, freeLook] = input.readInput();
@@ -347,15 +348,18 @@ test('requestSpectatorCamera encodes free and follow actor commands at index 20 
   assert.equal(input.readInput()[20], -2);
 });
 
-test('requestCast encodes each arena spell in the appended bridge field and drains once', () => {
+test('requestCast encodes each spell of the table in the appended bridge field and drains once', () => {
   const input = new InputState();
-  for (const [spell, code] of [['pulse', 1], ['rift_bolt', 2], ['quell', 3], ['mend', 4], ['haft_strike', 5], ['thornbind', 12], ['bulwark', 18]]) {
-    input.requestCast(spell);
+  assert.ok(SPELLS.length > 0);
+  for (const spell of SPELLS) {
+    input.requestCast(spell.id);
     const frame = input.readInput();
-    assert.equal(frame[19], code);
-    assert.equal(frame[2], spell === 'pulse' ? 1 : 0);
+    assert.equal(frame[19], spell.index + 1, spell.id);
+    assert.equal(frame[2], spell.id === 'pulse' ? 1 : 0);
     assert.equal(input.readInput()[19], 0);
   }
+  input.requestCast('no_such_spell');
+  assert.equal(input.readInput()[19], 0);
 });
 
 test('self selection uses the appended bridge field and drains or cancels once', () => {
@@ -378,23 +382,19 @@ test('sends the cast buffer setting in field 22 on every frame', () => {
   assert.equal(input.readInput()[22], 0);
 });
 
-test('cast codes follow the engine SpellId order on both sides of the bridge (ADR 0064)', async () => {
+test('cast codes are spell indices from the generated table, as the engine reads them (ADR 0093)', async () => {
+  // The engine reads code n as `SpellId::from_index(n - 1)`; the Rust test
+  // crates/arena-sim/tests/spell_tables.rs fails when this table is stale.
+  SPELLS.forEach((spell, index) => assert.equal(spell.index, index, spell.id));
+  assert.equal(new Set(SPELLS.map((spell) => spell.id)).size, SPELLS.length);
   const { readFile } = await import('node:fs/promises');
-  const root = new URL('../../', import.meta.url);
-  const rust = await readFile(new URL('crates/arena-sim/src/spells.rs', root), 'utf8');
-  const body = rust.slice(rust.indexOf('pub enum SpellId {'), rust.indexOf('impl SpellId'));
-  const snake = (name) => name.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase();
-  const engine = [...body.matchAll(/^\s+(\w+) = (\d+),$/gm)]
-    .sort((a, b) => Number(a[2]) - Number(b[2]))
-    .map((match) => snake(match[1]));
-  const page = await readFile(new URL('web/src/domain/casting.ts', root), 'utf8');
-  const list = page.slice(page.indexOf('SPELL_KEY_LIST = ['), page.indexOf('] as const'));
-  const keys = [...list.matchAll(/"(\w+)"/g)].map((match) => match[1]);
-  assert.equal(engine.length, 18);
-  assert.deepEqual(keys, engine);
+  const types = await readFile(new URL('../../web/src/generated/spells.d.ts', import.meta.url), 'utf8');
+  const union = types.slice(types.indexOf('export type SpellKey ='), types.indexOf(';', types.indexOf('export type SpellKey =')));
+  const keys = [...union.matchAll(/"(\w+)"/g)].map((match) => match[1]);
+  assert.deepEqual(keys, SPELLS.map((spell) => spell.id));
   const input = new InputState();
-  for (const [index, spell] of engine.entries()) {
-    input.requestCast(spell);
-    assert.equal(input.readInput()[19], index + 1, spell);
+  for (const [index, spell] of SPELLS.entries()) {
+    input.requestCast(spell.id);
+    assert.equal(input.readInput()[19], index + 1, spell.id);
   }
 });

@@ -279,18 +279,18 @@ mod tests {
     fn instant_spell_starts_gcd_and_personal_cooldown_while_off_gcd_bypasses_gcd() {
         let mut combat = CombatState::new();
         combat.set_haste_percentage(23);
-        let pulse = SpellId::Pulse.definition();
-        let bolt = SpellId::RiftBolt.definition();
-        let quell = SpellId::Quell.definition();
+        let pulse = SpellId::named("pulse").definition();
+        let bolt = SpellId::named("rift_bolt").definition();
+        let quell = SpellId::named("quell").definition();
 
         assert_eq!(combat.gcd_ticks_for(&pulse), 29);
         assert_eq!(
             combat.start_cast(&pulse),
-            Ok(CastStart::Instant(SpellId::Pulse))
+            Ok(CastStart::Instant(SpellId::named("pulse")))
         );
         assert_eq!(combat.gcd_remaining(), 29);
         assert_eq!(
-            combat.cooldown_remaining(SpellId::Pulse),
+            combat.cooldown_remaining(SpellId::named("pulse")),
             pulse.cooldown_ticks
         );
 
@@ -309,7 +309,7 @@ mod tests {
         );
         assert_eq!(
             combat.start_cast(&quell),
-            Ok(CastStart::Instant(SpellId::Quell))
+            Ok(CastStart::Instant(SpellId::named("quell")))
         );
         assert_eq!(
             combat.gcd_remaining(),
@@ -317,12 +317,12 @@ mod tests {
             "OffGcd does not alter running GCD"
         );
         assert_eq!(
-            combat.cooldown_remaining(SpellId::Quell),
+            combat.cooldown_remaining(SpellId::named("quell")),
             quell.cooldown_ticks
         );
 
         // Passive spells are always rejected without modifying timers.
-        let passive = Spell::passive(SpellId::Mend, "Passive", ARENA_CLASS, Vec::new());
+        let passive = Spell::passive(SpellId::named("mend"), "Passive", ARENA_CLASS, Vec::new());
         assert_eq!(
             combat.start_cast(&passive),
             Err(CastStateError::PassiveSpell)
@@ -334,37 +334,37 @@ mod tests {
     fn timed_cast_starts_personal_cooldown_on_completion_not_on_interrupt() {
         let mut combat = CombatState::new();
         combat.set_haste_percentage(23);
-        let bolt = SpellId::RiftBolt.definition();
-        let quell = SpellId::Quell.definition();
+        let bolt = SpellId::named("rift_bolt").definition();
+        let quell = SpellId::named("quell").definition();
 
         assert_eq!(combat.start_cast(&bolt), Ok(CastStart::Casting));
         assert!(combat.is_casting());
-        assert_eq!(combat.cooldown_remaining(SpellId::RiftBolt), 0);
+        assert_eq!(combat.cooldown_remaining(SpellId::named("rift_bolt")), 0);
         // Even OffGcd cannot cast concurrently with an active cast.
         assert_eq!(combat.can_cast(&quell), Err(CastStateError::AlreadyCasting));
 
         // Interrupting refunds the GCD the cast started and does not start
         // personal cooldown, so the next spell can start at once.
         assert_eq!(combat.gcd_remaining(), 29);
-        assert_eq!(combat.interrupt_cast(), Some(SpellId::RiftBolt));
+        assert_eq!(combat.interrupt_cast(), Some(SpellId::named("rift_bolt")));
         assert!(!combat.is_casting());
-        assert_eq!(combat.cooldown_remaining(SpellId::RiftBolt), 0);
+        assert_eq!(combat.cooldown_remaining(SpellId::named("rift_bolt")), 0);
         assert_eq!(combat.gcd_remaining(), 0);
 
         // Cast to completion: the GCD runs out during the cast as usual.
         assert_eq!(combat.start_cast(&bolt), Ok(CastStart::Casting));
-        for _ in 1..SpellId::RiftBolt.spell().cast_ticks {
+        for _ in 1..SpellId::named("rift_bolt").spell().cast_ticks {
             assert_eq!(combat.tick(), None);
         }
-        assert_eq!(combat.tick(), Some(SpellId::RiftBolt));
+        assert_eq!(combat.tick(), Some(SpellId::named("rift_bolt")));
         assert!(!combat.is_casting());
         assert_eq!(
-            combat.cooldown_remaining(SpellId::RiftBolt),
-            SpellId::RiftBolt.spell().cooldown_ticks
+            combat.cooldown_remaining(SpellId::named("rift_bolt")),
+            SpellId::named("rift_bolt").spell().cooldown_ticks
         );
 
-        combat.reset_spell_cooldown(SpellId::RiftBolt);
-        assert_eq!(combat.cooldown_remaining(SpellId::RiftBolt), 0);
+        combat.reset_spell_cooldown(SpellId::named("rift_bolt"));
+        assert_eq!(combat.cooldown_remaining(SpellId::named("rift_bolt")), 0);
 
         // Reset clears timers while preserving haste/GCD multiplier settings.
         combat.set_gcd_multiplier_percentage(50);
@@ -378,19 +378,19 @@ mod tests {
     fn interrupting_an_off_gcd_cast_keeps_an_earlier_spells_gcd() {
         let mut combat = CombatState::new();
         combat.set_haste_percentage(23);
-        let pulse = SpellId::Pulse.definition();
-        let mut channel = Spell::active(SpellId::Mend, "Off-GCD channel", ARENA_CLASS);
+        let pulse = SpellId::named("pulse").definition();
+        let mut channel = Spell::active(SpellId::named("mend"), "Off-GCD channel", ARENA_CLASS);
         channel.gcd = GcdType::OffGcd;
         channel.cast_ticks = 20;
 
         assert_eq!(
             combat.start_cast(&pulse),
-            Ok(CastStart::Instant(SpellId::Pulse))
+            Ok(CastStart::Instant(SpellId::named("pulse")))
         );
         assert_eq!(combat.tick(), None);
         assert_eq!(combat.start_cast(&channel), Ok(CastStart::Casting));
         assert!(!combat.active_cast().unwrap().started_gcd());
-        assert_eq!(combat.interrupt_cast(), Some(SpellId::Mend));
+        assert_eq!(combat.interrupt_cast(), Some(SpellId::named("mend")));
         assert_eq!(combat.gcd_remaining(), 28, "Pulse's GCD keeps running");
     }
 
@@ -399,7 +399,7 @@ mod tests {
         let mut combat = CombatState::new();
         combat.set_haste_percentage(50);
         combat.set_gcd_multiplier_percentage(50);
-        let mut custom = Spell::active(SpellId::Pulse, "Custom", ARENA_CLASS);
+        let mut custom = Spell::active(SpellId::named("pulse"), "Custom", ARENA_CLASS);
         custom.gcd = GcdType::Custom(12);
         assert_eq!(combat.gcd_ticks_for(&custom), 12);
     }

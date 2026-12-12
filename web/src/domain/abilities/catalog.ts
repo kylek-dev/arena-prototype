@@ -1,5 +1,7 @@
 import type { Snapshot } from "../../bridge/snapshot";
 import type { AbilityId } from "../action-bars/model";
+import { SPELLS as GENERATED_SPELLS } from "../../generated/spells.js";
+import { fillTooltip } from "./tooltip-template";
 // Prepared by scripts/prepare_icons.py; Vite fingerprints the URLs.
 import pulseIcon1x from "../../../../assets/icons/spells/pulse-128.webp";
 import pulseIcon2x from "../../../../assets/icons/spells/pulse-256.webp";
@@ -23,143 +25,128 @@ export type SpellMeta = {
   friendly?: boolean;
 };
 
-export const SPELLS: Record<AbilityId, SpellMeta> = {
+/** How a spell looks and reads: its icon or symbol and its tooltip template,
+ * whose `{placeholders}` are filled from the combat data (`fillTooltip`).
+ * Names, targets and every number come from the generated spell table
+ * (ADR 0093); icons and templates move into the data with slices 2.1 and
+ * 2.2. A spell without an entry shows `FALLBACK_SYMBOL` and no text. */
+type SpellArt = { symbol: string; icon?: SpellIconImage; tooltip: string };
+
+/** Shown for a spell without its own symbol or icon. */
+export const FALLBACK_SYMBOL = "✧\uFE0E";
+
+export const SPELL_ART: Partial<Record<AbilityId, SpellArt>> = {
   pulse: {
-    id: "pulse",
-    name: "Pulse",
     symbol: "ϟ",
     icon: { x1: pulseIcon1x, x2: pulseIcon2x },
-    description:
+    tooltip:
       "Release a focused burst at your selected opponent. Instant, usable while moving, requires range and line of sight.",
   },
   rift_bolt: {
-    id: "rift_bolt",
-    name: "Rift Bolt",
     symbol: "✦",
     icon: { x1: riftBoltIcon1x, x2: riftBoltIcon2x },
-    description:
+    tooltip:
       "Channel a heavy arcane bolt at your selected opponent. Stand still while casting; moving cancels the cast.",
   },
   quell: {
-    id: "quell",
-    name: "Quell",
     symbol: "⊘",
     icon: { x1: quellIcon1x, x2: quellIcon2x },
-    description:
-      "Off-GCD interrupt against a casting opponent. Cancels their cast and locks out casting for 2 seconds.",
+    tooltip:
+      "Off-GCD interrupt against a casting opponent. Cancels their cast and locks out casting for {lockout}.",
   },
   mend: {
-    id: "mend",
-    name: "Mend",
     symbol: "✚",
     icon: { x1: mendIcon1x, x2: mendIcon2x },
-    description:
+    tooltip:
       "Channel a restorative heal on your friendly target, or yourself when no ally is targeted. Stand still while casting.",
-    friendly: true,
   },
   haft_strike: {
-    id: "haft_strike",
-    name: "Haft Strike",
     symbol: "⚔\uFE0E",
-    description:
-      "Test spell · weapon blow. Strike an opponent within 5 m for 12 Physical damage. Instant. A disarm stops it; a silence does not.",
+    tooltip:
+      "Test spell · weapon blow. Strike an opponent within {range} for {damage} Physical damage. Instant. A disarm stops it; a silence does not.",
   },
   blight: {
-    id: "blight",
-    name: "Blight",
     symbol: "☣\uFE0E",
-    description:
-      "Test spell · damage over time (debuff). Poison an opponent for 30 damage over 6 seconds, 5 each second. Instant.",
+    tooltip:
+      "Test spell · damage over time (debuff). Poison an opponent for {total} damage over {duration}, {per_tick} {each}. Instant.",
   },
   wellspring: {
-    id: "wellspring",
-    name: "Wellspring",
     symbol: "❀\uFE0E",
-    description:
-      "Test spell · healing over time (buff). Heal your friendly target, or yourself, for 30 over 6 seconds, 5 each second. Instant.",
-    friendly: true,
+    tooltip:
+      "Test spell · healing over time (buff). Heal your friendly target, or yourself, for {total} over {duration}, {per_tick} {each}. Instant.",
   },
   hobble: {
-    id: "hobble",
-    name: "Hobble",
     symbol: "⇊\uFE0E",
-    description:
-      "Test spell · movement (debuff). Slow an opponent's movement by 50% for 6 seconds. Instant.",
+    tooltip:
+      "Test spell · movement (debuff). Slow an opponent's movement by {percent} for {duration}. Instant.",
   },
   quicken: {
-    id: "quicken",
-    name: "Quicken",
     symbol: "⇈\uFE0E",
-    description:
-      "Test spell · movement (buff). Quicken your own movement by 40% for 6 seconds. Instant.",
-    friendly: true,
+    tooltip:
+      "Test spell · movement (buff). Quicken your own movement by {percent} for {duration}. Instant.",
   },
   fervor: {
-    id: "fervor",
-    name: "Fervor",
     symbol: "✪\uFE0E",
-    description:
-      "Test spell · modifier (buff). Raise the damage you deal by 25% for 10 seconds. Instant.",
-    friendly: true,
+    tooltip:
+      "Test spell · modifier (buff). Raise the damage you deal by {percent} for {duration}. Instant.",
   },
   mark_of_ruin: {
-    id: "mark_of_ruin",
-    name: "Mark of Ruin",
     symbol: "◎\uFE0E",
-    description:
-      "Test spell · modifier (debuff). An opponent takes 20% more damage for 8 seconds. Instant.",
+    tooltip:
+      "Test spell · modifier (debuff). An opponent takes {percent} more damage for {duration}. Instant.",
   },
   bulwark: {
-    id: "bulwark",
-    name: "Bulwark",
     symbol: "▣\uFE0E",
-    description:
-      "Test spell · modifier (buff). Your friendly target, or you, take 30% less damage for 6 seconds. Instant.",
-    friendly: true,
+    tooltip:
+      "Test spell · modifier (buff). Your friendly target, or you, take {percent} less damage for {duration}. Instant.",
   },
   clout: {
-    id: "clout",
-    name: "Clout",
     symbol: "✹\uFE0E",
-    description:
-      "Test spell · stun (debuff). Stun an opponent within 6 m for 2 seconds: no moving, turning, jumping or casting. Instant.",
+    tooltip:
+      "Test spell · stun (debuff). Stun an opponent within {range} for {duration}: no moving, turning, jumping or casting. Instant.",
   },
   slumber: {
-    id: "slumber",
-    name: "Slumber",
     symbol: "☾\uFE0E",
-    description:
-      "Test spell · incapacitate (debuff). Put an opponent to sleep for 6 seconds; any damage wakes them. 1.5 s cast.",
+    tooltip:
+      "Test spell · incapacitate (debuff). Put an opponent to sleep for {duration}; any damage wakes them. {cast} cast.",
   },
   dread: {
-    id: "dread",
-    name: "Dread",
     symbol: "☠\uFE0E",
-    description:
-      "Test spell · fear (debuff). An opponent flees from you for 4 seconds, unable to act. 1.5 s cast.",
+    tooltip:
+      "Test spell · fear (debuff). An opponent flees from you for {duration}, unable to act. {cast} cast.",
   },
   hush: {
-    id: "hush",
-    name: "Hush",
     symbol: "∅\uFE0E",
-    description:
-      "Test spell · silence (debuff). An opponent cannot cast spells for 3 seconds; weapon blows still work. Instant.",
+    tooltip:
+      "Test spell · silence (debuff). An opponent cannot cast spells for {duration}; weapon blows still work. Instant.",
   },
   thornbind: {
-    id: "thornbind",
-    name: "Thornbind",
     symbol: "♣\uFE0E",
-    description:
-      "Test spell · root (debuff). Root an opponent in place for 4 seconds; they can still turn and cast. Instant.",
+    tooltip:
+      "Test spell · root (debuff). Root an opponent in place for {duration}; they can still turn and cast. Instant.",
   },
   wrench: {
-    id: "wrench",
-    name: "Wrench",
     symbol: "⚒\uFE0E",
-    description:
-      "Test spell · disarm (debuff). Disarm an opponent within 6 m for 5 seconds: no weapon blows. Instant.",
+    tooltip:
+      "Test spell · disarm (debuff). Disarm an opponent within {range} for {duration}: no weapon blows. Instant.",
   },
 };
+
+/** Every spell of the generated table with its look and filled-in tooltip. */
+export const SPELLS: Record<AbilityId, SpellMeta> = Object.fromEntries(
+  GENERATED_SPELLS.map((spell) => {
+    const art = SPELL_ART[spell.id];
+    const meta: SpellMeta = {
+      id: spell.id,
+      name: spell.name,
+      symbol: art?.symbol ?? FALLBACK_SYMBOL,
+      description: art ? fillTooltip(art.tooltip, spell) : "",
+    };
+    if (art?.icon) meta.icon = art.icon;
+    if (spell.target !== "Enemy") meta.friendly = true;
+    return [spell.id, meta];
+  }),
+) as Record<AbilityId, SpellMeta>;
 
 export const PULSE = SPELLS.pulse;
 

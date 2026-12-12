@@ -28,7 +28,11 @@ pub struct ArenaKit {
     /// Passive regeneration of [`ARENA_RESOURCE`], if any.
     pub regen: Option<Regen>,
     /// Every spell, in [`SpellId`] order.
-    pub spells: [Spell; SpellId::COUNT],
+    pub spells: Vec<Spell>,
+    /// Every spell's id, in order (`0..spells.len()`).
+    pub ids: Vec<SpellId>,
+    /// The spell the attack input casts ([`ATTACK_SPELL`]), looked up once.
+    pub attack: SpellId,
 }
 
 /// Passive resource regeneration: `amount` on every tick that is a multiple
@@ -71,7 +75,14 @@ impl ArenaKit {
                 every_ticks: u64::from(data::ticks(rate.every_ms)),
                 amount: rate.amount as u16,
             }),
-            spells: SpellId::ALL.map(|id| spell_from_data(data, id)),
+            spells: data
+                .spell_ids()
+                .map(|id| spell_from_data(data, id))
+                .collect(),
+            ids: data.spell_ids().collect(),
+            attack: data
+                .spell_id(ATTACK_SPELL)
+                .expect("the data loader requires the attack spell"),
         }
     }
 }
@@ -176,110 +187,78 @@ fn effect_from_data(effect: EffectData) -> SpellEffect {
     }
 }
 
-#[repr(u8)]
+/// The ability the `attack` input casts (`ActorInput::attack`): the arena
+/// kit's original attack. Validation requires the data to define it.
+pub const ATTACK_SPELL: &str = "pulse";
+
+/// Most abilities the combat data may define in all, across every class
+/// file: spell indices fit in a `u16`, and wire decoders bound their lists by
+/// it before the data's own count (ADR 0093).
+pub const MAX_SPELLS: usize = 1024;
+
+/// A spell: its index in the combat data's spell list (ADR 0093). The data
+/// assigns indices: class files in [`crate::data::CLASSES`] order, then each
+/// file's abilities in the order written, from 0. The stable name of a spell
+/// is its data id ([`Self::key`]); the index is what the rules' tables and
+/// the wire use, and it is the same on every build that embeds the same data
+/// (the data version names it).
+///
+/// The functions without a data argument read the embedded data
+/// ([`CombatData::embedded`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum SpellId {
-    /// Instant ranged burst; backwards-compatible with the original Pulse attack.
-    Pulse = 0,
-    /// Stationary 1.5 s cast dealing heavy ranged damage.
-    RiftBolt = 1,
-    /// Off-GCD instant interrupt that locks out casting on a successful interrupt.
-    Quell = 2,
-    /// Stationary 1.5 s friendly/self heal.
-    Mend = 3,
-    // Test spells for the Effects system (ADR 0064): one per kind of effect.
-    /// Instant melee weapon blow (Physical), so disarms have something to stop.
-    HaftStrike = 4,
-    /// Damage over time (Poison): a debuff.
-    Blight = 5,
-    /// Healing over time on a friend or oneself: a buff.
-    Wellspring = 6,
-    /// Stun: a debuff.
-    Clout = 7,
-    /// Incapacitate (any damage breaks it): a debuff, 1.5 s cast.
-    Slumber = 8,
-    /// Fear (the target runs from the caster): a debuff, 1.5 s cast.
-    Dread = 9,
-    /// Silence (no spells, weapon blows still allowed): a debuff.
-    Hush = 10,
-    /// Root (no walking): a debuff.
-    Thornbind = 11,
-    /// Disarm (no weapon blows): a debuff.
-    Wrench = 12,
-    /// Movement slowed by half: a debuff.
-    Hobble = 13,
-    /// Movement quickened: a buff on oneself.
-    Quicken = 14,
-    /// Damage done raised: a buff on oneself (a modifier).
-    Fervor = 15,
-    /// Damage taken raised: a debuff (a modifier).
-    MarkOfRuin = 16,
-    /// Damage taken lowered: a buff on a friend or oneself (a modifier).
-    Bulwark = 17,
-}
+pub struct SpellId(u16);
 
 impl SpellId {
-    pub const COUNT: usize = 18;
-    pub const ALL: [Self; Self::COUNT] = [
-        Self::Pulse,
-        Self::RiftBolt,
-        Self::Quell,
-        Self::Mend,
-        Self::HaftStrike,
-        Self::Blight,
-        Self::Wellspring,
-        Self::Clout,
-        Self::Slumber,
-        Self::Dread,
-        Self::Hush,
-        Self::Thornbind,
-        Self::Wrench,
-        Self::Hobble,
-        Self::Quicken,
-        Self::Fervor,
-        Self::MarkOfRuin,
-        Self::Bulwark,
-    ];
-
-    pub const fn index(self) -> usize {
-        self as usize
+    /// The spell at `index` in some data's spell list. Only the loader makes
+    /// these unchecked; everything else goes through [`Self::from_index`] or
+    /// a lookup by id.
+    pub(crate) const fn new(index: u16) -> Self {
+        Self(index)
     }
 
-    pub const fn from_index(index: usize) -> Option<Self> {
-        if index < Self::COUNT {
-            Some(Self::ALL[index])
-        } else {
-            None
-        }
+    pub const fn index(self) -> usize {
+        self.0 as usize
+    }
+
+    /// How many spells the embedded data defines.
+    pub fn count() -> usize {
+        CombatData::embedded().spell_count()
+    }
+
+    /// The spell the attack input casts ([`ATTACK_SPELL`]).
+    pub fn attack() -> Self {
+        kit().attack
+    }
+
+    /// Every spell of the embedded data, in index order.
+    pub fn all() -> &'static [Self] {
+        &kit().ids
+    }
+
+    /// The embedded spell at `index`, if there is one.
+    pub fn from_index(index: usize) -> Option<Self> {
+        (index < Self::count()).then_some(Self(index as u16))
+    }
+
+    /// The embedded spell with data id `key`, if there is one.
+    pub fn from_key(key: &str) -> Option<Self> {
+        CombatData::embedded().spell_id(key)
+    }
+
+    /// The embedded spell with data id `key`.
+    ///
+    /// # Panics
+    ///
+    /// If the embedded data defines no ability `key`: for code and tests that
+    /// name a spell the shipped data must have.
+    #[track_caller]
+    pub fn named(key: &str) -> Self {
+        Self::from_key(key).unwrap_or_else(|| panic!("the combat data defines no ability `{key}`"))
     }
 
     /// The ability's stable id in the combat data files.
-    pub const fn key(self) -> &'static str {
-        match self {
-            Self::Pulse => "pulse",
-            Self::RiftBolt => "rift_bolt",
-            Self::Quell => "quell",
-            Self::Mend => "mend",
-            Self::HaftStrike => "haft_strike",
-            Self::Blight => "blight",
-            Self::Wellspring => "wellspring",
-            Self::Clout => "clout",
-            Self::Slumber => "slumber",
-            Self::Dread => "dread",
-            Self::Hush => "hush",
-            Self::Thornbind => "thornbind",
-            Self::Wrench => "wrench",
-            Self::Hobble => "hobble",
-            Self::Quicken => "quicken",
-            Self::Fervor => "fervor",
-            Self::MarkOfRuin => "mark_of_ruin",
-            Self::Bulwark => "bulwark",
-        }
-    }
-
-    /// The spell a data file's ability id names, if the rules know it.
-    pub fn from_key(key: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|spell| spell.key() == key)
+    pub fn key(self) -> &'static str {
+        &CombatData::embedded().ability(self).1.id
     }
 
     /// This spell's rules, from the combat data.
@@ -722,9 +701,12 @@ mod tests {
 
     #[test]
     fn arena_spell_ids_round_trip_and_define_valid_kit() {
-        for (idx, spell_id) in SpellId::ALL.into_iter().enumerate() {
+        assert_eq!(SpellId::all().len(), SpellId::count());
+        for (idx, &spell_id) in SpellId::all().iter().enumerate() {
             assert_eq!(spell_id.index(), idx);
             assert_eq!(SpellId::from_index(idx), Some(spell_id));
+            assert_eq!(SpellId::from_key(spell_id.key()), Some(spell_id));
+            assert_eq!(SpellId::named(spell_id.key()), spell_id);
             let def = spell_id.definition();
             assert_eq!(def.id, spell_id);
             assert_eq!(def.class, ARENA_CLASS);
@@ -732,10 +714,12 @@ mod tests {
             assert_eq!(def.range > 0, def.target != SpellTarget::SelfTarget);
             assert!(!def.effects.is_empty());
         }
-        assert_eq!(SpellId::from_index(SpellId::COUNT), None);
+        assert_eq!(SpellId::from_index(SpellId::count()), None);
+        assert_eq!(SpellId::from_key("no_such_spell"), None);
+        assert!(SpellId::from_key(ATTACK_SPELL).is_some());
 
         let passive = Spell::passive(
-            SpellId::Pulse,
+            SpellId::named(ATTACK_SPELL),
             "Haste Passive",
             ARENA_CLASS,
             vec![SpellEffect::ModifyGcd {
@@ -745,5 +729,11 @@ mod tests {
         assert_eq!(passive.spell_type, SpellType::Passive);
         assert_eq!(passive.target, SpellTarget::NoTarget);
         assert_eq!(passive.gcd, GcdType::OffGcd);
+    }
+
+    #[test]
+    #[should_panic(expected = "defines no ability `no_such_spell`")]
+    fn naming_a_spell_the_data_lacks_panics() {
+        SpellId::named("no_such_spell");
     }
 }

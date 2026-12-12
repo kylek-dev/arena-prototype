@@ -1,30 +1,12 @@
 // Deterministic browser intent state. No DOM, renderer, clocks, or game authority.
+import { SPELLS } from './src/generated/spells.js';
+
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Digit1', 'Tab', 'Escape', 'KeyR', 'Space', 'NumLock']);
 
-// Spell order of the engine's `SpellId`, from 1 (SPELL_KEY_LIST in
-// src/domain/casting.ts; ADR 0064 added the test spells after Mend).
-const CAST_CODES = Object.fromEntries(
-  [
-    'pulse',
-    'rift_bolt',
-    'quell',
-    'mend',
-    'haft_strike',
-    'blight',
-    'wellspring',
-    'clout',
-    'slumber',
-    'dread',
-    'hush',
-    'thornbind',
-    'wrench',
-    'hobble',
-    'quicken',
-    'fervor',
-    'mark_of_ruin',
-    'bulwark',
-  ].map((spell, index) => [spell, index + 1]),
-);
+// Cast codes are spell indices from 1 (0 is no cast): the order of the spell
+// table generated from the combat data (src/generated/spells.js, ADR 0093),
+// which the engine embeds too.
+const CAST_CODES = Object.fromEntries(SPELLS.map((spell) => [spell.id, spell.index + 1]));
 
 export class InputState {
   constructor() {

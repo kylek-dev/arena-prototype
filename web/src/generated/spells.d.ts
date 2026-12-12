@@ -1,0 +1,73 @@
+// Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
+
+/** Every spell's stable id, in spell index order. */
+export type SpellKey =
+  | "pulse"
+  | "rift_bolt"
+  | "quell"
+  | "mend"
+  | "haft_strike"
+  | "blight"
+  | "wellspring"
+  | "clout"
+  | "slumber"
+  | "dread"
+  | "hush"
+  | "thornbind"
+  | "wrench"
+  | "hobble"
+  | "quicken"
+  | "fervor"
+  | "mark_of_ruin"
+  | "bulwark";
+
+export type DamageCategory = "Physical" | "Shadow" | "Poison" | "Blood" | "Nature" | "Pet";
+export type ControlKind = "Stun" | "Incapacitate" | "Fear" | "Silence" | "Root" | "Disarm";
+
+/** One effect as the class file writes it; times in milliseconds. */
+export type SpellEffectData =
+  | { readonly type: "Damage"; readonly amount: number; readonly categories: readonly DamageCategory[] }
+  | { readonly type: "Heal"; readonly amount: number }
+  | {
+      readonly type: "DamageOverTime";
+      readonly amount: number;
+      readonly durationMs: number;
+      readonly tickIntervalMs: number;
+      readonly categories: readonly DamageCategory[];
+    }
+  | {
+      readonly type: "HealOverTime";
+      readonly amount: number;
+      readonly durationMs: number;
+      readonly tickIntervalMs: number;
+    }
+  | { readonly type: "ApplyCC"; readonly category: ControlKind; readonly durationMs: number }
+  | { readonly type: "MovementSpeed"; readonly percent: number; readonly durationMs: number }
+  | { readonly type: "DamageDone"; readonly percent: number; readonly durationMs: number }
+  | { readonly type: "DamageTaken"; readonly percent: number; readonly durationMs: number }
+  | { readonly type: "Interrupt"; readonly lockoutMs: number };
+
+/** One ability of the combat data (docs/ABILITIES.md); times in ms, ranges in mm. */
+export type SpellRow = {
+  readonly id: SpellKey;
+  /** Its spell index: the wire's and the engine's number for it. */
+  readonly index: number;
+  readonly name: string;
+  /** The class file that defines it. */
+  readonly class: string;
+  readonly target: "Enemy" | "Friendly" | "Self";
+  /** A resource of the class, or "None". */
+  readonly resource: string;
+  readonly cost: number;
+  readonly castMs: number;
+  readonly cooldownMs: number;
+  readonly gcd: "Normal" | "Off" | "Custom";
+  readonly gcdMs: number | null;
+  readonly rangeMm: number;
+  readonly castWhileMoving: boolean;
+  readonly effects: readonly SpellEffectData[];
+};
+
+export declare const DATA_VERSION: string;
+export declare const ARENA_CLASS: string;
+export declare const SPELLS: readonly SpellRow[];

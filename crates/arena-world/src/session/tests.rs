@@ -181,7 +181,7 @@ fn clumps_drain_one_per_tick_and_only_a_lasting_backlog_is_folded() {
     session.attach(1, conn(1));
     session.tick();
     // Nothing arrived: the fighter stands still, and the tick counts as starved.
-    let start = session.arena().fighters()[0];
+    let start = session.arena().fighters()[0].clone();
     session.tick();
     assert_eq!(session.arena().fighters()[0].position, start.position);
     assert_eq!(Metrics::get(&session.metrics.inputs_starved), 2);
@@ -248,7 +248,7 @@ fn stale_foreign_and_overflowing_inputs_are_dropped() {
         let out = session.tick();
         assert_eq!(snapshot(&out, conn(0)).unwrap().ack, expected);
     }
-    let fighter = session.arena().fighters()[0];
+    let fighter = session.arena().fighters()[0].clone();
     assert_eq!(
         fighter.height, 0,
         "the dropped oldest input carried the jump"
@@ -515,7 +515,7 @@ fn disconnected_seats_are_reported_idle_and_never_forfeit() {
     let mut session = running(arena(1));
     session.receive(0, conn(0), frame(1));
     session.tick();
-    let walked = session.arena().fighters()[0];
+    let walked = session.arena().fighters()[0].clone();
     session.detach(0, conn(0));
     let out = session.tick();
     let seen = snapshot(&out, conn(1)).unwrap();
@@ -528,7 +528,7 @@ fn disconnected_seats_are_reported_idle_and_never_forfeit() {
     }
     assert_eq!(session.phase(), Phase::Running);
     assert_eq!(session.arena().result(), None);
-    let idle = session.arena().fighters()[0];
+    let idle = session.arena().fighters()[0].clone();
     assert_eq!(
         (idle.position, idle.height, idle.health),
         (walked.position, walked.height, walked.health)
@@ -933,7 +933,7 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
         InputFrame {
             seq: 1,
             action: WireAction::Cast {
-                spell: WireSpell::RiftBolt,
+                spell: WireSpell::named("rift_bolt"),
                 target: Some(1),
             },
             ..InputFrame::default()
@@ -947,16 +947,17 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
     assert_eq!(snap0.fighters[0].resource, POOL);
     assert_eq!(
         snap0.fighters[0].active_cast.unwrap().remaining_ticks,
-        SpellId::RiftBolt.spell().cast_ticks
+        SpellId::named("rift_bolt").spell().cast_ticks
     );
     assert!(snap1.events.iter().any(|e| matches!(
         e.event,
         WireEvent::CastStarted {
             actor: 0,
-            spell: WireSpell::RiftBolt,
+            spell,
             target: Some(1),
             duration_ticks,
-        } if duration_ticks == SpellId::RiftBolt.spell().cast_ticks
+        } if spell == WireSpell::named("rift_bolt")
+            && duration_ticks == SpellId::named("rift_bolt").spell().cast_ticks
     )));
 
     // Seat 1 interrupts with Quell; Seat 0 gets locked out.
@@ -966,7 +967,7 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
         InputFrame {
             seq: 1,
             action: WireAction::Cast {
-                spell: WireSpell::Quell,
+                spell: WireSpell::named("quell"),
                 target: Some(0),
             },
             ..InputFrame::default()
@@ -977,13 +978,13 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
     assert_eq!(snap0.fighters[0].active_cast, None);
     assert_eq!(
         snap0.fighters[0].lockout_remaining,
-        SpellId::Quell.spell().interrupt_lockout_ticks() - 1
+        SpellId::named("quell").spell().interrupt_lockout_ticks() - 1
     );
     assert!(snap0.events.iter().any(|e| {
         e.event
             == WireEvent::CastInterrupted {
                 actor: 0,
-                spell: WireSpell::RiftBolt,
+                spell: WireSpell::named("rift_bolt"),
                 reason: WireInterruptReason::Interrupted,
                 by: Some(1),
             }
@@ -994,7 +995,7 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
     let restored = snapshot(&reconnect, 900).unwrap();
     assert_eq!(
         restored.fighters[0].lockout_remaining,
-        SpellId::Quell.spell().interrupt_lockout_ticks() - 1
+        SpellId::named("quell").spell().interrupt_lockout_ticks() - 1
     );
     // The interrupted cast spent nothing.
     assert_eq!(restored.fighters[0].resource, POOL);
@@ -1244,7 +1245,9 @@ fn session_view_tick_zero_cap_and_backlog_folding_preserve_lag_comp_boundaries()
     }));
 
     // Advance past MAX_LAG_COMP_TICKS + 2 ticks and reset Pulse cooldown so we test the cap.
-    for _ in 0..(arena_sim::spells::SpellId::Pulse.spell().cooldown_ticks
+    for _ in 0..(arena_sim::spells::SpellId::named("pulse")
+        .spell()
+        .cooldown_ticks
         + u32::from(MAX_LAG_COMP_TICKS))
     {
         session.tick();
@@ -1476,14 +1479,14 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
         InputFrame {
             seq: seq[1],
             action: WireAction::Cast {
-                spell: WireSpell::Mend,
+                spell: WireSpell::named("mend"),
                 target: Some(1),
             },
             ..InputFrame::default()
         },
     );
-    // 1 tick to start the timed cast in Phase 4b, plus SpellId::Mend.spell().cast_ticks in Phase 4a to complete.
-    for _ in 0..=SpellId::Mend.spell().cast_ticks {
+    // 1 tick to start the timed cast in Phase 4b, plus SpellId::named("mend").spell().cast_ticks in Phase 4a to complete.
+    for _ in 0..=SpellId::named("mend").spell().cast_ticks {
         let out = session.tick();
         observe(
             &out,
@@ -1504,13 +1507,13 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
         InputFrame {
             seq: seq[0],
             action: WireAction::Cast {
-                spell: WireSpell::Mend,
+                spell: WireSpell::named("mend"),
                 target: Some(0),
             },
             ..InputFrame::default()
         },
     );
-    for _ in 0..=SpellId::Mend.spell().cast_ticks {
+    for _ in 0..=SpellId::named("mend").spell().cast_ticks {
         let out = session.tick();
         observe(
             &out,
@@ -1754,13 +1757,13 @@ fn killing_blows_handle_simultaneous_team_kills_overkill_mutual_draws_and_time_l
         InputFrame {
             seq: 1,
             action: WireAction::Cast {
-                spell: arena_protocol::WireSpell::Mend,
+                spell: arena_protocol::WireSpell::named("mend"),
                 target: Some(2),
             },
             ..InputFrame::default()
         },
     );
-    for _ in 0..=arena_sim::spells::SpellId::Mend.spell().cast_ticks {
+    for _ in 0..=arena_sim::spells::SpellId::named("mend").spell().cast_ticks {
         team_heal.tick();
     }
     assert_eq!(team_heal.arena().fighters()[2].health, 90);

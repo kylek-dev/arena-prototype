@@ -15,7 +15,9 @@ use serde::Deserialize;
 
 use crate::TICKS_PER_SECOND;
 use crate::classes::{Class, Resource};
-use crate::spells::{Control, DamageCategory, SpellId};
+use std::collections::BTreeMap;
+
+use crate::spells::{ATTACK_SPELL, Control, DamageCategory, MAX_SPELLS, SpellId};
 
 /// A data file: where it lives (for error messages) and its text.
 #[derive(Clone, Copy, Debug)]
@@ -386,8 +388,12 @@ impl ResourceData {
 pub struct CombatData {
     rules: CombatRules,
     classes: Vec<ClassData>,
-    /// Where each [`SpellId`] is defined: (class index, ability index).
-    spells: [(usize, usize); SpellId::COUNT],
+    /// Where each [`SpellId`] is defined, in index order: (class index,
+    /// ability index). The order of the class files, then of the abilities
+    /// in each, assigns the indices (ADR 0093).
+    spells: Vec<(usize, usize)>,
+    /// Every ability id and its [`SpellId`].
+    keys: BTreeMap<String, SpellId>,
     version: u64,
 }
 
@@ -463,10 +469,11 @@ impl CombatData {
             }
         }
         match (rules, spells) {
-            (Some(rules), Some(spells)) if errors.is_empty() => Ok(Self {
+            (Some(rules), Some((spells, keys))) if errors.is_empty() => Ok(Self {
                 rules,
                 classes: parsed.into_iter().map(|(_, class)| class).collect(),
                 spells,
+                keys,
                 version: version(combat, classes),
             }),
             _ => Err(errors),
@@ -504,10 +511,29 @@ impl CombatData {
     }
 
     /// Where `spell` is defined: its class file and ability.
+    ///
+    /// # Panics
+    ///
+    /// If `spell` is not one of this data's spells.
     pub fn ability(&self, spell: SpellId) -> (&ClassData, &AbilityData) {
         let (class, ability) = self.spells[spell.index()];
         let class = &self.classes[class];
         (class, &class.abilities[ability])
+    }
+
+    /// How many abilities the class files define in all.
+    pub fn spell_count(&self) -> usize {
+        self.spells.len()
+    }
+
+    /// Every spell, in index order.
+    pub fn spell_ids(&self) -> impl Iterator<Item = SpellId> {
+        (0..self.spells.len() as u16).map(SpellId::new)
+    }
+
+    /// The spell whose ability id is `key`.
+    pub fn spell_id(&self, key: &str) -> Option<SpellId> {
+        self.keys.get(key).copied()
     }
 }
 
@@ -805,14 +831,18 @@ fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
     }
 }
 
-/// Maps every ability id to its [`SpellId`]: each one defined exactly once,
-/// and no ability the rules do not know.
+/// Gives every ability its [`SpellId`] (ADR 0093): the class files in
+/// order, then each file's abilities in order, from 0. Every id is defined
+/// exactly once, there are at most [`MAX_SPELLS`], and the ability the
+/// rules name ([`ATTACK_SPELL`]) is among them.
+#[allow(clippy::type_complexity)]
 fn index_spells(
     classes: &[(&str, ClassData)],
     class_paths: &str,
     errors: &mut Vec<String>,
-) -> Option<[(usize, usize); SpellId::COUNT]> {
-    let mut found: [Option<(usize, usize)>; SpellId::COUNT] = [None; SpellId::COUNT];
+) -> Option<(Vec<(usize, usize)>, BTreeMap<String, SpellId>)> {
+    let mut spells: Vec<(usize, usize)> = Vec::new();
+    let mut keys: BTreeMap<String, SpellId> = BTreeMap::new();
     let before = errors.len();
     for (class_index, (path, class)) in classes.iter().enumerate() {
         for (ability_index, ability) in class.abilities.iter().enumerate() {
@@ -821,29 +851,30 @@ fn index_spells(
                 errors.push(format!("{at}: `id` is empty"));
                 continue;
             }
-            let Some(spell) = SpellId::from_key(&ability.id) else {
-                errors.push(format!("{at}: `id` is not a spell the rules know"));
-                continue;
-            };
-            if let Some((other_class, _)) = found[spell.index()] {
+            if let Some(other) = keys.get(&ability.id) {
+                let (other_class, _) = spells[other.index()];
                 errors.push(format!(
                     "{at}: `id` is defined twice (also in {})",
                     classes[other_class].0
                 ));
                 continue;
             }
-            found[spell.index()] = Some((class_index, ability_index));
+            if spells.len() == MAX_SPELLS {
+                errors.push(format!(
+                    "{at}: more than {MAX_SPELLS} abilities in all the class files"
+                ));
+                continue;
+            }
+            keys.insert(ability.id.clone(), SpellId::new(spells.len() as u16));
+            spells.push((class_index, ability_index));
         }
     }
-    for spell in SpellId::ALL {
-        if found[spell.index()].is_none() {
-            errors.push(format!(
-                "{class_paths}: no class file defines ability `{}`, which the rules need",
-                spell.key()
-            ));
-        }
+    if !keys.contains_key(ATTACK_SPELL) {
+        errors.push(format!(
+            "{class_paths}: no class file defines ability `{ATTACK_SPELL}`, which the rules need (the attack input casts it)"
+        ));
     }
-    (errors.len() == before).then(|| found.map(|slot| slot.expect("checked above")))
+    (errors.len() == before).then_some((spells, keys))
 }
 
 fn validate_ability(

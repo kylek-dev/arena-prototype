@@ -2,7 +2,7 @@
 # Ability Data Contract (Draft v0.2)
 
 **Owner:** Skide (Gameplay)  
-**Status:** Proposal — requires team review. The loader and the fields marked *implemented* below exist since slice 0.2 ([ADR 0092](decisions/0092-combat-data-files.md)); the rest of this draft is still a proposal.  
+**Status:** Proposal — requires team review. The loader and the fields marked *implemented* below exist since slice 0.2 ([ADR 0092](decisions/0092-combat-data-files.md)), and the spell list comes from the data since slice 0.3 ([ADR 0093](decisions/0093-one-spell-list.md)); the rest of this draft is still a proposal.  
 **Format:** TOML: `assets/data/combat.toml` for the global rules, one file per class in `assets/data/classes/` with one `[[abilities]]` entry per ability  
 **Scope:** Static ability definitions, not runtime combat state
 
@@ -128,7 +128,7 @@ Implemented (every field required unless marked optional):
 
 | Field | Type | Description |
 |---|---|---|
-| `id` | string | Unique, stable ability identifier across all class files. Until slice 0.3 it must be one of the rules' spell ids (`pulse`, `rift_bolt`, `quell`, `mend`, `haft_strike`, `blight`, `wellspring`, `clout`, `slumber`, `dread`, `hush`, `thornbind`, `wrench`, `hobble`, `quicken`, `fervor`, `mark_of_ruin`, `bulwark`), each defined exactly once |
+| `id` | string | Unique, stable ability identifier across all class files: code, saved action bars and the page name a spell by it. Each id is defined exactly once; the data must define `pulse`, which the attack input casts. Its **spell index**, the number the rules' tables and the wire use, is its position in the data: the class files in order (`arena_sim::data::CLASSES`), then each file's abilities in the order written, from 0 ([ADR 0093](decisions/0093-one-spell-list.md)); at most 1024 abilities in all |
 | `name` | string | Display name |
 | `target_type` | string | `Enemy`, `Friendly` (a friend or oneself) or `Self` |
 | `resource` | string | A resource of the class, or `None` |
@@ -462,7 +462,7 @@ The loader (`crates/arena-sim/src/data.rs`, implemented) deserializes the files 
 Implemented checks:
 
 - The TOML parses; no unknown fields anywhere; every required field is present.
-- Ability ids are non-empty, unique across all class files, and each is a spell the rules know; every spell the rules know is defined once.
+- Ability ids are non-empty and unique across all class files; `pulse` (the attack input's spell) is among them; there are at most 1024 abilities in all (`MAX_SPELLS`, ADR 0093).
 - Target types, effect types, CC categories, damage categories, roles, weapons and gain triggers are known values.
 - Counts, amounts and times are not negative (the parser refuses them); health pools, resource maximums, effect amounts and durations, tick intervals, interrupt lockouts and regeneration rates are above zero.
 - Times are whole ticks and at most ten minutes; a periodic effect's duration is a whole number of its tick interval.
@@ -481,7 +481,7 @@ Still to add with their mechanics: schools, specializations, Cone angles, condit
 
 ### 9.1 Data Version
 
-`CombatData::version()` is an FNV-1a 64 hash over each file's path and bytes (the rules file first, then the class files in a fixed order), printed as 16 hex digits. Any edit, comments included, changes it. `arena-world` logs it as `combat_data` with the `match_id` when a match starts, and `arena-headless` prints it.
+`CombatData::version()` is an FNV-1a 64 hash over each file's path and bytes (the rules file first, then the class files in a fixed order), printed as 16 hex digits. Any edit, comments included, changes it. `arena-world` logs it as `combat_data` with the `match_id` when a match starts, `arena-headless` prints it, the server sends it in `Welcome.data` (a client with other data refuses the match), and the generated page table carries it as `DATA_VERSION` (ADR 0093).
 
 ## 10. Example Ability Interactions
 
@@ -579,7 +579,9 @@ These should be introduced as explicit data fields or effect variants when requi
 
 Implemented in slice 0.2 ([ADR 0092](decisions/0092-combat-data-files.md)): the file layout (§2), the global rules (§2.1), the class format (§2.2), the ability fields and effect types marked implemented (§3, §4), the validation in §9 and the data version (§9.1). The rules read every spell number, health, resource, GCD and cast buffer from the data, with the values the code had before; tests in `crates/arena-sim/src/data_tests.rs` check that the shipped files load, and use a frozen fixture (`crates/arena-sim/tests/fixtures/combat-data-0.2/`) for the old values and each kind of bad value, so retuning never breaks them.
 
-Not yet: one spell list generated from the data for the protocol and the web client (slice 0.3), 32-bit health and per-class pools in matches (0.4), per-player classes and kits (0.5), and the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
+Implemented in slice 0.3 ([ADR 0093](decisions/0093-one-spell-list.md)): the data is the one spell list. Spell indices follow the order of the files and their abilities, the wire carries those indices and cooldown lists of any length, `Welcome.data` names the data version, and the page's tables (`web/src/generated/spells.js` and `spells.d.ts`: ids, names, targets, costs, times, ranges and effects) are generated from the data by `crates/arena-sim/tests/spell_tables.rs`, which fails when they are stale. Tooltip numbers are filled from that table into templates (`web/src/domain/abilities/`); the templates move into the data with slice 2.2.
+
+Not yet: 32-bit health and per-class pools in matches (0.4), per-player classes and kits (0.5), and the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 
 Before implementing the rest, the team should review:
 

@@ -201,7 +201,7 @@ async fn two_players_play_a_match_the_server_decides() {
     assert_eq!(
         FighterState {
             connected: false,
-            ..moved.fighters[1]
+            ..moved.fighters[1].clone()
         },
         spawn[1],
         "the other seat never moved"
@@ -483,7 +483,8 @@ async fn a_reconnect_takes_over_the_seat() {
     let start = new
         .snapshot_until(|snapshot| snapshot.tick > 0)
         .await
-        .fighters[0];
+        .fighters[0]
+        .clone();
     // The new connection's sequence starts again at 1.
     new.input(forward()).await;
     let moved = new.snapshot_until(|snapshot| snapshot.ack == 1).await;
@@ -822,7 +823,7 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
     first
         .input(InputFrame {
             action: WireAction::Cast {
-                spell: WireSpell::Mend,
+                spell: WireSpell::named("mend"),
                 target: Some(0),
             },
             ..InputFrame::default()
@@ -835,10 +836,11 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
                     e.event,
                     WireEvent::CastStarted {
                         actor: 0,
-                        spell: WireSpell::Mend,
+                        spell,
                         target: Some(0),
                         duration_ticks,
-                    } if duration_ticks == SpellId::Mend.spell().cast_ticks
+                    } if spell == WireSpell::named("mend")
+                        && duration_ticks == SpellId::named("mend").spell().cast_ticks
                 )
             })
         })
@@ -856,7 +858,7 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
                 e.event
                     == WireEvent::CastInterrupted {
                         actor: 0,
-                        spell: WireSpell::Mend,
+                        spell: WireSpell::named("mend"),
                         reason: WireInterruptReason::Moved,
                         by: None,
                     }
@@ -881,17 +883,17 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
         latest = first.snapshot_until(|s| s.ack == seq).await;
     }
 
-    // Wait until Seat 0's GCD is clear and resource >= SpellId::RiftBolt.spell().cost(), then cast Rift Bolt.
+    // Wait until Seat 0's GCD is clear and resource >= SpellId::named("rift_bolt").spell().cost(), then cast Rift Bolt.
     let _ready = first
         .snapshot_until(|s| {
             s.fighters[0].gcd_remaining == 0
-                && s.fighters[0].resource >= SpellId::RiftBolt.spell().cost()
+                && s.fighters[0].resource >= SpellId::named("rift_bolt").spell().cost()
         })
         .await;
     first
         .input(InputFrame {
             action: WireAction::Cast {
-                spell: WireSpell::RiftBolt,
+                spell: WireSpell::named("rift_bolt"),
                 target: Some(1),
             },
             ..InputFrame::default()
@@ -904,10 +906,11 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
                     e.event,
                     WireEvent::CastStarted {
                         actor: 0,
-                        spell: WireSpell::RiftBolt,
+                        spell,
                         target: Some(1),
                         duration_ticks,
-                    } if duration_ticks == SpellId::RiftBolt.spell().cast_ticks
+                    } if spell == WireSpell::named("rift_bolt")
+                        && duration_ticks == SpellId::named("rift_bolt").spell().cast_ticks
                 )
             })
         })
@@ -918,7 +921,7 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
     second
         .input(InputFrame {
             action: WireAction::Cast {
-                spell: WireSpell::Quell,
+                spell: WireSpell::named("quell"),
                 target: Some(0),
             },
             ..InputFrame::default()
@@ -930,7 +933,7 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
                 e.event
                     == WireEvent::CastInterrupted {
                         actor: 0,
-                        spell: WireSpell::RiftBolt,
+                        spell: WireSpell::named("rift_bolt"),
                         reason: WireInterruptReason::Interrupted,
                         by: Some(1),
                     }
@@ -1288,7 +1291,7 @@ async fn live_ws_finished_match_delivers_identical_authoritative_scoreboard_matc
             mend_started = true;
             b.input(InputFrame {
                 action: WireAction::Cast {
-                    spell: WireSpell::Mend,
+                    spell: WireSpell::named("mend"),
                     target: Some(1),
                 },
                 ..InputFrame::default()

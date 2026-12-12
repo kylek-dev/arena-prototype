@@ -229,26 +229,16 @@ pub struct SpellCounts {
 }
 
 impl SpellCounts {
+    /// Counts `spell`: the bots' four-spell kit by name (the policy plays
+    /// it), every other ability of the data as a test spell until bots play
+    /// the class kits (CLASS-KITS-PLAN Phase 3c).
     pub fn record(&mut self, spell: SpellId) {
-        match spell {
-            SpellId::Pulse => self.pulse += 1,
-            SpellId::RiftBolt => self.rift_bolt += 1,
-            SpellId::Quell => self.quell += 1,
-            SpellId::Mend => self.mend += 1,
-            SpellId::HaftStrike
-            | SpellId::Blight
-            | SpellId::Wellspring
-            | SpellId::Clout
-            | SpellId::Slumber
-            | SpellId::Dread
-            | SpellId::Hush
-            | SpellId::Thornbind
-            | SpellId::Wrench
-            | SpellId::Hobble
-            | SpellId::Quicken
-            | SpellId::Fervor
-            | SpellId::MarkOfRuin
-            | SpellId::Bulwark => self.test_spells += 1,
+        match spell.key() {
+            "pulse" => self.pulse += 1,
+            "rift_bolt" => self.rift_bolt += 1,
+            "quell" => self.quell += 1,
+            "mend" => self.mend += 1,
+            _ => self.test_spells += 1,
         }
     }
 
@@ -641,31 +631,31 @@ mod tests {
         let mut a = CombatMetrics::default();
         a.record_arena_event(&ArenaEvent::CastStarted {
             actor: 0,
-            spell: SpellId::RiftBolt,
+            spell: SpellId::named("rift_bolt"),
             target: Some(1),
             duration_ticks: 45,
         });
         a.record_arena_event(&ArenaEvent::CastInterrupted {
             actor: 0,
-            spell: SpellId::RiftBolt,
+            spell: SpellId::named("rift_bolt"),
             reason: InterruptReason::LineOfSight,
             by: None,
         });
         a.record_arena_event(&ArenaEvent::CastStarted {
             actor: 1,
-            spell: SpellId::Mend,
+            spell: SpellId::named("mend"),
             target: Some(1),
             duration_ticks: 45,
         });
         a.record_arena_event(&ArenaEvent::CastInterrupted {
             actor: 1,
-            spell: SpellId::Mend,
+            spell: SpellId::named("mend"),
             reason: InterruptReason::Interrupted,
             by: Some(0),
         });
         a.record_arena_event(&ArenaEvent::CastCompleted {
             actor: 0,
-            spell: SpellId::Pulse,
+            spell: SpellId::named("pulse"),
             target: Some(1),
         });
         a.record_arena_event(&ArenaEvent::Hit {
