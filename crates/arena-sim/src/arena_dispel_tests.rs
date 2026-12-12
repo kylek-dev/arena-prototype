@@ -221,7 +221,7 @@ fn crowd_control_follows_its_dispel_type_and_physical_control_stays() {
     cast(&mut arena, 3, "test_bash", 0);
     cast(&mut arena, 3, "test_challenge", 0);
     // A cleanse that leaves crowd control takes none of them.
-    let events = cast(&mut arena, 2, "test_draw_taint", 0);
+    let events = cast(&mut arena, 2, "test_shoulder", 0);
     assert!(dispelled(&events).is_empty(), "{events:?}");
     // A Magic cleanse takes the Magic stun, never the physical one.
     let events = cast(&mut arena, 2, "test_rinse", 0);
@@ -238,8 +238,11 @@ fn crowd_control_follows_its_dispel_type_and_physical_control_stays() {
     assert!(holds(&arena, 0, "test_bash") && holds(&arena, 0, "test_challenge"));
 }
 
+/// A bleed goes only to a cleanse naming Bleed; a healing reduction to no
+/// cleanse, only to a transfer that names it (Shoulder the Wound, decided
+/// 2026-12-12).
 #[test]
-fn a_bleed_goes_only_to_a_cleanse_naming_it_and_healing_reduction_never() {
+fn a_bleed_goes_only_to_a_cleanse_naming_it_and_healing_reduction_only_to_a_transfer() {
     let mut arena = fixture_match(2);
     // A bleed with its healing reduction, and a healing reduction alone.
     cast(&mut arena, 1, "test_gash", 0);
@@ -249,29 +252,43 @@ fn a_bleed_goes_only_to_a_cleanse_naming_it_and_healing_reduction_never() {
         let events = cast(&mut arena, 2, cleanse, 0);
         assert!(dispelled(&events).is_empty(), "{cleanse}: {events:?}");
     }
-    // One naming Bleed does, never the healing reductions.
-    let events = cast(&mut arena, 2, "test_draw_taint", 0);
+    // The transfer takes the two newest: both healing reductions.
+    let shoulder = SpellId::named("test_shoulder");
+    let events = cast(&mut arena, 2, "test_shoulder", 0);
     assert_eq!(
         dispelled(&events),
-        [(
-            2,
-            0,
-            SpellId::named("test_draw_taint"),
-            SpellId::named("test_gash")
-        )]
-    );
-    let left: Vec<(SpellId, u8)> = arena.fighters[0]
-        .auras
-        .iter()
-        .map(|aura| (aura.spell, aura.effect))
-        .collect();
-    assert_eq!(
-        left,
         [
-            (SpellId::named("test_gash"), 1),
-            (SpellId::named("test_sear"), 0)
+            (2, 0, shoulder, SpellId::named("test_sear")),
+            (2, 0, shoulder, SpellId::named("test_gash"))
         ]
     );
+    let left = |arena: &Arena, unit: usize| -> Vec<(SpellId, u8)> {
+        arena.fighters[unit]
+            .auras
+            .iter()
+            .map(|aura| (aura.spell, aura.effect))
+            .collect()
+    };
+    assert_eq!(left(&arena, 0), [(SpellId::named("test_gash"), 0)]);
+    assert_eq!(
+        left(&arena, 2),
+        [
+            (SpellId::named("test_sear"), 0),
+            (SpellId::named("test_gash"), 1)
+        ]
+    );
+    // Again: it names Bleed, so the bleed goes too.
+    let events = cast(&mut arena, 2, "test_shoulder", 0);
+    assert_eq!(
+        dispelled(&events),
+        [(2, 0, shoulder, SpellId::named("test_gash"))]
+    );
+    assert!(left(&arena, 0).is_empty());
+    // The healing reductions it carries are no plain cleanse's to take.
+    for cleanse in ["test_rinse", "test_salts"] {
+        let events = cast(&mut arena, 0, cleanse, 2);
+        assert!(dispelled(&events).is_empty(), "{cleanse}: {events:?}");
+    }
 }
 
 #[test]
@@ -332,10 +349,10 @@ fn a_transfer_moves_two_non_control_effects_to_the_caster_at_half_time() {
         cast(&mut arena, 1, spell, 0);
     }
     let before: Vec<Aura> = arena.fighters[0].auras.iter().copied().collect();
-    let events = cast(&mut arena, 2, "test_draw_taint", 0);
-    let draw = SpellId::named("test_draw_taint");
-    // Up to two, newest first: the hex, then the bleed (the healing cut
-    // is never dispelled).
+    let events = cast(&mut arena, 2, "test_shoulder", 0);
+    let draw = SpellId::named("test_shoulder");
+    // Up to two, newest first: the hex, then the bleed's healing cut
+    // (never dispelled, but this transfer names healing reduction).
     assert_eq!(
         dispelled(&events),
         [
@@ -348,7 +365,7 @@ fn a_transfer_moves_two_non_control_effects_to_the_caster_at_half_time() {
         .rev()
         .filter(|aura| {
             aura.spell == SpellId::named("test_hex")
-                || (aura.spell == SpellId::named("test_gash") && aura.effect == 0)
+                || (aura.spell == SpellId::named("test_gash") && aura.effect == 1)
         })
         .copied()
         .collect();
@@ -380,7 +397,7 @@ fn a_transfer_moves_two_non_control_effects_to_the_caster_at_half_time() {
                 if spell == aura.spell && effect == aura.effect
         )));
     }
-    // The root (control), the slow (third) and the healing cut stay.
+    // The root (control), the slow (third) and the bleed stay.
     assert_eq!(held(&arena, 0), ids(&["test_pin", "test_pin", "test_gash"]));
     // The hex now pulses on the caster as its original caster's.
     let pulses: Vec<_> = idle(&mut arena, 60)
@@ -400,7 +417,7 @@ fn a_transfer_never_moves_control_and_refuses_what_the_caster_is_immune_to() {
     // is pinned (root and slow).
     cast(&mut arena, 2, "test_unchain", 2);
     cast(&mut arena, 1, "test_pin", 0);
-    let events = cast(&mut arena, 2, "test_draw_taint", 0);
+    let events = cast(&mut arena, 2, "test_shoulder", 0);
     assert!(
         dispelled(&events).is_empty(),
         "the root is control and the caster refuses the slow: {events:?}"
@@ -410,7 +427,7 @@ fn a_transfer_never_moves_control_and_refuses_what_the_caster_is_immune_to() {
     let mut arena = fixture_match(2);
     cast(&mut arena, 1, "test_hex", 0);
     arena.fighters[2].health = 1;
-    let events = cast_all(&mut arena, &[(3, "pulse", 2), (2, "test_draw_taint", 0)]);
+    let events = cast_all(&mut arena, &[(3, "pulse", 2), (2, "test_shoulder", 0)]);
     assert_eq!(arena.fighters[2].health, 0);
     assert!(dispelled(&events).is_empty(), "{events:?}");
     assert!(holds(&arena, 0, "test_hex"));
@@ -523,7 +540,7 @@ fn harmful_immunity_refuses_a_purge_and_a_cleanse_reaches_an_untargetable_friend
     );
     // Its own slow is `None`: no cleanse takes it.
     assert!(holds(&arena, 0, "test_interstice"));
-    let events = cast(&mut arena, 2, "test_draw_taint", 0);
+    let events = cast(&mut arena, 2, "test_shoulder", 0);
     assert!(dispelled(&events).is_empty(), "{events:?}");
 }
 
@@ -566,7 +583,7 @@ fn dispels_never_depend_on_command_order_and_restore_exactly() {
         cast(arena, 3, "test_ward", 1);
     };
     let casts = [
-        (2, "test_draw_taint", 0),
+        (2, "test_shoulder", 0),
         (0, "test_guardbreak", 1),
         (3, "test_brand", 2),
     ];

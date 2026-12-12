@@ -1509,3 +1509,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** round 1: Critical (fixed) timed moves tunnelled through thin walls and pillars (one slide per tick of up to 4 m); Important (fixed) minimum range, two-sided targets and landing-timed roots built here rather than left unowned; five Minor fixed. Round 2: Important (fixed) the piecewise walk stopped glancing moves after half a metre; two Minor fixed. The circuit breaker's two rounds are used.
 - **Learnings:** any per-tick move longer than the thinnest obstacle plus the body radius must be walked in pieces; the frame now has ~2.4 KB headroom, so 1.10 starts by sending cooldowns to their owner only (plan updated).
 - **Next Recommended Slice:** 1.8, interrupt schools (`auto/mech-schools`).
+
+## 2026-12-12 — Class kits slice 1.8: interrupt schools
+- **Branch / Commit:** `auto/mech-schools`
+- **Base / PR:** `auto/mech-movement` (#192), stacked
+- **Lane:** A, with a Lane B part (school lockouts on the action bar, unit frames and nameplates; school in tooltips; pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.8, matrix rows M23 (stunned, silenced), M32, M33 (ADR 0107 proposed); plus the user's decisions: Draw the Taint renamed Shoulder the Wound, and a transfer may move healing reduction.
+- **Changes:** `[[schools]]` (15, three physical) and a required `school` per ability; per-school lockout timers replacing the global lock (longer lock wins; schoolless casts lock nothing); physical schools mark effects martial for dispels; Radiant, Arcane, Water categories; `usable_while` stunned/silenced fixtures; `include_healing_reduction` on transfers; HUD lockout display by school; protocol 28→29 (lock list, 1 byte when empty), rules 21→22.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1071 Rust, 60 Python, 75 node, 101 Vitest files / 724 tests; headless winner 0 and schools scenario; smoke 1142 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important findings. Minor (fixed): Crucible Blow's two schools listed as not expressible, the Bloodbinder item reworded as a shared cooldown (added to 1.13), stale Break Free and backlog wording, a longer lock re-rendering at once, frames naming the locked school. Interruptible channels must become lockable in 1.13 (plan updated).
+- **Learnings:** check what a kit's wording actually means before modelling it (the "shared lockout" was a shared cooldown).
+- **Next Recommended Slice:** 1.9, resource systems (`auto/mech-resources`).

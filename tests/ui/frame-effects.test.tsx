@@ -164,6 +164,13 @@ it("draws the frame without its portrait when hidden, the status in the name pla
   expect(frame.querySelector(".unit-heading .unit-status")?.textContent).toBe("Locked out");
 });
 
+it("names the school of the longest lockout when the engine says it (ADR 0107)", () => {
+  const { container } = render(
+    <UnitFrame role="target" unit={unit({ lockoutRemaining: 20, lockoutSchool: "Arcane" })} />,
+  );
+  expect(container.querySelector(".unit-socket")?.textContent).toBe("Arcane locked");
+});
+
 it("draws what shields absorb past the health they guard (ADR 0103)", () => {
   const ward = (amount: number) => ({
     spell: "test_ward" as const,

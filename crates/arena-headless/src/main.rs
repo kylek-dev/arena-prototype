@@ -7,7 +7,8 @@
 //! slice 1.3b (ground-point casts, ADR 0101), slice 1.3c (telegraphs and
 //! zones, ADR 0102), slice 1.4 (shields and modifiers, ADR 0103),
 //! slice 1.5 (immunity, Break Free and parry, ADR 0104), slice 1.6
-//! (dispels, ADR 0105) and slice 1.7 (movement, ADR 0106), checking each. With `--simulate` or any telemetry flag
+//! (dispels, ADR 0105), slice 1.7 (movement, ADR 0106) and slice 1.8
+//! (spell schools, ADR 0107), checking each. With `--simulate` or any telemetry flag
 //! (`--matches`, `--team-size`, `--round-seconds`, `--round-ticks`, `--seed`,
 //! `--map`, `--json`, `--per-match`), runs deterministic in-process `Arena`
 //! bot matches and emits human-readable or JSON combat telemetry.
@@ -22,7 +23,7 @@ use arena_sim::{Command, Duel, TICKS_PER_SECOND};
 
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel and movement scenarios; classes default to the test class)";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement and schools scenarios; classes default to the test class)";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -79,10 +80,14 @@ fn main() -> ExitCode {
                 eprintln!("arena-headless: dispel scenario: {message}");
                 return ExitCode::FAILURE;
             }
-            match run_movement() {
+            if let Err(message) = run_movement() {
+                eprintln!("arena-headless: movement scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            match run_schools() {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(message) => {
-                    eprintln!("arena-headless: movement scenario: {message}");
+                    eprintln!("arena-headless: schools scenario: {message}");
                     ExitCode::FAILURE
                 }
             }
@@ -340,6 +345,32 @@ fn run_movement() -> Result<(), String> {
     println!(
         "displaced (actor, target, kind) {:?}; resisted (actor, target, reason) {:?}",
         report.displaced, report.resisted
+    );
+    Ok(())
+}
+
+fn run_schools() -> Result<(), String> {
+    use arena_headless::schools;
+    println!("schools scenario (ADR 0107)");
+    let layout = arena_map::colosseum().layout;
+    let report = schools::run(&layout)?;
+    for (tick, event) in &report.log {
+        println!("tick={tick}: {event:?}");
+    }
+    schools::check(&report)?;
+    let named = |locks: &Vec<(arena_sim::schools::School, u32)>| {
+        locks
+            .iter()
+            .map(|&(school, ticks)| format!("{} {ticks}", school.key()))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let locks: Vec<_> = report.locks.iter().map(named).collect();
+    println!(
+        "interrupts (actor, spell, by, lockout) {:?}; locks [{}]; refused {:?}",
+        report.interrupts,
+        locks.join("] then ["),
+        report.rejected
     );
     Ok(())
 }

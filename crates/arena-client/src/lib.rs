@@ -1914,7 +1914,7 @@ fn publish(
         first_unit = false;
         let _ = write!(
             json,
-            r#"{{"actor":{},"tag":"{}","class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"resources":"#,
+            r#"{{"actor":{},"tag":"{}","class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"lockoutSchool":{},"resources":"#,
             actor,
             tags[actor],
             // The page sizes and checks each unit by its own class (ADR 0095).
@@ -1925,7 +1925,8 @@ fn publish(
             fighter.health,
             fighter.resource(arena_sim::classes::Resource::Mana),
             fighter.gcd_remaining,
-            fighter.lockout_remaining,
+            fighter.lockouts.longest(),
+            lockout_school_json(fighter),
         );
         write_resources_json(&mut json, fighter);
         json.push_str(r#","cast":"#);
@@ -1944,7 +1945,7 @@ fn publish(
     }
     let _ = write!(
         json,
-        r#"],"tick":{},"frames":{},"player":{{"class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"resources":"#,
+        r#"],"tick":{},"frames":{},"player":{{"class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"lockoutSchool":{},"resources":"#,
         practice.arena.tick(),
         practice.frames,
         player.class.index(),
@@ -1953,7 +1954,8 @@ fn publish(
         player.health,
         player.resource(arena_sim::classes::Resource::Mana),
         player.gcd_remaining,
-        player.lockout_remaining,
+        player.lockouts.longest(),
+        lockout_school_json(player),
     );
     write_resources_json(&mut json, player);
     json.push_str(r#","cast":"#);
@@ -1964,7 +1966,7 @@ fn publish(
     write_buffered_cast_json(&mut json, player.buffered_cast);
     let _ = write!(
         json,
-        r#","yaw":{}}},"target":{{"class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"resources":"#,
+        r#","yaw":{}}},"target":{{"class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"lockoutSchool":{},"resources":"#,
         practice.facing,
         target.class.index(),
         target.position.x,
@@ -1972,7 +1974,8 @@ fn publish(
         target.health,
         target.resource(arena_sim::classes::Resource::Mana),
         target.gcd_remaining,
-        target.lockout_remaining,
+        target.lockouts.longest(),
+        lockout_school_json(target),
     );
     write_resources_json(&mut json, target);
     json.push_str(r#","cast":"#);
@@ -2246,12 +2249,16 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, 
             !matches!(def.gcd, GcdType::OffGcd),
         );
         let status = spell_status(arena, spell, selected);
+        // The lock on the spell's school, if one stops it (ADR 0107): the
+        // action bar greys the school's spells with this timer.
+        let lockout = player.lockouts.against(&def);
         let _ = write!(
             json,
-            r#""{}":{{"cooldown":{:.3},"maxCooldown":{:.3},"status":"{}","cost":{},"range":{},"castTime":{:.2},"power":{}}}"#,
+            r#""{}":{{"cooldown":{:.3},"maxCooldown":{:.3},"lockout":{:.3},"status":"{}","cost":{},"range":{},"castTime":{:.2},"power":{}}}"#,
             spell.key(),
             effective_cd as f64 / rate,
             max_cd_ticks as f64 / rate,
+            lockout as f64 / rate,
             status,
             cost,
             def.range / 1000,
@@ -2270,6 +2277,15 @@ fn spell_power(def: &arena_sim::spells::Spell) -> u32 {
 
 /// A fighter's resources for the page (ADR 0094): one value per resource of
 /// its class, in the order of [`resource_kinds_json`].
+/// The school of a unit's longest lockout as a JSON string, `null` when
+/// none is locked: unit frames and nameplates name it (ADR 0107).
+fn lockout_school_json(fighter: &arena_sim::arena::Combatant) -> String {
+    fighter.lockouts.longest_school().map_or_else(
+        || "null".to_owned(),
+        |school| format!(r#""{}""#, school.key()),
+    )
+}
+
 fn write_resources_json(json: &mut String, fighter: &arena_sim::arena::Combatant) {
     use std::fmt::Write;
     json.push('[');
@@ -2717,6 +2733,34 @@ mod tests {
         assert!(json.contains(&quicken), "{json}");
     }
 
+    /// A lockout of a school greys that school's spells with its timer
+    /// (ADR 0107); other schools' spells show none.
+    #[test]
+    fn a_school_lockout_is_published_on_that_schools_spells() {
+        let mut arena = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
+        let mut fighters = arena.fighters().to_vec();
+        let bolt = SpellId::named("rift_bolt").spell().school.unwrap();
+        fighters[0].lockouts.lock(bolt, 60);
+        arena = Arena::restore(arena_map::colosseum().layout, 0, fighters, None).unwrap();
+        let mut json = String::new();
+        write_spells_json(&mut json, &arena, Some(1), TICKS_PER_SECOND as f64);
+        let max =
+            |key: &str| SpellId::named(key).spell().cooldown_ticks as f64 / TICKS_PER_SECOND as f64;
+        let bolt_json = format!(
+            r#""rift_bolt":{{"cooldown":0.000,"maxCooldown":{:.3},"lockout":2.000,"#,
+            max("rift_bolt")
+        );
+        assert!(json.contains(&bolt_json), "{json}");
+        let mend = format!(
+            r#""mend":{{"cooldown":0.000,"maxCooldown":{:.3},"lockout":0.000,"#,
+            max("mend")
+        );
+        assert!(json.contains(&mend), "{json}");
+        // Unit frames name the longest lock's school.
+        assert_eq!(lockout_school_json(&arena.fighters()[0]), r#""Alchemy""#);
+        assert_eq!(lockout_school_json(&arena.fighters()[1]), "null");
+    }
+
     #[test]
     fn every_spell_is_published_and_cast_codes_follow_spell_order() {
         let arena = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
@@ -2729,7 +2773,7 @@ mod tests {
         let blight = SpellId::named("blight").spell();
         assert!(
             json.contains(&format!(
-                r#""blight":{{"cooldown":0.000,"maxCooldown":0.000,"status":"Out of range","cost":{},"range":12,"castTime":0.00,"power":{}}}"#,
+                r#""blight":{{"cooldown":0.000,"maxCooldown":0.000,"lockout":0.000,"status":"Out of range","cost":{},"range":12,"castTime":0.00,"power":{}}}"#,
                 blight.cost(arena_sim::classes::Resource::Mana),
                 spell_power(blight)
             )),

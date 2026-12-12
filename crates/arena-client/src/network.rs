@@ -1601,7 +1601,7 @@ fn with_own_combat(view: Combatant, fresh: &Combatant) -> Combatant {
     Combatant {
         resources: fresh.resources,
         gcd_remaining: fresh.gcd_remaining,
-        lockout_remaining: fresh.lockout_remaining,
+        lockouts: fresh.lockouts,
         cooldowns: fresh.cooldowns.clone(),
         active_cast: fresh.active_cast,
         buffered_cast: fresh.buffered_cast,

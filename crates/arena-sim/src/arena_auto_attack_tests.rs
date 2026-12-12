@@ -360,7 +360,9 @@ fn a_disarm_and_lost_control_stop_swings_but_a_silence_does_not() {
 #[test]
 fn an_interrupt_lockout_does_not_stop_swings() {
     let mut arena = duel(Class::TestMelee, 1_000);
-    arena.fighters[0].lockout_remaining = 90;
+    for school in crate::schools::School::all() {
+        arena.fighters[0].lockouts.lock(school, 90);
+    }
     assert_eq!(swing_ticks(&mut arena, 1).0, [0]);
 }
 

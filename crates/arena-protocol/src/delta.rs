@@ -12,7 +12,8 @@ use crate::cooldowns::{CooldownList, take_cooldown_list};
 use crate::{
     DecodeError, FighterScore, FighterState, MAX_EVENTS, MAX_FIGHTERS, MAX_SERVER_FRAME,
     MAX_WORLD_FIGHTERS, Snapshot, TickEvent, WireAreas, WireAuras, WireBufferedCast, WireCast,
-    WireClass, WireDiminishing, WireMotion, WireResources, WireResult, WireRoster, valid_snapshot,
+    WireClass, WireDiminishing, WireLockouts, WireMotion, WireResources, WireResult, WireRoster,
+    valid_snapshot,
 };
 
 /// Bitmask flags for [`FighterDelta`]. Most frequently changing fields occupy
@@ -29,6 +30,9 @@ pub const MASK_ACTIVE_CAST: u32 = 1 << 7;
 pub const MASK_DHEIGHT: u32 = 1 << 8;
 pub const MASK_DVEL: u32 = 1 << 9;
 pub const MASK_DMOMENTUM: u32 = 1 << 10;
+/// The lockouts differ from the previous snapshot's after plain countdown
+/// (an interrupt locked a school; the whole list follows, ADR 0107,
+/// protocol 29).
 pub const MASK_LOCKOUT: u32 = 1 << 11;
 pub const MASK_CONNECTED_FLIP: u32 = 1 << 12;
 pub const MASK_BUFFERED_CAST: u32 = 1 << 13;
@@ -124,7 +128,7 @@ pub struct FighterDelta {
     pub dheight: i32,
     pub dvel: i32,
     pub dmomentum: [i32; 2],
-    pub lockout_remaining: u32,
+    pub lockouts: WireLockouts,
     pub buffered_cast: Option<WireBufferedCast>,
     pub auras: WireAuras,
     pub diminishing: WireDiminishing,
@@ -239,6 +243,17 @@ fn expected_motion(prev: Option<WireMotion>, tick_delta: u64) -> Option<WireMoti
     })
 }
 
+/// `prev`'s lockouts after `tick_delta` ticks of plain countdown
+/// (ADR 0107): each `tick_delta` shorter, those that would reach 0 gone.
+fn expected_lockouts(prev: WireLockouts, tick_delta: u64) -> WireLockouts {
+    let dt = u32::try_from(tick_delta).unwrap_or(u32::MAX);
+    let mut locks = arena_sim::schools::Lockouts::EMPTY;
+    for (school, ticks) in prev.0.active() {
+        locks.set(school, ticks.saturating_sub(dt));
+    }
+    WireLockouts(locks)
+}
+
 /// `prev`'s diminishing returns after `tick_delta` ticks of plain decay: a
 /// window at `t` runs on while `t > tick_delta`, `tick_delta` shorter, and
 /// resets otherwise (ADR 0098).
@@ -330,7 +345,7 @@ impl SnapshotDelta {
                 return None;
             }
             let raw_timer_changed = c.gcd_remaining != p.gcd_remaining
-                || c.lockout_remaining != p.lockout_remaining
+                || c.lockouts != p.lockouts
                 || c.cooldowns != p.cooldowns;
             if raw_timer_changed {
                 counts.timers_raw_changed += 1;
@@ -341,9 +356,9 @@ impl SnapshotDelta {
                 d.gcd_remaining = c.gcd_remaining;
                 unexpected_timer = true;
             }
-            if c.lockout_remaining != expected_timer(p.lockout_remaining, tick_delta) {
+            if c.lockouts != expected_lockouts(p.lockouts, tick_delta) {
                 d.mask |= MASK_LOCKOUT;
-                d.lockout_remaining = c.lockout_remaining;
+                d.lockouts = c.lockouts;
                 unexpected_timer = true;
             }
             for (idx, (&now, &before)) in c.cooldowns.0.iter().zip(&p.cooldowns.0).enumerate() {
@@ -500,7 +515,7 @@ impl SnapshotDelta {
                 out = postcard::to_extend(&f.dmomentum, out).expect("dmomentum encodes");
             }
             if f.mask & MASK_LOCKOUT != 0 {
-                out = postcard::to_extend(&f.lockout_remaining, out).expect("lockout encodes");
+                out = postcard::to_extend(&f.lockouts, out).expect("lockouts encode");
             }
             if f.mask & MASK_BUFFERED_CAST != 0 {
                 out = postcard::to_extend(&f.buffered_cast, out).expect("buffered cast encodes");
@@ -580,7 +595,7 @@ impl SnapshotDelta {
                 total += postcard_len(&f.dmomentum);
             }
             if f.mask & MASK_LOCKOUT != 0 {
-                total += postcard_len(&f.lockout_remaining);
+                total += postcard_len(&f.lockouts);
             }
             if f.mask & MASK_BUFFERED_CAST != 0 {
                 total += postcard_len(&f.buffered_cast);
@@ -684,7 +699,7 @@ impl SnapshotDelta {
             }
             let mut f = FighterState {
                 gcd_remaining: expected_timer(base.gcd_remaining, tick_delta),
-                lockout_remaining: expected_timer(base.lockout_remaining, tick_delta),
+                lockouts: expected_lockouts(base.lockouts, tick_delta),
                 cooldowns: crate::WireCooldowns(
                     base.cooldowns
                         .0
@@ -781,10 +796,10 @@ impl SnapshotDelta {
                 ];
             }
             if mask & MASK_LOCKOUT != 0 {
-                let (lockout, next) =
-                    postcard::take_from_bytes::<u32>(rest).map_err(|_| DecodeError::Malformed)?;
+                let (lockouts, next) = postcard::take_from_bytes::<WireLockouts>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
                 rest = next;
-                f.lockout_remaining = lockout;
+                f.lockouts = lockouts;
             }
             if mask & MASK_BUFFERED_CAST != 0 {
                 let (buffered, next) = postcard::take_from_bytes::<Option<WireBufferedCast>>(rest)
@@ -990,7 +1005,11 @@ mod tests {
         let mut prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]);
         prev.tick = 10;
         prev.fighters[0].gcd_remaining = 20;
-        prev.fighters[0].lockout_remaining = 50;
+        // Two schools locked (ADR 0107), one running out this tick.
+        let bolt = SpellId::named("rift_bolt").spell().school.unwrap();
+        let mend = SpellId::named("mend").spell().school.unwrap();
+        prev.fighters[0].lockouts.0.set(bolt, 50);
+        prev.fighters[0].lockouts.0.set(mend, 1);
         prev.fighters[0].cooldowns.0[..4].copy_from_slice(&[30, 60, 180, 90]);
         prev.fighters[0].cooldowns.0[SpellId::named("bulwark").index()] = 300;
         prev.fighters[1].auras = WireAuras(
@@ -1024,7 +1043,8 @@ mod tests {
         curr.tick = 11;
         curr.ack = 2;
         curr.fighters[0].gcd_remaining = 19;
-        curr.fighters[0].lockout_remaining = 49;
+        curr.fighters[0].lockouts.0.set(bolt, 49);
+        curr.fighters[0].lockouts.0.set(mend, 0);
         curr.fighters[0].cooldowns.0[..4].copy_from_slice(&[29, 59, 179, 89]);
         curr.fighters[0].cooldowns.0[SpellId::named("bulwark").index()] = 299;
         // The expired Hobble is gone and Blight ticked down: plain decay.
@@ -1058,6 +1078,20 @@ mod tests {
         let bytes = delta.encode();
         assert_eq!(SnapshotDelta::apply(&prev, &bytes), Ok(curr.clone()));
 
+        // A new lock (an interrupt) sends the whole list, and round-trips.
+        let mut locked = prev.clone();
+        locked.tick = 11;
+        locked.fighters[0] = curr.fighters[0].clone();
+        locked.fighters[1] = curr.fighters[1].clone();
+        locked.fighters[0].lockouts.0.set(mend, 90);
+        let (lock_delta, _) = SnapshotDelta::from_pair(&prev, &locked).unwrap();
+        assert_eq!(lock_delta.fighters[0].mask, MASK_LOCKOUT);
+        assert_eq!(lock_delta.fighters[0].lockouts, locked.fighters[0].lockouts);
+        assert_eq!(
+            SnapshotDelta::apply(&prev, &lock_delta.encode()),
+            Ok(locked)
+        );
+
         // Several auras expiring across a multi-tick gap need no bits either.
         let gap = |held: &[(usize, u32)]| {
             WireAuras(
@@ -1086,7 +1120,7 @@ mod tests {
         let mut refreshed = curr.clone();
         refreshed.tick += 1;
         refreshed.fighters[0].gcd_remaining -= 1;
-        refreshed.fighters[0].lockout_remaining -= 1;
+        refreshed.fighters[0].lockouts.0.decay();
         for cd in &mut refreshed.fighters[0].cooldowns.0 {
             *cd = cd.saturating_sub(1);
         }
@@ -1125,8 +1159,7 @@ mod tests {
         let mut completed_curr = completing_prev.clone();
         completed_curr.tick += 1;
         completed_curr.fighters[0].gcd_remaining = completing_prev.fighters[0].gcd_remaining - 1;
-        completed_curr.fighters[0].lockout_remaining =
-            completing_prev.fighters[0].lockout_remaining - 1;
+        completed_curr.fighters[0].lockouts.0.decay();
         for cd in &mut completed_curr.fighters[0].cooldowns.0 {
             *cd = cd.saturating_sub(1);
         }

@@ -69,7 +69,7 @@ export type SpellKey =
   | "test_salts"
   | "test_lye"
   | "test_pare"
-  | "test_draw_taint"
+  | "test_shoulder"
   | "test_shove"
   | "test_haul"
   | "test_rescue"
@@ -84,12 +84,24 @@ export type SpellKey =
   | "test_crossing"
   | "test_hollow"
   | "test_chainvault"
+  | "test_kick"
+  | "test_command"
   | "break_free";
 
-export type DamageCategory = "Physical" | "Shadow" | "Poison" | "Blood" | "Nature" | "Pet";
+export type DamageCategory =
+  | "Physical"
+  | "Shadow"
+  | "Poison"
+  | "Blood"
+  | "Nature"
+  | "Pet"
+  | "Radiant"
+  | "Arcane"
+  | "Water";
 export type ControlKind = "Stun" | "Incapacitate" | "Fear" | "Silence" | "Root" | "Disarm";
 /** What an ability is still usable through (ADR 0104): a control that
- * stops casts, or an interrupt's lockout. */
+ * stops casts, or "Lockout": an interrupt's lock on any school, its own
+ * included (ADR 0107). */
 export type Hindrance = "Stun" | "Incapacitate" | "Fear" | "Silence" | "Lockout";
 /** An aura's dispel type (ADR 0105); "None": nothing dispels it. A buff
  * is "Magic" or "None". */
@@ -200,6 +212,9 @@ export type SpellEffectData = (
       readonly max?: number;
       readonly order?: "Oldest";
       readonly transferPercent?: number;
+      /** A transfer that moves healing reductions too (never a plain
+       * cleanse). */
+      readonly includeHealingReduction?: true;
       readonly onEach?: readonly ShieldTrigger[];
     }
   | {
@@ -323,17 +338,28 @@ export type SpellRow = {
    * mm; null for every other spell. */
   readonly groundRadiusMm: number | null;
   readonly castWhileMoving: boolean;
+  /** Its spell school (ADR 0107), an id of `SCHOOLS`; null for a
+   * schoolless ability, which no lockout stops. */
+  readonly school: string | null;
   /** A weapon blow (ADR 0099): a disarm stops it, a silence does not. */
   readonly weapon: boolean;
   /** The dispel type of the auras it leaves (ADR 0105), unless an effect
    * names its own; "None" when nothing dispels them; null when the data
    * names none (each aura's effect does, or it leaves none). */
   readonly dispel: DispelType | null;
-  /** Crowd control, or an interrupt lockout, that does not stop it (ADR 0104). */
+  /** Crowd control, or its school's lockout, that does not stop it (ADR 0104, ADR 0107). */
   readonly usableWhile: readonly Hindrance[];
   /** Cast gates: every one must hold (ADR 0098). */
   readonly conditions: readonly SpellCondition[];
   readonly effects: readonly SpellEffectData[];
+};
+
+/** One spell school (ADR 0107); its index in `SCHOOLS` is its number on
+ * the wire. */
+export type SchoolRow = {
+  readonly id: string;
+  /** Its abilities are physical or martial: never dispellable (ADR 0105). */
+  readonly physical: boolean;
 };
 
 /** One resource of a class: its id, maximum and starting value. */
@@ -372,4 +398,5 @@ export declare const MAX_AMOUNT: number;
 export declare const DEFAULT_HEALTH: number;
 export declare const DEFAULT_RESOURCES: readonly ResourceRow[];
 export declare const CLASSES: readonly ClassRow[];
+export declare const SCHOOLS: readonly SchoolRow[];
 export declare const SPELLS: readonly SpellRow[];

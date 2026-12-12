@@ -52,7 +52,7 @@ export const SPELL_ART: Partial<Record<AbilityId, SpellArt>> = {
     symbol: "⊘",
     icon: { x1: quellIcon1x, x2: quellIcon2x },
     tooltip:
-      "Off-GCD interrupt against a casting opponent. Cancels their cast and locks out casting for {lockout}.",
+      "Off-GCD interrupt against a casting opponent. Cancels their cast and locks out that spell's school for {lockout}.",
   },
   mend: {
     symbol: "✚",
@@ -185,6 +185,16 @@ export function isEngineReady(state: Snapshot | null): state is Snapshot {
   );
 }
 
+/** A spell's school from the data (ADR 0107), "None" for a schoolless one. */
+export function spellSchool(ability: AbilityId): string {
+  return GENERATED_SPELLS.find((spell) => spell.id === ability)?.school ?? "None";
+}
+
+/** Seconds left on the lock of `ability`'s school that stops it (ADR 0107). */
+export function spellLockout(state: Snapshot | null, ability: AbilityId): number {
+  return state?.spells?.[ability]?.lockout ?? 0;
+}
+
 export function spellCooldown(state: Snapshot | null, ability: AbilityId = "pulse"): number {
   if (!state) return 0;
   const spec = state.spells?.[ability];
@@ -204,6 +214,10 @@ export function availability(state: Snapshot | null, ability: AbilityId = "pulse
   if (state.won) return "Round complete";
   const spec = state.spells?.[ability];
   if (spec) {
+    // Its school locked by an interrupt (ADR 0107): which, and how long.
+    if (spec.lockout > 0) {
+      return `${spellSchool(ability)} locked out · ${spec.lockout.toFixed(1)} s`;
+    }
     if (spec.cooldown > 0) return `Recharging · ${spec.cooldown.toFixed(1)} s`;
     return spec.status;
   }

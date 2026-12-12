@@ -134,6 +134,40 @@
 .cooldown[hidden] {
   display: none;
 }
+/* A school locked by an interrupt (ADR 0107): the spell is greyed under a
+   dark veil with an arcane edge, its school's name above the time left.
+   Proposed, pending human review (docs/UI-REVIEW.md). */
+.action-slot[data-locked="true"] {
+  border-color: var(--pal-arcane-3);
+}
+.school-lockout {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-rows: auto auto;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+  border-radius: max(0px, calc(var(--radius-2) - 2px));
+  background: color-mix(in srgb, var(--pal-night-1) 73%, transparent);
+  color: var(--pal-night-12);
+  text-shadow: 0 0 3px var(--pal-night-1);
+  pointer-events: none;
+}
+.school-lockout-school {
+  font-size: max(9px, calc(var(--action-slot-size, 64px) * 0.16));
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--pal-arcane-5);
+  text-transform: uppercase;
+}
+.school-lockout-time {
+  font-size: max(14px, calc(var(--action-slot-size, 64px) * 0.3));
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
 .spellbook-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

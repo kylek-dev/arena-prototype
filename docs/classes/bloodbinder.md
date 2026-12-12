@@ -49,7 +49,7 @@ Blood.
 | Crowd Control & Disruption | 6 (5–9) | Interrupt: Curdle · Hard Stun: Heartseize · Long CC: Bloodless Swoon · Micro-CC: Vertigo Bloom · Snare: Leaden Veins · Root: Congealing Pool |
 | Defensives & Anti-CC | 4 (3–6) | CC Break: Break Free (shared) · Major: Ichor Carapace · Minor: Coagulant Skin · Self-Sustain: Reclaim the Spilled |
 | Mobility & Positioning | 2 (2–4) | Gap Closer / Escape: Threadwalk · Sprint: Quickened Pulse |
-| Buffs, Debuffs & Team Utility | 4 (3–6) | Healing Reduction: Thinned Blood · Cleanse: Draw the Taint · Peel ×2: Kinbond, Exchanged Hearts |
+| Buffs, Debuffs & Team Utility | 4 (3–6) | Healing Reduction: Thinned Blood · Cleanse: Shoulder the Wound · Peel ×2: Kinbond, Exchanged Hearts |
 
 Every subcategory range is met: builder 2 (1–2), big heal 1 (1–2), major 1
 (1–2), mini 1 (1–2), emergency 1 (0–1), damage 2 (1–2); interrupt 1, hard
@@ -385,7 +385,7 @@ limits in TEMPLATE.md:
 - **Icon brief:** a pale, watery red droplet splitting apart, a cracked
   green cross fading behind it.
 
-### Draw the Taint
+### Shoulder the Wound
 - **Category:** Buffs, Debuffs & Team Utility: Defensive Cleanse
 - **Cast:** instant · **Cooldown:** 8 s · **GCD:** normal
 - **Cost:** 3% health (generates 3 Blood)
@@ -573,7 +573,7 @@ escape. No area damage: its offence is single target and costs Blood.
   missing health (Bled Thin); only DamageDone and DamageTaken exist today.
 - **Healing reduction** debuff (Thinned Blood).
 - **Debuff transfer:** a cleanse that moves harmful non-control effects onto
-  the caster with halved duration (Draw the Taint).
+  the caster with halved duration (Shoulder the Wound).
 - **One-target-at-a-time aura:** casting Bloodless Swoon on a new target ends
   the previous one.
 - **Teleport to an ally,** conditional on the caster having a Kinbond

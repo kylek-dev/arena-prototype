@@ -2,6 +2,20 @@ use super::*;
 use arena_sim::arena::ArenaCommand;
 use arena_sim::data::MAX_FIXTURE_KIT_ABILITIES;
 
+/// Every school an interrupt can lock on `class` (a timed spell of its
+/// kit is of it), each for the longest time the data allows (ADR 0107).
+fn every_lock(class: arena_sim::classes::Class) -> WireLockouts {
+    let longest = arena_sim::data::ticks(arena_sim::data::MAX_TIME_MS);
+    let kit = &arena_sim::spells::class_kit(class).spells;
+    let mut locks = arena_sim::schools::Lockouts::EMPTY;
+    for school in arena_sim::schools::School::all() {
+        if arena_sim::arena::lockable(kit, school) {
+            locks.set(school, longest);
+        }
+    }
+    WireLockouts(locks)
+}
+
 fn colosseum(team_size: usize) -> Arena {
     Arena::practice(arena_map::colosseum().layout, team_size).unwrap()
 }
@@ -215,7 +229,7 @@ fn busy_snapshot() -> Snapshot {
         fighter.x = i32::MIN;
         fighter.z = i32::MAX;
         fighter.gcd_remaining = u32::MAX;
-        fighter.lockout_remaining = u32::MAX;
+        fighter.lockouts = every_lock(fighter.class.0);
         fighter.cooldowns = WireCooldowns(vec![u32::MAX; SpellId::count()]);
         fighter.active_cast = Some(WireCast {
             spell: WireSpell::named("rift_bolt"),
@@ -251,7 +265,6 @@ fn busy_world() -> Snapshot {
         fighter.x = i32::MIN;
         fighter.z = i32::MAX;
         fighter.gcd_remaining = u32::MAX;
-        fighter.lockout_remaining = u32::MAX;
         // A full kit cooling down (ADR 0100): the rules start a cooldown
         // only on a spell of the fighter's kit, which holds at most
         // `MAX_FIXTURE_KIT_ABILITIES` (a test fixture's, ADR 0104), and
@@ -279,6 +292,8 @@ fn busy_world() -> Snapshot {
         fighter.resources = WireResources(arena_sim::arena::Resources::start(
             arena_sim::classes::Class::TestMelee,
         ));
+        // Every school its timed spells belong to locked (ADR 0107).
+        fighter.lockouts = every_lock(arena_sim::classes::Class::TestMelee);
         let far = WirePoint {
             x: -arena_sim::arena::MAX_GROUND_COORD,
             z: arena_sim::arena::MAX_GROUND_COORD,
@@ -517,6 +532,19 @@ fn the_largest_world_snapshot_fits_a_frame() {
                 },
             );
         }
+        // 29: as many schools locked as any class's timed spells span
+        // (ADR 0107), each as long as the data allows: the most a
+        // fighter's lockouts take.
+        let most = arena_sim::classes::Class::ALL
+            .into_iter()
+            .map(|class| every_lock(class).0.active().count())
+            .max()
+            .unwrap_or(0);
+        let mut locks = arena_sim::schools::Lockouts::EMPTY;
+        for school in arena_sim::schools::School::all().take(most) {
+            locks.set(school, longest);
+        }
+        fighter.lockouts = WireLockouts(locks);
         // 28: a move to the floor's far corner at the longest step and
         // time (ADR 0106).
         let corner = arena_sim::arena::MAX_GROUND_COORD;
@@ -655,15 +683,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 28);
+    assert_eq!(PROTOCOL_VERSION, 29);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 28,
+            protocol: 29,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 28, 2, 0xAB, 0xCD, 0]
+        [0, 29, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -683,13 +711,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 28,
+            protocol: 29,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 28, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 28, ticket, Some
+            0, 29, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 29, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -719,9 +747,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 21, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 22, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 21, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 22, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -1112,6 +1140,49 @@ fn the_wire_layout_is_pinned() {
     assert!(
         encoded.ends_with(&tail),
         "auras, DR, swing timer, engagement, areas, motion, connected"
+    );
+    // 29: a fighter's lockouts are a list of (school, ticks left) for each
+    // locked school, in school order (600 ticks is 0xD8 0x04), after the
+    // GCD and before the cooldowns (ADR 0107).
+    let bolt = SpellId::named("rift_bolt").spell().school.unwrap();
+    let mend = SpellId::named("mend").spell().school.unwrap();
+    assert!(bolt < mend, "the test data's order");
+    let (b, m) = (bolt.index() as u8, mend.index() as u8);
+    let mut locks = arena_sim::schools::Lockouts::EMPTY;
+    locks.set(bolt, 600);
+    locks.set(mend, 3);
+    let bytes = [2, b, 0xD8, 0x04, m, 3];
+    assert_eq!(postcard::to_allocvec(&WireLockouts(locks)).unwrap(), bytes);
+    assert_eq!(
+        postcard::from_bytes::<WireLockouts>(&bytes),
+        Ok(WireLockouts(locks))
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireLockouts::default()).unwrap(),
+        [0]
+    );
+    // Out of order, repeated, unknown schools and empty locks are refused.
+    let unknown = u8::try_from(arena_sim::schools::School::count()).unwrap();
+    for bad in [
+        &[2, m, 3, b, 3][..],
+        &[2, b, 3, b, 3],
+        &[1, unknown, 3],
+        &[1, b, 0],
+    ] {
+        assert!(
+            postcard::from_bytes::<WireLockouts>(bad).is_err(),
+            "{bad:?}"
+        );
+    }
+    let mut fighter = FighterState::new(&colosseum(1).fighters()[0], true);
+    fighter.gcd_remaining = 7;
+    fighter.lockouts = WireLockouts(locks);
+    let encoded = postcard::to_allocvec(&fighter).unwrap();
+    let cooldowns = postcard::to_allocvec(&fighter.cooldowns).unwrap();
+    let middle = [&[7][..], &bytes[..], &cooldowns[..]].concat();
+    assert!(
+        encoded.windows(middle.len()).any(|window| window == middle),
+        "GCD, lockouts, cooldowns"
     );
     // 16: a spell is its index in the combat data (ADR 0093), a varint; the
     // indices come from the data, so the bytes are built from them.
@@ -3455,7 +3526,7 @@ fn events_the_rules_could_not_send_are_refused() {
         WireEvent::Dispelled {
             actor: 1,
             target: 1,
-            spell: WireSpell::named("test_draw_taint"),
+            spell: WireSpell::named("test_shoulder"),
             aura_caster: 0,
             aura: WireSpell::named("test_gash"),
         },
@@ -3896,6 +3967,29 @@ fn snapshots_refuse_impossible_diminishing_returns() {
         assert_eq!(with(bad, None), Err(DecodeError::OverLimit), "{bad:?}");
     }
     assert_eq!(with(good, Some(0)), Err(DecodeError::OverLimit));
+}
+
+/// 29: a snapshot fighter's lockouts must be a state the rules could hold
+/// (ADR 0107): each on the school of a timed spell of its kit, no longer
+/// than the data's longest time.
+#[test]
+fn snapshots_refuse_impossible_lockouts() {
+    let base = Snapshot::capture(&colosseum(1), 0, Vec::new(), &[true, true]);
+    let longest = arena_sim::data::ticks(arena_sim::data::MAX_TIME_MS);
+    let with = |school: arena_sim::schools::School, ticks: u32| {
+        let mut snapshot = base.clone();
+        snapshot.fighters[1].lockouts.0.set(school, ticks);
+        ServerMessage::decode(&ServerMessage::Snapshot(snapshot).encode())
+    };
+    let bolt = SpellId::named("rift_bolt").spell().school.unwrap();
+    assert!(with(bolt, longest).is_ok());
+    assert_eq!(with(bolt, longest + 1), Err(DecodeError::OverLimit));
+    // A school no timed spell of the default class's kit is of.
+    let kit = &arena_sim::spells::class_kit(arena_sim::classes::Class::DEFAULT).spells;
+    let foreign = arena_sim::schools::School::all()
+        .find(|&school| !arena_sim::arena::lockable(kit, school))
+        .unwrap();
+    assert_eq!(with(foreign, 1), Err(DecodeError::OverLimit));
 }
 
 /// Ground casts on the wire (ADR 0101): a point round-trips and merges into

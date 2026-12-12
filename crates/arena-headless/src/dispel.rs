@@ -2,10 +2,10 @@
 //! melee test fixture (`test_melee`, which carries the dispel test spells)
 //! units 1 and 3 lay a Magic root and slow, Magic and Poison debuffs on
 //! unit 0; unit 2 rinses the two newest Magic ones (healing unit 0 for
-//! each), salts away the poison and the newer of root and slow, then draws
-//! a bleed onto itself at half its time, leaving its healing reduction
-//! (never dispellable) and the root (crowd control, which the transfer
-//! leaves). On the other side, unit 0 purges unit 1's Magic buffs: the
+//! each), salts away the poison and the newer of root and slow, then
+//! shoulders a bleed and its healing reduction onto itself at half their
+//! time (a transfer that names healing reduction, which no cleanse takes),
+//! leaving the root (crowd control, which the transfer leaves). On the other side, unit 0 purges unit 1's Magic buffs: the
 //! shield first, then the newest buff, then every shield and the newest
 //! other buff at once; a purge on unit 1 under harmful immunity is
 //! refused.
@@ -35,7 +35,7 @@ const SCRIPT: [(usize, &str, usize); 18] = [
     (2, "test_rinse", 0),
     (2, "test_salts", 0),
     (1, "test_gash", 0),
-    (2, "test_draw_taint", 0),
+    (2, "test_shoulder", 0),
     (3, "test_ward", 1),
     (1, "test_bled_thin", 1),
     (0, "test_lye", 1),
@@ -89,7 +89,7 @@ pub fn run(layout: &Layout) -> Result<DispelReport, String> {
     let dispels = [
         SpellId::named("test_rinse"),
         SpellId::named("test_salts"),
-        SpellId::named("test_draw_taint"),
+        SpellId::named("test_shoulder"),
     ];
     let gash = SpellId::named("test_gash");
     let mut report = DispelReport {
@@ -175,8 +175,10 @@ pub fn check(report: &DispelReport) -> Result<(), String> {
         // Every Poison damage over time, then the newer of root and slow.
         (2, spell("test_salts"), spell("test_venom")),
         (2, spell("test_salts"), spell("test_pin")),
-        // The bleed alone: not its healing reduction, nor the root.
-        (2, spell("test_draw_taint"), spell("test_gash")),
+        // The bleed's healing reduction (newest) and the bleed, not the
+        // root.
+        (2, spell("test_shoulder"), spell("test_gash")),
+        (2, spell("test_shoulder"), spell("test_gash")),
         // A shield before an older buff, then the newest buff.
         (0, spell("test_lye"), spell("test_ward")),
         (0, spell("test_pare"), spell("test_bled_thin")),
@@ -198,9 +200,14 @@ pub fn check(report: &DispelReport) -> Result<(), String> {
             report.heals
         ));
     }
-    // The bleed moved to unit 2 as unit 1's, and pulsed there as unit 1's.
-    if report.moved != [(1, 2, spell("test_gash"))] {
-        return Err(format!("moved {:?}, expected the bleed", report.moved));
+    // The bleed and its healing reduction moved to unit 2 as unit 1's,
+    // and the bleed pulsed there as unit 1's.
+    let gash = (1, 2, spell("test_gash"));
+    if report.moved != [gash, gash] {
+        return Err(format!(
+            "moved {:?}, expected the bleed and its healing reduction",
+            report.moved
+        ));
     }
     if report.bleeds.is_empty() || report.bleeds.iter().any(|&pulse| pulse != (1, 2)) {
         return Err(format!("bleed pulses {:?}", report.bleeds));

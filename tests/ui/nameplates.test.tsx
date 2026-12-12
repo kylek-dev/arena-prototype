@@ -180,6 +180,25 @@ it("renders an overhead cast bar while casting and a locked indicator when silen
   const lockedBar = screen.getByRole("button", { name: /Enemy Bot health 75\/100\./ });
   expect(lockedBar.querySelector(".nameplate-cast")).toBeNull();
   expect(lockedBar.querySelector(".nameplate-lockout")?.textContent).toBe("Locked");
+  // With the school of the longest lock (ADR 0107), it names it.
+  act(() =>
+    nameplateScene.set(
+      snapshot({
+        target: {
+          ...snapshot().target,
+          cast: null,
+          lockoutRemaining: 45,
+          lockoutSchool: "Alchemy",
+        },
+        nameplates: [{ tag: "Opponent1", x: 0.4, y: 0.3 }],
+      }),
+    ),
+  );
+  expect(
+    screen
+      .getByRole("button", { name: /Enemy Bot health 75\/100\./ })
+      .querySelector(".nameplate-lockout")?.textContent,
+  ).toBe("Alchemy locked");
 });
 
 it("shares the frames' health and cast reactions: hit trail, heal wave, low pulse, cast endings", () => {

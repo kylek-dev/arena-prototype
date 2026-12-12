@@ -85,7 +85,9 @@ export function UnitFrame({
       </span>
     </span>
   ) : lockedOut ? (
-    <span className="unit-status locked-out">Locked out</span>
+    <span className="unit-status locked-out">
+      {unit?.lockoutSchool ? `${unit.lockoutSchool} locked` : "Locked out"}
+    </span>
   ) : null;
   return (
     <section

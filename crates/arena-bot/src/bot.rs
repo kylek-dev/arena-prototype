@@ -748,7 +748,11 @@ mod tests {
         );
         // Locked-out close-range bots keep strafing instead of freezing or spamming Pulse.
         let mut locked = fighter(0, 0, 100);
-        locked.lockout_remaining = 40;
+        // Its attack's school locked (ADR 0107).
+        locked
+            .lockouts
+            .0
+            .set(SpellId::attack().spell().school.unwrap(), 40);
         let locked_snap = snapshot(vec![locked, fighter(3_000, 0, 100)]);
         let locked_input = decide(0, &locked_snap, &mut rng, &mut Memory::default());
         assert_eq!(locked_input.action, WireAction::None);

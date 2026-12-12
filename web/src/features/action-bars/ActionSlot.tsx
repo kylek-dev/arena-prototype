@@ -1,5 +1,12 @@
 import type { Slot } from "../../domain/action-bars/model";
-import { SPELLS, actionTint, availability, spellCooldown } from "../../domain/abilities/catalog";
+import {
+  SPELLS,
+  actionTint,
+  availability,
+  spellCooldown,
+  spellLockout,
+  spellSchool,
+} from "../../domain/abilities/catalog";
 import { label } from "../../domain/bindings/model";
 import { useConfigSelector } from "../../state/config";
 import { engine, heldSlots, interaction, spellDragPreview } from "../../state/session";
@@ -23,6 +30,8 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
   const meta = ability ? SPELLS[ability] : null;
   const status = ability ? availability(state, ability) : "";
   const cooling = !!ability && spellCooldown(state, ability) > 0;
+  // Its school locked by an interrupt (ADR 0107): greyed with the timer.
+  const lockout = ability ? spellLockout(state, ability) : 0;
   const eligibility = useRef({ pointer: false, focus: false });
   const dropTarget = useStore(spellDragPreview, (preview) => preview?.target === slot.id);
   const keyHeld = useStore(heldSlots, (slots) => slots.has(slot.id));
@@ -65,6 +74,7 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
         data-spell-drop-slot={slot.id}
         data-unusable={ability ? actionTint(state, ability) : undefined}
         data-buffered={!!ability && state?.player.buffered === ability ? "true" : undefined}
+        data-locked={lockout > 0 ? "true" : undefined}
         data-spell-draggable={!locked && !!ability && !mode.quick && !mode.layout}
         aria-label={`Slot ${number} ${meta ? meta.name : "empty"}`}
         aria-disabled={!ability || status !== "Ready"}
@@ -89,7 +99,13 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
             ·
           </span>
         )}
-        {ability && cooling && <Cooldown ability={ability} />}
+        {ability && cooling && lockout === 0 && <Cooldown ability={ability} />}
+        {ability && lockout > 0 && (
+          <span className="school-lockout" aria-hidden="true">
+            <span className="school-lockout-school">{spellSchool(ability)}</span>
+            <span className="school-lockout-time">{lockout.toFixed(1)}</span>
+          </span>
+        )}
       </button>
     </Hint>
   );

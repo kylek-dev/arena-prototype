@@ -52,8 +52,9 @@ use crate::diminishing::Diminishing;
 use crate::effects;
 use crate::forced::{ForcedMotion, MotionGoal, Pace};
 use crate::map::{Layout, MAX_TEAM};
+use crate::schools::Lockouts;
 use crate::specs::Specialisation;
-use crate::spells::{Control, Hindrance};
+use crate::spells::Control;
 use crate::spells::{GcdType, MAX_RESOURCES, Spell, SpellEffect, SpellId, class_kit};
 use crate::zones::GroundArea;
 
@@ -325,8 +326,10 @@ pub struct Combatant {
     pub resources: Resources,
     /// Remaining ticks on the global cooldown.
     pub gcd_remaining: u32,
-    /// Remaining ticks of interrupt lockout (blocks all spell casts).
-    pub lockout_remaining: u32,
+    /// Interrupt lockouts (ADR 0107): ticks left on each spell school an
+    /// interrupt locked. A locked school's spells cannot be cast; other
+    /// schools and schoolless abilities can.
+    pub lockouts: Lockouts,
     /// Remaining personal cooldown ticks indexed by [`SpellId::index`], one
     /// per spell of the combat data ([`SpellId::count`]).
     pub cooldowns: Vec<u32>,
@@ -380,7 +383,7 @@ impl Combatant {
             health: max_health(class),
             resources: Resources::start(class),
             gcd_remaining: 0,
-            lockout_remaining: 0,
+            lockouts: Lockouts::EMPTY,
             cooldowns: vec![0; SpellId::count()],
             active_cast: None,
             buffered_cast: None,
@@ -510,8 +513,9 @@ impl Combatant {
         self.active_cast.is_some()
     }
 
-    pub const fn is_locked_out(&self) -> bool {
-        self.lockout_remaining > 0
+    /// Whether an interrupt has any of its schools locked (ADR 0107).
+    pub fn is_locked_out(&self) -> bool {
+        !self.lockouts.is_empty()
     }
 
     /// Ends a timed cast that will not complete (cancelled, moved out of,
@@ -585,6 +589,15 @@ impl Combatant {
             .diminishing_returns;
         if !self.diminishing.is_valid(dr) || (self.health == 0 && !self.diminishing.is_empty()) {
             return false;
+        }
+        // A lock lies only on the school of a timed spell of its kit (only
+        // its own casts are interrupted), for no longer than the data's
+        // longest time (ADR 0107).
+        let longest = crate::data::ticks(crate::data::MAX_TIME_MS);
+        for (school, ticks) in self.lockouts.active() {
+            if ticks > longest || !lockable(self.kit(), school) {
+                return false;
+            }
         }
         if let Some(cast) = self.active_cast {
             let def = cast.spell.definition();
@@ -826,8 +839,9 @@ impl Source {
     }
 }
 /// Who stopped a cast with an interrupt, with which spell, and the lockout
-/// it imposed (one global lock today; per-school lockouts come with
-/// spell schools, slice 1.8).
+/// it imposed: the interrupting spell's (the longest, when several stop one
+/// cast), on the stopped spell's school (ADR 0107; none for a schoolless
+/// spell).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Interrupter {
     pub actor: usize,
@@ -2663,8 +2677,13 @@ impl Arena {
             if let Some(by) = *pending
                 && let Some(active) = self.fighters[target].end_cast_early()
             {
-                let fighter = &mut self.fighters[target];
-                fighter.lockout_remaining = fighter.lockout_remaining.max(by.lockout_ticks);
+                // The stopped spell's school is locked (ADR 0107); a
+                // schoolless cast is stopped but locks nothing.
+                if let Some(school) = active.spell.spell().school {
+                    self.fighters[target]
+                        .lockouts
+                        .lock(school, by.lockout_ticks);
+                }
                 events.push(ArenaEvent::CastInterrupted {
                     actor: target,
                     spell: active.spell,
@@ -3266,7 +3285,7 @@ impl Arena {
         };
         for (target, fighter) in self.fighters.iter_mut().enumerate() {
             fighter.gcd_remaining = fighter.gcd_remaining.saturating_sub(1);
-            fighter.lockout_remaining = fighter.lockout_remaining.saturating_sub(1);
+            fighter.lockouts.decay();
             fighter.swing_remaining = fighter.swing_remaining.saturating_sub(1);
             for cd in &mut fighter.cooldowns {
                 *cd = cd.saturating_sub(1);
@@ -3583,7 +3602,9 @@ impl Arena {
                 hash.write(&value.to_le_bytes());
             }
             hash.write(&fighter.gcd_remaining.to_le_bytes());
-            hash.write(&fighter.lockout_remaining.to_le_bytes());
+            for ticks in fighter.lockouts.as_array() {
+                hash.write(&ticks.to_le_bytes());
+            }
             for cd in &fighter.cooldowns {
                 hash.write(&cd.to_le_bytes());
             }
@@ -5144,11 +5165,22 @@ fn hold_through_move(auras: &mut crate::auras::Auras, spell: SpellId, caster: us
     }
 }
 
-/// Whether `fighter` may not cast `spell` for an interrupt lockout or a
-/// silence (a silence leaves weapon blows alone; ADR 0064, ADR 0099),
-/// unless the spell is usable through it (`usable_while`, ADR 0104).
+/// Whether an interrupt can lock `school` on a fighter with `kit`: a timed
+/// spell of the kit (the only kind that can be interrupted) is of that
+/// school (ADR 0107).
+pub fn lockable(kit: &[SpellId], school: crate::schools::School) -> bool {
+    kit.iter().any(|spell| {
+        let spell = spell.spell();
+        spell.cast_ticks > 0 && spell.school == Some(school)
+    })
+}
+
+/// Whether `fighter` may not cast `spell` for a lockout of its school
+/// (ADR 0107) or a silence (a silence leaves weapon blows alone; ADR 0064,
+/// ADR 0099), unless the spell is usable through it (`usable_while`,
+/// ADR 0104).
 fn silence_blocks(fighter: &Combatant, spell: SpellId) -> bool {
-    (fighter.lockout_remaining > 0 && !spell.spell().usable_while.contains(&Hindrance::Lockout))
+    fighter.lockouts.blocks(spell.spell())
         || (fighter
             .auras
             .controls()
@@ -6235,7 +6267,7 @@ mod tests {
                     health: 30_000,
                     resources: Resources::from_slice(&[100, 0]).unwrap(),
                     gcd_remaining: 0,
-                    lockout_remaining: 0,
+                    lockouts: Lockouts::EMPTY,
                     cooldowns: vec![0; SpellId::count()],
                     active_cast: None,
                     buffered_cast: None,
@@ -6259,7 +6291,7 @@ mod tests {
                     health: 22_500,
                     resources: Resources::from_slice(&[65, 7]).unwrap(),
                     gcd_remaining: 12,
-                    lockout_remaining: 0,
+                    lockouts: Lockouts::EMPTY,
                     cooldowns: {
                         let mut cooldowns = vec![0; SpellId::count()];
                         cooldowns[0] = 30;
@@ -6322,7 +6354,7 @@ mod tests {
         assert_eq!(arena.state_hash(), GOLDEN_STATE_HASH);
         assert_eq!(arena.clone().state_hash(), arena.state_hash());
         let mut seen = vec![arena.state_hash()];
-        let mutations: [fn(&mut Arena); 46] = [
+        let mutations: [fn(&mut Arena); 47] = [
             |a| a.fighters[0].class = Class::PlagueDoctor,
             // What a shield holds (ADR 0103).
             |a| {
@@ -6394,7 +6426,16 @@ mod tests {
             |a| a.fighters[1].resources.as_mut_slice()[1] -= 1,
             |a| a.fighters[1].resources = Resources::from_slice(&[65]).unwrap(),
             |a| a.fighters[1].gcd_remaining += 1,
-            |a| a.fighters[1].lockout_remaining += 1,
+            |a| {
+                a.fighters[1]
+                    .lockouts
+                    .lock(crate::schools::School::new(0), 1);
+            },
+            |a| {
+                a.fighters[1]
+                    .lockouts
+                    .lock(crate::schools::School::new(1), 1);
+            },
             |a| a.fighters[1].cooldowns[SpellId::named("pulse").index()] += 1,
             |a| a.fighters[1].active_cast.as_mut().unwrap().remaining_ticks -= 1,
             // A ground cast's point (ADR 0101), present and moved.
@@ -7209,8 +7250,10 @@ mod tests {
             ]
         );
         assert_eq!(arena.fighters()[0].active_cast, None);
+        // Rift Bolt's school is locked (ADR 0107), for Quell's lockout.
+        let bolt_school = SpellId::named("rift_bolt").spell().school.unwrap();
         assert_eq!(
-            arena.fighters()[0].lockout_remaining,
+            arena.fighters()[0].lockouts.remaining(bolt_school),
             SpellId::named("quell").spell().interrupt_lockout_ticks() - 1
         );
         // The interrupted cast spent no resource, refunded its GCD, and its
@@ -7244,7 +7287,9 @@ mod tests {
                     .spell()
                     .cost(crate::classes::Resource::Mana)
         );
-        // During lockout, Actor 0 cannot cast any spell.
+        // During lockout, Actor 0 cannot cast a spell of the locked
+        // school (the attack shares Rift Bolt's).
+        assert_eq!(SpellId::attack().spell().school, Some(bolt_school));
         assert_eq!(
             arena.step(&[ATTACK]),
             vec![rejected(0, Rejection::Silenced)]
@@ -7252,7 +7297,7 @@ mod tests {
         for _ in 0..SpellId::named("quell").spell().interrupt_lockout_ticks() {
             arena.step(&[]);
         }
-        assert_eq!(arena.fighters()[0].lockout_remaining, 0);
+        assert!(arena.fighters()[0].lockouts.is_empty());
         assert_eq!(arena.can_attack(0, 1), Ok(()));
 
         // Fake-casting (juke): cancelling via movement or CancelCast on the same tick
@@ -7279,7 +7324,7 @@ mod tests {
             commands.reverse();
             assert_eq!(swapped.step(&commands), events, "order independent");
             assert_eq!(juke, swapped);
-            assert_eq!(juke.fighters()[0].lockout_remaining, 0);
+            assert!(juke.fighters()[0].lockouts.is_empty());
             assert_eq!(
                 juke.fighters()[0].resource(crate::classes::Resource::Mana),
                 max_resource(
@@ -7568,7 +7613,7 @@ mod tests {
         pair_rev.reverse();
         assert_eq!(same_tick_rev.step(&pair_rev), events);
         assert_eq!(same_tick, same_tick_rev);
-        assert_eq!(same_tick.fighters()[0].lockout_remaining, 0);
+        assert!(same_tick.fighters()[0].lockouts.is_empty());
         assert!(same_tick.fighters()[0].active_cast.is_some());
         assert_eq!(
             same_tick.fighters()[1].cooldown_remaining(SpellId::named("quell")),
@@ -7920,8 +7965,10 @@ mod tests {
     // (rules 20): the same layout, with the cooldowns of the dispel
     // fixtures (ADR 0105) before Break Free's. Slice 1.7 (rules 21): each
     // fighter's timed move after its areas, and the cooldowns of the
-    // movement fixtures before Break Free's (ADR 0106).
-    const GOLDEN_STATE_HASH: u64 = 15_153_973_909_992_656_964;
+    // movement fixtures before Break Free's (ADR 0106). Slice 1.8 (rules
+    // 22): a timer per spell school in place of the one lockout timer, and
+    // the school fixtures' cooldowns before Break Free's (ADR 0107).
+    const GOLDEN_STATE_HASH: u64 = 16_758_526_220_793_329_748;
 }
 
 #[path = "arena_zones.rs"]
@@ -7970,3 +8017,7 @@ mod dispel_tests;
 #[cfg(test)]
 #[path = "arena_movement_tests.rs"]
 mod movement_tests;
+
+#[cfg(test)]
+#[path = "arena_school_tests.rs"]
+mod school_tests;

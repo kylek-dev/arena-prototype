@@ -106,15 +106,73 @@ min_damage_cooldown_ms = 15_000
 max_absorb_percent = 50
 consume_order = "Oldest"
 
+# Spell schools (ADR 0107): every ability names one, or "None". An
+# interrupt locks the school of the cast it stops, for the interrupting
+# ability's lockout: the fighter's other schools and its schoolless
+# abilities stay usable. These are every school the class kits name
+# (docs/classes/*.md); their order gives their numbers on the wire, so add
+# new ones at the end. A `physical` school's abilities are physical or
+# martial for dispels (ADR 0105): their effects are never dispellable.
+# Martial (Gladiator), Weapon (Sunwarden's hammer and chain) and Blade
+# (Nightblade's weapon techniques) are; the rest are spells.
+# proposed (ADR 0107), user to review
+[[schools]]
+id = "Martial"
+physical = true
+
+[[schools]]
+id = "Blade"
+physical = true
+
+[[schools]]
+id = "Umbral"
+
+[[schools]]
+id = "Radiant"
+
+[[schools]]
+id = "Weapon"
+physical = true
+
+[[schools]]
+id = "Shadow"
+
+[[schools]]
+id = "Necromancy"
+
+[[schools]]
+id = "Alchemy"
+
+[[schools]]
+id = "Nature"
+
+[[schools]]
+id = "Arcane"
+
+[[schools]]
+id = "Rift"
+
+[[schools]]
+id = "Beast"
+
+[[schools]]
+id = "Blood"
+
+[[schools]]
+id = "Tide"
+
+[[schools]]
+id = "Song"
+
 # Shared abilities (ADR 0104): every playable class's kit closes with these,
 # after its own abilities; a test fixture's too. They cost nothing and have
 # no class of their own.
 #
 # Break Free (TEMPLATE.md, M21): instant, off the global cooldown, usable
 # while stunned, incapacitated or feared, and removes those three (not
-# roots, slows or silences). It has no school, so it is usable while
-# silenced and through an interrupt's lockout too (proposed, so a stun with
-# a silence always has a way out; slice 1.8 generalises the flags).
+# roots, slows or silences). It has no school, so no interrupt's lockout
+# stops it (ADR 0107), and it is usable while silenced too (proposed, so a
+# stun with a silence always has a way out).
 # proposed default (ADR 0104), user to tune
 [[shared_abilities]]
 id = "break_free"
@@ -127,5 +185,6 @@ cooldown_ms = 120_000
 gcd = "Off"
 range_mm = 0
 cast_while_moving = true
-usable_while = ["Stun", "Incapacitate", "Fear", "Silence", "Lockout"]
+school = "None"
+usable_while = ["Stun", "Incapacitate", "Fear", "Silence"]
 effects = [{ type = "RemoveControls", controls = ["Stun", "Incapacitate", "Fear"] }]

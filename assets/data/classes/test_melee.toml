@@ -9,8 +9,12 @@
 # 1.3c the telegraph and zone fixtures (ADR 0102), since slice 1.4 the
 # shield and modifier fixtures (ADR 0103), since slice 1.5 the
 # immunity, removal and parry fixtures (ADR 0104), since slice 1.6 the
-# dispel fixtures (ADR 0105), and since slice 1.7 the movement fixtures
-# (ADR 0106). Every ability that leaves a debuff names its
+# dispel fixtures (ADR 0105), since slice 1.7 the movement fixtures
+# (ADR 0106), and since slice 1.8 the school fixtures (ADR 0107). Every
+# ability names its school (`school`; the choices are test values: weapon
+# blows and physical damage Martial, other harm Alchemy, help Nature, a few
+# shaped after a kit ability its kit's school, and `test_ground_mend` none,
+# a schoolless cast no interrupt locks). Every ability that leaves a debuff names its
 # dispel type (`dispel`; the choices are test values, within the rules:
 # physical and martial effects and healing reductions are `None`). Like every playable
 # class its kit closes with the shared Break Free (combat.toml).
@@ -28,7 +32,7 @@ colour = "night-11"
 health_pool = 30_000
 # The kit starts with every ability of these classes, in their order.
 includes = ["plaguedoctor"]
-summary = "A test fixture: the PlagueDoctor's 4-spell kit, a sap, and the area, ground, zone, shield, modifier, immunity, parry, dispel and movement test spells, with a one-handed weapon."
+summary = "A test fixture: the PlagueDoctor's 4-spell kit, a sap, and the area, ground, zone, shield, modifier, immunity, parry, dispel, movement and school test spells, with a one-handed weapon."
 guide = "A test fixture for auto attacks: stand within melee reach of an enemy and the weapon swings on its own."
 
 # The PlagueDoctor's Mana, unchanged, so the included kit costs what it
@@ -67,6 +71,7 @@ cooldown_ms = 12_000
 gcd = "Normal"
 range_mm = 2_000
 cast_while_moving = false
+school = "Alchemy"
 dispel = "None"
 effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 6_000 }]
 
@@ -87,6 +92,7 @@ cooldown_ms = 30_000
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Nature"
 dispel = "Magic"
 effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 3_000 }]
 
@@ -107,6 +113,7 @@ cooldown_ms = 15_000
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 effects = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }]
 
 [abilities.area]
@@ -126,6 +133,7 @@ cooldown_ms = 15_000
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Martial"
 effects = [{ type = "Damage", amount = 1_500, categories = ["Physical"] }]
 
 [abilities.area]
@@ -146,6 +154,7 @@ cooldown_ms = 20_000
 gcd = "Normal"
 range_mm = 10_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "None"
 effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 4_000 }]
 
@@ -166,6 +175,7 @@ cooldown_ms = 15_000
 gcd = "Normal"
 range_mm = 18_000
 cast_while_moving = true
+school = "Alchemy"
 effects = [{ type = "Damage", amount = 1_500, categories = ["Nature"] }]
 
 [abilities.area]
@@ -186,6 +196,7 @@ cooldown_ms = 6_000
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Martial"
 effects = [{ type = "Damage", amount = 2_400, categories = ["Physical"] }]
 
 [abilities.area]
@@ -205,6 +216,7 @@ cooldown_ms = 15_000
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 effects = [{ type = "Damage", amount = 1_200, categories = ["Nature"] }]
 
 [abilities.area]
@@ -224,6 +236,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Magic"
 effects = [{ type = "DamageTaken", percent = 10, duration_ms = 10_000 }]
 
@@ -239,6 +252,7 @@ cooldown_ms = 15_000
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Nature"
 effects = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }]
 
 [abilities.area]
@@ -259,6 +273,7 @@ cooldown_ms = 15_000
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Nature"
 effects = [{ type = "Heal", amount = 1_500 }]
 
 [abilities.area]
@@ -278,6 +293,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Nature"
 effects = [{ type = "Heal", amount = 3_000 }]
 
 [abilities.area]
@@ -298,6 +314,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Nature"
 effects = [{ type = "Heal", amount = 1_500 }]
 
 # Ground fixtures (ADR 0101): cast at a point on the floor the player aims
@@ -316,6 +333,7 @@ cooldown_ms = 15_000
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 effects = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }]
 
 [abilities.area]
@@ -336,6 +354,7 @@ cooldown_ms = 15_000
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = false
+school = "None"
 effects = [{ type = "Heal", amount = 1_500 }]
 
 [abilities.area]
@@ -356,6 +375,7 @@ cooldown_ms = 15_000
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Magic"
 effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 4_000 }]
 
@@ -383,6 +403,7 @@ cooldown_ms = 15_000
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 effects = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }]
 
 [abilities.area]
@@ -407,6 +428,7 @@ cooldown_ms = 20_000
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Magic"
 effects = []
 
@@ -452,6 +474,7 @@ cooldown_ms = 10_000
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 effects = []
 
 [abilities.area]
@@ -481,6 +504,7 @@ cooldown_ms = 15_000
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Magic"
 effects = []
 
@@ -528,6 +552,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Nature"
 dispel = "Magic"
 effects = [{ type = "Shield", amount = 6_000, duration_ms = 8_000 }]
 
@@ -544,6 +569,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Nature"
 
 dispel = "Magic"
 [[abilities.effects]]
@@ -565,6 +591,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Nature"
 dispel = "Magic"
 effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "CasterMaxHealth", percent = 15 } }]
 
@@ -581,6 +608,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "None"
 effects = [{ type = "HealingTaken", percent = -30, duration_ms = 12_000, spread_max_ms = 5_000 }]
 
@@ -596,6 +624,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Martial"
 effects = [
   { type = "Damage", amount = 300, categories = ["Physical"] },
   { type = "RefreshAura", ability = "test_sear" },
@@ -614,6 +643,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Nature"
 dispel = "Magic"
 effects = [{ type = "HealingDone", percent = 0, duration_ms = 10_000, missing_health = { every_percent = 4, percent = 1, max_percent = 20 } }]
 
@@ -630,6 +660,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "None"
 effects = [
   { type = "DamageDone", percent = -30, duration_ms = 6_000, except_caster = true },
@@ -649,6 +680,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Martial"
 effects = [
   { type = "Purge", types = ["Magic"], priority = ["Shields"] },
   { type = "Purge", types = ["Magic"], priority = ["Buffs"], max = 1 },
@@ -669,6 +701,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Nature"
 dispel = "Magic"
 effects = [{ type = "Shield", amount = 2_500, duration_ms = 8_000, stack = "Add", max_percent = 20 }]
 
@@ -689,6 +722,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Poison"
 effects = [{ type = "DamageOverTime", amount = 1_500, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Poison"] }]
 
@@ -704,6 +738,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 2_000
 cast_while_moving = true
+school = "Martial"
 weapon = true
 effects = [{ type = "Damage", amount = 1_800, categories = ["Physical"] }]
 
@@ -719,6 +754,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "None"
 effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 4_000 }]
 
@@ -734,6 +770,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Magic"
 effects = [
   { type = "ApplyCC", category = "Root", duration_ms = 4_000 },
@@ -753,6 +790,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Nature"
 dispel = "None"
 effects = [
   { type = "Immunity", duration_ms = 4_000, to = ["Damage", "Harmful"], ends_on_hostile = true },
@@ -773,6 +811,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Necromancy"
 usable_while = ["Stun", "Incapacitate", "Fear"]
 dispel = "None"
 effects = [{ type = "Immunity", duration_ms = 6_000, to = ["Damage", "Harmful"], cannot_cast = true, cannot_move = true, cancel_on_recast = true }]
@@ -791,6 +830,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Rift"
 dispel = "None"
 effects = [
   { type = "Immunity", duration_ms = 5_000, to = ["Damage", "Control"], untargetable = true, pause_periodic = true, cannot_cast = true, cancel_on_recast = true },
@@ -812,6 +852,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Alchemy"
 dispel = "None"
 effects = [
   { type = "RemovePeriodicDamage" },
@@ -831,6 +872,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Nature"
 dispel = "None"
 effects = [
   { type = "RemoveControls", controls = ["Root"], slows = true },
@@ -851,6 +893,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Nature"
 dispel = "None"
 effects = [
   { type = "Parry", duration_ms = 6_000, arc_degrees = 180 },
@@ -876,6 +919,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Magic"
 effects = [{ type = "DamageOverTime", amount = 300, duration_ms = 8_000, tick_interval_ms = 1_000, categories = ["Shadow"] }]
 
@@ -892,6 +936,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Bleed"
 effects = [
   { type = "DamageOverTime", amount = 300, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Blood"] },
@@ -910,6 +955,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Nature"
 dispel = "Magic"
 effects = [{ type = "HealOverTime", amount = 300, duration_ms = 6_000, tick_interval_ms = 1_000 }]
 
@@ -926,6 +972,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Nature"
 
 [[abilities.effects]]
 type = "Cleanse"
@@ -949,6 +996,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Nature"
 effects = [
   { type = "Cleanse", categories = ["Poison", "Nature"] },
   { type = "Cleanse", roots_and_slows = true, max = 1 },
@@ -967,6 +1015,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 effects = [{ type = "Purge", types = ["Magic"], priority = ["Shields", "HealsOverTime", "Buffs"], max = 1 }]
 
 # Pare Away's shape: the newest buff, or an absorb shield if there is one.
@@ -981,14 +1030,17 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 effects = [{ type = "Purge", types = ["Magic"], priority = ["Shields", "Buffs"], max = 1 }]
 
-# Draw the Taint's shape: up to two harmful non-control effects of any type
-# (slows included, crowd control left) move from a friend onto the caster
-# with half their time left; the original caster stays their caster.
+# Shoulder the Wound's shape (the Bloodbinder's, once Draw the Taint): up to
+# two harmful non-control effects of any type (slows included, crowd
+# control left, healing reduction moved too: decided 2026-12-12) move from
+# a friend onto the caster with half their time left; the original caster
+# stays their caster.
 [[abilities]]
-id = "test_draw_taint"
-name = "Test Draw Taint"
+id = "test_shoulder"
+name = "Test Shoulder"
 target_type = "FriendlyNotSelf"
 resource = "None"
 resource_cost = 0
@@ -997,7 +1049,8 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
-effects = [{ type = "Cleanse", types = ["Magic", "Poison", "Curse", "Bleed"], include_control = false, max = 2, transfer_percent = 50 }]
+school = "Nature"
+effects = [{ type = "Cleanse", types = ["Magic", "Poison", "Curse", "Bleed"], include_control = false, max = 2, transfer_percent = 50, include_healing_reduction = true }]
 
 # Movement fixtures (ADR 0106): knockbacks and pulls (timed moves of
 # another unit, Displacement diminishing returns on enemies), the caster's
@@ -1018,6 +1071,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Nature"
 effects = [{ type = "Knockback", from = "Caster", distance_mm = 6_000, speed_mm_per_s = 20_000 }]
 
 [abilities.area]
@@ -1039,6 +1093,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 20_000
 cast_while_moving = true
+school = "Martial"
 weapon = true
 dispel = "None"
 effects = [
@@ -1059,6 +1114,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 20_000
 cast_while_moving = true
+school = "Nature"
 effects = [{ type = "Pull", to = "Caster", stop_mm = 1_500, distance_mm = 20_000, duration_ms = 400 }]
 
 # Seam Collapse's and Dragging Eddy's shape: enemies near a point pulled
@@ -1074,6 +1130,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 effects = [{ type = "Pull", to = "Centre", distance_mm = 5_000, speed_mm_per_s = 30_000 }]
 
 [abilities.area]
@@ -1095,6 +1152,7 @@ gcd = "Normal"
 range_mm = 25_000
 min_range_mm = 8_000
 cast_while_moving = true
+school = "Alchemy"
 effects = [{ type = "Charge", stop_mm = 1_500, speed_mm_per_s = 30_000 }]
 
 # Vaulting Strike's leap: to a point 6 to 18 m away over 0.6 s, its circle the landing
@@ -1113,6 +1171,7 @@ gcd = "Normal"
 range_mm = 18_000
 min_range_mm = 6_000
 cast_while_moving = true
+school = "Alchemy"
 effects = [{ type = "Leap", to = "Point", duration_ms = 600 }]
 
 [abilities.area]
@@ -1133,6 +1192,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Nature"
 effects = [
   { type = "Dash", distance_mm = 14_000, duration_ms = 500, untargetable = true, blocked_by_root = false },
   { type = "RemoveControls", controls = ["Root"] },
@@ -1150,6 +1210,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 effects = [{ type = "Teleport", to = "Point" }]
 
 [abilities.area]
@@ -1170,6 +1231,7 @@ cooldown_ms = 1_000
 gcd = "Off"
 range_mm = 0
 cast_while_moving = true
+school = "Nature"
 effects = [
   { type = "Teleport", to = "Forward", distance_mm = 10_000 },
   { type = "RemoveControls", controls = ["Root"] },
@@ -1188,6 +1250,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 25_000
 cast_while_moving = true
+school = "Alchemy"
 effects = [{ type = "Teleport", to = "BehindTarget", offset_mm = 1_500 }]
 
 # Misplace's shape until Tears (slice 1.14): the enemy teleported to the
@@ -1204,6 +1267,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Alchemy"
 effects = [{ type = "TeleportTarget", offset_mm = 3_000 }]
 
 # Crossing Seam's shape: the caster and a friend swap places.
@@ -1218,6 +1282,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Nature"
 effects = [{ type = "Swap" }]
 
 # Hollow of the Wave's shape: a friend immune to knockbacks and pulls and
@@ -1233,6 +1298,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+school = "Nature"
 dispel = "Magic"
 effects = [
   { type = "Immunity", duration_ms = 6_000, to = ["Displacement"] },
@@ -1253,5 +1319,47 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 20_000
 cast_while_moving = true
+school = "Martial"
 weapon = true
 effects = [{ type = "Charge", stop_mm = 1_500, duration_ms = 400 }]
+
+# Slice 1.8 (ADR 0107): spell schools. Pommel Crack's shape: a Martial
+# interrupt with its own lockout (3 s, longer than Quell's), so tests show a
+# lockout's length comes from the interrupter and two schools lock
+# independently. Martial is a physical school: its blow is never
+# dispellable.
+[[abilities]]
+id = "test_kick"
+name = "Test Kick"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Off"
+range_mm = 6_000
+cast_while_moving = true
+school = "Martial"
+effects = [
+  { type = "Damage", amount = 600, categories = ["Physical"] },
+  { type = "Interrupt", lockout_ms = 3_000 },
+]
+
+# A hound command's rules (the Wildkeeper's, until companions arrive in
+# slice 1.10): the Beast school, usable while silenced, so a silence does
+# not stop it and a Nature lockout does not either; a Beast lockout does.
+[[abilities]]
+id = "test_command"
+name = "Test Command"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Beast"
+usable_while = ["Silence"]
+dispel = "Magic"
+effects = [{ type = "MovementSpeed", percent = 20, duration_ms = 3_000 }]

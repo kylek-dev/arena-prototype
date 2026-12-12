@@ -15,7 +15,12 @@ import {
 } from "../domain/scoreboard";
 import type { Entity, UnitResource } from "../domain/units/selection";
 import type { UnitTag } from "../domain/units/tags";
-import { CLASSES, SPELLS as SPELL_ROWS, type ClassRow } from "../generated/spells.js";
+import {
+  CLASSES,
+  SCHOOLS as SCHOOL_ROWS,
+  SPELLS as SPELL_ROWS,
+  type ClassRow,
+} from "../generated/spells.js";
 /** `x`/`z`: the unit's ground position in millimetres (the engine's rule
  * units), for tab targeting; absent from older clients. */
 export type RosterEntry = Entity & { actor: number; tag: UnitTag; x?: number; z?: number };
@@ -30,6 +35,9 @@ export type CastEnd = { id: number; unit: string; spell: SpellKey; outcome: Cast
 export type SpellSnapshot = {
   cooldown: number;
   maxCooldown: number;
+  /** Seconds left on the lock of the spell's school that stops it (an
+   * interrupt's, ADR 0107); 0 when none does. */
+  lockout: number;
   status: string;
   cost: number;
   range: number;
@@ -258,6 +266,7 @@ function validateCombatFields(
     resources?: unknown;
     gcdRemaining?: unknown;
     lockoutRemaining?: unknown;
+    lockoutSchool?: unknown;
     cast?: unknown;
     auras?: unknown;
   },
@@ -269,6 +278,7 @@ function validateCombatFields(
   resources?: UnitResource[];
   gcdRemaining?: number;
   lockoutRemaining?: number;
+  lockoutSchool?: string | null;
   cast?: ActiveCast | null;
   auras?: Aura[];
 } {
@@ -278,6 +288,7 @@ function validateCombatFields(
     resources?: UnitResource[];
     gcdRemaining?: number;
     lockoutRemaining?: number;
+    lockoutSchool?: string | null;
     cast?: ActiveCast | null;
     auras?: Aura[];
   } = {};
@@ -299,6 +310,17 @@ function validateCombatFields(
   if (unit.lockoutRemaining !== undefined) {
     if (!isNonNegativeSafeInt(unit.lockoutRemaining)) throw new Error("Invalid unit lockout");
     out.lockoutRemaining = unit.lockoutRemaining;
+  }
+  // The longest lock's school (ADR 0107), a school of the data or null;
+  // absent from older engines.
+  if (unit.lockoutSchool !== undefined) {
+    if (
+      unit.lockoutSchool !== null &&
+      !SCHOOL_ROWS.some((school) => school.id === unit.lockoutSchool)
+    ) {
+      throw new Error("Invalid unit lockout school");
+    }
+    out.lockoutSchool = unit.lockoutSchool as string | null;
   }
   if (unit.cast !== undefined) {
     if (unit.cast !== null && !isValidActiveCast(unit.cast)) {
@@ -322,6 +344,7 @@ function validateSpells(value: unknown): Record<SpellKey, SpellSnapshot> {
       typeof entry !== "object" ||
       !isNonNegativeFinite(entry.cooldown) ||
       !isNonNegativeFinite(entry.maxCooldown) ||
+      !isNonNegativeFinite(entry.lockout) ||
       typeof entry.status !== "string" ||
       !isNonNegativeSafeInt(entry.cost) ||
       !isNonNegativeFinite(entry.range) ||
@@ -333,6 +356,7 @@ function validateSpells(value: unknown): Record<SpellKey, SpellSnapshot> {
     out[key] = {
       cooldown: entry.cooldown,
       maxCooldown: entry.maxCooldown,
+      lockout: entry.lockout,
       status: entry.status,
       cost: entry.cost,
       range: entry.range,
@@ -352,18 +376,25 @@ function spellCooldownEdgesDiffer(
     const a = previous[key];
     const b = next[key];
     if (b.cooldown > a.cooldown || (b.cooldown === 0) !== (a.cooldown === 0)) return true;
+    // A school locked, locked longer or freed shows at once (ADR 0107).
+    if (b.lockout > a.lockout || (b.lockout === 0) !== (a.lockout === 0)) return true;
   }
   return false;
 }
 
-function combatEdgesDiffer(
-  previous: { cast?: ActiveCast | null; lockoutRemaining?: number; auras?: Aura[] } | undefined,
-  next: { cast?: ActiveCast | null; lockoutRemaining?: number; auras?: Aura[] } | undefined,
-) {
+type CombatEdges = {
+  cast?: ActiveCast | null;
+  lockoutRemaining?: number;
+  lockoutSchool?: string | null;
+  auras?: Aura[];
+};
+
+function combatEdgesDiffer(previous: CombatEdges | undefined, next: CombatEdges | undefined) {
   return (
     Boolean(next?.cast) !== Boolean(previous?.cast) ||
     next?.cast?.spell !== previous?.cast?.spell ||
     (next?.lockoutRemaining ?? 0) > 0 !== (previous?.lockoutRemaining ?? 0) > 0 ||
+    (next?.lockoutSchool ?? null) !== (previous?.lockoutSchool ?? null) ||
     // A buff or debuff landing or ending shows at once (ADR 0064).
     aurasDiffer(previous?.auras, next?.auras)
   );

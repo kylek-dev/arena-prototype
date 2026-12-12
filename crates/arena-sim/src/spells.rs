@@ -374,6 +374,7 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
         range: ability.range_mm as u16,
         min_range: ability.min_range_mm as u16,
         can_cast_while_moving: ability.cast_while_moving,
+        school: data.school_of(id),
         weapon: ability.weapon,
         usable_while: ability.usable_while.clone(),
         dispel: ability.dispel,
@@ -687,6 +688,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             include_control,
             order,
             transfer_percent,
+            include_healing_reduction,
             ref on_each,
             ..
         } => SpellEffect::Cleanse {
@@ -701,6 +703,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                 include_control,
                 order,
                 transfer_percent: transfer_percent.map(|percent| percent as u8),
+                include_healing_reduction,
             },
             on_each: triggers_from_data(data, on_each),
         },
@@ -1077,8 +1080,12 @@ pub enum SpellCondition {
     All(Vec<SpellCondition>),
 }
 
-// Damage may belong to multiple categories.
-// Damage from owned summons should include Pet.
+/// A damage category (TEMPLATE.md; ADR 0107 added Radiant, Arcane and
+/// Water). Damage may belong to two; damage from owned summons should
+/// include Pet. The rules name Physical (dispels, swings) and Pet (the pet
+/// hook), and immunities and cleanses hold sets of them as bits, so the
+/// list is closed here; the data names them, and the loader refuses any
+/// other name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
 pub enum DamageCategory {
     Physical,
@@ -1087,6 +1094,9 @@ pub enum DamageCategory {
     Blood,
     Nature,
     Pet,
+    Radiant,
+    Arcane,
+    Water,
 }
 impl DamageCategory {
     /// The category's bit in a set of categories (an immunity's,
@@ -1098,9 +1108,10 @@ impl DamageCategory {
 
 /// What an ability is still usable through (data `usable_while`,
 /// ADR 0104): a crowd control that stops casts (`Stun`, `Incapacitate`,
-/// `Fear`, `Silence`), or an interrupt's `Lockout`. Break Free has all five
-/// (the lockout and silence ones proposed, pending the user's review):
-/// it has no school, so neither shuts it out.
+/// `Fear`, `Silence`), or `Lockout`: an interrupt's lock on any school, its
+/// own included (ADR 0107; only an ability with a school names it). Break
+/// Free has the four controls (silence proposed, pending the user's
+/// review); it has no school, so no lockout stops it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
 pub enum Hindrance {
     Stun,
@@ -1696,11 +1707,15 @@ pub struct Spell {
     pub conditions: Vec<SpellCondition>,
 
     pub can_cast_while_moving: bool,
+    /// Its spell school (data `school`, ADR 0107): an interrupt that stops
+    /// a cast of it locks this school. `None` for a schoolless ability,
+    /// which no lockout stops.
+    pub school: Option<crate::schools::School>,
     /// A weapon blow (data `weapon`, ADR 0099): a disarm stops it, a
     /// silence does not; every other spell the other way round.
     pub weapon: bool,
-    /// Crowd control (and an interrupt lockout) that does not stop it
-    /// (data `usable_while`, ADR 0104).
+    /// Crowd control, and its school's lockout, that do not stop it (data
+    /// `usable_while`, ADR 0104, ADR 0107).
     pub usable_while: Vec<Hindrance>,
     /// The dispel type of the auras it leaves (data `dispel`, ADR 0105);
     /// `None` when the data names none (then every aura's effect names its
@@ -1894,6 +1909,7 @@ impl Spell {
             conditions: Vec::new(),
 
             can_cast_while_moving: false,
+            school: None,
             weapon: false,
             usable_while: Vec::new(),
             dispel: None,

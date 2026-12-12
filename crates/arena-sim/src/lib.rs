@@ -210,6 +210,7 @@ pub mod hub;
 pub mod hub_plan;
 pub mod map;
 pub mod motion;
+pub mod schools;
 pub mod specs;
 pub mod spells;
 pub mod stat_templates;

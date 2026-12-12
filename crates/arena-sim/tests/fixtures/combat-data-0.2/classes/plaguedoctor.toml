@@ -37,6 +37,7 @@ cooldown_ms = 1_000
 gcd = "Normal"
 range_mm = 6_000
 cast_while_moving = true
+school = "Alchemy"
 effects = [{ type = "Damage", amount = 25, categories = ["Shadow"] }]
 
 [[abilities]]
@@ -50,6 +51,7 @@ cooldown_ms = 2_000
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = false
+school = "Alchemy"
 effects = [{ type = "Damage", amount = 40, categories = ["Shadow"] }]
 
 [[abilities]]
@@ -63,6 +65,7 @@ cooldown_ms = 6_000
 gcd = "Off"
 range_mm = 8_000
 cast_while_moving = true
+school = "Alchemy"
 effects = [{ type = "Interrupt", lockout_ms = 2_000 }]
 
 [[abilities]]
@@ -76,4 +79,5 @@ cooldown_ms = 3_000
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = false
+school = "Nature"
 effects = [{ type = "Heal", amount = 30 }]

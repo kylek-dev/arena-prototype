@@ -440,7 +440,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
 - [x] **1.7 Movement.** Done: timed forced moves (knockback, pulls, charge, leap, dash) walked in 200 mm pieces that slide along walls and never pass through them, instant teleports and swaps landing only where walkable, shared Displacement DR and displacement immunity, roots refusing voluntary moves, `min_range_mm`, two-sided targets, roots timed from the landing, client prediction of moves and teleport snaps (pending human review), protocol 28, rules 21, ADR 0106; companion moves (1.10), Threadwalk's partner (1.12), Tears (1.14) and Flux per unit moved (1.9) deferred. Knockback, pull (to caster, to a point), charge,
   leap, dash, teleport (self, behind target, enemy to point, swap places),
   each validated against the map and its walls, with Displacement DR.
-- [ ] **1.8 Interrupt schools.** Spell schools from data; lockout per
+- [x] **1.8 Interrupt schools.** Done: 15 schools from data (Martial, Blade and Weapon physical, which also marks effects martial for dispels), a required school on every ability (Break Free none), per-school lockouts with the interrupter's length (the longer lock wins), `usable_while` stunned and silenced fixtures, Radiant, Arcane and Water damage, school lockouts on the action bar (pending human review), protocol 29, rules 22, ADR 0107; Shoulder the Wound (renamed from Draw the Taint) may move healing reduction; usable while moving (1.13) and hound commands (1.10) deferred. Spell schools from data; lockout per
   school; abilities usable while silenced or stunned where a kit says so.
 - [ ] **1.9 Resource systems.** Gain triggers (on hit, on swing, on damage
   taken, on nearby ally damaged, on DoT tick, on unit moved), decay after
@@ -465,7 +465,10 @@ abilities yet beyond fixtures. Each slice also builds every row that
 - [ ] **1.13 Procs, channels and modifiers.** Auras that modify other
   abilities, cooldown resets and refunds, charges, channels (including
   while moving), casting while moving, spreading damage over time, consuming
-  a damage over time for its remaining damage.
+  a damage over time for its remaining damage. Interruptible channels must
+  count as lockable for school lockouts (`arena.rs` `lockable` counts only
+  timed casts since 1.8), and a shared cooldown between two abilities
+  (Bloodbinder's Exchanged Hearts and Opened Artery).
 - [ ] **1.14 Ground anchors.** Persistent owned ground objects (Riftcaller
   Tears) with caps, lifetimes and interactions.
 - [ ] **1.15 Aura rules and fear variants.** An aura on only one target

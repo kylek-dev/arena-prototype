@@ -985,7 +985,10 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
     let snap0 = snapshot(&out, conn(0)).unwrap();
     assert_eq!(snap0.fighters[0].active_cast, None);
     assert_eq!(
-        snap0.fighters[0].lockout_remaining,
+        snap0.fighters[0]
+            .lockouts
+            .0
+            .remaining(SpellId::named("rift_bolt").spell().school.unwrap()),
         SpellId::named("quell").spell().interrupt_lockout_ticks() - 1
     );
     assert!(snap0.events.iter().any(|e| {
@@ -1006,7 +1009,10 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
     let reconnect = session.attach(0, 900);
     let restored = snapshot(&reconnect, 900).unwrap();
     assert_eq!(
-        restored.fighters[0].lockout_remaining,
+        restored.fighters[0]
+            .lockouts
+            .0
+            .remaining(SpellId::named("rift_bolt").spell().school.unwrap()),
         SpellId::named("quell").spell().interrupt_lockout_ticks() - 1
     );
     // The interrupted cast spent nothing.

@@ -330,6 +330,7 @@ fn effect_fields(effect: &EffectData) -> String {
             include_control,
             order,
             transfer_percent,
+            include_healing_reduction,
             ref on_each,
         } => {
             let types: Vec<_> = types.iter().map(|kind| quote(kind.name())).collect();
@@ -355,6 +356,9 @@ fn effect_fields(effect: &EffectData) -> String {
             }
             if let Some(percent) = transfer_percent {
                 let _ = write!(out, ", transferPercent: {percent}");
+            }
+            if include_healing_reduction {
+                out.push_str(", includeHealingReduction: true");
             }
             out.push_str(&each(on_each));
             out.push_str(" }");
@@ -606,7 +610,7 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
     let effects: Vec<_> = ability.effects.iter().map(effect).collect();
     let conditions: Vec<_> = ability.conditions.iter().map(condition).collect();
     format!(
-        "  {{\n    id: {},\n    index: {index},\n    name: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    minRangeMm: {},\n    groundRadiusMm: {ground_radius},\n    castWhileMoving: {},\n    weapon: {},\n    dispel: {},\n    usableWhile: [{}],\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
+        "  {{\n    id: {},\n    index: {index},\n    name: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    minRangeMm: {},\n    groundRadiusMm: {ground_radius},\n    castWhileMoving: {},\n    school: {},\n    weapon: {},\n    dispel: {},\n    usableWhile: [{}],\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
         quote(&ability.id),
         quote(&ability.name),
         class.map_or_else(|| "null".to_owned(), quote),
@@ -617,6 +621,12 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
         ability.range_mm,
         ability.min_range_mm,
         ability.cast_while_moving,
+        // "None": a schoolless ability (ADR 0107), `null` here.
+        if ability.school == data::NO_SCHOOL {
+            "null".to_owned()
+        } else {
+            quote(&ability.school)
+        },
         ability.weapon,
         ability
             .dispel
@@ -727,6 +737,18 @@ fn table(data: &CombatData) -> String {
     }
     out.push_str("];\n\n");
     out.push_str(
+        "/** The spell schools (ADR 0107), in wire order: an interrupt locks the school of the cast it stops; a physical school's effects are never dispellable. */\nexport const SCHOOLS = [\n",
+    );
+    for school in &data.rules().schools {
+        let _ = writeln!(
+            out,
+            "  {{ id: {}, physical: {} }},",
+            quote(&school.id),
+            school.physical
+        );
+    }
+    out.push_str("];\n\n");
+    out.push_str(
         "/** Every ability of the combat data, in spell index order (ADR 0093). */\nexport const SPELLS = [\n",
     );
     for spell in data.spell_ids() {
@@ -751,10 +773,20 @@ fn types(data: &CombatData) -> String {
 export type SpellKey =
 {};
 
-export type DamageCategory = \"Physical\" | \"Shadow\" | \"Poison\" | \"Blood\" | \"Nature\" | \"Pet\";
+export type DamageCategory =
+  | \"Physical\"
+  | \"Shadow\"
+  | \"Poison\"
+  | \"Blood\"
+  | \"Nature\"
+  | \"Pet\"
+  | \"Radiant\"
+  | \"Arcane\"
+  | \"Water\";
 export type ControlKind = \"Stun\" | \"Incapacitate\" | \"Fear\" | \"Silence\" | \"Root\" | \"Disarm\";
 /** What an ability is still usable through (ADR 0104): a control that
- * stops casts, or an interrupt's lockout. */
+ * stops casts, or \"Lockout\": an interrupt's lock on any school, its own
+ * included (ADR 0107). */
 export type Hindrance = \"Stun\" | \"Incapacitate\" | \"Fear\" | \"Silence\" | \"Lockout\";
 /** An aura's dispel type (ADR 0105); \"None\": nothing dispels it. A buff
  * is \"Magic\" or \"None\". */
@@ -865,6 +897,9 @@ export type SpellEffectData = (
       readonly max?: number;
       readonly order?: \"Oldest\";
       readonly transferPercent?: number;
+      /** A transfer that moves healing reductions too (never a plain
+       * cleanse). */
+      readonly includeHealingReduction?: true;
       readonly onEach?: readonly ShieldTrigger[];
     }}
   | {{
@@ -988,17 +1023,28 @@ export type SpellRow = {{
    * mm; null for every other spell. */
   readonly groundRadiusMm: number | null;
   readonly castWhileMoving: boolean;
+  /** Its spell school (ADR 0107), an id of `SCHOOLS`; null for a
+   * schoolless ability, which no lockout stops. */
+  readonly school: string | null;
   /** A weapon blow (ADR 0099): a disarm stops it, a silence does not. */
   readonly weapon: boolean;
   /** The dispel type of the auras it leaves (ADR 0105), unless an effect
    * names its own; \"None\" when nothing dispels them; null when the data
    * names none (each aura's effect does, or it leaves none). */
   readonly dispel: DispelType | null;
-  /** Crowd control, or an interrupt lockout, that does not stop it (ADR 0104). */
+  /** Crowd control, or its school's lockout, that does not stop it (ADR 0104, ADR 0107). */
   readonly usableWhile: readonly Hindrance[];
   /** Cast gates: every one must hold (ADR 0098). */
   readonly conditions: readonly SpellCondition[];
   readonly effects: readonly SpellEffectData[];
+}};
+
+/** One spell school (ADR 0107); its index in `SCHOOLS` is its number on
+ * the wire. */
+export type SchoolRow = {{
+  readonly id: string;
+  /** Its abilities are physical or martial: never dispellable (ADR 0105). */
+  readonly physical: boolean;
 }};
 
 /** One resource of a class: its id, maximum and starting value. */
@@ -1037,6 +1083,7 @@ export declare const MAX_AMOUNT: number;
 export declare const DEFAULT_HEALTH: number;
 export declare const DEFAULT_RESOURCES: readonly ResourceRow[];
 export declare const CLASSES: readonly ClassRow[];
+export declare const SCHOOLS: readonly SchoolRow[];
 export declare const SPELLS: readonly SpellRow[];
 ",
         keys.join("\n")

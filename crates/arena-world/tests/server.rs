@@ -1041,7 +1041,7 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
         })
         .await;
     assert_eq!(interrupted.fighters[0].active_cast, None);
-    assert!(interrupted.fighters[0].lockout_remaining > 0);
+    assert!(!interrupted.fighters[0].lockouts.0.is_empty());
     // Neither the cancelled Mend nor the interrupted Rift Bolt spent anything.
     assert_eq!(
         mana(&interrupted.fighters[0]),

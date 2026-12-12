@@ -19,6 +19,9 @@ export type Entity = {
   resources?: UnitResource[];
   gcdRemaining?: number;
   lockoutRemaining?: number;
+  /** The school of the unit's longest lockout (ADR 0107), null when none;
+   * absent from older engines. */
+  lockoutSchool?: string | null;
   /** Authoritative active timed cast; `null` when idle. */
   cast?: ActiveCast | null;
   /** Buffs and debuffs, in the order they landed (ADR 0064); absent from

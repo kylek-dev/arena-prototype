@@ -108,3 +108,15 @@ min_damage_cooldown_ms = 15_000
 [shields]
 max_absorb_percent = 50
 consume_order = "Oldest"
+
+# Spell schools (ADR 0107, added with slice 1.8): a physical one and two
+# spell schools, enough for the loader's tests.
+[[schools]]
+id = "Martial"
+physical = true
+
+[[schools]]
+id = "Alchemy"
+
+[[schools]]
+id = "Nature"
