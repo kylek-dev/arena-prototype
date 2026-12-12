@@ -10,30 +10,37 @@ use crate::classes::{Class, Resource};
 use crate::data::{self, CombatData, EffectData, Gcd, TargetType};
 pub use crate::formulas::calculate_gcd_ticks;
 
-/// Default arena fighter class and resource used by the shared arena kit.
-/// Every fighter is this class and knows every spell, including the test
-/// class's, until per-player kits arrive (slice 0.5).
-pub const ARENA_CLASS: Class = Class::PlagueDoctor;
-pub const ARENA_RESOURCE: Resource = Resource::Mana;
-
 /// Most resources one class may define, and so one fighter may hold
 /// (ADR 0094). Validation enforces it; the wire bounds its lists by it.
 pub const MAX_RESOURCES: usize = 4;
 
-/// The arena class's numbers, resolved from the combat data once.
+/// Every spell and every class's kit, resolved from the combat data once.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArenaKit {
-    /// Health of every fighter.
-    pub max_health: u32,
-    /// The class's resources in data order: a fighter's
-    /// [`crate::arena::Resources`] hold one value per entry, in this order.
-    pub resources: Vec<ResourceKit>,
     /// Every spell, in [`SpellId`] order.
     pub spells: Vec<Spell>,
     /// Every spell's id, in order (`0..spells.len()`).
     pub ids: Vec<SpellId>,
     /// The spell the attack input casts ([`ATTACK_SPELL`]), looked up once.
     pub attack: SpellId,
+    /// One per class, in [`Class::ALL`] order ([`Self::class`]).
+    pub classes: Vec<ClassKit>,
+}
+
+/// One class's numbers and kit (ADR 0095), resolved from its class file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClassKit {
+    pub class: Class,
+    /// Whether a seat may play it; a class the data lacks is not playable
+    /// and has no health, resources or spells.
+    pub playable: bool,
+    /// Health of a fighter of the class.
+    pub max_health: u32,
+    /// The class's resources in data order: a fighter's
+    /// [`crate::arena::Resources`] hold one value per entry, in this order.
+    pub resources: Vec<ResourceKit>,
+    /// The spells a fighter of the class may cast, in kit order.
+    pub spells: Vec<SpellId>,
 }
 
 /// One of a class's resources, in the rules' units.
@@ -58,41 +65,59 @@ pub struct Regen {
     pub amount: u32,
 }
 
-/// The arena kit from the embedded combat data.
+/// Every spell and class kit from the embedded combat data.
 pub fn kit() -> &'static ArenaKit {
     static KIT: OnceLock<ArenaKit> = OnceLock::new();
     KIT.get_or_init(|| ArenaKit::from_data(CombatData::embedded()))
 }
 
-/// Most of `resource` a fighter holds (0 if its class lacks it).
-pub fn max_resource(resource: Resource) -> u32 {
-    kit().resource(resource).map_or(0, |kit| kit.max)
+/// `class`'s kit from the embedded combat data.
+pub fn class_kit(class: Class) -> &'static ClassKit {
+    kit().class(class)
+}
+
+/// Most of `resource` a fighter of `class` holds (0 if the class lacks it).
+pub fn max_resource(class: Class, resource: Resource) -> u32 {
+    class_kit(class).resource(resource).map_or(0, |kit| kit.max)
 }
 
 impl ArenaKit {
-    /// Resolves the arena class and every spell from validated `data`
-    /// (validation ensures the arena class and its resource exist).
+    /// Resolves every spell and class kit from validated `data`.
     pub fn from_data(data: &'static CombatData) -> Self {
-        let class = data
-            .class_of(ARENA_CLASS)
-            .expect("combat data defines the arena class");
         let rate = |rate: data::Rate| Regen {
             every_ticks: u64::from(data::ticks(rate.every_ms)),
             amount: rate.amount,
         };
+        let classes = Class::ALL
+            .into_iter()
+            .map(|class| match data.class_of(class) {
+                Some(file) => ClassKit {
+                    class,
+                    playable: file.playable,
+                    max_health: file.health_pool,
+                    resources: file
+                        .resources
+                        .iter()
+                        .map(|resource| ResourceKit {
+                            resource: resource.resource(),
+                            max: resource.max,
+                            start: resource.start,
+                            regen: resource.regen.map(rate),
+                            decay: resource.decay.map(rate),
+                        })
+                        .collect(),
+                    spells: data.kit_of(class).to_vec(),
+                },
+                None => ClassKit {
+                    class,
+                    playable: false,
+                    max_health: 0,
+                    resources: Vec::new(),
+                    spells: Vec::new(),
+                },
+            })
+            .collect();
         Self {
-            max_health: class.health_pool,
-            resources: class
-                .resources
-                .iter()
-                .map(|resource| ResourceKit {
-                    resource: resource.resource(),
-                    max: resource.max,
-                    start: resource.start,
-                    regen: resource.regen.map(rate),
-                    decay: resource.decay.map(rate),
-                })
-                .collect(),
             spells: data
                 .spell_ids()
                 .map(|id| spell_from_data(data, id))
@@ -101,9 +126,17 @@ impl ArenaKit {
             attack: data
                 .spell_id(ATTACK_SPELL)
                 .expect("the data loader requires the attack spell"),
+            classes,
         }
     }
 
+    /// `class`'s kit.
+    pub fn class(&self, class: Class) -> &ClassKit {
+        &self.classes[usize::from(class.index())]
+    }
+}
+
+impl ClassKit {
     /// Where `resource` sits in a fighter's resources, if the class has it.
     pub fn slot(&self, resource: Resource) -> Option<usize> {
         self.resources
@@ -115,12 +148,18 @@ impl ArenaKit {
     pub fn resource(&self, resource: Resource) -> Option<&ResourceKit> {
         self.resources.iter().find(|kit| kit.resource == resource)
     }
+
+    /// Whether a fighter of the class may cast `spell`.
+    pub fn knows(&self, spell: SpellId) -> bool {
+        self.spells.contains(&spell)
+    }
 }
 
-/// Builds the rules' [`Spell`] for `id` from validated data. Every spell
-/// belongs to [`ARENA_CLASS`] until per-player kits arrive (slice 0.5).
+/// Builds the rules' [`Spell`] for `id` from validated data; its class is
+/// the class whose file defines it.
 fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
-    let (_, ability) = data.ability(id);
+    let (class, ability) = data.ability(id);
+    let class = Class::from_id(&class.id).expect("validated class id");
     let resource_costs = match Resource::from_name(&ability.resource) {
         Some(resource) => vec![ResourceAmount {
             resource,
@@ -149,7 +188,7 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             .iter()
             .map(|effect| effect_from_data(*effect))
             .collect(),
-        ..Spell::active(id, &ability.name, ARENA_CLASS)
+        ..Spell::active(id, &ability.name, class)
     }
 }
 
@@ -641,11 +680,11 @@ impl Spell {
         })
     }
 
-    /// What the spell costs in [`ARENA_RESOURCE`].
-    pub fn cost(&self) -> u32 {
+    /// What the spell costs in `resource`.
+    pub fn cost(&self, resource: Resource) -> u32 {
         self.resource_costs
             .iter()
-            .filter(|cost| cost.resource == ARENA_RESOURCE)
+            .filter(|cost| cost.resource == resource)
             .fold(0, |sum, cost| sum.saturating_add(cost.amount))
     }
 
@@ -738,7 +777,11 @@ mod tests {
             assert_eq!(SpellId::named(spell_id.key()), spell_id);
             let def = spell_id.definition();
             assert_eq!(def.id, spell_id);
-            assert_eq!(def.class, ARENA_CLASS);
+            // The class whose file defines it.
+            assert_eq!(
+                Some(def.class),
+                Class::from_id(&CombatData::embedded().ability(spell_id).0.id)
+            );
             assert_eq!(def.spell_type, SpellType::Active);
             assert_eq!(def.range > 0, def.target != SpellTarget::SelfTarget);
             assert!(!def.effects.is_empty());
@@ -750,7 +793,7 @@ mod tests {
         let passive = Spell::passive(
             SpellId::named(ATTACK_SPELL),
             "Haste Passive",
-            ARENA_CLASS,
+            Class::DEFAULT,
             vec![SpellEffect::ModifyGcd {
                 multiplier_percentage: 50,
             }],

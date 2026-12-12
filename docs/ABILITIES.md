@@ -24,7 +24,7 @@ The data lives in `assets/data` (implemented):
 | `assets/data/combat.toml` | Global combat rules (§2.1) |
 | `assets/data/classes/<class>.toml` | One class: health, resources, auto attack, guide text and its abilities (§2.2) |
 
-Today there are two class files: `plaguedoctor.toml` (the shared four-spell arena kit) and `test.toml` (one effect test spell per kind of effect, ADR 0064). Slice 0.5 adds the other classes. Until per-player kits arrive, every fighter is a PlagueDoctor that knows all 18 spells and pays with its Mana.
+There is one file per class of the roster plus `test` (ADR 0095). `plaguedoctor.toml` holds the four-spell arena kit; `test.toml` holds one effect test spell per kind of effect (ADR 0064) and includes the PlagueDoctor kit; the other eight classes have their header data (health, resources, auto attack) and `playable = false` with no abilities until their slices build their kits. Every fighter has a class, carries that class's resources and health pool, and casts only from its class's kit; a seat given no class plays `test`, which keeps matches as they were before classes.
 
 The rules embed these files at compile time (`include_str!` in `crates/arena-sim/src/data.rs`), parse and validate them once, and read every number from them; the server, the browser client, bots and tests all play by the same bytes, and the rules never read files at run time. A match records the **data version**, a content hash of the files (§9.1).
 
@@ -71,13 +71,15 @@ Crit, resilience, diminishing returns and area caps are parsed and validated but
 | `guide` | string | Short in-game class guide (written in Phase 3) |
 | `[[resources]]` | array of tables | The class's resources, below: at most 4, each fighter carries all of them in this order |
 | `[auto_attack]` | table | Weapon swings, below |
-| `[[abilities]]` | array of tables | The class's abilities (§3) |
+| `playable` | boolean, default `true` | Whether a seat may play the class. `false` for a class whose kit is not built yet: it needs no abilities, and the server, headless runner and wire all refuse it ([ADR 0095](decisions/0095-classes-and-per-player-kits.md)) |
+| `includes` | list of class ids, default empty | Classes whose abilities this class's kit shares by reference, before its own: `test` includes `plaguedoctor`. One level only (an included class includes nothing itself); not itself, not twice, only classes with a file |
+| `[[abilities]]` | array of tables | The class's own abilities (§3); a class's **kit** is its included classes' abilities, in `includes` order, then its own |
 
 Each `[[resources]]` entry:
 
 | Key | Type | Meaning |
 |---|---|---|
-| `id` | string | A resource name (`Mana`, `Energy`, `Rage`, `Toxicity`, `Momentum`, `Dread`, `Blood`, `Suffering`, `LifeEssence`) |
+| `id` | string | A resource name (`Mana`, `Energy`, `Rage`, `Toxicity`, `Momentum`, `Dread`, `Blood`, `Suffering`, `LifeEssence`, `Zeal`, `Flux`, `Cadence`, `Souls`) |
 | `max` | integer, 1–4,000,000 | Most the fighter holds (kits keep resources small, 100 or less) |
 | `start` | integer ≤ `max` | What a fresh fighter starts with |
 | `regen` | `{ amount, every_ms }`, optional | Passive regeneration: `amount` (1–`max`) every `every_ms` |
@@ -471,10 +473,11 @@ Implemented checks:
 - Damage, damage over time, crowd control and interrupts target an `Enemy`; heals do not.
 - Percent modifiers are not 0 and lie within `modifier_limits`; an ability lists one to four effects.
 - Resources: known names, listed once per class, `start` ≤ `max`, regeneration and decay amounts within `max`.
-- Every ability cost names a resource of its class (or `None` with cost 0) and is at most that resource's `max`; until slice 0.5 that resource must be `Mana`, since every fighter is a PlagueDoctor.
+- Every ability cost names a resource of its class (or `None` with cost 0) and is at most that resource's `max`; an included ability's cost must also name a resource of each class that includes it.
+- Kits: a playable class's kit is not empty and contains `pulse` (the attack input); a class with no abilities and no includes says `playable = false`; `includes` follow the rules in §2.2.
 - Auto attacks: only melee classes have a weapon; a weapon needs `swing_ms` and `damage`, no weapon takes neither.
 - The class id is on the roster and used by one file only, the name and guide are not empty, and the class colour is a swatch in `docs/palette.json`.
-- Until per-player kits (slice 0.5), a `plaguedoctor` file with `Mana` exists, since every fighter plays it.
+- The default class (`test`, played by a seat given no class) has a file and is playable.
 - Global rules: GCD 1–10,000 ms, haste step 1–100 % and at most the GCD, modifier limits in range, melee reach above 0, cast buffer at most 255 ticks, crit 100–1000 %, resilience 0–100 %, diminishing-returns steps 0–100 %, never rising and ending at 0, reset window above 0, area caps at least 1.
 
 Still to add with their mechanics: schools, specializations, Cone angles, conditions, `GenerateResource` triggers matched to a DoT, the summon unit registry and `max_summons`, and animation, VFX and icon ids once their registries exist.
@@ -583,7 +586,9 @@ Implemented in slice 0.3 ([ADR 0093](decisions/0093-one-spell-list.md)): the dat
 
 Implemented in slice 0.4 ([ADR 0094](decisions/0094-health-at-scale.md)): 32-bit health and amounts, the class's `health_pool` (30,000 proposed by default, spell amounts scaled to it), and every resource of the class on each fighter (at most 4), each regenerating and decaying by its own rate.
 
-Not yet: per-player classes and kits (0.5), and the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
+Implemented in slice 0.5 ([ADR 0095](decisions/0095-classes-and-per-player-kits.md)): a file for every class (`playable = false` for the eight without a kit yet), kits shared by reference (`includes`), and per-player classes: each fighter has a class, its resources and health pool, and casts only from its kit; the server gives each seat its class (default `test`).
+
+Not yet: the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 
 Before implementing the rest, the team should review:
 

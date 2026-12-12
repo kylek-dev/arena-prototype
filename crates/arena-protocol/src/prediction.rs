@@ -614,7 +614,6 @@ pub fn distance(a: Combatant, b: Combatant) -> u64 {
 mod tests {
     use super::*;
     use arena_sim::arena::Axes;
-    use arena_sim::spells::ARENA_RESOURCE;
 
     fn layout() -> Layout {
         arena_map::colosseum().layout
@@ -669,7 +668,10 @@ mod tests {
         }
         assert_eq!(predictor.corrections(), 0);
         // Attacks are left to the server: the opponent was never hurt.
-        assert_eq!(server.fighters()[1].health, arena_sim::arena::max_health());
+        assert_eq!(
+            server.fighters()[1].health,
+            arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT)
+        );
     }
 
     #[test]
@@ -918,7 +920,7 @@ mod tests {
                 spell,
                 target: Some(1),
             });
-            let resource = fighters[0].resource(ARENA_RESOURCE);
+            let resource = fighters[0].resource(arena_sim::classes::Resource::Mana);
 
             // The bug this guards: replayed with the held spell kept, the
             // same movement fires it (a spend and a new GCD).
@@ -929,7 +931,8 @@ mod tests {
             assert!(
                 fired.buffered_cast.is_none()
                     && fired.gcd_remaining > 0
-                    && (fired.resource(ARENA_RESOURCE) < resource || fired.active_cast.is_some()),
+                    && (fired.resource(arena_sim::classes::Resource::Mana) < resource
+                        || fired.active_cast.is_some()),
                 "{spell:?}: the held spell fires when replayed unstripped: {fired:?}"
             );
 
@@ -942,7 +945,7 @@ mod tests {
             assert_eq!(predicted.buffered_cast, None, "{spell:?}");
             assert_eq!(predicted.active_cast, None, "{spell:?}");
             assert_eq!(
-                predicted.resource(ARENA_RESOURCE),
+                predicted.resource(arena_sim::classes::Resource::Mana),
                 resource,
                 "{spell:?}: no predicted spend"
             );

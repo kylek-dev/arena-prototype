@@ -210,10 +210,12 @@ pub struct MatchStatus {
     pub result: Option<results::MatchReport>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CreateError {
     Draining,
     InvalidTeamSize,
+    /// A seat asked for a class it may not play (ADR 0095).
+    InvalidClass(ticket::ClassError),
 }
 
 impl App {
@@ -281,6 +283,32 @@ impl App {
             .ok_or(CreateError::InvalidTeamSize)
     }
 
+    /// Issues seat tickets where seat `i` plays the class with data id
+    /// `classes[i]` (ADR 0095): a missing entry or `None` is the default
+    /// class; an unknown id or a class that cannot be played yet refuses the
+    /// whole match, as do more classes than seats.
+    pub fn issue_match_with_classes(
+        &self,
+        team_size: usize,
+        spectators: usize,
+        classes: &[Option<&str>],
+    ) -> Result<NewMatch, CreateError> {
+        if self.is_draining() {
+            return Err(CreateError::Draining);
+        }
+        if !(1..=arena_sim::map::MAX_TEAM).contains(&team_size) || classes.len() > 2 * team_size {
+            return Err(CreateError::InvalidTeamSize);
+        }
+        let classes = classes
+            .iter()
+            .map(|id| ticket::seat_class(*id))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(CreateError::InvalidClass)?;
+        let expires = unix_now() + self.config.ticket_ttl.as_secs();
+        ticket::issue_match_with_classes(&self.config.key, team_size, &classes, spectators, expires)
+            .ok_or(CreateError::InvalidTeamSize)
+    }
+
     /// The match a verified ticket names, starting it if this is the first
     /// ticket to arrive. Must be called inside the Tokio runtime.
     fn match_for(self: &Arc<Self>, claims: &Claims) -> Result<mpsc::Sender<Command>, ErrorCode> {
@@ -309,7 +337,10 @@ impl App {
             }
             None => (self.layout.clone(), self.map, self.config.round_ticks),
         };
-        let arena = Arena::practice(layout, team_size)
+        // The server decided every seat's class when it issued the tickets
+        // (ADR 0095); `is_valid` checked each is one a seat may play.
+        let classes = claims.seat_classes().ok_or(ErrorCode::BadTicket)?;
+        let arena = Arena::seated(layout, &classes)
             .and_then(|arena| arena.with_round_limit(round_ticks))
             .ok_or(ErrorCode::BadTicket)?;
         let (sender, receiver) = mpsc::channel(COMMAND_QUEUE);
@@ -900,6 +931,9 @@ async fn render_metrics(State(app): State<Arc<App>>) -> String {
 struct DevMatchQuery {
     team_size: Option<usize>,
     spectators: Option<usize>,
+    /// Each seat's class by data id, comma-separated in seat order (ADR
+    /// 0095); an empty entry or a missing one is the default class.
+    classes: Option<String>,
 }
 
 async fn dev_match(State(app): State<Arc<App>>, Query(query): Query<DevMatchQuery>) -> Response {
@@ -907,11 +941,25 @@ async fn dev_match(State(app): State<Arc<App>>, Query(query): Query<DevMatchQuer
     if spectators > 64 {
         return (StatusCode::BAD_REQUEST, "spectators must be at most 64").into_response();
     }
-    match app.issue_match_with_spectators(query.team_size.unwrap_or(1), spectators) {
+    let classes: Vec<Option<&str>> = query
+        .classes
+        .as_deref()
+        .map(|list| {
+            list.split(',')
+                .map(|id| Some(id.trim()).filter(|id| !id.is_empty()))
+                .collect()
+        })
+        .unwrap_or_default();
+    match app.issue_match_with_classes(query.team_size.unwrap_or(1), spectators, &classes) {
         Ok(created) => axum::Json(created).into_response(),
         Err(CreateError::Draining) => (StatusCode::SERVICE_UNAVAILABLE, "draining").into_response(),
-        Err(CreateError::InvalidTeamSize) => {
-            (StatusCode::BAD_REQUEST, "team_size must be 1, 2 or 3").into_response()
+        Err(CreateError::InvalidTeamSize) => (
+            StatusCode::BAD_REQUEST,
+            "team_size must be 1, 2 or 3, with at most one class per seat",
+        )
+            .into_response(),
+        Err(CreateError::InvalidClass(error)) => {
+            (StatusCode::BAD_REQUEST, error.to_string()).into_response()
         }
     }
 }

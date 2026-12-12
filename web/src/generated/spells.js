@@ -1,21 +1,169 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "c4c9fb741cb08f09";
+export const DATA_VERSION = "e8e8408b158ecd89";
 
-/** The class every fighter plays until per-player kits (slice 0.5). */
-export const ARENA_CLASS = "plaguedoctor";
+/** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
+export const DEFAULT_CLASS = "test";
 
 /** The largest pool or amount the data may hold (`data::MAX_AMOUNT`, ADR 0094). */
 export const MAX_AMOUNT = 4000000;
 
-/** The arena class's health pool (ADR 0094). */
-export const ARENA_HEALTH = 30000;
+/** The default class's health pool (ADR 0094). */
+export const DEFAULT_HEALTH = 30000;
 
-/** The arena class's resources, in a fighter's order (ADR 0094). */
-export const ARENA_RESOURCES = [
+/** The default class's resources, in a fighter's order (ADR 0094). */
+export const DEFAULT_RESOURCES = [
   { id: "Mana", max: 100, start: 100 },
   { id: "Toxicity", max: 100, start: 0 },
+];
+
+/** Every class, in wire order (`Class::ALL`): its numbers and its kit, the spell indices a fighter of the class may cast (ADR 0095). */
+export const CLASSES = [
+  {
+    id: "gladiator",
+    index: 0,
+    name: "Gladiator",
+    role: "melee",
+    colour: "ember-5",
+    playable: false,
+    healthPool: 30000,
+    resources: [
+      { id: "Momentum", max: 100, start: 0 },
+    ],
+    includes: [],
+    kit: [],
+  },
+  {
+    id: "nightblade",
+    index: 1,
+    name: "Nightblade",
+    role: "melee",
+    colour: "arcane-5",
+    playable: false,
+    healthPool: 30000,
+    resources: [
+      { id: "Energy", max: 100, start: 100 },
+      { id: "Dread", max: 100, start: 0 },
+    ],
+    includes: [],
+    kit: [],
+  },
+  {
+    id: "sunwarden",
+    index: 2,
+    name: "Sunwarden",
+    role: "melee",
+    colour: "gold-4",
+    playable: false,
+    healthPool: 30000,
+    resources: [
+      { id: "Zeal", max: 100, start: 0 },
+    ],
+    includes: [],
+    kit: [],
+  },
+  {
+    id: "necromancer",
+    index: 3,
+    name: "Necromancer",
+    role: "caster",
+    colour: "arcane-6",
+    playable: false,
+    healthPool: 30000,
+    resources: [
+      { id: "Suffering", max: 100, start: 0 },
+      { id: "Souls", max: 5, start: 2 },
+    ],
+    includes: [],
+    kit: [],
+  },
+  {
+    id: "plaguedoctor",
+    index: 4,
+    name: "PlagueDoctor",
+    role: "caster",
+    colour: "ochre-1",
+    playable: true,
+    healthPool: 30000,
+    resources: [
+      { id: "Mana", max: 100, start: 100 },
+      { id: "Toxicity", max: 100, start: 0 },
+    ],
+    includes: [],
+    kit: [0, 1, 2, 3],
+  },
+  {
+    id: "riftcaller",
+    index: 5,
+    name: "Riftcaller",
+    role: "caster",
+    colour: "sky-5",
+    playable: false,
+    healthPool: 30000,
+    resources: [
+      { id: "Flux", max: 100, start: 0 },
+    ],
+    includes: [],
+    kit: [],
+  },
+  {
+    id: "wildkeeper",
+    index: 6,
+    name: "Wildkeeper",
+    role: "healer",
+    colour: "leaf-5",
+    playable: false,
+    healthPool: 30000,
+    resources: [
+      { id: "LifeEssence", max: 100, start: 60 },
+    ],
+    includes: [],
+    kit: [],
+  },
+  {
+    id: "bloodbinder",
+    index: 7,
+    name: "Bloodbinder",
+    role: "healer",
+    colour: "ember-3",
+    playable: false,
+    healthPool: 30000,
+    resources: [
+      { id: "Blood", max: 100, start: 20 },
+    ],
+    includes: [],
+    kit: [],
+  },
+  {
+    id: "tidesinger",
+    index: 8,
+    name: "Tidesinger",
+    role: "healer",
+    colour: "teal-4",
+    playable: false,
+    healthPool: 30000,
+    resources: [
+      { id: "Cadence", max: 100, start: 30 },
+    ],
+    includes: [],
+    kit: [],
+  },
+  {
+    id: "test",
+    index: 9,
+    name: "Test",
+    role: "caster",
+    colour: "night-11",
+    playable: true,
+    healthPool: 30000,
+    resources: [
+      { id: "Mana", max: 100, start: 100 },
+      { id: "Toxicity", max: 100, start: 0 },
+    ],
+    includes: ["plaguedoctor"],
+    kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
+  },
 ];
 
 /** Every ability of the combat data, in spell index order (ADR 0093). */

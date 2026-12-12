@@ -1376,3 +1376,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important findings (the smoke's lack of hits is spawn distance, ~94 m, versus a 4 s run, not a regression). Minor (fixed): scaling marked proposed, ADR wording, delta tests for resource slot 1 and health over 65,535, combat text bounded, a Blight test no longer pinned to tuning, no `Vec` in `Resources::start()`, plan text.
 - **Learnings:** a delta checks values against the fighter's pool, so tests of big pools go through the rules' `from_sources` data, not the shipped files.
 - **Next Recommended Slice:** 0.5, classes and per-player kits (`auto/class-kits-per-player`).
+
+## 2026-12-12 — Class kits slice 0.5: classes and per-player kits
+- **Branch / Commit:** `auto/class-kits-per-player`
+- **Base / PR:** `auto/class-health-scale` (#180), stacked
+- **Lane:** A (machine-verified)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 0.5 (ADR 0095 proposed).
+- **Changes:** class files for all nine roster classes plus `test` (eight `playable = false` with no abilities until Phase 3; health, resources, colours and melee swings from the kit files); `includes` shares abilities by reference (`test` includes `plaguedoctor`); each fighter has a class and casts only from its kit (`NotInKit`, checked on cast, hold, restore and in prediction); the door signs every seat's class into tickets (unknown or unplayable refused), defaulting to `test`; the page validates and sizes each unit by its own class; protocol 17→18, rules 11→12.
+- **Checks Observed:** `run-critics.sh --auto` pass (790 Rust, 60 Python, 72 node, 93 Vitest files / 670 tests; headless winner 0; smoke 1143 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important findings. Minor (fixed): the page checked every unit against the player's class (would throw once classes differ), proposed markings, signed-ticket and restore tests for classes outside the kit, deploy note (door and world ship together).
+- **Learnings:** default matches reproduce the parent build's telemetry field for field across 20-match batches at team sizes 1 to 3, a stronger no-behaviour-change proof than state hashes once the hash gains new fields.
+- **Next Recommended Slice:** 0.6, spell-aware combat events (`auto/class-spell-events`).

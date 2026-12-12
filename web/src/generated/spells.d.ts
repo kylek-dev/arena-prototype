@@ -56,7 +56,7 @@ export type SpellRow = {
   /** The class file that defines it. */
   readonly class: string;
   readonly target: "Enemy" | "Friendly" | "Self";
-  /** A resource of the class, or "None". */
+  /** A resource of the class that defines it, or "None". */
   readonly resource: string;
   readonly cost: number;
   readonly castMs: number;
@@ -75,9 +75,28 @@ export type ResourceRow = {
   readonly start: number;
 };
 
+/** One class (docs/ABILITIES.md, ADR 0095); `index` is its number on the wire. */
+export type ClassRow = {
+  readonly id: string;
+  readonly index: number;
+  readonly name: string;
+  readonly role: "melee" | "caster" | "healer";
+  /** A swatch id in docs/palette.json. */
+  readonly colour: string;
+  /** Whether a seat may play it. */
+  readonly playable: boolean;
+  readonly healthPool: number;
+  readonly resources: readonly ResourceRow[];
+  /** Classes whose abilities open its kit. */
+  readonly includes: readonly string[];
+  /** The spell indices a fighter of the class may cast, in kit order. */
+  readonly kit: readonly number[];
+};
+
 export declare const DATA_VERSION: string;
-export declare const ARENA_CLASS: string;
+export declare const DEFAULT_CLASS: string;
 export declare const MAX_AMOUNT: number;
-export declare const ARENA_HEALTH: number;
-export declare const ARENA_RESOURCES: readonly ResourceRow[];
+export declare const DEFAULT_HEALTH: number;
+export declare const DEFAULT_RESOURCES: readonly ResourceRow[];
+export declare const CLASSES: readonly ClassRow[];
 export declare const SPELLS: readonly SpellRow[];

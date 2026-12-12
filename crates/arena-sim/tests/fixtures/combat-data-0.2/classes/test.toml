@@ -9,6 +9,9 @@ role = "caster"
 # proposed: a neutral grey for the test class, the user may choose another
 colour = "night-11"
 health_pool = 100
+# Added in slice 0.5 (ADR 0095): the default class's kit opens with the
+# shared 4-spell kit, as it does in assets/data.
+includes = ["plaguedoctor"]
 guide = "TODO(Phase 3): the effect test spells, one per kind of effect."
 
 [[resources]]

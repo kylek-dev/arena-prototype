@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{ActorInput, Arena, MAX_ROUND_TICKS, RoundResult};
+use arena_sim::classes::Class;
 use arena_sim::map::{Edge, Layout, MAX_TEAM};
 
 use crate::policy::{Rng, decide};
@@ -25,6 +26,8 @@ pub struct HeadlessConfig {
     pub seed: u64,
     pub map_name: String,
     pub include_per_match: bool,
+    /// The class every member of team 0 and of team 1 plays (ADR 0095).
+    pub classes: [Class; 2],
 }
 
 impl Default for HeadlessConfig {
@@ -36,6 +39,7 @@ impl Default for HeadlessConfig {
             seed: 1,
             map_name: "Colosseum".into(),
             include_per_match: false,
+            classes: [Class::DEFAULT; 2],
         }
     }
 }
@@ -59,6 +63,14 @@ impl HeadlessConfig {
                 "round_ticks must be between 1 and {MAX_ROUND_TICKS}, got {}",
                 self.round_ticks
             ));
+        }
+        for class in self.classes {
+            if !arena_sim::spells::class_kit(class).playable {
+                return Err(format!(
+                    "class {} cannot be played yet (its kit is not built)",
+                    class.id()
+                ));
+            }
         }
         Ok(())
     }
@@ -93,7 +105,11 @@ pub fn run_matches(layout: &Layout, config: &HeadlessConfig) -> Result<HeadlessR
         let mut actor_rngs: [Rng; MAX_TEAM * 2] =
             std::array::from_fn(|_| Rng::new(match_rng.next_u64()));
 
-        let mut arena = Arena::practice(layout.clone(), config.team_size)
+        // Even actors are team 0, odd actors team 1.
+        let classes: Vec<Class> = (0..actor_count)
+            .map(|actor| config.classes[actor % 2])
+            .collect();
+        let mut arena = Arena::seated(layout.clone(), &classes)
             .ok_or_else(|| {
                 format!(
                     "layout cannot host {}v{} matches (check starting room spawns)",
@@ -156,6 +172,7 @@ pub fn run_matches(layout: &Layout, config: &HeadlessConfig) -> Result<HeadlessR
         map: config.map_name.clone(),
         map_hash,
         combat_data_version: arena_sim::data::CombatData::embedded().version_hex(),
+        classes: config.classes.map(|class| class.id().to_owned()),
         team_size: config.team_size,
         tick_rate: TICKS_PER_SECOND,
         round_ticks: config.round_ticks,
@@ -233,6 +250,7 @@ mod tests {
             seed: 42,
             map_name: map.name.clone(),
             include_per_match: true,
+            classes: [Class::DEFAULT; 2],
         };
         let first = run_matches(&map.layout, &config).unwrap();
         let second = run_matches(&map.layout, &config).unwrap();
@@ -269,6 +287,7 @@ mod tests {
             seed: 9,
             map_name: map.name.clone(),
             include_per_match: true,
+            classes: [Class::DEFAULT; 2],
         };
         let report = run_matches(&map.layout, &config).unwrap();
         assert_eq!(report.outcomes.matches_finished, 3);
@@ -331,6 +350,7 @@ mod tests {
                 seed: 1,
                 map_name: map.name.clone(),
                 include_per_match: false,
+                classes: [Class::DEFAULT; 2],
             },
         )
         .unwrap();
@@ -343,6 +363,7 @@ mod tests {
                 seed: 2,
                 map_name: map.name.clone(),
                 include_per_match: false,
+                classes: [Class::DEFAULT; 2],
             },
         )
         .unwrap();
@@ -426,6 +447,7 @@ mod tests {
                 seed: 5,
                 map_name: "Center Pillar".into(),
                 include_per_match: false,
+                classes: [Class::DEFAULT; 2],
             },
         )
         .unwrap();
@@ -448,5 +470,69 @@ mod tests {
                 .copied()
                 .unwrap_or(0)
         );
+    }
+
+    /// Two different classes play each other (ADR 0095): a PlagueDoctor
+    /// team against the test class, and the reverse, each fighter seated
+    /// with its own class and casting only from its kit.
+    #[test]
+    fn a_plaguedoctor_team_plays_the_test_class() {
+        let map = arena_map::colosseum();
+        for classes in [
+            [Class::PlagueDoctor, Class::Test],
+            [Class::Test, Class::PlagueDoctor],
+        ] {
+            let config = HeadlessConfig {
+                matches: 3,
+                team_size: 2,
+                round_ticks: 120 * TICKS_PER_SECOND,
+                seed: 5,
+                map_name: map.name.clone(),
+                include_per_match: false,
+                classes,
+            };
+            let report = run_matches(&map.layout, &config).unwrap();
+            assert_eq!(report.classes, classes.map(|class| class.id().to_owned()));
+            assert_eq!(report.outcomes.matches_finished, 3);
+            assert!(report.combat.hits > 0, "bots of both classes fight");
+            assert_eq!(
+                report
+                    .combat
+                    .rejections_by_reason
+                    .get("not_in_kit")
+                    .copied()
+                    .unwrap_or(0),
+                0,
+                "bots never try a spell outside their kit"
+            );
+            let again = run_matches(&map.layout, &config).unwrap();
+            assert_eq!(report.combined_state_hash, again.combined_state_hash);
+        }
+        // The same seed with other classes plays a different match record.
+        let base = HeadlessConfig {
+            matches: 1,
+            team_size: 1,
+            round_ticks: 60 * TICKS_PER_SECOND,
+            seed: 5,
+            map_name: map.name.clone(),
+            include_per_match: false,
+            classes: [Class::DEFAULT; 2],
+        };
+        let mixed = HeadlessConfig {
+            classes: [Class::PlagueDoctor, Class::Test],
+            ..base.clone()
+        };
+        assert_ne!(
+            run_matches(&map.layout, &base).unwrap().combined_state_hash,
+            run_matches(&map.layout, &mixed)
+                .unwrap()
+                .combined_state_hash
+        );
+        // A class without a kit is refused.
+        let bad = HeadlessConfig {
+            classes: [Class::Gladiator, Class::Test],
+            ..base
+        };
+        assert!(run_matches(&map.layout, &bad).is_err());
     }
 }

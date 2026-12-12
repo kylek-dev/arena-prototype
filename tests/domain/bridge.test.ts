@@ -371,6 +371,119 @@ describe("engine snapshot boundary", () => {
     }
   });
 
+  it("checks and sizes each unit by its own class (ADR 0095)", () => {
+    // Synthetic classes with different pools and resources.
+    const row = (index: number, healthPool: number, resources: { id: string; max: number }[]) => ({
+      id: `class${index}`,
+      index,
+      name: `Class ${index}`,
+      role: "caster" as const,
+      colour: "arcane-5",
+      playable: true,
+      healthPool,
+      resources: resources.map((kind) => ({ ...kind, start: 0 })),
+      includes: [],
+      kit: [0],
+    });
+    const classes = [
+      row(0, 30_000, [
+        { id: "Mana", max: 100 },
+        { id: "Toxicity", max: 100 },
+      ]),
+      row(1, 40_000, [
+        { id: "Energy", max: 120 },
+        { id: "Dread", max: 50 },
+        { id: "Souls", max: 5 },
+      ]),
+      { ...row(2, 30_000, [{ id: "Momentum", max: 100 }]), playable: false },
+    ];
+    const base = {
+      ...teamSnapshot(1),
+      // The page-level limits are the player's class's.
+      maxHealth: 30_000,
+      maxResource: 100,
+      resourceKinds: classes[0].resources.map(({ id, max }) => ({ id, max })),
+      player: {
+        ...teamSnapshot(1).player,
+        class: 0,
+        health: 30_000,
+        resource: 90,
+        resources: [90, 10],
+      },
+      target: {
+        ...teamSnapshot(1).target,
+        class: 1,
+        health: 35_000,
+        resource: 0,
+        resources: [120, 40, 5],
+      },
+      roster: [
+        {
+          actor: 0,
+          tag: "Player",
+          class: 0,
+          health: 30_000,
+          resources: [90, 10],
+        },
+        {
+          actor: 1,
+          tag: "Opponent1",
+          class: 1,
+          health: 35_000,
+          resources: [120, 40, 5],
+        },
+      ],
+    };
+    const adapted = adaptSnapshot(base, classes);
+    expect(adapted.player.maxHealth).toBe(30_000);
+    expect(adapted.target.maxHealth).toBe(40_000);
+    expect(adapted.target.resources).toEqual([
+      { id: "Energy", value: 120, max: 120 },
+      { id: "Dread", value: 40, max: 50 },
+      { id: "Souls", value: 5, max: 5 },
+    ]);
+    expect(adapted.roster?.[0].maxHealth).toBe(30_000);
+    expect(adapted.roster?.[1].maxHealth).toBe(40_000);
+    expect(adapted.roster?.[1].resources?.[2]).toEqual({
+      id: "Souls",
+      value: 5,
+      max: 5,
+    });
+    const opponent = (patch: object) => ({
+      ...base,
+      roster: [base.roster[0], { ...base.roster[1], ...patch }],
+    });
+    for (const invalid of [
+      // Over its own class's limits, though within another's.
+      opponent({ health: 40_001 }),
+      opponent({ resources: [121, 40, 5] }),
+      { ...base, target: { ...base.target, resources: [90, 10] } },
+      // The player's limits are its class's, not the opponent's.
+      { ...base, player: { ...base.player, health: 35_000 } },
+      opponent({ class: 0 }),
+      // Unknown, unplayable and malformed classes.
+      opponent({ class: 3 }),
+      opponent({ class: 2 }),
+      opponent({ class: "1" }),
+      opponent({ class: 1.5 }),
+      // The page-level pool must be the player's class's.
+      { ...base, maxHealth: 40_000 },
+    ]) {
+      expect(() => adaptSnapshot(invalid, classes)).toThrow();
+    }
+    // Units that name no class (older engines) keep the player's limits.
+    const classless = {
+      ...base,
+      roster: base.roster.map(({ actor, tag }) => ({
+        actor,
+        tag,
+        health: 20_000,
+        resources: [1, 1],
+      })),
+    };
+    expect(adaptSnapshot(classless, classes).roster?.[1].maxHealth).toBe(30_000);
+  });
+
   it.each([
     null,
     { ...snapshot(), maxHealth: 0 },

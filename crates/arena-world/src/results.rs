@@ -289,6 +289,7 @@ mod tests {
             account,
             handle: Handle::new(name, number),
             admin: false,
+            class: None,
         }
     }
 

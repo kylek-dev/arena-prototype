@@ -1,7 +1,8 @@
-# PlagueDoctor: carries today's shared 4-spell arena kit (ADR 0048), which
-# every fighter knows until classes and per-player kits arrive (slice 0.5).
-# The class design is docs/classes/plaguedoctor.md; its own kit replaces
-# these abilities in Phase 3. Format: docs/ABILITIES.md.
+# PlagueDoctor: carries today's shared 4-spell arena kit (ADR 0048), defined
+# here once. A PlagueDoctor seat knows these four; the test class includes
+# them in its kit (ADR 0095). The class design is
+# docs/classes/plaguedoctor.md; its own kit replaces these abilities in
+# Phase 3. Format: docs/ABILITIES.md.
 
 id = "plaguedoctor"
 name = "PlagueDoctor"
@@ -13,11 +14,15 @@ colour = "ochre-1"
 health_pool = 30_000
 guide = "TODO(Phase 3): how the PlagueDoctor plays, from docs/classes/plaguedoctor.md."
 
+# The kit file gives Mana 2 a second; this is today's shared kit's rate,
+# which its costs are tuned for. Phase 3 sets the kit's own numbers with
+# its abilities.
 [[resources]]
 id = "Mana"
 max = 100
 start = 100
-# +1 every 3 ticks: 10 a second.
+# +1 every 3 ticks: 10 a second. Proposed (kit file says 2/s; kept to
+# preserve play until Phase 3), user to tune.
 regen = { amount = 1, every_ms = 100 }
 # No decay and no gains: spells spend it, regeneration refills it.
 gains = []

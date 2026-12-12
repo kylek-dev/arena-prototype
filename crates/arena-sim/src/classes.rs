@@ -1,11 +1,74 @@
+//! The classes and resources the rules know (ADR 0091, ADR 0095). Every
+//! number about a class (its health, resources and kit) lives in its data
+//! file, `assets/data/classes/<id>.toml`; this module only names them.
+
+/// A class: the roster in `docs/classes/TEMPLATE.md` and the test class of
+/// effect test spells. [`Self::index`] is its number on the wire.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Class {
-    Necromancer,
-    PlagueDoctor,
     Gladiator,
     Nightblade,
-    Bloodbinder,
+    Sunwarden,
+    Necromancer,
+    PlagueDoctor,
+    Riftcaller,
     Wildkeeper,
+    Bloodbinder,
+    Tidesinger,
+    /// The effect test spells plus the shared 4-spell kit, for custom
+    /// matches; the class of a seat given none ([`Self::DEFAULT`]).
+    Test,
+}
+
+impl Class {
+    /// Every class, in wire order.
+    pub const ALL: [Self; 10] = [
+        Self::Gladiator,
+        Self::Nightblade,
+        Self::Sunwarden,
+        Self::Necromancer,
+        Self::PlagueDoctor,
+        Self::Riftcaller,
+        Self::Wildkeeper,
+        Self::Bloodbinder,
+        Self::Tidesinger,
+        Self::Test,
+    ];
+
+    /// The class a seat plays when its match names none (ADR 0095): the
+    /// test class, whose kit is every spell a fighter knew before classes.
+    pub const DEFAULT: Self = Self::Test;
+
+    /// The class's id in combat data files (`assets/data/classes/<id>.toml`).
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::Gladiator => "gladiator",
+            Self::Nightblade => "nightblade",
+            Self::Sunwarden => "sunwarden",
+            Self::Necromancer => "necromancer",
+            Self::PlagueDoctor => "plaguedoctor",
+            Self::Riftcaller => "riftcaller",
+            Self::Wildkeeper => "wildkeeper",
+            Self::Bloodbinder => "bloodbinder",
+            Self::Tidesinger => "tidesinger",
+            Self::Test => "test",
+        }
+    }
+
+    /// The class a data file id names, if any.
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|class| class.id() == id)
+    }
+
+    /// The class's number on the wire: its place in [`Self::ALL`].
+    pub const fn index(self) -> u8 {
+        self as u8
+    }
+
+    /// The class numbered `index` on the wire, if there is one.
+    pub fn from_index(index: u8) -> Option<Self> {
+        Self::ALL.get(usize::from(index)).copied()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -25,10 +88,14 @@ pub enum Resource {
     Blood,
     Suffering,
     LifeEssence,
+    Zeal,
+    Flux,
+    Cadence,
+    Souls,
 }
 
 impl Resource {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 13] = [
         Self::Mana,
         Self::Energy,
         Self::Rage,
@@ -38,6 +105,10 @@ impl Resource {
         Self::Blood,
         Self::Suffering,
         Self::LifeEssence,
+        Self::Zeal,
+        Self::Flux,
+        Self::Cadence,
+        Self::Souls,
     ];
 
     /// The resource's id in combat data files (`assets/data`).
@@ -52,6 +123,10 @@ impl Resource {
             Self::Blood => "Blood",
             Self::Suffering => "Suffering",
             Self::LifeEssence => "LifeEssence",
+            Self::Zeal => "Zeal",
+            Self::Flux => "Flux",
+            Self::Cadence => "Cadence",
+            Self::Souls => "Souls",
         }
     }
 
@@ -63,47 +138,28 @@ impl Resource {
     }
 }
 
-impl Class {
-    pub fn resources(&self) -> Vec<Resource> {
-        match self {
-            Self::Necromancer => vec![Resource::Suffering],
-
-            Self::PlagueDoctor => vec![Resource::Mana, Resource::Toxicity],
-
-            Self::Gladiator => vec![Resource::Momentum],
-
-            Self::Nightblade => vec![Resource::Energy, Resource::Dread],
-
-            Self::Bloodbinder => vec![Resource::Blood],
-
-            Self::Wildkeeper => vec![Resource::LifeEssence],
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn every_class_declares_at_least_one_unique_resource() {
-        let all = [
-            Class::Necromancer,
-            Class::PlagueDoctor,
-            Class::Gladiator,
-            Class::Nightblade,
-            Class::Bloodbinder,
-            Class::Wildkeeper,
-        ];
-        for class in all {
-            let resources = class.resources();
-            assert!(!resources.is_empty(), "{class:?}");
-            let unique: std::collections::BTreeSet<_> = resources.iter().copied().collect();
-            assert_eq!(unique.len(), resources.len(), "{class:?}");
+    fn classes_round_trip_by_id_and_index() {
+        for (index, class) in Class::ALL.into_iter().enumerate() {
+            assert_eq!(usize::from(class.index()), index);
+            assert_eq!(Class::from_index(class.index()), Some(class));
+            assert_eq!(Class::from_id(class.id()), Some(class));
         }
-        assert_eq!(
-            Class::PlagueDoctor.resources(),
-            vec![Resource::Mana, Resource::Toxicity]
-        );
+        assert_eq!(Class::from_index(Class::ALL.len() as u8), None);
+        assert_eq!(Class::from_index(u8::MAX), None);
+        assert_eq!(Class::from_id("paladin"), None);
+        assert_eq!(Class::DEFAULT, Class::Test);
+    }
+
+    #[test]
+    fn resources_round_trip_by_name() {
+        for resource in Resource::ALL {
+            assert_eq!(Resource::from_name(resource.name()), Some(resource));
+        }
+        assert_eq!(Resource::from_name("None"), None);
     }
 }

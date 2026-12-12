@@ -43,7 +43,9 @@ impl Rng {
 /// Computes one tick of bot intent for `actor` from authoritative fighter
 /// state. Bots chase the nearest standing enemy, strafe at close range, cast
 /// timed `RiftBolt` and instant `Pulse`, interrupt casting enemies with
-/// off-GCD `Quell`, face their target, and jump occasionally.
+/// off-GCD `Quell`, face their target, and jump occasionally. They play the
+/// shared 4-spell kit, and only the parts of it their class's kit holds
+/// (ADR 0095): a spell outside the kit is never tried.
 ///
 /// The rules judge every action (range, line of sight, cooldowns, resources);
 /// bots deliberately omit LOS checks so pillar blocks and interrupts occur
@@ -193,14 +195,16 @@ pub fn decide(actor: usize, tick: u64, fighters: &[Combatant], rng: &mut Rng) ->
     }
 }
 
-/// Whether `me` holds enough of every resource `spell` costs (ADR 0094: a
-/// fighter carries all its class's resources).
+/// Whether `spell` is in `me`'s kit (ADR 0095) and `me` holds enough of
+/// every resource it costs (ADR 0094: a fighter carries all its class's
+/// resources).
 fn can_afford(me: &Combatant, spell: SpellId) -> bool {
-    spell
-        .spell()
-        .resource_costs
-        .iter()
-        .all(|cost| me.resource(cost.resource) >= cost.amount)
+    me.knows(spell)
+        && spell
+            .spell()
+            .resource_costs
+            .iter()
+            .all(|cost| me.resource(cost.resource) >= cost.amount)
 }
 
 #[cfg(test)]
@@ -211,7 +215,7 @@ mod tests {
     /// A fighter with `health` percent of the pool.
     fn fighter(x: i32, z: i32, health_percent: u32) -> Combatant {
         let mut c = Combatant::new(Position { x, z }, 0);
-        c.health = max_health() * health_percent / 100;
+        c.health = max_health(arena_sim::classes::Class::DEFAULT) * health_percent / 100;
         c
     }
 
@@ -284,5 +288,19 @@ mod tests {
                 target: Some(1),
             })
         );
+    }
+
+    /// Bots read their fighter's kit (ADR 0095): a spell outside it is
+    /// never affordable, whatever the fighter holds.
+    #[test]
+    fn spells_outside_the_kit_are_never_tried() {
+        use arena_sim::classes::Class;
+        let pd = Combatant::of_class(Class::PlagueDoctor, Position { x: 0, z: 0 }, 0);
+        let test = Combatant::of_class(Class::Test, Position { x: 0, z: 0 }, 0);
+        for key in ["pulse", "rift_bolt", "quell", "mend"] {
+            assert!(can_afford(&pd, SpellId::named(key)), "{key}");
+        }
+        assert!(!can_afford(&pd, SpellId::named("haft_strike")));
+        assert!(can_afford(&test, SpellId::named("haft_strike")));
     }
 }

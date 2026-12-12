@@ -12,8 +12,10 @@
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
+use arena_sim::classes::Class;
+use arena_sim::data::Role;
 use arena_sim::data::{self, AbilityData, CombatData, EffectData, Gcd, TargetType};
-use arena_sim::spells::{ARENA_CLASS, SpellId};
+use arena_sim::spells::SpellId;
 
 const BANNER: &str = "Generated from assets/data by crates/arena-sim/tests/spell_tables.rs \
 (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.";
@@ -128,8 +130,17 @@ fn row(index: usize, class: &str, ability: &AbilityData) -> String {
     )
 }
 
-/// The table: every spell in index order, the arena class with its health
-/// pool and resources, and the data version.
+fn resource_row(indent: &str, resource: &data::ResourceData) -> String {
+    format!(
+        "{indent}{{ id: {}, max: {}, start: {} }},\n",
+        quote(&resource.id),
+        resource.max,
+        resource.start
+    )
+}
+
+/// The table: the data version, the default class with its health pool and
+/// resources, every class with its kit, and every spell in index order.
 fn table(data: &CombatData) -> String {
     let mut out = format!("// {BANNER}\n\n");
     let _ = writeln!(
@@ -143,16 +154,16 @@ fn table(data: &CombatData) -> String {
     );
     let _ = writeln!(
         out,
-        "/** The class every fighter plays until per-player kits (slice 0.5). */"
+        "/** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */"
     );
     let _ = writeln!(
         out,
-        "export const ARENA_CLASS = {};\n",
-        quote(data::class_id(ARENA_CLASS))
+        "export const DEFAULT_CLASS = {};\n",
+        quote(Class::DEFAULT.id())
     );
-    let arena = data
-        .class_of(ARENA_CLASS)
-        .expect("the data defines the arena class");
+    let default = data
+        .class_of(Class::DEFAULT)
+        .expect("the data defines the default class");
     let _ = writeln!(
         out,
         "/** The largest pool or amount the data may hold (`data::MAX_AMOUNT`, ADR 0094). */\nexport const MAX_AMOUNT = {};\n",
@@ -160,19 +171,50 @@ fn table(data: &CombatData) -> String {
     );
     let _ = writeln!(
         out,
-        "/** The arena class's health pool (ADR 0094). */\nexport const ARENA_HEALTH = {};\n",
-        arena.health_pool
+        "/** The default class's health pool (ADR 0094). */\nexport const DEFAULT_HEALTH = {};\n",
+        default.health_pool
     );
     out.push_str(
-        "/** The arena class's resources, in a fighter's order (ADR 0094). */\nexport const ARENA_RESOURCES = [\n",
+        "/** The default class's resources, in a fighter's order (ADR 0094). */\nexport const DEFAULT_RESOURCES = [\n",
     );
-    for resource in &arena.resources {
+    for resource in &default.resources {
+        out.push_str(&resource_row("  ", resource));
+    }
+    out.push_str("];\n\n");
+    out.push_str(
+        "/** Every class, in wire order (`Class::ALL`): its numbers and its kit, the spell indices a fighter of the class may cast (ADR 0095). */\nexport const CLASSES = [\n",
+    );
+    for class in Class::ALL {
+        let file = data.class_of(class).expect("the data defines every class");
+        let includes: Vec<_> = file.includes.iter().map(|id| quote(id)).collect();
+        let kit: Vec<_> = data
+            .kit_of(class)
+            .iter()
+            .map(|spell| spell.index().to_string())
+            .collect();
+        let role = match file.role {
+            Role::Melee => "melee",
+            Role::Caster => "caster",
+            Role::Healer => "healer",
+        };
         let _ = writeln!(
             out,
-            "  {{ id: {}, max: {}, start: {} }},",
-            quote(&resource.id),
-            resource.max,
-            resource.start
+            "  {{\n    id: {},\n    index: {},\n    name: {},\n    role: \"{role}\",\n    colour: {},\n    playable: {},\n    healthPool: {},\n    resources: [",
+            quote(&file.id),
+            class.index(),
+            quote(&file.name),
+            quote(&file.colour),
+            file.playable,
+            file.health_pool,
+        );
+        for resource in &file.resources {
+            out.push_str(&resource_row("      ", resource));
+        }
+        let _ = writeln!(
+            out,
+            "    ],\n    includes: [{}],\n    kit: [{}],\n  }},",
+            includes.join(", "),
+            kit.join(", ")
         );
     }
     out.push_str("];\n\n");
@@ -235,7 +277,7 @@ export type SpellRow = {{
   /** The class file that defines it. */
   readonly class: string;
   readonly target: \"Enemy\" | \"Friendly\" | \"Self\";
-  /** A resource of the class, or \"None\". */
+  /** A resource of the class that defines it, or \"None\". */
   readonly resource: string;
   readonly cost: number;
   readonly castMs: number;
@@ -254,11 +296,30 @@ export type ResourceRow = {{
   readonly start: number;
 }};
 
+/** One class (docs/ABILITIES.md, ADR 0095); `index` is its number on the wire. */
+export type ClassRow = {{
+  readonly id: string;
+  readonly index: number;
+  readonly name: string;
+  readonly role: \"melee\" | \"caster\" | \"healer\";
+  /** A swatch id in docs/palette.json. */
+  readonly colour: string;
+  /** Whether a seat may play it. */
+  readonly playable: boolean;
+  readonly healthPool: number;
+  readonly resources: readonly ResourceRow[];
+  /** Classes whose abilities open its kit. */
+  readonly includes: readonly string[];
+  /** The spell indices a fighter of the class may cast, in kit order. */
+  readonly kit: readonly number[];
+}};
+
 export declare const DATA_VERSION: string;
-export declare const ARENA_CLASS: string;
+export declare const DEFAULT_CLASS: string;
 export declare const MAX_AMOUNT: number;
-export declare const ARENA_HEALTH: number;
-export declare const ARENA_RESOURCES: readonly ResourceRow[];
+export declare const DEFAULT_HEALTH: number;
+export declare const DEFAULT_RESOURCES: readonly ResourceRow[];
+export declare const CLASSES: readonly ClassRow[];
 export declare const SPELLS: readonly SpellRow[];
 ",
         keys.join("\n")
@@ -301,6 +362,7 @@ fn generated_spell_tables_match_the_data() {
 fn the_table_lists_every_spell_in_index_order() {
     let data = CombatData::embedded();
     let table = table(data);
+    let table = &table[table.find("export const SPELLS").expect("the spell list")..];
     let mut from = 0;
     for &spell in SpellId::all() {
         let id = format!("id: {},\n    index: {},", quote(spell.key()), spell.index());
@@ -317,4 +379,27 @@ fn quoting_escapes_what_javascript_needs() {
     assert_eq!(quote("Mark of Ruin"), "\"Mark of Ruin\"");
     assert_eq!(quote("a\"b\\c\nd"), "\"a\\\"b\\\\c\\nd\"");
     assert_eq!(quote("\u{1}"), "\"\\u0001\"");
+}
+
+/// The table lists every class in wire order with the kit the rules give it.
+#[test]
+fn the_table_lists_every_class_and_its_kit() {
+    let data = CombatData::embedded();
+    let table = table(data);
+    let mut from = 0;
+    for class in Class::ALL {
+        let kit: Vec<_> = arena_sim::spells::class_kit(class)
+            .spells
+            .iter()
+            .map(|spell| spell.index().to_string())
+            .collect();
+        let id = format!("id: {},\n    index: {},", quote(class.id()), class.index());
+        let at = table[from..]
+            .find(&id)
+            .unwrap_or_else(|| panic!("{id} in order"));
+        from += at + id.len();
+        let row = &table[from..from + table[from..].find("\n  },").expect("row end")];
+        let kit = format!("kit: [{}],", kit.join(", "));
+        assert!(row.contains(&kit), "{kit} in {row}");
+    }
 }

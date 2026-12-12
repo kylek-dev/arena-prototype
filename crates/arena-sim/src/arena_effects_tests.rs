@@ -4,7 +4,7 @@
 use super::*;
 use crate::auras::AuraEffect;
 use crate::map::fixture;
-use crate::spells::{ARENA_RESOURCE, Control, Polarity, max_resource};
+use crate::spells::{Control, Polarity, max_resource};
 
 /// A 1v1 (or larger) with fighters `spacing` apart along +X, everyone's
 /// pool full and nothing on cooldown.
@@ -21,7 +21,13 @@ fn duel(team_size: usize, spacing: i32) -> Arena {
 
 fn cast(arena: &mut Arena, actor: usize, spell: SpellId, target: Option<usize>) -> Vec<ArenaEvent> {
     arena.fighters[actor].gcd_remaining = 0;
-    arena.fighters[actor].set_resource(ARENA_RESOURCE, max_resource(ARENA_RESOURCE));
+    arena.fighters[actor].set_resource(
+        crate::classes::Resource::Mana,
+        max_resource(
+            crate::classes::Class::DEFAULT,
+            crate::classes::Resource::Mana,
+        ),
+    );
     arena.step(&[ArenaCommand::Cast {
         actor,
         spell,
@@ -111,7 +117,10 @@ fn damage_over_time_pulses_its_whole_total_then_expires() {
         ArenaEvent::Hit { actor, .. } => *actor == 0,
         _ => true,
     }));
-    assert_eq!(arena.fighters()[1].health, max_health() - per_pulse * count);
+    assert_eq!(
+        arena.fighters()[1].health,
+        max_health(crate::classes::Class::DEFAULT) - per_pulse * count
+    );
     assert_eq!(
         aura_of(&arena, 1, SpellId::named("blight")),
         None,
@@ -123,11 +132,11 @@ fn damage_over_time_pulses_its_whole_total_then_expires() {
 #[test]
 fn healing_over_time_restores_its_total_on_a_friend() {
     let mut arena = duel(2, 3_000);
-    let start = max_health() * 40 / 100;
+    let start = max_health(crate::classes::Class::DEFAULT) * 40 / 100;
     arena.fighters[2].health = start;
     let (per_pulse, count) = pulses("wellspring");
     assert!(
-        start + per_pulse * count < max_health(),
+        start + per_pulse * count < max_health(crate::classes::Class::DEFAULT),
         "nothing is clamped"
     );
     cast(&mut arena, 0, SpellId::named("wellspring"), Some(2));
@@ -702,7 +711,7 @@ fn nothing_moves_a_training_enemy_off_its_post() {
 /// regenerating and decaying by its own numbers from the data.
 #[test]
 fn every_resource_of_the_class_ticks_by_its_own_rates() {
-    let resources = &kit().resources;
+    let resources = &crate::spells::class_kit(crate::classes::Class::DEFAULT).resources;
     assert!(!resources.is_empty() && resources.len() <= MAX_RESOURCES);
     let mut arena = duel(2, 5_000);
     let fresh = &arena.fighters()[0];
@@ -743,16 +752,23 @@ fn every_resource_of_the_class_ticks_by_its_own_rates() {
     // A resource the class lacks reads 0 and cannot be set.
     let missing = crate::classes::Resource::ALL
         .into_iter()
-        .find(|resource| kit().slot(*resource).is_none())
+        .find(|resource| {
+            crate::spells::class_kit(crate::classes::Class::DEFAULT)
+                .slot(*resource)
+                .is_none()
+        })
         .unwrap();
     arena.fighters[0].set_resource(missing, 5);
     assert_eq!(arena.fighters()[0].resource(missing), 0);
     // The fallen regenerate nothing (fighter 2 falls; its teammate fights on).
     arena.fighters[2].health = 0;
-    arena.fighters[2].set_resource(ARENA_RESOURCE, 0);
+    arena.fighters[2].set_resource(crate::classes::Resource::Mana, 0);
     idle(&mut arena, seconds(1));
     assert_eq!(arena.result(), None);
-    assert_eq!(arena.fighters()[2].resource(ARENA_RESOURCE), 0);
+    assert_eq!(
+        arena.fighters()[2].resource(crate::classes::Resource::Mana),
+        0
+    );
 }
 
 /// Restoring checks the resource list: one value per resource of the class,
@@ -762,8 +778,14 @@ fn restore_refuses_a_wrong_resource_list() {
     let arena = duel(1, 5_000);
     let good = arena.fighters().to_vec();
     assert!(Arena::restore(fixture(), 0, good.clone(), None).is_some());
-    let count = kit().resources.len();
-    let maxima: Vec<u32> = kit().resources.iter().map(|kit| kit.max).collect();
+    let count = crate::spells::class_kit(crate::classes::Class::DEFAULT)
+        .resources
+        .len();
+    let maxima: Vec<u32> = crate::spells::class_kit(crate::classes::Class::DEFAULT)
+        .resources
+        .iter()
+        .map(|kit| kit.max)
+        .collect();
     let mut over = maxima.clone();
     over[count - 1] += 1;
     let short = &maxima[..count - 1];
@@ -794,7 +816,7 @@ fn restore_refuses_a_wrong_resource_list() {
 fn heals_clamp_at_the_pool_and_damage_stops_at_zero() {
     let mut arena = duel(2, 3_000);
     let mend = SpellId::named("mend");
-    arena.fighters[2].health = max_health() - 1;
+    arena.fighters[2].health = max_health(crate::classes::Class::DEFAULT) - 1;
     cast(&mut arena, 0, mend, Some(2));
     let mut healed = Vec::new();
     for _ in 0..mend.spell().cast_ticks {
@@ -807,11 +829,123 @@ fn heals_clamp_at_the_pool_and_damage_stops_at_zero() {
     }
     assert!(mend.spell().heal() > 1);
     assert_eq!(healed, vec![1], "only the missing point");
-    assert_eq!(arena.fighters()[2].health, max_health());
+    assert_eq!(
+        arena.fighters()[2].health,
+        max_health(crate::classes::Class::DEFAULT)
+    );
 
     let mut arena = duel(1, 4_000);
     arena.fighters[1].health = 1;
     let events = cast(&mut arena, 0, SpellId::named("pulse"), Some(1));
     assert!(!hits_on(&events, 1).is_empty());
     assert_eq!(arena.fighters()[1].health, 0);
+}
+
+/// Each fighter casts only its own class's kit (ADR 0095): a PlagueDoctor
+/// is refused a test-class spell, by the rules and by the read-only check,
+/// whether pressed or held for the buffer, and nothing about it changes.
+#[test]
+fn a_fighter_cannot_cast_another_class_s_spell() {
+    use crate::classes::Class;
+    let mut arena = Arena::seated(fixture(), &[Class::PlagueDoctor, Class::Test]).unwrap();
+    arena.fighters[0].position = Position { x: 0, z: 0 };
+    arena.fighters[1].position = Position { x: 3_000, z: 0 };
+    let blight = SpellId::named("blight");
+    let pulse = SpellId::named("pulse");
+    assert!(!arena.fighters()[0].knows(blight));
+    assert!(arena.fighters()[1].knows(blight));
+    assert_eq!(arena.can_cast(0, blight, Some(1)), Err(Rejection::NotInKit));
+    assert_eq!(arena.can_cast(1, blight, Some(0)), Ok(()));
+    let before = arena.fighters()[0].clone();
+    let events = arena.step(&[ArenaCommand::Cast {
+        actor: 0,
+        spell: blight,
+        target: Some(1),
+    }]);
+    assert_eq!(
+        events,
+        [ArenaEvent::Rejected {
+            actor: 0,
+            reason: Rejection::NotInKit
+        }]
+    );
+    assert_eq!(arena.fighters()[0].resources, before.resources);
+    assert!(aura_of(&arena, 1, blight).is_none());
+    // Under the GCD with a buffer, it is refused rather than held.
+    assert!(
+        cast(&mut arena, 0, pulse, Some(1))
+            .iter()
+            .any(|event| matches!(event, ArenaEvent::Hit { actor: 0, .. }))
+    );
+    assert!(arena.fighters()[0].gcd_remaining > 0);
+    let mut inputs = [ActorInput::default(), ActorInput::default()];
+    inputs[0].action = Some(CastAction::Cast {
+        spell: blight,
+        target: Some(1),
+    });
+    inputs[0].cast_buffer_ticks = max_cast_buffer_ticks();
+    arena.fighters[0].gcd_remaining = 2;
+    let events = arena.advance(&inputs);
+    assert!(events.contains(&ArenaEvent::Rejected {
+        actor: 0,
+        reason: Rejection::NotInKit
+    }));
+    assert_eq!(arena.fighters()[0].buffered_cast, None);
+    // The test fighter's kit has it.
+    let events = cast(&mut arena, 1, blight, Some(0));
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, ArenaEvent::Rejected { .. })),
+        "{events:?}"
+    );
+    assert!(aura_of(&arena, 0, blight).is_some());
+}
+
+/// A match takes a playable class per seat (ADR 0095); each fighter gets
+/// its class's health and resources, and an unseatable class is refused.
+#[test]
+fn seated_matches_take_a_playable_class_per_seat() {
+    use crate::classes::Class;
+    use crate::spells::class_kit;
+    assert_eq!(
+        Arena::seated(fixture(), &[Class::DEFAULT; 2]),
+        Arena::practice(fixture(), 1)
+    );
+    let arena = Arena::seated(
+        fixture(),
+        &[
+            Class::PlagueDoctor,
+            Class::Test,
+            Class::Test,
+            Class::PlagueDoctor,
+        ],
+    )
+    .unwrap();
+    for (fighter, class) in arena.fighters().iter().zip([
+        Class::PlagueDoctor,
+        Class::Test,
+        Class::Test,
+        Class::PlagueDoctor,
+    ]) {
+        let kit = class_kit(class);
+        assert_eq!(fighter.class, class);
+        assert_eq!(fighter.health, kit.max_health);
+        assert_eq!(fighter.kit(), kit.spells.as_slice());
+        let start: Vec<u32> = kit.resources.iter().map(|r| r.start).collect();
+        assert_eq!(fighter.resources.as_slice(), start.as_slice());
+    }
+    for classes in [
+        &[Class::Gladiator, Class::Test][..],
+        &[Class::Test][..],
+        &[Class::Test; 3][..],
+        &[][..],
+        &[Class::Test; 8][..],
+    ] {
+        assert_eq!(Arena::seated(fixture(), classes), None, "{classes:?}");
+    }
+    // Restoring refuses a fighter of a class nobody may play.
+    let mut fighters = arena.fighters().to_vec();
+    fighters[0].class = Class::Necromancer;
+    assert!(Arena::restore(fixture(), 0, fighters, None).is_none());
 }

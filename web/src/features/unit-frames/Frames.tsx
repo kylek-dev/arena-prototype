@@ -15,12 +15,12 @@ import { IDLE_QUEUE } from "../../domain/matchmaking";
 import { matchQueue } from "../../state/network";
 import { createStore } from "../../state/store";
 import { openUnitMenu } from "../../state/unit-menu";
-import { ARENA_HEALTH, ARENA_RESOURCES } from "../../generated/spells.js";
+import { DEFAULT_HEALTH, DEFAULT_RESOURCES } from "../../generated/spells.js";
 
 const NO_QUEUE = createStore(IDLE_QUEUE);
 /** Layout previews show the arena class's pools from the combat data (ADR
  * 0094): health at three quarters, the first resource full. */
-const SAMPLE_MAX_RESOURCE = ARENA_RESOURCES[0]?.max ?? 0;
+const SAMPLE_MAX_RESOURCE = DEFAULT_RESOURCES[0]?.max ?? 0;
 const SAMPLE_RESOURCE = { resource: SAMPLE_MAX_RESOURCE, maxResource: SAMPLE_MAX_RESOURCE };
 const NONE: readonly (string | null)[] = [];
 
@@ -179,7 +179,10 @@ export function Frames() {
         const tag = { player: "Player", target: "Target", focus: "Focus" }[role] as UnitTag;
         const liveUnit = state ? resolveUnit(tag, unitRoster(state, focused)) : null;
         if (!editing && role !== "player" && !liveUnit) return null;
-        const maximum = state?.player.maxHealth ?? ARENA_HEALTH;
+        // Layout samples: the player's own pool for the player frame, the
+        // default class's for the sample enemy (each unit has its own class).
+        const maximum =
+          role === "player" ? (state?.player.maxHealth ?? DEFAULT_HEALTH) : DEFAULT_HEALTH;
         const unit = editing
           ? {
               id: `sample-${role}`,
@@ -215,8 +218,8 @@ export function Frames() {
           ? Array.from({ length: side === "team" ? 2 : 3 }, (_, index) => ({
               id: `sample-${side}-${index}`,
               name: side === "team" ? `Teammate ${index + 1}` : `Enemy Bot ${index + 1}`,
-              health: Math.round(ARENA_HEALTH * 0.75),
-              maxHealth: ARENA_HEALTH,
+              health: Math.round(DEFAULT_HEALTH * 0.75),
+              maxHealth: DEFAULT_HEALTH,
               ...SAMPLE_RESOURCE,
             }))
           : state

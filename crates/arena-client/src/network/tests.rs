@@ -336,7 +336,7 @@ fn events_show_when_the_view_reaches_them_and_rejections_at_once() {
 fn the_players_own_cast_and_timers_skip_the_interpolation_delay() {
     use arena_protocol::WireSpell;
     use arena_sim::arena::ActiveCastState;
-    use arena_sim::spells::{ARENA_RESOURCE, SpellId};
+    use arena_sim::spells::SpellId;
 
     let mut server = Arena::practice(layout(), 1).unwrap();
     let mut session = joined(0, 1);
@@ -356,8 +356,8 @@ fn the_players_own_cast_and_timers_skip_the_interpolation_delay() {
     };
     fighters[0].active_cast = Some(cast(1));
     fighters[0].gcd_remaining = 45;
-    let mana = fighters[0].resource(ARENA_RESOURCE);
-    fighters[0].set_resource(ARENA_RESOURCE, mana - 10);
+    let mana = fighters[0].resource(arena_sim::classes::Resource::Mana);
+    fighters[0].set_resource(arena_sim::classes::Resource::Mana, mana - 10);
     fighters[1].active_cast = Some(cast(0));
     let newest = Arena::restore(layout(), 10, fighters.clone(), None).unwrap();
     let started = |actor| TickEvent {

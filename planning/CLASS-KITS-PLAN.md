@@ -95,9 +95,16 @@ say which parts are implemented.
 
 Facts the slices build on, with places to read:
 
-- **Spells** are the abilities of the data files (18 spells: a 4-spell kit
-  plus 14 effect test spells, all on `ARENA_CLASS = PlagueDoctor`). Every
-  fighter knows every spell (`arena.rs`, `known_spells = SpellId::all()`). Since slice 0.2 their numbers,
+- **Spells** are the abilities of the data files (18 spells: the
+  PlagueDoctor's 4-spell kit plus 14 effect test spells on the `test` class).
+  Since slice 0.5 ([ADR 0095](../docs/decisions/0095-classes-and-per-player-kits.md))
+  every fighter has a class (`Combatant.class`, on the wire and in the state
+  hash) and casts only from its class's kit (`NotInKit` otherwise); the
+  `test` class includes the PlagueDoctor kit by reference and is the default
+  for a seat given no class. The server decides each seat's class when it
+  issues tickets (`Holder.class`, signed `Claims.classes`; `/dev/match?classes=`),
+  `arena-headless --classes TEAM0,TEAM1` plays two classes, and the eight
+  other classes have header data only (`playable = false`). Since slice 0.2 their numbers,
   health, resources and the global rules are data in `assets/data`
   (`plaguedoctor.toml`, `test.toml`, `combat.toml`), embedded and validated by
   `crates/arena-sim/src/data.rs` (ADR 0092); `crates/arena-sim/Abilities_example.toml`
@@ -120,7 +127,7 @@ Facts the slices build on, with places to read:
   since slice 0.4 ([ADR 0094](../docs/decisions/0094-health-at-scale.md))
   health and amounts are u32 everywhere (sim, wire varints, delta, JS
   validation), each class's `health_pool` is 30,000 (proposed, user to
-  tune; read by `arena::max_health()`), spell amounts are scaled ×300, and
+  tune; read by `arena::max_health(class)`), spell amounts are scaled ×300, and
   a fighter carries every resource of its class (at most 4, `Resources`);
   data amounts are capped at 4,000,000; interrupt lockout is one global lock, no schools.
 - **Written but never called:** diminishing returns
@@ -140,11 +147,13 @@ Facts the slices build on, with places to read:
   `assets/icons/source/` through a hard-coded dict. No manifest.
 - **Visuals:** one spell visual (`lightning.rs`), one cast clip, no
   projectiles or particles, no per-spell registry.
-- **Classes:** `classes.rs` has six classes (no Sunwarden, Riftcaller,
-  Tidesinger); `specs.rs` and `talents.rs` are unused stubs. No class choice
-  anywhere; the Gladiator greatsword is cosmetic.
+- **Classes:** `classes.rs` has the nine roster classes plus `Test` (slice
+  0.5); `specs.rs` (still keyed on the old six classes, healer specs not
+  folded in) and `talents.rs` are unused stubs. No class choice for players
+  yet (slice 0.7); the Gladiator greatsword is cosmetic.
 - **Bots:** `arena-headless/src/policy.rs` plays the 4-spell kit with
-  hard-coded constants; `arena-bot` delegates to it.
+  hard-coded constants, skipping spells outside the fighter's kit;
+  `arena-bot` delegates to it.
 
 ## Decisions the run may not make
 
@@ -202,7 +211,7 @@ a proposed ADR where a slice makes a significant choice.
   max, start, regen, decay). Proof: tests at 30,000 health with
   percentage-derived amounts; protocol bump; HUD numbers formatted (Lane B
   check of bars and floating text recorded for review).
-- [ ] **0.5 Classes and per-player kits.** All nine classes in data;
+- [x] **0.5 Classes and per-player kits.** Done: ten class files (eight `playable = false` until Phase 3), `includes`, per-fighter kits with `NotInKit`, signed seat classes in tickets, protocol 18, ADR 0095. All nine classes in data;
   `Class` covers them; each fighter has a class, its kit and its resources;
   casting checks the fighter's own kit. Match setup carries each seat's
   class (protocol), defaulting to the test class. Proof: a fighter cannot

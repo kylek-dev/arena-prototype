@@ -1,0 +1,35 @@
+# Sunwarden: radiant zealot with hammer and chain.
+# The class design is docs/classes/sunwarden.md; its kit is built in Phase 3
+# of planning/CLASS-KITS-PLAN.md. Until then the class has no abilities and
+# cannot be chosen for a seat (`playable = false`). Format: docs/ABILITIES.md.
+
+id = "sunwarden"
+name = "Sunwarden"
+role = "melee"
+playable = false
+# Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
+colour = "gold-4"
+# Health (ADR 0094): the reference pool for the kits.
+# proposed default (ADR 0091), user to tune
+health_pool = 30_000
+# The kit (Phase 3) fills this in.
+abilities = []
+guide = "TODO(Phase 3): how the Sunwarden plays, from docs/classes/sunwarden.md."
+
+# Zeal, 0–100, starts at 0 (docs/classes/sunwarden.md). Gained by landing
+# hammer and chain blows (+3 a swing) and by witnessing allies get hurt
+# nearby (slice 1.9). Decays by 10 a second, but only after 5 s with no Zeal
+# gained: the delay is slice 1.9.
+[[resources]]
+id = "Zeal"
+max = 100
+start = 0
+decay = { amount = 10, every_ms = 1_000 }
+gains = [{ trigger = "OnSwing", amount = 3 }]
+
+# One-handed forge hammer: a swing every 1 s for 1% of the reference pool
+# (TEMPLATE.md "Auto attacks"). Swings arrive in slice 1.2.
+[auto_attack]
+weapon = "one_handed"
+swing_ms = 1_000
+damage = 300

@@ -1,0 +1,31 @@
+# Riftcaller: spatial rifts, displacement and arcane fire.
+# The class design is docs/classes/riftcaller.md; its kit is built in Phase 3
+# of planning/CLASS-KITS-PLAN.md. Until then the class has no abilities and
+# cannot be chosen for a seat (`playable = false`). Format: docs/ABILITIES.md.
+
+id = "riftcaller"
+name = "Riftcaller"
+role = "caster"
+playable = false
+# Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
+colour = "sky-5"
+# Health (ADR 0094): the reference pool for the kits.
+# proposed default (ADR 0091), user to tune
+health_pool = 30_000
+# The kit (Phase 3) fills this in.
+abilities = []
+guide = "TODO(Phase 3): how the Riftcaller plays, from docs/classes/riftcaller.md."
+
+# Flux, 0–100, starts at 0 (docs/classes/riftcaller.md). Gained by builders
+# and by moving enemies with rifts (passive Restless Space; slice 1.9).
+# Drains 5 a second, but only after 6 s without gaining Flux: the delay is
+# slice 1.9.
+[[resources]]
+id = "Flux"
+max = 100
+start = 0
+decay = { amount = 5, every_ms = 1_000 }
+gains = []
+
+[auto_attack]
+weapon = "none"

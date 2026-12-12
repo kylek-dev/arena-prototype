@@ -8,7 +8,7 @@ import { draggingSpell, engine, error, focus, interaction } from "../../state/se
 import { useStore } from "../../state/store";
 import { Placed } from "../../ui/Placed";
 import { TooltipCard } from "../../ui/Tooltip";
-import { ARENA_HEALTH } from "../../generated/spells.js";
+import { DEFAULT_HEALTH } from "../../generated/spells.js";
 
 export function UnitTooltip() {
   const state = useStore(engine, (s) => s);
@@ -24,8 +24,8 @@ export function UnitTooltip() {
     ? {
         id: "sample-tooltip",
         name: "Enemy Bot",
-        health: Math.round(ARENA_HEALTH * 0.75),
-        maxHealth: ARENA_HEALTH,
+        health: Math.round(DEFAULT_HEALTH * 0.75),
+        maxHealth: DEFAULT_HEALTH,
       }
     : state && activeTag
       ? resolveUnit(activeTag, unitRoster(state, focused))

@@ -426,6 +426,8 @@ pub struct HeadlessReport {
     pub map_hash: u64,
     /// Content hash of the combat data files the matches played by (ADR 0092).
     pub combat_data_version: String,
+    /// The class of team 0 and of team 1 (ADR 0095).
+    pub classes: [String; 2],
     pub team_size: usize,
     pub tick_rate: u64,
     pub round_ticks: u64,
@@ -525,6 +527,11 @@ impl fmt::Display for HeadlessReport {
         )?;
         writeln!(f, "state hash     {:016x}", self.combined_state_hash)?;
         writeln!(f, "combat data    {}", self.combat_data_version)?;
+        writeln!(
+            f,
+            "classes        team 0 {}, team 1 {}",
+            self.classes[0], self.classes[1]
+        )?;
         Ok(())
     }
 }
@@ -563,6 +570,7 @@ pub const fn rejection_key(reason: Rejection) -> &'static str {
         Rejection::LineOfSight => "line_of_sight",
         Rejection::Stunned => "stunned",
         Rejection::Disarmed => "disarmed",
+        Rejection::NotInKit => "not_in_kit",
     }
 }
 

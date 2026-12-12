@@ -1,0 +1,41 @@
+# Necromancer: death magic, souls and ghouls.
+# The class design is docs/classes/necromancer.md; its kit is built in Phase 3
+# of planning/CLASS-KITS-PLAN.md. Until then the class has no abilities and
+# cannot be chosen for a seat (`playable = false`). Format: docs/ABILITIES.md.
+
+id = "necromancer"
+name = "Necromancer"
+role = "caster"
+playable = false
+# Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
+colour = "arcane-6"
+# Health (ADR 0094): the reference pool for the kits.
+# proposed default (ADR 0091), user to tune
+health_pool = 30_000
+# The kit (Phase 3) fills this in.
+abilities = []
+guide = "TODO(Phase 3): how the Necromancer plays, from docs/classes/necromancer.md."
+
+# Suffering, 0–100, starts at 0 (docs/classes/necromancer.md). Gained from
+# bolts, Soulwither and ghoul claws, and from each ghoul the enemy kills
+# (Phase 3 and slice 1.9); no passive regeneration. Drains 5 a second, but
+# only after 6 s out of combat: the delay is slice 1.9.
+[[resources]]
+id = "Suffering"
+max = 100
+start = 0
+decay = { amount = 5, every_ms = 1_000 }
+gains = []
+
+# Souls, 0–5, a round starts with 2. Torn out by Soulwither ticks and Rend
+# the Ward (Phase 3 and slice 1.9); no passive regeneration. Out of combat
+# one Soul fades every 6 s: the out-of-combat condition is slice 1.9.
+[[resources]]
+id = "Souls"
+max = 5
+start = 2
+decay = { amount = 1, every_ms = 6_000 }
+gains = []
+
+[auto_attack]
+weapon = "none"

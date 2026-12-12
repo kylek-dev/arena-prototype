@@ -320,7 +320,10 @@ fn rejections_reach_only_the_actor_that_was_refused() {
     };
     assert!(rejected(conn(1)));
     assert!(!rejected(conn(0)));
-    assert_eq!(session.arena().fighters()[0].health, max_health());
+    assert_eq!(
+        session.arena().fighters()[0].health,
+        max_health(arena_sim::classes::Class::DEFAULT)
+    );
 }
 
 #[test]
@@ -911,14 +914,14 @@ fn round_clock_expiry_finishes_session_as_time_limit_draw_lingers_and_closes() {
 fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preservation() {
     use arena_protocol::{WireAction, WireInterruptReason, WireSpell};
     use arena_sim::arena::{Combatant, Position};
-    use arena_sim::spells::{ARENA_RESOURCE, SpellId};
+    use arena_sim::spells::SpellId;
 
     // A part-spent pool, so the reconnect check below proves it is preserved
     // verbatim rather than merely refilled.
     const POOL: u32 = 70;
     let layout = arena_map::colosseum().layout;
     let mut caster = Combatant::new(Position { x: 0, z: 2_500 }, 0);
-    caster.set_resource(ARENA_RESOURCE, POOL);
+    caster.set_resource(arena_sim::classes::Resource::Mana, POOL);
     let fighters = vec![
         caster,
         Combatant::new(Position { x: 0, z: -2_500 }, arena_sim::arena::HALF_TURN),
@@ -944,7 +947,12 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
     let snap1 = snapshot(&out, conn(1)).unwrap();
     assert_eq!(snap0.hash, snap1.hash);
     // Timed casts charge on completion, so starting spends nothing (rules v6).
-    assert_eq!(snap0.fighters[0].combatant().resource(ARENA_RESOURCE), POOL);
+    assert_eq!(
+        snap0.fighters[0]
+            .combatant()
+            .resource(arena_sim::classes::Resource::Mana),
+        POOL
+    );
     assert_eq!(
         snap0.fighters[0].active_cast.unwrap().remaining_ticks,
         SpellId::named("rift_bolt").spell().cast_ticks
@@ -999,7 +1007,9 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
     );
     // The interrupted cast spent nothing.
     assert_eq!(
-        restored.fighters[0].combatant().resource(ARENA_RESOURCE),
+        restored.fighters[0]
+            .combatant()
+            .resource(arena_sim::classes::Resource::Mana),
         POOL
     );
 
@@ -1501,7 +1511,10 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
     }
     // Mend heals more than a Pulse took, so only the Pulse's worth counts.
     assert!(SpellId::named("mend").spell().heal() > attack_damage());
-    assert_eq!(session.arena().fighters()[1].health, max_health());
+    assert_eq!(
+        session.arena().fighters()[1].health,
+        max_health(arena_sim::classes::Class::DEFAULT)
+    );
     assert_eq!(
         observed_healing_done[1],
         attack_damage(),
@@ -1546,7 +1559,10 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
 
     // Seat 1 hits seat 0 once and seat 0 finishes seat 1 with 4 Pulses (the
     // whole pool).
-    assert_eq!(4 * attack_damage(), max_health());
+    assert_eq!(
+        4 * attack_damage(),
+        max_health(arena_sim::classes::Class::DEFAULT)
+    );
     seq[1] += 1;
     session.receive(
         1,
@@ -1760,8 +1776,11 @@ fn killing_blows_handle_simultaneous_team_kills_overkill_mutual_draws_and_time_l
         Combatant::new(Position { x: 20_000, z: 0 }, 0),
     ];
     let mend = arena_sim::spells::SpellId::named("mend").spell().heal();
-    let wounded = max_health() * 3 / 5;
-    assert!(wounded + mend <= max_health(), "the whole Mend lands");
+    let wounded = max_health(arena_sim::classes::Class::DEFAULT) * 3 / 5;
+    assert!(
+        wounded + mend <= max_health(arena_sim::classes::Class::DEFAULT),
+        "the whole Mend lands"
+    );
     fighters[1].health = hit;
     fighters[2].health = wounded;
     fighters[3].health = 0;
@@ -2223,23 +2242,22 @@ fn session_spectator_tick_encoded_drains_when_empty_refuses_stale_finished_and_h
 #[test]
 fn idle_seats_keep_regenerating_on_the_servers_clock() {
     use arena_sim::arena::{Combatant, Position};
-    use arena_sim::spells::{ARENA_RESOURCE, kit};
 
     // Online play never depends on a client's frames: a seat whose browser
     // tab is hidden sends nothing, yet its pool refills with the server's
     // ticks (ADR 0051 contrasts this with practice mode).
     let layout = arena_map::colosseum().layout;
     let mut idle = Combatant::new(Position { x: 0, z: 2_500 }, 0);
-    idle.set_resource(ARENA_RESOURCE, 40);
+    idle.set_resource(arena_sim::classes::Resource::Mana, 40);
     let fighters = vec![
         idle,
         Combatant::new(Position { x: 0, z: -2_500 }, arena_sim::arena::HALF_TURN),
     ];
     let mut session = running(Arena::restore(layout, 0, fighters, None).unwrap());
     let start = session.arena.tick();
-    let start_resource = session.arena.fighters()[0].resource(ARENA_RESOURCE);
-    let regen = kit()
-        .resource(ARENA_RESOURCE)
+    let start_resource = session.arena.fighters()[0].resource(arena_sim::classes::Resource::Mana);
+    let regen = arena_sim::spells::class_kit(arena_sim::classes::Class::DEFAULT)
+        .resource(arena_sim::classes::Resource::Mana)
         .and_then(|kit| kit.regen)
         .expect("arena resource regenerates");
     let ticks = 30 * regen.every_ticks;
@@ -2250,13 +2268,13 @@ fn idle_seats_keep_regenerating_on_the_servers_clock() {
     assert_eq!(session.arena.tick(), start + ticks);
     let expected = start_resource + 30 * regen.amount;
     assert_eq!(
-        session.arena.fighters()[0].resource(ARENA_RESOURCE),
+        session.arena.fighters()[0].resource(arena_sim::classes::Resource::Mana),
         expected
     );
     assert_eq!(
         last.unwrap().fighters[0]
             .combatant()
-            .resource(ARENA_RESOURCE),
+            .resource(arena_sim::classes::Resource::Mana),
         expected
     );
 }
@@ -2332,4 +2350,80 @@ fn without_a_countdown_a_full_match_starts_at_once() {
     let out = session.tick();
     assert!(countdowns(&out).is_empty());
     assert_eq!(session.phase(), Phase::Running);
+}
+
+/// The server decides each seat's class and casts only from that seat's
+/// kit (ADR 0095): a PlagueDoctor seat asking for a test-class spell is
+/// refused with `NotInKit`, privately, and the snapshot names every
+/// fighter's class.
+#[test]
+fn a_seat_cannot_cast_outside_its_class_kit() {
+    use arena_protocol::{WireAction, WireClass, WireSpell};
+    use arena_sim::classes::Class;
+    use arena_sim::spells::SpellId;
+    let mut arena = Arena::seated(
+        arena_map::colosseum().layout,
+        &[Class::PlagueDoctor, Class::Test],
+    )
+    .unwrap();
+    // Close enough for every spell, standing still.
+    let mut fighters = arena.fighters().to_vec();
+    fighters[1].position = arena_sim::arena::Position {
+        x: fighters[0].position.x,
+        z: fighters[0].position.z - 3_000,
+    };
+    arena.restore_in_place(0, &fighters, None);
+    let mut session = running(arena);
+    let blight = SpellId::named("blight");
+    let cast = |seq| InputFrame {
+        seq,
+        action: WireAction::Cast {
+            spell: WireSpell::from(blight),
+            target: Some(1),
+        },
+        ..InputFrame::default()
+    };
+    session.receive(0, conn(0), cast(1));
+    let out = session.tick();
+    let mine = snapshot(&out, conn(0)).unwrap();
+    assert_eq!(mine.fighters[0].class, WireClass(Class::PlagueDoctor));
+    assert_eq!(mine.fighters[1].class, WireClass(Class::Test));
+    assert!(
+        mine.events
+            .iter()
+            .any(|e| e.event == WireEvent::Rejected(WireRejection::NotInKit)),
+        "{:?}",
+        mine.events
+    );
+    assert!(mine.fighters[1].auras.0.is_empty());
+    assert!(
+        !snapshot(&out, conn(1))
+            .unwrap()
+            .events
+            .iter()
+            .any(|e| matches!(e.event, WireEvent::Rejected(_)))
+    );
+    // The test seat's kit has it.
+    session.receive(
+        1,
+        conn(1),
+        InputFrame {
+            action: WireAction::Cast {
+                spell: WireSpell::from(blight),
+                target: Some(0),
+            },
+            ..cast(1)
+        },
+    );
+    let out = session.tick();
+    let theirs = snapshot(&out, conn(1)).unwrap();
+    assert!(
+        !theirs
+            .events
+            .iter()
+            .any(|e| matches!(e.event, WireEvent::Rejected(_))),
+        "{:?}",
+        theirs.events
+    );
+    assert!(!theirs.fighters[0].auras.0.is_empty());
 }

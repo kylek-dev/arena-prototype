@@ -32,32 +32,49 @@ pub const COMBAT: Source<'static> = Source {
     text: include_str!("../../../assets/data/combat.toml"),
 };
 
-/// Every class file, embedded, in a fixed order (the order the data version
-/// hashes them in).
-pub const CLASSES: [Source<'static>; 2] = [
+/// Every class file, embedded, in [`Class::ALL`] order (the order the data
+/// version hashes them in, and the order that numbers their abilities).
+pub const CLASSES: [Source<'static>; 10] = [
+    Source {
+        path: "assets/data/classes/gladiator.toml",
+        text: include_str!("../../../assets/data/classes/gladiator.toml"),
+    },
+    Source {
+        path: "assets/data/classes/nightblade.toml",
+        text: include_str!("../../../assets/data/classes/nightblade.toml"),
+    },
+    Source {
+        path: "assets/data/classes/sunwarden.toml",
+        text: include_str!("../../../assets/data/classes/sunwarden.toml"),
+    },
+    Source {
+        path: "assets/data/classes/necromancer.toml",
+        text: include_str!("../../../assets/data/classes/necromancer.toml"),
+    },
     Source {
         path: "assets/data/classes/plaguedoctor.toml",
         text: include_str!("../../../assets/data/classes/plaguedoctor.toml"),
     },
     Source {
+        path: "assets/data/classes/riftcaller.toml",
+        text: include_str!("../../../assets/data/classes/riftcaller.toml"),
+    },
+    Source {
+        path: "assets/data/classes/wildkeeper.toml",
+        text: include_str!("../../../assets/data/classes/wildkeeper.toml"),
+    },
+    Source {
+        path: "assets/data/classes/bloodbinder.toml",
+        text: include_str!("../../../assets/data/classes/bloodbinder.toml"),
+    },
+    Source {
+        path: "assets/data/classes/tidesinger.toml",
+        text: include_str!("../../../assets/data/classes/tidesinger.toml"),
+    },
+    Source {
         path: "assets/data/classes/test.toml",
         text: include_str!("../../../assets/data/classes/test.toml"),
     },
-];
-
-/// Class ids a class file may use: the roster in `docs/classes/TEMPLATE.md`
-/// and the `test` class of effect test spells.
-pub const CLASS_IDS: [&str; 10] = [
-    "gladiator",
-    "nightblade",
-    "sunwarden",
-    "necromancer",
-    "plaguedoctor",
-    "riftcaller",
-    "wildkeeper",
-    "bloodbinder",
-    "tidesinger",
-    "test",
 ];
 
 /// Largest health pool, resource maximum or effect amount a file may give
@@ -160,11 +177,21 @@ pub enum Role {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClassData {
-    /// One of [`CLASS_IDS`].
+    /// A [`Class::id`].
     pub id: String,
     /// Display name.
     pub name: String,
     pub role: Role,
+    /// Whether a seat may play the class (ADR 0095). A class whose kit is
+    /// not built yet says `playable = false`; only such a class may have no
+    /// abilities. Default `true`.
+    #[serde(default = "playable_by_default")]
+    pub playable: bool,
+    /// Classes whose abilities open this class's kit, in order, defined
+    /// once in their own files (ADR 0095). An included class may not
+    /// include others. Default none.
+    #[serde(default)]
+    pub includes: Vec<String>,
     /// Class colour: a swatch id in `docs/palette.json`.
     pub colour: String,
     /// Health of a fighter of this class.
@@ -174,6 +201,10 @@ pub struct ClassData {
     pub resources: Vec<ResourceData>,
     pub auto_attack: AutoAttackData,
     pub abilities: Vec<AbilityData>,
+}
+
+const fn playable_by_default() -> bool {
+    true
 }
 
 /// One of a class's resources.
@@ -273,7 +304,8 @@ pub struct AbilityData {
     /// Display name.
     pub name: String,
     pub target_type: TargetType,
-    /// A resource of the class, or `None` with a cost of 0.
+    /// A resource of the class that defines the ability (and of every class
+    /// that includes it), or `None` with a cost of 0.
     pub resource: String,
     pub resource_cost: u32,
     /// 0 is instant.
@@ -400,6 +432,9 @@ pub struct CombatData {
     spells: Vec<(usize, usize)>,
     /// Every ability id and its [`SpellId`].
     keys: BTreeMap<String, SpellId>,
+    /// Each class's kit, in class file order: the spells a fighter of the
+    /// class may cast, the included classes' abilities first (ADR 0095).
+    kits: Vec<Vec<SpellId>>,
     version: u64,
 }
 
@@ -454,32 +489,24 @@ impl CombatData {
                 ));
             }
         }
-        // Every fighter is the arena class, paying with the arena resource,
-        // until per-player kits arrive (slice 0.5).
         let class_paths: Vec<_> = classes.iter().map(|source| source.path).collect();
         let class_paths = class_paths.join(", ");
-        let arena = crate::spells::ARENA_CLASS;
-        let resource = crate::spells::ARENA_RESOURCE.name();
-        if !parsed.iter().any(|(_, class)| {
-            class.id == class_id(arena) && class.resources.iter().any(|r| r.id == resource)
-        }) {
-            errors.push(format!(
-                "{class_paths}: no class file defines class `{}` with resource `{resource}`, which every fighter plays",
-                class_id(arena)
-            ));
-        }
         let spells = index_spells(&parsed, &class_paths, &mut errors);
         for (path, class) in &parsed {
             for ability in &class.abilities {
                 validate_ability(class, ability, rules.as_ref(), path, &mut errors);
             }
         }
-        match (rules, spells) {
-            (Some(rules), Some((spells, keys))) if errors.is_empty() => Ok(Self {
+        let kits = spells
+            .as_ref()
+            .map(|(spells, keys)| build_kits(&parsed, spells, keys, &class_paths, &mut errors));
+        match (rules, spells, kits) {
+            (Some(rules), Some((spells, keys)), Some(kits)) if errors.is_empty() => Ok(Self {
                 rules,
                 classes: parsed.into_iter().map(|(_, class)| class).collect(),
                 spells,
                 keys,
+                kits,
                 version: version(combat, classes),
             }),
             _ => Err(errors),
@@ -513,7 +540,25 @@ impl CombatData {
 
     /// The class file for one of the rules' classes, if there is one.
     pub fn class_of(&self, class: Class) -> Option<&ClassData> {
-        self.class(class_id(class))
+        self.class(class.id())
+    }
+
+    /// The kit of the class with this id: the spells its fighters may cast,
+    /// in order, the included classes' abilities first (ADR 0095).
+    pub fn kit(&self, id: &str) -> Option<&[SpellId]> {
+        let index = self.classes.iter().position(|class| class.id == id)?;
+        Some(&self.kits[index])
+    }
+
+    /// The kit of one of the rules' classes (empty if the data lacks it).
+    pub fn kit_of(&self, class: Class) -> &[SpellId] {
+        self.kit(class.id()).unwrap_or(&[])
+    }
+
+    /// Whether a seat may play `class`: the data defines it and marks it
+    /// playable (ADR 0095).
+    pub fn is_playable(&self, class: Class) -> bool {
+        self.class_of(class).is_some_and(|class| class.playable)
     }
 
     /// Where `spell` is defined: its class file and ability.
@@ -540,18 +585,6 @@ impl CombatData {
     /// The spell whose ability id is `key`.
     pub fn spell_id(&self, key: &str) -> Option<SpellId> {
         self.keys.get(key).copied()
-    }
-}
-
-/// The class file id of one of the rules' classes.
-pub const fn class_id(class: Class) -> &'static str {
-    match class {
-        Class::Necromancer => "necromancer",
-        Class::PlagueDoctor => "plaguedoctor",
-        Class::Gladiator => "gladiator",
-        Class::Nightblade => "nightblade",
-        Class::Bloodbinder => "bloodbinder",
-        Class::Wildkeeper => "wildkeeper",
     }
 }
 
@@ -724,10 +757,11 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
 
 fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
     let at = format!("{path}: class `{}`", class.id);
-    if !CLASS_IDS.contains(&class.id.as_str()) {
+    if Class::from_id(&class.id).is_none() {
+        let ids: Vec<_> = Class::ALL.iter().map(|class| class.id()).collect();
         errors.push(format!(
             "{at}: `id` is not a class of the roster ({})",
-            CLASS_IDS.join(", ")
+            ids.join(", ")
         ));
     }
     if class.name.trim().is_empty() {
@@ -830,8 +864,10 @@ fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
             }
         }
     }
-    if class.abilities.is_empty() {
-        errors.push(format!("{at}: `abilities` is empty"));
+    if class.abilities.is_empty() && class.includes.is_empty() && class.playable {
+        errors.push(format!(
+            "{at}: `abilities` is empty; a class without a kit says `playable = false`"
+        ));
     }
 }
 
@@ -881,6 +917,121 @@ fn index_spells(
     (errors.len() == before).then_some((spells, keys))
 }
 
+/// Checks that `class` can pay for `ability` (its own or an included one):
+/// `None` costs nothing, any other `resource` is one of the class's, and the
+/// cost fits within its maximum.
+fn check_cost(class: &ClassData, ability: &AbilityData, at: &str, errors: &mut Vec<String>) {
+    if ability.resource == "None" {
+        if ability.resource_cost != 0 {
+            errors.push(format!(
+                "{at}: `resource_cost` must be 0 with `resource = \"None\"`"
+            ));
+        }
+        return;
+    }
+    match class
+        .resources
+        .iter()
+        .find(|resource| resource.id == ability.resource)
+    {
+        None => errors.push(format!(
+            "{at}: `resource` `{}` is not a resource of class `{}`",
+            ability.resource, class.id
+        )),
+        Some(resource) => check_range(
+            ability.resource_cost,
+            1,
+            resource.max,
+            at,
+            "resource_cost",
+            errors,
+        ),
+    }
+}
+
+/// Builds every class's kit (ADR 0095): the abilities of the classes it
+/// `includes`, in order, then its own. An included class must be another
+/// class of the data that includes nobody itself, named once, and the
+/// including class must be able to pay for its abilities. A playable class
+/// needs the ability the attack input casts ([`ATTACK_SPELL`]), and the
+/// default class ([`Class::DEFAULT`]) must be defined and playable.
+fn build_kits(
+    classes: &[(&str, ClassData)],
+    spells: &[(usize, usize)],
+    keys: &BTreeMap<String, SpellId>,
+    class_paths: &str,
+    errors: &mut Vec<String>,
+) -> Vec<Vec<SpellId>> {
+    let position = |id: &str| classes.iter().position(|(_, class)| class.id == id);
+    let mut kits = Vec::with_capacity(classes.len());
+    for (path, class) in classes {
+        let at = format!("{path}: class `{}`", class.id);
+        let mut kit = Vec::new();
+        for (index, included) in class.includes.iter().enumerate() {
+            if class.includes[..index].contains(included) {
+                errors.push(format!("{at}: `includes` names `{included}` twice"));
+                continue;
+            }
+            if *included == class.id {
+                errors.push(format!("{at}: `includes` names the class itself"));
+                continue;
+            }
+            let Some(other) = position(included) else {
+                errors.push(format!(
+                    "{at}: `includes` names `{included}`, which no class file defines"
+                ));
+                continue;
+            };
+            let (other_path, other_class) = &classes[other];
+            if !other_class.includes.is_empty() {
+                errors.push(format!(
+                    "{at}: `includes` names `{included}`, which includes other classes itself ({other_path})"
+                ));
+                continue;
+            }
+            for ability in &other_class.abilities {
+                let at = format!("{at}: included ability `{}`", ability.id);
+                check_cost(class, ability, &at, errors);
+            }
+            kit.extend(
+                spells
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, (owner, _))| *owner == other)
+                    .map(|(spell, _)| SpellId::new(spell as u16)),
+            );
+        }
+        let own = position(&class.id);
+        kit.extend(
+            spells
+                .iter()
+                .enumerate()
+                .filter(|(_, (owner, _))| Some(*owner) == own)
+                .map(|(spell, _)| SpellId::new(spell as u16)),
+        );
+        if class.playable
+            && let Some(attack) = keys.get(ATTACK_SPELL)
+            && !kit.contains(attack)
+        {
+            errors.push(format!(
+                "{at}: a playable class's kit needs ability `{ATTACK_SPELL}` (the attack input casts it); include it or say `playable = false`"
+            ));
+        }
+        kits.push(kit);
+    }
+    let default = Class::DEFAULT.id();
+    match classes.iter().find(|(_, class)| class.id == default) {
+        None => errors.push(format!(
+            "{class_paths}: no class file defines class `{default}`, which a seat given no class plays"
+        )),
+        Some((path, class)) if !class.playable => errors.push(format!(
+            "{path}: class `{default}`: the default class must be playable"
+        )),
+        Some(_) => {}
+    }
+    kits
+}
+
 fn validate_ability(
     class: &ClassData,
     ability: &AbilityData,
@@ -892,38 +1043,7 @@ fn validate_ability(
     if ability.name.trim().is_empty() {
         errors.push(format!("{at}: `name` is empty"));
     }
-    if ability.resource == "None" {
-        if ability.resource_cost != 0 {
-            errors.push(format!(
-                "{at}: `resource_cost` must be 0 with `resource = \"None\"`"
-            ));
-        }
-    } else if ability.resource != crate::spells::ARENA_RESOURCE.name() {
-        errors.push(format!(
-            "{at}: `resource` `{}`: every fighter pays with `{}` until per-player kits (slice 0.5 lifts this)",
-            ability.resource,
-            crate::spells::ARENA_RESOURCE.name()
-        ));
-    } else {
-        match class
-            .resources
-            .iter()
-            .find(|resource| resource.id == ability.resource)
-        {
-            None => errors.push(format!(
-                "{at}: `resource` `{}` is not a resource of the class",
-                ability.resource
-            )),
-            Some(resource) => check_range(
-                ability.resource_cost,
-                1,
-                resource.max,
-                &at,
-                "resource_cost",
-                errors,
-            ),
-        }
-    }
+    check_cost(class, ability, &at, errors);
     check_time(ability.cast_time_ms, false, &at, "cast_time_ms", errors);
     check_time(ability.cooldown_ms, false, &at, "cooldown_ms", errors);
     match (ability.gcd, ability.gcd_ms) {

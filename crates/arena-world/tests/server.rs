@@ -26,7 +26,7 @@ const WAIT: Duration = Duration::from_secs(5);
 fn mana(fighter: &FighterState) -> u32 {
     fighter
         .combatant()
-        .resource(arena_sim::spells::ARENA_RESOURCE)
+        .resource(arena_sim::classes::Resource::Mana)
 }
 
 fn config(dev: bool) -> Config {
@@ -232,7 +232,10 @@ async fn two_players_play_a_match_the_server_decides() {
                 .any(|event| event.event == WireEvent::Rejected(WireRejection::OutOfRange))
         })
         .await;
-    assert_eq!(refused.fighters[0].health, max_health());
+    assert_eq!(
+        refused.fighters[0].health,
+        max_health(arena_sim::classes::Class::DEFAULT)
+    );
     let tick = refused.tick;
     let seen_by_first = first.snapshot_until(|snapshot| snapshot.tick >= tick).await;
     assert!(
@@ -268,10 +271,42 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
 
     let mut tampered = valid.clone();
     *tampered.last_mut().unwrap() ^= 1;
+    // A signed ticket whose seat classes the server would never issue
+    // (ADR 0095): an index past the last class, or a class nobody may play.
+    let seat_classes = |seat: usize, index: u8| {
+        let mut indices = [arena_sim::classes::Class::DEFAULT.index(); 6];
+        indices[seat] = index;
+        signed(Claims {
+            match_id: created.match_id,
+            player: 1,
+            role: arena_world::ticket::Role::Player { seat: 0 },
+            team_size: 1,
+            expires: far_future,
+            settings: None,
+            account: None,
+            handle: None,
+            admin: false,
+            classes: arena_world::ticket::SeatClasses::unchecked_for_tests(indices),
+        })
+    };
+    let past_last_class = u8::try_from(arena_sim::classes::Class::ALL.len()).unwrap();
     let cases: Vec<(&str, Message, ErrorCode)> = vec![
         (
             "tampered ticket",
             Message::binary(hello(tampered)),
+            ErrorCode::BadTicket,
+        ),
+        (
+            "seat class past the last class",
+            Message::binary(hello(seat_classes(0, past_last_class))),
+            ErrorCode::BadTicket,
+        ),
+        (
+            "seat class nobody may play",
+            Message::binary(hello(seat_classes(
+                1,
+                arena_sim::classes::Class::Gladiator.index(),
+            ))),
             ErrorCode::BadTicket,
         ),
         (
@@ -286,6 +321,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 account: None,
                 handle: None,
                 admin: false,
+                classes: arena_world::ticket::SeatClasses::default(),
             }))),
             ErrorCode::BadTicket,
         ),
@@ -301,6 +337,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 account: None,
                 handle: None,
                 admin: false,
+                classes: arena_world::ticket::SeatClasses::default(),
             }))),
             ErrorCode::BadTicket,
         ),
@@ -316,6 +353,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 account: None,
                 handle: None,
                 admin: false,
+                classes: arena_world::ticket::SeatClasses::default(),
             }))),
             ErrorCode::BadTicket,
         ),
@@ -336,6 +374,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 account: None,
                 handle: None,
                 admin: false,
+                classes: arena_world::ticket::SeatClasses::default(),
             }))),
             ErrorCode::BadTicket,
         ),
@@ -356,6 +395,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 account: None,
                 handle: None,
                 admin: false,
+                classes: arena_world::ticket::SeatClasses::default(),
             }))),
             ErrorCode::BadTicket,
         ),
@@ -376,6 +416,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 account: None,
                 handle: None,
                 admin: false,
+                classes: arena_world::ticket::SeatClasses::default(),
             }))),
             ErrorCode::BadTicket,
         ),
@@ -391,6 +432,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 account: None,
                 handle: None,
                 admin: false,
+                classes: arena_world::ticket::SeatClasses::default(),
             }))),
             ErrorCode::BadTicket,
         ),
@@ -441,7 +483,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
     assert_eq!(joined.error().await, ErrorCode::Malformed);
 
     let metrics = running.app.metrics();
-    assert_eq!(metrics.errors(ErrorCode::BadTicket), 8);
+    assert_eq!(metrics.errors(ErrorCode::BadTicket), 10);
     assert_eq!(metrics.errors(ErrorCode::Malformed), 4);
     assert_eq!(metrics.errors(ErrorCode::HelloTimeout), 1);
     // Refused tickets never start a match; only the valid one did.
@@ -508,6 +550,28 @@ async fn operations_endpoints_and_development_guards() {
     assert_eq!(http(addr, "GET", "/healthz").await, (200, "ok".into()));
     assert_eq!(http(addr, "GET", "/readyz").await, (200, "ready".into()));
     assert_eq!(http(addr, "POST", "/dev/match?team_size=7").await.0, 400);
+    // Each seat's class is the server's to give (ADR 0095): an unknown
+    // class, one not playable yet, or more classes than seats is refused.
+    let (status, body) = http(addr, "POST", "/dev/match?classes=paladin").await;
+    assert_eq!(
+        (status, body.contains("unknown class")),
+        (400, true),
+        "{body}"
+    );
+    let (status, body) = http(addr, "POST", "/dev/match?classes=gladiator").await;
+    assert_eq!(
+        (status, body.contains("cannot be played")),
+        (400, true),
+        "{body}"
+    );
+    assert_eq!(
+        http(addr, "POST", "/dev/match?classes=test,test,test")
+            .await
+            .0,
+        400
+    );
+    let (status, body) = http(addr, "POST", "/dev/match?classes=plaguedoctor,").await;
+    assert_eq!(status, 200, "{body}");
     let created = new_match(addr, 3).await;
     // Issuing tickets starts nothing; the first player to connect does.
     let (_, metrics) = http(addr, "GET", "/metrics").await;
@@ -815,7 +879,7 @@ async fn a_round_that_reaches_the_time_limit_ends_in_a_time_limit_draw() {
 #[tokio::test]
 async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_websockets() {
     use arena_protocol::{WireAction, WireInterruptReason, WireSpell};
-    use arena_sim::spells::{ARENA_RESOURCE, SpellId, max_resource};
+    use arena_sim::spells::{SpellId, max_resource};
 
     // Ticks run at 200 Hz (5 ms) in this test, so allow proportional message rate while walking into range.
     let mut cfg = config(true);
@@ -828,7 +892,13 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
 
     // Wait for running tick, then cast Mend on self (always in range/LoS from spawn).
     let start = first.snapshot_until(|s| s.tick > 0).await;
-    assert_eq!(mana(&start.fighters[0]), max_resource(ARENA_RESOURCE));
+    assert_eq!(
+        mana(&start.fighters[0]),
+        max_resource(
+            arena_sim::classes::Class::DEFAULT,
+            arena_sim::classes::Resource::Mana
+        )
+    );
     first
         .input(InputFrame {
             action: WireAction::Cast {
@@ -855,7 +925,13 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
         })
         .await;
     // Timed casts charge on completion, so starting Mend spends nothing.
-    assert_eq!(mana(&started.fighters[0]), max_resource(ARENA_RESOURCE));
+    assert_eq!(
+        mana(&started.fighters[0]),
+        max_resource(
+            arena_sim::classes::Class::DEFAULT,
+            arena_sim::classes::Resource::Mana
+        )
+    );
     assert!(started.fighters[0].gcd_remaining > 0);
     assert!(started.fighters[0].active_cast.is_some());
 
@@ -876,7 +952,13 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
         .await;
     assert_eq!(cancelled.fighters[0].active_cast, None);
     assert_eq!(cancelled.fighters[0].cooldowns[3], 0);
-    assert_eq!(mana(&cancelled.fighters[0]), max_resource(ARENA_RESOURCE));
+    assert_eq!(
+        mana(&cancelled.fighters[0]),
+        max_resource(
+            arena_sim::classes::Class::DEFAULT,
+            arena_sim::classes::Resource::Mana
+        )
+    );
 
     // Both players walk toward center until within Quell range (8 m).
     let mut latest = cancelled;
@@ -892,11 +974,14 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
         latest = first.snapshot_until(|s| s.ack == seq).await;
     }
 
-    // Wait until Seat 0's GCD is clear and resource >= SpellId::named("rift_bolt").spell().cost(), then cast Rift Bolt.
+    // Wait until Seat 0's GCD is clear and resource >= SpellId::named("rift_bolt").spell().cost(arena_sim::classes::Resource::Mana), then cast Rift Bolt.
     let _ready = first
         .snapshot_until(|s| {
             s.fighters[0].gcd_remaining == 0
-                && mana(&s.fighters[0]) >= SpellId::named("rift_bolt").spell().cost()
+                && mana(&s.fighters[0])
+                    >= SpellId::named("rift_bolt")
+                        .spell()
+                        .cost(arena_sim::classes::Resource::Mana)
         })
         .await;
     first
@@ -952,8 +1037,17 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
     assert_eq!(interrupted.fighters[0].active_cast, None);
     assert!(interrupted.fighters[0].lockout_remaining > 0);
     // Neither the cancelled Mend nor the interrupted Rift Bolt spent anything.
-    assert_eq!(mana(&interrupted.fighters[0]), max_resource(ARENA_RESOURCE));
-    assert_eq!(interrupted.fighters[1].health, max_health());
+    assert_eq!(
+        mana(&interrupted.fighters[0]),
+        max_resource(
+            arena_sim::classes::Class::DEFAULT,
+            arena_sim::classes::Resource::Mana
+        )
+    );
+    assert_eq!(
+        interrupted.fighters[1].health,
+        max_health(arena_sim::classes::Class::DEFAULT)
+    );
 
     // Seat 0 tries to Pulse while locked out -> Silenced rejection.
     first
@@ -969,7 +1063,10 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
                 .any(|e| e.event == WireEvent::Rejected(WireRejection::Silenced))
         })
         .await;
-    assert_eq!(silenced.fighters[1].health, max_health());
+    assert_eq!(
+        silenced.fighters[1].health,
+        max_health(arena_sim::classes::Class::DEFAULT)
+    );
 
     running.shut_down(Duration::ZERO).await.unwrap();
 }
@@ -1293,8 +1390,8 @@ async fn live_ws_finished_match_delivers_identical_authoritative_scoreboard_matc
         }
         assert_eq!(snap.scoreboard, None);
         if !mend_started
-            && snap.fighters[0].health < max_health()
-            && snap.fighters[1].health < max_health()
+            && snap.fighters[0].health < max_health(arena_sim::classes::Class::DEFAULT)
+            && snap.fighters[1].health < max_health(arena_sim::classes::Class::DEFAULT)
             && snap.fighters[1].gcd_remaining == 0
         {
             mend_started = true;
@@ -1636,6 +1733,7 @@ async fn seats_show_the_handles_their_tickets_name() {
         account: None,
         handle: Handle::new("Watcher", 1),
         admin: false,
+        class: None,
     };
     let created = issue_seats(
         &key,
@@ -1646,11 +1744,13 @@ async fn seats_show_the_handles_their_tickets_name() {
                 account: Some(5),
                 handle: rook,
                 admin: true,
+                class: None,
             },
             Holder {
                 account: None,
                 handle: ash,
                 admin: false,
+                class: None,
             },
         ],
         &[watcher],

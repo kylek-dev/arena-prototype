@@ -41,6 +41,7 @@ fn ticket(server: &Running, instance: u64, player: u64) -> Vec<u8> {
             account: None,
             handle: arena_protocol::Handle::new("Rook", player as u16),
             admin: false,
+            class: None,
         },
         now() + 600,
     )
