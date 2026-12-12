@@ -62,6 +62,14 @@ export type SpellKey =
   | "test_antidote"
   | "test_unchain"
   | "test_guard"
+  | "test_hex"
+  | "test_gash"
+  | "test_renew"
+  | "test_rinse"
+  | "test_salts"
+  | "test_lye"
+  | "test_pare"
+  | "test_draw_taint"
   | "break_free";
 
 export type DamageCategory = "Physical" | "Shadow" | "Poison" | "Blood" | "Nature" | "Pet";
@@ -69,6 +77,9 @@ export type ControlKind = "Stun" | "Incapacitate" | "Fear" | "Silence" | "Root" 
 /** What an ability is still usable through (ADR 0104): a control that
  * stops casts, or an interrupt's lockout. */
 export type Hindrance = "Stun" | "Incapacitate" | "Fear" | "Silence" | "Lockout";
+/** An aura's dispel type (ADR 0105); "None": nothing dispels it. A buff
+ * is "Magic" or "None". */
+export type DispelType = "Magic" | "Poison" | "Curse" | "Bleed" | "None";
 
 /** A count scaling (ADR 0098): `perAura` more for each of `auras` (ability
  * ids) that has the caster's aura on the target, at most `max` in all. */
@@ -94,7 +105,7 @@ export type ShieldTrigger = {
 };
 
 /** One effect as the class file writes it; times in milliseconds. */
-export type SpellEffectData =
+export type SpellEffectData = (
   | {
       readonly type: "Damage";
       readonly amount: number;
@@ -159,7 +170,27 @@ export type SpellEffectData =
       readonly onDepleted?: ShieldTrigger;
       readonly onRemoved?: ShieldTrigger;
     }
-  | { readonly type: "RemoveShields"; readonly max?: number }
+  | {
+      readonly type: "Cleanse";
+      readonly types: readonly DispelType[];
+      readonly categories?: readonly DamageCategory[];
+      readonly rootsAndSlows?: true;
+      /** false: it leaves crowd control (roots excepted with rootsAndSlows). */
+      readonly includeControl?: false;
+      readonly max?: number;
+      readonly order?: "Oldest";
+      readonly transferPercent?: number;
+      readonly onEach?: readonly ShieldTrigger[];
+    }
+  | {
+      readonly type: "Purge";
+      /** The buff types it takes (a buff is "Magic" or "None"). */
+      readonly types: readonly DispelType[];
+      readonly priority: readonly ("Shields" | "HealsOverTime" | "Buffs")[];
+      readonly max?: number;
+      readonly order?: "Oldest";
+      readonly onEach?: readonly ShieldTrigger[];
+    }
   | { readonly type: "RefreshAura"; readonly ability: SpellKey }
   | { readonly type: "GainResource"; readonly resource: string; readonly amount: number }
   | { readonly type: "Interrupt"; readonly lockoutMs: number }
@@ -189,7 +220,10 @@ export type SpellEffectData =
       readonly condition: SpellCondition;
       readonly then: readonly SpellEffectData[];
       readonly else: readonly SpellEffectData[];
-    };
+    }) & {
+  /** Its own dispel type, over the ability's (ADR 0105). */
+  readonly dispel?: DispelType;
+};
 
 /** One ability of the combat data (docs/ABILITIES.md); times in ms, ranges in mm. */
 export type SpellRow = {
@@ -217,6 +251,10 @@ export type SpellRow = {
   readonly castWhileMoving: boolean;
   /** A weapon blow (ADR 0099): a disarm stops it, a silence does not. */
   readonly weapon: boolean;
+  /** The dispel type of the auras it leaves (ADR 0105), unless an effect
+   * names its own; "None" when nothing dispels them; null when the data
+   * names none (each aura's effect does, or it leaves none). */
+  readonly dispel: DispelType | null;
   /** Crowd control, or an interrupt lockout, that does not stop it (ADR 0104). */
   readonly usableWhile: readonly Hindrance[];
   /** Cast gates: every one must hold (ADR 0098). */

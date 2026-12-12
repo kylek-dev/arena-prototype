@@ -306,3 +306,26 @@ test('the class picker shows the class colour with full borders and tints, never
   assert.match(chosen, /background:\s*color-mix\(in srgb, var\(--class-colour\)/);
   assert.match(css, /\.class-picker-name\s*\{[^}]*color:\s*var\(--class-colour\)/);
 });
+
+test('aura edges take one palette colour per dispel type, all four sides (ADR 0105)', () => {
+  const css = readFileSync(new URL('../../web/src/features/auras/auras.css', import.meta.url), 'utf8');
+  const colours = {
+    magic: '--pal-sky-5',
+    poison: '--pal-leaf-5',
+    curse: '--pal-arcane-5',
+    bleed: '--pal-ember-3',
+    none: '--pal-night-9',
+  };
+  for (const [type, colour] of Object.entries(colours)) {
+    assert.match(
+      css,
+      new RegExp(
+        `\\.aura-icon\\[data-dispel="${type}"\\],\\s*\\.dispel-type\\[data-dispel="${type}"\\]\\s*\\{\\s*--aura-line: var\\(${colour}\\);`,
+      ),
+    );
+  }
+  // The line is an inset ring on every side, never a one-edge stripe, and
+  // only palette variables colour it.
+  assert.match(css, /inset 0 0 0 1px var\(--aura-line\)/);
+  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i);
+});

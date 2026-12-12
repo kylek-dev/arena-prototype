@@ -1487,3 +1487,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important findings. Minor (fixed): Champion's Guard Momentum on parry listed for 1.13, bots time Break Free from when control began, untargetable units keep zone slots, Break Free usable through silence and lockout (proposed), parry rule as an open item, profile migration keeps slot 5, extra tests, one shared arc function.
 - **Learnings:** this slice changes default play on purpose (Break Free in every kit); shared abilities take indices after all classes, and saved bars store ability names, so index shifts are harmless.
 - **Next Recommended Slice:** 1.6, dispels (`auto/mech-dispels`).
+
+## 2026-12-12 — Class kits slice 1.6: dispels
+- **Branch / Commit:** `auto/mech-dispels`
+- **Base / PR:** `auto/mech-immunity` (#190), stacked
+- **Lane:** A, with a Lane B part (dispel type in tooltips, the "Colour buffs and debuffs by dispel type" option and purgeable-buff marking; pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.6, matrix rows M24–M26 (ADR 0105 proposed), plus the user's dispel rules decided mid-slice (template "Dispels").
+- **Changes:** dispel types on every lasting aura with loader rules (physical/martial None or Bleed, healing reduction None, buffs Magic or None); cleanse by type, category, roots and slows, newest first, counts, `on_each` triggers, crowd control by type unless `include_control = false`; purge by type in priority order (shields, heals over time, other buffs) replacing `RemoveShields`; transfer at a data share of remaining time keeping the source; `RemovePeriodicDamage` optional category; preference `auraDispelColours` (off by default) with type-coloured edges and purge marking from the local kit; protocol 26→27 (decode validity), rules 19→20.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1013 Rust, 60 Python, 75 node, 99 Vitest files / 714 tests; headless winner 0 and dispel scenario; smoke 1142 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important findings. Minor (fixed): transfers refuse crowd control, stale comments, the ADR's event bound, a dispel-specific error, the purge-before-damage open item, hand-typing martial abilities until 1.8, formatting churn reverted, the antidote fixture limited to its category. Kit conflicts with the new rules (Draw the Taint, Gloomscar, Draw Out the Venom, Burn Clean, Mithridate) listed in the backlog for the user.
+- **Learnings:** user rules arriving mid-slice were folded in by messaging the running implementer; the template is the place they live, and the reviewer checks kits against it.
+- **Next Recommended Slice:** 1.7, movement (`auto/mech-movement`).

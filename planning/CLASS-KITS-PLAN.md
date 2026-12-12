@@ -242,6 +242,25 @@ Facts the slices build on, with places to read:
   spellbook and on a new bar's fifth slot (pending human review). The
   immunity test spells are on the `test_melee` fixture class;
   `arena-headless` with no arguments also runs an immunity scenario.
+- **Wired in slice 1.6** ([ADR 0105](../docs/decisions/0105-dispels.md),
+  rules 20, protocol 27): dispels. Every aura has a dispel type in data
+  (the ability's `dispel`, or an effect's own): debuffs `Magic`, `Poison`,
+  `Curse`, `Bleed` or `None`, buffs `Magic` or `None`; the loader refuses
+  physical or martial abilities (`weapon` or `Physical` damage) typed other
+  than `None`/`Bleed` and healing reductions typed other than `None`
+  (`Spell::dispels`, `dispel::dispel_type`). `Cleanse` takes a friend's
+  debuffs by type, damage category, and roots and slows, crowd control by
+  its type (or not, `include_control = false`), bleeds only when it names
+  `Bleed`, newest first up to `max`, with `on_each` triggers (a heal or a
+  gain per aura) and an optional transfer onto the caster at a percent of
+  the time (original caster kept). `Purge` takes an enemy's buffs of its
+  `types` by tier (shields, heals over time, buffs) and replaces
+  `RemoveShields`. Test fixtures hold up to 56 abilities. The page gets
+  each aura's type from the engine; tooltips name it, and the interface
+  option "Colour buffs and debuffs by dispel type" (off by default) edges
+  debuffs, and enemy buffs the player can purge, by type (pending human
+  review). The dispel test spells are on the `test_melee` fixture class;
+  `arena-headless` with no arguments also runs a dispel scenario.
 - **Wire events** (since slice 0.6, protocol 19,
   [ADR 0096](../docs/decisions/0096-spell-aware-combat-events.md)): `Hit` and
   `Healed` carry a `Source` (`Spell`, `Periodic` pulse, `AutoAttack`,
@@ -251,7 +270,8 @@ Facts the slices build on, with places to read:
   `Died` (killer and killing spell; the scoreboard counts it). `Absorbed`,
   `Dispelled` and `AuraRemoval::Dispelled` are sent for shields from slice
   1.4, and for removals with `Immune`, `Parried`, `AuraRemoval::Cancelled`
-  and `ControlResisted(Immune)` from slice 1.5; `Displaced`, `Summoned` and `Source::Environment` are on the wire but
+  and `ControlResisted(Immune)` from slice 1.5, and for every aura a
+  purge or cleanse takes from slice 1.6; `Displaced`, `Summoned` and `Source::Environment` are on the wire but
   reserved: slices 1.7 and 1.10 only emit them (`Source::AutoAttack` is sent from slice 1.2). The client names spells from the event (no
   damage-value guess) and draws the lightning only for direct hits of spells
   with `vfx = "lightning"` in the data (Pulse); floating combat text carries
@@ -393,7 +413,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
 - [x] **1.5 Immunity and control removal.** Done: `Immunity` auras (damage, a category, harmful effects, crowd control, roots and slows; untargetable, cannot act or move, paused DoTs, recast and hostile-action ends), refused CC without DR, `RemoveControls` and `RemovePeriodicDamage`, `usable_while`, the shared Break Free in every playable kit (bots use it), facing arcs and the frontal parry, "Immune"/"Parry" text (pending human review), protocol 26, rules 19, ADR 0104; Break Free usable while silenced and locked out (proposed); pets (1.10) and displacement immunity (1.7) deferred. Damage immunity, CC immunity,
   untargetable, root and slow removal with immunity, the shared Break Free
   (instant, off GCD, 120 s, removes stun, incapacitate and fear).
-- [ ] **1.6 Dispels.** Dispel types on auras (magic, poison, curse, bleed,
+- [x] **1.6 Dispels.** Done: dispel types on every lasting aura (Magic, Poison, Curse, Bleed, None; buffs Magic or None) under the user's rules (physical and martial never, bleeds only by abilities naming Bleed, magic crowd control dispellable, healing reduction never), cleanses by type and category (newest first, counts, per-removal triggers), purges in priority order (replacing `RemoveShields`), transfer at a share of remaining time, the "Colour buffs and debuffs by dispel type" option with purgeable-buff marking (pending human review), protocol 27, rules 20, ADR 0105; kit conflicts listed in the backlog. Dispel types on auras (magic, poison, curse, bleed,
   and others the matrix finds), ally cleanse, enemy purge, debuff transfer,
   limits on how many effects one cast removes.
 - [ ] **1.7 Movement.** Knockback, pull (to caster, to a point), charge,
@@ -475,7 +495,11 @@ Recipe per class (each step a slice or a short stack):
 - [ ] **a. Data.** The class file in `assets/data/classes/`: every ability
   and passive from the kit file, amounts converted from percentages at the
   reference pool (30,000), category tags from the template, area shapes and
-  caps, schools, icon and vfx ids, guide text. Validation passes.
+  caps, schools, dispel types (template "Dispels": physical and martial
+  never, bleeds only by abilities naming them, magic crowd control
+  dispellable, healing reduction never; add a **Dispel:** line to each
+  harmful ability in the kit file), icon and vfx ids, guide text.
+  Validation passes.
 - [ ] **b. Behaviour tests.** At least one test per ability proving its
   main effect, plus the kit's signature interaction (for example Catching
   Fever spreading, Tears collapsing, bonds sharing damage). A headless

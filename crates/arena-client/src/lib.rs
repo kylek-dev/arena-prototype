@@ -2303,8 +2303,9 @@ fn write_active_cast_json(json: &mut String, cast: Option<ActiveCastState>) {
 /// A unit's buffs and debuffs for the page (ADR 0064), in the order they
 /// landed: the spell, what kind of effect it is (and which crowd control),
 /// whether it is a debuff, the ticks it has left (it acts this many ticks
-/// more after the current one) and its full duration, and who cast it (their
-/// unit tag, `null` when nobody holds that slot now).
+/// more after the current one) and its full duration, who cast it (their
+/// unit tag, `null` when nobody holds that slot now), and its dispel type
+/// from the data (ADR 0105; `null` if the data names none).
 fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[String]) {
     use arena_sim::auras::AuraEffect;
     use arena_sim::spells::{Control, Polarity};
@@ -2365,6 +2366,13 @@ fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[
         match tags.get(aura.caster).filter(|tag| !tag.is_empty()) {
             Some(tag) => {
                 let _ = write!(json, r#""{tag}""#);
+            }
+            None => json.push_str("null"),
+        }
+        json.push_str(r#","dispel":"#);
+        match arena_sim::dispel::dispel_type(aura) {
+            Some(kind) => {
+                let _ = write!(json, r#""{}""#, kind.name());
             }
             None => json.push_str("null"),
         }
@@ -2748,12 +2756,16 @@ mod tests {
             json,
             concat!(
                 r#"[{"spell":"clout","kind":"control","control":"stun","debuff":true,"#,
-                r#""remainingTicks":40,"durationTicks":60,"amount":0,"caster":null},"#,
+                r#""remainingTicks":40,"durationTicks":60,"amount":0,"caster":null,"#,
+                // Its dispel type from the data (ADR 0105): a physical stun.
+                r#""dispel":"None"},"#,
                 r#"{"spell":"quicken","kind":"movement","control":null,"debuff":false,"#,
-                r#""remainingTicks":3,"durationTicks":180,"amount":0,"caster":"Player"},"#,
+                r#""remainingTicks":3,"durationTicks":180,"amount":0,"caster":"Player","#,
+                r#""dispel":"Magic"},"#,
                 // A shield says what it still holds (ADR 0103).
                 r#"{"spell":"test_ward","kind":"shield","control":null,"debuff":false,"#,
-                r#""remainingTicks":200,"durationTicks":240,"amount":4500,"caster":"Player"}]"#
+                r#""remainingTicks":200,"durationTicks":240,"amount":4500,"caster":"Player","#,
+                r#""dispel":"Magic"}]"#
             )
         );
         json.clear();

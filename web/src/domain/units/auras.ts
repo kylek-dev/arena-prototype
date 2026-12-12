@@ -1,6 +1,11 @@
 // Buffs and debuffs on a unit (ADR 0064): the engine's auras as the page
 // sees them, and the pure rules for showing them. No DOM, React or engine.
-import { MAX_AMOUNT } from "../../generated/spells.js";
+import {
+  type DispelType,
+  MAX_AMOUNT,
+  SPELLS as SPELL_ROWS,
+  type SpellEffectData,
+} from "../../generated/spells.js";
 import { isValidSpellKey, type SpellKey } from "../casting";
 
 /** What an aura's effect is. A shield absorbs damage before health
@@ -32,6 +37,9 @@ export type Aura = {
   amount?: number;
   /** The caster's unit tag, `null` when nobody holds that slot now. */
   caster: string | null;
+  /** Its dispel type from the data (ADR 0105); `null` or absent when the
+   * data names none (older engines). */
+  dispel?: DispelType | null;
 };
 
 /** Most auras one unit carries (the rules' `MAX_AURAS`). */
@@ -73,6 +81,75 @@ export function controlLabel(control: Control): string {
   return CONTROL_LABELS[control];
 }
 
+const DISPEL_TYPES = new Set<DispelType>(["Magic", "Poison", "Curse", "Bleed", "None"]);
+
+/** An aura's dispel type as its tooltip names it (ADR 0105): the type, or
+ * that nothing dispels it ("None" in the data). */
+export function dispelLabel(type: DispelType): string {
+  return type === "None" ? "Cannot be dispelled" : type;
+}
+
+/** Every effect of a spell's data, its conditional branches included. */
+function leaves(effects: readonly SpellEffectData[]): SpellEffectData[] {
+  return effects.flatMap((effect) =>
+    effect.type === "Conditional" ? [...leaves(effect.then), ...leaves(effect.else)] : [effect],
+  );
+}
+
+/** The buff types the spells of `kit` can purge (ADR 0105), from the
+ * generated tables: empty for a kit without a purge. */
+export function purgeTypes(kit: Iterable<string>): ReadonlySet<DispelType> {
+  const wanted = new Set(kit);
+  const types = new Set<DispelType>();
+  for (const row of SPELL_ROWS) {
+    if (!wanted.has(row.id)) continue;
+    for (const effect of leaves(row.effects)) {
+      if (effect.type === "Purge") for (const kind of effect.types) types.add(kind);
+    }
+  }
+  return types;
+}
+
+/** How a buff or debuff shows its dispel type (ADR 0105). */
+export type DispelView = {
+  /** The tooltip's words, if it names the type. */
+  label?: string;
+  /** The edge colour's type (`data-dispel`), lower case, if coloured. */
+  edge?: Lowercase<DispelType>;
+  /** The type whose colour the tooltip's words take. */
+  type?: DispelType;
+};
+
+/**
+ * What an aura shows of its dispel type: a debuff always names it, and
+ * with `colours` (the option) its edge takes the type's colour. An enemy's
+ * buff names it as what the player can do ("Magic: you can purge this",
+ * "Magic", "Cannot be purged") and, with `colours`, takes the colour only
+ * when the player's kit purges that type (`purges`). The player's and
+ * allies' buffs show nothing.
+ */
+export function dispelView(
+  aura: Pick<Aura, "debuff" | "dispel">,
+  {
+    colours,
+    hostile,
+    purges,
+  }: { colours: boolean; hostile: boolean; purges: ReadonlySet<DispelType> },
+): DispelView {
+  const type = aura.dispel;
+  if (!type) return {};
+  const edge = type.toLowerCase() as Lowercase<DispelType>;
+  if (aura.debuff) return { label: dispelLabel(type), type, ...(colours ? { edge } : {}) };
+  if (!hostile) return {};
+  if (type === "None") return { label: "Cannot be purged", type };
+  const purgeable = purges.has(type);
+  return {
+    label: purgeable ? `${type}: you can purge this` : type,
+    type,
+    ...(colours && purgeable ? { edge } : {}),
+  };
+}
+
 /** Whether `control` takes the unit out of its player's hands. */
 export function losesControl(control: Control): boolean {
   return control === "stun" || control === "incapacitate" || control === "fear";
@@ -100,7 +177,10 @@ export function isValidAura(value: unknown): value is Aura {
         (a.amount as number) >= 1 &&
         (a.amount as number) <= MAX_AMOUNT
       : a.amount === undefined || a.amount === 0) &&
-    (a.caster === null || (typeof a.caster === "string" && a.caster.length <= 32))
+    (a.caster === null || (typeof a.caster === "string" && a.caster.length <= 32)) &&
+    (a.dispel === undefined || a.dispel === null || DISPEL_TYPES.has(a.dispel)) &&
+    // A buff is Magic or None (ADR 0105).
+    (a.debuff || !a.dispel || a.dispel === "Magic" || a.dispel === "None")
   );
 }
 

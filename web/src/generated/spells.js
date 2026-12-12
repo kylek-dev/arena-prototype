@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "a78b96f7cddd674a";
+export const DATA_VERSION = "e1224782b6a66d5b";
 
 /** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
 export const DEFAULT_CLASS = "test";
@@ -101,7 +101,7 @@ export const CLASSES = [
       { id: "Toxicity", max: 100, start: 0 },
     ],
     includes: [],
-    kit: [0, 1, 2, 3, 60],
+    kit: [0, 1, 2, 3, 68],
   },
   {
     id: "riftcaller",
@@ -182,7 +182,7 @@ export const CLASSES = [
       { id: "Toxicity", max: 100, start: 0 },
     ],
     includes: ["plaguedoctor"],
-    kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 60],
+    kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 68],
   },
   {
     id: "test_melee",
@@ -190,7 +190,7 @@ export const CLASSES = [
     name: "Test Melee",
     role: "melee",
     colour: "night-11",
-    summary: "A test fixture: the PlagueDoctor's 4-spell kit, a sap, and the area, ground, zone, shield, modifier, immunity and parry test spells, with a one-handed weapon.",
+    summary: "A test fixture: the PlagueDoctor's 4-spell kit, a sap, and the area, ground, zone, shield, modifier, immunity, parry and dispel test spells, with a one-handed weapon.",
     playable: true,
     fixture: true,
     healthPool: 30000,
@@ -199,7 +199,7 @@ export const CLASSES = [
       { id: "Energy", max: 100, start: 0 },
     ],
     includes: ["plaguedoctor"],
-    kit: [0, 1, 2, 3, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60],
+    kit: [0, 1, 2, 3, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68],
   },
 ];
 
@@ -221,6 +221,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -243,6 +244,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: false,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -265,6 +267,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -287,6 +290,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: false,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -309,6 +313,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: true,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -331,6 +336,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Poison",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -353,6 +359,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -375,6 +382,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "None",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -397,6 +405,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: false,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -419,6 +428,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: false,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -441,6 +451,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -463,6 +474,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -485,6 +497,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "None",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -507,6 +520,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "None",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -529,6 +543,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -551,6 +566,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -573,6 +589,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Curse",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -595,6 +612,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -617,6 +635,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [{ type: "Any", conditions: [{ type: "TargetHealthAbove", percent: 80 }, { type: "TargetHealthBelow", percent: 20 }] }],
     effects: [
@@ -639,6 +658,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -661,6 +681,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -683,6 +704,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: false,
     weapon: false,
+    dispel: "None",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -705,6 +727,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -727,6 +750,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -749,6 +773,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -771,6 +796,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "None",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -793,6 +819,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -815,6 +842,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -837,6 +865,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -859,6 +888,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -881,6 +911,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -903,6 +934,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -925,6 +957,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -947,6 +980,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -969,6 +1003,7 @@ export const SPELLS = [
     groundRadiusMm: 5000,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -991,6 +1026,7 @@ export const SPELLS = [
     groundRadiusMm: 6000,
     castWhileMoving: false,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1013,6 +1049,7 @@ export const SPELLS = [
     groundRadiusMm: 5000,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1035,6 +1072,7 @@ export const SPELLS = [
     groundRadiusMm: 5000,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1057,6 +1095,7 @@ export const SPELLS = [
     groundRadiusMm: 6000,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1079,6 +1118,7 @@ export const SPELLS = [
     groundRadiusMm: 5000,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1101,6 +1141,7 @@ export const SPELLS = [
     groundRadiusMm: 5000,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1123,6 +1164,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1145,6 +1187,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1167,6 +1210,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1189,6 +1233,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "None",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1211,6 +1256,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1234,6 +1280,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1256,6 +1303,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "None",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1279,10 +1327,12 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "RemoveShields" },
+      { type: "Purge", types: ["Magic"], priority: ["Shields"] },
+      { type: "Purge", types: ["Magic"], priority: ["Buffs"], max: 1 },
       { type: "Damage", amount: 1800, categories: ["Physical"] },
     ],
   },
@@ -1302,6 +1352,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1324,6 +1375,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Poison",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1346,6 +1398,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: true,
+    dispel: null,
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1368,6 +1421,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "None",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1390,6 +1444,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "Magic",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1413,6 +1468,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "None",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1436,6 +1492,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "None",
     usableWhile: ["Stun", "Incapacitate", "Fear"],
     conditions: [],
     effects: [
@@ -1458,6 +1515,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "None",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1481,10 +1539,11 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "None",
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "RemovePeriodicDamage" },
+      { type: "RemovePeriodicDamage", category: "Poison" },
       { type: "Immunity", durationMs: 8000, to: [], category: "Poison" },
       { type: "DamageTaken", percent: -50, durationMs: 8000 },
     ],
@@ -1505,6 +1564,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "None",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1529,6 +1589,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: "None",
     usableWhile: [],
     conditions: [],
     effects: [
@@ -1537,8 +1598,194 @@ export const SPELLS = [
     ],
   },
   {
-    id: "break_free",
+    id: "test_hex",
     index: 60,
+    name: "Test Hex",
+    class: "test_melee",
+    target: "Enemy",
+    resource: "None",
+    cost: 0,
+    castMs: 0,
+    cooldownMs: 0,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 30000,
+    groundRadiusMm: null,
+    castWhileMoving: true,
+    weapon: false,
+    dispel: "Magic",
+    usableWhile: [],
+    conditions: [],
+    effects: [
+      { type: "DamageOverTime", amount: 300, durationMs: 8000, tickIntervalMs: 1000, categories: ["Shadow"] },
+    ],
+  },
+  {
+    id: "test_gash",
+    index: 61,
+    name: "Test Gash",
+    class: "test_melee",
+    target: "Enemy",
+    resource: "None",
+    cost: 0,
+    castMs: 0,
+    cooldownMs: 0,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 30000,
+    groundRadiusMm: null,
+    castWhileMoving: true,
+    weapon: false,
+    dispel: "Bleed",
+    usableWhile: [],
+    conditions: [],
+    effects: [
+      { type: "DamageOverTime", amount: 300, durationMs: 6000, tickIntervalMs: 1000, categories: ["Blood"] },
+      { type: "HealingTaken", percent: -20, durationMs: 6000, dispel: "None" },
+    ],
+  },
+  {
+    id: "test_renew",
+    index: 62,
+    name: "Test Renew",
+    class: "test_melee",
+    target: "Friendly",
+    resource: "None",
+    cost: 0,
+    castMs: 0,
+    cooldownMs: 0,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 30000,
+    groundRadiusMm: null,
+    castWhileMoving: true,
+    weapon: false,
+    dispel: "Magic",
+    usableWhile: [],
+    conditions: [],
+    effects: [
+      { type: "HealOverTime", amount: 300, durationMs: 6000, tickIntervalMs: 1000 },
+    ],
+  },
+  {
+    id: "test_rinse",
+    index: 63,
+    name: "Test Rinse",
+    class: "test_melee",
+    target: "Friendly",
+    resource: "None",
+    cost: 0,
+    castMs: 0,
+    cooldownMs: 0,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 30000,
+    groundRadiusMm: null,
+    castWhileMoving: true,
+    weapon: false,
+    dispel: null,
+    usableWhile: [],
+    conditions: [],
+    effects: [
+      { type: "Cleanse", types: ["Magic"], max: 2, onEach: [{ to: "Bearer", effects: [{ type: "Heal", amount: 900 }] }, { to: "Caster", effects: [{ type: "GainResource", resource: "Energy", amount: 5 }] }] },
+    ],
+  },
+  {
+    id: "test_salts",
+    index: 64,
+    name: "Test Salts",
+    class: "test_melee",
+    target: "Friendly",
+    resource: "None",
+    cost: 0,
+    castMs: 0,
+    cooldownMs: 0,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 30000,
+    groundRadiusMm: null,
+    castWhileMoving: true,
+    weapon: false,
+    dispel: null,
+    usableWhile: [],
+    conditions: [],
+    effects: [
+      { type: "Cleanse", types: [], categories: ["Poison", "Nature"] },
+      { type: "Cleanse", types: [], rootsAndSlows: true, max: 1 },
+    ],
+  },
+  {
+    id: "test_lye",
+    index: 65,
+    name: "Test Lye",
+    class: "test_melee",
+    target: "Enemy",
+    resource: "None",
+    cost: 0,
+    castMs: 0,
+    cooldownMs: 0,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 30000,
+    groundRadiusMm: null,
+    castWhileMoving: true,
+    weapon: false,
+    dispel: null,
+    usableWhile: [],
+    conditions: [],
+    effects: [
+      { type: "Purge", types: ["Magic"], priority: ["Shields", "HealsOverTime", "Buffs"], max: 1 },
+    ],
+  },
+  {
+    id: "test_pare",
+    index: 66,
+    name: "Test Pare",
+    class: "test_melee",
+    target: "Enemy",
+    resource: "None",
+    cost: 0,
+    castMs: 0,
+    cooldownMs: 0,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 30000,
+    groundRadiusMm: null,
+    castWhileMoving: true,
+    weapon: false,
+    dispel: null,
+    usableWhile: [],
+    conditions: [],
+    effects: [
+      { type: "Purge", types: ["Magic"], priority: ["Shields", "Buffs"], max: 1 },
+    ],
+  },
+  {
+    id: "test_draw_taint",
+    index: 67,
+    name: "Test Draw Taint",
+    class: "test_melee",
+    target: "FriendlyNotSelf",
+    resource: "None",
+    cost: 0,
+    castMs: 0,
+    cooldownMs: 0,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 30000,
+    groundRadiusMm: null,
+    castWhileMoving: true,
+    weapon: false,
+    dispel: null,
+    usableWhile: [],
+    conditions: [],
+    effects: [
+      { type: "Cleanse", types: ["Magic", "Poison", "Curse", "Bleed"], includeControl: false, max: 2, transferPercent: 50 },
+    ],
+  },
+  {
+    id: "break_free",
+    index: 68,
     name: "Break Free",
     class: null,
     target: "Self",
@@ -1552,6 +1799,7 @@ export const SPELLS = [
     groundRadiusMm: null,
     castWhileMoving: true,
     weapon: false,
+    dispel: null,
     usableWhile: ["Stun", "Incapacitate", "Fear", "Silence", "Lockout"],
     conditions: [],
     effects: [

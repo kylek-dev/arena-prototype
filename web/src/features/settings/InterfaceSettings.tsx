@@ -17,6 +17,7 @@ export function InterfaceSettings() {
   const control = useConfigSelector((c) => c.controlAlert);
   const numbers = useConfigSelector((c) => c.cooldownNumbers);
   const performance = useConfigSelector((c) => c.frames.performance.visible);
+  const dispelColours = useConfigSelector((c) => c.auraDispelColours);
   const setNumbers = (next: Partial<CooldownNumbers>) =>
     updateConfig((c) => ({ ...c, cooldownNumbers: { ...c.cooldownNumbers, ...next } }));
   const setAlert = (which: keyof AlertPreferences, next: Partial<Alert>) =>
@@ -128,6 +129,14 @@ export function InterfaceSettings() {
             <option value="lossOfControl">Losing control · stun, incapacitate, fear</option>
           </select>
         </Row>
+      </Group>
+      <Group title="Buffs and debuffs">
+        <Check
+          label="Colour buffs and debuffs by dispel type"
+          hint="A debuff's edge shows its dispel type: Magic blue, Poison green, Curse violet, Bleed red, grey when nothing removes it. An enemy's buff is edged blue when you can purge it. Tooltips name the type either way."
+          checked={dispelColours}
+          onChange={(on) => updateConfig((c) => ({ ...c, auraDispelColours: on }))}
+        />
       </Group>
       <Group title="Cooldowns">
         <Check

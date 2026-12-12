@@ -642,15 +642,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 26);
+    assert_eq!(PROTOCOL_VERSION, 27);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 26,
+            protocol: 27,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 26, 2, 0xAB, 0xCD, 0]
+        [0, 27, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -670,13 +670,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 26,
+            protocol: 27,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 26, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 26, ticket, Some
+            0, 27, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 27, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -706,9 +706,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 19, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 20, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 19, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 20, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -3244,13 +3244,20 @@ fn events_the_rules_could_not_send_are_refused() {
             effect: 0,
             reason: WireAuraRemoval::Broken,
         },
-        // A heal over time is never stripped or removed (ADR 0104).
-        WireEvent::AuraRemoved {
+        // A cleanse takes no buff, a purge no debuff (ADR 0105).
+        WireEvent::Dispelled {
             actor: 0,
-            target: 1,
-            spell: wellspring,
-            effect: 0,
-            reason: WireAuraRemoval::Dispelled,
+            target: 0,
+            spell: WireSpell::named("test_rinse"),
+            aura_caster: 0,
+            aura: WireSpell::named("test_ward"),
+        },
+        WireEvent::Dispelled {
+            actor: 1,
+            target: 0,
+            spell: WireSpell::named("test_lye"),
+            aura_caster: 1,
+            aura: WireSpell::named("test_brand"),
         },
         WireEvent::Displaced {
             actor: 1,
@@ -3377,6 +3384,36 @@ fn events_the_rules_could_not_send_are_refused() {
             actor: 1,
             killer: None,
             source: None,
+        },
+        // Dispels (ADR 0105): a purge takes any buff, a cleanse any
+        // debuff, each with its aura's removal (a heal over time included).
+        WireEvent::Dispelled {
+            actor: 0,
+            target: 1,
+            spell: WireSpell::named("test_lye"),
+            aura_caster: 1,
+            aura: WireSpell::named("test_renew"),
+        },
+        WireEvent::Dispelled {
+            actor: 1,
+            target: 1,
+            spell: WireSpell::named("test_rinse"),
+            aura_caster: 0,
+            aura: WireSpell::named("test_brand"),
+        },
+        WireEvent::Dispelled {
+            actor: 1,
+            target: 1,
+            spell: WireSpell::named("test_draw_taint"),
+            aura_caster: 0,
+            aura: WireSpell::named("test_gash"),
+        },
+        WireEvent::AuraRemoved {
+            actor: 0,
+            target: 1,
+            spell: wellspring,
+            effect: 0,
+            reason: WireAuraRemoval::Dispelled,
         },
     ] {
         assert!(event.is_valid(&[Class::DEFAULT; 2]), "{event:?}");
@@ -4005,6 +4042,8 @@ fn immunity_parry_and_removal_events_decode_only_when_the_rules_could_send_them(
         dispelled("test_antidote", "blight"),
         dispelled("break_free", "slumber"),
         dispelled("test_unchain", "test_pin"),
+        // Since protocol 27 any aura may be taken by an effect (ADR 0105).
+        removed("quicken", WireAuraRemoval::Dispelled),
     ] {
         assert!(decodes(event), "{event:?}");
     }
@@ -4026,8 +4065,8 @@ fn immunity_parry_and_removal_events_decode_only_when_the_rules_could_send_them(
         // Only an immunity that ends early is cancelled.
         removed("blight", WireAuraRemoval::Cancelled),
         removed("test_ward", WireAuraRemoval::Cancelled),
-        // A removal takes no buff, and a spell without one removes nothing.
-        removed("quicken", WireAuraRemoval::Dispelled),
+        // A removal takes no buff (a purge does, ADR 0105), and a spell
+        // without one removes nothing.
         dispelled("test_antidote", "wellspring"),
         dispelled("pulse", "blight"),
     ] {

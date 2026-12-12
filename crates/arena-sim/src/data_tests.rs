@@ -349,6 +349,7 @@ fn the_weapon_tag_keeps_the_old_physical_rule_for_the_fixture() {
 /// `git show main:crates/arena-sim/src/spells.rs`), built from the fixture.
 #[test]
 fn fixture_spells_keep_their_old_values() {
+    use crate::dispel::DispelType;
     use crate::spells::{Control, DamageCategory};
     use SpellTarget::{Enemy, Friendly, SelfTarget};
     const S: u32 = 30;
@@ -575,6 +576,38 @@ fn fixture_spells_keep_their_old_values() {
             },
         ),
     ];
+    // Each debuff's dispel type (ADR 0105), as the fixture names it.
+    let dispels = [
+        ("blight", DispelType::Poison),
+        ("clout", DispelType::Undispellable),
+        ("slumber", DispelType::Magic),
+        ("dread", DispelType::Magic),
+        ("hush", DispelType::Magic),
+        ("thornbind", DispelType::Magic),
+        ("wrench", DispelType::Undispellable),
+        ("hobble", DispelType::Undispellable),
+        ("mark_of_ruin", DispelType::Curse),
+        // Buffs (ADR 0105): `Magic` or `None`.
+        ("wellspring", DispelType::Magic),
+        ("quicken", DispelType::Magic),
+        ("fervor", DispelType::Magic),
+        ("bulwark", DispelType::Magic),
+    ];
+    let expected: Vec<Spell> = expected
+        .into_iter()
+        .map(|spell| {
+            let dispel = dispels
+                .iter()
+                .find(|(key, _)| id(key) == spell.id)
+                .map(|&(_, kind)| kind);
+            Spell {
+                dispel,
+                // One effect each, of the ability's type.
+                dispels: vec![dispel; spell.leaves().len()],
+                ..spell
+            }
+        })
+        .collect();
     let kit = fixture_kit();
     assert_eq!(kit.spells.len(), expected.len());
     for expected in expected {
@@ -812,8 +845,8 @@ fn values_out_of_range_are_rejected() {
     assert_error(
         &with_class(
             TEST,
-            "range_mm = 0\ncast_while_moving = true\neffects = [{ type = \"DamageDone\"",
-            "range_mm = 5_000\ncast_while_moving = true\neffects = [{ type = \"DamageDone\"",
+            "range_mm = 0\ncast_while_moving = true\ndispel = \"Magic\"\neffects = [{ type = \"DamageDone\"",
+            "range_mm = 5_000\ncast_while_moving = true\ndispel = \"Magic\"\neffects = [{ type = \"DamageDone\"",
         ),
         &[
             FIXTURE_PATHS[TEST],
@@ -1793,6 +1826,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+dispel = "Magic"
 conditions = [{ type = "Any", conditions = [{ type = "TargetHealthAbove", percent = 80 }, { type = "TargetHealthBelow", percent = 20 }] }]
 
 [[abilities.effects]]
@@ -2170,7 +2204,7 @@ fn area_ability(target: &str, cooldown_ms: u32, effects: &str, area: &str) -> St
         format!("area = {area}\n")
     };
     format!(
-        "\n[[abilities]]\nid = \"area_probe\"\nname = \"Area Probe\"\ntarget_type = \"{target}\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = {cooldown_ms}\ngcd = \"Normal\"\nrange_mm = {range}\ncast_while_moving = true\neffects = {effects}\n{area}"
+        "\n[[abilities]]\nid = \"area_probe\"\nname = \"Area Probe\"\ntarget_type = \"{target}\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = {cooldown_ms}\ngcd = \"Normal\"\nrange_mm = {range}\ncast_while_moving = true\ndispel = \"Magic\"\neffects = {effects}\n{area}"
     )
 }
 
@@ -3083,6 +3117,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+dispel = "Magic"
 
 [[abilities.effects]]
 type = "Shield"
@@ -3104,8 +3139,9 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+dispel = "Magic"
 effects = [
-  { type = "HealingTaken", percent = -25, duration_ms = 6_000, spread_max_ms = 3_000 },
+  { type = "HealingTaken", percent = -25, duration_ms = 6_000, spread_max_ms = 3_000, dispel = "None" },
   { type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "CasterMaxHealth", percent = 15 } },
   { type = "HealingDone", duration_ms = 6_000, missing_health = { every_percent = 4, percent = 1, max_percent = 20 } },
 ]
@@ -3121,8 +3157,9 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+dispel = "Curse"
 effects = [
-  { type = "RemoveShields", max = 1 },
+  { type = "Purge", types = ["Magic"], priority = ["Shields"], max = 1 },
   { type = "RefreshAura", ability = "blight" },
   { type = "DamageDone", percent = -30, duration_ms = 6_000, except_caster = true },
   { type = "DamageTaken", percent = 15, duration_ms = 6_000, category = "Pet" },
@@ -3139,6 +3176,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+dispel = "Magic"
 effects = [{ type = "Shield", amount = 3, duration_ms = 12_000, max_percent = 34, scale = { type = "PerSummon", percent_per = 8, max_percent = 24 } }]
 
 [[passives]]
@@ -3259,7 +3297,15 @@ fn shields_and_modifiers_load_into_the_rules() {
     let breaker = &kit.spells[id("breaker").index()];
     assert_eq!(
         breaker.effects[0],
-        SpellEffect::RemoveShields { max: Some(1) }
+        SpellEffect::Purge {
+            rule: crate::dispel::PurgeRule {
+                types: crate::dispel::DispelType::Magic.bit(),
+                tiers: [Some(crate::dispel::PurgeTier::Shields), None, None],
+                max: Some(1),
+                order: crate::dispel::RemovalOrder::Newest,
+            },
+            on_each: Vec::new(),
+        }
     );
     assert_eq!(
         breaker.effects[1],
@@ -3353,8 +3399,8 @@ fn bad_shields_and_modifiers_are_rejected() {
         ),
         // A resource gain outside a shield trigger.
         (
-            "{ type = \"RemoveShields\", max = 1 },",
-            "{ type = \"RemoveShields\", max = 1 },\n  { type = \"GainResource\", resource = \"Mana\", amount = 5 },",
+            "{ type = \"Purge\", types = [\"Magic\"], priority = [\"Shields\"], max = 1 },",
+            "{ type = \"Purge\", types = [\"Magic\"], priority = [\"Shields\"], max = 1 },\n  { type = \"GainResource\", resource = \"Mana\", amount = 5 },",
             &["ability `breaker`", "only for a shield trigger"],
         ),
         // Scales and spreads out of range.
@@ -3388,8 +3434,8 @@ fn bad_shields_and_modifiers_are_rejected() {
         // A strip of an ally, too many at once; a refresh of nothing that
         // lasts.
         (
-            "{ type = \"RemoveShields\", max = 1 }",
-            "{ type = \"RemoveShields\", max = 17 }",
+            "{ type = \"Purge\", types = [\"Magic\"], priority = [\"Shields\"], max = 1 }",
+            "{ type = \"Purge\", types = [\"Magic\"], priority = [\"Shields\"], max = 17 }",
             &["ability `breaker`", "`max` is 17"],
         ),
         (
@@ -3426,7 +3472,7 @@ fn bad_shields_and_modifiers_are_rejected() {
 /// immunity rules (ADR 0104).
 fn self_ability(effects: &str, more: &str) -> String {
     format!(
-        "\n[[abilities]]\nid = \"immunity_probe\"\nname = \"Immunity Probe\"\ntarget_type = \"Self\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 0\ngcd = \"Normal\"\nrange_mm = 0\ncast_while_moving = true\n{more}effects = {effects}\n"
+        "\n[[abilities]]\nid = \"immunity_probe\"\nname = \"Immunity Probe\"\ntarget_type = \"Self\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 0\ngcd = \"Normal\"\nrange_mm = 0\ncast_while_moving = true\ndispel = \"Magic\"\n{more}effects = {effects}\n"
     )
 }
 
@@ -3578,4 +3624,279 @@ fn shared_abilities_close_every_playable_kit() {
         &load(&twice, FIXTURE_CLASSES).expect_err("a duplicate id"),
         &["shared ability `pulse`", "defined twice"],
     );
+}
+
+/// Dispel types, cleanses and purges (ADR 0105) read into the rules as
+/// written; each refuses what makes no sense, and an ability leaving a
+/// debuff must name its dispel type.
+#[test]
+fn dispels_read_and_are_checked() {
+    use crate::dispel::{CleanseRule, DispelType, PurgeRule, PurgeTier, RemovalOrder};
+    use crate::spells::{DamageCategory, ShieldTrigger};
+    let cleanse = r#"[{ type = "Cleanse", types = ["Magic", "Bleed"], categories = ["Poison"], roots_and_slows = true, max = 3, order = "Oldest", on_each = [{ to = "Bearer", effects = [{ type = "Heal", amount = 9 }] }, { to = "Caster", effects = [{ type = "GainResource", resource = "Mana", amount = 5 }] }] }]"#;
+    let data: &'static CombatData =
+        Box::leak(Box::new(with_ability(&self_ability(cleanse, "")).unwrap()));
+    let kit = ArenaKit::from_data(data);
+    let probe = &kit.spells[data.spell_id("immunity_probe").unwrap().index()];
+    assert_eq!(probe.dispel, Some(DispelType::Magic));
+    assert_eq!(
+        probe.effects,
+        [SpellEffect::Cleanse {
+            rule: CleanseRule {
+                max: Some(3),
+                types: DispelType::Magic.bit() | DispelType::Bleed.bit(),
+                categories: DamageCategory::Poison.bit(),
+                roots_and_slows: true,
+                include_control: true,
+                order: RemovalOrder::Oldest,
+                transfer_percent: None,
+            },
+            on_each: vec![
+                ShieldTrigger {
+                    to: Recipient::Bearer,
+                    effects: vec![SpellEffect::Heal {
+                        amount: 9,
+                        scale: None
+                    }],
+                },
+                ShieldTrigger {
+                    to: Recipient::Caster,
+                    effects: vec![SpellEffect::GainResource {
+                        resource: Resource::Mana,
+                        amount: 5
+                    }],
+                },
+            ],
+        }]
+    );
+    // Its per-removal effects follow it among the leaves.
+    assert_eq!(probe.leaves().len(), 3);
+    let purge = r#"[{ type = "Purge", types = ["Magic"], priority = ["Shields", "HealsOverTime", "Buffs"], max = 1 }]"#;
+    let data: &'static CombatData = Box::leak(Box::new(
+        with_ability(&area_ability("Enemy", 0, purge, "")).unwrap(),
+    ));
+    let kit = ArenaKit::from_data(data);
+    let probe = &kit.spells[data.spell_id("area_probe").unwrap().index()];
+    assert_eq!(
+        probe.effects,
+        [SpellEffect::Purge {
+            rule: PurgeRule {
+                types: DispelType::Magic.bit(),
+                tiers: [
+                    Some(PurgeTier::Shields),
+                    Some(PurgeTier::HealsOverTime),
+                    Some(PurgeTier::Buffs)
+                ],
+                max: Some(1),
+                order: RemovalOrder::Newest,
+            },
+            on_each: Vec::new(),
+        }]
+    );
+    let transfer = r#"[{ type = "Cleanse", types = ["Magic"], include_control = false, max = 2, transfer_percent = 50 }]"#;
+    let data = with_ability(&area_ability("FriendlyNotSelf", 0, transfer, "")).unwrap();
+    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
+    assert!(matches!(
+        kit.spells.last().unwrap().effects[0],
+        SpellEffect::Cleanse { rule, .. } if rule.transfer_percent == Some(50)
+    ));
+    // A transfer never moves crowd control: it must leave it.
+    for (extra, case) in [
+        ("", "control left in"),
+        (
+            ", include_control = false, roots_and_slows = true",
+            "roots and slows",
+        ),
+    ] {
+        let effects = format!(
+            r#"[{{ type = "Cleanse", types = ["Magic"], max = 2, transfer_percent = 50{extra} }}]"#
+        );
+        assert_error(
+            &with_ability(&area_ability("FriendlyNotSelf", 0, &effects, "")).expect_err(case),
+            &[
+                "area_probe",
+                "a transfer never moves crowd control: `transfer_percent` needs `include_control = false` and no `roots_and_slows`",
+            ],
+        );
+    }
+    // A debuff without a dispel type is refused; `None` is a type.
+    let slow = r#"[{ type = "MovementSpeed", percent = -50, duration_ms = 2_000 }]"#;
+    let untyped = self_ability(slow, "").replace("dispel = \"Magic\"\n", "");
+    assert_error(
+        &with_ability(&untyped).expect_err("a debuff names its type"),
+        &["immunity_probe", "`dispel` is missing"],
+    );
+    let none = self_ability(slow, "").replace("dispel = \"Magic\"", "dispel = \"None\"");
+    let data = with_ability(&none).unwrap();
+    assert_eq!(
+        ArenaKit::from_data(Box::leak(Box::new(data)))
+            .spells
+            .last()
+            .unwrap()
+            .dispel,
+        Some(DispelType::Undispellable)
+    );
+    // A buff names one too: `Magic` or `None`.
+    let quicken = r#"[{ type = "MovementSpeed", percent = 30, duration_ms = 2_000 }]"#;
+    assert_error(
+        &with_ability(&self_ability(quicken, "").replace("dispel = \"Magic\"\n", ""))
+            .expect_err("an untyped buff"),
+        &["immunity_probe", "`dispel` is missing"],
+    );
+    assert_error(
+        &with_ability(&self_ability(quicken, "").replace("\"Magic\"", "\"Poison\""))
+            .expect_err("a Poison buff"),
+        &[
+            "immunity_probe",
+            "a buff's `dispel` is `Magic` or `None`, not `Poison`",
+        ],
+    );
+    let own = r#"[{ type = "MovementSpeed", percent = 30, duration_ms = 2_000, dispel = "None" }]"#;
+    with_ability(&self_ability(own, "").replace("\"Magic\"", "\"Poison\"")).unwrap();
+    assert_error(
+        &with_ability(&self_ability(slow, "").replace("\"Magic\"", "\"Disease\""))
+            .expect_err("an unknown type"),
+        &["unknown variant `Disease`"],
+    );
+    let cases: [(&str, &str); 11] = [
+        (
+            r#"[{ type = "Cleanse" }]"#,
+            "needs `types`, `categories` or `roots_and_slows = true`",
+        ),
+        (
+            r#"[{ type = "Cleanse", types = ["None"] }]"#,
+            "`types` cannot name `None`",
+        ),
+        (
+            r#"[{ type = "Cleanse", types = ["Magic", "Magic"] }]"#,
+            "`types` names `Magic` twice",
+        ),
+        (
+            r#"[{ type = "Cleanse", categories = ["Poison", "Poison"] }]"#,
+            "`categories` names `Poison` twice",
+        ),
+        (
+            r#"[{ type = "Cleanse", types = ["Magic"], max = 0 }]"#,
+            "`max` is 0",
+        ),
+        (
+            r#"[{ type = "Cleanse", types = ["Magic"], max = 17 }]"#,
+            "`max` is 17",
+        ),
+        (
+            r#"[{ type = "Cleanse", types = ["Magic"], transfer_percent = 50 }]"#,
+            "`transfer_percent` is for a `FriendlyNotSelf` ability",
+        ),
+        (
+            r#"[{ type = "Cleanse", types = ["Magic"], on_each = [{ to = "Bearer", effects = [{ type = "MovementSpeed", percent = 30, duration_ms = 1_000 }] }] }]"#,
+            "an `on_each` holds a `Heal` (without `scale`) or a `GainResource`",
+        ),
+        (
+            r#"[{ type = "Cleanse", types = ["Magic"], on_each = [{ to = "Bearer", effects = [{ type = "GainResource", resource = "Mana", amount = 5 }] }] }]"#,
+            "an `on_each` `GainResource` goes to the dispel's `Caster`",
+        ),
+        (
+            r#"[{ type = "Purge", types = ["Magic"], priority = ["Shields"] }]"#,
+            "Purge needs `target_type = \"Enemy\"`",
+        ),
+        (
+            r#"[{ type = "Conditional", condition = { type = "TargetStunned" }, then = [{ type = "Cleanse", types = ["Magic"] }] }]"#,
+            "a `Cleanse` or `Purge` cannot be conditional",
+        ),
+    ];
+    for (effects, error) in cases {
+        let errors = with_ability(&self_ability(effects, "")).expect_err(error);
+        assert_error(&errors, &["immunity_probe", error]);
+    }
+    // A purge: its tiers listed once, at least one; its gains go to its
+    // caster; never on a friend.
+    for (effects, error) in [
+        (
+            r#"[{ type = "Purge", types = ["Magic"], priority = [] }]"#,
+            "`priority` is empty",
+        ),
+        (
+            r#"[{ type = "Purge", types = [], priority = ["Buffs"] }]"#,
+            "`types` is empty",
+        ),
+        (
+            r#"[{ type = "Purge", types = ["Poison"], priority = ["Buffs"] }]"#,
+            "`types` cannot name `Poison`: a buff is `Magic` or `None`",
+        ),
+        (
+            r#"[{ type = "Purge", types = ["Magic", "Magic"], priority = ["Buffs"] }]"#,
+            "`types` names `Magic` twice",
+        ),
+        (
+            r#"[{ type = "Purge", types = ["Magic"], priority = ["Buffs", "Buffs"] }]"#,
+            "`priority` names `Buffs` twice",
+        ),
+        (
+            r#"[{ type = "Purge", types = ["Magic"], priority = ["Buffs"], on_each = [{ to = "Bearer", effects = [{ type = "Heal", amount = 5 }] }] }]"#,
+            "a purge's `on_each` goes to its `Caster`",
+        ),
+    ] {
+        let errors = with_ability(&area_ability("Enemy", 0, effects, "")).expect_err(error);
+        assert_error(&errors, &["area_probe", error]);
+    }
+    // Physical and martial effects are `None` or `Bleed`; a healing
+    // reduction is `None`, on the effect when the ability says otherwise.
+    let blow = r#"[{ type = "Damage", amount = 100, categories = ["Physical"] }, { type = "MovementSpeed", percent = -30, duration_ms = 2_000 }]"#;
+    let martial = "a physical or martial ability's effects are never dispellable: `dispel` is `None` or `Bleed`, not `Magic`";
+    assert_error(
+        &with_ability(&area_ability("Enemy", 0, blow, "")).expect_err("a physical Magic slow"),
+        &["area_probe", martial],
+    );
+    let weapon = area_ability(
+        "Enemy",
+        0,
+        r#"[{ type = "Damage", amount = 100, categories = ["Shadow"] }, { type = "ApplyCC", category = "Stun", duration_ms = 1_000 }]"#,
+        "",
+    )
+    .replace("cast_while_moving = true\n", "cast_while_moving = true\nweapon = true\n");
+    assert_error(
+        &with_ability(&weapon).expect_err("a weapon's Magic stun"),
+        &["area_probe", martial],
+    );
+    for kind in ["None", "Bleed"] {
+        with_ability(
+            &area_ability("Enemy", 0, blow, "").replace("\"Magic\"", &format!("\"{kind}\"")),
+        )
+        .unwrap();
+    }
+    let own = r#"[{ type = "Damage", amount = 100, categories = ["Physical"] }, { type = "MovementSpeed", percent = -30, duration_ms = 2_000, dispel = "Poison" }]"#;
+    assert_error(
+        &with_ability(&area_ability("Enemy", 0, own, "").replace("\"Magic\"", "\"None\""))
+            .expect_err("a physical effect's own Poison"),
+        &["`area_probe` leaf 2", "not `Poison`"],
+    );
+    let cut = r#"[{ type = "HealingTaken", percent = -30, duration_ms = 2_000 }]"#;
+    assert_error(
+        &with_ability(&area_ability("Enemy", 0, cut, "")).expect_err("a Magic healing reduction"),
+        &[
+            "`area_probe` leaf 1",
+            "a healing reduction is never dispellable",
+        ],
+    );
+    let marked = r#"[{ type = "HealingTaken", percent = -30, duration_ms = 2_000, dispel = "None" }, { type = "DamageOverTime", amount = 300, duration_ms = 4_000, tick_interval_ms = 1_000, categories = ["Shadow"] }]"#;
+    let data: &'static CombatData = Box::leak(Box::new(
+        with_ability(&area_ability("Enemy", 0, marked, "")).unwrap(),
+    ));
+    let probe = ArenaKit::from_data(data).spells.last().unwrap().clone();
+    assert_eq!(
+        probe.dispels,
+        [Some(DispelType::Undispellable), Some(DispelType::Magic)]
+    );
+    let own_cut =
+        r#"[{ type = "HealingTaken", percent = -30, duration_ms = 2_000, dispel = "Curse" }]"#;
+    assert_error(
+        &with_ability(&area_ability("Enemy", 0, own_cut, "").replace("\"Magic\"", "\"None\""))
+            .expect_err("a Curse healing reduction"),
+        &["`area_probe` leaf 1", "not `Curse`"],
+    );
+    // Not in a zone's rules.
+    let zone = r#"{ shape = { type = "AtPoint", radius_mm = 5_000 }, affects = "Allies", max_targets = 3, zone = { duration_ms = 2_000, interval_ms = 1_000, rules = [{ when = "Tick", effects = [{ type = "Cleanse", types = ["Magic"] }] }] } }"#;
+    let errors =
+        with_ability(&area_ability("Ground", 0, "[]", zone)).expect_err("no dispel in a zone rule");
+    assert_error(&errors, &["area_probe", "a zone rule holds plain effects"]);
 }

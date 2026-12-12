@@ -7,8 +7,11 @@
 # shape, kept off the default `test` class so default gameplay is unchanged,
 # since slice 1.3b the ground-target fixtures (ADR 0101), and since slice
 # 1.3c the telegraph and zone fixtures (ADR 0102), since slice 1.4 the
-# shield and modifier fixtures (ADR 0103), and since slice 1.5 the
-# immunity, removal and parry fixtures (ADR 0104). Like every playable
+# shield and modifier fixtures (ADR 0103), since slice 1.5 the
+# immunity, removal and parry fixtures (ADR 0104), and since slice 1.6 the
+# dispel fixtures (ADR 0105). Every ability that leaves a debuff names its
+# dispel type (`dispel`; the choices are test values, within the rules:
+# physical and martial effects and healing reductions are `None`). Like every playable
 # class its kit closes with the shared Break Free (combat.toml).
 # `fixture = true` keeps it out of the class picker and away from bots.
 # Format: docs/ABILITIES.md.
@@ -24,7 +27,7 @@ colour = "night-11"
 health_pool = 30_000
 # The kit starts with every ability of these classes, in their order.
 includes = ["plaguedoctor"]
-summary = "A test fixture: the PlagueDoctor's 4-spell kit, a sap, and the area, ground, zone, shield, modifier, immunity and parry test spells, with a one-handed weapon."
+summary = "A test fixture: the PlagueDoctor's 4-spell kit, a sap, and the area, ground, zone, shield, modifier, immunity, parry and dispel test spells, with a one-handed weapon."
 guide = "A test fixture for auto attacks: stand within melee reach of an enemy and the weapon swings on its own."
 
 # The PlagueDoctor's Mana, unchanged, so the included kit costs what it
@@ -63,6 +66,7 @@ cooldown_ms = 12_000
 gcd = "Normal"
 range_mm = 2_000
 cast_while_moving = false
+dispel = "None"
 effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 6_000 }]
 
 # Area fixtures (ADR 0100): one ability per area shape, cap, order, filter
@@ -82,6 +86,7 @@ cooldown_ms = 30_000
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+dispel = "Magic"
 effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 3_000 }]
 
 [abilities.area]
@@ -140,6 +145,7 @@ cooldown_ms = 20_000
 gcd = "Normal"
 range_mm = 10_000
 cast_while_moving = true
+dispel = "None"
 effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 4_000 }]
 
 [abilities.area]
@@ -217,6 +223,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+dispel = "Magic"
 effects = [{ type = "DamageTaken", percent = 10, duration_ms = 10_000 }]
 
 # Around the caster, only enemies that carry the caster's own brand.
@@ -348,6 +355,7 @@ cooldown_ms = 15_000
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+dispel = "Magic"
 effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 4_000 }]
 
 [abilities.area]
@@ -398,6 +406,7 @@ cooldown_ms = 20_000
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+dispel = "Magic"
 effects = []
 
 [abilities.area]
@@ -471,6 +480,7 @@ cooldown_ms = 15_000
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+dispel = "Magic"
 effects = []
 
 [abilities.area]
@@ -512,6 +522,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+dispel = "Magic"
 effects = [{ type = "Shield", amount = 6_000, duration_ms = 8_000 }]
 
 # A shield with break triggers: used up by damage, its caster gains Energy;
@@ -528,6 +539,7 @@ gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
 
+dispel = "Magic"
 [[abilities.effects]]
 type = "Shield"
 amount = 3_000
@@ -547,6 +559,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+dispel = "Magic"
 effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "CasterMaxHealth", percent = 15 } }]
 
 # Healing reduction: 30% less healing received for 12 s; a spread copy
@@ -562,6 +575,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+dispel = "None"
 effects = [{ type = "HealingTaken", percent = -30, duration_ms = 12_000, spread_max_ms = 5_000 }]
 
 # A blow that starts the caster's Test Sear on the target over.
@@ -594,6 +608,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+dispel = "Magic"
 effects = [{ type = "HealingDone", percent = 0, duration_ms = 10_000, missing_health = { every_percent = 4, percent = 1, max_percent = 20 } }]
 
 # Filtered damage modifiers: the target deals 30% less damage to everyone
@@ -609,12 +624,14 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+dispel = "None"
 effects = [
   { type = "DamageDone", percent = -30, duration_ms = 6_000, except_caster = true },
   { type = "DamageTaken", percent = 20, duration_ms = 6_000, category = "Shadow" },
 ]
 
-# Strips every absorb shield from the target, then hits it.
+# Guardbreaker's rules (ADR 0105, all absorbs plus one buff): strips every
+# absorb shield from the target, then its newest other buff, then hits it.
 [[abilities]]
 id = "test_guardbreak"
 name = "Test Guardbreak"
@@ -627,7 +644,8 @@ gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
 effects = [
-  { type = "RemoveShields" },
+  { type = "Purge", types = ["Magic"], priority = ["Shields"] },
+  { type = "Purge", types = ["Magic"], priority = ["Buffs"], max = 1 },
   { type = "Damage", amount = 1_800, categories = ["Physical"] },
 ]
 
@@ -645,6 +663,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+dispel = "Magic"
 effects = [{ type = "Shield", amount = 2_500, duration_ms = 8_000, stack = "Add", max_percent = 20 }]
 
 # Immunity, removal and parry fixtures (ADR 0104): one ability per immunity
@@ -664,6 +683,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+dispel = "Poison"
 effects = [{ type = "DamageOverTime", amount = 1_500, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Poison"] }]
 
 # A weapon blow in melee reach, for the parry stance.
@@ -693,6 +713,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+dispel = "None"
 effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 4_000 }]
 
 # A root and a slow, for their removal and immunity.
@@ -707,6 +728,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
+dispel = "Magic"
 effects = [
   { type = "ApplyCC", category = "Root", duration_ms = 4_000 },
   { type = "MovementSpeed", percent = -50, duration_ms = 6_000 },
@@ -725,6 +747,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+dispel = "None"
 effects = [
   { type = "Immunity", duration_ms = 4_000, to = ["Damage", "Harmful"], ends_on_hostile = true },
   { type = "MovementSpeed", percent = 30, duration_ms = 4_000 },
@@ -745,6 +768,7 @@ gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
 usable_while = ["Stun", "Incapacitate", "Fear"]
+dispel = "None"
 effects = [{ type = "Immunity", duration_ms = 6_000, to = ["Damage", "Harmful"], cannot_cast = true, cannot_move = true, cancel_on_recast = true }]
 
 # Interstice's rules: immune to damage and crowd control, untargetable by
@@ -761,13 +785,15 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+dispel = "None"
 effects = [
   { type = "Immunity", duration_ms = 5_000, to = ["Damage", "Control"], untargetable = true, pause_periodic = true, cannot_cast = true, cancel_on_recast = true },
   { type = "MovementSpeed", percent = -50, duration_ms = 5_000 },
 ]
 
-# Mithridate's rules: every damage over time removed, then immune to Poison
-# damage and taking less of the rest.
+# Mithridate's rules: the bearer's Poison damage over time removed (M19:
+# its category's; physical effects and bleeds are never dispelled, ADR
+# 0105), then immune to Poison damage and taking less of the rest.
 [[abilities]]
 id = "test_antidote"
 name = "Test Antidote"
@@ -779,8 +805,9 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+dispel = "None"
 effects = [
-  { type = "RemovePeriodicDamage" },
+  { type = "RemovePeriodicDamage", category = "Poison" },
   { type = "Immunity", duration_ms = 8_000, category = "Poison" },
   { type = "DamageTaken", percent = -50, duration_ms = 8_000 },
 ]
@@ -797,6 +824,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+dispel = "None"
 effects = [
   { type = "RemoveControls", controls = ["Root"], slows = true },
   { type = "Immunity", duration_ms = 4_000, to = ["RootsAndSlows"] },
@@ -816,7 +844,150 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+dispel = "None"
 effects = [
   { type = "Parry", duration_ms = 6_000, arc_degrees = 180 },
   { type = "DamageTaken", percent = -30, duration_ms = 6_000 },
 ]
+
+# Dispel fixtures (ADR 0105): dispel types, ally cleanses (by type, by
+# damage category, roots and slows, a transfer) and enemy purges (by
+# priority, newest first). For tests, the headless dispel scenario and
+# custom matches. Not a design: their numbers and types are arbitrary test
+# values, and they cost nothing so tests need not manage resources.
+
+# A Magic damage over time (Shadow), a third Magic debuff beside Test Brand
+# and Test Sear.
+[[abilities]]
+id = "test_hex"
+name = "Test Hex"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+dispel = "Magic"
+effects = [{ type = "DamageOverTime", amount = 300, duration_ms = 8_000, tick_interval_ms = 1_000, categories = ["Shadow"] }]
+
+# A Bleed damage over time (Blood), and a healing reduction with it, which
+# is never dispellable (its own `dispel = "None"`).
+[[abilities]]
+id = "test_gash"
+name = "Test Gash"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+dispel = "Bleed"
+effects = [
+  { type = "DamageOverTime", amount = 300, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Blood"] },
+  { type = "HealingTaken", percent = -20, duration_ms = 6_000, dispel = "None" },
+]
+
+# A heal over time on a friend, for a purge's second tier.
+[[abilities]]
+id = "test_renew"
+name = "Test Renew"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+dispel = "Magic"
+effects = [{ type = "HealOverTime", amount = 300, duration_ms = 6_000, tick_interval_ms = 1_000 }]
+
+# Clearwater Rinse's shape: up to two Magic effects, newest first; each one
+# taken heals the friend and gives the caster Energy.
+[[abilities]]
+id = "test_rinse"
+name = "Test Rinse"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+
+[[abilities.effects]]
+type = "Cleanse"
+types = ["Magic"]
+max = 2
+on_each = [
+  { to = "Bearer", effects = [{ type = "Heal", amount = 900 }] },
+  { to = "Caster", effects = [{ type = "GainResource", resource = "Energy", amount = 5 }] },
+]
+
+# Purging Salts' shape: every Poison and Nature damage over time, and one
+# slow or root.
+[[abilities]]
+id = "test_salts"
+name = "Test Salts"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [
+  { type = "Cleanse", categories = ["Poison", "Nature"] },
+  { type = "Cleanse", roots_and_slows = true, max = 1 },
+]
+
+# Lye Wash's shape: one buff, absorb shields first, then heals over time,
+# then any other buff.
+[[abilities]]
+id = "test_lye"
+name = "Test Lye"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "Purge", types = ["Magic"], priority = ["Shields", "HealsOverTime", "Buffs"], max = 1 }]
+
+# Pare Away's shape: the newest buff, or an absorb shield if there is one.
+[[abilities]]
+id = "test_pare"
+name = "Test Pare"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "Purge", types = ["Magic"], priority = ["Shields", "Buffs"], max = 1 }]
+
+# Draw the Taint's shape: up to two harmful non-control effects of any type
+# (slows included, crowd control left) move from a friend onto the caster
+# with half their time left; the original caster stays their caster.
+[[abilities]]
+id = "test_draw_taint"
+name = "Test Draw Taint"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "Cleanse", types = ["Magic", "Poison", "Curse", "Bleed"], include_control = false, max = 2, transfer_percent = 50 }]

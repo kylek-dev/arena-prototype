@@ -98,7 +98,12 @@ use serde::{Deserialize, Serialize};
 ///     interrupt reason after `Disarmed`, `ControlResisted` with reason
 ///     `Immune`, and `Dispelled` (with `AuraRemoved` reason `Dispelled`)
 ///     for crowd control, slows and damage over time a removal took.
-pub const PROTOCOL_VERSION: u16 = 26;
+/// 27: dispels (ADR 0105): `Dispelled` (with `AuraRemoved` reason
+///     `Dispelled`) for any buff a purge took and any debuff a cleanse took,
+///     and `AuraApplied`/`AuraRefreshed` for an aura a transfer moved onto
+///     its caster; decoding accepts those (a `Dispelled` of a buff from a
+///     purge, of a debuff from a cleanse). The byte layout is unchanged.
+pub const PROTOCOL_VERSION: u16 = 27;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -158,7 +163,16 @@ pub const PROTOCOL_VERSION: u16 = 26;
 ///    over time, abilities usable while stunned, incapacitated or feared,
 ///    the shared Break Free in every playable kit, and the frontal parry
 ///    stance; the melee fixture's immunity spells.
-pub const RULES_VERSION: u32 = 19;
+/// 20: dispels (ADR 0105): every aura has a dispel type (physical and
+///    martial `None` or `Bleed`, healing reduction `None`, buffs `Magic` or
+///    `None`); cleanses take a friend's debuffs by type, damage category,
+///    roots and slows (crowd control follows its dispel type; never `None`,
+///    bleeds only when named), newest first up to a count, firing a trigger
+///    per aura taken, and may move them onto the caster at part of their
+///    time; purges take an enemy's buffs of their types by priority
+///    (shields, heals over time, other buffs), replacing the shield strip;
+///    the melee fixture's dispel spells.
+pub const RULES_VERSION: u32 = 20;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -2102,12 +2116,26 @@ impl WireEvent {
             aura_spec(spell.into(), effect)
                 .is_some_and(|spec| spec.effect == arena_sim::auras::AuraEffect::Shield)
         };
-        let strips = |spell: WireSpell| {
+        // Dispels (ADR 0105): a purge takes buffs, a cleanse debuffs.
+        let purges = |spell: WireSpell| {
             SpellId::from(spell)
                 .spell()
                 .leaves()
                 .iter()
-                .any(|effect| matches!(effect, SpellEffect::RemoveShields { .. }))
+                .any(|effect| matches!(effect, SpellEffect::Purge { .. }))
+        };
+        let dispels = |spell: WireSpell| {
+            SpellId::from(spell)
+                .spell()
+                .leaves()
+                .iter()
+                .any(|effect| matches!(effect, SpellEffect::Cleanse { .. }))
+        };
+        let leaves_polarity = |spell: WireSpell, polarity: arena_sim::spells::Polarity| {
+            let spell = SpellId::from(spell);
+            (0..MAX_SPELL_EFFECTS as u8).any(|effect| {
+                aura_spec(spell, effect).is_some_and(|spec| spec.polarity == polarity)
+            })
         };
         // Removal effects and what they take (ADR 0104).
         let cleanses = |spell: WireSpell| {
@@ -2145,7 +2173,7 @@ impl WireEvent {
                 effect.polarity() == Some(arena_sim::spells::Polarity::Debuff)
                     || matches!(
                         effect,
-                        SpellEffect::Interrupt { .. } | SpellEffect::RemoveShields { .. }
+                        SpellEffect::Interrupt { .. } | SpellEffect::Purge { .. }
                     )
             })
         };
@@ -2217,8 +2245,9 @@ impl WireEvent {
                     && leaves_aura(spell, effect)
                     && duration_ticks > 0
             }
-            // Damage breaks only an incapacitate or drains a shield; only a
-            // shield is stripped (dispels come with slice 1.6).
+            // Damage breaks only an incapacitate or drains a shield; an
+            // effect may take any aura (a purge a buff, a cleanse a debuff,
+            // ADR 0105).
             Self::AuraRemoved {
                 actor,
                 target,
@@ -2239,12 +2268,7 @@ impl WireEvent {
                                         )
                                 })
                         }
-                        WireAuraRemoval::Dispelled => {
-                            shield_aura(spell, effect)
-                                || cleansable(
-                                    aura_spec(spell.into(), effect).map(|spec| spec.effect),
-                                )
-                        }
+                        WireAuraRemoval::Dispelled => true,
                         WireAuraRemoval::Cancelled => ends_early(spell),
                         WireAuraRemoval::Expired | WireAuraRemoval::Replaced => true,
                     }
@@ -2295,8 +2319,9 @@ impl WireEvent {
                     && shields(shield)
                     && source.is_valid(false, armed(actor))
             }
-            // A strip takes shields (ADR 0103); a removal takes crowd
-            // control, slows or damage over time (ADR 0104).
+            // A purge takes buffs and a cleanse debuffs (ADR 0105); a
+            // removal takes crowd control, slows or damage over time
+            // (ADR 0104).
             Self::Dispelled {
                 actor,
                 target,
@@ -2307,7 +2332,9 @@ impl WireEvent {
                 valid_actor(actor)
                     && valid_actor(target)
                     && valid_actor(aura_caster)
-                    && ((strips(spell) && shields(aura))
+                    && ((purges(spell) && leaves_polarity(aura, arena_sim::spells::Polarity::Buff))
+                        || (dispels(spell)
+                            && leaves_polarity(aura, arena_sim::spells::Polarity::Debuff))
                         || (cleanses(spell) && cleansable_spell(aura)))
             }
             // A blow that dealt nothing, or a harmful spell refused (the

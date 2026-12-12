@@ -1,13 +1,20 @@
-import type { CSSProperties } from "react";
+import { type CSSProperties, useMemo } from "react";
 import { SPELLS } from "../../domain/abilities/catalog";
+import { ownKit } from "../../domain/classes";
 import {
   type Aura,
   auraFraction,
   auraKey,
   auraSeconds,
   controlLabel,
+  type DispelView,
+  dispelView,
   formatAuraTime,
+  purgeTypes,
 } from "../../domain/units/auras";
+import { useConfigSelector } from "../../state/config";
+import { engine } from "../../state/session";
+import { useStore } from "../../state/store";
 import { formatAmount } from "../../domain/numbers";
 import { Hint, TooltipCard } from "../../ui/Tooltip";
 import { SpellIcon } from "../abilities/SpellIcon";
@@ -44,21 +51,26 @@ function timeLeft(seconds: number) {
  * One buff or debuff (ADR 0064): the spell's icon (or symbol) in a square
  * stone edge lined jade for a buff, ember for a debuff and arcane for crowd
  * control, a shade sweeping down as its time runs out, and the time left
- * under it (never over the icon).
- * Hovering it shows the spell, what it does and the time left; it never
- * takes the keyboard from the game.
+ * under it (never over the icon). With the dispel colours option (ADR
+ * 0105) the line takes the dispel type's colour instead (`dispel.edge`).
+ * Hovering it shows the spell, what it does, its dispel type (`dispel.label`,
+ * in the type's colour) and the time left; it never takes the keyboard from
+ * the game.
  */
 export function AuraIcon({
   aura,
   tickRate,
   showTime = true,
   tooltip = true,
+  dispel = {},
 }: {
   aura: Aura;
   tickRate: number;
   showTime?: boolean;
   /** Off for layout samples: the editor shows no tooltips. */
   tooltip?: boolean;
+  /** What it shows of its dispel type (`dispelView`). */
+  dispel?: DispelView;
 }) {
   const meta = SPELLS[aura.spell];
   const seconds = auraSeconds(aura, tickRate);
@@ -69,9 +81,12 @@ export function AuraIcon({
       className="aura-icon"
       data-polarity={aura.debuff ? "debuff" : "buff"}
       data-control={aura.control ?? undefined}
+      data-dispel={dispel.edge}
       style={style}
       role="img"
-      aria-label={`${meta.name}, ${aura.debuff ? "debuff" : "buff"}: ${effect}, ${timeLeft(seconds)} left`}
+      aria-label={`${meta.name}, ${aura.debuff ? "debuff" : "buff"}: ${effect}, ${
+        dispel.label ? `${dispel.label}, ` : ""
+      }${timeLeft(seconds)} left`}
     >
       <span className="aura-face">
         <SpellIcon spell={meta} />
@@ -89,6 +104,18 @@ export function AuraIcon({
           description={meta.description}
           facts={[
             { label: aura.debuff ? "Debuff" : "Buff", value: effect },
+            ...(dispel.label
+              ? [
+                  {
+                    label: "Dispel",
+                    value: (
+                      <span className="dispel-type" data-dispel={dispel.type?.toLowerCase()}>
+                        {dispel.label}
+                      </span>
+                    ),
+                  },
+                ]
+              : []),
             { label: "Time left", value: timeLeft(seconds) },
           ]}
         />
@@ -100,7 +127,8 @@ export function AuraIcon({
 }
 
 /** A row of buffs or debuffs, wrapping after `perRow` icons; `align` end
- * grows them from the right. */
+ * grows them from the right. `hostile`: the unit is an enemy, so its buffs
+ * say whether the player can purge them (ADR 0105). */
 export function AuraRow({
   auras,
   tickRate,
@@ -110,6 +138,7 @@ export function AuraRow({
   className = "",
   showTime,
   tooltips = true,
+  hostile = false,
 }: {
   auras: readonly Aura[];
   tickRate: number;
@@ -119,7 +148,11 @@ export function AuraRow({
   className?: string;
   showTime?: boolean;
   tooltips?: boolean;
+  hostile?: boolean;
 }) {
+  const colours = useConfigSelector((c) => c.auraDispelColours);
+  const playerClass = useStore(engine, (s) => s?.playerClass);
+  const purges = useMemo(() => purgeTypes(ownKit({ playerClass })), [playerClass]);
   return (
     <div
       className={`aura-row ${className}`}
@@ -135,13 +168,15 @@ export function AuraRow({
           tickRate={tickRate}
           showTime={showTime}
           tooltip={tooltips}
+          dispel={dispelView(aura, { colours, hostile, purges })}
         />
       ))}
     </div>
   );
 }
 
-/** Buffs and debuffs the layout editor shows so the sections can be placed. */
+/** Buffs and debuffs the layout editor shows so the sections can be placed:
+ * one debuff of each dispel type (ADR 0105), crowd control among them. */
 export const SAMPLE_AURAS: readonly Aura[] = [
   {
     spell: "quicken",
@@ -151,6 +186,7 @@ export const SAMPLE_AURAS: readonly Aura[] = [
     remainingTicks: 120,
     durationTicks: 180,
     caster: "Player",
+    dispel: "Magic",
   },
   {
     spell: "fervor",
@@ -160,6 +196,7 @@ export const SAMPLE_AURAS: readonly Aura[] = [
     remainingTicks: 200,
     durationTicks: 300,
     caster: "Player",
+    dispel: "Magic",
   },
   {
     spell: "wellspring",
@@ -169,6 +206,7 @@ export const SAMPLE_AURAS: readonly Aura[] = [
     remainingTicks: 60,
     durationTicks: 180,
     caster: "Team1",
+    dispel: "Magic",
   },
   {
     spell: "clout",
@@ -178,6 +216,7 @@ export const SAMPLE_AURAS: readonly Aura[] = [
     remainingTicks: 40,
     durationTicks: 60,
     caster: "Opponent1",
+    dispel: "None",
   },
   {
     spell: "blight",
@@ -187,14 +226,36 @@ export const SAMPLE_AURAS: readonly Aura[] = [
     remainingTicks: 150,
     durationTicks: 180,
     caster: "Opponent1",
+    dispel: "Poison",
   },
   {
-    spell: "hobble",
-    kind: "movement",
-    control: null,
+    spell: "slumber",
+    kind: "control",
+    control: "incapacitate",
     debuff: true,
     remainingTicks: 90,
     durationTicks: 180,
     caster: "Opponent2",
+    dispel: "Magic",
+  },
+  {
+    spell: "mark_of_ruin",
+    kind: "modifier",
+    control: null,
+    debuff: true,
+    remainingTicks: 120,
+    durationTicks: 240,
+    caster: "Opponent2",
+    dispel: "Curse",
+  },
+  {
+    spell: "test_gash",
+    kind: "damageOverTime",
+    control: null,
+    debuff: true,
+    remainingTicks: 100,
+    durationTicks: 180,
+    caster: "Opponent1",
+    dispel: "Bleed",
   },
 ];

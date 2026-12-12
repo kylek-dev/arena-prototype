@@ -38,7 +38,7 @@
 use std::collections::BTreeMap;
 
 use crate::TICKS_PER_SECOND;
-use crate::auras::{Aura, AuraEffect, Auras, Landed, MAX_AURAS, modified_damage};
+use crate::auras::{Aura, AuraEffect, Auras, Landed, modified_damage};
 pub use crate::auto_attacks::Engaged;
 use crate::auto_attacks::{Candidate, swing_target};
 use crate::casting::{
@@ -2513,21 +2513,21 @@ impl Arena {
         // queue like any effect.
         let mut fired: Vec<(Aura, usize, Fired)> = Vec::new();
         let mut strips: Vec<(usize, ArenaEvent)> = Vec::new();
-        for &(actor, spell, target, max) in &queued.removals {
+        // A purge's per-removal effects: (actor, spell, leaf, target).
+        let mut purged: Vec<(usize, SpellId, usize, usize)> = Vec::new();
+        for &(actor, spell, leaf, target) in &queued.purges {
             let fighter = &mut self.fighters[target];
             if fighter.health == 0 {
                 continue;
             }
-            let mut newest: Vec<Aura> = fighter
-                .auras
-                .iter()
-                .filter(|aura| aura.is_shield())
-                .copied()
-                .collect();
-            newest.reverse();
-            newest.truncate(max.map_or(MAX_AURAS, usize::from));
-            fighter.auras.remove_where(|aura| newest.contains(aura));
-            for aura in newest {
+            let Some(SpellEffect::Purge { rule, .. }) = spell.spell().leaves().get(leaf).copied()
+            else {
+                continue;
+            };
+            let taken = rule.pick(&fighter.auras);
+            fighter.auras.remove_where(|aura| taken.contains(aura));
+            for aura in taken {
+                purged.push((actor, spell, leaf, target));
                 strips.push((
                     target,
                     ArenaEvent::AuraRemoved {
@@ -2548,7 +2548,9 @@ impl Arena {
                         aura: aura.spell,
                     },
                 ));
-                fired.push((aura, target, Fired::Removed));
+                if aura.is_shield() {
+                    fired.push((aura, target, Fired::Removed));
+                }
             }
         }
         let order = crate::data::CombatData::embedded()
@@ -2667,6 +2669,42 @@ impl Arena {
                 before,
                 &mut out,
             );
+        }
+        // A purge's `on_each` fires once per aura it took (ADR 0105), for
+        // a recipient this tick's damage does not fell.
+        for (actor, spell, leaf, target) in purged {
+            for (trigger, first_leaf) in dispel_triggers(spell, leaf) {
+                let recipient = match trigger.to {
+                    crate::data::Recipient::Caster => actor,
+                    crate::data::Recipient::Bearer => target,
+                };
+                if self.fighters[recipient].health <= incoming_damage[recipient] {
+                    continue;
+                }
+                let before = Before {
+                    pre_combat,
+                    slots: &self.slots,
+                    layout: &self.layout,
+                    rolls,
+                    still_casting: &still_casting_after_4a,
+                };
+                let mut out = Outcome {
+                    queued: &mut queued,
+                    heals: &mut heals,
+                    interrupts: &mut interrupts,
+                    applications: &mut applications,
+                    events: &mut events,
+                };
+                queue_effects_on(
+                    actor,
+                    spell,
+                    (&trigger.effects, first_leaf),
+                    recipient,
+                    Source::Spell(spell),
+                    before,
+                    &mut out,
+                );
+            }
         }
         for (fighter, &damage) in self.fighters.iter_mut().zip(&incoming_damage[..count]) {
             fighter.health = fighter.health.saturating_sub(damage);
@@ -2857,20 +2895,38 @@ impl Arena {
         // Removal effects (ADR 0104) take crowd control, slows or damage
         // over time off their targets after this tick's auras land, so one
         // landing this tick goes too.
-        for &(actor, spell, target, cleanse) in &queued.cleanses {
-            let fighter = &mut self.fighters[target];
-            if fighter.health == 0 {
+        // A cleanse (ADR 0105) picks by its rule; a transfer takes only
+        // what its receiver, the caster, would take: nothing for a fallen
+        // caster, nothing its immunity refuses (by the state as the tick
+        // began). What it takes moves to the caster with part of its time;
+        // `on_each` fires once per aura taken.
+        let mut later_gains = Vec::new();
+        for &(actor, spell, target, removal) in &queued.cleanses {
+            if self.fighters[target].health == 0 {
                 continue;
             }
-            let mut taken = Vec::new();
-            fighter.auras.remove_where(|aura| {
-                let takes = cleanse.takes(aura);
-                if takes {
-                    taken.push(*aura);
+            let taken: Vec<Aura> = match removal {
+                Removal::Dispel { rule, .. } => {
+                    let receiver_down = self.fighters[actor].health == 0;
+                    rule.pick(&self.fighters[target].auras, |aura| {
+                        rule.transfer_percent.is_some()
+                            && (receiver_down
+                                || aura.spec().is_some_and(|spec| {
+                                    refuses_aura(state, aura.caster, actor, spec)
+                                }))
+                    })
                 }
-                takes
-            });
-            for aura in taken {
+                _ => self.fighters[target]
+                    .auras
+                    .iter()
+                    .filter(|aura| removal.takes(aura))
+                    .copied()
+                    .collect(),
+            };
+            self.fighters[target]
+                .auras
+                .remove_where(|aura| taken.contains(aura));
+            for aura in &taken {
                 events.push(ArenaEvent::AuraRemoved {
                     actor: aura.caster,
                     target,
@@ -2886,7 +2942,80 @@ impl Arena {
                     aura: aura.spell,
                 });
             }
+            let Removal::Dispel { rule, leaf } = removal else {
+                continue;
+            };
+            if let Some(percent) = rule.transfer_percent {
+                for &aura in &taken {
+                    // Its caster stays its caster, so damage over time keeps
+                    // ticking as theirs; an aura left no whole tick ends.
+                    let moved = Aura {
+                        remaining_ticks: crate::dispel::transferred_ticks(
+                            aura.remaining_ticks,
+                            percent,
+                        ),
+                        ..aura
+                    };
+                    if moved.remaining_ticks == 0 {
+                        continue;
+                    }
+                    let auras = &mut self.fighters[actor].auras;
+                    // The same caster's aura already there keeps the longer
+                    // time.
+                    let held = auras
+                        .iter()
+                        .find(|held| {
+                            held.spell == moved.spell
+                                && held.effect == moved.effect
+                                && held.caster == moved.caster
+                        })
+                        .map(|held| held.remaining_ticks);
+                    if held.is_some_and(|left| left >= moved.remaining_ticks) {
+                        continue;
+                    }
+                    let landed = auras.apply(moved);
+                    push_landed(&mut events, actor, moved, landed);
+                }
+            }
+            for _ in &taken {
+                for (trigger, _) in dispel_triggers(spell, leaf) {
+                    let recipient = match trigger.to {
+                        crate::data::Recipient::Caster => actor,
+                        crate::data::Recipient::Bearer => target,
+                    };
+                    if self.fighters[recipient].health == 0 {
+                        continue;
+                    }
+                    for effect in &trigger.effects {
+                        match *effect {
+                            SpellEffect::Heal { amount, .. } => {
+                                let amount = healing(pre_combat, actor, recipient, amount);
+                                let max = self.fighters[recipient].max_health();
+                                let restored = effects::apply_heal(
+                                    &mut self.fighters[recipient].health,
+                                    max,
+                                    amount,
+                                );
+                                if restored > 0 {
+                                    events.push(ArenaEvent::Healed {
+                                        actor,
+                                        target: recipient,
+                                        amount: restored,
+                                        source: Source::Spell(spell),
+                                    });
+                                }
+                            }
+                            SpellEffect::GainResource { resource, amount } => {
+                                later_gains.push((recipient, resource, amount));
+                            }
+                            // Validation allows nothing else (ADR 0105).
+                            _ => {}
+                        }
+                    }
+                }
+            }
         }
+        queued.gains.extend(later_gains);
         // Resource gains (shield triggers, ADR 0103), for the living.
         for &(unit, resource, amount) in &queued.gains {
             let fighter = &mut self.fighters[unit];
@@ -3634,21 +3763,23 @@ struct Outcome<'a> {
 /// order queued.
 #[derive(Default)]
 struct Queued {
-    /// `(actor, spell, target, max)`: a `RemoveShields` to land.
-    removals: Vec<(usize, SpellId, usize, Option<u8>)>,
+    /// `(actor, spell, leaf, target)`: a `Purge` (`spell`'s leaf number
+    /// `leaf`) to land on the target (ADR 0105).
+    purges: Vec<(usize, SpellId, usize, usize)>,
     /// `(target, caster, spell)`: the caster's auras of `spell` on the
     /// target to start over.
     refreshes: Vec<(usize, usize, SpellId)>,
     /// `(unit, resource, amount)`: a resource to gain.
     gains: Vec<(usize, crate::classes::Resource, u32)>,
     /// `(actor, spell, target, what)`: crowd control, slows or damage over
-    /// time to take off the target (ADR 0104).
-    cleanses: Vec<(usize, SpellId, usize, Cleanse)>,
+    /// time to take off the target (ADR 0104), or a cleanse's harmful
+    /// auras (ADR 0105).
+    cleanses: Vec<(usize, SpellId, usize, Removal)>,
 }
 
-/// What a removal effect takes off its target (ADR 0104).
+/// What a removal effect takes off its target (ADR 0104, ADR 0105).
 #[derive(Clone, Copy, Debug)]
-enum Cleanse {
+enum Removal {
     /// Crowd control of the kinds in `controls` (a [`crate::auras::Controls`]
     /// set), and slows with `slows`.
     Controls {
@@ -3657,9 +3788,15 @@ enum Cleanse {
     },
     /// Damage over time, all or one category's.
     Periodic(Option<crate::spells::DamageCategory>),
+    /// A `Cleanse` effect (ADR 0105): its rule, and its leaf number among
+    /// its spell's leaves (its `on_each` effects follow it).
+    Dispel {
+        rule: crate::dispel::CleanseRule,
+        leaf: usize,
+    },
 }
-impl Cleanse {
-    /// Whether it takes `aura` off.
+impl Removal {
+    /// Whether it takes `aura` off (a `Dispel` picks with its own rule).
     fn takes(self, aura: &Aura) -> bool {
         let Some(spec) = aura.spec() else {
             return false;
@@ -3671,6 +3808,7 @@ impl Cleanse {
             (Self::Controls { slows, .. }, AuraEffect::MovementSpeed(change)) => {
                 slows && change < 0
             }
+            (Self::Dispel { rule, .. }, _) => rule.takes(aura),
             (Self::Periodic(category), AuraEffect::DamageOverTime { .. }) => {
                 category.is_none_or(|category| {
                     aura.spell
@@ -3939,7 +4077,7 @@ fn queue_effects_on(
                     source,
                 });
             }
-            SpellEffect::RemoveShields { .. } if refuses_harm(before, actor, target) => {
+            SpellEffect::Purge { .. } if refuses_harm(before, actor, target) => {
                 out.events.push(ArenaEvent::Immune {
                     actor,
                     target,
@@ -3964,8 +4102,19 @@ fn queue_effects_on(
                     }
                 }
             }
-            SpellEffect::RemoveShields { max } => {
-                out.queued.removals.push((actor, spell, target, *max));
+            SpellEffect::Purge { .. } => {
+                out.queued.purges.push((actor, spell, index, target));
+            }
+            SpellEffect::Cleanse { rule, .. } => {
+                out.queued.cleanses.push((
+                    actor,
+                    spell,
+                    target,
+                    Removal::Dispel {
+                        rule: *rule,
+                        leaf: index,
+                    },
+                ));
             }
             SpellEffect::RefreshAura { spell: of } => {
                 out.queued.refreshes.push((target, actor, *of));
@@ -3983,7 +4132,7 @@ fn queue_effects_on(
                     actor,
                     spell,
                     target,
-                    Cleanse::Controls {
+                    Removal::Controls {
                         controls,
                         slows: *slows,
                     },
@@ -3992,7 +4141,7 @@ fn queue_effects_on(
             SpellEffect::RemovePeriodicDamage { category } => {
                 out.queued
                     .cleanses
-                    .push((actor, spell, target, Cleanse::Periodic(*category)));
+                    .push((actor, spell, target, Removal::Periodic(*category)));
             }
             _ => {}
         }
@@ -4104,6 +4253,30 @@ fn shield_trigger(
             )
         }),
     }
+}
+
+/// A dispel's `on_each` triggers (ADR 0105) for its effect at `leaf` of
+/// `spell`, each with the leaf number of its first effect: they follow the
+/// dispel among its spell's leaves, in order.
+fn dispel_triggers(
+    spell: SpellId,
+    leaf: usize,
+) -> Vec<(&'static crate::spells::ShieldTrigger, usize)> {
+    let leaves = spell.spell().leaves();
+    let (Some(SpellEffect::Cleanse { on_each, .. }) | Some(SpellEffect::Purge { on_each, .. })) =
+        leaves.get(leaf).copied()
+    else {
+        return Vec::new();
+    };
+    let mut first = leaf + 1;
+    on_each
+        .iter()
+        .map(|trigger| {
+            let at = first;
+            first += trigger.effects.len();
+            (trigger, at)
+        })
+        .collect()
 }
 
 /// The killing blow on `target`, who had `health` before this tick's
@@ -7003,8 +7176,10 @@ mod tests {
     // (rules 18): each aura's amount after its timer, and the shield
     // fixtures' cooldowns (ADR 0103). Slice 1.5 (rules 19): the same
     // layout, with the cooldowns of the immunity fixtures and the shared
-    // Break Free (ADR 0104) at the end of each fighter's list.
-    const GOLDEN_STATE_HASH: u64 = 10_584_091_253_598_973_427;
+    // Break Free (ADR 0104) at the end of each fighter's list. Slice 1.6
+    // (rules 20): the same layout, with the cooldowns of the dispel
+    // fixtures (ADR 0105) before Break Free's.
+    const GOLDEN_STATE_HASH: u64 = 18_291_943_574_504_971_123;
 }
 
 #[path = "arena_zones.rs"]
@@ -7045,3 +7220,7 @@ mod shield_tests;
 #[cfg(test)]
 #[path = "arena_immunity_tests.rs"]
 mod immunity_tests;
+
+#[cfg(test)]
+#[path = "arena_dispel_tests.rs"]
+mod dispel_tests;

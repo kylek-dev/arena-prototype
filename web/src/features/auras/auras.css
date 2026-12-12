@@ -1,5 +1,6 @@
 /* Buffs and debuffs (ADR 0064): square icons in a dark stone edge with a
-   coloured inner line (jade buffs, ember debuffs, arcane crowd control), a
+   coloured inner line (jade buffs, ember debuffs, arcane crowd control; with
+   the dispel colours option, the dispel type's colour, ADR 0105), a
    shade sweeping down as time runs out, and the time left in sans-serif
    under the icon, never over it. */
 /* A section's empty width never blocks the arena outside the layout editor;
@@ -36,6 +37,38 @@
 }
 .aura-icon[data-control] {
   --aura-line: var(--pal-arcane-4);
+}
+/* Dispel types (ADR 0105; the option, off by default): the whole inner
+   line, all four sides, takes the type's colour, over the debuff and crowd
+   control lines. The tooltip names the type in the same colour. */
+.aura-icon[data-dispel="magic"],
+.dispel-type[data-dispel="magic"] {
+  --aura-line: var(--pal-sky-5);
+  --dispel-colour: var(--pal-sky-5);
+}
+.aura-icon[data-dispel="poison"],
+.dispel-type[data-dispel="poison"] {
+  --aura-line: var(--pal-leaf-5);
+  --dispel-colour: var(--pal-leaf-5);
+}
+.aura-icon[data-dispel="curse"],
+.dispel-type[data-dispel="curse"] {
+  --aura-line: var(--pal-arcane-5);
+  --dispel-colour: var(--pal-arcane-5);
+}
+.aura-icon[data-dispel="bleed"],
+.dispel-type[data-dispel="bleed"] {
+  --aura-line: var(--pal-ember-3);
+  --dispel-colour: var(--pal-ember-3);
+}
+.aura-icon[data-dispel="none"],
+.dispel-type[data-dispel="none"] {
+  --aura-line: var(--pal-night-9);
+  --dispel-colour: var(--pal-night-9);
+}
+.dispel-type {
+  font-weight: 700;
+  color: var(--dispel-colour, inherit);
 }
 .aura-face {
   position: relative;
