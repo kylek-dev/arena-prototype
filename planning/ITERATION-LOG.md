@@ -1542,3 +1542,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important findings; no leak on any send path. Minor (fixed): ADR lists the deliberately public timers, the `pulse` cue and the 1.10b owner rule; hub conceals once per tick; delta tests based on viewer views.
 - **Learnings:** worst case 32,291 → 20,597 bytes (12,171 free).
 - **Next Recommended Slice:** 1.10b, summons and pet AI (`auto/mech-summons`).
+
+## 2026-12-12 — Class kits slice 1.10b: summons and pet AI
+- **Branch / Commit:** `auto/mech-summons`
+- **Base / PR:** `auto/mech-frame-room` (#195), stacked
+- **Lane:** A, with a Lane B part (placeholder summon bodies; pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.10b, matrix rows M41, M43, M46 (ADR 0110 proposed).
+- **Changes:** `summons.rs`; summons as fighters after the players with team-parity places; `[[units]]`; summon effect with caps, oldest replaced, per enemy hit, per-unit cost and `min_total`; pet AI; `CommandSummons` (Attack, Guard); `summons` require/spend on abilities with `NoSummons`; `PerSummon` shields wired; `SummonWithin`, `CasterSummons`, `summons.share`; pet hit and death triggers; `Summoned`/`Despawned` events; client placeholder bodies and team-2 renumbering (fixing engagement renumbering too); `Session::new` counts one seat per player; protocol 31→32, rules 23→24.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1137 Rust, 60 Python, 75 node, 101 Vitest files / 724 tests; headless winner 0 and summons scenario; smoke 1141 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical. Important (fixed): pets broke their owner's and teammates' controls (orders and automatic targets now respect them); four Necromancer rules owned by this slice built (pet near, rises if none, Funeral March to pets, Soul per Ghoul); a session test with summons found and fixed seats counted from summons; summon targeting and HUD moved to 1.10c's Lane B part (no slice owned it). Minor (fixed): same-tick place reuse, the PerSummon same-tick note, kit open questions marked proposed, ADR list completed, a client renumbering test.
+- **Learnings:** a session-level test caught a real bug the sim tests could not (seats from summons).
+- **Next Recommended Slice:** 1.10c, companion, relays and mirror (`auto/mech-companion`).

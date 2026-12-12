@@ -70,6 +70,8 @@ gains = [
   { trigger = "OnSwingTaken", amount = 3 },
   { trigger = "OnControlLanded", amount = 10, abilities = ["test_nova"] },
   { trigger = "OnBeat", amount = 8, window_ms = 3_000 },
+  { trigger = "OnPetHit", amount = 2 },
+  { trigger = "OnPetDeath", amount = 10 },
 ]
 
 # Blood: 1 for each 1% of health Test Offering costs (Lifeprice's shape),
@@ -903,6 +905,8 @@ effects = [
 ]
 
 # Unchained's rules: roots and slows removed, immune to them, quickened.
+# Funeral March's shape too (ADR 0110): the caster's Test Ghouls get the
+# same.
 [[abilities]]
 id = "test_unchain"
 name = "Test Unchain"
@@ -916,6 +920,7 @@ range_mm = 0
 cast_while_moving = true
 school = "Nature"
 dispel = "None"
+summons = { unit = "test_ghoul", share = true }
 effects = [
   { type = "RemoveControls", controls = ["Root"], slows = true },
   { type = "Immunity", duration_ms = 4_000, to = ["RootsAndSlows"] },
@@ -1538,4 +1543,136 @@ weapon = true
 effects = [
   { type = "Damage", amount = 2_400, categories = ["Physical"] },
   { type = "Damage", amount = 2_400, categories = ["Radiant"], school = "Radiant" },
+]
+
+# Slice 1.10b (ADR 0110): summons. Test values, not a design. Test Ghoul is
+# the Ghoul's shape (20% of the reference pool, 7.2 m/s, a 2 m claw every
+# 1.5 s for 2% as Pet damage, 20 s), its cap 3 raised by 2 while the owner
+# bears Test Command (Gravetide's shape).
+[[units]]
+id = "test_ghoul"
+name = "Test Ghoul"
+health_percent = 20
+speed_percent = 100
+lifetime_ms = 20_000
+cap = 3
+cap_raised_by = [{ ability = "test_command", add = 2 }]
+leash_mm = 30_000
+follow_mm = 3_000
+model = "ghoul"
+school = "Necromancy"
+attack = { reach_mm = 2_000, swing_ms = 1_500, damage = 600, categories = ["Pet"] }
+
+# Raise Dead's shape: one Test Ghoul beside the caster.
+[[abilities]]
+id = "test_raise"
+name = "Test Raise"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Necromancy"
+dispel = "None"
+effects = [{ type = "Summon", unit = "test_ghoul" }]
+
+# Grasping Hands' shape: a Test Ghoul rises beside each enemy hit, up to 3.
+# Reaper's Crescent's too: each costs 10 Momentum (one not paid for does
+# not rise), and at least two rise when it hits anyone.
+[[abilities]]
+id = "test_hands"
+name = "Test Hands"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Necromancy"
+dispel = "None"
+effects = [{ type = "Summon", unit = "test_ghoul", at = "Target", cost = { resource = "Momentum", amount = 10 }, min_total = 2 }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 12_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Unleash the Starved's shape: the caster's Test Ghouls attack the target
+# for 6 s, swinging 50% faster; it needs at least one.
+[[abilities]]
+id = "test_unleash"
+name = "Test Unleash"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 40_000
+cast_while_moving = true
+school = "Necromancy"
+dispel = "None"
+summons = { unit = "test_ghoul", at_least = 1 }
+effects = [{ type = "CommandSummons", unit = "test_ghoul", order = "Attack", duration_ms = 6_000, swing_percent = 50 }]
+
+# Grave Wardens' shape: two of the caster's Test Ghouls guard an ally for
+# 8 s; with none, one rises beside the ally first (and guards).
+[[abilities]]
+id = "test_wardens"
+name = "Test Wardens"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 40_000
+cast_while_moving = true
+school = "Necromancy"
+dispel = "None"
+effects = [
+  { type = "Conditional", condition = { type = "CasterSummons", unit = "test_ghoul", at_most = 0 }, then = [{ type = "Summon", unit = "test_ghoul", at = "Target" }] },
+  { type = "CommandSummons", unit = "test_ghoul", order = "Guard", duration_ms = 8_000, max = 2 },
+]
+
+# Ossuary Mantle's shape: consumes every Test Ghoul for a shield of 3 plus
+# 8% of the caster's maximum health per ghoul, 24% at most.
+[[abilities]]
+id = "test_ossuary"
+name = "Test Ossuary"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Necromancy"
+dispel = "Magic"
+summons = { unit = "test_ghoul", at_least = 1, consume_all = true }
+effects = [{ type = "Shield", amount = 3, duration_ms = 12_000, scale = { type = "PerSummon", percent_per = 8, max_percent = 24 } }]
+
+# Clutching Dead's shape: a 2.5 s stun, 4 s while one of the caster's Test
+# Ghouls stands within 3 m of the target.
+[[abilities]]
+id = "test_clutch"
+name = "Test Clutch"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 30_000
+cast_while_moving = true
+school = "Necromancy"
+dispel = "Magic"
+effects = [
+  { type = "Conditional", condition = { type = "SummonWithin", unit = "test_ghoul", within_mm = 3_000 }, then = [{ type = "ApplyCC", category = "Stun", duration_ms = 4_000 }], else = [{ type = "ApplyCC", category = "Stun", duration_ms = 2_500 }] },
 ]

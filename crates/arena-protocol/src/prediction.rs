@@ -482,8 +482,9 @@ impl Predictor {
             self.pending.pop_front();
         }
         let before = self.predicted();
-        let valid =
-            (2..=crate::MAX_FIGHTERS).contains(&fighters.len()) && fighters.len().is_multiple_of(2);
+        // A match's players, then their summons (ADR 0110); the restore
+        // below checks the roster's shape.
+        let valid = (2..=crate::MAX_MATCH_FIGHTERS).contains(&fighters.len());
         if !valid {
             return None;
         }
@@ -679,6 +680,50 @@ mod tests {
             server.fighters()[1].health,
             arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT)
         );
+    }
+
+    /// ADR 0110: a roster with summons after the players (an odd count)
+    /// is still predicted from, and the player's walking agrees with the
+    /// server's while its ghoul follows it.
+    #[test]
+    fn a_roster_with_summons_is_predicted_from() {
+        use arena_sim::arena::ArenaCommand;
+        use arena_sim::classes::Class;
+        let mut server = Arena::seated(layout(), &[Class::TestMelee; 2]).unwrap();
+        server.set_auto_attacks(false);
+        server.step(&[ArenaCommand::Cast {
+            actor: 0,
+            spell: arena_sim::spells::SpellId::named("test_raise"),
+            target: Some(0),
+        }]);
+        assert_eq!(server.fighters().len(), 3);
+        let mut predictor = Predictor::default();
+        predictor.reconcile(
+            &layout(),
+            server.tick(),
+            server.fighters().to_vec(),
+            None,
+            0,
+            0,
+        );
+        let walk = ActorInput {
+            movement: Some(Axes { x: 0, z: -1000 }),
+            ..ActorInput::default()
+        };
+        for seq in 1..=10 {
+            let predicted = predictor.apply(seq, walk).expect("a prediction");
+            server_tick(&mut server, Some(walk));
+            let moved = predictor.reconcile(
+                &layout(),
+                server.tick(),
+                server.fighters().to_vec(),
+                None,
+                0,
+                seq,
+            );
+            assert_eq!(moved, Some(0), "tick {seq}");
+            assert_eq!(predicted.position, server.fighters()[0].position);
+        }
     }
 
     /// ADR 0106: a knockback the server started carries the predicted

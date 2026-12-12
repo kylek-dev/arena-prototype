@@ -410,7 +410,7 @@ async fn session(
                                 ) || snapshot
                                     .scoreboard
                                     .as_ref()
-                                    .is_none_or(|scores| scores.len() != snapshot.fighters.len()))
+                                    .is_none_or(|scores| scores.len() != players(&snapshot.fighters)))
                             {
                                 stats.wrong_results += 1;
                             }
@@ -619,11 +619,11 @@ pub fn result_matches(
     tick: u64,
     round_ticks: u64,
 ) -> bool {
+    // Players decide a round; summons never do (ADR 0110).
     let standing = |team: usize| {
-        fighters
-            .iter()
-            .enumerate()
-            .any(|(index, fighter)| index % 2 == team && fighter.health > 0)
+        fighters.iter().enumerate().any(|(index, fighter)| {
+            index % 2 == team && fighter.unit.is_none() && fighter.health > 0
+        })
     };
     match result {
         arena_protocol::WireResult::Won { team } => {
@@ -640,10 +640,20 @@ pub fn result_matches(
     }
 }
 
+/// How many players lead a match snapshot's fighters (ADR 0110).
+fn players(fighters: &[FighterState]) -> usize {
+    fighters
+        .iter()
+        .take_while(|fighter| fighter.unit.is_none())
+        .count()
+}
+
 /// Bot combat decision delegated to the canonical `arena_headless::policy::decide`.
-/// The server judges everything; the bot omits LOS checks on purpose.
+/// The server judges everything; the bot omits LOS checks on purpose. Bots
+/// fight the players and leave summons to the rules (ADR 0110): the policy
+/// sees the players only.
 pub fn decide(actor: usize, snapshot: &Snapshot, rng: &mut Rng, memory: &mut Memory) -> InputFrame {
-    let count = snapshot.fighters.len().min(MAX_FIGHTERS);
+    let count = players(&snapshot.fighters).min(MAX_FIGHTERS);
     let fighters: Vec<Combatant> = snapshot.fighters[..count]
         .iter()
         .map(FighterState::combatant)

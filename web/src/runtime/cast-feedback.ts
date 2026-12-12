@@ -33,6 +33,7 @@ const REJECTED_FEEDBACK = [
   "Casting locked out",
   "Line of sight blocked by pillar",
   "Too close · back off",
+  "You have no summons for that",
   "You can't do that while rooted",
   "Can't target that location",
   "Aim at the ground",

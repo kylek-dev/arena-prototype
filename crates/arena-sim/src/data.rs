@@ -122,9 +122,9 @@ pub const MAX_KIT_ABILITIES: usize = 33;
 /// `test_melee`, which outgrew a roster kit; a fixture is never offered to
 /// players or bots. The frame budget test counts kits this long. Raised
 /// from 48 to 56 by the dispel fixtures (ADR 0105), to 68 by the
-/// movement fixtures (ADR 0106), and to 74 by the resource fixtures
-/// (ADR 0108).
-pub const MAX_FIXTURE_KIT_ABILITIES: usize = 74;
+/// movement fixtures (ADR 0106), to 74 by the resource fixtures
+/// (ADR 0108), and to 80 by the summon fixtures (ADR 0110).
+pub const MAX_FIXTURE_KIT_ABILITIES: usize = 80;
 
 /// `combat.toml`: rules every class plays by.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -145,6 +145,9 @@ pub struct CombatRules {
     pub shields: ShieldRules,
     /// Resource timing and modifier limits (ADR 0108).
     pub resources: ResourceRules,
+    /// Summoned units (ADR 0110): their reference health and how many a
+    /// team may have at once.
+    pub summons: SummonRules,
     /// The spell schools (ADR 0107): an interrupt locks the school of the
     /// cast it stops. Every ability names one, or `"None"`. At most
     /// [`crate::schools::MAX_SCHOOLS`]; their order gives their indices.
@@ -193,6 +196,20 @@ pub struct ResourceRules {
     /// resource sum, then clamp to this range, in percent (-100 stops it).
     pub min_rate_percent: i32,
     pub max_rate_percent: i32,
+}
+
+/// Summoned units (ADR 0110, `[summons]` in `combat.toml`).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SummonRules {
+    /// The reference health pool a unit's `health_percent` is a share of
+    /// (ADR 0091: the pool every class starts with).
+    pub reference_health: u32,
+    /// Most living summons one team of a match has at once: a summon past
+    /// it replaces its owner's oldest, or does not rise. With two teams and
+    /// the players it bounds the roster (`arena::MAX_ROSTER`) and so the
+    /// snapshot frame.
+    pub max_per_team: u32,
 }
 
 /// Absorb shields (ADR 0103): how much one unit may hold and which shield a
@@ -376,6 +393,129 @@ pub struct ClassData {
     #[serde(default)]
     pub passives: Vec<PassiveData>,
     pub abilities: Vec<AbilityData>,
+    /// The units the class's abilities summon (ADR 0110), ids unique among
+    /// every class file's units. Default none.
+    #[serde(default)]
+    pub units: Vec<UnitData>,
+}
+
+/// A unit an ability summons (ADR 0110, `[[units]]` in a class file).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UnitData {
+    /// Stable id, unique among every class file's units.
+    pub id: String,
+    /// Display name.
+    pub name: String,
+    /// Its health pool in percent of `summons.reference_health`.
+    pub health_percent: u32,
+    /// Damage it takes changed by this percent (negative is damage
+    /// reduction), before auras, within `modifier_limits`. Default 0.
+    #[serde(default)]
+    pub damage_taken_percent: i32,
+    /// Its walking speed in percent of a fighter's, before auras.
+    pub speed_percent: u32,
+    /// How long it lasts before it dissolves.
+    pub lifetime_ms: u32,
+    /// Most of this unit one owner has at once; one more replaces the
+    /// oldest.
+    pub cap: u32,
+    /// Raises `cap` while the owner bears an aura of an ability (Gravetide).
+    /// Default none.
+    #[serde(default)]
+    pub cap_raised_by: Vec<CapRaiseData>,
+    /// Farthest it strays from its owner: an enemy beyond this from the
+    /// owner is not its target (an `Attack` order excepted), and with none
+    /// it walks back.
+    pub leash_mm: u32,
+    /// How close it stays to its owner (or a guarded ally) when it has no
+    /// target.
+    pub follow_mm: u32,
+    /// Its look on the client: a visual id (placeholder until slice 2.x
+    /// gives it a model).
+    pub model: String,
+    /// Its spell school (`[[schools]]`, or `"None"`): the school its blows
+    /// count as.
+    pub school: String,
+    pub attack: UnitAttackData,
+}
+
+/// A unit's own swing (ADR 0110), like a weapon's (ADR 0099).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UnitAttackData {
+    /// How close it must stand to swing.
+    pub reach_mm: u32,
+    /// Time between swings.
+    pub swing_ms: u32,
+    /// Damage per swing before modifiers.
+    pub damage: u32,
+    /// Its damage categories (one or two, e.g. `Pet`).
+    pub categories: DamageCategories,
+}
+
+/// While the owner bears an aura of `ability`, a unit's cap is `add`
+/// higher (ADR 0110).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CapRaiseData {
+    pub ability: String,
+    pub add: u32,
+}
+
+/// What an ability does with its caster's summons (ADR 0110, M46): needs
+/// `at_least` of `unit` alive, and spends (consumes) up to `consume` of
+/// them, nearest the caster first, or every one with `consume_all`. Their
+/// count scales the ability's `PerSummon` shields.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SummonUseData {
+    pub unit: String,
+    /// A cast with fewer is refused (`NoSummons`). Default 0.
+    #[serde(default)]
+    pub at_least: u32,
+    /// Most consumed. Default 0: none.
+    #[serde(default)]
+    pub consume: u32,
+    /// Consume every one (not with `consume`). Default `false`.
+    #[serde(default)]
+    pub consume_all: bool,
+    /// Its effects on the caster land on each of the caster's living
+    /// `unit`s too (Funeral March: "your Ghouls get the same buff"). Only
+    /// on a `Self` ability without an area. Default `false`.
+    #[serde(default)]
+    pub share: bool,
+}
+
+/// What each unit a `Summon` raises costs its caster (ADR 0110): `amount`
+/// of `resource`, a resource of the caster's class, paid as it rises; one
+/// the caster cannot pay for does not rise.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SummonCostData {
+    pub resource: String,
+    pub amount: u32,
+}
+
+/// Where a `Summon` raises its units (ADR 0110).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+pub enum SummonAt {
+    /// Beside the caster (the default).
+    #[default]
+    Caster,
+    /// Beside the unit the effect reaches: with an area, one per unit hit.
+    Target,
+    /// At a ground spell's point.
+    Point,
+}
+
+/// What a `CommandSummons` orders (ADR 0110, M43).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum OrderKind {
+    /// Attack the ability's enemy target.
+    Attack,
+    /// Stay by the ability's friendly target and strike enemies in reach.
+    Guard,
 }
 
 /// A passive: always on for every fighter of its class (ADR 0098).
@@ -605,9 +745,11 @@ pub enum GainTrigger {
     /// An on-GCD spell of the fighter completing within `window_ms` of one
     /// of another school (Call and Response).
     OnBeat,
-    /// Reserved for summons (slice 1.10): each hit of the fighter's pet.
+    /// Each swing of one of the fighter's summons that strikes an enemy
+    /// (ADR 0110): a Ghoul's claw.
     OnPetHit,
-    /// Reserved for summons (slice 1.10): each of the fighter's pets dying.
+    /// Each of the fighter's summons an enemy kills (ADR 0110); one that
+    /// dissolves, is replaced or consumed counts nothing.
     OnPetDeath,
     /// Reserved for spreading (slice 1.13): each jump of a strain.
     OnStrainJump,
@@ -851,6 +993,10 @@ pub struct AbilityData {
     /// registry comes with slice 2.3).
     #[serde(default)]
     pub vfx: Option<Vfx>,
+    /// Needs, or spends, the caster's own summons (ADR 0110). Default
+    /// none.
+    #[serde(default)]
+    pub summons: Option<SummonUseData>,
 }
 
 /// A finisher's spend (ADR 0108): all of `resource`, at least `min`.
@@ -898,6 +1044,19 @@ pub enum ConditionData {
     TargetStunned,
     /// The target has lost control (stunned, incapacitated or feared).
     TargetLostControl,
+    /// The caster has at least `at_least` (default 0) and at most
+    /// `at_most` (default no limit) living `unit`s (ADR 0110): `at_most =
+    /// 0` is "has none". Not a cast gate.
+    CasterSummons {
+        unit: String,
+        #[serde(default)]
+        at_least: u32,
+        #[serde(default)]
+        at_most: Option<u32>,
+    },
+    /// One of the caster's living `unit`s stands within `within_mm` of the
+    /// target, centre to centre (ADR 0110). Not a cast gate.
+    SummonWithin { unit: String, within_mm: u32 },
     /// At least one of `conditions` holds.
     Any { conditions: Vec<ConditionData> },
     /// Every one of `conditions` holds.
@@ -915,8 +1074,7 @@ pub enum ShieldScaleData {
     /// `percent` of the caster's missing health.
     CasterMissingHealth { percent: u32 },
     /// `percent_per` of the caster's maximum health for each summon the
-    /// cast consumes, `max_percent` at most. Summons come with slice 1.10;
-    /// until then the count is 0.
+    /// cast consumes (ADR 0110), `max_percent` at most.
     PerSummon { percent_per: u32, max_percent: u32 },
 }
 
@@ -971,6 +1129,11 @@ const fn include_control_default() -> bool {
 /// 0106).
 const fn yes() -> bool {
     true
+}
+
+/// A default of 1 (a `Summon` raises one unit).
+const fn one() -> u32 {
+    1
 }
 
 /// What an ability does (ADR 0064 effect kinds the rules resolve today).
@@ -1385,6 +1548,40 @@ pub enum EffectData {
         #[serde(default)]
         blocked_by_root: bool,
     },
+    /// Raises `count` of the caster's `unit` (ADR 0110) beside the caster,
+    /// beside the unit the effect reaches (with an area, one set per unit
+    /// hit) or at a ground spell's point. Past the unit's cap the owner's
+    /// oldest dissolves; past `summons.max_per_team` too. Default `count`
+    /// 1, `at = "Caster"`.
+    Summon {
+        unit: String,
+        #[serde(default = "one")]
+        count: u32,
+        #[serde(default)]
+        at: SummonAt,
+        /// What each costs; one not paid for does not rise. Default free.
+        #[serde(default)]
+        cost: Option<SummonCostData>,
+        /// With `at = "Target"` and an area: when the area picks anyone,
+        /// at least this many rise in all (the extra beside the first unit
+        /// picked), before costs. Default 0, no minimum.
+        #[serde(default)]
+        min_total: u32,
+    },
+    /// Orders the caster's living `unit`s (ADR 0110, M43): `Attack` the
+    /// ability's enemy target, or `Guard` its friendly target, for
+    /// `duration_ms`, swinging `swing_percent` faster meanwhile (100 is
+    /// twice as fast). At most `max` of them, nearest the target first
+    /// (every one without).
+    CommandSummons {
+        unit: String,
+        order: OrderKind,
+        duration_ms: u32,
+        #[serde(default)]
+        swing_percent: u32,
+        #[serde(default)]
+        max: Option<u32>,
+    },
     /// The effects of `then` when `condition` holds as the spell resolves,
     /// else those of `else` (ADR 0098). Branches hold plain effects (no
     /// `Conditional` or `Interrupt`).
@@ -1686,6 +1883,9 @@ impl ResourceData {
 pub struct CombatData {
     rules: CombatRules,
     classes: Vec<ClassData>,
+    /// Every class file's units (ADR 0110), in class file order: a unit's
+    /// place is its [`crate::spells::SummonId`].
+    units: Vec<UnitData>,
     /// Where each [`SpellId`] is defined, in index order: (class index, or
     /// `None` for a shared ability of `combat.toml`, and ability index). The
     /// order of the class files, then of the abilities in each, then the
@@ -1769,6 +1969,9 @@ impl CombatData {
         let kits = spells.as_ref().map(|(spells, keys)| {
             build_kits(&parsed, shared, spells, keys, &class_paths, &mut errors)
         });
+        if let Some((spells, keys)) = &spells {
+            validate_units(&parsed, (shared, spells, keys), rules.as_ref(), &mut errors);
+        }
         if let (Some((spells, keys)), Some(kits)) = (&spells, &kits) {
             validate_references(
                 &parsed,
@@ -1783,6 +1986,10 @@ impl CombatData {
         match (rules, spells, kits) {
             (Some(rules), Some((spells, keys)), Some(kits)) if errors.is_empty() => Ok(Self {
                 rules,
+                units: parsed
+                    .iter()
+                    .flat_map(|(_, class)| class.units.iter().cloned())
+                    .collect(),
                 classes: parsed.into_iter().map(|(_, class)| class).collect(),
                 spells,
                 keys,
@@ -1811,6 +2018,17 @@ impl CombatData {
 
     pub fn classes(&self) -> &[ClassData] {
         &self.classes
+    }
+
+    /// Every unit of every class file (ADR 0110), in
+    /// [`crate::spells::SummonId`] order.
+    pub fn units(&self) -> &[UnitData] {
+        &self.units
+    }
+
+    /// The place of the unit with this id among [`Self::units`].
+    pub fn unit_index(&self, id: &str) -> Option<usize> {
+        self.units.iter().position(|unit| unit.id == id)
     }
 
     /// The class file with this id.
@@ -2148,7 +2366,31 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
             resources.max_rate_percent
         ));
     }
+    let summons = &rules.summons;
+    check_range(
+        summons.reference_health,
+        1,
+        MAX_AMOUNT,
+        path,
+        "summons.reference_health",
+        errors,
+    );
+    check_range(
+        summons.max_per_team,
+        0,
+        MAX_SUMMONS_PER_TEAM,
+        path,
+        "summons.max_per_team",
+        errors,
+    );
 }
+
+/// Most `summons.max_per_team` may be (ADR 0110): a match's six players
+/// and two teams of summons fill the roster (`arena::MAX_ROSTER`, 44), the
+/// most a snapshot carries.
+pub const MAX_SUMMONS_PER_TEAM: u32 = 19;
+/// Most of one unit an owner may have (`cap` plus every `cap_raised_by`).
+pub const MAX_UNIT_CAP: u32 = 12;
 
 /// What an ability's `school` says when it has none (ADR 0107).
 pub const NO_SCHOOL: &str = "None";
@@ -2205,10 +2447,10 @@ fn validate_gain(
     use GainTrigger as T;
     let at = format!("{at} gain `{:?}`", gain.trigger);
     check_range(gain.amount, 1, resource.max, &at, "amount", errors);
-    // Reserved: nothing raises them until their slices land.
-    if matches!(gain.trigger, T::OnPetHit | T::OnPetDeath | T::OnStrainJump) {
+    // Reserved: nothing raises it until its slice lands.
+    if gain.trigger == T::OnStrainJump {
         errors.push(format!(
-            "{at}: this trigger arrives with summons (slice 1.10) or spreading (slice 1.13)"
+            "{at}: this trigger arrives with spreading (slice 1.13)"
         ));
     }
     if gain.trigger == T::OnSwing && class.auto_attack.weapon == Weapon::None {
@@ -3374,11 +3616,41 @@ fn validate_condition(condition: &ConditionData, at: &str, depth: usize, errors:
                 validate_condition(inner, &format!("{at}.{}", index + 1), depth + 1, errors);
             }
         }
+        ConditionData::CasterSummons {
+            at_least, at_most, ..
+        } => {
+            check_range(*at_least, 0, MAX_UNIT_CAP, at, "at_least", errors);
+            match at_most {
+                Some(most) => check_range(*most, *at_least, MAX_UNIT_CAP, at, "at_most", errors),
+                None if *at_least == 0 => errors.push(format!(
+                    "{at}: `CasterSummons` needs `at_least` or `at_most`"
+                )),
+                None => {}
+            }
+        }
+        ConditionData::SummonWithin { within_mm, .. } => {
+            check_range(*within_mm, 1, MAX_RANGE_MM, at, "within_mm", errors)
+        }
         ConditionData::TargetHasAura { .. }
         | ConditionData::TargetLacksAura { .. }
         | ConditionData::CasterHasAura { .. }
         | ConditionData::TargetStunned
         | ConditionData::TargetLostControl => {}
+    }
+}
+
+/// Every unit id a condition names (ADR 0110).
+fn condition_units<'a>(condition: &'a ConditionData, out: &mut Vec<&'a String>) {
+    match condition {
+        ConditionData::CasterSummons { unit, .. } | ConditionData::SummonWithin { unit, .. } => {
+            out.push(unit)
+        }
+        ConditionData::Any { conditions } | ConditionData::All { conditions } => {
+            for inner in conditions {
+                condition_units(inner, out);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -3389,8 +3661,9 @@ fn reads_target(condition: &ConditionData) -> bool {
         ConditionData::Any { conditions } | ConditionData::All { conditions } => {
             conditions.iter().any(reads_target)
         }
-        ConditionData::CasterHasAura { .. } => false,
-        ConditionData::TargetHealthAbove { .. }
+        ConditionData::CasterHasAura { .. } | ConditionData::CasterSummons { .. } => false,
+        ConditionData::SummonWithin { .. }
+        | ConditionData::TargetHealthAbove { .. }
         | ConditionData::TargetHealthBelow { .. }
         | ConditionData::TargetHasAura { .. }
         | ConditionData::TargetLacksAura { .. }
@@ -3411,6 +3684,304 @@ fn condition_abilities<'a>(condition: &'a ConditionData, out: &mut Vec<&'a Strin
             }
         }
         _ => {}
+    }
+}
+
+/// Where each spell index's ability is defined, by class (`None` shared)
+/// and position, as the data's checks see it.
+type SpellSources<'a> = (
+    &'a [AbilityData],
+    &'a [(Option<usize>, usize)],
+    &'a BTreeMap<String, SpellId>,
+);
+
+/// Checks every class file's units and what abilities do with them (ADR
+/// 0110): each unit's numbers and the ability ids and school it names, and
+/// each `Summon`, `CommandSummons` and `summons` use's unit and shape.
+fn validate_units(
+    classes: &[(&str, ClassData)],
+    (shared, spells, keys): SpellSources<'_>,
+    rules: Option<&CombatRules>,
+    errors: &mut Vec<String>,
+) {
+    let ability_of = |id: &str| {
+        keys.get(id).map(|spell| match spells[spell.index()] {
+            (Some(class), ability) => &classes[class].1.abilities[ability],
+            (None, ability) => &shared[ability],
+        })
+    };
+    let mut ids: Vec<&str> = Vec::new();
+    for (path, class) in classes {
+        for unit in &class.units {
+            let at = format!("{path}: class `{}` unit `{}`", class.id, unit.id);
+            if unit.id.is_empty()
+                || !unit
+                    .id
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+            {
+                errors.push(format!(
+                    "{at}: `id` must be lowercase letters, digits and `_`"
+                ));
+            }
+            if ids.contains(&unit.id.as_str()) {
+                errors.push(format!("{at}: `id` is used by another unit"));
+            }
+            ids.push(&unit.id);
+            if unit.name.trim().is_empty() {
+                errors.push(format!("{at}: `name` is empty"));
+            }
+            if unit.model.is_empty()
+                || !unit
+                    .model
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+            {
+                errors.push(format!(
+                    "{at}: `model` must be lowercase letters, digits and `_`"
+                ));
+            }
+            check_range(unit.health_percent, 1, 100, &at, "health_percent", errors);
+            if let Some(rules) = rules {
+                let limits = &rules.modifier_limits;
+                if !(limits.min_damage_percent..=limits.max_damage_percent)
+                    .contains(&unit.damage_taken_percent)
+                {
+                    errors.push(format!(
+                        "{at}: `damage_taken_percent` {} is outside `modifier_limits` ({} to {})",
+                        unit.damage_taken_percent,
+                        limits.min_damage_percent,
+                        limits.max_damage_percent
+                    ));
+                }
+                let school = &unit.school;
+                if school != NO_SCHOOL && !rules.schools.iter().any(|known| &known.id == school) {
+                    errors.push(format!(
+                        "{at}: `school` `{school}` is not one of `combat.toml`'s schools"
+                    ));
+                }
+            }
+            check_range(unit.speed_percent, 1, 300, &at, "speed_percent", errors);
+            check_time(unit.lifetime_ms, true, &at, "lifetime_ms", errors);
+            check_range(unit.cap, 1, MAX_UNIT_CAP, &at, "cap", errors);
+            let raised = unit
+                .cap_raised_by
+                .iter()
+                .fold(unit.cap, |sum, raise| sum.saturating_add(raise.add));
+            if raised > MAX_UNIT_CAP {
+                errors.push(format!(
+                    "{at}: `cap` with every `cap_raised_by` is {raised}, more than {MAX_UNIT_CAP}"
+                ));
+            }
+            for raise in &unit.cap_raised_by {
+                check_range(raise.add, 1, MAX_UNIT_CAP, &at, "cap_raised_by.add", errors);
+                match ability_of(&raise.ability) {
+                    None => errors.push(format!(
+                        "{at}: `cap_raised_by` names `{}`, which no class file defines",
+                        raise.ability
+                    )),
+                    Some(ability) if !ability.leaves_aura() => errors.push(format!(
+                        "{at}: `cap_raised_by` names `{}`, which leaves no aura",
+                        raise.ability
+                    )),
+                    Some(_) => {}
+                }
+            }
+            check_range(unit.leash_mm, 1, MAX_RANGE_MM, &at, "leash_mm", errors);
+            check_range(unit.follow_mm, 0, unit.leash_mm, &at, "follow_mm", errors);
+            let attack = &unit.attack;
+            check_range(
+                attack.reach_mm,
+                1,
+                MAX_RANGE_MM,
+                &at,
+                "attack.reach_mm",
+                errors,
+            );
+            check_time(attack.swing_ms, true, &at, "attack.swing_ms", errors);
+            check_range(attack.damage, 1, MAX_AMOUNT, &at, "attack.damage", errors);
+        }
+    }
+    let known = |id: &str| {
+        classes
+            .iter()
+            .any(|(_, class)| class.units.iter().any(|u| u.id == id))
+    };
+    let every = classes
+        .iter()
+        .flat_map(|(path, class)| {
+            class.abilities.iter().map(move |ability| {
+                (
+                    format!("{path}: class `{}` ability `{}`", class.id, ability.id),
+                    Some(class),
+                    ability,
+                )
+            })
+        })
+        .chain(
+            shared
+                .iter()
+                .map(|ability| (format!("shared ability `{}`", ability.id), None, ability)),
+        );
+    for (at, class, ability) in every {
+        let unit_named = |id: &str, field: &str, errors: &mut Vec<String>| {
+            if !known(id) {
+                errors.push(format!(
+                    "{at}: `{field}` names unit `{id}`, which no class file defines"
+                ));
+            }
+        };
+        if let Some(uses) = &ability.summons {
+            unit_named(&uses.unit, "summons.unit", errors);
+            check_range(
+                uses.at_least,
+                0,
+                MAX_UNIT_CAP,
+                &at,
+                "summons.at_least",
+                errors,
+            );
+            check_range(
+                uses.consume,
+                0,
+                MAX_UNIT_CAP,
+                &at,
+                "summons.consume",
+                errors,
+            );
+            if uses.consume > 0 && uses.consume_all {
+                errors.push(format!(
+                    "{at}: `summons` takes `consume` or `consume_all`, not both"
+                ));
+            }
+            if uses.at_least == 0 && uses.consume == 0 && !uses.consume_all && !uses.share {
+                errors.push(format!(
+                    "{at}: `summons` needs `at_least`, `consume`, `consume_all` or `share`"
+                ));
+            }
+            if uses.share
+                && (ability.target_type != TargetType::SelfTarget || ability.area.is_some())
+            {
+                errors.push(format!(
+                    "{at}: `summons.share` shares effects on the caster: only on a `Self` ability without an area"
+                ));
+            }
+            if ability.passive {
+                errors.push(format!("{at}: a passive ability uses no summons"));
+            }
+            // Its summons are counted and spent as it is cast.
+            if ability.cast_time_ms > 0 {
+                errors.push(format!("{at}: an ability that uses summons is instant"));
+            }
+        }
+        // Summon conditions read the roster, which a cast gate does not
+        // see; a `Conditional` and an area's filters do.
+        let mut gated = Vec::new();
+        for condition in &ability.conditions {
+            condition_units(condition, &mut gated);
+        }
+        if !gated.is_empty() {
+            errors.push(format!(
+                "{at}: `CasterSummons` and `SummonWithin` are not cast gates: test them in a `Conditional` effect or an area's `filters`"
+            ));
+        }
+        let mut named = Vec::new();
+        for condition in ability.area.iter().flat_map(|area| &area.filters) {
+            condition_units(condition, &mut named);
+        }
+        for effect in &ability.effects {
+            if let EffectData::Conditional { condition, .. } = effect {
+                condition_units(condition, &mut named);
+            }
+        }
+        for id in named.into_iter().chain(gated) {
+            unit_named(id, "unit", errors);
+        }
+        for (index, effect) in ability.leaves().into_iter().enumerate() {
+            let at = format!("{at} effect {}", index + 1);
+            match effect {
+                EffectData::Summon {
+                    unit,
+                    count,
+                    at: place,
+                    cost,
+                    min_total,
+                } => {
+                    unit_named(unit, "unit", errors);
+                    check_range(*count, 1, MAX_UNIT_CAP, &at, "count", errors);
+                    if let Some(cost) = cost {
+                        match class.and_then(|class| {
+                            class.resources.iter().find(|held| held.id == cost.resource)
+                        }) {
+                            Some(held) => {
+                                check_range(cost.amount, 1, held.max, &at, "cost.amount", errors)
+                            }
+                            None => errors.push(format!(
+                                "{at}: `cost.resource` `{}` is not a resource of its class",
+                                cost.resource
+                            )),
+                        }
+                    }
+                    if *min_total > 0 {
+                        check_range(*min_total, 1, MAX_UNIT_CAP, &at, "min_total", errors);
+                        if *place != SummonAt::Target || ability.area.is_none() {
+                            errors.push(format!(
+                                "{at}: `min_total` counts the units an area picks: only with `at = \"Target\"` and an `area`"
+                            ));
+                        }
+                    }
+                    let fits = match place {
+                        SummonAt::Caster => true,
+                        SummonAt::Target => {
+                            ability.area.is_some() || targets_unit(ability.target_type)
+                        }
+                        SummonAt::Point => ability.target_type == TargetType::Ground,
+                    };
+                    if !fits {
+                        errors.push(format!(
+                            "{at}: a `Summon` `at = \"{place:?}\"` needs a unit target or an area (`Target`) or a `Ground` ability (`Point`)"
+                        ));
+                    }
+                    if ability
+                        .area
+                        .as_ref()
+                        .is_some_and(|area| area.zone.is_some())
+                        || ability.area.as_ref().is_some_and(|area| area.delay_ms > 0)
+                    {
+                        errors.push(format!(
+                            "{at}: a `Summon` resolves as the cast lands: not in a telegraph or zone"
+                        ));
+                    }
+                }
+                EffectData::CommandSummons {
+                    unit,
+                    order,
+                    duration_ms,
+                    swing_percent,
+                    max,
+                } => {
+                    unit_named(unit, "unit", errors);
+                    let fits = match order {
+                        OrderKind::Attack => ability.target_type == TargetType::Enemy,
+                        OrderKind::Guard => matches!(
+                            ability.target_type,
+                            TargetType::Friendly | TargetType::FriendlyNotSelf
+                        ),
+                    } && ability.area.is_none();
+                    if !fits {
+                        errors.push(format!(
+                            "{at}: a `CommandSummons` `{order:?}` names its unit target without an area (`Attack`: `Enemy`; `Guard`: `Friendly` or `FriendlyNotSelf`)"
+                        ));
+                    }
+                    check_time(*duration_ms, true, &at, "duration_ms", errors);
+                    check_range(*swing_percent, 0, 300, &at, "swing_percent", errors);
+                    if let Some(max) = max {
+                        check_range(*max, 1, MAX_UNIT_CAP, &at, "max", errors);
+                    }
+                }
+                _ => {}
+            }
+        }
     }
 }
 
@@ -3718,6 +4289,8 @@ fn validate_effect(
         (limits.min_healing_percent, limits.max_healing_percent)
     });
     match *effect {
+        // Checked with the unit registry (`validate_units`, ADR 0110).
+        EffectData::Summon { .. } | EffectData::CommandSummons { .. } => {}
         EffectData::Damage { amount, .. } => {
             harmful(errors, "Damage");
             check_range(amount, least, MAX_AMOUNT, at, "amount", errors);

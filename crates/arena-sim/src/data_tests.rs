@@ -4491,8 +4491,8 @@ fn resource_systems_load_and_are_checked() {
     );
     bad(
         "trigger = \"OnBeat\"",
-        "trigger = \"OnPetHit\"",
-        &["arrives with summons"],
+        "trigger = \"OnStrainJump\"",
+        &["arrives with spreading"],
     );
     bad(
         "trigger = \"OnBeat\", amount = 8",
@@ -4646,5 +4646,271 @@ fn resource_rules_and_school_flags_are_checked() {
             "ability `haft_strike`",
             "no interrupt locks school `Martial`",
         ],
+    );
+}
+
+/// A unit and the abilities that raise, order and consume it (ADR 0110),
+/// added to the fixture's test class.
+const SUMMONS: &str = r#"
+[[units]]
+id = "thrall"
+name = "Thrall"
+health_percent = 20
+damage_taken_percent = -10
+speed_percent = 100
+lifetime_ms = 20_000
+cap = 3
+cap_raised_by = [{ ability = "bulwark", add = 2 }]
+leash_mm = 30_000
+follow_mm = 3_000
+model = "ghoul"
+school = "Nature"
+attack = { reach_mm = 2_000, swing_ms = 1_500, damage = 600, categories = ["Pet"] }
+
+[[abilities]]
+id = "raise"
+name = "Raise"
+target_type = "Self"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "None"
+effects = [{ type = "Summon", unit = "thrall", count = 2, cost = { resource = "Mana", amount = 5 } }]
+
+[[abilities]]
+id = "unleash"
+name = "Unleash"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 40_000
+cast_while_moving = true
+school = "Nature"
+dispel = "None"
+summons = { unit = "thrall", at_least = 1 }
+effects = [
+  { type = "CommandSummons", unit = "thrall", order = "Attack", duration_ms = 6_000, swing_percent = 50 },
+  { type = "Conditional", condition = { type = "All", conditions = [{ type = "SummonWithin", unit = "thrall", within_mm = 3_000 }, { type = "CasterSummons", unit = "thrall", at_least = 2 }] }, then = [{ type = "Damage", amount = 100, categories = ["Physical"] }] },
+]
+
+[[abilities]]
+id = "ossuary"
+name = "Ossuary"
+target_type = "Self"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+summons = { unit = "thrall", at_least = 1, consume_all = true }
+effects = [{ type = "Shield", amount = 3, duration_ms = 12_000, scale = { type = "PerSummon", percent_per = 8, max_percent = 24 } }]
+"#;
+
+fn summons_texts() -> [String; 2] {
+    [
+        FIXTURE_CLASSES[PD].to_owned(),
+        format!("{}{SUMMONS}", FIXTURE_CLASSES[TEST]),
+    ]
+}
+
+/// The summons fixture with one edit to its test class.
+fn with_summons(from: &str, to: &str) -> Vec<String> {
+    let [pd, test] = summons_texts();
+    load(FIXTURE_COMBAT, [&pd, &edit(&test, from, to)]).expect_err("the edit must be rejected")
+}
+
+#[test]
+fn units_load_into_the_registry_and_their_uses_into_the_spells() {
+    use crate::data::{OrderKind, SummonAt};
+    use crate::spells::{SpellEffect, SummonId, SummonUse};
+    let [pd, test] = summons_texts();
+    let data: &'static CombatData = Box::leak(Box::new(
+        load(FIXTURE_COMBAT, [&pd, &test]).expect("the summons load"),
+    ));
+    assert_eq!(data.units().len(), 1);
+    assert_eq!(data.unit_index("thrall"), Some(0));
+    let kit = ArenaKit::from_data(data);
+    let thrall = &kit.units[0];
+    assert_eq!(
+        thrall.max_health,
+        data.rules().summons.reference_health * 20 / 100
+    );
+    assert_eq!(thrall.damage_taken_percent, -10);
+    assert_eq!(thrall.lifetime_ticks, 600);
+    assert_eq!(thrall.swing_ticks, 45);
+    assert_eq!(thrall.cap, 3);
+    let id = |key: &str| data.spell_id(key).unwrap();
+    assert_eq!(thrall.cap_raised_by, vec![(id("bulwark"), 2)]);
+    let raise = &kit.spells[id("raise").index()];
+    assert_eq!(
+        raise.effects,
+        vec![SpellEffect::Summon {
+            summon: SummonId(0),
+            count: 2,
+            at: SummonAt::Caster,
+            cost: Some(crate::spells::ResourceAmount {
+                resource: crate::classes::Resource::Mana,
+                amount: 5,
+            }),
+            min_total: 0,
+        }]
+    );
+    let unleash = &kit.spells[id("unleash").index()];
+    assert_eq!(
+        unleash.summons,
+        Some(SummonUse {
+            summon: SummonId(0),
+            at_least: 1,
+            consume: 0,
+            share: false,
+        })
+    );
+    assert!(matches!(
+        unleash.effects[0],
+        SpellEffect::CommandSummons {
+            order: OrderKind::Attack,
+            duration_ticks: 180,
+            swing_percent: 50,
+            max: None,
+            ..
+        }
+    ));
+    let SpellEffect::Conditional { condition, .. } = &unleash.effects[1] else {
+        panic!("{:?}", unleash.effects);
+    };
+    assert_eq!(
+        *condition,
+        crate::spells::SpellCondition::All(vec![
+            crate::spells::SpellCondition::SummonWithin {
+                summon: SummonId(0),
+                within_mm: 3_000
+            },
+            crate::spells::SpellCondition::CasterSummons {
+                summon: SummonId(0),
+                at_least: 2,
+                at_most: u32::MAX
+            },
+        ])
+    );
+    let ossuary = &kit.spells[id("ossuary").index()];
+    assert_eq!(ossuary.summons.unwrap().consume, u32::MAX);
+}
+
+#[test]
+fn impossible_units_and_summon_uses_are_rejected() {
+    let at = |id: &str| format!("unit `{id}`");
+    assert_error(
+        &with_summons("health_percent = 20", "health_percent = 0"),
+        &[&at("thrall"), "health_percent"],
+    );
+    assert_error(&with_summons("cap = 3", "cap = 0"), &[&at("thrall"), "cap"]);
+    assert_error(
+        &with_summons("follow_mm = 3_000", "follow_mm = 40_000"),
+        &[&at("thrall"), "follow_mm"],
+    );
+    assert_error(
+        &with_summons(
+            r#"cap_raised_by = [{ ability = "bulwark""#,
+            r#"cap_raised_by = [{ ability = "nothing""#,
+        ),
+        &[&at("thrall"), "nothing"],
+    );
+    assert_error(
+        &with_summons(
+            r#"school = "Nature"
+attack"#,
+            r#"school = "Nowhere"
+attack"#,
+        ),
+        &[&at("thrall"), "Nowhere"],
+    );
+    assert_error(
+        &with_summons(
+            r#"{ type = "Summon", unit = "thrall", count = 2,"#,
+            r#"{ type = "Summon", unit = "ghost", count = 2,"#,
+        ),
+        &["`raise`", "ghost"],
+    );
+    assert_error(
+        &with_summons(
+            r#"order = "Attack", duration_ms = 6_000"#,
+            r#"order = "Guard", duration_ms = 6_000"#,
+        ),
+        &["`unleash`", "Guard"],
+    );
+    assert_error(
+        &with_summons(
+            r#"summons = { unit = "thrall", at_least = 1, consume_all = true }"#,
+            r#"summons = { unit = "thrall", at_least = 1, consume = 2, consume_all = true }"#,
+        ),
+        &["`ossuary`", "consume"],
+    );
+    // Summon conditions read the roster: not as a cast gate.
+    assert_error(
+        &with_summons(
+            r#"summons = { unit = "thrall", at_least = 1 }
+effects"#,
+            r#"summons = { unit = "thrall", at_least = 1 }
+conditions = [{ type = "CasterSummons", unit = "thrall", at_least = 2 }]
+effects"#,
+        ),
+        &["`unleash`", "not cast gates"],
+    );
+    assert_error(
+        &with_summons(r#""thrall", at_least = 2 }"#, r#""thrall" }"#),
+        &["`unleash`", "`at_least` or `at_most`"],
+    );
+    assert_error(
+        &with_summons(r#""thrall", within_mm"#, r#""ghost", within_mm"#),
+        &["`unleash`", "ghost"],
+    );
+    assert_error(
+        &with_summons(
+            r#"resource = "Mana", amount = 5"#,
+            r#"resource = "Rage", amount = 5"#,
+        ),
+        &["`raise`", "`cost.resource` `Rage`"],
+    );
+    assert_error(
+        &with_summons("count = 2,", "count = 2, min_total = 2,"),
+        &["`raise`", "min_total"],
+    );
+    assert_error(
+        &with_summons(
+            r#"summons = { unit = "thrall", at_least = 1 }"#,
+            r#"summons = { unit = "thrall", at_least = 1, share = true }"#,
+        ),
+        &["`unleash`", "share"],
+    );
+    // A spell that counts or spends summons is instant: they are counted
+    // as it is cast.
+    let [pd, test] = summons_texts();
+    let slow = test.replacen(
+        r#"cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 40_000"#,
+        r#"cast_time_ms = 1_500
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 40_000"#,
+        1,
+    );
+    assert_ne!(slow, test);
+    assert_error(
+        &load(FIXTURE_COMBAT, [&pd, &slow]).expect_err("a cast time is refused"),
+        &["`unleash`", "instant"],
     );
 }

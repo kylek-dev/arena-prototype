@@ -394,10 +394,18 @@ fn events_name_every_actor_they_involve() {
         (
             ArenaEvent::Summoned {
                 actor: 4,
+                unit: 6,
                 spell,
-                kind: 0,
+                kind: crate::spells::SummonId(0),
             },
-            [Some(4), None, None],
+            [Some(4), Some(6), None],
+        ),
+        (
+            ArenaEvent::Despawned {
+                actor: 6,
+                why: crate::arena::Despawn::Expired,
+            },
+            [Some(6), None, None],
         ),
         (
             ArenaEvent::Died {

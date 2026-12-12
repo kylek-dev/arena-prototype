@@ -131,7 +131,16 @@ use serde::{Deserialize, Serialize};
 ///     fighter in full. `Snapshot.hash` is the hash of the state with every
 ///     fighter concealed (`shared_hash`), the same for every recipient. The
 ///     byte layout is unchanged.
-pub const PROTOCOL_VERSION: u16 = 31;
+/// 32: summons (ADR 0110): a match snapshot holds its players, then their
+///     summons (at most `MAX_MATCH_FIGHTERS`, a summon on its owner's
+///     team's parity); each `FighterState` carries `unit` (a summon's kind,
+///     owner, birth and expiry ticks, order, haste and focus) after
+///     `tempo`, and deltas behind `MASK_UNIT`; the scoreboard has one score
+///     a player; `Summoned` names the raised unit and `Despawned` (a new
+///     last event) says why a summon left without dying. A summon holds
+///     nothing only its owner is sent, so the one-fighter-in-full rule
+///     stands.
+pub const PROTOCOL_VERSION: u16 = 32;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -226,7 +235,18 @@ pub const PROTOCOL_VERSION: u16 = 31;
 ///    (Weapon), and an effect may name its own school; the class kits'
 ///    decay waits; the state hash covers each fighter's holds and beat;
 ///    the melee fixture's resource spells.
-pub const RULES_VERSION: u32 = 23;
+/// 24: summons and the pet AI (ADR 0110): non-player units in the roster
+///    after the players, raised by `Summon` beside the caster, each enemy
+///    hit or a point, capped per owner (the oldest replaced, an aura may
+///    raise a cap) and per team; they follow their owner's target, never
+///    break their owner's fear or incapacitate, fall back to the nearest
+///    enemy and return beyond their leash; attack and guard orders; spells
+///    that need or consume summons (`NoSummons`); `PerSummon` shields by
+///    the count consumed; pet hit and death gains; summons die with their
+///    owner, dissolve at their lifetime's end and never decide a round;
+///    the state hash covers each summon's state; the melee fixture's
+///    summon spells.
+pub const RULES_VERSION: u32 = 24;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -249,6 +269,9 @@ pub const MAX_FIGHTERS: usize = 6;
 const _: () = assert!(MAX_FIGHTERS == arena_sim::map::MAX_TEAM * 2);
 /// Most fighters a hub world's snapshot may describe (ADR 0057).
 pub const MAX_WORLD_FIGHTERS: usize = MAX_ROSTER;
+/// Most fighters a match's snapshot holds (ADR 0110): its players and
+/// their summons, within the roster.
+pub const MAX_MATCH_FIGHTERS: usize = MAX_ROSTER;
 const _: () = assert!(MAX_WORLD_FIGHTERS <= u8::MAX as usize);
 /// Most events one snapshot may carry; the server sends more snapshots
 /// rather than exceed it.
@@ -1254,6 +1277,72 @@ impl WireEngaged {
     }
 }
 
+/// A summon's own state (ADR 0110, protocol 32): its kind, owner, the
+/// ticks it rose and dissolves, its order and how long it lasts, the
+/// order's swing haste and its owner's focus. [`Combatant::is_valid`] and
+/// the roster check it against the rules.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WireUnit {
+    pub kind: u16,
+    pub owner: u8,
+    pub born: u64,
+    pub expires: u64,
+    pub order: WireOrder,
+    pub order_until: u64,
+    pub swing_percent: u16,
+    pub focus: Option<u8>,
+}
+
+/// A summon's order (ADR 0110).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WireOrder {
+    Free,
+    Attack(u8),
+    Guard(u8),
+}
+
+impl WireUnit {
+    fn of(unit: arena_sim::summons::Unit) -> Self {
+        use arena_sim::summons::Order;
+        let actor = |index: usize| u8::try_from(index).unwrap_or(u8::MAX);
+        Self {
+            kind: unit.kind.0,
+            owner: actor(unit.owner),
+            born: unit.born,
+            expires: unit.expires,
+            order: match unit.order {
+                Order::Free => WireOrder::Free,
+                Order::Attack { target } => WireOrder::Attack(actor(target)),
+                Order::Guard { ally } => WireOrder::Guard(actor(ally)),
+            },
+            order_until: unit.order_until,
+            swing_percent: u16::try_from(unit.swing_percent).unwrap_or(u16::MAX),
+            focus: unit.focus.map(actor),
+        }
+    }
+    fn unit(self) -> arena_sim::summons::Unit {
+        use arena_sim::summons::Order;
+        arena_sim::summons::Unit {
+            kind: arena_sim::spells::SummonId(self.kind),
+            owner: usize::from(self.owner),
+            born: self.born,
+            expires: self.expires,
+            order: match self.order {
+                WireOrder::Free => Order::Free,
+                WireOrder::Attack(target) => Order::Attack {
+                    target: usize::from(target),
+                },
+                WireOrder::Guard(ally) => Order::Guard {
+                    ally: usize::from(ally),
+                },
+            },
+            order_until: self.order_until,
+            swing_percent: u32::from(self.swing_percent),
+            focus: self.focus.map(usize::from),
+        }
+    }
+}
+
 /// A timed move in progress (ADR 0106, protocol 28): its kind and spell,
 /// where it goes (a point, or a charge's unit and how far short of it to
 /// stop), how far it goes each tick, the ticks it has left at most, and
@@ -1566,6 +1655,8 @@ pub struct FighterState {
     pub motion: Option<WireMotion>,
     /// The fighter's resource timing (ADR 0108, protocol 30).
     pub tempo: WireTempo,
+    /// A summon's own state (ADR 0110, protocol 32); `None` for a player.
+    pub unit: Option<WireUnit>,
     /// Whether this fighter's player is attached. A disconnected fighter
     /// stands idle (no forfeit) and its player may rejoin with the same
     /// ticket; clients show it as disconnected. Not part of the rules or
@@ -1602,6 +1693,7 @@ impl FighterState {
             areas: self.areas.0.clone(),
             motion: self.motion.map(WireMotion::motion),
             tempo: self.tempo.0,
+            unit: self.unit.map(WireUnit::unit),
         }
     }
     pub fn new(fighter: &Combatant, connected: bool) -> Self {
@@ -1627,6 +1719,7 @@ impl FighterState {
             areas: WireAreas(fighter.areas.clone()),
             motion: fighter.motion.map(WireMotion::of),
             tempo: WireTempo(fighter.tempo),
+            unit: fighter.unit.map(WireUnit::of),
             connected,
         }
     }
@@ -2183,9 +2276,11 @@ pub enum WireEvent {
         from: [i32; 2],
         to: [i32; 2],
     },
-    /// Reserved (ADR 0096): no summons yet.
+    /// `actor`'s `spell` raised `unit`, a summon of kind `kind` (ADR 0110,
+    /// protocol 32).
     Summoned {
         actor: u8,
+        unit: u8,
         spell: WireSpell,
         kind: u16,
     },
@@ -2230,7 +2325,35 @@ pub enum WireEvent {
         spell: WireSpell,
         reason: WireResisted,
     },
+    /// The summon `actor` is gone without being killed (ADR 0110,
+    /// protocol 32).
+    Despawned {
+        actor: u8,
+        why: WireDespawn,
+    },
 }
+
+/// Why a summon is gone without being killed (ADR 0110).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WireDespawn {
+    Expired,
+    Replaced,
+    Consumed,
+    OwnerDied,
+}
+
+impl From<arena_sim::arena::Despawn> for WireDespawn {
+    fn from(why: arena_sim::arena::Despawn) -> Self {
+        use arena_sim::arena::Despawn;
+        match why {
+            Despawn::Expired => Self::Expired,
+            Despawn::Replaced => Self::Replaced,
+            Despawn::Consumed => Self::Consumed,
+            Despawn::OwnerDied => Self::OwnerDied,
+        }
+    }
+}
+
 impl WireEvent {
     /// What `recipient` may see of a rules event. Movement is visible in the
     /// fighter state, so `Moved` is not sent; other players' rejections and
@@ -2433,12 +2556,18 @@ impl WireEvent {
             }),
             ArenaEvent::Summoned {
                 actor: index,
+                unit,
                 spell,
                 kind,
             } => Some(Self::Summoned {
                 actor: actor(index)?,
+                unit: actor(unit)?,
                 spell: spell.into(),
-                kind,
+                kind: kind.0,
+            }),
+            ArenaEvent::Despawned { actor: index, why } => Some(Self::Despawned {
+                actor: actor(index)?,
+                why: why.into(),
             }),
             ArenaEvent::Died {
                 actor: index,
@@ -2501,12 +2630,20 @@ impl WireEvent {
     /// source or neither. A `Finished` event's team is checked with the
     /// result.
     pub fn is_valid(&self, classes: &[Class]) -> bool {
+        self.is_valid_with(classes, &[])
+    }
+
+    /// [`Self::is_valid`] on a roster whose summons (ADR 0110) are the
+    /// actors `units` marks: a summon swings, and only a summon despawns.
+    pub fn is_valid_with(&self, classes: &[Class], units: &[bool]) -> bool {
         let count = classes.len();
         let valid_actor = |a: u8| usize::from(a) < count;
+        let is_unit = |a: u8| units.get(usize::from(a)).copied().unwrap_or(false);
         let armed = |a: u8| {
-            classes
-                .get(usize::from(a))
-                .is_some_and(|&class| arena_sim::spells::class_kit(class).auto_attack.is_some())
+            is_unit(a)
+                || classes
+                    .get(usize::from(a))
+                    .is_some_and(|&class| arena_sim::spells::class_kit(class).auto_attack.is_some())
         };
         let leaves_aura = |spell: WireSpell, effect: u8| {
             usize::from(effect) < MAX_SPELL_EFFECTS && aura_spec(spell.into(), effect).is_some()
@@ -2812,7 +2949,24 @@ impl WireEvent {
                         .into_iter()
                         .any(|kind| SpellId::from(spell).spell().displaces(kind))
             }
-            Self::Summoned { actor, .. } => valid_actor(actor),
+            // Only a spell that raises that kind, a player raising a
+            // summon (ADR 0110).
+            Self::Summoned {
+                actor,
+                unit,
+                spell,
+                kind,
+            } => {
+                valid_actor(actor)
+                    && valid_actor(unit)
+                    && actor != unit
+                    && !is_unit(actor)
+                    && usize::from(kind) < arena_sim::spells::SummonId::count()
+                    && SpellId::from(spell)
+                        .spell()
+                        .raises(arena_sim::spells::SummonId(kind))
+            }
+            Self::Despawned { actor, .. } => valid_actor(actor) && is_unit(actor),
             // Only a telegraphed area acts after a delay.
             Self::AreaResolved { actor, spell } => {
                 valid_actor(actor)
@@ -2879,6 +3033,8 @@ pub enum WireRejection {
     /// The target or point is nearer than the spell's minimum range
     /// (ADR 0106).
     TooClose,
+    /// The spell needs more of the caster's summons (ADR 0110, protocol 32).
+    NoSummons,
 }
 impl From<WireRejection> for Rejection {
     fn from(reason: WireRejection) -> Self {
@@ -2906,6 +3062,7 @@ impl From<WireRejection> for Rejection {
             WireRejection::CannotAct => Self::CannotAct,
             WireRejection::Rooted => Self::Rooted,
             WireRejection::TooClose => Self::TooClose,
+            WireRejection::NoSummons => Self::NoSummons,
         }
     }
 }
@@ -2935,6 +3092,7 @@ impl From<Rejection> for WireRejection {
             Rejection::CannotAct => Self::CannotAct,
             Rejection::Rooted => Self::Rooted,
             Rejection::TooClose => Self::TooClose,
+            Rejection::NoSummons => Self::NoSummons,
         }
     }
 }
@@ -3020,9 +3178,10 @@ fn valid_snapshot(snapshot: &Snapshot) -> bool {
     if snapshot.events.len() > MAX_EVENTS {
         return false;
     }
-    // Only the recipient's own fighter is sent in full (ADR 0109). Slice
-    // 1.10b's summons change this to "only units one player owns" (the
-    // recipient's fighter and its pets), so it must not stay a count of one.
+    // Only the recipient's own fighter is sent in full (ADR 0109). A
+    // summon (ADR 0110) holds nothing `conceal` hides (no cooldowns, no
+    // held cast), so it is concealed as every recipient sees it, its
+    // owner's included, and this stays a count of one player.
     if snapshot
         .fighters
         .iter()
@@ -3052,22 +3211,24 @@ fn valid_snapshot(snapshot: &Snapshot) -> bool {
             return false;
         }
     } else {
-        if !(2..=MAX_FIGHTERS).contains(&count)
-            || !count.is_multiple_of(2)
-            || !snapshot.result.is_none_or(valid_result)
-        {
-            return false;
-        }
-        if let Some(scores) = &snapshot.scoreboard
-            && (snapshot.result.is_none() || scores.len() != count)
-        {
-            return false;
-        }
+        // A match: its players, then its summons (ADR 0110), the shape
+        // the rules give a roster; one score a player.
         let fighters: Vec<Combatant> = snapshot
             .fighters
             .iter()
             .map(FighterState::combatant)
             .collect();
+        if !(2..=MAX_MATCH_FIGHTERS).contains(&count)
+            || !arena_sim::arena::valid_match_roster(&fighters)
+            || !snapshot.result.is_none_or(valid_result)
+        {
+            return false;
+        }
+        if let Some(scores) = &snapshot.scoreboard
+            && (snapshot.result.is_none() || scores.len() != arena_sim::arena::seats_of(&fighters))
+        {
+            return false;
+        }
         if !fighters.iter().all(|fighter| fighter.is_valid(count))
             || !arena_sim::arena::valid_engagements(&fighters)
         {
@@ -3079,10 +3240,15 @@ fn valid_snapshot(snapshot: &Snapshot) -> bool {
         .iter()
         .map(|fighter| fighter.class.0)
         .collect();
+    let units: Vec<bool> = snapshot
+        .fighters
+        .iter()
+        .map(|fighter| fighter.unit.is_some())
+        .collect();
     snapshot
         .events
         .iter()
-        .all(|item| item.event.is_valid(&classes))
+        .all(|item| item.event.is_valid_with(&classes, &units))
 }
 
 fn valid_appearances(appearances: &[Option<WireAppearance>]) -> bool {

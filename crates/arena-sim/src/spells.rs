@@ -31,6 +31,8 @@ pub struct ArenaKit {
     pub attack: SpellId,
     /// One per class, in [`Class::ALL`] order ([`Self::class`]).
     pub classes: Vec<ClassKit>,
+    /// The unit registry (ADR 0110), in [`SummonId`] order.
+    pub units: Vec<UnitKit>,
 }
 
 /// One class's numbers and kit (ADR 0095), resolved from its class file.
@@ -269,6 +271,7 @@ impl ArenaKit {
                 .spell_id(ATTACK_SPELL)
                 .expect("the data loader requires the attack spell"),
             classes,
+            units: units_from_data(data),
         }
     }
 
@@ -452,6 +455,19 @@ fn condition_from_data(data: &'static CombatData, condition: &ConditionData) -> 
         ConditionData::CasterHasAura { ability } => SpellCondition::CasterHasAura(spell(ability)),
         ConditionData::TargetStunned => SpellCondition::TargetIsStunned,
         ConditionData::TargetLostControl => SpellCondition::TargetLostControl,
+        ConditionData::CasterSummons {
+            unit,
+            at_least,
+            at_most,
+        } => SpellCondition::CasterSummons {
+            summon: summon_of(data, unit),
+            at_least: *at_least,
+            at_most: at_most.unwrap_or(u32::MAX),
+        },
+        ConditionData::SummonWithin { unit, within_mm } => SpellCondition::SummonWithin {
+            summon: summon_of(data, unit),
+            within_mm: *within_mm,
+        },
         ConditionData::Any { conditions } => SpellCondition::Any(
             conditions
                 .iter()
@@ -550,6 +566,16 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             .iter()
             .map(|condition| condition_from_data(data, condition))
             .collect(),
+        summons: ability.summons.as_ref().map(|uses| SummonUse {
+            summon: summon_of(data, &uses.unit),
+            at_least: uses.at_least,
+            consume: if uses.consume_all {
+                u32::MAX
+            } else {
+                uses.consume
+            },
+            share: uses.share,
+        }),
         effects: ability
             .effects
             .iter()
@@ -672,6 +698,46 @@ fn triggers_from_data(
                 .iter()
                 .map(|inner| effect_from_data(data, inner))
                 .collect(),
+        })
+        .collect()
+}
+
+/// The unit a validated id names.
+fn summon_of(data: &CombatData, id: &str) -> SummonId {
+    SummonId(data.unit_index(id).expect("validated unit id") as u16)
+}
+
+/// The unit registry from validated data (ADR 0110).
+fn units_from_data(data: &'static CombatData) -> Vec<UnitKit> {
+    let reference = u64::from(data.rules().summons.reference_health);
+    data.units()
+        .iter()
+        .map(|unit| UnitKit {
+            id: &unit.id,
+            name: &unit.name,
+            max_health: (reference * u64::from(unit.health_percent) / 100) as u32,
+            damage_taken_percent: unit.damage_taken_percent,
+            speed_percent: unit.speed_percent as i32,
+            lifetime_ticks: data::ticks(unit.lifetime_ms),
+            cap: unit.cap,
+            cap_raised_by: unit
+                .cap_raised_by
+                .iter()
+                .map(|raise| {
+                    (
+                        data.spell_id(&raise.ability).expect("validated ability id"),
+                        raise.add,
+                    )
+                })
+                .collect(),
+            leash_mm: unit.leash_mm,
+            follow_mm: unit.follow_mm,
+            model: &unit.model,
+            school: data.school(&unit.school),
+            reach_mm: unit.attack.reach_mm,
+            swing_ticks: data::ticks(unit.attack.swing_ms).max(1),
+            damage: unit.attack.damage,
+            categories: unit.attack.categories.to_vec(),
         })
         .collect()
 }
@@ -1053,6 +1119,35 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
         },
         EffectData::TeleportTarget { offset_mm } => SpellEffect::TeleportTarget { offset_mm },
         EffectData::Swap { blocked_by_root } => SpellEffect::Swap { blocked_by_root },
+        EffectData::Summon {
+            ref unit,
+            count,
+            at,
+            ref cost,
+            min_total,
+        } => SpellEffect::Summon {
+            summon: summon_of(data, unit),
+            count,
+            at,
+            cost: cost.as_ref().map(|cost| ResourceAmount {
+                resource: Resource::from_name(&cost.resource).expect("validated resource name"),
+                amount: cost.amount,
+            }),
+            min_total,
+        },
+        EffectData::CommandSummons {
+            ref unit,
+            order,
+            duration_ms,
+            swing_percent,
+            max,
+        } => SpellEffect::CommandSummons {
+            summon: summon_of(data, unit),
+            order,
+            duration_ticks: ticks(duration_ms),
+            swing_percent,
+            max,
+        },
         EffectData::Conditional {
             ref condition,
             ref then,
@@ -1187,9 +1282,84 @@ impl SpellId {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum SummonId {
-    // Add summon IDs here when creating summons.
+/// A unit of the registry (ADR 0110): its place among every class file's
+/// `[[units]]` ([`crate::data::CombatData::units`]), and its number on the
+/// wire.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct SummonId(pub u16);
+impl SummonId {
+    /// The unit with this data id, if the data defines one.
+    pub fn named(id: &str) -> Option<Self> {
+        CombatData::embedded()
+            .unit_index(id)
+            .map(|index| Self(index as u16))
+    }
+
+    /// How many units the data defines.
+    pub fn count() -> usize {
+        kit().units.len()
+    }
+
+    /// Its place in the registry.
+    pub const fn index(self) -> usize {
+        self.0 as usize
+    }
+
+    /// The unit numbered `index` on the wire, if the data defines one.
+    pub fn from_index(index: u16) -> Option<Self> {
+        (usize::from(index) < Self::count()).then_some(Self(index))
+    }
+
+    /// Its rules.
+    pub fn unit(self) -> &'static UnitKit {
+        &kit().units[self.index()]
+    }
+}
+
+/// A unit of the registry in the rules' units (ADR 0110), from its
+/// `[[units]]` entry.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnitKit {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// Its health pool: `health_percent` of `summons.reference_health`.
+    pub max_health: u32,
+    /// Damage it takes changed by this percent, before auras.
+    pub damage_taken_percent: i32,
+    /// Walking speed in percent of a fighter's, before auras.
+    pub speed_percent: i32,
+    /// Ticks from rising to dissolving.
+    pub lifetime_ticks: u32,
+    /// Most of it one owner has at once.
+    pub cap: u32,
+    /// `(ability, add)`: the cap is `add` higher while the owner bears an
+    /// aura of `ability`.
+    pub cap_raised_by: Vec<(SpellId, u32)>,
+    pub leash_mm: u32,
+    pub follow_mm: u32,
+    /// Its visual id for the client.
+    pub model: &'static str,
+    /// The school its blows count as, `None` for `"None"`.
+    pub school: Option<crate::schools::School>,
+    /// How close it stands to swing.
+    pub reach_mm: u32,
+    /// Ticks between swings (at least 1).
+    pub swing_ticks: u32,
+    /// Damage of one swing before modifiers.
+    pub damage: u32,
+    pub categories: Vec<DamageCategory>,
+}
+
+/// What a cast does with its caster's summons (ADR 0110): needs
+/// `at_least` of `summon` alive, then consumes up to `consume` of them
+/// (`u32::MAX`: every one); with `share`, its effects on the caster land on
+/// each of them too.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SummonUse {
+    pub summon: SummonId,
+    pub at_least: u32,
+    pub consume: u32,
+    pub share: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -1252,6 +1422,19 @@ pub enum SpellCondition {
     TargetIsStunned,
     /// Stunned, incapacitated or feared.
     TargetLostControl,
+
+    /// The caster has `at_least` to `at_most` living `summon`s (ADR 0110).
+    CasterSummons {
+        summon: SummonId,
+        at_least: u32,
+        at_most: u32,
+    },
+    /// One of the caster's living `summon`s stands within `within_mm` of
+    /// the target (ADR 0110).
+    SummonWithin {
+        summon: SummonId,
+        within_mm: u32,
+    },
 
     // At least one condition must be true.
     Any(Vec<SpellCondition>),
@@ -1508,10 +1691,26 @@ pub enum SpellEffect {
         spell: SpellId,
     },
 
+    /// Raises `count` of `summon` (ADR 0110) where `at` says, each paid
+    /// for with `cost` (one not paid for does not rise); with an area, at
+    /// least `min_total` in all when it picks anyone.
     Summon {
         summon: SummonId,
-        count: u8,
+        count: u32,
+        at: crate::data::SummonAt,
+        cost: Option<ResourceAmount>,
+        min_total: u32,
+    },
+
+    /// Orders the caster's `summon`s (ADR 0110): attack or guard the
+    /// target for `duration_ticks`, swinging `swing_percent` faster, at
+    /// most `max` of them (every one without).
+    CommandSummons {
+        summon: SummonId,
+        order: crate::data::OrderKind,
         duration_ticks: u32,
+        swing_percent: u32,
+        max: Option<u32>,
     },
 
     GainResource {
@@ -1921,6 +2120,8 @@ pub struct Spell {
     pub dispels: Vec<Option<crate::dispel::DispelType>>,
     /// Each leaf's own rules, by leaf index (ADR 0107, ADR 0108).
     pub leaf_rules: Vec<LeafRules>,
+    /// What it needs or spends of the caster's summons (ADR 0110).
+    pub summons: Option<SummonUse>,
     pub effects: Vec<SpellEffect>,
 }
 
@@ -2079,6 +2280,14 @@ impl Spell {
         })
     }
 
+    /// Whether it raises summons of `kind` (ADR 0110): a `Summoned` of it
+    /// names that kind.
+    pub fn raises(&self, kind: SummonId) -> bool {
+        self.leaves()
+            .into_iter()
+            .any(|effect| matches!(*effect, SpellEffect::Summon { summon, .. } if summon == kind))
+    }
+
     /// Whether casting it again while its caster holds its immunity ends
     /// that immunity (`cancel_on_recast`, ADR 0104).
     pub fn cancels_on_recast(&self) -> bool {
@@ -2164,6 +2373,7 @@ impl Spell {
             area: None,
 
             conditions: Vec::new(),
+            summons: None,
 
             can_cast_while_moving: false,
             school: None,

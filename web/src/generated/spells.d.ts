@@ -92,6 +92,12 @@ export type SpellKey =
   | "test_sink"
   | "test_brimming"
   | "test_crucible"
+  | "test_raise"
+  | "test_hands"
+  | "test_unleash"
+  | "test_wardens"
+  | "test_ossuary"
+  | "test_clutch"
   | "break_free";
 
 export type DamageCategory =
@@ -127,6 +133,8 @@ export type SpellCondition =
   | { readonly type: "TargetHasAura" | "TargetLacksAura"; readonly ability: SpellKey; readonly own: boolean }
   | { readonly type: "CasterHasAura"; readonly ability: SpellKey }
   | { readonly type: "TargetStunned" | "TargetLostControl" }
+  | { readonly type: "CasterSummons"; readonly unit: string; readonly atLeast: number; readonly atMost?: number }
+  | { readonly type: "SummonWithin"; readonly unit: string; readonly withinMm: number }
   | { readonly type: "Any" | "All"; readonly conditions: readonly SpellCondition[] };
 
 /** Effects a shield fires on its caster or its bearer when damage drains it
@@ -326,6 +334,26 @@ export type SpellEffectData = (
   | { readonly type: "TeleportTarget"; readonly offsetMm: number }
   | { readonly type: "Swap"; readonly blockedByRoot?: true }
   | {
+      /** Raises `count` of a unit of `UNITS` (ADR 0110). */
+      readonly type: "Summon";
+      readonly unit: string;
+      readonly count: number;
+      readonly at: "Caster" | "Target" | "Point";
+      /** What each costs; one not paid for does not rise. */
+      readonly cost?: { readonly resource: string; readonly amount: number };
+      /** With an area, the fewest that rise in all when it picks anyone. */
+      readonly minTotal?: number;
+    }
+  | {
+      /** Orders the caster's units (ADR 0110). */
+      readonly type: "CommandSummons";
+      readonly unit: string;
+      readonly order: "Attack" | "Guard";
+      readonly durationMs: number;
+      readonly swingPercent?: number;
+      readonly max?: number;
+    }
+  | {
       readonly type: "Conditional";
       readonly condition: SpellCondition;
       readonly then: readonly SpellEffectData[];
@@ -387,7 +415,31 @@ export type SpellRow = {
   readonly usableWhile: readonly Hindrance[];
   /** Cast gates: every one must hold (ADR 0098). */
   readonly conditions: readonly SpellCondition[];
+  /** What it needs or spends of the caster's units (ADR 0110). */
+  readonly summons?: {
+    readonly unit: string;
+    readonly atLeast: number;
+    /** Most consumed; "all" for every one. */
+    readonly consume: number | "all";
+    /** Its effects on the caster land on these units too. */
+    readonly share?: true;
+  };
   readonly effects: readonly SpellEffectData[];
+};
+
+/** One unit of the registry (ADR 0110); its index in `UNITS` is its number
+ * on the wire. */
+export type UnitRow = {
+  readonly id: string;
+  readonly index: number;
+  readonly name: string;
+  /** The class file that defines it. */
+  readonly class: string;
+  readonly maxHealth: number;
+  readonly lifetimeMs: number;
+  readonly cap: number;
+  /** A visual id for the client (a placeholder until it has a model). */
+  readonly model: string;
 };
 
 /** One spell school (ADR 0107); its index in `SCHOOLS` is its number on
@@ -436,3 +488,4 @@ export declare const DEFAULT_RESOURCES: readonly ResourceRow[];
 export declare const CLASSES: readonly ClassRow[];
 export declare const SCHOOLS: readonly SchoolRow[];
 export declare const SPELLS: readonly SpellRow[];
+export declare const UNITS: readonly UnitRow[];

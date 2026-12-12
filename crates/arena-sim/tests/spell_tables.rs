@@ -128,6 +128,21 @@ fn condition(condition: &ConditionData) -> String {
         }
         ConditionData::TargetStunned => "{ type: \"TargetStunned\" }".to_owned(),
         ConditionData::TargetLostControl => "{ type: \"TargetLostControl\" }".to_owned(),
+        ConditionData::CasterSummons {
+            unit,
+            at_least,
+            at_most,
+        } => {
+            let most = at_most.map_or(String::new(), |most| format!(", atMost: {most}"));
+            format!(
+                "{{ type: \"CasterSummons\", unit: {}, atLeast: {at_least}{most} }}",
+                quote(unit)
+            )
+        }
+        ConditionData::SummonWithin { unit, within_mm } => format!(
+            "{{ type: \"SummonWithin\", unit: {}, withinMm: {within_mm} }}",
+            quote(unit)
+        ),
         ConditionData::Any { conditions } => {
             format!("{{ type: \"Any\", conditions: {} }}", list(conditions))
         }
@@ -615,6 +630,54 @@ fn effect_fields(effect: &EffectData) -> String {
         EffectData::Swap { blocked_by_root } => {
             format!("{{ type: \"Swap\"{} }}", root(blocked_by_root, false))
         }
+        // ADR 0110.
+        EffectData::Summon {
+            ref unit,
+            count,
+            at,
+            ref cost,
+            min_total,
+        } => {
+            let mut out = format!(
+                "{{ type: \"Summon\", unit: {}, count: {count}, at: {}",
+                quote(unit),
+                quote(&format!("{at:?}"))
+            );
+            if let Some(cost) = cost {
+                let _ = write!(
+                    out,
+                    ", cost: {{ resource: {}, amount: {} }}",
+                    quote(&cost.resource),
+                    cost.amount
+                );
+            }
+            if min_total > 0 {
+                let _ = write!(out, ", minTotal: {min_total}");
+            }
+            out.push_str(" }");
+            out
+        }
+        EffectData::CommandSummons {
+            ref unit,
+            order,
+            duration_ms,
+            swing_percent,
+            max,
+        } => {
+            let mut out = format!(
+                "{{ type: \"CommandSummons\", unit: {}, order: {}, durationMs: {duration_ms}",
+                quote(unit),
+                quote(&format!("{order:?}"))
+            );
+            if swing_percent > 0 {
+                let _ = write!(out, ", swingPercent: {swing_percent}");
+            }
+            if let Some(max) = max {
+                let _ = write!(out, ", max: {max}");
+            }
+            out.push_str(" }");
+            out
+        }
         EffectData::Conditional {
             condition: ref test,
             ref then,
@@ -676,6 +739,20 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
     }
     if ability.passive {
         resources.push_str("    passive: true,\n");
+    }
+    if let Some(uses) = &ability.summons {
+        let consume = if uses.consume_all {
+            "\"all\"".to_owned()
+        } else {
+            uses.consume.to_string()
+        };
+        let share = if uses.share { ", share: true" } else { "" };
+        let _ = writeln!(
+            resources,
+            "    summons: {{ unit: {}, atLeast: {}, consume: {consume}{share} }},",
+            quote(&uses.unit),
+            uses.at_least
+        );
     }
     format!(
         "  {{\n    id: {},\n    index: {index},\n    name: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n{resources}    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    minRangeMm: {},\n    groundRadiusMm: {ground_radius},\n    castWhileMoving: {},\n    school: {},\n    weapon: {},\n    dispel: {},\n    usableWhile: [{}],\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
@@ -824,6 +901,28 @@ fn table(data: &CombatData) -> String {
         let class = data.owner(spell).map(|class| class.id.as_str());
         out.push_str(&row(spell.index(), class, data.ability(spell)));
     }
+    out.push_str("];\n\n");
+    out.push_str(
+        "/** The unit registry (ADR 0110), in wire order: what abilities summon. */\nexport const UNITS = [\n",
+    );
+    let reference = u64::from(data.rules().summons.reference_health);
+    let mut index = 0;
+    for class in data.classes() {
+        for unit in &class.units {
+            let _ = writeln!(
+                out,
+                "  {{ id: {}, index: {index}, name: {}, class: {}, maxHealth: {}, lifetimeMs: {}, cap: {}, model: {} }},",
+                quote(&unit.id),
+                quote(&unit.name),
+                quote(&class.id),
+                reference * u64::from(unit.health_percent) / 100,
+                unit.lifetime_ms,
+                unit.cap,
+                quote(&unit.model)
+            );
+            index += 1;
+        }
+    }
     out.push_str("];\n");
     out
 }
@@ -874,6 +973,8 @@ export type SpellCondition =
   | {{ readonly type: \"TargetHasAura\" | \"TargetLacksAura\"; readonly ability: SpellKey; readonly own: boolean }}
   | {{ readonly type: \"CasterHasAura\"; readonly ability: SpellKey }}
   | {{ readonly type: \"TargetStunned\" | \"TargetLostControl\" }}
+  | {{ readonly type: \"CasterSummons\"; readonly unit: string; readonly atLeast: number; readonly atMost?: number }}
+  | {{ readonly type: \"SummonWithin\"; readonly unit: string; readonly withinMm: number }}
   | {{ readonly type: \"Any\" | \"All\"; readonly conditions: readonly SpellCondition[] }};
 
 /** Effects a shield fires on its caster or its bearer when damage drains it
@@ -1073,6 +1174,26 @@ export type SpellEffectData = (
   | {{ readonly type: \"TeleportTarget\"; readonly offsetMm: number }}
   | {{ readonly type: \"Swap\"; readonly blockedByRoot?: true }}
   | {{
+      /** Raises `count` of a unit of `UNITS` (ADR 0110). */
+      readonly type: \"Summon\";
+      readonly unit: string;
+      readonly count: number;
+      readonly at: \"Caster\" | \"Target\" | \"Point\";
+      /** What each costs; one not paid for does not rise. */
+      readonly cost?: {{ readonly resource: string; readonly amount: number }};
+      /** With an area, the fewest that rise in all when it picks anyone. */
+      readonly minTotal?: number;
+    }}
+  | {{
+      /** Orders the caster's units (ADR 0110). */
+      readonly type: \"CommandSummons\";
+      readonly unit: string;
+      readonly order: \"Attack\" | \"Guard\";
+      readonly durationMs: number;
+      readonly swingPercent?: number;
+      readonly max?: number;
+    }}
+  | {{
       readonly type: \"Conditional\";
       readonly condition: SpellCondition;
       readonly then: readonly SpellEffectData[];
@@ -1134,7 +1255,31 @@ export type SpellRow = {{
   readonly usableWhile: readonly Hindrance[];
   /** Cast gates: every one must hold (ADR 0098). */
   readonly conditions: readonly SpellCondition[];
+  /** What it needs or spends of the caster's units (ADR 0110). */
+  readonly summons?: {{
+    readonly unit: string;
+    readonly atLeast: number;
+    /** Most consumed; \"all\" for every one. */
+    readonly consume: number | \"all\";
+    /** Its effects on the caster land on these units too. */
+    readonly share?: true;
+  }};
   readonly effects: readonly SpellEffectData[];
+}};
+
+/** One unit of the registry (ADR 0110); its index in `UNITS` is its number
+ * on the wire. */
+export type UnitRow = {{
+  readonly id: string;
+  readonly index: number;
+  readonly name: string;
+  /** The class file that defines it. */
+  readonly class: string;
+  readonly maxHealth: number;
+  readonly lifetimeMs: number;
+  readonly cap: number;
+  /** A visual id for the client (a placeholder until it has a model). */
+  readonly model: string;
 }};
 
 /** One spell school (ADR 0107); its index in `SCHOOLS` is its number on
@@ -1183,6 +1328,7 @@ export declare const DEFAULT_RESOURCES: readonly ResourceRow[];
 export declare const CLASSES: readonly ClassRow[];
 export declare const SCHOOLS: readonly SchoolRow[];
 export declare const SPELLS: readonly SpellRow[];
+export declare const UNITS: readonly UnitRow[];
 ",
         keys.join("\n")
     )

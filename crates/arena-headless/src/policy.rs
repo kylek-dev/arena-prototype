@@ -126,7 +126,13 @@ pub fn decide(
         .iter()
         .enumerate()
         .filter(|&(index, fighter)| targetable(index, fighter))
-        .min_by_key(|(_, fighter)| me.position.distance_squared(fighter.position));
+        // The nearest enemy player, then the nearest summon (ADR 0110).
+        .min_by_key(|(_, fighter)| {
+            (
+                fighter.unit.is_some(),
+                me.position.distance_squared(fighter.position),
+            )
+        });
     let Some((index, enemy)) = target else {
         return ActorInput::default();
     };

@@ -597,12 +597,18 @@ class has no execute and a slow opener.
   than the cooldown coming down (area damage must stay at 15 s or more)?
 - Should Ghouls count as targets for other classes' area caps? If they do,
   a Ghoul can soak a capped area hit meant for a player (nearest first);
-  if not, caps should pick players before summons. Same question for the
-  enemy's Suffering-style resource gains (free resource for melee).
+  if not, caps should pick players before summons. **Proposed default
+  (ADR 0110):** they count, nearest first, like any unit. Same question for
+  the enemy's Suffering-style resource gains (free resource for melee).
+  **Proposed default (ADR 0110):** a claw is a swing, so an enemy it
+  strikes gains its swing-taken resource (`OnSwingTaken`).
 - Should Gravemire's capped slow follow the three units it rooted, or any three
   enemies nearest the centre while the zone lasts (current text)?
 - Fear breaking at 15% damage: should Ghouls refuse to attack any feared
-  enemy, including fears from a partner?
+  enemy, including fears from a partner? **Proposed default (ADR 0110):**
+  yes: unordered, Ghouls leave alone any enemy under a control damage
+  breaks, whoever cast it; Unleash the Starved may break a partner's, never
+  the Necromancer's own.
 - Is Clutching Dead's 4 s stun with a Ghoul too strong next to a 6-Ghoul
   Gravetide where one is almost always adjacent?
 - Should Sealed Phylactery stop Ghouls too, so it is a pure stall rather

@@ -195,6 +195,9 @@ pub type Completion = (usize, SpellId);
 /// spell)`. Swings are not among them.
 pub type Blow = (usize, usize, SpellId);
 
+/// A summon killed this tick, `(summon, killer)` (ADR 0110).
+pub type PetDeath = (usize, usize);
+
 /// What the gain rules read of a tick beyond its events (ADR 0108).
 pub struct TickFacts<'a> {
     /// Every fighter as the tick began.
@@ -210,6 +213,9 @@ pub struct TickFacts<'a> {
     pub beats: &'a [Completion],
     /// Weapon effects that struck this tick, `(actor, target, spell)`.
     pub blows: &'a [Blow],
+    /// Summons killed this tick, `(summon, killer)` (ADR 0110): those
+    /// that dissolved, were replaced or consumed are not here.
+    pub pet_deaths: &'a [PetDeath],
 }
 
 /// A gain one rule earned (ADR 0108), before rate modifiers.
@@ -229,7 +235,7 @@ pub fn earned(events: &[ArenaEvent], facts: &TickFacts<'_>) -> Vec<Earned> {
         if fighter.health == 0 {
             continue;
         }
-        for rule in &class_kit(fighter.class).gains {
+        for rule in &fighter.class_kit().gains {
             if !applies(rule, fighter) {
                 continue;
             }
@@ -553,8 +559,33 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
                 }
             }
         }
-        // Reserved for summons (1.10) and spreading (1.13).
-        T::OnPetHit | T::OnPetDeath | T::OnStrainJump => {}
+        // A swing of one of the fighter's summons that struck an enemy
+        // (ADR 0110).
+        T::OnPetHit => {
+            for event in events {
+                if let ArenaEvent::Hit {
+                    actor,
+                    target,
+                    source: Source::AutoAttack,
+                    ..
+                } = *event
+                    && owner_of(before, actor) == Some(unit)
+                    && enemies(unit, target)
+                {
+                    count(None);
+                }
+            }
+        }
+        // One of the fighter's summons an enemy killed (ADR 0110).
+        T::OnPetDeath => {
+            for &(actor, killer) in facts.pet_deaths {
+                if owner_of(before, actor) == Some(unit) && enemies(unit, killer) {
+                    count(None);
+                }
+            }
+        }
+        // Reserved for spreading (1.13).
+        T::OnStrainJump => {}
     }
     casts
         .into_iter()
@@ -563,6 +594,11 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
             rule.max_per_cast.map_or(gained, |max| gained.min(max))
         })
         .fold(0, u32::saturating_add)
+}
+
+/// The owner of the summon at `actor` (ADR 0110), `None` for a player.
+fn owner_of(before: &[Combatant], actor: usize) -> Option<usize> {
+    before.get(actor)?.unit.map(|unit| unit.owner)
 }
 
 /// Whether `rule` applies to `fighter` as the tick began: it bears its
@@ -663,6 +699,7 @@ mod tests {
             completed,
             beats,
             blows: &[],
+            pet_deaths: &[],
         };
         rule_amount(rule, 0, events, &facts)
     }
@@ -677,6 +714,7 @@ mod tests {
             completed: &[],
             beats: &[],
             blows,
+            pet_deaths: &[],
         };
         rule_amount(rule, 0, &[], &facts)
     }

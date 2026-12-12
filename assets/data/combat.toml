@@ -118,6 +118,16 @@ out_of_combat_ms = 6_000
 min_rate_percent = -100
 max_rate_percent = 200
 
+# Summoned units (ADR 0110). A unit's `health_percent` is a share of
+# `reference_health`, the pool every class starts with (ADR 0091). A team
+# has at most `max_per_team` living summons at once: one more replaces its
+# owner's oldest, or does not rise. Six players and two teams of 18 fill
+# 42 of the 44 places a snapshot carries (at most 19).
+# proposed (ADR 0110), user to tune
+[summons]
+reference_health = 30_000
+max_per_team = 18
+
 # Spell schools (ADR 0107): every ability names one, or "None". An
 # interrupt locks the school of the cast it stops, for the interrupting
 # ability's lockout: the fighter's other schools and its schoolless

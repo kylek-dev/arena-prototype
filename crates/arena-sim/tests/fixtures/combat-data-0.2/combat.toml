@@ -117,6 +117,10 @@ out_of_combat_ms = 6_000
 min_rate_percent = -100
 max_rate_percent = 200
 
+[summons]
+reference_health = 30_000
+max_per_team = 18
+
 [[schools]]
 id = "Martial"
 physical = true

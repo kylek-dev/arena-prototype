@@ -53,6 +53,9 @@ pub(crate) const MAX_ACTORS: usize = arena_protocol::MAX_WORLD_FIGHTERS;
 /// hub world has more fighters (each is a whole procedural body the
 /// animator poses every frame).
 const STARTING_VISUALS: usize = 6;
+/// How large a summon's placeholder body is drawn beside a player's (ADR
+/// 0110), until summons have models of their own.
+const SUMMON_SCALE: f32 = 0.75;
 
 /// Builds fighter visuals for a hub world's extra fighters as they first
 /// appear (up to [`MAX_ACTORS`]); they stay for later worlds. Hidden when
@@ -794,7 +797,7 @@ fn read_controls(
         };
         let actor_count = practice.arena.fighters().len();
         let present: Vec<bool> = (0..actor_count)
-            .map(|actor| actor_present(&practice.arena, actor))
+            .map(|actor| actor_selectable(&practice.arena, actor))
             .collect();
         let pick = |cursor| {
             cameras.single().ok().and_then(|(camera, view)| {
@@ -937,7 +940,7 @@ fn update_selection(practice: &mut Practice, input: &Input) {
         practice.feedback = "Player selected";
     }
     if let Some(actor) = input.select_actor.filter(|actor| {
-        *actor < practice.arena.fighters().len() && actor_present(&practice.arena, *actor)
+        *actor < practice.arena.fighters().len() && actor_selectable(&practice.arena, *actor)
     }) {
         practice.selected = Some(actor);
     }
@@ -1262,6 +1265,8 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
         // the player stands here: never too close on the bar.
         Err(arena_sim::arena::Rejection::TooClose) if spell.targets_ground() => "Ready",
         Err(arena_sim::arena::Rejection::TooClose) => "Too close",
+        // A spell that needs the caster's summons (ADR 0110).
+        Err(arena_sim::arena::Rejection::NoSummons) => "No summons",
         // The player is down while teammates may fight on: not the round's end.
         Err(arena_sim::arena::Rejection::InvalidActor) => "You are defeated",
         Err(_) => "Round complete",
@@ -1366,6 +1371,8 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::Rooted => "You can't do that while rooted",
         // A charge or a leap needs a run-up (ADR 0106).
         arena_sim::arena::Rejection::TooClose => "Too close · back off",
+        // Too few of the caster's summons (ADR 0110).
+        arena_sim::arena::Rejection::NoSummons => "You have no summons for that",
         arena_sim::arena::Rejection::MatchOver => "Round complete · reset to play again",
         // The player's own fighter is down; in a team match the round goes on.
         arena_sim::arena::Rejection::InvalidActor => DEFEATED_FEEDBACK,
@@ -1515,7 +1522,7 @@ fn network_receive(
         }
         if practice
             .selected
-            .is_some_and(|actor| !actor_present(&practice.arena, actor))
+            .is_some_and(|actor| !actor_selectable(&practice.arena, actor))
         {
             practice.selected = None;
         }
@@ -1761,6 +1768,20 @@ fn present(
             continue;
         }
         transform.translation = positions[fighter.0];
+        // A summon (ADR 0110) is drawn as a smaller body of its team's
+        // colour until it has a model of its own.
+        transform.scale = Vec3::splat(
+            if practice
+                .arena
+                .fighters()
+                .get(fighter.0)
+                .is_some_and(|unit| unit.unit.is_some())
+            {
+                SUMMON_SCALE
+            } else {
+                1.0
+            },
+        );
         transform.rotation = Quat::from_rotation_y(if fighter.0 == 0 && !spectating {
             practice.facing
         } else {
@@ -1893,7 +1914,12 @@ fn publish(
     let _ = write!(
         json,
         r#","teamSize":{},"selectedActor":"#,
-        if in_world { 3 } else { fighters.len() / 2 },
+        // Players only: summons follow them (ADR 0110).
+        if in_world {
+            3
+        } else {
+            arena_sim::arena::seats_of(fighters) / 2
+        },
     );
     match practice.selected {
         Some(actor) => {
@@ -2036,6 +2062,10 @@ fn publish(
             let Some(pos) = *pos else {
                 continue;
             };
+            // No plate for a unit the page has no tag for (a summon).
+            if tags[actor].is_empty() {
+                continue;
+            }
             let Some(point) = nameplates::anchor(camera, view, pos) else {
                 continue;
             };
@@ -2057,6 +2087,9 @@ fn publish(
             let Some(pos) = visual_positions.get(entry.target).copied().flatten() else {
                 continue;
             };
+            if tags.get(entry.target).is_none_or(String::is_empty) {
+                continue;
+            }
             let Some(point) =
                 nameplates::anchor(camera, view, pos + Vec3::Y * (0.25 + entry.age * 0.7))
             else {
@@ -2436,10 +2469,27 @@ fn cast_buffer_ticks(ms: Option<f64>) -> Option<u8> {
 /// Whether `actor` is someone to draw and list: always in a match; in a hub
 /// world, unless the slot is vacant.
 fn actor_present(arena: &Arena, actor: usize) -> bool {
-    arena
-        .slots()
+    // A summon that is gone (ADR 0110) leaves no body.
+    let gone = arena
+        .fighters()
         .get(actor)
-        .is_none_or(|slot| slot.occupant != arena_sim::arena::Occupant::Vacant)
+        .is_some_and(|fighter| fighter.unit.is_some() && fighter.health == 0);
+    !gone
+        && arena
+            .slots()
+            .get(actor)
+            .is_none_or(|slot| slot.occupant != arena_sim::arena::Occupant::Vacant)
+}
+
+/// Whether `actor` may be picked, by a click or the page: present, and no
+/// summon (ADR 0110: the page's frames and tags hold players only until
+/// summons have their own, deferred).
+fn actor_selectable(arena: &Arena, actor: usize) -> bool {
+    actor_present(arena, actor)
+        && arena
+            .fighters()
+            .get(actor)
+            .is_some_and(|fighter| fighter.unit.is_none())
 }
 
 /// Each local actor's unit tag for the page: in a match by parity (local
@@ -2448,7 +2498,20 @@ fn actor_present(arena: &Arena, actor: usize) -> bool {
 /// enemies (`Opponent1`, …) in local order, and empty for a vacant slot.
 fn unit_tags(arena: &Arena) -> Vec<String> {
     if arena.slots().is_empty() {
-        return (0..arena.fighters().len()).map(unit_tag_string).collect();
+        // A match's summons have no tag yet (ADR 0110): the page knows
+        // players only.
+        return arena
+            .fighters()
+            .iter()
+            .enumerate()
+            .map(|(actor, fighter)| {
+                if fighter.unit.is_some() {
+                    String::new()
+                } else {
+                    unit_tag_string(actor)
+                }
+            })
+            .collect();
     }
     let (mut friends, mut enemies) = (0, 0);
     (0..arena.fighters().len())

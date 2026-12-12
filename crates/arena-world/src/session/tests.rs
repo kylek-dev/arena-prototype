@@ -2693,3 +2693,114 @@ fn a_rejoining_seat_gets_its_own_cooldowns_back() {
         Ok(ServerMessage::Snapshot(sent.clone()))
     );
 }
+
+/// A 1v1 of the melee fixture where seat 0 has raised two Test Ghouls
+/// (ADR 0110) standing in reach of seat 1, who has one claw of health
+/// left; seat 0 stands well out of its own weapon's reach. The nearer
+/// ghoul has 1 health, so seat 1's swing kills it.
+fn ghouls_at_the_kill() -> Arena {
+    use arena_sim::arena::Position;
+    use arena_sim::classes::Class;
+    let layout = arena_map::colosseum().layout;
+    let mut arena = Arena::seated(layout.clone(), &[Class::TestMelee, Class::TestMelee]).unwrap();
+    let raise = ArenaCommand::Cast {
+        actor: 0,
+        spell: SpellId::named("test_raise"),
+        target: Some(0),
+    };
+    arena.step(&[raise]);
+    for _ in 0..30 {
+        arena.step(&[]);
+    }
+    arena.step(&[raise]);
+    let mut fighters = arena.fighters().to_vec();
+    let units: Vec<usize> = (2..fighters.len())
+        .filter(|&actor| fighters[actor].unit.is_some() && fighters[actor].health > 0)
+        .collect();
+    assert_eq!(units.len(), 2, "{fighters:?}");
+    let at = fighters[1].position;
+    fighters[0].position = Position {
+        x: at.x + 10_000,
+        z: at.z,
+    };
+    fighters[units[0]].position = Position {
+        x: at.x - 1_000,
+        z: at.z,
+    };
+    fighters[units[0]].health = 1;
+    fighters[units[1]].position = Position {
+        x: at.x,
+        z: at.z + 1_500,
+    };
+    fighters[1].health = 1;
+    for fighter in &mut fighters {
+        fighter.swing_remaining = 0;
+        fighter.engaged = None;
+    }
+    Arena::restore(layout, arena.tick(), fighters, None).unwrap()
+}
+
+#[test]
+fn summons_score_for_their_owner_and_their_deaths_score_nobody() {
+    let arena = ghouls_at_the_kill();
+    let units: Vec<usize> = (2..arena.fighters().len())
+        .filter(|&actor| arena.fighters()[actor].health > 0)
+        .collect();
+    let mut session = session_with(arena);
+    assert_eq!(session.seats.len(), 2, "one seat a player");
+    session.attach(0, conn(0));
+    session.attach(1, conn(1));
+    let mut claws = 0;
+    let mut kills = Vec::new();
+    let mut last = None;
+    for _ in 0..90 {
+        let out = session.tick();
+        if let Some(snapshot) = snapshot(&out, conn(0)) {
+            let frame = ServerMessage::Snapshot(snapshot.clone()).encode();
+            assert_eq!(
+                ServerMessage::decode(&frame),
+                Ok(ServerMessage::Snapshot(snapshot.clone())),
+                "{snapshot:?}"
+            );
+            for item in &snapshot.events {
+                match item.event {
+                    WireEvent::Hit {
+                        actor, target: 1, ..
+                    } if units.contains(&usize::from(actor)) => claws += 1,
+                    WireEvent::Died { actor, killer, .. } => kills.push((actor, killer)),
+                    _ => {}
+                }
+            }
+            last = Some(snapshot.clone());
+        }
+        if session.arena().result().is_some() {
+            break;
+        }
+    }
+    assert_eq!(
+        session.arena().result(),
+        Some(arena_sim::arena::RoundResult::Won { team: 0 })
+    );
+    assert!(claws > 0, "a ghoul clawed seat 1");
+    // Seat 1 killed the frail ghoul; a ghoul killed seat 1.
+    let died = |who: usize| kills.iter().find(|(actor, _)| usize::from(*actor) == who);
+    assert_eq!(
+        died(units[0]),
+        Some(&(units[0] as u8, Some(1))),
+        "{kills:?}"
+    );
+    let (_, killer) = died(1).unwrap();
+    assert!(units.contains(&usize::from(killer.unwrap())), "{kills:?}");
+    // The final snapshot carries one score a seat, and the ghouls' blows
+    // and killing blow are their owner's; the ghoul's death is nobody's.
+    let last = last.unwrap();
+    let board = last.scoreboard.as_ref().unwrap();
+    assert_eq!(board.len(), 2);
+    assert_eq!(board, &session.scoreboard());
+    assert!(board[0].damage_done > 0);
+    assert_eq!(board[0].damage_done, board[1].damage_taken);
+    assert_eq!(board[0].killing_blows, 1);
+    assert_eq!(board[1].damage_done, 0, "{board:?}");
+    assert_eq!(board[1].killing_blows, 0);
+    assert_eq!(board[0].damage_taken, 0);
+}

@@ -117,6 +117,8 @@ pub fn max_cast_buffer_ticks() -> u8 {
 /// arrays are this long, so the rules never allocate per fighter.
 pub const MAX_ROSTER: usize = 44;
 const _: () = assert!(MAX_ROSTER >= MAX_TEAM * 2);
+// A match's players and two teams of summons fit the roster (ADR 0110).
+const _: () = assert!(MAX_TEAM * 2 + 2 * crate::data::MAX_SUMMONS_PER_TEAM as usize <= MAX_ROSTER);
 // Actor indices travel as `u8` on the wire and in the state hash.
 const _: () = assert!(MAX_ROSTER <= 256);
 const POSITION_HISTORY_LEN: usize = MAX_LAG_COMP_TICKS as usize;
@@ -367,6 +369,8 @@ pub struct Combatant {
     /// Its resources' timing (ADR 0108): the hold on each waiting decay,
     /// and its beat.
     pub tempo: Tempo,
+    /// What makes it a summon (ADR 0110); `None` for a player's fighter.
+    pub unit: Option<crate::summons::Unit>,
 }
 impl Combatant {
     /// A fresh standing fighter of the default class ([`Class::DEFAULT`])
@@ -399,6 +403,46 @@ impl Combatant {
             areas: Vec::new(),
             motion: None,
             tempo: Tempo::start(class),
+            unit: None,
+        }
+    }
+
+    /// A fresh summon of `kind` for `owner` (a player of `class`) rising
+    /// at `position` facing `facing` on `tick` (ADR 0110): its kind's full
+    /// health, no resources, nothing cooling down.
+    pub fn summoned(
+        kind: crate::spells::SummonId,
+        owner: usize,
+        class: Class,
+        (position, facing): (Position, u16),
+        tick: u64,
+    ) -> Self {
+        Self {
+            health: kind.unit().max_health,
+            resources: Resources::default(),
+            tempo: Tempo::IDLE,
+            unit: Some(crate::summons::Unit::new(kind, owner, tick)),
+            ..Self::of_class(class, position, facing)
+        }
+    }
+
+    /// The class kit it plays by: its class's, or for a summon none (ADR
+    /// 0110: no spells, resources, passives or weapon).
+    pub fn class_kit(&self) -> &'static crate::spells::ClassKit {
+        if self.unit.is_some() {
+            &crate::summons::UNIT_KIT
+        } else {
+            class_kit(self.class)
+        }
+    }
+
+    /// Its walking speed in percent: its auras', times a summon's own
+    /// speed (ADR 0110).
+    pub fn speed_percent(&self) -> i32 {
+        let auras = self.auras.speed_percent();
+        match self.unit {
+            Some(unit) => auras * unit.kind.unit().speed_percent / 100,
+            None => auras,
         }
     }
 
@@ -450,19 +494,22 @@ impl Combatant {
         self.cooldowns[spell.index()]
     }
 
-    /// This fighter's class's health pool.
+    /// This fighter's class's health pool, or a summon's kind's.
     pub fn max_health(&self) -> u32 {
-        max_health(self.class)
+        match self.unit {
+            Some(unit) => unit.kind.unit().max_health,
+            None => max_health(self.class),
+        }
     }
 
     /// The spells this fighter may cast: its class's kit (ADR 0095).
     pub fn kit(&self) -> &'static [SpellId] {
-        &class_kit(self.class).spells
+        &self.class_kit().spells
     }
 
     /// Whether `spell` is in this fighter's kit.
     pub fn knows(&self, spell: SpellId) -> bool {
-        class_kit(self.class).knows(spell)
+        self.class_kit().knows(spell)
     }
 
     /// `spell` as this fighter casts it: its definition with the class's
@@ -470,7 +517,7 @@ impl Combatant {
     /// the definition, damage passives apply as it resolves).
     pub fn spell(&self, spell: SpellId) -> Spell {
         let mut def = spell.definition();
-        if class_kit(self.class).passives.casts_while_moving(spell) {
+        if self.class_kit().passives.casts_while_moving(spell) {
             def.can_cast_while_moving = true;
         }
         def
@@ -478,7 +525,7 @@ impl Combatant {
 
     /// How much of `resource` this fighter holds (0 if its class lacks it).
     pub fn resource(&self, resource: Resource) -> u32 {
-        class_kit(self.class)
+        self.class_kit()
             .slot(resource)
             .and_then(|slot| self.resources.as_slice().get(slot).copied())
             .unwrap_or(0)
@@ -487,7 +534,7 @@ impl Combatant {
     /// Sets `resource` to `value` (clamped to its maximum); does nothing if
     /// the fighter's class lacks it.
     pub fn set_resource(&mut self, resource: Resource, value: u32) {
-        let kit = class_kit(self.class);
+        let kit = self.class_kit();
         if let Some(slot) = kit.slot(resource)
             && let Some(current) = self.resources.as_mut_slice().get_mut(slot)
         {
@@ -497,7 +544,7 @@ impl Combatant {
 
     /// Every resource as a map, for `casting` to check and charge costs.
     fn resource_map(&self) -> BTreeMap<Resource, u32> {
-        class_kit(self.class)
+        self.class_kit()
             .resources
             .iter()
             .map(|kit| kit.resource)
@@ -507,7 +554,7 @@ impl Combatant {
 
     /// Writes back what `casting` left in a map from [`Self::resource_map`].
     fn store_resource_map(&mut self, map: &BTreeMap<Resource, u32>) {
-        for (slot, kit) in class_kit(self.class).resources.iter().enumerate() {
+        for (slot, kit) in self.class_kit().resources.iter().enumerate() {
             if let Some(value) = self.resources.as_mut_slice().get_mut(slot) {
                 *value = map.get(&kit.resource).copied().unwrap_or(0).min(kit.max);
             }
@@ -553,9 +600,48 @@ impl Combatant {
         cast.max(gcd).max(self.cooldown_remaining(spell))
     }
 
+    /// [`Self::is_valid`] for a summon (ADR 0110): its kind's health, no
+    /// resources, resource timing, cooldowns, lock, cast or areas (it casts
+    /// nothing), its swing within its kind's time, the fallen bearing
+    /// nothing, and its own state valid.
+    fn is_valid_unit(&self, unit: crate::summons::Unit, roster_len: usize) -> bool {
+        if !unit.is_valid(roster_len) {
+            return false;
+        }
+        let def = unit.kind.unit();
+        let dr = &crate::data::CombatData::embedded()
+            .rules()
+            .diminishing_returns;
+        self.health <= def.max_health
+            && self.resources.is_empty()
+            && self.tempo == Tempo::IDLE
+            && self.gcd_remaining == 0
+            && self.lockouts.is_empty()
+            && self.cooldowns.len() == SpellId::count()
+            && self.cooldowns.iter().all(|&ticks| ticks == 0)
+            && self.active_cast.is_none()
+            && self.buffered_cast.is_none()
+            && self.areas.is_empty()
+            && self.swing_remaining <= def.swing_ticks
+            && self
+                .engaged
+                .is_none_or(|engaged| self.health > 0 && engaged.actor < roster_len)
+            && self.auras.is_valid(roster_len)
+            && (self.health > 0 || self.auras.is_empty())
+            && self.auras.absorb_total() <= shield_cap(def.max_health)
+            && self.diminishing.is_valid(dr)
+            && (self.health > 0 || self.diminishing.is_empty())
+            && self
+                .motion
+                .is_none_or(|motion| self.health > 0 && motion.is_valid(roster_len))
+    }
+
     /// Canonical combatant state invariant check shared by `Arena::restore`
     /// and wire-protocol snapshot decoding.
     pub fn is_valid(&self, roster_len: usize) -> bool {
+        if let Some(unit) = self.unit {
+            return self.is_valid_unit(unit, roster_len);
+        }
         // A seat plays only a playable class (ADR 0095).
         if !class_kit(self.class).playable
             || self.health > self.max_health()
@@ -799,6 +885,9 @@ pub enum Rejection {
     /// The target or point is nearer than the spell's minimum range
     /// (ADR 0106).
     TooClose,
+    /// The spell needs more of the caster's summons than it has (ADR
+    /// 0110).
+    NoSummons,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InterruptReason {
@@ -817,6 +906,19 @@ pub enum InterruptReason {
     /// The target became an enemy that may not be targeted (ADR 0104).
     Untargetable,
 }
+/// Why a summon is gone without being killed (ADR 0110).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Despawn {
+    /// Its lifetime ran out.
+    Expired,
+    /// Its owner raised one past a cap, and it was the oldest.
+    Replaced,
+    /// Its owner's cast spent it.
+    Consumed,
+    /// Its owner fell (or left).
+    OwnerDied,
+}
+
 /// What dealt a hit, a heal or an absorbed blow (ADR 0096).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
@@ -1060,12 +1162,18 @@ pub enum ArenaEvent {
         spell: SpellId,
         reason: Resisted,
     },
-    /// `actor`'s `spell` raised a summon of kind `kind`. Reserved: no
-    /// summons yet (slice 1.10); the kind numbers its future registry.
+    /// `actor`'s `spell` raised `unit`, a summon of kind `kind` (ADR
+    /// 0110).
     Summoned {
         actor: usize,
+        unit: usize,
         spell: SpellId,
-        kind: u16,
+        kind: crate::spells::SummonId,
+    },
+    /// The summon `actor` is gone without being killed (ADR 0110): `why`.
+    Despawned {
+        actor: usize,
+        why: Despawn,
     },
     /// `actor`'s blow or harmful effect (`source`) did nothing to `target`,
     /// who is immune to it (ADR 0104): a hit, a pulse or a swing that dealt
@@ -1114,8 +1222,9 @@ impl ArenaEvent {
             Self::Jumped { actor }
             | Self::Moved { actor }
             | Self::Rejected { actor, .. }
-            | Self::Summoned { actor, .. }
+            | Self::Despawned { actor, .. }
             | Self::AreaResolved { actor, .. } => [Some(actor), None, None],
+            Self::Summoned { actor, unit, .. } => [Some(actor), Some(unit), None],
             Self::CastStarted { actor, target, .. } | Self::CastCompleted { actor, target, .. } => {
                 [Some(actor), target, None]
             }
@@ -1567,6 +1676,305 @@ impl Arena {
     }
 }
 
+/// Summons (ADR 0110): who has them, raising, ordering and losing them.
+impl Arena {
+    /// How many players the match seats (its fighters before the first
+    /// summon place); every fighter of a hub world.
+    pub fn seats(&self) -> usize {
+        seats_of(&self.fighters)
+    }
+
+    /// `owner`'s living summons of `kind`, in actor order.
+    pub fn owned(
+        &self,
+        owner: usize,
+        kind: crate::spells::SummonId,
+    ) -> impl Iterator<Item = usize> + '_ {
+        self.fighters
+            .iter()
+            .enumerate()
+            .filter(move |(_, fighter)| {
+                fighter.health > 0
+                    && fighter
+                        .unit
+                        .is_some_and(|unit| unit.owner == owner && unit.kind == kind)
+            })
+            .map(|(actor, _)| actor)
+    }
+
+    /// Most of `kind` `owner` may have now: its cap, raised while `owner`
+    /// bears an aura of a `cap_raised_by` ability.
+    pub fn unit_cap(&self, owner: usize, kind: crate::spells::SummonId) -> usize {
+        let def = kind.unit();
+        let auras = &self.fighters[owner].auras;
+        def.cap_raised_by
+            .iter()
+            .filter(|(spell, _)| auras.iter().any(|aura| aura.spell == *spell))
+            .fold(def.cap, |cap, (_, add)| cap.saturating_add(*add)) as usize
+    }
+
+    /// The summon at `actor` is gone without dying (ADR 0110): it falls,
+    /// bearing nothing, and `Despawned` says why. Nothing for a fighter
+    /// that is no living summon. Marks it in `gone` (when in range), so
+    /// the tick counts no death for it.
+    fn despawn(
+        &mut self,
+        actor: usize,
+        why: Despawn,
+        events: &mut Vec<ArenaEvent>,
+        gone: &mut [bool],
+    ) {
+        let fighter = &mut self.fighters[actor];
+        if fighter.unit.is_none() || fighter.health == 0 {
+            return;
+        }
+        fighter.health = 0;
+        fighter.auras.clear();
+        fighter.diminishing.clear();
+        fighter.engaged = None;
+        fighter.motion = None;
+        fighter.swing_remaining = 0;
+        if let Some(flag) = gone.get_mut(actor) {
+            *flag = true;
+        }
+        events.push(ArenaEvent::Despawned { actor, why });
+    }
+
+    /// The oldest of `owner`'s living summons that `pick` takes (ties to
+    /// the lowest actor).
+    fn oldest(&self, owner: usize, pick: impl Fn(&crate::summons::Unit) -> bool) -> Option<usize> {
+        self.fighters
+            .iter()
+            .enumerate()
+            .filter_map(|(actor, fighter)| {
+                let unit = fighter.unit?;
+                (fighter.health > 0 && unit.owner == owner && pick(&unit))
+                    .then_some((unit.born, actor))
+            })
+            .min()
+            .map(|(_, actor)| actor)
+    }
+
+    /// Raises one of `summon`'s units (ADR 0110), in a match only: past its
+    /// kind's cap the owner's oldest of the kind is replaced, past the
+    /// team's limit the owner's oldest summon of any kind (with none, it
+    /// does not rise). It takes the first place of its owner's parity
+    /// whose summon is gone (not one that fell or left this tick), or a
+    /// new one.
+    fn raise(
+        &mut self,
+        summon: &QueuedSummon,
+        pre_combat: &[Combatant],
+        events: &mut Vec<ArenaEvent>,
+        gone: &mut [bool],
+    ) {
+        let owner = summon.owner;
+        if self.rules != Rules::Match || self.fighters[owner].health == 0 {
+            return;
+        }
+        // One its owner cannot pay for does not rise (and replaces none).
+        let slot = summon.cost.map(|cost| {
+            (
+                self.fighters[owner].class_kit().slot(cost.resource),
+                cost.amount,
+            )
+        });
+        if let Some((slot, amount)) = slot
+            && slot.is_none_or(|slot| self.fighters[owner].resources.as_slice()[slot] < amount)
+        {
+            return;
+        }
+        let kind = summon.kind;
+        while self.owned(owner, kind).count() >= self.unit_cap(owner, kind) {
+            let Some(oldest) = self.oldest(owner, |unit| unit.kind == kind) else {
+                return;
+            };
+            self.despawn(oldest, Despawn::Replaced, events, gone);
+        }
+        let team = owner % 2;
+        let limit = crate::data::CombatData::embedded()
+            .rules()
+            .summons
+            .max_per_team as usize;
+        let living = |fighters: &[Combatant]| {
+            fighters
+                .iter()
+                .enumerate()
+                .filter(|(actor, fighter)| {
+                    actor % 2 == team && fighter.unit.is_some() && fighter.health > 0
+                })
+                .count()
+        };
+        while living(&self.fighters) >= limit {
+            let Some(oldest) = self.oldest(owner, |_| true) else {
+                return;
+            };
+            self.despawn(oldest, Despawn::Replaced, events, gone);
+        }
+        let seats = self.seats();
+        // Not a place whose summon left this tick either (one risen and
+        // replaced in the same tick): clients see each place's summons in
+        // turn.
+        let free = (seats..self.fighters.len()).find(|&actor| {
+            actor % 2 == team
+                && self.fighters[actor].health == 0
+                && !gone.get(actor).copied().unwrap_or(false)
+                && pre_combat
+                    .get(actor)
+                    .is_none_or(|before| before.health == 0)
+        });
+        let place = match free {
+            Some(place) => place,
+            None => {
+                let mut len = self.fighters.len();
+                if len % 2 != team {
+                    // A gone summon of the other team pads the place.
+                    if len >= MAX_ROSTER {
+                        return;
+                    }
+                    let mut pad = Combatant::summoned(
+                        kind,
+                        1 - team,
+                        self.fighters[1 - team].class,
+                        (Position { x: 0, z: 0 }, 0),
+                        self.tick,
+                    );
+                    pad.health = 0;
+                    self.fighters.push(pad);
+                    len += 1;
+                }
+                if len >= MAX_ROSTER {
+                    return;
+                }
+                self.fighters.push(vacant_fighter());
+                len
+            }
+        };
+        if let Some((Some(slot), amount)) = slot {
+            self.fighters[owner].resources.as_mut_slice()[slot] -= amount;
+        }
+        let at = summon_place(&self.layout, summon.place, summon.facing, place);
+        self.clear_place(place, at, events);
+        self.fighters[place] = Combatant::summoned(
+            kind,
+            owner,
+            self.fighters[owner].class,
+            (at, summon.facing),
+            self.tick,
+        );
+        events.push(ArenaEvent::Summoned {
+            actor: owner,
+            unit: place,
+            spell: summon.spell,
+            kind,
+        });
+    }
+
+    /// Forgets whatever aimed at summon place `actor` before it takes a new
+    /// summon standing at `at` (ADR 0110): held casts and casts in
+    /// progress at it (interrupted, `TargetDead`), engagements, focus and
+    /// orders, moves toward it, auras its old summon cast, zone slots and
+    /// its position history.
+    fn clear_place(&mut self, actor: usize, at: Position, events: &mut Vec<ArenaEvent>) {
+        for fighter in &mut self.fighters {
+            fighter.auras.remove_where(|aura| aura.caster == actor);
+        }
+        self.forget_in_zones(actor);
+        for (caster, fighter) in self.fighters.iter_mut().enumerate() {
+            if fighter
+                .buffered_cast
+                .is_some_and(|held| held.target == Some(actor))
+            {
+                fighter.buffered_cast = None;
+            }
+            if let Some(cast) = fighter.active_cast
+                && cast.target == Some(actor)
+            {
+                fighter.end_cast_early();
+                events.push(ArenaEvent::CastInterrupted {
+                    actor: caster,
+                    spell: cast.spell,
+                    reason: InterruptReason::TargetDead,
+                    by: None,
+                });
+            }
+            if fighter
+                .engaged
+                .is_some_and(|engaged| engaged.actor == actor)
+            {
+                fighter.engaged = None;
+            }
+            if fighter.motion.is_some_and(
+                |motion| matches!(motion.goal, MotionGoal::Unit { actor: unit, .. } if unit == actor),
+            ) {
+                fighter.motion = None;
+            }
+            if let Some(unit) = &mut fighter.unit {
+                if unit.focus == Some(actor) {
+                    unit.focus = None;
+                }
+                if matches!(
+                    unit.order,
+                    crate::summons::Order::Attack { target: aim }
+                        | crate::summons::Order::Guard { ally: aim } if aim == actor
+                ) {
+                    unit.order = crate::summons::Order::Free;
+                    unit.order_until = 0;
+                    unit.swing_percent = 0;
+                }
+            }
+        }
+        self.position_history.reset_actor(actor, at);
+    }
+
+    /// Gives `command`'s order to its owner's living summons of its kind
+    /// (ADR 0110), at most `max`, nearest its target first.
+    fn command(&mut self, command: &QueuedCommand) {
+        let mut owned: Vec<usize> = self.owned(command.owner, command.kind).collect();
+        owned.sort_by_key(|&unit| {
+            (
+                command.at.distance_squared(self.fighters[unit].position),
+                unit,
+            )
+        });
+        if let Some(max) = command.max {
+            owned.truncate(max as usize);
+        }
+        let until = self
+            .tick
+            .saturating_add(1)
+            .saturating_add(u64::from(command.ticks));
+        for unit in owned {
+            if let Some(state) = &mut self.fighters[unit].unit {
+                state.order = command.order;
+                state.order_until = until;
+                state.swing_percent = command.swing_percent;
+            }
+        }
+    }
+}
+
+/// How many players lead `fighters` (ADR 0110): the fighters before the
+/// first summon.
+pub fn seats_of(fighters: &[Combatant]) -> usize {
+    fighters
+        .iter()
+        .take_while(|fighter| fighter.unit.is_none())
+        .count()
+}
+
+/// Where the summon taking place `place` rises (ADR 0110): a body's width
+/// from `anchor`, around it by place so a batch spreads, as far as walls
+/// let it (an anchor the map refuses keeps it on the anchor).
+fn summon_place(layout: &Layout, anchor: Position, facing: u16, place: usize) -> Position {
+    use crate::area::{QUARTER_TURN, facing_direction};
+    use crate::forced::{along, travel};
+    let turn = facing.wrapping_add(QUARTER_TURN.wrapping_mul(place as u16 % 4));
+    let reach = i64::from(2 * BODY_RADIUS);
+    let spot = travel(layout, anchor, along(anchor, facing_direction(turn), reach));
+    if layout.walkable(spot) { spot } else { anchor }
+}
+
 /// A vacant hub slot's fighter: fallen, so nothing acts for it, and never
 /// targeted because its slot is vacant.
 pub fn vacant_fighter() -> Combatant {
@@ -1599,8 +2007,10 @@ pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) ->
     }
     let mut ids: Vec<u32> = Vec::with_capacity(slots.len());
     for (slot, fighter) in slots.iter().zip(fighters) {
-        // Nobody swings in the hub, so nobody is engaged (ADR 0099).
-        if !fighter.is_valid(fighters.len()) || fighter.engaged.is_some() {
+        // Nobody swings in the hub, so nobody is engaged (ADR 0099), and
+        // nobody summons (ADR 0110).
+        if !fighter.is_valid(fighters.len()) || fighter.engaged.is_some() || fighter.unit.is_some()
+        {
             return false;
         }
         if slot.occupant == Occupant::Vacant {
@@ -1645,8 +2055,9 @@ pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) ->
 
 impl Arena {
     /// Rebuilds an arena from authoritative state, as a client presenting a
-    /// server's snapshot does. `None` unless there are 2–6 fighters in
-    /// teams of equal size with valid health, resource, and cast invariants.
+    /// server's snapshot does. `None` unless there are 2–6 players in teams
+    /// of equal size, then their summons ([`valid_match_roster`], ADR 0110),
+    /// with valid health, resource, and cast invariants.
     pub fn restore(
         layout: Layout,
         tick: u64,
@@ -1757,9 +2168,11 @@ impl Arena {
         if self.rules != Rules::Match {
             return false;
         }
+        // A summon that is gone (ADR 0110) stands nowhere.
         if !self
             .fighters
             .iter()
+            .filter(|fighter| fighter.unit.is_none() || fighter.health > 0)
             .all(|fighter| layout.walkable(fighter.position))
         {
             return false;
@@ -1810,6 +2223,11 @@ impl Arena {
         }
         fighter.movement_gate(spell)?;
         let def = fighter.spell(spell);
+        if let Some(uses) = def.summons
+            && self.owned(actor, uses.summon).count() < uses.at_least as usize
+        {
+            return Err(Rejection::NoSummons);
+        }
         let (combat, casting) = hydrate_casting(fighter, actor);
         let mut health = fighter.health;
         let mut resources = fighter.resource_map();
@@ -1953,6 +2371,38 @@ impl Arena {
                 }
             }
             &accepted[..inputs.len()]
+        } else {
+            inputs
+        };
+        // Summons (ADR 0110) take no inputs: the pet AI steers them, by the
+        // state as the tick begins, and engages their swings.
+        let mut steered = [ActorInput::default(); MAX_ROSTER];
+        let inputs = if self.fighters.iter().any(|fighter| fighter.unit.is_some()) {
+            steered[..inputs.len()].copy_from_slice(inputs);
+            let enemies = |a: usize, b: usize| friendly(&self.slots, a, b) == Some(false);
+            let steers: Vec<(usize, crate::summons::Steer)> = (0..count)
+                .filter(|&actor| self.fighters[actor].unit.is_some())
+                .map(|actor| {
+                    (
+                        actor,
+                        crate::summons::steer(&self.fighters, actor, self.tick, enemies),
+                    )
+                })
+                .collect();
+            for (actor, steer) in steers {
+                for _ in 0..steered[actor].command_count() {
+                    reject(&mut events, actor, Rejection::InvalidActor);
+                }
+                steered[actor] = ActorInput {
+                    movement: steer.movement,
+                    facing: steer.facing,
+                    ..ActorInput::default()
+                };
+                if self.auto_attacks && self.fighters[actor].health > 0 {
+                    self.fighters[actor].engaged = steer.engaged;
+                }
+            }
+            &steered[..count]
         } else {
             inputs
         };
@@ -2276,6 +2726,7 @@ impl Arena {
                 still_casting: &still_casting_after_4a,
                 anchor: None,
                 spent: 0,
+                consumed: 0,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -2287,6 +2738,10 @@ impl Arena {
             queue_spell_effects(*actor, prepared, before, &mut out, &mut placed);
         }
 
+        // Summons this tick's casts spend (ADR 0110), and the enemies
+        // players cast hostile spells at (their summons' focus).
+        let mut consumed: Vec<usize> = Vec::new();
+        let mut focused: Vec<(usize, usize)> = Vec::new();
         // 4b. New spell intents, and buffered spells whose wait is over. A
         // press replaces any buffered spell; a buffered spell fires only on a
         // tick with no press (one combat action per tick). Every fighter is
@@ -2424,6 +2879,14 @@ impl Arena {
             .flatten();
             // A two-sided spell is hostile at an enemy only (ADR 0106).
             let at_enemy = target_ctx.as_ref().is_some_and(|seen| !seen.is_friendly);
+            // A spell that needs the caster's summons (ADR 0110) is refused
+            // without enough of them, before anything is paid.
+            if let Some(uses) = def.summons
+                && self.owned(actor, uses.summon).count() < uses.at_least as usize
+            {
+                reject(&mut events, actor, Rejection::NoSummons);
+                continue;
+            }
             match casting.try_cast(&mut combat, &mut caster, &def, target_ctx.as_ref()) {
                 Err(error) => {
                     reject(&mut events, actor, rejection_from(error));
@@ -2431,6 +2894,9 @@ impl Arena {
                 Ok(None) => {
                     let pending_target = casting.pending_target_id();
                     let active = combat.active_cast().copied().expect("timed cast started");
+                    if at_enemy && let Some(target) = pending_target {
+                        focused.push((actor, target));
+                    }
                     let fighter = &mut self.fighters[actor];
                     if def.is_hostile_at(at_enemy) {
                         end_on_hostile(fighter, actor, &mut events);
@@ -2455,7 +2921,28 @@ impl Arena {
                         duration_ticks: active.total_ticks,
                     });
                 }
-                Ok(Some(prepared)) => {
+                Ok(Some(mut prepared)) => {
+                    // It spends the caster's summons as it is cast (ADR
+                    // 0110: such a spell is instant), the nearest first;
+                    // they go in 4c and their count scales its effects.
+                    // Like every scaling, the count is of the state as the
+                    // tick began: a summon killed this same tick counts,
+                    // then dies (scored, `OnPetDeath`) rather than going.
+                    if let Some(uses) = def.summons
+                        && uses.consume > 0
+                    {
+                        let at = self.fighters[actor].position;
+                        let mut owned: Vec<usize> = self.owned(actor, uses.summon).collect();
+                        owned.sort_by_key(|&unit| {
+                            (at.distance_squared(self.fighters[unit].position), unit)
+                        });
+                        owned.truncate(uses.consume.min(MAX_ROSTER as u32) as usize);
+                        prepared.consumed = owned.len() as u32;
+                        consumed.extend(owned);
+                    }
+                    if at_enemy && let Some(target) = prepared.target_id {
+                        focused.push((actor, target));
+                    }
                     let fighter = &mut self.fighters[actor];
                     if def.is_hostile_at(at_enemy) {
                         end_on_hostile(fighter, actor, &mut events);
@@ -2491,6 +2978,7 @@ impl Arena {
                         still_casting: &still_casting_after_4a,
                         anchor: None,
                         spent: 0,
+                        consumed: 0,
                     };
                     let mut out = Outcome {
                         queued: &mut queued,
@@ -2500,6 +2988,19 @@ impl Arena {
                         events: &mut events,
                     };
                     queue_spell_effects(actor, &prepared, before, &mut out, &mut placed);
+                }
+            }
+        }
+
+        // A player's summons take the enemy it cast at as their focus (ADR
+        // 0110).
+        for &(owner, target) in &focused {
+            for fighter in &mut self.fighters {
+                if let Some(unit) = &mut fighter.unit
+                    && unit.owner == owner
+                    && fighter.health > 0
+                {
+                    unit.focus = Some(target);
                 }
             }
         }
@@ -2598,6 +3099,7 @@ impl Arena {
                 still_casting: &still_casting_after_4a,
                 anchor: None,
                 spent: 0,
+                consumed: 0,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -2625,11 +3127,33 @@ impl Arena {
                 still_casting: &still_casting_after_4a,
                 anchor: None,
                 spent: 0,
+                consumed: 0,
             };
             for (actor, before) in pre_combat.iter().enumerate() {
-                let Some(attack) = class_kit(before.class).auto_attack else {
-                    continue;
-                };
+                // A summon swings by its kind (ADR 0110): its reach, time,
+                // damage and categories, an order's haste included.
+                let (swing_ticks, damage, reach, categories): (u32, u32, u32, &[_]) =
+                    match before.unit {
+                        Some(unit) => {
+                            let def = unit.kind.unit();
+                            (
+                                unit.swing_ticks(self.tick),
+                                def.damage,
+                                def.reach_mm,
+                                &def.categories,
+                            )
+                        }
+                        None => match before.class_kit().auto_attack {
+                            Some(attack) => (
+                                attack.swing_ticks,
+                                attack.damage,
+                                reach,
+                                &crate::auto_attacks::SWING_CATEGORIES,
+                            ),
+                            None => continue,
+                        },
+                    };
+                let owner = before.unit.map(|unit| unit.owner);
                 // An enemy turning untargetable ends the engagement with
                 // it (ADR 0104).
                 if let Some(engaged) = self.fighters[actor].engaged
@@ -2648,8 +3172,14 @@ impl Arena {
                 {
                     continue;
                 }
+                // A summon swings only at the enemy its AI chose, while
+                // it has one (ADR 0110): none it passes on the way.
+                let aim = before
+                    .unit
+                    .and(self.fighters[actor].engaged)
+                    .map(|engaged| engaged.actor);
                 let candidates = (0..count)
-                    .filter(|&other| other != actor)
+                    .filter(|&other| other != actor && aim.is_none_or(|aim| aim == other))
                     .filter_map(|other| {
                         target_context(pre_combat, &self.slots, &self.layout, actor, other)
                     })
@@ -2659,7 +3189,12 @@ impl Arena {
                         alive: seen.health > 0,
                         distance_squared: seen.distance_squared,
                         in_sight: seen.has_line_of_sight,
-                        breakable: seen.auras.controls().breaks_on_damage(),
+                        // A summon leaves alone what its owner holds under
+                        // a fear or an incapacitate (ADR 0110).
+                        breakable: seen.auras.controls().breaks_on_damage()
+                            || owner.is_some_and(|owner| {
+                                crate::summons::held_by(&pre_combat[seen.id], owner)
+                            }),
                         untargetable: seen.untargetable,
                     });
                 let Some(engaged) = swing_target(candidates, reach, self.fighters[actor].engaged)
@@ -2669,8 +3204,9 @@ impl Arena {
                 let target = engaged.actor;
                 // An immune target or a parry facing the swing takes
                 // nothing (ADR 0104); else a swing is a Physical blow
-                // (ADR 0103) without passives.
-                let swing = &crate::auto_attacks::SWING_CATEGORIES;
+                // (ADR 0103) without passives (a summon's, of its kind's
+                // categories, ADR 0110).
+                let swing = categories;
                 match blow_outcome(state, (actor, target), swing, true).event(
                     actor,
                     target,
@@ -2680,13 +3216,7 @@ impl Arena {
                     None => events.push(ArenaEvent::Hit {
                         actor,
                         target,
-                        damage: blow_damage(
-                            pre_combat,
-                            (actor, target),
-                            None,
-                            swing,
-                            attack.damage,
-                        ),
+                        damage: blow_damage(pre_combat, (actor, target), None, swing, damage),
                         source: Source::AutoAttack,
                     }),
                 }
@@ -2694,7 +3224,7 @@ impl Arena {
                 // swing's `OnSwing` gains come with the tick's other gains
                 // (ADR 0108).
                 let fighter = &mut self.fighters[actor];
-                fighter.swing_remaining = attack.swing_ticks;
+                fighter.swing_remaining = swing_ticks;
                 fighter.engaged = Some(engaged);
             }
         }
@@ -2877,6 +3407,7 @@ impl Arena {
                 still_casting: &still_casting_after_4a,
                 anchor: None,
                 spent: 0,
+                consumed: 0,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -2914,6 +3445,7 @@ impl Arena {
                     still_casting: &still_casting_after_4a,
                     anchor: None,
                     spent: 0,
+                    consumed: 0,
                 };
                 let mut out = Outcome {
                     queued: &mut queued,
@@ -2996,6 +3528,7 @@ impl Arena {
             still_casting: &still_casting_after_4a,
             anchor: None,
             spent: 0,
+            consumed: 0,
         };
         for &(target, mut aura) in &applications {
             if self.fighters[target].health == 0 {
@@ -3250,17 +3783,47 @@ impl Arena {
         for &queued_move in &queued.moves {
             self.apply_move(queued_move, pre_combat, &mut events);
         }
+        // Summons (ADR 0110), after this tick's moves: those the casts
+        // spent go, then the queued summons rise (none in a place that
+        // fell this tick), then orders land. A summon gone this way did
+        // not die.
+        let mut gone = [false; MAX_ROSTER];
+        for &unit in &consumed {
+            self.despawn(unit, Despawn::Consumed, &mut events, &mut gone);
+        }
+        for summon in &queued.summons {
+            for _ in 0..summon.count {
+                self.raise(summon, pre_combat, &mut events, &mut gone);
+            }
+        }
+        for command in &queued.commands {
+            self.command(command);
+        }
         // Resources (ADR 0108), once everything else of the tick's combat
         // has landed: beats, gains earned by the tick's events and the
         // spells' own gains, then the holds of waiting decays.
+        // Summons killed this tick (ADR 0110), for `OnPetDeath`.
+        let pet_deaths: Vec<(usize, usize)> = pre_combat
+            .iter()
+            .enumerate()
+            .filter(|&(actor, before)| {
+                before.unit.is_some()
+                    && before.health > 0
+                    && self.fighters[actor].health == 0
+                    && !gone[actor]
+            })
+            .filter_map(|(actor, before)| {
+                killing_blow(&events, actor, before.health).map(|(killer, _)| (actor, killer))
+            })
+            .collect();
         self.resource_step(
             pre_combat,
             &events,
             &queued.gains,
-            (&paid, &completed, &queued.blows),
+            (&paid, &completed, &queued.blows, &pet_deaths),
         );
         for (actor, before) in pre_combat.iter().enumerate() {
-            if before.health > 0 && self.fighters[actor].health == 0 {
+            if before.health > 0 && self.fighters[actor].health == 0 && !gone[actor] {
                 let blow = killing_blow(&events, actor, before.health);
                 events.push(ArenaEvent::Died {
                     actor,
@@ -3285,6 +3848,16 @@ impl Arena {
                     reason: InterruptReason::CasterDead,
                     by: None,
                 });
+            }
+        }
+
+        // Summons die with their owners (ADR 0110).
+        for actor in 0..self.fighters.len() {
+            if let Some(unit) = self.fighters[actor].unit
+                && self.fighters[actor].health > 0
+                && self.fighters[unit.owner].health == 0
+            {
+                self.despawn(actor, Despawn::OwnerDied, &mut events, &mut gone);
             }
         }
 
@@ -3318,6 +3891,16 @@ impl Arena {
         // Threshold auras (ADR 0108) by the resources the tick's combat
         // left, before the auras count down.
         self.hold_thresholds(&mut events);
+        // Summons whose time is up dissolve (ADR 0110).
+        let mut gone = [false; MAX_ROSTER];
+        for actor in 0..self.fighters.len() {
+            if self.fighters[actor]
+                .unit
+                .is_some_and(|unit| next_tick >= unit.expires)
+            {
+                self.despawn(actor, Despawn::Expired, &mut events, &mut gone);
+            }
+        }
         for (target, fighter) in self.fighters.iter_mut().enumerate() {
             fighter.gcd_remaining = fighter.gcd_remaining.saturating_sub(1);
             fighter.lockouts.decay();
@@ -3351,7 +3934,7 @@ impl Arena {
             // unless it waits (its hold runs) or an aura pauses it
             // (ADR 0108); then the holds and the beat count down.
             if fighter.health > 0 {
-                for (slot, kit) in class_kit(fighter.class).resources.iter().enumerate() {
+                for (slot, kit) in fighter.class_kit().resources.iter().enumerate() {
                     let value = &mut fighter.resources.as_mut_slice()[slot];
                     let regen = crate::auras::rated(
                         due(kit.regen),
@@ -3383,17 +3966,18 @@ impl Arena {
         pre_combat: &[Combatant],
         events: &[ArenaEvent],
         spell_gains: &[(usize, Resource, u32)],
-        (paid, completed, blows): (
+        (paid, completed, blows, pet_deaths): (
             &[crate::resources::Paid],
             &[crate::resources::Completion],
             &[crate::resources::Blow],
+            &[crate::resources::PetDeath],
         ),
     ) {
         use crate::data::DecayWhen;
         let mut beats = Vec::new();
         for &(actor, spell) in completed {
             let fighter = &mut self.fighters[actor];
-            let window = class_kit(fighter.class).beat_window;
+            let window = fighter.class_kit().beat_window;
             let (on_beat, beat) = crate::resources::step_beat(fighter.tempo.beat, spell, window);
             fighter.tempo.beat = beat;
             if on_beat {
@@ -3419,11 +4003,12 @@ impl Arena {
             completed,
             beats: &beats,
             blows,
+            pet_deaths,
         };
         let earned = crate::resources::earned(events, &facts);
         let mut gained = [[false; MAX_RESOURCES]; MAX_ROSTER];
         let spell_gains = spell_gains.iter().filter_map(|&(unit, resource, amount)| {
-            let slot = class_kit(self.fighters.get(unit)?.class).slot(resource)?;
+            let slot = self.fighters.get(unit)?.class_kit().slot(resource)?;
             Some(crate::resources::Earned { unit, slot, amount })
         });
         for gain in earned.into_iter().chain(spell_gains.collect::<Vec<_>>()) {
@@ -3431,7 +4016,7 @@ impl Arena {
             if fighter.health == 0 {
                 continue;
             }
-            let Some(kit) = class_kit(fighter.class).resources.get(gain.slot) else {
+            let Some(kit) = fighter.class_kit().resources.get(gain.slot) else {
                 continue;
             };
             let amount = crate::auras::rated(gain.amount, fighter.auras.gain_percent(kit.resource));
@@ -3457,7 +4042,7 @@ impl Arena {
         }
         for (unit, fighter) in self.fighters.iter_mut().enumerate() {
             let class = fighter.class;
-            for (slot, kit) in class_kit(class).resources.iter().enumerate() {
+            for (slot, kit) in fighter.class_kit().resources.iter().enumerate() {
                 let restart = match kit.decay_when {
                     DecayWhen::Always => false,
                     DecayWhen::NoGain => gained[unit][slot],
@@ -3484,7 +4069,7 @@ impl Arena {
             if fighter.health == 0 {
                 continue;
             }
-            for threshold in &class_kit(fighter.class).thresholds {
+            for threshold in &fighter.class_kit().thresholds {
                 let held = fighter
                     .resources
                     .as_slice()
@@ -3721,20 +4306,19 @@ impl Arena {
         let layout = &self.layout;
         let fighter = &mut self.fighters[actor];
         let mut motion = fighter.motion();
-        let walked = motion.walk_at(axes, fighter.auras.speed_percent(), |at, by| {
-            layout.slide(at, by)
-        });
+        let walked = motion.walk_at(axes, fighter.speed_percent(), |at, by| layout.slide(at, by));
         fighter.set_motion(motion);
         walked
     }
 
     /// A match's round ends when a team is down or the clock runs out.
     fn finish_round_if_over(&mut self, events: &mut Vec<ArenaEvent>) {
+        // Only players decide a round (ADR 0110): summons standing do not
+        // keep a team in it.
         let standing = |team: usize| {
-            self.fighters
-                .iter()
-                .enumerate()
-                .any(|(index, fighter)| index % 2 == team && fighter.health > 0)
+            self.fighters.iter().enumerate().any(|(index, fighter)| {
+                index % 2 == team && fighter.unit.is_none() && fighter.health > 0
+            })
         };
         self.result = match (standing(0), standing(1)) {
             // Time is up after this tick: nobody won.
@@ -3928,6 +4512,34 @@ impl Arena {
                     hash.write(&beat.ticks_left.to_le_bytes());
                 }
             }
+            // A summon's own state (ADR 0110).
+            match fighter.unit {
+                None => hash.write(&[0]),
+                Some(unit) => {
+                    use crate::summons::Order;
+                    hash.write(&[1]);
+                    hash.write(&unit.kind.0.to_le_bytes());
+                    hash.write(&(unit.owner as u32).to_le_bytes());
+                    hash.write(&unit.born.to_le_bytes());
+                    hash.write(&unit.expires.to_le_bytes());
+                    let (order, aim) = match unit.order {
+                        Order::Free => (0u8, 0u32),
+                        Order::Attack { target } => (1, target as u32),
+                        Order::Guard { ally } => (2, ally as u32),
+                    };
+                    hash.write(&[order]);
+                    hash.write(&aim.to_le_bytes());
+                    hash.write(&unit.order_until.to_le_bytes());
+                    hash.write(&unit.swing_percent.to_le_bytes());
+                    match unit.focus {
+                        None => hash.write(&[0]),
+                        Some(focus) => {
+                            hash.write(&[1]);
+                            hash.write(&(focus as u32).to_le_bytes());
+                        }
+                    }
+                }
+            }
         }
         hash.0
     }
@@ -3946,13 +4558,43 @@ fn hash_point(hash: &mut Fnv, point: Option<Position>) {
 }
 
 fn valid_fighters(fighters: &[Combatant]) -> bool {
-    if !(2..=MAX_TEAM * 2).contains(&fighters.len()) || !fighters.len().is_multiple_of(2) {
+    valid_match_roster(fighters)
+        && fighters
+            .iter()
+            .all(|fighter| fighter.is_valid(fighters.len()))
+        && valid_engagements(fighters)
+}
+
+/// Whether a match's roster has the shape the rules give it (ADR 0110):
+/// 2–6 players in teams of equal size, then summon places, at most
+/// [`MAX_ROSTER`] in all; each summon owned by a player of its own team
+/// (its place's parity) and each team within `summons.max_per_team`
+/// living summons. Shared with the wire decoder.
+pub fn valid_match_roster(fighters: &[Combatant]) -> bool {
+    let seats = seats_of(fighters);
+    if !(2..=MAX_TEAM * 2).contains(&seats)
+        || !seats.is_multiple_of(2)
+        || fighters.len() > MAX_ROSTER
+    {
         return false;
     }
-    fighters
-        .iter()
-        .all(|fighter| fighter.is_valid(fighters.len()))
-        && valid_engagements(fighters)
+    let limit = crate::data::CombatData::embedded()
+        .rules()
+        .summons
+        .max_per_team as usize;
+    let mut living = [0usize; 2];
+    for (actor, fighter) in fighters.iter().enumerate().skip(seats) {
+        let Some(unit) = fighter.unit else {
+            return false;
+        };
+        if unit.owner >= seats || unit.owner % 2 != actor % 2 {
+            return false;
+        }
+        if fighter.health > 0 {
+            living[actor % 2] += 1;
+        }
+    }
+    living.iter().all(|&count| count <= limit)
 }
 
 /// Whether every fighter of a match is engaged with an enemy, if anyone
@@ -3991,6 +4633,7 @@ fn hydrate_casting(fighter: &Combatant, actor: usize) -> (CombatState, CastingSt
                     target_id: cast.target,
                     point: cast.point,
                     spent: 0,
+                    consumed: 0,
                 }),
             )
         }
@@ -4002,7 +4645,7 @@ fn hydrate_casting(fighter: &Combatant, actor: usize) -> (CombatState, CastingSt
         active_cast,
         ARENA_HASTE_PERCENTAGE,
         // A passive may change the class's GCD (ADR 0098).
-        class_kit(fighter.class).passives.gcd_percent(),
+        fighter.class_kit().passives.gcd_percent(),
     );
     (combat, CastingState::from_pending(pending))
 }
@@ -4083,10 +4726,9 @@ fn area_candidates(
             on_side(slots, actor, unit, area.affects)
                 && pre_combat[unit].health > 0
                 && (untargetable || !untargetable_enemy(slots, pre_combat, actor, unit))
-                && area
-                    .filters
-                    .iter()
-                    .all(|filter| conditions::holds(filter, view(actor), Some(view(unit))))
+                && area.filters.iter().all(|filter| {
+                    conditions::holds_in(filter, view(actor), Some(view(unit)), Some(pre_combat))
+                })
         })
         .map(|unit| Candidate {
             actor: unit,
@@ -4385,6 +5027,9 @@ struct Before<'a> {
     anchor: Option<Position>,
     /// What the finisher being resolved spent (ADR 0108); 0 otherwise.
     spent: u32,
+    /// How many summons the cast being resolved consumed (ADR 0110); 0
+    /// otherwise.
+    consumed: u32,
 }
 
 /// What one tick's combat queues to apply together in 4c, and its events.
@@ -4419,6 +5064,39 @@ struct Queued {
     /// Knockbacks, pulls, the caster's own moves, teleports and swaps
     /// (ADR 0106), applied in this order after this tick's auras.
     moves: Vec<QueuedMove>,
+    /// Summons to raise (ADR 0110), after this tick's moves.
+    summons: Vec<QueuedSummon>,
+    /// Orders to give summons (ADR 0110), after they rise.
+    commands: Vec<QueuedCommand>,
+}
+
+/// A `Summon` one tick's effects queued (ADR 0110): `count` of `kind`
+/// for `owner`'s `spell`, rising beside `place` (facing `facing`).
+#[derive(Clone, Copy, Debug)]
+struct QueuedSummon {
+    owner: usize,
+    spell: SpellId,
+    kind: crate::spells::SummonId,
+    count: u32,
+    place: Position,
+    facing: u16,
+    /// What each costs its owner as it rises.
+    cost: Option<crate::spells::ResourceAmount>,
+    /// The fewest the cast raises in all when its area picks anyone.
+    min_total: u32,
+}
+
+/// A `CommandSummons` one tick's effects queued (ADR 0110).
+#[derive(Clone, Copy, Debug)]
+struct QueuedCommand {
+    owner: usize,
+    kind: crate::spells::SummonId,
+    order: crate::summons::Order,
+    /// Where the ordered summons are counted from (nearest first).
+    at: Position,
+    ticks: u32,
+    swing_percent: u32,
+    max: Option<u32>,
 }
 
 /// A move one tick's effects queued (ADR 0106): `actor`'s `spell` moves
@@ -4589,6 +5267,7 @@ fn queue_spell_effects(
     let before = Before {
         anchor: cast_placement(actor, prepared, before.pre_combat).map(|at| at.centre),
         spent: prepared.spent,
+        consumed: prepared.consumed,
         ..before
     };
     if let Some(area) = landed_area(actor, prepared, before.pre_combat) {
@@ -4598,12 +5277,28 @@ fn queue_spell_effects(
         }
     }
     let spell = prepared.spell.id;
-    for target in spell_targets(
+    let first_summon = out.queued.summons.len();
+    let mut reached = spell_targets(
         actor,
         prepared,
         before.pre_combat,
         (before.slots, before.layout),
-    ) {
+    );
+    // A spell that shares (ADR 0110) does to the caster's living summons
+    // what it does to the caster.
+    if let Some(uses) = prepared.spell.summons
+        && uses.share
+        && reached.contains(&actor)
+    {
+        reached.extend((0..before.pre_combat.len()).filter(|&unit| {
+            let fighter = &before.pre_combat[unit];
+            fighter.health > 0
+                && fighter
+                    .unit
+                    .is_some_and(|state| state.owner == actor && state.kind == uses.summon)
+        }));
+    }
+    for target in reached {
         queue_effects_on(
             actor,
             spell,
@@ -4613,6 +5308,18 @@ fn queue_spell_effects(
             before,
             out,
         );
+    }
+    // An area summon's minimum (ADR 0110: Reaper's Crescent's two), the
+    // extras beside the first unit picked.
+    let raised = &mut out.queued.summons[first_summon..];
+    if let Some(first) = raised.first() {
+        let total: u32 = raised
+            .iter()
+            .filter(|queued| queued.kind == first.kind)
+            .map(|queued| queued.count)
+            .sum();
+        let missing = first.min_total.saturating_sub(total);
+        raised[0].count += missing;
     }
 }
 
@@ -4651,7 +5358,12 @@ fn queue_effects_on(
                 effects,
                 otherwise,
             } => {
-                let holds = conditions::holds(condition, view(actor), Some(view(target)));
+                let holds = conditions::holds_in(
+                    condition,
+                    view(actor),
+                    Some(view(target)),
+                    Some(pre_combat),
+                );
                 let first = leaf;
                 let second = leaf + effects.len();
                 let (start, taken) = if holds {
@@ -4691,8 +5403,13 @@ fn queue_effects_on(
             let amount = match effect {
                 SpellEffect::Shield { amount, scale, .. } => {
                     let bonus = scale.map_or(0, |scale| {
-                        // Summons come with slice 1.10: none are consumed.
-                        scale.bonus((caster.health, caster.max_health()), bearer.max_health(), 0)
+                        // `PerSummon` counts the summons the cast consumed
+                        // (ADR 0110).
+                        scale.bonus(
+                            (caster.health, caster.max_health()),
+                            bearer.max_health(),
+                            before.consumed,
+                        )
                     });
                     amount.saturating_add(bonus).min(crate::data::MAX_AMOUNT)
                 }
@@ -4833,6 +5550,54 @@ fn queue_effects_on(
             }
             SpellEffect::RefreshAura { spell: of } => {
                 out.queued.refreshes.push((target, actor, *of));
+            }
+            // Summons rise and orders land in 4c (ADR 0110).
+            SpellEffect::Summon {
+                summon,
+                count,
+                at,
+                cost,
+                min_total,
+            } => {
+                let (place, facing) = match at {
+                    crate::data::SummonAt::Caster => (caster.position, caster.facing),
+                    crate::data::SummonAt::Target => (bearer.position, bearer.facing),
+                    crate::data::SummonAt::Point => {
+                        (before.anchor.unwrap_or(caster.position), caster.facing)
+                    }
+                };
+                out.queued.summons.push(QueuedSummon {
+                    owner: actor,
+                    spell,
+                    kind: *summon,
+                    count: *count,
+                    place,
+                    facing,
+                    cost: *cost,
+                    min_total: *min_total,
+                });
+            }
+            SpellEffect::CommandSummons {
+                summon,
+                order,
+                duration_ticks,
+                swing_percent,
+                max,
+            } => {
+                out.queued.commands.push(QueuedCommand {
+                    owner: actor,
+                    kind: *summon,
+                    order: match order {
+                        crate::data::OrderKind::Attack => crate::summons::Order::Attack { target },
+                        crate::data::OrderKind::Guard => {
+                            crate::summons::Order::Guard { ally: target }
+                        }
+                    },
+                    at: bearer.position,
+                    ticks: *duration_ticks,
+                    swing_percent: *swing_percent,
+                    max: *max,
+                });
             }
             // An ability's gain is its caster's (ADR 0108), once per unit it
             // reaches; a trigger's goes to its recipient, which validation
@@ -5145,14 +5910,19 @@ fn blow_damage(
     };
     let from = &pre_combat[dealer];
     let passives = spell.map_or(0, |spell| {
-        class_kit(from.class)
+        from.class_kit()
             .passives
             .damage_bonus_percent(spell, categories)
     });
+    // A summon's own damage taken (ADR 0110) joins its auras'.
+    let taker = &pre_combat[taker];
+    let own = taker
+        .unit
+        .map_or(0, |unit| unit.kind.unit().damage_taken_percent);
     modified_damage(
         amount,
         from.auras.damage_done_percent_for(blow, passives),
-        pre_combat[taker].auras.damage_taken_percent_for(blow),
+        taker.auras.damage_taken_percent_for_plus(blow, own),
     )
 }
 
@@ -5163,9 +5933,7 @@ fn blow_damage(
 fn healing(pre_combat: &[Combatant], healer: usize, target: usize, amount: u32) -> u32 {
     let from = &pre_combat[healer];
     let (health, max) = (from.health, from.max_health());
-    let passives = class_kit(from.class)
-        .passives
-        .healing_bonus_percent(health, max);
+    let passives = from.class_kit().passives.healing_bonus_percent(health, max);
     crate::auras::modified_amount(
         amount,
         from.auras.healing_done_percent(health, max, passives),
@@ -5527,7 +6295,7 @@ fn flee(from: Position, at: Position) -> Option<(Axes, u16)> {
 
 /// `atan2(y, x)` as a binary angle (65536 units per turn), in integers only:
 /// an octant fold and `atan t ≈ πt/4 + 0.273 t(1 − t)` (within about 0.25°).
-fn binary_atan2(y: i64, x: i64) -> u16 {
+pub(crate) fn binary_atan2(y: i64, x: i64) -> u16 {
     const ONE: i64 = 1 << 15;
     let (ax, ay) = (x.abs(), y.abs());
     if ax == 0 && ay == 0 {
@@ -6590,6 +7358,7 @@ mod tests {
                     areas: Vec::new(),
                     motion: None,
                     tempo: Tempo::IDLE,
+                    unit: None,
                 },
                 Combatant {
                     class: Class::Test,
@@ -6658,6 +7427,7 @@ mod tests {
                         untargetable: false,
                     }),
                     tempo: Tempo::IDLE,
+                    unit: None,
                 },
             ],
             result: None,
@@ -8291,8 +9061,10 @@ mod tests {
     // the school fixtures' cooldowns before Break Free's (ADR 0107). Slice
     // 1.9 (rules 23): each fighter's resource holds and beat after its timed
     // move, and the resource fixtures' cooldowns before Break Free's
-    // (ADR 0108).
-    const GOLDEN_STATE_HASH: u64 = 17_451_092_032_308_642_470;
+    // (ADR 0108). Slice 1.10b (rules 24): each fighter's summon state after
+    // its beat, and the summon fixtures' cooldowns, Test Clutch's among
+    // them (ADR 0110).
+    const GOLDEN_STATE_HASH: u64 = 15_717_681_312_404_890_556;
 }
 
 #[path = "arena_zones.rs"]
@@ -8349,3 +9121,7 @@ mod school_tests;
 #[cfg(test)]
 #[path = "arena_resource_tests.rs"]
 mod resource_tests;
+
+#[cfg(test)]
+#[path = "arena_summon_tests.rs"]
+mod summon_tests;

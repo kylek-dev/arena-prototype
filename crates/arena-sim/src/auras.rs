@@ -659,14 +659,23 @@ impl Auras {
     /// 0103): only the modifiers whose filter passes the blow (its
     /// categories, and the unit that deals it).
     pub fn damage_taken_percent_for(&self, blow: Blow) -> i32 {
-        clamp_damage_percent(self.modifier_sum(|aura, effect| match effect {
-            AuraEffect::DamageTaken(change, filter)
-                if filter.passes(blow.categories, blow.dealer, aura.caster) =>
-            {
-                Some(change)
-            }
-            _ => None,
-        }))
+        self.damage_taken_percent_for_plus(blow, 0)
+    }
+
+    /// [`Self::damage_taken_percent_for`] plus `extra` (a summon's own
+    /// damage taken, ADR 0110), the total clamped.
+    pub fn damage_taken_percent_for_plus(&self, blow: Blow, extra: i32) -> i32 {
+        clamp_damage_percent(
+            self.modifier_sum(|aura, effect| match effect {
+                AuraEffect::DamageTaken(change, filter)
+                    if filter.passes(blow.categories, blow.dealer, aura.caster) =>
+                {
+                    Some(change)
+                }
+                _ => None,
+            })
+            .saturating_add(extra),
+        )
     }
 
     /// The healing-done modifier of a bearer with `health` of `max_health`

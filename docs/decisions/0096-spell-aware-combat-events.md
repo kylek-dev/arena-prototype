@@ -31,4 +31,4 @@ Until slice 0.5, `Hit` and `Healed` said who hit whom and for how much, but not 
 - **Killing blows assume only hits take health.** `killing_blow` walks this tick's `Hit` events against the fallen's pre-combat health. Health costs are never lethal today; the slice that adds spending health (Bloodbinder, 1.9) must keep that true or report the cost as a source (e.g. a hit with the caster as its own source), so `Died` keeps its killer.
 - The feedback line no longer shows an amount (the floating number does): the old amount was the data's, not the hit's.
 - Clients drop aura, control and death events for now (the HUD reads auras from the fighter state); the combat log and death recap (Phase 2) will consume them.
-- Open for the user: whether a death should also list the auras it cleared (`AuraRemoved { Died }`) for a combat log; today it does not, to keep deaths one event.
+- Decided by the user (2026-12-12): a death lists the auras it cleared, for the combat log (built with slice 2.4).

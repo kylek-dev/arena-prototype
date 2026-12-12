@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::cooldowns::{CooldownList, take_cooldown_list};
 use crate::{
-    DecodeError, FighterScore, FighterState, MAX_EVENTS, MAX_FIGHTERS, MAX_SERVER_FRAME,
+    DecodeError, FighterScore, FighterState, MAX_EVENTS, MAX_MATCH_FIGHTERS, MAX_SERVER_FRAME,
     MAX_WORLD_FIGHTERS, Snapshot, TickEvent, WireAreas, WireAuras, WireBufferedCast, WireCast,
     WireClass, WireDiminishing, WireLockouts, WireMotion, WireResources, WireResult, WireRoster,
     WireTempo, valid_snapshot,
@@ -62,8 +62,11 @@ pub const MASK_MOTION: u32 = 1 << 20;
 /// countdown (a hold restarted, a beat began or ended early; ADR 0108,
 /// protocol 30).
 pub const MASK_TEMPO: u32 = 1 << 21;
+/// A summon's own state changed, or the fighter became or stopped being one
+/// (ADR 0110, protocol 32).
+pub const MASK_UNIT: u32 = 1 << 22;
 /// Every bit a mask may set.
-const MASK_ALL: u32 = (MASK_TEMPO << 1) - 1;
+const MASK_ALL: u32 = (MASK_UNIT << 1) - 1;
 
 /// Per-field change counters accumulated across consecutive snapshots.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -141,6 +144,7 @@ pub struct FighterDelta {
     pub areas: WireAreas,
     pub motion: Option<WireMotion>,
     pub tempo: WireTempo,
+    pub unit: Option<crate::WireUnit>,
 }
 
 /// Lossless delta for one [`Snapshot`] relative to a prior snapshot.
@@ -290,16 +294,16 @@ impl SnapshotDelta {
     /// Builds a lossless delta from `prev` to `curr` and returns per-field
     /// change counts. Returns `None` if `curr.tick < prev.tick`, the roster
     /// size changed, one is a hub world's and the other not, or the fighter
-    /// count is out of bounds (`2..=MAX_FIGHTERS` and even for a match,
-    /// `1..=MAX_WORLD_FIGHTERS` for a world) — caller must send a full
-    /// keyframe instead.
+    /// count is out of bounds (`2..=MAX_MATCH_FIGHTERS` for a match, its
+    /// summons included, `1..=MAX_WORLD_FIGHTERS` for a world) — caller must
+    /// send a full keyframe instead.
     pub fn from_pair(prev: &Snapshot, curr: &Snapshot) -> Option<(Self, FieldChangeCounts)> {
         let count = curr.fighters.len();
         let world = curr.roster.is_some();
         let bounded = if world {
             (1..=MAX_WORLD_FIGHTERS).contains(&count)
         } else {
-            (2..=MAX_FIGHTERS).contains(&count) && count.is_multiple_of(2)
+            (2..=MAX_MATCH_FIGHTERS).contains(&count)
         };
         if curr.tick < prev.tick
             || prev.roster.is_some() != world
@@ -449,6 +453,10 @@ impl SnapshotDelta {
                 d.mask |= MASK_TEMPO;
                 d.tempo = c.tempo;
             }
+            if c.unit != p.unit {
+                d.mask |= MASK_UNIT;
+                d.unit = c.unit;
+            }
             if c.connected != p.connected {
                 d.mask |= MASK_CONNECTED_FLIP;
                 counts.connected_changed += 1;
@@ -557,6 +565,9 @@ impl SnapshotDelta {
             if f.mask & MASK_TEMPO != 0 {
                 out = postcard::to_extend(&f.tempo, out).expect("tempo encodes");
             }
+            if f.mask & MASK_UNIT != 0 {
+                out = postcard::to_extend(&f.unit, out).expect("unit encodes");
+            }
         }
         postcard::to_extend(&self.events, out).expect("events encode")
     }
@@ -637,6 +648,9 @@ impl SnapshotDelta {
             if f.mask & MASK_TEMPO != 0 {
                 total += postcard_len(&f.tempo);
             }
+            if f.mask & MASK_UNIT != 0 {
+                total += postcard_len(&f.unit);
+            }
             if f.mask & MASK_AREAS != 0 {
                 total += postcard_len(&f.areas);
             }
@@ -691,7 +705,7 @@ impl SnapshotDelta {
         let limit = if prev.roster.is_some() {
             MAX_WORLD_FIGHTERS
         } else {
-            MAX_FIGHTERS
+            MAX_MATCH_FIGHTERS
         };
         if count != prev.fighters.len() || count > limit {
             return Err(DecodeError::OverLimit);
@@ -714,7 +728,7 @@ impl SnapshotDelta {
             let (mask, next) =
                 postcard::take_from_bytes::<u32>(rest).map_err(|_| DecodeError::Malformed)?;
             rest = next;
-            // Every bit up to `MASK_TEMPO` names a field; a higher one is
+            // Every bit up to `MASK_UNIT` names a field; a higher one is
             // not a mask this protocol writes.
             if mask & !MASK_ALL != 0 {
                 return Err(DecodeError::Malformed);
@@ -872,6 +886,12 @@ impl SnapshotDelta {
                 rest = next;
                 f.tempo = tempo;
             }
+            if mask & MASK_UNIT != 0 {
+                let (unit, next) = postcard::take_from_bytes::<Option<crate::WireUnit>>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.unit = unit;
+            }
             if mask & MASK_CONNECTED_FLIP != 0 {
                 f.connected = !f.connected;
             }
@@ -932,7 +952,7 @@ mod tests {
         let mut buffered_ticks = 0;
 
         for step in 1u32..=120 {
-            let mut slots = [ActorInput::default(); MAX_FIGHTERS];
+            let mut slots = [ActorInput::default(); crate::MAX_FIGHTERS];
             for (actor, slot) in slots.iter_mut().enumerate() {
                 slot.movement = Some(Axes {
                     x: if actor % 2 == 0 { 600 } else { -600 },
@@ -1220,13 +1240,14 @@ mod tests {
         let s2 = Snapshot::capture(&a2, 1, Vec::new(), &[true; 4]).view(Some(0));
         assert!(SnapshotDelta::from_pair(&s1, &s2).is_none());
 
-        // Oversized or odd/empty rosters are refused by `from_pair`.
+        // Oversized or empty rosters are refused by `from_pair` (a match's
+        // summons may make its roster odd, ADR 0110).
         let mut oversized = s1.clone();
-        oversized.fighters = vec![FighterState::default(); MAX_FIGHTERS + 2];
+        oversized.fighters = vec![FighterState::default(); MAX_MATCH_FIGHTERS + 1];
         assert!(SnapshotDelta::from_pair(&oversized, &oversized).is_none());
-        let mut odd = s1.clone();
-        odd.fighters = vec![FighterState::default(); 3];
-        assert!(SnapshotDelta::from_pair(&odd, &odd).is_none());
+        let mut empty = s1.clone();
+        empty.fighters = Vec::new();
+        assert!(SnapshotDelta::from_pair(&empty, &empty).is_none());
 
         // Snapshots whose fighters hold different cooldown counts (data
         // with another spell list) are not diffed: the sender falls back to
@@ -1618,7 +1639,7 @@ mod tests {
 
         // A mask bit no field names.
         let (mut delta, _) = SnapshotDelta::from_pair(&prev, &again).unwrap();
-        delta.fighters[0].mask |= MASK_TEMPO << 1;
+        delta.fighters[0].mask |= MASK_UNIT << 1;
         assert_eq!(
             SnapshotDelta::apply(&prev, &delta.encode()),
             Err(DecodeError::Malformed)

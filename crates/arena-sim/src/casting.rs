@@ -82,6 +82,9 @@ pub struct PreparedCast {
     /// What a finisher spent of its `spend_all` resource (ADR 0108), set
     /// when its costs are paid; 0 for any other spell.
     pub spent: u32,
+    /// How many of the caster's summons the cast consumed (ADR 0110), set
+    /// by the arena as it resolves; 0 for any other spell.
+    pub consumed: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -173,6 +176,7 @@ impl CastingState {
             target_id,
             point: caster.ground.map(|ground| ground.point),
             spent: 0,
+            consumed: 0,
         };
 
         let started = combat.start_cast(spell).map_err(CastError::Timing)?;

@@ -441,3 +441,11 @@ Automated Rust and domain tests passed locally, including the prediction replay 
 - **Unit frames and nameplates.** A locked-out unit's frame status reads "<School> locked" (the school of its longest lock, e.g. "Alchemy locked") instead of "Locked out", and its nameplate tag "<School> locked" instead of "Locked"; check the longer nameplate tag still fits under the bar.
 
 Automated Rust and domain tests passed locally; no browser was launched and no rendered pass is claimed.
+
+2026-12-12: **pending human review (Lane B).** Summons in the world ([ADR 0110](decisions/0110-summons-and-pet-ai.md), slice 1.10b of the class kits plan; the look is a placeholder). A summon is drawn as a smaller (75%) practice body in its team's colour until summons have models; a gone summon leaves no body. Summons have no HUD frames, nameplates, tags or click/Tab targeting yet: the page's frames and tags know players only, so a summon is left out of the bridge's roster, nameplates, hover and combat text (deferred; a "your pets" frame is Phase 2). The summon test spells (`test_raise`, `test_hands`, `test_unleash`, `test_wardens`, `test_ossuary`) are on the `test_melee` fixture only: seat it with `POST /dev/match?team_size=1&classes=test_melee,test_melee` (or `team_size=2` for Test Hands and Test Wardens) on a `--dev` world server and put them on the bars from the spellbook. What to check, in both the WebGPU and WebGL2 builds:
+- **Placement and colour.** Test Raise puts a small body beside you in your team's colour; an enemy's are in theirs; a fourth replaces the oldest (it vanishes).
+- **Movement.** Ghouls walk to your target, claw it, return to you when nothing is in reach, and vanish after 20 s or when you fall; nothing flickers or glides across the floor when one is replaced or a place is reused.
+- **HUD.** The party and enemy frames, nameplates, scoreboard and combat text are unchanged with summons out (no errors in the console, no frozen HUD), including from an odd seat (team B).
+- **Refusal.** Test Unleash or Test Ossuary with no ghouls says why (the `NoSummons` refusal).
+
+Automated Rust and domain tests passed locally; no browser was launched and no rendered pass is claimed.

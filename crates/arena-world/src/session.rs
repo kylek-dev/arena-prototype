@@ -15,8 +15,9 @@ use std::sync::Arc;
 
 use arena_protocol::{
     EncodedSnapshotBody, ErrorCode, FighterScore, FighterState, Handle, InputFrame,
-    MAX_COUNTDOWN_TICKS, MAX_FIGHTERS, PROTOCOL_VERSION, RULES_VERSION, ServerMessage, Snapshot,
-    Tags, TickEvent, Welcome, WireAction, WireAppearance, WireEvent, WireResult,
+    MAX_COUNTDOWN_TICKS, MAX_FIGHTERS, MAX_MATCH_FIGHTERS, PROTOCOL_VERSION, RULES_VERSION,
+    ServerMessage, Snapshot, Tags, TickEvent, Welcome, WireAction, WireAppearance, WireEvent,
+    WireResult,
 };
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{ActorInput, Arena, ArenaEvent, MAX_LAG_COMP_TICKS};
@@ -213,9 +214,8 @@ pub struct Session {
 
 impl Session {
     pub fn new(arena: Arena, map: u64, limits: Limits, metrics: Arc<Metrics>) -> Self {
-        let seats = (0..arena.fighters().len())
-            .map(|_| Seat::default())
-            .collect();
+        // One seat a player; summons hold none (ADR 0110).
+        let seats = (0..arena.seats()).map(|_| Seat::default()).collect();
         Self {
             arena,
             seats,
@@ -748,7 +748,8 @@ impl Session {
                 if any_seat || any_spec {
                     let hash = arena_protocol::shared_state_hash(&self.arena);
                     let result = self.arena.result().map(WireResult::from);
-                    let mut fighters = vec![FighterState::default(); MAX_FIGHTERS];
+                    // The players, then their summons (ADR 0110).
+                    let mut fighters = vec![FighterState::default(); MAX_MATCH_FIGHTERS];
                     let count = self.arena.fighters().len();
                     for (index, fighter) in self.arena.fighters().iter().enumerate() {
                         let connected = self.seats.get(index).is_some_and(|s| s.conn.is_some());
@@ -767,12 +768,14 @@ impl Session {
                             .collect()
                     };
                     arena_protocol::fit_events(&mut shared_events);
+                    // One score a player (ADR 0110).
                     let mut scoreboard_buf = [FighterScore::default(); MAX_FIGHTERS];
+                    let seats = self.seats.len();
                     let scoreboard = result.map(|_| {
-                        for (dst, seat) in scoreboard_buf[..count].iter_mut().zip(&self.seats) {
+                        for (dst, seat) in scoreboard_buf[..seats].iter_mut().zip(&self.seats) {
                             *dst = seat.score;
                         }
-                        &scoreboard_buf[..count]
+                        &scoreboard_buf[..seats]
                     });
                     if any_seat {
                         let body = EncodedSnapshotBody::new(
@@ -1050,9 +1053,16 @@ impl Session {
 
     /// Adds one tick's hits, heals and killing blows to the seats' totals.
     /// The rules name each death's killing blow (`Died`, ADR 0096): the hit,
-    /// in event order, that took the fallen's last health.
+    /// in event order, that took the fallen's last health. A summon's blows
+    /// are its owner's (ADR 0110); what summons take, and their deaths, are
+    /// nobody's score.
     fn record_tick_scores(&mut self, events: &[ArenaEvent]) {
         let count = self.seats.len();
+        let fighters = self.arena.fighters();
+        let seat_of = |actor: usize| match fighters.get(actor).and_then(|fighter| fighter.unit) {
+            Some(unit) => unit.owner,
+            None => actor,
+        };
         for event in events {
             match *event {
                 ArenaEvent::Hit {
@@ -1060,7 +1070,8 @@ impl Session {
                     target,
                     damage,
                     ..
-                } if actor < count && target < count => {
+                } if seat_of(actor) < count && target < count => {
+                    let actor = seat_of(actor);
                     let amount = damage;
                     self.seats[actor].score.damage_done =
                         self.seats[actor].score.damage_done.saturating_add(amount);
@@ -1068,9 +1079,11 @@ impl Session {
                         self.seats[target].score.damage_taken.saturating_add(amount);
                 }
                 ArenaEvent::Died {
+                    actor: fallen,
                     killer: Some(killer),
                     ..
-                } if killer < count => {
+                } if fallen < count && seat_of(killer) < count => {
+                    let killer = seat_of(killer);
                     self.seats[killer].score.killing_blows =
                         self.seats[killer].score.killing_blows.saturating_add(1);
                 }

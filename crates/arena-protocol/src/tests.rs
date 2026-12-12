@@ -515,6 +515,72 @@ fn every_message_round_trips_within_its_frame_limit() {
     }
 }
 
+/// `fighter` at its widest on the wire (ADR 0100): every aura a full
+/// shield, every diminishing-returns window and lockout as long as the
+/// data allows, a move to the far corner and the longest tempo.
+fn widen(fighter: &mut FighterState) {
+    let longest = arena_sim::data::ticks(arena_sim::data::MAX_TIME_MS);
+    // Every aura a shield holding the most one may (ADR 0103): an
+    // amount takes at most four bytes. (Their cap together would refuse
+    // this on decode; the frame only bounds the encoding.)
+    let shields: Vec<_> = fighter
+        .auras
+        .0
+        .iter()
+        .map(|aura| arena_sim::auras::Aura {
+            spell: SpellId::named("test_ward"),
+            amount: arena_sim::data::MAX_AMOUNT,
+            ..*aura
+        })
+        .collect();
+    fighter.auras = WireAuras(arena_sim::auras::Auras::from_list(&shields).unwrap());
+    let active: Vec<_> = fighter.diminishing.0.active().collect();
+    for (kind, entry) in active {
+        fighter.diminishing.0.set(
+            kind,
+            arena_sim::diminishing::DrEntry {
+                ticks_left: longest,
+                ..entry
+            },
+        );
+    }
+    // 29: as many schools locked as any class's timed spells span
+    // (ADR 0107), each as long as the data allows: the most a
+    // fighter's lockouts take.
+    let most = arena_sim::classes::Class::ALL
+        .into_iter()
+        .map(|class| every_lock(class).0.active().count())
+        .max()
+        .unwrap_or(0);
+    let mut locks = arena_sim::schools::Lockouts::EMPTY;
+    for school in arena_sim::schools::School::all().take(most) {
+        locks.set(school, longest);
+    }
+    fighter.lockouts = WireLockouts(locks);
+    // 28: a move to the floor's far corner at the longest step and
+    // time (ADR 0106).
+    let corner = arena_sim::arena::MAX_GROUND_COORD;
+    fighter.motion = Some(WireMotion {
+        kind: WireDisplacement::Dash,
+        spell: WireSpell::named("test_ashen"),
+        goal: WireMotionGoal::Point([-corner, -corner]),
+        step_mm: arena_sim::forced::MAX_MOTION_STEP_MM,
+        remaining_ticks: arena_sim::forced::MAX_MOTION_TICKS,
+        untargetable: true,
+    });
+    // 30: every resource held as long as a resource rule may wait,
+    // and a beat as long (ADR 0108): the most a fighter's tempo takes.
+    let wait = arena_sim::data::ticks(arena_sim::data::MAX_RESOURCE_WAIT_MS);
+    let last = arena_sim::schools::School::all().last().unwrap();
+    fighter.tempo = WireTempo(arena_sim::resources::Tempo {
+        holds: [wait; arena_sim::spells::MAX_RESOURCES],
+        beat: Some(arena_sim::resources::Beat {
+            school: last,
+            ticks_left: wait,
+        }),
+    });
+}
+
 /// The largest frame the server can send (ADR 0100): a full hub world of
 /// [`busy_world`] with every diminishing-returns window as long as data
 /// may make it (ten minutes) and every aura a full shield (ADR 0103), plus
@@ -526,67 +592,8 @@ fn every_message_round_trips_within_its_frame_limit() {
 #[test]
 fn the_largest_world_snapshot_fits_a_frame() {
     let mut snapshot = busy_world();
-    let longest = arena_sim::data::ticks(arena_sim::data::MAX_TIME_MS);
     for fighter in &mut snapshot.fighters[1..] {
-        // Every aura a shield holding the most one may (ADR 0103): an
-        // amount takes at most four bytes. (Their cap together would refuse
-        // this on decode; the frame only bounds the encoding.)
-        let shields: Vec<_> = fighter
-            .auras
-            .0
-            .iter()
-            .map(|aura| arena_sim::auras::Aura {
-                spell: SpellId::named("test_ward"),
-                amount: arena_sim::data::MAX_AMOUNT,
-                ..*aura
-            })
-            .collect();
-        fighter.auras = WireAuras(arena_sim::auras::Auras::from_list(&shields).unwrap());
-        let active: Vec<_> = fighter.diminishing.0.active().collect();
-        for (kind, entry) in active {
-            fighter.diminishing.0.set(
-                kind,
-                arena_sim::diminishing::DrEntry {
-                    ticks_left: longest,
-                    ..entry
-                },
-            );
-        }
-        // 29: as many schools locked as any class's timed spells span
-        // (ADR 0107), each as long as the data allows: the most a
-        // fighter's lockouts take.
-        let most = arena_sim::classes::Class::ALL
-            .into_iter()
-            .map(|class| every_lock(class).0.active().count())
-            .max()
-            .unwrap_or(0);
-        let mut locks = arena_sim::schools::Lockouts::EMPTY;
-        for school in arena_sim::schools::School::all().take(most) {
-            locks.set(school, longest);
-        }
-        fighter.lockouts = WireLockouts(locks);
-        // 28: a move to the floor's far corner at the longest step and
-        // time (ADR 0106).
-        let corner = arena_sim::arena::MAX_GROUND_COORD;
-        fighter.motion = Some(WireMotion {
-            kind: WireDisplacement::Dash,
-            spell: WireSpell::named("test_ashen"),
-            goal: WireMotionGoal::Point([-corner, -corner]),
-            step_mm: arena_sim::forced::MAX_MOTION_STEP_MM,
-            remaining_ticks: arena_sim::forced::MAX_MOTION_TICKS,
-            untargetable: true,
-        });
-        // 30: every resource held as long as a resource rule may wait,
-        // and a beat as long (ADR 0108): the most a fighter's tempo takes.
-        let wait = arena_sim::data::ticks(arena_sim::data::MAX_RESOURCE_WAIT_MS);
-        let last = arena_sim::schools::School::all().last().unwrap();
-        fighter.tempo = WireTempo(arena_sim::resources::Tempo {
-            holds: [wait; arena_sim::spells::MAX_RESOURCES],
-            beat: Some(arena_sim::resources::Beat {
-                school: last,
-                ticks_left: wait,
-            }),
-        });
+        widen(fighter);
     }
     // Exactly one fighter in full (ADR 0109), the rest concealed.
     assert_eq!(
@@ -615,6 +622,189 @@ fn the_largest_world_snapshot_fits_a_frame() {
         frame.len() + wider <= MAX_SERVER_FRAME,
         "{} + {wider} bytes",
         frame.len()
+    );
+}
+
+/// The largest match frame with summons (ADR 0110): six players at their
+/// widest (one in full, as [`busy_world`]'s), then summon places up to
+/// `MAX_MATCH_FIGHTERS`, each summon at its widest (full shields, every
+/// diminishing-returns window, a move, an engagement, its own state with
+/// the longest varints), a full scoreboard and the most events, fits the
+/// frame limit with two-byte spell indices.
+#[test]
+fn the_largest_match_with_summons_fits_a_frame() {
+    let world = busy_world();
+    let players = MAX_FIGHTERS;
+    // The world's last players: its viewer (in full) and five concealed.
+    let mut fighters: Vec<FighterState> = world.fighters[MAX_WORLD_FIGHTERS - players..].to_vec();
+    for fighter in &mut fighters {
+        widen(fighter);
+    }
+    let last = (MAX_MATCH_FIGHTERS - 1) as u8;
+    let mut summon = fighters[0].clone();
+    summon.conceal();
+    summon.cooldowns = WireCooldowns(vec![0; SpellId::count()]);
+    summon.resources = WireResources::default();
+    summon.gcd_remaining = 0;
+    summon.lockouts = WireLockouts(arena_sim::schools::Lockouts::EMPTY);
+    summon.active_cast = None;
+    summon.areas = WireAreas(Vec::new());
+    summon.tempo = WireTempo(arena_sim::resources::Tempo::IDLE);
+    summon.health = arena_sim::data::MAX_AMOUNT;
+    summon.swing_remaining = u32::MAX;
+    summon.engaged = Some(WireEngaged {
+        actor: last,
+        chosen: true,
+    });
+    summon.unit = Some(WireUnit {
+        kind: u16::MAX,
+        owner: last,
+        born: u64::MAX,
+        expires: u64::MAX,
+        order: WireOrder::Attack(last),
+        order_until: u64::MAX,
+        swing_percent: u16::MAX,
+        focus: Some(last),
+    });
+    fighters.resize(MAX_MATCH_FIGHTERS, summon);
+    let snapshot = Snapshot {
+        tick: u64::MAX,
+        ack: u32::MAX,
+        queued: u8::MAX,
+        hash: u64::MAX,
+        result: Some(WireResult::Won { team: 1 }),
+        fighters,
+        scoreboard: Some(vec![
+            FighterScore {
+                damage_done: u32::MAX,
+                damage_taken: u32::MAX,
+                healing_done: u32::MAX,
+                healing_received: u32::MAX,
+                killing_blows: u16::MAX,
+            };
+            players
+        ]),
+        roster: None,
+        events: world.events.clone(),
+    };
+    let frame = ServerMessage::Snapshot(snapshot).encode();
+    let wider = MAX_MATCH_FIGHTERS
+        * (3 + arena_sim::auras::MAX_AURAS + arena_sim::zones::MAX_FIGHTER_AREAS)
+        + (1 + 7)
+        + 2 * MAX_EVENTS;
+    println!(
+        "largest match with summons: {} bytes, {} with two-byte spell indices, limit {MAX_SERVER_FRAME}",
+        frame.len(),
+        frame.len() + wider
+    );
+    assert!(
+        frame.len() + wider <= MAX_SERVER_FRAME,
+        "{} + {wider} bytes",
+        frame.len()
+    );
+}
+
+/// A match with summons (ADR 0110) round-trips: the players, then their
+/// summons, each with its own state, the events that raised and ended
+/// them; a summon on the wrong team, owned by no player, or a score per
+/// fighter rather than per player is refused.
+#[test]
+fn a_match_with_summons_round_trips_and_its_shape_is_checked() {
+    let mut arena = Arena::seated(
+        arena_map::colosseum().layout,
+        &[arena_sim::classes::Class::TestMelee; 2],
+    )
+    .unwrap();
+    let raise = |arena: &mut Arena| {
+        arena.step(&[ArenaCommand::Cast {
+            actor: 0,
+            spell: SpellId::named("test_raise"),
+            target: Some(0),
+        }])
+    };
+    let mut events = raise(&mut arena);
+    for _ in 0..15 {
+        events.extend(arena.step(&[]));
+    }
+    events.extend(raise(&mut arena));
+    let wire: Vec<TickEvent> = events
+        .iter()
+        .filter_map(WireEvent::for_spectator)
+        .map(|event| TickEvent { tick: 1, event })
+        .collect();
+    assert!(wire.iter().any(|item| matches!(
+        item.event,
+        WireEvent::Summoned {
+            actor: 0,
+            unit: 2,
+            ..
+        }
+    )));
+    let snapshot = Snapshot::capture(&arena, 1, wire, &[true; 2]).view(Some(0));
+    assert_eq!(snapshot.fighters.len(), 5);
+    assert!(snapshot.fighters[2].unit.is_some());
+    assert!(snapshot.fighters[3].unit.is_some(), "a gone place pads");
+    let frame = ServerMessage::Snapshot(snapshot.clone()).encode();
+    assert_eq!(
+        ServerMessage::decode(&frame),
+        Ok(ServerMessage::Snapshot(snapshot.clone()))
+    );
+    let refused = |snapshot: Snapshot| {
+        assert_eq!(
+            ServerMessage::decode(&ServerMessage::Snapshot(snapshot).encode()),
+            Err(DecodeError::OverLimit)
+        );
+    };
+    // Owned across the teams.
+    let mut wrong = snapshot.clone();
+    wrong.fighters[2].unit.as_mut().unwrap().owner = 1;
+    refused(wrong);
+    // Owned by a summon.
+    let mut wrong = snapshot.clone();
+    wrong.fighters[4].unit.as_mut().unwrap().owner = 2;
+    refused(wrong);
+    // A player after the summons.
+    let mut wrong = snapshot.clone();
+    wrong.fighters.push(wrong.fighters[1].clone());
+    refused(wrong);
+    // A kind the data lacks.
+    let mut wrong = snapshot.clone();
+    wrong.fighters[2].unit.as_mut().unwrap().kind = u16::MAX;
+    refused(wrong);
+    // A despawn of a player.
+    let mut wrong = snapshot.clone();
+    wrong.events = vec![TickEvent {
+        tick: 1,
+        event: WireEvent::Despawned {
+            actor: 1,
+            why: WireDespawn::Expired,
+        },
+    }];
+    refused(wrong);
+    // A summon's despawn is fine.
+    let mut right = snapshot.clone();
+    right.events = vec![TickEvent {
+        tick: 1,
+        event: WireEvent::Despawned {
+            actor: 2,
+            why: WireDespawn::OwnerDied,
+        },
+    }];
+    let frame = ServerMessage::Snapshot(right.clone()).encode();
+    assert_eq!(
+        ServerMessage::decode(&frame),
+        Ok(ServerMessage::Snapshot(right))
+    );
+    // A scoreboard holds one score a player.
+    let mut over = snapshot.clone();
+    over.result = Some(WireResult::Won { team: 0 });
+    over.scoreboard = Some(vec![FighterScore::default(); 5]);
+    refused(over.clone());
+    over.scoreboard = Some(vec![FighterScore::default(); 2]);
+    let frame = ServerMessage::Snapshot(over.clone()).encode();
+    assert_eq!(
+        ServerMessage::decode(&frame),
+        Ok(ServerMessage::Snapshot(over))
     );
 }
 
@@ -702,10 +892,12 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
             from: [-arena_sim::arena::MAX_GROUND_COORD, 0],
             to: [arena_sim::arena::MAX_GROUND_COORD, -1],
         },
+        // 32: a player's spell that raises that kind (ADR 0110).
         WireEvent::Summoned {
             actor: 1,
-            spell: pulse,
-            kind: u16::MAX,
+            unit: 0,
+            spell: WireSpell::named("test_raise"),
+            kind: 0,
         },
         WireEvent::Died {
             actor: 1,
@@ -725,15 +917,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 31);
+    assert_eq!(PROTOCOL_VERSION, 32);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 31,
+            protocol: 32,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 31, 2, 0xAB, 0xCD, 0]
+        [0, 32, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -753,13 +945,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 31,
+            protocol: 32,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 31, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 31, ticket, Some
+            0, 32, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 32, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -789,9 +981,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 23, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 24, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 23, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 24, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -821,19 +1013,20 @@ fn the_wire_layout_is_pinned() {
     // 21: the swing timer, a varint, then the engagement (`None` 0, or
     // `Some` 1, actor, chosen) follow the diminishing returns (ADR 0099);
     // 24: then the areas (an empty list 0) (ADR 0102); 28: then the timed
-    // move (`None` 0) before `connected` (ADR 0106).
+    // move (`None` 0) (ADR 0106); 30: the tempo (no holds 0, no beat 0);
+    // 32: a summon's own state (`None` 0) before `connected` (ADR 0110).
     let mut fighter = snapshot.fighters[0].clone();
     fighter.swing_remaining = 300;
     let bytes = postcard::to_allocvec(&fighter).unwrap();
-    assert_eq!(bytes[bytes.len() - 8..], [0xAC, 0x02, 0, 0, 0, 0, 0, 1]);
+    assert_eq!(bytes[bytes.len() - 9..], [0xAC, 0x02, 0, 0, 0, 0, 0, 0, 1]);
     fighter.engaged = Some(WireEngaged {
         actor: 1,
         chosen: true,
     });
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(
-        bytes[bytes.len() - 10..],
-        [0xAC, 0x02, 1, 1, 1, 0, 0, 0, 0, 1]
+        bytes[bytes.len() - 11..],
+        [0xAC, 0x02, 1, 1, 1, 0, 0, 0, 0, 0, 1]
     );
     // 28: a move is `Some` 1, its kind, spell index, goal (0 a point and
     // its `[x, z]` as zigzag varints, or 1 a unit and its stop), step and
@@ -849,8 +1042,8 @@ fn the_wire_layout_is_pinned() {
     });
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(
-        bytes[bytes.len() - 12..],
-        [1, 0, shove, 0, 2, 1, 100, 5, 0, 0, 0, 1]
+        bytes[bytes.len() - 13..],
+        [1, 0, shove, 0, 2, 1, 100, 5, 0, 0, 0, 0, 1]
     );
     fighter.motion = Some(WireMotion {
         kind: WireDisplacement::Charge,
@@ -866,8 +1059,8 @@ fn the_wire_layout_is_pinned() {
     let rush = u8::try_from(SpellId::named("test_rush").index()).unwrap();
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(
-        bytes[bytes.len() - 14..],
-        [1, 3, rush, 1, 1, 0xDC, 0x0B, 0xE8, 0x07, 90, 0, 0, 0, 1]
+        bytes[bytes.len() - 15..],
+        [1, 3, rush, 1, 1, 0xDC, 0x0B, 0xE8, 0x07, 90, 0, 0, 0, 0, 1]
     );
     // 25: an aura is its spell index, effect, caster, ticks left and what
     // it holds as a varint (a shield's amount, 0 for other auras; ADR 0103).
@@ -1180,12 +1373,45 @@ fn the_wire_layout_is_pinned() {
     let auras = postcard::to_allocvec(&fighter.auras).unwrap();
     // 21: the swing timer and the engagement (0 and none here), and 24: the
     // areas (none), 28: the timed move (none), and 30: the resource
-    // timing (no holds, no beat), sit between the DR and `connected`.
-    let tail = [&auras[..], &bytes[..], &[0, 0, 0, 0], &[0, 0], &[1]].concat();
+    // timing (no holds, no beat), and 32: a summon's state (none), sit
+    // between the DR and `connected`.
+    let tail = [&auras[..], &bytes[..], &[0, 0, 0, 0], &[0, 0], &[0], &[1]].concat();
     assert!(
         encoded.ends_with(&tail),
-        "auras, DR, swing timer, engagement, areas, motion, tempo, connected"
+        "auras, DR, swing timer, engagement, areas, motion, tempo, unit, connected"
     );
+    // 32: a summon's state is `Some` 1, its kind, owner, birth and expiry
+    // ticks, order (0 free, 1 attack and its target, 2 guard and its ally),
+    // its end, the swing haste and the focus (ADR 0110).
+    let unit = WireUnit {
+        kind: 0,
+        owner: 1,
+        born: 2,
+        expires: 602,
+        order: WireOrder::Attack(3),
+        order_until: 200,
+        swing_percent: 50,
+        focus: Some(3),
+    };
+    let unit_bytes = [1, 0, 1, 2, 0xDA, 0x04, 1, 3, 0xC8, 0x01, 50, 1, 3];
+    assert_eq!(postcard::to_allocvec(&Some(unit)).unwrap(), unit_bytes);
+    assert_eq!(
+        postcard::from_bytes::<Option<WireUnit>>(&unit_bytes),
+        Ok(Some(unit))
+    );
+    let mut bad_order = unit_bytes;
+    bad_order[6] = 3;
+    assert!(postcard::from_bytes::<Option<WireUnit>>(&bad_order).is_err());
+    // 32: why a summon left (0 expired .. 3 its owner died).
+    assert_eq!(
+        postcard::to_allocvec(&WireEvent::Despawned {
+            actor: 2,
+            why: WireDespawn::OwnerDied
+        })
+        .unwrap(),
+        [23, 2, 3]
+    );
+    assert!(postcard::from_bytes::<WireDespawn>(&[4]).is_err());
     // 29: a fighter's lockouts are a list of (school, ticks left) for each
     // locked school, in school order (600 ticks is 0xD8 0x04), after the
     // GCD and before the cooldowns (ADR 0107).
@@ -2835,7 +3061,11 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                                 assert!(usize::from(actor) < count);
                                 assert!(usize::from(target) < count);
                             }
-                            WireEvent::Summoned { actor, .. } => {
+                            WireEvent::Summoned { actor, unit, .. } => {
+                                assert!(usize::from(actor) < count);
+                                assert!(usize::from(unit) < count);
+                            }
+                            WireEvent::Despawned { actor, .. } => {
                                 assert!(usize::from(actor) < count);
                             }
                             // 24: a telegraphed spell's area acted.
@@ -3251,7 +3481,7 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
         (3, None),
         // 28: `Dash` is kind 5, so 6 is past the last.
         (3, Some((4, 6))),
-        (2, None),
+        (3, None),
         (6, Some((5, 4))),
         // 20: `ControlResisted`, its reason past `Immune` too (below).
         (3, Some((4, 6))),
@@ -3280,7 +3510,7 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
         };
         malformed(&bytes[..bytes.len() - 1]);
         let mut unknown = bytes.clone();
-        unknown[0] = 23;
+        unknown[0] = 24;
         malformed(&unknown);
         assert!(
             bytes[spell_at] < past,
@@ -3457,8 +3687,34 @@ fn events_the_rules_could_not_send_are_refused() {
         },
         WireEvent::Summoned {
             actor: 2,
+            unit: 0,
+            spell: WireSpell::named("test_raise"),
+            kind: 0,
+        },
+        // A spell that raises nothing, a kind the data lacks, a summon
+        // raising itself (ADR 0110).
+        WireEvent::Summoned {
+            actor: 0,
+            unit: 1,
             spell: pulse,
             kind: 0,
+        },
+        WireEvent::Summoned {
+            actor: 0,
+            unit: 1,
+            spell: WireSpell::named("test_raise"),
+            kind: u16::MAX,
+        },
+        WireEvent::Summoned {
+            actor: 1,
+            unit: 1,
+            spell: WireSpell::named("test_raise"),
+            kind: 0,
+        },
+        // Only a summon despawns.
+        WireEvent::Despawned {
+            actor: 0,
+            why: WireDespawn::Expired,
         },
         WireEvent::Died {
             actor: 1,
@@ -4492,7 +4748,12 @@ fn moves_round_trip_and_are_checked() {
         postcard::to_allocvec(&WireRejection::TooClose).unwrap(),
         [22]
     );
-    assert!(postcard::from_bytes::<WireRejection>(&[23]).is_err());
+    // 32: `NoSummons` (ADR 0110) the last.
+    assert_eq!(
+        postcard::to_allocvec(&WireRejection::NoSummons).unwrap(),
+        [23]
+    );
+    assert!(postcard::from_bytes::<WireRejection>(&[24]).is_err());
 }
 
 /// 30: a fighter's resource timing (ADR 0108) is its holds with trailing

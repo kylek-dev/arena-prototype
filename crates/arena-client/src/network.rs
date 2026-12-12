@@ -607,7 +607,7 @@ impl Session {
                 }
                 ServerMessage::Snapshot(snapshot) => {
                     if (self.seat.is_none() && !self.spectator)
-                        || snapshot.fighters.len() != self.order.len()
+                        || seats_of(&snapshot.fighters) != self.order.len()
                         || snapshot.roster.is_some()
                     {
                         continue;
@@ -639,54 +639,58 @@ impl Session {
                         }
                     }
                     // The hash covers what every recipient is sent (ADR 0109).
-                    if (2..=arena_protocol::MAX_FIGHTERS).contains(&authoritative.len())
-                        && authoritative.len().is_multiple_of(2)
+                    if authoritative.len() >= 2
                         && arena_protocol::shared_hash(snapshot.tick, &authoritative, result, None)
                             != snapshot.hash
                     {
                         self.stats.hash_mismatches += 1;
                     }
-                    let fighters: Vec<Combatant> = self
-                        .order
+                    // Players by the local order, then summons in places
+                    // of their team's local parity (ADR 0110).
+                    let places = SummonPlaces::new(&self.order, authoritative.len());
+                    let local = |server: usize| places.local(&self.order, server);
+                    let mut fighters: Vec<Combatant> = places
+                        .server_order(&self.order)
                         .iter()
                         .map(|&actor| {
-                            let mut fighter = authoritative[actor].clone();
+                            let mut fighter = match actor {
+                                Some(actor) => authoritative[actor].clone(),
+                                None => {
+                                    Combatant::new(arena_sim::arena::Position { x: 0, z: 0 }, 0)
+                                }
+                            };
                             if let Some(cast) = fighter.active_cast.as_mut() {
-                                cast.target = cast.target.and_then(|server_target| {
-                                    self.order.iter().position(|&a| a == server_target)
-                                });
+                                cast.target = cast.target.and_then(local);
                             }
                             if let Some(buffered) = fighter.buffered_cast.as_mut() {
-                                buffered.target = buffered.target.and_then(|server_target| {
-                                    self.order.iter().position(|&a| a == server_target)
-                                });
+                                buffered.target = buffered.target.and_then(local);
                             }
                             fighter.auras.remap_casters(|server_caster| {
-                                self.order
-                                    .iter()
-                                    .position(|&a| a == server_caster)
-                                    .unwrap_or(server_caster)
+                                local(server_caster).unwrap_or(server_caster)
                             });
                             // A zone's slots name units too (ADR 0102).
                             for area in &mut fighter.areas {
-                                area.remap_units(|server| {
-                                    self.order
-                                        .iter()
-                                        .position(|&a| a == server)
-                                        .unwrap_or(server)
-                                });
+                                area.remap_units(|server| local(server).unwrap_or(server));
                             }
                             // So does a charge's goal (ADR 0106).
-                            remap_motion(&mut fighter, |server| {
-                                self.order.iter().position(|&a| a == server)
+                            remap_motion(&mut fighter, local);
+                            // And a summon's owner, orders and focus, and
+                            // the enemy a weapon is engaged with.
+                            remap_unit(&mut fighter, local);
+                            fighter.engaged = fighter.engaged.and_then(|engaged| {
+                                Some(arena_sim::auto_attacks::Engaged {
+                                    actor: local(engaged.actor)?,
+                                    ..engaged
+                                })
                             });
                             fighter
                         })
                         .collect();
-                    let connected = self
-                        .order
+                    places.pad(&mut fighters);
+                    let connected = places
+                        .server_order(&self.order)
                         .iter()
-                        .map(|&actor| snapshot.fighters[actor].connected)
+                        .map(|&actor| actor.is_none_or(|actor| snapshot.fighters[actor].connected))
                         .collect();
                     let scoreboard = snapshot
                         .scoreboard
@@ -740,7 +744,8 @@ impl Session {
                         self.snapshots.pop_back();
                     }
                     let teleported = teleported(&snapshot.events, |server| {
-                        self.order.iter().position(|&a| a == server)
+                        SummonPlaces::new(&self.order, snapshot.fighters.len())
+                            .local(&self.order, server)
                     });
                     self.snapshots.push_back(Received {
                         tick: snapshot.tick,
@@ -953,7 +958,10 @@ impl Session {
     }
 
     fn local_event(&self, event: WireEvent, my_team: usize) -> Option<Shown> {
-        let local = |actor: u8| self.order.iter().position(|&a| a == usize::from(actor));
+        // A summon's place keeps its number, or swaps with its pair's when
+        // the local teams swap parity (ADR 0110).
+        let places = SummonPlaces::new(&self.order, usize::MAX);
+        let local = |actor: u8| places.local(&self.order, usize::from(actor));
         let opt_local = |actor: Option<u8>| match actor {
             None => Some(None),
             Some(a) => Some(Some(local(a)?)),
@@ -1071,7 +1079,9 @@ impl Session {
             // Moves show in the fighters' positions (ADR 0106).
             | WireEvent::Displaced { .. }
             | WireEvent::DisplacementResisted { .. }
+            // Summons show in the roster (ADR 0110).
             | WireEvent::Summoned { .. }
+            | WireEvent::Despawned { .. }
             | WireEvent::AreaResolved { .. }
             | WireEvent::Died { .. } => return None,
         })
@@ -1651,6 +1661,106 @@ fn teleported(events: &[TickEvent], local: impl Fn(usize) -> Option<usize>) -> u
         })
         .filter(|&index| index < 64)
         .fold(0, |bits, index| bits | (1 << index))
+}
+
+/// How a match's summon places map to local ones (ADR 0110): the players
+/// come first in the local order; a summon keeps its place while the
+/// player's team is even on the server, else swaps with its pair's, so
+/// its local parity is still its team's (a gone summon pads the roster to
+/// an even count then).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct SummonPlaces {
+    seats: usize,
+    /// The server's roster length.
+    len: usize,
+    flip: bool,
+}
+
+impl SummonPlaces {
+    pub(crate) fn new(order: &[usize], len: usize) -> Self {
+        let seats = order.len();
+        let flip = order.first().is_some_and(|&seat| seat % 2 == 1);
+        Self { seats, len, flip }
+    }
+
+    /// The local number of the server's actor `server`.
+    pub(crate) fn local(&self, order: &[usize], server: usize) -> Option<usize> {
+        if server < self.seats {
+            order.iter().position(|&actor| actor == server)
+        } else if server < self.len {
+            Some(if self.flip { server ^ 1 } else { server })
+        } else {
+            None
+        }
+    }
+
+    /// The server's actor at each local place; `None` for a pad.
+    pub(crate) fn server_order(&self, order: &[usize]) -> Vec<Option<usize>> {
+        let extra = self.len.saturating_sub(self.seats);
+        let local_len = if self.flip {
+            self.seats + extra.next_multiple_of(2)
+        } else {
+            self.len
+        };
+        order
+            .iter()
+            .map(|&actor| Some(actor))
+            .chain((self.seats..local_len).map(|place| {
+                let server = if self.flip { place ^ 1 } else { place };
+                (server < self.len).then_some(server)
+            }))
+            .collect()
+    }
+
+    /// Fills the pads `server_order` left (default fighters) with a gone
+    /// summon of the place's team, as the rules pad a roster.
+    pub(crate) fn pad(&self, fighters: &mut [Combatant]) {
+        let Some(model) = fighters.iter().find_map(|fighter| fighter.unit) else {
+            return;
+        };
+        for place in self.seats..fighters.len() {
+            if fighters[place].unit.is_none() {
+                let owner = place % 2;
+                let mut gone = Combatant::summoned(
+                    model.kind,
+                    owner,
+                    fighters[owner].class,
+                    (arena_sim::arena::Position { x: 0, z: 0 }, 0),
+                    model.born,
+                );
+                gone.health = 0;
+                fighters[place] = gone;
+            }
+        }
+    }
+}
+
+/// Renames a summon's owner, order and focus (ADR 0110) by `local` from
+/// the server's actors.
+fn remap_unit(fighter: &mut Combatant, local: impl Fn(usize) -> Option<usize>) {
+    use arena_sim::summons::Order;
+    let Some(unit) = fighter.unit.as_mut() else {
+        return;
+    };
+    unit.owner = local(unit.owner).unwrap_or(unit.owner);
+    unit.order = match unit.order {
+        Order::Free => Order::Free,
+        Order::Attack { target } => Order::Attack {
+            target: local(target).unwrap_or(target),
+        },
+        Order::Guard { ally } => Order::Guard {
+            ally: local(ally).unwrap_or(ally),
+        },
+    };
+    unit.focus = unit.focus.and_then(local);
+}
+
+/// How many players lead a match snapshot's fighters (ADR 0110).
+fn seats_of(fighters: &[FighterState]) -> usize {
+    fighters
+        .iter()
+        .take_while(|fighter| fighter.unit.is_none())
+        .count()
 }
 
 /// Renames the unit a charge follows (ADR 0106) by `local` from the

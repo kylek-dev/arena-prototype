@@ -7,8 +7,9 @@
 //! against the same pre-damage state every effect of that tick sees, so
 //! simultaneous casts never see each other.
 
+use crate::arena::Combatant;
 use crate::auras::Auras;
-use crate::spells::{Control, SpellCondition, SpellId};
+use crate::spells::{Control, SpellCondition, SpellId, SummonId};
 
 /// What a condition may read of one unit.
 #[derive(Clone, Copy, Debug)]
@@ -27,7 +28,40 @@ pub fn holds(
     caster: UnitView<'_>,
     target: Option<UnitView<'_>>,
 ) -> bool {
+    holds_in(condition, caster, target, None)
+}
+
+/// [`holds`], with every fighter as the tick began for the summon
+/// conditions (ADR 0110), which fail without them (a cast gate: the data
+/// refuses them there).
+pub fn holds_in(
+    condition: &SpellCondition,
+    caster: UnitView<'_>,
+    target: Option<UnitView<'_>>,
+    roster: Option<&[Combatant]>,
+) -> bool {
+    // The caster's living summons of `summon`.
+    let owned = |summon: SummonId| {
+        roster.into_iter().flatten().filter(move |fighter| {
+            fighter.health > 0
+                && fighter
+                    .unit
+                    .is_some_and(|unit| unit.owner == caster.id && unit.kind == summon)
+        })
+    };
     match condition {
+        SpellCondition::CasterSummons {
+            summon,
+            at_least,
+            at_most,
+        } => (*at_least as usize..=*at_most as usize).contains(&owned(*summon).count()),
+        SpellCondition::SummonWithin { summon, within_mm } => {
+            let Some(at) = target.and_then(|target| roster?.get(target.id)) else {
+                return false;
+            };
+            let reach = i64::from(*within_mm).pow(2);
+            owned(*summon).any(|unit| unit.position.distance_squared(at.position) <= reach)
+        }
         SpellCondition::TargetHasAura { spell, own } => {
             target.is_some_and(|target| has_aura(target.auras, *spell, own.then_some(caster.id)))
         }
@@ -50,10 +84,10 @@ pub fn holds(
         }
         SpellCondition::Any(conditions) => conditions
             .iter()
-            .any(|condition| holds(condition, caster, target)),
+            .any(|condition| holds_in(condition, caster, target, roster)),
         SpellCondition::All(conditions) => conditions
             .iter()
-            .all(|condition| holds(condition, caster, target)),
+            .all(|condition| holds_in(condition, caster, target, roster)),
     }
 }
 

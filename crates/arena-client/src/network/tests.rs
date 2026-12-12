@@ -1725,3 +1725,91 @@ fn a_seat_sees_its_own_kit_cooldowns_and_checks_the_shared_hash() {
     assert_eq!(view.fighters[0].cooldowns[quell], 240);
     assert_eq!(view.fighters[1].cooldowns[quell], 0);
 }
+
+/// A match snapshot with summons (ADR 0110) is taken in: the players in the
+/// local order, then each summon in a place of its team's local parity (a
+/// pair swapped, and a gone summon padding, for an odd seat), its owner,
+/// engagement and the casts at it renumbered, so the local roster restores.
+#[test]
+fn summons_are_placed_by_their_team_in_local_numbering() {
+    use arena_sim::classes::Class;
+    let mut server = Arena::seated(layout(), &[Class::TestMelee; 2]).unwrap();
+    // Seat 0 raises one Test Ghoul: server places 2 (its) and 3 (a pad
+    // would come only with the next).
+    server.step(&[ArenaCommand::Cast {
+        actor: 0,
+        spell: arena_sim::spells::SpellId::named("test_raise"),
+        target: Some(0),
+    }]);
+    assert_eq!(server.fighters().len(), 3);
+    for seat in [0u8, 1] {
+        let mut session = joined(seat, 1);
+        let frame = ServerMessage::Snapshot(
+            Snapshot::capture(&server, 0, vec![], &[true, true]).view(Some(usize::from(seat))),
+        )
+        .encode();
+        session.receive(&feed(1, vec![frame]), 0.0, &layout());
+        let view = session.view(0.0, 1.0).expect("the snapshot was taken");
+        let fighters = &view.fighters;
+        let owner = usize::from(seat != 0);
+        let unit = if seat == 0 { 2 } else { 3 };
+        assert_eq!(fighters.len(), if seat == 0 { 3 } else { 4 });
+        assert_eq!(fighters[unit].unit.unwrap().owner, owner);
+        assert!(fighters[unit].health > 0);
+        assert_eq!(unit % 2, owner % 2, "on its owner's local team");
+        if seat == 1 {
+            assert_eq!(fighters[2].health, 0, "a gone summon pads");
+        }
+        Arena::restore(layout(), view.tick, fighters.clone(), None)
+            .expect("the local roster restores");
+    }
+}
+
+#[test]
+fn engagements_with_summons_are_renumbered_for_an_odd_seat() {
+    use arena_sim::arena::Engaged;
+    use arena_sim::classes::Class;
+    let mut server = Arena::seated(layout(), &[Class::TestMelee; 2]).unwrap();
+    server.step(&[ArenaCommand::Cast {
+        actor: 0,
+        spell: arena_sim::spells::SpellId::named("test_raise"),
+        target: Some(0),
+    }]);
+    // Seat 0's ghoul (server 2) claws seat 1, who swings back at it.
+    let mut fighters = server.fighters().to_vec();
+    assert_eq!(fighters.len(), 3);
+    fighters[2].engaged = Some(Engaged {
+        actor: 1,
+        chosen: false,
+    });
+    fighters[1].engaged = Some(Engaged {
+        actor: 2,
+        chosen: true,
+    });
+    let server = Arena::restore(layout(), server.tick(), fighters, None).unwrap();
+    let mut session = joined(1, 1);
+    let frame =
+        ServerMessage::Snapshot(Snapshot::capture(&server, 0, vec![], &[true, true]).view(Some(1)))
+            .encode();
+    session.receive(&feed(1, vec![frame]), 0.0, &layout());
+    let view = session.view(0.0, 1.0).expect("the snapshot was taken");
+    let fighters = &view.fighters;
+    // Locally seat 1 is 0, seat 0 is 1, and the ghoul is 3 (2 pads).
+    assert_eq!(fighters.len(), 4);
+    assert_eq!(fighters[3].unit.unwrap().owner, 1);
+    assert_eq!(
+        fighters[3].engaged,
+        Some(Engaged {
+            actor: 0,
+            chosen: false
+        })
+    );
+    assert_eq!(
+        fighters[0].engaged,
+        Some(Engaged {
+            actor: 3,
+            chosen: true
+        })
+    );
+    Arena::restore(layout(), view.tick, fighters.clone(), None).expect("the local roster restores");
+}

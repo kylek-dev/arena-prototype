@@ -288,7 +288,7 @@ How the units are picked, against the state before the tick's damage like every 
 2. Those inside the shape (a unit is its position, as for ranges; on an edge counts as inside, within rounding: a cone's half angle to about 0.005°, an aimed direction to about 1/16384 of the distance across a diagonal) and in line of sight of where the area starts: the centre of a circle (the point for `AtPoint`), the caster for a cone or a line, the last link for a chain (pillars and walls block it, as for casts).
 3. In order: the target of `AroundTarget` first, then by `order`, ties to the nearer to the centre, then to the lower actor index; at most `max_targets`.
 
-Each picked unit takes every effect as if it were the spell's target: a `Conditional` decides for that unit, a scaled amount counts that unit's auras, each crowd control counts toward that unit's own diminishing returns (§8), and each hit, heal and aura is its own combat event (`Hit`, `Healed`, `AuraApplied`, `ControlApplied`) naming the spell. Geometry is integer only (ADR 0100). Not yet: areas around another unit such as a summon (the shape hook exists; slice 1.10), and per-effect targeting within an area (the main target only, or the others only).
+Each picked unit takes every effect as if it were the spell's target: a `Conditional` decides for that unit, a scaled amount counts that unit's auras, each crowd control counts toward that unit's own diminishing returns (§8), and each hit, heal and aura is its own combat event (`Hit`, `Healed`, `AuraApplied`, `ControlApplied`) naming the spell. Geometry is integer only (ADR 0100). Not yet: areas around another unit such as a summon (the shape hook exists; not in slice 1.10b, §4.4), and per-effect targeting within an area (the main target only, or the others only).
 
 #### 3.2.1 Telegraphs and zones
 
@@ -376,7 +376,7 @@ effects = [{ type = "Damage", amount = 4_200, categories = ["Poison"], scale = {
 
 A spell's **leaves** are its effects with each `Conditional` replaced by its `then` effects and then its `else` effects; an aura's effect index on the wire is its place among the leaves.
 
-Amounts are 1–4,000,000 (a periodic effect's total too); health and amounts are 32-bit and the math saturates, so the cap keeps every sum far from overflow ([ADR 0094](decisions/0094-health-at-scale.md)). Write them against the 30,000 reference pool: 7,500 is a quarter of a fighter's health. `Summon` below is a proposal the loader rejects until slice 1.10 (`GenerateResource` became gain rules and `GainResource`, slice 1.9); `Absorb` is `Shield` (§4.5).
+Amounts are 1–4,000,000 (a periodic effect's total too); health and amounts are 32-bit and the math saturates, so the cap keeps every sum far from overflow ([ADR 0094](decisions/0094-health-at-scale.md)). Write them against the 30,000 reference pool: 7,500 is a quarter of a fighter's health. `Summon` is §4.4 (slice 1.10b; `GenerateResource` became gain rules and `GainResource`, slice 1.9); `Absorb` is `Shield` (§4.5).
 
 ### 4.1 Basic Effects
 
@@ -445,41 +445,37 @@ Other triggers may be added later.
 
 ### 4.4 Summoning
 
-**Type:** `Summon`
-
-Fields:
-
-- `unit`: Type of unit to summon.
-- `count`: Number of units summoned per successful trigger.
-- `per_target_hit`: Whether summoning occurs for each valid target hit.
-- `resource`: Additional resource consumed by the summon effect.
-- `resource_cost`: Resource cost per summoned unit.
-- `max_summons`: Maximum number of units created by one activation.
-
-Example:
+Implemented in slice 1.10b ([ADR 0110](decisions/0110-summons-and-pet-ai.md), proposed). A class file lists the units its abilities raise in `[[units]]`; every class's units form one registry, in file order (a unit's number on the wire).
 
 ```toml
-[[abilities.effects]]
-type = "Summon"
-unit = "Ghoul"
-count = 1
-per_target_hit = true
-resource = "Souls"
-resource_cost = 1
-max_summons = 3
+[[units]]
+id = "ghoul"
+name = "Ghoul"
+health_percent = 20          # of `summons.reference_health` (combat.toml)
+damage_taken_percent = 0     # its own damage taken, within modifier_limits
+speed_percent = 100          # of a fighter's walking speed
+lifetime_ms = 20_000
+cap = 4                      # most one owner has at once (1–12)
+cap_raised_by = [{ ability = "gravetide", add = 2 }]  # while the owner bears its aura
+leash_mm = 30_000            # how far from its owner it fights
+follow_mm = 3_000            # how close it keeps to its owner, idle
+model = "ghoul"              # a visual id for the client
+school = "Necromancy"        # or "None"
+attack = { reach_mm = 2_000, swing_ms = 1_500, damage = 600, categories = ["Pet"] }
 ```
 
-Reaper's Crescent uses this effect.
+`combat.toml` holds `[summons]`: `reference_health` (a unit's `health_percent` is of it) and `max_per_team` (living summons a team may have, 0–19, so the roster stays within 44 places).
 
-It summons one Ghoul per valid enemy hit, consuming one Soul per Ghoul, up to three Ghouls per cast.
+Effects:
 
-If there are insufficient Souls, only the number of Ghouls that can be paid for are summoned.
+- `{ type = "Summon", unit, count = 1, at = "Caster" | "Target" | "Point", cost, min_total = 0 }` raises `count` units beside the caster, beside each unit the ability reaches (an area raises one beside each enemy hit, up to its cap) or at a `Ground` spell's point. Past the unit's cap the owner's oldest of the kind is replaced; past `max_per_team` the owner's oldest summon of any kind (with none, nothing rises). Summons rise only in matches. `cost = { resource, amount }` (a resource of the class) is paid by each unit as it rises; one its owner cannot pay for does not rise and replaces nothing. With `at = "Target"` and an area, `min_total` is the fewest that rise in all when the area picks anyone, the extras beside the first unit picked (Reaper's Crescent: one beside each enemy hit, two if it hits one, each for 1 Soul).
+- `{ type = "CommandSummons", unit, order = "Attack" | "Guard", duration_ms, swing_percent = 0, max }` gives the caster's living units of that kind (at most `max`, nearest the target first) an order for `duration_ms`: `Attack` an enemy target (an `Enemy` ability), swinging `swing_percent` faster; `Guard` an ally (a `Friendly` or `FriendlyNotSelf` ability), keeping to it.
 
-The ability's main resource cost is separate from the summon effect's resource cost.
+An ability's `summons = { unit, at_least = 0, consume = 0, consume_all = false, share = false }` needs at least `at_least` of the caster's living units of that kind (else it is refused, `NoSummons`) and spends `consume` of them (or every one), nearest the caster first, as it is cast; such an ability is instant. A `PerSummon` shield scale counts the units the cast spent, as they stood when the tick began (one killed in the same tick counts, then dies). With `share = true` (a `Self` ability without an area), its effects on the caster land on each of the caster's living units of that kind too (Funeral March). The conditions `CasterSummons` and `SummonWithin` (§5) test the caster's units in a `Conditional` or an area's `filters`: Clutching Dead's longer stun with a Ghoul near, Grave Wardens' Ghoul that rises when there is none.
 
-Summoned units are controlled and validated by the authoritative simulation.
+Summons are fighters of their owner's team: they are targeted, take area effects and count for area caps, take crowd control with their own diminishing returns, and their claws are `Source::AutoAttack` blows of the unit's categories. They have no spells, resources or cooldowns. The pet AI: an order first; else the enemy its owner chose (cast at), last cast at, or swings at; else the nearest enemy player, then the nearest enemy summon, within `leash_mm` of its owner; never an enemy its owner holds under a fear or an incapacitate, and, unless ordered to attack it, none under any control that damage breaks; with none, back to its owner. They die with their owner, dissolve at the end of their lifetime (`Despawned`, not `Died`), and never decide a round. The gain triggers `OnPetHit` (a claw of one of the fighter's summons that struck an enemy) and `OnPetDeath` (one killed by an enemy) are live.
 
-Summon duration, pet AI, and maximum active pet count are not yet defined.
+Not yet: effects centred on a consumed summon (Carrion Bloom) and a summon held out of its swings while it grapples (Clutching Dead), the persistent companion and relayed abilities (slice 1.10c); damage moved to summons (Grave Wardens, slice 1.12); auras refreshed by claws (Hollow Brand, slice 1.13).
 
 ### 4.5 Shields and Modifiers
 
@@ -487,7 +483,7 @@ Implemented in slice 1.4 ([ADR 0103](decisions/0103-shields-and-modifiers.md)).
 
 **The pipeline.** Damage: base (with its count scale) → the dealer's damage done (its auras whose filter passes, plus passives; summed, clamped) → the taker's damage taken (filtered, summed, clamped) → crit and resilience when enabled → shields → health. Healing: base → the healer's healing done (auras with their missing-health bonuses, plus passives; summed, clamped) → the target's healing taken (the strongest increase plus the strongest reduction; reductions do not stack) → health. Modifiers read the state before the tick's damage.
 
-**Shields.** A `Shield` holds `amount`, plus its `scale` if any: `{ type = "CasterMaxHealth", percent }`, `TargetMaxHealth`, `CasterMissingHealth` (percent 1–100) or `{ type = "PerSummon", percent_per, max_percent }` (`percent_per` of the caster's maximum health per summon consumed, at most `max_percent`; 0 until summons, slice 1.10). A recast of the caster's own shield starts it over (`stack = "Replace"`, the default) or adds to what is left (`stack = "Add"`), its time starting over and the shield moving to the end of the list; `max_percent` (1–1000) caps that one shield in percent of the bearer's maximum health. Sun Tithe, adding up to 20%: `stack = "Add", max_percent = 20`. Shields together stack additively up to `shields.max_absorb_percent` of the bearer's maximum health; one landing past it holds only the room left and, with none, does not land. Blows drain them in `shields.consume_order`, each drained part reported as `Absorbed` before the blow's `Hit`, whose damage is what reached health. A shield drained to nothing ends `Broken` and fires `on_depleted`; one stripped by a `Purge` (§4.7; `RemoveShields` until slice 1.6) ends `Dispelled` and fires `on_removed`; expiry fires nothing. A shield drained or stripped in the tick its bearer falls fires nothing. A trigger is `{ to = "Caster" | "Bearer", effects = [...] }` with helpful effects, or `GainResource` (to the `Caster` only):
+**Shields.** A `Shield` holds `amount`, plus its `scale` if any: `{ type = "CasterMaxHealth", percent }`, `TargetMaxHealth`, `CasterMissingHealth` (percent 1–100) or `{ type = "PerSummon", percent_per, max_percent }` (`percent_per` of the caster's maximum health per summon the cast consumed, at most `max_percent`; §4.4). A recast of the caster's own shield starts it over (`stack = "Replace"`, the default) or adds to what is left (`stack = "Add"`), its time starting over and the shield moving to the end of the list; `max_percent` (1–1000) caps that one shield in percent of the bearer's maximum health. Sun Tithe, adding up to 20%: `stack = "Add", max_percent = 20`. Shields together stack additively up to `shields.max_absorb_percent` of the bearer's maximum health; one landing past it holds only the room left and, with none, does not land. Blows drain them in `shields.consume_order`, each drained part reported as `Absorbed` before the blow's `Hit`, whose damage is what reached health. A shield drained to nothing ends `Broken` and fires `on_depleted`; one stripped by a `Purge` (§4.7; `RemoveShields` until slice 1.6) ends `Dispelled` and fires `on_removed`; expiry fires nothing. A shield drained or stripped in the tick its bearer falls fires nothing. A trigger is `{ to = "Caster" | "Bearer", effects = [...] }` with helpful effects, or `GainResource` (to the `Caster` only):
 
 ```toml
 [[abilities.effects]]
@@ -506,7 +502,7 @@ A shield's trigger effects follow it among the spell's leaves (§4), `on_deplete
 effects = [{ type = "HealingDone", duration_ms = 10_000, missing_health = { every_percent = 4, percent = 1, max_percent = 20 } }]
 ```
 
-**Filters.** `category` limits a `DamageDone` or `DamageTaken` to one damage category (`Pet` stands for pet damage until summons). `except_caster = true` leaves out blows to (done) or from (taken) the aura's caster: Champion's Challenge, "deals 30% less damage to everyone but you", is `{ type = "DamageDone", percent = -30, duration_ms = 6_000, except_caster = true }`.
+**Filters.** `category` limits a `DamageDone` or `DamageTaken` to one damage category (`Pet` is a summon's claws when its unit says so, §4.4). `except_caster = true` leaves out blows to (done) or from (taken) the aura's caster: Champion's Challenge, "deals 30% less damage to everyone but you", is `{ type = "DamageDone", percent = -30, duration_ms = 6_000, except_caster = true }`.
 
 ### 4.6 Immunity, Removal and Parry
 
@@ -621,6 +617,8 @@ Implemented in slice 1.1 ([ADR 0098](decisions/0098-diminishing-returns-conditio
 | `CasterHasAura` | `ability` | The caster bears an aura of the ability |
 | `TargetStunned` | — | The target is stunned |
 | `TargetLostControl` | — | The target is stunned, incapacitated or feared |
+| `CasterSummons` | `unit`, `at_least` (default 0), `at_most` (default none; one of them is needed) | The caster has `at_least` to `at_most` living units of that kind (§4.4); `at_most = 0` is "has none". Not a cast gate |
+| `SummonWithin` | `unit`, `within_mm` | One of the caster's living units of that kind stands within `within_mm` of the target, centre to centre (§4.4). Not a cast gate |
 | `Any` | `conditions` | One of the listed conditions holds (not empty) |
 | `All` | `conditions` | Every one holds (not empty) |
 
@@ -903,6 +901,8 @@ Implemented in slice 1.7 ([ADR 0106](decisions/0106-movement.md)): `Knockback`, 
 Implemented in slice 1.8 ([ADR 0107](decisions/0107-spell-schools-and-lockouts.md)): spell schools (`[[schools]]` in `combat.toml`, a required `school` on every ability, `"None"` for Break Free; proposed schools for every existing spell); an interrupt locks the stopped spell's school for the interrupter's `lockout_ms`, each school on its own timer, and `usable_while = ["Lockout"]` passes any of them; physical schools count as martial for dispels; damage categories `Radiant`, `Arcane` and `Water`. The action bar greys a locked school's spells with the time left; tooltips name the school. `RULES_VERSION` 22, `PROTOCOL_VERSION` 29.
 
 Implemented in slice 1.9 ([ADR 0108](decisions/0108-resource-systems.md)): gain rules on resources and `ResourceGain` passives (every trigger but the reserved pet and spreading ones), fed by the tick's combat events after everything else lands; `GainResource` in abilities, to the caster; decay that waits (`NoGain`, `NoDamageDealt`, `NoSpellCompleted`, `OutOfCombat` with `resources.out_of_combat_ms`); spend-all finishers with `per_spent` on damage, heals and damage over time and `per_spent_steps` on crowd control; health costs (never lethal, past shields, feeding Blood); `Threshold` passives over `passive` abilities with `non_lethal` damage over time; `ResourceRates` auras (gain and regeneration percentages, decay pause); the beat (`OnBeat`). The class files got their kits' decay waits, the Bloodbinder's Blood per 1% lost, the Sunwarden's Zeal from hurt allies, the Gladiator's Momentum from weapon blows and swings taken and the Tidesinger's Call and Response. Decided 2026-12-12: Martial is `silence_exempt`, Weapon is not `lockable`, and effects may name their own school. Each fighter's holds and beat are hashed and on the wire. The resource test spells are on the `test_melee` fixture class only. `RULES_VERSION` 23, `PROTOCOL_VERSION` 30.
+
+Implemented in slice 1.10b ([ADR 0110](decisions/0110-summons-and-pet-ai.md)): the unit registry (`[[units]]`, `[summons]`), `Summon` and `CommandSummons` (§4.4), the ability `summons` use (needs, consumes; the `NoSummons` refusal), `PerSummon` shields by the count consumed, the server-side pet AI, summons in the roster after the players and on the wire, and the `OnPetHit` and `OnPetDeath` triggers; a `Summon`'s per-unit `cost` and `min_total`, `summons.share`, and the `CasterSummons` and `SummonWithin` conditions. The summon test spells are on the `test_melee` fixture class only. `RULES_VERSION` 24, `PROTOCOL_VERSION` 32.
 
 Not yet: the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 

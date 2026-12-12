@@ -212,6 +212,7 @@ impl Shared {
                         | WireEvent::Displaced { .. }
                         | WireEvent::DisplacementResisted { .. }
                         | WireEvent::Summoned { .. }
+                        | WireEvent::Despawned { .. }
                         | WireEvent::AreaResolved { .. }
                         | WireEvent::Immune { .. }
                         | WireEvent::Parried { .. }

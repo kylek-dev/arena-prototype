@@ -24,7 +24,7 @@ use arena_sim::{Command, Duel, TICKS_PER_SECOND};
 
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools and resources scenarios; classes default to the test class)";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources and summons scenarios; classes default to the test class)";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -89,10 +89,14 @@ fn main() -> ExitCode {
                 eprintln!("arena-headless: schools scenario: {message}");
                 return ExitCode::FAILURE;
             }
-            match run_resources() {
+            if let Err(message) = run_resources() {
+                eprintln!("arena-headless: resources scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            match run_summons() {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(message) => {
-                    eprintln!("arena-headless: resources scenario: {message}");
+                    eprintln!("arena-headless: summons scenario: {message}");
                     ExitCode::FAILURE
                 }
             }
@@ -392,6 +396,28 @@ fn run_resources() -> Result<(), String> {
     println!(
         "spent {} Momentum; sever {:?}; unit 0 (tick, Momentum, Blood, health) {:?}",
         report.spent, report.sever, report.track
+    );
+    Ok(())
+}
+
+fn run_summons() -> Result<(), String> {
+    use arena_headless::summons;
+    println!("summons scenario (ADR 0110)");
+    let layout = arena_map::colosseum().layout;
+    let report = summons::run(&layout)?;
+    for (tick, event) in &report.log {
+        println!("tick={tick}: {event:?}");
+    }
+    summons::check(&report)?;
+    println!(
+        "raised (owner, unit) {:?}; despawned {:?}; {} claws; killed {:?}; consumed {} for a shield of {:?}; refused {:?}",
+        report.raised,
+        report.despawned,
+        report.claws.len(),
+        report.killed,
+        report.consumed,
+        report.shield,
+        report.rejected
     );
     Ok(())
 }

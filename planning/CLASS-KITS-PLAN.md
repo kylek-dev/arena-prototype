@@ -335,9 +335,7 @@ for the user; do not block on it:
 - Team composition rules for 2v2/3v3 (role limits): none for now.
 - Removing the effect test spells: keep them in a "test" class usable in
   custom matches until the user says otherwise.
-- A pre-round preparation phase (matrix row M65, only Bloodbinder's
-  Kinbond asks for it): do not build one; Kinbond is cast during the round
-  like any ability. The question is in `planning/BACKLOG.md`.
+- A pre-round preparation phase: decided 2026-12-12, built in slice 1.16.
 
 Must ask (block the slice): changes to a kit's design, renaming a class,
 anything that costs money, removing shipped features.
@@ -460,13 +458,14 @@ abilities yet beyond fixtures. Each slice also builds every row that
   - [x] **1.10a Frame room.** Done: world snapshots are per viewer; others get a concealed copy (only the attack spell's cooldown, no buffered cast), spectators see everyone concealed, the snapshot hash covers the concealed state; worst case 20,597 of 32,768 bytes (was 32,291); protocol 31, ADR 0109. Kit cooldowns and the buffered cast go only
     to their owner in world snapshots (others get what the HUD shows of
     them, if anything); client prediction adjusted; re-measure; ADR.
-  - [ ] **1.10b Summons and pet AI.** Unit registry in data, non-player
+  - [x] **1.10b Summons and pet AI.** Done: summons are fighters after the players (team-parity places, 18 per team, proposed), `[[units]]` in class data, lifetime, die with the owner, never decide a round, credited to the owner; deterministic pet AI that never breaks controls damage would break; Attack and Guard orders; spending and requiring summons (`NoSummons`), per-unit Soul cost, `SummonWithin` and `CasterSummons` conditions, self auras shared with summons, pet triggers; placeholder bodies in the client; protocol 32, rules 24, ADR 0110; summon targeting and HUD, Carrion Bloom and the grappling Ghoul (1.10c), damage transfer to pets (1.12), Hollow Brand refresh (1.13) deferred. Unit registry in data, non-player
     units in the sim and on the wire (`MAX_FIGHTERS` or a unit list),
     lifetime, dies with owner, caps (oldest replaced) and cap modifiers,
     count per enemy hit, pet AI (follow the owner's target, avoid feared
     enemies, nearest enemy, return), commands (attack, attack speed,
-    guard), consuming own summons with count scaling, damage transfer to
-    pets, pet hit and pet death resource triggers (M41, M43, M46). The
+    guard), consuming own summons with count scaling, pet hit and pet
+    death resource triggers (M41, M43, M46); damage transfer to pets is
+    M50 (1.12). The
     snapshot rule from 1.10a ("at most one fighter sent in full") becomes
     "only units owned by the viewing player", so a player's pets carry
     their cooldowns and commands.
@@ -474,7 +473,22 @@ abilities yet beyond fixtures. Each slice also builds every row that
     hound (full pool, area reduction, regrows after 25 s, Heel / Guard /
     Harry, 40 m leash), abilities relayed through it (position, sight,
     usable while silenced, heal thread), hound leaps, teleport to and swap
-    with it, the Umbral Double mirror (M42, M44, M45), Gnaw Away.
+    with it, the Umbral Double mirror (M42, M44, M45), Gnaw Away, areas
+    centred on a unit (around the hound; Carrion Bloom's burst around each
+    consumed Ghoul), a grappling Ghoul that does not claw (Clutching Dead).
+    **Lane B part: summons and companions in the HUD:**
+    click and Tab targeting of units, their nameplates, a pet frame for the
+    owner, and combat text, so enemy summons can be answered (needed
+    before the Phase 3 Necromancer and Wildkeeper).
+  - [ ] **1.10d Rule changes from the user's review (2026-12-12).**
+    Healing-taken increases and reductions all stack (summed, within the
+    healing limits), like damage taken; a cleanse that cannot take every
+    matching effect picks at random (the sim's seeded random, so
+    deterministic); roots stop knockbacks and pulls (not enemy teleports
+    or swaps); auto-attack swings pause on a target under a
+    damage-breakable control from anyone (a spell can still break it on
+    purpose); health per class in class data (values set per class in
+    Phase 3a, the reference pool stays 30,000 for percentages).
 - [ ] **1.11 Stealth.** Enter and break rules, detection range, dropping
   enemy targets, abilities usable only from stealth, ambush bonuses, the
   behind-the-target check.
@@ -490,15 +504,29 @@ abilities yet beyond fixtures. Each slice also builds every row that
   timed casts since 1.8), and a shared cooldown between two abilities
   (Bloodbinder's Exchanged Hearts and Opened Artery), and a per-second cap
   on resource gains (Sunwarden: at most 5 Zeal a second, from 1.9; it needs
-  a per-fighter counter on the wire, so after 1.10's frame work).
+  a per-fighter counter on the wire, so after 1.10's frame work), and auras
+  refreshed by a summon's hits (Necromancer's Hollow Brand refreshed by
+  Ghoul claws, from 1.10b).
 - [ ] **1.14 Ground anchors.** Persistent owned ground objects (Riftcaller
   Tears) with caps, lifetimes and interactions.
-- [ ] **1.15 Aura rules and fear variants.** An aura on only one target
+- [ ] **1.15 Aura rules and control behaviour.** An aura on only one target
   per caster (a new cast ends the old one), effects that cure the caster's
   own auras on landing, spreading that skips units under the caster's
-  incapacitate, a fear that breaks after a damage threshold with a grace
-  time, and a fear that runs from a unit other than the caster (a
-  companion). Matrix rows M63, M64.
+  incapacitate. **Control behaviour is separate from its DR category (the
+  user's decision, 2026-12-12):** each control effect names its DR
+  category and, separately, how it behaves: breaks on damage (never, any
+  damage, or after a damage threshold with a grace time), what the unit
+  does (stands still, flees from the caster or another unit such as a
+  companion, moves freely), and whether it is immune while held. Each
+  category gives defaults (incapacitate breaks on any damage, fear and
+  root after a threshold, stun never) that an ability can override, so a
+  fear-category effect may hold a unit still, make it immune and never
+  break. Matrix rows M63, M64.
+- [ ] **1.16 Preparation phase (decided 2026-12-12).** A 15 s phase before
+  each round: teams stay in their start areas behind closed gates, only
+  friendly spells (on yourself and allies) can be cast, and cooldowns and
+  resources reset when the round starts. A countdown in the HUD (Lane B).
+  Matrix row M65 (Bloodbinder's Kinbond).
 
 ### Phase 2: shared presentation (Lane B unless noted)
 
@@ -524,6 +552,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
 - [ ] **2.4 Combat log and death recap.** A readable log of the new events
   and a recap of the last seconds before a death; helps players learn the
   kits (GAME.md question 5).
+  A death lists the auras it cleared (the user's decision, 2026-12-12).
 - [ ] **2.5 Class guide screen.** An in-game guide for each class, from
   data: role, resource and how it is gained and spent, how to play (opener,
   burst window, defensive trade, reset), strengths, weaknesses and how to
@@ -546,7 +575,9 @@ Recipe per class (each step a slice or a short stack):
 
 - [ ] **a. Data.** The class file in `assets/data/classes/`: every ability
   and passive from the kit file, amounts converted from percentages at the
-  reference pool (30,000), category tags from the template, area shapes and
+  reference pool (30,000), the class's own health pool (classes differ:
+  health is a balance lever, the user's decision 2026-12-12; proposed per
+  class), category tags from the template, area shapes and
   caps, schools, dispel types (template "Dispels": physical and martial
   never, bleeds only by abilities naming them, magic crowd control
   dispellable, healing reduction never; add a **Dispel:** line to each

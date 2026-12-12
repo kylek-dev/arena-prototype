@@ -305,6 +305,7 @@ impl CombatMetrics {
             | ArenaEvent::Displaced { .. }
             | ArenaEvent::DisplacementResisted { .. }
             | ArenaEvent::Summoned { .. }
+            | ArenaEvent::Despawned { .. }
             | ArenaEvent::AreaResolved { .. }
             | ArenaEvent::Immune { .. }
             | ArenaEvent::Parried { .. }
@@ -596,6 +597,7 @@ pub const fn rejection_key(reason: Rejection) -> &'static str {
         Rejection::CannotAct => "cannot_act",
         Rejection::Rooted => "rooted",
         Rejection::TooClose => "too_close",
+        Rejection::NoSummons => "no_summons",
     }
 }
 

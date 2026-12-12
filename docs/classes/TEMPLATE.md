@@ -300,6 +300,21 @@ Kits use these so they can be built from data later. Source:
   the answer to weapon blows. A spell may trigger effects in different
   schools (Crucible Blow: a Weapon blow, then a Radiant hit); each effect
   carries its own school.
+- **Control behaviour is separate from the DR category (decided
+  2026-12-12).** A control effect names its DR category (stun,
+  incapacitate, fear, root, silence, disarm, displacement) and, on its
+  own, how it behaves: whether damage breaks it (never, any damage, or
+  after a threshold of the unit's health), what the unit does (stands
+  still, flees, moves freely) and whether it is immune while held.
+  Defaults by category: incapacitate breaks on any damage, fear and root
+  break after a damage threshold, stun never breaks. A kit may override
+  them: a fear-category effect can hold a unit still, make it immune and
+  never break. Roots also stop knockbacks and pulls (not teleports or
+  swaps). Auto-attack swings pause on a target under a damage-breakable
+  control.
+- **Health differs by class (decided 2026-12-12):** each class has its own
+  health pool as a balance lever; percentages in kits stay relative to the
+  30,000 reference pool.
 - **Crowd control kinds:** Stun, Incapacitate (any damage breaks it), Fear
   (runs from the caster), Silence (no spells; weapon blows and Martial
   abilities allowed), Root (no walking), Disarm (no weapon blows). Stun, incapacitate and fear take
