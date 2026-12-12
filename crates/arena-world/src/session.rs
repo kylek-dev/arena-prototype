@@ -436,6 +436,7 @@ impl Session {
                 tick_rate: TICKS_PER_SECOND as u8,
                 round_ticks: self.arena.max_round_ticks(),
                 rules: RULES_VERSION,
+                data: arena_protocol::data_version(),
                 map: self.map,
                 spectator: false,
                 hub: false,
@@ -532,6 +533,7 @@ impl Session {
                 tick_rate: TICKS_PER_SECOND as u8,
                 round_ticks: self.arena.max_round_ticks(),
                 rules: RULES_VERSION,
+                data: arena_protocol::data_version(),
                 map: self.map,
                 spectator: true,
                 hub: false,
@@ -753,7 +755,7 @@ impl Session {
                 if any_seat || any_spec {
                     let hash = self.arena.state_hash();
                     let result = self.arena.result().map(WireResult::from);
-                    let mut fighters = [FighterState::default(); MAX_FIGHTERS];
+                    let mut fighters = vec![FighterState::default(); MAX_FIGHTERS];
                     let count = self.arena.fighters().len();
                     for (index, fighter) in self.arena.fighters().iter().enumerate() {
                         let connected = self.seats.get(index).is_some_and(|s| s.conn.is_some());

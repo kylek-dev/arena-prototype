@@ -231,7 +231,7 @@ fn blocked_players_never_see_each_other() {
         30,
         InputFrame {
             action: WireAction::Cast {
-                spell: arena_protocol::WireSpell::Mend,
+                spell: arena_protocol::WireSpell::named("mend"),
                 target: Some(b as u8),
             },
             ..input(1, 0)
@@ -242,7 +242,7 @@ fn blocked_players_never_see_each_other() {
         10,
         InputFrame {
             action: WireAction::Cast {
-                spell: arena_protocol::WireSpell::Mend,
+                spell: arena_protocol::WireSpell::named("mend"),
                 target: Some(b as u8),
             },
             ..input(1, 0)
@@ -347,7 +347,7 @@ fn a_block_ends_casts_between_the_pair() {
         10,
         InputFrame {
             action: WireAction::Cast {
-                spell: arena_protocol::WireSpell::Mend,
+                spell: arena_protocol::WireSpell::named("mend"),
                 target: Some(b as u8),
             },
             ..input(1, 0)
@@ -380,7 +380,7 @@ fn a_hidden_players_auras_on_others_are_hidden_too() {
         20,
         InputFrame {
             action: WireAction::Cast {
-                spell: arena_protocol::WireSpell::Wellspring,
+                spell: arena_protocol::WireSpell::named("wellspring"),
                 target: Some(c as u8),
             },
             ..input(1, 0)

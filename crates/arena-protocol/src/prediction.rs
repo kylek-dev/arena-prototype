@@ -414,7 +414,7 @@ impl Predictor {
     pub fn predicted(&self) -> Option<Combatant> {
         self.arena
             .as_ref()
-            .and_then(|arena| arena.fighters().get(self.actor).copied())
+            .and_then(|arena| arena.fighters().get(self.actor).cloned())
     }
     /// Inputs sent but not yet acknowledged: how far ahead the prediction runs.
     pub fn pending(&self) -> usize {
@@ -456,7 +456,7 @@ impl Predictor {
         let actor = self.actor;
         let arena = self.arena.as_mut()?;
         step(arena, actor, input);
-        arena.fighters().get(actor).copied()
+        arena.fighters().get(actor).cloned()
     }
 
     /// Rebuilds from the server's state (`fighters` in server actor order,
@@ -511,7 +511,7 @@ impl Predictor {
         for (_, input) in &self.pending {
             step(&mut arena, actor, *input);
         }
-        let after = arena.fighters()[actor];
+        let after = arena.fighters()[actor].clone();
         self.arena = Some(arena);
         self.actor = actor;
         let moved = before.map(|before| distance(before, after))?;
@@ -579,7 +579,7 @@ impl Predictor {
         for (_, input) in &self.pending {
             step(&mut arena, actor, *input);
         }
-        let after = arena.fighters()[actor];
+        let after = arena.fighters()[actor].clone();
         self.arena = Some(arena);
         self.actor = actor;
         let moved = before.map(|before| distance(before, after))?;
@@ -691,7 +691,7 @@ mod tests {
             .unwrap();
         assert_eq!(moved, arena_sim::arena::MOVE_PER_TICK as u64);
         assert_eq!(predictor.corrections(), 1);
-        assert_eq!(predictor.predicted(), Some(server.fighters()[0]));
+        assert_eq!(predictor.predicted(), Some(server.fighters()[0].clone()));
     }
 
     #[test]
@@ -731,7 +731,7 @@ mod tests {
         for result in [RoundResult::Draw, RoundResult::TimeLimitDraw] {
             let mut over = Predictor::default();
             over.reconcile(&layout(), 0, server.fighters().to_vec(), Some(result), 0, 0);
-            assert_eq!(over.apply(1, walk(1).1), Some(server.fighters()[0]));
+            assert_eq!(over.apply(1, walk(1).1), Some(server.fighters()[0].clone()));
         }
         // A seat outside the roster predicts nothing.
         let mut lost = Predictor::default();
@@ -764,9 +764,9 @@ mod tests {
                 replay.advance(&[*input]);
             }
             assert_eq!(replay.result(), Some(RoundResult::TimeLimitDraw));
-            replay.fighters()[0]
+            replay.fighters()[0].clone()
         };
-        assert_eq!(predictor.predicted(), Some(expected_after_4));
+        assert_eq!(predictor.predicted(), Some(expected_after_4.clone()));
         // Reconciling at tick 3 (one tick left) replays the remaining pending inputs
         // and still stops cleanly at tick 4 with zero corrections.
         for input in sent.iter().take(3) {
@@ -802,8 +802,11 @@ mod tests {
         fighters[1].position = Position { x: 0, z: -3_000 };
         // One health left and a Blight pulse due in the replay, slowed.
         fighters[0].health = 1;
-        fighters[0].auras =
-            Auras::from_list(&[aura(SpellId::Blight, 31), aura(SpellId::Hobble, 100)]).unwrap();
+        fighters[0].auras = Auras::from_list(&[
+            aura(SpellId::named("blight"), 31),
+            aura(SpellId::named("hobble"), 100),
+        ])
+        .unwrap();
         let mut predictor = Predictor::default();
         predictor.reconcile(&layout(), 10, fighters.clone(), None, 0, 0);
         for seq in 1..=2 {
@@ -820,7 +823,7 @@ mod tests {
         assert_eq!(predicted.auras.len(), 1);
 
         // Rooted: the replay stands still.
-        fighters[0].auras = Auras::from_list(&[aura(SpellId::Thornbind, 100)]).unwrap();
+        fighters[0].auras = Auras::from_list(&[aura(SpellId::named("thornbind"), 100)]).unwrap();
         let mut predictor = Predictor::default();
         predictor.reconcile(&layout(), 10, fighters, None, 0, 0);
         for seq in 1..=2 {
@@ -844,13 +847,13 @@ mod tests {
         fighters[0].health = 30;
         fighters[1].health = 30;
         fighters[0].active_cast = Some(ActiveCastState {
-            spell: SpellId::RiftBolt,
+            spell: SpellId::named("rift_bolt"),
             target: Some(1),
             remaining_ticks: 1,
             total_ticks: 45,
         });
         fighters[1].active_cast = Some(ActiveCastState {
-            spell: SpellId::RiftBolt,
+            spell: SpellId::named("rift_bolt"),
             target: Some(0),
             remaining_ticks: 1,
             total_ticks: 45,
@@ -881,8 +884,12 @@ mod tests {
         // An instant spell held while walking, and one with a cast time held
         // while standing (moving refuses it anyway).
         let cases = [
-            (SpellId::Pulse, true, -3 * arena_sim::arena::MOVE_PER_TICK),
-            (SpellId::RiftBolt, false, 0),
+            (
+                SpellId::named("pulse"),
+                true,
+                -3 * arena_sim::arena::MOVE_PER_TICK,
+            ),
+            (SpellId::named("rift_bolt"), false, 0),
         ];
         for (spell, walking, moved_z) in cases {
             // Movement only, as `apply` sends it.
@@ -917,7 +924,7 @@ mod tests {
             let mut unstripped = Arena::restore(layout(), 10, fighters.clone(), None).unwrap();
             step(&mut unstripped, 0, input(1));
             step(&mut unstripped, 0, input(2));
-            let fired = unstripped.fighters()[0];
+            let fired = unstripped.fighters()[0].clone();
             assert!(
                 fired.buffered_cast.is_none()
                     && fired.gcd_remaining > 0

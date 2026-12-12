@@ -7,8 +7,11 @@
 //! actor or claim a position, health, resource, cast progress or cooldown.
 //! The JSON rendering is for diagnostics and is never accepted on the wire.
 
+pub mod cooldowns;
 pub mod delta;
 pub mod prediction;
+
+pub use cooldowns::WireCooldowns;
 
 use arena_sim::arena::{
     ActiveCastState, ActorInput, Arena, ArenaEvent, Axes, BufferedCast, CastAction, Combatant,
@@ -42,7 +45,12 @@ use serde::{Deserialize, Serialize};
 /// 15: effects, buffs and debuffs (ADR 0064): `FighterState.auras`, the test
 ///     spells in `WireSpell`, `Stunned`/`Disarmed` rejections and interrupt
 ///     reasons, and a `u32` cooldown mask with an aura bit in deltas.
-pub const PROTOCOL_VERSION: u16 = 15;
+/// 16: one spell list from the combat data (ADR 0093): `WireSpell` is the
+///     spell's data index (a varint, checked against the data), cooldowns
+///     are lists of the spells cooling down (`(gap, ticks)` pairs) in
+///     snapshots and deltas instead of a fixed array and a `u32` mask, and
+///     `Welcome.data` carries the combat data version.
+pub const PROTOCOL_VERSION: u16 = 16;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -53,7 +61,9 @@ pub const PROTOCOL_VERSION: u16 = 15;
 /// 8: cast intents near the end of the GCD or a cast are buffered (ADR 0058).
 /// 9: effects, buffs and debuffs: timed auras, crowd control, movement and
 ///    damage modifiers, and the test spells (ADR 0064).
-pub const RULES_VERSION: u32 = 9;
+/// 10: spells are the combat data's abilities, numbered by their order in the
+///    data (ADR 0093); a replay needs the same data version (`Welcome.data`).
+pub const RULES_VERSION: u32 = 10;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends; a full 3v3 snapshot is far smaller.
@@ -154,74 +164,54 @@ pub enum ClientMessage {
     },
 }
 
-/// Wire identifier for a spell in the shared arena kit (in [`SpellId`] order).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum WireSpell {
-    Pulse,
-    RiftBolt,
-    Quell,
-    Mend,
-    HaftStrike,
-    Blight,
-    Wellspring,
-    Clout,
-    Slumber,
-    Dread,
-    Hush,
-    Thornbind,
-    Wrench,
-    Hobble,
-    Quicken,
-    Fervor,
-    MarkOfRuin,
-    Bulwark,
+/// Wire identifier for a spell: its [`SpellId`] index in the combat data
+/// (ADR 0093), a varint. Decoding refuses an index the data does not define,
+/// so a decoded `WireSpell` always names a real spell. Server and client
+/// embed the same data (`Welcome.data` names its version).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WireSpell(u16);
+impl Serialize for WireSpell {
+    /// The index on the wire; the data id in the JSON debug dump.
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match SpellId::from_index(usize::from(self.0)) {
+            Some(spell) if serializer.is_human_readable() => serializer.serialize_str(spell.key()),
+            _ => serializer.serialize_u16(self.0),
+        }
+    }
+}
+impl WireSpell {
+    /// The spell's index in the combat data.
+    pub const fn index(self) -> u16 {
+        self.0
+    }
+
+    /// The embedded spell with data id `key` ([`SpellId::named`]).
+    #[track_caller]
+    pub fn named(key: &str) -> Self {
+        SpellId::named(key).into()
+    }
+}
+impl<'de> Deserialize<'de> for WireSpell {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = u16::deserialize(deserializer)?;
+        SpellId::from_index(usize::from(index))
+            .map(Self::from)
+            .ok_or_else(|| {
+                serde::de::Error::invalid_value(
+                    serde::de::Unexpected::Unsigned(u64::from(index)),
+                    &"a spell index the combat data defines",
+                )
+            })
+    }
 }
 impl From<WireSpell> for SpellId {
     fn from(spell: WireSpell) -> Self {
-        match spell {
-            WireSpell::Pulse => Self::Pulse,
-            WireSpell::RiftBolt => Self::RiftBolt,
-            WireSpell::Quell => Self::Quell,
-            WireSpell::Mend => Self::Mend,
-            WireSpell::HaftStrike => Self::HaftStrike,
-            WireSpell::Blight => Self::Blight,
-            WireSpell::Wellspring => Self::Wellspring,
-            WireSpell::Clout => Self::Clout,
-            WireSpell::Slumber => Self::Slumber,
-            WireSpell::Dread => Self::Dread,
-            WireSpell::Hush => Self::Hush,
-            WireSpell::Thornbind => Self::Thornbind,
-            WireSpell::Wrench => Self::Wrench,
-            WireSpell::Hobble => Self::Hobble,
-            WireSpell::Quicken => Self::Quicken,
-            WireSpell::Fervor => Self::Fervor,
-            WireSpell::MarkOfRuin => Self::MarkOfRuin,
-            WireSpell::Bulwark => Self::Bulwark,
-        }
+        Self::from_index(usize::from(spell.0)).expect("decoded spells are in range")
     }
 }
 impl From<SpellId> for WireSpell {
     fn from(spell: SpellId) -> Self {
-        match spell {
-            SpellId::Pulse => Self::Pulse,
-            SpellId::RiftBolt => Self::RiftBolt,
-            SpellId::Quell => Self::Quell,
-            SpellId::Mend => Self::Mend,
-            SpellId::HaftStrike => Self::HaftStrike,
-            SpellId::Blight => Self::Blight,
-            SpellId::Wellspring => Self::Wellspring,
-            SpellId::Clout => Self::Clout,
-            SpellId::Slumber => Self::Slumber,
-            SpellId::Dread => Self::Dread,
-            SpellId::Hush => Self::Hush,
-            SpellId::Thornbind => Self::Thornbind,
-            SpellId::Wrench => Self::Wrench,
-            SpellId::Hobble => Self::Hobble,
-            SpellId::Quicken => Self::Quicken,
-            SpellId::Fervor => Self::Fervor,
-            SpellId::MarkOfRuin => Self::MarkOfRuin,
-            SpellId::Bulwark => Self::Bulwark,
-        }
+        Self(spell.index() as u16)
     }
 }
 
@@ -262,9 +252,9 @@ pub struct InputFrame {
 }
 impl InputFrame {
     /// Convenience action for the default Pulse attack against `target`.
-    pub const fn pulse(target: u8) -> WireAction {
+    pub fn pulse(target: u8) -> WireAction {
         WireAction::Cast {
-            spell: WireSpell::Pulse,
+            spell: WireSpell::named("pulse"),
             target: Some(target),
         }
     }
@@ -477,6 +467,11 @@ pub struct Welcome {
     /// Total ticks in the round before a time-limit draw (`1..=MAX_ROUND_TICKS`).
     pub round_ticks: u64,
     pub rules: u32,
+    /// The combat data version the server plays by
+    /// (`CombatData::version`, ADR 0092). Spell indices and every number
+    /// come from that data (ADR 0093), so a client whose embedded data
+    /// differs refuses the match as a version mismatch.
+    pub data: u64,
     /// Digest of the match layout.
     pub map: u64,
     /// `true` for a watch-only spectator connection with no seat.
@@ -487,6 +482,12 @@ pub struct Welcome {
     /// `roster`. Never with `spectator`.
     pub hub: bool,
 }
+/// The version of the combat data this build embeds, as [`Welcome::data`]
+/// carries it.
+pub fn data_version() -> u64 {
+    arena_sim::data::CombatData::embedded().version()
+}
+
 impl Welcome {
     /// The seat this connection controls, or `None` when spectating.
     pub fn seat(&self) -> Option<usize> {
@@ -752,7 +753,7 @@ impl<'de> Deserialize<'de> for WireAuras {
                 mut seq: A,
             ) -> Result<Self::Value, A::Error> {
                 let mut list = [Aura {
-                    spell: SpellId::Pulse,
+                    spell: SpellId::named("pulse"),
                     effect: 0,
                     caster: 0,
                     remaining_ticks: 0,
@@ -779,7 +780,7 @@ impl<'de> Deserialize<'de> for WireAuras {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FighterState {
     pub x: i32,
     pub z: i32,
@@ -790,7 +791,9 @@ pub struct FighterState {
     pub resource: u16,
     pub gcd_remaining: u32,
     pub lockout_remaining: u32,
-    pub cooldowns: [u32; SpellId::COUNT],
+    /// Personal cooldowns, one per spell; only the nonzero ones are sent
+    /// (ADR 0093).
+    pub cooldowns: WireCooldowns,
     pub active_cast: Option<WireCast>,
     pub facing: u16,
     /// Cast waiting for this fighter's GCD or active cast to end (ADR 0058).
@@ -821,7 +824,7 @@ impl FighterState {
             resource: self.resource,
             gcd_remaining: self.gcd_remaining,
             lockout_remaining: self.lockout_remaining,
-            cooldowns: self.cooldowns,
+            cooldowns: self.cooldowns.0.clone(),
             active_cast: self.active_cast.map(ActiveCastState::from),
             buffered_cast: self.buffered_cast.map(BufferedCast::from),
             facing: self.facing,
@@ -839,7 +842,7 @@ impl FighterState {
             resource: fighter.resource,
             gcd_remaining: fighter.gcd_remaining,
             lockout_remaining: fighter.lockout_remaining,
-            cooldowns: fighter.cooldowns,
+            cooldowns: WireCooldowns(fighter.cooldowns.clone()),
             active_cast: fighter.active_cast.map(WireCast::from),
             facing: fighter.facing,
             buffered_cast: fighter.buffered_cast.map(WireBufferedCast::from),

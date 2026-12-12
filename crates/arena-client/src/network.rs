@@ -469,11 +469,22 @@ impl Session {
             }
         }
         for frame in &feed.frames {
+            // A server playing by other combat data is refused until the
+            // next connection (ADR 0093): its spell indices and numbers mean
+            // something else here.
+            if self.phase == Phase::Closed(ErrorCode::VersionMismatch) {
+                break;
+            }
             let Ok(message) = ServerMessage::decode(frame) else {
                 self.phase = Phase::Closed(ErrorCode::Malformed);
                 continue;
             };
             match message {
+                ServerMessage::Welcome(welcome)
+                    if welcome.data != arena_protocol::data_version() =>
+                {
+                    self.phase = Phase::Closed(ErrorCode::VersionMismatch);
+                }
                 ServerMessage::Welcome(welcome) if welcome.hub => {
                     let seat = Some(usize::from(welcome.actor));
                     if !self.hub
@@ -615,7 +626,7 @@ impl Session {
                         .order
                         .iter()
                         .map(|&actor| {
-                            let mut fighter = authoritative[actor];
+                            let mut fighter = authoritative[actor].clone();
                             if let Some(cast) = fighter.active_cast.as_mut() {
                                 cast.target = cast.target.and_then(|server_target| {
                                     self.order.iter().position(|&a| a == server_target)
@@ -989,7 +1000,7 @@ impl Session {
             facing,
             jump,
             attack.map(|target| CastAction::Cast {
-                spell: SpellId::Pulse,
+                spell: SpellId::named("pulse"),
                 target: Some(target),
             }),
             now,
@@ -1207,10 +1218,10 @@ impl Session {
         // action bar follow the newest snapshot (still the server's state).
         let mut fighters = a.fighters.clone();
         let fresh = (!self.spectator)
-            .then(|| self.snapshots.back()?.fighters.first().copied())
+            .then(|| self.snapshots.back()?.fighters.first().cloned())
             .flatten();
         if let (Some(fresh), Some(own)) = (fresh, fighters.first_mut()) {
-            let merged = with_own_combat(*own, &fresh);
+            let merged = with_own_combat(own.clone(), &fresh);
             if merged.is_valid(a.fighters.len()) {
                 *own = merged;
             }
@@ -1481,7 +1492,7 @@ fn with_own_combat(view: Combatant, fresh: &Combatant) -> Combatant {
         resource: fresh.resource,
         gcd_remaining: fresh.gcd_remaining,
         lockout_remaining: fresh.lockout_remaining,
-        cooldowns: fresh.cooldowns,
+        cooldowns: fresh.cooldowns.clone(),
         active_cast: fresh.active_cast,
         buffered_cast: fresh.buffered_cast,
         ..view

@@ -95,19 +95,28 @@ say which parts are implemented.
 
 Facts the slices build on, with places to read:
 
-- **Spells** are a fixed `SpellId` enum in `crates/arena-sim/src/spells.rs`
-  (18 spells: a 4-spell kit plus 14 effect test spells, all on
-  `ARENA_CLASS = PlagueDoctor`). Every fighter knows every spell
-  (`arena.rs`, `known_spells = &SpellId::ALL`). Since slice 0.2 their numbers,
+- **Spells** are the abilities of the data files (18 spells: a 4-spell kit
+  plus 14 effect test spells, all on `ARENA_CLASS = PlagueDoctor`). Every
+  fighter knows every spell (`arena.rs`, `known_spells = SpellId::all()`). Since slice 0.2 their numbers,
   health, resources and the global rules are data in `assets/data`
   (`plaguedoctor.toml`, `test.toml`, `combat.toml`), embedded and validated by
   `crates/arena-sim/src/data.rs` (ADR 0092); `crates/arena-sim/Abilities_example.toml`
   is unused.
-- **The spell list is copied by hand in 7 places:** `spells.rs`, `WireSpell`
-  (`arena-protocol`), `arena-client` `spell_key_str`, `web/src/domain/casting.ts`,
-  `web/input.js` `CAST_CODES`, `web/src/domain/abilities/catalog.ts` (tooltip
-  text with numbers typed in), `web/src/domain/action-bars/model.ts`.
-- **Limits:** `delta.rs` asserts at most 32 spells (u32 cooldown masks);
+- **One spell list since slice 0.3** ([ADR 0093](../docs/decisions/0093-one-spell-list.md)):
+  `SpellId` is a `u16` index into the data (class files in order, then their
+  abilities), named in code by data id (`SpellId::named("rift_bolt")`); the
+  wire sends that index (`WireSpell`) and `Welcome.data`. The page reads
+  `web/src/generated/spells.js` (+ `.d.ts`), generated from the data by
+  `crates/arena-sim/tests/spell_tables.rs` (stale files fail the test;
+  regenerate with `ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables`).
+  The 7 hand copies (`spells.rs`, `WireSpell`, `spell_key_str`, `casting.ts`,
+  `CAST_CODES`, `catalog.ts`, `action-bars/model.ts`) are gone; tooltip
+  numbers are filled into templates from the table. Still keyed on the old
+  four-spell kit by name: the bots' policy and telemetry (Phase 3c), the
+  client's hit/heal feedback guess (slice 0.6) and the symbols, icons and
+  tooltip templates in `catalog.ts` (slices 2.1 and 2.2).
+- **Limits:** no spell-count limit below `MAX_SPELLS` (1024): cooldowns are
+  lists of any length on the wire and a `Vec` per fighter;
   health and resources are u16 everywhere (sim, wire, delta, JS validation);
   health is 100 (`health_pool` in data, read by `arena::max_health()`); interrupt lockout is one global lock, no schools.
 - **Written but never called:** diminishing returns
@@ -176,7 +185,7 @@ a proposed ADR where a slice makes a significant choice.
   kit and test spells into data unchanged. Proof: loader unit tests (good
   file, each kind of bad value), the existing test suite passes on data
   with no behaviour change, `state_hash` replay tests unchanged.
-- [ ] **0.3 One spell list.** Spell ids come from data (stable string id,
+- [x] **0.3 One spell list.** Done: `SpellId(u16)` from data, generated `web/src/generated/spells.js`, cooldown lists, protocol 16, ADR 0093. Spell ids come from data (stable string id,
   compact numeric index on the wire). Generate the TypeScript and JS spell
   tables at build time from the data (or serve them in the spells JSON) and
   delete the 7 hand copies. Replace u32 cooldown masks so the 32-spell

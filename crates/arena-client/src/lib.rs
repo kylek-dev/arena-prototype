@@ -40,7 +40,9 @@ use arena_sim::arena::{
     ARENA_HASTE_PERCENTAGE, ActiveCastState, ActorInput, Arena, ArenaEvent, Axes, BufferedCast,
     CastAction, Combatant, Position, attack_cooldown, attack_damage, attack_range,
 };
-use arena_sim::spells::{GcdType, SpellId, SpellTarget, calculate_gcd_ticks, max_resource};
+use arena_sim::spells::{
+    ATTACK_SPELL, GcdType, SpellId, SpellTarget, calculate_gcd_ticks, max_resource,
+};
 use bevy::{asset::AssetMetaCheck, core_pipeline::tonemapping::Tonemapping, prelude::*};
 
 /// Fighters the client can draw at once: a hub world's roster (ADR 0057),
@@ -433,7 +435,7 @@ fn binary_angle(yaw: f32) -> u16 {
 fn world(position: Position) -> Vec3 {
     Vec3::new(position.x as f32 / 1000.0, 0.0, position.z as f32 / 1000.0)
 }
-fn fighter_world(fighter: Combatant) -> Vec3 {
+fn fighter_world(fighter: &Combatant) -> Vec3 {
     world(fighter.position) + Vec3::Y * (fighter.height as f32 / 1000.0)
 }
 fn material(materials: &mut Assets<StandardMaterial>, color: Color) -> Handle<StandardMaterial> {
@@ -778,7 +780,7 @@ fn read_controls(
             }
         }
     }
-    if let Some(spell) = input.cast.or(input.attack.then_some(SpellId::Pulse)) {
+    if let Some(spell) = input.cast.or(input.attack.then(SpellId::attack)) {
         practice.cast = Some(spell);
     }
     practice.stop_cast |= input.stop_cast;
@@ -1004,12 +1006,7 @@ fn practice_catch_up(
 
 /// Every fighter's world position, for fixed-step interpolation.
 fn fighter_positions(arena: &Arena) -> Vec<Vec3> {
-    arena
-        .fighters()
-        .iter()
-        .copied()
-        .map(fighter_world)
-        .collect()
+    arena.fighters().iter().map(fighter_world).collect()
 }
 
 /// Turns one practice tick's events into combat text, bolts and feedback.
@@ -1111,25 +1108,53 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
 /// The action bar's status for the local player (actor 0) attacking
 /// `target`.
 fn attack_status(arena: &Arena, target: usize) -> &'static str {
-    spell_status(arena, SpellId::Pulse, Some(target))
+    spell_status(arena, SpellId::attack(), Some(target))
 }
 
 /// Feedback when a defeated player tries to act while the round goes on.
 const DEFEATED_FEEDBACK: &str = "You are defeated · your team fights on";
 
+/// Feedback lines for the kit's spells, with their names and amounts from
+/// the combat data, made once: `(amount, is_heal, line)`. Hits and heals
+/// carry no spell yet, so a hit or heal of exactly a spell's amount is taken
+/// for that spell (slice 0.6 sends spell ids instead).
+fn kit_feedback() -> &'static [(u16, bool, String)] {
+    static LINES: std::sync::OnceLock<Vec<(u16, bool, String)>> = std::sync::OnceLock::new();
+    LINES.get_or_init(|| {
+        let hit = |key: &str| {
+            let spell = SpellId::named(key).spell();
+            let damage = spell.damage();
+            (
+                damage,
+                false,
+                format!("{} hit · {damage} damage", spell.name),
+            )
+        };
+        let mend = SpellId::named("mend").spell();
+        vec![
+            hit("rift_bolt"),
+            hit(ATTACK_SPELL),
+            (
+                mend.heal(),
+                true,
+                format!("{} healed · {} health", mend.name, mend.heal()),
+            ),
+        ]
+    })
+}
+
 fn hit_feedback(damage: u16) -> &'static str {
-    match damage {
-        damage if damage == SpellId::RiftBolt.spell().damage() => "Rift Bolt hit · 40 damage",
-        damage if damage == attack_damage() => "Pulse hit · 25 damage",
-        _ => "Spell hit",
-    }
+    kit_feedback()
+        .iter()
+        .find(|(amount, heal, _)| !heal && *amount == damage)
+        .map_or("Spell hit", |(_, _, line)| line.as_str())
 }
 
 fn heal_feedback(amount: u16) -> &'static str {
-    match amount {
-        amount if amount == SpellId::Mend.spell().heal() => "Mend healed · 30 health",
-        _ => "Spell healed",
-    }
+    kit_feedback()
+        .iter()
+        .find(|(healed, heal, _)| *heal && *healed == amount)
+        .map_or("Spell healed", |(_, _, line)| line.as_str())
 }
 
 fn interrupt_feedback(reason: arena_sim::arena::InterruptReason) -> &'static str {
@@ -1441,7 +1466,7 @@ fn present(
             let count = fighters.len().min(positions.len());
             let overstep = fixed.overstep_fraction();
             for i in 0..count {
-                positions[i] = practice.previous[i].lerp(fighter_world(fighters[i]), overstep);
+                positions[i] = practice.previous[i].lerp(fighter_world(&fighters[i]), overstep);
             }
             count
         }
@@ -1600,14 +1625,14 @@ fn publish(
     // A hub world (ADR 0057): tags by team, vacant slots left out.
     let in_world = !practice.arena.slots().is_empty();
     let tags = unit_tags(&practice.arena);
-    let player = fighters[0];
-    let target = fighters[1];
-    let selected_target = fighters[practice.selected.unwrap_or(1)];
+    let player = &fighters[0];
+    let target = &fighters[1];
+    let selected_target = &fighters[practice.selected.unwrap_or(1)];
     let distance =
         (player.position.distance_squared(selected_target.position) as f64).sqrt() / 1000.0;
     let rate = page_tick_rate(net.as_ref().and_then(|net| net.session.as_ref()));
     let cooldown = player
-        .cooldown_remaining(SpellId::Pulse)
+        .cooldown_remaining(SpellId::attack())
         .max(player.gcd_remaining) as f64
         / rate;
     let attack_status = attack_status(&practice.arena, practice.selected.unwrap_or(1));
@@ -1885,7 +1910,7 @@ fn write_cast_ends_json(json: &mut String, ends: &cast_ends::CastEnds, tags: &[S
             r#"{{"id":{},"actor":{},"spell":"{}","outcome":"{}"}}"#,
             entry.id,
             entry.actor,
-            spell_key_str(entry.spell),
+            entry.spell.key(),
             entry.outcome.as_str(),
         );
     }
@@ -1927,29 +1952,6 @@ fn write_scoreboard_json(json: &mut String, scoreboard: Option<&[arena_protocol:
     json.push(']');
 }
 
-fn spell_key_str(spell: SpellId) -> &'static str {
-    match spell {
-        SpellId::Pulse => "pulse",
-        SpellId::RiftBolt => "rift_bolt",
-        SpellId::Quell => "quell",
-        SpellId::Mend => "mend",
-        SpellId::HaftStrike => "haft_strike",
-        SpellId::Blight => "blight",
-        SpellId::Wellspring => "wellspring",
-        SpellId::Clout => "clout",
-        SpellId::Slumber => "slumber",
-        SpellId::Dread => "dread",
-        SpellId::Hush => "hush",
-        SpellId::Thornbind => "thornbind",
-        SpellId::Wrench => "wrench",
-        SpellId::Hobble => "hobble",
-        SpellId::Quicken => "quicken",
-        SpellId::Fervor => "fervor",
-        SpellId::MarkOfRuin => "mark_of_ruin",
-        SpellId::Bulwark => "bulwark",
-    }
-}
-
 /// Remaining and full duration of the timer gating `spell` on the action bar.
 /// While the global cooldown outlasts the spell's own cooldown, the GCD is the
 /// timer shown, so its full length (not the spell's cooldown) scales the sweep;
@@ -1988,16 +1990,16 @@ fn page_tick_rate(session: Option<&network::Session>) -> f64 {
 /// describes the spell.
 fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, rate: f64) {
     use std::fmt::Write;
-    let player = arena.fighters()[0];
+    let player = &arena.fighters()[0];
     let tps = TICKS_PER_SECOND as f64;
-    for (idx, spell) in SpellId::ALL.into_iter().enumerate() {
+    for (idx, &spell) in SpellId::all().iter().enumerate() {
         if idx > 0 {
             json.push(',');
         }
         let def = spell.definition();
         let cost: u16 = def.resource_costs.iter().map(|cost| cost.amount).sum();
         let (effective_cd, max_cd_ticks) = effective_cooldown(
-            &player,
+            player,
             spell,
             def.cooldown_ticks,
             !matches!(def.gcd, GcdType::OffGcd),
@@ -2006,7 +2008,7 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, 
         let _ = write!(
             json,
             r#""{}":{{"cooldown":{:.3},"maxCooldown":{:.3},"status":"{}","cost":{},"range":{},"castTime":{:.2},"power":{}}}"#,
-            spell_key_str(spell),
+            spell.key(),
             effective_cd as f64 / rate,
             max_cd_ticks as f64 / rate,
             status,
@@ -2041,7 +2043,7 @@ fn write_active_cast_json(json: &mut String, cast: Option<ActiveCastState>) {
             let _ = write!(
                 json,
                 r#"{{"spell":"{}","remainingTicks":{},"totalTicks":{}}}"#,
-                spell_key_str(cast.spell),
+                cast.spell.key(),
                 cast.remaining_ticks,
                 cast.total_ticks,
             );
@@ -2088,7 +2090,7 @@ fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[
         let _ = write!(
             json,
             r#"{{"spell":"{}","kind":"{}","control":"#,
-            spell_key_str(aura.spell),
+            aura.spell.key(),
             kind
         );
         match control {
@@ -2120,7 +2122,7 @@ fn write_buffered_cast_json(json: &mut String, buffered: Option<BufferedCast>) {
         None => json.push_str("null"),
         Some(buffered) => {
             json.push('"');
-            json.push_str(spell_key_str(buffered.spell));
+            json.push_str(buffered.spell.key());
             json.push('"');
         }
     }
@@ -2347,8 +2349,9 @@ mod platform {
             x: number(0),
             z: number(1),
             attack: number(2) != 0.0,
-            // Cast codes are `SpellId` order from 1 (`CAST_CODES` in
-            // web/input.js); 0 is no cast.
+            // Cast codes are spell indices from 1 (`CAST_CODES` in
+            // web/input.js, from the generated spell table, ADR 0093); 0 is
+            // no cast.
             cast: a
                 .get(19)
                 .as_f64()
@@ -2414,17 +2417,17 @@ mod tests {
         let mut arena = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
         arena.step(&[ArenaCommand::Cast {
             actor: 0,
-            spell: SpellId::Quicken,
+            spell: SpellId::named("quicken"),
             target: Some(0),
         }]);
-        let ticks = arena.fighters()[0].cooldown_remaining(SpellId::Quicken);
+        let ticks = arena.fighters()[0].cooldown_remaining(SpellId::named("quicken"));
         assert!(ticks > 0, "Quicken went on cooldown");
         let mut json = String::new();
         write_spells_json(&mut json, &arena, Some(1), 27.0);
         let quicken = format!(
             r#""quicken":{{"cooldown":{:.3},"maxCooldown":{:.3},"#,
             ticks as f64 / 27.0,
-            SpellId::Quicken.definition().cooldown_ticks as f64 / 27.0,
+            SpellId::named("quicken").definition().cooldown_ticks as f64 / 27.0,
         );
         assert!(json.contains(&quicken), "{json}");
     }
@@ -2434,8 +2437,8 @@ mod tests {
         let arena = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
         let mut json = String::new();
         write_spells_json(&mut json, &arena, Some(1), TICKS_PER_SECOND as f64);
-        for spell in SpellId::ALL {
-            assert!(json.contains(&format!(r#""{}":{{"#, spell_key_str(spell))));
+        for &spell in SpellId::all() {
+            assert!(json.contains(&format!(r#""{}":{{"#, spell.key())));
         }
         assert!(
             json.contains(r#""cost":15,"range":12,"castTime":0.00,"power":30}"#),
@@ -2448,13 +2451,13 @@ mod tests {
         use arena_sim::auras::{Aura, Auras};
         let auras = Auras::from_list(&[
             Aura {
-                spell: SpellId::Clout,
+                spell: SpellId::named("clout"),
                 effect: 0,
                 caster: 1,
                 remaining_ticks: 40,
             },
             Aura {
-                spell: SpellId::Quicken,
+                spell: SpellId::named("quicken"),
                 effect: 0,
                 caster: 0,
                 remaining_ticks: 3,
@@ -2484,9 +2487,18 @@ mod tests {
         player.gcd_remaining = gcd - 5;
         // Each GCD spell reports the same remaining/full pair, so their sweeps match.
         for (spell, own) in [
-            (SpellId::Pulse, SpellId::Pulse.spell().cooldown_ticks),
-            (SpellId::RiftBolt, SpellId::RiftBolt.spell().cooldown_ticks),
-            (SpellId::Mend, SpellId::Mend.spell().cooldown_ticks),
+            (
+                SpellId::named(ATTACK_SPELL),
+                SpellId::named(ATTACK_SPELL).spell().cooldown_ticks,
+            ),
+            (
+                SpellId::named("rift_bolt"),
+                SpellId::named("rift_bolt").spell().cooldown_ticks,
+            ),
+            (
+                SpellId::named("mend"),
+                SpellId::named("mend").spell().cooldown_ticks,
+            ),
         ] {
             assert_eq!(
                 effective_cooldown(&player, spell, own, true),
@@ -2497,24 +2509,25 @@ mod tests {
         assert_eq!(
             effective_cooldown(
                 &player,
-                SpellId::Quell,
-                SpellId::Quell.spell().cooldown_ticks,
+                SpellId::named("quell"),
+                SpellId::named("quell").spell().cooldown_ticks,
                 false
             ),
-            (0, SpellId::Quell.spell().cooldown_ticks)
+            (0, SpellId::named("quell").spell().cooldown_ticks)
         );
         // A personal cooldown longer than the GCD keeps its own full length.
-        player.cooldowns[SpellId::Mend.index()] = SpellId::Mend.spell().cooldown_ticks - 1;
+        player.cooldowns[SpellId::named("mend").index()] =
+            SpellId::named("mend").spell().cooldown_ticks - 1;
         assert_eq!(
             effective_cooldown(
                 &player,
-                SpellId::Mend,
-                SpellId::Mend.spell().cooldown_ticks,
+                SpellId::named("mend"),
+                SpellId::named("mend").spell().cooldown_ticks,
                 true
             ),
             (
-                SpellId::Mend.spell().cooldown_ticks - 1,
-                SpellId::Mend.spell().cooldown_ticks
+                SpellId::named("mend").spell().cooldown_ticks - 1,
+                SpellId::named("mend").spell().cooldown_ticks
             )
         );
     }
@@ -2540,7 +2553,7 @@ mod tests {
         write_buffered_cast_json(
             &mut json,
             Some(BufferedCast {
-                spell: SpellId::RiftBolt,
+                spell: SpellId::named("rift_bolt"),
                 target: Some(1),
             }),
         );
@@ -2555,7 +2568,7 @@ mod tests {
         {
             let mut practice = app.world_mut().resource_mut::<Practice>();
             practice.cast_buffer_ticks = 12;
-            practice.cast = Some(SpellId::Mend);
+            practice.cast = Some(SpellId::named("mend"));
         }
         app.world_mut().run_schedule(FixedUpdate);
         while app.world().resource::<Practice>().arena.fighters()[0]
@@ -2566,13 +2579,13 @@ mod tests {
         {
             app.world_mut().run_schedule(FixedUpdate);
         }
-        app.world_mut().resource_mut::<Practice>().cast = Some(SpellId::Mend);
+        app.world_mut().resource_mut::<Practice>().cast = Some(SpellId::named("mend"));
         app.world_mut().run_schedule(FixedUpdate);
         let practice = app.world().resource::<Practice>();
         assert_eq!(
             practice.arena.fighters()[0].buffered_cast,
             Some(BufferedCast {
-                spell: SpellId::Mend,
+                spell: SpellId::named("mend"),
                 target: Some(0),
             })
         );
@@ -2585,7 +2598,7 @@ mod tests {
             .init_resource::<Net>()
             .add_systems(FixedUpdate, simulate);
         // Mend on self (no target needed); the pool is not spent at start.
-        app.world_mut().resource_mut::<Practice>().cast = Some(SpellId::Mend);
+        app.world_mut().resource_mut::<Practice>().cast = Some(SpellId::named("mend"));
         app.world_mut().run_schedule(FixedUpdate);
         app.world_mut().run_schedule(FixedUpdate);
         let practice = app.world().resource::<Practice>();
@@ -2611,7 +2624,7 @@ mod tests {
         {
             let mut practice = app.world_mut().resource_mut::<Practice>();
             practice.stop_cast = true;
-            practice.cast = Some(SpellId::Mend);
+            practice.cast = Some(SpellId::named("mend"));
         }
         for _ in 0..30 {
             app.world_mut().run_schedule(FixedUpdate);
@@ -2623,7 +2636,7 @@ mod tests {
             }
             let mut practice = app.world_mut().resource_mut::<Practice>();
             practice.stop_cast = true;
-            practice.cast = Some(SpellId::Mend);
+            practice.cast = Some(SpellId::named("mend"));
         }
         assert!(
             app.world().resource::<Practice>().arena.fighters()[0]
@@ -2845,7 +2858,7 @@ mod tests {
     #[test]
     fn self_buffs_are_ready_and_cast_on_oneself_with_any_target_or_none() {
         let mut practice = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
-        for spell in [SpellId::Quicken, SpellId::Fervor] {
+        for spell in [SpellId::named("quicken"), SpellId::named("fervor")] {
             for selected in [None, Some(0), Some(1)] {
                 assert_eq!(resolve_cast_target(&practice, spell, selected), Some(0));
                 assert_eq!(
@@ -2855,10 +2868,10 @@ mod tests {
                 );
             }
         }
-        let target = resolve_cast_target(&practice, SpellId::Quicken, Some(1));
+        let target = resolve_cast_target(&practice, SpellId::named("quicken"), Some(1));
         let events = practice.step(&[ArenaCommand::Cast {
             actor: 0,
-            spell: SpellId::Quicken,
+            spell: SpellId::named("quicken"),
             target,
         }]);
         assert!(
@@ -2871,7 +2884,7 @@ mod tests {
             practice.fighters()[0]
                 .auras
                 .iter()
-                .any(|aura| aura.spell == SpellId::Quicken)
+                .any(|aura| aura.spell == SpellId::named("quicken"))
         );
     }
 
@@ -2880,15 +2893,15 @@ mod tests {
         // A match: even actors are friends.
         let practice = Arena::practice(arena_map::colosseum().layout, 3).unwrap();
         assert_eq!(
-            resolve_cast_target(&practice, SpellId::Mend, Some(2)),
+            resolve_cast_target(&practice, SpellId::named("mend"), Some(2)),
             Some(2)
         );
         assert_eq!(
-            resolve_cast_target(&practice, SpellId::Mend, Some(1)),
+            resolve_cast_target(&practice, SpellId::named("mend"), Some(1)),
             Some(0)
         );
         assert_eq!(
-            resolve_cast_target(&practice, SpellId::Pulse, Some(1)),
+            resolve_cast_target(&practice, SpellId::named(ATTACK_SPELL), Some(1)),
             Some(1)
         );
         // A hub world: other players at odd locals are friends too, and a
@@ -2898,15 +2911,21 @@ mod tests {
         let other = world.join().unwrap();
         let order = network::world_order(me, world.fighters().len());
         let slots: Vec<_> = order.iter().map(|&slot| world.slots()[slot]).collect();
-        let fighters: Vec<_> = order.iter().map(|&slot| world.fighters()[slot]).collect();
+        let fighters: Vec<_> = order
+            .iter()
+            .map(|&slot| world.fighters()[slot].clone())
+            .collect();
         let local = Arena::restore_hub(0, slots, fighters, world.next_id()).unwrap();
         let friend = order.iter().position(|&slot| slot == other).unwrap();
         assert_eq!(friend % 2, 1, "an odd local index");
         assert_eq!(
-            resolve_cast_target(&local, SpellId::Mend, Some(friend)),
+            resolve_cast_target(&local, SpellId::named("mend"), Some(friend)),
             Some(friend)
         );
-        assert_eq!(resolve_cast_target(&local, SpellId::Mend, Some(2)), Some(0));
+        assert_eq!(
+            resolve_cast_target(&local, SpellId::named("mend"), Some(2)),
+            Some(0)
+        );
     }
 
     #[test]
@@ -2919,7 +2938,10 @@ mod tests {
         // Local order puts this player first; the rest by slot.
         let order = network::world_order(me, world.fighters().len());
         let slots: Vec<_> = order.iter().map(|&slot| world.slots()[slot]).collect();
-        let fighters: Vec<_> = order.iter().map(|&slot| world.fighters()[slot]).collect();
+        let fighters: Vec<_> = order
+            .iter()
+            .map(|&slot| world.fighters()[slot].clone())
+            .collect();
         let local = Arena::restore_hub(0, slots, fighters, world.next_id()).unwrap();
         let tags = unit_tags(&local);
         assert_eq!(tags[0], "Player");
@@ -2995,7 +3017,7 @@ mod tests {
                 if actor < size * 2 {
                     assert_eq!(
                         app.world().get::<Transform>(*entity).unwrap().translation,
-                        fighter_world(app.world().resource::<Practice>().arena.fighters()[actor])
+                        fighter_world(&app.world().resource::<Practice>().arena.fighters()[actor])
                     );
                 }
             }
@@ -3050,6 +3072,7 @@ mod tests {
                 tick_rate: 30,
                 round_ticks: arena_sim::arena::MAX_ROUND_TICKS,
                 rules: arena_protocol::RULES_VERSION,
+                data: arena_protocol::data_version(),
                 map: network::fnv1a(arena_map::COLOSSEUM_JSON.as_bytes()),
                 spectator: false,
                 hub: false,
@@ -3085,7 +3108,7 @@ mod tests {
             assert_eq!(practice.connected, Some(vec![true, false]));
             assert_eq!(
                 practice.remote.as_ref().unwrap()[1],
-                fighter_world(shown.fighters()[0])
+                fighter_world(&shown.fighters()[0])
             );
         }
         // Attacking the selected enemy sends intent naming server actor 0
@@ -3093,7 +3116,7 @@ mod tests {
         {
             let mut practice = app.world_mut().resource_mut::<Practice>();
             practice.selected = Some(1);
-            practice.cast = Some(SpellId::Pulse);
+            practice.cast = Some(SpellId::named(ATTACK_SPELL));
         }
         app.world_mut().run_schedule(FixedUpdate);
         let inputs: Vec<_> = sent()
@@ -3194,24 +3217,24 @@ mod tests {
             vec![
                 ArenaEvent::CastCompleted {
                     actor: 1,
-                    spell: SpellId::RiftBolt,
+                    spell: SpellId::named("rift_bolt"),
                     target: Some(0),
                 },
                 // An instant interrupt reports CastCompleted: no cast bar.
                 ArenaEvent::CastCompleted {
                     actor: 0,
-                    spell: SpellId::Quell,
+                    spell: SpellId::named("quell"),
                     target: Some(3),
                 },
                 ArenaEvent::CastInterrupted {
                     actor: 3,
-                    spell: SpellId::Mend,
+                    spell: SpellId::named("mend"),
                     reason: InterruptReason::Interrupted,
                     by: Some(0),
                 },
                 ArenaEvent::CastInterrupted {
                     actor: 2,
-                    spell: SpellId::RiftBolt,
+                    spell: SpellId::named("rift_bolt"),
                     reason: InterruptReason::Moved,
                     by: None,
                 },
@@ -3233,7 +3256,7 @@ mod tests {
             &mut practice,
             vec![ArenaEvent::CastInterrupted {
                 actor: 0,
-                spell: SpellId::RiftBolt,
+                spell: SpellId::named("rift_bolt"),
                 reason: InterruptReason::Moved,
                 by: None,
             }],
@@ -3261,7 +3284,7 @@ mod tests {
         {
             let mut practice = app.world_mut().resource_mut::<Practice>();
             practice.selected = Some(1);
-            practice.cast = Some(SpellId::Pulse);
+            practice.cast = Some(SpellId::named(ATTACK_SPELL));
         }
         app.world_mut().run_schedule(FixedUpdate);
         assert!(
@@ -3282,14 +3305,14 @@ mod tests {
                     z: -1000,
                 }]);
             }
-            practice.cast = Some(SpellId::Pulse);
+            practice.cast = Some(SpellId::named(ATTACK_SPELL));
         }
         app.world_mut().run_schedule(FixedUpdate);
         assert_eq!(
             app.world().resource::<Practice>().combat_text.entries[0].delta,
             -25
         );
-        app.world_mut().resource_mut::<Practice>().cast = Some(SpellId::Pulse);
+        app.world_mut().resource_mut::<Practice>().cast = Some(SpellId::named(ATTACK_SPELL));
         app.world_mut().run_schedule(FixedUpdate);
         assert_eq!(
             app.world().resource::<Practice>().combat_text.entries.len(),
@@ -3639,9 +3662,9 @@ mod tests {
         app.world_mut().run_schedule(FixedUpdate);
         let practice = app.world().resource::<Practice>();
         assert!(!practice.jump);
-        let fighter = practice.arena.fighters()[0];
+        let fighter = practice.arena.fighters()[0].clone();
         assert_eq!(fighter.height, arena_sim::arena::JUMP_SPEED);
-        assert_eq!(fighter_world(fighter).y, fighter.height as f32 / 1000.0);
+        assert_eq!(fighter_world(&fighter).y, fighter.height as f32 / 1000.0);
         assert_eq!(practice.previous[0].y, 0.0);
         app.world_mut().resource_mut::<Practice>().movement = Vec2::ZERO;
         app.world_mut().run_schedule(FixedUpdate);

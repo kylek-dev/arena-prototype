@@ -80,18 +80,18 @@ fn busy_snapshot() -> Snapshot {
             3 => WireEvent::Finished(WireResult::Won { team: 1 }),
             4 => WireEvent::CastStarted {
                 actor: 0,
-                spell: WireSpell::RiftBolt,
+                spell: WireSpell::named("rift_bolt"),
                 target: Some(1),
                 duration_ticks: 45,
             },
             5 => WireEvent::CastCompleted {
                 actor: 0,
-                spell: WireSpell::RiftBolt,
+                spell: WireSpell::named("rift_bolt"),
                 target: Some(1),
             },
             6 => WireEvent::CastInterrupted {
                 actor: 2,
-                spell: WireSpell::Mend,
+                spell: WireSpell::named("mend"),
                 reason: WireInterruptReason::Interrupted,
                 by: Some(3),
             },
@@ -124,9 +124,9 @@ fn busy_snapshot() -> Snapshot {
         fighter.z = i32::MAX;
         fighter.gcd_remaining = u32::MAX;
         fighter.lockout_remaining = u32::MAX;
-        fighter.cooldowns = [u32::MAX; SpellId::COUNT];
+        fighter.cooldowns = WireCooldowns(vec![u32::MAX; SpellId::count()]);
         fighter.active_cast = Some(WireCast {
-            spell: WireSpell::RiftBolt,
+            spell: WireSpell::named("rift_bolt"),
             target: Some(5),
             remaining_ticks: 45,
             total_ticks: 45,
@@ -153,9 +153,9 @@ fn busy_world() -> Snapshot {
         fighter.z = i32::MAX;
         fighter.gcd_remaining = u32::MAX;
         fighter.lockout_remaining = u32::MAX;
-        fighter.cooldowns = [u32::MAX; SpellId::COUNT];
+        fighter.cooldowns = WireCooldowns(vec![u32::MAX; SpellId::count()]);
         fighter.active_cast = Some(WireCast {
-            spell: WireSpell::Mend,
+            spell: WireSpell::named("mend"),
             target: Some(players[1] as u8),
             remaining_ticks: 45,
             total_ticks: 45,
@@ -164,10 +164,10 @@ fn busy_world() -> Snapshot {
         let auras: Vec<arena_sim::auras::Aura> = players[1..=arena_sim::auras::MAX_AURAS]
             .iter()
             .map(|&caster| arena_sim::auras::Aura {
-                spell: SpellId::Fervor,
+                spell: SpellId::named("fervor"),
                 effect: 0,
                 caster,
-                remaining_ticks: SpellId::Fervor.definition().effects[0]
+                remaining_ticks: SpellId::named("fervor").definition().effects[0]
                     .aura_duration()
                     .unwrap(),
             })
@@ -181,7 +181,7 @@ fn busy_world() -> Snapshot {
             tick: u64::MAX - index as u64,
             event: WireEvent::CastInterrupted {
                 actor: (MAX_WORLD_FIGHTERS - 1 - index % 4) as u8,
-                spell: WireSpell::Mend,
+                spell: WireSpell::named("mend"),
                 reason: WireInterruptReason::TargetDead,
                 by: Some((MAX_WORLD_FIGHTERS - 1) as u8),
             },
@@ -199,6 +199,7 @@ fn hub_welcome() -> Welcome {
         tick_rate: 30,
         round_ticks: MAX_ROUND_TICKS,
         rules: RULES_VERSION,
+        data: data_version(),
         map: u64::MAX,
         spectator: false,
         hub: true,
@@ -224,6 +225,7 @@ fn server_samples() -> Vec<ServerMessage> {
             tick_rate: 30,
             round_ticks: MAX_ROUND_TICKS,
             rules: RULES_VERSION,
+            data: data_version(),
             map: u64::MAX,
             spectator: false,
             hub: false,
@@ -236,6 +238,7 @@ fn server_samples() -> Vec<ServerMessage> {
             tick_rate: 30,
             round_ticks: MAX_ROUND_TICKS,
             rules: RULES_VERSION,
+            data: data_version(),
             map: 1,
             spectator: true,
             hub: false,
@@ -291,8 +294,9 @@ fn every_message_round_trips_within_its_frame_limit() {
 #[test]
 fn ordinary_traffic_is_small() {
     // Budgets, not measurements of a network: at 30 Hz a 3v3 snapshot
-    // without events costs each player under 8 KB/s (18 spell cooldowns per
-    // fighter since ADR 0064's test spells), and input under 0.6 KB/s.
+    // without events costs each player under 8 KB/s (only the spells cooling
+    // down are sent since ADR 0093, so kits of any size cost the same while
+    // idle), and input under 0.6 KB/s.
     assert!(ClientMessage::Input(input(1_000_000)).encode().len() <= 20);
     let quiet = ServerMessage::Snapshot(Snapshot::capture(
         &colosseum(3),
@@ -306,15 +310,15 @@ fn ordinary_traffic_is_small() {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 15);
+    assert_eq!(PROTOCOL_VERSION, 16);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 15,
+            protocol: 16,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 15, 2, 0xAB, 0xCD, 0]
+        [0, 16, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -334,13 +338,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 15,
+            protocol: 16,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 15, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 15, ticket, Some
+            0, 16, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 16, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -363,20 +367,39 @@ fn the_wire_layout_is_pinned() {
             tick_rate: 30,
             round_ticks: 600,
             rules: RULES_VERSION,
+            data: 300,
             map: 1,
             spectator: true,
             hub: false,
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 9, map 1, spectator true (1),
-        // hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 9, 1, 1, 0]
+        // round_ticks 600 (0xD8 0x04), rules 10, data 300 (0xAC 0x02), map 1,
+        // spectator true (1), hub false (0).
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 10, 0xAC, 0x02, 1, 1, 0]
+    );
+    // 16: a spell is its index in the combat data (ADR 0093), a varint; the
+    // indices come from the data, so the bytes are built from them.
+    let blight_id = SpellId::named("blight");
+    let b = u8::try_from(blight_id.index()).unwrap();
+    assert!(b < 0x80, "one varint byte");
+    assert_eq!(
+        postcard::to_allocvec(&WireSpell::from(blight_id)).unwrap(),
+        [b]
+    );
+    // An index the data does not define is refused at decode.
+    let past = u16::try_from(SpellId::count()).unwrap();
+    assert!(postcard::from_bytes::<WireSpell>(&postcard::to_allocvec(&past).unwrap()).is_err());
+    assert_eq!(
+        postcard::from_bytes::<WireSpell>(&postcard::to_allocvec(&(past - 1)).unwrap()),
+        Ok(WireSpell::from(
+            SpellId::from_index(SpellId::count() - 1).unwrap()
+        ))
     );
     // 15: auras are a length-prefixed list of (spell, effect, caster,
-    // remaining ticks); Blight is spell 5 and 179 is 0xB3 0x01.
+    // remaining ticks); 179 is 0xB3 0x01.
     let blight = arena_sim::auras::Auras::from_list(&[arena_sim::auras::Aura {
-        spell: SpellId::Blight,
+        spell: blight_id,
         effect: 0,
         caster: 1,
         remaining_ticks: 179,
@@ -384,16 +407,43 @@ fn the_wire_layout_is_pinned() {
     .unwrap();
     assert_eq!(
         postcard::to_allocvec(&WireAuras(blight)).unwrap(),
-        [1, 5, 0, 1, 0xB3, 0x01]
+        [1, b, 0, 1, 0xB3, 0x01]
     );
     assert_eq!(
-        postcard::from_bytes::<WireAuras>(&[1, 5, 0, 1, 0xB3, 0x01]),
+        postcard::from_bytes::<WireAuras>(&[1, b, 0, 1, 0xB3, 0x01]),
         Ok(WireAuras(blight))
     );
     // More than MAX_AURAS is refused.
     let mut too_many = vec![17];
-    too_many.extend([5, 0, 1, 1].repeat(17));
+    too_many.extend([b, 0, 1, 1].repeat(17));
     assert!(postcard::from_bytes::<WireAuras>(&too_many).is_err());
+    // 16: cooldowns list only the spells cooling down, as (gap, ticks)
+    // pairs in index order: spell 1 at 5 ticks and the last spell at 300
+    // (0xAC 0x02).
+    let last = SpellId::count() - 1;
+    let mut cooldowns = WireCooldowns::default();
+    cooldowns[1] = 5;
+    cooldowns[last] = 300;
+    // The gap is a varint too (one byte until the data passes 129 spells).
+    let gap = postcard::to_allocvec(&u32::try_from(last - 2).unwrap()).unwrap();
+    let golden = [&[2, 1, 5][..], &gap, &[0xAC, 0x02]].concat();
+    assert_eq!(postcard::to_allocvec(&cooldowns).unwrap(), golden);
+    assert_eq!(
+        postcard::from_bytes::<WireCooldowns>(&golden),
+        Ok(cooldowns)
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireCooldowns::default()).unwrap(),
+        [0]
+    );
+    // A zero entry, an index past the data's spells and more entries than
+    // spells are refused.
+    assert!(postcard::from_bytes::<WireCooldowns>(&[1, 1, 0]).is_err());
+    let past = u32::try_from(SpellId::count()).unwrap();
+    let past = postcard::to_allocvec(&[(past, 5u32)]).unwrap();
+    assert!(postcard::from_bytes::<WireCooldowns>(&past).is_err());
+    let too_many = postcard::to_allocvec(&vec![(0u32, 1u32); SpellId::count() + 1]).unwrap();
+    assert!(postcard::from_bytes::<WireCooldowns>(&too_many).is_err());
     // Hub worlds (12): the member relay is variants 7 and 8.
     assert_eq!(
         ServerMessage::Member(Box::new(Member {
@@ -424,10 +474,26 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 1, seq 300 (varint), x -1000 / z 707 (zigzag varints),
-        // facing 0xC000, jump, WireAction::Cast { Pulse (0), Some(3) }, view_tick 120,
-        // cast_buffer 12.
+        // facing 0xC000, jump, WireAction::Cast { the attack spell's index,
+        // Some(3) }, view_tick 120, cast_buffer 12.
         [
-            1, 0xAC, 0x02, 0xCF, 0x0F, 0x86, 0x0B, 0x80, 0x80, 0x03, 1, 1, 0, 1, 3, 120, 12
+            1,
+            0xAC,
+            0x02,
+            0xCF,
+            0x0F,
+            0x86,
+            0x0B,
+            0x80,
+            0x80,
+            0x03,
+            1,
+            1,
+            u8::try_from(SpellId::named(arena_sim::spells::ATTACK_SPELL).index()).unwrap(),
+            1,
+            3,
+            120,
+            12
         ]
     );
     // Scoreboard golden suffix: `scoreboard: None, roster: None, events: []`
@@ -687,7 +753,7 @@ fn malformed_frames_are_rejected_not_trusted() {
         Err(DecodeError::Malformed)
     );
     let mut crowded = Snapshot::capture(&colosseum(3), 0, Vec::new(), &[]);
-    crowded.fighters.push(crowded.fighters[0]);
+    crowded.fighters.push(crowded.fighters[0].clone());
     assert_eq!(
         ServerMessage::decode(&ServerMessage::Snapshot(crowded).encode()),
         Err(DecodeError::OverLimit)
@@ -707,6 +773,7 @@ fn malformed_frames_are_rejected_not_trusted() {
             tick_rate: 30,
             round_ticks: invalid_round_ticks,
             rules: RULES_VERSION,
+            data: data_version(),
             map: 1,
             spectator: false,
             hub: false,
@@ -733,7 +800,7 @@ fn malformed_frames_are_rejected_not_trusted() {
         {
             let mut s = base_snap.clone();
             s.fighters[0].active_cast = Some(WireCast {
-                spell: WireSpell::Pulse,
+                spell: WireSpell::named("pulse"),
                 target: Some(1),
                 remaining_ticks: 1,
                 total_ticks: 1,
@@ -743,7 +810,7 @@ fn malformed_frames_are_rejected_not_trusted() {
         {
             let mut s = base_snap.clone();
             s.fighters[0].active_cast = Some(WireCast {
-                spell: WireSpell::RiftBolt,
+                spell: WireSpell::named("rift_bolt"),
                 target: Some(1),
                 remaining_ticks: 0,
                 total_ticks: 45,
@@ -753,7 +820,7 @@ fn malformed_frames_are_rejected_not_trusted() {
         {
             let mut s = base_snap.clone();
             s.fighters[0].active_cast = Some(WireCast {
-                spell: WireSpell::RiftBolt,
+                spell: WireSpell::named("rift_bolt"),
                 target: Some(1),
                 remaining_ticks: 46,
                 total_ticks: 45,
@@ -763,7 +830,7 @@ fn malformed_frames_are_rejected_not_trusted() {
         {
             let mut s = base_snap.clone();
             s.fighters[0].active_cast = Some(WireCast {
-                spell: WireSpell::RiftBolt,
+                spell: WireSpell::named("rift_bolt"),
                 target: Some(2),
                 remaining_ticks: 10,
                 total_ticks: 45,
@@ -774,7 +841,7 @@ fn malformed_frames_are_rejected_not_trusted() {
             let mut s = base_snap.clone();
             s.fighters[0].health = 0;
             s.fighters[0].active_cast = Some(WireCast {
-                spell: WireSpell::RiftBolt,
+                spell: WireSpell::named("rift_bolt"),
                 target: Some(1),
                 remaining_ticks: 10,
                 total_ticks: 45,
@@ -787,7 +854,7 @@ fn malformed_frames_are_rejected_not_trusted() {
                 tick: 1,
                 event: WireEvent::CastStarted {
                     actor: 0,
-                    spell: WireSpell::RiftBolt,
+                    spell: WireSpell::named("rift_bolt"),
                     target: Some(1),
                     duration_ticks: 0,
                 },
@@ -800,7 +867,7 @@ fn malformed_frames_are_rejected_not_trusted() {
                 tick: 1,
                 event: WireEvent::CastStarted {
                     actor: 0,
-                    spell: WireSpell::Pulse,
+                    spell: WireSpell::named("pulse"),
                     target: Some(1),
                     duration_ticks: 10,
                 },
@@ -899,7 +966,7 @@ fn merged_inputs_keep_one_command_of_each_kind_and_never_lose_a_press() {
     );
     InputFrame {
         action: WireAction::Cast {
-            spell: WireSpell::RiftBolt,
+            spell: WireSpell::named("rift_bolt"),
             target: Some(1),
         },
         ..InputFrame::default()
@@ -908,7 +975,7 @@ fn merged_inputs_keep_one_command_of_each_kind_and_never_lose_a_press() {
     assert_eq!(
         slot.action,
         Some(CastAction::Cast {
-            spell: SpellId::RiftBolt,
+            spell: SpellId::named("rift_bolt"),
             target: Some(1),
         }),
         "the latest combat action wins"
@@ -998,7 +1065,7 @@ fn recipients_see_only_their_own_rejections_and_no_movement_noise() {
         WireEvent::for_recipient(
             &ArenaEvent::CastStarted {
                 actor: 0,
-                spell: SpellId::RiftBolt,
+                spell: SpellId::named("rift_bolt"),
                 target: Some(1),
                 duration_ticks: 45,
             },
@@ -1006,7 +1073,7 @@ fn recipients_see_only_their_own_rejections_and_no_movement_noise() {
         ),
         Some(WireEvent::CastStarted {
             actor: 0,
-            spell: WireSpell::RiftBolt,
+            spell: WireSpell::named("rift_bolt"),
             target: Some(1),
             duration_ticks: 45,
         })
@@ -1015,7 +1082,7 @@ fn recipients_see_only_their_own_rejections_and_no_movement_noise() {
         WireEvent::for_recipient(
             &ArenaEvent::CastInterrupted {
                 actor: 0,
-                spell: SpellId::RiftBolt,
+                spell: SpellId::named("rift_bolt"),
                 reason: InterruptReason::Interrupted,
                 by: Some(1),
             },
@@ -1023,7 +1090,7 @@ fn recipients_see_only_their_own_rejections_and_no_movement_noise() {
         ),
         Some(WireEvent::CastInterrupted {
             actor: 0,
-            spell: WireSpell::RiftBolt,
+            spell: WireSpell::named("rift_bolt"),
             reason: WireInterruptReason::Interrupted,
             by: Some(1),
         })
@@ -1079,7 +1146,7 @@ fn snapshots_carry_the_authoritative_state_and_its_hash() {
         ArenaCommand::Jump { actor: 3 },
         ArenaCommand::Cast {
             actor: 0,
-            spell: SpellId::Mend,
+            spell: SpellId::named("mend"),
             target: Some(0),
         },
     ]);
@@ -1151,7 +1218,8 @@ fn the_debug_dump_is_readable_json() {
     let json = ClientMessage::Input(input(5)).to_debug_json();
     let value: serde_json::Value = serde_json::from_str(&json).unwrap();
     assert_eq!(value["Input"]["seq"], 5);
-    assert_eq!(value["Input"]["action"]["Cast"]["spell"], "Pulse");
+    // A spell shows as its data id (ADR 0093).
+    assert_eq!(value["Input"]["action"]["Cast"]["spell"], "pulse");
     assert_eq!(value["Input"]["action"]["Cast"]["target"], 3);
     let json = ServerMessage::Error(ErrorCode::BadTicket).to_debug_json();
     assert_eq!(json, r#"{"Error":"BadTicket"}"#);
@@ -1235,6 +1303,7 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
         tick_rate: 30,
         round_ticks: MAX_ROUND_TICKS,
         rules: RULES_VERSION,
+        data: data_version(),
         map: 1,
         spectator: false,
         hub: false,
@@ -1308,11 +1377,11 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
             ..base_snap.clone()
         },
         Snapshot {
-            fighters: vec![base_snap.fighters[0]],
+            fighters: vec![base_snap.fighters[0].clone()],
             ..base_snap.clone()
         },
         Snapshot {
-            fighters: vec![base_snap.fighters[0]; 3],
+            fighters: vec![base_snap.fighters[0].clone(); 3],
             ..base_snap.clone()
         },
         // Invalid team index in snapshot result or Finished event.
@@ -1362,7 +1431,7 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
                 tick: 1,
                 event: WireEvent::CastCompleted {
                     actor: 0,
-                    spell: WireSpell::RiftBolt,
+                    spell: WireSpell::named("rift_bolt"),
                     target: Some(2),
                 },
             }],
@@ -1373,7 +1442,7 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
                 tick: 1,
                 event: WireEvent::CastInterrupted {
                     actor: 0,
-                    spell: WireSpell::RiftBolt,
+                    spell: WireSpell::named("rift_bolt"),
                     reason: WireInterruptReason::Interrupted,
                     by: Some(2),
                 },
@@ -1413,7 +1482,7 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
                 tick: 1,
                 event: WireEvent::CastInterrupted {
                     actor: 0,
-                    spell: WireSpell::Pulse,
+                    spell: WireSpell::named("pulse"),
                     reason: WireInterruptReason::Interrupted,
                     by: Some(1),
                 },
@@ -1425,7 +1494,7 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
                 tick: 1,
                 event: WireEvent::CastInterrupted {
                     actor: 0,
-                    spell: WireSpell::Quell,
+                    spell: WireSpell::named("quell"),
                     reason: WireInterruptReason::Cancelled,
                     by: None,
                 },
@@ -1834,7 +1903,7 @@ fn tags_are_one_flag_byte_per_seat_for_two_to_six_seats() {
 fn snapshots_refuse_auras_the_rules_could_not_hold() {
     use arena_sim::auras::{Aura, Auras};
     let aura = |caster, remaining_ticks| Aura {
-        spell: SpellId::Clout,
+        spell: SpellId::named("clout"),
         effect: 0,
         caster,
         remaining_ticks,
@@ -1852,7 +1921,7 @@ fn snapshots_refuse_auras_the_rules_could_not_hold() {
     assert!(with(&[aura(0, 30), aura(0, 20)]).is_err());
     assert!(
         with(&[Aura {
-            spell: SpellId::Pulse,
+            spell: SpellId::named("pulse"),
             ..aura(0, 1)
         }])
         .is_err()

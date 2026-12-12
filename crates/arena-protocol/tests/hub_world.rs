@@ -101,7 +101,7 @@ fn inconsistent_world_snapshots_are_refused() {
     // A training enemy with a cast would act.
     let mut casting = good.clone();
     casting.fighters[0].active_cast = Some(WireCast {
-        spell: WireSpell::RiftBolt,
+        spell: WireSpell::named("rift_bolt"),
         target: Some(players[0] as u8),
         remaining_ticks: 1,
         total_ticks: 45,
@@ -111,7 +111,7 @@ fn inconsistent_world_snapshots_are_refused() {
     // Nothing may aim at a vacant slot.
     let mut aimed = good.clone();
     aimed.fighters[players[0]].active_cast = Some(WireCast {
-        spell: WireSpell::Mend,
+        spell: WireSpell::named("mend"),
         target: Some(players[2] as u8),
         remaining_ticks: 1,
         total_ticks: 45,
@@ -144,7 +144,7 @@ fn inconsistent_world_snapshots_are_refused() {
     // A match snapshot keeps its own rules: an odd roster is refused.
     let practice = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
     let mut odd = snapshot(&practice);
-    odd.fighters.push(odd.fighters[0]);
+    odd.fighters.push(odd.fighters[0].clone());
     assert!(refused(odd));
 }
 
@@ -173,6 +173,7 @@ fn hub_welcome() -> Welcome {
         tick_rate: 30,
         round_ticks: MAX_ROUND_TICKS,
         rules: RULES_VERSION,
+        data: arena_protocol::data_version(),
         map: 1,
         spectator: false,
         hub: true,
@@ -273,7 +274,7 @@ fn prediction_in_a_world_replays_unacknowledged_movement_exactly() {
     for _ in 4..10 {
         server.advance(&inputs);
     }
-    assert_eq!(predictor.predicted(), Some(server.fighters()[me]));
+    assert_eq!(predictor.predicted(), Some(server.fighters()[me].clone()));
     assert_eq!(predictor.pending(), 6);
 
     let mut at_ten = snapshot(&server);
@@ -368,7 +369,7 @@ fn a_corrected_world_prediction_counts_the_correction() {
     let moved = predictor.reconcile_hub(&now, me).unwrap();
     assert!(moved > 0);
     assert_eq!(predictor.corrections(), 1);
-    assert_eq!(predictor.predicted(), Some(server.fighters()[me]));
+    assert_eq!(predictor.predicted(), Some(server.fighters()[me].clone()));
 }
 
 // Deltas for worlds (ADR 0057's last step).

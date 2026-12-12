@@ -1135,7 +1135,7 @@ mod tests {
                     tick: 44,
                     event: WireEvent::CastInterrupted {
                         actor: 1,
-                        spell: WireSpell::RiftBolt,
+                        spell: WireSpell::named("rift_bolt"),
                         reason: WireInterruptReason::LineOfSight,
                         by: None,
                     },

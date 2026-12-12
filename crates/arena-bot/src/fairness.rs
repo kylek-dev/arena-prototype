@@ -100,7 +100,7 @@ impl ViewBuffer {
         if remote.fighters.len() == view.fighters.len() {
             for (index, dst) in view.fighters.iter_mut().enumerate() {
                 if index != actor {
-                    *dst = remote.fighters[index];
+                    *dst = remote.fighters[index].clone();
                 }
             }
         }
@@ -599,7 +599,12 @@ mod tests {
             vec![fighter(0, 0, 100), fighter(5_800, 0, 100)],
             Vec::new(),
         );
-        tracker.record_cast(&mut stats, cast(1, SpellId::Pulse), &client_view, &layout);
+        tracker.record_cast(
+            &mut stats,
+            cast(1, SpellId::named("pulse")),
+            &client_view,
+            &layout,
+        );
         let server_snap_1 = snap(
             14,
             1,
@@ -632,7 +637,7 @@ mod tests {
         );
         tracker.record_cast(
             &mut stats,
-            cast(2, SpellId::RiftBolt),
+            cast(2, SpellId::named("rift_bolt")),
             &behind_pillar,
             &layout,
         );
@@ -661,7 +666,12 @@ mod tests {
             vec![fighter(left.x, left.z, 100), fighter(clear.x, clear.z, 100)],
             Vec::new(),
         );
-        tracker.record_cast(&mut stats, cast(3, SpellId::RiftBolt), &clear_view, &layout);
+        tracker.record_cast(
+            &mut stats,
+            cast(3, SpellId::named("rift_bolt")),
+            &clear_view,
+            &layout,
+        );
         let server_snap_3 = snap(
             22,
             3,
@@ -674,7 +684,12 @@ mod tests {
         tracker.on_snapshot(&mut stats, 0, &server_snap_3, &layout);
 
         // Cast 4: folded (`ack` jumps from 3 to 5) must NOT misattribute seq 5's rejection.
-        tracker.record_cast(&mut stats, cast(4, SpellId::Pulse), &client_view, &layout);
+        tracker.record_cast(
+            &mut stats,
+            cast(4, SpellId::named("pulse")),
+            &client_view,
+            &layout,
+        );
         let folded_snap = snap(
             24,
             5,
@@ -694,7 +709,12 @@ mod tests {
             vec![fighter(0, 0, 100), fighter(4_000, 0, 100)],
             Vec::new(),
         );
-        tracker.record_cast(&mut stats, cast(1, SpellId::Pulse), &hit_view, &layout);
+        tracker.record_cast(
+            &mut stats,
+            cast(1, SpellId::named("pulse")),
+            &hit_view,
+            &layout,
+        );
         let hit_snap = snap(
             28,
             1,
@@ -712,7 +732,12 @@ mod tests {
 
         // Cast 6: rejected by GlobalCooldown before geometry check must NOT dilute
         // `casts_reached_geometry_in_range` / `out_of_range_disagreement_rate`.
-        tracker.record_cast(&mut stats, cast(2, SpellId::Pulse), &hit_view, &layout);
+        tracker.record_cast(
+            &mut stats,
+            cast(2, SpellId::named("pulse")),
+            &hit_view,
+            &layout,
+        );
         let gcd_snap = snap(
             29,
             2,
@@ -760,7 +785,7 @@ mod tests {
             CastSubmission {
                 seq: 1,
                 actor: 0,
-                spell: SpellId::Pulse,
+                spell: SpellId::named("pulse"),
                 target: 1,
             },
             &view,
@@ -789,7 +814,7 @@ mod tests {
             CastSubmission {
                 seq: 2,
                 actor: 0,
-                spell: SpellId::Pulse,
+                spell: SpellId::named("pulse"),
                 target: 1,
             },
             &view,

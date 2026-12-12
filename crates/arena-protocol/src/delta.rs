@@ -6,9 +6,9 @@
 //! [`crate::ServerMessage::WorldDelta`] (ADR 0057's last step), where a
 //! world's snapshots, filtered per player, are the larger stream.
 
-use arena_sim::spells::SpellId;
 use serde::{Deserialize, Serialize};
 
+use crate::cooldowns::{CooldownList, take_cooldown_list};
 use crate::{
     DecodeError, FighterScore, FighterState, MAX_EVENTS, MAX_FIGHTERS, MAX_SERVER_FRAME,
     MAX_WORLD_FIGHTERS, Snapshot, TickEvent, WireAuras, WireBufferedCast, WireCast, WireResult,
@@ -35,7 +35,6 @@ pub const MASK_BUFFERED_CAST: u16 = 1 << 13;
 pub const MASK_AURAS: u16 = 1 << 14;
 /// Mask bits a decoder accepts.
 const MASK_KNOWN: u16 = (1 << 15) - 1;
-const _: () = assert!(SpellId::COUNT <= 32, "cooldown masks are u32");
 
 /// Per-field change counters accumulated across consecutive snapshots.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -95,8 +94,9 @@ pub struct FighterDelta {
     pub resource: u16,
     pub health: u16,
     pub gcd_remaining: u32,
-    pub cooldown_mask: u32,
-    pub cooldown_values: [u32; SpellId::COUNT],
+    /// `(spell index, ticks)` for every cooldown that did not simply count
+    /// down, in index order (a cooldown list on the wire, ADR 0093).
+    pub cooldown_changes: Vec<(usize, u32)>,
     pub active_cast: Option<WireCast>,
     pub dheight: i32,
     pub dvel: i32,
@@ -244,6 +244,10 @@ impl SnapshotDelta {
                 counts.health_changed += 1;
             }
 
+            // Both snapshots hold one cooldown per spell of the same data.
+            if c.cooldowns.0.len() != p.cooldowns.0.len() {
+                return None;
+            }
             let raw_timer_changed = c.gcd_remaining != p.gcd_remaining
                 || c.lockout_remaining != p.lockout_remaining
                 || c.cooldowns != p.cooldowns;
@@ -261,16 +265,13 @@ impl SnapshotDelta {
                 d.lockout_remaining = c.lockout_remaining;
                 unexpected_timer = true;
             }
-            let mut cd_mask = 0u32;
-            for idx in 0..SpellId::COUNT {
-                if c.cooldowns[idx] != expected_timer(p.cooldowns[idx], tick_delta) {
-                    cd_mask |= 1u32 << idx;
-                    d.cooldown_values[idx] = c.cooldowns[idx];
+            for (idx, (&now, &before)) in c.cooldowns.0.iter().zip(&p.cooldowns.0).enumerate() {
+                if now != expected_timer(before, tick_delta) {
+                    d.cooldown_changes.push((idx, now));
                 }
             }
-            if cd_mask != 0 {
+            if !d.cooldown_changes.is_empty() {
                 d.mask |= MASK_COOLDOWNS;
-                d.cooldown_mask = cd_mask;
                 unexpected_timer = true;
             }
             if unexpected_timer {
@@ -379,13 +380,8 @@ impl SnapshotDelta {
                 out = postcard::to_extend(&f.gcd_remaining, out).expect("gcd encodes");
             }
             if f.mask & MASK_COOLDOWNS != 0 {
-                out = postcard::to_extend(&f.cooldown_mask, out).expect("cd_mask encodes");
-                for idx in 0..SpellId::COUNT {
-                    if f.cooldown_mask & (1u32 << idx) != 0 {
-                        out = postcard::to_extend(&f.cooldown_values[idx], out)
-                            .expect("cd value encodes");
-                    }
-                }
+                out = postcard::to_extend(&CooldownList(&f.cooldown_changes), out)
+                    .expect("cooldowns encode");
             }
             if f.mask & MASK_ACTIVE_CAST != 0 {
                 out = postcard::to_extend(&f.active_cast, out).expect("cast encodes");
@@ -447,12 +443,7 @@ impl SnapshotDelta {
                 total += postcard_len(&f.gcd_remaining);
             }
             if f.mask & MASK_COOLDOWNS != 0 {
-                total += postcard_len(&f.cooldown_mask);
-                for idx in 0..SpellId::COUNT {
-                    if f.cooldown_mask & (1u32 << idx) != 0 {
-                        total += postcard_len(&f.cooldown_values[idx]);
-                    }
-                }
+                total += postcard_len(&CooldownList(&f.cooldown_changes));
             }
             if f.mask & MASK_ACTIVE_CAST != 0 {
                 total += postcard_len(&f.active_cast);
@@ -556,10 +547,16 @@ impl SnapshotDelta {
             let mut f = FighterState {
                 gcd_remaining: expected_timer(base.gcd_remaining, tick_delta),
                 lockout_remaining: expected_timer(base.lockout_remaining, tick_delta),
-                cooldowns: std::array::from_fn(|i| expected_timer(base.cooldowns[i], tick_delta)),
+                cooldowns: crate::WireCooldowns(
+                    base.cooldowns
+                        .0
+                        .iter()
+                        .map(|&cd| expected_timer(cd, tick_delta))
+                        .collect(),
+                ),
                 active_cast: expected_cast(base.active_cast, tick_delta),
                 auras: expected_auras(base.auras, tick_delta),
-                ..*base
+                ..base.clone()
             };
             if mask & MASK_DX != 0 {
                 let (dx, next) =
@@ -601,20 +598,12 @@ impl SnapshotDelta {
                 f.gcd_remaining = gcd;
             }
             if mask & MASK_COOLDOWNS != 0 {
-                let (cd_mask, next) =
-                    postcard::take_from_bytes::<u32>(rest).map_err(|_| DecodeError::Malformed)?;
-                rest = next;
-                if cd_mask & !((1u32 << SpellId::COUNT) - 1) != 0 {
+                // Bounded by the base's spells; the bit means at least one.
+                let (count, next) = take_cooldown_list(rest, &mut f.cooldowns.0, true)?;
+                if count == 0 {
                     return Err(DecodeError::Malformed);
                 }
-                for idx in 0..SpellId::COUNT {
-                    if cd_mask & (1u32 << idx) != 0 {
-                        let (cd, next) = postcard::take_from_bytes::<u32>(rest)
-                            .map_err(|_| DecodeError::Malformed)?;
-                        rest = next;
-                        f.cooldowns[idx] = cd;
-                    }
-                }
+                rest = next;
             }
             if mask & MASK_ACTIVE_CAST != 0 {
                 let (cast, next) = postcard::take_from_bytes::<Option<WireCast>>(rest)
@@ -705,6 +694,7 @@ mod tests {
     use super::*;
     use crate::{ServerMessage, WireEvent};
     use arena_sim::arena::{ActorInput, Arena, Axes, CastAction};
+    use arena_sim::spells::SpellId;
 
     #[test]
     fn lossless_delta_round_trips_full_combat_and_matches_zero_alloc_size() {
@@ -732,7 +722,7 @@ mod tests {
                 if step == 20 && actor == 0 {
                     slot.movement = Some(Axes { x: 0, z: 0 });
                     slot.action = Some(CastAction::Cast {
-                        spell: SpellId::RiftBolt,
+                        spell: SpellId::named("rift_bolt"),
                         target: Some(1),
                     });
                 }
@@ -741,7 +731,7 @@ mod tests {
                 }
                 if step == 35 && actor == 1 {
                     slot.action = Some(CastAction::Cast {
-                        spell: SpellId::Quell,
+                        spell: SpellId::named("quell"),
                         target: Some(0),
                     });
                 }
@@ -756,7 +746,7 @@ mod tests {
                 }
                 if step == 70 && actor == 2 {
                     slot.action = Some(CastAction::Cast {
-                        spell: SpellId::Mend,
+                        spell: SpellId::named("mend"),
                         target: Some(2),
                     });
                 }
@@ -823,18 +813,18 @@ mod tests {
         prev.tick = 10;
         prev.fighters[0].gcd_remaining = 20;
         prev.fighters[0].lockout_remaining = 50;
-        prev.fighters[0].cooldowns[..4].copy_from_slice(&[30, 60, 180, 90]);
-        prev.fighters[0].cooldowns[SpellId::Bulwark.index()] = 300;
+        prev.fighters[0].cooldowns.0[..4].copy_from_slice(&[30, 60, 180, 90]);
+        prev.fighters[0].cooldowns.0[SpellId::named("bulwark").index()] = 300;
         prev.fighters[1].auras = WireAuras(
             arena_sim::auras::Auras::from_list(&[
                 arena_sim::auras::Aura {
-                    spell: SpellId::Blight,
+                    spell: SpellId::named("blight"),
                     effect: 0,
                     caster: 0,
                     remaining_ticks: 100,
                 },
                 arena_sim::auras::Aura {
-                    spell: SpellId::Hobble,
+                    spell: SpellId::named("hobble"),
                     effect: 0,
                     caster: 0,
                     remaining_ticks: 0,
@@ -843,7 +833,7 @@ mod tests {
             .unwrap(),
         );
         prev.fighters[0].active_cast = Some(WireCast {
-            spell: SpellId::RiftBolt.into(),
+            spell: SpellId::named("rift_bolt").into(),
             target: Some(1),
             remaining_ticks: 40,
             total_ticks: 45,
@@ -854,12 +844,12 @@ mod tests {
         curr.ack = 2;
         curr.fighters[0].gcd_remaining = 19;
         curr.fighters[0].lockout_remaining = 49;
-        curr.fighters[0].cooldowns[..4].copy_from_slice(&[29, 59, 179, 89]);
-        curr.fighters[0].cooldowns[SpellId::Bulwark.index()] = 299;
+        curr.fighters[0].cooldowns.0[..4].copy_from_slice(&[29, 59, 179, 89]);
+        curr.fighters[0].cooldowns.0[SpellId::named("bulwark").index()] = 299;
         // The expired Hobble is gone and Blight ticked down: plain decay.
         curr.fighters[1].auras = WireAuras(
             arena_sim::auras::Auras::from_list(&[arena_sim::auras::Aura {
-                spell: SpellId::Blight,
+                spell: SpellId::named("blight"),
                 effect: 0,
                 caster: 0,
                 remaining_ticks: 99,
@@ -867,7 +857,7 @@ mod tests {
             .unwrap(),
         );
         curr.fighters[0].active_cast = Some(WireCast {
-            spell: SpellId::RiftBolt.into(),
+            spell: SpellId::named("rift_bolt").into(),
             target: Some(1),
             remaining_ticks: 39,
             total_ticks: 45,
@@ -892,7 +882,7 @@ mod tests {
                     &held
                         .iter()
                         .map(|&(caster, remaining_ticks)| arena_sim::auras::Aura {
-                            spell: SpellId::Blight,
+                            spell: SpellId::named("blight"),
                             effect: 0,
                             caster,
                             remaining_ticks,
@@ -913,7 +903,7 @@ mod tests {
         refreshed.tick += 1;
         refreshed.fighters[0].gcd_remaining -= 1;
         refreshed.fighters[0].lockout_remaining -= 1;
-        for cd in &mut refreshed.fighters[0].cooldowns {
+        for cd in &mut refreshed.fighters[0].cooldowns.0 {
             *cd = cd.saturating_sub(1);
         }
         refreshed.fighters[0]
@@ -923,7 +913,7 @@ mod tests {
             .remaining_ticks -= 1;
         refreshed.fighters[1].auras = WireAuras(
             arena_sim::auras::Auras::from_list(&[arena_sim::auras::Aura {
-                spell: SpellId::Blight,
+                spell: SpellId::named("blight"),
                 effect: 0,
                 caster: 0,
                 remaining_ticks: 179,
@@ -941,7 +931,7 @@ mod tests {
         // Natural cast completion (`remaining_ticks == 1` decaying to `None`) also needs zero mask bits.
         let mut completing_prev = prev.clone();
         completing_prev.fighters[0].active_cast = Some(WireCast {
-            spell: SpellId::RiftBolt.into(),
+            spell: SpellId::named("rift_bolt").into(),
             target: Some(1),
             remaining_ticks: 1,
             total_ticks: 45,
@@ -951,7 +941,7 @@ mod tests {
         completed_curr.fighters[0].gcd_remaining = completing_prev.fighters[0].gcd_remaining - 1;
         completed_curr.fighters[0].lockout_remaining =
             completing_prev.fighters[0].lockout_remaining - 1;
-        for cd in &mut completed_curr.fighters[0].cooldowns {
+        for cd in &mut completed_curr.fighters[0].cooldowns.0 {
             *cd = cd.saturating_sub(1);
         }
         completed_curr.fighters[1].auras = expected_auras(completing_prev.fighters[1].auras, 1);
@@ -988,6 +978,20 @@ mod tests {
         let mut odd = s1.clone();
         odd.fighters = vec![FighterState::default(); 3];
         assert!(SnapshotDelta::from_pair(&odd, &odd).is_none());
+
+        // Snapshots whose fighters hold different cooldown counts (data
+        // with another spell list) are not diffed: the sender falls back to
+        // a full snapshot, which still encodes.
+        let mut fewer = s1.clone();
+        fewer.tick = 6;
+        fewer.fighters[1].cooldowns.0.pop();
+        assert!(SnapshotDelta::from_pair(&s1, &fewer).is_none());
+        let mut more = s1.clone();
+        more.tick = 6;
+        more.fighters[0].cooldowns.0.push(0);
+        assert!(SnapshotDelta::from_pair(&s1, &more).is_none());
+        assert!(full_snapshot_encoded_len(&fewer) > 0);
+        assert!(SnapshotDelta::from_pair(&s1, &s1).is_some());
 
         assert_eq!(SnapshotDelta::apply(&s1, &[]), Err(DecodeError::Empty));
         assert_eq!(
@@ -1032,14 +1036,29 @@ mod tests {
             SnapshotDelta::apply(&s1, &bad.encode()),
             Err(DecodeError::Malformed)
         );
-        // Reserved cooldown submask bit (`1 << SpellId::COUNT`).
+        // Cooldown lists (ADR 0093): an index past the data's spells, and
+        // an empty list under the cooldown bit.
         let mut bad_cd = good.clone();
         bad_cd.fighters[0].mask = MASK_COOLDOWNS;
-        bad_cd.fighters[0].cooldown_mask = 1u32 << SpellId::COUNT;
+        bad_cd.fighters[0].cooldown_changes = vec![(SpellId::count(), 5)];
         assert_eq!(
             SnapshotDelta::apply(&s1, &bad_cd.encode()),
             Err(DecodeError::Malformed)
         );
+        bad_cd.fighters[0].cooldown_changes = Vec::new();
+        assert_eq!(
+            SnapshotDelta::apply(&s1, &bad_cd.encode()),
+            Err(DecodeError::Malformed)
+        );
+        // The last spell may change, and so may every one at once.
+        let mut last = good.clone();
+        last.fighters[0].mask = MASK_COOLDOWNS;
+        last.fighters[0].cooldown_changes = vec![(SpellId::count() - 1, 5)];
+        let applied = SnapshotDelta::apply(&s1, &last.encode()).unwrap();
+        assert_eq!(applied.fighters[0].cooldowns.0[SpellId::count() - 1], 5);
+        last.fighters[0].cooldown_changes = (0..SpellId::count()).map(|i| (i, 7)).collect();
+        let applied = SnapshotDelta::apply(&s1, &last.encode()).unwrap();
+        assert!(applied.fighters[0].cooldowns.0.iter().all(|&cd| cd == 7));
         // Invalid `result_changed` (`Won { team: 2 }`).
         let mut bad_result = good.clone();
         bad_result.result_changed = Some(Some(WireResult::Won { team: 2 }));

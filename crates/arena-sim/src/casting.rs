@@ -561,7 +561,7 @@ mod tests {
     fn timed_cast_charges_nothing_at_start_and_pays_once_on_completion() {
         let mut combat = CombatState::new();
         let mut casting = CastingState::new();
-        let bolt = SpellId::RiftBolt.definition();
+        let bolt = SpellId::named("rift_bolt").definition();
         let mut health = 100u16;
         let mut pool = resources(100);
         let target = enemy_target(6_000, true);
@@ -572,7 +572,7 @@ mod tests {
             health: &mut health,
             max_health: 100,
             resources: &mut pool,
-            known_spells: &SpellId::ALL,
+            known_spells: SpellId::all(),
             active_effects: &[],
             is_stunned: false,
             silence_blocks_spell: false,
@@ -585,7 +585,7 @@ mod tests {
             Ok(None)
         );
         assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&100));
-        for _ in 1..SpellId::RiftBolt.spell().cast_ticks {
+        for _ in 1..SpellId::named("rift_bolt").spell().cast_ticks {
             assert_eq!(
                 casting.tick(&mut combat, &mut caster, Some(&target)),
                 Ok(None)
@@ -596,7 +596,7 @@ mod tests {
             .tick(&mut combat, &mut caster, Some(&target))
             .unwrap()
             .expect("cast completes");
-        assert_eq!(finished.spell.id, SpellId::RiftBolt);
+        assert_eq!(finished.spell.id, SpellId::named("rift_bolt"));
         assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&65));
         assert_eq!(*caster.health, 100);
         assert!(casting.pending_cast().is_none());
@@ -606,7 +606,7 @@ mod tests {
     fn completion_rechecks_costs_and_spends_nothing_when_unaffordable() {
         let mut combat = CombatState::new();
         let mut casting = CastingState::new();
-        let mut spell = SpellId::RiftBolt.definition();
+        let mut spell = SpellId::named("rift_bolt").definition();
         spell.health_cost = 30;
         let mut health = 100u16;
         let mut pool = resources(100);
@@ -618,7 +618,7 @@ mod tests {
             health: &mut health,
             max_health: 100,
             resources: &mut pool,
-            known_spells: &SpellId::ALL,
+            known_spells: SpellId::all(),
             active_effects: &[],
             is_stunned: false,
             silence_blocks_spell: false,
@@ -631,7 +631,7 @@ mod tests {
             casting.try_cast(&mut combat, &mut caster, &spell, Some(&target)),
             Ok(None)
         );
-        for _ in 1..SpellId::RiftBolt.spell().cast_ticks {
+        for _ in 1..SpellId::named("rift_bolt").spell().cast_ticks {
             assert_eq!(
                 casting.tick(&mut combat, &mut caster, Some(&target)),
                 Ok(None)
@@ -646,7 +646,7 @@ mod tests {
         assert!(!combat.is_casting());
         assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&34));
         assert_eq!(*caster.health, 100);
-        assert_eq!(combat.cooldown_remaining(SpellId::RiftBolt), 0);
+        assert_eq!(combat.cooldown_remaining(SpellId::named("rift_bolt")), 0);
 
         // Health dropped mid-cast so the health cost would be lethal.
         *caster.resources.get_mut(&ARENA_RESOURCE).unwrap() = 100;
@@ -658,7 +658,7 @@ mod tests {
             Ok(None)
         );
         assert_eq!(*caster.health, 100);
-        for _ in 1..SpellId::RiftBolt.spell().cast_ticks {
+        for _ in 1..SpellId::named("rift_bolt").spell().cast_ticks {
             assert_eq!(
                 casting.tick(&mut combat, &mut caster, Some(&target)),
                 Ok(None)
@@ -671,7 +671,7 @@ mod tests {
         );
         assert!(casting.pending_cast().is_none());
         assert!(!combat.is_casting());
-        assert_eq!(combat.cooldown_remaining(SpellId::RiftBolt), 0);
+        assert_eq!(combat.cooldown_remaining(SpellId::named("rift_bolt")), 0);
         assert_eq!(*caster.health, 30);
         assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&100));
 
@@ -684,7 +684,7 @@ mod tests {
             casting.try_cast(&mut combat, &mut caster, &spell, Some(&target)),
             Ok(None)
         );
-        for _ in 1..SpellId::RiftBolt.spell().cast_ticks {
+        for _ in 1..SpellId::named("rift_bolt").spell().cast_ticks {
             let _ = casting.tick(&mut combat, &mut caster, Some(&target));
         }
         assert!(
@@ -702,7 +702,7 @@ mod tests {
         let mut combat = CombatState::new();
         combat.set_haste_percentage(23);
         let mut casting = CastingState::new();
-        let bolt = SpellId::RiftBolt.definition();
+        let bolt = SpellId::named("rift_bolt").definition();
         let mut health = 100u16;
         let mut pool = resources(100);
         let target = enemy_target(6_000, true);
@@ -713,7 +713,7 @@ mod tests {
             health: &mut health,
             max_health: 100,
             resources: &mut pool,
-            known_spells: &SpellId::ALL,
+            known_spells: SpellId::all(),
             active_effects: &[],
             is_stunned: false,
             silence_blocks_spell: false,
@@ -730,7 +730,7 @@ mod tests {
 
         // Walk out of range on the final tick: cast fails, no resource is spent,
         // and Rift Bolt's personal cooldown does NOT start.
-        for _ in 1..SpellId::RiftBolt.spell().cast_ticks {
+        for _ in 1..SpellId::named("rift_bolt").spell().cast_ticks {
             assert_eq!(
                 casting.tick(&mut combat, &mut caster, Some(&target)),
                 Ok(None)
@@ -743,7 +743,7 @@ mod tests {
         );
         assert!(casting.pending_cast().is_none());
         assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&100));
-        assert_eq!(combat.cooldown_remaining(SpellId::RiftBolt), 0);
+        assert_eq!(combat.cooldown_remaining(SpellId::named("rift_bolt")), 0);
 
         // Start again and lose LoS on the completion tick.
         while combat.gcd_remaining() > 0 {
@@ -753,7 +753,7 @@ mod tests {
             casting.try_cast(&mut combat, &mut caster, &bolt, Some(&target)),
             Ok(None)
         );
-        for _ in 1..SpellId::RiftBolt.spell().cast_ticks {
+        for _ in 1..SpellId::named("rift_bolt").spell().cast_ticks {
             assert_eq!(
                 casting.tick(&mut combat, &mut caster, Some(&target)),
                 Ok(None)
@@ -765,14 +765,14 @@ mod tests {
             Err(CastError::NoLineOfSight)
         );
         assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&100));
-        assert_eq!(combat.cooldown_remaining(SpellId::RiftBolt), 0);
+        assert_eq!(combat.cooldown_remaining(SpellId::named("rift_bolt")), 0);
     }
 
     #[test]
     fn movement_interrupts_stationary_casts_immediately_and_failed_attempts_leave_state_intact() {
         let mut combat = CombatState::new();
         let mut casting = CastingState::new();
-        let bolt = SpellId::RiftBolt.definition();
+        let bolt = SpellId::named("rift_bolt").definition();
         let mut health = 100u16;
         let mut pool = resources(20); // too little for Rift Bolt (35)
         let target = enemy_target(5_000, true);
@@ -783,7 +783,7 @@ mod tests {
             health: &mut health,
             max_health: 100,
             resources: &mut pool,
-            known_spells: &SpellId::ALL,
+            known_spells: SpellId::all(),
             active_effects: &[],
             is_stunned: false,
             silence_blocks_spell: false,
@@ -824,7 +824,7 @@ mod tests {
     fn repeated_costs_health_costs_and_conditions_are_enforced_strictly() {
         let mut combat = CombatState::new();
         let mut casting = CastingState::new();
-        let mut spell = Spell::active(SpellId::Pulse, "Blood Pact", ARENA_CLASS);
+        let mut spell = Spell::active(SpellId::named("pulse"), "Blood Pact", ARENA_CLASS);
         spell.range = 6_000;
         spell.resource_costs = vec![
             ResourceAmount {
@@ -841,7 +841,7 @@ mod tests {
             SpellCondition::TargetHealthBelow(50),
             SpellCondition::Any(vec![
                 SpellCondition::TargetIsStunned,
-                SpellCondition::CasterHasEffect(SpellId::Mend),
+                SpellCondition::CasterHasEffect(SpellId::named("mend")),
             ]),
         ])];
 
@@ -856,8 +856,8 @@ mod tests {
             health: &mut health,
             max_health: 100,
             resources: &mut pool,
-            known_spells: &SpellId::ALL,
-            active_effects: &[SpellId::Mend],
+            known_spells: SpellId::all(),
+            active_effects: &[SpellId::named("mend")],
             is_stunned: false,
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
@@ -892,7 +892,7 @@ mod tests {
     fn state_mismatch_resynchronizes_combat_and_casting_states() {
         let mut combat = CombatState::new();
         let mut casting = CastingState::new();
-        let bolt = SpellId::RiftBolt.definition();
+        let bolt = SpellId::named("rift_bolt").definition();
         let mut health = 100u16;
         let mut pool = resources(100);
         let target = enemy_target(5_000, true);
@@ -902,7 +902,7 @@ mod tests {
             health: &mut health,
             max_health: 100,
             resources: &mut pool,
-            known_spells: &SpellId::ALL,
+            known_spells: SpellId::all(),
             active_effects: &[],
             is_stunned: false,
             silence_blocks_spell: false,

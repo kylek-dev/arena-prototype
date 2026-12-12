@@ -111,8 +111,8 @@ mod tests {
     #[test]
     fn endings_get_new_ids_and_expire() {
         let mut ends = CastEnds::default();
-        ends.record(0, SpellId::RiftBolt, Outcome::Completed);
-        ends.record(3, SpellId::Mend, Outcome::Interrupted);
+        ends.record(0, SpellId::named("rift_bolt"), Outcome::Completed);
+        ends.record(3, SpellId::named("mend"), Outcome::Interrupted);
         assert_eq!(ends.entries.len(), 2);
         assert_ne!(ends.entries[0].id, ends.entries[1].id);
         ends.advance(0.6);
@@ -125,10 +125,10 @@ mod tests {
     fn instant_spells_have_no_cast_bar_to_end() {
         let mut ends = CastEnds::default();
         // Quell, an instant interrupt, reports CastCompleted.
-        ends.record(1, SpellId::Quell, Outcome::Completed);
-        ends.record(1, SpellId::Pulse, Outcome::Completed);
+        ends.record(1, SpellId::named("quell"), Outcome::Completed);
+        ends.record(1, SpellId::named("pulse"), Outcome::Completed);
         assert!(ends.entries.is_empty());
-        ends.record(1, SpellId::Mend, Outcome::Completed);
+        ends.record(1, SpellId::named("mend"), Outcome::Completed);
         assert_eq!(ends.entries.len(), 1);
     }
 
@@ -136,7 +136,7 @@ mod tests {
     fn bursts_are_bounded() {
         let mut ends = CastEnds::default();
         for _ in 0..100 {
-            ends.record(1, SpellId::RiftBolt, Outcome::Cancelled);
+            ends.record(1, SpellId::named("rift_bolt"), Outcome::Cancelled);
         }
         assert_eq!(ends.entries.len(), 32);
         assert_eq!(ends.entries[0].id, 69);

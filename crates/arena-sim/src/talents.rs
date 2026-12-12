@@ -34,13 +34,13 @@ mod tests {
             name: "Rift Mastery",
             class: ARENA_CLASS,
             required_talents: vec![TalentId::QuickQuell],
-            effects: vec![EffectTalent::UnlockSpell(SpellId::RiftBolt)],
+            effects: vec![EffectTalent::UnlockSpell(SpellId::named("rift_bolt"))],
         };
         assert_eq!(talent.id, TalentId::RiftMastery);
         assert_eq!(talent.required_talents, vec![TalentId::QuickQuell]);
         assert_eq!(
             talent.effects,
-            vec![EffectTalent::UnlockSpell(SpellId::RiftBolt)]
+            vec![EffectTalent::UnlockSpell(SpellId::named("rift_bolt"))]
         );
     }
 }

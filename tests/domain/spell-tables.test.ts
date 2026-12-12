@@ -1,0 +1,148 @@
+// The page's spell tables come from the combat data (ADR 0093): the
+// generated table (web/src/generated/spells.js, checked against the data by
+// crates/arena-sim/tests/spell_tables.rs) and everything derived from it.
+// These tests read the table, never typed-in spell lists or numbers, so
+// retuning or adding a spell does not break them.
+import { describe, expect, it } from "vitest";
+import { FALLBACK_SYMBOL, SPELL_ART, SPELLS } from "../../web/src/domain/abilities/catalog";
+import { fillTooltip } from "../../web/src/domain/abilities/tooltip-template";
+import {
+  ABILITY_IDS,
+  CROWD_CONTROL_TEST_ABILITIES,
+  EFFECT_TEST_ABILITIES,
+  KIT_ABILITIES,
+} from "../../web/src/domain/action-bars/model";
+import {
+  isValidActiveCast,
+  isValidSpellKey,
+  SPELL_KEY_LIST,
+  type SpellRow,
+  spellLabel,
+  spellRow,
+} from "../../web/src/domain/casting";
+import { ARENA_CLASS, DATA_VERSION, SPELLS as TABLE } from "../../web/src/generated/spells.js";
+
+/** A synthetic spell, so the filler's tests never read shipped numbers. */
+function fixture(overrides: Partial<SpellRow> = {}): SpellRow {
+  return {
+    id: "pulse",
+    index: 0,
+    name: "Fixture",
+    class: "test",
+    target: "Enemy",
+    resource: "Mana",
+    cost: 7,
+    castMs: 2500,
+    cooldownMs: 1000,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 7500,
+    castWhileMoving: false,
+    effects: [],
+    ...overrides,
+  };
+}
+
+describe("the generated spell table", () => {
+  it("lists every spell once, in index order, with a data version", () => {
+    expect(TABLE.length).toBeGreaterThan(0);
+    TABLE.forEach((spell, index) => expect(spell.index).toBe(index));
+    expect(new Set(TABLE.map((spell) => spell.id)).size).toBe(TABLE.length);
+    expect(DATA_VERSION).toMatch(/^[0-9a-f]{16}$/);
+    expect(TABLE.some((spell) => spell.class === ARENA_CLASS)).toBe(true);
+  });
+
+  it("is the page's one spell list", () => {
+    expect(SPELL_KEY_LIST).toEqual(TABLE.map((spell) => spell.id));
+    for (const spell of TABLE) {
+      expect(isValidSpellKey(spell.id)).toBe(true);
+      expect(spellRow(spell.id)).toBe(spell);
+      expect(spellLabel(spell.id)).toBe(spell.name);
+      // Only spells with a cast time have a cast bar.
+      expect(isValidActiveCast({ spell: spell.id, remainingTicks: 1, totalTicks: 2 })).toBe(
+        spell.castMs > 0,
+      );
+    }
+    expect(isValidSpellKey("no_such_spell")).toBe(false);
+  });
+
+  it("groups the spellbook from the table: the arena kit, then the rest by crowd control", () => {
+    const ids = (rows: readonly SpellRow[]) => rows.map((spell) => spell.id);
+    const others = TABLE.filter((spell) => spell.class !== ARENA_CLASS);
+    const cc = (spell: SpellRow) => spell.effects.some((effect) => effect.type === "ApplyCC");
+    expect(KIT_ABILITIES).toEqual(ids(TABLE.filter((spell) => spell.class === ARENA_CLASS)));
+    expect(EFFECT_TEST_ABILITIES).toEqual(ids(others.filter((spell) => !cc(spell))));
+    expect(CROWD_CONTROL_TEST_ABILITIES).toEqual(ids(others.filter(cc)));
+    expect([...ABILITY_IDS].sort()).toEqual([...SPELL_KEY_LIST].sort());
+  });
+
+  it("names, targets and tooltips come from the data", () => {
+    for (const spell of TABLE) {
+      const meta = SPELLS[spell.id];
+      expect(meta.id).toBe(spell.id);
+      expect(meta.name).toBe(spell.name);
+      expect(Boolean(meta.friendly)).toBe(spell.target !== "Enemy");
+      const art = SPELL_ART[spell.id];
+      expect(meta.symbol).toBe(art?.symbol ?? FALLBACK_SYMBOL);
+      expect(meta.description).toBe(art ? fillTooltip(art.tooltip, spell) : "");
+      // Every placeholder was filled.
+      expect(meta.description).not.toMatch(/[{}]/);
+      // A range the text names is the data's.
+      if (art?.tooltip.includes("{range}")) {
+        expect(meta.description).toContain(`${spell.rangeMm / 1000} m`);
+      }
+    }
+  });
+});
+
+describe("tooltip templates", () => {
+  it("fill each placeholder from the spell's data", () => {
+    const spell = fixture({
+      effects: [
+        { type: "Damage", amount: 12, categories: ["Physical"] },
+        { type: "Damage", amount: 3, categories: ["Shadow"] },
+        { type: "Heal", amount: 9 },
+        { type: "Interrupt", lockoutMs: 1000 },
+      ],
+    });
+    expect(
+      fillTooltip(
+        "{damage} and {heal} within {range}, {cast} cast, {cost} cost, {cooldown}.",
+        spell,
+      ),
+    ).toBe("15 and 9 within 7.5 m, 2.5 s cast, 7 cost, 1 second.");
+    expect(fillTooltip("Locked for {lockout}.", spell)).toBe("Locked for 1 second.");
+  });
+
+  it("read over-time effects, durations and percentages", () => {
+    const dot = fixture({
+      effects: [
+        {
+          type: "DamageOverTime",
+          amount: 4,
+          durationMs: 6000,
+          tickIntervalMs: 2000,
+          categories: ["Poison"],
+        },
+      ],
+    });
+    expect(fillTooltip("{total} over {duration}, {per_tick} {each}.", dot)).toBe(
+      "12 over 6 seconds, 4 every 2 seconds.",
+    );
+    const hot = fixture({
+      effects: [{ type: "HealOverTime", amount: 5, durationMs: 3000, tickIntervalMs: 1000 }],
+    });
+    expect(fillTooltip("{total}, {per_tick} {each}", hot)).toBe("15, 5 each second");
+    const slow = fixture({ effects: [{ type: "MovementSpeed", percent: -35, durationMs: 4000 }] });
+    expect(fillTooltip("by {percent} for {duration}", slow)).toBe("by 35% for 4 seconds");
+    const stun = fixture({ effects: [{ type: "ApplyCC", category: "Stun", durationMs: 1500 }] });
+    expect(fillTooltip("{duration}", stun)).toBe("1.5 seconds");
+  });
+
+  it("refuse unknown placeholders and values the spell lacks", () => {
+    expect(() => fillTooltip("{nonsense}", fixture())).toThrow(/unknown tooltip placeholder/);
+    expect(() => fillTooltip("{damage}", fixture())).toThrow(/no value for \{damage\}/);
+    expect(() => fillTooltip("{duration}", fixture())).toThrow(/no value/);
+    expect(fillTooltip("No placeholders.", fixture())).toBe("No placeholders.");
+  });
+});

@@ -175,16 +175,16 @@ fn players_are_friendly_harmful_spells_hit_only_training_enemies() {
     let (a, b) = (players[0], players[1]);
 
     // Harmful at a player: refused.
-    let events = arena.advance(&inputs(&[(a, cast(SpellId::Pulse, b))]));
+    let events = arena.advance(&inputs(&[(a, cast(SpellId::named("pulse"), b))]));
     assert_eq!(rejected(&events, a), vec![Rejection::InvalidTarget]);
     assert_eq!(arena.fighters()[b].health, max_health());
 
     // Helpful at a training enemy: refused.
-    let events = arena.advance(&inputs(&[(b, cast(SpellId::Mend, 0))]));
+    let events = arena.advance(&inputs(&[(b, cast(SpellId::named("mend"), 0))]));
     assert_eq!(rejected(&events, b), vec![Rejection::InvalidTarget]);
 
     // Harmful at a training enemy: lands.
-    let events = arena.advance(&inputs(&[(a, cast(SpellId::Pulse, 0))]));
+    let events = arena.advance(&inputs(&[(a, cast(SpellId::named("pulse"), 0))]));
     assert!(events.contains(&ArenaEvent::Hit {
         actor: a,
         target: 0,
@@ -193,11 +193,11 @@ fn players_are_friendly_harmful_spells_hit_only_training_enemies() {
     assert_eq!(arena.fighters()[0].health, max_health() - 25);
 
     // Helpful at another player: starts (Mend is a timed cast).
-    let events = arena.advance(&inputs(&[(b, cast(SpellId::Mend, a))]));
+    let events = arena.advance(&inputs(&[(b, cast(SpellId::named("mend"), a))]));
     assert!(
         events
             .iter()
-            .any(|event| matches!(event, ArenaEvent::CastStarted { actor, spell: SpellId::Mend, target: Some(t), .. } if *actor == b && *t == a)),
+            .any(|event| matches!(event, ArenaEvent::CastStarted { actor, spell, target: Some(t), .. } if *actor == b && *t == a && *spell == SpellId::named("mend"))),
         "{events:?}"
     );
 }
@@ -212,12 +212,12 @@ fn training_enemies_and_vacant_slots_never_act() {
         facing: Some(7),
         jump: true,
         action: Some(CastAction::Cast {
-            spell: SpellId::Pulse,
+            spell: SpellId::named("pulse"),
             target: Some(players[0]),
         }),
         ..ActorInput::default()
     };
-    let before = arena.fighters()[0];
+    let before = arena.fighters()[0].clone();
     let events = arena.advance(&inputs(&[(0, everything), (vacant, everything)]));
     assert_eq!(rejected(&events, 0), vec![Rejection::InvalidActor; 4]);
     assert_eq!(rejected(&events, vacant), vec![Rejection::InvalidActor; 4]);
@@ -226,7 +226,10 @@ fn training_enemies_and_vacant_slots_never_act() {
     assert_eq!(arena.fighters()[players[0]].health, max_health());
 
     // Nobody can aim at a vacant slot.
-    let events = arena.advance(&inputs(&[(players[0], cast(SpellId::Mend, vacant))]));
+    let events = arena.advance(&inputs(&[(
+        players[0],
+        cast(SpellId::named("mend"), vacant),
+    )]));
     assert_eq!(
         rejected(&events, players[0]),
         vec![Rejection::InvalidTarget]
@@ -239,7 +242,7 @@ fn a_world_never_ends_and_the_fallen_stand_up_at_home() {
     let a = players[0];
     let mut fell_at = None;
     for _ in 0..30 * TICKS_PER_SECOND {
-        let events = arena.advance(&inputs(&[(a, cast(SpellId::Pulse, 0))]));
+        let events = arena.advance(&inputs(&[(a, cast(SpellId::named("pulse"), 0))]));
         assert!(!events.iter().any(|e| matches!(e, ArenaEvent::Finished(_))));
         if arena.fighters()[0].health == 0 {
             fell_at = Some(arena.tick() - 1);
@@ -255,12 +258,12 @@ fn a_world_never_ends_and_the_fallen_stand_up_at_home() {
 
     // Down for the wait: no target, no regeneration.
     while arena.tick() < fell_at + HUB_RESPAWN_TICKS {
-        let events = arena.advance(&inputs(&[(a, cast(SpellId::Pulse, 0))]));
+        let events = arena.advance(&inputs(&[(a, cast(SpellId::named("pulse"), 0))]));
         assert!(!rejected(&events, a).is_empty());
         assert_eq!(arena.fighters()[0].health, 0);
     }
     arena.advance(&[]);
-    let enemy = arena.fighters()[0];
+    let enemy = arena.fighters()[0].clone();
     assert_eq!(enemy.health, max_health());
     assert_eq!(enemy.position, TRAINING_POSTS[0].0);
     assert_eq!(arena.slots()[0].respawn_at, None);
@@ -285,7 +288,7 @@ fn leaving_interrupts_casts_aimed_at_the_leaver_so_a_newcomer_is_never_hit() {
     };
     let (mut arena, players) = world(2, &[NEAR_DUMMY, next_to]);
     let (healer, leaver) = (players[0], players[1]);
-    arena.advance(&inputs(&[(healer, cast(SpellId::Mend, leaver))]));
+    arena.advance(&inputs(&[(healer, cast(SpellId::named("mend"), leaver))]));
     assert!(arena.fighters()[healer].active_cast.is_some());
 
     let events = arena.leave(leaver).unwrap();
@@ -293,7 +296,7 @@ fn leaving_interrupts_casts_aimed_at_the_leaver_so_a_newcomer_is_never_hit() {
         events,
         vec![ArenaEvent::CastInterrupted {
             actor: healer,
-            spell: SpellId::Mend,
+            spell: SpellId::named("mend"),
             reason: InterruptReason::TargetDead,
             by: None,
         }]
@@ -436,20 +439,20 @@ fn restore_hub_refuses_inconsistent_rosters() {
     assert!(ok(many_slots, many_fighters, next).is_none());
     // ...or aimed at.
     aimed[players[0]].buffered_cast = Some(arena_sim::arena::BufferedCast {
-        spell: SpellId::Mend,
+        spell: SpellId::named("mend"),
         target: Some(players[1]),
     });
     assert!(ok(vacant, aimed, next).is_none());
     // Training enemies never act: no cast, held spell or jump.
     let mut casting = fighters.clone();
     casting[0].buffered_cast = Some(BufferedCast {
-        spell: SpellId::Pulse,
+        spell: SpellId::named("pulse"),
         target: Some(players[0]),
     });
     assert!(ok(slots.clone(), casting, next).is_none());
     let mut casting = fighters.clone();
     casting[0].active_cast = Some(arena_sim::arena::ActiveCastState {
-        spell: SpellId::RiftBolt,
+        spell: SpellId::named("rift_bolt"),
         target: Some(players[0]),
         remaining_ticks: 1,
         total_ticks: 45,
@@ -474,10 +477,10 @@ fn leaving_drops_held_casts_aimed_at_the_leaver() {
     let (mut arena, players) = world(2, &[NEAR_DUMMY, next_to]);
     let (healer, leaver) = (players[0], players[1]);
     // Pulse starts the GCD; Mend pressed during it is held (cast buffer).
-    arena.advance(&inputs(&[(healer, cast(SpellId::Pulse, 0))]));
+    arena.advance(&inputs(&[(healer, cast(SpellId::named("pulse"), 0))]));
     let held = ActorInput {
         cast_buffer_ticks: max_cast_buffer_ticks(),
-        ..cast(SpellId::Mend, leaver)
+        ..cast(SpellId::named("mend"), leaver)
     };
     let mut gcd = arena.fighters()[healer].gcd_remaining;
     while gcd > u32::from(held.cast_buffer_ticks) {
@@ -513,7 +516,7 @@ fn a_newcomer_in_a_reused_slot_cannot_be_hit_where_the_leaver_stood() {
     );
     let rewound = ActorInput {
         rewind_ticks: MAX_LAG_COMP_TICKS,
-        ..cast(SpellId::Mend, newcomer)
+        ..cast(SpellId::named("mend"), newcomer)
     };
     let events = arena.advance(&inputs(&[(caster, rewound)]));
     assert_eq!(rejected(&events, caster), vec![Rejection::OutOfRange]);
@@ -545,7 +548,7 @@ fn scripted_commands_work_with_a_full_roster() {
     assert_eq!(rejected(&events, MAX_ROSTER), vec![Rejection::InvalidActor]);
     assert_eq!(rejected(&events, 1), vec![Rejection::InvalidActor]);
     assert_eq!(
-        arena.can_cast(0, SpellId::Pulse, Some(players[0])),
+        arena.can_cast(0, SpellId::named("pulse"), Some(players[0])),
         Err(Rejection::InvalidActor)
     );
 }
@@ -595,7 +598,7 @@ fn aims_between_two_players_can_be_dropped() {
     };
     let (mut arena, players) = world(2, &[NEAR_DUMMY, next_to]);
     let (healer, other) = (players[0], players[1]);
-    arena.advance(&inputs(&[(healer, cast(SpellId::Mend, other))]));
+    arena.advance(&inputs(&[(healer, cast(SpellId::named("mend"), other))]));
     assert!(arena.fighters()[healer].active_cast.is_some());
     assert_eq!(arena.drop_aims(healer, 0), None, "not aimed there");
     assert!(arena.fighters()[healer].active_cast.is_some());
@@ -603,7 +606,7 @@ fn aims_between_two_players_can_be_dropped() {
         arena.drop_aims(healer, other),
         Some(ArenaEvent::CastInterrupted {
             actor: healer,
-            spell: SpellId::Mend,
+            spell: SpellId::named("mend"),
             reason: InterruptReason::TargetDead,
             by: None,
         })

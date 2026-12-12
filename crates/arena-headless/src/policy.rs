@@ -126,20 +126,20 @@ pub fn decide(actor: usize, tick: u64, fighters: &[Combatant], rng: &mut Rng) ->
                     cast.total_ticks.saturating_sub(cast.remaining_ticks) >= QUELL_REACTION_TICKS
                 })
                 && me.position.distance_squared(fighter.position)
-                    <= i64::from(SpellId::Quell.spell().range).pow(2)
+                    <= i64::from(SpellId::named("quell").spell().range).pow(2)
         })
         .map(|(idx, _)| idx);
     if let Some(victim) = casting_enemy
         && me.lockout_remaining == 0
-        && me.cooldowns[SpellId::Quell.index()] == 0
-        && me.resource >= SpellId::Quell.spell().cost()
+        && me.cooldowns[SpellId::named("quell").index()] == 0
+        && me.resource >= SpellId::named("quell").spell().cost()
     {
         return ActorInput {
             movement: Some(movement),
             facing: Some(facing),
             jump: false,
             action: Some(CastAction::Cast {
-                spell: SpellId::Quell,
+                spell: SpellId::named("quell"),
                 target: Some(victim),
             }),
             rewind_ticks: 0,
@@ -148,12 +148,12 @@ pub fn decide(actor: usize, tick: u64, fighters: &[Combatant], rng: &mut Rng) ->
     }
 
     // Stagger Rift Bolt casts across mid-range and combat so bots weave visible timed casts.
-    let can_bolt = distance <= f64::from(SpellId::RiftBolt.spell().range)
+    let can_bolt = distance <= f64::from(SpellId::named("rift_bolt").spell().range)
         && me.height == 0
         && me.lockout_remaining == 0
         && me.gcd_remaining == 0
-        && me.cooldowns[SpellId::RiftBolt.index()] == 0
-        && me.resource >= SpellId::RiftBolt.spell().cost();
+        && me.cooldowns[SpellId::named("rift_bolt").index()] == 0
+        && me.resource >= SpellId::named("rift_bolt").spell().cost();
     let bolt_chance = if distance > f64::from(attack_range()) {
         0.06
     } else {
@@ -165,7 +165,7 @@ pub fn decide(actor: usize, tick: u64, fighters: &[Combatant], rng: &mut Rng) ->
             facing: Some(facing),
             jump: false,
             action: Some(CastAction::Cast {
-                spell: SpellId::RiftBolt,
+                spell: SpellId::named("rift_bolt"),
                 target: Some(index),
             }),
             rewind_ticks: 0,
@@ -173,11 +173,12 @@ pub fn decide(actor: usize, tick: u64, fighters: &[Combatant], rng: &mut Rng) ->
         };
     }
 
+    let attack = SpellId::attack();
     let can_pulse = distance <= f64::from(attack_range())
         && me.lockout_remaining == 0
         && me.gcd_remaining == 0
-        && me.cooldowns[SpellId::Pulse.index()] == 0
-        && me.resource >= SpellId::Pulse.spell().cost();
+        && me.cooldowns[attack.index()] == 0
+        && me.resource >= attack.spell().cost();
     ActorInput {
         movement: Some(movement),
         facing: Some(facing),
@@ -229,7 +230,7 @@ mod tests {
         let mut rng = Rng::new(1);
         let mut caster = fighter(0, 0, 100);
         caster.active_cast = Some(ActiveCastState {
-            spell: SpellId::RiftBolt,
+            spell: SpellId::named("rift_bolt"),
             target: Some(1),
             remaining_ticks: 20,
             total_ticks: 45,
@@ -242,7 +243,7 @@ mod tests {
         // Enemy just started casting (elapsed = 2 < 14): do not kick yet.
         let mut enemy_early = fighter(6_000, 0, 100);
         enemy_early.active_cast = Some(ActiveCastState {
-            spell: SpellId::RiftBolt,
+            spell: SpellId::named("rift_bolt"),
             target: Some(0),
             remaining_ticks: 43,
             total_ticks: 45,
@@ -251,7 +252,7 @@ mod tests {
         assert_ne!(
             early.action,
             Some(CastAction::Cast {
-                spell: SpellId::Quell,
+                spell: SpellId::named("quell"),
                 target: Some(1),
             })
         );
@@ -259,7 +260,7 @@ mod tests {
         // Enemy past reaction window (elapsed = 25 >= 14): kick with Quell.
         let mut enemy_late = fighter(6_000, 0, 100);
         enemy_late.active_cast = Some(ActiveCastState {
-            spell: SpellId::RiftBolt,
+            spell: SpellId::named("rift_bolt"),
             target: Some(0),
             remaining_ticks: 20,
             total_ticks: 45,
@@ -268,7 +269,7 @@ mod tests {
         assert_eq!(
             late.action,
             Some(CastAction::Cast {
-                spell: SpellId::Quell,
+                spell: SpellId::named("quell"),
                 target: Some(1),
             })
         );

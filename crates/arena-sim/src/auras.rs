@@ -82,7 +82,7 @@ pub struct AuraSpec {
     pub polarity: Polarity,
 }
 
-type SpecTable = [[Option<AuraSpec>; MAX_SPELL_EFFECTS]; SpellId::COUNT];
+type SpecTable = Vec<[Option<AuraSpec>; MAX_SPELL_EFFECTS]>;
 
 /// The aura `spell`'s effect number `effect` leaves, if any. Read from a
 /// table built once from the spell definitions, so ticking auras never
@@ -90,8 +90,8 @@ type SpecTable = [[Option<AuraSpec>; MAX_SPELL_EFFECTS]; SpellId::COUNT];
 pub fn aura_spec(spell: SpellId, effect: u8) -> Option<AuraSpec> {
     static TABLE: OnceLock<SpecTable> = OnceLock::new();
     let table = TABLE.get_or_init(|| {
-        let mut table = [[None; MAX_SPELL_EFFECTS]; SpellId::COUNT];
-        for spell in SpellId::ALL {
+        let mut table = vec![[None; MAX_SPELL_EFFECTS]; SpellId::count()];
+        for &spell in SpellId::all() {
             for (index, effect) in spell.definition().effects.iter().enumerate() {
                 table[spell.index()][index] = spec_of(effect);
             }
@@ -380,7 +380,7 @@ mod tests {
 
     #[test]
     fn every_test_spell_effect_with_a_duration_has_an_aura_spec() {
-        for spell in SpellId::ALL {
+        for &spell in SpellId::all() {
             let def = spell.definition();
             assert!(def.effects.len() <= MAX_SPELL_EFFECTS, "{spell:?}");
             for (index, effect) in def.effects.iter().enumerate() {
@@ -391,7 +391,7 @@ mod tests {
                 );
             }
         }
-        let blight = aura_spec(SpellId::Blight, 0).unwrap();
+        let blight = aura_spec(SpellId::named("blight"), 0).unwrap();
         assert_eq!(blight.polarity, Polarity::Debuff);
         assert_eq!(
             blight.effect,
@@ -401,60 +401,65 @@ mod tests {
             }
         );
         assert_eq!(
-            aura_spec(SpellId::Wellspring, 0).unwrap().polarity,
+            aura_spec(SpellId::named("wellspring"), 0).unwrap().polarity,
             Polarity::Buff
         );
         assert_eq!(
-            aura_spec(SpellId::Quicken, 0).unwrap().polarity,
+            aura_spec(SpellId::named("quicken"), 0).unwrap().polarity,
             Polarity::Buff
         );
         assert_eq!(
-            aura_spec(SpellId::Hobble, 0).unwrap().polarity,
+            aura_spec(SpellId::named("hobble"), 0).unwrap().polarity,
             Polarity::Debuff
         );
         assert_eq!(
-            aura_spec(SpellId::Fervor, 0).unwrap().polarity,
+            aura_spec(SpellId::named("fervor"), 0).unwrap().polarity,
             Polarity::Buff
         );
         assert_eq!(
-            aura_spec(SpellId::MarkOfRuin, 0).unwrap().polarity,
+            aura_spec(SpellId::named("mark_of_ruin"), 0)
+                .unwrap()
+                .polarity,
             Polarity::Debuff
         );
         assert_eq!(
-            aura_spec(SpellId::Bulwark, 0).unwrap().polarity,
+            aura_spec(SpellId::named("bulwark"), 0).unwrap().polarity,
             Polarity::Buff
         );
-        assert_eq!(aura_spec(SpellId::Pulse, 0), None);
-        assert_eq!(aura_spec(SpellId::Blight, 9), None);
+        assert_eq!(aura_spec(SpellId::named("pulse"), 0), None);
+        assert_eq!(aura_spec(SpellId::named("blight"), 9), None);
     }
 
     #[test]
     fn one_casters_same_effect_refreshes_and_a_full_set_drops_the_shortest() {
         let mut auras = Auras::EMPTY;
-        auras.apply(aura(SpellId::Blight, 1, 50));
-        auras.apply(aura(SpellId::Blight, 3, 40));
-        auras.apply(aura(SpellId::Blight, 1, 180));
+        auras.apply(aura(SpellId::named("blight"), 1, 50));
+        auras.apply(aura(SpellId::named("blight"), 3, 40));
+        auras.apply(aura(SpellId::named("blight"), 1, 180));
         assert_eq!(auras.len(), 2, "the same caster's Blight refreshes");
         assert_eq!(auras.iter().next().unwrap().remaining_ticks, 180);
 
         let mut full = Auras::EMPTY;
         for caster in 0..MAX_AURAS {
-            full.apply(aura(SpellId::Blight, caster, 100 + caster as u32));
+            full.apply(aura(SpellId::named("blight"), caster, 100 + caster as u32));
         }
         assert_eq!(full.len(), MAX_AURAS);
-        full.apply(aura(SpellId::Hobble, 0, 5));
+        full.apply(aura(SpellId::named("hobble"), 0, 5));
         assert_eq!(full.len(), MAX_AURAS);
         assert!(
             full.iter()
-                .all(|held| held.caster != 0 || held.spell == SpellId::Hobble)
+                .all(|held| held.caster != 0 || held.spell == SpellId::named("hobble"))
         );
         assert!(full.is_valid(MAX_AURAS));
     }
 
     #[test]
     fn decay_expires_at_zero_and_keeps_the_rest_packed() {
-        let mut auras =
-            Auras::from_list(&[aura(SpellId::Blight, 0, 0), aura(SpellId::Hobble, 0, 2)]).unwrap();
+        let mut auras = Auras::from_list(&[
+            aura(SpellId::named("blight"), 0, 0),
+            aura(SpellId::named("hobble"), 0, 2),
+        ])
+        .unwrap();
         auras.decay();
         assert_eq!(auras.len(), 1);
         assert_eq!(auras.iter().next().unwrap().remaining_ticks, 1);
@@ -466,37 +471,40 @@ mod tests {
     #[test]
     fn controls_speed_and_modifiers_combine() {
         let auras = Auras::from_list(&[
-            aura(SpellId::Hush, 1, 10),
-            aura(SpellId::Thornbind, 1, 10),
-            aura(SpellId::Hobble, 1, 10),
-            aura(SpellId::Quicken, 0, 10),
-            aura(SpellId::MarkOfRuin, 1, 10),
-            aura(SpellId::Bulwark, 0, 10),
+            aura(SpellId::named("hush"), 1, 10),
+            aura(SpellId::named("thornbind"), 1, 10),
+            aura(SpellId::named("hobble"), 1, 10),
+            aura(SpellId::named("quicken"), 0, 10),
+            aura(SpellId::named("mark_of_ruin"), 1, 10),
+            aura(SpellId::named("bulwark"), 0, 10),
         ])
         .unwrap();
         let controls = auras.controls();
         assert!(controls.has(Control::Silence) && controls.has(Control::Root));
         assert!(!controls.lost_control());
         assert!(controls.cannot_walk());
-        assert!(controls.blocks(SpellId::Pulse), "silence stops spells");
         assert!(
-            !controls.blocks(SpellId::HaftStrike),
+            controls.blocks(SpellId::named("pulse")),
+            "silence stops spells"
+        );
+        assert!(
+            !controls.blocks(SpellId::named("haft_strike")),
             "but not weapon blows"
         );
         assert_eq!(auras.speed_percent(), 90, "+40 and −50");
         assert_eq!(auras.damage_taken_percent(), -10, "+20 and −30");
         assert_eq!(auras.damage_done_percent(), 0);
 
-        let disarmed = Auras::from_list(&[aura(SpellId::Wrench, 1, 10)]).unwrap();
-        assert!(disarmed.controls().blocks(SpellId::HaftStrike));
-        assert!(!disarmed.controls().blocks(SpellId::Pulse));
+        let disarmed = Auras::from_list(&[aura(SpellId::named("wrench"), 1, 10)]).unwrap();
+        assert!(disarmed.controls().blocks(SpellId::named("haft_strike")));
+        assert!(!disarmed.controls().blocks(SpellId::named("pulse")));
 
-        let stunned = Auras::from_list(&[aura(SpellId::Clout, 1, 10)]).unwrap();
+        let stunned = Auras::from_list(&[aura(SpellId::named("clout"), 1, 10)]).unwrap();
         assert!(stunned.controls().lost_control());
-        assert!(stunned.controls().blocks(SpellId::Pulse));
-        assert!(stunned.controls().blocks(SpellId::HaftStrike));
+        assert!(stunned.controls().blocks(SpellId::named("pulse")));
+        assert!(stunned.controls().blocks(SpellId::named("haft_strike")));
 
-        let feared = Auras::from_list(&[aura(SpellId::Dread, 3, 10)]).unwrap();
+        let feared = Auras::from_list(&[aura(SpellId::named("dread"), 3, 10)]).unwrap();
         assert_eq!(feared.fear_source(), Some(3));
         assert_eq!(stunned.fear_source(), None);
         assert_eq!(modified_damage(100, 25, 20), 150);
@@ -506,25 +514,28 @@ mod tests {
 
     #[test]
     fn validation_rejects_gaps_overlong_timers_strangers_and_duplicates() {
-        let good = Auras::from_list(&[aura(SpellId::Blight, 1, 180)]).unwrap();
+        let good = Auras::from_list(&[aura(SpellId::named("blight"), 1, 180)]).unwrap();
         assert!(good.is_valid(2));
         assert!(!good.is_valid(1), "caster off the roster");
         assert!(
-            !Auras::from_list(&[aura(SpellId::Blight, 1, 181)])
+            !Auras::from_list(&[aura(SpellId::named("blight"), 1, 181)])
                 .unwrap()
                 .is_valid(2)
         );
         assert!(
-            !Auras::from_list(&[aura(SpellId::Pulse, 1, 1)])
+            !Auras::from_list(&[aura(SpellId::named("pulse"), 1, 1)])
                 .unwrap()
                 .is_valid(2)
         );
-        let twice =
-            Auras::from_list(&[aura(SpellId::Blight, 1, 5), aura(SpellId::Blight, 1, 6)]).unwrap();
+        let twice = Auras::from_list(&[
+            aura(SpellId::named("blight"), 1, 5),
+            aura(SpellId::named("blight"), 1, 6),
+        ])
+        .unwrap();
         assert!(!twice.is_valid(2));
         let mut gap = Auras::EMPTY;
-        gap.slots[1] = Some(aura(SpellId::Blight, 1, 5));
+        gap.slots[1] = Some(aura(SpellId::named("blight"), 1, 5));
         assert!(!gap.is_valid(2));
-        assert!(Auras::from_list(&[aura(SpellId::Blight, 0, 1); MAX_AURAS + 1]).is_none());
+        assert!(Auras::from_list(&[aura(SpellId::named("blight"), 0, 1); MAX_AURAS + 1]).is_none());
     }
 }
