@@ -31,6 +31,10 @@ No gear advantage in the first playtests. Use equalized loadouts and fast rematc
 
 One caster's aura from one spell refreshes rather than stacks; death clears auras. A test spell for each kind of effect is in the shared kit until class kits replace them. Diminishing returns, dispels and immunities are not decided yet.
 
+## Classes and tuning
+
+[ADR 0091](decisions/0091-class-kits-and-tunable-combat-data.md) (proposed, 2026-12-12): nine classes, three each of melee, caster and healer, built from one [kit template](classes/TEMPLATE.md). Area effects are limited, only melee classes auto attack, and every combat number (health pools in the tens of thousands, resources, damage, cooldowns) is tunable data rather than code.
+
 ## Defer
 
 Open world, MMO progression, guilds, mod scripting, mobile controls and runtime generative AI. These are outside the first playable milestone.

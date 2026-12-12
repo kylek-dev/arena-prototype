@@ -7,7 +7,7 @@ blows or melee abilities (+3 per hit) and by landing control in front of the
 crowd (passive Spectacle). Spent on hard hits, control and self-heal. Decays
 by 10 per second after 6 s without dealing or taking damage, so a Gladiator
 who disengages loses the charge built up in the fight.
-**Auto attacks:** two-handed greatsword: every 3 s for 3 Physical damage,
+**Auto attacks:** two-handed greatsword: every 3 s for 3% Physical damage,
 +8 Momentum per swing (passive Two-Handed Arc).
 **Range:** melee 2 m; Broadside's cone reaches 4 m and Fistful of Sand 5 m;
 gap closers reach 25 m.
