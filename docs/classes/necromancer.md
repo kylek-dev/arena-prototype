@@ -33,7 +33,7 @@ exposure. Ghouls take Souls, Souls take time, and the Crescent that raises
 them needs the Necromancer within 10 m of the enemy and comes only every
 15 s. Its area tools are capped (damage reaches at most three enemies,
 control at most two), so it shapes fights but never locks a whole team.
-Enemy area damage wipes the 20-health army, a stopped Soulwither starves it, and a Necromancer caught without
+Enemy area damage wipes the 20%-health army, a stopped Soulwither starves it, and a Necromancer caught without
 Ghouls has a thin defensive kit.
 
 The signature mechanic is the **ghoul ledger**: Ghouls are a spendable
@@ -98,7 +98,7 @@ within the caster limits:**
 - **Cost:** generates 15 Suffering
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
-- **Effects:** 7 Shadow damage. School: Shadow.
+- **Effects:** 7% Shadow damage. School: Shadow.
 - **Use:** the default cast between setups; three bolts fund a Requiem Spike.
 - **Icon brief:** a thin bone-white shard trailing grey-violet smoke against black, cold and quiet.
 
@@ -109,7 +109,7 @@ within the caster limits:**
 - **Cost:** generates 10 Suffering on cast; generates Souls as it ticks
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
-- **Effects:** Shadow damage over time, 2.5 every 2 s for 12 s (15 total).
+- **Effects:** Shadow damage over time, 2.5% every 2 s for 12 s (15% total).
   Every second tick (4 s, 8 s, 12 s) grants 1 Soul, so a full run yields
   3 Souls. During Gravetide every tick grants a Soul. Reapplying refreshes
   the duration (one aura per caster). School: Shadow. Evolves the
@@ -126,7 +126,7 @@ within the caster limits:**
 - **Cost:** 40 Suffering
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
-- **Effects:** 16 Shadow damage; 20 instead if the target bears your
+- **Effects:** 16% Shadow damage; 20% instead if the target bears your
   Soulwither (Conditional: target has effect). School: Shadow.
 - **Use:** the hard hit that forces a defensive; land it when the target is
   stunned by Clutching Dead or rooted in Gravemire.
@@ -141,7 +141,7 @@ within the caster limits:**
 - **Area:** cone 10 m / 90°; at most 3 enemies, nearest to the
   Necromancer first; not telegraphed (instant), but the scythe sweep is
   visible.
-- **Effects:** 8 Shadow damage to each enemy hit (up to 3). Then raises
+- **Effects:** 8% Shadow damage to each enemy hit (up to 3). Then raises
   Ghouls beside the enemies hit: one per enemy hit, minimum two if any enemy
   was hit, so two or three (the 3-enemy cap is also the Ghoul maximum). Each Ghoul costs 1 Soul; Ghouls the Necromancer
   cannot pay for are skipped. If no enemy is hit, no Ghouls rise but the
@@ -149,7 +149,7 @@ within the caster limits:**
   Harvest" example, renamed.
 - **Use:** step in, sweep, and step back out; the main way to raise the
   army, once every 15 s. In team fights it reaches up to three enemies, but
-  its value is the Ghouls more than the 8 damage.
+  its value is the Ghouls more than the 8% damage.
 - **Icon brief:** a pale spectral scythe blade cutting a crescent of violet light, small grasping hands rising in its wake.
 
 ### Gravetide
@@ -193,7 +193,7 @@ within the caster limits:**
 - **Area:** around the Ghoul, radius 5 m; at most 3 enemies, nearest to
   the Ghoul first; telegraphed: the Ghoul swells and glows for 0.5 s before
   it bursts.
-- **Effects:** after 0.5 s the Ghoul bursts for 10 Shadow damage to up to
+- **Effects:** after 0.5 s the Ghoul bursts for 10% Shadow damage to up to
   3 enemies within 5 m of it. A Ghoul killed during the 0.5 s does not burst.
   School: Necromancy.
 - **Use:** turn a Ghoul that is about to expire, or one sitting between
@@ -239,7 +239,7 @@ within the caster limits:**
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
 - **Effects:** Fear 6 s (the target runs from the Necromancer). The fear
-  breaks once the target has taken 15 damage after the first 0.5 s;
+  breaks once the target has taken 15% damage after the first 0.5 s;
   Soulwither ticks and Ghoul claws count, so Ghouls hold off feared targets
   (see The Hollow Host). Shares Fear diminishing returns with Choir of the
   Unburied. School: Shadow.
@@ -259,7 +259,7 @@ within the caster limits:**
 - **Effects:** Fear 3 s on up to 3 enemies within 8 m (half of Dread
   Visitation's 6 s). Each unit hit gets its
   own diminishing returns, shared with Dread Visitation (a target feared by
-  Dread Visitation shortly before gets 1.5 s). Breaks on the same 15-damage
+  Dread Visitation shortly before gets 1.5 s). Breaks on the same 15%-damage
   rule. School: Shadow.
 - **Use:** peel melee that reached the Necromancer, or scatter three enemies
   stacked on a partner; shorter than the single-target fear and on a 45 s
@@ -331,11 +331,11 @@ within the caster limits:**
 - **Cost:** consumes up to 3 of your Ghouls (nearest first)
 - **Range / target:** Self
 - **Area:** single target
-- **Effects:** absorb shield of 10 plus 8 per Ghoul consumed (max 34) for
+- **Effects:** absorb shield of 10% plus 8% per Ghoul consumed (max 34%) for
   12 s. Consumed Ghouls dissolve into bone plates around the caster.
   School: Necromancy.
 - **Use:** trade the army for survival against a mini-burst; using it with
-  no Ghouls still gives 10.
+  no Ghouls still gives 10%.
 - **Icon brief:** a cloak of overlapping rib and skull plates around a dark figure, pale bone on black.
 
 ### Stitch the Vessel
@@ -345,7 +345,7 @@ within the caster limits:**
 - **Cost:** 2 Souls
 - **Range / target:** Self
 - **Area:** single target
-- **Effects:** heals the Necromancer for 16. School: Necromancy (an
+- **Effects:** heals the Necromancer for 16%. School: Necromancy (an
   interrupt here locks the Ghoul buttons too).
 - **Use:** behind a pillar when the healer is controlled; costs the Souls
   that would have become Ghouls.
@@ -442,8 +442,8 @@ within the caster limits:**
 ### The Hollow Host
 
 - **Category:** passive (Ghoul rules; Pet category)
-- **Effects:** a Ghoul has 20 max health (its own bar), runs at 7.2 m/s,
-  reaches 2 m and claws for 2 Pet damage every 1.5 s; each claw that lands
+- **Effects:** a Ghoul has 20% of the reference health pool as max health (its own bar), runs at 7.2 m/s,
+  reaches 2 m and claws for 2% Pet damage every 1.5 s; each claw that lands
   gives the Necromancer 2 Suffering. A Ghoul lasts 20 s. At most 4 Ghouls
   (6 in Gravetide); raising one over the cap dissolves the oldest. When
   enemies kill a Ghoul the Necromancer gains 10 Suffering. All Ghouls die
@@ -478,7 +478,7 @@ Spike chains on Suffering from the claws. Hush of the Grave stops the healer's
 first heal after the fear.
 
 **Defensive trade.** Against a mini-burst, Ossuary Mantle eats the Ghouls
-for up to 34 absorb. Against a major burst, Sealed Phylactery while the
+for up to 34% absorb. Against a major burst, Sealed Phylactery while the
 army keeps clawing. When a partner is the target, Grave Wardens sends the
 Ghouls to soak instead. Melee on the Necromancer: Choir of the Unburied
 fears the two nearest for 3 s.
@@ -496,7 +496,7 @@ Its area tools are capped and slow (area damage at most 3 enemies on 15 s
 or longer cooldowns, area control at most 3), so it controls three enemies
 at a time, never a whole team.
 
-**Weak against:** area damage that wipes 20-health Ghouls, which also
+**Weak against:** area damage that wipes 20%-health Ghouls, which also
 feeds the Necromancer 10 Suffering each, so the trade is not free; fast
 melee that reaches it while Choir of the Unburied is on cooldown; spread
 teams (Crescent then reaches one enemy and raises two Ghouls); teams that interrupt
@@ -522,7 +522,7 @@ class has no execute and a slow opener.
   or outrun that Ghoul before the Necromancer's window.
 - Cast bars: Pallid Bolt (1.5 s) and Requiem Spike (2 s) are Shadow; Stitch
   the Vessel is Necromancy and the most valuable interrupt.
-- Dread Visitation breaks after 15 damage, so the Necromancer's team must
+- Dread Visitation breaks after 15% damage, so the Necromancer's team must
   keep Soulwither and Ghouls off the feared healer; a healer feared with
   Soulwither on them breaks out within a few ticks.
 
@@ -543,7 +543,7 @@ class has no execute and a slow opener.
 - **Pet AI:** follow the owner's target, avoid targets the owner has feared,
   fall back to the nearest enemy, return to owner; melee pathing at run
   speed.
-- **Summons with their own max health** below 100 (Ghoul: 20) and a fixed
+- **Summons with their own max health** below 100% of the reference pool (Ghoul: 20%) and a fixed
   lifetime (20 s); summons die with their owner.
 - **Summon cap per owner** with oldest-replaced rule, and a cap modifier
   (Gravetide: 4 → 6).
@@ -562,7 +562,7 @@ class has no execute and a slow opener.
 - **Pet commands:** force all pets onto a target, pet attack-speed buff,
   send pets to guard an ally.
 - **Conditional on a pet near the target** (Clutching Dead stun length).
-- **Fear that breaks after a damage threshold** (15 damage after 0.5 s).
+- **Fear that breaks after a damage threshold** (15% damage after 0.5 s).
 - **Diminishing returns per unit for area crowd control** (each unit hit by
   Choir of the Unburied or Gravemire tracks its own DR).
 - **DamageTaken modifier limited to one damage category** (Pet +15%).
@@ -587,8 +587,8 @@ class has no execute and a slow opener.
   cooldown.
   1v1 may starve; the minimum-two Ghouls rule on Crescent may need a third
   Soul source.
-- Ghoul numbers: 20 health and 2 damage per 1.5 s (about 1.3 damage a
-  second each, 4 a second for three) may make Ghouls either paper or the
+- Ghoul numbers: 20% health and 2% damage per 1.5 s (about 1.3% damage a
+  second each, 4% a second for three) may make Ghouls either paper or the
   whole kit. Tune against the first area spells of other classes.
 - Does the 10 m Crescent cone put a 30 m caster in too much danger, or is
   that the right price for the army? A longer cone (12 m) is the first knob.
@@ -601,7 +601,7 @@ class has no execute and a slow opener.
   enemy's Suffering-style resource gains (free resource for melee).
 - Should Gravemire's capped slow follow the three units it rooted, or any three
   enemies nearest the centre while the zone lasts (current text)?
-- Fear breaking at 15 damage: should Ghouls refuse to attack any feared
+- Fear breaking at 15% damage: should Ghouls refuse to attack any feared
   enemy, including fears from a partner?
 - Is Clutching Dead's 4 s stun with a Ghoul too strong next to a 6-Ghoul
   Gravetide where one is almost always adjacent?

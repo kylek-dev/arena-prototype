@@ -2,7 +2,7 @@
 
 **Role:** Healer · **Status:** Proposal, 2026-12-12 (revised: area limits)
 **Resource:** Blood (0–100). Each round starts at 20 Blood. The Bloodbinder
-gains 1 Blood for every 1 health it loses for any reason: health paid for its
+gains 1 Blood for every 1% health it loses for any reason: health paid for its
 own spells, enemy damage, and damage moved onto it by its bonds. Vein Hook
 also generates Blood, and a Clotting Ward that is fully used up refunds some.
 Blood pays for the strongest heals, the hard crowd control and the self-heal.
@@ -76,10 +76,10 @@ limits in TEMPLATE.md:
 ### Vital Offering
 - **Category:** Healing & Throughput: Efficient Heal / Builder
 - **Cast:** 1.5 s cast · **Cooldown:** none · **GCD:** normal
-- **Cost:** 6 health (generates 6 Blood through Lifeprice)
+- **Cost:** 6% health (generates 6 Blood through Lifeprice)
 - **Range / target:** 30 m, Friendly (not self)
 - **Area:** single target
-- **Effects:** heals the ally for 16. Blood school.
+- **Effects:** heals the ally for 16%. Blood school.
 - **Use:** the bread-and-butter heal: trades the Bloodbinder's health for
   more of the ally's, and fills the Blood bar for Red Wellspring.
 - **Icon brief:** an open palm with a thin stream of dark red blood rising
@@ -89,14 +89,14 @@ limits in TEMPLATE.md:
 - **Category:** Healing & Throughput: Efficient Heal / Builder (secondary:
   area heal)
 - **Cast:** instant · **Cooldown:** 10 s · **GCD:** normal
-- **Cost:** 5 health (generates 5 Blood)
+- **Cost:** 5% health (generates 5 Blood)
 - **Range / target:** 30 m, Ground
 - **Area:** ground circle 5 m (zone 6 s); at most 3 allies standing in it,
   nearest to the centre first; the Bloodbinder never takes a place, since its
   own pool does not heal it; visible red pool, friendly so no warning is
   needed
 - **Effects:** opens a pool of the Bloodbinder's blood. Each ally in the pool
-  is healed 2.5 per second for up to 6 s (15 total). The Bloodbinder is not
+  is healed 2.5% per second for up to 6 s (15% total). The Bloodbinder is not
   healed by its own pool. Blood school.
 - **Use:** instant healing while moving; place it where the team will stand
   or kite through; the main tool against spread damage.
@@ -109,7 +109,7 @@ limits in TEMPLATE.md:
 - **Cost:** 40 Blood
 - **Range / target:** 30 m, Friendly (self allowed)
 - **Area:** single target
-- **Effects:** heals the target for 32. It costs Blood rather than health, so
+- **Effects:** heals the target for 32%. It costs Blood rather than health, so
   it can heal the Bloodbinder. Blood school.
 - **Use:** the answer to a burst window when the Bloodbinder is free to cast;
   also how it climbs back after paying a lot of health.
@@ -120,13 +120,13 @@ limits in TEMPLATE.md:
 - **Category:** Healing & Throughput: Major Healing Cooldown (secondary:
   area heal, team utility)
 - **Cast:** instant · **Cooldown:** 150 s · **GCD:** normal
-- **Cost:** 10 health (generates 10 Blood)
+- **Cost:** 10% health (generates 10 Blood)
 - **Range / target:** Self
 - **Area:** around caster 30 m; the Bloodbinder plus at most 2 allies in
   line of sight, nearest first (3 linked units at most, the Bloodbinder
   included); not telegraphed (friendly)
 - **Effects:**
-  1. Heals each linked ally (at most 2; not the Bloodbinder) for 15.
+  1. Heals each linked ally (at most 2; not the Bloodbinder) for 15%.
   2. For 8 s, links the Bloodbinder and those allies. Damage dealt to any
      linked unit is split evenly between all living linked units within
      40 m of each other, after the struck unit's own damage reductions; each
@@ -144,11 +144,11 @@ limits in TEMPLATE.md:
 ### Clotting Ward
 - **Category:** Healing & Throughput: Mini Healing Cooldown
 - **Cast:** instant · **Cooldown:** 30 s · **GCD:** normal
-- **Cost:** 8 health (generates 8 Blood)
+- **Cost:** 8% health (generates 8 Blood)
 - **Range / target:** 30 m, Friendly (not self)
 - **Area:** single target
 - **Effects:** places a shield of hardened blood on the ally that absorbs the
-  next 20 damage for 8 s. If the shield is used up completely, the
+  next 20% damage for 8 s. If the shield is used up completely, the
   Bloodbinder gains 10 Blood. Blood school.
 - **Use:** an instant answer to a mini-burst or a melee swap; the refund
   rewards casting it right before the hit.
@@ -158,11 +158,11 @@ limits in TEMPLATE.md:
 ### Opened Artery
 - **Category:** Healing & Throughput: Emergency Save
 - **Cast:** instant · **Cooldown:** 90 s · **GCD:** off
-- **Cost:** 20 health (generates 20 Blood)
+- **Cost:** 20% health (generates 20 Blood)
 - **Range / target:** 30 m, Friendly (not self); target must be below 30%
   health
 - **Effects:** the Bloodbinder opens its own vein and pours life into the
-  ally, healing them for 35 at once. Blood school.
+  ally, healing them for 35% at once. Blood school.
 - **Use:** the "they are about to die" button; usable mid-cast and mid-GCD,
   and it leaves the Bloodbinder with 20 Blood for a follow-up.
 - **Icon brief:** a slashed wrist pouring a bright red arc into a dim,
@@ -174,8 +174,8 @@ limits in TEMPLATE.md:
 - **Cost:** generates 8 Blood
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
-- **Effects:** deals 8 Blood damage and heals the Bloodbinder for 50% of the
-  damage dealt (4 at base). Blood school.
+- **Effects:** deals 8% Blood damage and heals the Bloodbinder for 50% of the
+  damage dealt (4% at base). Blood school.
 - **Use:** pressure between heals in 2v2; the only way to build Blood without
   losing health, and a little self-sustain while nobody needs healing.
 - **Icon brief:** a curved barbed hook of solid blood sinking into a dark
@@ -187,8 +187,8 @@ limits in TEMPLATE.md:
 - **Cost:** 20 Blood
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
-- **Effects:** bursts the veins of one enemy: deals 12 Blood damage, then
-  applies a bleed of 1 Blood damage per second for 6 s. Blood school.
+- **Effects:** bursts the veins of one enemy: deals 12% Blood damage, then
+  applies a bleed of 1% Blood damage per second for 6 s. Blood school.
 - **Use:** an instant spike on the kill target during the team's push, at
   the price of Blood that could have been a big heal. Its bleed breaks
   Bloodless Swoon, so keep it off the swooning enemy.
@@ -200,7 +200,7 @@ limits in TEMPLATE.md:
 ### Curdle
 - **Category:** Crowd Control & Disruption: Interrupt / Spell Lock
 - **Cast:** instant · **Cooldown:** 24 s · **GCD:** off
-- **Cost:** 4 health (generates 4 Blood)
+- **Cost:** 4% health (generates 4 Blood)
 - **Range / target:** 25 m, Enemy
 - **Area:** single target
 - **Effects:** cancels the target's current cast and locks out the school of
@@ -240,7 +240,7 @@ limits in TEMPLATE.md:
 - **Category:** Crowd Control & Disruption: Instant / Micro-CC (secondary:
   area crowd control)
 - **Cast:** instant · **Cooldown:** 40 s · **GCD:** normal
-- **Cost:** 10 health (generates 10 Blood)
+- **Cost:** 10% health (generates 10 Blood)
 - **Range / target:** Self
 - **Area:** around caster 7 m; at most 3 enemies in range, nearest first;
   not telegraphed, the short range is the counterplay
@@ -257,7 +257,7 @@ limits in TEMPLATE.md:
 ### Leaden Veins
 - **Category:** Crowd Control & Disruption: Snare / Slow
 - **Cast:** instant · **Cooldown:** none · **GCD:** normal
-- **Cost:** 4 health (generates 4 Blood)
+- **Cost:** 4% health (generates 4 Blood)
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
 - **Effects:** thickens the target's blood: movement speed reduced by 50% for
@@ -309,7 +309,7 @@ limits in TEMPLATE.md:
 - **Area:** single target
 - **Effects:** the Bloodbinder's blood hardens into a dark shell for 6 s: it
   takes 60% less damage (including damage moved to it by bonds), and its
-  health costs are paid in Blood instead, 1 for 1. Usable while casting. No
+  health costs are paid in Blood instead, 1 Blood for each 1% health. Usable while casting. No
   school.
 - **Use:** traded against the enemy's major burst when the Bloodbinder is
   the target, or when Kinbond and Communion are pouring damage onto it.
@@ -335,7 +335,7 @@ limits in TEMPLATE.md:
 - **Range / target:** Self
 - **Area:** single target
 - **Effects:** draws spilled blood back into the body: heals the Bloodbinder
-  for 18. Blood school.
+  for 18%. Blood school.
 - **Use:** the instant self-heal while kiting; turns the damage just taken
   (now Blood) back into health.
 - **Icon brief:** droplets of blood rising from the ground and streaming
@@ -346,7 +346,7 @@ limits in TEMPLATE.md:
 ### Threadwalk
 - **Category:** Mobility & Positioning: Gap Closer / Escape
 - **Cast:** instant · **Cooldown:** 25 s · **GCD:** off
-- **Cost:** 5 health (generates 5 Blood)
+- **Cost:** 5% health (generates 5 Blood)
 - **Range / target:** the Kinbond ally, up to 35 m, line of sight required
 - **Area:** single target
 - **Effects:** the Bloodbinder travels along the bond and appears beside its
@@ -359,7 +359,7 @@ limits in TEMPLATE.md:
 ### Quickened Pulse
 - **Category:** Mobility & Positioning: Sprint / Snare Immunity
 - **Cast:** instant · **Cooldown:** 45 s · **GCD:** off
-- **Cost:** 6 health (generates 6 Blood)
+- **Cost:** 6% health (generates 6 Blood)
 - **Range / target:** Self
 - **Area:** single target
 - **Effects:** removes slows and roots on the Bloodbinder; for 4 s it moves
@@ -378,7 +378,7 @@ limits in TEMPLATE.md:
 - **Cost:** 10 Blood
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
-- **Effects:** for 12 s the target bleeds 1 Blood damage per second and
+- **Effects:** for 12 s the target bleeds 1% Blood damage per second and
   receives 30% less healing. Blood school.
 - **Use:** kept on the kill target so a push can land; its bleed also breaks
   Bloodless Swoon, so do not use both on one enemy.
@@ -388,7 +388,7 @@ limits in TEMPLATE.md:
 ### Draw the Taint
 - **Category:** Buffs, Debuffs & Team Utility: Defensive Cleanse
 - **Cast:** instant · **Cooldown:** 8 s · **GCD:** normal
-- **Cost:** 3 health (generates 3 Blood)
+- **Cost:** 3% health (generates 3 Blood)
 - **Range / target:** 30 m, Friendly (not self)
 - **Area:** single target
 - **Effects:** moves up to two harmful non-control effects (damage over time,
@@ -445,10 +445,11 @@ limits in TEMPLATE.md:
 - **Category:** passive (resource rules)
 - **Effects:**
   - Spells with a health cost pay it on completion, like other costs. A spell
-    cannot start if its cost would leave the Bloodbinder below 1 health.
+    cannot start if its cost would kill the Bloodbinder (it must keep at
+    least 1 health).
   - Health costs are not damage: absorbs and damage reductions do not lower
     them, and they do not break incapacitate. They do count as health lost,
-    so each point gives 1 Blood.
+    so each 1% of health lost gives 1 Blood.
   - Life paid never comes back: health-cost spells cannot target the
     Bloodbinder, its own Crimson Font does not heal it (nor take one of the
     pool's three places), and its health-cost heals neither echo to it
@@ -458,8 +459,8 @@ limits in TEMPLATE.md:
 
 ### Bled Thin
 - **Category:** passive (throughput)
-- **Effects:** the Bloodbinder's healing done is increased by 1% for every 4
-  health it is missing, up to +20% at 20 health or less.
+- **Effects:** the Bloodbinder's healing done is increased by 1% for every 4%
+  health it is missing, up to +20% at 20% health or less.
 - **Use:** rewards playing low; the opponent sees the healing grow and knows
   the Bloodbinder is in kill range.
 - **Icon brief:** a gaunt, pale figure whose cupped hands glow brighter red
@@ -471,7 +472,7 @@ limits in TEMPLATE.md:
 focused (usually the melee). The Bloodbinder starts with 20 Blood, so its
 first seconds are Vein Hook and Thinned Blood on the enemy kill target, with
 Crimson Font under the partner when the first hits land. Every health-cost
-heal refills Blood, and the Bloodbinder settles around 70–80 health with
+heal refills Blood, and the Bloodbinder settles around 70–80% health with
 30–50 Blood.
 
 **Enemy burst window.** When the enemy commits on the partner, Kinbond
@@ -549,7 +550,7 @@ escape. No area damage: its offence is single target and costs Blood.
   (Congealing Pool), with a 1 s telegraph before it acts.
 - **Health costs:** spell costs paid in caster health, validated at start,
   charged at completion, never lethal, not reduced by absorbs or reductions.
-- **Resource gain on health lost:** Blood gained 1 for 1 from any health loss
+- **Resource gain on health lost:** 1 Blood gained per 1% health lost
   (costs, damage, redirected damage), with a cap per source (Exchanged Hearts).
 - **Resource decay after idle time** and a per-round starting value (Blood
   decays 3/s after 8 s without gain; starts at 20).
@@ -585,7 +586,7 @@ escape. No area damage: its offence is single target and costs Blood.
 
 ## Open questions
 
-- Is 1 Blood per 1 health lost too generous when the Bloodbinder is focused?
+- Is 1 Blood per 1% health lost too generous when the Bloodbinder is focused?
   A lower rate for enemy damage (for example 0.5) may be needed so that
   focusing it is not a Blood fountain.
 - Is the Kinbond share (20%) right in 3v3, where the Bloodbinder may also be
@@ -604,7 +605,7 @@ escape. No area damage: its offence is single target and costs Blood.
 - Congealing Pool's cap of 3 counts walk-ins after it sets: should the cap
   apply only when it sets, with walk-ins free, or is a hard 3 per cast
   clearer to read?
-- With Bursting Vessels single target, is 12 damage plus a bleed for 20
+- With Bursting Vessels single target, is 12% damage plus a bleed for 20
   Blood on a 12 s cooldown worth pressing over Red Wellspring, or should it
   be cheaper?
 - Is the round-start Blood (20) enough for an opener without health costs, or

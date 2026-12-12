@@ -92,7 +92,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Cost:** generates 15 Momentum
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
-- **Effects:** 6 Physical damage.
+- **Effects:** 6% Physical damage.
 - **Use:** the bread-and-butter swing that fills the bar between spenders.
 - **Icon brief:** a greatsword blade trailing a pale arc of sand, warm ochre
   on dark stone, motion-blurred and confident.
@@ -103,7 +103,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Cost:** 40 Momentum
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
-- **Effects:** 14 Physical damage. If the target is stunned, 18 instead
+- **Effects:** 14% Physical damage. If the target is stunned, 18% instead
   (Conditional: target stunned).
 - **Use:** the main spender; save it for Skull Ringer to force a defensive.
 - **Icon brief:** a two-handed overhead blow seen from below, blade
@@ -134,8 +134,8 @@ No spammable area damage: the filler and the weapon blows hit one target.
   Serrated Draw or Champion's Challenge), nearest first; cap 3; not
   telegraphed, but the spin is plainly visible for its whole duration and
   the qualifying debuffs show on the enemies
-- **Effects:** 4 pulses, one every 0.75 s, each dealing 3 Physical damage
-  to each qualifying enemy within 4 m (12 per enemy in total). Unmarked
+- **Effects:** 4 pulses, one every 0.75 s, each dealing 3% Physical damage
+  to each qualifying enemy within 4 m (12% per enemy in total). Unmarked
   enemies other than the current target are not hit. Interrupting or
   stunning the Gladiator ends the channel.
 - **Use:** pressure between Roar windows on the kill target; it reaches a
@@ -152,7 +152,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
 - **Effects:** usable only when the target is above 80% or below 20%
-  health. Above 80%: 16 Physical damage. Below 20%: 22 Physical damage.
+  health. Above 80%: 16% Physical damage. Below 20%: 22% Physical damage.
 - **Use:** the bookend: open a fight on a fresh target with Headlong,
   Sweeping Cut, Decapitate; finish a beaten one through healing.
 - **Icon brief:** a greatsword edge level with a helmet's neckline, a
@@ -166,7 +166,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Cost:** none
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
-- **Effects:** 2 Physical damage; interrupts the current cast and locks
+- **Effects:** 2% Physical damage; interrupts the current cast and locks
   out that spell's school for 3 s.
 - **Use:** stop a big heal or a crowd-control cast; it is on a short
   cooldown, so press it often.
@@ -179,7 +179,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Cost:** 20 Momentum
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
-- **Effects:** 3 Physical damage and a 4 s Stun.
+- **Effects:** 3% Physical damage and a 4 s Stun.
 - **Use:** lock the kill target during Roar of the Stands so it cannot press
   defensives; follow with Crowd-Pleaser.
 - **Icon brief:** a hilt cracking against a dented helm, concentric ringing
@@ -204,7 +204,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Cost:** 10 Momentum
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
-- **Effects:** 3 Physical damage; 50% movement slow for 8 s.
+- **Effects:** 3% Physical damage; 50% movement slow for 8 s.
 - **Use:** keep a kiting caster in reach; refresh it before it expires. A
   slowed second enemy also qualifies for Millwheel.
 - **Icon brief:** a low greatsword swipe at an armoured heel, a smear of
@@ -304,7 +304,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
   damage)
 - **Effects:** leaps to the chosen point over low obstacles. Outside Roar
   of the Stands it deals no damage. During Roar of the Stands, on landing,
-  4 Physical damage to up to 3 enemies within 3 m.
+  4% Physical damage to up to 3 enemies within 3 m.
 - **Use:** escape a melee or a zone at any time; during Roar, land on the
   enemy group around their healer to open the window. Enemies who read the
   gold marker can step out.
@@ -331,7 +331,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Cost:** 10 Momentum
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
-- **Effects:** 4 Physical damage; debuff for 10 s: healing received
+- **Effects:** 4% Physical damage; debuff for 10 s: healing received
   reduced by 35%.
 - **Use:** keep it on the kill target before and during every burst
   window.
@@ -345,7 +345,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
 - **Effects:** removes every absorb shield and the most recently applied
-  buff from the target, then deals 6 Physical damage.
+  buff from the target, then deals 6% Physical damage.
 - **Use:** tear off a healer's shield or an external save before the
   Crowd-Pleaser lands.
 - **Icon brief:** a greatsword point shattering a translucent shield into
@@ -371,7 +371,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 ### Two-Handed Arc
 - **Category:** passive (weapon blows)
 - **Area:** single target
-- **Effects:** the Gladiator's weapon blows swing every 3 s for 3 Physical
+- **Effects:** the Gladiator's weapon blows swing every 3 s for 3% Physical
   damage (the two-handed rate in TEMPLATE.md) and grant 8 Momentum. Slow,
   heavy blows on one target; no cleave.
 - **Icon brief:** a greatsword's long arc passing through a single
@@ -391,7 +391,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 ## Gameplay loop
 
 **Opener.** Headlong onto a fresh target (+20 Momentum), Sweeping Cut
-(+15), then Decapitate while the target is still above 80%: 16 damage
+(+15), then Decapitate while the target is still above 80%: 16% damage
 before the enemy has spent anything. Serrated Draw follows so the healer's
 answer is weaker.
 
@@ -491,7 +491,7 @@ and never give Decapitate a window.
   Martial abilities sit between the two.
 - Is the 80% opener window too strong at the start of every round, when every
   target is above 80%? A fixed opener of Headlong, Sweeping Cut and
-  Decapitate deals about 22 damage in two seconds.
+  Decapitate deals about 22% damage in two seconds.
 - Is Millwheel's debuff filter readable enough for opponents, and is
   marking a second enemy worth the GCD and Momentum, or will players only
   ever spin on the kill target?
