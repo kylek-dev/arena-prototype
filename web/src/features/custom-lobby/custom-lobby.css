@@ -56,6 +56,25 @@
   border-radius: var(--radius-3);
 }
 
+/* This member's class (ADR 0097): one line, the picker below when open. */
+.custom-lobby-class {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--gray-2);
+  border: 1px solid var(--gray-6);
+  border-radius: var(--radius-3);
+}
+.custom-lobby-class-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.custom-lobby-class-row > .class-chosen {
+  flex: 1 1 auto;
+}
+
 .custom-lobby-code-row {
   display: flex;
   flex-wrap: wrap;

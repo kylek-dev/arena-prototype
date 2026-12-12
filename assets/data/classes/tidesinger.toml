@@ -14,6 +14,8 @@ colour = "teal-4"
 health_pool = 30_000
 # The kit (Phase 3) fills this in.
 abilities = []
+# The first sentence of the Identity section of docs/classes/tidesinger.md.
+summary = "The Tidesinger is a sea-chanter who sings the water into motion."
 guide = "TODO(Phase 3): how the Tidesinger plays, from docs/classes/tidesinger.md."
 
 # Cadence, 0–100, a round starts at 30 (docs/classes/tidesinger.md). Gained

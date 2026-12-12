@@ -15,6 +15,8 @@ import { friendsWindowVisible, playTab, playWindowVisible } from "../../web/src/
 import { humanKit } from "../domain/kit-fixture";
 import { fakeQueue } from "./fake-queue";
 import { snapshot } from "./fixtures";
+import { classChoice } from "../../web/src/state/class-choice";
+import { CLASSES, DEFAULT_CLASS } from "../../web/src/generated/spells.js";
 
 let router: ReturnType<typeof installInput>;
 
@@ -54,6 +56,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   router.dispose();
+  classChoice.set(DEFAULT_CLASS);
   cleanup();
   matchQueue.set(null);
   accountService.set(null);
@@ -82,7 +85,7 @@ it("opens each window from a one-letter button with a full tooltip", async () =>
     within(tabs)
       .getAllByRole("tab")
       .map((tab) => tab.textContent?.replace(/^(.+)\1$/, "$1")),
-  ).toEqual(["Practice", "Queue", "Host"]);
+  ).toEqual(["Practice", "Queue", "Host", "Class"]);
   expect(within(play).getByRole("tab", { name: /^Queue/, selected: true })).toBeTruthy();
   // The active tab keeps Radix's own state, which draws its bold label and underline.
   expect(
@@ -292,6 +295,39 @@ it("shows the selected Play tab and leaves the keys with the game after a tab is
       .getAttribute("data-state"),
   ).toBe("inactive");
   // The game has the keys again: W walks.
+  await waitFor(() => expect(document.activeElement?.id).toBe("arena"));
+  await user.keyboard("{w>}");
+  expect(router.sample()[1]).toBe(-1);
+  await user.keyboard("{/w}");
+});
+
+it("choosing a class with the mouse hands the keys back to the game (ADR 0097)", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(launcher().getByRole("button", { name: "Play" }));
+  const play = screen.getByRole("dialog", { name: "Play" });
+  await user.click(within(play).getByRole("tab", { name: /^Class/ }));
+  await user.click(within(play).getByRole("radio", { name: "Test kit" }));
+  expect(classChoice.get()).toBe(DEFAULT_CLASS);
+  // The game has the keys again: W walks.
+  await waitFor(() => expect(document.activeElement?.id).toBe("arena"));
+  await user.keyboard("{w>}");
+  expect(router.sample()[1]).toBe(-1);
+  await user.keyboard("{/w}");
+});
+
+it("choosing a class on a challenge card hands the keys back to the game (ADR 0097)", async () => {
+  const user = userEvent.setup();
+  const fake = fakeQueue();
+  matchQueue.set(fake.queue);
+  fake.queue.connect();
+  fake.open();
+  render(<App />);
+  fake.say({ type: "challenged", from: "Wren#0007", remaining_ms: 30_000 });
+  const card = screen.getByRole("group", { name: "Challenge from Wren#0007" });
+  const list = within(card).getByRole("combobox", { name: "Your class" });
+  const pick = CLASSES.find((entry) => entry.playable && entry.id !== DEFAULT_CLASS) ?? CLASSES[0];
+  await user.selectOptions(list, pick.playable ? pick.id : DEFAULT_CLASS);
   await waitFor(() => expect(document.activeElement?.id).toBe("arena"));
   await user.keyboard("{w>}");
   expect(router.sample()[1]).toBe(-1);

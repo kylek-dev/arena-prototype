@@ -196,12 +196,18 @@ pub struct ClassData {
     pub colour: String,
     /// Health of a fighter of this class.
     pub health_pool: u32,
+    /// One sentence on who the class is, for the class picker (ADR 0097):
+    /// the first sentence of the class file's Identity section.
+    pub summary: String,
     /// Short class guide for the game (Phase 3 writes it).
     pub guide: String,
     pub resources: Vec<ResourceData>,
     pub auto_attack: AutoAttackData,
     pub abilities: Vec<AbilityData>,
 }
+
+/// Longest class `summary`: one sentence for the class picker.
+pub const MAX_SUMMARY_CHARS: usize = 200;
 
 const fn playable_by_default() -> bool {
     true
@@ -778,6 +784,13 @@ fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
     }
     if class.name.trim().is_empty() {
         errors.push(format!("{at}: `name` is empty"));
+    }
+    if class.summary.trim().is_empty() {
+        errors.push(format!("{at}: `summary` is empty"));
+    } else if class.summary.chars().count() > MAX_SUMMARY_CHARS {
+        errors.push(format!(
+            "{at}: `summary` is longer than {MAX_SUMMARY_CHARS} characters"
+        ));
     }
     if class.guide.trim().is_empty() {
         errors.push(format!("{at}: `guide` is empty"));

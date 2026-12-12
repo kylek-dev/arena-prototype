@@ -14,6 +14,8 @@ colour = "arcane-6"
 health_pool = 30_000
 # The kit (Phase 3) fills this in.
 abilities = []
+# The first sentence of the Identity section of docs/classes/necromancer.md.
+summary = "The Necromancer is a pale grave-scholar who keeps an account of every wound."
 guide = "TODO(Phase 3): how the Necromancer plays, from docs/classes/necromancer.md."
 
 # Suffering, 0–100, starts at 0 (docs/classes/necromancer.md). Gained from

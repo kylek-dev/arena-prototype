@@ -56,6 +56,7 @@ import { partyDropText, rewardChatLines } from "../domain/rewards";
 import { ratingChangeText } from "../domain/ranked";
 import { loadRanked } from "../state/ranked";
 import { HUB_REFUSALS, OUT_OF_HUB, hubRequests, type HubState } from "../domain/hub";
+import { classChoice } from "../state/class-choice";
 
 type TextSocket = {
   readyState: number;
@@ -79,6 +80,10 @@ export type QueueDeps = {
   /** The door took this page out of its hub world (the world connection
    * ended, or it never connected): close the world link. */
   onWorldLeft?(): void;
+  /** The class this player chose (a data id, ADR 0097): sent with every
+   * queue, lobby and challenge request and to each new connection. Without
+   * it the door plays the default class. */
+  classChoice?(): string | null;
 };
 
 const GUEST_KEY = "arena.guest";
@@ -104,6 +109,17 @@ function loadGuest(deps: QueueDeps) {
 
 export function createQueue(deps: QueueDeps) {
   const state = createStore<QueueState>(IDLE_QUEUE);
+  const playClass = () => deps.classChoice?.() ?? undefined;
+  /** A request written while offline, carrying the class chosen now rather
+   * than then (ADR 0097): a newer choice is never overridden by an old one. */
+  const withCurrentClass = (message: string) => {
+    const chosen = playClass();
+    if (!chosen || !message.includes('"class"')) return message;
+    const parsed = JSON.parse(message) as Record<string, unknown>;
+    return parsed.type !== "set_class" && "class" in parsed
+      ? JSON.stringify({ ...parsed, class: chosen })
+      : message;
+  };
   /** Chat apart from the queue state, so a busy channel re-renders only
    * the chat box. Kept across connections. */
   const chat = createStore<ChatState>(EMPTY_CHAT);
@@ -192,10 +208,14 @@ export function createQueue(deps: QueueDeps) {
     next.onopen = () => {
       next.send(requests.hello(guest));
       update({ connection: "online" });
+      // The class goes first, so a party member's choice counts when the
+      // leader queues; requests below carry it too.
+      const chosen = playClass();
+      if (chosen) next.send(requests.setClass(chosen));
       // An ignore sent on the old connection gets no answer here; one still
       // waiting to be sent does, and comes before the replays below.
       if (!pendingIgnore || !pending.includes(pendingIgnore)) ignoring = pendingIgnore = null;
-      for (const queued of pending) next.send(queued);
+      for (const queued of pending) next.send(withCurrentClass(queued));
       pending = [];
       // The door keeps ignores per connection: tell a new one the newest few
       // again (the chat box hides the rest itself). Their refusals, such as
@@ -524,7 +544,7 @@ export function createQueue(deps: QueueDeps) {
     /** Searches for `mode` (party leader, or on one's own). */
     queue(mode: QueueId) {
       update({ mode, notice: null });
-      request(requests.queue(mode));
+      request(requests.queue(mode, playClass()));
     },
     /** Stops the party's search. */
     cancel() {
@@ -561,7 +581,7 @@ export function createQueue(deps: QueueDeps) {
     /** Hosts a new private custom lobby. */
     createLobby(mode: QueueMode = "1v1") {
       update({ notice: null });
-      request(requests.createLobby(mode));
+      request(requests.createLobby(mode, playClass()));
     },
     /** Joins a friend's private custom lobby; `false` when the code cannot be one. */
     joinLobby(text: string) {
@@ -571,7 +591,7 @@ export function createQueue(deps: QueueDeps) {
         return false;
       }
       update({ notice: null });
-      request(requests.joinLobby(code));
+      request(requests.joinLobby(code, playClass()));
       return true;
     },
     leaveLobby() {
@@ -615,7 +635,7 @@ export function createQueue(deps: QueueDeps) {
       const previous = current.challenging?.sent ? current.challenging : null;
       challengeAsked = { kind: "send", with: handle, previous };
       update({ challenging: { to: handle, sent: false, deadline: 0 }, challengeNotice: null });
-      request(requests.challenge(handle), "challenge");
+      request(requests.challenge(handle, playClass()), "challenge");
     },
     /** Accepts (a match follows) or declines another player's challenge. */
     answerChallenge(from: string, accept: boolean) {
@@ -629,7 +649,20 @@ export function createQueue(deps: QueueDeps) {
           : current.challenges.filter((c) => c !== held),
         challengeNotice: null,
       });
-      request(requests.answerChallenge(held.from, accept), "challenge");
+      // Only an accepted challenge needs a class: a decline always goes.
+      request(
+        requests.answerChallenge(held.from, accept, accept ? playClass() : undefined),
+        "challenge",
+      );
+    },
+    /** Tells an open connection the class chosen now (ADR 0097); a new
+     * connection is told when it opens. */
+    classChanged() {
+      const chosen = playClass();
+      // Sent as is: a choice is not a request that makes a listening
+      // connection's end news to the player.
+      if (chosen && socket?.readyState === OPEN && state.get().connection === "online")
+        socket.send(requests.setClass(chosen));
     },
     /** Takes back one's own challenge. */
     withdrawChallenge() {
@@ -737,7 +770,7 @@ export function browserQueue(onMatch: (ticket: MatchTicket) => void, onWorldLeft
   } catch {
     storage = null;
   }
-  return createQueue({
+  const queue = createQueue({
     url: queueUrl(window.location),
     createSocket: (url) => new WebSocket(url) as unknown as TextSocket,
     now: () => Date.now(),
@@ -745,7 +778,16 @@ export function browserQueue(onMatch: (ticket: MatchTicket) => void, onWorldLeft
     randomBytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
     onMatch,
     onWorldLeft,
+    classChoice: () => classChoice.get(),
   });
+  // Arrow keys choose as they move (the radio pattern): tell the door once
+  // the choice settles, well inside its message budget.
+  let settle: ReturnType<typeof setTimeout> | undefined;
+  classChoice.subscribe(() => {
+    clearTimeout(settle);
+    settle = setTimeout(() => queue.classChanged(), 300);
+  });
+  return queue;
 }
 
 /** Joins the party (`#party=K7P2QX`) or private custom lobby (`#custom=K7P2QX`)

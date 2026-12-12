@@ -68,6 +68,7 @@ Crit, resilience, diminishing returns and area caps are parsed and validated but
 | `role` | `melee`, `caster` or `healer` | The class's one role (ADR 0091) |
 | `colour` | string | Class colour: a swatch id in `docs/palette.json` (the roster in `docs/classes/TEMPLATE.md`) |
 | `health_pool` | integer, 1–4,000,000 | Health of a fighter of this class; 30,000 is the proposed default ([ADR 0094](decisions/0094-health-at-scale.md)) |
+| `summary` | string, at most 200 characters | One sentence for the class picker: the first sentence of the Identity section of `docs/classes/<class>.md` ([ADR 0097](decisions/0097-class-choice.md)) |
 | `guide` | string | Short in-game class guide (written in Phase 3) |
 | `[[resources]]` | array of tables | The class's resources, below: at most 4, each fighter carries all of them in this order |
 | `[auto_attack]` | table | Weapon swings, below |
@@ -96,6 +97,7 @@ name = "PlagueDoctor"
 role = "caster"
 colour = "ochre-1"
 health_pool = 100
+summary = "A masked physician who carries the sickness instead of curing it."
 guide = "TODO(Phase 3): ..."
 
 [[resources]]
@@ -477,7 +479,7 @@ Implemented checks:
 - Every ability cost names a resource of its class (or `None` with cost 0) and is at most that resource's `max`; an included ability's cost must also name a resource of each class that includes it.
 - Kits: a playable class's kit is not empty and contains `pulse` (the attack input); a class with no abilities and no includes says `playable = false`; `includes` follow the rules in §2.2.
 - Auto attacks: only melee classes have a weapon; a weapon needs `swing_ms` and `damage`, no weapon takes neither.
-- The class id is on the roster and used by one file only, the name and guide are not empty, and the class colour is a swatch in `docs/palette.json`.
+- The class id is on the roster and used by one file only, the name, summary (at most 200 characters) and guide are not empty, and the class colour is a swatch in `docs/palette.json`.
 - The default class (`test`, played by a seat given no class) has a file and is playable.
 - Global rules: GCD 1–10,000 ms, haste step 1–100 % and at most the GCD, modifier limits in range, melee reach above 0, cast buffer at most 255 ticks, crit 100–1000 %, resilience 0–100 %, diminishing-returns steps 0–100 %, never rising and ending at 0, reset window above 0, area caps at least 1.
 

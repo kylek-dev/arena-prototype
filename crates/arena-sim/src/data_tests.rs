@@ -167,7 +167,7 @@ fn spell_indices_follow_the_order_of_the_files() {
 fn class_with_abilities(count: usize) -> String {
     let mut text = String::from(
         "id = \"riftcaller\"\nname = \"Riftcaller\"\nrole = \"caster\"\nplayable = false\ncolour = \"sky-5\"\n\
-         health_pool = 100\nguide = \"synthetic\"\n\n[[resources]]\nid = \"Mana\"\nmax = 100\n\
+         health_pool = 100\nsummary = \"synthetic\"\nguide = \"synthetic\"\n\n[[resources]]\nid = \"Mana\"\nmax = 100\n\
          start = 100\ngains = []\n\n[auto_attack]\nweapon = \"none\"\n",
     );
     for n in 0..count {
@@ -1095,6 +1095,12 @@ fn every_rule_rejects_its_bad_value() {
             "guide = \"TODO(Phase 3): how the PlagueDoctor plays, from docs/classes/plaguedoctor.md.\"",
             "guide = \"\"",
             &["class `plaguedoctor`", "`guide` is empty"],
+        ),
+        (
+            PD,
+            "summary = \"A synthetic class summary.\"",
+            "summary = \" \"",
+            &["class `plaguedoctor`", "`summary` is empty"],
         ),
         (
             PD,

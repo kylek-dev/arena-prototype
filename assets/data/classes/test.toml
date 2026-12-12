@@ -17,6 +17,8 @@ colour = "night-11"
 health_pool = 30_000
 # The kit starts with every ability of these classes, in their order.
 includes = ["plaguedoctor"]
+# From the header above: the class has no design file.
+summary = "The PlagueDoctor's 4-spell kit plus one test spell per kind of effect."
 guide = "TODO(Phase 3): the effect test spells, one per kind of effect."
 
 # The PlagueDoctor's resources, unchanged, so a default fighter holds and

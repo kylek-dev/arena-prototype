@@ -3,6 +3,7 @@ import { engine } from "../../state/session";
 import { useStore } from "../../state/store";
 import { beginSpellPress } from "../../runtime/spell-drag";
 import { ABILITY_IDS } from "../../domain/action-bars/model";
+import { ownKit } from "../../domain/classes";
 import { SPELLS } from "../../domain/abilities/catalog";
 import { Hint } from "../../ui/Tooltip";
 import { SpellDetails } from "../abilities/SpellDetails";
@@ -12,6 +13,8 @@ import { Button } from "@radix-ui/themes";
 export function Spellbook() {
   const state = useStore(engine, (s) => s);
   const locked = useConfigSelector((c) => c.assignmentsLocked);
+  // The player's own kit (ADR 0097): another class's spells are not listed.
+  const kit = ownKit(state);
 
   return (
     <div className="stack">
@@ -24,7 +27,7 @@ export function Spellbook() {
         </Button>
       )}
       <div className="spellbook-grid" role="group" aria-label="Known spells">
-        {ABILITY_IDS.map((ability) => {
+        {ABILITY_IDS.filter((ability) => kit.has(ability)).map((ability) => {
           const spell = SPELLS[ability];
           return (
             <Hint

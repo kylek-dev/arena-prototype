@@ -354,3 +354,17 @@ Automated DOM and domain tests, frontend checks, WASM Clippy and the web build p
 - **Floating text.** Unchanged look; each number now carries its spell's id (`data-spell`, and `data-periodic` on pulses over time) for later tooltips and styling.
 
 Automated Rust, DOM and domain tests passed locally; no browser was launched and no rendered pass is claimed.
+
+2026-12-12: **pending human review.** Class choice ([ADR 0097](decisions/0097-class-choice.md), slice 0.7 of the class kits plan). What to check:
+
+- **Play window, Class tab.** A fourth tab, **Class**: Melee, Caster and Healer headings with three classes each, then Testing with the **Test kit**. Each entry shows its name in its class colour (Gladiator ember, Nightblade and Necromancer arcane, Sunwarden gold, PlagueDoctor ochre, Riftcaller sky, Wildkeeper leaf, Bloodbinder ember, Tidesinger teal, Test kit grey), the role and resources (`Caster · Mana and Toxicity`) and one sentence on the class. The chosen entry has a full border in its class colour and a light tint of it; no edge stripes, no circles, square corners. Check the colours read on the stone and the entries fit the window width.
+- **In development.** The eight classes without a kit say "In development", look dimmed, and cannot be chosen by click, Enter or Space; with a screen reader they are announced as "…, in development". Only PlagueDoctor and the Test kit can be chosen today.
+- **Keyboard (ARIA radio pattern).** Tab reaches the chosen class; the arrow keys, Home and End move to the next class that can be chosen and choose it, skipping those in development. With the mouse, choosing a class hands the keys back to the game as the other Play window buttons do.
+- **Queue and Host tabs.** A **Class** line with the chosen class's name in its colour and **Change** (which opens the Class tab); also shown to a party member who does not lead.
+- **Custom lobby.** A **Your class** row above the teams with **Change class**, which opens the picker in the lobby (two or three columns at the lobby's width) and **Done** to close it.
+- **Challenges.** The card for a challenge received and the card for one's own waiting challenge have a **Your class** list (classes in development listed but disabled; the chosen name in its colour). After choosing from the list, the keys go back to the game (W walks).
+- **Saved choice.** Reload the page: the chosen class stays chosen (per browser, not per account).
+- **Refusals.** If the server refuses a class, the Play window, lobby or challenge card says the class is unknown or in development.
+- **Own kit on the bars.** In a match as PlagueDoctor, the spellbook lists only Pulse, Rift Bolt, Quell and Mend, and action bar slots holding test spells show empty (they come back as the Test kit). Practice still plays the Test kit.
+
+Automated Rust, DOM and domain tests passed locally; no browser was launched and no rendered pass is claimed.

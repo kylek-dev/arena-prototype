@@ -168,6 +168,8 @@ export const CHALLENGE_REFUSALS: ReadonlySet<string> = new Set([
   "in_lobby",
   "challenge_busy",
   "challenge_gone",
+  "unknown_class",
+  "class_unavailable",
 ]);
 /** ... and those no other request gets. */
 export const CHALLENGE_ONLY_REFUSALS: ReadonlySet<string> = new Set([
@@ -440,18 +442,24 @@ export function parseQueueMessage(text: unknown): QueueMessage | null {
   }
 }
 
+/** The optional `class` of an entry request (ADR 0097): the server checks it. */
+const classField = (playClass: string | undefined) => (playClass ? { class: playClass } : {});
+
 /** Requests to the door. */
 export const requests = {
   hello: (guest: string) => JSON.stringify({ type: "hello", guest }),
-  queue: (mode: QueueId) => JSON.stringify({ type: "queue", mode }),
+  queue: (mode: QueueId, playClass?: string) =>
+    JSON.stringify({ type: "queue", mode, ...classField(playClass) }),
   cancel: () => JSON.stringify({ type: "cancel" }),
   accept: () => JSON.stringify({ type: "accept" }),
   decline: () => JSON.stringify({ type: "decline" }),
   createParty: () => JSON.stringify({ type: "create_party" }),
   joinParty: (code: string) => JSON.stringify({ type: "join_party", code }),
   leaveParty: () => JSON.stringify({ type: "leave_party" }),
-  createLobby: (mode: QueueMode = "1v1") => JSON.stringify({ type: "create_lobby", mode }),
-  joinLobby: (code: string) => JSON.stringify({ type: "join_lobby", code }),
+  createLobby: (mode: QueueMode = "1v1", playClass?: string) =>
+    JSON.stringify({ type: "create_lobby", mode, ...classField(playClass) }),
+  joinLobby: (code: string, playClass?: string) =>
+    JSON.stringify({ type: "join_lobby", code, ...classField(playClass) }),
   leaveLobby: () => JSON.stringify({ type: "leave_lobby" }),
   setLobbySlot: (slot: LobbySlot) => JSON.stringify({ type: "set_lobby_slot", slot }),
   moveLobbyMember: (member: number, slot: LobbySlot) =>
@@ -471,9 +479,13 @@ export const requests = {
     }),
   startLobby: () => JSON.stringify({ type: "start_lobby" }),
   invite: (handle: string) => JSON.stringify({ type: "invite", handle }),
-  challenge: (handle: string) => JSON.stringify({ type: "challenge", handle }),
-  answerChallenge: (from: string, accept: boolean) =>
-    JSON.stringify({ type: "answer_challenge", from, accept }),
+  challenge: (handle: string, playClass?: string) =>
+    JSON.stringify({ type: "challenge", handle, ...classField(playClass) }),
+  answerChallenge: (from: string, accept: boolean, playClass?: string) =>
+    JSON.stringify({ type: "answer_challenge", from, accept, ...classField(playClass) }),
+  /** The class to play in the next matches (ADR 0097); the door answers
+   * only a refusal. */
+  setClass: (playClass: string) => JSON.stringify({ type: "set_class", class: playClass }),
   withdrawChallenge: () => JSON.stringify({ type: "withdraw_challenge" }),
   chat: (channel: Exclude<ChatChannel, "whisper">, text: string) =>
     JSON.stringify({ type: "chat", channel, text }),
@@ -663,7 +675,11 @@ const NOTICES: Record<string, string> = {
   ranked_needs_account: "Everyone in the party must be logged in to play ranked.",
   ranked_locked:
     "You left a ranked match, so ranked is closed to you for a few minutes. Unranked queues are open.",
+  unknown_class: "The server does not know that class. Choose another class.",
+  class_unavailable: "That class is in development and cannot be played yet. Choose another class.",
 };
+/** The door's refusals of a class choice (ADR 0097). */
+export const CLASS_REFUSALS: ReadonlySet<string> = new Set(["unknown_class", "class_unavailable"]);
 /** What to tell about a challenge between this player and `with`: one's own
  * (`mine`) or another's. */
 export function challengeText({ with: other, code, mine }: ChallengeNotice) {
@@ -700,6 +716,9 @@ export function challengeText({ with: other, code, mine }: ChallengeNotice) {
         : "Leave your custom lobby before taking a challenge.";
     case "rate_limited":
       return "Too many challenges. Please wait a moment and try again.";
+    case "unknown_class":
+    case "class_unavailable":
+      return NOTICES[code];
     default:
       return "The challenge could not be made.";
   }

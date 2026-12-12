@@ -151,7 +151,7 @@ Facts the slices build on, with places to read:
 - **HUD (React, `web/src`):** action bars, spellbook, cast bars, aura icons,
   control alert, floating combat text and tooltips exist
   (`features/abilities/SpellDetails.tsx` hardcodes "mana"). No combat log,
-  death recap, class select or help screen.
+  death recap or help screen.
 - **Icons:** 4 painted (`assets/icons/spells/*-{128,256}.webp`), the rest are
   Unicode symbols. `scripts/prepare_icons.py` maps masters in the gitignored
   `assets/icons/source/` through a hard-coded dict. No manifest.
@@ -159,8 +159,18 @@ Facts the slices build on, with places to read:
   projectiles or particles, no per-spell registry.
 - **Classes:** `classes.rs` has the nine roster classes plus `Test` (slice
   0.5); `specs.rs` (still keyed on the old six classes, healer specs not
-  folded in) and `talents.rs` are unused stubs. No class choice for players
-  yet (slice 0.7); the Gladiator greatsword is cosmetic.
+  folded in) and `talents.rs` are unused stubs. The Gladiator greatsword is
+  cosmetic.
+- **Class choice** (slice 0.7, [ADR 0097](../docs/decisions/0097-class-choice.md)):
+  a picker (`web/src/features/class-picker/`) in the Play window's Class tab,
+  the custom lobby and the challenge cards; classes by role in their class
+  colour with a `summary` from data, `playable = false` ones shown "In
+  development". The choice is kept on the device (`arena.class.v1`), sent to
+  the door (`set_class`, and `class` on queue, lobby and challenge requests),
+  checked there (`unknown_class`, `class_unavailable`) and signed into the
+  seat tickets. Bots pick a playable class from their seed. The action bars
+  and spellbook show the player's own kit. Browser practice still plays the
+  default class.
 - **Bots:** `arena-headless/src/policy.rs` plays the 4-spell kit with
   hard-coded constants, skipping spells outside the fighter's kit;
   `arena-bot` delegates to it.
@@ -233,7 +243,7 @@ a proposed ADR where a slice makes a significant choice.
   and target. Client uses the spell id instead of guessing from damage
   values (remove the damage-value guess and the Pulse-on-every-hit). Proof:
   event tests per kind; protocol bump.
-- [ ] **0.7 Class choice in the game (Lane B).** Class picker in the play
+- [x] **0.7 Class choice in the game (Lane B).** Done: picker in the Play window, lobby and challenges; saved per browser; door validates every entry point; bots pick a class; spellbook shows the player's own kit; ADR 0097; pending human review. Class picker in the play
   window, custom lobby and challenge flow, each class in its class colour; the choice is saved per player
   and sent with the queue request; the server validates it. Bots pick a
   class. Proof: server tests for invalid classes; UI pending human review.
