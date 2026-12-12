@@ -5,6 +5,8 @@
 hammer and chain blows and by *witnessing* allies get hurt nearby; spent on
 Radiant strikes, the off-heal and the purge. Decays: after 5 s with no Zeal
 gained, it falls by 10 per second to 0.
+**Auto attacks:** one-handed forge hammer (the chain is used only by
+abilities): every 1 s for 1 Physical damage, +3 Zeal per swing.
 **Range:** melee 2 m with the hammer; the chain reaches 8 m (lashes) and
 20 m (hauls and vaults).
 **Damage categories / schools:** Radiant (new category) and Physical.
@@ -495,6 +497,8 @@ is being shielded and how often, a cue for purges.
 
 ## New mechanics
 
+- **Melee auto attacks** at the one-handed rate (TEMPLATE.md), granting Zeal
+  per swing; Disarm stops them.
 - **Zeal resource:** gain on hits, gain from damage taken by allies within
   12 m (1 Zeal per 2% health, at most 5 per second), gain from damage taken
   by self (Slagskin), decay of 10 per second after 5 s without gain, reset

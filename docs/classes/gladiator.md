@@ -7,6 +7,8 @@ blows or melee abilities (+3 per hit) and by landing control in front of the
 crowd (passive Spectacle). Spent on hard hits, control and self-heal. Decays
 by 10 per second after 6 s without dealing or taking damage, so a Gladiator
 who disengages loses the charge built up in the fight.
+**Auto attacks:** two-handed greatsword: every 3 s for 3 Physical damage,
++8 Momentum per swing (passive Two-Handed Arc).
 **Range:** melee 2 m; Broadside's cone reaches 4 m and Fistful of Sand 5 m;
 gap closers reach 25 m.
 **Damage categories / schools:** all damage is Physical. All abilities belong
@@ -370,7 +372,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Category:** passive (weapon blows)
 - **Area:** single target
 - **Effects:** the Gladiator's weapon blows swing every 3 s for 3 Physical
-  damage (instead of the default 2 s for 2) and grant 8 Momentum. Slow,
+  damage (the two-handed rate in TEMPLATE.md) and grant 8 Momentum. Slow,
   heavy blows on one target; no cleave.
 - **Icon brief:** a greatsword's long arc passing through a single
   silhouette, muted bronze.
