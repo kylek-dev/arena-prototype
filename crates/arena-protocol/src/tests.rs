@@ -722,12 +722,12 @@ fn malformed_frames_are_rejected_not_trusted() {
     let bad_snapshots = vec![
         {
             let mut s = base_snap.clone();
-            s.fighters[0].health = arena_sim::arena::MAX_HEALTH + 1;
+            s.fighters[0].health = arena_sim::arena::max_health() + 1;
             s
         },
         {
             let mut s = base_snap.clone();
-            s.fighters[0].resource = arena_sim::spells::MAX_RESOURCE + 1;
+            s.fighters[0].resource = arena_sim::spells::max_resource() + 1;
             s
         },
         {
@@ -922,7 +922,7 @@ fn merged_inputs_keep_one_command_of_each_kind_and_never_lose_a_press() {
     // A cast carries its frame's cast buffer, capped by the rules.
     for (sent, kept) in [
         (7, 7),
-        (MAX_CAST_BUFFER_TICKS, MAX_CAST_BUFFER_TICKS),
+        (max_cast_buffer_ticks(), max_cast_buffer_ticks()),
         (u8::MAX, 12),
     ] {
         let mut slot = ActorInput::default();

@@ -2,8 +2,8 @@
 # Ability Data Contract (Draft v0.2)
 
 **Owner:** Skide (Gameplay)  
-**Status:** Proposal — requires team review  
-**Format:** TOML, one `[[abilities]]` entry per ability  
+**Status:** Proposal — requires team review. The loader and the fields marked *implemented* below exist since slice 0.2 ([ADR 0092](decisions/0092-combat-data-files.md)); the rest of this draft is still a proposal.  
+**Format:** TOML: `assets/data/combat.toml` for the global rules, one file per class in `assets/data/classes/` with one `[[abilities]]` entry per ability  
 **Scope:** Static ability definitions, not runtime combat state
 
 ## 1. Goals
@@ -17,11 +17,20 @@
 
 ## 2. File Layout
 
-Proposed location: `assets/data/abilities.toml`
+The data lives in `assets/data` (implemented):
 
-The file contains one `[[abilities]]` entry per ability.
+| File | Holds |
+|---|---|
+| `assets/data/combat.toml` | Global combat rules (§2.1) |
+| `assets/data/classes/<class>.toml` | One class: health, resources, auto attack, guide text and its abilities (§2.2) |
 
-See `abilities.example.toml` for five proposed test abilities:
+Today there are two class files: `plaguedoctor.toml` (the shared four-spell arena kit) and `test.toml` (one effect test spell per kind of effect, ADR 0064). Slice 0.5 adds the other classes. Until per-player kits arrive, every fighter is a PlagueDoctor that knows all 18 spells and pays with its Mana.
+
+The rules embed these files at compile time (`include_str!` in `crates/arena-sim/src/data.rs`), parse and validate them once, and read every number from them; the server, the browser client, bots and tests all play by the same bytes, and the rules never read files at run time. A match records the **data version**, a content hash of the files (§9.1).
+
+Units: times are milliseconds and must be whole simulation ticks (multiples of 100 ms at 30 ticks a second), except `gcd_ms`, which the haste formula rounds up; distances are millimetres; amounts and percentages are integers. TOML allows `_` in numbers (`12_000`).
+
+`crates/arena-sim/Abilities_example.toml` holds five proposed example abilities from before the loader:
 
 - Soulwither (Necromancer)
 - Reaper's Crescent (Necromancer)
@@ -29,11 +38,112 @@ See `abilities.example.toml` for five proposed test abilities:
 - Decapitate (Gladiator)
 - Heartwood Mend (Wildkeeper)
 
-These abilities are examples for testing the data format. Their damage, costs, cooldowns, and other values may change during balancing.
+They show fields this draft proposes but the loader does not accept yet (§3). Their damage, costs, cooldowns, and other values may change during balancing.
 
-No runtime loader is assumed to exist yet.
+### 2.1 Global Rules: `combat.toml`
+
+| Key | Type | Meaning |
+|---|---|---|
+| `gcd_ms` | integer, 1–10,000 | Global cooldown before haste (every full 5% haste removes 50 ms) |
+| `melee_reach_mm` | integer > 0 | How close a melee fighter must stand to swing |
+| `cast_buffer_ms` | integer, whole ticks, at most 255 ticks | Longest cast buffer (spell queue window, ADR 0058) |
+| `haste.step_percent`, `haste.step_ms` | integers, 1–100 and 0–`gcd_ms` | Every full `step_percent` of haste removes `step_ms` from the GCD |
+| `modifier_limits.min_speed_percent`, `.max_speed_percent` | 0–100 and 100–1000 | Summed slows and quickening clamp walking speed to this range, in percent of normal |
+| `modifier_limits.min_damage_percent`, `.max_damage_percent` | −100–0 and 0–1000 | Summed damage-done and damage-taken modifiers clamp to this range |
+| `crit.damage_percent` | integer, 100–1000 | A critical strike deals this percentage of the damage |
+| `resilience.reduction_percent` | integer, 0–100 | Most damage one resilience proc prevents |
+| `resilience.proc_chance_percent` | integer, 0–100 | Chance that resilience reduces a hit |
+| `diminishing_returns.steps_percent` | list of 0–100, never rising, ending at 0 | Duration of the 1st, 2nd, 3rd... application of one CC kind on one target within the window; later applications use the last step |
+| `diminishing_returns.reset_window_ms` | integer > 0 | The window resets this long after the last application (20 s, a proposed default for the user to tune) |
+| `area_caps.damage`, `.crowd_control`, `.heal` | integer ≥ 1 | Most units one area ability affects (TEMPLATE.md "Area effects") |
+
+Crit, resilience, diminishing returns and area caps are parsed and validated but not used in matches yet (slices 1.1 and 1.3).
+
+### 2.2 Class Files: `classes/<class>.toml`
+
+| Key | Type | Meaning |
+|---|---|---|
+| `id` | string | A roster id: `gladiator`, `nightblade`, `sunwarden`, `necromancer`, `plaguedoctor`, `riftcaller`, `wildkeeper`, `bloodbinder`, `tidesinger`, or `test` |
+| `name` | string | Display name |
+| `role` | `melee`, `caster` or `healer` | The class's one role (ADR 0091) |
+| `colour` | string | Class colour: a swatch id in `docs/palette.json` (the roster in `docs/classes/TEMPLATE.md`) |
+| `health_pool` | integer, 1–65,535 | Health of a fighter of this class (32-bit and 30,000 by default from slice 0.4) |
+| `guide` | string | Short in-game class guide (written in Phase 3) |
+| `[[resources]]` | array of tables | The class's resources, below |
+| `[auto_attack]` | table | Weapon swings, below |
+| `[[abilities]]` | array of tables | The class's abilities (§3) |
+
+Each `[[resources]]` entry:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `id` | string | A resource name (`Mana`, `Energy`, `Rage`, `Toxicity`, `Momentum`, `Dread`, `Blood`, `Suffering`, `LifeEssence`) |
+| `max` | integer, 1–65,535 | Most the fighter holds |
+| `start` | integer ≤ `max` | What a fresh fighter starts with |
+| `regen` | `{ amount, every_ms }`, optional | Passive regeneration: `amount` (1–`max`) every `every_ms` |
+| `decay` | `{ amount, every_ms }`, optional | Passive decay, same shape (validated; applied from slice 1.9) |
+| `gains` | list of `{ trigger, amount }` | Events that grant the resource: `OnHit`, `OnSwing`, `OnDamageTaken`, `OnAllyDamagedNearby`, `OnDotTick`, `OnUnitMoved` (validated; applied from slice 1.9) |
+
+`[auto_attack]`: `weapon = "none"` for casters and healers; melee classes use `"one_handed"` or `"two_handed"` with `swing_ms` and `damage` (validated; played from slice 1.2).
+
+Example:
+
+```toml
+id = "plaguedoctor"
+name = "PlagueDoctor"
+role = "caster"
+colour = "ochre-1"
+health_pool = 100
+guide = "TODO(Phase 3): ..."
+
+[[resources]]
+id = "Mana"
+max = 100
+start = 100
+regen = { amount = 1, every_ms = 100 }
+gains = []
+
+[auto_attack]
+weapon = "none"
+
+[[abilities]]
+id = "rift_bolt"
+name = "Rift Bolt"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 35
+cast_time_ms = 1_500
+cooldown_ms = 2_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = false
+effects = [{ type = "Damage", amount = 40, categories = ["Shadow"] }]
+```
+
+Effects may also be written as `[[abilities.effects]]` tables.
 
 ## 3. Ability Fields
+
+Implemented (every field required unless marked optional):
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string | Unique, stable ability identifier across all class files. Until slice 0.3 it must be one of the rules' spell ids (`pulse`, `rift_bolt`, `quell`, `mend`, `haft_strike`, `blight`, `wellspring`, `clout`, `slumber`, `dread`, `hush`, `thornbind`, `wrench`, `hobble`, `quicken`, `fervor`, `mark_of_ruin`, `bulwark`), each defined exactly once |
+| `name` | string | Display name |
+| `target_type` | string | `Enemy`, `Friendly` (a friend or oneself) or `Self` |
+| `resource` | string | A resource of the class, or `None` |
+| `resource_cost` | integer | Amount consumed: 1 to the resource's `max`, or 0 with `None` |
+| `cast_time_ms` | integer | Casting time; 0 means instant |
+| `cooldown_ms` | integer | The ability's own cooldown |
+| `gcd` | string | `Normal` (the global cooldown after haste), `Off`, or `Custom` |
+| `gcd_ms` | integer, optional | Only with `gcd = "Custom"`: the ability's own global cooldown, at most twice `gcd_ms` in `combat.toml` |
+| `range_mm` | integer | Maximum range; 0 for `Self`, 1–65,535 otherwise |
+| `cast_while_moving` | boolean | Whether moving does not stop the cast |
+| `effects` | array of tables | Effects applied when the ability succeeds (§4), one to four |
+
+Proposed, not accepted by the loader yet (unknown fields are rejected): `class` (the file says it), `spec`, `needs_los` (every ability needs line of sight today), `school` (slice 1.8), `animation_clip`, `vfx_id` (slice 2.3), `icon_id` (slice 2.1), `condition` (slice 1.1), `cone_angle` (slice 1.3).
+
+The draft table:
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -78,6 +188,22 @@ The client supplies an aiming direction, but the server determines which targets
 Each ability contains one or more `[[abilities.effects]]` entries.
 
 Effects are processed in their listed order.
+
+Implemented effect types (`type` selects one; unknown types and fields are rejected):
+
+| Type | Fields | Description |
+|---|---|---|
+| `Damage` | `amount`, `categories` | Instant damage; `categories` lists one or two of `Physical`, `Shadow`, `Poison`, `Blood`, `Nature`, `Pet` (Physical makes it a weapon blow). `Enemy` only |
+| `Heal` | `amount` | Instant healing up to maximum health. Not on `Enemy` |
+| `DamageOverTime` | `amount`, `duration_ms`, `tick_interval_ms`, `categories` | `amount` every tick interval; the duration must be a whole number of intervals. `Enemy` only |
+| `HealOverTime` | `amount`, `duration_ms`, `tick_interval_ms` | `amount` every tick interval. Not on `Enemy` |
+| `ApplyCC` | `category`, `duration_ms` | Crowd control: `Stun`, `Incapacitate`, `Fear`, `Silence`, `Root` or `Disarm`. `Enemy` only |
+| `MovementSpeed` | `percent`, `duration_ms` | Movement speed changed by `percent` (not 0, within the speed limits in `modifier_limits`, −70 to 100 today; negative slows) |
+| `DamageDone` | `percent`, `duration_ms` | Damage the bearer deals changed by `percent` (not 0, within the damage limits in `modifier_limits`) |
+| `DamageTaken` | `percent`, `duration_ms` | Damage the bearer takes changed by `percent` (same limits) |
+| `Interrupt` | `lockout_ms` | Interrupts a cast and locks the target out of casting. `Enemy` only |
+
+Amounts are 1–65,535 (a periodic effect's total too) until slice 0.4 widens health. `Absorb`, `GenerateResource` and `Summon` below are proposals the loader rejects until their slices (1.4, 1.9, 1.10).
 
 ### 4.1 Basic Effects
 
@@ -312,6 +438,8 @@ Repeated applications of the same category within its reset window receive progr
 
 After the reset window expires, the category returns to its initial state.
 
+The duration steps and the reset window are data in `combat.toml` (§2.1); the formula reads the steps, and matches apply them from slice 1.1.
+
 Different CC categories maintain independent DR states.
 
 ### 8.2 Open DR Decisions
@@ -329,32 +457,31 @@ Exact values will be determined through playtesting rather than copied directly 
 
 ## 9. Data Validation
 
-A future Rust loader should use Serde to deserialize ability definitions.
+The loader (`crates/arena-sim/src/data.rs`, implemented) deserializes the files with Serde and rejects unknown fields and unsupported effect types. Every error names its file (cross-file errors name all the class files); structural errors (malformed TOML, unknown or missing fields, unknown kinds, negative counts) give the line and key, and value errors name the class, the ability or resource and the field.
 
-Unknown fields and unsupported effect types should be rejected.
+Implemented checks:
 
-Validation should fail if:
+- The TOML parses; no unknown fields anywhere; every required field is present.
+- Ability ids are non-empty, unique across all class files, and each is a spell the rules know; every spell the rules know is defined once.
+- Target types, effect types, CC categories, damage categories, roles, weapons and gain triggers are known values.
+- Counts, amounts and times are not negative (the parser refuses them); health pools, resource maximums, effect amounts and durations, tick intervals, interrupt lockouts and regeneration rates are above zero.
+- Times are whole ticks and at most ten minutes; a periodic effect's duration is a whole number of its tick interval.
+- `gcd_ms` only with `gcd = "Custom"`, and then above 0 and at most twice the global cooldown; an instant ability off the global cooldown has a cooldown (else it could fire every tick).
+- `Self` abilities have range 0, every other ability a range above 0.
+- Damage, damage over time, crowd control and interrupts target an `Enemy`; heals do not.
+- Percent modifiers are not 0 and lie within `modifier_limits`; an ability lists one to four effects.
+- Resources: known names, listed once per class, `start` ≤ `max`, regeneration and decay amounts within `max`.
+- Every ability cost names a resource of its class (or `None` with cost 0) and is at most that resource's `max`; until slice 0.5 that resource must be `Mana`, since every fighter is a PlagueDoctor.
+- Auto attacks: only melee classes have a weapon; a weapon needs `swing_ms` and `damage`, no weapon takes neither.
+- The class id is on the roster and used by one file only, the name and guide are not empty, and the class colour is a swatch in `docs/palette.json`.
+- Until per-player kits (slice 0.5), a `plaguedoctor` file with `Mana` exists, since every fighter plays it.
+- Global rules: GCD 1–10,000 ms, haste step 1–100 % and at most the GCD, modifier limits in range, melee reach above 0, cast buffer at most 255 ticks, crit 100–1000 %, resilience 0–100 %, diminishing-returns steps 0–100 %, never rising and ending at 0, reset window above 0, area caps at least 1.
 
-- TOML cannot be parsed.
-- An ability ID is empty or duplicated.
-- A class, specialization, resource, school, or target type is unknown.
-- An ability is assigned to an invalid class/spec combination.
-- Cast times, cooldowns, costs, ranges, or effect values are negative.
-- Required effect fields are missing.
-- An effect requiring a duration has a zero or invalid duration.
-- `resource = "None"` is used with a nonzero cost.
-- A CC category is unknown.
-- A DoT has an invalid tick interval or duration.
-- A `GenerateResource` effect references an unsupported trigger or has no matching DoT.
-- A Cone ability has no valid `cone_angle`.
-- A condition uses an unsupported type or invalid thresholds.
-- A summoned unit does not exist in the unit registry.
-- `max_summons` or summon count is zero.
-- Referenced animation, VFX, or icon IDs are invalid once asset registries exist.
+Still to add with their mechanics: schools, specializations, Cone angles, conditions, `GenerateResource` triggers matched to a DoT, the summon unit registry and `max_summons`, and animation, VFX and icon ids once their registries exist.
 
-For the initial prototype, DoT durations should be divisible by their tick intervals to avoid ambiguous partial ticks.
+### 9.1 Data Version
 
-The loader and validation tests are not implemented yet.
+`CombatData::version()` is an FNV-1a 64 hash over each file's path and bytes (the rules file first, then the class files in a fixed order), printed as 16 hex digits. Any edit, comments included, changes it. `arena-world` logs it as `combat_data` with the `match_id` when a match starts, and `arena-headless` prints it.
 
 ## 10. Example Ability Interactions
 
@@ -450,16 +577,14 @@ These should be introduced as explicit data fields or effect variants when requi
 
 ## 13. Implementation Status
 
-This document describes the proposed ability data contract.
+Implemented in slice 0.2 ([ADR 0092](decisions/0092-combat-data-files.md)): the file layout (§2), the global rules (§2.1), the class format (§2.2), the ability fields and effect types marked implemented (§3, §4), the validation in §9 and the data version (§9.1). The rules read every spell number, health, resource, GCD and cast buffer from the data, with the values the code had before; tests in `crates/arena-sim/src/data_tests.rs` check that the shipped files load, and use a frozen fixture (`crates/arena-sim/tests/fixtures/combat-data-0.2/`) for the old values and each kind of bad value, so retuning never breaks them.
 
-The example TOML definitions are not yet connected to the Rust simulation.
+Not yet: one spell list generated from the data for the protocol and the web client (slice 0.3), 32-bit health and per-class pools in matches (0.4), per-player classes and kits (0.5), and the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 
-Before implementation, the team should review:
+Before implementing the rest, the team should review:
 
 1. Ability field names and supported effect types.
 2. Resource identifiers and class/spec restrictions.
 3. Cone targeting and conditional casting.
 4. DoT and summon behavior.
 5. Casting, cooldown, and DR rules.
-
-Once approved, the next step is implementing the Rust data structures, TOML loader, and validation tests.

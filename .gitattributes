@@ -1,0 +1,3 @@
+# Combat data is hashed into the data version (ADR 0092); line endings must
+# not change between checkouts.
+assets/data/** text eol=lf

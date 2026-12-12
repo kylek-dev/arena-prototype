@@ -21,7 +21,7 @@ fn duel(team_size: usize, spacing: i32) -> Arena {
 
 fn cast(arena: &mut Arena, actor: usize, spell: SpellId, target: Option<usize>) -> Vec<ArenaEvent> {
     arena.fighters[actor].gcd_remaining = 0;
-    arena.fighters[actor].resource = MAX_RESOURCE;
+    arena.fighters[actor].resource = max_resource();
     arena.step(&[ArenaCommand::Cast {
         actor,
         spell,
@@ -76,7 +76,7 @@ fn damage_over_time_pulses_its_whole_total_then_expires() {
         ArenaEvent::Hit { actor, .. } => *actor == 0,
         _ => true,
     }));
-    assert_eq!(arena.fighters()[1].health, MAX_HEALTH - 30);
+    assert_eq!(arena.fighters()[1].health, max_health() - 30);
     assert_eq!(aura_of(&arena, 1, SpellId::Blight), None, "expired");
     assert!(hits_on(&idle(&mut arena, seconds(2)), 1).is_empty());
 }
@@ -316,7 +316,7 @@ fn a_root_stops_walking_only() {
     assert_eq!(arena.fighters()[1].momentum, Position { x: 0, z: 0 });
     idle(&mut arena, 40);
     let events = cast(&mut arena, 1, SpellId::Pulse, Some(0));
-    assert_eq!(hits_on(&events, 0), vec![PULSE_DAMAGE]);
+    assert_eq!(hits_on(&events, 0), vec![SpellId::Pulse.spell().damage()]);
 }
 
 #[test]
@@ -335,7 +335,7 @@ fn a_disarm_stops_weapon_blows_only() {
         Err(Rejection::Disarmed)
     );
     let events = cast(&mut arena, 1, SpellId::Pulse, Some(0));
-    assert_eq!(hits_on(&events, 0), vec![PULSE_DAMAGE]);
+    assert_eq!(hits_on(&events, 0), vec![SpellId::Pulse.spell().damage()]);
 }
 
 #[test]

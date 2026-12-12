@@ -669,7 +669,7 @@ mod tests {
             x,
             z,
             health,
-            resource: arena_sim::spells::MAX_RESOURCE,
+            resource: arena_sim::spells::max_resource(),
             connected: true,
             ..FighterState::default()
         }

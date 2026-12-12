@@ -10,6 +10,7 @@ Reusable repo invariants, canonical helpers, and CI traps promoted across iterat
 
 - **The world server (renamed 2026-11-28):** the match and hub server is `crates/arena-world` (`-p arena-world`, library `arena_world`, binaries `arena-world` and `arena-door`); older entries below say `arena-server`.
 - **Protocol bumps reach the page:** the page encodes `Hello` itself (`PROTOCOL_VERSION` in `web/src/domain/network.ts`, golden bytes in `tests/domain/network.test.ts`); bump it with `arena_protocol::PROTOCOL_VERSION` and its pinned frames (`the_wire_layout_is_pinned`), or every browser join is refused as a version mismatch while all Rust tests pass. A new `ServerMessage` variant also needs the exhaustive fuzz match in `crates/arena-protocol/src/tests.rs` and the bots' match arms.
+- **Combat data (ADR 0092):** every combat number lives in `assets/data/` (`combat.toml`, `classes/<class>.toml`), parsed and validated by `arena_sim::data` and embedded with `include_str!`; read values from `CombatData`, never add literals. Tests of rules load the frozen fixture in `crates/arena-sim/tests/fixtures/`, never the shipped files, so retuning never breaks a test.
 - **Simulation purity:** `arena-sim` must stay pure, fixed-tick, integer-based, and deterministic (no graphics, OS clocks, network I/O, or runtime LLM calls).
 - **Focus-policy tests:** widgets that close on blur inside windows that do not own the keyboard must be tested with `installInput` and `userEvent` (real focus); `fireEvent` never moves focus, so the focus policy handing keys back to the game goes unseen.
 - **Radix trigger stacking:** `Tooltip.Trigger asChild` overrides its child's `data-state`; put tooltips inside tab/toggle triggers, never around them, or the active style disappears (tests on `aria-selected` still pass, so assert `data-state` too).
@@ -1341,3 +1342,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** Important (fixed): the matrix pointed M65 at a slice 1.16 the plan does not add (now "deferred, user decision"); a stale "copy these into the plan" note. Minor (fixed): missing M09 mappings, two class counts, Bloodbinder's school, "usable while moving" split across 1.8 and 1.13, a scope note repeating the plan.
 - **Learnings:** the kits lean hardest on area shapes and caps, ground zones, DR, schools, resources, Break Free and root removal (all nine classes each); Gladiator's pilot needs 0.4, 1.1–1.9 and 1.13 but not 1.10–1.12, 1.14 or 1.15.
 - **Next Recommended Slice:** 0.2, combat data files and loader (`auto/class-data-loader`).
+
+## 2026-12-12 — Class kits slice 0.2: combat data files and loader
+- **Branch / Commit:** `auto/class-data-loader`
+- **Base / PR:** `auto/class-mechanics-matrix` (#177), stacked
+- **Lane:** A (machine-verified)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 0.2 (ADR 0091, ADR 0092 proposed).
+- **Changes:** `assets/data/combat.toml` (global rules, DR steps and proposed 20 s window, area caps, modifier limits, haste step) and `assets/data/classes/{plaguedoctor,test}.toml` (health, resources, colour, guide placeholder, every spell's numbers); `arena_sim::data` parses them (serde, unknown fields rejected), validates them and hashes them (FNV-1a data version, logged per match by arena-world and printed by arena-headless); `spells.rs` and the old constants read from data with identical values.
+- **Checks Observed:** `run-critics.sh --auto` pass (755 Rust, 60 Python, 91 Vitest files / 653 tests; headless winner 0; server smoke; WASM clippy); `./scripts/build-web.sh` pass (315 static resources). `npm run build` not applicable (`web/` unchanged).
+- **Fresh-Eyes Review:** Important (fixed): more than 4 effects validated then panicked in the aura table (now rejected); tests compared the shipped files to the old numbers, so a retune would break them (now a frozen fixture in `crates/arena-sim/tests/fixtures/combat-data-0.2/`). Minor (fixed): negative tests for every validated rule, runtime clamps and haste step moved into data, Mana-only costs until 0.5, saturating sums, `.gitattributes` LF for data, startup validation in arena-world.
+- **Learnings:** tests about rules load a frozen fixture, never `assets/data`, so tuning never breaks them; sim state hashes (3v3 seed 7 `f9cd9e0039bf1b94`) are a quick no-behaviour-change proof against `main`.
+- **Next Recommended Slice:** 0.3, one spell list (`auto/class-spell-list`).

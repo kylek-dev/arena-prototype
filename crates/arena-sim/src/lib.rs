@@ -198,6 +198,7 @@ pub mod auto_attacks;
 pub mod casting;
 pub mod classes;
 pub mod combat_state;
+pub mod data;
 pub mod effects;
 pub mod formulas;
 pub mod hub;

@@ -1,36 +1,180 @@
-use crate::TICKS_PER_SECOND;
+//! Spells: the rules' view of the abilities in the combat data files
+//! (`assets/data`, ADR 0092). Every number comes from the data; this module
+//! turns it into ticks and the [`Spell`] shape the rules resolve.
+
+use std::sync::OnceLock;
+
+use serde::Deserialize;
+
 use crate::classes::{Class, Resource};
-pub use crate::formulas::{BASE_GCD_MS, calculate_gcd_ticks};
+use crate::data::{self, CombatData, EffectData, Gcd, TargetType};
+pub use crate::formulas::calculate_gcd_ticks;
 
 /// Default arena fighter class and resource used by the shared arena kit.
+/// Every fighter is this class and knows every spell, including the test
+/// class's, until per-player kits arrive (slice 0.5).
 pub const ARENA_CLASS: Class = Class::PlagueDoctor;
 pub const ARENA_RESOURCE: Resource = Resource::Mana;
-pub const MAX_RESOURCE: u16 = 100;
-/// Passive resource regeneration: +1 every 3 ticks (10/s at 30 Hz).
-pub const RESOURCE_REGEN_INTERVAL: u64 = 3;
-pub const RESOURCE_REGEN_AMOUNT: u16 = 1;
 
-pub const PULSE_DAMAGE: u16 = 25;
-pub const PULSE_RANGE: u16 = 6_000;
-pub const PULSE_COOLDOWN_TICKS: u32 = TICKS_PER_SECOND as u32;
-pub const PULSE_COST: u16 = 10;
+/// The arena class's numbers, resolved from the combat data once.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ArenaKit {
+    /// Health of every fighter.
+    pub max_health: u16,
+    /// Most of [`ARENA_RESOURCE`] a fighter holds.
+    pub max_resource: u16,
+    /// [`ARENA_RESOURCE`] a fresh fighter starts with.
+    pub start_resource: u16,
+    /// Passive regeneration of [`ARENA_RESOURCE`], if any.
+    pub regen: Option<Regen>,
+    /// Every spell, in [`SpellId`] order.
+    pub spells: [Spell; SpellId::COUNT],
+}
 
-pub const RIFT_BOLT_DAMAGE: u16 = 40;
-pub const RIFT_BOLT_RANGE: u16 = 12_000;
-pub const RIFT_BOLT_CAST_TICKS: u32 = (TICKS_PER_SECOND as u32 * 3) / 2;
-pub const RIFT_BOLT_COOLDOWN_TICKS: u32 = 2 * TICKS_PER_SECOND as u32;
-pub const RIFT_BOLT_COST: u16 = 35;
+/// Passive resource regeneration: `amount` on every tick that is a multiple
+/// of `every_ticks`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Regen {
+    pub every_ticks: u64,
+    pub amount: u16,
+}
 
-pub const QUELL_RANGE: u16 = 8_000;
-pub const QUELL_COOLDOWN_TICKS: u32 = 6 * TICKS_PER_SECOND as u32;
-pub const QUELL_COST: u16 = 15;
-pub const INTERRUPT_LOCKOUT_TICKS: u32 = 2 * TICKS_PER_SECOND as u32;
+/// The arena kit from the embedded combat data.
+pub fn kit() -> &'static ArenaKit {
+    static KIT: OnceLock<ArenaKit> = OnceLock::new();
+    KIT.get_or_init(|| ArenaKit::from_data(CombatData::embedded()))
+}
 
-pub const MEND_HEAL: u16 = 30;
-pub const MEND_RANGE: u16 = 12_000;
-pub const MEND_CAST_TICKS: u32 = (TICKS_PER_SECOND as u32 * 3) / 2;
-pub const MEND_COOLDOWN_TICKS: u32 = 3 * TICKS_PER_SECOND as u32;
-pub const MEND_COST: u16 = 40;
+/// Most of [`ARENA_RESOURCE`] a fighter holds.
+pub fn max_resource() -> u16 {
+    kit().max_resource
+}
+
+impl ArenaKit {
+    /// Resolves the arena class and every spell from validated `data`
+    /// (validation ensures the arena class and its resource exist).
+    pub fn from_data(data: &'static CombatData) -> Self {
+        let class = data
+            .class_of(ARENA_CLASS)
+            .expect("combat data defines the arena class");
+        let resource = class
+            .resources
+            .iter()
+            .find(|resource| resource.resource() == ARENA_RESOURCE)
+            .expect("the arena class has the arena resource");
+        Self {
+            // Validation keeps pools and amounts within u16.
+            max_health: class.health_pool as u16,
+            max_resource: resource.max as u16,
+            start_resource: resource.start as u16,
+            regen: resource.regen.map(|rate| Regen {
+                every_ticks: u64::from(data::ticks(rate.every_ms)),
+                amount: rate.amount as u16,
+            }),
+            spells: SpellId::ALL.map(|id| spell_from_data(data, id)),
+        }
+    }
+}
+
+/// Builds the rules' [`Spell`] for `id` from validated data. Every spell
+/// belongs to [`ARENA_CLASS`] until per-player kits arrive (slice 0.5).
+fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
+    let (_, ability) = data.ability(id);
+    let resource_costs = match Resource::from_name(&ability.resource) {
+        Some(resource) => vec![ResourceAmount {
+            resource,
+            amount: ability.resource_cost as u16,
+        }],
+        None => Vec::new(),
+    };
+    Spell {
+        target: match ability.target_type {
+            TargetType::Enemy => SpellTarget::Enemy,
+            TargetType::Friendly => SpellTarget::Friendly,
+            TargetType::SelfTarget => SpellTarget::SelfTarget,
+        },
+        resource_costs,
+        cast_ticks: data::ticks(ability.cast_time_ms),
+        cooldown_ticks: data::ticks(ability.cooldown_ms),
+        gcd: match ability.gcd {
+            Gcd::Normal => GcdType::Normal,
+            Gcd::Off => GcdType::OffGcd,
+            Gcd::Custom => GcdType::Custom(data::ticks(ability.gcd_ms.unwrap_or(0))),
+        },
+        range: ability.range_mm as u16,
+        can_cast_while_moving: ability.cast_while_moving,
+        effects: ability
+            .effects
+            .iter()
+            .map(|effect| effect_from_data(*effect))
+            .collect(),
+        ..Spell::active(id, &ability.name, ARENA_CLASS)
+    }
+}
+
+fn effect_from_data(effect: EffectData) -> SpellEffect {
+    use crate::data::ticks;
+    match effect {
+        EffectData::Damage { amount, categories } => SpellEffect::Damage {
+            amount: amount as u16,
+            categories: categories.to_vec(),
+        },
+        EffectData::Heal { amount } => SpellEffect::Heal {
+            amount: amount as u16,
+        },
+        EffectData::DamageOverTime {
+            amount,
+            duration_ms,
+            tick_interval_ms,
+            categories,
+        } => SpellEffect::DamageOverTime {
+            total_damage: (amount * (duration_ms / tick_interval_ms)) as u16,
+            duration_ticks: ticks(duration_ms),
+            tick_interval_ticks: ticks(tick_interval_ms),
+            categories: categories.to_vec(),
+        },
+        EffectData::HealOverTime {
+            amount,
+            duration_ms,
+            tick_interval_ms,
+        } => SpellEffect::HealOverTime {
+            total_heal: (amount * (duration_ms / tick_interval_ms)) as u16,
+            duration_ticks: ticks(duration_ms),
+            tick_interval_ticks: ticks(tick_interval_ms),
+        },
+        EffectData::ApplyCC {
+            category,
+            duration_ms,
+        } => SpellEffect::CrowdControl {
+            control: category,
+            duration_ticks: ticks(duration_ms),
+        },
+        EffectData::MovementSpeed {
+            percent,
+            duration_ms,
+        } => SpellEffect::MovementSpeed {
+            percentage: percent as i16,
+            duration_ticks: ticks(duration_ms),
+        },
+        EffectData::DamageDone {
+            percent,
+            duration_ms,
+        } => SpellEffect::DamageDone {
+            percentage: percent as i16,
+            duration_ticks: ticks(duration_ms),
+        },
+        EffectData::DamageTaken {
+            percent,
+            duration_ms,
+        } => SpellEffect::DamageTaken {
+            percentage: percent as i16,
+            duration_ticks: ticks(duration_ms),
+        },
+        EffectData::Interrupt { lockout_ms } => SpellEffect::Interrupt {
+            lockout_ticks: ticks(lockout_ms),
+        },
+    }
+}
 
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -109,268 +253,49 @@ impl SpellId {
         }
     }
 
+    /// The ability's stable id in the combat data files.
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Pulse => "pulse",
+            Self::RiftBolt => "rift_bolt",
+            Self::Quell => "quell",
+            Self::Mend => "mend",
+            Self::HaftStrike => "haft_strike",
+            Self::Blight => "blight",
+            Self::Wellspring => "wellspring",
+            Self::Clout => "clout",
+            Self::Slumber => "slumber",
+            Self::Dread => "dread",
+            Self::Hush => "hush",
+            Self::Thornbind => "thornbind",
+            Self::Wrench => "wrench",
+            Self::Hobble => "hobble",
+            Self::Quicken => "quicken",
+            Self::Fervor => "fervor",
+            Self::MarkOfRuin => "mark_of_ruin",
+            Self::Bulwark => "bulwark",
+        }
+    }
+
+    /// The spell a data file's ability id names, if the rules know it.
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|spell| spell.key() == key)
+    }
+
+    /// This spell's rules, from the combat data.
+    pub fn spell(self) -> &'static Spell {
+        &kit().spells[self.index()]
+    }
+
     /// Canonical rule definition for this spell in the shared arena kit.
     pub fn definition(self) -> Spell {
-        match self {
-            Self::Pulse => Spell {
-                id: Self::Pulse,
-                name: "Pulse",
-                class: ARENA_CLASS,
-                spell_type: SpellType::Active,
-                target: SpellTarget::Enemy,
-                resource_costs: vec![ResourceAmount {
-                    resource: ARENA_RESOURCE,
-                    amount: PULSE_COST,
-                }],
-                health_cost: 0,
-                cast_ticks: 0,
-                cooldown_ticks: PULSE_COOLDOWN_TICKS,
-                gcd: GcdType::Normal,
-                range: PULSE_RANGE,
-                area_radius: 0,
-                conditions: Vec::new(),
-                can_cast_while_moving: true,
-                effects: vec![SpellEffect::Damage {
-                    amount: PULSE_DAMAGE,
-                    categories: vec![DamageCategory::Shadow],
-                }],
-            },
-            Self::RiftBolt => Spell {
-                id: Self::RiftBolt,
-                name: "Rift Bolt",
-                class: ARENA_CLASS,
-                spell_type: SpellType::Active,
-                target: SpellTarget::Enemy,
-                resource_costs: vec![ResourceAmount {
-                    resource: ARENA_RESOURCE,
-                    amount: RIFT_BOLT_COST,
-                }],
-                health_cost: 0,
-                cast_ticks: RIFT_BOLT_CAST_TICKS,
-                cooldown_ticks: RIFT_BOLT_COOLDOWN_TICKS,
-                gcd: GcdType::Normal,
-                range: RIFT_BOLT_RANGE,
-                area_radius: 0,
-                conditions: Vec::new(),
-                can_cast_while_moving: false,
-                effects: vec![SpellEffect::Damage {
-                    amount: RIFT_BOLT_DAMAGE,
-                    categories: vec![DamageCategory::Shadow],
-                }],
-            },
-            Self::Quell => Spell {
-                id: Self::Quell,
-                name: "Quell",
-                class: ARENA_CLASS,
-                spell_type: SpellType::Active,
-                target: SpellTarget::Enemy,
-                resource_costs: vec![ResourceAmount {
-                    resource: ARENA_RESOURCE,
-                    amount: QUELL_COST,
-                }],
-                health_cost: 0,
-                cast_ticks: 0,
-                cooldown_ticks: QUELL_COOLDOWN_TICKS,
-                gcd: GcdType::OffGcd,
-                range: QUELL_RANGE,
-                area_radius: 0,
-                conditions: Vec::new(),
-                can_cast_while_moving: true,
-                effects: vec![SpellEffect::Interrupt {
-                    lockout_ticks: INTERRUPT_LOCKOUT_TICKS,
-                }],
-            },
-            Self::Mend => Spell {
-                id: Self::Mend,
-                name: "Mend",
-                class: ARENA_CLASS,
-                spell_type: SpellType::Active,
-                target: SpellTarget::Friendly,
-                resource_costs: vec![ResourceAmount {
-                    resource: ARENA_RESOURCE,
-                    amount: MEND_COST,
-                }],
-                health_cost: 0,
-                cast_ticks: MEND_CAST_TICKS,
-                cooldown_ticks: MEND_COOLDOWN_TICKS,
-                gcd: GcdType::Normal,
-                range: MEND_RANGE,
-                area_radius: 0,
-                conditions: Vec::new(),
-                can_cast_while_moving: false,
-                effects: vec![SpellEffect::Heal { amount: MEND_HEAL }],
-            },
-            Self::HaftStrike => test_spell(
-                self,
-                "Haft Strike",
-                SpellTarget::Enemy,
-                (5, 0, 0, 5_000),
-                vec![SpellEffect::Damage {
-                    amount: 12,
-                    categories: vec![DamageCategory::Physical],
-                }],
-            ),
-            Self::Blight => test_spell(
-                self,
-                "Blight",
-                SpellTarget::Enemy,
-                (15, 0, 0, 12_000),
-                vec![SpellEffect::DamageOverTime {
-                    total_damage: 30,
-                    duration_ticks: seconds(6),
-                    tick_interval_ticks: seconds(1),
-                    categories: vec![DamageCategory::Poison],
-                }],
-            ),
-            Self::Wellspring => test_spell(
-                self,
-                "Wellspring",
-                SpellTarget::Friendly,
-                (20, 0, 0, 12_000),
-                vec![SpellEffect::HealOverTime {
-                    total_heal: 30,
-                    duration_ticks: seconds(6),
-                    tick_interval_ticks: seconds(1),
-                }],
-            ),
-            Self::Clout => test_spell(
-                self,
-                "Clout",
-                SpellTarget::Enemy,
-                (15, 0, seconds(10), 6_000),
-                vec![control(Control::Stun, seconds(2))],
-            ),
-            Self::Slumber => test_spell(
-                self,
-                "Slumber",
-                SpellTarget::Enemy,
-                (20, seconds(3) / 2, seconds(12), 12_000),
-                vec![control(Control::Incapacitate, seconds(6))],
-            ),
-            Self::Dread => test_spell(
-                self,
-                "Dread",
-                SpellTarget::Enemy,
-                (20, seconds(3) / 2, seconds(12), 12_000),
-                vec![control(Control::Fear, seconds(4))],
-            ),
-            Self::Hush => test_spell(
-                self,
-                "Hush",
-                SpellTarget::Enemy,
-                (15, 0, seconds(12), 12_000),
-                vec![control(Control::Silence, seconds(3))],
-            ),
-            Self::Thornbind => test_spell(
-                self,
-                "Thornbind",
-                SpellTarget::Enemy,
-                (10, 0, seconds(8), 12_000),
-                vec![control(Control::Root, seconds(4))],
-            ),
-            Self::Wrench => test_spell(
-                self,
-                "Wrench",
-                SpellTarget::Enemy,
-                (10, 0, seconds(15), 6_000),
-                vec![control(Control::Disarm, seconds(5))],
-            ),
-            Self::Hobble => test_spell(
-                self,
-                "Hobble",
-                SpellTarget::Enemy,
-                (10, 0, 0, 12_000),
-                vec![SpellEffect::MovementSpeed {
-                    percentage: -50,
-                    duration_ticks: seconds(6),
-                }],
-            ),
-            Self::Quicken => test_spell(
-                self,
-                "Quicken",
-                SpellTarget::SelfTarget,
-                (10, 0, seconds(12), 0),
-                vec![SpellEffect::MovementSpeed {
-                    percentage: 40,
-                    duration_ticks: seconds(6),
-                }],
-            ),
-            Self::Fervor => test_spell(
-                self,
-                "Fervor",
-                SpellTarget::SelfTarget,
-                (10, 0, seconds(20), 0),
-                vec![SpellEffect::DamageDone {
-                    percentage: 25,
-                    duration_ticks: seconds(10),
-                }],
-            ),
-            Self::MarkOfRuin => test_spell(
-                self,
-                "Mark of Ruin",
-                SpellTarget::Enemy,
-                (10, 0, seconds(10), 12_000),
-                vec![SpellEffect::DamageTaken {
-                    percentage: 20,
-                    duration_ticks: seconds(8),
-                }],
-            ),
-            Self::Bulwark => test_spell(
-                self,
-                "Bulwark",
-                SpellTarget::Friendly,
-                (15, 0, seconds(20), 12_000),
-                vec![SpellEffect::DamageTaken {
-                    percentage: -30,
-                    duration_ticks: seconds(6),
-                }],
-            ),
-        }
+        self.spell().clone()
     }
 
     /// Whether this spell is a weapon blow (it deals Physical damage):
     /// disarms stop weapon blows, silences stop every other spell.
     pub fn uses_weapon(self) -> bool {
-        // Read from a table built once, so crowd control checks never
-        // allocate a definition.
-        static WEAPON: std::sync::OnceLock<[bool; SpellId::COUNT]> = std::sync::OnceLock::new();
-        WEAPON.get_or_init(|| Self::ALL.map(|spell| spell.definition().uses_weapon()))[self.index()]
-    }
-}
-
-const fn seconds(seconds: u32) -> u32 {
-    seconds * TICKS_PER_SECOND as u32
-}
-
-const fn control(control: Control, duration_ticks: u32) -> SpellEffect {
-    SpellEffect::CrowdControl {
-        control,
-        duration_ticks,
-    }
-}
-
-/// A test spell of the shared kit (ADR 0064): `(cost, cast_ticks,
-/// cooldown_ticks, range)`, on the normal GCD, cast standing still when it
-/// has a cast time.
-fn test_spell(
-    id: SpellId,
-    name: &'static str,
-    target: SpellTarget,
-    (cost, cast_ticks, cooldown_ticks, range): (u16, u32, u32, u16),
-    effects: Vec<SpellEffect>,
-) -> Spell {
-    Spell {
-        target,
-        resource_costs: vec![ResourceAmount {
-            resource: ARENA_RESOURCE,
-            amount: cost,
-        }],
-        cast_ticks,
-        cooldown_ticks,
-        range,
-        can_cast_while_moving: cast_ticks == 0,
-        effects,
-        ..Spell::active(id, name, ARENA_CLASS)
+        self.spell().uses_weapon()
     }
 }
 
@@ -420,7 +345,7 @@ pub enum SpellCondition {
 
 // Damage may belong to multiple categories.
 // Damage from owned summons should include Pet.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
 pub enum DamageCategory {
     Physical,
     Shadow,
@@ -436,7 +361,7 @@ pub enum DamageCategory {
 /// Silence stops spells but not weapon blows, root stops walking only, and
 /// disarm stops weapon blows only.
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
 pub enum Control {
     Stun = 0,
     Incapacitate = 1,
@@ -706,6 +631,47 @@ impl Spell {
             }
             _ => false,
         })
+    }
+
+    /// What the spell costs in [`ARENA_RESOURCE`].
+    pub fn cost(&self) -> u16 {
+        self.resource_costs
+            .iter()
+            .filter(|cost| cost.resource == ARENA_RESOURCE)
+            .fold(0, |sum, cost| sum.saturating_add(cost.amount))
+    }
+
+    /// Damage of the spell's instant damage effects.
+    pub fn damage(&self) -> u16 {
+        self.effects
+            .iter()
+            .map(|effect| match effect {
+                SpellEffect::Damage { amount, .. } => *amount,
+                _ => 0,
+            })
+            .fold(0, u16::saturating_add)
+    }
+
+    /// Healing of the spell's instant heal effects.
+    pub fn heal(&self) -> u16 {
+        self.effects
+            .iter()
+            .map(|effect| match effect {
+                SpellEffect::Heal { amount } => *amount,
+                _ => 0,
+            })
+            .fold(0, u16::saturating_add)
+    }
+
+    /// Lockout of the spell's interrupt, or 0 if it does not interrupt.
+    pub fn interrupt_lockout_ticks(&self) -> u32 {
+        self.effects
+            .iter()
+            .find_map(|effect| match effect {
+                SpellEffect::Interrupt { lockout_ticks } => Some(*lockout_ticks),
+                _ => None,
+            })
+            .unwrap_or(0)
     }
 
     pub fn active(id: SpellId, name: &'static str, class: Class) -> Self {

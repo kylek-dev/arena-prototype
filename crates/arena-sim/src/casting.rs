@@ -538,7 +538,7 @@ fn condition_met(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::spells::{ARENA_CLASS, ARENA_RESOURCE, RIFT_BOLT_CAST_TICKS, ResourceAmount};
+    use crate::spells::{ARENA_CLASS, ARENA_RESOURCE, ResourceAmount, SpellId};
 
     fn enemy_target(distance: u64, los: bool) -> TargetContext<'static> {
         TargetContext {
@@ -585,7 +585,7 @@ mod tests {
             Ok(None)
         );
         assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&100));
-        for _ in 1..RIFT_BOLT_CAST_TICKS {
+        for _ in 1..SpellId::RiftBolt.spell().cast_ticks {
             assert_eq!(
                 casting.tick(&mut combat, &mut caster, Some(&target)),
                 Ok(None)
@@ -631,7 +631,7 @@ mod tests {
             casting.try_cast(&mut combat, &mut caster, &spell, Some(&target)),
             Ok(None)
         );
-        for _ in 1..RIFT_BOLT_CAST_TICKS {
+        for _ in 1..SpellId::RiftBolt.spell().cast_ticks {
             assert_eq!(
                 casting.tick(&mut combat, &mut caster, Some(&target)),
                 Ok(None)
@@ -658,7 +658,7 @@ mod tests {
             Ok(None)
         );
         assert_eq!(*caster.health, 100);
-        for _ in 1..RIFT_BOLT_CAST_TICKS {
+        for _ in 1..SpellId::RiftBolt.spell().cast_ticks {
             assert_eq!(
                 casting.tick(&mut combat, &mut caster, Some(&target)),
                 Ok(None)
@@ -684,7 +684,7 @@ mod tests {
             casting.try_cast(&mut combat, &mut caster, &spell, Some(&target)),
             Ok(None)
         );
-        for _ in 1..RIFT_BOLT_CAST_TICKS {
+        for _ in 1..SpellId::RiftBolt.spell().cast_ticks {
             let _ = casting.tick(&mut combat, &mut caster, Some(&target));
         }
         assert!(
@@ -730,7 +730,7 @@ mod tests {
 
         // Walk out of range on the final tick: cast fails, no resource is spent,
         // and Rift Bolt's personal cooldown does NOT start.
-        for _ in 1..RIFT_BOLT_CAST_TICKS {
+        for _ in 1..SpellId::RiftBolt.spell().cast_ticks {
             assert_eq!(
                 casting.tick(&mut combat, &mut caster, Some(&target)),
                 Ok(None)
@@ -753,7 +753,7 @@ mod tests {
             casting.try_cast(&mut combat, &mut caster, &bolt, Some(&target)),
             Ok(None)
         );
-        for _ in 1..RIFT_BOLT_CAST_TICKS {
+        for _ in 1..SpellId::RiftBolt.spell().cast_ticks {
             assert_eq!(
                 casting.tick(&mut combat, &mut caster, Some(&target)),
                 Ok(None)

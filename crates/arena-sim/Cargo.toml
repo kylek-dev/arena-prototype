@@ -4,6 +4,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+description = "Pure fixed-tick arena rules and the combat data they play by. No rendering or I/O."
+
+[dependencies]
+arena-palette = { path = "../arena-palette" }
+serde = { version = "=1.0.229", features = ["derive"] }
+toml = { version = "=1.2.2", default-features = false, features = ["std", "parse", "serde"] }
 
 [lints]
 workspace = true

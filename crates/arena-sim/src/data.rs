@@ -1,0 +1,1045 @@
+//! Combat data (ADR 0091, ADR 0092): the global combat rules and every
+//! class's health, resources, auto attack and abilities, read from the TOML
+//! files in `assets/data`. The files are embedded at compile time, so the
+//! server, the browser client, bots and tests all play by the same numbers
+//! with no file I/O; they are parsed and validated once, on first use.
+//! [`CombatData::from_sources`] loads other text (tests, later tools).
+//!
+//! Every number keeps the units it has in the file until the rules ask for
+//! it: times are milliseconds that must be whole ticks, distances are
+//! millimetres. The format and its validation are in `docs/ABILITIES.md`.
+
+use std::sync::OnceLock;
+
+use serde::Deserialize;
+
+use crate::TICKS_PER_SECOND;
+use crate::classes::{Class, Resource};
+use crate::spells::{Control, DamageCategory, SpellId};
+
+/// A data file: where it lives (for error messages) and its text.
+#[derive(Clone, Copy, Debug)]
+pub struct Source<'a> {
+    pub path: &'a str,
+    pub text: &'a str,
+}
+
+/// The global combat rules file, embedded.
+pub const COMBAT: Source<'static> = Source {
+    path: "assets/data/combat.toml",
+    text: include_str!("../../../assets/data/combat.toml"),
+};
+
+/// Every class file, embedded, in a fixed order (the order the data version
+/// hashes them in).
+pub const CLASSES: [Source<'static>; 2] = [
+    Source {
+        path: "assets/data/classes/plaguedoctor.toml",
+        text: include_str!("../../../assets/data/classes/plaguedoctor.toml"),
+    },
+    Source {
+        path: "assets/data/classes/test.toml",
+        text: include_str!("../../../assets/data/classes/test.toml"),
+    },
+];
+
+/// Class ids a class file may use: the roster in `docs/classes/TEMPLATE.md`
+/// and the `test` class of effect test spells.
+pub const CLASS_IDS: [&str; 10] = [
+    "gladiator",
+    "nightblade",
+    "sunwarden",
+    "necromancer",
+    "plaguedoctor",
+    "riftcaller",
+    "wildkeeper",
+    "bloodbinder",
+    "tidesinger",
+    "test",
+];
+
+/// Most health a class pool or resource may hold while the rules store them
+/// as `u16` (slice 0.4 widens both to 32 bits).
+const MAX_U16_AMOUNT: u32 = u16::MAX as u32;
+/// Longest time any field may name: ten minutes.
+const MAX_TIME_MS: u32 = 600_000;
+
+/// `combat.toml`: rules every class plays by.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CombatRules {
+    /// Global cooldown before haste.
+    pub gcd_ms: u32,
+    /// How close a melee fighter must stand to swing.
+    pub melee_reach_mm: u32,
+    /// Longest cast buffer (ADR 0058).
+    pub cast_buffer_ms: u32,
+    pub haste: HasteRules,
+    pub modifier_limits: ModifierLimits,
+    pub crit: CritRules,
+    pub resilience: ResilienceRules,
+    pub diminishing_returns: DiminishingReturns,
+    pub area_caps: AreaCaps,
+}
+
+/// How haste shortens the global cooldown: every full `step_percent` of
+/// haste removes `step_ms`.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HasteRules {
+    pub step_percent: u32,
+    pub step_ms: u32,
+}
+
+/// Where summed auras clamp (ADR 0064), in percent.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModifierLimits {
+    /// Slowest walking speed from slows, in percent of normal.
+    pub min_speed_percent: i32,
+    /// Fastest walking speed, in percent of normal.
+    pub max_speed_percent: i32,
+    /// Lowest summed damage-done or damage-taken modifier.
+    pub min_damage_percent: i32,
+    /// Highest summed damage-done or damage-taken modifier.
+    pub max_damage_percent: i32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CritRules {
+    /// A critical strike deals this percentage of the normal damage.
+    pub damage_percent: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResilienceRules {
+    /// Most damage one proc prevents, in percent.
+    pub reduction_percent: u8,
+    /// Chance in percent that resilience reduces a hit.
+    pub proc_chance_percent: u8,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DiminishingReturns {
+    /// Duration of each successive application within the window, in
+    /// percent; later applications use the last step.
+    pub steps_percent: Vec<u32>,
+    /// The window resets this long after the last application.
+    pub reset_window_ms: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AreaCaps {
+    pub damage: u8,
+    pub crowd_control: u8,
+    pub heal: u8,
+}
+
+/// A class's one role (ADR 0091).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    Melee,
+    Caster,
+    Healer,
+}
+
+/// One class file.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClassData {
+    /// One of [`CLASS_IDS`].
+    pub id: String,
+    /// Display name.
+    pub name: String,
+    pub role: Role,
+    /// Class colour: a swatch id in `docs/palette.json`.
+    pub colour: String,
+    /// Health of a fighter of this class.
+    pub health_pool: u32,
+    /// Short class guide for the game (Phase 3 writes it).
+    pub guide: String,
+    pub resources: Vec<ResourceData>,
+    pub auto_attack: AutoAttackData,
+    pub abilities: Vec<AbilityData>,
+}
+
+/// One of a class's resources.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResourceData {
+    /// A resource name ([`Resource::name`]).
+    pub id: String,
+    pub max: u32,
+    pub start: u32,
+    /// Passive regeneration, if any.
+    #[serde(default)]
+    pub regen: Option<Rate>,
+    /// Passive decay, if any (parsed and validated; slice 1.9 applies it).
+    #[serde(default)]
+    pub decay: Option<Rate>,
+    /// Events that grant the resource (parsed and validated; slice 1.9
+    /// applies them).
+    pub gains: Vec<Gain>,
+}
+
+/// `amount` every `every_ms`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rate {
+    pub amount: u32,
+    pub every_ms: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Gain {
+    pub trigger: GainTrigger,
+    pub amount: u32,
+}
+
+/// What grants a resource (CLASS-KITS-PLAN slice 1.9).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum GainTrigger {
+    OnHit,
+    OnSwing,
+    OnDamageTaken,
+    OnAllyDamagedNearby,
+    OnDotTick,
+    OnUnitMoved,
+}
+
+/// A class's weapon swings (TEMPLATE.md "Auto attacks"; slice 1.2 plays them).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AutoAttackData {
+    pub weapon: Weapon,
+    /// Time between swings; required with a weapon, absent without one.
+    #[serde(default)]
+    pub swing_ms: Option<u32>,
+    /// Damage per swing; required with a weapon, absent without one.
+    #[serde(default)]
+    pub damage: Option<u32>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Weapon {
+    /// No auto attacks (casters and healers).
+    None,
+    OneHanded,
+    TwoHanded,
+}
+
+/// Who an ability may target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum TargetType {
+    Enemy,
+    /// A friend or oneself.
+    Friendly,
+    #[serde(rename = "Self")]
+    SelfTarget,
+}
+
+/// Whether an ability triggers the global cooldown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum Gcd {
+    /// The global cooldown from `combat.toml`, after haste.
+    Normal,
+    /// No global cooldown.
+    Off,
+    /// Its own global cooldown of `gcd_ms`.
+    Custom,
+}
+
+/// One ability of a class file.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AbilityData {
+    /// Stable id, unique across all class files.
+    pub id: String,
+    /// Display name.
+    pub name: String,
+    pub target_type: TargetType,
+    /// A resource of the class, or `None` with a cost of 0.
+    pub resource: String,
+    pub resource_cost: u32,
+    /// 0 is instant.
+    pub cast_time_ms: u32,
+    pub cooldown_ms: u32,
+    pub gcd: Gcd,
+    /// Only with `gcd = "Custom"`.
+    #[serde(default)]
+    pub gcd_ms: Option<u32>,
+    /// 0 for `Self` abilities.
+    pub range_mm: u32,
+    pub cast_while_moving: bool,
+    /// Applied in order.
+    pub effects: Vec<EffectData>,
+}
+
+/// What an ability does (ADR 0064 effect kinds the rules resolve today).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "type", deny_unknown_fields)]
+pub enum EffectData {
+    Damage {
+        amount: u32,
+        categories: DamageCategories,
+    },
+    Heal {
+        amount: u32,
+    },
+    /// `amount` every `tick_interval_ms` for `duration_ms`.
+    DamageOverTime {
+        amount: u32,
+        duration_ms: u32,
+        tick_interval_ms: u32,
+        categories: DamageCategories,
+    },
+    /// `amount` every `tick_interval_ms` for `duration_ms`.
+    HealOverTime {
+        amount: u32,
+        duration_ms: u32,
+        tick_interval_ms: u32,
+    },
+    ApplyCC {
+        category: Control,
+        duration_ms: u32,
+    },
+    /// Negative slows, positive quickens.
+    MovementSpeed {
+        percent: i32,
+        duration_ms: u32,
+    },
+    DamageDone {
+        percent: i32,
+        duration_ms: u32,
+    },
+    DamageTaken {
+        percent: i32,
+        duration_ms: u32,
+    },
+    Interrupt {
+        lockout_ms: u32,
+    },
+}
+
+/// The damage categories of a damage effect: one or two (a weapon blow that
+/// is also Shadow, say).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "Vec<DamageCategory>")]
+pub struct DamageCategories {
+    first: DamageCategory,
+    second: Option<DamageCategory>,
+}
+impl TryFrom<Vec<DamageCategory>> for DamageCategories {
+    type Error = String;
+
+    fn try_from(list: Vec<DamageCategory>) -> Result<Self, String> {
+        match list.as_slice() {
+            [first] => Ok(Self {
+                first: *first,
+                second: None,
+            }),
+            [first, second] if first != second => Ok(Self {
+                first: *first,
+                second: Some(*second),
+            }),
+            _ => Err("`categories` must name one or two different damage categories".into()),
+        }
+    }
+}
+impl DamageCategories {
+    pub fn to_vec(self) -> Vec<DamageCategory> {
+        std::iter::once(self.first).chain(self.second).collect()
+    }
+}
+
+/// Converts a validated time to ticks.
+pub const fn ticks(ms: u32) -> u32 {
+    (ms as u64 * TICKS_PER_SECOND / 1_000) as u32
+}
+
+const fn is_whole_ticks(ms: u32) -> bool {
+    (ms as u64 * TICKS_PER_SECOND).is_multiple_of(1_000)
+}
+
+impl CombatRules {
+    pub const fn cast_buffer_ticks(&self) -> u8 {
+        ticks(self.cast_buffer_ms) as u8
+    }
+}
+
+impl ResourceData {
+    /// The rules' resource, for a validated file.
+    pub fn resource(&self) -> Resource {
+        Resource::from_name(&self.id).expect("validated resource name")
+    }
+}
+
+/// Every combat data file, parsed and validated.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CombatData {
+    rules: CombatRules,
+    classes: Vec<ClassData>,
+    /// Where each [`SpellId`] is defined: (class index, ability index).
+    spells: [(usize, usize); SpellId::COUNT],
+    version: u64,
+}
+
+impl CombatData {
+    /// The embedded data files, parsed and validated on first use.
+    ///
+    /// # Panics
+    ///
+    /// If the embedded files are invalid, naming every error; the crate's
+    /// tests load them, so a build that passes its tests cannot panic here.
+    pub fn embedded() -> &'static Self {
+        static DATA: OnceLock<CombatData> = OnceLock::new();
+        DATA.get_or_init(|| {
+            Self::from_sources(COMBAT, &CLASSES).unwrap_or_else(|errors| {
+                panic!("invalid embedded combat data:\n{}", errors.join("\n"))
+            })
+        })
+    }
+
+    /// Parses and validates `combat` (the global rules) and `classes` (one
+    /// file per class). Every error names its file, and the class, ability
+    /// and field it is about.
+    pub fn from_sources(combat: Source<'_>, classes: &[Source<'_>]) -> Result<Self, Vec<String>> {
+        let mut errors = Vec::new();
+        let rules = match toml::from_str::<CombatRules>(combat.text) {
+            Ok(rules) => {
+                validate_rules(&rules, combat.path, &mut errors);
+                Some(rules)
+            }
+            Err(error) => {
+                errors.push(format!("{}: {}", combat.path, error.to_string().trim_end()));
+                None
+            }
+        };
+        let mut parsed = Vec::with_capacity(classes.len());
+        for source in classes {
+            match toml::from_str::<ClassData>(source.text) {
+                Ok(class) => {
+                    validate_class(&class, source.path, &mut errors);
+                    parsed.push((source.path, class));
+                }
+                Err(error) => {
+                    errors.push(format!("{}: {}", source.path, error.to_string().trim_end()))
+                }
+            }
+        }
+        for (index, (path, class)) in parsed.iter().enumerate() {
+            if let Some((other, _)) = parsed[..index].iter().find(|(_, c)| c.id == class.id) {
+                errors.push(format!(
+                    "{path}: class `{}`: `id` is used twice (also in {other})",
+                    class.id
+                ));
+            }
+        }
+        // Every fighter is the arena class, paying with the arena resource,
+        // until per-player kits arrive (slice 0.5).
+        let class_paths: Vec<_> = classes.iter().map(|source| source.path).collect();
+        let class_paths = class_paths.join(", ");
+        let arena = crate::spells::ARENA_CLASS;
+        let resource = crate::spells::ARENA_RESOURCE.name();
+        if !parsed.iter().any(|(_, class)| {
+            class.id == class_id(arena) && class.resources.iter().any(|r| r.id == resource)
+        }) {
+            errors.push(format!(
+                "{class_paths}: no class file defines class `{}` with resource `{resource}`, which every fighter plays",
+                class_id(arena)
+            ));
+        }
+        let spells = index_spells(&parsed, &class_paths, &mut errors);
+        for (path, class) in &parsed {
+            for ability in &class.abilities {
+                validate_ability(class, ability, rules.as_ref(), path, &mut errors);
+            }
+        }
+        match (rules, spells) {
+            (Some(rules), Some(spells)) if errors.is_empty() => Ok(Self {
+                rules,
+                classes: parsed.into_iter().map(|(_, class)| class).collect(),
+                spells,
+                version: version(combat, classes),
+            }),
+            _ => Err(errors),
+        }
+    }
+
+    /// Content hash of the files this data came from (FNV-1a 64 over each
+    /// file's path and bytes, the rules first, then the classes in order).
+    /// A match records it so its result and replay name the numbers played.
+    pub const fn version(&self) -> u64 {
+        self.version
+    }
+
+    /// [`Self::version`] as 16 hex digits, as logs and reports print it.
+    pub fn version_hex(&self) -> String {
+        format!("{:016x}", self.version)
+    }
+
+    pub const fn rules(&self) -> &CombatRules {
+        &self.rules
+    }
+
+    pub fn classes(&self) -> &[ClassData] {
+        &self.classes
+    }
+
+    /// The class file with this id.
+    pub fn class(&self, id: &str) -> Option<&ClassData> {
+        self.classes.iter().find(|class| class.id == id)
+    }
+
+    /// The class file for one of the rules' classes, if there is one.
+    pub fn class_of(&self, class: Class) -> Option<&ClassData> {
+        self.class(class_id(class))
+    }
+
+    /// Where `spell` is defined: its class file and ability.
+    pub fn ability(&self, spell: SpellId) -> (&ClassData, &AbilityData) {
+        let (class, ability) = self.spells[spell.index()];
+        let class = &self.classes[class];
+        (class, &class.abilities[ability])
+    }
+}
+
+/// The class file id of one of the rules' classes.
+pub const fn class_id(class: Class) -> &'static str {
+    match class {
+        Class::Necromancer => "necromancer",
+        Class::PlagueDoctor => "plaguedoctor",
+        Class::Gladiator => "gladiator",
+        Class::Nightblade => "nightblade",
+        Class::Bloodbinder => "bloodbinder",
+        Class::Wildkeeper => "wildkeeper",
+    }
+}
+
+fn version(combat: Source<'_>, classes: &[Source<'_>]) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for source in std::iter::once(&combat).chain(classes) {
+        for &byte in source
+            .path
+            .as_bytes()
+            .iter()
+            .chain(&[0])
+            .chain(source.text.as_bytes())
+            .chain(&[0xff])
+        {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+    hash
+}
+
+/// Checks a time: in range, whole ticks, and above zero when `positive`.
+fn check_time(ms: u32, positive: bool, at: &str, field: &str, errors: &mut Vec<String>) {
+    if positive && ms == 0 {
+        errors.push(format!("{at}: `{field}` must be above 0"));
+    } else if ms > MAX_TIME_MS {
+        errors.push(format!(
+            "{at}: `{field}` {ms} ms is longer than {MAX_TIME_MS} ms"
+        ));
+    } else if !is_whole_ticks(ms) {
+        errors.push(format!(
+            "{at}: `{field}` {ms} ms is not a whole number of ticks (use multiples of 100 ms)"
+        ));
+    }
+}
+
+fn check_range(value: u32, min: u32, max: u32, at: &str, field: &str, errors: &mut Vec<String>) {
+    if !(min..=max).contains(&value) {
+        errors.push(format!(
+            "{at}: `{field}` is {value}, must be {min} to {max}"
+        ));
+    }
+}
+
+fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
+    // The haste formula rounds the GCD up to whole ticks, so any length works.
+    check_range(rules.gcd_ms, 1, 10_000, path, "gcd_ms", errors);
+    check_range(
+        rules.melee_reach_mm,
+        1,
+        i32::MAX as u32,
+        path,
+        "melee_reach_mm",
+        errors,
+    );
+    check_time(rules.cast_buffer_ms, false, path, "cast_buffer_ms", errors);
+    check_range(
+        rules.haste.step_percent,
+        1,
+        100,
+        path,
+        "haste.step_percent",
+        errors,
+    );
+    check_range(
+        rules.haste.step_ms,
+        0,
+        rules.gcd_ms,
+        path,
+        "haste.step_ms",
+        errors,
+    );
+    let limits = &rules.modifier_limits;
+    for (field, value, min, max) in [
+        (
+            "modifier_limits.min_speed_percent",
+            limits.min_speed_percent,
+            0,
+            100,
+        ),
+        (
+            "modifier_limits.max_speed_percent",
+            limits.max_speed_percent,
+            100,
+            1_000,
+        ),
+        (
+            "modifier_limits.min_damage_percent",
+            limits.min_damage_percent,
+            -100,
+            0,
+        ),
+        (
+            "modifier_limits.max_damage_percent",
+            limits.max_damage_percent,
+            0,
+            1_000,
+        ),
+    ] {
+        if !(min..=max).contains(&value) {
+            errors.push(format!(
+                "{path}: `{field}` is {value}, must be {min} to {max}"
+            ));
+        }
+    }
+    if ticks(rules.cast_buffer_ms) > u32::from(u8::MAX) {
+        errors.push(format!(
+            "{path}: `cast_buffer_ms` {} ms is more than {} ticks",
+            rules.cast_buffer_ms,
+            u8::MAX
+        ));
+    }
+    check_range(
+        rules.crit.damage_percent,
+        100,
+        1_000,
+        path,
+        "crit.damage_percent",
+        errors,
+    );
+    check_range(
+        u32::from(rules.resilience.reduction_percent),
+        0,
+        100,
+        path,
+        "resilience.reduction_percent",
+        errors,
+    );
+    check_range(
+        u32::from(rules.resilience.proc_chance_percent),
+        0,
+        100,
+        path,
+        "resilience.proc_chance_percent",
+        errors,
+    );
+    let dr = &rules.diminishing_returns;
+    let steps = &dr.steps_percent;
+    if steps.is_empty() || steps.iter().any(|&step| step > 100) {
+        errors.push(format!(
+            "{path}: `diminishing_returns.steps_percent` must list percentages from 0 to 100"
+        ));
+    } else if steps.windows(2).any(|pair| pair[1] > pair[0]) || steps.last() != Some(&0) {
+        errors.push(format!(
+            "{path}: `diminishing_returns.steps_percent` must never rise and must end at 0"
+        ));
+    }
+    check_time(
+        dr.reset_window_ms,
+        true,
+        path,
+        "diminishing_returns.reset_window_ms",
+        errors,
+    );
+    for (field, cap) in [
+        ("area_caps.damage", rules.area_caps.damage),
+        ("area_caps.crowd_control", rules.area_caps.crowd_control),
+        ("area_caps.heal", rules.area_caps.heal),
+    ] {
+        check_range(
+            u32::from(cap),
+            1,
+            crate::arena::MAX_ROSTER as u32,
+            path,
+            field,
+            errors,
+        );
+    }
+}
+
+fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
+    let at = format!("{path}: class `{}`", class.id);
+    if !CLASS_IDS.contains(&class.id.as_str()) {
+        errors.push(format!(
+            "{at}: `id` is not a class of the roster ({})",
+            CLASS_IDS.join(", ")
+        ));
+    }
+    if class.name.trim().is_empty() {
+        errors.push(format!("{at}: `name` is empty"));
+    }
+    if class.guide.trim().is_empty() {
+        errors.push(format!("{at}: `guide` is empty"));
+    }
+    if arena_palette::by_id(&class.colour).is_none() {
+        errors.push(format!(
+            "{at}: `colour` `{}` is not a swatch in docs/palette.json",
+            class.colour
+        ));
+    }
+    check_range(
+        class.health_pool,
+        1,
+        MAX_U16_AMOUNT,
+        &at,
+        "health_pool",
+        errors,
+    );
+    if class.resources.is_empty() {
+        errors.push(format!("{at}: `resources` is empty"));
+    }
+    for (index, resource) in class.resources.iter().enumerate() {
+        let at = format!("{at} resource `{}`", resource.id);
+        if Resource::from_name(&resource.id).is_none() {
+            let known: Vec<_> = Resource::ALL.iter().map(|r| r.name()).collect();
+            errors.push(format!(
+                "{at}: `id` is not a resource ({})",
+                known.join(", ")
+            ));
+        }
+        if class.resources[..index]
+            .iter()
+            .any(|other| other.id == resource.id)
+        {
+            errors.push(format!("{at}: listed twice"));
+        }
+        check_range(resource.max, 1, MAX_U16_AMOUNT, &at, "max", errors);
+        if resource.start > resource.max {
+            errors.push(format!(
+                "{at}: `start` {} is above `max` {}",
+                resource.start, resource.max
+            ));
+        }
+        for (field, rate) in [("regen", resource.regen), ("decay", resource.decay)] {
+            if let Some(rate) = rate {
+                check_range(
+                    rate.amount,
+                    1,
+                    resource.max,
+                    &at,
+                    &format!("{field}.amount"),
+                    errors,
+                );
+                check_time(
+                    rate.every_ms,
+                    true,
+                    &at,
+                    &format!("{field}.every_ms"),
+                    errors,
+                );
+            }
+        }
+        for gain in &resource.gains {
+            check_range(
+                gain.amount,
+                1,
+                resource.max,
+                &at,
+                &format!("gains {:?} amount", gain.trigger),
+                errors,
+            );
+        }
+    }
+    let attack = &class.auto_attack;
+    match attack.weapon {
+        Weapon::None => {
+            if attack.swing_ms.is_some() || attack.damage.is_some() {
+                errors.push(format!(
+                    "{at}: `auto_attack` has no weapon, so it takes no `swing_ms` or `damage`"
+                ));
+            }
+        }
+        Weapon::OneHanded | Weapon::TwoHanded => {
+            if class.role != Role::Melee {
+                errors.push(format!(
+                    "{at}: `auto_attack.weapon`: only melee classes auto attack (ADR 0091)"
+                ));
+            }
+            match attack.swing_ms {
+                Some(ms) => check_time(ms, true, &at, "auto_attack.swing_ms", errors),
+                None => errors.push(format!("{at}: `auto_attack.swing_ms` is missing")),
+            }
+            match attack.damage {
+                Some(damage) => {
+                    check_range(damage, 1, MAX_U16_AMOUNT, &at, "auto_attack.damage", errors)
+                }
+                None => errors.push(format!("{at}: `auto_attack.damage` is missing")),
+            }
+        }
+    }
+    if class.abilities.is_empty() {
+        errors.push(format!("{at}: `abilities` is empty"));
+    }
+}
+
+/// Maps every ability id to its [`SpellId`]: each one defined exactly once,
+/// and no ability the rules do not know.
+fn index_spells(
+    classes: &[(&str, ClassData)],
+    class_paths: &str,
+    errors: &mut Vec<String>,
+) -> Option<[(usize, usize); SpellId::COUNT]> {
+    let mut found: [Option<(usize, usize)>; SpellId::COUNT] = [None; SpellId::COUNT];
+    let before = errors.len();
+    for (class_index, (path, class)) in classes.iter().enumerate() {
+        for (ability_index, ability) in class.abilities.iter().enumerate() {
+            let at = format!("{path}: class `{}` ability `{}`", class.id, ability.id);
+            if ability.id.trim().is_empty() {
+                errors.push(format!("{at}: `id` is empty"));
+                continue;
+            }
+            let Some(spell) = SpellId::from_key(&ability.id) else {
+                errors.push(format!("{at}: `id` is not a spell the rules know"));
+                continue;
+            };
+            if let Some((other_class, _)) = found[spell.index()] {
+                errors.push(format!(
+                    "{at}: `id` is defined twice (also in {})",
+                    classes[other_class].0
+                ));
+                continue;
+            }
+            found[spell.index()] = Some((class_index, ability_index));
+        }
+    }
+    for spell in SpellId::ALL {
+        if found[spell.index()].is_none() {
+            errors.push(format!(
+                "{class_paths}: no class file defines ability `{}`, which the rules need",
+                spell.key()
+            ));
+        }
+    }
+    (errors.len() == before).then(|| found.map(|slot| slot.expect("checked above")))
+}
+
+fn validate_ability(
+    class: &ClassData,
+    ability: &AbilityData,
+    rules: Option<&CombatRules>,
+    path: &str,
+    errors: &mut Vec<String>,
+) {
+    let at = format!("{path}: class `{}` ability `{}`", class.id, ability.id);
+    if ability.name.trim().is_empty() {
+        errors.push(format!("{at}: `name` is empty"));
+    }
+    if ability.resource == "None" {
+        if ability.resource_cost != 0 {
+            errors.push(format!(
+                "{at}: `resource_cost` must be 0 with `resource = \"None\"`"
+            ));
+        }
+    } else if ability.resource != crate::spells::ARENA_RESOURCE.name() {
+        errors.push(format!(
+            "{at}: `resource` `{}`: every fighter pays with `{}` until per-player kits (slice 0.5 lifts this)",
+            ability.resource,
+            crate::spells::ARENA_RESOURCE.name()
+        ));
+    } else {
+        match class
+            .resources
+            .iter()
+            .find(|resource| resource.id == ability.resource)
+        {
+            None => errors.push(format!(
+                "{at}: `resource` `{}` is not a resource of the class",
+                ability.resource
+            )),
+            Some(resource) => check_range(
+                ability.resource_cost,
+                1,
+                resource.max,
+                &at,
+                "resource_cost",
+                errors,
+            ),
+        }
+    }
+    check_time(ability.cast_time_ms, false, &at, "cast_time_ms", errors);
+    check_time(ability.cooldown_ms, false, &at, "cooldown_ms", errors);
+    match (ability.gcd, ability.gcd_ms) {
+        (Gcd::Custom, Some(ms)) => {
+            check_time(ms, true, &at, "gcd_ms", errors);
+            if let Some(base) = rules.map(|rules| rules.gcd_ms)
+                && ms > base.saturating_mul(2)
+            {
+                errors.push(format!(
+                    "{at}: `gcd_ms` {ms} ms is more than twice the global cooldown ({base} ms)"
+                ));
+            }
+        }
+        (Gcd::Custom, None) => errors.push(format!("{at}: `gcd = \"Custom\"` needs `gcd_ms`")),
+        (_, Some(_)) => errors.push(format!("{at}: `gcd_ms` is only for `gcd = \"Custom\"`")),
+        _ => {}
+    }
+    if ability.gcd == Gcd::Off && ability.cooldown_ms == 0 && ability.cast_time_ms == 0 {
+        errors.push(format!(
+            "{at}: `cooldown_ms` is 0 on an instant off the global cooldown, so it could fire every tick"
+        ));
+    }
+    if ability.target_type == TargetType::SelfTarget {
+        if ability.range_mm != 0 {
+            errors.push(format!("{at}: `range_mm` must be 0 for a `Self` ability"));
+        }
+    } else {
+        check_range(ability.range_mm, 1, MAX_U16_AMOUNT, &at, "range_mm", errors);
+    }
+    if ability.effects.is_empty() {
+        errors.push(format!("{at}: `effects` is empty"));
+    } else if ability.effects.len() > crate::auras::MAX_SPELL_EFFECTS {
+        errors.push(format!(
+            "{at}: `effects` lists {}, at most {} are allowed",
+            ability.effects.len(),
+            crate::auras::MAX_SPELL_EFFECTS
+        ));
+    }
+    for (index, effect) in ability.effects.iter().enumerate() {
+        let at = format!("{at} effect {}", index + 1);
+        validate_effect(effect, ability, rules, &at, errors);
+    }
+}
+
+fn validate_effect(
+    effect: &EffectData,
+    ability: &AbilityData,
+    rules: Option<&CombatRules>,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    let harmful = |errors: &mut Vec<String>, kind: &str| {
+        if ability.target_type != TargetType::Enemy {
+            errors.push(format!("{at}: {kind} needs `target_type = \"Enemy\"`"));
+        }
+    };
+    let helpful = |errors: &mut Vec<String>, kind: &str| {
+        if ability.target_type == TargetType::Enemy {
+            errors.push(format!("{at}: {kind} cannot target an `Enemy`"));
+        }
+    };
+    let over_time = |amount: u32, duration_ms: u32, tick_ms: u32, errors: &mut Vec<String>| {
+        check_range(amount, 1, MAX_U16_AMOUNT, at, "amount", errors);
+        check_time(duration_ms, true, at, "duration_ms", errors);
+        check_time(tick_ms, true, at, "tick_interval_ms", errors);
+        if tick_ms > 0 && !duration_ms.is_multiple_of(tick_ms) {
+            errors.push(format!(
+                "{at}: `duration_ms` {duration_ms} is not a whole number of `tick_interval_ms` {tick_ms}"
+            ));
+        } else if tick_ms > 0
+            && u64::from(amount) * u64::from(duration_ms / tick_ms) > u64::from(MAX_U16_AMOUNT)
+        {
+            errors.push(format!(
+                "{at}: `amount` × ticks is more than {MAX_U16_AMOUNT} in all"
+            ));
+        }
+    };
+    // A percent must not be 0 and must lie within the aura limits in
+    // `combat.toml`, so one effect alone is never clamped.
+    let percent = |value: i32, (min, max): (i32, i32), errors: &mut Vec<String>| {
+        if value == 0 || !(min..=max).contains(&value) {
+            errors.push(format!(
+                "{at}: `percent` is {value}, must be {min} to {max} and not 0"
+            ));
+        }
+    };
+    let limits = rules.map(|rules| &rules.modifier_limits);
+    let speed_range = limits.map_or((-100, 1_000), |limits| {
+        (
+            limits.min_speed_percent - 100,
+            limits.max_speed_percent - 100,
+        )
+    });
+    let damage_range = limits.map_or((-100, 1_000), |limits| {
+        (limits.min_damage_percent, limits.max_damage_percent)
+    });
+    match *effect {
+        EffectData::Damage { amount, .. } => {
+            harmful(errors, "Damage");
+            check_range(amount, 1, MAX_U16_AMOUNT, at, "amount", errors);
+        }
+        EffectData::Heal { amount } => {
+            helpful(errors, "Heal");
+            check_range(amount, 1, MAX_U16_AMOUNT, at, "amount", errors);
+        }
+        EffectData::DamageOverTime {
+            amount,
+            duration_ms,
+            tick_interval_ms,
+            ..
+        } => {
+            harmful(errors, "DamageOverTime");
+            over_time(amount, duration_ms, tick_interval_ms, errors);
+        }
+        EffectData::HealOverTime {
+            amount,
+            duration_ms,
+            tick_interval_ms,
+        } => {
+            helpful(errors, "HealOverTime");
+            over_time(amount, duration_ms, tick_interval_ms, errors);
+        }
+        EffectData::ApplyCC { duration_ms, .. } => {
+            harmful(errors, "ApplyCC");
+            check_time(duration_ms, true, at, "duration_ms", errors);
+        }
+        EffectData::MovementSpeed {
+            percent: value,
+            duration_ms,
+        } => {
+            percent(value, speed_range, errors);
+            check_time(duration_ms, true, at, "duration_ms", errors);
+        }
+        EffectData::DamageDone {
+            percent: value,
+            duration_ms,
+        }
+        | EffectData::DamageTaken {
+            percent: value,
+            duration_ms,
+        } => {
+            percent(value, damage_range, errors);
+            check_time(duration_ms, true, at, "duration_ms", errors);
+        }
+        EffectData::Interrupt { lockout_ms } => {
+            harmful(errors, "Interrupt");
+            check_time(lockout_ms, true, at, "lockout_ms", errors);
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "data_tests.rs"]
+mod tests;

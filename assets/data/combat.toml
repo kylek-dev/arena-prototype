@@ -1,0 +1,63 @@
+# Global combat rules (ADR 0091, ADR 0092). Every gameplay number lives in
+# data, not code: the server and the client embed this file, the rules read
+# it once, and a match records the content hash of all combat data files.
+# Times are milliseconds and, except `gcd_ms`, must be whole simulation
+# ticks (multiples of 100 ms at 30 ticks a second); distances are millimetres.
+# Format and validation: docs/ABILITIES.md.
+
+# Global cooldown before haste (every full 5% haste removes 50 ms; the
+# result rounds up to whole ticks).
+gcd_ms = 1_150
+# Melee reach: how close a melee fighter must stand to swing.
+melee_reach_mm = 2_000
+# Longest cast buffer (spell queue window): a cast pressed this close to the
+# end of the GCD or an active cast is held and fires when it ends (ADR 0058).
+cast_buffer_ms = 400
+
+# Haste shortens the global cooldown: every full `step_percent` of haste
+# removes `step_ms`.
+[haste]
+step_percent = 5
+step_ms = 50
+
+# Where summed buffs and debuffs clamp (ADR 0064). One effect's `percent`
+# must lie within these limits.
+[modifier_limits]
+# Slows never take walking below this percentage of normal speed (roots stop
+# walking altogether), and quickening never lifts it above the maximum.
+min_speed_percent = 30
+max_speed_percent = 200
+# Damage-done and damage-taken modifiers sum, then clamp to this range.
+min_damage_percent = -90
+max_damage_percent = 200
+
+# Critical strikes (not used in matches yet; slice 1.1 wires them).
+[crit]
+# A critical strike deals this percentage of the normal damage.
+damage_percent = 150
+
+# Resilience (not used in matches yet; slice 1.1 wires them).
+[resilience]
+# Most damage one resilience proc prevents, in percent.
+reduction_percent = 30
+# Chance in percent that resilience reduces a hit.
+proc_chance_percent = 30
+
+# Diminishing returns on crowd control, per target and kind (not used in
+# matches yet; slice 1.1 wires them). The steps are today's formula.
+# proposed default (ADR 0091), user to tune
+[diminishing_returns]
+# Duration of the 1st, 2nd, 3rd... application within the window, in percent
+# of the full duration; later applications use the last step.
+steps_percent = [100, 50, 0]
+# The window resets this long after the last application.
+reset_window_ms = 20_000
+
+# Area target caps (TEMPLATE.md "Area effects"; slice 1.3 uses them).
+[area_caps]
+# Most enemies one area damage ability hits.
+damage = 3
+# Most enemies one area crowd control ability affects.
+crowd_control = 3
+# Most allies one area heal reaches, the healer included.
+heal = 3

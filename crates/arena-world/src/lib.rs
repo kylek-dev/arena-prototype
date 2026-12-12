@@ -328,7 +328,13 @@ impl App {
             result = tracing::field::Empty
         );
         span.in_scope(|| {
-            tracing::info!(match_id = %MatchId(id), team_size, "match started by its first connection");
+            // The combat data version (ADR 0092) names the numbers the match plays by.
+            tracing::info!(
+                match_id = %MatchId(id),
+                team_size,
+                combat_data = %arena_sim::data::CombatData::embedded().version_hex(),
+                "match started by its first connection"
+            );
         });
         let session = Session::new(arena, map_hash, self.config.limits, self.metrics.clone());
         tokio::spawn(run_match(

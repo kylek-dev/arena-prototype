@@ -1,0 +1,78 @@
+# PlagueDoctor: carries today's shared 4-spell arena kit (ADR 0048), which
+# every fighter knows until classes and per-player kits arrive (slice 0.5).
+# The class design is docs/classes/plaguedoctor.md; its own kit replaces
+# these abilities in Phase 3. Format: docs/ABILITIES.md.
+
+id = "plaguedoctor"
+name = "PlagueDoctor"
+role = "caster"
+# Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
+colour = "ochre-1"
+# Today's health (u16 in the rules until slice 0.4 widens it; the reference
+# pool for the kits is 30,000).
+health_pool = 100
+guide = "TODO(Phase 3): how the PlagueDoctor plays, from docs/classes/plaguedoctor.md."
+
+[[resources]]
+id = "Mana"
+max = 100
+start = 100
+# +1 every 3 ticks: 10 a second.
+regen = { amount = 1, every_ms = 100 }
+# No decay and no gains: spells spend it, regeneration refills it.
+gains = []
+
+[auto_attack]
+weapon = "none"
+
+[[abilities]]
+id = "pulse"
+name = "Pulse"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 1_000
+gcd = "Normal"
+range_mm = 6_000
+cast_while_moving = true
+effects = [{ type = "Damage", amount = 25, categories = ["Shadow"] }]
+
+[[abilities]]
+id = "rift_bolt"
+name = "Rift Bolt"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 35
+cast_time_ms = 1_500
+cooldown_ms = 2_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = false
+effects = [{ type = "Damage", amount = 40, categories = ["Shadow"] }]
+
+[[abilities]]
+id = "quell"
+name = "Quell"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 15
+cast_time_ms = 0
+cooldown_ms = 6_000
+gcd = "Off"
+range_mm = 8_000
+cast_while_moving = true
+effects = [{ type = "Interrupt", lockout_ms = 2_000 }]
+
+[[abilities]]
+id = "mend"
+name = "Mend"
+target_type = "Friendly"
+resource = "Mana"
+resource_cost = 40
+cast_time_ms = 1_500
+cooldown_ms = 3_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = false
+effects = [{ type = "Heal", amount = 30 }]

@@ -37,12 +37,10 @@ mod weapons;
 use arena_map::MapFile;
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{
-    ARENA_HASTE_PERCENTAGE, ATTACK_COOLDOWN, ATTACK_DAMAGE, ATTACK_RANGE, ActiveCastState,
-    ActorInput, Arena, ArenaEvent, Axes, BufferedCast, CastAction, Combatant, Position,
+    ARENA_HASTE_PERCENTAGE, ActiveCastState, ActorInput, Arena, ArenaEvent, Axes, BufferedCast,
+    CastAction, Combatant, Position, attack_cooldown, attack_damage, attack_range,
 };
-use arena_sim::spells::{
-    GcdType, MAX_RESOURCE, MEND_HEAL, RIFT_BOLT_DAMAGE, SpellId, SpellTarget, calculate_gcd_ticks,
-};
+use arena_sim::spells::{GcdType, SpellId, SpellTarget, calculate_gcd_ticks, max_resource};
 use bevy::{asset::AssetMetaCheck, core_pipeline::tonemapping::Tonemapping, prelude::*};
 
 /// Fighters the client can draw at once: a hub world's roster (ADR 0057),
@@ -1121,15 +1119,15 @@ const DEFEATED_FEEDBACK: &str = "You are defeated · your team fights on";
 
 fn hit_feedback(damage: u16) -> &'static str {
     match damage {
-        RIFT_BOLT_DAMAGE => "Rift Bolt hit · 40 damage",
-        ATTACK_DAMAGE => "Pulse hit · 25 damage",
+        damage if damage == SpellId::RiftBolt.spell().damage() => "Rift Bolt hit · 40 damage",
+        damage if damage == attack_damage() => "Pulse hit · 25 damage",
         _ => "Spell hit",
     }
 }
 
 fn heal_feedback(amount: u16) -> &'static str {
     match amount {
-        MEND_HEAL => "Mend healed · 30 health",
+        amount if amount == SpellId::Mend.spell().heal() => "Mend healed · 30 health",
         _ => "Spell healed",
     }
 }
@@ -1769,7 +1767,7 @@ fn publish(
         json,
         r#","distance":{:.2},"range":{},"cooldown":{:.3},"attackStatus":"{}","feedback":"{}","won":{},"roundResult":{},"scoreboard":"#,
         distance,
-        ATTACK_RANGE / 1000,
+        attack_range() / 1000,
         cooldown,
         attack_status,
         practice.feedback,
@@ -1787,11 +1785,11 @@ fn publish(
         orbit.distance,
         character.status(),
         character.meshes,
-        arena_sim::arena::MAX_HEALTH,
-        MAX_RESOURCE,
-        ATTACK_DAMAGE,
-        ATTACK_RANGE / 1000,
-        ATTACK_COOLDOWN as f64 / TICKS_PER_SECOND as f64,
+        arena_sim::arena::max_health(),
+        max_resource(),
+        attack_damage(),
+        attack_range() / 1000,
+        attack_cooldown() as f64 / TICKS_PER_SECOND as f64,
     );
     write_spells_json(&mut json, &practice.arena, practice.selected, rate);
     json.push_str(r#"},"nameplates":["#);
@@ -2134,7 +2132,7 @@ fn write_buffered_cast_json(json: &mut String, buffered: Option<BufferedCast>) {
 fn cast_buffer_ticks(ms: Option<f64>) -> Option<u8> {
     let ms = ms.filter(|ms| ms.is_finite() && *ms >= 0.0)?;
     let ticks = (ms * TICKS_PER_SECOND as f64 / 1000.0).round();
-    Some(ticks.min(f64::from(arena_sim::arena::MAX_CAST_BUFFER_TICKS)) as u8)
+    Some(ticks.min(f64::from(arena_sim::arena::max_cast_buffer_ticks())) as u8)
 }
 
 /// Whether `actor` is someone to draw and list: always in a match; in a hub
@@ -2404,9 +2402,7 @@ fn focus_cursor(x: f32, y: f32) -> Option<Vec2> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use arena_sim::spells::{
-        MEND_COOLDOWN_TICKS, PULSE_COOLDOWN_TICKS, QUELL_COOLDOWN_TICKS, RIFT_BOLT_COOLDOWN_TICKS,
-    };
+    use arena_sim::spells::SpellId;
 
     #[test]
     fn page_timers_follow_the_measured_server_rate() {
@@ -2488,9 +2484,9 @@ mod tests {
         player.gcd_remaining = gcd - 5;
         // Each GCD spell reports the same remaining/full pair, so their sweeps match.
         for (spell, own) in [
-            (SpellId::Pulse, PULSE_COOLDOWN_TICKS),
-            (SpellId::RiftBolt, RIFT_BOLT_COOLDOWN_TICKS),
-            (SpellId::Mend, MEND_COOLDOWN_TICKS),
+            (SpellId::Pulse, SpellId::Pulse.spell().cooldown_ticks),
+            (SpellId::RiftBolt, SpellId::RiftBolt.spell().cooldown_ticks),
+            (SpellId::Mend, SpellId::Mend.spell().cooldown_ticks),
         ] {
             assert_eq!(
                 effective_cooldown(&player, spell, own, true),
@@ -2499,14 +2495,27 @@ mod tests {
         }
         // Off-GCD spells ignore it.
         assert_eq!(
-            effective_cooldown(&player, SpellId::Quell, QUELL_COOLDOWN_TICKS, false),
-            (0, QUELL_COOLDOWN_TICKS)
+            effective_cooldown(
+                &player,
+                SpellId::Quell,
+                SpellId::Quell.spell().cooldown_ticks,
+                false
+            ),
+            (0, SpellId::Quell.spell().cooldown_ticks)
         );
         // A personal cooldown longer than the GCD keeps its own full length.
-        player.cooldowns[SpellId::Mend.index()] = MEND_COOLDOWN_TICKS - 1;
+        player.cooldowns[SpellId::Mend.index()] = SpellId::Mend.spell().cooldown_ticks - 1;
         assert_eq!(
-            effective_cooldown(&player, SpellId::Mend, MEND_COOLDOWN_TICKS, true),
-            (MEND_COOLDOWN_TICKS - 1, MEND_COOLDOWN_TICKS)
+            effective_cooldown(
+                &player,
+                SpellId::Mend,
+                SpellId::Mend.spell().cooldown_ticks,
+                true
+            ),
+            (
+                SpellId::Mend.spell().cooldown_ticks - 1,
+                SpellId::Mend.spell().cooldown_ticks
+            )
         );
     }
 
@@ -2521,7 +2530,7 @@ mod tests {
         assert_eq!(cast_buffer_ticks(Some(0.0)), Some(0));
         assert_eq!(
             cast_buffer_ticks(Some(5_000.0)),
-            Some(arena_sim::arena::MAX_CAST_BUFFER_TICKS)
+            Some(arena_sim::arena::max_cast_buffer_ticks())
         );
         for bad in [None, Some(-1.0), Some(f64::NAN), Some(f64::INFINITY)] {
             assert_eq!(cast_buffer_ticks(bad), None);
@@ -3266,7 +3275,7 @@ mod tests {
             let mut practice = app.world_mut().resource_mut::<Practice>();
             let fighters = practice.arena.fighters();
             let gap = fighters[0].position.z - fighters[1].position.z;
-            for _ in 0..(gap - ATTACK_RANGE) / arena_sim::arena::MOVE_PER_TICK + 1 {
+            for _ in 0..(gap - attack_range()) / arena_sim::arena::MOVE_PER_TICK + 1 {
                 practice.arena.step(&[ArenaCommand::Move {
                     actor: 0,
                     x: 0,
@@ -3693,10 +3702,10 @@ mod tests {
 
     #[test]
     fn pulse_presentation_metadata_matches_the_practice_rules() {
-        let health = arena_sim::arena::MAX_HEALTH;
-        assert_eq!(health.div_ceil(ATTACK_DAMAGE), 4);
-        assert_eq!(ATTACK_RANGE / 1000, 6);
-        assert_eq!(ATTACK_COOLDOWN as f64 / TICKS_PER_SECOND as f64, 1.0);
+        let health = arena_sim::arena::max_health();
+        assert_eq!(health.div_ceil(attack_damage()), 4);
+        assert_eq!(attack_range() / 1000, 6);
+        assert_eq!(attack_cooldown() as f64 / TICKS_PER_SECOND as f64, 1.0);
     }
 
     #[test]

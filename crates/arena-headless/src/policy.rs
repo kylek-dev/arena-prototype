@@ -4,10 +4,8 @@
 
 use std::time::Duration;
 
-use arena_sim::arena::{ATTACK_RANGE, ActorInput, Axes, CastAction, Combatant};
-use arena_sim::spells::{
-    PULSE_COST, QUELL_COST, QUELL_RANGE, RIFT_BOLT_COST, RIFT_BOLT_RANGE, SpellId,
-};
+use arena_sim::arena::{ActorInput, Axes, CastAction, Combatant, attack_range};
+use arena_sim::spells::SpellId;
 
 /// Human-like reaction delay (ticks, ~0.47 s at 30 Hz) before attempting an
 /// off-GCD `Quell` interrupt on a casting enemy so cast bars remain readable.
@@ -86,7 +84,7 @@ pub fn decide(actor: usize, tick: u64, fighters: &[Combatant], rng: &mut Rng) ->
     }
 
     let (ux, uz) = (dx / distance, dz / distance);
-    let close = distance < f64::from(ATTACK_RANGE) * 0.8;
+    let close = distance < f64::from(attack_range()) * 0.8;
     let movement = if close {
         // Orbit/strafe around the target instead of standing frozen during GCDs or lockouts.
         let sign = if (actor + (tick / 45) as usize).is_multiple_of(2) {
@@ -127,13 +125,14 @@ pub fn decide(actor: usize, tick: u64, fighters: &[Combatant], rng: &mut Rng) ->
                 && fighter.active_cast.is_some_and(|cast| {
                     cast.total_ticks.saturating_sub(cast.remaining_ticks) >= QUELL_REACTION_TICKS
                 })
-                && me.position.distance_squared(fighter.position) <= i64::from(QUELL_RANGE).pow(2)
+                && me.position.distance_squared(fighter.position)
+                    <= i64::from(SpellId::Quell.spell().range).pow(2)
         })
         .map(|(idx, _)| idx);
     if let Some(victim) = casting_enemy
         && me.lockout_remaining == 0
         && me.cooldowns[SpellId::Quell.index()] == 0
-        && me.resource >= QUELL_COST
+        && me.resource >= SpellId::Quell.spell().cost()
     {
         return ActorInput {
             movement: Some(movement),
@@ -149,13 +148,13 @@ pub fn decide(actor: usize, tick: u64, fighters: &[Combatant], rng: &mut Rng) ->
     }
 
     // Stagger Rift Bolt casts across mid-range and combat so bots weave visible timed casts.
-    let can_bolt = distance <= f64::from(RIFT_BOLT_RANGE)
+    let can_bolt = distance <= f64::from(SpellId::RiftBolt.spell().range)
         && me.height == 0
         && me.lockout_remaining == 0
         && me.gcd_remaining == 0
         && me.cooldowns[SpellId::RiftBolt.index()] == 0
-        && me.resource >= RIFT_BOLT_COST;
-    let bolt_chance = if distance > f64::from(ATTACK_RANGE) {
+        && me.resource >= SpellId::RiftBolt.spell().cost();
+    let bolt_chance = if distance > f64::from(attack_range()) {
         0.06
     } else {
         0.04
@@ -174,11 +173,11 @@ pub fn decide(actor: usize, tick: u64, fighters: &[Combatant], rng: &mut Rng) ->
         };
     }
 
-    let can_pulse = distance <= f64::from(ATTACK_RANGE)
+    let can_pulse = distance <= f64::from(attack_range())
         && me.lockout_remaining == 0
         && me.gcd_remaining == 0
         && me.cooldowns[SpellId::Pulse.index()] == 0
-        && me.resource >= PULSE_COST;
+        && me.resource >= SpellId::Pulse.spell().cost();
     ActorInput {
         movement: Some(movement),
         facing: Some(facing),
