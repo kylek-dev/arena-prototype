@@ -224,3 +224,66 @@ gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
 effects = [{ type = "DamageTaken", percent = -30, duration_ms = 6_000 }]
+
+# Slice 1.1 test fixtures (ADR 0098), kept in the test class only: a cast gate with
+# a two-branch `Conditional` (the shape of the Gladiator's Decapitate), a
+# count-scaled amount (the PlagueDoctor's Mercy Dose), a conditional heal
+# on the caster's own aura (the Wildkeeper's Heartwood Mend), and a passive.
+
+[[abilities]]
+id = "test_verdict"
+name = "Test Verdict"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+# Usable only above 80% or below 20% health, with a damage per branch.
+conditions = [{ type = "Any", conditions = [{ type = "TargetHealthAbove", percent = 80 }, { type = "TargetHealthBelow", percent = 20 }] }]
+
+[[abilities.effects]]
+type = "Conditional"
+condition = { type = "TargetHealthAbove", percent = 80 }
+then = [{ type = "Damage", amount = 4_800, categories = ["Shadow"] }]
+else = [{ type = "Damage", amount = 6_600, categories = ["Shadow"] }]
+
+[[abilities]]
+id = "test_mercy"
+name = "Test Mercy"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+# 4,200 plus 900 for each of Blight and Hobble the caster has on the
+# target, at most 5,700.
+effects = [{ type = "Damage", amount = 4_200, categories = ["Poison"], scale = { per_aura = 900, auras = ["blight", "hobble"], max = 5_700 } }]
+
+[[abilities]]
+id = "test_tend"
+name = "Test Tend"
+target_type = "Friendly"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+
+[[abilities.effects]]
+type = "Conditional"
+condition = { type = "TargetHasAura", ability = "wellspring", own = true }
+then = [{ type = "Heal", amount = 2_400 }]
+else = [{ type = "Heal", amount = 1_200 }]
+
+[[passives]]
+id = "test_keen_verdict"
+name = "Keen Verdict"
+effects = [{ type = "SpellDamage", ability = "test_verdict", percent = 10 }]

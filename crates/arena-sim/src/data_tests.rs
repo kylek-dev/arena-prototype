@@ -350,6 +350,7 @@ fn fixture_spells_keep_their_old_values() {
     let damage = |amount, category| SpellEffect::Damage {
         amount,
         categories: vec![category],
+        scale: None,
     };
     let control = |control, duration_ticks| SpellEffect::CrowdControl {
         control,
@@ -388,7 +389,10 @@ fn fixture_spells_keep_their_old_values() {
             Friendly,
             (40, S * 3 / 2, 3 * S, 12_000),
             normal,
-            SpellEffect::Heal { amount: 30 },
+            SpellEffect::Heal {
+                amount: 30,
+                scale: None,
+            },
         ),
         spell(
             id("haft_strike"),
@@ -1642,4 +1646,381 @@ fn a_spell_visual_is_a_known_vfx_key() {
         ),
         &[FIXTURE_PATHS[PD], "fireworks"],
     );
+}
+
+/// Slice 1.1 (ADR 0098): a gated two-branch ability, a count-scaled one, a
+/// conditional heal and passives, appended to the fixture's test class.
+const MECHANICS: &str = r#"
+[[abilities]]
+id = "verdict"
+name = "Verdict"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+conditions = [{ type = "Any", conditions = [{ type = "TargetHealthAbove", percent = 80 }, { type = "TargetHealthBelow", percent = 20 }] }]
+
+[[abilities.effects]]
+type = "Conditional"
+condition = { type = "TargetHealthAbove", percent = 80 }
+then = [{ type = "Damage", amount = 16, categories = ["Shadow"] }]
+else = [{ type = "Damage", amount = 22, categories = ["Shadow"] }, { type = "ApplyCC", category = "Root", duration_ms = 1_000 }]
+
+[[abilities]]
+id = "mercy"
+name = "Mercy"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+effects = [{ type = "Damage", amount = 14, categories = ["Poison"], scale = { per_aura = 3, auras = ["blight", "hobble"], max = 19 } }]
+
+[[abilities]]
+id = "tend"
+name = "Tend"
+target_type = "Friendly"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+
+[[abilities.effects]]
+type = "Conditional"
+condition = { type = "TargetHasAura", ability = "wellspring", own = true }
+then = [{ type = "Heal", amount = 8, scale = { per_aura = 2, auras = ["wellspring"], max = 10 } }]
+
+[[passives]]
+id = "keen"
+name = "Keen"
+effects = [
+  { type = "SpellDamage", ability = "verdict", percent = 10 },
+  { type = "CategoryDamage", category = "Poison", percent = 5 },
+  { type = "CastWhileMoving", ability = "slumber" },
+  { type = "GlobalCooldown", percent = 50 },
+]
+"#;
+
+fn mechanics_texts() -> [String; 2] {
+    [
+        FIXTURE_CLASSES[PD].to_owned(),
+        format!("{}{MECHANICS}", FIXTURE_CLASSES[TEST]),
+    ]
+}
+
+fn load_mechanics() -> Result<CombatData, Vec<String>> {
+    let [pd, test] = mechanics_texts();
+    load(FIXTURE_COMBAT, [&pd, &test])
+}
+
+/// The mechanics fixture with one edit to its test class.
+fn with_mechanics(from: &str, to: &str) -> Vec<String> {
+    let [pd, test] = mechanics_texts();
+    load(FIXTURE_COMBAT, [&pd, &edit(&test, from, to)]).expect_err("the edit must be rejected")
+}
+
+#[test]
+fn conditions_scales_and_passives_load_into_the_rules() {
+    use crate::spells::{AmountScale, Control, DamageCategory, SpellCondition};
+    let data: &'static CombatData =
+        Box::leak(Box::new(load_mechanics().expect("the mechanics load")));
+    let kit = ArenaKit::from_data(data);
+    let id = |key: &str| data.spell_id(key).unwrap();
+    let verdict = &kit.spells[id("verdict").index()];
+    assert_eq!(
+        verdict.conditions,
+        [SpellCondition::Any(vec![
+            SpellCondition::TargetHealthAbove(80),
+            SpellCondition::TargetHealthBelow(20),
+        ])]
+    );
+    let damage = |amount| SpellEffect::Damage {
+        amount,
+        categories: vec![DamageCategory::Shadow],
+        scale: None,
+    };
+    assert_eq!(
+        verdict.effects,
+        [SpellEffect::Conditional {
+            condition: SpellCondition::TargetHealthAbove(80),
+            effects: vec![damage(16)],
+            otherwise: vec![
+                damage(22),
+                SpellEffect::CrowdControl {
+                    control: Control::Root,
+                    duration_ticks: 30
+                }
+            ],
+        }]
+    );
+    // Auras number the leaves: the root is the third.
+    assert_eq!(verdict.leaves().len(), 3);
+    assert!(verdict.applies_control(Control::Root));
+    let mercy = &kit.spells[id("mercy").index()];
+    let scale = AmountScale {
+        per_aura: 3,
+        auras: vec![id("blight"), id("hobble")],
+        max: 19,
+    };
+    assert_eq!(
+        mercy.effects,
+        [SpellEffect::Damage {
+            amount: 14,
+            categories: vec![DamageCategory::Poison],
+            scale: Some(scale.clone()),
+        }]
+    );
+    assert_eq!(
+        [0, 1, 2].map(|count| scale.amount(14, count)),
+        [14, 17, 19],
+        "capped at max"
+    );
+    let tend = &kit.spells[id("tend").index()];
+    assert!(matches!(
+        &tend.effects[0],
+        SpellEffect::Conditional { condition: SpellCondition::TargetHasAura { own: true, .. }, otherwise, .. }
+            if otherwise.is_empty()
+    ));
+    // Tooltip totals count the larger branch and a scale's cap.
+    let spell = |name: &str| &kit.spells[id(name).index()];
+    assert_eq!(spell("verdict").damage(), 22);
+    assert_eq!(spell("verdict").power(), 22);
+    assert_eq!(spell("mercy").damage(), 19);
+    assert_eq!(spell("tend").heal(), 10);
+    assert_eq!(spell("tend").damage(), 0);
+    // Passives: the included PlagueDoctor has none, the test class its own.
+    let passives = &kit.class(Class::Test).passives;
+    assert_eq!(
+        passives.damage_bonus_percent(id("verdict"), &[DamageCategory::Shadow]),
+        10
+    );
+    assert_eq!(
+        passives.damage_bonus_percent(id("mercy"), &[DamageCategory::Poison]),
+        5
+    );
+    assert_eq!(
+        passives.damage(id("verdict"), &[DamageCategory::Shadow], 200),
+        220
+    );
+    assert_eq!(
+        passives.damage(id("pulse"), &[DamageCategory::Shadow], 200),
+        200
+    );
+    assert!(passives.casts_while_moving(id("slumber")));
+    assert!(!passives.casts_while_moving(id("dread")));
+    assert_eq!(passives.gcd_percent(), 50);
+    assert_eq!(kit.class(Class::PlagueDoctor).passives.gcd_percent(), 100);
+}
+
+#[test]
+fn bad_conditions_scales_and_passives_are_rejected() {
+    let at = |ability: &str| format!("ability `{ability}`");
+    let cases: &[(&str, &str, &[&str])] = &[
+        (
+            "percent = 80 }, { type = \"TargetHealthBelow\", percent = 20 }",
+            "percent = 100 }, { type = \"TargetHealthBelow\", percent = 20 }",
+            &["condition 1.1", "`percent` is 100, must be 1 to 99"],
+        ),
+        (
+            "conditions = [{ type = \"Any\", conditions = [{ type = \"TargetHealthAbove\", percent = 80 }, { type = \"TargetHealthBelow\", percent = 20 }] }]",
+            "conditions = [{ type = \"All\", conditions = [] }]",
+            &["condition 1", "`conditions` is empty"],
+        ),
+        (
+            "then = [{ type = \"Damage\", amount = 16, categories = [\"Shadow\"] }]",
+            "then = []",
+            &["`then` is empty"],
+        ),
+        (
+            "then = [{ type = \"Damage\", amount = 16, categories = [\"Shadow\"] }]",
+            "then = [{ type = \"Interrupt\", lockout_ms = 1_000 }]",
+            &["`then` effect 1", "cannot be conditional"],
+        ),
+        (
+            "then = [{ type = \"Damage\", amount = 16, categories = [\"Shadow\"] }]",
+            "then = [{ type = \"Heal\", amount = 16 }]",
+            &["`then` effect 1", "Heal cannot target an `Enemy`"],
+        ),
+        (
+            "then = [{ type = \"Damage\", amount = 16, categories = [\"Shadow\"] }]",
+            "then = [{ type = \"Damage\", amount = 1, categories = [\"Shadow\"] }, { type = \"Damage\", amount = 1, categories = [\"Shadow\"] }, { type = \"Damage\", amount = 1, categories = [\"Shadow\"] }]",
+            &["`effects` lists 5, at most 4"],
+        ),
+        (
+            "ability = \"wellspring\", own = true }",
+            "ability = \"no_such\", own = true }",
+            &["`ability` names `no_such`, which no class file defines"],
+        ),
+        (
+            "ability = \"wellspring\", own = true }",
+            "ability = \"pulse\", own = true }",
+            &["`ability` names `pulse`, which leaves no aura"],
+        ),
+        (
+            "auras = [\"blight\", \"hobble\"], max = 19",
+            "auras = [\"blight\", \"blight\"], max = 19",
+            &["`scale`", "`auras` names `blight` twice"],
+        ),
+        (
+            "auras = [\"blight\", \"hobble\"], max = 19",
+            "auras = [], max = 19",
+            &["`scale`", "`auras` is empty"],
+        ),
+        (
+            "auras = [\"blight\", \"hobble\"], max = 19",
+            "auras = [\"blight\", \"hobble\"], max = 13",
+            &["`scale`", "`max` is 13, must be 14 to"],
+        ),
+        (
+            "per_aura = 3",
+            "per_aura = 0",
+            &["`scale`", "`per_aura` is 0"],
+        ),
+        (
+            "{ type = \"CastWhileMoving\", ability = \"slumber\" }",
+            "{ type = \"CastWhileMoving\", ability = \"no_such\" }",
+            &["passive `keen`", "`no_such` is not in class `test`'s kit"],
+        ),
+        (
+            "ability = \"verdict\", percent = 10 }",
+            "ability = \"verdict\", percent = 0 }",
+            &["passive `keen`", "`percent` is 0"],
+        ),
+        (
+            "{ type = \"GlobalCooldown\", percent = 50 }",
+            "{ type = \"GlobalCooldown\", percent = 100 }",
+            &["passive `keen`", "`percent` 100 changes nothing"],
+        ),
+        (
+            "{ type = \"GlobalCooldown\", percent = 50 },\n]",
+            "{ type = \"GlobalCooldown\", percent = 50 },\n]\n\n[[passives]]\nid = \"keen\"\nname = \"Again\"\neffects = [{ type = \"GlobalCooldown\", percent = 60 }]",
+            &["`id` is defined twice"],
+        ),
+        (
+            "{ type = \"GlobalCooldown\", percent = 50 },\n]",
+            "{ type = \"GlobalCooldown\", percent = 50 },\n]\n\n[[passives]]\nid = \"quick\"\nname = \"Quick\"\neffects = [{ type = \"GlobalCooldown\", percent = 60 }]",
+            &["2 `GlobalCooldown` passives"],
+        ),
+    ];
+    for &(from, to, parts) in cases {
+        let mut expected = vec![FIXTURE_PATHS[TEST]];
+        expected.extend_from_slice(parts);
+        assert_error(&with_mechanics(from, to), &expected);
+    }
+    // A Conditional inside a Conditional.
+    assert_error(
+        &with_mechanics(
+            "else = [{ type = \"Damage\", amount = 22, categories = [\"Shadow\"] }, ",
+            "else = [{ type = \"Conditional\", condition = { type = \"TargetStunned\" }, then = [{ type = \"Damage\", amount = 1, categories = [\"Shadow\"] }] }, ",
+        ),
+        &[&at("verdict"), "cannot hold another"],
+    );
+    // An unknown condition type is a parse error.
+    assert_error(
+        &with_mechanics(
+            "condition = { type = \"TargetHealthAbove\", percent = 80 }",
+            "condition = { type = \"TargetIsBehind\" }",
+        ),
+        &[FIXTURE_PATHS[TEST], "TargetIsBehind"],
+    );
+}
+
+/// `Any` and `All` nest three levels deep, with plain conditions at the
+/// fourth (`MAX_CONDITION_DEPTH`); a fourth `Any` is refused. A passive's
+/// percent above `max_damage_percent` is refused.
+#[test]
+fn condition_depth_and_passive_percent_limits_are_checked() {
+    let gate = "conditions = [{ type = \"Any\", conditions = [{ type = \"TargetHealthAbove\", percent = 80 }, { type = \"TargetHealthBelow\", percent = 20 }] }]";
+    let nest = |levels: usize| {
+        let mut condition = "{ type = \"TargetStunned\" }".to_owned();
+        for _ in 0..levels {
+            condition = format!("{{ type = \"Any\", conditions = [{condition}] }}");
+        }
+        format!("conditions = [{condition}]")
+    };
+    let [pd, test] = mechanics_texts();
+    load(FIXTURE_COMBAT, [&pd, &edit(&test, gate, &nest(3))]).expect("three levels of `Any` load");
+    assert_error(
+        &with_mechanics(gate, &nest(4)),
+        &[
+            FIXTURE_PATHS[TEST],
+            "condition 1.1.1.1",
+            "`Any` and `All` nest more than 3 levels deep",
+        ],
+    );
+    // The fixture's `max_damage_percent` is 200.
+    assert_error(
+        &with_mechanics(
+            "ability = \"verdict\", percent = 10 }",
+            "ability = \"verdict\", percent = 201 }",
+        ),
+        &["passive `keen`", "`percent` is 201"],
+    );
+    let [pd, test] = mechanics_texts();
+    load(
+        FIXTURE_COMBAT,
+        [
+            &pd,
+            &edit(
+                &test,
+                "ability = \"verdict\", percent = 10 }",
+                "ability = \"verdict\", percent = 200 }",
+            ),
+        ],
+    )
+    .expect("the largest passive percent loads");
+}
+
+#[test]
+fn crit_resilience_and_dr_kinds_are_checked() {
+    assert_error(
+        &with_rules("chance_percent = 24", "chance_percent = 101"),
+        &["`crit.chance_percent` is 101, must be 0 to 100"],
+    );
+    assert_error(
+        &with_rules("root = \"Root\"", "root = \"Displacement\""),
+        &[
+            "`diminishing_returns.kinds`",
+            "Root cannot count as Displacement",
+        ],
+    );
+    assert_error(
+        &with_rules("root = \"Root\"\n", ""),
+        &["missing field `root`"],
+    );
+    // At most 255 steps (applications are counted in a byte).
+    let steps = |count: usize| {
+        let mut steps = vec!["100"; count - 1];
+        steps.push("0");
+        format!("steps_percent = [{}]", steps.join(", "))
+    };
+    assert_error(
+        &with_rules("steps_percent = [100, 50, 0]", &steps(256)),
+        &["`diminishing_returns.steps_percent` lists more than 255 steps"],
+    );
+    load(
+        &edit(FIXTURE_COMBAT, "steps_percent = [100, 50, 0]", &steps(255)),
+        FIXTURE_CLASSES,
+    )
+    .expect("255 steps load");
+    // Sharing a kind is data: fear and incapacitate on one counter load.
+    let shared = edit(FIXTURE_COMBAT, "fear = \"Fear\"", "fear = \"Incapacitate\"");
+    let data = load(&shared, FIXTURE_CLASSES).expect("controls may share a kind");
+    assert_eq!(
+        data.rules().diminishing_returns.kinds.of(Control::Fear),
+        DrKind::Incapacitate
+    );
+    // Crits and resilience are off in the fixture, as in matches before.
+    let rules = fixture().rules().clone();
+    assert!(!rules.crit.enabled && !rules.resilience.enabled);
 }

@@ -205,6 +205,7 @@ impl Shared {
                         | WireEvent::AuraRemoved { .. }
                         | WireEvent::ControlApplied { .. }
                         | WireEvent::ControlBroken { .. }
+                        | WireEvent::ControlResisted { .. }
                         | WireEvent::Absorbed { .. }
                         | WireEvent::Dispelled { .. }
                         | WireEvent::Displaced { .. }

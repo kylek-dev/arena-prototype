@@ -50,14 +50,18 @@ They show fields this draft proposes but the loader does not accept yet (§3). T
 | `haste.step_percent`, `haste.step_ms` | integers, 1–100 and 0–`gcd_ms` | Every full `step_percent` of haste removes `step_ms` from the GCD |
 | `modifier_limits.min_speed_percent`, `.max_speed_percent` | 0–100 and 100–1000 | Summed slows and quickening clamp walking speed to this range, in percent of normal |
 | `modifier_limits.min_damage_percent`, `.max_damage_percent` | −100–0 and 0–1000 | Summed damage-done and damage-taken modifiers clamp to this range |
+| `crit.enabled` | boolean | Whether direct damage can strike critically in matches; `false` (shipped) leaves every hit as it was ([ADR 0098](decisions/0098-diminishing-returns-conditions-and-passives.md)) |
+| `crit.chance_percent` | integer, 0–100 | Chance that a direct damage effect strikes critically, rolled from the match seed |
 | `crit.damage_percent` | integer, 100–1000 | A critical strike deals this percentage of the damage |
+| `resilience.enabled` | boolean | Whether resilience reduces hits in matches; `false` shipped |
 | `resilience.reduction_percent` | integer, 0–100 | Most damage one resilience proc prevents |
 | `resilience.proc_chance_percent` | integer, 0–100 | Chance that resilience reduces a hit |
-| `diminishing_returns.steps_percent` | list of 0–100, never rising, ending at 0 | Duration of the 1st, 2nd, 3rd... application of one CC kind on one target within the window; later applications use the last step |
-| `diminishing_returns.reset_window_ms` | integer > 0 | The window resets this long after the last application (20 s, a proposed default for the user to tune) |
+| `diminishing_returns.steps_percent` | list of 0–100, never rising, ending at 0, at most 255 | Duration of the 1st, 2nd, 3rd... application of one DR kind on one target within the window; later applications use the last step |
+| `diminishing_returns.reset_window_ms` | integer > 0 | The window resets this long after the last application that landed (20 s, a proposed default for the user to tune) |
+| `diminishing_returns.kinds.stun`, `.incapacitate`, `.fear`, `.silence`, `.root`, `.disarm` | DR kind | The DR kind (§8) each crowd control counts toward: `Stun`, `Incapacitate`, `Fear`, `Silence`, `Root` or `Disarm` (not `Displacement`) |
 | `area_caps.damage`, `.crowd_control`, `.heal` | integer ≥ 1 | Most units one area ability affects (TEMPLATE.md "Area effects") |
 
-Crit, resilience, diminishing returns and area caps are parsed and validated but not used in matches yet (slices 1.1 and 1.3).
+Diminishing returns apply in matches from slice 1.1; crit and resilience only when enabled; area caps are parsed and validated but not used yet (slice 1.3).
 
 ### 2.2 Class Files: `classes/<class>.toml`
 
@@ -75,6 +79,18 @@ Crit, resilience, diminishing returns and area caps are parsed and validated but
 | `playable` | boolean, default `true` | Whether a seat may play the class. `false` for a class whose kit is not built yet: it needs no abilities, and the server, headless runner and wire all refuse it ([ADR 0095](decisions/0095-classes-and-per-player-kits.md)) |
 | `includes` | list of class ids, default empty | Classes whose abilities this class's kit shares by reference, before its own: `test` includes `plaguedoctor`. One level only (an included class includes nothing itself); not itself, not twice, only classes with a file |
 | `[[abilities]]` | array of tables | The class's own abilities (§3); a class's **kit** is its included classes' abilities, in `includes` order, then its own |
+| `[[passives]]` | array of tables, default empty | Always-on modifiers of the class's kit, below ([ADR 0098](decisions/0098-diminishing-returns-conditions-and-passives.md)); an included class's passives apply too, first |
+
+Each `[[passives]]` entry has an `id` (unique across all classes), a `name` and one to four `effects`:
+
+| Type | Fields | Description |
+|---|---|---|
+| `SpellDamage` | `ability`, `percent` | The ability (in the kit) deals `percent` more damage, 1 to `modifier_limits.max_damage_percent` |
+| `CategoryDamage` | `category`, `percent` | Damage of that damage category deals `percent` more, same range |
+| `CastWhileMoving` | `ability` | The ability (in the kit) can be cast while moving |
+| `GlobalCooldown` | `percent` | The kit's global cooldown is `percent` of normal, 50–200, not 100; at most one per kit |
+
+Damage bonuses that apply to a hit are summed and join the caster's `DamageDone` auras as one modifier, the total clamped to `modifier_limits`.
 
 Each `[[resources]]` entry:
 
@@ -143,10 +159,11 @@ Implemented (every field required unless marked optional):
 | `gcd_ms` | integer, optional | Only with `gcd = "Custom"`: the ability's own global cooldown, at most twice `gcd_ms` in `combat.toml` |
 | `range_mm` | integer | Maximum range; 0 for `Self`, 1–65,535 otherwise |
 | `cast_while_moving` | boolean | Whether moving does not stop the cast |
-| `effects` | array of tables | Effects applied when the ability succeeds (§4), one to four |
+| `effects` | array of tables | Effects applied when the ability succeeds (§4), one to four (a `Conditional` counts the effects of its branches) |
+| `conditions` | array of tables, optional | Conditions that must all hold for the cast to start and complete (§5); a failed one refuses the cast |
 | `vfx` | string, optional | The visual each direct hit of the ability draws in the client; presentation only, the rules never read it. Known keys: `lightning` (forking lightning from the caster's hand to the target; Pulse's). Any other value is rejected. Combat events name the spell, so the client picks the visual by spell, never by amount ([ADR 0096](decisions/0096-spell-aware-combat-events.md)); slice 2.3 replaces this key with the full visual registry |
 
-Proposed, not accepted by the loader yet (unknown fields are rejected): `class` (the file says it), `spec`, `needs_los` (every ability needs line of sight today), `school` (slice 1.8), `animation_clip`, `vfx_id` (slice 2.3, replacing `vfx`), `icon_id` (slice 2.1), `condition` (slice 1.1), `cone_angle` (slice 1.3).
+Proposed, not accepted by the loader yet (unknown fields are rejected): `class` (the file says it), `spec`, `needs_los` (every ability needs line of sight today), `school` (slice 1.8), `animation_clip`, `vfx_id` (slice 2.3, replacing `vfx`), `icon_id` (slice 2.1), `cone_angle` (slice 1.3). The draft's `condition` table is implemented as `conditions` (§5).
 
 The draft table:
 
@@ -207,6 +224,15 @@ Implemented effect types (`type` selects one; unknown types and fields are rejec
 | `DamageDone` | `percent`, `duration_ms` | Damage the bearer deals changed by `percent` (not 0, within the damage limits in `modifier_limits`) |
 | `DamageTaken` | `percent`, `duration_ms` | Damage the bearer takes changed by `percent` (same limits) |
 | `Interrupt` | `lockout_ms` | Interrupts a cast and locks the target out of casting. `Enemy` only |
+| `Conditional` | `condition`, `then`, `else` (optional) | When the spell lands, `then`'s effects if the condition (§5) holds for its caster and target, else `else`'s. Branches hold no `Conditional` and no `Interrupt`; `then` is not empty ([ADR 0098](decisions/0098-diminishing-returns-conditions-and-passives.md)) |
+
+`Damage` and `Heal` take an optional `scale = { per_aura, auras, max }`: the amount grows by `per_aura` for each ability in `auras` (each leaving an aura, listed once) whose aura the caster has on the target, at most `max` (from `amount` to 4,000,000). Example, 4,200 plus 900 per Blight or Hobble, at most 5,700:
+
+```toml
+effects = [{ type = "Damage", amount = 4_200, categories = ["Poison"], scale = { per_aura = 900, auras = ["blight", "hobble"], max = 5_700 } }]
+```
+
+A spell's **leaves** are its effects with each `Conditional` replaced by its `then` effects and then its `else` effects; an aura's effect index on the wire is its place among the leaves.
 
 Amounts are 1–4,000,000 (a periodic effect's total too); health and amounts are 32-bit and the math saturates, so the cap keeps every sum far from overflow ([ADR 0094](decisions/0094-health-at-scale.md)). Write them against the 30,000 reference pool: 7,500 is a quarter of a fighter's health. `Absorb`, `GenerateResource` and `Summon` below are proposals the loader rejects until their slices (1.4, 1.9, 1.10).
 
@@ -313,42 +339,39 @@ Summon duration, pet AI, and maximum active pet count are not yet defined.
 
 ## 5. Conditional Casting
 
-Some abilities have additional requirements before they can be activated.
+Implemented in slice 1.1 ([ADR 0098](decisions/0098-diminishing-returns-conditions-and-passives.md)). A condition is a table with a `type`:
 
-These requirements are stored in an optional `[abilities.condition]` table.
+| Type | Fields | Holds when |
+|---|---|---|
+| `TargetHealthAbove` | `percent`, 1–99 | The target's health is above `percent` of its maximum (exactly `percent` does not hold) |
+| `TargetHealthBelow` | `percent`, 1–99 | The target's health is below `percent` |
+| `TargetHasAura` | `ability`, `own` (default `false`) | The target bears an aura of the ability; with `own = true`, one the caster cast |
+| `TargetLacksAura` | `ability`, `own` (default `false`) | It bears none |
+| `CasterHasAura` | `ability` | The caster bears an aura of the ability |
+| `TargetStunned` | — | The target is stunned |
+| `TargetLostControl` | — | The target is stunned, incapacitated or feared |
+| `Any` | `conditions` | One of the listed conditions holds (not empty) |
+| `All` | `conditions` | Every one holds (not empty) |
 
-### 5.1 Target Health Percentage
+`Any` and `All` nest at most three levels deep, with plain conditions at the fourth; every ability they name must exist and leave an aura. They read the fighters' real auras and health.
 
-**Type:** `TargetHealthPercentage`
-
-Fields:
-
-- `above`: Target health percentage threshold.
-- `below`: Target health percentage threshold.
-- `operator`: How the thresholds are combined.
-
-Example:
+**Cast gates**: an ability's `conditions` must all hold when the cast starts and when it completes, or the cast is refused (`InvalidTarget` on the wire). The Gladiator's Decapitate shape, usable above 80% or below 20% health:
 
 ```toml
-[abilities.condition]
-type = "TargetHealthPercentage"
-above = 80
-below = 20
-operator = "OR"
+conditions = [{ type = "Any", conditions = [{ type = "TargetHealthAbove", percent = 80 }, { type = "TargetHealthBelow", percent = 20 }] }]
 ```
 
-Decapitate uses this condition.
+**Per-branch effects** (§4 `Conditional`) resolve when the spell lands, against the state before that tick's combat:
 
-It can only be activated when the enemy has:
+```toml
+[[abilities.effects]]
+type = "Conditional"
+condition = { type = "TargetHealthAbove", percent = 80 }
+then = [{ type = "Damage", amount = 4_800, categories = ["Shadow"] }]
+else = [{ type = "Damage", amount = 6_600, categories = ["Shadow"] }]
+```
 
-- More than 80% HP, OR
-- Less than 20% HP.
-
-The thresholds are exclusive. Exactly 80% or 20% HP does not satisfy the condition.
-
-The server checks the target's current health percentage before executing the ability.
-
-Additional condition types may be added later.
+The test class's `test_verdict`, `test_mercy` and `test_tend` are fixtures of these shapes, not kit design.
 
 ## 6. Resources
 
@@ -426,37 +449,23 @@ The team still needs to decide:
 
 ## 8. Crowd Control and Diminishing Returns
 
-Initial CC categories:
+Crowd controls: `Stun`, `Incapacitate`, `Fear`, `Silence`, `Root`, `Disarm`. Interrupt lockouts are a separate mechanic with no diminishing returns.
 
-- `Stun`
-- `Incapacitate`
-- `DisorientFear`
-- `Silence`
-- `Root`
-- `InterruptLockout`
+### 8.1 DR Behavior
 
-### 8.1 Proposed DR Behavior
+Implemented in slice 1.1 ([ADR 0098](decisions/0098-diminishing-returns-conditions-and-passives.md)):
 
-Diminishing returns are tracked per target and CC category.
-
-Repeated applications of the same category within its reset window receive progressively shorter durations, eventually resulting in immunity.
-
-After the reset window expires, the category returns to its initial state.
-
-The duration steps and the reset window are data in `combat.toml` (§2.1); the formula reads the steps, and matches apply them from slice 1.1.
-
-Different CC categories maintain independent DR states.
+- Diminishing returns are tracked **per target and DR kind**: `Stun`, `Incapacitate`, `Fear`, `Silence`, `Root`, `Disarm` and `Displacement` (knockbacks, pulls and enemy teleports, applied from slice 1.7). `diminishing_returns.kinds` in `combat.toml` maps each control to its kind (one kind each today); kinds are independent, and each unit an area effect hits keeps its own state.
+- The `n`th application of a kind within the window lasts `steps_percent[n]` of its full duration (`[100, 50, 0]`: full, half, then immune).
+- The window is `reset_window_ms` (20 s) from the **last application that landed**; then the kind starts over.
+- A caster refreshing its own control at a diminished duration keeps the longer of what is left and the new duration; the refresh still counts.
+- An immune application applies nothing, does not count and does not extend the window; the rules send `ControlResisted` (reason `Diminished`).
+- Applications landing on the same tick count in the rules' order (completed timed casts, then new casts, each by actor index), never in command arrival order.
+- Death clears a fighter's diminishing returns. The state is part of the state hash and the snapshot (protocol 20).
 
 ### 8.2 Open DR Decisions
 
-The team must determine:
-
-- Duration reduction percentages.
-- DR reset window.
-- Whether the window begins on application or effect expiration.
-- Whether immune or failed applications advance DR.
-- How simultaneous CC applications are ordered.
-- Whether InterruptLockout uses DR or a separate mechanic.
+Proposed defaults for the user to tune: the steps and window, the window counting from the last landing rather than from expiry, and one DR kind per control.
 
 Exact values will be determined through playtesting rather than copied directly from another game.
 
@@ -481,9 +490,12 @@ Implemented checks:
 - Auto attacks: only melee classes have a weapon; a weapon needs `swing_ms` and `damage`, no weapon takes neither.
 - The class id is on the roster and used by one file only, the name, summary (at most 200 characters) and guide are not empty, and the class colour is a swatch in `docs/palette.json`.
 - The default class (`test`, played by a seat given no class) has a file and is playable.
-- Global rules: GCD 1–10,000 ms, haste step 1–100 % and at most the GCD, modifier limits in range, melee reach above 0, cast buffer at most 255 ticks, crit 100–1000 %, resilience 0–100 %, diminishing-returns steps 0–100 %, never rising and ending at 0, reset window above 0, area caps at least 1.
+- Global rules: GCD 1–10,000 ms, haste step 1–100 % and at most the GCD, modifier limits in range, melee reach above 0, cast buffer at most 255 ticks, crit damage 100–1000 % and chance 0–100 %, resilience 0–100 %, diminishing-returns steps 0–100 %, never rising, ending at 0 and at most 255 of them, reset window above 0, no control mapped to `Displacement`, area caps at least 1.
+- Conditions (§5): percentages 1–99, `Any` and `All` not empty, at most three levels of them, named abilities exist and leave an aura. `Conditional` effects: `then` not empty, no `Conditional` or `Interrupt` in a branch, at most four effects counting both branches.
+- Scales: `per_aura` 1–4,000,000, `max` from `amount` to 4,000,000, `auras` not empty, listed once, each leaving an aura.
+- Passives (§2.2): ids unique, a name, one to four effects, abilities in the class's kit, damage percent 1 to `max_damage_percent`, global cooldown 50–200 % and not 100, at most one global cooldown passive per kit (includes counted).
 
-Still to add with their mechanics: schools, specializations, Cone angles, conditions, `GenerateResource` triggers matched to a DoT, the summon unit registry and `max_summons`, and animation, VFX and icon ids once their registries exist.
+Still to add with their mechanics: schools, specializations, Cone angles, `GenerateResource` triggers matched to a DoT, the summon unit registry and `max_summons`, and animation, VFX and icon ids once their registries exist.
 
 ### 9.1 Data Version
 
@@ -577,7 +589,6 @@ Not yet included:
 - Damage and healing scaling formulas.
 - Pet AI and pet commands.
 - Spell proc chances.
-- Multiple simultaneous casting conditions.
 
 These should be introduced as explicit data fields or effect variants when required.
 
@@ -592,6 +603,8 @@ Implemented in slice 0.4 ([ADR 0094](decisions/0094-health-at-scale.md)): 32-bit
 Implemented in slice 0.5 ([ADR 0095](decisions/0095-classes-and-per-player-kits.md)): a file for every class (`playable = false` for the eight without a kit yet), kits shared by reference (`includes`), and per-player classes: each fighter has a class, its resources and health pool, and casts only from its kit; the server gives each seat its class (default `test`).
 
 Implemented in slice 0.6 ([ADR 0096](decisions/0096-spell-aware-combat-events.md)): the optional `vfx` key (`lightning`, Pulse's), which the client reads by the spell each combat event names.
+
+Implemented in slice 1.1 ([ADR 0098](decisions/0098-diminishing-returns-conditions-and-passives.md)): diminishing returns in matches per target and DR kind (§8, the `kinds` mapping in §2.1), spell conditions as cast gates, `Conditional` effects and count-scaled amounts (§4, §5), class passives (§2.2), and the crit and resilience switches (off). `RULES_VERSION` 13, `PROTOCOL_VERSION` 20.
 
 Not yet: the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 

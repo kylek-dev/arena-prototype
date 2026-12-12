@@ -2025,18 +2025,10 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, 
 }
 
 /// The damage or healing a spell deals in all (over time included), for the
-/// action bar's tooltip; `0` for spells that do neither.
+/// action bar's tooltip; `0` for spells that do neither. A `Conditional`
+/// counts its larger branch, a scaled amount its cap (ADR 0098).
 fn spell_power(def: &arena_sim::spells::Spell) -> u32 {
-    use arena_sim::spells::SpellEffect;
-    def.effects
-        .iter()
-        .map(|effect| match *effect {
-            SpellEffect::Damage { amount, .. } | SpellEffect::Heal { amount } => amount,
-            SpellEffect::DamageOverTime { total_damage, .. } => total_damage,
-            SpellEffect::HealOverTime { total_heal, .. } => total_heal,
-            _ => 0,
-        })
-        .fold(0, u32::saturating_add)
+    def.power()
 }
 
 /// A fighter's resources for the page (ADR 0094): one value per resource of

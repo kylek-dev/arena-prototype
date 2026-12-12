@@ -1,8 +1,10 @@
 use std::collections::BTreeMap;
 
+use crate::auras::Auras;
 use crate::classes::Resource;
 use crate::combat_state::{CastStart, CastStateError, CombatState};
-use crate::spells::{Spell, SpellCondition, SpellId, SpellTarget, SpellType};
+use crate::conditions::{self, UnitView};
+use crate::spells::{Spell, SpellId, SpellTarget, SpellType};
 
 // Use your arena's stable unit ID type here.
 pub type UnitId = usize;
@@ -15,7 +17,8 @@ pub struct CasterContext<'a> {
     pub resources: &'a mut BTreeMap<Resource, u32>,
     /// The caster's kit (ADR 0095): the only spells it may cast.
     pub known_spells: &'a [SpellId],
-    pub active_effects: &'a [SpellId],
+    /// The caster's auras, for conditions (ADR 0098).
+    pub auras: &'a Auras,
     pub is_stunned: bool,
 
     // True only when the current silence blocks THIS spell.
@@ -41,7 +44,8 @@ pub struct TargetContext<'a> {
 
     pub has_line_of_sight: bool,
     pub is_stunned: bool,
-    pub active_effects: &'a [SpellId],
+    /// The target's auras, for conditions (ADR 0098).
+    pub auras: &'a Auras,
 }
 
 // Returned when a spell is ready for effects.rs to resolve.
@@ -402,7 +406,7 @@ fn resolve_target<'a>(
         distance_squared: 0,
         has_line_of_sight: true,
         is_stunned: caster.is_stunned,
-        active_effects: caster.active_effects,
+        auras: caster.auras,
     };
 
     let resolved = match spell.target {
@@ -491,47 +495,30 @@ fn validate_cast(
 }
 
 fn condition_met(
-    condition: &SpellCondition,
+    condition: &crate::spells::SpellCondition,
     caster: &CasterContext<'_>,
     target: Option<&TargetContext<'_>>,
 ) -> bool {
-    match condition {
-        SpellCondition::TargetHasEffect(id) => {
-            target.is_some_and(|target| target.active_effects.contains(id))
-        }
-
-        SpellCondition::TargetDoesNotHaveEffect(id) => {
-            target.is_some_and(|target| !target.active_effects.contains(id))
-        }
-
-        SpellCondition::CasterHasEffect(id) => caster.active_effects.contains(id),
-
-        // Strict comparisons without rounding the health percentage.
-        SpellCondition::TargetHealthAbove(percentage) => target.is_some_and(|target| {
-            u64::from(target.health) * 100 > u64::from(target.max_health) * u64::from(*percentage)
-        }),
-
-        SpellCondition::TargetHealthBelow(percentage) => target.is_some_and(|target| {
-            u64::from(target.health) * 100 < u64::from(target.max_health) * u64::from(*percentage)
-        }),
-
-        SpellCondition::TargetIsStunned => target.is_some_and(|target| target.is_stunned),
-
-        SpellCondition::Any(conditions) => conditions
-            .iter()
-            .any(|condition| condition_met(condition, caster, target)),
-
-        SpellCondition::All(conditions) => conditions
-            .iter()
-            .all(|condition| condition_met(condition, caster, target)),
-    }
+    let caster = UnitView {
+        id: caster.id,
+        health: *caster.health,
+        max_health: caster.max_health,
+        auras: caster.auras,
+    };
+    let target = target.map(|target| UnitView {
+        id: target.id,
+        health: target.health,
+        max_health: target.max_health,
+        auras: target.auras,
+    });
+    conditions::holds(condition, caster, target)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::classes::Class;
-    use crate::spells::{ResourceAmount, SpellId};
+    use crate::spells::{ResourceAmount, SpellCondition, SpellId};
 
     fn enemy_target(distance: u64, los: bool) -> TargetContext<'static> {
         TargetContext {
@@ -542,7 +529,7 @@ mod tests {
             distance_squared: distance * distance,
             has_line_of_sight: los,
             is_stunned: false,
-            active_effects: &[],
+            auras: &Auras::EMPTY,
         }
     }
 
@@ -565,7 +552,7 @@ mod tests {
             max_health: 100,
             resources: &mut pool,
             known_spells: SpellId::all(),
-            active_effects: &[],
+            auras: &Auras::EMPTY,
             is_stunned: false,
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
@@ -610,7 +597,7 @@ mod tests {
             max_health: 100,
             resources: &mut pool,
             known_spells: SpellId::all(),
-            active_effects: &[],
+            auras: &Auras::EMPTY,
             is_stunned: false,
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
@@ -704,7 +691,7 @@ mod tests {
             max_health: 100,
             resources: &mut pool,
             known_spells: SpellId::all(),
-            active_effects: &[],
+            auras: &Auras::EMPTY,
             is_stunned: false,
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
@@ -773,7 +760,7 @@ mod tests {
             max_health: 100,
             resources: &mut pool,
             known_spells: SpellId::all(),
-            active_effects: &[],
+            auras: &Auras::EMPTY,
             is_stunned: false,
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
@@ -830,7 +817,7 @@ mod tests {
             SpellCondition::TargetHealthBelow(50),
             SpellCondition::Any(vec![
                 SpellCondition::TargetIsStunned,
-                SpellCondition::CasterHasEffect(SpellId::named("mend")),
+                SpellCondition::CasterHasAura(SpellId::named("mend")),
             ]),
         ])];
 
@@ -838,6 +825,13 @@ mod tests {
         let mut pool = resources(54); // combined resource cost is 55
         let mut target = enemy_target(3_000, true);
         target.health = 50; // strictly below 50% requires < 50
+        let mended = Auras::from_list(&[crate::auras::Aura {
+            spell: SpellId::named("mend"),
+            effect: 0,
+            caster: 0,
+            remaining_ticks: 10,
+        }])
+        .unwrap();
 
         let mut caster = CasterContext {
             id: 0,
@@ -845,7 +839,7 @@ mod tests {
             max_health: 100,
             resources: &mut pool,
             known_spells: SpellId::all(),
-            active_effects: &[SpellId::named("mend")],
+            auras: &mended,
             is_stunned: false,
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
@@ -890,7 +884,7 @@ mod tests {
             max_health: 100,
             resources: &mut pool,
             known_spells: SpellId::all(),
-            active_effects: &[],
+            auras: &Auras::EMPTY,
             is_stunned: false,
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
@@ -924,7 +918,7 @@ mod tests {
             max_health: 100,
             resources: &mut pool,
             known_spells: &kit,
-            active_effects: &[],
+            auras: &Auras::EMPTY,
             is_stunned: false,
             silence_blocks_spell: false,
             disarm_blocks_spell: false,

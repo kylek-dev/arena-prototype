@@ -19,6 +19,7 @@ Requests from the user, 2026-12-12 (class kits; [ADR 0091](../docs/decisions/009
 
 - [ ] (Lane A + B) Class kits: every slice in `planning/CLASS-KITS-PLAN.md`.
 - [ ] (For the user to confirm or tune) Proposed defaults the class kits run chose, all in `assets/data/` and marked "proposed": diminishing-returns reset window 20 s (0.2); health 30,000 for every class with today's spell amounts scaled ×300 (0.4, ADR 0094); the test class colour `night-11` (0.2); `test` as the default class for a seat with no choice, Nightblade Energy starting full, Plague Doctor Mana regenerating 10 a second as today against its kit file's 2 (0.5).
+- [ ] (HUD follow-up from slice 1.1) Show diminishing returns and resisted controls on unit frames, and give a failed cast condition its own refusal text instead of "Invalid target" (ADR 0098).
 - [ ] (Question for the user) Should rounds get a short preparation phase before the start, so Bloodbinder's Kinbond can be cast before combat (matrix row M65)? Until answered, no phase is built and Kinbond is cast during the round.
 
 Requests from the user, 2026-11-30 (effects, buffs and debuffs; [ADR 0064](../docs/decisions/0064-effects-buffs-and-debuffs.md), proposed; a stack of `auto/effects-*` PRs):

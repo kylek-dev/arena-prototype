@@ -19,15 +19,39 @@ export type SpellKey =
   | "quicken"
   | "fervor"
   | "mark_of_ruin"
-  | "bulwark";
+  | "bulwark"
+  | "test_verdict"
+  | "test_mercy"
+  | "test_tend";
 
 export type DamageCategory = "Physical" | "Shadow" | "Poison" | "Blood" | "Nature" | "Pet";
 export type ControlKind = "Stun" | "Incapacitate" | "Fear" | "Silence" | "Root" | "Disarm";
 
+/** A count scaling (ADR 0098): `perAura` more for each of `auras` (ability
+ * ids) that has the caster's aura on the target, at most `max` in all. */
+export type AmountScale = {
+  readonly perAura: number;
+  readonly auras: readonly SpellKey[];
+  readonly max: number;
+};
+
+/** A cast gate or a `Conditional` effect's test (ADR 0098). */
+export type SpellCondition =
+  | { readonly type: "TargetHealthAbove" | "TargetHealthBelow"; readonly percent: number }
+  | { readonly type: "TargetHasAura" | "TargetLacksAura"; readonly ability: SpellKey; readonly own: boolean }
+  | { readonly type: "CasterHasAura"; readonly ability: SpellKey }
+  | { readonly type: "TargetStunned" | "TargetLostControl" }
+  | { readonly type: "Any" | "All"; readonly conditions: readonly SpellCondition[] };
+
 /** One effect as the class file writes it; times in milliseconds. */
 export type SpellEffectData =
-  | { readonly type: "Damage"; readonly amount: number; readonly categories: readonly DamageCategory[] }
-  | { readonly type: "Heal"; readonly amount: number }
+  | {
+      readonly type: "Damage";
+      readonly amount: number;
+      readonly categories: readonly DamageCategory[];
+      readonly scale?: AmountScale;
+    }
+  | { readonly type: "Heal"; readonly amount: number; readonly scale?: AmountScale }
   | {
       readonly type: "DamageOverTime";
       readonly amount: number;
@@ -45,7 +69,13 @@ export type SpellEffectData =
   | { readonly type: "MovementSpeed"; readonly percent: number; readonly durationMs: number }
   | { readonly type: "DamageDone"; readonly percent: number; readonly durationMs: number }
   | { readonly type: "DamageTaken"; readonly percent: number; readonly durationMs: number }
-  | { readonly type: "Interrupt"; readonly lockoutMs: number };
+  | { readonly type: "Interrupt"; readonly lockoutMs: number }
+  | {
+      readonly type: "Conditional";
+      readonly condition: SpellCondition;
+      readonly then: readonly SpellEffectData[];
+      readonly else: readonly SpellEffectData[];
+    };
 
 /** One ability of the combat data (docs/ABILITIES.md); times in ms, ranges in mm. */
 export type SpellRow = {
@@ -65,6 +95,8 @@ export type SpellRow = {
   readonly gcdMs: number | null;
   readonly rangeMm: number;
   readonly castWhileMoving: boolean;
+  /** Cast gates: every one must hold (ADR 0098). */
+  readonly conditions: readonly SpellCondition[];
   readonly effects: readonly SpellEffectData[];
 };
 

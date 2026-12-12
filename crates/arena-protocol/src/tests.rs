@@ -78,6 +78,19 @@ fn scaled_snapshot() -> Snapshot {
     {
         *value = kit.max / 2 + 1;
     }
+    // 20: diminishing returns with windows of several varint bytes.
+    for (kind, applications) in [
+        (arena_sim::diminishing::DrKind::Stun, 2),
+        (arena_sim::diminishing::DrKind::Displacement, 1),
+    ] {
+        fighters[1].diminishing.set(
+            kind,
+            arena_sim::diminishing::DrEntry {
+                applications,
+                ticks_left: 599,
+            },
+        );
+    }
     let arena = Arena::restore(arena.layout().clone(), arena.tick(), fighters, None).unwrap();
     let events = vec![TickEvent {
         tick: 0,
@@ -349,12 +362,13 @@ fn ordinary_traffic_is_small() {
     assert!(quiet.encode().len() <= 256, "{}", quiet.encode().len());
 }
 
-/// One of each event added in protocol 19, in variant order, each valid in
-/// a 1v1 (actors 0 and 1).
+/// One of each event added in protocols 19 and 20, in variant order, each
+/// valid in a 1v1 (actors 0 and 1).
 fn reserved_and_new_events() -> Vec<WireEvent> {
     let pulse = WireSpell::named("pulse");
     let blight = WireSpell::named("blight");
     let slumber = WireSpell::named("slumber");
+    let clout = WireSpell::named("clout");
     vec![
         WireEvent::AuraApplied {
             actor: 0,
@@ -424,21 +438,28 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
             killer: Some(0),
             source: Some(WireSource::Periodic(blight)),
         },
+        WireEvent::ControlResisted {
+            actor: 0,
+            target: 1,
+            spell: clout,
+            control: WireControl::Stun,
+            reason: WireResisted::Diminished,
+        },
     ]
 }
 
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 19);
+    assert_eq!(PROTOCOL_VERSION, 20);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 19,
+            protocol: 20,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 19, 2, 0xAB, 0xCD, 0]
+        [0, 20, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -458,13 +479,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 19,
+            protocol: 20,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 19, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 19, ticket, Some
+            0, 20, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 20, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -494,9 +515,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 12, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 13, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 12, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 13, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -638,6 +659,66 @@ fn the_wire_layout_is_pinned() {
         .unwrap(),
         [17, 1, 1, 0, 1, 0, pulse]
     );
+    // 20: `ControlResisted` follows `Died`: actor, target, spell, control,
+    // then the reason (0 `Diminished`, 1 `Immune`).
+    let clout = u8::try_from(SpellId::named("clout").index()).unwrap();
+    assert_eq!(
+        postcard::to_allocvec(&WireEvent::ControlResisted {
+            actor: 0,
+            target: 1,
+            spell: WireSpell::named("clout"),
+            control: WireControl::Stun,
+            reason: WireResisted::Immune,
+        })
+        .unwrap(),
+        [18, 0, 1, clout, 0, 1]
+    );
+    // 20: a fighter's diminishing returns are a list of (kind, applications,
+    // ticks left) for each kind with a window, in kind order (600 ticks is
+    // 0xD8 0x04), after its auras.
+    let mut dr = arena_sim::diminishing::Diminishing::EMPTY;
+    dr.set(
+        arena_sim::diminishing::DrKind::Fear,
+        arena_sim::diminishing::DrEntry {
+            applications: 2,
+            ticks_left: 600,
+        },
+    );
+    dr.set(
+        arena_sim::diminishing::DrKind::Displacement,
+        arena_sim::diminishing::DrEntry {
+            applications: 1,
+            ticks_left: 3,
+        },
+    );
+    let bytes = [2, 2, 2, 0xD8, 0x04, 6, 1, 3];
+    assert_eq!(postcard::to_allocvec(&WireDiminishing(dr)).unwrap(), bytes);
+    assert_eq!(
+        postcard::from_bytes::<WireDiminishing>(&bytes),
+        Ok(WireDiminishing(dr))
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireDiminishing::default()).unwrap(),
+        [0]
+    );
+    // Out of order, repeated, unknown kinds and empty entries are refused.
+    for bad in [
+        &[2, 6, 1, 3, 2, 2, 88][..],
+        &[2, 2, 1, 3, 2, 1, 3],
+        &[1, 7, 1, 3],
+        &[1, 2, 0, 0],
+    ] {
+        assert!(
+            postcard::from_bytes::<WireDiminishing>(bad).is_err(),
+            "{bad:?}"
+        );
+    }
+    let mut fighter = FighterState::new(&colosseum(1).fighters()[0], true);
+    fighter.diminishing = WireDiminishing(dr);
+    let encoded = postcard::to_allocvec(&fighter).unwrap();
+    let auras = postcard::to_allocvec(&fighter.auras).unwrap();
+    let tail = [&auras[..], &bytes[..], &[1]].concat();
+    assert!(encoded.ends_with(&tail), "auras, DR, connected");
     // 16: a spell is its index in the combat data (ADR 0093), a varint; the
     // indices come from the data, so the bytes are built from them.
     let blight_id = SpellId::named("blight");
@@ -2055,6 +2136,7 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                         assert_eq!(scores.len(), count);
                     }
                     for fighter in &snapshot.fighters {
+                        // 20: diminishing returns included (ADR 0098).
                         assert!(fighter.combatant().is_valid(count));
                         // 17: 32-bit health within the pool, and one value per
                         // resource of the class, each within its maximum.
@@ -2163,6 +2245,20 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                                 assert!(usize::from(actor) < count);
                                 assert!(usize::from(target) < count);
                                 assert!(by.is_none_or(|b| usize::from(b) < count));
+                            }
+                            // 20: resisted crowd control its spell applies.
+                            WireEvent::ControlResisted {
+                                actor,
+                                target,
+                                spell,
+                                control,
+                                ..
+                            } => {
+                                assert!(usize::from(actor) < count);
+                                assert!(usize::from(target) < count);
+                                assert!(
+                                    SpellId::from(spell).spell().applies_control(control.into())
+                                );
                             }
                             WireEvent::Absorbed {
                                 actor,
@@ -2420,7 +2516,7 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
     assert!(past < 0x80, "a one-byte spell index");
     // Per event: the byte of a spell index, and the byte of an enum with its
     // first value out of range.
-    let at: [(usize, Option<(usize, u8)>); 10] = [
+    let at: [(usize, Option<(usize, u8)>); 11] = [
         (3, None),
         (3, None),
         (3, Some((5, 4))),
@@ -2431,6 +2527,8 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
         (3, Some((4, 4))),
         (2, None),
         (6, Some((5, 4))),
+        // 20: `ControlResisted`, its reason past `Immune` too (below).
+        (3, Some((4, 6))),
     ];
     for (event, (spell_at, enum_at)) in reserved_and_new_events().into_iter().zip(at) {
         let snapshot = Snapshot {
@@ -2456,7 +2554,7 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
         };
         malformed(&bytes[..bytes.len() - 1]);
         let mut unknown = bytes.clone();
-        unknown[0] = 18;
+        unknown[0] = 19;
         malformed(&unknown);
         assert!(
             bytes[spell_at] < past,
@@ -2471,6 +2569,15 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
             malformed(&out_of_range);
         }
     }
+    // 20: a resist reason past `Immune`.
+    let resisted = reserved_and_new_events().pop().unwrap();
+    let mut bytes = postcard::to_allocvec(&resisted).unwrap();
+    assert_eq!(bytes[0], 18);
+    bytes[5] = 2;
+    assert_eq!(
+        ServerMessage::decode(&frame_with_event_bytes(&bytes)),
+        Err(DecodeError::Malformed)
+    );
 }
 
 #[test]
@@ -2806,6 +2913,21 @@ fn emitted_events_must_match_what_their_spells_do() {
             killer: Some(0),
             source: Some(WireSource::Spell(spell("mend"))),
         },
+        // 20: crowd control resisted from a spell that does not apply it.
+        WireEvent::ControlResisted {
+            actor: 0,
+            target: 1,
+            spell: spell("clout"),
+            control: WireControl::Root,
+            reason: WireResisted::Diminished,
+        },
+        WireEvent::ControlResisted {
+            actor: 0,
+            target: 2,
+            spell: spell("clout"),
+            control: WireControl::Stun,
+            reason: WireResisted::Diminished,
+        },
     ];
     for event in bad {
         let snapshot = Snapshot {
@@ -2824,7 +2946,60 @@ fn emitted_events_must_match_what_their_spells_do() {
         removed("clout", WireAuraRemoval::Expired),
         hit(WireSource::Spell(spell("pulse"))),
         healed(WireSource::Spell(spell("mend"))),
+        // 20: the damage and heals of a `Conditional`'s branches count.
+        hit(WireSource::Spell(spell("test_verdict"))),
+        healed(WireSource::Spell(spell("test_tend"))),
+        WireEvent::ControlResisted {
+            actor: 0,
+            target: 1,
+            spell: spell("thornbind"),
+            control: WireControl::Root,
+            reason: WireResisted::Diminished,
+        },
     ] {
         assert!(good.is_valid(2), "{good:?}");
     }
+}
+
+/// 20: a snapshot fighter's diminishing returns must be a state the rules
+/// could hold (ADR 0098); the fallen carry none.
+#[test]
+fn snapshots_refuse_impossible_diminishing_returns() {
+    use arena_sim::diminishing::{DrEntry, DrKind};
+    let base = Snapshot::capture(&colosseum(1), 0, Vec::new(), &[true, true]);
+    let window = arena_sim::data::ticks(
+        arena_sim::data::CombatData::embedded()
+            .rules()
+            .diminishing_returns
+            .reset_window_ms,
+    );
+    let with = |entry: DrEntry, health: Option<u32>| {
+        let mut snapshot = base.clone();
+        snapshot.fighters[1]
+            .diminishing
+            .0
+            .set(DrKind::Silence, entry);
+        if let Some(health) = health {
+            snapshot.fighters[1].health = health;
+        }
+        ServerMessage::decode(&ServerMessage::Snapshot(snapshot).encode())
+    };
+    let good = DrEntry {
+        applications: 2,
+        ticks_left: window,
+    };
+    assert!(with(good, None).is_ok());
+    for bad in [
+        DrEntry {
+            applications: 3,
+            ticks_left: 1,
+        },
+        DrEntry {
+            applications: 1,
+            ticks_left: window + 1,
+        },
+    ] {
+        assert_eq!(with(bad, None), Err(DecodeError::OverLimit), "{bad:?}");
+    }
+    assert_eq!(with(good, Some(0)), Err(DecodeError::OverLimit));
 }

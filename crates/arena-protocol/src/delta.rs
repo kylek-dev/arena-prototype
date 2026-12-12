@@ -12,31 +12,37 @@ use crate::cooldowns::{CooldownList, take_cooldown_list};
 use crate::{
     DecodeError, FighterScore, FighterState, MAX_EVENTS, MAX_FIGHTERS, MAX_SERVER_FRAME,
     MAX_WORLD_FIGHTERS, Snapshot, TickEvent, WireAuras, WireBufferedCast, WireCast, WireClass,
-    WireResources, WireResult, WireRoster, valid_snapshot,
+    WireDiminishing, WireResources, WireResult, WireRoster, valid_snapshot,
 };
 
 /// Bitmask flags for [`FighterDelta`]. Most frequently changing fields occupy
 /// bits 0..=6 so ordinary ground-combat ticks encode the mask as 1 varint byte.
-pub const MASK_DX: u16 = 1 << 0;
-pub const MASK_DZ: u16 = 1 << 1;
-pub const MASK_DFACING: u16 = 1 << 2;
+pub const MASK_DX: u32 = 1 << 0;
+pub const MASK_DZ: u32 = 1 << 1;
+pub const MASK_DFACING: u32 = 1 << 2;
 /// Any resource changed: the whole resource list follows (ADR 0094).
-pub const MASK_RESOURCE: u16 = 1 << 3;
-pub const MASK_HEALTH: u16 = 1 << 4;
-pub const MASK_GCD: u16 = 1 << 5;
-pub const MASK_COOLDOWNS: u16 = 1 << 6;
-pub const MASK_ACTIVE_CAST: u16 = 1 << 7;
-pub const MASK_DHEIGHT: u16 = 1 << 8;
-pub const MASK_DVEL: u16 = 1 << 9;
-pub const MASK_DMOMENTUM: u16 = 1 << 10;
-pub const MASK_LOCKOUT: u16 = 1 << 11;
-pub const MASK_CONNECTED_FLIP: u16 = 1 << 12;
-pub const MASK_BUFFERED_CAST: u16 = 1 << 13;
+pub const MASK_RESOURCE: u32 = 1 << 3;
+pub const MASK_HEALTH: u32 = 1 << 4;
+pub const MASK_GCD: u32 = 1 << 5;
+pub const MASK_COOLDOWNS: u32 = 1 << 6;
+pub const MASK_ACTIVE_CAST: u32 = 1 << 7;
+pub const MASK_DHEIGHT: u32 = 1 << 8;
+pub const MASK_DVEL: u32 = 1 << 9;
+pub const MASK_DMOMENTUM: u32 = 1 << 10;
+pub const MASK_LOCKOUT: u32 = 1 << 11;
+pub const MASK_CONNECTED_FLIP: u32 = 1 << 12;
+pub const MASK_BUFFERED_CAST: u32 = 1 << 13;
 /// Auras differ from the previous snapshot's after plain decay (ADR 0064).
-pub const MASK_AURAS: u16 = 1 << 14;
+pub const MASK_AURAS: u32 = 1 << 14;
 /// The class changed (a hub slot holding someone new, ADR 0095); encoded
 /// first, before the fields it gives meaning to.
-pub const MASK_CLASS: u16 = 1 << 15;
+pub const MASK_CLASS: u32 = 1 << 15;
+/// Diminishing returns differ from the previous snapshot's after plain
+/// decay (ADR 0098, protocol 20; the mask became a `u32`, whose varint is
+/// byte for byte the old `u16`'s below this bit).
+pub const MASK_DR: u32 = 1 << 16;
+/// Every bit a mask may set.
+const MASK_ALL: u32 = (MASK_DR << 1) - 1;
 
 /// Per-field change counters accumulated across consecutive snapshots.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,7 +95,7 @@ pub struct DeltaSize {
 /// Lossless delta for one fighter relative to `prev` after `tick_delta` ticks.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FighterDelta {
-    pub mask: u16,
+    pub mask: u32,
     pub class: WireClass,
     pub dx: i32,
     pub dz: i32,
@@ -108,6 +114,7 @@ pub struct FighterDelta {
     pub lockout_remaining: u32,
     pub buffered_cast: Option<WireBufferedCast>,
     pub auras: WireAuras,
+    pub diminishing: WireDiminishing,
 }
 
 /// Lossless delta for one [`Snapshot`] relative to a prior snapshot.
@@ -184,6 +191,26 @@ fn expected_auras(prev: WireAuras, tick_delta: u64) -> WireAuras {
         })
         .collect();
     WireAuras(arena_sim::auras::Auras::from_list(&decayed).unwrap_or_default())
+}
+
+/// `prev`'s diminishing returns after `tick_delta` ticks of plain decay: a
+/// window at `t` runs on while `t > tick_delta`, `tick_delta` shorter, and
+/// resets otherwise (ADR 0098).
+fn expected_diminishing(prev: WireDiminishing, tick_delta: u64) -> WireDiminishing {
+    let mut dr = arena_sim::diminishing::Diminishing::EMPTY;
+    let dt = u32::try_from(tick_delta).unwrap_or(u32::MAX);
+    for (kind, entry) in prev.0.active() {
+        if entry.ticks_left > dt {
+            dr.set(
+                kind,
+                arena_sim::diminishing::DrEntry {
+                    ticks_left: entry.ticks_left - dt,
+                    ..entry
+                },
+            );
+        }
+    }
+    WireDiminishing(dr)
 }
 
 impl SnapshotDelta {
@@ -325,6 +352,10 @@ impl SnapshotDelta {
                 d.mask |= MASK_AURAS;
                 d.auras = c.auras;
             }
+            if c.diminishing != expected_diminishing(p.diminishing, tick_delta) {
+                d.mask |= MASK_DR;
+                d.diminishing = c.diminishing;
+            }
             if c.connected != p.connected {
                 d.mask |= MASK_CONNECTED_FLIP;
                 counts.connected_changed += 1;
@@ -415,6 +446,9 @@ impl SnapshotDelta {
             if f.mask & MASK_AURAS != 0 {
                 out = postcard::to_extend(&f.auras, out).expect("auras encode");
             }
+            if f.mask & MASK_DR != 0 {
+                out = postcard::to_extend(&f.diminishing, out).expect("DR encodes");
+            }
         }
         postcard::to_extend(&self.events, out).expect("events encode")
     }
@@ -479,6 +513,9 @@ impl SnapshotDelta {
             }
             if f.mask & MASK_AURAS != 0 {
                 total += postcard_len(&f.auras);
+            }
+            if f.mask & MASK_DR != 0 {
+                total += postcard_len(&f.diminishing);
             }
         }
         let events_bytes = postcard_len(&self.events);
@@ -552,10 +589,13 @@ impl SnapshotDelta {
         let mut fighters = Vec::with_capacity(count);
         for base in &prev.fighters {
             let (mask, next) =
-                postcard::take_from_bytes::<u16>(rest).map_err(|_| DecodeError::Malformed)?;
+                postcard::take_from_bytes::<u32>(rest).map_err(|_| DecodeError::Malformed)?;
             rest = next;
-            // Every one of the 16 mask bits names a field (no reserved bits
-            // since the class bit, protocol 18), so any mask is well formed.
+            // Every bit up to `MASK_DR` names a field; a higher one is not
+            // a mask this protocol writes.
+            if mask & !MASK_ALL != 0 {
+                return Err(DecodeError::Malformed);
+            }
             let mut f = FighterState {
                 gcd_remaining: expected_timer(base.gcd_remaining, tick_delta),
                 lockout_remaining: expected_timer(base.lockout_remaining, tick_delta),
@@ -568,6 +608,7 @@ impl SnapshotDelta {
                 ),
                 active_cast: expected_cast(base.active_cast, tick_delta),
                 auras: expected_auras(base.auras, tick_delta),
+                diminishing: expected_diminishing(base.diminishing, tick_delta),
                 ..base.clone()
             };
             if mask & MASK_CLASS != 0 {
@@ -667,6 +708,12 @@ impl SnapshotDelta {
                     .map_err(|_| DecodeError::Malformed)?;
                 rest = next;
                 f.auras = auras;
+            }
+            if mask & MASK_DR != 0 {
+                let (dr, next) = postcard::take_from_bytes::<WireDiminishing>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.diminishing = dr;
             }
             if mask & MASK_CONNECTED_FLIP != 0 {
                 f.connected = !f.connected;
@@ -1246,5 +1293,87 @@ mod tests {
             arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT) - 1;
         let (delta, _) = SnapshotDelta::from_pair(&prev, &full).unwrap();
         assert_eq!(SnapshotDelta::apply(&prev, &delta.encode()), Ok(full));
+    }
+
+    /// Diminishing returns travel in a delta only when they differ from
+    /// plain decay (ADR 0098): a window counting down costs nothing, a new
+    /// application or a reset before its time sets `MASK_DR`, and a mask
+    /// bit past `MASK_DR` is refused.
+    #[test]
+    fn diminishing_returns_travel_only_when_they_differ_from_decay() {
+        use arena_sim::diminishing::{DrEntry, DrKind};
+        let layout = arena_map::colosseum().layout;
+        let arena = Arena::practice(layout, 1).unwrap();
+        let mut prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]);
+        prev.fighters[1].diminishing.0.set(
+            DrKind::Stun,
+            DrEntry {
+                applications: 1,
+                ticks_left: 10,
+            },
+        );
+        // Plain decay: four ticks later the window reads 6; then it resets.
+        let mut decayed = prev.clone();
+        decayed.tick += 4;
+        decayed.fighters[1].diminishing = expected_diminishing(prev.fighters[1].diminishing, 4);
+        assert_eq!(
+            decayed.fighters[1]
+                .diminishing
+                .0
+                .entry(DrKind::Stun)
+                .ticks_left,
+            6
+        );
+        let (delta, _) = SnapshotDelta::from_pair(&prev, &decayed).unwrap();
+        assert!(delta.fighters.iter().all(|f| f.mask & MASK_DR == 0));
+        assert_eq!(SnapshotDelta::apply(&prev, &delta.encode()), Ok(decayed));
+        let mut reset = prev.clone();
+        reset.tick += 10;
+        reset.fighters[1].diminishing = expected_diminishing(prev.fighters[1].diminishing, 10);
+        assert!(reset.fighters[1].diminishing.0.is_empty());
+
+        // A second application (and a new kind) travels whole.
+        let mut again = prev.clone();
+        again.tick += 1;
+        again.fighters[1].diminishing.0.set(
+            DrKind::Stun,
+            DrEntry {
+                applications: 2,
+                ticks_left: 600,
+            },
+        );
+        again.fighters[1].diminishing.0.set(
+            DrKind::Displacement,
+            DrEntry {
+                applications: 1,
+                ticks_left: 600,
+            },
+        );
+        let (delta, _) = SnapshotDelta::from_pair(&prev, &again).unwrap();
+        assert_eq!(delta.fighters[1].mask & MASK_DR, MASK_DR);
+        let frame = delta.encode();
+        assert_eq!(delta.encoded_size().total_bytes, frame.len());
+        assert_eq!(SnapshotDelta::apply(&prev, &frame), Ok(again.clone()));
+
+        // A state the rules could not hold is refused (three landed stuns
+        // with two landing steps).
+        let mut impossible = again.clone();
+        impossible.fighters[1].diminishing.0.set(
+            DrKind::Stun,
+            DrEntry {
+                applications: 3,
+                ticks_left: 600,
+            },
+        );
+        let (delta, _) = SnapshotDelta::from_pair(&prev, &impossible).unwrap();
+        assert!(SnapshotDelta::apply(&prev, &delta.encode()).is_err());
+
+        // A mask bit no field names.
+        let (mut delta, _) = SnapshotDelta::from_pair(&prev, &again).unwrap();
+        delta.fighters[0].mask |= MASK_DR << 1;
+        assert_eq!(
+            SnapshotDelta::apply(&prev, &delta.encode()),
+            Err(DecodeError::Malformed)
+        );
     }
 }

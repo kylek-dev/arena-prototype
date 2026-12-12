@@ -1,7 +1,8 @@
 //! `arena-headless` — deterministic scenario runner and combat telemetry tool.
 //!
 //! With no arguments, runs the original scripted 1D [`Duel`] scenario and
-//! prints tick-tagged events. With `--simulate` or any telemetry flag
+//! prints tick-tagged events, then the rules scenario of slice 1.1
+//! (diminishing returns and a conditional spell, ADR 0098), checking it. With `--simulate` or any telemetry flag
 //! (`--matches`, `--team-size`, `--round-seconds`, `--round-ticks`, `--seed`,
 //! `--map`, `--json`, `--per-match`), runs deterministic in-process `Arena`
 //! bot matches and emits human-readable or JSON combat telemetry.
@@ -16,7 +17,7 @@ use arena_sim::{Command, Duel, TICKS_PER_SECOND};
 
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel; classes default to the test class)";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics scenario; classes default to the test class)";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -41,7 +42,13 @@ fn main() -> ExitCode {
         }
         Ok(Mode::ScriptedDuel) => {
             run_scripted_duel();
-            ExitCode::SUCCESS
+            match run_mechanics() {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(message) => {
+                    eprintln!("arena-headless: mechanics scenario: {message}");
+                    ExitCode::FAILURE
+                }
+            }
         }
         Ok(Mode::Simulate {
             mut config,
@@ -118,6 +125,21 @@ fn run_scripted_duel() {
     }
     assert_eq!(duel.winner(), Some(0), "scripted duel must finish");
     println!("winner={:?}; state={:?}", duel.winner(), duel.fighters());
+}
+
+fn run_mechanics() -> Result<(), String> {
+    use arena_headless::mechanics;
+    println!("mechanics scenario (ADR 0098)");
+    let report = mechanics::run(&arena_map::colosseum().layout)?;
+    for (tick, event) in &report.log {
+        println!("tick={tick}: {event:?}");
+    }
+    mechanics::check(&report)?;
+    println!(
+        "stuns={:?}; verdict hits (health before, damage)={:?}; then refused: {:?}",
+        report.stuns, report.conditional.hits, report.conditional.refused
+    );
+    Ok(())
 }
 
 fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Mode, String> {

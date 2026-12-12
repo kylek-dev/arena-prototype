@@ -17,6 +17,7 @@ use crate::TICKS_PER_SECOND;
 use crate::classes::{Class, Resource};
 use std::collections::BTreeMap;
 
+use crate::diminishing::DrKind;
 use crate::spells::{ATTACK_SPELL, Control, DamageCategory, MAX_RESOURCES, MAX_SPELLS, SpellId};
 
 /// A data file: where it lives (for error messages) and its text.
@@ -130,16 +131,24 @@ pub struct ModifierLimits {
     pub max_damage_percent: i32,
 }
 
+/// Critical strikes (ADR 0098): off unless `enabled`.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CritRules {
+    /// Whether direct spell damage can strike critically in matches.
+    pub enabled: bool,
+    /// Chance in percent that a direct damage effect strikes critically.
+    pub chance_percent: u32,
     /// A critical strike deals this percentage of the normal damage.
     pub damage_percent: u32,
 }
 
+/// Resilience (ADR 0098): off unless `enabled`.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ResilienceRules {
+    /// Whether resilience can reduce direct spell damage in matches.
+    pub enabled: bool,
     /// Most damage one proc prevents, in percent.
     pub reduction_percent: u8,
     /// Chance in percent that resilience reduces a hit.
@@ -154,6 +163,35 @@ pub struct DiminishingReturns {
     pub steps_percent: Vec<u32>,
     /// The window resets this long after the last application.
     pub reset_window_ms: u32,
+    /// The DR kind each crowd control counts towards (ADR 0098).
+    pub kinds: ControlKinds,
+}
+
+/// The DR kind of each crowd control: controls given the same kind share
+/// one counter on a target. [`DrKind::Displacement`] is for knockbacks,
+/// pulls and teleports, never a control.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ControlKinds {
+    pub stun: DrKind,
+    pub incapacitate: DrKind,
+    pub fear: DrKind,
+    pub silence: DrKind,
+    pub root: DrKind,
+    pub disarm: DrKind,
+}
+impl ControlKinds {
+    /// The DR kind `control` counts towards.
+    pub const fn of(&self, control: Control) -> DrKind {
+        match control {
+            Control::Stun => self.stun,
+            Control::Incapacitate => self.incapacitate,
+            Control::Fear => self.fear,
+            Control::Silence => self.silence,
+            Control::Root => self.root,
+            Control::Disarm => self.disarm,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -203,7 +241,42 @@ pub struct ClassData {
     pub guide: String,
     pub resources: Vec<ResourceData>,
     pub auto_attack: AutoAttackData,
+    /// Passive modifiers every fighter of the class has (ADR 0098), with
+    /// those of the classes it `includes` first. Default none.
+    #[serde(default)]
+    pub passives: Vec<PassiveData>,
     pub abilities: Vec<AbilityData>,
+}
+
+/// A passive: always on for every fighter of its class (ADR 0098).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PassiveData {
+    /// Stable id, unique among the passives of all class files.
+    pub id: String,
+    /// Display name.
+    pub name: String,
+    /// One to four modifiers.
+    pub effects: Vec<PassiveEffectData>,
+}
+
+/// What a passive changes.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "type", deny_unknown_fields)]
+pub enum PassiveEffectData {
+    /// Damage of `ability` (an ability of the class's kit), direct and over
+    /// time, raised by `percent`.
+    SpellDamage { ability: String, percent: u32 },
+    /// Damage of every ability of the kit that deals `category`, raised by
+    /// `percent`.
+    CategoryDamage {
+        category: DamageCategory,
+        percent: u32,
+    },
+    /// `ability` (of the class's kit) may be cast while moving.
+    CastWhileMoving { ability: String },
+    /// The global cooldown is `percent` of normal (one per class).
+    GlobalCooldown { percent: u32 },
 }
 
 /// Longest class `summary`: one sentence for the class picker.
@@ -324,6 +397,10 @@ pub struct AbilityData {
     /// 0 for `Self` abilities.
     pub range_mm: u32,
     pub cast_while_moving: bool,
+    /// Cast gates (ADR 0098): every one must hold when the cast starts and
+    /// again when a timed cast completes. Default none.
+    #[serde(default)]
+    pub conditions: Vec<ConditionData>,
     /// Applied in order.
     pub effects: Vec<EffectData>,
     /// The visual its hits show, if any (presentation only; the full
@@ -340,16 +417,68 @@ pub enum Vfx {
     Lightning,
 }
 
+/// A condition on the caster or the target (ADR 0098, ABILITIES.md §5).
+/// Health thresholds are strict; a target condition on a spell without a
+/// target fails.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "type", deny_unknown_fields)]
+pub enum ConditionData {
+    /// Target health above `percent` of its pool.
+    TargetHealthAbove { percent: u32 },
+    /// Target health below `percent` of its pool.
+    TargetHealthBelow { percent: u32 },
+    /// The target bears an aura of `ability` (from the caster only, with
+    /// `own = true`).
+    TargetHasAura {
+        ability: String,
+        #[serde(default)]
+        own: bool,
+    },
+    /// The target bears no aura of `ability` (from the caster, with `own`).
+    TargetLacksAura {
+        ability: String,
+        #[serde(default)]
+        own: bool,
+    },
+    /// The caster bears an aura of `ability`.
+    CasterHasAura { ability: String },
+    /// The target is stunned.
+    TargetStunned,
+    /// The target has lost control (stunned, incapacitated or feared).
+    TargetLostControl,
+    /// At least one of `conditions` holds.
+    Any { conditions: Vec<ConditionData> },
+    /// Every one of `conditions` holds.
+    All { conditions: Vec<ConditionData> },
+}
+
+/// A count-scaled amount (ADR 0098): `per_aura` more for each ability in
+/// `auras` that has the caster's aura on the target, `max` at most in all.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScaleData {
+    pub per_aura: u32,
+    /// Ability ids, each leaving an aura; each counts once.
+    pub auras: Vec<String>,
+    pub max: u32,
+}
+
 /// What an ability does (ADR 0064 effect kinds the rules resolve today).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(tag = "type", deny_unknown_fields)]
 pub enum EffectData {
     Damage {
         amount: u32,
         categories: DamageCategories,
+        /// Count scaling of `amount`, if any.
+        #[serde(default)]
+        scale: Option<ScaleData>,
     },
     Heal {
         amount: u32,
+        /// Count scaling of `amount`, if any.
+        #[serde(default)]
+        scale: Option<ScaleData>,
     },
     /// `amount` every `tick_interval_ms` for `duration_ms`.
     DamageOverTime {
@@ -384,6 +513,54 @@ pub enum EffectData {
     Interrupt {
         lockout_ms: u32,
     },
+    /// The effects of `then` when `condition` holds as the spell resolves,
+    /// else those of `else` (ADR 0098). Branches hold plain effects (no
+    /// `Conditional` or `Interrupt`).
+    Conditional {
+        condition: ConditionData,
+        then: Vec<EffectData>,
+        #[serde(default, rename = "else")]
+        otherwise: Vec<EffectData>,
+    },
+}
+impl EffectData {
+    /// This effect and, for a `Conditional`, every effect of its branches
+    /// in order (`then` before `else`), leaving out the `Conditional`
+    /// itself: the effects a spell may resolve, numbered as auras number
+    /// them.
+    pub fn leaves(&self) -> Vec<&EffectData> {
+        match self {
+            Self::Conditional {
+                then, otherwise, ..
+            } => then.iter().chain(otherwise).collect(),
+            other => vec![other],
+        }
+    }
+
+    /// Whether this effect leaves an aura (it lasts).
+    pub const fn lasts(&self) -> bool {
+        matches!(
+            self,
+            Self::DamageOverTime { .. }
+                | Self::HealOverTime { .. }
+                | Self::ApplyCC { .. }
+                | Self::MovementSpeed { .. }
+                | Self::DamageDone { .. }
+                | Self::DamageTaken { .. }
+        )
+    }
+}
+impl AbilityData {
+    /// Every effect the ability may resolve, in aura order
+    /// ([`EffectData::leaves`]).
+    pub fn leaves(&self) -> Vec<&EffectData> {
+        self.effects.iter().flat_map(EffectData::leaves).collect()
+    }
+
+    /// Whether some effect of the ability leaves an aura.
+    pub fn leaves_aura(&self) -> bool {
+        self.leaves().iter().any(|effect| effect.lasts())
+    }
 }
 
 /// The damage categories of a damage effect: one or two (a weapon blow that
@@ -518,6 +695,9 @@ impl CombatData {
         let kits = spells
             .as_ref()
             .map(|(spells, keys)| build_kits(&parsed, spells, keys, &class_paths, &mut errors));
+        if let (Some((spells, keys)), Some(kits)) = (&spells, &kits) {
+            validate_references(&parsed, spells, keys, kits, rules.as_ref(), &mut errors);
+        }
         match (rules, spells, kits) {
             (Some(rules), Some((spells, keys)), Some(kits)) if errors.is_empty() => Ok(Self {
                 rules,
@@ -724,6 +904,14 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
         errors,
     );
     check_range(
+        rules.crit.chance_percent,
+        0,
+        100,
+        path,
+        "crit.chance_percent",
+        errors,
+    );
+    check_range(
         u32::from(rules.resilience.reduction_percent),
         0,
         100,
@@ -757,6 +945,19 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
         "diminishing_returns.reset_window_ms",
         errors,
     );
+    if steps.len() > usize::from(u8::MAX) {
+        errors.push(format!(
+            "{path}: `diminishing_returns.steps_percent` lists more than {} steps",
+            u8::MAX
+        ));
+    }
+    for control in Control::ALL {
+        if dr.kinds.of(control) == DrKind::Displacement {
+            errors.push(format!(
+                "{path}: `diminishing_returns.kinds`: {control:?} cannot count as Displacement (knockbacks, pulls and teleports only)"
+            ));
+        }
+    }
     for (field, cap) in [
         ("area_caps.damage", rules.area_caps.damage),
         ("area_caps.crowd_control", rules.area_caps.crowd_control),
@@ -1098,18 +1299,234 @@ fn validate_ability(
     } else {
         check_range(ability.range_mm, 1, MAX_RANGE_MM, &at, "range_mm", errors);
     }
+    let leaves = ability.leaves().len();
     if ability.effects.is_empty() {
         errors.push(format!("{at}: `effects` is empty"));
-    } else if ability.effects.len() > crate::auras::MAX_SPELL_EFFECTS {
+    } else if leaves > crate::auras::MAX_SPELL_EFFECTS {
         errors.push(format!(
-            "{at}: `effects` lists {}, at most {} are allowed",
-            ability.effects.len(),
+            "{at}: `effects` lists {leaves}, at most {} are allowed (a `Conditional` counts the effects of its branches)",
             crate::auras::MAX_SPELL_EFFECTS
         ));
+    }
+    for (index, condition) in ability.conditions.iter().enumerate() {
+        let at = format!("{at} condition {}", index + 1);
+        validate_condition(condition, &at, 1, errors);
     }
     for (index, effect) in ability.effects.iter().enumerate() {
         let at = format!("{at} effect {}", index + 1);
         validate_effect(effect, ability, rules, &at, errors);
+        if let EffectData::Conditional {
+            condition,
+            then,
+            otherwise,
+        } = effect
+        {
+            validate_condition(condition, &format!("{at} `condition`"), 1, errors);
+            if then.is_empty() {
+                errors.push(format!("{at}: `then` is empty"));
+            }
+            for (branch, effects) in [("then", then), ("else", otherwise)] {
+                for (index, inner) in effects.iter().enumerate() {
+                    let at = format!("{at} `{branch}` effect {}", index + 1);
+                    match inner {
+                        EffectData::Conditional { .. } => errors.push(format!(
+                            "{at}: a `Conditional` cannot hold another; combine the conditions with `All` or `Any`"
+                        )),
+                        EffectData::Interrupt { .. } => errors.push(format!(
+                            "{at}: an `Interrupt` cannot be conditional"
+                        )),
+                        _ => validate_effect(inner, ability, rules, &at, errors),
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Deepest level of a condition: `Any` and `All` nest at most three levels
+/// deep, with plain conditions at the fourth.
+const MAX_CONDITION_DEPTH: usize = 4;
+
+/// Checks one condition's own values (its ability ids are checked in
+/// [`validate_references`]).
+fn validate_condition(condition: &ConditionData, at: &str, depth: usize, errors: &mut Vec<String>) {
+    match condition {
+        ConditionData::TargetHealthAbove { percent }
+        | ConditionData::TargetHealthBelow { percent } => {
+            check_range(*percent, 1, 99, at, "percent", errors)
+        }
+        ConditionData::Any { conditions } | ConditionData::All { conditions } => {
+            if conditions.is_empty() {
+                errors.push(format!("{at}: `conditions` is empty"));
+            }
+            if depth >= MAX_CONDITION_DEPTH {
+                errors.push(format!(
+                    "{at}: `Any` and `All` nest more than {} levels deep",
+                    MAX_CONDITION_DEPTH - 1
+                ));
+                return;
+            }
+            for (index, inner) in conditions.iter().enumerate() {
+                validate_condition(inner, &format!("{at}.{}", index + 1), depth + 1, errors);
+            }
+        }
+        ConditionData::TargetHasAura { .. }
+        | ConditionData::TargetLacksAura { .. }
+        | ConditionData::CasterHasAura { .. }
+        | ConditionData::TargetStunned
+        | ConditionData::TargetLostControl => {}
+    }
+}
+
+/// Every ability id a condition names.
+fn condition_abilities<'a>(condition: &'a ConditionData, out: &mut Vec<&'a String>) {
+    match condition {
+        ConditionData::TargetHasAura { ability, .. }
+        | ConditionData::TargetLacksAura { ability, .. }
+        | ConditionData::CasterHasAura { ability } => out.push(ability),
+        ConditionData::Any { conditions } | ConditionData::All { conditions } => {
+            for inner in conditions {
+                condition_abilities(inner, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Checks the ability ids that conditions, count scaling and passives name
+/// (ADR 0098): each is defined, a named aura is one its ability leaves, and
+/// a passive's ability is in its class's kit. Also checks the passives'
+/// own values, ids and the one-`GlobalCooldown` rule.
+fn validate_references(
+    classes: &[(&str, ClassData)],
+    spells: &[(usize, usize)],
+    keys: &BTreeMap<String, SpellId>,
+    kits: &[Vec<SpellId>],
+    rules: Option<&CombatRules>,
+    errors: &mut Vec<String>,
+) {
+    let ability_of = |id: &str| {
+        keys.get(id).map(|spell| {
+            let (class, ability) = spells[spell.index()];
+            &classes[class].1.abilities[ability]
+        })
+    };
+    let aura = |id: &String, at: &str, field: &str, errors: &mut Vec<String>| match ability_of(id) {
+        None => errors.push(format!(
+            "{at}: `{field}` names `{id}`, which no class file defines"
+        )),
+        Some(ability) if !ability.leaves_aura() => errors.push(format!(
+            "{at}: `{field}` names `{id}`, which leaves no aura"
+        )),
+        Some(_) => {}
+    };
+    for (path, class) in classes {
+        for ability in &class.abilities {
+            let at = format!("{path}: class `{}` ability `{}`", class.id, ability.id);
+            let mut named = Vec::new();
+            for condition in &ability.conditions {
+                condition_abilities(condition, &mut named);
+            }
+            for effect in &ability.effects {
+                if let EffectData::Conditional { condition, .. } = effect {
+                    condition_abilities(condition, &mut named);
+                }
+            }
+            for id in named {
+                aura(id, &at, "ability", errors);
+            }
+            for effect in ability.leaves() {
+                let (EffectData::Damage {
+                    amount,
+                    scale: Some(scale),
+                    ..
+                }
+                | EffectData::Heal {
+                    amount,
+                    scale: Some(scale),
+                }) = effect
+                else {
+                    continue;
+                };
+                let at = format!("{at} `scale`");
+                check_range(scale.per_aura, 1, MAX_AMOUNT, &at, "per_aura", errors);
+                check_range(scale.max, *amount, MAX_AMOUNT, &at, "max", errors);
+                if scale.auras.is_empty() {
+                    errors.push(format!("{at}: `auras` is empty"));
+                }
+                for (index, id) in scale.auras.iter().enumerate() {
+                    if scale.auras[..index].contains(id) {
+                        errors.push(format!("{at}: `auras` names `{id}` twice"));
+                    }
+                    aura(id, &at, "auras", errors);
+                }
+            }
+        }
+    }
+    let max_damage = rules.map_or(1_000, |rules| {
+        rules.modifier_limits.max_damage_percent.max(1) as u32
+    });
+    let mut ids: BTreeMap<&str, &str> = BTreeMap::new();
+    for (index, (path, class)) in classes.iter().enumerate() {
+        let at = format!("{path}: class `{}`", class.id);
+        for passive in &class.passives {
+            let at = format!("{at} passive `{}`", passive.id);
+            if passive.id.trim().is_empty() {
+                errors.push(format!("{at}: `id` is empty"));
+            } else if let Some(other) = ids.insert(&passive.id, path) {
+                errors.push(format!("{at}: `id` is defined twice (also in {other})"));
+            }
+            if passive.name.trim().is_empty() {
+                errors.push(format!("{at}: `name` is empty"));
+            }
+            if passive.effects.is_empty() || passive.effects.len() > crate::auras::MAX_SPELL_EFFECTS
+            {
+                errors.push(format!(
+                    "{at}: `effects` must list 1 to {}",
+                    crate::auras::MAX_SPELL_EFFECTS
+                ));
+            }
+            for effect in &passive.effects {
+                let in_kit = |id: &String, errors: &mut Vec<String>| match keys.get(id.as_str()) {
+                    Some(spell) if kits[index].contains(spell) => {}
+                    _ => errors.push(format!(
+                        "{at}: `ability` `{id}` is not in class `{}`'s kit",
+                        class.id
+                    )),
+                };
+                match effect {
+                    PassiveEffectData::SpellDamage { ability, percent } => {
+                        in_kit(ability, errors);
+                        check_range(*percent, 1, max_damage, &at, "percent", errors);
+                    }
+                    PassiveEffectData::CategoryDamage { percent, .. } => {
+                        check_range(*percent, 1, max_damage, &at, "percent", errors);
+                    }
+                    PassiveEffectData::CastWhileMoving { ability } => in_kit(ability, errors),
+                    PassiveEffectData::GlobalCooldown { percent } => {
+                        check_range(*percent, 50, 200, &at, "percent", errors);
+                        if *percent == 100 {
+                            errors.push(format!("{at}: `percent` 100 changes nothing"));
+                        }
+                    }
+                }
+            }
+        }
+        let gcd_passives = class
+            .includes
+            .iter()
+            .filter_map(|id| classes.iter().find(|(_, other)| other.id == *id))
+            .map(|(_, other)| other)
+            .chain(std::iter::once(class))
+            .flat_map(|class| &class.passives)
+            .flat_map(|passive| &passive.effects)
+            .filter(|effect| matches!(effect, PassiveEffectData::GlobalCooldown { .. }))
+            .count();
+        if gcd_passives > 1 {
+            errors.push(format!(
+                "{at}: {gcd_passives} `GlobalCooldown` passives; a class may have one, its includes counted"
+            ));
+        }
     }
 }
 
@@ -1170,7 +1587,7 @@ fn validate_effect(
             harmful(errors, "Damage");
             check_range(amount, 1, MAX_AMOUNT, at, "amount", errors);
         }
-        EffectData::Heal { amount } => {
+        EffectData::Heal { amount, .. } => {
             helpful(errors, "Heal");
             check_range(amount, 1, MAX_AMOUNT, at, "amount", errors);
         }
@@ -1217,6 +1634,8 @@ fn validate_effect(
             harmful(errors, "Interrupt");
             check_time(lockout_ms, true, at, "lockout_ms", errors);
         }
+        // Its condition and branches are checked by `validate_ability`.
+        EffectData::Conditional { .. } => {}
     }
 }
 

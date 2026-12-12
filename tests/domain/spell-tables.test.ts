@@ -47,6 +47,7 @@ function fixture(overrides: Partial<SpellRow> = {}): SpellRow {
     rangeMm: 7500,
     castWhileMoving: false,
     effects: [],
+    conditions: [],
     ...overrides,
   };
 }
