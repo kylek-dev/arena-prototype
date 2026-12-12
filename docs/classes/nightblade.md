@@ -14,7 +14,7 @@
   all of it; their effect scales with the amount spent. After 6 s without
   dealing damage, Dread decays by 10 per second.
 
-**Auto attacks:** paired one-handed blades: every 1 s for 1 Physical
+**Auto attacks:** paired one-handed blades: every 1 s for 1% Physical
 damage, alternating hands, +4 Energy per swing (passive Paired Blades).
 **Range:** melee 2 m; thrown blades to 20 m; teleport to 25 m.
 **Damage categories / schools:** Physical and Shadow damage. Two lockout

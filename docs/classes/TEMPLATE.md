@@ -146,12 +146,13 @@ comes from spells.
   reach (2 m) and in line of sight, and is not casting or channelling.
 - **Weapon sets the speed:** two-handed weapons swing slower and harder,
   one-handed weapons faster and lighter, at the same damage per second
-  (1 damage a second, as in the current code):
+  (1% of the reference health a second, 300 at 30,000; the current code's
+  rate). Starting values, tuned in data:
 
   | Weapon | Swing | Damage per swing |
   |---|---|---|
-  | Two-handed | every 3 s | 3 |
-  | One-handed (also paired blades, alternating hands) | every 1 s | 1 |
+  | Two-handed | every 3 s | 3% (900) |
+  | One-handed (also paired blades, alternating hands) | every 1 s | 1% (300) |
 
 - Swings are **weapon blows:** Disarm stops them; Silence does not.
   Incapacitate, stun and fear stop them because the fighter has lost
@@ -162,6 +163,42 @@ comes from spells.
 - Swings hit only the selected enemy. No cleave (see Area effects).
 - Each melee class file states its weapon and swing in its header.
 
+## Tuning (required when kits are built)
+
+Every gameplay number is data that can be tuned without changing code
+(decided 2026-12-12, [ADR 0091](../decisions/0091-class-kits-and-tunable-combat-data.md)).
+
+- **Health pools** are per class, in the tens of thousands. The reference
+  pool is **30,000** health; each class sets its own (for example a melee
+  class sturdier than a caster). Health is stored as a 32-bit number.
+- **Kit percentages become amounts in data.** A kit's "5% damage" is
+  written into the ability's data as 1,500 (5% of the reference pool), and
+  tuned there from then on. The kit file stays the design intent.
+  Kits written before this decision sometimes give a bare number ("8
+  Shadow damage", "heals for 15"); those were written against 100 health
+  and mean the same percentage (8%, 15%).
+- **What lives in data, not code:**
+  - per class: health pool, resources (maximum, starting value,
+    regeneration, decay, gains), auto attack weapon, swing time, damage and
+    resource per swing;
+  - per ability: cast time, cooldown, GCD, cost, range, damage, healing,
+    shields, durations, tick intervals, area shape, radius and target cap,
+    CC kind and duration, conditions and thresholds;
+  - global combat rules: base GCD, melee reach, diminishing-returns steps
+    and reset window, area caps, crit and resilience, cast buffer;
+  - broad multipliers for damage, healing and health per class, for fast
+    balance passes.
+- **One source:** the server and the client load the same versioned data
+  files (the format in [ABILITIES.md](../ABILITIES.md), extended for classes
+  and global rules). The server is authoritative; a match records the data
+  version so replays and results can be reproduced.
+- **Validated on load:** a bad value (negative, zero duration, unknown kind,
+  cap of 0) stops the server from starting the match, with a clear message.
+- **Tests do not freeze balance:** behaviour tests use fixture data or read
+  the values from the data, so retuning a number does not break them.
+- **Reloadable in development** between matches, so a playtest can change
+  a number and requeue without a rebuild.
+
 ## The game's rules today
 
 Kits use these so they can be built from data later. Source:
@@ -171,8 +208,10 @@ Kits use these so they can be built from data later. Source:
 - **Time:** 30 ticks a second. Global cooldown 1.15 s; a spell can be
   off the GCD or use a custom GCD. GCD starts with the cast; the cooldown
   starts when the cast completes; an interrupted cast costs nothing.
-- **Health:** every unit has 100 health, so damage and healing numbers read
-  as a percentage of a full health bar. Resources go to 100.
+- **Health:** the code still gives every unit 100 health and resources
+  that go to 100. Both are replaced by tunable data (see Tuning below).
+  Kits write damage, healing and shields as a **percentage of the
+  reference health pool**, so they stay right whatever the pool is.
 - **Auto attacks:** `auto_attacks.rs` swings every 2 s for 2 damage at
   2 m, but no match calls it yet; per-weapon timing is a new mechanic.
 - **Distances:** millimetres in code; write metres. Melee reach 2 m. Run
