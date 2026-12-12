@@ -1113,6 +1113,17 @@ impl Session {
                         target: Some(server_actor),
                     }),
             },
+            // A ground point is a world position: no local index to map
+            // (ADR 0101). The aim keeps it within the wire's bounds.
+            Some(CastAction::CastAt { spell, point })
+                if arena_sim::arena::ground_point_in_bounds(point) =>
+            {
+                WireAction::CastAt {
+                    spell: spell.into(),
+                    point: point.into(),
+                }
+            }
+            Some(CastAction::CastAt { .. }) => WireAction::None,
         };
         Some(
             ClientMessage::Input(InputFrame {
@@ -1122,7 +1133,10 @@ impl Session {
                 jump,
                 action: wire_action,
                 view_tick: self.last_view_tick,
-                cast_buffer: if matches!(wire_action, WireAction::Cast { .. }) {
+                cast_buffer: if matches!(
+                    wire_action,
+                    WireAction::Cast { .. } | WireAction::CastAt { .. }
+                ) {
                     self.cast_buffer
                 } else {
                     0

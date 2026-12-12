@@ -388,6 +388,9 @@ pub enum TargetType {
     FriendlyNotSelf,
     #[serde(rename = "Self")]
     SelfTarget,
+    /// A point on the floor (ADR 0101): the cast names it, the server
+    /// checks it, and the ability's `AtPoint` area reaches the units there.
+    Ground,
 }
 
 /// An ability's area (ADR 0100): the shape it reaches, whose units, how
@@ -417,6 +420,9 @@ pub enum ShapeData {
     AroundCaster { radius_mm: u32 },
     /// Units within `radius_mm` of the target, the target first.
     AroundTarget { radius_mm: u32 },
+    /// Units within `radius_mm` of the ground point a `Ground` ability is
+    /// cast at (ADR 0101).
+    AtPoint { radius_mm: u32 },
     /// Units within `radius_mm` of the caster and `angle_degrees` wide
     /// (1–180) around the aim.
     Cone {
@@ -1429,9 +1435,20 @@ fn validate_ability(
     for (index, condition) in ability.conditions.iter().enumerate() {
         let at = format!("{at} condition {}", index + 1);
         validate_condition(condition, &at, 1, errors);
+        // A ground cast has no unit target for a cast gate to read
+        // (ADR 0101); its area's filters read each unit instead.
+        if ability.target_type == TargetType::Ground && reads_target(condition) {
+            errors.push(format!(
+                "{at}: a `Ground` ability has no target to test; test the units with `area.filters`"
+            ));
+        }
     }
-    if let Some(area) = &ability.area {
-        validate_area(ability, area, rules, &at, errors);
+    match &ability.area {
+        Some(area) => validate_area(ability, area, rules, &at, errors),
+        None if ability.target_type == TargetType::Ground => errors.push(format!(
+            "{at}: a `Ground` ability needs an `area` with shape `AtPoint` (the units at the point it is cast at)"
+        )),
+        None => {}
     }
     for (index, effect) in ability.effects.iter().enumerate() {
         let at = format!("{at} effect {}", index + 1);
@@ -1492,7 +1509,21 @@ fn validate_area(
             ));
         }
     };
+    // A ground cast names a point, not a unit (ADR 0101): its area is the
+    // circle at that point, and only it is placed there.
+    let ground = ability.target_type == TargetType::Ground;
     match area.shape {
+        ShapeData::AtPoint { radius_mm } => {
+            size(radius_mm, "radius_mm", errors);
+            if !ground {
+                errors.push(format!(
+                    "{at}: `AtPoint` is only for `target_type = \"Ground\"`"
+                ));
+            }
+        }
+        _ if ground => errors.push(format!(
+            "{at}: a `Ground` ability's shape is `AtPoint` (around the point it is cast at)"
+        )),
         ShapeData::AroundCaster { radius_mm } => size(radius_mm, "radius_mm", errors),
         ShapeData::AroundTarget { radius_mm } => {
             size(radius_mm, "radius_mm", errors);
@@ -1624,6 +1655,23 @@ fn validate_condition(condition: &ConditionData, at: &str, depth: usize, errors:
         | ConditionData::CasterHasAura { .. }
         | ConditionData::TargetStunned
         | ConditionData::TargetLostControl => {}
+    }
+}
+
+/// Whether a condition tests the spell's target (any part of an `Any` or
+/// `All`), which a `Ground` cast does not have (ADR 0101).
+fn reads_target(condition: &ConditionData) -> bool {
+    match condition {
+        ConditionData::Any { conditions } | ConditionData::All { conditions } => {
+            conditions.iter().any(reads_target)
+        }
+        ConditionData::CasterHasAura { .. } => false,
+        ConditionData::TargetHealthAbove { .. }
+        | ConditionData::TargetHealthBelow { .. }
+        | ConditionData::TargetHasAura { .. }
+        | ConditionData::TargetLacksAura { .. }
+        | ConditionData::TargetStunned
+        | ConditionData::TargetLostControl => true,
     }
 }
 

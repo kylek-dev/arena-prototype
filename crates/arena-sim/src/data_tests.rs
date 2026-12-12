@@ -2650,3 +2650,139 @@ fn kits_hold_at_most_the_template_maximum() {
         ],
     );
 }
+
+/// Ground targets (ADR 0101): a `Ground` ability reads as a ground spell
+/// whose `AtPoint` area is a circle at the cast's point; it needs that
+/// area and no other shape, `AtPoint` is only for it, and its cast gates
+/// cannot test a target it does not have (its filters test each unit).
+#[test]
+fn ground_targets_read_and_are_checked() {
+    use crate::area::{Centre, Shape};
+    let at_point = |radius: u32, affects: &str| {
+        format!(
+            r#"{{ shape = {{ type = "AtPoint", radius_mm = {radius} }}, affects = "{affects}", max_targets = 3 }}"#
+        )
+    };
+    let data = with_ability(&area_ability(
+        "Ground",
+        15_000,
+        AREA_DAMAGE,
+        &at_point(5_000, "Enemies"),
+    ))
+    .unwrap();
+    let data: &'static CombatData = Box::leak(Box::new(data));
+    let kit = ArenaKit::from_data(data);
+    let spell = &kit.spells[data.spell_id("area_probe").unwrap().index()];
+    assert_eq!(spell.target, SpellTarget::Ground);
+    assert_eq!(spell.range, 20_000);
+    assert_eq!(
+        spell.area.as_ref().unwrap().shape,
+        Shape::Circle {
+            centre: Centre::Point,
+            radius: 5_000,
+        }
+    );
+    // A ground heal for allies and a filtered slow load too.
+    for (effects, area) in [
+        (AREA_HEAL, at_point(6_000, "Allies")),
+        (
+            r#"[{ type = "MovementSpeed", percent = -50, duration_ms = 4_000 }]"#,
+            r#"{ shape = { type = "AtPoint", radius_mm = 5_000 }, affects = "Enemies", max_targets = 3, filters = [{ type = "TargetHasAura", ability = "blight", own = true }] }"#.to_owned(),
+        ),
+    ] {
+        with_ability(&area_ability("Ground", 0, effects, &area)).expect(&area);
+    }
+    let errors = |target: &str, cooldown: u32, effects: &str, area: &str| {
+        with_ability(&area_ability(target, cooldown, effects, area)).expect_err(area)
+    };
+    // No area, another shape, or `AtPoint` on a unit target.
+    assert_error(
+        &errors("Ground", 15_000, AREA_DAMAGE, ""),
+        &[
+            "`area_probe`",
+            "a `Ground` ability needs an `area` with shape `AtPoint`",
+        ],
+    );
+    for shape in [
+        r#"{ type = "AroundCaster", radius_mm = 5_000 }"#,
+        r#"{ type = "AroundTarget", radius_mm = 5_000 }"#,
+        r#"{ type = "Cone", radius_mm = 5_000, angle_degrees = 90, aim = "Facing" }"#,
+        r#"{ type = "Line", length_mm = 5_000, width_mm = 1_000, aim = "Target" }"#,
+        r#"{ type = "Chain", jump_radius_mm = 5_000 }"#,
+    ] {
+        let area = format!(r#"{{ shape = {shape}, affects = "Enemies", max_targets = 3 }}"#);
+        assert_error(
+            &errors("Ground", 15_000, AREA_DAMAGE, &area),
+            &[
+                "`area_probe` `area`",
+                "a `Ground` ability's shape is `AtPoint`",
+            ],
+        );
+    }
+    for target in ["Enemy", "Self", "Friendly"] {
+        let affects = if target == "Enemy" {
+            "Enemies"
+        } else {
+            "Allies"
+        };
+        let effects = if target == "Enemy" {
+            AREA_DAMAGE
+        } else {
+            AREA_HEAL
+        };
+        assert_error(
+            &errors(target, 15_000, effects, &at_point(5_000, affects)),
+            &[
+                "`area_probe` `area`",
+                "`AtPoint` is only for `target_type = \"Ground\"`",
+            ],
+        );
+    }
+    // The circle's size, the caps, the side and the damage cooldown floor
+    // hold as for every area.
+    assert_error(
+        &errors("Ground", 15_000, AREA_DAMAGE, &at_point(0, "Enemies")),
+        &["`shape.radius_mm` is 0"],
+    );
+    assert_error(
+        &errors("Ground", 0, AREA_DAMAGE, &at_point(5_000, "Enemies")),
+        &["area damage needs `cooldown_ms` of at least"],
+    );
+    assert_error(
+        &errors("Ground", 15_000, AREA_DAMAGE, &at_point(5_000, "Allies")),
+        &["Damage needs `area.affects = \"Enemies\"`"],
+    );
+    assert_error(
+        &errors(
+            "Ground",
+            15_000,
+            AREA_DAMAGE,
+            r#"{ shape = { type = "AtPoint", radius_mm = 5_000 }, affects = "Enemies", max_targets = 4 }"#,
+        ),
+        &["`max_targets` is 4"],
+    );
+    // A range like every targeted ability.
+    let no_range = area_ability("Ground", 15_000, AREA_DAMAGE, &at_point(5_000, "Enemies"))
+        .replace("range_mm = 20000", "range_mm = 0");
+    assert_error(
+        &with_ability(&no_range).expect_err("no range"),
+        &["`area_probe`", "`range_mm` is 0"],
+    );
+    // Cast gates on the caster only; one on a target, even nested, is refused.
+    let gated = |condition: &str| {
+        area_ability("Ground", 15_000, AREA_DAMAGE, &at_point(5_000, "Enemies")).replace(
+            "effects = ",
+            &format!("conditions = [{condition}]\neffects = "),
+        )
+    };
+    with_ability(&gated(r#"{ type = "CasterHasAura", ability = "blight" }"#)).unwrap();
+    for condition in [
+        r#"{ type = "TargetStunned" }"#,
+        r#"{ type = "Any", conditions = [{ type = "CasterHasAura", ability = "blight" }, { type = "TargetHealthBelow", percent = 50 }] }"#,
+    ] {
+        assert_error(
+            &with_ability(&gated(condition)).expect_err(condition),
+            &["`area_probe`", "a `Ground` ability has no target to test"],
+        );
+    }
+}

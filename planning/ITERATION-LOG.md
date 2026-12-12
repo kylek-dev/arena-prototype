@@ -1443,3 +1443,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** Important (fixed): hub snapshots could pass the 16 KB frame limit with full-size kits and only the client checked it. Minor (fixed): TEMPLATE wording, interrupts and slows in area caps, harmful modifiers enemies only, a misleading `contains` arm, "within rounding" edges.
 - **Learnings:** per-fighter wire state multiplies by 44 in the hub; check the frame budget whenever a slice adds per-fighter state.
 - **Next Recommended Slice:** 1.3b, ground-point targeting (`auto/mech-ground-target`).
+
+## 2026-12-12 — Class kits slice 1.3b: ground-point targeting
+- **Branch / Commit:** `auto/mech-ground-target`
+- **Base / PR:** `auto/mech-area` (#186), stacked
+- **Lane:** A, with a Lane B part (aiming reticle, pending human review in `docs/UI-REVIEW.md`)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.3b, matrix row M09 (ADR 0101 proposed).
+- **Changes:** `WireAction::CastAt { spell, point }` in floor millimetres; `Ground` target type with an `AtPoint` area circle; the server checks range, open floor and line of sight at cast start and again at completion, refusing with `OutOfRange`, `InvalidPoint` or `LineOfSight`; held and active casts carry the point (hashed); aiming reticle in the client (gold placeable, ember not), confirm by click or the key again, cancel by right-click or Escape, optional "cast ground spells at the cursor" setting; ground fixtures on `test_melee`; protocol 22→23, rules 15→16.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (919 Rust, 60 Python, 74 node, 95 Vitest files / 695 tests; headless winner 0 and ground scenario; smoke 1142 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** Important (fixed): "Aim at the ground" never reached the page, because refusals arriving while aiming were skipped and the baseline moved on. Minor (fixed): aiming now ends with the round and the preview, an Escape right after confirming no longer cancels the new cast, one refusal string, a test comment.
+- **Learnings:** `observeCastResult` compares consecutive snapshots, so any state that makes it return early must still surface refusals.
+- **Next Recommended Slice:** 1.3c, telegraphs and ground zones (`auto/mech-zones`).

@@ -5,7 +5,7 @@
 // retuning or adding a spell does not break them.
 import { describe, expect, it } from "vitest";
 import { FALLBACK_SYMBOL, SPELL_ART, SPELLS } from "../../web/src/domain/abilities/catalog";
-import { fillTooltip } from "../../web/src/domain/abilities/tooltip-template";
+import { fillTooltip, groundTargetText } from "../../web/src/domain/abilities/tooltip-template";
 import {
   ABILITY_IDS,
   CROWD_CONTROL_TEST_ABILITIES,
@@ -49,6 +49,7 @@ function fixture(overrides: Partial<SpellRow> = {}): SpellRow {
     weapon: false,
     effects: [],
     conditions: [],
+    groundRadiusMm: null,
     ...overrides,
   };
 }
@@ -119,7 +120,10 @@ describe("the generated spell table", () => {
       expect(Boolean(meta.friendly)).toBe(spell.target !== "Enemy");
       const art = SPELL_ART[spell.id];
       expect(meta.symbol).toBe(art?.symbol ?? FALLBACK_SYMBOL);
-      expect(meta.description).toBe(art ? fillTooltip(art.tooltip, spell) : "");
+      // A ground spell opens with how it is aimed (ADR 0101).
+      const text = art ? fillTooltip(art.tooltip, spell) : "";
+      const ground = groundTargetText(spell);
+      expect(meta.description).toBe(ground ? `${ground}.${text ? ` ${text}` : ""}` : text);
       // Every placeholder was filled.
       expect(meta.description).not.toMatch(/[{}]/);
       // A range the text names is the data's.
@@ -127,6 +131,33 @@ describe("the generated spell table", () => {
         expect(meta.description).toContain(`${spell.rangeMm / 1000} m`);
       }
     }
+  });
+});
+
+describe("ground spells (ADR 0101)", () => {
+  it("say they are aimed at the ground, with the data's radius", () => {
+    const ground = TABLE.filter((spell) => spell.target === "Ground");
+    expect(ground.length).toBeGreaterThan(0);
+    for (const spell of TABLE) {
+      // Only a ground spell has a ground radius.
+      expect(spell.groundRadiusMm !== null).toBe(spell.target === "Ground");
+    }
+    for (const spell of ground) {
+      const radius = `${(spell.groundRadiusMm ?? 0) / 1000} m`;
+      expect(SPELLS[spell.id].description.startsWith(`Ground target, radius ${radius}.`)).toBe(
+        true,
+      );
+      // Not on the default kit: test fixtures only.
+      expect(CLASSES.find((row) => row.id === spell.class)?.fixture).toBe(true);
+    }
+  });
+
+  it("read the radius from the row, not a shipped spell", () => {
+    const point = fixture({ target: "Ground", groundRadiusMm: 4500 });
+    expect(groundTargetText(point)).toBe("Ground target, radius 4.5 m");
+    expect(fillTooltip("Within {radius} of the point.", point)).toBe("Within 4.5 m of the point.");
+    expect(groundTargetText(fixture())).toBeUndefined();
+    expect(() => fillTooltip("{radius}", fixture())).toThrow(/no value for \{radius\}/);
   });
 });
 

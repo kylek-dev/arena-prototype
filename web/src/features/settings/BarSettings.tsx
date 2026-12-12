@@ -8,7 +8,8 @@ export function BarSettings() {
   const bars = useConfigSelector((c) => c.bars),
     locked = useConfigSelector((c) => c.assignmentsLocked),
     showEmptySlots = useConfigSelector((c) => c.showEmptySlots),
-    castBufferMs = useConfigSelector((c) => c.castBufferMs);
+    castBufferMs = useConfigSelector((c) => c.castBufferMs),
+    groundCastAtCursor = useConfigSelector((c) => c.groundCastAtCursor);
   const [message, setMessage] = useState("");
   return (
     <div className="settings-stack">
@@ -43,6 +44,12 @@ export function BarSettings() {
             onChange={(e) => updateConfig((c) => ({ ...c, castBufferMs: Number(e.target.value) }))}
           />
         </Row>
+        <Check
+          label="Cast ground spells at the cursor"
+          hint="A ground spell lands where the cursor points the moment its key is pressed. Otherwise its key shows where it will land first: click or press the key again to cast, right-click or Escape to cancel."
+          checked={groundCastAtCursor}
+          onChange={(checked) => updateConfig((c) => ({ ...c, groundCastAtCursor: checked }))}
+        />
       </Group>
       {bars.map((bar, i) => (
         <Group key={bar.id} title={`Bar ${i + 1}`}>

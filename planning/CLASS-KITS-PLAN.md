@@ -170,6 +170,20 @@ Facts the slices build on, with places to read:
   `test_melee` fixture class; `arena-headless` with no arguments also runs
   an area scenario. `area_radius` is gone (replaced by `area`); the
   passive `BecomeAoE` is still unused.
+- **Wired in slice 1.3b** ([ADR 0101](../docs/decisions/0101-ground-point-targeting.md),
+  rules 16, protocol 23): ground-point targeting. A `Ground` ability (with
+  an `AtPoint` area) is cast at a point on the floor (`CastAction::CastAt`,
+  `WireAction::CastAt` with a `WirePoint` in millimetres); the server checks
+  range to the point, that it is open floor (`Layout::walkable`, else
+  `InvalidPoint`) and sight to it, at the start and again at the end of a
+  timed cast; the area picks units around the point with 1.3a's caps and
+  filters. The point is in the state hash and on the wire for active and
+  held casts. The client aims with a reticle the size of the area (gold or
+  ember by the local check), confirms with a click or the key again and
+  cancels with a right click or Escape; a setting casts at the cursor at
+  once. Tooltips read "Ground target, radius X m" from the data. The
+  ground test spells are on the `test_melee` fixture class;
+  `arena-headless` with no arguments also runs a ground scenario.
 - **Wire events** (since slice 0.6, protocol 19,
   [ADR 0096](../docs/decisions/0096-spell-aware-combat-events.md)): `Hit` and
   `Healed` carry a `Source` (`Spell`, `Periodic` pulse, `AutoAttack`,
@@ -306,7 +320,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
     target only), chain; target caps nearest first with per-unit filters;
     area CC gets its own DR per unit; lowest-health ally in a radius and
     "Friendly (not self)" (matrix M07, M08, M12).
-  - [ ] **1.3b Ground-point targeting.** A world point in the cast
+  - [x] **1.3b Ground-point targeting.** Done: `CastAt` with a point checked for range, open floor and sight at start and finish, `AtPoint` circles, aiming reticle and "cast at cursor" setting (pending human review), protocol 23, rules 16, ADR 0101. A world point in the cast
     command with range checked to the point, ground circle shape, and
     aiming input in the client (Lane B part: the aiming reticle and its
     review entry) (M09).

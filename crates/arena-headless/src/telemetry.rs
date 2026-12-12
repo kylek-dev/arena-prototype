@@ -585,6 +585,7 @@ pub const fn rejection_key(reason: Rejection) -> &'static str {
         Rejection::Stunned => "stunned",
         Rejection::Disarmed => "disarmed",
         Rejection::NotInKit => "not_in_kit",
+        Rejection::InvalidPoint => "invalid_point",
     }
 }
 

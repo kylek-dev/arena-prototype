@@ -1,5 +1,6 @@
 //! Bevy presentation adapter for the shared arena rules. DOM integration is
 //! isolated in `platform`; rules remain usable in native headless tests.
+mod aiming;
 mod animation;
 mod appearance;
 pub mod builder;
@@ -10,6 +11,7 @@ mod character_animation;
 mod combat_text;
 mod fire;
 mod graphics;
+mod ground_reticle;
 mod held_weapon;
 mod heraldry;
 mod hover;
@@ -110,6 +112,16 @@ struct Practice {
     facings: Vec<f32>,
     selected: Option<usize>,
     cast: Option<SpellId>,
+    /// A ground spell to cast at a point on the next tick (ADR 0101).
+    cast_at: Option<(SpellId, Position)>,
+    /// The ground spell being aimed (ADR 0101).
+    aim: aiming::Aim,
+    /// Where the cursor meets the floor while aiming, and whether the aimed
+    /// spell may be placed there (in range, open floor, in sight).
+    aim_point: Option<(Position, bool)>,
+    /// Aiming ended in a cast on the last frame: an Escape the page sent
+    /// while its state still said "aiming" is not meant for that cast.
+    aim_confirmed: bool,
     /// "Stop casting" was pressed: cancel the active cast on the next tick.
     stop_cast: bool,
     /// The player's cast buffer in ticks (ADR 0058), from the settings.
@@ -152,6 +164,10 @@ impl Practice {
             facings,
             selected: None,
             cast: None,
+            cast_at: None,
+            aim: aiming::Aim::default(),
+            aim_point: None,
+            aim_confirmed: false,
             stop_cast: false,
             cast_buffer_ticks: 0,
             jump: false,
@@ -368,7 +384,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 sky::attach,
                 startup::update,
                 present,
-                target_marker::place,
+                (target_marker::place, ground_reticle::place),
                 animation::animate,
                 character_animation::animate,
                 weapons::fit_to_body,
@@ -544,6 +560,7 @@ fn setup(
     commands.insert_resource(painted);
     lightning::spawn(&mut commands, &mut meshes, &mut materials);
     target_marker::spawn(&mut commands, &mut meshes, &mut materials);
+    ground_reticle::spawn(&mut commands, &mut meshes, &mut materials);
     commands.spawn((
         lighting::ArenaLight::Key,
         DirectionalLight {
@@ -716,6 +733,9 @@ fn read_controls(
         }
         practice.selected = None;
         practice.cast = None;
+        practice.cast_at = None;
+        practice.aim.end();
+        practice.aim_point = None;
         practice.stop_cast = false;
         practice.jump = false;
         practice.movement = Vec2::ZERO;
@@ -724,6 +744,9 @@ fn read_controls(
     if preview.open {
         // The character stands still for the close-up; only a reset or mode
         // change from the menu, or stopping a cast begun before it, applies.
+        // Aiming ends.
+        practice.aim.end();
+        practice.aim_point = None;
         input = Input {
             team_size: input.team_size,
             reset: input.reset,
@@ -745,6 +768,16 @@ fn read_controls(
     orbit.distance = camera::zoom(orbit.distance, input.zoom * 0.01);
     update_movement(&mut practice, &orbit, &input);
     update_selection(&mut practice, &input);
+    // Ground aiming (ADR 0101) takes the clicks, Escape and spell presses
+    // it needs before they select, focus or cast as usual.
+    let floor_at = |cursor: Vec2| {
+        cameras
+            .single()
+            .ok()
+            .and_then(|(camera, view)| camera.viewport_to_world(view, cursor).ok())
+            .and_then(aiming::floor_point)
+    };
+    update_aim(&mut practice, &mut input, floor_at, platform::read_hover());
     if input.click.is_some() || input.focus_click.is_some() {
         // The arena's pillars hide units in a match; the plaza is open.
         let open: Vec<prism::Prism> = Vec::new();
@@ -778,15 +811,91 @@ fn read_controls(
             }
         }
     }
-    if let Some(spell) = input.cast.or(input.attack.then(SpellId::attack)) {
-        practice.cast = Some(spell);
-    }
     practice.stop_cast |= input.stop_cast;
     practice.jump |= input.jump;
     if let Some(ticks) = input.cast_buffer_ticks {
         practice.cast_buffer_ticks = ticks;
     }
 }
+/// Ground aiming (ADR 0101, `aiming`): while a ground spell is aimed, a
+/// left click casts it at the clicked point, and a right click or Escape
+/// (the page's stop-cast press) ends aiming instead of focusing or stopping
+/// a cast; those inputs are taken from `input`. Then the spell press: a
+/// ground spell aims (or casts at the cursor), any other casts as usual.
+/// Last, the floor point under `hover` and whether the aimed spell may be
+/// placed there, for the reticle. `floor_at` maps a cursor to the floor.
+fn update_aim(
+    practice: &mut Practice,
+    input: &mut Input,
+    floor_at: impl Fn(Vec2) -> Option<Position>,
+    hover: Option<Vec2>,
+) {
+    // An Escape that arrives the frame after a confirm was sent while the
+    // page still saw the aim: it ended the aim, not the cast just started.
+    if std::mem::take(&mut practice.aim_confirmed) && practice.aim.spell().is_none() {
+        input.stop_cast = false;
+    }
+    // The defeated, a finished round, and a class that no longer has the
+    // spell, stop aiming.
+    let player = &practice.arena.fighters()[0];
+    let over = practice.arena.result().is_some();
+    if practice
+        .aim
+        .spell()
+        .is_some_and(|spell| over || player.health == 0 || !player.knows(spell))
+    {
+        practice.aim.end();
+    }
+    if practice.aim.spell().is_some() {
+        if input.focus_click.take().is_some() || std::mem::take(&mut input.stop_cast) {
+            practice.aim.end();
+        } else if let Some(cursor) = input.click.take()
+            && let Some(spell) = practice.aim.click()
+        {
+            cast_at_point(practice, spell, floor_at(cursor));
+        }
+    }
+    if let Some(spell) = input.cast.or(input.attack.then(SpellId::attack)) {
+        match practice.aim.press(spell, input.ground_at_cursor) {
+            aiming::Press::Cast(spell) => practice.cast = Some(spell),
+            aiming::Press::AtCursor(spell) => {
+                let point = hover.and_then(&floor_at);
+                cast_at_point(practice, spell, point);
+            }
+            aiming::Press::Aiming => {}
+        }
+    }
+    practice.aim_point = practice.aim.spell().and_then(|spell| {
+        let point = hover.and_then(&floor_at)?;
+        Some((point, placeable(&practice.arena, spell, point)))
+    });
+}
+
+/// Sends `spell` at `point` on the next tick and ends aiming; with no point
+/// (the cursor off the floor) the player is told and keeps aiming.
+fn cast_at_point(practice: &mut Practice, spell: SpellId, point: Option<Position>) {
+    match point {
+        Some(point) => {
+            practice.aim_confirmed = practice.aim.end();
+            practice.cast = None;
+            practice.cast_at = Some((spell, point));
+        }
+        None => practice.feedback = NO_POINT_FEEDBACK,
+    }
+}
+
+/// Whether the player may place the ground `spell` at `point` as far as
+/// the point goes (range, open floor, sight; ADR 0101), for the reticle's
+/// colour. Timers and costs are the action bar's business.
+fn placeable(arena: &Arena, spell: SpellId, point: Position) -> bool {
+    !matches!(
+        arena.can_cast_at(0, spell, point),
+        Err(arena_sim::arena::Rejection::OutOfRange
+            | arena_sim::arena::Rejection::InvalidPoint
+            | arena_sim::arena::Rejection::LineOfSight)
+    )
+}
+
 // Both buttons use the same rendered-unit/pillar picker. Focus is browser-owned
 // identity state, independent of selection; a right-click miss leaves it alone.
 fn update_world_clicks(
@@ -868,6 +977,8 @@ fn resolve_cast_target(arena: &Arena, spell: SpellId, selected: Option<usize>) -
         // read as "no target" and the press would never be sent.
         SpellTarget::SelfTarget | SpellTarget::NoTarget => Some(0),
         SpellTarget::Enemy => selected,
+        // Ground spells are cast at a point (ADR 0101), never at a unit.
+        SpellTarget::Ground => None,
     }
 }
 
@@ -887,6 +998,9 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
             } else {
                 practice.feedback = "Select a target first";
             }
+        }
+        if let Some((spell, point)) = practice.cast_at.take() {
+            action = Some(CastAction::CastAt { spell, point });
         }
         let movement = [
             (practice.movement.x * 1000.0) as i16,
@@ -923,6 +1037,9 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
         } else {
             practice.feedback = "Select a target first";
         }
+    }
+    if let Some((spell, point)) = practice.cast_at.take() {
+        input.action = Some(CastAction::CastAt { spell, point });
     }
     let events = practice.arena.advance(&[input]);
     apply_practice_events(&mut practice, events);
@@ -1080,11 +1197,18 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
 }
 /// The action bar's status for the local player (actor 0) casting `spell`.
 fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'static str {
-    let resolved = resolve_cast_target(arena, spell, target);
-    let Some(target) = resolved else {
-        return "Select a target";
+    // A ground spell (ADR 0101) is judged as if cast where the player
+    // stands: "Ready" means everything but the point, which aiming shows.
+    let check = if spell.targets_ground() {
+        arena.can_cast_at(0, spell, arena.fighters()[0].position)
+    } else {
+        let resolved = resolve_cast_target(arena, spell, target);
+        let Some(target) = resolved else {
+            return "Select a target";
+        };
+        arena.can_cast(0, spell, Some(target))
     };
-    match arena.can_cast(0, spell, Some(target)) {
+    match check {
         Ok(()) => "Ready",
         Err(arena_sim::arena::Rejection::OutOfRange) => "Out of range",
         Err(arena_sim::arena::Rejection::Cooldown) => "Recharging",
@@ -1097,6 +1221,7 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
         Err(arena_sim::arena::Rejection::NotInKit) => "Not in your kit",
         Err(arena_sim::arena::Rejection::Moving) => "Stand still to cast",
         Err(arena_sim::arena::Rejection::LineOfSight) => "Line of sight blocked",
+        Err(arena_sim::arena::Rejection::InvalidPoint) => INVALID_POINT_FEEDBACK,
         Err(arena_sim::arena::Rejection::InvalidTarget) => "Invalid target",
         // The player is down while teammates may fight on: not the round's end.
         Err(arena_sim::arena::Rejection::InvalidActor) => "You are defeated",
@@ -1112,6 +1237,12 @@ fn attack_status(arena: &Arena, target: usize) -> &'static str {
 
 /// Feedback when a defeated player tries to act while the round goes on.
 const DEFEATED_FEEDBACK: &str = "You are defeated · your team fights on";
+
+/// Feedback when the server refuses a ground cast's point (ADR 0101).
+const INVALID_POINT_FEEDBACK: &str = "Can't target that location";
+
+/// Feedback when a ground cast is confirmed with the cursor off the floor.
+const NO_POINT_FEEDBACK: &str = "Aim at the ground";
 
 /// A hit as the player sees it (ADR 0096): a floating number naming its
 /// spell, the player's own feedback line, and the spell's visual (`vfx` in
@@ -1189,6 +1320,8 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::Disarmed => "You are disarmed",
         arena_sim::arena::Rejection::NotInKit => "Your class does not have that spell",
         arena_sim::arena::Rejection::LineOfSight => "Line of sight blocked by pillar",
+        // A ground cast's point off the open floor (ADR 0101).
+        arena_sim::arena::Rejection::InvalidPoint => INVALID_POINT_FEEDBACK,
         arena_sim::arena::Rejection::MatchOver => "Round complete · reset to play again",
         // The player's own fighter is down; in a team match the round goes on.
         arena_sim::arena::Rejection::InvalidActor => DEFEATED_FEEDBACK,
@@ -1703,6 +1836,7 @@ fn publish(
         }
         None => json.push_str("null"),
     }
+    write_aiming_json(&mut json, &practice);
     json.push_str(r#","roster":["#);
     let mut first_unit = true;
     for (actor, fighter) in fighters.iter().enumerate() {
@@ -2004,6 +2138,27 @@ fn page_tick_rate(session: Option<&network::Session>) -> f64 {
 /// `rate` converts the live timers (remaining and full cooldowns) to real
 /// seconds; a spell's own cast time stays in rules seconds, as its tooltip
 /// describes the spell.
+/// The ground spell being aimed for the page (ADR 0101), so Escape ends
+/// aiming before it opens anything: `,"aiming":{"spell":"key","placeable":
+/// true}` (`placeable` null with the cursor off the floor), or null.
+fn write_aiming_json(json: &mut String, practice: &Practice) {
+    use std::fmt::Write;
+    json.push_str(r#","aiming":"#);
+    match practice.aim.spell() {
+        Some(spell) => {
+            let placeable = practice
+                .aim_point
+                .map_or("null", |(_, ok)| if ok { "true" } else { "false" });
+            let _ = write!(
+                json,
+                r#"{{"spell":"{}","placeable":{placeable}}}"#,
+                spell.key()
+            );
+        }
+        None => json.push_str("null"),
+    }
+}
+
 fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, rate: f64) {
     use std::fmt::Write;
     let player = &arena.fighters()[0];
@@ -2256,6 +2411,9 @@ struct Input {
     stop_cast: bool,
     /// The cast buffer setting in ticks; `None` from shells without field 22.
     cast_buffer_ticks: Option<u8>,
+    /// "Cast ground spells at the cursor" (field 23, ADR 0101): a ground
+    /// spell's key casts at once instead of aiming.
+    ground_at_cursor: bool,
 }
 #[cfg(target_arch = "wasm32")]
 mod platform {
@@ -2425,6 +2583,9 @@ mod platform {
             stop_cast: a.get(21).as_f64() == Some(1.0),
             // Field 22: the cast buffer in milliseconds (ADR 0058).
             cast_buffer_ticks: super::cast_buffer_ticks(a.get(22).as_f64()),
+            // Field 23: cast ground spells at the cursor (ADR 0101); older
+            // shells send nothing, which aims.
+            ground_at_cursor: a.get(23).as_f64() == Some(1.0),
         }
     }
     pub fn focus_unit(tag: &str) {
@@ -2600,6 +2761,7 @@ mod tests {
             Some(BufferedCast {
                 spell: SpellId::named("rift_bolt"),
                 target: Some(1),
+                point: None,
             }),
         );
         assert_eq!(json, r#"null"rift_bolt""#);
@@ -2632,6 +2794,7 @@ mod tests {
             Some(BufferedCast {
                 spell: SpellId::named("mend"),
                 target: Some(0),
+                point: None,
             })
         );
     }
@@ -3491,6 +3654,328 @@ mod tests {
         assert_eq!(practice.selected, Some(0));
         update_world_clicks(&mut practice, &input, |_| None);
         assert_eq!(practice.selected, None);
+    }
+
+    /// A practice round whose player plays the melee fixture, which has
+    /// the ground spells (ADR 0101).
+    fn ground_practice() -> Practice {
+        Practice {
+            arena: Arena::seated(
+                arena_map::colosseum().layout,
+                &[
+                    arena_sim::classes::Class::TestMelee,
+                    arena_sim::classes::Class::Test,
+                ],
+            )
+            .unwrap(),
+            ..default()
+        }
+    }
+
+    #[test]
+    fn ground_aiming_takes_the_key_the_click_and_escape() {
+        let blast = SpellId::named("test_ground_blast");
+        let player = ground_practice().arena.fighters()[0].position;
+        let point = Position {
+            x: player.x + 4_000,
+            z: player.z,
+        };
+        let floor = |_: Vec2| Some(point);
+        let hover = Some(Vec2::new(10.0, 20.0));
+        // The key aims: nothing is cast yet, the reticle has its point.
+        let mut practice = ground_practice();
+        let mut input = Input {
+            cast: Some(blast),
+            ..default()
+        };
+        update_aim(&mut practice, &mut input, floor, hover);
+        assert_eq!(practice.aim.spell(), Some(blast));
+        assert_eq!((practice.cast, practice.cast_at), (None, None));
+        assert_eq!(practice.aim_point, Some((point, true)));
+        // A left click casts at the clicked point and is not a selection.
+        let mut click = Input {
+            click: Some(Vec2::new(5.0, 5.0)),
+            ..default()
+        };
+        update_aim(&mut practice, &mut click, floor, hover);
+        assert_eq!(practice.cast_at, Some((blast, point)));
+        assert_eq!(practice.aim.spell(), None);
+        assert_eq!(click.click, None, "the click is taken");
+        // The same key twice casts at the cursor.
+        let mut practice = ground_practice();
+        for _ in 0..2 {
+            let mut input = Input {
+                cast: Some(blast),
+                ..default()
+            };
+            update_aim(&mut practice, &mut input, floor, hover);
+        }
+        assert_eq!(practice.cast_at, Some((blast, point)));
+        assert_eq!(practice.aim.spell(), None);
+        // A right click or Escape ends aiming and does nothing else.
+        for cancel in [
+            Input {
+                focus_click: Some(Vec2::ZERO),
+                ..default()
+            },
+            Input {
+                stop_cast: true,
+                ..default()
+            },
+        ] {
+            let mut practice = ground_practice();
+            let mut press = Input {
+                cast: Some(blast),
+                ..default()
+            };
+            update_aim(&mut practice, &mut press, floor, hover);
+            let mut cancel = cancel;
+            update_aim(&mut practice, &mut cancel, floor, hover);
+            assert_eq!(practice.aim.spell(), None);
+            assert_eq!(practice.aim_point, None);
+            assert_eq!(practice.cast_at, None);
+            assert_eq!((cancel.focus_click, cancel.stop_cast), (None, false));
+        }
+        // Without aiming, clicks and Escape pass through untouched.
+        let mut practice = ground_practice();
+        let mut idle = Input {
+            click: Some(Vec2::ZERO),
+            focus_click: Some(Vec2::ZERO),
+            stop_cast: true,
+            ..default()
+        };
+        update_aim(&mut practice, &mut idle, floor, hover);
+        assert!(idle.click.is_some() && idle.focus_click.is_some() && idle.stop_cast);
+        // A unit spell's key ends aiming and casts as usual.
+        let mut practice = ground_practice();
+        let mut press = Input {
+            cast: Some(blast),
+            ..default()
+        };
+        update_aim(&mut practice, &mut press, floor, hover);
+        let mut pulse = Input {
+            attack: true,
+            ..default()
+        };
+        update_aim(&mut practice, &mut pulse, floor, hover);
+        assert_eq!(practice.aim.spell(), None);
+        assert_eq!(practice.cast, Some(SpellId::attack()));
+    }
+
+    #[test]
+    fn an_escape_sent_while_the_page_saw_the_aim_spares_the_cast_just_confirmed() {
+        let blast = SpellId::named("test_ground_blast");
+        let player = ground_practice().arena.fighters()[0].position;
+        let point = Position {
+            x: player.x + 4_000,
+            z: player.z,
+        };
+        let floor = |_: Vec2| Some(point);
+        let mut practice = ground_practice();
+        for press in [
+            Input {
+                cast: Some(blast),
+                ..default()
+            },
+            Input {
+                click: Some(Vec2::ZERO),
+                ..default()
+            },
+        ] {
+            let mut press = press;
+            update_aim(&mut practice, &mut press, floor, Some(Vec2::ZERO));
+        }
+        assert_eq!(practice.cast_at, Some((blast, point)));
+        // The page's Escape, sent while it still saw the aim, arrives next
+        // frame: swallowed. One more frame on, Escape stops casts again.
+        for swallowed in [true, false] {
+            let mut escape = Input {
+                stop_cast: true,
+                ..default()
+            };
+            update_aim(&mut practice, &mut escape, floor, Some(Vec2::ZERO));
+            assert_eq!(escape.stop_cast, !swallowed);
+        }
+        // Cancelling (not confirming) does not swallow the next Escape.
+        let mut practice = ground_practice();
+        for press in [
+            Input {
+                cast: Some(blast),
+                ..default()
+            },
+            Input {
+                focus_click: Some(Vec2::ZERO),
+                ..default()
+            },
+        ] {
+            let mut press = press;
+            update_aim(&mut practice, &mut press, floor, Some(Vec2::ZERO));
+        }
+        let mut escape = Input {
+            stop_cast: true,
+            ..default()
+        };
+        update_aim(&mut practice, &mut escape, floor, Some(Vec2::ZERO));
+        assert!(escape.stop_cast);
+    }
+
+    #[test]
+    fn a_finished_round_ends_aiming() {
+        let blast = SpellId::named("test_ground_blast");
+        let mut practice = ground_practice();
+        practice.aim.press(blast, false);
+        let mut fighters = practice.arena.fighters().to_vec();
+        fighters[1].health = 0;
+        practice.arena =
+            Arena::restore(practice.arena.layout().clone(), 0, fighters, None).unwrap();
+        practice.arena.advance(&[]);
+        assert!(practice.arena.result().is_some());
+        update_aim(&mut practice, &mut Input::default(), |_| None, None);
+        assert_eq!(practice.aim.spell(), None);
+    }
+
+    #[test]
+    fn ground_aiming_needs_the_floor_and_colours_the_placement() {
+        let blast = SpellId::named("test_ground_blast");
+        let player = ground_practice().arena.fighters()[0].position;
+        let far = Position {
+            x: player.x,
+            z: player.z + i32::from(blast.spell().range) + 1_000,
+        };
+        // Out of range: the reticle says so; the cast still goes to the
+        // server, which names the refusal.
+        let mut practice = ground_practice();
+        let mut press = Input {
+            cast: Some(blast),
+            ..default()
+        };
+        update_aim(&mut practice, &mut press, |_| Some(far), Some(Vec2::ZERO));
+        assert_eq!(practice.aim_point, Some((far, false)));
+        // The cursor off the floor: told to aim at the ground, still aiming.
+        let mut confirm = Input {
+            cast: Some(blast),
+            ..default()
+        };
+        update_aim(&mut practice, &mut confirm, |_| None, Some(Vec2::ZERO));
+        assert_eq!(practice.cast_at, None);
+        assert_eq!(practice.aim.spell(), Some(blast));
+        assert_eq!(practice.feedback, NO_POINT_FEEDBACK);
+        assert_eq!(practice.aim_point, None);
+        // Quick casting: the key casts at the cursor without aiming.
+        let mut practice = ground_practice();
+        let near = Position {
+            x: player.x,
+            z: player.z + 2_000,
+        };
+        let mut quick = Input {
+            cast: Some(blast),
+            ground_at_cursor: true,
+            ..default()
+        };
+        update_aim(&mut practice, &mut quick, |_| Some(near), Some(Vec2::ZERO));
+        assert_eq!(practice.cast_at, Some((blast, near)));
+        assert_eq!(practice.aim.spell(), None);
+        // A class without the spell stops aiming it.
+        let mut practice = ground_practice();
+        practice.aim.press(blast, false);
+        practice.arena = Practice::default().arena;
+        update_aim(&mut practice, &mut Input::default(), |_| Some(near), None);
+        assert_eq!(practice.aim.spell(), None);
+    }
+
+    #[test]
+    fn a_ground_cast_resolves_in_practice_and_its_refusals_are_named() {
+        let mut app = App::new();
+        app.insert_resource(ground_practice())
+            .init_resource::<Net>()
+            .add_systems(FixedUpdate, simulate);
+        let blast = SpellId::named("test_ground_blast");
+        let player = app.world().resource::<Practice>().arena.fighters()[0].position;
+        // The action bar reads a ground spell as ready: only the point is
+        // left to judge.
+        let mut json = String::new();
+        write_spells_json(
+            &mut json,
+            &app.world().resource::<Practice>().arena,
+            None,
+            TICKS_PER_SECOND as f64,
+        );
+        assert!(
+            json.contains(r#""test_ground_blast":{"cooldown":0.000"#)
+                && json.contains(r#""status":"Ready","cost":0,"range":30"#),
+            "{json}"
+        );
+        // Beyond the spell's range: the rules refuse and the player is
+        // told why.
+        app.world_mut().resource_mut::<Practice>().cast_at = Some((
+            blast,
+            Position {
+                x: player.x,
+                z: player.z + 100_000,
+            },
+        ));
+        app.world_mut().run_schedule(FixedUpdate);
+        assert_eq!(
+            app.world().resource::<Practice>().feedback,
+            "Out of range · move closer"
+        );
+        // Beside the player's spawn room, past its side wall: in range,
+        // not open floor.
+        let wall = Position {
+            x: player.x + 6_000,
+            z: player.z,
+        };
+        assert!(
+            !app.world()
+                .resource::<Practice>()
+                .arena
+                .layout()
+                .walkable(wall)
+        );
+        app.world_mut().resource_mut::<Practice>().cast_at = Some((blast, wall));
+        let distance = player.distance_squared(wall);
+        assert!(
+            distance <= i64::from(blast.spell().range).pow(2),
+            "{distance}"
+        );
+        app.world_mut().run_schedule(FixedUpdate);
+        assert_eq!(
+            app.world().resource::<Practice>().feedback,
+            INVALID_POINT_FEEDBACK
+        );
+        // On the floor near the player: the cast lands and cools down.
+        app.world_mut().resource_mut::<Practice>().cast_at = Some((
+            blast,
+            Position {
+                x: player.x,
+                z: player.z + 2_000,
+            },
+        ));
+        for _ in 0..40 {
+            app.world_mut().run_schedule(FixedUpdate);
+        }
+        let practice = app.world().resource::<Practice>();
+        assert_eq!(practice.cast_at, None);
+        assert!(practice.arena.fighters()[0].cooldown_remaining(blast) > 0);
+        // The page hears what is aimed.
+        let mut practice = ground_practice();
+        let mut json = String::new();
+        write_aiming_json(&mut json, &practice);
+        assert_eq!(json, r#","aiming":null"#);
+        practice.aim.press(blast, false);
+        json.clear();
+        write_aiming_json(&mut json, &practice);
+        assert_eq!(
+            json,
+            r#","aiming":{"spell":"test_ground_blast","placeable":null}"#
+        );
+        practice.aim_point = Some((player, true));
+        json.clear();
+        write_aiming_json(&mut json, &practice);
+        assert_eq!(
+            json,
+            r#","aiming":{"spell":"test_ground_blast","placeable":true}"#
+        );
     }
 
     #[test]

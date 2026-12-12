@@ -48,12 +48,23 @@ const PLACEHOLDERS: Record<string, (spell: SpellRow) => string | undefined> = {
   duration: (spell) => first(spell, (e) => ("durationMs" in e ? seconds(e.durationMs) : undefined)),
   /** The first percentage modifier, without its sign ("50%"). */
   percent: (spell) => first(spell, (e) => ("percent" in e ? `${Math.abs(e.percent)}%` : undefined)),
+  /** A ground spell's area radius in metres, with its unit ("5 m"). */
+  radius: (spell) =>
+    spell.groundRadiusMm !== null ? `${spell.groundRadiusMm / 1000} m` : undefined,
   /** An interrupt's lockout ("2 seconds"). */
   lockout: (spell) =>
     first(spell, (e) => (e.type === "Interrupt" ? seconds(e.lockoutMs) : undefined)),
 };
 
 type Effect = SpellRow["effects"][number];
+
+/** How a ground spell is aimed, from the data (ADR 0101): "Ground target,
+ * radius 5 m"; undefined for a spell cast at a unit or itself. */
+export function groundTargetText(spell: SpellRow): string | undefined {
+  return spell.target === "Ground" && spell.groundRadiusMm !== null
+    ? `Ground target, radius ${spell.groundRadiusMm / 1000} m`
+    : undefined;
+}
 
 function first(spell: SpellRow, read: (effect: Effect) => string | undefined) {
   for (const effect of spell.effects) {

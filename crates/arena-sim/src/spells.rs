@@ -328,6 +328,7 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             TargetType::Friendly => SpellTarget::Friendly,
             TargetType::FriendlyNotSelf => SpellTarget::FriendlyNotSelf,
             TargetType::SelfTarget => SpellTarget::SelfTarget,
+            TargetType::Ground => SpellTarget::Ground,
         },
         resource_costs,
         cast_ticks: data::ticks(ability.cast_time_ms),
@@ -364,6 +365,10 @@ fn area_from_data(data: &'static CombatData, area: &AreaData) -> Area {
         },
         ShapeData::AroundTarget { radius_mm } => Shape::Circle {
             centre: Centre::Target,
+            radius: radius_mm,
+        },
+        ShapeData::AtPoint { radius_mm } => Shape::Circle {
+            centre: Centre::Point,
             radius: radius_mm,
         },
         ShapeData::Cone {
@@ -598,6 +603,24 @@ impl SpellId {
     pub fn is_weapon_blow(self) -> bool {
         self.spell().is_weapon_blow()
     }
+
+    /// Whether this spell is cast at a point on the floor (`Ground`,
+    /// ADR 0101): a cast of it names a point and no unit.
+    pub fn targets_ground(self) -> bool {
+        self.spell().target == SpellTarget::Ground
+    }
+
+    /// The radius of the circle a ground spell reaches at its point, in mm
+    /// (its `AtPoint` area); `None` for every other spell.
+    pub fn ground_radius(self) -> Option<u32> {
+        match self.spell().area.as_ref()?.shape {
+            Shape::Circle {
+                centre: Centre::Point,
+                radius,
+            } => Some(radius),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -618,6 +641,8 @@ pub enum SpellTarget {
     /// A friend other than the caster (ADR 0100).
     FriendlyNotSelf,
     SelfTarget,
+    /// A point on the floor the cast names (ADR 0101), not a unit.
+    Ground,
     NoTarget, // Used by passives.
 }
 

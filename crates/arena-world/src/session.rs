@@ -112,7 +112,8 @@ pub(crate) fn apply_frame(
     };
     match frame.action {
         WireAction::Cast { .. } => slot.rewind_ticks = rewind,
-        WireAction::CancelCast => slot.rewind_ticks = 0,
+        // A ground point stands still: no rewind (ADR 0101).
+        WireAction::CastAt { .. } | WireAction::CancelCast => slot.rewind_ticks = 0,
         WireAction::None => {}
     }
 }

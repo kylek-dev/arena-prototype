@@ -99,11 +99,18 @@ export function activateSlot(id: string) {
   drawWeapon(); // fighting draws the sword from the back
   beginCast(state, slot.ability);
   input.setCastBuffer(castBufferMs);
+  input.setGroundAtCursor(config().groundCastAtCursor);
   input.requestCast(slot.ability);
 }
 /** Whether the local player has an active cast (never while spectating). */
 export function isCasting(s: Snapshot | null = engine.get()) {
   return !!s && !s.spectating && isEngineReady(s) && !!s.player.cast;
+}
+
+/** Whether the local player is aiming a ground spell (ADR 0101): Escape
+ * ends aiming before it stops a cast or opens anything. */
+export function isAiming(s: Snapshot | null = engine.get()) {
+  return !!s && !s.spectating && isEngineReady(s) && !!s.aiming;
 }
 
 /** How long after a stop request Escape stops intercepting (about one round trip). */
@@ -115,9 +122,10 @@ export function stopRecentlyRequested(now = performance.now()) {
   return now - lastStopAt < STOP_CAST_GRACE_MS;
 }
 
-/** Cancels the local player's active cast on the next tick (a no-op when idle). */
+/** Ends ground aiming, or else cancels the local player's active cast, on
+ * the next tick (a no-op when idle). */
 export function stopCasting() {
-  if (!isCasting()) return;
+  if (!isCasting() && !isAiming()) return;
   input.requestStopCast();
   lastStopAt = performance.now();
 }

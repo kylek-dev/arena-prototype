@@ -15,7 +15,7 @@ import {
 } from "../domain/scoreboard";
 import type { Entity, UnitResource } from "../domain/units/selection";
 import type { UnitTag } from "../domain/units/tags";
-import { CLASSES, type ClassRow } from "../generated/spells.js";
+import { CLASSES, SPELLS as SPELL_ROWS, type ClassRow } from "../generated/spells.js";
 /** `x`/`z`: the unit's ground position in millimetres (the engine's rule
  * units), for tab targeting; absent from older clients. */
 export type RosterEntry = Entity & { actor: number; tag: UnitTag; x?: number; z?: number };
@@ -58,6 +58,10 @@ export type Snapshot = {
   spectating?: boolean;
   /** Followed actor index when spectating in follow-cam, or null in free-cam. */
   spectatorFollow?: number | null;
+  /** The ground spell being aimed (ADR 0101) and whether the cursor's point
+   * may take it (`null` with the cursor off the floor); `null` when not
+   * aiming. Escape ends aiming before it opens anything. */
+  aiming?: { spell: SpellKey; placeable: boolean | null } | null;
   nameplates?: NameplateProjection[];
   combatText?: CombatTextProjection[];
   /** Recent cast endings; absent from older clients. */
@@ -365,6 +369,18 @@ function combatEdgesDiffer(
   );
 }
 
+/** A ground aim from the engine (ADR 0101): a ground spell of the data and
+ * whether the cursor's point may take it, or null off the floor. */
+function validAiming(aiming: unknown): boolean {
+  if (typeof aiming !== "object" || aiming === null) return false;
+  const { spell, placeable } = aiming as { spell?: unknown; placeable?: unknown };
+  return (
+    isValidSpellKey(spell) &&
+    SPELL_ROWS.some((row) => row.id === spell && row.target === "Ground") &&
+    (placeable === null || typeof placeable === "boolean")
+  );
+}
+
 export function needsImmediateDelivery(previous: Snapshot | null, next: Snapshot) {
   if (
     !previous ||
@@ -373,6 +389,7 @@ export function needsImmediateDelivery(previous: Snapshot | null, next: Snapshot
     next.selectedActor !== previous.selectedActor ||
     next.spectating !== previous.spectating ||
     next.spectatorFollow !== previous.spectatorFollow ||
+    next.aiming?.spell !== previous.aiming?.spell ||
     next.won !== previous.won ||
     next.roundResult !== previous.roundResult ||
     Boolean(next.scoreboard) !== Boolean(previous.scoreboard) ||
@@ -551,7 +568,8 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
         r.tickRate < 1 ||
         r.tickRate > MAX_TICK_RATE)) ||
     typeof r.feedback !== "string" ||
-    typeof r.attackStatus !== "string"
+    typeof r.attackStatus !== "string" ||
+    (r.aiming !== undefined && r.aiming !== null && !validAiming(r.aiming))
   )
     throw new Error("Invalid engine snapshot flags");
   const maxHealth = (raw as { maxHealth?: number }).maxHealth;

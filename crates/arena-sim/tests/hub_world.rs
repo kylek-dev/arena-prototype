@@ -457,6 +457,7 @@ fn restore_hub_refuses_inconsistent_rosters() {
     aimed[players[0]].buffered_cast = Some(arena_sim::arena::BufferedCast {
         spell: SpellId::named("mend"),
         target: Some(players[1]),
+        point: None,
     });
     assert!(ok(vacant, aimed, next).is_none());
     // Training enemies never act: no cast, held spell or jump.
@@ -464,12 +465,14 @@ fn restore_hub_refuses_inconsistent_rosters() {
     casting[0].buffered_cast = Some(BufferedCast {
         spell: SpellId::named("pulse"),
         target: Some(players[0]),
+        point: None,
     });
     assert!(ok(slots.clone(), casting, next).is_none());
     let mut casting = fighters.clone();
     casting[0].active_cast = Some(arena_sim::arena::ActiveCastState {
         spell: SpellId::named("rift_bolt"),
         target: Some(players[0]),
+        point: None,
         remaining_ticks: 1,
         total_ticks: 45,
     });

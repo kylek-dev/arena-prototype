@@ -328,8 +328,8 @@ test('the Rust bridge input array keeps its positional contract and drains delta
   input.wheel(-30);
   down(input, 2, 2);
   move(input, 2, 10, 5);
-  assert.deepEqual(input.readInput(), [0, -1, 1, 1, 0, 0, 10, 5, 120, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 1, -2, 0, 0]);
-  assert.deepEqual(input.readInput(), [0, -1, 0, 0, 0, 0, 0, 0, 0, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0]);
+  assert.deepEqual(input.readInput(), [0, -1, 1, 1, 0, 0, 10, 5, 120, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 1, -2, 0, 0, 0]);
+  assert.deepEqual(input.readInput(), [0, -1, 0, 0, 0, 0, 0, 0, 0, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0]);
 });
 
 test('requestSpectatorCamera encodes free and follow actor commands at index 20 and drains once', () => {
@@ -380,6 +380,16 @@ test('sends the cast buffer setting in field 22 on every frame', () => {
   assert.equal(input.readInput()[22], 400, 'a setting, not a one-shot press');
   input.setCastBuffer(Number.NaN);
   assert.equal(input.readInput()[22], 0);
+});
+
+test('sends the ground at cursor setting in field 23 on every frame (ADR 0101)', () => {
+  const input = new InputState();
+  assert.equal(input.readInput()[23], 0);
+  input.setGroundAtCursor(true);
+  assert.equal(input.readInput()[23], 1);
+  assert.equal(input.readInput()[23], 1, 'a setting, not a one-shot press');
+  input.setGroundAtCursor('yes');
+  assert.equal(input.readInput()[23], 0);
 });
 
 test('cast codes are spell indices from the generated table, as the engine reads them (ADR 0093)', async () => {

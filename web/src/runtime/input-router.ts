@@ -18,7 +18,14 @@ import {
 } from "../state/session";
 import { isEngineReady } from "../domain/abilities/catalog";
 import { escapeStopsCast } from "../domain/bindings/escape";
-import { dispatch, input, isCasting, stopCasting, stopRecentlyRequested } from "./commands";
+import {
+  dispatch,
+  input,
+  isAiming,
+  isCasting,
+  stopCasting,
+  stopRecentlyRequested,
+} from "./commands";
 import { installFocusPolicy, isTextEntry } from "./focus";
 import { holdTab, stopTabHold } from "./tab-targeting";
 import { chatShown, requestChat } from "../state/chat";
@@ -123,8 +130,9 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
         capturing: !!pendingBinding.get() || !!mode.capture || mode.quick,
         textEntry: isTextEntry(document.activeElement),
         // Right after a stop, a second Escape goes on to the panels/menu
-        // even before the server's snapshot confirms the cast ended.
-        casting: !error.get() && isCasting() && !stopRecentlyRequested(),
+        // even before the server's snapshot confirms the cast ended. Aiming
+        // a ground spell (ADR 0101) ends the same way.
+        casting: !error.get() && (isCasting() || isAiming()) && !stopRecentlyRequested(),
       })
     ) {
       e.preventDefault();

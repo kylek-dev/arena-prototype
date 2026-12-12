@@ -17,7 +17,7 @@ use arena_sim::arena::{
     ActiveCastState, ActorInput, Arena, ArenaEvent, AuraRemoval, Axes, BufferedCast, CastAction,
     Combatant, Displacement, Engaged, InterruptReason, Interrupter, MAX_ROSTER, MAX_ROUND_TICKS,
     Occupant, Position, Rejection, Resisted, Resources, RoundResult, Rules, Slot, Source,
-    max_cast_buffer_ticks,
+    ground_point_in_bounds, max_cast_buffer_ticks,
 };
 use arena_sim::auras::{Aura, Auras, MAX_AURAS, MAX_SPELL_EFFECTS, aura_spec};
 use arena_sim::classes::Class;
@@ -78,7 +78,12 @@ use serde::{Deserialize, Serialize};
 ///     never as a heal. The `test_melee` class (index 10) is on the wire.
 /// 22: server frames up to 32 KiB (`MAX_SERVER_FRAME`, was 16 KiB): a full
 ///     hub world with full kits cooling down outgrew 16 KiB (ADR 0100).
-pub const PROTOCOL_VERSION: u16 = 22;
+/// 23: ground-point targeting (ADR 0101): `WireAction::CastAt` (a ground
+///     spell and a `WirePoint`, refused for any other spell, as is a `Cast`
+///     of a ground spell), a `point` after `target` on `WireCast` and
+///     `WireBufferedCast` (in snapshots and deltas), and the `InvalidPoint`
+///     rejection after `NotInKit`.
+pub const PROTOCOL_VERSION: u16 = 23;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -113,7 +118,12 @@ pub const PROTOCOL_VERSION: u16 = 22;
 ///    unit it picks, nearest first within the data's caps and filters, with
 ///    sight from the area's centre; "Friendly (not self)" targets; the melee
 ///    fixture's area test spells.
-pub const RULES_VERSION: u32 = 15;
+/// 16: ground-point targeting (ADR 0101): a `Ground` ability is cast at a
+///    point within its range of the caster, on open floor and in the
+///    caster's sight (checked again when a timed cast completes); its
+///    `AtPoint` circle picks units around the point by the area rules; the
+///    state hash covers a cast's point; the melee fixture's ground spells.
+pub const RULES_VERSION: u32 = 16;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -268,6 +278,52 @@ impl From<SpellId> for WireSpell {
     }
 }
 
+/// A point on the floor in millimetres, for a ground cast (ADR 0101): two
+/// zigzag varints. Decoding refuses a coordinate beyond
+/// [`MAX_GROUND_COORD`](arena_sim::arena::MAX_GROUND_COORD) either way, so
+/// a decoded point is always in bounds; the rules then judge it against the
+/// map and the caster's range.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct WirePoint {
+    pub x: i32,
+    pub z: i32,
+}
+impl<'de> Deserialize<'de> for WirePoint {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(rename = "WirePoint")]
+        struct Raw {
+            x: i32,
+            z: i32,
+        }
+        let Raw { x, z } = Raw::deserialize(deserializer)?;
+        let point = Position { x, z };
+        if ground_point_in_bounds(point) {
+            Ok(Self { x, z })
+        } else {
+            Err(serde::de::Error::custom(
+                "a ground point beyond MAX_GROUND_COORD",
+            ))
+        }
+    }
+}
+impl From<Position> for WirePoint {
+    fn from(point: Position) -> Self {
+        Self {
+            x: point.x,
+            z: point.z,
+        }
+    }
+}
+impl From<WirePoint> for Position {
+    fn from(point: WirePoint) -> Self {
+        Self {
+            x: point.x,
+            z: point.z,
+        }
+    }
+}
+
 /// One combat intent carried in an [`InputFrame`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WireAction {
@@ -278,6 +334,24 @@ pub enum WireAction {
         target: Option<u8>,
     },
     CancelCast,
+    /// A ground spell cast at a point on the floor (protocol 23, ADR 0101).
+    /// Decoding refuses it for any other spell, and a `Cast` of a ground
+    /// spell (which needs a point).
+    CastAt {
+        spell: WireSpell,
+        point: WirePoint,
+    },
+}
+impl WireAction {
+    /// Whether this action names a point exactly when its spell is a
+    /// ground spell (ADR 0101).
+    pub fn is_valid(self) -> bool {
+        match self {
+            Self::None | Self::CancelCast => true,
+            Self::Cast { spell, .. } => !SpellId::from(spell).targets_ground(),
+            Self::CastAt { spell, .. } => SpellId::from(spell).targets_ground(),
+        }
+    }
 }
 
 /// One input message. Several may arrive between ticks; the server merges
@@ -329,6 +403,13 @@ impl InputFrame {
                 slot.action = Some(CastAction::Cast {
                     spell: spell.into(),
                     target: target.map(usize::from),
+                });
+                slot.cast_buffer_ticks = self.cast_buffer.min(max_cast_buffer_ticks());
+            }
+            WireAction::CastAt { spell, point } => {
+                slot.action = Some(CastAction::CastAt {
+                    spell: spell.into(),
+                    point: point.into(),
                 });
                 slot.cast_buffer_ticks = self.cast_buffer.min(max_cast_buffer_ticks());
             }
@@ -715,12 +796,15 @@ impl Snapshot {
 pub struct WireBufferedCast {
     pub spell: WireSpell,
     pub target: Option<u8>,
+    /// A ground spell's point (protocol 23, ADR 0101).
+    pub point: Option<WirePoint>,
 }
 impl From<BufferedCast> for WireBufferedCast {
     fn from(cast: BufferedCast) -> Self {
         Self {
             spell: cast.spell.into(),
             target: cast.target.map(|t| t as u8),
+            point: cast.point.map(WirePoint::from),
         }
     }
 }
@@ -729,6 +813,7 @@ impl From<WireBufferedCast> for BufferedCast {
         Self {
             spell: cast.spell.into(),
             target: cast.target.map(usize::from),
+            point: cast.point.map(Position::from),
         }
     }
 }
@@ -738,6 +823,8 @@ impl From<WireBufferedCast> for BufferedCast {
 pub struct WireCast {
     pub spell: WireSpell,
     pub target: Option<u8>,
+    /// A ground spell's point (protocol 23, ADR 0101).
+    pub point: Option<WirePoint>,
     pub remaining_ticks: u32,
     pub total_ticks: u32,
 }
@@ -746,6 +833,7 @@ impl From<ActiveCastState> for WireCast {
         Self {
             spell: cast.spell.into(),
             target: cast.target.map(|t| t as u8),
+            point: cast.point.map(WirePoint::from),
             remaining_ticks: cast.remaining_ticks,
             total_ticks: cast.total_ticks,
         }
@@ -756,6 +844,7 @@ impl From<WireCast> for ActiveCastState {
         Self {
             spell: cast.spell.into(),
             target: cast.target.map(usize::from),
+            point: cast.point.map(Position::from),
             remaining_ticks: cast.remaining_ticks,
             total_ticks: cast.total_ticks,
         }
@@ -1958,6 +2047,8 @@ pub enum WireRejection {
     Disarmed,
     /// The spell is not in the caster's class kit (ADR 0095).
     NotInKit,
+    /// A ground cast's point is off the map or not open floor (ADR 0101).
+    InvalidPoint,
 }
 impl From<WireRejection> for Rejection {
     fn from(reason: WireRejection) -> Self {
@@ -1980,6 +2071,7 @@ impl From<WireRejection> for Rejection {
             WireRejection::Stunned => Self::Stunned,
             WireRejection::Disarmed => Self::Disarmed,
             WireRejection::NotInKit => Self::NotInKit,
+            WireRejection::InvalidPoint => Self::InvalidPoint,
         }
     }
 }
@@ -2004,6 +2096,7 @@ impl From<Rejection> for WireRejection {
             Rejection::Stunned => Self::Stunned,
             Rejection::Disarmed => Self::Disarmed,
             Rejection::NotInKit => Self::NotInKit,
+            Rejection::InvalidPoint => Self::InvalidPoint,
         }
     }
 }
@@ -2046,6 +2139,8 @@ impl ClientMessage {
             {
                 Err(DecodeError::OverLimit)
             }
+            // A point exactly for a ground spell (ADR 0101).
+            Self::Input(frame) if !frame.action.is_valid() => Err(DecodeError::OverLimit),
             _ => Ok(message),
         }
     }

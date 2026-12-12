@@ -368,3 +368,15 @@ Automated Rust, DOM and domain tests passed locally; no browser was launched and
 - **Own kit on the bars.** In a match as PlagueDoctor, the spellbook lists only Pulse, Rift Bolt, Quell and Mend, and action bar slots holding test spells show empty (they come back as the Test kit). Practice still plays the Test kit.
 
 Automated Rust, DOM and domain tests passed locally; no browser was launched and no rendered pass is claimed.
+
+2026-12-12: **pending human review.** Ground-point targeting ([ADR 0101](decisions/0101-ground-point-targeting.md), slice 1.3b of the class kits plan). The ground test spells (`test_ground_blast`, `test_ground_mend`, `test_ground_snare`) are on the `test_melee` fixture only: seat it with `POST /dev/match?team_size=1&classes=test_melee,test` on a `--dev` world server and put them on the bars from the spellbook. What to check, in both the WebGPU and WebGL2 builds:
+
+- **Reticle look.** Pressing a ground spell's key shows a thin ring with a faint fill on the floor under the cursor; it follows the mouse, lies flat without flicker, and stays readable on the arena floor and in shade.
+- **Size against the real area.** The ring's outer edge is the spell's radius (5 m for the blast and the snare, 6 m for the mend). Stand units at the edge: those inside the ring are hit, those clearly outside are not.
+- **In and out of range colour.** Gold where the point is in range, on open floor and in sight; ember beyond the range, inside a pillar or past the arena's edge, or behind a pillar. The cursor off the floor (on the sky) hides the ring.
+- **Confirm.** A left click, or the same key again, casts at the cursor and ends aiming; the click does not change the target. Casting into ember shows the server's reason in the combat error line ("Out of range · move closer", "Can't target that location", "Line of sight blocked by pillar"); confirming with the cursor off the floor says "Aim at the ground".
+- **Cancel.** A right click or Escape ends aiming and does nothing else: no focus change, no cast stopped, no menu; a second Escape then opens the menu as usual. Another spell's key ends aiming and casts that spell. The round ending or the character preview opening also ends aiming. An Escape pressed right after a confirm does not cancel the cast just started.
+- **Setting.** Settings, Action bars: **Cast ground spells at the cursor** (off by default) makes the key cast at the cursor at once with no ring.
+- **Tooltips.** The three spells' tooltips open with "Ground target, radius 5 m." (6 m for the mend).
+
+Automated Rust, DOM and domain tests passed locally; no browser was launched and no rendered pass is claimed.

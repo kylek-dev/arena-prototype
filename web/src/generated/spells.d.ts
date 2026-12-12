@@ -35,7 +35,10 @@ export type SpellKey =
   | "test_reap"
   | "test_mend_ring"
   | "test_tithe"
-  | "test_succor";
+  | "test_succor"
+  | "test_ground_blast"
+  | "test_ground_mend"
+  | "test_ground_snare";
 
 export type DamageCategory = "Physical" | "Shadow" | "Poison" | "Blood" | "Nature" | "Pet";
 export type ControlKind = "Stun" | "Incapacitate" | "Fear" | "Silence" | "Root" | "Disarm";
@@ -98,8 +101,9 @@ export type SpellRow = {
   readonly name: string;
   /** The class file that defines it. */
   readonly class: string;
-  /** "FriendlyNotSelf": a friend, never the caster (ADR 0100). */
-  readonly target: "Enemy" | "Friendly" | "FriendlyNotSelf" | "Self";
+  /** "FriendlyNotSelf": a friend, never the caster (ADR 0100); "Ground": a
+   * point on the floor (ADR 0101). */
+  readonly target: "Enemy" | "Friendly" | "FriendlyNotSelf" | "Self" | "Ground";
   /** A resource of the class that defines it, or "None". */
   readonly resource: string;
   readonly cost: number;
@@ -108,6 +112,9 @@ export type SpellRow = {
   readonly gcd: "Normal" | "Off" | "Custom";
   readonly gcdMs: number | null;
   readonly rangeMm: number;
+  /** A ground spell's circle radius at its point (`AtPoint`, ADR 0101), in
+   * mm; null for every other spell. */
+  readonly groundRadiusMm: number | null;
   readonly castWhileMoving: boolean;
   /** A weapon blow (ADR 0099): a disarm stops it, a silence does not. */
   readonly weapon: boolean;

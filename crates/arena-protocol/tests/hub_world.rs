@@ -103,6 +103,7 @@ fn inconsistent_world_snapshots_are_refused() {
     casting.fighters[0].active_cast = Some(WireCast {
         spell: WireSpell::named("rift_bolt"),
         target: Some(players[0] as u8),
+        point: None,
         remaining_ticks: 1,
         total_ticks: 45,
     });
@@ -113,6 +114,7 @@ fn inconsistent_world_snapshots_are_refused() {
     aimed.fighters[players[0]].active_cast = Some(WireCast {
         spell: WireSpell::named("mend"),
         target: Some(players[2] as u8),
+        point: None,
         remaining_ticks: 1,
         total_ticks: 45,
     });
