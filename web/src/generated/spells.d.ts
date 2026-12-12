@@ -51,10 +51,24 @@ export type SpellKey =
   | "test_bled_thin"
   | "test_challenge"
   | "test_guardbreak"
-  | "test_tithe_ward";
+  | "test_tithe_ward"
+  | "test_venom"
+  | "test_cleave"
+  | "test_bash"
+  | "test_pin"
+  | "test_vanish"
+  | "test_seal"
+  | "test_interstice"
+  | "test_antidote"
+  | "test_unchain"
+  | "test_guard"
+  | "break_free";
 
 export type DamageCategory = "Physical" | "Shadow" | "Poison" | "Blood" | "Nature" | "Pet";
 export type ControlKind = "Stun" | "Incapacitate" | "Fear" | "Silence" | "Root" | "Disarm";
+/** What an ability is still usable through (ADR 0104): a control that
+ * stops casts, or an interrupt's lockout. */
+export type Hindrance = "Stun" | "Incapacitate" | "Fear" | "Silence" | "Lockout";
 
 /** A count scaling (ADR 0098): `perAura` more for each of `auras` (ability
  * ids) that has the caster's aura on the target, at most `max` in all. */
@@ -150,6 +164,27 @@ export type SpellEffectData =
   | { readonly type: "GainResource"; readonly resource: string; readonly amount: number }
   | { readonly type: "Interrupt"; readonly lockoutMs: number }
   | {
+      readonly type: "Immunity";
+      readonly durationMs: number;
+      /** What the bearer is immune to (ADR 0104). */
+      readonly to: readonly ("Damage" | "Harmful" | "Control" | "RootsAndSlows")[];
+      /** Immune to damage of this one category. */
+      readonly category?: DamageCategory;
+      readonly untargetable?: true;
+      readonly cannotCast?: true;
+      readonly cannotMove?: true;
+      readonly pausePeriodic?: true;
+      readonly cancelOnRecast?: true;
+      readonly endsOnHostile?: true;
+    }
+  | { readonly type: "Parry"; readonly durationMs: number; readonly arcDegrees: number }
+  | {
+      readonly type: "RemoveControls";
+      readonly controls: readonly ControlKind[];
+      readonly slows?: true;
+    }
+  | { readonly type: "RemovePeriodicDamage"; readonly category?: DamageCategory }
+  | {
       readonly type: "Conditional";
       readonly condition: SpellCondition;
       readonly then: readonly SpellEffectData[];
@@ -162,8 +197,9 @@ export type SpellRow = {
   /** Its spell index: the wire's and the engine's number for it. */
   readonly index: number;
   readonly name: string;
-  /** The class file that defines it. */
-  readonly class: string;
+  /** The class file that defines it; null for a shared ability every
+   * playable class has (ADR 0104). */
+  readonly class: string | null;
   /** "FriendlyNotSelf": a friend, never the caster (ADR 0100); "Ground": a
    * point on the floor (ADR 0101). */
   readonly target: "Enemy" | "Friendly" | "FriendlyNotSelf" | "Self" | "Ground";
@@ -181,6 +217,8 @@ export type SpellRow = {
   readonly castWhileMoving: boolean;
   /** A weapon blow (ADR 0099): a disarm stops it, a silence does not. */
   readonly weapon: boolean;
+  /** Crowd control, or an interrupt lockout, that does not stop it (ADR 0104). */
+  readonly usableWhile: readonly Hindrance[];
   /** Cast gates: every one must hold (ADR 0098). */
   readonly conditions: readonly SpellCondition[];
   readonly effects: readonly SpellEffectData[];

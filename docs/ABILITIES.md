@@ -64,6 +64,7 @@ They show fields this draft proposes but the loader does not accept yet (§3). T
 | `diminishing_returns.kinds.stun`, `.incapacitate`, `.fear`, `.silence`, `.root`, `.disarm` | DR kind | The DR kind (§8) each crowd control counts toward: `Stun`, `Incapacitate`, `Fear`, `Silence`, `Root` or `Disarm` (not `Displacement`) |
 | `area_caps.damage`, `.crowd_control`, `.heal` | integer, 1 to the roster size (44) | Most units one area ability affects (TEMPLATE.md "Area effects"): an ability's `area.max_targets` may not exceed the cap of anything it does (§3.2) |
 | `area_caps.min_damage_cooldown_ms` | integer, whole ticks | Shortest cooldown of an area damage ability (one whose area may damage more than one enemy): no spammable area damage. 15 s, proposed ([ADR 0100](decisions/0100-area-shapes-caps-and-friendly-rules.md)) |
+| `[[shared_abilities]]` | abilities (§3), default none | Abilities every playable class has, closing its kit after its own ([ADR 0104](decisions/0104-immunity-break-free-and-parry.md)): Break Free (`break_free`). Their spell ids follow every class file's; they cost nothing (`resource = "None"`), belong to no class (`class: null` in the page's tables) and count toward the kit limit |
 
 Diminishing returns apply in matches from slice 1.1; crit and resilience only when enabled; area caps from slice 1.3a (§3.2).
 
@@ -165,6 +166,7 @@ Implemented (every field required unless marked optional):
 | `gcd_ms` | integer, optional | Only with `gcd = "Custom"`: the ability's own global cooldown, at most twice `gcd_ms` in `combat.toml` |
 | `range_mm` | integer | Maximum range; 0 for `Self`, 1–65,535 otherwise |
 | `cast_while_moving` | boolean | Whether moving does not stop the cast |
+| `usable_while` | list of `Stun`, `Incapacitate`, `Fear`, `Silence`, `Lockout`, default none | What does not stop the ability ([ADR 0104](decisions/0104-immunity-break-free-and-parry.md)): those crowd controls, and `Lockout`, an interrupt's lockout. Break Free has all five (silence and lockout proposed: it has no school), Sealed Phylactery stun, incapacitate and fear. Each listed once; slice 1.8 generalises the flags with schools |
 | `weapon` | boolean, default `false` | A **weapon blow** ([ADR 0099](decisions/0099-melee-auto-attacks.md)): a disarm stops it and a silence does not. Without it the ability is a spell: a silence stops it and a disarm does not. Before slice 1.2 any ability with `Physical` damage counted as a weapon blow; `haft_strike`, the only one, is now tagged |
 | `effects` | array of tables | Effects applied when the ability succeeds (§4), one to four (a `Conditional` counts the effects of its branches): to its target, or with an `area` to each unit the area picks |
 | `area` | table, optional | The units the effects reach instead of the target alone (§3.2, [ADR 0100](decisions/0100-area-shapes-caps-and-friendly-rules.md)) |
@@ -313,6 +315,10 @@ Implemented effect types (`type` selects one; unknown types and fields are rejec
 | `RefreshAura` | `ability` | Starts the caster's own auras of `ability` (which must leave one) on the target over at their full time; never crowd control |
 | `GainResource` | `resource`, `amount` | The recipient gains `amount` of a resource of the class. Only in a shield trigger until slice 1.9 |
 | `Interrupt` | `lockout_ms` | Interrupts a cast and locks the target out of casting. `Enemy` only |
+| `Immunity` | `duration_ms`, `to`, `category`, `untargetable`, `cannot_cast`, `cannot_move`, `pause_periodic`, `cancel_on_recast`, `ends_on_hostile` (all but `duration_ms` optional) | An immunity aura (§4.6). Not on `Enemy`, not in a `Conditional` or a zone rule |
+| `Parry` | `duration_ms`, `arc_degrees` (1–180) | A parry stance (§4.6): enemy weapon blows from within the arc of the bearer's facing deal nothing. Not on `Enemy`, not in a `Conditional` or a zone rule |
+| `RemoveControls` | `controls` (crowd control kinds), `slows` (default false) | Takes those crowd controls and, with `slows`, every slow off the target (§4.6). Not on `Enemy` |
+| `RemovePeriodicDamage` | `category` (optional) | Takes the target's damage over time off, all or only that category's (§4.6). Not on `Enemy` |
 | `Conditional` | `condition`, `then`, `else` (optional) | When the spell lands, `then`'s effects if the condition (§5) holds for its caster and target, else `else`'s. Branches hold no `Conditional` and no `Interrupt`; `then` is not empty ([ADR 0098](decisions/0098-diminishing-returns-conditions-and-passives.md)) |
 
 `Damage` and `Heal` take an optional `scale = { per_aura, auras, max }`: the amount grows by `per_aura` for each ability in `auras` (each leaving an aura, listed once) whose aura the caster has on the target, at most `max` (from `amount` to 4,000,000). Example, 4,200 plus 900 per Blight or Hobble, at most 5,700:
@@ -452,6 +458,31 @@ effects = [{ type = "HealingDone", duration_ms = 10_000, missing_health = { ever
 ```
 
 **Filters.** `category` limits a `DamageDone` or `DamageTaken` to one damage category (`Pet` stands for pet damage until summons). `except_caster = true` leaves out blows to (done) or from (taken) the aura's caster: Champion's Challenge, "deals 30% less damage to everyone but you", is `{ type = "DamageDone", percent = -30, duration_ms = 6_000, except_caster = true }`.
+
+### 4.6 Immunity, Removal and Parry
+
+Implemented in slice 1.5 ([ADR 0104](decisions/0104-immunity-break-free-and-parry.md)).
+
+**Immunity.** An `Immunity` is a buff aura for `duration_ms` whose rules join those of every other immunity on the bearer. `to` lists what it is immune to: `Damage` (every blow, pulse and swing deals nothing), `Harmful` (every new harmful effect from an enemy: its debuffs, crowd control and slows included, its interrupts and shield strips, and its refreshes), `Control` (every crowd control) and `RootsAndSlows` (roots and slows); `category` makes blows of that one damage category deal nothing (not with `Damage`). A refused blow sends `Immune` instead of a `Hit` (so no shield drains and no incapacitate breaks); refused crowd control sends `ControlResisted` with reason `Immune` and counts no diminishing returns; another refused effect sends `Immune`. Effects already on the bearer keep running; buffs and the bearer's own effects always land. An immunity needs `to`, a `category` or `untargetable`. Its other rules:
+
+- `untargetable`: enemies cannot cast at the bearer (`Untargetable`, a timed cast at it ends), their areas never pick it (it takes no place under the cap; an immune unit does, and takes nothing), and a zone it is in keeps its presence and slot but no rule reaches it until it is targetable again (no `Leave`, and no `Enter` after), their swings pass it by and their weapons' engagement with it drops. Allies still target it.
+- `cannot_cast`: the bearer cannot cast (`CannotAct`) or swing. `cannot_move`: it cannot walk or jump.
+- `pause_periodic`: damage over time on the bearer neither pulses nor runs down while it lasts.
+- `cancel_on_recast` (a `Self` ability without an area): casting the ability again while its caster holds its immunity ends every aura that spell left on it (`AuraRemoved` with reason `Cancelled`), whatever else stops casts, with no cooldown or cost.
+- `ends_on_hostile`: a hostile cast (one at an enemy, or whose area reaches enemies) ends the immunity with the spell's other auras (`Cancelled`); the bearer's weapon does not swing meanwhile.
+
+Every check reads the state as the tick's combat began: an immunity landing this tick protects from the next. Become the Dark:
+
+```toml
+effects = [
+  { type = "Immunity", duration_ms = 4_000, to = ["Damage", "Harmful"], ends_on_hostile = true },
+  { type = "MovementSpeed", percent = 30, duration_ms = 4_000 },
+]
+```
+
+**Removal.** `RemoveControls { controls, slows }` and `RemovePeriodicDamage { category }` act after the tick's auras land, so a control landing in the same tick goes too; each aura taken sends `AuraRemoved` (`Dispelled`) and `Dispelled`. Break Free is `{ type = "RemoveControls", controls = ["Stun", "Incapacitate", "Fear"] }` with `usable_while` the same three, `Silence` and `Lockout`; Unchained is `RemoveControls { controls = ["Root"], slows = true }` and `Immunity { to = ["RootsAndSlows"] }`; Mithridate `RemovePeriodicDamage` and `Immunity { category = "Poison" }`.
+
+**Parry.** A `Parry` aura makes enemy weapon blows (abilities with `weapon = true` and swings) from within `arc_degrees` of the bearer's facing deal nothing (`Parried`); other damage lands. `arc_degrees = 180` is the front half, its side line included. Immunity is judged first, then the parry, then shields.
 
 ## 5. Conditional Casting
 
@@ -603,7 +634,7 @@ Implemented checks:
 - Percent modifiers are not 0 and lie within `modifier_limits`; an ability lists one to four effects.
 - Resources: known names, listed once per class, `start` ≤ `max`, regeneration and decay amounts within `max`.
 - Every ability cost names a resource of its class (or `None` with cost 0) and is at most that resource's `max`; an included ability's cost must also name a resource of each class that includes it.
-- Kits: at most 33 abilities in a class's kit, included classes' counted (`MAX_KIT_ABILITIES`, TEMPLATE.md's category maxima, ADR 0100); a playable class's kit is not empty and contains `pulse` (the attack input); a class with no abilities and no includes says `playable = false`; `includes` follow the rules in §2.2.
+- Kits: at most 33 abilities in a class's kit, included classes' and shared abilities counted (`MAX_KIT_ABILITIES`, TEMPLATE.md's category maxima, ADR 0100), 48 for a test fixture (`MAX_FIXTURE_KIT_ABILITIES`, ADR 0104); a playable class's kit is not empty and contains `pulse` (the attack input); a class with no abilities and no includes says `playable = false`; `includes` follow the rules in §2.2.
 - Auto attacks: only melee classes have a weapon; a weapon needs `swing_ms` and `damage`, no weapon takes neither. An `OnSwing` gain needs a weapon.
 - Test fixtures: a `fixture` class cannot say `playable = false`, and the default class is not a fixture.
 - The class id is on the roster and used by one file only, the name, summary (at most 200 characters) and guide are not empty, and the class colour is a swatch in `docs/palette.json`.
@@ -611,6 +642,7 @@ Implemented checks:
 - Global rules: GCD 1–10,000 ms, haste step 1–100 % and at most the GCD, modifier limits in range, melee reach above 0, cast buffer at most 255 ticks, crit damage 100–1000 % and chance 0–100 %, resilience 0–100 %, diminishing-returns steps 0–100 %, never rising, ending at 0 and at most 255 of them, reset window above 0, no control mapped to `Displacement`, area caps 1 to the roster size, the area damage cooldown whole ticks.
 - Conditions (§5): percentages 1–99, `Any` and `All` not empty, at most three levels of them, named abilities exist and leave an aura. `Conditional` effects: `then` not empty, no `Conditional` or `Interrupt` in a branch, at most four effects counting both branches.
 - Scales: `per_aura` 1–4,000,000, `max` from `amount` to 4,000,000, `auras` not empty, listed once, each leaving an aura.
+- Immunity, parry and removal (§4.6): helpful only, never conditional or in a zone rule (`Immunity`, `Parry`); an `Immunity` with `to`, a `category` or `untargetable`, `to` listed once, no `category` with `Damage`, `cancel_on_recast` only on a `Self` ability without an area; `arc_degrees` 1–180; `RemoveControls` with `controls` (listed once) or `slows`; `usable_while` only `Stun`, `Incapacitate`, `Fear`, `Silence` or `Lockout`, each once. Shared abilities cost nothing and have ids unique among every class's.
 - Passives (§2.2): ids unique, a name, one to four effects, abilities in the class's kit, damage percent 1 to `max_damage_percent`, global cooldown 50–200 % and not 100, at most one global cooldown passive per kit (includes counted).
 
 Still to add with their mechanics: schools, specializations, `GenerateResource` triggers matched to a DoT, the summon unit registry and `max_summons`, and animation, VFX and icon ids once their registries exist.
@@ -733,6 +765,8 @@ Implemented in slice 1.3b ([ADR 0101](decisions/0101-ground-point-targeting.md))
 Implemented in slice 1.3c ([ADR 0102](decisions/0102-telegraphs-and-ground-zones.md)): telegraphs (`delay_ms`, `warn_ms`) and ground zones (`zone`: duration, interval, slots and rules) on areas (§3.2.1), each caster's areas in its state and on the wire, the `AreaResolved` event, and ground decals in the client. The zone test spells (`test_ground_flare`, `test_ground_mire`, `test_ground_font`, `test_ground_eddy`) are on the `test_melee` fixture class only. `RULES_VERSION` 17, `PROTOCOL_VERSION` 24.
 
 Implemented in slice 1.4 ([ADR 0103](decisions/0103-shields-and-modifiers.md)): shields (`Shield` with scales, stacking to `shields.max_absorb_percent`, the data's consume order, `on_depleted` and `on_removed` triggers), `RemoveShields`, `HealingTaken` (healing reduction, a spread cap for 1.13), `RefreshAura`, `HealingDone` auras and passives with a missing-health bonus, `category` and `except_caster` filters on damage modifiers, the healing limits, and the pipeline in §4.5. `Absorbed` and `Dispelled` are sent; auras carry their amount on the wire. The shield test spells are on the `test_melee` fixture class only. `RULES_VERSION` 18, `PROTOCOL_VERSION` 25.
+
+Implemented in slice 1.5 ([ADR 0104](decisions/0104-immunity-break-free-and-parry.md)): `Immunity` (§4.6: damage, a category, harmful effects, crowd control, roots and slows; untargetable, cannot cast or move, paused damage over time, ended by a recast or a hostile cast), `Parry`, `RemoveControls`, `RemovePeriodicDamage`, the ability's `usable_while`, and `[[shared_abilities]]` in `combat.toml` with Break Free in every playable kit (a deliberate change to default gameplay). `Immune` and `Parried` are sent. The immunity test spells are on the `test_melee` fixture class only. `RULES_VERSION` 19, `PROTOCOL_VERSION` 26.
 
 Not yet: the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 

@@ -1159,6 +1159,20 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 source,
                 ..
             } => practice.combat_text.absorb(actor, target, amount, source),
+            ArenaEvent::Immune {
+                actor,
+                target,
+                source,
+            } => practice
+                .combat_text
+                .avoid(actor, target, source, combat_text::Avoided::Immune),
+            ArenaEvent::Parried {
+                actor,
+                target,
+                source,
+            } => practice
+                .combat_text
+                .avoid(actor, target, source, combat_text::Avoided::Parry),
             ArenaEvent::Healed {
                 actor,
                 target,
@@ -1236,6 +1250,8 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
         Err(arena_sim::arena::Rejection::LineOfSight) => "Line of sight blocked",
         Err(arena_sim::arena::Rejection::InvalidPoint) => INVALID_POINT_FEEDBACK,
         Err(arena_sim::arena::Rejection::InvalidTarget) => "Invalid target",
+        Err(arena_sim::arena::Rejection::Untargetable) => "Untargetable",
+        Err(arena_sim::arena::Rejection::CannotAct) => "Can't act now",
         // The player is down while teammates may fight on: not the round's end.
         Err(arena_sim::arena::Rejection::InvalidActor) => "You are defeated",
         Err(_) => "Round complete",
@@ -1333,6 +1349,9 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::LineOfSight => "Line of sight blocked by pillar",
         // A ground cast's point off the open floor (ADR 0101).
         arena_sim::arena::Rejection::InvalidPoint => INVALID_POINT_FEEDBACK,
+        // An immunity (ADR 0104): the target's, or the player's own.
+        arena_sim::arena::Rejection::Untargetable => "That target can't be targeted now",
+        arena_sim::arena::Rejection::CannotAct => "You can't act now",
         arena_sim::arena::Rejection::MatchOver => "Round complete · reset to play again",
         // The player's own fighter is down; in a team match the round goes on.
         arena_sim::arena::Rejection::InvalidActor => DEFEATED_FEEDBACK,
@@ -1517,6 +1536,21 @@ fn network_receive(
                     amount,
                     source,
                 } => practice.combat_text.absorb(actor, target, amount, source),
+                network::Shown::Avoided {
+                    actor,
+                    target,
+                    source,
+                    parried,
+                } => practice.combat_text.avoid(
+                    actor,
+                    target,
+                    source,
+                    if parried {
+                        combat_text::Avoided::Parry
+                    } else {
+                        combat_text::Avoided::Immune
+                    },
+                ),
                 network::Shown::Healed {
                     actor,
                     target,
@@ -2023,11 +2057,15 @@ fn publish(
             );
             let _ = write!(
                 json,
-                r#"{{"id":{},"source":"Player","target":"{}","delta":{},"absorbed":{},"spell":{},"periodic":{},"x":{},"y":{},"progress":{}}}"#,
+                r#"{{"id":{},"source":"Player","target":"{}","delta":{},"absorbed":{},"avoided":{},"spell":{},"periodic":{},"x":{},"y":{},"progress":{}}}"#,
                 entry.id,
                 tags.get(entry.target).map_or("", String::as_str),
                 entry.delta,
                 entry.absorbed,
+                entry.avoided.map_or_else(
+                    || "null".to_owned(),
+                    |avoided| format!(r#""{}""#, avoided.as_str())
+                ),
                 spell,
                 entry.source.is_periodic(),
                 point.x,
@@ -2297,6 +2335,8 @@ fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[
             | AuraEffect::HealingDone(..)
             | AuraEffect::HealingTaken(_) => ("modifier", None),
             AuraEffect::Shield => ("shield", None),
+            AuraEffect::Immunity(_) => ("immunity", None),
+            AuraEffect::Parry { .. } => ("parry", None),
         };
         if !first {
             json.push(',');

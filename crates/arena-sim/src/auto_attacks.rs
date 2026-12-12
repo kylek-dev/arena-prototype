@@ -25,11 +25,17 @@
 //!   after a full swing time swings at once.
 //! - **What stops a swing:** casting or channelling (a timed cast in
 //!   progress after this tick's casts), a disarm, and lost control (stun,
-//!   incapacitate, fear). A silence, a root, an interrupt lockout and
-//!   moving do not. Facing does not matter (no rule reads it yet).
+//!   incapacitate, fear), and an immunity that keeps its bearer from
+//!   acting or ends on a hostile action (ADR 0104). A silence, a root, an
+//!   interrupt lockout and moving do not. The attacker's facing does not
+//!   matter.
+//! - **Targets:** an untargetable enemy (ADR 0104) is never swung at, and
+//!   an engagement with one is dropped.
 //! - **Damage:** the swing's amount with the attacker's damage-done and the
 //!   target's damage-taken modifiers, like any hit; swings hit one target
-//!   (no cleave), never miss and do not roll critical strikes.
+//!   (no cleave), never miss and do not roll critical strikes. An immune
+//!   target takes nothing (`Immune`), and a target's parry stance takes a
+//!   swing from its front (`Parried`, ADR 0104).
 
 use crate::data::{self, AutoAttackData, Weapon};
 use crate::spells::DamageCategory;
@@ -75,8 +81,7 @@ pub struct Engaged {
 
 /// Another fighter as a swing sees it, against the state before this
 /// tick's damage.
-// TODO(slices 1.5 and 1.11): skip the untargetable and the stealthed here
-// once those states exist.
+// TODO(slice 1.11): skip the stealthed here once stealth exists.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Candidate {
     pub actor: usize,
@@ -89,6 +94,8 @@ pub struct Candidate {
     pub in_sight: bool,
     /// Under a control that damage breaks (an incapacitate).
     pub breakable: bool,
+    /// An enemy that may not be targeted (ADR 0104): never swung at.
+    pub untargetable: bool,
 }
 
 /// The fighter a swing hits and the engagement after it (ADR 0099): the
@@ -106,6 +113,7 @@ pub fn swing_target(
     for candidate in candidates {
         if candidate.friendly
             || !candidate.alive
+            || candidate.untargetable
             || !candidate.in_sight
             || candidate.distance_squared > reach_squared
         {
@@ -203,6 +211,7 @@ mod tests {
             distance_squared: distance * distance,
             in_sight: true,
             breakable: false,
+            untargetable: false,
         }
     }
 
@@ -251,6 +260,7 @@ mod tests {
         // nearest is, or none.
         let slumbering = Candidate {
             breakable: true,
+            untargetable: false,
             ..candidate(1, 500)
         };
         assert_eq!(pick([slumbering], reach), None);
@@ -287,6 +297,7 @@ mod tests {
         // picked one is left for another enemy, or for nobody.
         let slumbering = Candidate {
             breakable: true,
+            untargetable: false,
             ..far
         };
         assert_eq!(

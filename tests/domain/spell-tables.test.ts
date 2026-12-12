@@ -29,6 +29,11 @@ import {
 
 /** The classes the default class includes: the shared arena kit's (ADR 0095). */
 const SHARED = CLASSES.find((row) => row.id === DEFAULT_CLASS)?.includes ?? [];
+/** A spell of the shared arena kit, or one every playable class has (no
+ * class of its own: Break Free, ADR 0104). */
+const inSharedKit = (spell: SpellRow) => spell.class === null || SHARED.includes(spell.class);
+/** The abilities every playable class closes its kit with (ADR 0104). */
+const COMMON = TABLE.filter((spell) => spell.class === null).map((spell) => spell.index);
 
 /** A synthetic spell, so the filler's tests never read shipped numbers. */
 function fixture(overrides: Partial<SpellRow> = {}): SpellRow {
@@ -47,6 +52,7 @@ function fixture(overrides: Partial<SpellRow> = {}): SpellRow {
     rangeMm: 7500,
     castWhileMoving: false,
     weapon: false,
+    usableWhile: [],
     effects: [],
     conditions: [],
     groundRadiusMm: null,
@@ -61,7 +67,10 @@ describe("the generated spell table", () => {
     expect(new Set(TABLE.map((spell) => spell.id)).size).toBe(TABLE.length);
     expect(DATA_VERSION).toMatch(/^[0-9a-f]{16}$/);
     expect(SHARED.length).toBeGreaterThan(0);
-    expect(TABLE.some((spell) => SHARED.includes(spell.class))).toBe(true);
+    expect(TABLE.some((spell) => spell.class !== null && SHARED.includes(spell.class))).toBe(true);
+    // Break Free is shared by every playable class, last (ADR 0104).
+    expect(COMMON).toEqual([TABLE.length - 1]);
+    expect(TABLE[TABLE.length - 1].id).toBe("break_free");
   });
 
   it("lists every class in wire order with its kit (ADR 0095)", () => {
@@ -73,18 +82,21 @@ describe("the generated spell table", () => {
       for (const spell of row.kit) expect(TABLE[spell]).toBeDefined();
       // A class without a kit cannot be seated.
       if (row.kit.length === 0) expect(row.playable).toBe(false);
-      // A kit opens with its included classes' abilities, then its own.
+      // A kit opens with its included classes' abilities, then its own,
+      // then for a playable class the shared ones (ADR 0104).
       const included = row.includes.flatMap((id) =>
         TABLE.filter((spell) => spell.class === id).map((spell) => spell.index),
       );
       const own = TABLE.filter((spell) => spell.class === row.id).map((spell) => spell.index);
-      expect(row.kit).toEqual([...included, ...own]);
+      expect(row.kit).toEqual([...included, ...own, ...(row.playable ? COMMON : [])]);
     }
     // The default class knows every spell, as every fighter did before
     // classes, but a test fixture's own (ADR 0099).
     const fixtures = new Set(CLASSES.filter((row) => row.fixture).map((row) => row.id));
     expect(fallback?.kit).toEqual(
-      TABLE.filter((spell) => !fixtures.has(spell.class)).map((spell) => spell.index),
+      TABLE.filter((spell) => spell.class === null || !fixtures.has(spell.class)).map(
+        (spell) => spell.index,
+      ),
     );
   });
 
@@ -104,9 +116,10 @@ describe("the generated spell table", () => {
 
   it("groups the spellbook from the table: the arena kit, then the rest by crowd control", () => {
     const ids = (rows: readonly SpellRow[]) => rows.map((spell) => spell.id);
-    const others = TABLE.filter((spell) => !SHARED.includes(spell.class));
+    const others = TABLE.filter((spell) => !inSharedKit(spell));
     const cc = (spell: SpellRow) => spell.effects.some((effect) => effect.type === "ApplyCC");
-    expect(KIT_ABILITIES).toEqual(ids(TABLE.filter((spell) => SHARED.includes(spell.class))));
+    expect(KIT_ABILITIES).toEqual(ids(TABLE.filter(inSharedKit)));
+    expect(KIT_ABILITIES).toContain("break_free");
     expect(EFFECT_TEST_ABILITIES).toEqual(ids(others.filter((spell) => !cc(spell))));
     expect(CROWD_CONTROL_TEST_ABILITIES).toEqual(ids(others.filter(cc)));
     expect([...ABILITY_IDS].sort()).toEqual([...SPELL_KEY_LIST].sort());

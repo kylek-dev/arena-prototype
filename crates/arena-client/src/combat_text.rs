@@ -1,7 +1,9 @@
 //! Outgoing, non-self health changes only. Positive deltas are healing.
 //! Each names what dealt it (ADR 0096), so the page can say which spell.
 //! A blow a shield took whole shows as "Absorbed" (ADR 0103): the rules
-//! report each `Absorbed` before its hit, so the hit can tell.
+//! report each `Absorbed` before its hit, so the hit can tell. A blow an
+//! immunity or a parry stance took shows as "Immune" or "Parry"
+//! (ADR 0104).
 use arena_sim::arena::Source;
 use arena_sim::data::MAX_AMOUNT;
 
@@ -23,14 +25,40 @@ pub(super) struct Entry {
     pub source: Source,
     /// What shields took of a blow that never reached health; 0 otherwise.
     pub absorbed: u32,
+    /// How the blow was avoided whole (ADR 0104); `None` for one that
+    /// landed.
+    pub avoided: Option<Avoided>,
     pub age: f32,
+}
+
+/// How a blow or harmful effect did nothing (ADR 0104).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Avoided {
+    /// The target is immune to it.
+    Immune,
+    /// The target's parry stance took it.
+    Parry,
+}
+impl Avoided {
+    /// The page's name for it.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Immune => "immune",
+            Self::Parry => "parry",
+        }
+    }
 }
 
 impl CombatText {
     pub fn record(&mut self, actor: usize, target: usize, delta: i64, source: Source) {
         if delta != 0 {
-            self.push(actor, target, delta, source, 0);
+            self.push(actor, target, delta, source, 0, None);
         }
+    }
+
+    /// `actor`'s blow or harmful effect did nothing to `target` (ADR 0104).
+    pub fn avoid(&mut self, actor: usize, target: usize, source: Source, avoided: Avoided) {
+        self.push(actor, target, 0, source, 0, Some(avoided));
     }
 
     /// A shield took `amount` of a blow; its hit follows.
@@ -60,13 +88,21 @@ impl CombatText {
             .position(|&(a, t, s, _)| (a, t, s) == (actor, target, source))
             .map_or(0, |at| self.absorbs.swap_remove(at).3);
         if damage == 0 && absorbed > 0 {
-            self.push(actor, target, 0, source, absorbed);
+            self.push(actor, target, 0, source, absorbed, None);
         } else {
             self.record(actor, target, -i64::from(damage), source);
         }
     }
 
-    fn push(&mut self, actor: usize, target: usize, delta: i64, source: Source, absorbed: u32) {
+    fn push(
+        &mut self,
+        actor: usize,
+        target: usize,
+        delta: i64,
+        source: Source,
+        absorbed: u32,
+        avoided: Option<Avoided>,
+    ) {
         // Practice actor 0 is local. Never infer attribution from health snapshots.
         if actor != 0 || target == 0 {
             return;
@@ -81,6 +117,7 @@ impl CombatText {
             delta,
             source,
             absorbed,
+            avoided,
             age: 0.0,
         });
     }
@@ -154,6 +191,30 @@ mod tests {
         // A hit for nothing without an absorb shows nothing.
         text.hit(0, 1, 0, pulse());
         assert_eq!(text.entries.len(), 3);
+    }
+
+    #[test]
+    fn a_blow_an_immunity_or_parry_took_names_it() {
+        let mut text = CombatText::default();
+        text.avoid(0, 1, pulse(), Avoided::Immune);
+        text.avoid(0, 2, Source::AutoAttack, Avoided::Parry);
+        // Not the player's, or on the player: nothing.
+        text.avoid(1, 0, pulse(), Avoided::Immune);
+        text.avoid(0, 0, pulse(), Avoided::Parry);
+        let shown: Vec<_> = text
+            .entries
+            .iter()
+            .map(|entry| (entry.target, entry.delta, entry.absorbed, entry.avoided))
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                (1, 0, 0, Some(Avoided::Immune)),
+                (2, 0, 0, Some(Avoided::Parry))
+            ]
+        );
+        assert_eq!(Avoided::Immune.as_str(), "immune");
+        assert_eq!(Avoided::Parry.as_str(), "parry");
     }
 
     #[test]

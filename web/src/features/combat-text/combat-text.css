@@ -28,3 +28,14 @@
   color: var(--pal-sky-6);
   font-size: calc(20px * var(--ui-scale, 1));
 }
+/* A blow an immunity or a parry took whole (ADR 0104): the word, pale
+   for an immunity, steel for a parry. Proposed; pending human review
+   (docs/UI-REVIEW.md). */
+.floating-combat-text .immune {
+  color: var(--pal-sand-7);
+  font-size: calc(20px * var(--ui-scale, 1));
+}
+.floating-combat-text .parry {
+  color: var(--pal-stone-6);
+  font-size: calc(20px * var(--ui-scale, 1));
+}

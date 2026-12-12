@@ -87,7 +87,12 @@ The Universal CC Break is one common ability shared by every class,
 removes every loss-of-control effect (stun, incapacitate, fear) on the
 caster. It does not remove roots, slows or silences: classes answer those
 with their own Sprint / Snare Immunity tools. Kits list it as
-"Break Free (shared)" and count it in their totals.
+"Break Free (shared)" and count it in their totals. It is defined once,
+in `combat.toml` `[[shared_abilities]]`, and every playable kit closes
+with it ([ADR 0104](../decisions/0104-immunity-break-free-and-parry.md)).
+Proposed (ADR 0104, for the user): having no school, Break Free is also
+usable while silenced and through an interrupt's lockout, so a stun with
+a silence always has a way out (data `usable_while`).
 
 ### Area effects (limited, decided 2026-12-12)
 

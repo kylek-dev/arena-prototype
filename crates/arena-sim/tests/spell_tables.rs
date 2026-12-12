@@ -261,6 +261,65 @@ fn effect(effect: &EffectData) -> String {
         EffectData::Interrupt { lockout_ms } => {
             format!("{{ type: \"Interrupt\", lockoutMs: {lockout_ms} }}")
         }
+        EffectData::Immunity {
+            duration_ms,
+            ref to,
+            category,
+            untargetable,
+            cannot_cast,
+            cannot_move,
+            pause_periodic,
+            cancel_on_recast,
+            ends_on_hostile,
+        } => {
+            let to: Vec<_> = to.iter().map(|kind| quote(&format!("{kind:?}"))).collect();
+            let mut out = format!(
+                "{{ type: \"Immunity\", durationMs: {duration_ms}, to: [{}]",
+                to.join(", ")
+            );
+            if let Some(category) = category {
+                let _ = write!(out, ", category: {}", quote(&format!("{category:?}")));
+            }
+            for (on, field) in [
+                (untargetable, "untargetable"),
+                (cannot_cast, "cannotCast"),
+                (cannot_move, "cannotMove"),
+                (pause_periodic, "pausePeriodic"),
+                (cancel_on_recast, "cancelOnRecast"),
+                (ends_on_hostile, "endsOnHostile"),
+            ] {
+                if on {
+                    let _ = write!(out, ", {field}: true");
+                }
+            }
+            out.push_str(" }");
+            out
+        }
+        EffectData::Parry {
+            duration_ms,
+            arc_degrees,
+        } => format!("{{ type: \"Parry\", durationMs: {duration_ms}, arcDegrees: {arc_degrees} }}"),
+        EffectData::RemoveControls {
+            ref controls,
+            slows,
+        } => {
+            let controls: Vec<_> = controls
+                .iter()
+                .map(|hindrance| quote(&format!("{hindrance:?}")))
+                .collect();
+            format!(
+                "{{ type: \"RemoveControls\", controls: [{}]{} }}",
+                controls.join(", "),
+                if slows { ", slows: true" } else { "" }
+            )
+        }
+        EffectData::RemovePeriodicDamage { category } => format!(
+            "{{ type: \"RemovePeriodicDamage\"{} }}",
+            category.map_or_else(String::new, |category| format!(
+                ", category: {}",
+                quote(&format!("{category:?}"))
+            ))
+        ),
         EffectData::Conditional {
             condition: ref test,
             ref then,
@@ -280,7 +339,7 @@ fn effect(effect: &EffectData) -> String {
     }
 }
 
-fn row(index: usize, class: &str, ability: &AbilityData) -> String {
+fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
     let target = match ability.target_type {
         TargetType::Enemy => "Enemy",
         TargetType::Friendly => "Friendly",
@@ -305,10 +364,10 @@ fn row(index: usize, class: &str, ability: &AbilityData) -> String {
     let effects: Vec<_> = ability.effects.iter().map(effect).collect();
     let conditions: Vec<_> = ability.conditions.iter().map(condition).collect();
     format!(
-        "  {{\n    id: {},\n    index: {index},\n    name: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    groundRadiusMm: {ground_radius},\n    castWhileMoving: {},\n    weapon: {},\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
+        "  {{\n    id: {},\n    index: {index},\n    name: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    groundRadiusMm: {ground_radius},\n    castWhileMoving: {},\n    weapon: {},\n    usableWhile: [{}],\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
         quote(&ability.id),
         quote(&ability.name),
-        quote(class),
+        class.map_or_else(|| "null".to_owned(), quote),
         quote(&ability.resource),
         ability.resource_cost,
         ability.cast_time_ms,
@@ -316,6 +375,12 @@ fn row(index: usize, class: &str, ability: &AbilityData) -> String {
         ability.range_mm,
         ability.cast_while_moving,
         ability.weapon,
+        ability
+            .usable_while
+            .iter()
+            .map(|hindrance| quote(&format!("{hindrance:?}")))
+            .collect::<Vec<_>>()
+            .join(", "),
         conditions.join(", "),
         effects
             .iter()
@@ -419,8 +484,9 @@ fn table(data: &CombatData) -> String {
         "/** Every ability of the combat data, in spell index order (ADR 0093). */\nexport const SPELLS = [\n",
     );
     for spell in data.spell_ids() {
-        let (class, ability) = data.ability(spell);
-        out.push_str(&row(spell.index(), &class.id, ability));
+        // A shared ability (ADR 0104) has no class of its own: `null`.
+        let class = data.owner(spell).map(|class| class.id.as_str());
+        out.push_str(&row(spell.index(), class, data.ability(spell)));
     }
     out.push_str("];\n");
     out
@@ -430,7 +496,7 @@ fn table(data: &CombatData) -> String {
 fn types(data: &CombatData) -> String {
     let keys: Vec<_> = data
         .spell_ids()
-        .map(|spell| format!("  | {}", quote(&data.ability(spell).1.id)))
+        .map(|spell| format!("  | {}", quote(&data.ability(spell).id)))
         .collect();
     format!(
         "// {BANNER}
@@ -441,6 +507,9 @@ export type SpellKey =
 
 export type DamageCategory = \"Physical\" | \"Shadow\" | \"Poison\" | \"Blood\" | \"Nature\" | \"Pet\";
 export type ControlKind = \"Stun\" | \"Incapacitate\" | \"Fear\" | \"Silence\" | \"Root\" | \"Disarm\";
+/** What an ability is still usable through (ADR 0104): a control that
+ * stops casts, or an interrupt's lockout. */
+export type Hindrance = \"Stun\" | \"Incapacitate\" | \"Fear\" | \"Silence\" | \"Lockout\";
 
 /** A count scaling (ADR 0098): `perAura` more for each of `auras` (ability
  * ids) that has the caster's aura on the target, at most `max` in all. */
@@ -536,6 +605,27 @@ export type SpellEffectData =
   | {{ readonly type: \"GainResource\"; readonly resource: string; readonly amount: number }}
   | {{ readonly type: \"Interrupt\"; readonly lockoutMs: number }}
   | {{
+      readonly type: \"Immunity\";
+      readonly durationMs: number;
+      /** What the bearer is immune to (ADR 0104). */
+      readonly to: readonly (\"Damage\" | \"Harmful\" | \"Control\" | \"RootsAndSlows\")[];
+      /** Immune to damage of this one category. */
+      readonly category?: DamageCategory;
+      readonly untargetable?: true;
+      readonly cannotCast?: true;
+      readonly cannotMove?: true;
+      readonly pausePeriodic?: true;
+      readonly cancelOnRecast?: true;
+      readonly endsOnHostile?: true;
+    }}
+  | {{ readonly type: \"Parry\"; readonly durationMs: number; readonly arcDegrees: number }}
+  | {{
+      readonly type: \"RemoveControls\";
+      readonly controls: readonly ControlKind[];
+      readonly slows?: true;
+    }}
+  | {{ readonly type: \"RemovePeriodicDamage\"; readonly category?: DamageCategory }}
+  | {{
       readonly type: \"Conditional\";
       readonly condition: SpellCondition;
       readonly then: readonly SpellEffectData[];
@@ -548,8 +638,9 @@ export type SpellRow = {{
   /** Its spell index: the wire's and the engine's number for it. */
   readonly index: number;
   readonly name: string;
-  /** The class file that defines it. */
-  readonly class: string;
+  /** The class file that defines it; null for a shared ability every
+   * playable class has (ADR 0104). */
+  readonly class: string | null;
   /** \"FriendlyNotSelf\": a friend, never the caster (ADR 0100); \"Ground\": a
    * point on the floor (ADR 0101). */
   readonly target: \"Enemy\" | \"Friendly\" | \"FriendlyNotSelf\" | \"Self\" | \"Ground\";
@@ -567,6 +658,8 @@ export type SpellRow = {{
   readonly castWhileMoving: boolean;
   /** A weapon blow (ADR 0099): a disarm stops it, a silence does not. */
   readonly weapon: boolean;
+  /** Crowd control, or an interrupt lockout, that does not stop it (ADR 0104). */
+  readonly usableWhile: readonly Hindrance[];
   /** Cast gates: every one must hold (ADR 0098). */
   readonly conditions: readonly SpellCondition[];
   readonly effects: readonly SpellEffectData[];

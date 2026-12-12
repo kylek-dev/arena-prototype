@@ -8,9 +8,19 @@ const crowdControl = (spell: (typeof SPELLS)[number]) =>
 /** The classes the default class includes (ADR 0095): the shared arena kit's. */
 const SHARED_KIT_CLASSES: readonly string[] =
   CLASSES.find((row) => row.id === DEFAULT_CLASS)?.includes ?? [];
-const shared = (spell: (typeof SPELLS)[number]) => SHARED_KIT_CLASSES.includes(spell.class);
-/** The shared arena kit, in data order: a new bar starts with these. */
+/** The shared arena kit's spells and the abilities every playable class
+ * has (no class of their own: Break Free, ADR 0104). */
+const shared = (spell: (typeof SPELLS)[number]) =>
+  spell.class === null || SHARED_KIT_CLASSES.includes(spell.class);
+/** The shared arena kit, in data order: a new bar starts with these, Break
+ * Free in slot 5 (its default slot may move with the action bar work of
+ * phase 2). */
 export const KIT_ABILITIES: readonly AbilityId[] = ids(SPELLS.filter(shared));
+/** The abilities every playable class has, with no class of their own
+ * (Break Free, ADR 0104): part of the kit, added after it was first offered. */
+export const EVERY_CLASS_ABILITIES: readonly AbilityId[] = ids(
+  SPELLS.filter((spell) => spell.class === null),
+);
 /** The other abilities (the effect test spells of ADR 0064) other than
  * crowd control, in data order. */
 export const EFFECT_TEST_ABILITIES: readonly AbilityId[] = ids(

@@ -7,6 +7,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
 
+use arena_headless::policy::Memory;
 use arena_headless::telemetry::CombatMetrics;
 use arena_protocol::prediction::{InterpDelay, Pacer, Predictor, TickRate};
 use arena_protocol::{
@@ -309,6 +310,7 @@ async fn session(
     let mut bandwidth = BandwidthTracker::default();
     let mut last_snapshot_at: Option<Instant> = None;
     let mut seq = 0u32;
+    let mut memory = Memory::default();
     let mut pending_cast_ack: Option<u32> = None;
     let mut unacked: VecDeque<(u32, Instant)> = VecDeque::new();
     let mut pings: HashMap<u32, Instant> = HashMap::new();
@@ -512,7 +514,7 @@ async fn session(
                 let mut frame = InputFrame {
                     seq,
                     view_tick: if running { last_view_tick } else { 0 },
-                    ..decide(seat.actor, &decision_view, rng)
+                    ..decide(seat.actor, &decision_view, rng, &mut memory)
                 };
                 // Hold still while a newly submitted timed cast is still in flight so the
                 // next tick's movement frame never cancels it before the server acknowledges it.
@@ -640,13 +642,14 @@ pub fn result_matches(
 
 /// Bot combat decision delegated to the canonical `arena_headless::policy::decide`.
 /// The server judges everything; the bot omits LOS checks on purpose.
-pub fn decide(actor: usize, snapshot: &Snapshot, rng: &mut Rng) -> InputFrame {
+pub fn decide(actor: usize, snapshot: &Snapshot, rng: &mut Rng, memory: &mut Memory) -> InputFrame {
     let count = snapshot.fighters.len().min(MAX_FIGHTERS);
     let fighters: Vec<Combatant> = snapshot.fighters[..count]
         .iter()
         .map(FighterState::combatant)
         .collect();
-    let input = arena_headless::policy::decide(actor, snapshot.tick, &fighters[..count], rng);
+    let input =
+        arena_headless::policy::decide(actor, snapshot.tick, &fighters[..count], rng, memory);
     let movement = input.movement.map_or([0, 0], |axes| [axes.x, axes.z]);
     let facing = input.facing.unwrap_or(0);
     let action = match input.action {
@@ -715,7 +718,7 @@ mod tests {
             fighter(100, 0, 100),
             fighter(0, -1_000, 0),
         ]);
-        let input = decide(0, &far, &mut rng);
+        let input = decide(0, &far, &mut rng, &mut Memory::default());
         assert_eq!(input.action, WireAction::None);
         assert!(input.movement[1] < -700, "{input:?}");
         assert!(
@@ -732,7 +735,7 @@ mod tests {
         let mut near_me = fighter(0, 0, 100);
         near_me.cooldowns[SpellId::named("rift_bolt").index()] = 60;
         let near = snapshot(vec![near_me, fighter(3_000, 0, 100)]);
-        let input = decide(0, &near, &mut rng);
+        let input = decide(0, &near, &mut rng, &mut Memory::default());
         assert_eq!(input.action, InputFrame::pulse(1));
         // Close-range bots strafe laterally instead of standing frozen.
         assert_ne!(input.movement, [0, 0]);
@@ -747,7 +750,7 @@ mod tests {
         let mut locked = fighter(0, 0, 100);
         locked.lockout_remaining = 40;
         let locked_snap = snapshot(vec![locked, fighter(3_000, 0, 100)]);
-        let locked_input = decide(0, &locked_snap, &mut rng);
+        let locked_input = decide(0, &locked_snap, &mut rng, &mut Memory::default());
         assert_eq!(locked_input.action, WireAction::None);
         assert_ne!(locked_input.movement, [0, 0]);
         // Mid-range (10 m): bot staggers Rift Bolt casts instead of freezing every tick,
@@ -756,7 +759,7 @@ mod tests {
         let mut saw_move = false;
         let mut saw_bolt = false;
         for _ in 0..80 {
-            let step = decide(0, &mid, &mut rng);
+            let step = decide(0, &mid, &mut rng, &mut Memory::default());
             if step.action
                 == (WireAction::Cast {
                     spell: WireSpell::named("rift_bolt"),
@@ -782,7 +785,7 @@ mod tests {
             total_ticks: 45,
         });
         let self_cast_snap = snapshot(vec![self_casting, fighter(10_000, 0, 100)]);
-        let cast_input = decide(0, &self_cast_snap, &mut rng);
+        let cast_input = decide(0, &self_cast_snap, &mut rng, &mut Memory::default());
         assert_eq!(
             (cast_input.action, cast_input.movement),
             (WireAction::None, [0, 0])
@@ -799,7 +802,7 @@ mod tests {
         });
         let early_snap = snapshot(vec![fighter(0, 0, 100), early_casting_enemy]);
         assert_ne!(
-            decide(0, &early_snap, &mut rng).action,
+            decide(0, &early_snap, &mut rng, &mut Memory::default()).action,
             WireAction::Cast {
                 spell: WireSpell::named("quell"),
                 target: Some(1),
@@ -814,7 +817,7 @@ mod tests {
             total_ticks: 45,
         });
         let interrupt_snap = snapshot(vec![fighter(0, 0, 100), casting_enemy]);
-        let interrupt_input = decide(0, &interrupt_snap, &mut rng);
+        let interrupt_input = decide(0, &interrupt_snap, &mut rng, &mut Memory::default());
         assert_eq!(
             interrupt_input.action,
             WireAction::Cast {
@@ -825,8 +828,14 @@ mod tests {
         assert_ne!(interrupt_input.movement, [0, 0]);
         // Nobody left to fight, or no such actor: stand still.
         let alone = snapshot(vec![fighter(0, 0, 100), fighter(9, 9, 0)]);
-        assert_eq!(decide(0, &alone, &mut rng), InputFrame::default());
-        assert_eq!(decide(7, &alone, &mut rng), InputFrame::default());
+        assert_eq!(
+            decide(0, &alone, &mut rng, &mut Memory::default()),
+            InputFrame::default()
+        );
+        assert_eq!(
+            decide(7, &alone, &mut rng, &mut Memory::default()),
+            InputFrame::default()
+        );
     }
 
     #[test]

@@ -1,6 +1,7 @@
 import {
   ABILITY_IDS,
   type AbilityId,
+  EVERY_CLASS_ABILITIES,
   isAbilityId,
   KIT_ABILITIES,
   newBar,
@@ -290,7 +291,11 @@ export function validateConfig(value: unknown): Config {
         (pair) => Array.isArray(pair) && pair.some((c) => same(record(c) as Chord, candidate)),
       );
     for (let i = 1; i < KIT_ABILITIES.length; i += 1) {
-      firstBar.slots[i].ability = KIT_ABILITIES[i];
+      // Slots 2-4 are empty (checked above); one past them (Break Free's
+      // slot 5) is filled only if it is there and empty, never overwritten.
+      const slot = firstBar.slots[i];
+      if (!slot || slot.ability !== null) continue;
+      slot.ability = KIT_ABILITIES[i];
       const action = `slot:${firstBar.slots[i].id}`;
       const existing = rawBindings[action];
       const emptyBinding =
@@ -304,10 +309,20 @@ export function validateConfig(value: unknown): Config {
   }
   // Abilities added since the profile was saved (ADR 0064's test spells)
   // are placed once, on empty slots or a bar of their own; profiles from
-  // before the list were offered the kit.
+  // before the list were offered the kit as it was then, without the
+  // abilities every class has since (Break Free, ADR 0104).
   const offered = Array.isArray(r.offeredSpells)
     ? r.offeredSpells.filter(isAbilityId)
-    : KIT_ABILITIES;
+    : KIT_ABILITIES.filter((ability) => !EVERY_CLASS_ABILITIES.includes(ability));
+  // Such an ability goes to its own slot on the first bar (Break Free's is
+  // slot 5, as on a new bar) when that is empty, else to the first empty
+  // slot with the rest.
+  const placed = new Set(safeBars.flatMap((bar) => bar.slots.map((slot) => slot.ability)));
+  for (const [index, ability] of KIT_ABILITIES.entries()) {
+    if (!EVERY_CLASS_ABILITIES.includes(ability) || offered.includes(ability)) continue;
+    const home = safeBars[0]?.slots[index];
+    if (!placed.has(ability) && home && home.ability === null) home.ability = ability;
+  }
   safeBars = offerAbilities(safeBars, offered);
   for (const action of actionList(safeBars)) bindings[action] ??= [null, null];
   // Newly introduced defaults must not steal existing custom chords.

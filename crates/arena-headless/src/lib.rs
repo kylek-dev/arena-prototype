@@ -3,6 +3,7 @@
 
 pub mod area;
 pub mod ground;
+pub mod immunity;
 pub mod mechanics;
 pub mod melee;
 pub mod policy;

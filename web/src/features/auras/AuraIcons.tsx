@@ -25,6 +25,11 @@ export function auraEffectLabel(aura: Aura): string {
       return aura.debuff ? "Slowed" : "Quickened";
     case "shield":
       return aura.amount ? `Absorbs ${formatAmount(aura.amount)}` : "Shield";
+    // ADR 0104.
+    case "immunity":
+      return "Immune";
+    case "parry":
+      return "Parrying";
     default:
       return "Modifier";
   }

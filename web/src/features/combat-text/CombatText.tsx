@@ -46,7 +46,13 @@ export function CombatText() {
           <span
             key={entry.id}
             className={
-              entry.delta > 0 ? "healing" : (entry.absorbed ?? 0) > 0 ? "absorbed" : "damage"
+              entry.avoided
+                ? entry.avoided
+                : entry.delta > 0
+                  ? "healing"
+                  : (entry.absorbed ?? 0) > 0
+                    ? "absorbed"
+                    : "damage"
             }
             data-spell={entry.spell ?? undefined}
             data-periodic={entry.periodic ? "" : undefined}
@@ -58,7 +64,7 @@ export function CombatText() {
               ["--lane-y" as string]: `${offset.y}px`,
             }}
           >
-            {combatTextLabel(entry.delta, entry.absorbed)}
+            {combatTextLabel(entry.delta, entry.absorbed, entry.avoided)}
           </span>
         );
       })}

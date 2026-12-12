@@ -99,7 +99,7 @@ fn shipped_files_load_and_validate() {
     }
     // Every ability is one spell, found by its id.
     for spell in data.spell_ids() {
-        assert_eq!(data.spell_id(&data.ability(spell).1.id), Some(spell));
+        assert_eq!(data.spell_id(&data.ability(spell).id), Some(spell));
         assert_eq!(SpellId::from_key(spell.key()), Some(spell));
     }
     assert_eq!(SpellId::from_key("nope"), None);
@@ -108,7 +108,8 @@ fn shipped_files_load_and_validate() {
         data.classes()
             .iter()
             .map(|class| class.abilities.len())
-            .sum::<usize>(),
+            .sum::<usize>()
+            + data.rules().shared_abilities.len(),
         data.spell_count()
     );
     assert_eq!(data.spell_count(), SpellId::count());
@@ -131,7 +132,7 @@ fn spell_indices_follow_the_order_of_the_files() {
     let data = fixture();
     let keys: Vec<_> = data
         .spell_ids()
-        .map(|id| data.ability(id).1.id.as_str())
+        .map(|id| data.ability(id).id.as_str())
         .collect();
     assert_eq!(
         keys,
@@ -214,8 +215,8 @@ fn more_than_32_abilities_load() {
     assert_eq!(data.spell_count(), 40);
     let extra = data.spell_id("extra_21").unwrap();
     assert_eq!(extra.index(), 39);
-    assert_eq!(data.ability(extra).0.id, "riftcaller");
-    assert_eq!(data.ability(extra).1.effects.len(), 1);
+    assert_eq!(data.owner(extra).unwrap().id, "riftcaller");
+    assert_eq!(data.ability(extra).effects.len(), 1);
     let data: &'static CombatData = Box::leak(Box::new(data));
     let kit = ArenaKit::from_data(data);
     assert_eq!(kit.spells.len(), 40);
@@ -321,7 +322,7 @@ fn the_weapon_tag_keeps_the_old_physical_rule_for_the_fixture() {
     let data = fixture();
     let kit = fixture_kit();
     for spell in data.spell_ids() {
-        let ability = data.ability(spell).1;
+        let ability = data.ability(spell);
         let physical = ability.leaves().into_iter().any(|effect| match effect {
             EffectData::Damage { categories, .. }
             | EffectData::DamageOverTime { categories, .. } => {
@@ -334,14 +335,14 @@ fn the_weapon_tag_keeps_the_old_physical_rule_for_the_fixture() {
     }
     let weapon_blows: Vec<_> = data
         .spell_ids()
-        .filter(|&spell| data.ability(spell).1.weapon)
-        .map(|spell| data.ability(spell).1.id.as_str())
+        .filter(|&spell| data.ability(spell).weapon)
+        .map(|spell| data.ability(spell).id.as_str())
         .collect();
     assert_eq!(weapon_blows, ["haft_strike"]);
     // The tag alone decides: a Physical hit without it is no weapon blow.
     let untagged = load_edited(None, Some(("weapon = true\n", ""))).unwrap();
     let haft = untagged.spell_id("haft_strike").unwrap();
-    assert!(!untagged.ability(haft).1.weapon);
+    assert!(!untagged.ability(haft).weapon);
 }
 
 /// Every spell as `spells.rs` defined it before the data files (read from
@@ -592,7 +593,7 @@ fn fixture_spells_keep_their_old_values() {
         } else {
             "test"
         };
-        assert_eq!(data.ability(id).0.id, class, "{id:?}");
+        assert_eq!(data.owner(id).unwrap().id, class, "{id:?}");
     }
 }
 
@@ -1485,10 +1486,24 @@ fn shipped_classes_have_their_kits() {
             assert!(data.kit_of(class).is_empty(), "{class:?}");
         }
     }
-    let shared = ["pulse", "rift_bolt", "quell", "mend"].map(SpellId::named);
+    // Every playable kit closes with the shared Break Free (ADR 0104), the
+    // last spell of all.
+    let break_free = SpellId::named("break_free");
+    assert_eq!(break_free.index(), data.spell_count() - 1);
+    assert_eq!(data.owner(break_free), None);
+    assert_eq!(data.shared().collect::<Vec<_>>(), [break_free]);
+    for class in Class::ALL {
+        assert_eq!(
+            data.kit_of(class).last() == Some(&break_free),
+            data.is_playable(class),
+            "{class:?}"
+        );
+    }
+    let shared = ["pulse", "rift_bolt", "quell", "mend", "break_free"].map(SpellId::named);
     assert_eq!(data.kit_of(Class::PlagueDoctor), shared);
     // The test class knows every spell but the melee fixture's own (its sap
-    // and the area fixtures, ADR 0099 and ADR 0100), which come last.
+    // and the area fixtures, ADR 0099 and ADR 0100), which come last before
+    // the shared Break Free.
     let sap = SpellId::named("test_melee_sap");
     let own = data
         .class_of(Class::TestMelee)
@@ -1500,7 +1515,7 @@ fn shipped_classes_have_their_kits() {
     assert_eq!(own[0], sap);
     assert_eq!(
         own.last().map(|spell| spell.index()),
-        Some(data.spell_count() - 1)
+        Some(data.spell_count() - 2)
     );
     let every: Vec<_> = data
         .spell_ids()
@@ -1509,8 +1524,9 @@ fn shipped_classes_have_their_kits() {
     assert_eq!(data.kit_of(Class::Test), every);
     // Every area fixture is on the melee fixture only (ADR 0100).
     for spell in data.spell_ids() {
-        let (class, ability) = data.ability(spell);
+        let ability = data.ability(spell);
         if ability.area.is_some() {
+            let class = data.owner(spell).expect("an area fixture has a class");
             assert_eq!(class.id, "test_melee", "{}", ability.id);
             assert!(ability.id.starts_with("test_"), "{}", ability.id);
         }
@@ -1543,9 +1559,11 @@ fn shipped_classes_have_their_kits() {
     assert_eq!(resources(Class::Tidesinger), ["Cadence"]);
     assert_eq!(resources(Class::Test), resources(Class::PlagueDoctor));
     // The melee fixture's kit is the shared one, then its sap and the area
-    // fixtures; it pays in Mana.
-    assert_eq!(data.kit_of(Class::TestMelee)[..4], shared);
-    assert_eq!(data.kit_of(Class::TestMelee)[4..], own);
+    // fixtures, then Break Free; it pays in Mana.
+    let melee = data.kit_of(Class::TestMelee);
+    assert_eq!(melee[..4], shared[..4]);
+    assert_eq!(melee[4..melee.len() - 1], own);
+    assert_eq!(melee.last(), Some(&break_free));
     assert_eq!(resources(Class::TestMelee)[0], "Mana");
 }
 
@@ -1560,7 +1578,7 @@ fn includes_share_abilities_by_reference() {
     assert_eq!(test.len(), data.spell_count());
     assert_eq!(&test[..4], shared.as_slice());
     // Each included ability is still defined once, by its own class.
-    assert_eq!(data.ability(test[0]).0.id, "plaguedoctor");
+    assert_eq!(data.owner(test[0]).unwrap().id, "plaguedoctor");
     // Without the include the test class lacks the attack, so it cannot be
     // playable.
     let errors = load_edited(None, Some((TEST_INCLUDES, ""))).unwrap_err();
@@ -1735,7 +1753,7 @@ fn costs_name_a_resource_of_their_class() {
     let mend = &kit.spells[data.spell_id("mend").unwrap().index()];
     assert_eq!(mend.cost(Resource::Toxicity), 40);
     assert_eq!(mend.cost(Resource::Mana), 0);
-    assert_eq!(mend.class, Class::PlagueDoctor);
+    assert_eq!(mend.class, Some(Class::PlagueDoctor));
 }
 
 #[test]
@@ -1748,9 +1766,9 @@ fn a_spell_visual_is_a_known_vfx_key() {
     );
     let data = load(FIXTURE_COMBAT, [&texts[PD], &texts[TEST]]).expect("a known visual loads");
     let rift_bolt = data.spell_id("rift_bolt").unwrap();
-    assert_eq!(data.ability(rift_bolt).1.vfx, Some(Vfx::Lightning));
+    assert_eq!(data.ability(rift_bolt).vfx, Some(Vfx::Lightning));
     let quell = data.spell_id("quell").unwrap();
-    assert_eq!(data.ability(quell).1.vfx, None, "no key, no visual");
+    assert_eq!(data.ability(quell).vfx, None, "no key, no visual");
     assert_error(
         &with_class(
             PD,
@@ -2224,7 +2242,7 @@ fn area_shapes_read_into_the_rules_area() {
         let kit = ArenaKit::from_data(data);
         let probe = data.spell_id("area_probe").unwrap();
         let spell = &kit.spells[probe.index()];
-        let max_targets = data.ability(probe).1.area.as_ref().unwrap().max_targets as u8;
+        let max_targets = data.ability(probe).area.as_ref().unwrap().max_targets as u8;
         assert_eq!(
             spell.area,
             Some(Area {
@@ -2553,10 +2571,7 @@ fn friendly_not_self_is_a_helpful_target_type() {
     let data = with_ability(&area_ability("FriendlyNotSelf", 0, AREA_HEAL, "")).unwrap();
     let data: &'static CombatData = Box::leak(Box::new(data));
     let probe = data.spell_id("area_probe").unwrap();
-    assert_eq!(
-        data.ability(probe).1.target_type,
-        TargetType::FriendlyNotSelf
-    );
+    assert_eq!(data.ability(probe).target_type, TargetType::FriendlyNotSelf);
     assert_eq!(
         ArenaKit::from_data(data).spells[probe.index()].target,
         SpellTarget::FriendlyNotSelf
@@ -2656,7 +2671,7 @@ fn kits_hold_at_most_the_template_maximum() {
         &[
             "class `test`",
             &format!(
-                "the kit has {} abilities counting `includes`, more than {MAX_KIT_ABILITIES}",
+                "the kit has {} abilities counting `includes` and shared abilities, more than {MAX_KIT_ABILITIES}",
                 MAX_KIT_ABILITIES + 1
             ),
         ],
@@ -2851,7 +2866,7 @@ fn telegraphs_and_zones_read_into_the_rules_area() {
     // The leaves: the ability's own effect, then each rule's in order.
     assert_eq!(spell.leaves().len(), 5);
     assert_eq!(spell.zone_rules().count(), 3);
-    assert!(data.ability(probe).1.lingers());
+    assert!(data.ability(probe).lingers());
     // A zone may land without effects of its own.
     let quiet = r#"{ shape = { type = "AroundCaster", radius_mm = 6_000 }, affects = "Allies", max_targets = 3, zone = { duration_ms = 2_000, rules = [{ when = "Enter", effects = [{ type = "Heal", amount = 10 }] }] } }"#;
     assert!(with_ability(&area_ability("Self", 0, "[]", quiet)).is_ok());
@@ -3404,5 +3419,163 @@ fn bad_shields_and_modifiers_are_rejected() {
     assert_error(
         &with_rules("consume_order = \"Oldest\"", "consume_order = \"Biggest\""),
         &["unknown variant `Biggest`"],
+    );
+}
+
+/// A self ability with `effects` (and the extra lines `more`), for the
+/// immunity rules (ADR 0104).
+fn self_ability(effects: &str, more: &str) -> String {
+    format!(
+        "\n[[abilities]]\nid = \"immunity_probe\"\nname = \"Immunity Probe\"\ntarget_type = \"Self\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 0\ngcd = \"Normal\"\nrange_mm = 0\ncast_while_moving = true\n{more}effects = {effects}\n"
+    )
+}
+
+/// Immunity, parry and removal effects (ADR 0104) read into the rules as
+/// written; each refuses what makes no sense.
+#[test]
+fn immunity_parry_and_removal_effects_are_checked() {
+    use crate::auras::Immunity;
+    use crate::spells::{DamageCategory, Hindrance};
+    let immunity = r#"[{ type = "Immunity", duration_ms = 4_000, to = ["Damage", "Control"], untargetable = true, pause_periodic = true, cannot_cast = true, cancel_on_recast = true }]"#;
+    let data: &'static CombatData = Box::leak(Box::new(
+        with_ability(&self_ability(
+            immunity,
+            "usable_while = [\"Stun\", \"Lockout\"]\n",
+        ))
+        .unwrap(),
+    ));
+    let kit = ArenaKit::from_data(data);
+    let probe = &kit.spells[data.spell_id("immunity_probe").unwrap().index()];
+    assert_eq!(probe.usable_while, [Hindrance::Stun, Hindrance::Lockout]);
+    assert!(probe.cancels_on_recast());
+    assert_eq!(
+        probe.effects,
+        [SpellEffect::Immunity {
+            duration_ticks: 120,
+            immunity: Immunity {
+                damage: true,
+                control: true,
+                untargetable: true,
+                pause_periodic: true,
+                cannot_cast: true,
+                cancel_on_recast: true,
+                ..Immunity::default()
+            },
+        }]
+    );
+    let category = r#"[{ type = "Immunity", duration_ms = 4_000, category = "Poison" }]"#;
+    let data = with_ability(&self_ability(category, "")).unwrap();
+    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
+    let probe = kit.spells.last().unwrap();
+    assert!(matches!(
+        probe.effects[0],
+        SpellEffect::Immunity { immunity, .. }
+            if immunity.categories == DamageCategory::Poison.bit()
+                && immunity.refuses_damage(&[DamageCategory::Poison])
+                && !immunity.refuses_damage(&[DamageCategory::Shadow])
+    ));
+    let cases: [(&str, &str, &str); 8] = [
+        (
+            r#"[{ type = "RemoveControls", controls = ["Stun"] }]"#,
+            "usable_while = [\"Lockout\", \"Lockout\"]\n",
+            "`usable_while` names `Lockout` twice",
+        ),
+        (
+            r#"[{ type = "Immunity", duration_ms = 4_000 }]"#,
+            "",
+            "needs `to`, a `category` or `untargetable`",
+        ),
+        (
+            r#"[{ type = "Immunity", duration_ms = 4_000, to = ["Damage"], category = "Poison" }]"#,
+            "",
+            "`category` narrows damage immunity",
+        ),
+        (
+            r#"[{ type = "Immunity", duration_ms = 4_000, to = ["Damage", "Damage"] }]"#,
+            "",
+            "`to` names `Damage` twice",
+        ),
+        (
+            r#"[{ type = "Parry", duration_ms = 4_000, arc_degrees = 0 }]"#,
+            "",
+            "`arc_degrees` is 0, must be 1 to 180",
+        ),
+        (
+            r#"[{ type = "Parry", duration_ms = 4_000, arc_degrees = 200 }]"#,
+            "",
+            "`arc_degrees` is 200, must be 1 to 180",
+        ),
+        (
+            r#"[{ type = "RemoveControls" }]"#,
+            "",
+            "needs `controls` or `slows = true`",
+        ),
+        (
+            r#"[{ type = "RemoveControls", controls = ["Stun"] }]"#,
+            "usable_while = [\"Stun\", \"Stun\"]\n",
+            "`usable_while` names `Stun` twice",
+        ),
+    ];
+    for (effects, more, error) in cases {
+        let errors = with_ability(&self_ability(effects, more)).expect_err(error);
+        assert_error(&errors, &["immunity_probe", error]);
+    }
+    // Only what stops a cast: a root never does.
+    let errors = with_ability(&self_ability(
+        r#"[{ type = "RemoveControls", controls = ["Stun"] }]"#,
+        "usable_while = [\"Root\"]\n",
+    ))
+    .expect_err("a root never stops a cast");
+    assert_error(&errors, &["unknown variant `Root`"]);
+    // Buffs only: never on an enemy, and a recast that cancels is for a
+    // self ability.
+    for (effects, error) in [
+        (immunity, "Immunity cannot target an `Enemy`"),
+        (
+            r#"[{ type = "Parry", duration_ms = 4_000, arc_degrees = 180 }]"#,
+            "Parry cannot target an `Enemy`",
+        ),
+        (immunity, "`cancel_on_recast` is for a `Self` ability"),
+    ] {
+        let enemy = self_ability(effects, "")
+            .replace("target_type = \"Self\"", "target_type = \"Enemy\"")
+            .replace("range_mm = 0", "range_mm = 20_000");
+        assert_error(&with_ability(&enemy).expect_err(error), &[error]);
+    }
+}
+
+/// Shared abilities (ADR 0104) take the next spell ids after every class's,
+/// close every playable kit (none other), have no class, and cost nothing.
+#[test]
+fn shared_abilities_close_every_playable_kit() {
+    let shared = "\n[[shared_abilities]]\nid = \"unbind\"\nname = \"Unbind\"\ntarget_type = \"Self\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 120_000\ngcd = \"Off\"\nrange_mm = 0\ncast_while_moving = true\nusable_while = [\"Stun\", \"Incapacitate\", \"Fear\"]\neffects = [{ type = \"RemoveControls\", controls = [\"Stun\", \"Incapacitate\", \"Fear\"] }]\n";
+    let combat = format!("{FIXTURE_COMBAT}{shared}");
+    let data = load(&combat, FIXTURE_CLASSES).unwrap();
+    let before = fixture();
+    let unbind = data.spell_id("unbind").unwrap();
+    assert_eq!(unbind.index(), before.spell_count());
+    assert_eq!(data.owner(unbind), None);
+    assert_eq!(data.ability(unbind).name, "Unbind");
+    assert_eq!(data.shared().collect::<Vec<_>>(), [unbind]);
+    for class in [Class::PlagueDoctor, Class::Test] {
+        let mut expected = before.kit_of(class).to_vec();
+        expected.push(unbind);
+        assert_eq!(data.kit_of(class), expected, "{class:?}");
+    }
+    // Paying a class resource is refused: a shared ability has none.
+    let paid = combat.replacen(
+        "resource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 120_000",
+        "resource = \"Mana\"\nresource_cost = 10\ncast_time_ms = 0\ncooldown_ms = 120_000",
+        1,
+    );
+    assert_error(
+        &load(&paid, FIXTURE_CLASSES).expect_err("a shared cost"),
+        &["shared ability `unbind`", "a shared ability costs nothing"],
+    );
+    // Its id is unique among every class's.
+    let twice = combat.replacen("id = \"unbind\"", "id = \"pulse\"", 1);
+    assert_error(
+        &load(&twice, FIXTURE_CLASSES).expect_err("a duplicate id"),
+        &["shared ability `pulse`", "defined twice"],
     );
 }

@@ -248,17 +248,8 @@ fn contains(shape: &Shape, at: &Placement, point: Position) -> bool {
         Shape::Cone {
             radius, half_angle, ..
         } => {
-            let length = distance_squared(at.origin, point);
-            if length > i128::from(radius).pow(2) {
-                return false;
-            }
-            // The angle from the aim is at most `half_angle` exactly when
-            // v·d ≥ |v| cos(half_angle) |d|; both sides are squared (the
-            // cosine of at most a quarter turn is never negative).
-            let (vx, vz) = offset(at.origin, point);
-            let dot = vx * i128::from(at.direction.0) + vz * i128::from(at.direction.1);
-            let cos = i128::from(sin_cos(half_angle).1);
-            dot >= 0 && dot * dot >= length * cos * cos
+            distance_squared(at.origin, point) <= i128::from(radius).pow(2)
+                && within_angle(at.origin, at.direction, point, half_angle)
         }
         Shape::Line { length, width, .. } => {
             let (vx, vz) = offset(at.origin, point);
@@ -285,6 +276,50 @@ fn offset(from: Position, to: Position) -> (i128, i128) {
 fn distance_squared(a: Position, b: Position) -> i128 {
     let (x, z) = offset(a, b);
     x * x + z * z
+}
+
+/// A quarter turn in binary units: the half angle of a front (or rear)
+/// half (ADR 0104).
+pub const QUARTER_TURN: u16 = 1 << 14;
+
+/// Whether `point` lies within `half_angle` (at most a quarter turn) either
+/// side of where a unit at `origin` facing `facing` looks (ADR 0104): the
+/// cone test without a radius. A point on the edge, or on `origin` itself,
+/// is inside.
+pub fn in_arc(origin: Position, facing: u16, point: Position, half_angle: u16) -> bool {
+    within_angle(
+        origin,
+        facing_direction(facing),
+        point,
+        half_angle.min(QUARTER_TURN),
+    )
+}
+
+/// Whether `point` lies within `half_angle` (at most a quarter turn) either
+/// side of `direction` (a unit vector times [`UNIT`]) from `origin`: the
+/// angle test of a cone and of a facing arc. A point on the edge, or on
+/// `origin` itself, is inside. The angle is at most `half_angle` exactly
+/// when v·d ≥ |v| cos(half_angle) |d|; both sides are squared (the cosine
+/// of at most a quarter turn is never negative).
+fn within_angle(origin: Position, direction: (i64, i64), point: Position, half_angle: u16) -> bool {
+    let (vx, vz) = offset(origin, point);
+    let dot = vx * i128::from(direction.0) + vz * i128::from(direction.1);
+    let cos = i128::from(sin_cos(half_angle).1);
+    dot >= 0 && dot * dot >= distance_squared(origin, point) * cos * cos
+}
+
+/// Whether `point` is in the front half of a unit at `origin` facing
+/// `facing` (a frontal parry, ADR 0104): its front 180°, the side line
+/// included.
+pub fn in_front(origin: Position, facing: u16, point: Position) -> bool {
+    in_arc(origin, facing, point, QUARTER_TURN)
+}
+
+/// Whether `point` is behind a unit at `origin` facing `facing`: its rear
+/// 180°, the side line excluded (so every point is in front or behind,
+/// never both). For "behind the target" (slice 1.11).
+pub fn behind(origin: Position, facing: u16, point: Position) -> bool {
+    !in_front(origin, facing, point)
 }
 
 /// The direction a fighter facing `facing` looks (0 faces −Z, angles grow
@@ -578,6 +613,34 @@ mod tests {
         );
         let side = [unit(1, at(0, 5_000)), unit(3, at(-1, 5_000))];
         assert_eq!(select(&wide, &placed(at(0, 0), EAST), &side, clear), [1]);
+    }
+
+    #[test]
+    fn the_front_half_and_behind_split_every_point() {
+        let origin = at(0, 0);
+        // Facing 0 looks toward -z.
+        for (point, front) in [
+            (at(0, -5_000), true),
+            (at(3_000, -100), true),
+            // The side line counts as in front; so does the unit's own spot.
+            (at(5_000, 0), true),
+            (at(-5_000, 0), true),
+            (origin, true),
+            (at(0, 5_000), false),
+            (at(-3_000, 100), false),
+        ] {
+            assert_eq!(in_front(origin, 0, point), front, "{point:?}");
+            assert_eq!(behind(origin, 0, point), !front, "{point:?}");
+        }
+        // Half a turn flips them.
+        assert!(in_front(origin, 1 << 15, at(0, 5_000)));
+        assert!(behind(origin, 1 << 15, at(0, -5_000)));
+        // A 90° arc: 45° either side of the facing.
+        let narrow = half_angle_from_degrees(90);
+        assert!(in_arc(origin, 0, at(1_000, -1_100), narrow));
+        assert!(!in_arc(origin, 0, at(1_100, -1_000), narrow));
+        // Never wider than the front half.
+        assert!(!in_arc(origin, 0, at(0, 5_000), u16::MAX));
     }
 
     #[test]

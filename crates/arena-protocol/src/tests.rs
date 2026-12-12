@@ -1,6 +1,6 @@
 use super::*;
 use arena_sim::arena::ArenaCommand;
-use arena_sim::data::MAX_KIT_ABILITIES;
+use arena_sim::data::MAX_FIXTURE_KIT_ABILITIES;
 
 fn colosseum(team_size: usize) -> Arena {
     Arena::practice(arena_map::colosseum().layout, team_size).unwrap()
@@ -254,9 +254,10 @@ fn busy_world() -> Snapshot {
         fighter.lockout_remaining = u32::MAX;
         // A full kit cooling down (ADR 0100): the rules start a cooldown
         // only on a spell of the fighter's kit, which holds at most
-        // `MAX_KIT_ABILITIES`, and none longer than the data's longest time.
+        // `MAX_FIXTURE_KIT_ABILITIES` (a test fixture's, ADR 0104), and
+        // none longer than the data's longest time.
         let mut cooldowns = vec![0; SpellId::count()];
-        for ticks in cooldowns.iter_mut().take(MAX_KIT_ABILITIES) {
+        for ticks in cooldowns.iter_mut().take(MAX_FIXTURE_KIT_ABILITIES) {
             *ticks = longest;
         }
         fighter.cooldowns = WireCooldowns(cooldowns);
@@ -641,15 +642,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 25);
+    assert_eq!(PROTOCOL_VERSION, 26);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 25,
+            protocol: 26,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 25, 2, 0xAB, 0xCD, 0]
+        [0, 26, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -669,13 +670,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 25,
+            protocol: 26,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 25, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 25, ticket, Some
+            0, 26, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 26, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -705,9 +706,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 18, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 19, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 18, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 19, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -803,6 +804,46 @@ fn the_wire_layout_is_pinned() {
         })
         .unwrap(),
         [19, 1, u8::try_from(flare.index()).unwrap()]
+    );
+    // 26: `Immune` and `Parried` are event variants 20 and 21: actor,
+    // target, then the source (`Spell` 0, `Periodic` 1, `AutoAttack` 2); a
+    // `Cancelled` removal is reason 4; `Untargetable` and `CannotAct` are
+    // the rejections after `InvalidPoint`, and `Untargetable` the
+    // interrupt reason after `Disarmed` (ADR 0104).
+    let sear = WireSpell::named("test_sear");
+    assert_eq!(
+        postcard::to_allocvec(&WireEvent::Immune {
+            actor: 0,
+            target: 1,
+            source: WireSource::Spell(sear),
+        })
+        .unwrap(),
+        [20, 0, 1, 0, u8::try_from(sear.index()).unwrap()]
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireEvent::Parried {
+            actor: 1,
+            target: 0,
+            source: WireSource::AutoAttack,
+        })
+        .unwrap(),
+        [21, 1, 0, 2]
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireAuraRemoval::Cancelled).unwrap(),
+        [4]
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireRejection::Untargetable).unwrap(),
+        [19]
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireRejection::CannotAct).unwrap(),
+        [20]
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireInterruptReason::Untargetable).unwrap(),
+        [10]
     );
     // 18: `NotInKit` is the rejection after `Disarmed`.
     assert_eq!(
@@ -2607,7 +2648,9 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                                 assert!(usize::from(target) < count);
                                 assert!(usize::from(aura_caster) < count);
                             }
-                            WireEvent::Displaced { actor, target, .. } => {
+                            WireEvent::Displaced { actor, target, .. }
+                            | WireEvent::Immune { actor, target, .. }
+                            | WireEvent::Parried { actor, target, .. } => {
                                 assert!(usize::from(actor) < count);
                                 assert!(usize::from(target) < count);
                             }
@@ -3013,7 +3056,8 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
     let at: [(usize, Option<(usize, u8)>); 11] = [
         (3, None),
         (3, None),
-        (3, Some((5, 4))),
+        // 26: `Cancelled` is reason 4, so 5 is past the last.
+        (3, Some((5, 5))),
         (3, Some((4, 6))),
         (3, Some((4, 6))),
         (7, Some((6, 4))),
@@ -3048,7 +3092,7 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
         };
         malformed(&bytes[..bytes.len() - 1]);
         let mut unknown = bytes.clone();
-        unknown[0] = 20;
+        unknown[0] = 22;
         malformed(&unknown);
         assert!(
             bytes[spell_at] < past,
@@ -3200,10 +3244,11 @@ fn events_the_rules_could_not_send_are_refused() {
             effect: 0,
             reason: WireAuraRemoval::Broken,
         },
+        // A heal over time is never stripped or removed (ADR 0104).
         WireEvent::AuraRemoved {
             actor: 0,
             target: 1,
-            spell: blight,
+            spell: wellspring,
             effect: 0,
             reason: WireAuraRemoval::Dispelled,
         },
@@ -3898,4 +3943,121 @@ fn ground_points_decode_only_for_ground_spells_and_in_bounds() {
         broken(|cast| cast.target = Some(1)),
         Err(DecodeError::OverLimit)
     );
+}
+
+/// Immunity, parry and removal events (ADR 0104) round trip when the rules
+/// could send them, and are refused when they could not.
+#[test]
+fn immunity_parry_and_removal_events_decode_only_when_the_rules_could_send_them() {
+    let base = Snapshot::capture(&colosseum(1), 0, Vec::new(), &[true, true]);
+    let spell = WireSpell::named;
+    let decodes = |event: WireEvent| {
+        let snapshot = Snapshot {
+            events: vec![TickEvent { tick: 1, event }],
+            ..base.clone()
+        };
+        ServerMessage::decode(&ServerMessage::Snapshot(snapshot.clone()).encode())
+            == Ok(ServerMessage::Snapshot(snapshot))
+    };
+    let immune = |source| WireEvent::Immune {
+        actor: 0,
+        target: 1,
+        source,
+    };
+    let parried = |actor, source| WireEvent::Parried {
+        actor,
+        target: 1 - actor,
+        source,
+    };
+    let removed = |of: &str, reason| WireEvent::AuraRemoved {
+        actor: 0,
+        target: 1,
+        spell: spell(of),
+        effect: 0,
+        reason,
+    };
+    let dispelled = |by: &str, of: &str| WireEvent::Dispelled {
+        actor: 1,
+        target: 1,
+        spell: spell(by),
+        aura_caster: 0,
+        aura: spell(of),
+    };
+    // A blow, a pulse or a harmful spell an immunity took.
+    for event in [
+        immune(WireSource::Spell(spell("pulse"))),
+        immune(WireSource::Periodic(spell("blight"))),
+        immune(WireSource::Spell(spell("test_sear"))),
+        immune(WireSource::Spell(spell("test_bash"))),
+        immune(WireSource::Spell(spell("test_guardbreak"))),
+        // A weapon blow from the front: a weapon ability, or a swing from a
+        // class with a weapon (the colosseum's 1v1 is the test class, which
+        // has none: its haft strike is the weapon ability).
+        parried(0, WireSource::Spell(spell("haft_strike"))),
+        parried(1, WireSource::Spell(spell("test_cleave"))),
+        // An immunity ended early, its quickening too.
+        removed("test_seal", WireAuraRemoval::Cancelled),
+        removed("test_vanish", WireAuraRemoval::Cancelled),
+        // Crowd control, slows and damage over time a removal took.
+        removed("blight", WireAuraRemoval::Dispelled),
+        removed("slumber", WireAuraRemoval::Dispelled),
+        removed("hobble", WireAuraRemoval::Dispelled),
+        dispelled("test_antidote", "blight"),
+        dispelled("break_free", "slumber"),
+        dispelled("test_unchain", "test_pin"),
+    ] {
+        assert!(decodes(event), "{event:?}");
+    }
+    for event in [
+        // A heal never meets an immunity; nor does an environment blow.
+        immune(WireSource::Spell(spell("mend"))),
+        immune(WireSource::Spell(spell("wellspring"))),
+        immune(WireSource::Environment),
+        WireEvent::Immune {
+            actor: 0,
+            target: 2,
+            source: WireSource::Spell(spell("pulse")),
+        },
+        // Only weapon blows are parried, and swings only from a weapon.
+        parried(0, WireSource::Spell(spell("pulse"))),
+        parried(0, WireSource::Periodic(spell("blight"))),
+        parried(0, WireSource::AutoAttack),
+        parried(0, WireSource::Environment),
+        // Only an immunity that ends early is cancelled.
+        removed("blight", WireAuraRemoval::Cancelled),
+        removed("test_ward", WireAuraRemoval::Cancelled),
+        // A removal takes no buff, and a spell without one removes nothing.
+        removed("quicken", WireAuraRemoval::Dispelled),
+        dispelled("test_antidote", "wellspring"),
+        dispelled("pulse", "blight"),
+    ] {
+        assert!(!decodes(event), "{event:?}");
+    }
+}
+
+/// A tick over the event limit drops immunity's periodic pulses with the
+/// other periodic events (ADR 0104).
+#[test]
+fn fitting_events_drops_refused_pulses_with_the_periodic_ones() {
+    let pulse = |tick| TickEvent {
+        tick,
+        event: WireEvent::Immune {
+            actor: 0,
+            target: 1,
+            source: WireSource::Periodic(WireSpell::named("blight")),
+        },
+    };
+    let blow = TickEvent {
+        tick: 1,
+        event: WireEvent::Immune {
+            actor: 0,
+            target: 1,
+            source: WireSource::Spell(WireSpell::named("pulse")),
+        },
+    };
+    let mut events: Vec<_> = (0..MAX_EVENTS as u64).map(pulse).collect();
+    events.push(blow);
+    fit_events(&mut events);
+    assert_eq!(events.len(), MAX_EVENTS);
+    assert_eq!(events.last(), Some(&blow));
 }

@@ -5,8 +5,8 @@
 //! (diminishing returns and a conditional spell, ADR 0098), slice 1.2
 //! (melee auto attacks, ADR 0099), slice 1.3a (area spells, ADR 0100),
 //! slice 1.3b (ground-point casts, ADR 0101), slice 1.3c (telegraphs and
-//! zones, ADR 0102) and slice 1.4 (shields and modifiers, ADR 0103),
-//! checking each. With `--simulate` or any telemetry flag
+//! zones, ADR 0102), slice 1.4 (shields and modifiers, ADR 0103) and
+//! slice 1.5 (immunity, Break Free and parry, ADR 0104), checking each. With `--simulate` or any telemetry flag
 //! (`--matches`, `--team-size`, `--round-seconds`, `--round-ticks`, `--seed`,
 //! `--map`, `--json`, `--per-match`), runs deterministic in-process `Arena`
 //! bot matches and emits human-readable or JSON combat telemetry.
@@ -66,10 +66,14 @@ fn main() -> ExitCode {
                 eprintln!("arena-headless: zone scenario: {message}");
                 return ExitCode::FAILURE;
             }
-            match run_shields() {
+            if let Err(message) = run_shields() {
+                eprintln!("arena-headless: shield scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            match run_immunity() {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(message) => {
-                    eprintln!("arena-headless: shield scenario: {message}");
+                    eprintln!("arena-headless: immunity scenario: {message}");
                     ExitCode::FAILURE
                 }
             }
@@ -269,6 +273,26 @@ fn run_shields() -> Result<(), String> {
     println!(
         "shields ended {:?}; refund on depletion {:?}; heals under the sear {:?}",
         report.ended, report.refund, report.heals
+    );
+    Ok(())
+}
+
+fn run_immunity() -> Result<(), String> {
+    use arena_headless::immunity;
+    println!("immunity scenario (ADR 0104)");
+    let layout = arena_map::colosseum().layout;
+    let report = immunity::run(&layout)?;
+    for (tick, event) in &report.log {
+        println!("tick={tick}: {event:?}");
+    }
+    immunity::check(&report)?;
+    println!(
+        "removed (actor, spell, aura) {:?}; immune (actor, target, source) {:?}",
+        report.dispelled, report.immune
+    );
+    println!(
+        "ended early {:?}; refused {:?}; parried {:?}",
+        report.cancelled, report.rejected, report.parried
     );
     Ok(())
 }
