@@ -32,7 +32,7 @@ best at sustained healing across line of sight and at peeling melee off
 allies without the keeper leaving cover. Its main heals have cast times,
 so a keeper who is chased and interrupted loses output fast.
 
-The weakness is the hound. It has 100 health like any unit, takes 30% less
+The weakness is the hound. It has 100% of the reference health pool, takes 30% less
 damage and 50% less from area effects, and can be crowd controlled. While
 it is dead or controlled, the interrupt, stun, emergency save, heal relay
 and swap are gone. The signature mechanic, **Through the Hound**, lets the
@@ -412,8 +412,8 @@ healer limits:
 
 ### The Rootbound Hound
 - **Category:** passive (companion)
-- **Effects:** the keeper always has one Rootbound Hound. It has 100
-  health, takes 30% less damage (50% less from area effects), runs at
+- **Effects:** the keeper always has one Rootbound Hound. It has 100%
+  of the reference health pool, takes 30% less damage (50% less from area effects), runs at
   7.2 m/s and can be healed and crowd controlled (its own diminishing
   returns). Orders: **Heel** (default; follows 3 m behind the keeper and
   bites enemies that hit the keeper in melee), **Guard** and **Harry**
@@ -496,7 +496,7 @@ keeper and the hound wastes less than it seems; focus one of them.
   Canopy), target caps (3 allies for Pack Oath, nearest to the hound and
   excluding it; 3 enemies for Bristling Howl and Heaving Roots, nearest
   first), and telegraph markers.
-- Persistent companion: one per keeper, 100 health, damage reduction
+- Persistent companion: one per keeper, 100% of the reference health pool, damage reduction
   (including a separate reduction against area effects), death and
   automatic regrowth after 25 s.
 - Companion AI and orders: Heel, Guard (follow an ally, bite their melee

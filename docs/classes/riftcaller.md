@@ -95,8 +95,8 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Cost:** generates 15 Flux
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
-- **Effects:** 10 Arcane damage. School: Arcane. This adopts the test
-  kit's Rift Bolt. As a class builder its damage drops from 40 to 10, its
+- **Effects:** 10% Arcane damage. School: Arcane. This adopts the test
+  kit's Rift Bolt. As a class builder its damage drops from 40% to 10%, its
   2 s cooldown and 35 resource cost are removed, and its range grows from
   12 m to 30 m.
 - **Use:** the steady cast between setups. It builds Flux toward a
@@ -126,7 +126,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Cost:** 40 Flux
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
-- **Effects:** 24 Arcane damage. Applies **Unravelled** for 8 s: the target
+- **Effects:** 24% Arcane damage. Applies **Unravelled** for 8 s: the target
   receives 25% less healing. School: Arcane.
 - **Use:** the main hit that forces a defensive. Cast it into a stun or
   incapacitate on the healer so Unravelled lands.
@@ -143,7 +143,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
   telegraphed. Tears flare for 0.4 s before they collapse, and Tears are
   always visible.
 - **Effects:** After 0.4 s, every Tear collapses. Up to 3 enemies within
-  5 m of a Tear take 14 Arcane damage and are pulled to that Tear's centre.
+  5 m of a Tear take 14% Arcane damage and are pulled to that Tear's centre.
   A unit near two Tears is hit once, by the nearest. The pull uses
   Displacement DR per unit: a second displacement within the window pulls
   half as far, a third does not move the unit (the damage still lands).
@@ -179,7 +179,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
   nearest to the centre first; telegraphed (a rift ring shows for 1 s
   before the first tick)
 - **Effects:** A rift opens above the point and rains arcane fire. After
-  1 s, enemies inside take 4 Arcane damage every 1 s for 4 ticks (16
+  1 s, enemies inside take 4% Arcane damage every 1 s for 4 ticks (16%
   total). No crowd control. School: Arcane.
 - **Use:** pressure between Seamrends on a target that stands still
   (rooted by Misplace, stunned, or on a Tear after Seam Collapse). It also
@@ -194,7 +194,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Cost:** 30 Flux
 - **Range / target:** 30 m, Enemy below 30% health (Conditional)
 - **Area:** single target
-- **Effects:** 20 Arcane damage. If the target dies within 1 s, the 30 Flux
+- **Effects:** 20% Arcane damage. If the target dies within 1 s, the 30 Flux
   is refunded. School: Arcane.
 - **Use:** finish a target through healing once it drops low.
 - **Icon brief:** two edges of space snapping closed like a book, with a
@@ -348,7 +348,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Cost:** 40 Flux
 - **Range / target:** Self
 - **Area:** single target
-- **Effects:** Heals 12 at once, then 2 every 1 s for 4 s (8 total, a heal
+- **Effects:** Heals 12% at once, then 2% every 1 s for 4 s (8% total, a heal
   over time). School: Rift.
 - **Use:** stabilise while kiting when your healer is controlled. It costs
   the Flux your next spender needs, which is the trade.
@@ -443,8 +443,8 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 
 ### Brimming
 - **Effects:** While Flux is 80 or more, Sundering Lance, Seam Collapse and
-  Fold Shut deal 15% more damage. The caster takes 1 Arcane damage a second,
-  which cannot reduce it below 1 health. A visible crackling aura shows the
+  Fold Shut deal 15% more damage. The caster takes 1% Arcane damage a second,
+  which cannot kill it (it stops at 1 health). A visible crackling aura shows the
   state to opponents.
 - **Use:** a risk to manage. Spend while Brimming for extra damage, but do
   not sit at full Flux.
