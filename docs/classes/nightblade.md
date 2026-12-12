@@ -14,6 +14,8 @@
   all of it; their effect scales with the amount spent. After 6 s without
   dealing damage, Dread decays by 10 per second.
 
+**Auto attacks:** paired one-handed blades: every 1 s for 1 Physical
+damage, alternating hands, +4 Energy per swing (passive Paired Blades).
 **Range:** melee 2 m; thrown blades to 20 m; teleport to 25 m.
 **Damage categories / schools:** Physical and Shadow damage. Two lockout
 schools: **Blade** (weapon techniques; Disarm stops them, Silence does not)
@@ -438,8 +440,7 @@ other kit has: hide, strike, vanish, strike again.
 ### Paired Blades
 - **Category:** passive
 - **Effects:** auto attacks alternate hands, swinging every 1 s for 1%
-  Physical damage (the same damage per second as the standard 2 s, 2%
-  swing), and each swing restores 4 Energy. Swings hit the target only;
+  Physical damage (the one-handed rate in TEMPLATE.md), and each swing restores 4 Energy. Swings hit the target only;
   they never cleave.
 - **Use:** staying in melee reach keeps Energy flowing; kiting the
   Nightblade starves it.

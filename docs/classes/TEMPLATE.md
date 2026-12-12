@@ -137,6 +137,31 @@ Area shapes:
 - **Around the target:** a splash or cleave on units near the main target.
 - **Chain:** jumps between nearby units, with a jump count and range.
 
+### Auto attacks (melee only, decided 2026-12-12)
+
+Only melee classes auto attack. Casters and healers do not: their damage
+comes from spells.
+
+- A melee fighter swings at its selected enemy while it is within melee
+  reach (2 m) and in line of sight, and is not casting or channelling.
+- **Weapon sets the speed:** two-handed weapons swing slower and harder,
+  one-handed weapons faster and lighter, at the same damage per second
+  (1 damage a second, as in the current code):
+
+  | Weapon | Swing | Damage per swing |
+  |---|---|---|
+  | Two-handed | every 3 s | 3 |
+  | One-handed (also paired blades, alternating hands) | every 1 s | 1 |
+
+- Swings are **weapon blows:** Disarm stops them; Silence does not.
+  Incapacitate, stun and fear stop them because the fighter has lost
+  control.
+- A class may have swings build its resource (a fixed amount per swing,
+  so faster weapons gain in smaller steps). Kiting a melee class away from
+  its target then also starves its resource.
+- Swings hit only the selected enemy. No cleave (see Area effects).
+- Each melee class file states its weapon and swing in its header.
+
 ## The game's rules today
 
 Kits use these so they can be built from data later. Source:
@@ -148,6 +173,8 @@ Kits use these so they can be built from data later. Source:
   starts when the cast completes; an interrupted cast costs nothing.
 - **Health:** every unit has 100 health, so damage and healing numbers read
   as a percentage of a full health bar. Resources go to 100.
+- **Auto attacks:** `auto_attacks.rs` swings every 2 s for 2 damage at
+  2 m, but no match calls it yet; per-weapon timing is a new mechanic.
 - **Distances:** millimetres in code; write metres. Melee reach 2 m. Run
   speed about 7.2 m/s. Test spells reach 6 m (instant) and 12 m (cast).
 - **Casting:** casts stop movement unless the spell allows casting while
@@ -202,6 +229,8 @@ Each class file follows this outline, in this order.
 **Role:** Melee | Caster | Healer · **Status:** Proposal, <date>
 **Resource:** <name(s)>: how it is gained, spent and whether it decays.
 **Range:** where the class fights (melee 2 m, mid 20 m, long 30 m...).
+**Auto attacks:** melee only: weapon (one- or two-handed), swing time,
+damage, resource per swing. Casters and healers omit this line.
 **Damage categories / schools:** ...
 
 ## Identity
