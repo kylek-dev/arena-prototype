@@ -6,8 +6,10 @@
 # slice 1.3a it also carries the area fixtures (ADR 0100), one per area
 # shape, kept off the default `test` class so default gameplay is unchanged,
 # since slice 1.3b the ground-target fixtures (ADR 0101), and since slice
-# 1.3c the telegraph and zone fixtures (ADR 0102), and since slice 1.4 the
-# shield and modifier fixtures (ADR 0103).
+# 1.3c the telegraph and zone fixtures (ADR 0102), since slice 1.4 the
+# shield and modifier fixtures (ADR 0103), and since slice 1.5 the
+# immunity, removal and parry fixtures (ADR 0104). Like every playable
+# class its kit closes with the shared Break Free (combat.toml).
 # `fixture = true` keeps it out of the class picker and away from bots.
 # Format: docs/ABILITIES.md.
 
@@ -22,7 +24,7 @@ colour = "night-11"
 health_pool = 30_000
 # The kit starts with every ability of these classes, in their order.
 includes = ["plaguedoctor"]
-summary = "A test fixture: the PlagueDoctor's 4-spell kit, a sap, and the area, ground, zone, shield and modifier test spells, with a one-handed weapon."
+summary = "A test fixture: the PlagueDoctor's 4-spell kit, a sap, and the area, ground, zone, shield, modifier, immunity and parry test spells, with a one-handed weapon."
 guide = "A test fixture for auto attacks: stand within melee reach of an enemy and the weapon swings on its own."
 
 # The PlagueDoctor's Mana, unchanged, so the included kit costs what it
@@ -644,3 +646,177 @@ gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
 effects = [{ type = "Shield", amount = 2_500, duration_ms = 8_000, stack = "Add", max_percent = 20 }]
+
+# Immunity, removal and parry fixtures (ADR 0104): one ability per immunity
+# rule, for tests, the headless immunity scenario and custom matches. Not a
+# design: their numbers are arbitrary test values, and they cost nothing so
+# tests need not manage resources.
+
+# A Poison damage over time, for category immunity and its removal.
+[[abilities]]
+id = "test_venom"
+name = "Test Venom"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "DamageOverTime", amount = 1_500, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Poison"] }]
+
+# A weapon blow in melee reach, for the parry stance.
+[[abilities]]
+id = "test_cleave"
+name = "Test Cleave"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 2_000
+cast_while_moving = true
+weapon = true
+effects = [{ type = "Damage", amount = 1_800, categories = ["Physical"] }]
+
+# A stun, for Break Free and immunity to crowd control.
+[[abilities]]
+id = "test_bash"
+name = "Test Bash"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 4_000 }]
+
+# A root and a slow, for their removal and immunity.
+[[abilities]]
+id = "test_pin"
+name = "Test Pin"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [
+  { type = "ApplyCC", category = "Root", duration_ms = 4_000 },
+  { type = "MovementSpeed", percent = -50, duration_ms = 6_000 },
+]
+
+# Become the Dark's rules: immune to damage and new harmful effects, a
+# quickening, and casting anything hostile ends it.
+[[abilities]]
+id = "test_vanish"
+name = "Test Vanish"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+effects = [
+  { type = "Immunity", duration_ms = 4_000, to = ["Damage", "Harmful"], ends_on_hostile = true },
+  { type = "MovementSpeed", percent = 30, duration_ms = 4_000 },
+]
+
+# Sealed Phylactery's rules: immune to damage and new harmful effects, no
+# moving, casting or swinging, usable while stunned, and pressing it again
+# ends it.
+[[abilities]]
+id = "test_seal"
+name = "Test Seal"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+usable_while = ["Stun", "Incapacitate", "Fear"]
+effects = [{ type = "Immunity", duration_ms = 6_000, to = ["Damage", "Harmful"], cannot_cast = true, cannot_move = true, cancel_on_recast = true }]
+
+# Interstice's rules: immune to damage and crowd control, untargetable by
+# enemies, damage over time paused, no casting or swinging, slowed, and
+# pressing it again ends it.
+[[abilities]]
+id = "test_interstice"
+name = "Test Interstice"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+effects = [
+  { type = "Immunity", duration_ms = 5_000, to = ["Damage", "Control"], untargetable = true, pause_periodic = true, cannot_cast = true, cancel_on_recast = true },
+  { type = "MovementSpeed", percent = -50, duration_ms = 5_000 },
+]
+
+# Mithridate's rules: every damage over time removed, then immune to Poison
+# damage and taking less of the rest.
+[[abilities]]
+id = "test_antidote"
+name = "Test Antidote"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+effects = [
+  { type = "RemovePeriodicDamage" },
+  { type = "Immunity", duration_ms = 8_000, category = "Poison" },
+  { type = "DamageTaken", percent = -50, duration_ms = 8_000 },
+]
+
+# Unchained's rules: roots and slows removed, immune to them, quickened.
+[[abilities]]
+id = "test_unchain"
+name = "Test Unchain"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+effects = [
+  { type = "RemoveControls", controls = ["Root"], slows = true },
+  { type = "Immunity", duration_ms = 4_000, to = ["RootsAndSlows"] },
+  { type = "MovementSpeed", percent = 30, duration_ms = 4_000 },
+]
+
+# Champion's Guard's rules: enemy weapon blows from the front half are
+# parried, and other damage is reduced.
+[[abilities]]
+id = "test_guard"
+name = "Test Guard"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+effects = [
+  { type = "Parry", duration_ms = 6_000, arc_degrees = 180 },
+  { type = "DamageTaken", percent = -30, duration_ms = 6_000 },
+]

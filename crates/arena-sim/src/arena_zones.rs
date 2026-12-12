@@ -8,8 +8,8 @@
 //! See [`crate::zones`] for the timing.
 
 use super::{
-    ArenaEvent, AuraRemoval, Before, Combatant, Outcome, Source, area_units, on_side,
-    queue_effects_on,
+    ArenaEvent, AuraRemoval, Before, Combatant, Outcome, Source, area_presence, area_units,
+    on_side, queue_effects_on, refuses_aura, untargetable_enemy,
 };
 use crate::area::{Placement, facing_direction};
 use crate::auras::Aura;
@@ -150,7 +150,10 @@ fn resolve(owner: usize, area: &mut GroundArea, before: Before, out: &mut Outcom
 /// it and in sight of its centre, at most its cap, [`SlotOrder`]), then
 /// its rules: `Leave` on living units that lost a slot, `Enter` and
 /// `FirstEnter` on those that took one, `Inside` auras on every holder,
-/// `Tick` when due, and on its last tick `End`. `false` once it ends.
+/// `Tick` when due, and on its last tick `End`. An untargetable enemy
+/// (ADR 0104) keeps its presence and slot, but no rule reaches it while it
+/// is: turning untargetable inside is no leaving, and turning back no
+/// entering. `false` once it ends.
 fn update_zone(
     fighters: &mut [Combatant],
     owner: usize,
@@ -168,14 +171,16 @@ fn update_zone(
         return false;
     };
     let ending = area.remaining_ticks == 0;
-    let inside = area_units(
+    let inside = area_presence(
         owner,
         shape,
         &placement(area),
         usize::MAX,
         before.pre_combat,
         (before.slots, before.layout),
+        true,
     );
+    let reached = |unit: usize| !untargetable_enemy(before.slots, before.pre_combat, owner, unit);
     let cap = usize::from(shape.max_targets);
     let holders: Vec<usize> = match zone.slots {
         SlotOrder::Nearest => inside.iter().copied().take(cap).collect(),
@@ -201,23 +206,30 @@ fn update_zone(
         if before.pre_combat[unit].health == 0 {
             continue;
         }
-        fire(owner, spell, zone, Trigger::Leave, unit, before, out);
+        if reached(unit) {
+            fire(owner, spell, zone, Trigger::Leave, unit, before, out);
+        }
         release_inside_auras(fighters, owner, spell, unit, out.events);
     }
     for &unit in &holders {
+        let reaches = reached(unit);
         if !area.holds(unit) {
-            fire(owner, spell, zone, Trigger::Enter, unit, before, out);
+            if reaches {
+                fire(owner, spell, zone, Trigger::Enter, unit, before, out);
+            }
             if area.entered & (1 << unit) == 0 {
                 area.entered |= 1 << unit;
-                fire(owner, spell, zone, Trigger::FirstEnter, unit, before, out);
+                if reaches {
+                    fire(owner, spell, zone, Trigger::FirstEnter, unit, before, out);
+                }
             }
         }
-        if !ending {
+        if !ending && reaches {
             keep_inside_auras(fighters, owner, def, zone, unit, before, out);
         }
     }
     if zone.interval_ticks > 0 && area.remaining_ticks.is_multiple_of(zone.interval_ticks) {
-        for &unit in &holders {
+        for &unit in holders.iter().filter(|&&unit| reached(unit)) {
             fire(owner, spell, zone, Trigger::Tick, unit, before, out);
         }
     }
@@ -226,7 +238,9 @@ fn update_zone(
         return true;
     }
     for &unit in &holders {
-        fire(owner, spell, zone, Trigger::End, unit, before, out);
+        if reached(unit) {
+            fire(owner, spell, zone, Trigger::End, unit, before, out);
+        }
         release_inside_auras(fighters, owner, spell, unit, out.events);
     }
     false
@@ -279,7 +293,8 @@ fn rules_for<'z>(
 /// Keeps `unit`'s inside auras of the zone from running out: one it holds
 /// starts over quietly once half its time has gone (so a snapshot delta
 /// sends it about twice an aura's length, not every tick); one it lacks is
-/// queued to land in 4c (an `AuraApplied`).
+/// queued to land in 4c (an `AuraApplied`). An aura its immunity refuses
+/// (ADR 0104) is neither kept nor queued: one it held runs out.
 fn keep_inside_auras(
     fighters: &mut [Combatant],
     owner: usize,
@@ -295,6 +310,11 @@ fn keep_inside_auras(
                 continue;
             };
             let leaf = (rule.first_leaf + offset) as u8;
+            if crate::auras::aura_spec(def.id, leaf)
+                .is_some_and(|spec| refuses_aura(before, owner, unit, spec))
+            {
+                continue;
+            }
             if !fighters[unit]
                 .auras
                 .top_up(def.id, leaf, owner, duration, duration / 2 + 1)

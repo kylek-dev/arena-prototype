@@ -305,6 +305,8 @@ impl CombatMetrics {
             | ArenaEvent::Displaced { .. }
             | ArenaEvent::Summoned { .. }
             | ArenaEvent::AreaResolved { .. }
+            | ArenaEvent::Immune { .. }
+            | ArenaEvent::Parried { .. }
             | ArenaEvent::Died { .. } => {}
             ArenaEvent::Jumped { .. } => self.record_jump(),
             ArenaEvent::CastStarted { spell, .. } => self.record_cast_started(spell),
@@ -353,7 +355,8 @@ impl CombatMetrics {
             | InterruptReason::TargetDead
             | InterruptReason::CasterDead
             | InterruptReason::Stunned
-            | InterruptReason::Disarmed => {}
+            | InterruptReason::Disarmed
+            | InterruptReason::Untargetable => {}
         }
     }
 
@@ -563,6 +566,7 @@ pub const fn interrupt_reason_key(reason: InterruptReason) -> &'static str {
         InterruptReason::CasterDead => "caster_dead",
         InterruptReason::Stunned => "stunned",
         InterruptReason::Disarmed => "disarmed",
+        InterruptReason::Untargetable => "untargetable",
     }
 }
 
@@ -587,6 +591,8 @@ pub const fn rejection_key(reason: Rejection) -> &'static str {
         Rejection::Disarmed => "disarmed",
         Rejection::NotInKit => "not_in_kit",
         Rejection::InvalidPoint => "invalid_point",
+        Rejection::Untargetable => "untargetable",
+        Rejection::CannotAct => "cannot_act",
     }
 }
 

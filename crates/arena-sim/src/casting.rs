@@ -22,6 +22,9 @@ pub struct CasterContext<'a> {
     pub auras: &'a Auras,
     pub is_stunned: bool,
 
+    /// An immunity keeps the caster from casting (ADR 0104).
+    pub cannot_cast: bool,
+
     // True only when the current silence blocks THIS spell.
     // The arena supplies this using the spell's school/exemption rules.
     pub silence_blocks_spell: bool,
@@ -61,6 +64,9 @@ pub struct TargetContext<'a> {
 
     pub has_line_of_sight: bool,
     pub is_stunned: bool,
+    /// An enemy the caster may not target (ADR 0104): it holds an
+    /// untargetable immunity.
+    pub untargetable: bool,
     /// The target's auras, for conditions (ADR 0098).
     pub auras: &'a Auras,
 }
@@ -88,6 +94,10 @@ pub enum CastError {
     Moving,
     InvalidTarget,
     TargetDead,
+    /// The target is an untargetable enemy (ADR 0104).
+    Untargetable,
+    /// An immunity keeps the caster from casting (ADR 0104).
+    CannotAct,
     OutOfRange,
     NoLineOfSight,
     /// A ground cast's point is not open floor (ADR 0101).
@@ -394,6 +404,10 @@ fn check_caster(spell: &Spell, caster: &CasterContext<'_>) -> Result<(), CastErr
 }
 
 fn check_caster_can_act(spell: &Spell, caster: &CasterContext<'_>) -> Result<(), CastError> {
+    if caster.cannot_cast {
+        return Err(CastError::CannotAct);
+    }
+
     if caster.is_stunned {
         return Err(CastError::Stunned);
     }
@@ -430,6 +444,7 @@ fn resolve_target<'a>(
         distance_squared: 0,
         has_line_of_sight: true,
         is_stunned: caster.is_stunned,
+        untargetable: false,
         auras: caster.auras,
     };
 
@@ -471,6 +486,10 @@ fn resolve_target<'a>(
     if let Some(target) = resolved.as_ref() {
         if target.health == 0 {
             return Err(CastError::TargetDead);
+        }
+
+        if target.untargetable {
+            return Err(CastError::Untargetable);
         }
 
         if target.max_health == 0 {
@@ -582,6 +601,7 @@ mod tests {
             distance_squared: distance * distance,
             has_line_of_sight: los,
             is_stunned: false,
+            untargetable: false,
             auras: &Auras::EMPTY,
         }
     }
@@ -607,6 +627,7 @@ mod tests {
             known_spells: SpellId::all(),
             auras: &Auras::EMPTY,
             is_stunned: false,
+            cannot_cast: false,
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
             is_moving: false,
@@ -653,6 +674,7 @@ mod tests {
             known_spells: SpellId::all(),
             auras: &Auras::EMPTY,
             is_stunned: false,
+            cannot_cast: false,
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
             is_moving: false,
@@ -748,6 +770,7 @@ mod tests {
             known_spells: SpellId::all(),
             auras: &Auras::EMPTY,
             is_stunned: false,
+            cannot_cast: false,
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
             is_moving: false,
@@ -818,6 +841,7 @@ mod tests {
             known_spells: SpellId::all(),
             auras: &Auras::EMPTY,
             is_stunned: false,
+            cannot_cast: false,
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
             is_moving: false,
@@ -899,6 +923,7 @@ mod tests {
             known_spells: SpellId::all(),
             auras: &mended,
             is_stunned: false,
+            cannot_cast: false,
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
             is_moving: false,
@@ -945,6 +970,7 @@ mod tests {
             known_spells: SpellId::all(),
             auras: &Auras::EMPTY,
             is_stunned: false,
+            cannot_cast: false,
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
             is_moving: false,
@@ -980,6 +1006,7 @@ mod tests {
             known_spells: &kit,
             auras: &Auras::EMPTY,
             is_stunned: false,
+            cannot_cast: false,
             silence_blocks_spell: false,
             disarm_blocks_spell: false,
             is_moving: false,

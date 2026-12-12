@@ -60,6 +60,13 @@ export const SPELL_ART: Partial<Record<AbilityId, SpellArt>> = {
     tooltip:
       "Channel a restorative heal on your friendly target, or yourself when no ally is targeted. Stand still while casting.",
   },
+  // Shared by every playable class (ADR 0104). Proposed text and symbol,
+  // pending human review (docs/UI-REVIEW.md).
+  break_free: {
+    symbol: "⛓\uFE0E",
+    tooltip:
+      "Break out of a stun, incapacitate or fear. Instant, off the global cooldown, usable while controlled; roots, slows and silences stay. {cooldown} cooldown.",
+  },
   haft_strike: {
     symbol: "⚔\uFE0E",
     tooltip:

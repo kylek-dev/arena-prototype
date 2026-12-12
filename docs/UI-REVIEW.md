@@ -402,3 +402,13 @@ Automated Rust, DOM and domain tests passed locally; no browser was launched and
 - **"Absorbed" text.** Strike an enemy whose shield takes the whole blow: the floating text says **Absorbed** in sky blue, a little smaller than the numbers, in its own lane. A blow that breaks through shows only the health number.
 
 Automated Rust, DOM and domain tests passed locally; no browser was launched and no rendered pass is claimed.
+
+2026-12-12: **pending human review.** Immunity, parry and Break Free on the HUD ([ADR 0104](decisions/0104-immunity-break-free-and-parry.md), slice 1.5 of the class kits plan). Break Free is in every playable kit, so the default `test` class has it; the immunity test spells (`test_vanish`, `test_seal`, `test_interstice`, `test_antidote`, `test_unchain`, `test_guard`, with `test_bash`, `test_pin`, `test_venom` and `test_cleave` to test them on) are on the `test_melee` fixture only: seat it with `POST /dev/match?team_size=1&classes=test_melee,test_melee` on a `--dev` world server and put them on the bars from the spellbook. What to check, in both the WebGPU and WebGL2 builds:
+
+- **"Immune" text.** Strike an enemy under Test Seal or Test Vanish: the floating text says **Immune** in pale sand (`sand-7`), a little smaller than the numbers, in its own lane; no number and no "Absorbed". Poison an enemy under Test Antidote: each refused pulse says **Immune**.
+- **"Parry" text.** Face an enemy under Test Guard and strike it with Test Cleave or your weapon: the text says **Parry** in stone grey (`stone-6`). From behind, the number shows instead.
+- **Aura icons.** The immunity and parry auras show as buffs; their tooltips say "Immune" and "Parrying" with the time left.
+- **Break Free.** It is in the spellbook with a chain symbol (`⛓`) and a tooltip naming what it removes and its 120 s cooldown; a new action bar puts it in slot 5, and an existing profile gets it on an empty slot. Pressing it while stunned frees you at once and starts its cooldown sweep; it never takes the global cooldown.
+- **Refusals.** Casting at an enemy under Test Interstice says "That target can't be targeted now"; casting under Test Seal says "You can't act now", and the action bar status reads "Untargetable" or "Can't act now".
+
+Automated Rust, DOM and domain tests passed locally; no browser was launched and no rendered pass is claimed.

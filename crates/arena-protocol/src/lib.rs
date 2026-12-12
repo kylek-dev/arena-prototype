@@ -91,7 +91,14 @@ use serde::{Deserialize, Serialize};
 ///     `remaining_ticks` (what a shield still holds, 0 for other auras; in
 ///     snapshots and deltas), and `Absorbed`, `Dispelled` (of shields) and
 ///     `AuraRemoved` with reason `Broken` for a drained shield are sent.
-pub const PROTOCOL_VERSION: u16 = 25;
+/// 26: immunity, removal and parry (ADR 0104): the `Immune` and `Parried`
+///     events after `AreaResolved`, `AuraRemoval::Cancelled` (an immunity
+///     ended by a recast or a hostile action), the `Untargetable` and
+///     `CannotAct` rejections after `InvalidPoint`, the `Untargetable`
+///     interrupt reason after `Disarmed`, `ControlResisted` with reason
+///     `Immune`, and `Dispelled` (with `AuraRemoved` reason `Dispelled`)
+///     for crowd control, slows and damage over time a removal took.
+pub const PROTOCOL_VERSION: u16 = 26;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -143,7 +150,15 @@ pub const PROTOCOL_VERSION: u16 = 25;
 ///    caster, aura refreshes; a hit's health damage is capped after its
 ///    shields; the state hash covers what each shield holds; the melee
 ///    fixture's shield and modifier spells.
-pub const RULES_VERSION: u32 = 18;
+/// 19: immunity, removal, Break Free and parry (ADR 0104): immunity auras
+///    (damage, a damage category, harmful effects, crowd control, roots and
+///    slows; untargetable, cannot act or move, paused damage over time,
+///    ended by a recast or a hostile action), refused crowd control counts
+///    no diminishing returns, removal of crowd control, slows and damage
+///    over time, abilities usable while stunned, incapacitated or feared,
+///    the shared Break Free in every playable kit, and the frontal parry
+///    stance; the melee fixture's immunity spells.
+pub const RULES_VERSION: u32 = 19;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -1340,6 +1355,8 @@ pub enum WireInterruptReason {
     CasterDead,
     Stunned,
     Disarmed,
+    /// The target became an untargetable enemy (ADR 0104).
+    Untargetable,
 }
 impl From<WireInterruptReason> for InterruptReason {
     fn from(reason: WireInterruptReason) -> Self {
@@ -1354,6 +1371,7 @@ impl From<WireInterruptReason> for InterruptReason {
             WireInterruptReason::CasterDead => Self::CasterDead,
             WireInterruptReason::Stunned => Self::Stunned,
             WireInterruptReason::Disarmed => Self::Disarmed,
+            WireInterruptReason::Untargetable => Self::Untargetable,
         }
     }
 }
@@ -1370,6 +1388,7 @@ impl From<InterruptReason> for WireInterruptReason {
             InterruptReason::CasterDead => Self::CasterDead,
             InterruptReason::Stunned => Self::Stunned,
             InterruptReason::Disarmed => Self::Disarmed,
+            InterruptReason::Untargetable => Self::Untargetable,
         }
     }
 }
@@ -1475,6 +1494,8 @@ pub enum WireAuraRemoval {
     Dispelled,
     Broken,
     Replaced,
+    /// Ended early by a recast or a hostile action (ADR 0104).
+    Cancelled,
 }
 impl From<AuraRemoval> for WireAuraRemoval {
     fn from(reason: AuraRemoval) -> Self {
@@ -1483,6 +1504,7 @@ impl From<AuraRemoval> for WireAuraRemoval {
             AuraRemoval::Dispelled => Self::Dispelled,
             AuraRemoval::Broken => Self::Broken,
             AuraRemoval::Replaced => Self::Replaced,
+            AuraRemoval::Cancelled => Self::Cancelled,
         }
     }
 }
@@ -1493,6 +1515,7 @@ impl From<WireAuraRemoval> for AuraRemoval {
             WireAuraRemoval::Dispelled => Self::Dispelled,
             WireAuraRemoval::Broken => Self::Broken,
             WireAuraRemoval::Replaced => Self::Replaced,
+            WireAuraRemoval::Cancelled => Self::Cancelled,
         }
     }
 }
@@ -1501,7 +1524,7 @@ impl From<WireAuraRemoval> for AuraRemoval {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WireResisted {
     Diminished,
-    /// Reserved: no immunities yet (slice 1.5).
+    /// The target is immune to it (ADR 0104).
     Immune,
 }
 impl From<Resisted> for WireResisted {
@@ -1596,7 +1619,8 @@ pub struct TickEvent {
 /// snapshot may carry never makes every recipient refuse it (ADR 0096).
 /// Aura bookkeeping goes first, latest first (every fighter's auras are in
 /// its state anyway); then periodic hits and heals (damage and healing over
-/// time and zone ticks, ADR 0102: health is in the state too), latest
+/// time and zone ticks, ADR 0102, and the pulses an immunity refused,
+/// ADR 0104: health is in the state too), latest
 /// first; then the latest of the rest, always keeping a `Finished`. Order
 /// is kept.
 pub fn fit_events(events: &mut Vec<TickEvent>) {
@@ -1618,6 +1642,9 @@ pub fn fit_events(events: &mut Vec<TickEvent>) {
                 source: WireSource::Periodic(_),
                 ..
             } | WireEvent::Absorbed {
+                source: WireSource::Periodic(_),
+                ..
+            } | WireEvent::Immune {
                 source: WireSource::Periodic(_),
                 ..
             }
@@ -1772,6 +1799,20 @@ pub enum WireEvent {
     AreaResolved {
         actor: u8,
         spell: WireSpell,
+    },
+    /// `actor`'s blow or harmful effect did nothing to `target`, who is
+    /// immune to it (ADR 0104, protocol 26).
+    Immune {
+        actor: u8,
+        target: u8,
+        source: WireSource,
+    },
+    /// `target`'s parry stance took `actor`'s weapon blow from its front
+    /// (ADR 0104, protocol 26).
+    Parried {
+        actor: u8,
+        target: u8,
+        source: WireSource,
     },
 }
 impl WireEvent {
@@ -1999,6 +2040,24 @@ impl WireEvent {
                 actor: actor(index)?,
                 spell: spell.into(),
             }),
+            ArenaEvent::Immune {
+                actor: index,
+                target,
+                source,
+            } => Some(Self::Immune {
+                actor: actor(index)?,
+                target: actor(target)?,
+                source: source.into(),
+            }),
+            ArenaEvent::Parried {
+                actor: index,
+                target,
+                source,
+            } => Some(Self::Parried {
+                actor: actor(index)?,
+                target: actor(target)?,
+                source: source.into(),
+            }),
             ArenaEvent::Finished(result) => Some(Self::Finished(result.into())),
             ArenaEvent::Rejected { actor, reason } => {
                 (actor == recipient).then(|| Self::Rejected(reason.into()))
@@ -2049,6 +2108,46 @@ impl WireEvent {
                 .leaves()
                 .iter()
                 .any(|effect| matches!(effect, SpellEffect::RemoveShields { .. }))
+        };
+        // Removal effects and what they take (ADR 0104).
+        let cleanses = |spell: WireSpell| {
+            SpellId::from(spell).spell().leaves().iter().any(|effect| {
+                matches!(
+                    effect,
+                    SpellEffect::RemoveControls { .. } | SpellEffect::RemovePeriodicDamage { .. }
+                )
+            })
+        };
+        let cleansable = |effect: Option<arena_sim::auras::AuraEffect>| {
+            use arena_sim::auras::AuraEffect;
+            match effect {
+                Some(AuraEffect::Control(_) | AuraEffect::DamageOverTime { .. }) => true,
+                Some(AuraEffect::MovementSpeed(change)) => change < 0,
+                _ => false,
+            }
+        };
+        let cleansable_spell = |spell: WireSpell| {
+            let spell = SpellId::from(spell);
+            (0..MAX_SPELL_EFFECTS as u8)
+                .any(|effect| cleansable(aura_spec(spell, effect).map(|spec| spec.effect)))
+        };
+        // A spell whose immunity ends early (ADR 0104).
+        let ends_early = |spell: WireSpell| {
+            SpellId::from(spell).spell().leaves().iter().any(|effect| {
+                matches!(effect, SpellEffect::Immunity { immunity, .. }
+                    if immunity.cancel_on_recast || immunity.ends_on_hostile)
+            })
+        };
+        // A spell with an effect an immunity refuses: a debuff, an
+        // interrupt or a strip.
+        let harms = |spell: WireSpell| {
+            SpellId::from(spell).spell().leaves().iter().any(|effect| {
+                effect.polarity() == Some(arena_sim::spells::Polarity::Debuff)
+                    || matches!(
+                        effect,
+                        SpellEffect::Interrupt { .. } | SpellEffect::RemoveShields { .. }
+                    )
+            })
         };
         match *self {
             Self::Jumped { actor } => valid_actor(actor),
@@ -2140,7 +2239,13 @@ impl WireEvent {
                                         )
                                 })
                         }
-                        WireAuraRemoval::Dispelled => shield_aura(spell, effect),
+                        WireAuraRemoval::Dispelled => {
+                            shield_aura(spell, effect)
+                                || cleansable(
+                                    aura_spec(spell.into(), effect).map(|spec| spec.effect),
+                                )
+                        }
+                        WireAuraRemoval::Cancelled => ends_early(spell),
                         WireAuraRemoval::Expired | WireAuraRemoval::Replaced => true,
                     }
             }
@@ -2190,7 +2295,8 @@ impl WireEvent {
                     && shields(shield)
                     && source.is_valid(false, armed(actor))
             }
-            // Only shields are stripped so far (ADR 0103).
+            // A strip takes shields (ADR 0103); a removal takes crowd
+            // control, slows or damage over time (ADR 0104).
             Self::Dispelled {
                 actor,
                 target,
@@ -2201,8 +2307,38 @@ impl WireEvent {
                 valid_actor(actor)
                     && valid_actor(target)
                     && valid_actor(aura_caster)
-                    && strips(spell)
-                    && shields(aura)
+                    && ((strips(spell) && shields(aura))
+                        || (cleanses(spell) && cleansable_spell(aura)))
+            }
+            // A blow that dealt nothing, or a harmful spell refused (the
+            // environment's blows meet no immunity).
+            Self::Immune {
+                actor,
+                target,
+                source,
+            } => {
+                valid_actor(actor)
+                    && valid_actor(target)
+                    && source != WireSource::Environment
+                    && (source.is_valid(false, armed(actor))
+                        || matches!(source, WireSource::Spell(spell) if harms(spell)))
+            }
+            // Only a weapon blow is parried: a swing, or a weapon ability
+            // that damages.
+            Self::Parried {
+                actor,
+                target,
+                source,
+            } => {
+                valid_actor(actor)
+                    && valid_actor(target)
+                    && match source {
+                        WireSource::AutoAttack => armed(actor),
+                        WireSource::Spell(spell) => {
+                            SpellId::from(spell).is_weapon_blow() && source.is_valid(false, false)
+                        }
+                        WireSource::Periodic(_) | WireSource::Environment => false,
+                    }
             }
             Self::Displaced { actor, target, .. } => valid_actor(actor) && valid_actor(target),
             Self::Summoned { actor, .. } => valid_actor(actor),
@@ -2263,6 +2399,10 @@ pub enum WireRejection {
     NotInKit,
     /// A ground cast's point is off the map or not open floor (ADR 0101).
     InvalidPoint,
+    /// The target is an enemy that may not be targeted (ADR 0104).
+    Untargetable,
+    /// An immunity keeps the caster from acting (ADR 0104).
+    CannotAct,
 }
 impl From<WireRejection> for Rejection {
     fn from(reason: WireRejection) -> Self {
@@ -2286,6 +2426,8 @@ impl From<WireRejection> for Rejection {
             WireRejection::Disarmed => Self::Disarmed,
             WireRejection::NotInKit => Self::NotInKit,
             WireRejection::InvalidPoint => Self::InvalidPoint,
+            WireRejection::Untargetable => Self::Untargetable,
+            WireRejection::CannotAct => Self::CannotAct,
         }
     }
 }
@@ -2311,6 +2453,8 @@ impl From<Rejection> for WireRejection {
             Rejection::Disarmed => Self::Disarmed,
             Rejection::NotInKit => Self::NotInKit,
             Rejection::InvalidPoint => Self::InvalidPoint,
+            Rejection::Untargetable => Self::Untargetable,
+            Rejection::CannotAct => Self::CannotAct,
         }
     }
 }

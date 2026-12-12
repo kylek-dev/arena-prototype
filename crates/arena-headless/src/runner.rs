@@ -8,7 +8,7 @@ use arena_sim::arena::{ActorInput, Arena, MAX_ROUND_TICKS, RoundResult};
 use arena_sim::classes::Class;
 use arena_sim::map::{Edge, Layout, MAX_TEAM};
 
-use crate::policy::{Rng, decide};
+use crate::policy::{Memory, Rng, decide};
 use crate::telemetry::{
     CombatMetrics, DurationSummary, HeadlessReport, MatchOutcome, MatchRecord, OutcomeSummary,
     TELEMETRY_SCHEMA_VERSION, TickTimings,
@@ -121,12 +121,19 @@ pub fn run_matches(layout: &Layout, config: &HeadlessConfig) -> Result<HeadlessR
 
         let mut match_combat = CombatMetrics::default();
         let mut inputs = [ActorInput::default(); MAX_TEAM * 2];
+        let mut memories = [Memory::default(); MAX_TEAM * 2];
 
         while arena.result().is_none() {
             let tick = arena.tick();
             let fighters = arena.fighters();
             for actor in 0..actor_count {
-                inputs[actor] = decide(actor, tick, fighters, &mut actor_rngs[actor]);
+                inputs[actor] = decide(
+                    actor,
+                    tick,
+                    fighters,
+                    &mut actor_rngs[actor],
+                    &mut memories[actor],
+                );
             }
             let started = Instant::now();
             let events = arena.advance(&inputs[..actor_count]);

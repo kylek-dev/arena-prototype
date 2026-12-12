@@ -52,7 +52,7 @@ use crate::diminishing::Diminishing;
 use crate::effects;
 use crate::map::{Layout, MAX_TEAM};
 use crate::specs::Specialisation;
-use crate::spells::Control;
+use crate::spells::{Control, Hindrance};
 use crate::spells::{GcdType, MAX_RESOURCES, Spell, SpellEffect, SpellId, class_kit};
 use crate::zones::GroundArea;
 
@@ -731,6 +731,11 @@ pub enum Rejection {
     NotInKit,
     /// A ground cast's point is off the map or not open floor (ADR 0101).
     InvalidPoint,
+    /// The target is an enemy that may not be targeted (ADR 0104).
+    Untargetable,
+    /// An immunity keeps the fighter from acting (ADR 0104): no casts but
+    /// a recast that ends it, and no jumps when it cannot move.
+    CannotAct,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InterruptReason {
@@ -746,6 +751,8 @@ pub enum InterruptReason {
     Stunned,
     /// Disarmed mid-cast (ADR 0064).
     Disarmed,
+    /// The target became an enemy that may not be targeted (ADR 0104).
+    Untargetable,
 }
 /// What dealt a hit, a heal or an absorbed blow (ADR 0096).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -789,20 +796,24 @@ pub struct Interrupter {
 pub enum AuraRemoval {
     /// Its time ran out.
     Expired,
-    /// A dispel or purge took it. Reserved: no dispels yet (slice 1.6).
+    /// An effect took it: a shield strip (ADR 0103), or removing controls,
+    /// slows or damage over time (ADR 0104). Dispels come with slice 1.6.
     Dispelled,
     /// Damage broke it (an incapacitate).
     Broken,
     /// A new aura took its slot on a bearer with every slot full.
     Replaced,
+    /// It ended early (ADR 0104): its caster cast its spell again
+    /// (`cancel_on_recast`), or its bearer acted with hostility
+    /// (`ends_on_hostile`).
+    Cancelled,
 }
 /// Why crowd control did not land (ADR 0098).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Resisted {
     /// The target's diminishing returns for its kind are at the immune step.
     Diminished,
-    /// The target is immune to crowd control. Reserved: no immunities yet
-    /// (slice 1.5).
+    /// The target is immune to crowd control (ADR 0104).
     Immune,
 }
 /// How a displacement moved its target. Reserved: no displacement yet
@@ -958,6 +969,23 @@ pub enum ArenaEvent {
         spell: SpellId,
         kind: u16,
     },
+    /// `actor`'s blow or harmful effect (`source`) did nothing to `target`,
+    /// who is immune to it (ADR 0104): a hit, a pulse or a swing that dealt
+    /// no damage, or a debuff, interrupt or strip refused. Refused crowd
+    /// control is a `ControlResisted` instead.
+    Immune {
+        actor: usize,
+        target: usize,
+        source: Source,
+    },
+    /// `target`'s parry stance took `actor`'s weapon blow (`source`: a
+    /// weapon ability or a swing) from its front, for no damage
+    /// (ADR 0104).
+    Parried {
+        actor: usize,
+        target: usize,
+        source: Source,
+    },
     /// `actor`'s telegraph of `spell` acted (ADR 0102): its delay ended and
     /// its effects reached the units inside it now (each as its own `Hit`,
     /// `Healed` or aura event), for a visual to flash its marker.
@@ -1001,7 +1029,9 @@ impl ArenaEvent {
             | Self::AuraRemoved { actor, target, .. }
             | Self::ControlApplied { actor, target, .. }
             | Self::ControlResisted { actor, target, .. }
-            | Self::Displaced { actor, target, .. } => [Some(actor), Some(target), None],
+            | Self::Displaced { actor, target, .. }
+            | Self::Immune { actor, target, .. }
+            | Self::Parried { actor, target, .. } => [Some(actor), Some(target), None],
             Self::ControlBroken {
                 actor, target, by, ..
             } => [Some(actor), Some(target), by],
@@ -1689,7 +1719,8 @@ impl Arena {
             resources: &mut resources,
             known_spells: fighter.kit(),
             auras: &fighter.auras,
-            is_stunned: fighter.auras.controls().lost_control(),
+            is_stunned: fighter.auras.controls().against(spell).lost_control(),
+            cannot_cast: fighter.auras.immunity().cannot_cast,
             silence_blocks_spell: silence_blocks(fighter, spell),
             disarm_blocks_spell: disarm_blocks(fighter, spell),
             is_moving: fighter.height > 0,
@@ -1853,6 +1884,8 @@ impl Arena {
             let alive = self.fighters[actor].health > 0;
             let controls = self.fighters[actor].auras.controls();
             let fear = self.fighters[actor].auras.fear_source();
+            // An immunity may hold its bearer in place (ADR 0104).
+            let held = self.fighters[actor].auras.immunity().cannot_move;
             if let Some(Axes { x, z }) = input.movement {
                 if !alive {
                     reject(&mut events, actor, Rejection::InvalidActor);
@@ -1860,7 +1893,7 @@ impl Arena {
                     || !(-AXIS_LIMIT..=AXIS_LIMIT).contains(&z)
                 {
                     reject(&mut events, actor, Rejection::InvalidMovement);
-                } else if self.fighters[actor].height == 0 && !controls.cannot_walk() {
+                } else if self.fighters[actor].height == 0 && !controls.cannot_walk() && !held {
                     if self.walk(actor, Axes { x, z }) {
                         *moved = true;
                     }
@@ -1876,6 +1909,7 @@ impl Arena {
                 && !controls.has(Control::Stun)
                 && !controls.has(Control::Incapacitate)
                 && !controls.has(Control::Root)
+                && !held
             {
                 let at = self.fighters[actor].position;
                 let away = carried
@@ -1911,6 +1945,8 @@ impl Arena {
                 reject(&mut events, actor, Rejection::InvalidActor);
             } else if fighter.auras.controls().lost_control() {
                 reject(&mut events, actor, Rejection::Stunned);
+            } else if fighter.auras.immunity().cannot_move {
+                reject(&mut events, actor, Rejection::CannotAct);
             } else {
                 let mut motion = fighter.motion();
                 if motion.jump() {
@@ -1976,7 +2012,12 @@ impl Arena {
                 resources: &mut resources,
                 known_spells: self.fighters[actor].kit(),
                 auras: &caster_auras,
-                is_stunned: self.fighters[actor].auras.controls().lost_control(),
+                is_stunned: self.fighters[actor]
+                    .auras
+                    .controls()
+                    .against(active.spell)
+                    .lost_control(),
+                cannot_cast: self.fighters[actor].auras.immunity().cannot_cast,
                 silence_blocks_spell: silence_blocks(&self.fighters[actor], active.spell),
                 disarm_blocks_spell: disarm_blocks(&self.fighters[actor], active.spell),
                 is_moving: moving[actor],
@@ -2089,6 +2130,28 @@ impl Arena {
                 reject(&mut events, actor, Rejection::NotInKit);
                 continue;
             }
+            // A recast of an immunity that cancels (ADR 0104) ends the
+            // caster's own auras of the spell instead: no cooldown, GCD or
+            // cost, and nothing that stops casting stops it.
+            if spell.spell().cancels_on_recast()
+                && self.fighters[actor].health > 0
+                && self.fighters[actor].auras.iter().any(|aura| {
+                    aura.spell == spell
+                        && aura.caster == actor
+                        && matches!(
+                            aura.spec().map(|spec| spec.effect),
+                            Some(AuraEffect::Immunity(_))
+                        )
+                })
+            {
+                cancel_auras(
+                    &mut self.fighters[actor],
+                    actor,
+                    |aura| aura.spell == spell && aura.caster == actor,
+                    &mut events,
+                );
+                continue;
+            }
             // Held when only the GCD or the active cast blocks it now and that
             // wait ends within the sender's buffer. Nothing else is judged yet:
             // range, movement, costs and the rest are checked when it fires,
@@ -2120,7 +2183,12 @@ impl Arena {
                 resources: &mut resources,
                 known_spells: self.fighters[actor].kit(),
                 auras: &caster_auras,
-                is_stunned: self.fighters[actor].auras.controls().lost_control(),
+                is_stunned: self.fighters[actor]
+                    .auras
+                    .controls()
+                    .against(spell)
+                    .lost_control(),
+                cannot_cast: self.fighters[actor].auras.immunity().cannot_cast,
                 silence_blocks_spell: silence_blocks(&self.fighters[actor], spell),
                 disarm_blocks_spell: disarm_blocks(&self.fighters[actor], spell),
                 is_moving: actor_moving,
@@ -2166,6 +2234,9 @@ impl Arena {
                     let pending_target = casting.pending_target_id();
                     let active = combat.active_cast().copied().expect("timed cast started");
                     let fighter = &mut self.fighters[actor];
+                    if def.is_hostile() {
+                        end_on_hostile(fighter, actor, &mut events);
+                    }
                     if let Some(engaged) = engage {
                         fighter.engaged = engaged;
                     }
@@ -2188,6 +2259,9 @@ impl Arena {
                 }
                 Ok(Some(prepared)) => {
                     let fighter = &mut self.fighters[actor];
+                    if def.is_hostile() {
+                        end_on_hostile(fighter, actor, &mut events);
+                    }
                     if let Some(engaged) = engage {
                         fighter.engaged = engaged;
                     }
@@ -2231,12 +2305,17 @@ impl Arena {
             if bearer.health == 0 {
                 continue;
             }
+            // An immunity may pause damage over time (ADR 0104): it does
+            // not pulse, and its time stands still (phase 6).
+            let immunity = bearer.auras.immunity();
             for aura in bearer.auras.iter() {
                 match aura.spec().map(|spec| spec.effect) {
                     Some(AuraEffect::DamageOverTime {
                         per_pulse,
                         interval,
-                    }) if aura.remaining_ticks.is_multiple_of(interval) => {
+                    }) if aura.remaining_ticks.is_multiple_of(interval)
+                        && !immunity.pause_periodic =>
+                    {
                         // The caster's damage-done auras and passives
                         // (ADR 0098) and the bearer's damage-taken auras
                         // that count the pulse (ADR 0103) scale it.
@@ -2249,6 +2328,15 @@ impl Arena {
                                 SpellEffect::DamageOverTime { categories, .. } => categories,
                                 _ => &[],
                             });
+                        // An immune bearer takes nothing (ADR 0104).
+                        if immunity.refuses_damage(categories) {
+                            events.push(ArenaEvent::Immune {
+                                actor: aura.caster,
+                                target,
+                                source: Source::Periodic(aura.spell),
+                            });
+                            continue;
+                        }
                         let damage = blow_damage(
                             pre_combat,
                             (aura.caster, target),
@@ -2310,14 +2398,32 @@ impl Arena {
         // casting after this tick's casts, disarmed or out of control.
         if self.auto_attacks {
             let reach = crate::data::CombatData::embedded().rules().melee_reach_mm;
+            let state = Before {
+                pre_combat,
+                slots: &self.slots,
+                layout: &self.layout,
+                rolls,
+                still_casting: &still_casting_after_4a,
+            };
             for (actor, before) in pre_combat.iter().enumerate() {
                 let Some(attack) = class_kit(before.class).auto_attack else {
                     continue;
                 };
+                // An enemy turning untargetable ends the engagement with
+                // it (ADR 0104).
+                if let Some(engaged) = self.fighters[actor].engaged
+                    && friendly(&self.slots, actor, engaged.actor) == Some(false)
+                    && pre_combat
+                        .get(engaged.actor)
+                        .is_some_and(|enemy| enemy.auras.immunity().untargetable)
+                {
+                    self.fighters[actor].engaged = None;
+                }
                 if before.health == 0
                     || self.fighters[actor].swing_remaining > 0
                     || self.fighters[actor].active_cast.is_some()
                     || before.auras.controls().blocks_swings()
+                    || before.auras.immunity().stops_swings()
                 {
                     continue;
                 }
@@ -2333,26 +2439,36 @@ impl Arena {
                         distance_squared: seen.distance_squared,
                         in_sight: seen.has_line_of_sight,
                         breakable: seen.auras.controls().breaks_on_damage(),
+                        untargetable: seen.untargetable,
                     });
                 let Some(engaged) = swing_target(candidates, reach, self.fighters[actor].engaged)
                 else {
                     continue;
                 };
                 let target = engaged.actor;
-                // A swing is a Physical blow (ADR 0103) without passives.
-                let damage = blow_damage(
-                    pre_combat,
-                    (actor, target),
-                    None,
-                    &crate::auto_attacks::SWING_CATEGORIES,
-                    attack.damage,
-                );
-                events.push(ArenaEvent::Hit {
+                // An immune target or a parry facing the swing takes
+                // nothing (ADR 0104); else a swing is a Physical blow
+                // (ADR 0103) without passives.
+                let swing = &crate::auto_attacks::SWING_CATEGORIES;
+                match blow_outcome(state, (actor, target), swing, true).event(
                     actor,
                     target,
-                    damage,
-                    source: Source::AutoAttack,
-                });
+                    Source::AutoAttack,
+                ) {
+                    Some(event) => events.push(event),
+                    None => events.push(ArenaEvent::Hit {
+                        actor,
+                        target,
+                        damage: blow_damage(
+                            pre_combat,
+                            (actor, target),
+                            None,
+                            swing,
+                            attack.damage,
+                        ),
+                        source: Source::AutoAttack,
+                    }),
+                }
                 // The timer restarts and the target stays engaged; each
                 // resource gains its per-swing amount.
                 let fighter = &mut self.fighters[actor];
@@ -2607,8 +2723,36 @@ impl Arena {
         // then new casts, each by actor): a later one of the same kind on
         // the same target this tick counts the earlier ones.
         let combat_rules = crate::data::CombatData::embedded().rules();
+        let state = Before {
+            pre_combat,
+            slots: &self.slots,
+            layout: &self.layout,
+            rolls,
+            still_casting: &still_casting_after_4a,
+        };
         for &(target, mut aura) in &applications {
             if self.fighters[target].health == 0 {
+                continue;
+            }
+            // An immune target refuses an enemy's harmful aura before it
+            // counts toward diminishing returns (ADR 0104).
+            if let Some(spec) = aura.spec()
+                && refuses_aura(state, aura.caster, target, spec)
+            {
+                events.push(match spec.effect {
+                    AuraEffect::Control(control) => ArenaEvent::ControlResisted {
+                        actor: aura.caster,
+                        target,
+                        spell: aura.spell,
+                        control,
+                        reason: Resisted::Immune,
+                    },
+                    _ => ArenaEvent::Immune {
+                        actor: aura.caster,
+                        target,
+                        source: Source::Spell(aura.spell),
+                    },
+                });
                 continue;
             }
             if let Some(AuraEffect::Control(control)) = aura.spec().map(|spec| spec.effect) {
@@ -2710,6 +2854,39 @@ impl Arena {
                 push_landed(&mut events, target, aura, Landed::Refreshed);
             }
         }
+        // Removal effects (ADR 0104) take crowd control, slows or damage
+        // over time off their targets after this tick's auras land, so one
+        // landing this tick goes too.
+        for &(actor, spell, target, cleanse) in &queued.cleanses {
+            let fighter = &mut self.fighters[target];
+            if fighter.health == 0 {
+                continue;
+            }
+            let mut taken = Vec::new();
+            fighter.auras.remove_where(|aura| {
+                let takes = cleanse.takes(aura);
+                if takes {
+                    taken.push(*aura);
+                }
+                takes
+            });
+            for aura in taken {
+                events.push(ArenaEvent::AuraRemoved {
+                    actor: aura.caster,
+                    target,
+                    spell: aura.spell,
+                    effect: aura.effect,
+                    reason: AuraRemoval::Dispelled,
+                });
+                events.push(ArenaEvent::Dispelled {
+                    actor,
+                    target,
+                    spell,
+                    aura_caster: aura.caster,
+                    aura: aura.spell,
+                });
+            }
+        }
         // Resource gains (shield triggers, ADR 0103), for the living.
         for &(unit, resource, amount) in &queued.gains {
             let fighter = &mut self.fighters[unit];
@@ -2788,7 +2965,19 @@ impl Arena {
                 *cd = cd.saturating_sub(1);
             }
             fighter.diminishing.decay();
-            for aura in fighter.auras.decay().iter() {
+            // Damage over time an immunity paused (ADR 0104) keeps its time,
+            // by the bearer's auras as this tick began.
+            let paused = pre_combat
+                .get(target)
+                .is_some_and(|bearer| bearer.auras.immunity().pause_periodic);
+            let frozen = |aura: &Aura| {
+                paused
+                    && matches!(
+                        aura.spec().map(|spec| spec.effect),
+                        Some(AuraEffect::DamageOverTime { .. })
+                    )
+            };
+            for aura in fighter.auras.decay_except(frozen).iter() {
                 events.push(ArenaEvent::AuraRemoved {
                     actor: aura.caster,
                     target,
@@ -3076,6 +3265,8 @@ fn target_context<'a>(
         has_line_of_sight: actor == target
             || layout.line_of_sight(attacker.position, defender.position),
         is_stunned: defender.auras.controls().has(Control::Stun),
+        // An enemy's untargetable immunity refuses the cast (ADR 0104).
+        untargetable: !is_friendly && defender.auras.immunity().untargetable,
         auras: &defender.auras,
     })
 }
@@ -3106,12 +3297,16 @@ fn friendly(slots: &[Slot], actor: usize, target: usize) -> Option<bool> {
 }
 
 /// The units of `area` (cast by `actor`) that may be picked: living, on
-/// its side, and passing its filters, against the pre-damage state.
+/// its side, not an untargetable enemy unless `untargetable` (ADR 0104: it
+/// takes no cap place; an immune unit does, and takes nothing; a zone keeps
+/// an untargetable unit's presence and slot), and passing its filters,
+/// against the pre-damage state.
 fn area_candidates(
     actor: usize,
     area: &crate::area::Area,
     pre_combat: &[Combatant],
     slots: &[Slot],
+    untargetable: bool,
 ) -> Vec<crate::area::Candidate> {
     use crate::area::Candidate;
     let view = |unit: usize| UnitView {
@@ -3124,6 +3319,7 @@ fn area_candidates(
         .filter(|&unit| {
             on_side(slots, actor, unit, area.affects)
                 && pre_combat[unit].health > 0
+                && (untargetable || !untargetable_enemy(slots, pre_combat, actor, unit))
                 && area
                     .filters
                     .iter()
@@ -3138,6 +3334,17 @@ fn area_candidates(
         .collect()
 }
 
+/// Whether `unit` is an enemy of `actor` that no enemy may target (ADR
+/// 0104), against the pre-damage state.
+pub(crate) fn untargetable_enemy(
+    slots: &[Slot],
+    pre_combat: &[Combatant],
+    actor: usize,
+    unit: usize,
+) -> bool {
+    friendly(slots, actor, unit) == Some(false) && pre_combat[unit].auras.immunity().untargetable
+}
+
 /// Whether `unit` is on `side` as `actor` sees it (a vacant hub slot is on
 /// no side).
 fn on_side(slots: &[Slot], actor: usize, unit: usize, side: crate::area::Side) -> bool {
@@ -3150,16 +3357,32 @@ fn on_side(slots: &[Slot], actor: usize, unit: usize, side: crate::area::Side) -
 }
 
 /// The units `actor`'s `area` placed `at` picks, at most `max`, in the
-/// order its effects apply (ADR 0100), in sight by the map.
+/// order its effects apply (ADR 0100), in sight by the map. Untargetable
+/// enemies are passed by.
 fn area_units(
     actor: usize,
     area: &crate::area::Area,
     at: &crate::area::Placement,
     max: usize,
     pre_combat: &[Combatant],
-    (slots, layout): (&[Slot], &Layout),
+    world: (&[Slot], &Layout),
 ) -> Vec<usize> {
-    let candidates = area_candidates(actor, area, pre_combat, slots);
+    area_presence(actor, area, at, max, pre_combat, world, false)
+}
+
+/// As [`area_units`], counting untargetable enemies too when
+/// `untargetable`: a zone's presence (ADR 0104), where such a unit keeps
+/// its slot and only its effects are skipped.
+fn area_presence(
+    actor: usize,
+    area: &crate::area::Area,
+    at: &crate::area::Placement,
+    max: usize,
+    pre_combat: &[Combatant],
+    (slots, layout): (&[Slot], &Layout),
+    untargetable: bool,
+) -> Vec<usize> {
+    let candidates = area_candidates(actor, area, pre_combat, slots, untargetable);
     crate::area::select_up_to(
         area,
         at,
@@ -3418,6 +3641,121 @@ struct Queued {
     refreshes: Vec<(usize, usize, SpellId)>,
     /// `(unit, resource, amount)`: a resource to gain.
     gains: Vec<(usize, crate::classes::Resource, u32)>,
+    /// `(actor, spell, target, what)`: crowd control, slows or damage over
+    /// time to take off the target (ADR 0104).
+    cleanses: Vec<(usize, SpellId, usize, Cleanse)>,
+}
+
+/// What a removal effect takes off its target (ADR 0104).
+#[derive(Clone, Copy, Debug)]
+enum Cleanse {
+    /// Crowd control of the kinds in `controls` (a [`crate::auras::Controls`]
+    /// set), and slows with `slows`.
+    Controls {
+        controls: crate::auras::Controls,
+        slows: bool,
+    },
+    /// Damage over time, all or one category's.
+    Periodic(Option<crate::spells::DamageCategory>),
+}
+impl Cleanse {
+    /// Whether it takes `aura` off.
+    fn takes(self, aura: &Aura) -> bool {
+        let Some(spec) = aura.spec() else {
+            return false;
+        };
+        match (self, spec.effect) {
+            (Self::Controls { controls, .. }, AuraEffect::Control(control)) => {
+                controls.has(control)
+            }
+            (Self::Controls { slows, .. }, AuraEffect::MovementSpeed(change)) => {
+                slows && change < 0
+            }
+            (Self::Periodic(category), AuraEffect::DamageOverTime { .. }) => {
+                category.is_none_or(|category| {
+                    aura.spell
+                        .spell()
+                        .leaves()
+                        .get(usize::from(aura.effect))
+                        .is_some_and(|effect| {
+                            matches!(effect, SpellEffect::DamageOverTime { categories, .. }
+                                if categories.contains(&category))
+                        })
+                })
+            }
+            _ => false,
+        }
+    }
+}
+
+/// Whether `unit` refuses `caster`'s aura `spec` (ADR 0104): an enemy's
+/// harmful aura its immunity refuses, by the state before this tick's
+/// damage.
+fn refuses_aura(before: Before, caster: usize, unit: usize, spec: crate::auras::AuraSpec) -> bool {
+    friendly(before.slots, caster, unit) == Some(false)
+        && before.pre_combat[unit].auras.immunity().refuses(spec)
+}
+
+/// Whether `unit` refuses every harmful effect from `actor` (ADR 0104):
+/// `actor` is an enemy and `unit` is immune to harmful effects.
+fn refuses_harm(before: Before, actor: usize, unit: usize) -> bool {
+    friendly(before.slots, actor, unit) == Some(false)
+        && before.pre_combat[unit].auras.immunity().harmful
+}
+
+/// What a blow from `dealer` to `taker` does before modifiers (ADR 0104),
+/// by the state before this tick's damage: nothing to a taker immune to
+/// its `categories`, nothing to an enemy whose parry stance faces a
+/// `weapon` blow (a weapon ability or a swing), else it lands.
+fn blow_outcome(
+    before: Before,
+    (dealer, taker): (usize, usize),
+    categories: &[crate::spells::DamageCategory],
+    weapon: bool,
+) -> Blocked {
+    let bearer = &before.pre_combat[taker];
+    if bearer.auras.immunity().refuses_damage(categories) {
+        return Blocked::Immune;
+    }
+    if weapon
+        && friendly(before.slots, dealer, taker) == Some(false)
+        && let Some(half_angle) = bearer.auras.parry_half_angle()
+        && crate::area::in_arc(
+            bearer.position,
+            bearer.facing,
+            before.pre_combat[dealer].position,
+            half_angle,
+        )
+    {
+        return Blocked::Parried;
+    }
+    Blocked::Lands
+}
+
+/// What became of a blow ([`blow_outcome`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Blocked {
+    Lands,
+    Immune,
+    Parried,
+}
+impl Blocked {
+    /// The event for a blow that did not land, if it did not.
+    fn event(self, actor: usize, target: usize, source: Source) -> Option<ArenaEvent> {
+        match self {
+            Self::Lands => None,
+            Self::Immune => Some(ArenaEvent::Immune {
+                actor,
+                target,
+                source,
+            }),
+            Self::Parried => Some(ArenaEvent::Parried {
+                actor,
+                target,
+                source,
+            }),
+        }
+    }
 }
 
 /// Queues what `actor`'s resolved cast does (ADR 0064, ADR 0098) to each
@@ -3551,6 +3889,15 @@ fn queue_effects_on(
                 categories,
                 scale,
             } => {
+                // An immune target or a parry facing a weapon blow takes
+                // nothing (ADR 0104).
+                if let Some(event) =
+                    blow_outcome(before, (actor, target), categories, spell.is_weapon_blow())
+                        .event(actor, target, source)
+                {
+                    out.events.push(event);
+                    continue;
+                }
                 // Passives join the damage-done auras that count this blow,
                 // the total clamped to `modifier_limits` (ADR 0098, ADR
                 // 0103); then crits and resilience. 4c drains shields and
@@ -3580,6 +3927,26 @@ fn queue_effects_on(
                     source,
                 ));
             }
+            // An enemy immune to harmful effects refuses an interrupt of its
+            // cast or a strip, and an enemy's refresh does nothing to it
+            // (ADR 0104).
+            SpellEffect::Interrupt { .. }
+                if before.still_casting[target] && refuses_harm(before, actor, target) =>
+            {
+                out.events.push(ArenaEvent::Immune {
+                    actor,
+                    target,
+                    source,
+                });
+            }
+            SpellEffect::RemoveShields { .. } if refuses_harm(before, actor, target) => {
+                out.events.push(ArenaEvent::Immune {
+                    actor,
+                    target,
+                    source,
+                });
+            }
+            SpellEffect::RefreshAura { .. } if refuses_harm(before, actor, target) => {}
             SpellEffect::Interrupt { lockout_ticks } if before.still_casting[target] => {
                 let lockout_ticks = *lockout_ticks;
                 // The first interrupter is credited; the longest lockout
@@ -3605,6 +3972,27 @@ fn queue_effects_on(
             }
             SpellEffect::GainResource { resource, amount } => {
                 out.queued.gains.push((target, *resource, *amount));
+            }
+            SpellEffect::RemoveControls { controls, slows } => {
+                let controls = controls
+                    .iter()
+                    .fold(crate::auras::Controls::NONE, |set, &control| {
+                        set.with_control(control)
+                    });
+                out.queued.cleanses.push((
+                    actor,
+                    spell,
+                    target,
+                    Cleanse::Controls {
+                        controls,
+                        slows: *slows,
+                    },
+                ));
+            }
+            SpellEffect::RemovePeriodicDamage { category } => {
+                out.queued
+                    .cleanses
+                    .push((actor, spell, target, Cleanse::Periodic(*category)));
             }
             _ => {}
         }
@@ -3783,11 +4171,65 @@ fn push_landed(events: &mut Vec<ArenaEvent>, target: usize, aura: Aura, landed: 
     }
 }
 
+/// Ends `bearer`'s auras that `pick` chooses early (ADR 0104), each with
+/// an `AuraRemoved` (`Cancelled`).
+fn cancel_auras(
+    fighter: &mut Combatant,
+    bearer: usize,
+    pick: impl Fn(&Aura) -> bool,
+    events: &mut Vec<ArenaEvent>,
+) {
+    let mut ended = Vec::new();
+    fighter.auras.remove_where(|aura| {
+        let ends = pick(aura);
+        if ends {
+            ended.push(*aura);
+        }
+        ends
+    });
+    for aura in ended {
+        events.push(ArenaEvent::AuraRemoved {
+            actor: aura.caster,
+            target: bearer,
+            spell: aura.spell,
+            effect: aura.effect,
+            reason: AuraRemoval::Cancelled,
+        });
+    }
+}
+
+/// `bearer` acted with hostility (ADR 0104): each immunity of its that ends
+/// on a hostile action ends, with every other aura its caster's spell left
+/// on the bearer (a quickening that came with it).
+fn end_on_hostile(fighter: &mut Combatant, bearer: usize, events: &mut Vec<ArenaEvent>) {
+    let ending: Vec<(SpellId, usize)> = fighter
+        .auras
+        .iter()
+        .filter(|aura| {
+            matches!(
+                aura.spec().map(|spec| spec.effect),
+                Some(AuraEffect::Immunity(immunity)) if immunity.ends_on_hostile
+            )
+        })
+        .map(|aura| (aura.spell, aura.caster))
+        .collect();
+    if !ending.is_empty() {
+        cancel_auras(
+            fighter,
+            bearer,
+            |aura| ending.contains(&(aura.spell, aura.caster)),
+            events,
+        );
+    }
+}
+
 fn rejection_from(error: CastError) -> Rejection {
     match error {
         CastError::CasterDead | CastError::InvalidHealth => Rejection::InvalidActor,
         CastError::NotInKit => Rejection::NotInKit,
         CastError::InvalidTarget | CastError::TargetDead => Rejection::InvalidTarget,
+        CastError::Untargetable => Rejection::Untargetable,
+        CastError::CannotAct => Rejection::CannotAct,
         CastError::Timing(CastStateError::AlreadyCasting) => Rejection::AlreadyCasting,
         CastError::Timing(CastStateError::SpellCooldown { .. }) => Rejection::Cooldown,
         CastError::Timing(CastStateError::GlobalCooldown { .. }) => Rejection::GlobalCooldown,
@@ -3815,16 +4257,23 @@ fn interrupt_reason_from(error: CastError) -> InterruptReason {
         CastError::OutOfRange => InterruptReason::OutOfRange,
         CastError::NoLineOfSight => InterruptReason::LineOfSight,
         CastError::TargetDead | CastError::InvalidTarget => InterruptReason::TargetDead,
+        CastError::Untargetable => InterruptReason::Untargetable,
         CastError::CasterDead | CastError::InvalidHealth => InterruptReason::CasterDead,
         _ => InterruptReason::Cancelled,
     }
 }
 
 /// Whether `fighter` may not cast `spell` for an interrupt lockout or a
-/// silence (a silence leaves weapon blows alone; ADR 0064, ADR 0099).
+/// silence (a silence leaves weapon blows alone; ADR 0064, ADR 0099),
+/// unless the spell is usable through it (`usable_while`, ADR 0104).
 fn silence_blocks(fighter: &Combatant, spell: SpellId) -> bool {
-    fighter.lockout_remaining > 0
-        || (fighter.auras.controls().has(Control::Silence) && !spell.is_weapon_blow())
+    (fighter.lockout_remaining > 0 && !spell.spell().usable_while.contains(&Hindrance::Lockout))
+        || (fighter
+            .auras
+            .controls()
+            .against(spell)
+            .has(Control::Silence)
+            && !spell.is_weapon_blow())
 }
 
 /// Whether a disarm stops `fighter`'s `spell`: a weapon blow, by the data's
@@ -6552,8 +7001,10 @@ mod tests {
     // (rules 17): each fighter's telegraphs and zones after its engaged
     // enemy (ADR 0102), and the zone fixtures' cooldowns. Slice 1.4
     // (rules 18): each aura's amount after its timer, and the shield
-    // fixtures' cooldowns (ADR 0103).
-    const GOLDEN_STATE_HASH: u64 = 7_350_046_554_067_600_419;
+    // fixtures' cooldowns (ADR 0103). Slice 1.5 (rules 19): the same
+    // layout, with the cooldowns of the immunity fixtures and the shared
+    // Break Free (ADR 0104) at the end of each fighter's list.
+    const GOLDEN_STATE_HASH: u64 = 10_584_091_253_598_973_427;
 }
 
 #[path = "arena_zones.rs"]
@@ -6590,3 +7041,7 @@ mod zone_tests;
 #[cfg(test)]
 #[path = "arena_shield_tests.rs"]
 mod shield_tests;
+
+#[cfg(test)]
+#[path = "arena_immunity_tests.rs"]
+mod immunity_tests;

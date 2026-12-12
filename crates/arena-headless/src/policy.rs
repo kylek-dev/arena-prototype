@@ -5,11 +5,17 @@
 use std::time::Duration;
 
 use arena_sim::arena::{ActorInput, Axes, CastAction, Combatant, attack_range};
-use arena_sim::spells::SpellId;
+use arena_sim::auras::AuraEffect;
+use arena_sim::spells::{Control, SpellId};
 
 /// Human-like reaction delay (ticks, ~0.47 s at 30 Hz) before attempting an
 /// off-GCD `Quell` interrupt on a casting enemy so cast bars remain readable.
 pub const QUELL_REACTION_TICKS: u32 = 14;
+
+/// Reaction delay (ticks, ~0.67 s at 30 Hz) a bot that has lost control
+/// (stunned, incapacitated or feared) waits before pressing Break Free
+/// (ADR 0104), so the control is seen to land first. Proposed, user to tune.
+pub const BREAK_FREE_REACTION_TICKS: u32 = 20;
 
 /// Small deterministic generator (`xorshift64*`), so headless and bot runs
 /// can be repeated bit-for-bit from the same seed.
@@ -40,29 +46,86 @@ impl Rng {
     }
 }
 
+/// What one bot remembers between its decisions: the policy's only state,
+/// kept by whoever drives the bot, one per actor.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Memory {
+    /// The tick the bot first saw itself lose control (stunned,
+    /// incapacitated or feared), while it still has.
+    pub lost_control_since: Option<u64>,
+}
+
 /// Computes one tick of bot intent for `actor` from authoritative fighter
 /// state. Bots chase the nearest standing enemy, strafe at close range (a
 /// bot whose class has a weapon closes to melee reach first, so its swings
 /// land; ADR 0099), cast
 /// timed `RiftBolt` and instant `Pulse`, interrupt casting enemies with
-/// off-GCD `Quell`, face their target, and jump occasionally. They play the
+/// off-GCD `Quell`, face their target, and jump occasionally. A bot that
+/// has lost control presses Break Free [`BREAK_FREE_REACTION_TICKS`] after
+/// it first saw that (`memory`),
+/// and untargetable enemies are passed by (ADR 0104). They play the
 /// shared 4-spell kit, and only the parts of it their class's kit holds
 /// (ADR 0095): a spell outside the kit is never tried.
 ///
 /// The rules judge every action (range, line of sight, cooldowns, resources);
 /// bots deliberately omit LOS checks so pillar blocks and interrupts occur
 /// naturally in play.
-pub fn decide(actor: usize, tick: u64, fighters: &[Combatant], rng: &mut Rng) -> ActorInput {
+pub fn decide(
+    actor: usize,
+    tick: u64,
+    fighters: &[Combatant],
+    rng: &mut Rng,
+    memory: &mut Memory,
+) -> ActorInput {
     let Some(me) = fighters.get(actor) else {
+        *memory = Memory::default();
         return ActorInput::default();
     };
     if me.health == 0 {
+        *memory = Memory::default();
         return ActorInput::default();
     }
+    // Break Free (ADR 0104) out of a loss of control that has held a
+    // reaction's time, when the kit has it and it is ready. The time is
+    // counted from when the bot first saw itself lose control, never from
+    // the control's full duration: diminishing returns shorten it.
+    let break_free = SpellId::named("break_free");
+    let lost_control = me.auras.iter().any(|aura| {
+        aura.spec().is_some_and(|spec| {
+            matches!(
+                spec.effect,
+                AuraEffect::Control(Control::Stun | Control::Incapacitate | Control::Fear)
+            )
+        })
+    });
+    memory.lost_control_since = if lost_control {
+        Some(memory.lost_control_since.unwrap_or(tick))
+    } else {
+        None
+    };
+    let held = memory
+        .lost_control_since
+        .map(|since| tick.saturating_sub(since));
+    if held.is_some_and(|ticks| ticks >= u64::from(BREAK_FREE_REACTION_TICKS))
+        && me.cooldowns[break_free.index()] == 0
+        && can_afford(me, break_free)
+    {
+        return ActorInput {
+            action: Some(CastAction::Cast {
+                spell: break_free,
+                target: Some(actor),
+            }),
+            ..ActorInput::default()
+        };
+    }
+    // An untargetable enemy (ADR 0104) is passed by.
+    let targetable = |index: usize, fighter: &Combatant| {
+        index % 2 != actor % 2 && fighter.health > 0 && !fighter.auras.immunity().untargetable
+    };
     let target = fighters
         .iter()
         .enumerate()
-        .filter(|(index, fighter)| index % 2 != actor % 2 && fighter.health > 0)
+        .filter(|&(index, fighter)| targetable(index, fighter))
         .min_by_key(|(_, fighter)| me.position.distance_squared(fighter.position));
     let Some((index, enemy)) = target else {
         return ActorInput::default();
@@ -136,9 +199,8 @@ pub fn decide(actor: usize, tick: u64, fighters: &[Combatant], rng: &mut Rng) ->
     let casting_enemy = fighters
         .iter()
         .enumerate()
-        .find(|(idx, fighter)| {
-            idx % 2 != actor % 2
-                && fighter.health > 0
+        .find(|&(idx, fighter)| {
+            targetable(idx, fighter)
                 && fighter.active_cast.is_some_and(|cast| {
                     cast.total_ticks.saturating_sub(cast.remaining_ticks) >= QUELL_REACTION_TICKS
                 })
@@ -247,12 +309,157 @@ mod tests {
         assert_eq!(rng.below(Duration::ZERO), Duration::ZERO);
     }
 
+    /// `fighter` stunned by actor 1's Test Bash with `remaining` ticks left.
+    fn stunned(mut c: Combatant, remaining: u32) -> Combatant {
+        c.auras = arena_sim::auras::Auras::from_list(&[arena_sim::auras::Aura {
+            spell: SpellId::named("test_bash"),
+            effect: 0,
+            caster: 1,
+            remaining_ticks: remaining,
+            amount: 0,
+        }])
+        .unwrap();
+        c
+    }
+
+    #[test]
+    fn a_controlled_bot_breaks_free_after_its_reaction_window() {
+        let mut rng = Rng::new(1);
+        let mut memory = Memory::default();
+        let full = arena_sim::auras::aura_spec(SpellId::named("test_bash"), 0)
+            .unwrap()
+            .duration_ticks;
+        let enemy = fighter(6_000, 0, 100);
+        let break_free = Some(CastAction::Cast {
+            spell: SpellId::named("break_free"),
+            target: Some(0),
+        });
+        // Just stunned: not yet, and the bot remembers when.
+        let early = stunned(fighter(0, 0, 100), full - 1);
+        assert_ne!(
+            decide(0, 100, &[early, enemy.clone()], &mut rng, &mut memory).action,
+            break_free
+        );
+        assert_eq!(memory.lost_control_since, Some(100));
+        // Past the reaction window: Break Free.
+        let late = stunned(fighter(0, 0, 100), full - BREAK_FREE_REACTION_TICKS);
+        let window = u64::from(BREAK_FREE_REACTION_TICKS);
+        assert_eq!(
+            decide(
+                0,
+                100 + window,
+                &[late.clone(), enemy.clone()],
+                &mut rng,
+                &mut memory
+            )
+            .action,
+            break_free
+        );
+        // Not while it cools down.
+        let mut cooling = late;
+        cooling.cooldowns[SpellId::named("break_free").index()] = 1;
+        assert_ne!(
+            decide(
+                0,
+                100 + window,
+                &[cooling, enemy.clone()],
+                &mut rng,
+                &mut memory
+            )
+            .action,
+            break_free
+        );
+        // Control ends: forgotten.
+        decide(0, 200, &[fighter(0, 0, 100), enemy], &mut rng, &mut memory);
+        assert_eq!(memory.lost_control_since, None);
+    }
+
+    /// A stun shortened by diminishing returns arrives with far less than
+    /// its full duration left; the bot still waits its reaction window from
+    /// the tick it first saw the stun, not from the full duration.
+    #[test]
+    fn a_shortened_control_does_not_trigger_break_free_at_once() {
+        let mut rng = Rng::new(1);
+        let mut memory = Memory::default();
+        let full = arena_sim::auras::aura_spec(SpellId::named("test_bash"), 0)
+            .unwrap()
+            .duration_ticks;
+        let enemy = fighter(6_000, 0, 100);
+        let break_free = Some(CastAction::Cast {
+            spell: SpellId::named("break_free"),
+            target: Some(0),
+        });
+        // Half duration (one DR step): `full - remaining` is already past
+        // the window on the first tick it is seen.
+        let half = full / 2;
+        assert!(full - half >= BREAK_FREE_REACTION_TICKS);
+        for step in 0..u64::from(BREAK_FREE_REACTION_TICKS) {
+            let held = stunned(fighter(0, 0, 100), half - step as u32);
+            assert_ne!(
+                decide(0, 50 + step, &[held, enemy.clone()], &mut rng, &mut memory).action,
+                break_free,
+                "pressed after {step} ticks"
+            );
+        }
+        let window = u64::from(BREAK_FREE_REACTION_TICKS);
+        let held = stunned(fighter(0, 0, 100), half - BREAK_FREE_REACTION_TICKS);
+        assert_eq!(
+            decide(0, 50 + window, &[held, enemy], &mut rng, &mut memory).action,
+            break_free
+        );
+    }
+
+    #[test]
+    fn untargetable_enemies_are_passed_by() {
+        let mut rng = Rng::new(1);
+        let mut hidden = fighter(3_000, 0, 100);
+        hidden.auras = arena_sim::auras::Auras::from_list(&[arena_sim::auras::Aura {
+            spell: SpellId::named("test_interstice"),
+            effect: 0,
+            caster: 1,
+            remaining_ticks: 30,
+            amount: 0,
+        }])
+        .unwrap();
+        // Its only enemy untargetable: nothing to do.
+        assert_eq!(
+            decide(
+                0,
+                1,
+                &[fighter(0, 0, 100), hidden.clone()],
+                &mut rng,
+                &mut Memory::default()
+            ),
+            ActorInput::default()
+        );
+        // With another, the other is the target, though farther.
+        let fighters = [
+            fighter(0, 0, 100),
+            hidden,
+            fighter(0, 0, 100),
+            fighter(6_000, 0, 100),
+        ];
+        for tick in 0..200 {
+            if let Some(CastAction::Cast { target, .. }) =
+                decide(0, tick, &fighters, &mut rng, &mut Memory::default()).action
+            {
+                assert_eq!(target, Some(3));
+            }
+        }
+    }
+
     #[test]
     fn dead_or_missing_actor_is_idle() {
         let mut rng = Rng::new(1);
         let fighters = [fighter(0, 0, 0), fighter(3_000, 0, 100)];
-        assert_eq!(decide(0, 1, &fighters, &mut rng), ActorInput::default());
-        assert_eq!(decide(5, 1, &fighters, &mut rng), ActorInput::default());
+        assert_eq!(
+            decide(0, 1, &fighters, &mut rng, &mut Memory::default()),
+            ActorInput::default()
+        );
+        assert_eq!(
+            decide(5, 1, &fighters, &mut rng, &mut Memory::default()),
+            ActorInput::default()
+        );
     }
 
     #[test]
@@ -267,7 +474,7 @@ mod tests {
             total_ticks: 45,
         });
         let fighters = [caster, fighter(8_000, 0, 100)];
-        let input = decide(0, 1, &fighters, &mut rng);
+        let input = decide(0, 1, &fighters, &mut rng, &mut Memory::default());
         assert_eq!(input.movement, Some(Axes { x: 0, z: 0 }));
         assert_eq!(input.action, None);
 
@@ -280,7 +487,13 @@ mod tests {
             remaining_ticks: 43,
             total_ticks: 45,
         });
-        let early = decide(0, 1, &[fighter(0, 0, 100), enemy_early], &mut rng);
+        let early = decide(
+            0,
+            1,
+            &[fighter(0, 0, 100), enemy_early],
+            &mut rng,
+            &mut Memory::default(),
+        );
         assert_ne!(
             early.action,
             Some(CastAction::Cast {
@@ -298,7 +511,13 @@ mod tests {
             remaining_ticks: 20,
             total_ticks: 45,
         });
-        let late = decide(0, 1, &[fighter(0, 0, 100), enemy_late], &mut rng);
+        let late = decide(
+            0,
+            1,
+            &[fighter(0, 0, 100), enemy_late],
+            &mut rng,
+            &mut Memory::default(),
+        );
         assert_eq!(
             late.action,
             Some(CastAction::Cast {
@@ -340,8 +559,20 @@ mod tests {
             0,
         );
         let mut rng = Rng::new(3);
-        let melee = decide(0, 1, &[at(Class::TestMelee), enemy.clone()], &mut rng);
-        let caster = decide(0, 1, &[at(Class::Test), enemy.clone()], &mut rng);
+        let melee = decide(
+            0,
+            1,
+            &[at(Class::TestMelee), enemy.clone()],
+            &mut rng,
+            &mut Memory::default(),
+        );
+        let caster = decide(
+            0,
+            1,
+            &[at(Class::Test), enemy.clone()],
+            &mut rng,
+            &mut Memory::default(),
+        );
         // Toward the enemy (−Z), give or take the wander.
         let toward = |input: ActorInput| input.movement.is_some_and(|m| m.z < -700);
         assert!(toward(melee), "{melee:?}");
@@ -355,7 +586,13 @@ mod tests {
             },
             0,
         );
-        let input = decide(0, 1, &[at(Class::TestMelee), close], &mut rng);
+        let input = decide(
+            0,
+            1,
+            &[at(Class::TestMelee), close],
+            &mut rng,
+            &mut Memory::default(),
+        );
         assert!(input.movement.is_some_and(|m| m.x.abs() > 700), "{input:?}");
     }
 }

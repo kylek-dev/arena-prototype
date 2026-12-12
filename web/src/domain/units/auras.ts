@@ -4,14 +4,16 @@ import { MAX_AMOUNT } from "../../generated/spells.js";
 import { isValidSpellKey, type SpellKey } from "../casting";
 
 /** What an aura's effect is. A shield absorbs damage before health
- * (ADR 0103). */
+ * (ADR 0103); an immunity or a parry stance keeps blows off (ADR 0104). */
 export type AuraKind =
   | "damageOverTime"
   | "healOverTime"
   | "control"
   | "movement"
   | "modifier"
-  | "shield";
+  | "shield"
+  | "immunity"
+  | "parry";
 /** Crowd control. */
 export type Control = "stun" | "incapacitate" | "fear" | "silence" | "root" | "disarm";
 
@@ -42,6 +44,8 @@ const KINDS = new Set<AuraKind>([
   "movement",
   "modifier",
   "shield",
+  "immunity",
+  "parry",
 ]);
 
 /** Crowd control, most severe first: the order portraits and the alert

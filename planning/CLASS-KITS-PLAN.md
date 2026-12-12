@@ -95,8 +95,9 @@ say which parts are implemented.
 
 Facts the slices build on, with places to read:
 
-- **Spells** are the abilities of the data files (18 spells: the
-  PlagueDoctor's 4-spell kit plus 14 effect test spells on the `test` class).
+- **Spells** are the abilities of the data files (the PlagueDoctor's
+  4-spell kit, the effect test spells on the `test` class, the mechanic
+  fixtures on `test_melee`, and since slice 1.5 the shared Break Free).
   Since slice 0.5 ([ADR 0095](../docs/decisions/0095-classes-and-per-player-kits.md))
   every fighter has a class (`Combatant.class`, on the wire and in the state
   hash) and casts only from its class's kit (`NotInKit` otherwise); the
@@ -214,6 +215,33 @@ Facts the slices build on, with places to read:
   absorb band and floating text says "Absorbed" (pending human review). The
   shield test spells are on the `test_melee` fixture class;
   `arena-headless` with no arguments also runs a shield scenario.
+- **Wired in slice 1.5** ([ADR 0104](../docs/decisions/0104-immunity-break-free-and-parry.md),
+  rules 19, protocol 26): immunity, removal, Break Free and parry.
+  `Immunity` auras make their bearer immune to damage, one damage
+  category, new harmful effects from enemies (debuffs, interrupts, strips),
+  crowd control, or roots and slows, with optional rules: untargetable by
+  enemies (casts refused `Untargetable`, areas and swings pass it,
+  engagements drop), cannot cast or swing (`CannotAct`), cannot move or
+  jump, damage over time paused, ended by a recast (`cancel_on_recast`) or
+  by a hostile cast (`ends_on_hostile`, `AuraRemoval::Cancelled`). Refused
+  crowd control is `ControlResisted(Immune)` and counts no DR; other
+  refusals and blows that dealt nothing are `Immune` events; an area still
+  picks an immune unit (it takes nothing) but never an untargetable one.
+  `RemoveControls` and `RemovePeriodicDamage` take crowd control, slows and
+  damage over time off (after the tick's auras land; `Dispelled`). An
+  ability's `usable_while` lets it be cast while stunned, incapacitated,
+  feared or silenced. `combat.toml` `[[shared_abilities]]` holds Break Free
+  (instant, off the GCD, 120 s, removes stun, incapacitate and fear),
+  indexed after every class's spells and closing every playable kit
+  (`test`, `test_melee`, `plaguedoctor`): a deliberate change to default
+  gameplay; bots press it after `BREAK_FREE_REACTION_TICKS`. `area::in_arc`,
+  `in_front` and `behind` judge facing arcs in integers; a `Parry` aura
+  takes enemy weapon abilities and swings from its arc (`Parried`). Test
+  fixtures hold up to 48 abilities (`MAX_FIXTURE_KIT_ABILITIES`). The HUD
+  says "Immune" and "Parry" in floating text and lists Break Free in the
+  spellbook and on a new bar's fifth slot (pending human review). The
+  immunity test spells are on the `test_melee` fixture class;
+  `arena-headless` with no arguments also runs an immunity scenario.
 - **Wire events** (since slice 0.6, protocol 19,
   [ADR 0096](../docs/decisions/0096-spell-aware-combat-events.md)): `Hit` and
   `Healed` carry a `Source` (`Spell`, `Periodic` pulse, `AutoAttack`,
@@ -222,7 +250,8 @@ Facts the slices build on, with places to read:
   (`Expired`, `Broken`, `Replaced`), `ControlApplied`/`ControlBroken` and
   `Died` (killer and killing spell; the scoreboard counts it). `Absorbed`,
   `Dispelled` and `AuraRemoval::Dispelled` are sent for shields from slice
-  1.4; `Displaced`, `Summoned` and `Source::Environment` are on the wire but
+  1.4, and for removals with `Immune`, `Parried`, `AuraRemoval::Cancelled`
+  and `ControlResisted(Immune)` from slice 1.5; `Displaced`, `Summoned` and `Source::Environment` are on the wire but
   reserved: slices 1.7 and 1.10 only emit them (`Source::AutoAttack` is sent from slice 1.2). The client names spells from the event (no
   damage-value guess) and draws the lightning only for direct hits of spells
   with `vfx = "lightning"` in the data (Pulse); floating combat text carries
@@ -361,7 +390,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
 - [x] **1.4 Shields and modifiers.** Done: shields with scales, an additive cap and the data's consume order, `Absorbed`, depletion and removal triggers, `RemoveShields`, healing reduction and `RefreshAura`, healing done scaled by missing health, category and except-caster damage filters, the pipeline written down, absorb bands and "Absorbed" text (pending human review), protocol 25, rules 18, ADR 0103; spread copies (1.13), per-summon counts (1.10) and `Radiant` (1.8) deferred. Absorb shields (stacking and order
   rules), healing done, healing received and healing reduction, damage
   taken modifiers that exclude a source, shields that trigger when broken.
-- [ ] **1.5 Immunity and control removal.** Damage immunity, CC immunity,
+- [x] **1.5 Immunity and control removal.** Done: `Immunity` auras (damage, a category, harmful effects, crowd control, roots and slows; untargetable, cannot act or move, paused DoTs, recast and hostile-action ends), refused CC without DR, `RemoveControls` and `RemovePeriodicDamage`, `usable_while`, the shared Break Free in every playable kit (bots use it), facing arcs and the frontal parry, "Immune"/"Parry" text (pending human review), protocol 26, rules 19, ADR 0104; Break Free usable while silenced and locked out (proposed); pets (1.10) and displacement immunity (1.7) deferred. Damage immunity, CC immunity,
   untargetable, root and slow removal with immunity, the shared Break Free
   (instant, off GCD, 120 s, removes stun, incapacitate and fear).
 - [ ] **1.6 Dispels.** Dispel types on auras (magic, poison, curse, bleed,

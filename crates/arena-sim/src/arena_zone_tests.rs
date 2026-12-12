@@ -676,6 +676,52 @@ fn enter_fires_on_each_entry_and_leave_on_losing_the_slot_alive() {
     assert!(!removed(&events, spell).iter().any(|&(unit, _)| unit == 3));
 }
 
+/// A holder turning untargetable (ADR 0104) keeps its slot and presence:
+/// no rule reaches it while it is (its inside slow runs out, no parting
+/// slow), and turning back is no new entry (no second hit).
+#[test]
+fn an_untargetable_holder_keeps_its_slot_and_no_rule_reaches_it() {
+    use crate::area::Side;
+    use crate::zones::Trigger;
+    let mut arena = arena(1);
+    let spell = "test_ground_mire";
+    let slow = leaf(spell, Trigger::Inside, Some(Side::Enemies));
+    let enter = Source::Spell(SpellId::named(spell));
+    put(&mut arena, 0, at(0, 0));
+    put(&mut arena, 1, inside(2_000));
+    cast(&mut arena, 0, spell);
+    for _ in 0..area_of(spell).delay_ticks {
+        idle(&mut arena);
+    }
+    assert_eq!(hits(&idle(&mut arena), spell), [(1, enter)]);
+    assert!(holds(&arena, 1, spell, slow).is_some());
+    // Untargetable, as by Interstice.
+    let interstice = SpellId::named("test_interstice");
+    arena.fighters[1].auras.apply(Aura {
+        spell: interstice,
+        effect: 0,
+        caster: 1,
+        remaining_ticks: 200,
+        amount: 0,
+    });
+    assert!(arena.fighters[1].auras.immunity().untargetable);
+    for _ in 0..40 {
+        let events = idle(&mut arena);
+        assert!(arena.fighters[0].areas[0].holds(1));
+        assert_eq!(hits(&events, spell), []);
+        assert_eq!(applied(&events, spell), [], "no rule reaches it");
+    }
+    assert_eq!(holds(&arena, 1, spell, slow), None);
+    // Targetable again: still a holder, so no entry blow; the slow is back.
+    arena.fighters[1]
+        .auras
+        .remove_where(|aura| aura.spell == interstice);
+    let events = idle(&mut arena);
+    assert!(arena.fighters[0].areas[0].holds(1));
+    assert_eq!(hits(&events, spell), []);
+    assert_eq!(applied(&events, spell), [(1, slow)]);
+}
+
 /// Recasting the mire ends the old zone at once: its holders' inside
 /// auras come off, and one queued on the same tick for a unit just
 /// entering never lands.

@@ -1476,3 +1476,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** Important (fixed): Sun Tithe's adding shields and Ossuary Mantle's per-Ghoul scaling could not be written (now `stack = "Add"`, `max_percent`, `PerSummon { percent_per, max_percent }`). Minor (fixed): strip events before hits, refreshed shields move to the end, periodic absorbs drop with their hits, combat text clamped, `Bearer` resource gains refused, no trigger when the bearer dies, open items listed.
 - **Learnings:** check each mechanic against the kits' exact wording before calling a matrix row done; the reviewer caught two kits the first design could not express.
 - **Next Recommended Slice:** 1.5, immunity and control removal (`auto/mech-immunity`).
+
+## 2026-12-12 — Class kits slice 1.5: immunity and control removal
+- **Branch / Commit:** `auto/mech-immunity`
+- **Base / PR:** `auto/mech-shields` (#189), stacked
+- **Lane:** A, with a Lane B part ("Immune"/"Parry" text, immunity icons, Break Free in the spellbook; pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.5, matrix rows M18–M22 (ADR 0104 proposed).
+- **Changes:** `Immunity` auras (damage, one category, harmful effects, control, roots and slows; untargetable, cannot cast or move, paused damage over time, cancel on recast, ends on hostile action); refused hits send `Immune`, refused controls `ControlResisted(Immune)` without DR; `RemoveControls`, `RemovePeriodicDamage`; Break Free as a shared ability in every playable kit (`[[shared_abilities]]`, `usable_while` stun, incapacitate, fear, silence, lockout) and used by bots; integer facing arcs and a frontal `Parry` (`Parried`); untargetable units skipped by casts, areas, chains and engagements but keep zone slots; protocol 25→26, rules 18→19.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (993 Rust, 60 Python, 74 node, 97 Vitest files / 705 tests; headless winner 0 and immunity scenario; smoke 1142 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources); `./scripts/check.sh` exit 0 again after the planning edits.
+- **Fresh-Eyes Review:** no Critical or Important findings. Minor (fixed): Champion's Guard Momentum on parry listed for 1.13, bots time Break Free from when control began, untargetable units keep zone slots, Break Free usable through silence and lockout (proposed), parry rule as an open item, profile migration keeps slot 5, extra tests, one shared arc function.
+- **Learnings:** this slice changes default play on purpose (Break Free in every kit); shared abilities take indices after all classes, and saved bars store ability names, so index shifts are harmless.
+- **Next Recommended Slice:** 1.6, dispels (`auto/mech-dispels`).

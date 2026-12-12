@@ -9,7 +9,7 @@ use serde::Deserialize;
 use crate::area::{Area, Centre, Shape, half_angle_from_degrees};
 use crate::classes::{Class, Resource};
 use crate::data::{
-    self, AreaData, CombatData, ConditionData, EffectData, Gcd, MissingHealthData,
+    self, AreaData, CombatData, ConditionData, EffectData, Gcd, ImmuneTo, MissingHealthData,
     PassiveEffectData, Recipient, ScaleData, ShapeData, ShieldScaleData, ShieldTriggerData,
     TargetType,
 };
@@ -340,8 +340,11 @@ fn condition_from_data(data: &'static CombatData, condition: &ConditionData) -> 
 /// Builds the rules' [`Spell`] for `id` from validated data; its class is
 /// the class whose file defines it.
 fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
-    let (class, ability) = data.ability(id);
-    let class = Class::from_id(&class.id).expect("validated class id");
+    let ability = data.ability(id);
+    // A shared ability (ADR 0104) has no class of its own.
+    let class = data
+        .owner(id)
+        .map(|class| Class::from_id(&class.id).expect("validated class id"));
     let resource_costs = match Resource::from_name(&ability.resource) {
         Some(resource) => vec![ResourceAmount {
             resource,
@@ -368,6 +371,7 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
         range: ability.range_mm as u16,
         can_cast_while_moving: ability.cast_while_moving,
         weapon: ability.weapon,
+        usable_while: ability.usable_while.clone(),
         conditions: ability
             .conditions
             .iter()
@@ -385,7 +389,8 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             }),
             ..area_from_data(data, area)
         }),
-        ..Spell::active(id, &ability.name, class)
+        class,
+        ..Spell::active(id, &ability.name, Class::DEFAULT)
     }
 }
 
@@ -651,6 +656,49 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
         EffectData::Interrupt { lockout_ms } => SpellEffect::Interrupt {
             lockout_ticks: ticks(lockout_ms),
         },
+        EffectData::Immunity {
+            duration_ms,
+            ref to,
+            category,
+            untargetable,
+            cannot_cast,
+            cannot_move,
+            pause_periodic,
+            cancel_on_recast,
+            ends_on_hostile,
+        } => SpellEffect::Immunity {
+            duration_ticks: ticks(duration_ms),
+            immunity: crate::auras::Immunity {
+                damage: to.contains(&ImmuneTo::Damage),
+                categories: category.map_or(0, DamageCategory::bit),
+                harmful: to.contains(&ImmuneTo::Harmful),
+                control: to.contains(&ImmuneTo::Control),
+                roots_and_slows: to.contains(&ImmuneTo::RootsAndSlows),
+                untargetable,
+                cannot_cast,
+                cannot_move,
+                pause_periodic,
+                cancel_on_recast,
+                ends_on_hostile,
+            },
+        },
+        EffectData::Parry {
+            duration_ms,
+            arc_degrees,
+        } => SpellEffect::Parry {
+            duration_ticks: ticks(duration_ms),
+            half_angle: half_angle_from_degrees(arc_degrees),
+        },
+        EffectData::RemoveControls {
+            ref controls,
+            slows,
+        } => SpellEffect::RemoveControls {
+            controls: controls.clone(),
+            slows,
+        },
+        EffectData::RemovePeriodicDamage { category } => {
+            SpellEffect::RemovePeriodicDamage { category }
+        }
         EffectData::Conditional {
             ref condition,
             ref then,
@@ -740,13 +788,13 @@ impl SpellId {
 
     /// The ability's stable id in the combat data files.
     pub fn key(self) -> &'static str {
-        &CombatData::embedded().ability(self).1.id
+        &CombatData::embedded().ability(self).id
     }
 
     /// The visual the data gives its hits (`vfx`), if any. Presentation
     /// only: the rules never read it.
     pub fn vfx(self) -> Option<crate::data::Vfx> {
-        CombatData::embedded().ability(self).1.vfx
+        CombatData::embedded().ability(self).vfx
     }
 
     /// This spell's rules, from the combat data.
@@ -858,6 +906,39 @@ pub enum DamageCategory {
     Nature,
     Pet,
 }
+impl DamageCategory {
+    /// The category's bit in a set of categories (an immunity's,
+    /// ADR 0104).
+    pub const fn bit(self) -> u16 {
+        1 << self as u16
+    }
+}
+
+/// What an ability is still usable through (data `usable_while`,
+/// ADR 0104): a crowd control that stops casts (`Stun`, `Incapacitate`,
+/// `Fear`, `Silence`), or an interrupt's `Lockout`. Break Free has all five
+/// (the lockout and silence ones proposed, pending the user's review):
+/// it has no school, so neither shuts it out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+pub enum Hindrance {
+    Stun,
+    Incapacitate,
+    Fear,
+    Silence,
+    Lockout,
+}
+impl Hindrance {
+    /// The crowd control this is, if it is one.
+    pub const fn control(self) -> Option<Control> {
+        match self {
+            Self::Stun => Some(Control::Stun),
+            Self::Incapacitate => Some(Control::Incapacitate),
+            Self::Fear => Some(Control::Fear),
+            Self::Silence => Some(Control::Silence),
+            Self::Lockout => None,
+        }
+    }
+}
 
 /// Crowd control (ADR 0064). Stun, incapacitate and fear take control of
 /// the unit away: no walking, turning, jumping or casting (a feared unit
@@ -909,6 +990,8 @@ pub enum EffectKind {
     Movement,
     Modifier,
     Shield,
+    /// An immunity or a parry (ADR 0104).
+    Immunity,
 }
 
 /// A count-scaled amount (ADR 0098): the effect's `amount` plus `per_aura`
@@ -1056,6 +1139,32 @@ pub enum SpellEffect {
 
     Interrupt {
         lockout_ticks: u32,
+    },
+
+    /// An immunity for `duration_ticks` (ADR 0104, a buff).
+    Immunity {
+        duration_ticks: u32,
+        immunity: crate::auras::Immunity,
+    },
+
+    /// A parry stance for `duration_ticks` (ADR 0104, a buff): enemy weapon
+    /// blows from within `half_angle` of the bearer's facing deal nothing.
+    Parry {
+        duration_ticks: u32,
+        half_angle: u16,
+    },
+
+    /// Removes the target's crowd control of `controls` and, with `slows`,
+    /// its slows (ADR 0104).
+    RemoveControls {
+        controls: Vec<Control>,
+        slows: bool,
+    },
+
+    /// Removes the target's damage over time, all or only `category`'s
+    /// (ADR 0104).
+    RemovePeriodicDamage {
+        category: Option<DamageCategory>,
     },
 
     /// `effects` when `condition` holds as the spell resolves, else
@@ -1226,7 +1335,9 @@ impl SpellEffect {
             | Self::DamageTaken { duration_ticks, .. }
             | Self::HealingDone { duration_ticks, .. }
             | Self::HealingTaken { duration_ticks, .. }
-            | Self::Shield { duration_ticks, .. } => Some(*duration_ticks),
+            | Self::Shield { duration_ticks, .. }
+            | Self::Immunity { duration_ticks, .. }
+            | Self::Parry { duration_ticks, .. } => Some(*duration_ticks),
             _ => None,
         }
     }
@@ -1256,7 +1367,10 @@ impl SpellEffect {
     pub const fn polarity(&self) -> Option<Polarity> {
         Some(match self {
             Self::DamageOverTime { .. } | Self::CrowdControl { .. } => Polarity::Debuff,
-            Self::HealOverTime { .. } | Self::Shield { .. } => Polarity::Buff,
+            Self::HealOverTime { .. }
+            | Self::Shield { .. }
+            | Self::Immunity { .. }
+            | Self::Parry { .. } => Polarity::Buff,
             Self::MovementSpeed { percentage, .. }
             | Self::DamageDone { percentage, .. }
             | Self::HealingDone { percentage, .. }
@@ -1292,6 +1406,7 @@ impl SpellEffect {
             | Self::HealingDone { .. }
             | Self::HealingTaken { .. } => EffectKind::Modifier,
             Self::Shield { .. } => EffectKind::Shield,
+            Self::Immunity { .. } | Self::Parry { .. } => EffectKind::Immunity,
             _ => return None,
         })
     }
@@ -1301,7 +1416,9 @@ impl SpellEffect {
 pub struct Spell {
     pub id: SpellId,
     pub name: &'static str,
-    pub class: Class,
+    /// The class whose file defines it; `None` for a shared ability every
+    /// playable class has (ADR 0104).
+    pub class: Option<Class>,
     pub spell_type: SpellType,
     pub target: SpellTarget,
 
@@ -1326,6 +1443,9 @@ pub struct Spell {
     /// A weapon blow (data `weapon`, ADR 0099): a disarm stops it, a
     /// silence does not; every other spell the other way round.
     pub weapon: bool,
+    /// Crowd control (and an interrupt lockout) that does not stop it
+    /// (data `usable_while`, ADR 0104).
+    pub usable_while: Vec<Hindrance>,
     pub effects: Vec<SpellEffect>,
 }
 
@@ -1361,6 +1481,25 @@ impl Spell {
         self.leaves().into_iter().any(
             |effect| matches!(effect, SpellEffect::CrowdControl { control: c, .. } if *c == control),
         )
+    }
+
+    /// Whether casting it is a hostile action (ADR 0104: one that ends an
+    /// immunity with `ends_on_hostile`): it targets an enemy, or its area
+    /// reaches enemies only (a `Both` area neither harms nor heals).
+    pub fn is_hostile(&self) -> bool {
+        self.target == SpellTarget::Enemy
+            || self
+                .area
+                .as_ref()
+                .is_some_and(|area| area.affects == crate::area::Side::Enemies)
+    }
+
+    /// Whether casting it again while its caster holds its immunity ends
+    /// that immunity (`cancel_on_recast`, ADR 0104).
+    pub fn cancels_on_recast(&self) -> bool {
+        self.leaves().into_iter().any(|effect| {
+            matches!(effect, SpellEffect::Immunity { immunity, .. } if immunity.cancel_on_recast)
+        })
     }
 
     /// Whether this is a weapon blow: its data says `weapon = true`
@@ -1422,7 +1561,7 @@ impl Spell {
         Self {
             id,
             name,
-            class,
+            class: Some(class),
             spell_type: SpellType::Active,
             target: SpellTarget::Enemy,
 
@@ -1441,6 +1580,7 @@ impl Spell {
 
             can_cast_while_moving: false,
             weapon: false,
+            usable_while: Vec::new(),
             effects: Vec::new(),
         }
     }
@@ -1496,8 +1636,10 @@ mod tests {
             assert_eq!(def.id, spell_id);
             // The class whose file defines it.
             assert_eq!(
-                Some(def.class),
-                Class::from_id(&CombatData::embedded().ability(spell_id).0.id)
+                def.class,
+                CombatData::embedded()
+                    .owner(spell_id)
+                    .map(|class| Class::from_id(&class.id).unwrap())
             );
             assert_eq!(def.spell_type, SpellType::Active);
             assert_eq!(def.range > 0, def.target != SpellTarget::SelfTarget);

@@ -129,6 +129,42 @@ describe("offering new spells (ADR 0064)", () => {
     expect(migrated.bindings["slot:bar-1-s1"]?.[0]?.code).toBe("Digit1");
   });
 
+  it("places Break Free once on a profile from before it: slot 5 if empty, else the first empty slot (ADR 0104)", () => {
+    const count = (bars: { slots: { ability: string | null }[] }[]) =>
+      bars.flatMap((bar) => bar.slots).filter((slot) => slot.ability === "break_free").length;
+    const before = () => {
+      const saved = initial().profiles[0].config;
+      saved.bars = saved.bars.slice(0, 1);
+      expect(saved.bars[0].slots[4].ability).toBe("break_free");
+      saved.bars[0].slots[4].ability = null;
+      return saved;
+    };
+    // No list of offered spells: slot 5 is empty, so there.
+    const old = before();
+    Reflect.deleteProperty(old, "offeredSpells");
+    const migrated = validateConfig(JSON.parse(JSON.stringify(old)));
+    expect(migrated.bars[0].slots[4].ability).toBe("break_free");
+    expect(count(migrated.bars)).toBe(1);
+    // Slot 5 taken: the first empty slot instead, nothing overwritten. A
+    // profile whose list predates Break Free gets the same.
+    for (const listed of [false, true]) {
+      const busy = before();
+      const sixth = busy.bars[0].slots[5].ability;
+      busy.bars[0].slots[4].ability = sixth;
+      busy.bars[0].slots[5].ability = null;
+      if (listed) busy.offeredSpells = busy.offeredSpells.filter((id) => id !== "break_free");
+      else Reflect.deleteProperty(busy, "offeredSpells");
+      const moved = validateConfig(JSON.parse(JSON.stringify(busy)));
+      expect(moved.bars[0].slots[4].ability).toBe(sixth);
+      expect(moved.bars[0].slots[5].ability).toBe("break_free");
+      expect(count(moved.bars)).toBe(1);
+    }
+    // Once: taken off the bar afterwards, it stays in the spellbook.
+    migrated.bars[0].slots[4].ability = null;
+    const again = validateConfig(JSON.parse(JSON.stringify(migrated)));
+    expect(count(again.bars)).toBe(0);
+  });
+
   it("never offers a spell twice, and leaves what finds no slot in the spellbook", () => {
     const config = initial().profiles[0].config;
     config.bars[0].slots[5].ability = null;
@@ -170,22 +206,24 @@ describe("slot transactions", () => {
   });
   it("copies from catalog, moves, swaps and removes without mutation", () => {
     const bars = [newBar("one")];
-    expect(bars[0].slots.slice(0, 4).map((s) => s.ability)).toEqual([
+    // The shared kit, then Break Free, every playable class's (ADR 0104).
+    expect(bars[0].slots.slice(0, 5).map((s) => s.ability)).toEqual([
       "pulse",
       "rift_bolt",
       "quell",
       "mend",
+      "break_free",
     ]);
-    const copied = place(bars, "one-s5", { ability: "pulse" });
-    expect(copied[0].slots[4].ability).toBe("pulse");
-    const moved = place(bars, "one-s5", { ability: "pulse", source: "one-s1" });
+    const copied = place(bars, "one-s6", { ability: "pulse" });
+    expect(copied[0].slots[5].ability).toBe("pulse");
+    const moved = place(bars, "one-s6", { ability: "pulse", source: "one-s1" });
     expect(moved[0].slots[0].ability).toBeNull();
-    expect(moved[0].slots[4].ability).toBe("pulse");
-    const swapped = place(copied, "one-s5", { ability: "pulse", source: "one-s1" });
+    expect(moved[0].slots[5].ability).toBe("pulse");
+    const swapped = place(copied, "one-s6", { ability: "pulse", source: "one-s1" });
     expect(swapped[0].slots[0].ability).toBe("pulse");
-    const explicitCopy = place(bars, "one-s6", { ability: "pulse", source: "one-s1", copy: true });
+    const explicitCopy = place(bars, "one-s7", { ability: "pulse", source: "one-s1", copy: true });
     expect(explicitCopy[0].slots[0].ability).toBe("pulse");
-    expect(bars[0].slots[4].ability).toBeNull();
+    expect(bars[0].slots[5].ability).toBeNull();
   });
 
   it("treats stale, invalid and self drops as no-ops", () => {
@@ -218,11 +256,47 @@ describe("slot transactions", () => {
     expect(migrated.bindings["slot:bar-1-s3"][0]?.code).toBe("Digit3");
     expect(migrated.bindings["slot:bar-1-s4"][0]?.code).toBe("Digit4");
   });
+
+  it("never overwrites a legacy profile's slot 5, nor fails on a bar shorter than the kit", () => {
+    const legacy = initial().profiles[0].config;
+    legacy.bars = legacy.bars.slice(0, 1);
+    legacy.bars[0].slots = legacy.bars[0].slots.map((slot, index) => ({
+      ...slot,
+      ability: index === 0 || index === 4 ? ("pulse" as const) : null,
+    }));
+    Reflect.deleteProperty(legacy, "offeredSpells");
+    const migrated = validateConfig(JSON.parse(JSON.stringify(legacy)));
+    expect(migrated.bars[0].slots.slice(0, 6).map((s) => s.ability)).toEqual([
+      "pulse",
+      "rift_bolt",
+      "quell",
+      "mend",
+      "pulse",
+      "break_free",
+    ]);
+    const short = initial().profiles[0].config;
+    short.bars = short.bars.slice(0, 1);
+    short.bars[0].slots = short.bars[0].slots.slice(0, 4).map((slot, index) => ({
+      ...slot,
+      ability: index === 0 ? ("pulse" as const) : null,
+    }));
+    Reflect.deleteProperty(short, "offeredSpells");
+    const kept = validateConfig(JSON.parse(JSON.stringify(short)));
+    expect(kept.bars[0].slots.map((s) => s.ability)).toEqual([
+      "pulse",
+      "rift_bolt",
+      "quell",
+      "mend",
+    ]);
+  });
 });
 
 describe("layout and identity", () => {
   it("clamps movement and oversized viewport placement", () => {
-    expect(move(layout(), -10000, 10000, 800, 600)).toMatchObject({ x: 0, y: 1 });
+    expect(move(layout(), -10000, 10000, 800, 600)).toMatchObject({
+      x: 0,
+      y: 1,
+    });
     expect(
       position(layout(1, 1), { width: 200, height: 100 }, { width: 300, height: 200 }),
     ).toEqual({ left: 0, top: 0 });
@@ -390,7 +464,11 @@ describe("preferences and profiles", () => {
   });
 
   it("creates, switches, renames, duplicates, restores and deletes profiles", () => {
-    let p = profileTransition(initial(), { type: "create", id: "two", name: "Second" });
+    let p = profileTransition(initial(), {
+      type: "create",
+      id: "two",
+      name: "Second",
+    });
     expect(p.active).toBe("two");
     p = profileTransition(p, { type: "rename", name: "Practice" });
     p = profileTransition(p, { type: "duplicate", id: "three", name: "Copy" });
@@ -402,7 +480,11 @@ describe("preferences and profiles", () => {
     expect(p.active).toBe("default");
     expect(() => profileTransition(initial(), { type: "delete", id: "default" })).toThrow();
     expect(() =>
-      profileTransition(initial(), { type: "create", id: "default", name: "Other" }),
+      profileTransition(initial(), {
+        type: "create",
+        id: "default",
+        name: "Other",
+      }),
     ).toThrow();
   });
 
@@ -444,7 +526,10 @@ describe("preferences and profiles", () => {
       (m) => messages.push(m),
     );
     persistence.schedule(initial());
-    const latest = profileTransition(initial(), { type: "rename", name: "Latest" });
+    const latest = profileTransition(initial(), {
+      type: "rename",
+      name: "Latest",
+    });
     persistence.schedule(latest);
     persistence.flush();
     expect(saved).toHaveLength(1);

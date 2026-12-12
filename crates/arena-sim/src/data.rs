@@ -19,7 +19,9 @@ use std::collections::BTreeMap;
 
 use crate::area::{Aim, Order, Side};
 use crate::diminishing::DrKind;
-use crate::spells::{ATTACK_SPELL, Control, DamageCategory, MAX_RESOURCES, MAX_SPELLS, SpellId};
+use crate::spells::{
+    ATTACK_SPELL, Control, DamageCategory, Hindrance, MAX_RESOURCES, MAX_SPELLS, SpellId,
+};
 
 /// A data file: where it lives (for error messages) and its text.
 #[derive(Clone, Copy, Debug)]
@@ -100,6 +102,11 @@ pub const MAX_TIME_MS: u32 = 600_000;
 /// a full hub world's snapshot within its frame (`arena-protocol`'s worst
 /// case test).
 pub const MAX_KIT_ABILITIES: usize = 33;
+/// Most abilities a test fixture class's kit may hold (`fixture = true`,
+/// ADR 0104): the mechanic fixtures of every Phase 1 slice live on
+/// `test_melee`, which outgrew a roster kit; a fixture is never offered to
+/// players or bots. The frame budget test counts kits this long.
+pub const MAX_FIXTURE_KIT_ABILITIES: usize = 48;
 
 /// `combat.toml`: rules every class plays by.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -118,6 +125,12 @@ pub struct CombatRules {
     pub diminishing_returns: DiminishingReturns,
     pub area_caps: AreaCaps,
     pub shields: ShieldRules,
+    /// Abilities every playable class has, defined once (ADR 0104):
+    /// TEMPLATE.md's shared Break Free. Each closes every playable class's
+    /// kit, after its own abilities; their spell indices follow every class
+    /// file's. They cost nothing (`resource = "None"`). Default none.
+    #[serde(default)]
+    pub shared_abilities: Vec<AbilityData>,
 }
 
 /// Absorb shields (ADR 0103): how much one unit may hold and which shield a
@@ -584,6 +597,12 @@ pub struct AbilityData {
     /// Separate from the damage categories. Default `false`.
     #[serde(default)]
     pub weapon: bool,
+    /// What does not stop it (ADR 0104): any of the crowd controls `Stun`,
+    /// `Incapacitate`, `Fear` and `Silence`, and an interrupt's `Lockout`
+    /// (Break Free is usable through all five; silence and lockout
+    /// proposed). Default none: every control and lockout stops it as usual.
+    #[serde(default)]
+    pub usable_while: Vec<Hindrance>,
     /// Cast gates (ADR 0098): every one must hold when the cast starts and
     /// again when a timed cast completes. Default none.
     #[serde(default)]
@@ -822,6 +841,61 @@ pub enum EffectData {
     Interrupt {
         lockout_ms: u32,
     },
+    /// An immunity for `duration_ms` (ADR 0104, a buff): what the bearer is
+    /// immune to (`to`, and with `category` damage of that one category),
+    /// and what else holds while it lasts. See `docs/ABILITIES.md` §4.
+    Immunity {
+        duration_ms: u32,
+        /// `Damage` (every blow), `Harmful` (every new harmful effect from
+        /// an enemy: debuffs, crowd control included, interrupts and
+        /// shield strips), `Control` (crowd control) and `RootsAndSlows`
+        /// (roots and slows). Default none.
+        #[serde(default)]
+        to: Vec<ImmuneTo>,
+        /// Immune to damage of this one category (not with `Damage`).
+        #[serde(default)]
+        category: Option<DamageCategory>,
+        /// Enemies cannot target the bearer, and their areas pass it by.
+        #[serde(default)]
+        untargetable: bool,
+        /// The bearer cannot cast or swing (a recast that cancels excepted).
+        #[serde(default)]
+        cannot_cast: bool,
+        /// The bearer cannot walk or jump.
+        #[serde(default)]
+        cannot_move: bool,
+        /// Damage over time on the bearer neither pulses nor runs down.
+        #[serde(default)]
+        pause_periodic: bool,
+        /// Casting the ability again ends it (a `Self` ability only).
+        #[serde(default)]
+        cancel_on_recast: bool,
+        /// A hostile ability the bearer casts ends it; its weapon does not
+        /// swing meanwhile.
+        #[serde(default)]
+        ends_on_hostile: bool,
+    },
+    /// A parry stance for `duration_ms` (ADR 0104, a buff): enemy weapon
+    /// blows (weapon abilities and swings) from within `arc_degrees` of
+    /// the bearer's facing (1–180; 180 is the front half) deal no damage.
+    Parry {
+        duration_ms: u32,
+        arc_degrees: u32,
+    },
+    /// Removes the target's crowd control of these kinds and, with
+    /// `slows`, its slows (ADR 0104: Break Free, root and slow removal).
+    RemoveControls {
+        #[serde(default)]
+        controls: Vec<Control>,
+        #[serde(default)]
+        slows: bool,
+    },
+    /// Removes the target's damage over time: all of it, or with
+    /// `category` only that category's (ADR 0104).
+    RemovePeriodicDamage {
+        #[serde(default)]
+        category: Option<DamageCategory>,
+    },
     /// The effects of `then` when `condition` holds as the spell resolves,
     /// else those of `else` (ADR 0098). Branches hold plain effects (no
     /// `Conditional` or `Interrupt`).
@@ -880,8 +954,24 @@ impl EffectData {
                 | Self::HealingDone { .. }
                 | Self::HealingTaken { .. }
                 | Self::Shield { .. }
+                | Self::Immunity { .. }
+                | Self::Parry { .. }
         )
     }
+}
+
+/// What an `Immunity` makes its bearer immune to (ADR 0104).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum ImmuneTo {
+    /// Every blow: direct, over time and swings.
+    Damage,
+    /// Every new harmful effect from an enemy: debuffs (crowd control,
+    /// slows and harmful modifiers included), interrupts and shield strips.
+    Harmful,
+    /// Crowd control of every kind.
+    Control,
+    /// Roots and slows.
+    RootsAndSlows,
 }
 impl AbilityData {
     /// Every effect the ability may resolve, in aura order
@@ -990,10 +1080,11 @@ impl ResourceData {
 pub struct CombatData {
     rules: CombatRules,
     classes: Vec<ClassData>,
-    /// Where each [`SpellId`] is defined, in index order: (class index,
-    /// ability index). The order of the class files, then of the abilities
-    /// in each, assigns the indices (ADR 0093).
-    spells: Vec<(usize, usize)>,
+    /// Where each [`SpellId`] is defined, in index order: (class index, or
+    /// `None` for a shared ability of `combat.toml`, and ability index). The
+    /// order of the class files, then of the abilities in each, then the
+    /// shared abilities, assigns the indices (ADR 0093, ADR 0104).
+    spells: Vec<(Option<usize>, usize)>,
     /// Every ability id and its [`SpellId`].
     keys: BTreeMap<String, SpellId>,
     /// Each class's kit, in class file order: the spells a fighter of the
@@ -1055,17 +1146,33 @@ impl CombatData {
         }
         let class_paths: Vec<_> = classes.iter().map(|source| source.path).collect();
         let class_paths = class_paths.join(", ");
-        let spells = index_spells(&parsed, &class_paths, &mut errors);
+        let shared: &[AbilityData] = rules
+            .as_ref()
+            .map_or(&[], |rules| rules.shared_abilities.as_slice());
+        let spells = index_spells(&parsed, (combat.path, shared), &class_paths, &mut errors);
         for (path, class) in &parsed {
             for ability in &class.abilities {
-                validate_ability(class, ability, rules.as_ref(), path, &mut errors);
+                let at = format!("{path}: class `{}` ability `{}`", class.id, ability.id);
+                validate_ability(Some(class), ability, rules.as_ref(), &at, &mut errors);
             }
         }
-        let kits = spells
-            .as_ref()
-            .map(|(spells, keys)| build_kits(&parsed, spells, keys, &class_paths, &mut errors));
+        for ability in shared {
+            let at = format!("{}: shared ability `{}`", combat.path, ability.id);
+            validate_ability(None, ability, rules.as_ref(), &at, &mut errors);
+        }
+        let kits = spells.as_ref().map(|(spells, keys)| {
+            build_kits(&parsed, shared, spells, keys, &class_paths, &mut errors)
+        });
         if let (Some((spells, keys)), Some(kits)) = (&spells, &kits) {
-            validate_references(&parsed, spells, keys, kits, rules.as_ref(), &mut errors);
+            validate_references(
+                &parsed,
+                (combat.path, shared),
+                spells,
+                keys,
+                kits,
+                rules.as_ref(),
+                &mut errors,
+            );
         }
         match (rules, spells, kits) {
             (Some(rules), Some((spells, keys)), Some(kits)) if errors.is_empty() => Ok(Self {
@@ -1136,15 +1243,39 @@ impl CombatData {
             .is_some_and(|class| class.playable && !class.fixture)
     }
 
-    /// Where `spell` is defined: its class file and ability.
+    /// The ability `spell` is: one of a class file's, or a shared one of
+    /// `combat.toml` (ADR 0104).
     ///
     /// # Panics
     ///
     /// If `spell` is not one of this data's spells.
-    pub fn ability(&self, spell: SpellId) -> (&ClassData, &AbilityData) {
-        let (class, ability) = self.spells[spell.index()];
-        let class = &self.classes[class];
-        (class, &class.abilities[ability])
+    pub fn ability(&self, spell: SpellId) -> &AbilityData {
+        match self.spells[spell.index()] {
+            (Some(class), ability) => &self.classes[class].abilities[ability],
+            (None, ability) => &self.rules.shared_abilities[ability],
+        }
+    }
+
+    /// The class file that defines `spell`, or `None` for a shared ability
+    /// every playable class has (ADR 0104).
+    ///
+    /// # Panics
+    ///
+    /// If `spell` is not one of this data's spells.
+    pub fn owner(&self, spell: SpellId) -> Option<&ClassData> {
+        self.spells[spell.index()]
+            .0
+            .map(|class| &self.classes[class])
+    }
+
+    /// The shared abilities every playable class's kit closes with
+    /// (ADR 0104), in order.
+    pub fn shared(&self) -> impl Iterator<Item = SpellId> + '_ {
+        self.spells
+            .iter()
+            .enumerate()
+            .filter(|(_, (owner, _))| owner.is_none())
+            .map(|(index, _)| SpellId::new(index as u16))
     }
 
     /// How many abilities the class files define in all.
@@ -1513,42 +1644,67 @@ fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
 }
 
 /// Gives every ability its [`SpellId`] (ADR 0093): the class files in
-/// order, then each file's abilities in order, from 0. Every id is defined
-/// exactly once, there are at most [`MAX_SPELLS`], and the ability the
-/// rules name ([`ATTACK_SPELL`]) is among them.
+/// order, then each file's abilities in order, from 0, then the shared
+/// abilities of `combat.toml` (ADR 0104). Every id is defined exactly once,
+/// there are at most [`MAX_SPELLS`], and the ability the rules name
+/// ([`ATTACK_SPELL`]) is among them.
 #[allow(clippy::type_complexity)]
 fn index_spells(
     classes: &[(&str, ClassData)],
+    (combat_path, shared): (&str, &[AbilityData]),
     class_paths: &str,
     errors: &mut Vec<String>,
-) -> Option<(Vec<(usize, usize)>, BTreeMap<String, SpellId>)> {
-    let mut spells: Vec<(usize, usize)> = Vec::new();
+) -> Option<(Vec<(Option<usize>, usize)>, BTreeMap<String, SpellId>)> {
+    let mut spells: Vec<(Option<usize>, usize)> = Vec::new();
     let mut keys: BTreeMap<String, SpellId> = BTreeMap::new();
     let before = errors.len();
-    for (class_index, (path, class)) in classes.iter().enumerate() {
-        for (ability_index, ability) in class.abilities.iter().enumerate() {
-            let at = format!("{path}: class `{}` ability `{}`", class.id, ability.id);
-            if ability.id.trim().is_empty() {
-                errors.push(format!("{at}: `id` is empty"));
-                continue;
-            }
-            if let Some(other) = keys.get(&ability.id) {
-                let (other_class, _) = spells[other.index()];
-                errors.push(format!(
-                    "{at}: `id` is defined twice (also in {})",
-                    classes[other_class].0
-                ));
-                continue;
-            }
-            if spells.len() == MAX_SPELLS {
-                errors.push(format!(
-                    "{at}: more than {MAX_SPELLS} abilities in all the class files"
-                ));
-                continue;
-            }
-            keys.insert(ability.id.clone(), SpellId::new(spells.len() as u16));
-            spells.push((class_index, ability_index));
+    let owned = classes
+        .iter()
+        .enumerate()
+        .flat_map(|(class_index, (path, class))| {
+            class
+                .abilities
+                .iter()
+                .enumerate()
+                .map(move |(index, ability)| {
+                    (
+                        format!("{path}: class `{}` ability `{}`", class.id, ability.id),
+                        Some(class_index),
+                        index,
+                        ability,
+                    )
+                })
+        });
+    let common = shared.iter().enumerate().map(|(index, ability)| {
+        (
+            format!("{combat_path}: shared ability `{}`", ability.id),
+            None,
+            index,
+            ability,
+        )
+    });
+    for (at, owner, ability_index, ability) in owned.chain(common) {
+        if ability.id.trim().is_empty() {
+            errors.push(format!("{at}: `id` is empty"));
+            continue;
         }
+        if let Some(other) = keys.get(&ability.id) {
+            let other_path = spells[other.index()]
+                .0
+                .map_or(combat_path, |class| classes[class].0);
+            errors.push(format!(
+                "{at}: `id` is defined twice (also in {other_path})"
+            ));
+            continue;
+        }
+        if spells.len() == MAX_SPELLS {
+            errors.push(format!(
+                "{at}: more than {MAX_SPELLS} abilities in all the class files"
+            ));
+            continue;
+        }
+        keys.insert(ability.id.clone(), SpellId::new(spells.len() as u16));
+        spells.push((owner, ability_index));
     }
     if !keys.contains_key(ATTACK_SPELL) {
         errors.push(format!(
@@ -1561,7 +1717,12 @@ fn index_spells(
 /// Checks that `class` can pay for `ability` (its own or an included one):
 /// `None` costs nothing, any other `resource` is one of the class's, and the
 /// cost fits within its maximum.
-fn check_cost(class: &ClassData, ability: &AbilityData, at: &str, errors: &mut Vec<String>) {
+fn check_cost(
+    class: Option<&ClassData>,
+    ability: &AbilityData,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
     if ability.resource == "None" {
         if ability.resource_cost != 0 {
             errors.push(format!(
@@ -1570,6 +1731,13 @@ fn check_cost(class: &ClassData, ability: &AbilityData, at: &str, errors: &mut V
         }
         return;
     }
+    // A shared ability (ADR 0104) belongs to every class: it costs nothing.
+    let Some(class) = class else {
+        errors.push(format!(
+            "{at}: a shared ability costs nothing: `resource = \"None\"`"
+        ));
+        return;
+    };
     match class
         .resources
         .iter()
@@ -1591,19 +1759,32 @@ fn check_cost(class: &ClassData, ability: &AbilityData, at: &str, errors: &mut V
 }
 
 /// Builds every class's kit (ADR 0095): the abilities of the classes it
-/// `includes`, in order, then its own. An included class must be another
+/// `includes`, in order, then its own, then for a playable class the shared
+/// abilities (ADR 0104). An included class must be another
 /// class of the data that includes nobody itself, named once, and the
 /// including class must be able to pay for its abilities. A playable class
 /// needs the ability the attack input casts ([`ATTACK_SPELL`]), and the
 /// default class ([`Class::DEFAULT`]) must be defined and playable.
 fn build_kits(
     classes: &[(&str, ClassData)],
-    spells: &[(usize, usize)],
+    shared: &[AbilityData],
+    spells: &[(Option<usize>, usize)],
     keys: &BTreeMap<String, SpellId>,
     class_paths: &str,
     errors: &mut Vec<String>,
 ) -> Vec<Vec<SpellId>> {
     let position = |id: &str| classes.iter().position(|(_, class)| class.id == id);
+    let def = |spell: &SpellId| match spells[spell.index()] {
+        (Some(owner), index) => &classes[owner].1.abilities[index],
+        (None, index) => &shared[index],
+    };
+    let owned_by = |owner: Option<usize>| {
+        spells
+            .iter()
+            .enumerate()
+            .filter(move |(_, (by, _))| *by == owner)
+            .map(|(spell, _)| SpellId::new(spell as u16))
+    };
     let mut kits = Vec::with_capacity(classes.len());
     for (path, class) in classes {
         let at = format!("{path}: class `{}`", class.id);
@@ -1632,33 +1813,20 @@ fn build_kits(
             }
             for ability in &other_class.abilities {
                 let at = format!("{at}: included ability `{}`", ability.id);
-                check_cost(class, ability, &at, errors);
+                check_cost(Some(class), ability, &at, errors);
             }
-            kit.extend(
-                spells
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, (owner, _))| *owner == other)
-                    .map(|(spell, _)| SpellId::new(spell as u16)),
-            );
+            kit.extend(owned_by(Some(other)));
         }
-        let own = position(&class.id);
-        kit.extend(
-            spells
-                .iter()
-                .enumerate()
-                .filter(|(_, (owner, _))| Some(*owner) == own)
-                .map(|(spell, _)| SpellId::new(spell as u16)),
-        );
+        if let Some(own) = position(&class.id) {
+            kit.extend(owned_by(Some(own)));
+        }
+        // Every playable class has the shared abilities, last (ADR 0104).
+        if class.playable {
+            kit.extend(owned_by(None));
+        }
         // Each lingering ability holds at most one marker or zone per
         // fighter (ADR 0102), so this bounds a fighter's areas.
-        let lingering = kit
-            .iter()
-            .filter(|spell| {
-                let (owner, index) = spells[spell.index()];
-                classes[owner].1.abilities[index].lingers()
-            })
-            .count();
+        let lingering = kit.iter().filter(|spell| def(spell).lingers()).count();
         if lingering > crate::zones::MAX_FIGHTER_AREAS {
             errors.push(format!(
                 "{at}: the kit has {lingering} telegraphed or zone abilities counting `includes`, more than {}",
@@ -1666,21 +1834,21 @@ fn build_kits(
             ));
         }
         // At most one team zone a kit (TEMPLATE.md).
-        let team_zones = kit
-            .iter()
-            .filter(|spell| {
-                let (owner, index) = spells[spell.index()];
-                classes[owner].1.abilities[index].team_zone()
-            })
-            .count();
+        let team_zones = kit.iter().filter(|spell| def(spell).team_zone()).count();
         if team_zones > 1 {
             errors.push(format!(
                 "{at}: the kit has {team_zones} team zones (allies inside take less damage) counting `includes`, more than 1"
             ));
         }
-        if kit.len() > MAX_KIT_ABILITIES {
+        // A test fixture holds the mechanic fixtures (ADR 0104).
+        let (most, why) = if class.fixture {
+            (MAX_FIXTURE_KIT_ABILITIES, "a test fixture's limit")
+        } else {
+            (MAX_KIT_ABILITIES, "TEMPLATE.md's category maxima")
+        };
+        if kit.len() > most {
             errors.push(format!(
-                "{at}: the kit has {} abilities counting `includes`, more than {MAX_KIT_ABILITIES} (TEMPLATE.md's category maxima)",
+                "{at}: the kit has {} abilities counting `includes` and shared abilities, more than {most} ({why})",
                 kit.len()
             ));
         }
@@ -1710,14 +1878,16 @@ fn build_kits(
     kits
 }
 
+/// Checks one ability of `class`, or a shared ability (`None`, ADR 0104);
+/// `at` names it in errors.
 fn validate_ability(
-    class: &ClassData,
+    class: Option<&ClassData>,
     ability: &AbilityData,
     rules: Option<&CombatRules>,
-    path: &str,
+    at: &str,
     errors: &mut Vec<String>,
 ) {
-    let at = format!("{path}: class `{}` ability `{}`", class.id, ability.id);
+    let at = at.to_owned();
     if ability.name.trim().is_empty() {
         errors.push(format!("{at}: `name` is empty"));
     }
@@ -1743,6 +1913,13 @@ fn validate_ability(
         errors.push(format!(
             "{at}: `cooldown_ms` is 0 on an instant off the global cooldown, so it could fire every tick"
         ));
+    }
+    // What does not stop it (ADR 0104), each named once; the type itself
+    // admits only what stops casts.
+    for (index, hindrance) in ability.usable_while.iter().enumerate() {
+        if ability.usable_while[..index].contains(hindrance) {
+            errors.push(format!("{at}: `usable_while` names `{hindrance:?}` twice"));
+        }
     }
     if ability.target_type == TargetType::SelfTarget {
         if ability.range_mm != 0 {
@@ -1839,6 +2016,9 @@ fn validate_ability(
                         EffectData::Shield { .. } => errors.push(format!(
                             "{at}: a `Shield` cannot be conditional"
                         )),
+                        EffectData::Immunity { .. } | EffectData::Parry { .. } => errors.push(
+                            format!("{at}: an `Immunity` or `Parry` cannot be conditional"),
+                        ),
                         _ => validate_effect(inner, ability, side, rules, &at, errors),
                     }
                 }
@@ -2083,9 +2263,11 @@ fn validate_lingering(
                 EffectData::Conditional { .. }
                 | EffectData::Interrupt { .. }
                 | EffectData::Shield { .. }
-                | EffectData::GainResource { .. } => {
+                | EffectData::GainResource { .. }
+                | EffectData::Immunity { .. }
+                | EffectData::Parry { .. } => {
                     errors.push(format!(
-                        "{at}: a zone rule holds plain effects (no `Conditional`, `Interrupt`, `Shield` or `GainResource`)"
+                        "{at}: a zone rule holds plain effects (no `Conditional`, `Interrupt`, `Shield`, `GainResource`, `Immunity` or `Parry`)"
                     ));
                     continue;
                 }
@@ -2177,16 +2359,17 @@ fn condition_abilities<'a>(condition: &'a ConditionData, out: &mut Vec<&'a Strin
 /// own values, ids and the one-`GlobalCooldown` rule.
 fn validate_references(
     classes: &[(&str, ClassData)],
-    spells: &[(usize, usize)],
+    (combat_path, shared): (&str, &[AbilityData]),
+    spells: &[(Option<usize>, usize)],
     keys: &BTreeMap<String, SpellId>,
     kits: &[Vec<SpellId>],
     rules: Option<&CombatRules>,
     errors: &mut Vec<String>,
 ) {
     let ability_of = |id: &str| {
-        keys.get(id).map(|spell| {
-            let (class, ability) = spells[spell.index()];
-            &classes[class].1.abilities[ability]
+        keys.get(id).map(|spell| match spells[spell.index()] {
+            (Some(class), ability) => &classes[class].1.abilities[ability],
+            (None, ability) => &shared[ability],
         })
     };
     let aura = |id: &String, at: &str, field: &str, errors: &mut Vec<String>| match ability_of(id) {
@@ -2198,9 +2381,24 @@ fn validate_references(
         )),
         Some(_) => {}
     };
-    for (path, class) in classes {
-        for ability in &class.abilities {
-            let at = format!("{path}: class `{}` ability `{}`", class.id, ability.id);
+    let every = classes
+        .iter()
+        .flat_map(|(path, class)| {
+            class.abilities.iter().map(move |ability| {
+                (
+                    format!("{path}: class `{}` ability `{}`", class.id, ability.id),
+                    ability,
+                )
+            })
+        })
+        .chain(shared.iter().map(|ability| {
+            (
+                format!("{combat_path}: shared ability `{}`", ability.id),
+                ability,
+            )
+        }));
+    {
+        for (at, ability) in every {
             let mut named = Vec::new();
             for condition in ability
                 .conditions
@@ -2543,6 +2741,65 @@ fn validate_effect(
         }
         // Its condition and branches are checked by `validate_ability`.
         EffectData::Conditional { .. } => {}
+        EffectData::Immunity {
+            duration_ms,
+            ref to,
+            category,
+            untargetable,
+            cancel_on_recast,
+            ..
+        } => {
+            helpful(errors, "Immunity");
+            check_time(duration_ms, true, at, "duration_ms", errors);
+            for (index, kind) in to.iter().enumerate() {
+                if to[..index].contains(kind) {
+                    errors.push(format!("{at}: `to` names `{kind:?}` twice"));
+                }
+            }
+            if category.is_some() && to.contains(&ImmuneTo::Damage) {
+                errors.push(format!(
+                    "{at}: `category` narrows damage immunity; with `Damage` in `to` it is immune to all damage already"
+                ));
+            }
+            // The other rules come with an immunity, never alone.
+            if to.is_empty() && category.is_none() && !untargetable {
+                errors.push(format!(
+                    "{at}: an `Immunity` needs `to`, a `category` or `untargetable`"
+                ));
+            }
+            if cancel_on_recast
+                && (ability.target_type != TargetType::SelfTarget || ability.area.is_some())
+            {
+                errors.push(format!(
+                    "{at}: `cancel_on_recast` is for a `Self` ability without an area (its caster recasts it to end it)"
+                ));
+            }
+        }
+        EffectData::Parry {
+            duration_ms,
+            arc_degrees,
+        } => {
+            helpful(errors, "Parry");
+            check_time(duration_ms, true, at, "duration_ms", errors);
+            check_range(arc_degrees, 1, 180, at, "arc_degrees", errors);
+        }
+        EffectData::RemoveControls {
+            ref controls,
+            slows,
+        } => {
+            helpful(errors, "RemoveControls");
+            if controls.is_empty() && !slows {
+                errors.push(format!(
+                    "{at}: `RemoveControls` needs `controls` or `slows = true`"
+                ));
+            }
+            for (index, control) in controls.iter().enumerate() {
+                if controls[..index].contains(control) {
+                    errors.push(format!("{at}: `controls` names `{control:?}` twice"));
+                }
+            }
+        }
+        EffectData::RemovePeriodicDamage { .. } => helpful(errors, "RemovePeriodicDamage"),
     }
 }
 
@@ -2593,7 +2850,7 @@ fn validate_healing_done(
 /// (its recipient is the caster or the shield's bearer, both friendly), a
 /// resource gain naming a resource of the class.
 fn validate_trigger(
-    class: &ClassData,
+    class: Option<&ClassData>,
     ability: &AbilityData,
     trigger: &ShieldTriggerData,
     rules: Option<&CombatRules>,
@@ -2629,13 +2886,19 @@ fn validate_trigger(
             ));
             continue;
         }
-        if let EffectData::GainResource { resource, .. } = effect
-            && !class.resources.iter().any(|held| held.id == *resource)
-        {
-            errors.push(format!(
-                "{at}: `resource` `{resource}` is not a resource of class `{}`",
-                class.id
-            ));
+        if let EffectData::GainResource { resource, .. } = effect {
+            match class {
+                Some(class) if !class.resources.iter().any(|held| held.id == *resource) => {
+                    errors.push(format!(
+                        "{at}: `resource` `{resource}` is not a resource of class `{}`",
+                        class.id
+                    ));
+                }
+                Some(_) => {}
+                None => errors.push(format!(
+                    "{at}: a shared ability has no class, so no resource to gain"
+                )),
+            }
         }
         validate_effect(effect, ability, Some(Side::Allies), rules, &at, errors);
     }

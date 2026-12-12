@@ -132,6 +132,14 @@ pub enum Shown {
     Finished {
         outcome: Outcome,
     },
+    /// A blow or harmful effect did nothing to an immune target, or a
+    /// parry stance took a weapon blow (ADR 0104).
+    Avoided {
+        actor: usize,
+        target: usize,
+        source: Source,
+        parried: bool,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1006,6 +1014,26 @@ impl Session {
                 target: local(target)?,
                 amount,
                 source: source.into(),
+            },
+            WireEvent::Immune {
+                actor,
+                target,
+                source,
+            } => Shown::Avoided {
+                actor: local(actor)?,
+                target: local(target)?,
+                source: source.into(),
+                parried: false,
+            },
+            WireEvent::Parried {
+                actor,
+                target,
+                source,
+            } => Shown::Avoided {
+                actor: local(actor)?,
+                target: local(target)?,
+                source: source.into(),
+                parried: true,
             },
             WireEvent::Jumped { actor } => Shown::Jumped {
                 actor: local(actor)?,

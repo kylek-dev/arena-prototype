@@ -27,7 +27,8 @@ impl Outcome {
             | InterruptReason::OutOfRange
             | InterruptReason::LineOfSight
             | InterruptReason::TargetDead
-            | InterruptReason::CasterDead => Self::Cancelled,
+            | InterruptReason::CasterDead
+            | InterruptReason::Untargetable => Self::Cancelled,
         }
     }
 

@@ -212,6 +212,8 @@ impl Shared {
                         | WireEvent::Displaced { .. }
                         | WireEvent::Summoned { .. }
                         | WireEvent::AreaResolved { .. }
+                        | WireEvent::Immune { .. }
+                        | WireEvent::Parried { .. }
                         | WireEvent::Died { .. } => {}
                     }
                 }

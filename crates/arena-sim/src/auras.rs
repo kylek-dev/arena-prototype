@@ -92,6 +92,94 @@ pub enum AuraEffect {
     HealingTaken(i16),
     /// An absorb shield (ADR 0103): what it holds is the aura's `amount`.
     Shield,
+    /// An immunity and the rules it brings (ADR 0104).
+    Immunity(Immunity),
+    /// A parry stance (ADR 0104): enemy weapon blows from within
+    /// `half_angle` of the bearer's facing deal no damage.
+    Parry {
+        half_angle: u16,
+    },
+}
+
+/// What a unit is immune to and what else holds while it is (ADR 0104):
+/// one `Immunity` aura's rules, or every such aura's together
+/// ([`Auras::immunity`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Immunity {
+    /// Every blow deals nothing.
+    pub damage: bool,
+    /// Blows of these damage categories deal nothing (one bit per
+    /// [`DamageCategory::bit`]).
+    pub categories: u16,
+    /// Every new harmful effect from an enemy is refused: its debuffs
+    /// (crowd control and slows included), interrupts and shield strips.
+    pub harmful: bool,
+    /// Crowd control of every kind is refused.
+    pub control: bool,
+    /// Roots and slows are refused.
+    pub roots_and_slows: bool,
+    /// Enemies cannot target the unit, and their areas pass it by.
+    pub untargetable: bool,
+    /// The unit cannot cast (a recast that cancels excepted) or swing.
+    pub cannot_cast: bool,
+    /// The unit cannot walk or jump.
+    pub cannot_move: bool,
+    /// Damage over time on the unit neither pulses nor runs down.
+    pub pause_periodic: bool,
+    /// Its caster casting its spell again ends it.
+    pub cancel_on_recast: bool,
+    /// A hostile ability the unit casts ends it; its weapon does not swing.
+    pub ends_on_hostile: bool,
+}
+impl Immunity {
+    /// Both sets of rules at once.
+    pub const fn union(self, other: Self) -> Self {
+        Self {
+            damage: self.damage || other.damage,
+            categories: self.categories | other.categories,
+            harmful: self.harmful || other.harmful,
+            control: self.control || other.control,
+            roots_and_slows: self.roots_and_slows || other.roots_and_slows,
+            untargetable: self.untargetable || other.untargetable,
+            cannot_cast: self.cannot_cast || other.cannot_cast,
+            cannot_move: self.cannot_move || other.cannot_move,
+            pause_periodic: self.pause_periodic || other.pause_periodic,
+            cancel_on_recast: self.cancel_on_recast || other.cancel_on_recast,
+            ends_on_hostile: self.ends_on_hostile || other.ends_on_hostile,
+        }
+    }
+
+    /// Whether a blow of `categories` deals nothing: all damage, or one of
+    /// its categories is one the unit is immune to.
+    pub fn refuses_damage(self, categories: &[DamageCategory]) -> bool {
+        self.damage
+            || categories
+                .iter()
+                .any(|category| self.categories & category.bit() != 0)
+    }
+
+    /// Whether an enemy's aura `spec` is refused: a debuff under `harmful`,
+    /// crowd control under `control`, a root or a slow under
+    /// `roots_and_slows`. Buffs always land.
+    pub fn refuses(self, spec: AuraSpec) -> bool {
+        if spec.polarity != Polarity::Debuff {
+            return false;
+        }
+        self.harmful
+            || match spec.effect {
+                AuraEffect::Control(control) => {
+                    self.control || (self.roots_and_slows && control == Control::Root)
+                }
+                AuraEffect::MovementSpeed(change) => self.roots_and_slows && change < 0,
+                _ => false,
+            }
+    }
+
+    /// Whether the unit stops its own swings (ADR 0104): it cannot act, or
+    /// a hostile action would end its immunity.
+    pub const fn stops_swings(self) -> bool {
+        self.cannot_cast || self.ends_on_hostile
+    }
 }
 
 /// An aura effect's rules: what it does, how long it lasts, and whether it
@@ -164,6 +252,8 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
         } => AuraEffect::HealingDone(percentage, missing_health),
         SpellEffect::HealingTaken { percentage, .. } => AuraEffect::HealingTaken(percentage),
         SpellEffect::Shield { .. } => AuraEffect::Shield,
+        SpellEffect::Immunity { immunity, .. } => AuraEffect::Immunity(immunity),
+        SpellEffect::Parry { half_angle, .. } => AuraEffect::Parry { half_angle },
         _ => return None,
     };
     Some(AuraSpec {
@@ -185,6 +275,27 @@ impl Controls {
 
     const fn with(self, control: Control) -> Self {
         Self(self.0 | (1 << control as u8))
+    }
+
+    /// These controls and `control`.
+    pub const fn with_control(self, control: Control) -> Self {
+        self.with(control)
+    }
+
+    /// These controls but `control`.
+    pub const fn without(self, control: Control) -> Self {
+        Self(self.0 & !(1 << control as u8))
+    }
+
+    /// These controls but those `spell` is usable while (its data's
+    /// `usable_while`, ADR 0104): the ones that stop it.
+    pub fn against(self, spell: SpellId) -> Self {
+        spell
+            .spell()
+            .usable_while
+            .iter()
+            .filter_map(|hindrance| hindrance.control())
+            .fold(self, |controls, control| controls.without(control))
     }
 
     /// Stunned, incapacitated or feared: no walking, turning, jumping or
@@ -376,10 +487,17 @@ impl Auras {
     /// End-of-tick decay: an aura at `0` expires, the rest lose a tick.
     /// Returns the auras that expired, in order.
     pub fn decay(&mut self) -> Self {
+        self.decay_except(|_| false)
+    }
+
+    /// End-of-tick decay of every aura but those `frozen` picks (damage
+    /// over time an immunity pauses, ADR 0104), which keep their time.
+    /// Returns the auras that expired, in order.
+    pub fn decay_except(&mut self, frozen: impl Fn(&Aura) -> bool) -> Self {
         let mut expired = Self::EMPTY;
         let mut count = 0;
         self.remove_where(|aura| {
-            let done = aura.remaining_ticks == 0;
+            let done = aura.remaining_ticks == 0 && !frozen(aura);
             if done {
                 expired.slots[count] = Some(*aura);
                 count += 1;
@@ -387,9 +505,33 @@ impl Auras {
             done
         });
         for aura in self.slots.iter_mut().flatten() {
-            aura.remaining_ticks -= 1;
+            if !frozen(aura) {
+                aura.remaining_ticks -= 1;
+            }
         }
         expired
+    }
+
+    /// Every immunity these auras hold, together (ADR 0104); nothing
+    /// without one.
+    pub fn immunity(&self) -> Immunity {
+        self.iter()
+            .filter_map(|aura| match aura.spec()?.effect {
+                AuraEffect::Immunity(immunity) => Some(immunity),
+                _ => None,
+            })
+            .fold(Immunity::default(), Immunity::union)
+    }
+
+    /// The widest parry these auras hold, as a half angle either side of
+    /// the facing (ADR 0104); `None` without a parry.
+    pub fn parry_half_angle(&self) -> Option<u16> {
+        self.iter()
+            .filter_map(|aura| match aura.spec()?.effect {
+                AuraEffect::Parry { half_angle } => Some(half_angle),
+                _ => None,
+            })
+            .max()
     }
 
     /// The crowd control these auras impose.

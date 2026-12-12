@@ -105,3 +105,27 @@ min_damage_cooldown_ms = 15_000
 [shields]
 max_absorb_percent = 50
 consume_order = "Oldest"
+
+# Shared abilities (ADR 0104): every playable class's kit closes with these,
+# after its own abilities; a test fixture's too. They cost nothing and have
+# no class of their own.
+#
+# Break Free (TEMPLATE.md, M21): instant, off the global cooldown, usable
+# while stunned, incapacitated or feared, and removes those three (not
+# roots, slows or silences). It has no school, so it is usable while
+# silenced and through an interrupt's lockout too (proposed, so a stun with
+# a silence always has a way out; slice 1.8 generalises the flags).
+# proposed default (ADR 0104), user to tune
+[[shared_abilities]]
+id = "break_free"
+name = "Break Free"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 120_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+usable_while = ["Stun", "Incapacitate", "Fear", "Silence", "Lockout"]
+effects = [{ type = "RemoveControls", controls = ["Stun", "Incapacitate", "Fear"] }]
