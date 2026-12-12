@@ -7,7 +7,9 @@ use std::sync::OnceLock;
 use serde::Deserialize;
 
 use crate::classes::{Class, Resource};
-use crate::data::{self, CombatData, EffectData, Gcd, TargetType};
+use crate::data::{
+    self, CombatData, ConditionData, EffectData, Gcd, PassiveEffectData, ScaleData, TargetType,
+};
 pub use crate::formulas::calculate_gcd_ticks;
 
 /// Most resources one class may define, and so one fighter may hold
@@ -41,6 +43,69 @@ pub struct ClassKit {
     pub resources: Vec<ResourceKit>,
     /// The spells a fighter of the class may cast, in kit order.
     pub spells: Vec<SpellId>,
+    /// Its passive modifiers (ADR 0098), the included classes' first.
+    pub passives: Passives,
+}
+
+/// A class's passive modifiers (ADR 0098), resolved from its `passives`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Passives {
+    /// Every modifier, as [`SpellEffect`] passive variants
+    /// (`IncreaseSpellDamage`, `IncreaseCategoryDamage`,
+    /// `AllowCastingWhileMoving`, `ModifyGcd`), in data order.
+    pub effects: Vec<SpellEffect>,
+}
+impl Passives {
+    /// Percent added to `spell`'s damage of `categories` (its own bonus
+    /// plus each category's; 0 without passives). In a match it joins the
+    /// caster's damage-done auras, the total clamped to `modifier_limits`
+    /// ([`crate::auras::Auras::damage_done_percent_plus`]).
+    pub fn damage_bonus_percent(&self, spell: SpellId, categories: &[DamageCategory]) -> i32 {
+        self.effects
+            .iter()
+            .map(|effect| match effect {
+                SpellEffect::IncreaseSpellDamage {
+                    spell: of,
+                    percentage,
+                } if *of == spell => i32::from(*percentage),
+                SpellEffect::IncreaseCategoryDamage {
+                    category,
+                    percentage,
+                } if categories.contains(category) => i32::from(*percentage),
+                _ => 0,
+            })
+            .fold(0, i32::saturating_add)
+    }
+
+    /// `amount` of `spell`'s damage of `categories` after the passives alone
+    /// (no auras), the bonus clamped to `modifier_limits`.
+    pub fn damage(&self, spell: SpellId, categories: &[DamageCategory], amount: u32) -> u32 {
+        crate::auras::modified_damage(
+            amount,
+            crate::auras::clamp_damage_percent(self.damage_bonus_percent(spell, categories)),
+            0,
+        )
+    }
+
+    /// Whether a passive lets `spell` be cast while moving.
+    pub fn casts_while_moving(&self, spell: SpellId) -> bool {
+        self.effects.iter().any(
+            |effect| matches!(effect, SpellEffect::AllowCastingWhileMoving { spell: of } if *of == spell),
+        )
+    }
+
+    /// The global cooldown in percent of normal (100 without a passive).
+    pub fn gcd_percent(&self) -> u32 {
+        self.effects
+            .iter()
+            .find_map(|effect| match effect {
+                SpellEffect::ModifyGcd {
+                    multiplier_percentage,
+                } => Some(u32::from(*multiplier_percentage)),
+                _ => None,
+            })
+            .unwrap_or(100)
+    }
 }
 
 /// One of a class's resources, in the rules' units.
@@ -107,6 +172,7 @@ impl ArenaKit {
                         })
                         .collect(),
                     spells: data.kit_of(class).to_vec(),
+                    passives: passives_from_data(data, file),
                 },
                 None => ClassKit {
                     class,
@@ -114,6 +180,7 @@ impl ArenaKit {
                     max_health: 0,
                     resources: Vec::new(),
                     spells: Vec::new(),
+                    passives: Passives::default(),
                 },
             })
             .collect();
@@ -155,6 +222,79 @@ impl ClassKit {
     }
 }
 
+/// A class's passives from validated data: the included classes' first,
+/// then its own (ADR 0098).
+fn passives_from_data(data: &'static CombatData, file: &data::ClassData) -> Passives {
+    let spell = |id: &str| data.spell_id(id).expect("validated ability id");
+    let effects = file
+        .includes
+        .iter()
+        .filter_map(|id| data.class(id))
+        .chain(std::iter::once(file))
+        .flat_map(|class| &class.passives)
+        .flat_map(|passive| &passive.effects)
+        .map(|effect| match effect {
+            PassiveEffectData::SpellDamage { ability, percent } => {
+                SpellEffect::IncreaseSpellDamage {
+                    spell: spell(ability),
+                    percentage: *percent as u16,
+                }
+            }
+            PassiveEffectData::CategoryDamage { category, percent } => {
+                SpellEffect::IncreaseCategoryDamage {
+                    category: *category,
+                    percentage: *percent as u16,
+                }
+            }
+            PassiveEffectData::CastWhileMoving { ability } => {
+                SpellEffect::AllowCastingWhileMoving {
+                    spell: spell(ability),
+                }
+            }
+            PassiveEffectData::GlobalCooldown { percent } => SpellEffect::ModifyGcd {
+                multiplier_percentage: *percent as u16,
+            },
+        })
+        .collect();
+    Passives { effects }
+}
+
+/// Builds the rules' [`SpellCondition`] from a validated condition.
+fn condition_from_data(data: &'static CombatData, condition: &ConditionData) -> SpellCondition {
+    let spell = |id: &str| data.spell_id(id).expect("validated ability id");
+    match condition {
+        ConditionData::TargetHealthAbove { percent } => {
+            SpellCondition::TargetHealthAbove(*percent as u8)
+        }
+        ConditionData::TargetHealthBelow { percent } => {
+            SpellCondition::TargetHealthBelow(*percent as u8)
+        }
+        ConditionData::TargetHasAura { ability, own } => SpellCondition::TargetHasAura {
+            spell: spell(ability),
+            own: *own,
+        },
+        ConditionData::TargetLacksAura { ability, own } => SpellCondition::TargetLacksAura {
+            spell: spell(ability),
+            own: *own,
+        },
+        ConditionData::CasterHasAura { ability } => SpellCondition::CasterHasAura(spell(ability)),
+        ConditionData::TargetStunned => SpellCondition::TargetIsStunned,
+        ConditionData::TargetLostControl => SpellCondition::TargetLostControl,
+        ConditionData::Any { conditions } => SpellCondition::Any(
+            conditions
+                .iter()
+                .map(|inner| condition_from_data(data, inner))
+                .collect(),
+        ),
+        ConditionData::All { conditions } => SpellCondition::All(
+            conditions
+                .iter()
+                .map(|inner| condition_from_data(data, inner))
+                .collect(),
+        ),
+    }
+}
+
 /// Builds the rules' [`Spell`] for `id` from validated data; its class is
 /// the class whose file defines it.
 fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
@@ -183,23 +323,50 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
         },
         range: ability.range_mm as u16,
         can_cast_while_moving: ability.cast_while_moving,
+        conditions: ability
+            .conditions
+            .iter()
+            .map(|condition| condition_from_data(data, condition))
+            .collect(),
         effects: ability
             .effects
             .iter()
-            .map(|effect| effect_from_data(*effect))
+            .map(|effect| effect_from_data(data, effect))
             .collect(),
         ..Spell::active(id, &ability.name, class)
     }
 }
 
-fn effect_from_data(effect: EffectData) -> SpellEffect {
+fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffect {
     use crate::data::ticks;
-    match effect {
-        EffectData::Damage { amount, categories } => SpellEffect::Damage {
+    let scale = |scale: &Option<ScaleData>| {
+        scale.as_ref().map(|scale| AmountScale {
+            per_aura: scale.per_aura,
+            auras: scale
+                .auras
+                .iter()
+                .map(|id| data.spell_id(id).expect("validated ability id"))
+                .collect(),
+            max: scale.max,
+        })
+    };
+    match *effect {
+        EffectData::Damage {
+            amount,
+            categories,
+            scale: ref scaled,
+        } => SpellEffect::Damage {
             amount,
             categories: categories.to_vec(),
+            scale: scale(scaled),
         },
-        EffectData::Heal { amount } => SpellEffect::Heal { amount },
+        EffectData::Heal {
+            amount,
+            scale: ref scaled,
+        } => SpellEffect::Heal {
+            amount,
+            scale: scale(scaled),
+        },
         EffectData::DamageOverTime {
             amount,
             duration_ms,
@@ -251,6 +418,21 @@ fn effect_from_data(effect: EffectData) -> SpellEffect {
         },
         EffectData::Interrupt { lockout_ms } => SpellEffect::Interrupt {
             lockout_ticks: ticks(lockout_ms),
+        },
+        EffectData::Conditional {
+            ref condition,
+            ref then,
+            ref otherwise,
+        } => SpellEffect::Conditional {
+            condition: condition_from_data(data, condition),
+            effects: then
+                .iter()
+                .map(|inner| effect_from_data(data, inner))
+                .collect(),
+            otherwise: otherwise
+                .iter()
+                .map(|inner| effect_from_data(data, inner))
+                .collect(),
         },
     }
 }
@@ -378,16 +560,30 @@ pub enum GcdType {
     Custom(u32), // Duration in ticks.
 }
 
+/// A cast gate or a `Conditional` effect's test (ADR 0098), resolved by
+/// [`crate::conditions::holds`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SpellCondition {
-    TargetHasEffect(SpellId),
-    TargetDoesNotHaveEffect(SpellId),
-    CasterHasEffect(SpellId),
+    /// The target bears an aura of `spell` (the caster's own, with `own`).
+    TargetHasAura {
+        spell: SpellId,
+        own: bool,
+    },
+    /// The target bears no aura of `spell` (the caster's own, with `own`).
+    TargetLacksAura {
+        spell: SpellId,
+        own: bool,
+    },
+    /// The caster bears an aura of this spell.
+    CasterHasAura(SpellId),
 
+    // Strict: exactly the threshold fails.
     TargetHealthAbove(u8),
     TargetHealthBelow(u8),
 
     TargetIsStunned,
+    /// Stunned, incapacitated or feared.
+    TargetLostControl,
 
     // At least one condition must be true.
     Any(Vec<SpellCondition>),
@@ -459,6 +655,23 @@ pub enum EffectKind {
     Modifier,
 }
 
+/// A count-scaled amount (ADR 0098): the effect's `amount` plus `per_aura`
+/// for each of `auras` that has the caster's aura on the target, at most
+/// `max` in all.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AmountScale {
+    pub per_aura: u32,
+    pub auras: Vec<SpellId>,
+    pub max: u32,
+}
+impl AmountScale {
+    /// `base` with `count` counted auras.
+    pub fn amount(&self, base: u32, count: u32) -> u32 {
+        let scaled = u64::from(base) + u64::from(self.per_aura) * u64::from(count);
+        scaled.min(u64::from(self.max)) as u32
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ResourceAmount {
     pub resource: Resource,
@@ -470,10 +683,14 @@ pub enum SpellEffect {
     Damage {
         amount: u32,
         categories: Vec<DamageCategory>,
+        /// Count scaling of `amount`, if any (ADR 0098).
+        scale: Option<AmountScale>,
     },
 
     Heal {
         amount: u32,
+        /// Count scaling of `amount`, if any (ADR 0098).
+        scale: Option<AmountScale>,
     },
 
     DamageOverTime {
@@ -538,10 +755,12 @@ pub enum SpellEffect {
         lockout_ticks: u32,
     },
 
-    // Applies effects only when a condition is true.
+    /// `effects` when `condition` holds as the spell resolves, else
+    /// `otherwise` (ADR 0098). Branches hold no `Conditional`.
     Conditional {
         condition: SpellCondition,
         effects: Vec<SpellEffect>,
+        otherwise: Vec<SpellEffect>,
     },
 
     // Passive spell modifications.
@@ -675,9 +894,32 @@ pub struct Spell {
 }
 
 impl Spell {
-    /// Whether this is a weapon blow: it deals Physical damage.
+    /// Every effect the spell may resolve, in order, with a `Conditional`'s
+    /// branches in its place (`effects` before `otherwise`) and the
+    /// `Conditional` itself left out. An aura's effect number indexes this.
+    pub fn leaves(&self) -> Vec<&SpellEffect> {
+        self.effects
+            .iter()
+            .flat_map(|effect| match effect {
+                SpellEffect::Conditional {
+                    effects, otherwise, ..
+                } => effects.iter().chain(otherwise).collect::<Vec<_>>(),
+                other => vec![other],
+            })
+            .collect()
+    }
+
+    /// Whether some effect of the spell applies `control`.
+    pub fn applies_control(&self, control: Control) -> bool {
+        self.leaves().into_iter().any(
+            |effect| matches!(effect, SpellEffect::CrowdControl { control: c, .. } if *c == control),
+        )
+    }
+
+    /// Whether this is a weapon blow: it deals Physical damage (in any
+    /// branch).
     pub fn uses_weapon(&self) -> bool {
-        self.effects.iter().any(|effect| match effect {
+        self.leaves().into_iter().any(|effect| match effect {
             SpellEffect::Damage { categories, .. }
             | SpellEffect::DamageOverTime { categories, .. } => {
                 categories.contains(&DamageCategory::Physical)
@@ -694,26 +936,34 @@ impl Spell {
             .fold(0, |sum, cost| sum.saturating_add(cost.amount))
     }
 
-    /// Damage of the spell's instant damage effects.
+    /// Most damage the spell's instant damage effects deal: a
+    /// `Conditional` counts its larger branch, a scaled amount its cap.
     pub fn damage(&self) -> u32 {
-        self.effects
-            .iter()
-            .map(|effect| match effect {
-                SpellEffect::Damage { amount, .. } => *amount,
-                _ => 0,
-            })
-            .fold(0, u32::saturating_add)
+        most(&self.effects, &|effect| match effect {
+            SpellEffect::Damage { amount, scale, .. } => Some(capped(*amount, scale.as_ref())),
+            _ => None,
+        })
     }
 
-    /// Healing of the spell's instant heal effects.
+    /// Most damage and healing the spell does in all, over time included
+    /// (the action bar's tooltip number), as [`Self::damage`].
+    pub fn power(&self) -> u32 {
+        most(&self.effects, &|effect| match effect {
+            SpellEffect::Damage { amount, scale, .. } | SpellEffect::Heal { amount, scale } => {
+                Some(capped(*amount, scale.as_ref()))
+            }
+            SpellEffect::DamageOverTime { total_damage, .. } => Some(*total_damage),
+            SpellEffect::HealOverTime { total_heal, .. } => Some(*total_heal),
+            _ => None,
+        })
+    }
+
+    /// Most healing of the spell's instant heal effects, as [`Self::damage`].
     pub fn heal(&self) -> u32 {
-        self.effects
-            .iter()
-            .map(|effect| match effect {
-                SpellEffect::Heal { amount } => *amount,
-                _ => 0,
-            })
-            .fold(0, u32::saturating_add)
+        most(&self.effects, &|effect| match effect {
+            SpellEffect::Heal { amount, scale } => Some(capped(*amount, scale.as_ref())),
+            _ => None,
+        })
     }
 
     /// Lockout of the spell's interrupt, or 0 if it does not interrupt.
@@ -767,6 +1017,25 @@ impl Spell {
             ..Self::active(id, name, class)
         }
     }
+}
+
+/// The largest total `pick` gives `effects`: summed in order, a
+/// `Conditional` counting its larger branch (ADR 0098).
+fn most(effects: &[SpellEffect], pick: &dyn Fn(&SpellEffect) -> Option<u32>) -> u32 {
+    effects
+        .iter()
+        .map(|effect| match effect {
+            SpellEffect::Conditional {
+                effects, otherwise, ..
+            } => most(effects, pick).max(most(otherwise, pick)),
+            effect => pick(effect).unwrap_or(0),
+        })
+        .fold(0, u32::saturating_add)
+}
+
+/// An amount at its most: a scaled one's cap.
+fn capped(amount: u32, scale: Option<&AmountScale>) -> u32 {
+    scale.map_or(amount, |scale| scale.max.max(amount))
 }
 
 #[cfg(test)]

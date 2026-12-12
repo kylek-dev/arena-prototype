@@ -16,10 +16,12 @@ pub use cooldowns::WireCooldowns;
 use arena_sim::arena::{
     ActiveCastState, ActorInput, Arena, ArenaEvent, AuraRemoval, Axes, BufferedCast, CastAction,
     Combatant, Displacement, InterruptReason, Interrupter, MAX_ROSTER, MAX_ROUND_TICKS, Occupant,
-    Position, Rejection, Resources, RoundResult, Rules, Slot, Source, max_cast_buffer_ticks,
+    Position, Rejection, Resisted, Resources, RoundResult, Rules, Slot, Source,
+    max_cast_buffer_ticks,
 };
 use arena_sim::auras::{Aura, Auras, MAX_AURAS, MAX_SPELL_EFFECTS, aura_spec};
 use arena_sim::classes::Class;
+use arena_sim::diminishing::{DR_KINDS, Diminishing, DrEntry, DrKind};
 use arena_sim::spells::{Control, MAX_RESOURCES, SpellEffect, SpellId};
 use serde::{Deserialize, Serialize};
 
@@ -64,7 +66,10 @@ use serde::{Deserialize, Serialize};
 ///     new events follow `Rejected`: aura applied, refreshed and removed,
 ///     crowd control applied and broken, absorbed, dispelled, displaced,
 ///     summoned and died.
-pub const PROTOCOL_VERSION: u16 = 19;
+/// 20: diminishing returns (ADR 0098): `FighterState.diminishing` (each DR
+///     kind with a running window) in snapshots and in deltas (`MASK_DR`, a
+///     `u32` mask), and the `ControlResisted` event after `Died`.
+pub const PROTOCOL_VERSION: u16 = 20;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -83,7 +88,11 @@ pub const PROTOCOL_VERSION: u16 = 19;
 /// 12: classes and per-player kits (ADR 0095): each fighter has a class, its
 ///    health and resources are its class's, it may cast only its class's kit,
 ///    and the state hash covers the class.
-pub const RULES_VERSION: u32 = 12;
+/// 13: diminishing returns per target and DR kind, spell conditions and
+///    conditional or count-scaled amounts, class passives, and crits and
+///    resilience behind a data switch (off); the state hash covers the DR
+///    state (ADR 0098).
+pub const RULES_VERSION: u32 = 13;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends; a full 3v3 snapshot is far smaller.
@@ -874,6 +883,74 @@ impl<'de> Deserialize<'de> for WireAuras {
     }
 }
 
+/// A fighter's diminishing returns on the wire (ADR 0098): every DR kind
+/// with a running window, in kind order, as `(kind, applications,
+/// ticks_left)`. Decoding refuses unknown kinds, kinds out of order or
+/// repeated, and entries without an application; [`Combatant::is_valid`]
+/// checks the counts and windows against the rules.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WireDiminishing(pub Diminishing);
+
+impl Serialize for WireDiminishing {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeSeq;
+        let mut seq = serializer.serialize_seq(Some(self.0.active().count()))?;
+        for (kind, entry) in self.0.active() {
+            seq.serialize_element(&(kind.index(), entry.applications, entry.ticks_left))?;
+        }
+        seq.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for WireDiminishing {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visit;
+        impl<'de> serde::de::Visitor<'de> for Visit {
+            type Value = WireDiminishing;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                write!(
+                    f,
+                    "at most {DR_KINDS} DR kinds in order, each with an application"
+                )
+            }
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> Result<Self::Value, A::Error> {
+                let mut dr = Diminishing::EMPTY;
+                let mut next = 0u8;
+                while let Some((kind, applications, ticks_left)) =
+                    seq.next_element::<(u8, u8, u32)>()?
+                {
+                    let Some(kind) = DrKind::from_index(kind).filter(|kind| kind.index() >= next)
+                    else {
+                        return Err(serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(u64::from(kind)),
+                            &self,
+                        ));
+                    };
+                    if applications == 0 {
+                        return Err(serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(0),
+                            &self,
+                        ));
+                    }
+                    dr.set(
+                        kind,
+                        DrEntry {
+                            applications,
+                            ticks_left,
+                        },
+                    );
+                    next = kind.index() + 1;
+                }
+                Ok(WireDiminishing(dr))
+            }
+        }
+        deserializer.deserialize_seq(Visit)
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FighterState {
     /// The fighter's class (ADR 0095): with the combat data it names the
@@ -900,6 +977,8 @@ pub struct FighterState {
     pub buffered_cast: Option<WireBufferedCast>,
     /// Timed buffs and debuffs (ADR 0064), at most `MAX_AURAS`.
     pub auras: WireAuras,
+    /// Diminishing returns per DR kind (ADR 0098).
+    pub diminishing: WireDiminishing,
     /// Whether this fighter's player is attached. A disconnected fighter
     /// stands idle (no forfeit) and its player may rejoin with the same
     /// ticket; clients show it as disconnected. Not part of the rules or
@@ -930,6 +1009,7 @@ impl FighterState {
             buffered_cast: self.buffered_cast.map(BufferedCast::from),
             facing: self.facing,
             auras: self.auras.0,
+            diminishing: self.diminishing.0,
         }
     }
     pub fn new(fighter: &Combatant, connected: bool) -> Self {
@@ -949,6 +1029,7 @@ impl FighterState {
             facing: fighter.facing,
             buffered_cast: fighter.buffered_cast.map(WireBufferedCast::from),
             auras: WireAuras(fighter.auras),
+            diminishing: WireDiminishing(fighter.diminishing),
             connected,
         }
     }
@@ -1062,10 +1143,11 @@ impl WireSource {
     /// periodic pulse deals damage or healing over time.
     fn is_valid(self, heal: bool) -> bool {
         let does = |spell: WireSpell, pick: fn(&SpellEffect, bool) -> bool| {
+            // Any effect it may resolve, a `Conditional`'s branches too.
             SpellId::from(spell)
                 .spell()
-                .effects
-                .iter()
+                .leaves()
+                .into_iter()
                 .any(|effect| pick(effect, heal))
         };
         match self {
@@ -1128,6 +1210,30 @@ impl From<WireAuraRemoval> for AuraRemoval {
             WireAuraRemoval::Dispelled => Self::Dispelled,
             WireAuraRemoval::Broken => Self::Broken,
             WireAuraRemoval::Replaced => Self::Replaced,
+        }
+    }
+}
+
+/// Why crowd control did not land ([`Resisted`], ADR 0098).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WireResisted {
+    Diminished,
+    /// Reserved: no immunities yet (slice 1.5).
+    Immune,
+}
+impl From<Resisted> for WireResisted {
+    fn from(reason: Resisted) -> Self {
+        match reason {
+            Resisted::Diminished => Self::Diminished,
+            Resisted::Immune => Self::Immune,
+        }
+    }
+}
+impl From<WireResisted> for Resisted {
+    fn from(reason: WireResisted) -> Self {
+        match reason {
+            WireResisted::Diminished => Self::Diminished,
+            WireResisted::Immune => Self::Immune,
         }
     }
 }
@@ -1351,6 +1457,14 @@ pub enum WireEvent {
         killer: Option<u8>,
         source: Option<WireSource>,
     },
+    /// Crowd control that did not land (ADR 0098, protocol 20).
+    ControlResisted {
+        actor: u8,
+        target: u8,
+        spell: WireSpell,
+        control: WireControl,
+        reason: WireResisted,
+    },
 }
 impl WireEvent {
     /// What `recipient` may see of a rules event. Movement is visible in the
@@ -1496,6 +1610,19 @@ impl WireEvent {
                 control: control.into(),
                 by: opt_actor(by)?,
             }),
+            ArenaEvent::ControlResisted {
+                actor: index,
+                target,
+                spell,
+                control,
+                reason,
+            } => Some(Self::ControlResisted {
+                actor: actor(index)?,
+                target: actor(target)?,
+                spell: spell.into(),
+                control: control.into(),
+                reason: reason.into(),
+            }),
             ArenaEvent::Absorbed {
                 actor: index,
                 target,
@@ -1576,10 +1703,9 @@ impl WireEvent {
             usize::from(effect) < MAX_SPELL_EFFECTS && aura_spec(spell.into(), effect).is_some()
         };
         let applies = |spell: WireSpell, control: WireControl| {
-            let control = Control::from(control);
-            SpellId::from(spell).spell().effects.iter().any(
-                |effect| matches!(effect, SpellEffect::CrowdControl { control: c, .. } if *c == control),
-            )
+            SpellId::from(spell)
+                .spell()
+                .applies_control(Control::from(control))
         };
         let timed = |spell: WireSpell| SpellId::from(spell).spell().cast_ticks > 0;
         match *self {
@@ -1691,6 +1817,13 @@ impl WireEvent {
                     && by.is_none_or(valid_actor)
                     && applies(spell, control)
             }
+            Self::ControlResisted {
+                actor,
+                target,
+                spell,
+                control,
+                ..
+            } => valid_actor(actor) && valid_actor(target) && applies(spell, control),
             Self::Absorbed {
                 actor,
                 target,

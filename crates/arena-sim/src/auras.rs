@@ -37,7 +37,8 @@ fn limits() -> &'static crate::data::ModifierLimits {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Aura {
     pub spell: SpellId,
-    /// Index of the effect in `spell`'s definition.
+    /// Index of the effect among `spell`'s leaves ([`crate::spells::Spell::leaves`]:
+    /// its effects, with a `Conditional`'s branches in its place).
     pub effect: u8,
     /// The actor who applied it.
     pub caster: usize,
@@ -92,7 +93,9 @@ pub fn aura_spec(spell: SpellId, effect: u8) -> Option<AuraSpec> {
     let table = TABLE.get_or_init(|| {
         let mut table = vec![[None; MAX_SPELL_EFFECTS]; SpellId::count()];
         for &spell in SpellId::all() {
-            for (index, effect) in spell.definition().effects.iter().enumerate() {
+            // Effects number by the spell's leaves: a `Conditional`'s
+            // branch effects take its place (ADR 0098).
+            for (index, effect) in spell.spell().leaves().into_iter().enumerate() {
                 table[spell.index()][index] = spec_of(effect);
             }
         }
@@ -338,10 +341,19 @@ impl Auras {
 
     /// The summed damage-done modifier in percent, clamped.
     pub fn damage_done_percent(&self) -> i32 {
-        self.modifier(|effect| match effect {
-            AuraEffect::DamageDone(change) => Some(change),
-            _ => None,
-        })
+        self.damage_done_percent_plus(0)
+    }
+
+    /// The summed damage-done modifier plus `extra` (a caster's passive
+    /// bonus, ADR 0098), the total clamped to `modifier_limits`.
+    pub fn damage_done_percent_plus(&self, extra: i32) -> i32 {
+        clamp_damage_percent(
+            self.modifier_sum(|effect| match effect {
+                AuraEffect::DamageDone(change) => Some(change),
+                _ => None,
+            })
+            .saturating_add(extra),
+        )
     }
 
     /// The summed damage-taken modifier in percent, clamped.
@@ -353,11 +365,14 @@ impl Auras {
     }
 
     fn modifier(&self, pick: impl Fn(AuraEffect) -> Option<i16>) -> i32 {
+        clamp_damage_percent(self.modifier_sum(pick))
+    }
+
+    fn modifier_sum(&self, pick: impl Fn(AuraEffect) -> Option<i16>) -> i32 {
         self.iter()
             .filter_map(|aura| pick(aura.spec()?.effect))
             .map(i32::from)
             .sum::<i32>()
-            .clamp(limits().min_damage_percent, limits().max_damage_percent)
     }
 
     /// Whether these auras are ones the rules could hold: packed, each a real
@@ -383,6 +398,11 @@ impl Auras {
 }
 
 /// `amount` after the dealer's and the taker's damage modifiers (percent).
+/// A summed damage modifier clamped to `modifier_limits`.
+pub fn clamp_damage_percent(percent: i32) -> i32 {
+    percent.clamp(limits().min_damage_percent, limits().max_damage_percent)
+}
+
 pub fn modified_damage(amount: u32, done_percent: i32, taken_percent: i32) -> u32 {
     // Fits an i64: amount < 2^32 and each factor is at most a few thousand.
     let scaled =
@@ -407,8 +427,8 @@ mod tests {
     fn every_test_spell_effect_with_a_duration_has_an_aura_spec() {
         for &spell in SpellId::all() {
             let def = spell.definition();
-            assert!(def.effects.len() <= MAX_SPELL_EFFECTS, "{spell:?}");
-            for (index, effect) in def.effects.iter().enumerate() {
+            assert!(def.leaves().len() <= MAX_SPELL_EFFECTS, "{spell:?}");
+            for (index, effect) in def.leaves().into_iter().enumerate() {
                 assert_eq!(
                     aura_spec(spell, index as u8).is_some(),
                     effect.aura_duration().is_some(),

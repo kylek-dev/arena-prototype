@@ -14,7 +14,9 @@ use std::path::PathBuf;
 
 use arena_sim::classes::Class;
 use arena_sim::data::Role;
-use arena_sim::data::{self, AbilityData, CombatData, EffectData, Gcd, TargetType};
+use arena_sim::data::{
+    self, AbilityData, CombatData, ConditionData, EffectData, Gcd, ScaleData, TargetType,
+};
 use arena_sim::spells::SpellId;
 
 const BANNER: &str = "Generated from assets/data by crates/arena-sim/tests/spell_tables.rs \
@@ -43,17 +45,70 @@ fn categories(list: Vec<arena_sim::spells::DamageCategory>) -> String {
     format!("[{}]", names.join(", "))
 }
 
+/// A count scaling as the file writes it (ADR 0098), or nothing.
+fn scale(scale: &Option<ScaleData>) -> String {
+    scale.as_ref().map_or_else(String::new, |scale| {
+        let auras: Vec<_> = scale.auras.iter().map(|id| quote(id)).collect();
+        format!(
+            ", scale: {{ perAura: {}, auras: [{}], max: {} }}",
+            scale.per_aura,
+            auras.join(", "),
+            scale.max
+        )
+    })
+}
+
+/// A condition as the file writes it (ADR 0098).
+fn condition(condition: &ConditionData) -> String {
+    let list = |conditions: &[ConditionData]| {
+        let inner: Vec<_> = conditions.iter().map(self::condition).collect();
+        format!("[{}]", inner.join(", "))
+    };
+    match condition {
+        ConditionData::TargetHealthAbove { percent } => {
+            format!("{{ type: \"TargetHealthAbove\", percent: {percent} }}")
+        }
+        ConditionData::TargetHealthBelow { percent } => {
+            format!("{{ type: \"TargetHealthBelow\", percent: {percent} }}")
+        }
+        ConditionData::TargetHasAura { ability, own } => format!(
+            "{{ type: \"TargetHasAura\", ability: {}, own: {own} }}",
+            quote(ability)
+        ),
+        ConditionData::TargetLacksAura { ability, own } => format!(
+            "{{ type: \"TargetLacksAura\", ability: {}, own: {own} }}",
+            quote(ability)
+        ),
+        ConditionData::CasterHasAura { ability } => {
+            format!("{{ type: \"CasterHasAura\", ability: {} }}", quote(ability))
+        }
+        ConditionData::TargetStunned => "{ type: \"TargetStunned\" }".to_owned(),
+        ConditionData::TargetLostControl => "{ type: \"TargetLostControl\" }".to_owned(),
+        ConditionData::Any { conditions } => {
+            format!("{{ type: \"Any\", conditions: {} }}", list(conditions))
+        }
+        ConditionData::All { conditions } => {
+            format!("{{ type: \"All\", conditions: {} }}", list(conditions))
+        }
+    }
+}
+
 /// One effect as the file writes it: its `type` and fields, times in ms.
 fn effect(effect: &EffectData) -> String {
     match *effect {
         EffectData::Damage {
             amount,
             categories: c,
+            scale: ref scaled,
         } => format!(
-            "{{ type: \"Damage\", amount: {amount}, categories: {} }}",
-            categories(c.to_vec())
+            "{{ type: \"Damage\", amount: {amount}, categories: {}{} }}",
+            categories(c.to_vec()),
+            scale(scaled)
         ),
-        EffectData::Heal { amount } => format!("{{ type: \"Heal\", amount: {amount} }}"),
+        EffectData::Heal {
+            amount,
+            scale: ref scaled,
+        } => format!("{{ type: \"Heal\", amount: {amount}{} }}", scale(scaled)),
         EffectData::DamageOverTime {
             amount,
             duration_ms,
@@ -93,6 +148,22 @@ fn effect(effect: &EffectData) -> String {
         EffectData::Interrupt { lockout_ms } => {
             format!("{{ type: \"Interrupt\", lockoutMs: {lockout_ms} }}")
         }
+        EffectData::Conditional {
+            condition: ref test,
+            ref then,
+            ref otherwise,
+        } => {
+            let branch = |effects: &[EffectData]| {
+                let inner: Vec<_> = effects.iter().map(self::effect).collect();
+                format!("[{}]", inner.join(", "))
+            };
+            format!(
+                "{{ type: \"Conditional\", condition: {}, then: {}, else: {} }}",
+                condition(test),
+                branch(then),
+                branch(otherwise)
+            )
+        }
     }
 }
 
@@ -111,8 +182,9 @@ fn row(index: usize, class: &str, ability: &AbilityData) -> String {
         .gcd_ms
         .map_or_else(|| "null".to_owned(), |ms| ms.to_string());
     let effects: Vec<_> = ability.effects.iter().map(effect).collect();
+    let conditions: Vec<_> = ability.conditions.iter().map(condition).collect();
     format!(
-        "  {{\n    id: {},\n    index: {index},\n    name: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    castWhileMoving: {},\n    effects: [\n{}\n    ],\n  }},\n",
+        "  {{\n    id: {},\n    index: {index},\n    name: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    castWhileMoving: {},\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
         quote(&ability.id),
         quote(&ability.name),
         quote(class),
@@ -122,6 +194,7 @@ fn row(index: usize, class: &str, ability: &AbilityData) -> String {
         ability.cooldown_ms,
         ability.range_mm,
         ability.cast_while_moving,
+        conditions.join(", "),
         effects
             .iter()
             .map(|e| format!("      {e},"))
@@ -246,10 +319,31 @@ export type SpellKey =
 export type DamageCategory = \"Physical\" | \"Shadow\" | \"Poison\" | \"Blood\" | \"Nature\" | \"Pet\";
 export type ControlKind = \"Stun\" | \"Incapacitate\" | \"Fear\" | \"Silence\" | \"Root\" | \"Disarm\";
 
+/** A count scaling (ADR 0098): `perAura` more for each of `auras` (ability
+ * ids) that has the caster's aura on the target, at most `max` in all. */
+export type AmountScale = {{
+  readonly perAura: number;
+  readonly auras: readonly SpellKey[];
+  readonly max: number;
+}};
+
+/** A cast gate or a `Conditional` effect's test (ADR 0098). */
+export type SpellCondition =
+  | {{ readonly type: \"TargetHealthAbove\" | \"TargetHealthBelow\"; readonly percent: number }}
+  | {{ readonly type: \"TargetHasAura\" | \"TargetLacksAura\"; readonly ability: SpellKey; readonly own: boolean }}
+  | {{ readonly type: \"CasterHasAura\"; readonly ability: SpellKey }}
+  | {{ readonly type: \"TargetStunned\" | \"TargetLostControl\" }}
+  | {{ readonly type: \"Any\" | \"All\"; readonly conditions: readonly SpellCondition[] }};
+
 /** One effect as the class file writes it; times in milliseconds. */
 export type SpellEffectData =
-  | {{ readonly type: \"Damage\"; readonly amount: number; readonly categories: readonly DamageCategory[] }}
-  | {{ readonly type: \"Heal\"; readonly amount: number }}
+  | {{
+      readonly type: \"Damage\";
+      readonly amount: number;
+      readonly categories: readonly DamageCategory[];
+      readonly scale?: AmountScale;
+    }}
+  | {{ readonly type: \"Heal\"; readonly amount: number; readonly scale?: AmountScale }}
   | {{
       readonly type: \"DamageOverTime\";
       readonly amount: number;
@@ -267,7 +361,13 @@ export type SpellEffectData =
   | {{ readonly type: \"MovementSpeed\"; readonly percent: number; readonly durationMs: number }}
   | {{ readonly type: \"DamageDone\"; readonly percent: number; readonly durationMs: number }}
   | {{ readonly type: \"DamageTaken\"; readonly percent: number; readonly durationMs: number }}
-  | {{ readonly type: \"Interrupt\"; readonly lockoutMs: number }};
+  | {{ readonly type: \"Interrupt\"; readonly lockoutMs: number }}
+  | {{
+      readonly type: \"Conditional\";
+      readonly condition: SpellCondition;
+      readonly then: readonly SpellEffectData[];
+      readonly else: readonly SpellEffectData[];
+    }};
 
 /** One ability of the combat data (docs/ABILITIES.md); times in ms, ranges in mm. */
 export type SpellRow = {{
@@ -287,6 +387,8 @@ export type SpellRow = {{
   readonly gcdMs: number | null;
   readonly rangeMm: number;
   readonly castWhileMoving: boolean;
+  /** Cast gates: every one must hold (ADR 0098). */
+  readonly conditions: readonly SpellCondition[];
   readonly effects: readonly SpellEffectData[];
 }};
 

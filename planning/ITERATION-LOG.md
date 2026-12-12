@@ -1409,3 +1409,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important findings. Minor (fixed): offline-queued requests resent an old class, focus return after a mouse pick and on the challenge list, ARIA radio arrow keys, a challenger's later class change pinned by a test, Test kit summary, self-contained CSS, `aria-controls`.
 - **Learnings:** the door keeps one class per connection (`holder.class`), set only by the checked `set_class`, and reads it at ticket time, so every flow (requeue, lobby start, rematch, challenge) picks up the latest valid choice without its own check.
 - **Next Recommended Slice:** 1.1, wire the written-but-unused code: diminishing returns and conditions (`auto/mech-dr-conditions`).
+
+## 2026-12-12 — Class kits slice 1.1: diminishing returns, conditions, passives
+- **Branch / Commit:** `auto/mech-dr-conditions`
+- **Base / PR:** `auto/class-choice-ui` (#183), stacked
+- **Lane:** A (machine-verified)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.1, matrix rows M02–M04 (ADR 0098 proposed).
+- **Changes:** diminishing returns per fighter for seven kinds (control → kind map, steps and proposed 20 s window in `combat.toml`; immune applications emit `ControlResisted` and don't count; same-tick order by actor; refreshes keep the longer time); cast conditions and `Conditional` effect branches with per-aura scaled amounts; class `[[passives]]` merged with damage-done auras and clamped to `modifier_limits`; crit and resilience behind `enabled = false`; test-class fixtures and a headless mechanics scenario; protocol 19→20 (DR on the wire for hash checks), rules 12→13.
+- **Checks Observed:** `run-critics.sh --auto` pass (837 Rust, 60 Python, 73 node, 95 Vitest files / 691 tests; headless winner 0; smoke 1142 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important findings. Minor (fixed): refresh shortening a running control, tests pinning shipped DR steps, uncapped passive totals, rejection tests for nesting depth and limits, ADR wording and open items (cast-gate refusal, seed in snapshots before crits), spell power helpers counting branches.
+- **Learnings:** DR is recorded when a control lands (so early breaks still count) and resisted controls still deal their damage.
+- **Next Recommended Slice:** 1.2, melee auto attacks (`auto/mech-auto-attacks`).

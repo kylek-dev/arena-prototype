@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "2a900a40cbfa9b5f";
+export const DATA_VERSION = "f6b81afa2d412e96";
 
 /** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
 export const DEFAULT_CLASS = "test";
@@ -172,7 +172,7 @@ export const CLASSES = [
       { id: "Toxicity", max: 100, start: 0 },
     ],
     includes: ["plaguedoctor"],
-    kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
+    kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
   },
 ];
 
@@ -192,6 +192,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 6000,
     castWhileMoving: true,
+    conditions: [],
     effects: [
       { type: "Damage", amount: 7500, categories: ["Shadow"] },
     ],
@@ -210,6 +211,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: false,
+    conditions: [],
     effects: [
       { type: "Damage", amount: 12000, categories: ["Shadow"] },
     ],
@@ -228,6 +230,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 8000,
     castWhileMoving: true,
+    conditions: [],
     effects: [
       { type: "Interrupt", lockoutMs: 2000 },
     ],
@@ -246,6 +249,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: false,
+    conditions: [],
     effects: [
       { type: "Heal", amount: 9000 },
     ],
@@ -264,6 +268,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 5000,
     castWhileMoving: true,
+    conditions: [],
     effects: [
       { type: "Damage", amount: 3600, categories: ["Physical"] },
     ],
@@ -282,6 +287,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: true,
+    conditions: [],
     effects: [
       { type: "DamageOverTime", amount: 1500, durationMs: 6000, tickIntervalMs: 1000, categories: ["Poison"] },
     ],
@@ -300,6 +306,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: true,
+    conditions: [],
     effects: [
       { type: "HealOverTime", amount: 1500, durationMs: 6000, tickIntervalMs: 1000 },
     ],
@@ -318,6 +325,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 6000,
     castWhileMoving: true,
+    conditions: [],
     effects: [
       { type: "ApplyCC", category: "Stun", durationMs: 2000 },
     ],
@@ -336,6 +344,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: false,
+    conditions: [],
     effects: [
       { type: "ApplyCC", category: "Incapacitate", durationMs: 6000 },
     ],
@@ -354,6 +363,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: false,
+    conditions: [],
     effects: [
       { type: "ApplyCC", category: "Fear", durationMs: 4000 },
     ],
@@ -372,6 +382,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: true,
+    conditions: [],
     effects: [
       { type: "ApplyCC", category: "Silence", durationMs: 3000 },
     ],
@@ -390,6 +401,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: true,
+    conditions: [],
     effects: [
       { type: "ApplyCC", category: "Root", durationMs: 4000 },
     ],
@@ -408,6 +420,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 6000,
     castWhileMoving: true,
+    conditions: [],
     effects: [
       { type: "ApplyCC", category: "Disarm", durationMs: 5000 },
     ],
@@ -426,6 +439,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: true,
+    conditions: [],
     effects: [
       { type: "MovementSpeed", percent: -50, durationMs: 6000 },
     ],
@@ -444,6 +458,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 0,
     castWhileMoving: true,
+    conditions: [],
     effects: [
       { type: "MovementSpeed", percent: 40, durationMs: 6000 },
     ],
@@ -462,6 +477,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 0,
     castWhileMoving: true,
+    conditions: [],
     effects: [
       { type: "DamageDone", percent: 25, durationMs: 10000 },
     ],
@@ -480,6 +496,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: true,
+    conditions: [],
     effects: [
       { type: "DamageTaken", percent: 20, durationMs: 8000 },
     ],
@@ -498,8 +515,66 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: true,
+    conditions: [],
     effects: [
       { type: "DamageTaken", percent: -30, durationMs: 6000 },
+    ],
+  },
+  {
+    id: "test_verdict",
+    index: 18,
+    name: "Test Verdict",
+    class: "test",
+    target: "Enemy",
+    resource: "Mana",
+    cost: 10,
+    castMs: 0,
+    cooldownMs: 0,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 12000,
+    castWhileMoving: true,
+    conditions: [{ type: "Any", conditions: [{ type: "TargetHealthAbove", percent: 80 }, { type: "TargetHealthBelow", percent: 20 }] }],
+    effects: [
+      { type: "Conditional", condition: { type: "TargetHealthAbove", percent: 80 }, then: [{ type: "Damage", amount: 4800, categories: ["Shadow"] }], else: [{ type: "Damage", amount: 6600, categories: ["Shadow"] }] },
+    ],
+  },
+  {
+    id: "test_mercy",
+    index: 19,
+    name: "Test Mercy",
+    class: "test",
+    target: "Enemy",
+    resource: "Mana",
+    cost: 10,
+    castMs: 0,
+    cooldownMs: 0,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 12000,
+    castWhileMoving: true,
+    conditions: [],
+    effects: [
+      { type: "Damage", amount: 4200, categories: ["Poison"], scale: { perAura: 900, auras: ["blight", "hobble"], max: 5700 } },
+    ],
+  },
+  {
+    id: "test_tend",
+    index: 20,
+    name: "Test Tend",
+    class: "test",
+    target: "Friendly",
+    resource: "Mana",
+    cost: 10,
+    castMs: 0,
+    cooldownMs: 0,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 12000,
+    castWhileMoving: true,
+    conditions: [],
+    effects: [
+      { type: "Conditional", condition: { type: "TargetHasAura", ability: "wellspring", own: true }, then: [{ type: "Heal", amount: 2400 }], else: [{ type: "Heal", amount: 1200 }] },
     ],
   },
 ];

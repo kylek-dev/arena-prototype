@@ -20,11 +20,17 @@ pub fn resilience_proc_chance() -> u8 {
 
 // The match supplies a roll from 0 to 99.
 pub fn calculate_crit_damage(damage: u32, crit_percentage: u8, roll: u8) -> u32 {
-    if roll >= crit_percentage.min(100) {
+    crit_damage(rules(), damage, u32::from(crit_percentage), roll)
+}
+
+/// [`calculate_crit_damage`] under the given rules: `damage` strikes
+/// critically when `roll` (0 to 99) is below `chance_percent`.
+pub fn crit_damage(rules: &CombatRules, damage: u32, chance_percent: u32, roll: u8) -> u32 {
+    if u32::from(roll) >= chance_percent.min(100) {
         return damage;
     }
 
-    let critical_damage = u64::from(damage) * u64::from(rules().crit.damage_percent) / 100;
+    let critical_damage = u64::from(damage) * u64::from(rules.crit.damage_percent) / 100;
     critical_damage.min(u64::from(u32::MAX)) as u32
 }
 
@@ -49,15 +55,12 @@ pub fn gcd_ticks(
     (scaled_ms * TICKS_PER_SECOND).div_ceil(1_000) as u32
 }
 
-// Count successful prior applications of this CC category on this target
-// during the current DR window. A result of 0 means no CC is applied.
-// The steps are `diminishing_returns.steps_percent`; later applications use
-// the last step. Partial ticks round up.
-pub fn calculate_cc_duration_ticks(base_ticks: u32, prior_applications: u8) -> u32 {
-    cc_duration_ticks(rules(), base_ticks, prior_applications)
-}
-
-/// [`calculate_cc_duration_ticks`] under the given rules.
+/// Duration of a crowd control of `base_ticks` after `prior_applications`
+/// landed applications of its DR kind on the target within the window
+/// (`crate::diminishing`, ADR 0098). A result of 0 means it does not land.
+/// The steps are `diminishing_returns.steps_percent`; later applications use
+/// the last step. Partial ticks round up. The same steps scale displacement
+/// distances.
 pub fn cc_duration_ticks(rules: &CombatRules, base_ticks: u32, prior_applications: u8) -> u32 {
     let steps = &rules.diminishing_returns.steps_percent;
     let step = steps[usize::from(prior_applications).min(steps.len() - 1)];
@@ -74,11 +77,21 @@ pub fn damage_after_buffs(damage: u32, damage_done_bonus: u16, damage_taken_redu
 
 // The match supplies a chance roll from 0 to 99 and a reduction roll from 1 to 30.
 pub fn damage_after_resilience(damage: u32, chance_roll: u8, reduction_roll: u8) -> u32 {
-    if chance_roll >= resilience_proc_chance() {
+    resilient_damage(rules(), damage, chance_roll, reduction_roll)
+}
+
+/// [`damage_after_resilience`] under the given rules.
+pub fn resilient_damage(
+    rules: &CombatRules,
+    damage: u32,
+    chance_roll: u8,
+    reduction_roll: u8,
+) -> u32 {
+    if chance_roll >= rules.resilience.proc_chance_percent {
         return damage;
     }
 
-    let reduction = reduction_roll.min(resilience_percentage());
+    let reduction = reduction_roll.min(rules.resilience.reduction_percent);
     let prevented_damage = u64::from(damage) * u64::from(reduction) / 100;
 
     damage - prevented_damage as u32

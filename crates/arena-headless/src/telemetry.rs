@@ -299,6 +299,7 @@ impl CombatMetrics {
             | ArenaEvent::AuraRemoved { .. }
             | ArenaEvent::ControlApplied { .. }
             | ArenaEvent::ControlBroken { .. }
+            | ArenaEvent::ControlResisted { .. }
             | ArenaEvent::Absorbed { .. }
             | ArenaEvent::Dispelled { .. }
             | ArenaEvent::Displaced { .. }

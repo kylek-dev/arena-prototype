@@ -1,6 +1,7 @@
 //! Headless scenario runner, shared deterministic bot policy, and structured
 //! combat telemetry for objective balance and tick-compute tracking.
 
+pub mod mechanics;
 pub mod policy;
 pub mod runner;
 pub mod telemetry;

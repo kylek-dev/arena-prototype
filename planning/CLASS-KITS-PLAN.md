@@ -130,10 +130,19 @@ Facts the slices build on, with places to read:
   tune; read by `arena::max_health(class)`), spell amounts are scaled ×300, and
   a fighter carries every resource of its class (at most 4, `Resources`);
   data amounts are capped at 4,000,000; interrupt lockout is one global lock, no schools.
-- **Written but never called:** diminishing returns
-  (`formulas::calculate_cc_duration_ticks`), crit and resilience,
-  `effects::apply_spell_effects`, auto attacks (`auto_attacks.rs`), spell
-  conditions (`active_effects` is always empty), passive spell modifiers,
+- **Wired in slice 1.1** ([ADR 0098](../docs/decisions/0098-diminishing-returns-conditions-and-passives.md),
+  rules 13, protocol 20): diminishing returns per target and DR kind
+  (`arena_sim::diminishing`; steps, window and the control-to-kind mapping in
+  `combat.toml`; in the state hash and on the wire; `ControlResisted` when
+  immune), spell conditions on real auras (`conditions` cast gates,
+  `Conditional` effects with per-branch amounts, count-scaled `scale`), class
+  `[[passives]]` (spell and category damage, cast while moving, GCD; the
+  other passive modifiers wait for their slices), and the crit and
+  resilience switches (off; deterministic rolls from `Arena::seed`, which the
+  server does not set yet). `effects::apply_spell_effects` is removed.
+  `arena-headless` with no arguments also runs a DR and conditional-spell
+  scenario on test fixtures (`test_verdict`, `test_mercy`, `test_tend`).
+- **Written but never called:** auto attacks (`auto_attacks.rs`),
   `area_radius`.
 - **Wire events** (since slice 0.6, protocol 19,
   [ADR 0096](../docs/decisions/0096-spell-aware-combat-events.md)): `Hit` and
@@ -256,7 +265,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
 [CLASS-MECHANICS.md](CLASS-MECHANICS.md) maps to it, including its
 "Scope notes for existing slices"; read its rows before starting.
 
-- [ ] **1.1 Wire the dead code.** Diminishing returns per target and kind
+- [x] **1.1 Wire the dead code.** Done: ADR 0098 (proposed), rules 13, protocol 20; headless scenario; HUD display of DR deferred. Diminishing returns per target and kind
   (data steps and window; a Displacement kind for knockbacks and pulls),
   spell conditions (target/caster has effect, health thresholds, stunned),
   passive spell modifiers, crit and resilience only if data enables them.
