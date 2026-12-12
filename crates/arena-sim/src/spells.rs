@@ -351,7 +351,13 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             .iter()
             .map(|effect| effect_from_data(data, effect))
             .collect(),
-        area: ability.area.as_ref().map(|area| area_from_data(data, area)),
+        area: ability.area.as_ref().map(|area| Area {
+            zone: area.zone.as_ref().map(|zone| {
+                let first_leaf = ability.effects.iter().flat_map(EffectData::leaves).count();
+                zone_from_data(data, area, zone, first_leaf)
+            }),
+            ..area_from_data(data, area)
+        }),
         ..Spell::active(id, &ability.name, class)
     }
 }
@@ -403,6 +409,45 @@ fn area_from_data(data: &'static CombatData, area: &AreaData) -> Area {
             .filters
             .iter()
             .map(|filter| condition_from_data(data, filter))
+            .collect(),
+        delay_ticks: data::ticks(area.delay_ms),
+        warn_ticks: data::ticks(area.warn_ms),
+        zone: None,
+    }
+}
+
+/// The rules' [`crate::zones::Zone`] from a validated `zone` (ADR 0102):
+/// each rule's effects numbered after the ability's own leaves
+/// (`first_leaf`), as [`Spell::leaves`] lists them.
+fn zone_from_data(
+    data: &'static CombatData,
+    area: &AreaData,
+    zone: &data::ZoneData,
+    first_leaf: usize,
+) -> crate::zones::Zone {
+    let mut leaf = first_leaf;
+    crate::zones::Zone {
+        duration_ticks: data::ticks(zone.duration_ms),
+        interval_ticks: data::ticks(zone.interval_ms),
+        slots: zone.slots,
+        rules: zone
+            .rules
+            .iter()
+            .map(|rule| {
+                let first_leaf = leaf;
+                leaf += rule.effects.len();
+                crate::zones::ZoneRule {
+                    when: rule.when,
+                    affects: rule.affects.unwrap_or(area.affects),
+                    linger: rule.linger,
+                    effects: rule
+                        .effects
+                        .iter()
+                        .map(|effect| effect_from_data(data, effect))
+                        .collect(),
+                    first_leaf,
+                }
+            })
             .collect(),
     }
 }
@@ -1004,7 +1049,18 @@ impl Spell {
                 } => effects.iter().chain(otherwise).collect::<Vec<_>>(),
                 other => vec![other],
             })
+            .chain(self.zone_rules().flat_map(|rule| &rule.effects))
             .collect()
+    }
+
+    /// The rules of the zone its area leaves, in order (ADR 0102; none
+    /// without one). Their effects follow the spell's own in
+    /// [`Self::leaves`].
+    pub fn zone_rules(&self) -> impl Iterator<Item = &crate::zones::ZoneRule> {
+        self.area
+            .iter()
+            .flat_map(|area| &area.zone)
+            .flat_map(|zone| &zone.rules)
     }
 
     /// Whether some effect of the spell applies `control`.
@@ -1152,7 +1208,11 @@ mod tests {
             );
             assert_eq!(def.spell_type, SpellType::Active);
             assert_eq!(def.range > 0, def.target != SpellTarget::SelfTarget);
-            assert!(!def.effects.is_empty());
+            // Only a zone may do nothing as it lands (ADR 0102).
+            assert!(
+                !def.effects.is_empty()
+                    || def.area.as_ref().is_some_and(|area| area.zone.is_some())
+            );
         }
         assert_eq!(SpellId::from_index(SpellId::count()), None);
         assert_eq!(SpellId::from_key("no_such_spell"), None);

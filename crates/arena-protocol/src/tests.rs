@@ -308,6 +308,20 @@ fn busy_world() -> Snapshot {
             })
             .collect();
         fighter.auras = WireAuras(arena_sim::auras::Auras::from_list(&auras).unwrap());
+        // The most areas (ADR 0102): the class's four telegraphed or zone
+        // spells, each as far out as the floor allows, zones with full slots
+        // naming the last seats and every seat entered.
+        fighter.areas = WireAreas(
+            [
+                "test_ground_flare",
+                "test_ground_mire",
+                "test_ground_font",
+                "test_ground_eddy",
+            ]
+            .into_iter()
+            .map(|name| widest_area(SpellId::named(name)))
+            .collect(),
+        );
     }
     snapshot.hash = snapshot.hub_arena().unwrap().state_hash();
     // The most events a snapshot carries, naming the last slots.
@@ -327,6 +341,41 @@ fn busy_world() -> Snapshot {
         })
         .collect();
     snapshot
+}
+
+/// `spell`'s area at its widest on the wire: still a telegraph if it has a
+/// delay, else its zone, far out, its slots full of the last seats.
+fn widest_area(spell: SpellId) -> arena_sim::zones::GroundArea {
+    use arena_sim::zones::{GroundArea, Stage};
+    let area = spell.spell().area.clone().unwrap();
+    let all = u64::MAX >> (64 - MAX_WORLD_FIGHTERS);
+    let far = Position {
+        x: -arena_sim::arena::MAX_GROUND_COORD,
+        z: arena_sim::arena::MAX_GROUND_COORD,
+    };
+    match &area.zone {
+        Some(zone) if area.delay_ticks == 0 => {
+            let slots = usize::from(area.max_targets);
+            GroundArea {
+                spell,
+                centre: far,
+                aim: 0,
+                stage: Stage::Zone,
+                remaining_ticks: zone.duration_ticks,
+                holders: all & !(all >> slots),
+                entered: all,
+            }
+        }
+        _ => GroundArea {
+            spell,
+            centre: far,
+            aim: 0,
+            stage: Stage::Telegraph,
+            remaining_ticks: area.delay_ticks,
+            holders: 0,
+            entered: 0,
+        },
+    }
 }
 
 fn hub_welcome() -> Welcome {
@@ -454,9 +503,11 @@ fn the_largest_world_snapshot_fits_a_frame() {
     }
     let frame = ServerMessage::Snapshot(snapshot).encode();
     // With more than 127 spells an index takes two bytes: each fighter's
-    // cast and auras, both spells of each event, and at most seven
+    // cast, auras and areas, both spells of each event, and at most seven
     // cooldown gaps of 128 or more among a kit's entries.
-    let wider = MAX_WORLD_FIGHTERS * (1 + arena_sim::auras::MAX_AURAS + 7) + 2 * MAX_EVENTS;
+    let wider = MAX_WORLD_FIGHTERS
+        * (1 + arena_sim::auras::MAX_AURAS + arena_sim::zones::MAX_FIGHTER_AREAS + 7)
+        + 2 * MAX_EVENTS;
     println!(
         "largest world snapshot: {} bytes, {} with two-byte spell indices, limit {MAX_SERVER_FRAME}",
         frame.len(),
@@ -574,15 +625,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 23);
+    assert_eq!(PROTOCOL_VERSION, 24);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 23,
+            protocol: 24,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 23, 2, 0xAB, 0xCD, 0]
+        [0, 24, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -602,13 +653,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 23,
+            protocol: 24,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 23, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 23, ticket, Some
+            0, 24, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 24, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -638,9 +689,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 16, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 17, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 16, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 17, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -668,18 +719,61 @@ fn the_wire_layout_is_pinned() {
             .any(|window| window == fighters)
     );
     // 21: the swing timer, a varint, then the engagement (`None` 0, or
-    // `Some` 1, actor, chosen) close each fighter's rule state, after the
-    // diminishing returns and before `connected` (ADR 0099).
+    // `Some` 1, actor, chosen) follow the diminishing returns (ADR 0099);
+    // 24: then the areas (an empty list 0) before `connected` (ADR 0102).
     let mut fighter = snapshot.fighters[0].clone();
     fighter.swing_remaining = 300;
     let bytes = postcard::to_allocvec(&fighter).unwrap();
-    assert_eq!(bytes[bytes.len() - 4..], [0xAC, 0x02, 0, 1]);
+    assert_eq!(bytes[bytes.len() - 5..], [0xAC, 0x02, 0, 0, 1]);
     fighter.engaged = Some(WireEngaged {
         actor: 1,
         chosen: true,
     });
     let bytes = postcard::to_allocvec(&fighter).unwrap();
-    assert_eq!(bytes[bytes.len() - 6..], [0xAC, 0x02, 1, 1, 1, 1]);
+    assert_eq!(bytes[bytes.len() - 7..], [0xAC, 0x02, 1, 1, 1, 0, 1]);
+    // 24: an area is its spell index, the centre's x and z as zigzag
+    // varints, the aim, the stage (0 telegraph, 1 zone), the ticks left and
+    // the slot and entry bits as varints; at most `MAX_FIGHTER_AREAS`, and
+    // only stages 0 and 1, are read.
+    let eddy = WireSpell::named("test_ground_eddy");
+    let eddy_index = u8::try_from(eddy.index()).unwrap();
+    let zone = arena_sim::zones::GroundArea {
+        spell: eddy.into(),
+        centre: Position { x: -2, z: 300 },
+        aim: 0,
+        stage: arena_sim::zones::Stage::Zone,
+        remaining_ticks: 40,
+        holders: 0b10,
+        entered: 0b1010,
+    };
+    let area_bytes = [1, eddy_index, 3, 0xD8, 0x04, 0, 1, 40, 2, 10];
+    assert_eq!(
+        postcard::to_allocvec(&WireAreas(vec![zone])).unwrap(),
+        area_bytes
+    );
+    assert_eq!(
+        postcard::from_bytes::<WireAreas>(&area_bytes),
+        Ok(WireAreas(vec![zone]))
+    );
+    let mut bad_stage = area_bytes;
+    bad_stage[6] = 2;
+    assert!(postcard::from_bytes::<WireAreas>(&bad_stage).is_err());
+    let count = u8::try_from(arena_sim::zones::MAX_FIGHTER_AREAS + 1).unwrap();
+    let mut too_many = vec![count];
+    for _ in 0..count {
+        too_many.extend_from_slice(&area_bytes[1..]);
+    }
+    assert!(postcard::from_bytes::<WireAreas>(&too_many).is_err());
+    // 24: `AreaResolved` is event variant 19: actor, spell.
+    let flare = WireSpell::named("test_ground_flare");
+    assert_eq!(
+        postcard::to_allocvec(&WireEvent::AreaResolved {
+            actor: 1,
+            spell: flare
+        })
+        .unwrap(),
+        [19, 1, u8::try_from(flare.index()).unwrap()]
+    );
     // 18: `NotInKit` is the rejection after `Disarmed`.
     assert_eq!(
         postcard::to_allocvec(&WireRejection::NotInKit).unwrap(),
@@ -892,12 +986,12 @@ fn the_wire_layout_is_pinned() {
     fighter.diminishing = WireDiminishing(dr);
     let encoded = postcard::to_allocvec(&fighter).unwrap();
     let auras = postcard::to_allocvec(&fighter.auras).unwrap();
-    // 21: the swing timer and the engagement (0 and none here) sit between
-    // the DR and `connected`.
-    let tail = [&auras[..], &bytes[..], &[0, 0], &[1]].concat();
+    // 21: the swing timer and the engagement (0 and none here), and 24: the
+    // areas (none), sit between the DR and `connected`.
+    let tail = [&auras[..], &bytes[..], &[0, 0, 0], &[1]].concat();
     assert!(
         encoded.ends_with(&tail),
-        "auras, DR, swing timer, engagement, connected"
+        "auras, DR, swing timer, engagement, areas, connected"
     );
     // 16: a spell is its index in the combat data (ADR 0093), a varint; the
     // indices come from the data, so the bytes are built from them.
@@ -2488,6 +2582,17 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                             WireEvent::Summoned { actor, .. } => {
                                 assert!(usize::from(actor) < count);
                             }
+                            // 24: a telegraphed spell's area acted.
+                            WireEvent::AreaResolved { actor, spell } => {
+                                assert!(usize::from(actor) < count);
+                                assert!(
+                                    SpellId::from(spell)
+                                        .spell()
+                                        .area
+                                        .as_ref()
+                                        .is_some_and(|area| area.delay_ticks > 0)
+                                );
+                            }
                             WireEvent::Died {
                                 actor,
                                 killer,
@@ -2644,6 +2749,141 @@ fn snapshots_refuse_auras_the_rules_could_not_hold() {
     );
 }
 
+/// Telegraphs and zones travel in the snapshot (ADR 0102): a valid list
+/// round trips, in full and in deltas, where a plain countdown costs no
+/// bytes; areas the rules could not hold are refused.
+#[test]
+fn snapshots_carry_areas_and_refuse_impossible_ones() {
+    use arena_sim::zones::{GroundArea, Stage};
+    use delta::SnapshotDelta;
+    let layout = arena_map::colosseum().layout;
+    let arena = Arena::seated(layout, &[Class::TestMelee, Class::TestMelee]).unwrap();
+    let flare = SpellId::named("test_ground_flare");
+    let eddy = SpellId::named("test_ground_eddy");
+    let telegraph = GroundArea {
+        spell: flare,
+        centre: Position {
+            x: 1_000,
+            z: -2_000,
+        },
+        aim: 0,
+        stage: Stage::Telegraph,
+        remaining_ticks: 20,
+        holders: 0,
+        entered: 0,
+    };
+    let zone = GroundArea {
+        spell: eddy,
+        stage: Stage::Zone,
+        remaining_ticks: 90,
+        holders: 0b10,
+        entered: 0b10,
+        ..telegraph
+    };
+    let with = |areas: Vec<GroundArea>| {
+        let mut snapshot = Snapshot::capture(&arena, 3, Vec::new(), &[true, true]);
+        snapshot.fighters[0].areas = WireAreas(areas);
+        snapshot.hash = Arena::hash_state(
+            snapshot.tick,
+            &snapshot
+                .fighters
+                .iter()
+                .map(FighterState::combatant)
+                .collect::<Vec<_>>(),
+            None,
+        );
+        snapshot
+    };
+    let good = with(vec![telegraph, zone]);
+    assert_eq!(
+        ServerMessage::decode(&ServerMessage::Snapshot(good.clone()).encode()),
+        Ok(ServerMessage::Snapshot(good.clone()))
+    );
+    // A delta: counting down is free; a change is sent and applied.
+    let mut later = with(vec![
+        GroundArea {
+            remaining_ticks: 10,
+            ..telegraph
+        },
+        GroundArea {
+            remaining_ticks: 80,
+            ..zone
+        },
+    ]);
+    later.tick = good.tick + 10;
+    let (delta, _) = SnapshotDelta::from_pair(&good, &later).unwrap();
+    assert_eq!(delta.fighters[0].mask & delta::MASK_AREAS, 0);
+    assert_eq!(
+        SnapshotDelta::apply(&good, &delta.encode()),
+        Ok(later.clone())
+    );
+    let mut changed = later.clone();
+    changed.fighters[0].areas.0[1].holders = 0b11;
+    let (delta, _) = SnapshotDelta::from_pair(&good, &changed).unwrap();
+    assert_eq!(
+        delta.fighters[0].mask & delta::MASK_AREAS,
+        delta::MASK_AREAS
+    );
+    assert_eq!(SnapshotDelta::apply(&good, &delta.encode()), Ok(changed));
+    // An area that runs out is gone without a word.
+    let mut ended = later.clone();
+    ended.tick = good.tick + 20;
+    ended.fighters[0].areas.0.remove(0);
+    ended.fighters[0].areas.0[0].remaining_ticks = 70;
+    let (delta, _) = SnapshotDelta::from_pair(&good, &ended).unwrap();
+    assert_eq!(delta.fighters[0].mask & delta::MASK_AREAS, 0);
+    assert_eq!(SnapshotDelta::apply(&good, &delta.encode()), Ok(ended));
+    // Refused: a spell the class does not know, the same spell twice, a
+    // telegraph past its delay or holding units, a zone past its duration,
+    // over its cap or naming a seat off the roster, an aim on a circle, a
+    // centre off the floor.
+    let decodes =
+        |areas| ServerMessage::decode(&ServerMessage::Snapshot(with(areas)).encode()).is_ok();
+    let bad = [
+        vec![GroundArea {
+            spell: SpellId::named("pulse"),
+            ..telegraph
+        }],
+        vec![telegraph, telegraph],
+        vec![GroundArea {
+            remaining_ticks: 31,
+            ..telegraph
+        }],
+        vec![GroundArea {
+            holders: 1,
+            ..telegraph
+        }],
+        vec![GroundArea {
+            remaining_ticks: 91,
+            ..zone
+        }],
+        // Eddy holds two (the roster here is two, so three is off it too).
+        vec![GroundArea {
+            holders: 0b111,
+            ..zone
+        }],
+        vec![GroundArea {
+            entered: 0b100,
+            ..zone
+        }],
+        vec![GroundArea { aim: 1, ..zone }],
+        vec![GroundArea {
+            centre: Position {
+                x: arena_sim::arena::MAX_GROUND_COORD + 1,
+                z: 0,
+            },
+            ..zone
+        }],
+        vec![GroundArea {
+            remaining_ticks: 0,
+            ..zone
+        }],
+    ];
+    for areas in bad {
+        assert!(!decodes(areas.clone()), "{areas:?}");
+    }
+}
+
 /// Each fighter's class travels in the snapshot (ADR 0095): a mixed match
 /// round trips; a class past the last one, or one the data cannot seat, is
 /// refused; and the resources must be the class's.
@@ -2756,7 +2996,7 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
         };
         malformed(&bytes[..bytes.len() - 1]);
         let mut unknown = bytes.clone();
-        unknown[0] = 19;
+        unknown[0] = 20;
         malformed(&unknown);
         assert!(
             bytes[spell_at] < past,
@@ -2771,6 +3011,46 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
             malformed(&out_of_range);
         }
     }
+    // 24: a zone's tick heals as a periodic source, its end hits as the
+    // spell; not the other way round.
+    let font = WireSpell::named("test_ground_font");
+    let eddy = WireSpell::named("test_ground_eddy");
+    assert!(WireSource::Periodic(font).is_valid(true, false));
+    assert!(!WireSource::Periodic(font).is_valid(false, false));
+    assert!(WireSource::Spell(eddy).is_valid(false, false));
+    assert!(!WireSource::Periodic(eddy).is_valid(false, false));
+    // 24: `AreaResolved` round trips for a telegraphed spell only; a spell
+    // the data lacks, or one without a delay, is refused.
+    let flare = WireSpell::named("test_ground_flare");
+    let resolved = WireEvent::AreaResolved {
+        actor: 1,
+        spell: flare,
+    };
+    let snapshot = Snapshot {
+        events: vec![TickEvent {
+            tick: 1,
+            event: resolved,
+        }],
+        ..base.clone()
+    };
+    let frame = ServerMessage::Snapshot(snapshot.clone()).encode();
+    assert_eq!(
+        ServerMessage::decode(&frame),
+        Ok(ServerMessage::Snapshot(snapshot))
+    );
+    let bytes = postcard::to_allocvec(&resolved).unwrap();
+    for bad in [
+        past,
+        u8::try_from(WireSpell::named("test_ground_font").index()).unwrap(),
+        u8::try_from(WireSpell::named("pulse").index()).unwrap(),
+    ] {
+        let mut bytes = bytes.clone();
+        bytes[2] = bad;
+        assert!(ServerMessage::decode(&frame_with_event_bytes(&bytes)).is_err());
+    }
+    let mut far = bytes.clone();
+    far[1] = 2;
+    assert!(ServerMessage::decode(&frame_with_event_bytes(&far)).is_err());
     // 20: a resist reason past `Immune`.
     let resisted = reserved_and_new_events().pop().unwrap();
     let mut bytes = postcard::to_allocvec(&resisted).unwrap();
@@ -3045,8 +3325,31 @@ fn a_tick_past_the_event_limit_drops_aura_bookkeeping_first_and_keeps_finished()
     assert_eq!(events.last(), Some(&tick(finished)));
     assert!(!events.contains(&tick(expired)));
 
-    // Still over with no aura events left: the latest go, `Finished` stays.
-    let mut events = vec![tick(hit); MAX_EVENTS + 40];
+    // 24: then periodic hits and heals (over time and zone ticks), the
+    // latest first, before any spell's own hit.
+    let struck = WireEvent::Hit {
+        actor: 0,
+        target: 1,
+        damage: 5,
+        source: WireSource::Spell(WireSpell::named("pulse")),
+    };
+    let mut events = vec![tick(expired); 4];
+    events.extend(vec![tick(hit); 20]);
+    events.extend(vec![tick(struck); MAX_EVENTS - 10]);
+    events.push(tick(finished));
+    fit_events(&mut events);
+    assert_eq!(events.len(), MAX_EVENTS);
+    assert!(!events.contains(&tick(expired)));
+    assert_eq!(events.iter().filter(|item| **item == tick(hit)).count(), 9);
+    assert_eq!(
+        events.iter().filter(|item| **item == tick(struck)).count(),
+        MAX_EVENTS - 10
+    );
+    assert_eq!(events.last(), Some(&tick(finished)));
+
+    // Still over with no aura or periodic events left: the latest go,
+    // `Finished` stays.
+    let mut events = vec![tick(struck); MAX_EVENTS + 40];
     events.push(tick(finished));
     fit_events(&mut events);
     assert_eq!(events.len(), MAX_EVENTS);

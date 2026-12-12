@@ -254,12 +254,19 @@ Kits use these so they can be built from data later. Source:
   and each unit its own diminishing returns. Ground circles cast at a
   point with ground aiming are played from slice 1.3b
   ([ADR 0101](../decisions/0101-ground-point-targeting.md)). Telegraphs
-  and lasting zones (1.3c) and areas around a summon (1.10) are still to
-  come: list those under "New mechanics".
+  (a delay, then the area acts on who is inside) and circle ground zones
+  (tick, inside, enter, first entry, leave and end effects per side, slots
+  filled nearest first or first in, one zone per spell per caster,
+  outliving the caster; at most 4 such abilities a kit, and at most one
+  team zone, which the loader checks) are played from
+  slice 1.3c ([ADR 0102](../decisions/0102-telegraphs-and-ground-zones.md)).
+  Areas around a summon or following a unit (1.10), per-side caps inside
+  one zone and per-cast application caps are still to come: list those
+  under "New mechanics".
 
-Anything else (ground, telegraph and zone areas, absorb shields, immunity, knockback, pull, charge, leap,
+Anything else (absorb shields, immunity, knockback, pull, charge, leap,
 teleport, stealth, dispel/purge/cleanse, healing reduction, damage
-transfer, ground zones, charges, procs, CC break) is a **new mechanic**:
+transfer, charges, procs, CC break) is a **new mechanic**:
 use it if the kit needs it, and list it in the class file's "New mechanics"
 section so the implementation phase can plan it.
 

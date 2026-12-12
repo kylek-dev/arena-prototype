@@ -247,7 +247,42 @@ How the units are picked, against the state before the tick's damage like every 
 2. Those inside the shape (a unit is its position, as for ranges; on an edge counts as inside, within rounding: a cone's half angle to about 0.005°, an aimed direction to about 1/16384 of the distance across a diagonal) and in line of sight of where the area starts: the centre of a circle (the point for `AtPoint`), the caster for a cone or a line, the last link for a chain (pillars and walls block it, as for casts).
 3. In order: the target of `AroundTarget` first, then by `order`, ties to the nearer to the centre, then to the lower actor index; at most `max_targets`.
 
-Each picked unit takes every effect as if it were the spell's target: a `Conditional` decides for that unit, a scaled amount counts that unit's auras, each crowd control counts toward that unit's own diminishing returns (§8), and each hit, heal and aura is its own combat event (`Hit`, `Healed`, `AuraApplied`, `ControlApplied`) naming the spell. Geometry is integer only (ADR 0100). Not yet: telegraphs and lasting zones (1.3c), areas around another unit such as a summon (the shape hook exists; slice 1.10), and per-effect targeting within an area (the main target only, or the others only).
+Each picked unit takes every effect as if it were the spell's target: a `Conditional` decides for that unit, a scaled amount counts that unit's auras, each crowd control counts toward that unit's own diminishing returns (§8), and each hit, heal and aura is its own combat event (`Hit`, `Healed`, `AuraApplied`, `ControlApplied`) naming the spell. Geometry is integer only (ADR 0100). Not yet: areas around another unit such as a summon (the shape hook exists; slice 1.10), and per-effect targeting within an area (the main target only, or the others only).
+
+#### 3.2.1 Telegraphs and zones
+
+Implemented in slice 1.3c ([ADR 0102](decisions/0102-telegraphs-and-ground-zones.md)). An area may act after a delay, drawn on the ground meanwhile (a telegraph), and may leave a lasting zone. Example, a flare that lands a second after the cast, then a mire that slows enemies inside it for 4 s:
+
+```toml
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 6_000 }
+affects = "Enemies"
+max_targets = 3
+delay_ms = 1_000
+warn_ms = 300
+
+[abilities.area.zone]
+duration_ms = 4_000
+
+[[abilities.area.zone.rules]]
+when = "Inside"
+effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 1_000 }]
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `delay_ms` | integer, default 0 | The area acts this long after the cast lands (whole ticks, at most 10,000), on the units inside it then; meanwhile clients draw a marker. Not on a `Chain` |
+| `warn_ms` | integer, default 0 | The last part of the delay drawn as a warning; at most `delay_ms` |
+| `zone.duration_ms` | integer | After acting the area stays this long (whole ticks, 1 to 60,000). A zone is a circle |
+| `zone.interval_ms` | integer | How often `Tick` rules fire; needed with a `Tick` rule and only then, and the duration must be a whole number of intervals (the last pulse is on the final tick) |
+| `zone.slots` | `Nearest` (default) or `FirstIn` | Who holds the zone's `max_targets` slots: each tick the eligible units nearest the centre, or the first to enter, keeping their slot while they stay eligible, a free slot going to the next unit in area order |
+| `zone.rules` | list | At least one `{ when, affects, linger, effects }` |
+| `when` | `Tick`, `Inside`, `Enter`, `FirstEnter`, `Leave` or `End` | Every interval on each holder; auras held while inside; on gaining a slot (each time); on gaining one for the first time this cast; on losing one alive (walking out, or nearer units taking it in a `Nearest` zone; not on falling); on each holder when the zone ends |
+| `affects` | `Enemies`, `Allies` or `Both`, default the area's | The side the rule reaches; may narrow a `Both` area, never widen one. The side checks of §3.2 apply per rule |
+| `linger` | bool, default false | Only on `Inside`: the aura stays its own full `duration_ms` after leaving or the zone's end. Otherwise an `Inside` aura comes off then, and its `duration_ms` is only how long it is refreshed to while inside (started over once half of it has gone) |
+| `effects` | list | `Inside` rules hold only `MovementSpeed`, `DamageDone` and `DamageTaken`; no rule holds `Conditional` or `Interrupt` |
+
+An ability with a zone may have no `effects` of its own. The zone's effects count as the ability's for the caps (a zone's slow is area crowd control), the area damage cooldown and the effect limit (8 per ability, its own first). A kit holds at most 4 telegraphed or zone abilities (counting `includes`), and at most one team zone: a zone with a rule giving allies a negative `DamageTaken`. The area is fixed where it lands; a new cast of the same spell replaces it (without its `End` rules); it outlives its caster. `Tick` hits and heals are periodic (as damage over time); everything else is the spell's. Crowd control in a zone diminishes per unit (§8).
 
 ## 4. Effect Types
 
@@ -658,12 +693,14 @@ Implemented in slice 1.3a ([ADR 0100](decisions/0100-area-shapes-caps-and-friend
 
 Implemented in slice 1.3b ([ADR 0101](decisions/0101-ground-point-targeting.md)): the `Ground` target type (§3.1) with the `AtPoint` area shape (§3.2), a cast at a point on the wire (`CastAt`), the server's range, open floor and line of sight checks for the point, the `InvalidPoint` refusal, and the client's aiming reticle. The ground test spells (`test_ground_blast`, `test_ground_mend`, `test_ground_snare`) are on the `test_melee` fixture class only. `RULES_VERSION` 16, `PROTOCOL_VERSION` 23.
 
+Implemented in slice 1.3c ([ADR 0102](decisions/0102-telegraphs-and-ground-zones.md)): telegraphs (`delay_ms`, `warn_ms`) and ground zones (`zone`: duration, interval, slots and rules) on areas (§3.2.1), each caster's areas in its state and on the wire, the `AreaResolved` event, and ground decals in the client. The zone test spells (`test_ground_flare`, `test_ground_mire`, `test_ground_font`, `test_ground_eddy`) are on the `test_melee` fixture class only. `RULES_VERSION` 17, `PROTOCOL_VERSION` 24.
+
 Not yet: the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 
 Before implementing the rest, the team should review:
 
 1. Ability field names and supported effect types.
 2. Resource identifiers and class/spec restrictions.
-3. Telegraphs and zones (slice 1.3c).
+3. Telegraphs and zones (slice 1.3c, proposed in ADR 0102).
 4. DoT and summon behavior.
 5. Casting, cooldown, and DR rules.

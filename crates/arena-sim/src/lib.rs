@@ -212,3 +212,4 @@ pub mod specs;
 pub mod spells;
 pub mod stat_templates;
 pub mod talents;
+pub mod zones;

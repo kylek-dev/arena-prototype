@@ -23,6 +23,7 @@ use arena_sim::auras::{Aura, Auras, MAX_AURAS, MAX_SPELL_EFFECTS, aura_spec};
 use arena_sim::classes::Class;
 use arena_sim::diminishing::{DR_KINDS, Diminishing, DrEntry, DrKind};
 use arena_sim::spells::{Control, MAX_RESOURCES, SpellEffect, SpellId};
+use arena_sim::zones::{GroundArea, MAX_FIGHTER_AREAS, Stage};
 use serde::{Deserialize, Serialize};
 
 /// Bumped on any incompatible change to a message layout. `Hello` stays
@@ -83,7 +84,10 @@ use serde::{Deserialize, Serialize};
 ///     of a ground spell), a `point` after `target` on `WireCast` and
 ///     `WireBufferedCast` (in snapshots and deltas), and the `InvalidPoint`
 ///     rejection after `NotInKit`.
-pub const PROTOCOL_VERSION: u16 = 23;
+/// 24: telegraphs and ground zones (ADR 0102): each fighter's `areas` after
+///     `engaged` (in snapshots, and in deltas behind `MASK_AREAS`), and the
+///     `AreaResolved` event after `ControlResisted`.
+pub const PROTOCOL_VERSION: u16 = 24;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -123,7 +127,12 @@ pub const PROTOCOL_VERSION: u16 = 23;
 ///    caster's sight (checked again when a timed cast completes); its
 ///    `AtPoint` circle picks units around the point by the area rules; the
 ///    state hash covers a cast's point; the melee fixture's ground spells.
-pub const RULES_VERSION: u32 = 16;
+/// 17: telegraphs and ground zones (ADR 0102): an area may act after a
+///    delay (a marker meanwhile) and leave a lasting zone with slots and
+///    rules (tick, inside aura, enter, first entry, leave, end), each
+///    caster's areas in its state and the state hash; the melee fixture's
+///    zone spells.
+pub const RULES_VERSION: u32 = 17;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -996,6 +1005,97 @@ impl<'de> Deserialize<'de> for WireAuras {
     }
 }
 
+/// A fighter's telegraphs and zones on the wire (ADR 0102): a sequence of
+/// at most [`MAX_FIGHTER_AREAS`] `(spell, x, z, aim, stage, remaining_ticks,
+/// holders, entered)`, in the order the rules hold them. Decoding refuses
+/// longer lists and unknown stages; what each area may be is checked with
+/// the rest of the fighter by [`Combatant::is_valid`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WireAreas(pub Vec<GroundArea>);
+
+#[derive(Serialize, Deserialize)]
+struct WireArea {
+    spell: WireSpell,
+    x: i32,
+    z: i32,
+    aim: u16,
+    /// 0 a telegraph, 1 a zone.
+    stage: u8,
+    remaining_ticks: u32,
+    holders: u64,
+    entered: u64,
+}
+
+impl Serialize for WireAreas {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeSeq;
+        let mut seq = serializer.serialize_seq(Some(self.0.len()))?;
+        for area in &self.0 {
+            seq.serialize_element(&WireArea {
+                spell: area.spell.into(),
+                x: area.centre.x,
+                z: area.centre.z,
+                aim: area.aim,
+                stage: match area.stage {
+                    Stage::Telegraph => 0,
+                    Stage::Zone => 1,
+                },
+                remaining_ticks: area.remaining_ticks,
+                holders: area.holders,
+                entered: area.entered,
+            })?;
+        }
+        seq.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for WireAreas {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visit;
+        impl<'de> serde::de::Visitor<'de> for Visit {
+            type Value = WireAreas;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                write!(f, "at most {MAX_FIGHTER_AREAS} areas")
+            }
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> Result<Self::Value, A::Error> {
+                let mut list = Vec::new();
+                while let Some(area) = seq.next_element::<WireArea>()? {
+                    if list.len() == MAX_FIGHTER_AREAS {
+                        return Err(serde::de::Error::invalid_length(list.len() + 1, &self));
+                    }
+                    let stage = match area.stage {
+                        0 => Stage::Telegraph,
+                        1 => Stage::Zone,
+                        other => {
+                            return Err(serde::de::Error::invalid_value(
+                                serde::de::Unexpected::Unsigned(u64::from(other)),
+                                &"a stage (0 or 1)",
+                            ));
+                        }
+                    };
+                    list.push(GroundArea {
+                        spell: area.spell.into(),
+                        centre: Position {
+                            x: area.x,
+                            z: area.z,
+                        },
+                        aim: area.aim,
+                        stage,
+                        remaining_ticks: area.remaining_ticks,
+                        holders: area.holders,
+                        entered: area.entered,
+                    });
+                }
+                Ok(WireAreas(list))
+            }
+        }
+        deserializer.deserialize_seq(Visit)
+    }
+}
+
 /// The enemy a fighter's weapon is engaged with (ADR 0099): its actor and
 /// whether the fighter chose it by casting at it. The roster checks it
 /// (an enemy, a fighter with a weapon, none in a hub world).
@@ -1121,6 +1221,8 @@ pub struct FighterState {
     pub swing_remaining: u32,
     /// The enemy the fighter's weapon is engaged with (ADR 0099).
     pub engaged: Option<WireEngaged>,
+    /// The fighter's telegraphs and ground zones (ADR 0102).
+    pub areas: WireAreas,
     /// Whether this fighter's player is attached. A disconnected fighter
     /// stands idle (no forfeit) and its player may rejoin with the same
     /// ticket; clients show it as disconnected. Not part of the rules or
@@ -1154,6 +1256,7 @@ impl FighterState {
             diminishing: self.diminishing.0,
             swing_remaining: self.swing_remaining,
             engaged: self.engaged.map(WireEngaged::engaged),
+            areas: self.areas.0.clone(),
         }
     }
     pub fn new(fighter: &Combatant, connected: bool) -> Self {
@@ -1176,6 +1279,7 @@ impl FighterState {
             diminishing: WireDiminishing(fighter.diminishing),
             swing_remaining: fighter.swing_remaining,
             engaged: fighter.engaged.map(WireEngaged::of),
+            areas: WireAreas(fighter.areas.clone()),
             connected,
         }
     }
@@ -1286,7 +1390,8 @@ impl From<WireSource> for Source {
 impl WireSource {
     /// A spell source names a spell whose data does what the event says:
     /// a direct hit damages (`heal` false) or heals (`heal` true), a
-    /// periodic pulse deals damage or healing over time. An auto attack
+    /// periodic pulse deals damage or healing over time, or comes from a
+    /// zone's `Tick` rule that damages or heals (ADR 0102). An auto attack
     /// only damages, and only from an actor whose class has a weapon
     /// (`armed`, ADR 0099).
     fn is_valid(self, heal: bool, armed: bool) -> bool {
@@ -1304,11 +1409,24 @@ impl WireSource {
                 SpellEffect::Heal { .. } => heal,
                 _ => false,
             }),
-            Self::Periodic(spell) => does(spell, |effect, heal| match effect {
-                SpellEffect::DamageOverTime { .. } => !heal,
-                SpellEffect::HealOverTime { .. } => heal,
-                _ => false,
-            }),
+            // Damage or healing over time, or a zone's `Tick` rule hitting or
+            // healing (ADR 0102).
+            Self::Periodic(spell) => {
+                does(spell, |effect, heal| match effect {
+                    SpellEffect::DamageOverTime { .. } => !heal,
+                    SpellEffect::HealOverTime { .. } => heal,
+                    _ => false,
+                }) || SpellId::from(spell)
+                    .spell()
+                    .zone_rules()
+                    .filter(|rule| rule.when == arena_sim::zones::Trigger::Tick)
+                    .flat_map(|rule| &rule.effects)
+                    .any(|effect| match effect {
+                        SpellEffect::Damage { .. } => !heal,
+                        SpellEffect::Heal { .. } => heal,
+                        _ => false,
+                    })
+            }
             Self::AutoAttack => !heal && armed,
             Self::Environment => true,
         }
@@ -1461,8 +1579,10 @@ pub struct TickEvent {
 /// Fits one snapshot's events within [`MAX_EVENTS`], so a tick busier than a
 /// snapshot may carry never makes every recipient refuse it (ADR 0096).
 /// Aura bookkeeping goes first, latest first (every fighter's auras are in
-/// its state anyway); then the latest of the rest, always keeping a
-/// `Finished`. Order is kept.
+/// its state anyway); then periodic hits and heals (damage and healing over
+/// time and zone ticks, ADR 0102: health is in the state too), latest
+/// first; then the latest of the rest, always keeping a `Finished`. Order
+/// is kept.
 pub fn fit_events(events: &mut Vec<TickEvent>) {
     let aura = |item: &TickEvent| {
         matches!(
@@ -1472,21 +1592,35 @@ pub fn fit_events(events: &mut Vec<TickEvent>) {
                 | WireEvent::AuraRemoved { .. }
         )
     };
-    let excess = events.len().saturating_sub(MAX_EVENTS);
-    if excess == 0 {
-        return;
-    }
-    // Keep the earliest aura events, dropping the latest `excess` of them.
-    let auras = events.iter().filter(|item| aura(item)).count();
-    let mut kept_auras = auras.saturating_sub(excess);
-    events.retain(|item| {
-        if !aura(item) {
-            return true;
+    let periodic = |item: &TickEvent| {
+        matches!(
+            item.event,
+            WireEvent::Hit {
+                source: WireSource::Periodic(_),
+                ..
+            } | WireEvent::Healed {
+                source: WireSource::Periodic(_),
+                ..
+            }
+        )
+    };
+    for droppable in [&aura as &dyn Fn(&TickEvent) -> bool, &periodic] {
+        let excess = events.len().saturating_sub(MAX_EVENTS);
+        if excess == 0 {
+            return;
         }
-        let keep = kept_auras > 0;
-        kept_auras = kept_auras.saturating_sub(1);
-        keep
-    });
+        // Keep the earliest of them, dropping the latest `excess`.
+        let count = events.iter().filter(|item| droppable(item)).count();
+        let mut kept = count.saturating_sub(excess);
+        events.retain(|item| {
+            if !droppable(item) {
+                return true;
+            }
+            let keep = kept > 0;
+            kept = kept.saturating_sub(1);
+            keep
+        });
+    }
     if events.len() > MAX_EVENTS {
         let finished = events
             .iter()
@@ -1613,6 +1747,11 @@ pub enum WireEvent {
         spell: WireSpell,
         control: WireControl,
         reason: WireResisted,
+    },
+    /// `actor`'s telegraph of `spell` acted (ADR 0102, protocol 24).
+    AreaResolved {
+        actor: u8,
+        spell: WireSpell,
     },
 }
 impl WireEvent {
@@ -1833,6 +1972,13 @@ impl WireEvent {
                 killer: opt_actor(killer)?,
                 source: source.map(WireSource::from),
             }),
+            ArenaEvent::AreaResolved {
+                actor: index,
+                spell,
+            } => Some(Self::AreaResolved {
+                actor: actor(index)?,
+                spell: spell.into(),
+            }),
             ArenaEvent::Finished(result) => Some(Self::Finished(result.into())),
             ArenaEvent::Rejected { actor, reason } => {
                 (actor == recipient).then(|| Self::Rejected(reason.into()))
@@ -2001,6 +2147,15 @@ impl WireEvent {
             } => valid_actor(actor) && valid_actor(target) && valid_actor(aura_caster),
             Self::Displaced { actor, target, .. } => valid_actor(actor) && valid_actor(target),
             Self::Summoned { actor, .. } => valid_actor(actor),
+            // Only a telegraphed area acts after a delay.
+            Self::AreaResolved { actor, spell } => {
+                valid_actor(actor)
+                    && SpellId::from(spell)
+                        .spell()
+                        .area
+                        .as_ref()
+                        .is_some_and(|area| area.delay_ticks > 0)
+            }
             Self::Died {
                 actor,
                 killer,

@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 use crate::cooldowns::{CooldownList, take_cooldown_list};
 use crate::{
     DecodeError, FighterScore, FighterState, MAX_EVENTS, MAX_FIGHTERS, MAX_SERVER_FRAME,
-    MAX_WORLD_FIGHTERS, Snapshot, TickEvent, WireAuras, WireBufferedCast, WireCast, WireClass,
-    WireDiminishing, WireResources, WireResult, WireRoster, valid_snapshot,
+    MAX_WORLD_FIGHTERS, Snapshot, TickEvent, WireAreas, WireAuras, WireBufferedCast, WireCast,
+    WireClass, WireDiminishing, WireResources, WireResult, WireRoster, valid_snapshot,
 };
 
 /// Bitmask flags for [`FighterDelta`]. Most frequently changing fields occupy
@@ -47,8 +47,12 @@ pub const MASK_SWING: u32 = 1 << 17;
 /// The enemy the fighter's weapon is engaged with changed (ADR 0099,
 /// protocol 21).
 pub const MASK_ENGAGED: u32 = 1 << 18;
+/// The telegraphs and zones differ from the previous snapshot's after plain
+/// countdown (one acted, began, ended, or its slots changed; ADR 0102,
+/// protocol 24).
+pub const MASK_AREAS: u32 = 1 << 19;
 /// Every bit a mask may set.
-const MASK_ALL: u32 = (MASK_ENGAGED << 1) - 1;
+const MASK_ALL: u32 = (MASK_AREAS << 1) - 1;
 
 /// Per-field change counters accumulated across consecutive snapshots.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,6 +127,7 @@ pub struct FighterDelta {
     pub diminishing: WireDiminishing,
     pub swing_remaining: u32,
     pub engaged: Option<crate::WireEngaged>,
+    pub areas: WireAreas,
 }
 
 /// Lossless delta for one [`Snapshot`] relative to a prior snapshot.
@@ -199,6 +204,23 @@ fn expected_auras(prev: WireAuras, tick_delta: u64) -> WireAuras {
         })
         .collect();
     WireAuras(arena_sim::auras::Auras::from_list(&decayed).unwrap_or_default())
+}
+
+/// `prev`'s telegraphs and zones after `tick_delta` ticks of plain
+/// countdown (ADR 0102): each `tick_delta` shorter, those that would reach
+/// 0 gone (what they became is sent).
+fn expected_areas(prev: &WireAreas, tick_delta: u64) -> WireAreas {
+    let dt = u32::try_from(tick_delta).unwrap_or(u32::MAX);
+    WireAreas(
+        prev.0
+            .iter()
+            .filter(|area| area.remaining_ticks > dt)
+            .map(|area| arena_sim::zones::GroundArea {
+                remaining_ticks: area.remaining_ticks - dt,
+                ..*area
+            })
+            .collect(),
+    )
 }
 
 /// `prev`'s diminishing returns after `tick_delta` ticks of plain decay: a
@@ -372,6 +394,10 @@ impl SnapshotDelta {
                 d.mask |= MASK_ENGAGED;
                 d.engaged = c.engaged;
             }
+            if c.areas != expected_areas(&p.areas, tick_delta) {
+                d.mask |= MASK_AREAS;
+                d.areas = c.areas.clone();
+            }
             if c.connected != p.connected {
                 d.mask |= MASK_CONNECTED_FLIP;
                 counts.connected_changed += 1;
@@ -471,6 +497,9 @@ impl SnapshotDelta {
             if f.mask & MASK_ENGAGED != 0 {
                 out = postcard::to_extend(&f.engaged, out).expect("engagement encodes");
             }
+            if f.mask & MASK_AREAS != 0 {
+                out = postcard::to_extend(&f.areas, out).expect("areas encode");
+            }
         }
         postcard::to_extend(&self.events, out).expect("events encode")
     }
@@ -544,6 +573,9 @@ impl SnapshotDelta {
             }
             if f.mask & MASK_ENGAGED != 0 {
                 total += postcard_len(&f.engaged);
+            }
+            if f.mask & MASK_AREAS != 0 {
+                total += postcard_len(&f.areas);
             }
         }
         let events_bytes = postcard_len(&self.events);
@@ -619,7 +651,7 @@ impl SnapshotDelta {
             let (mask, next) =
                 postcard::take_from_bytes::<u32>(rest).map_err(|_| DecodeError::Malformed)?;
             rest = next;
-            // Every bit up to `MASK_ENGAGED` names a field; a higher one is
+            // Every bit up to `MASK_AREAS` names a field; a higher one is
             // not a mask this protocol writes.
             if mask & !MASK_ALL != 0 {
                 return Err(DecodeError::Malformed);
@@ -638,6 +670,7 @@ impl SnapshotDelta {
                 auras: expected_auras(base.auras, tick_delta),
                 diminishing: expected_diminishing(base.diminishing, tick_delta),
                 swing_remaining: expected_timer(base.swing_remaining, tick_delta),
+                areas: expected_areas(&base.areas, tick_delta),
                 ..base.clone()
             };
             if mask & MASK_CLASS != 0 {
@@ -755,6 +788,12 @@ impl SnapshotDelta {
                     .map_err(|_| DecodeError::Malformed)?;
                 rest = next;
                 f.engaged = engaged;
+            }
+            if mask & MASK_AREAS != 0 {
+                let (areas, next) = postcard::take_from_bytes::<WireAreas>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.areas = areas;
             }
             if mask & MASK_CONNECTED_FLIP != 0 {
                 f.connected = !f.connected;
@@ -1478,7 +1517,7 @@ mod tests {
 
         // A mask bit no field names.
         let (mut delta, _) = SnapshotDelta::from_pair(&prev, &again).unwrap();
-        delta.fighters[0].mask |= MASK_ENGAGED << 1;
+        delta.fighters[0].mask |= MASK_AREAS << 1;
         assert_eq!(
             SnapshotDelta::apply(&prev, &delta.encode()),
             Err(DecodeError::Malformed)

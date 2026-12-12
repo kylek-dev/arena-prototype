@@ -1454,3 +1454,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** Important (fixed): "Aim at the ground" never reached the page, because refusals arriving while aiming were skipped and the baseline moved on. Minor (fixed): aiming now ends with the round and the preview, an Escape right after confirming no longer cancels the new cast, one refusal string, a test comment.
 - **Learnings:** `observeCastResult` compares consecutive snapshots, so any state that makes it return early must still surface refusals.
 - **Next Recommended Slice:** 1.3c, telegraphs and ground zones (`auto/mech-zones`).
+
+## 2026-12-12 — Class kits slice 1.3c: telegraphs and ground zones
+- **Branch / Commit:** `auto/mech-zones`
+- **Base / PR:** `auto/mech-ground-target` (#187), stacked
+- **Lane:** A, with a Lane B part (ground decals, pending human review in `docs/UI-REVIEW.md`)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.3c, matrix rows M10, M11 (ADR 0102 proposed).
+- **Changes:** areas take `delay_ms`/`warn_ms` (telegraph markers on the wire, resolved exactly at the delay on whoever is inside) and an optional `zone` with duration, interval, `Nearest`/`FirstIn` slots and rules `Tick`, `Inside`, `Enter`, `FirstEnter`, `Leave`, `End` per side; areas stay where they land and outlive the caster; a recast replaces the old area; one team zone per kit; up to 8 effects per ability; `AreaResolved` event; `fit_events` drops aura events, then periodic hits; client draws ember (enemy) and teal (ally) ground decals; protocol 23→24, rules 16→17; worst-case frame 20,009 bytes.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (941 Rust, 60 Python, 74 node, 95 Vitest files / 695 tests; headless winner 0 and zone scenario; smoke 1143 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** Important (fixed): Enter and Leave rules never ran at runtime. Minor (fixed): one team zone per kit enforced, recasts and hub respawns no longer leave inside auras behind, take-off ignores side changes, replacement asserted, inside auras refresh at half time instead of every tick.
+- **Learnings:** zone holders are recomputed from who is inside each tick, so slots free on leave and death without bookkeeping.
+- **Next Recommended Slice:** 1.4, shields and modifiers (`auto/mech-shields`).

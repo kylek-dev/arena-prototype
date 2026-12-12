@@ -410,6 +410,58 @@ pub struct AreaData {
     /// Conditions each unit must meet, read with the unit as the target.
     #[serde(default)]
     pub filters: Vec<ConditionData>,
+    /// A telegraph (M10, ADR 0102): the area acts `delay_ms` after the
+    /// cast lands, on the units inside it then, while a marker shows where.
+    /// Default 0: it acts at once.
+    #[serde(default)]
+    pub delay_ms: u32,
+    /// The marker's last `warn_ms` before it acts are its warning phase
+    /// (clients draw it hotter). Default 0: no warning phase.
+    #[serde(default)]
+    pub warn_ms: u32,
+    /// A lasting ground zone (M11, ADR 0102) the area leaves once it has
+    /// acted. Default none.
+    #[serde(default)]
+    pub zone: Option<ZoneData>,
+}
+
+/// A lasting zone (ADR 0102): the area's circle stays for `duration_ms`,
+/// holding at most the area's `max_targets` units of its side at a time
+/// (its slots), and each rule acts on the units holding a slot.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneData {
+    pub duration_ms: u32,
+    /// How often `Tick` rules act, from the zone's start; needed with a
+    /// `Tick` rule and a whole part of `duration_ms`.
+    #[serde(default)]
+    pub interval_ms: u32,
+    /// Who holds the slots when more units stand inside than the cap:
+    /// `Nearest` (default) re-picks the nearest every tick, `FirstIn` keeps
+    /// the first to enter until they leave.
+    #[serde(default)]
+    pub slots: crate::zones::SlotOrder,
+    /// What the zone does, and when.
+    pub rules: Vec<ZoneRuleData>,
+}
+
+/// One zone rule (ADR 0102): `effects` on the units of `affects` holding a
+/// slot, `when` the trigger fires.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneRuleData {
+    pub when: crate::zones::Trigger,
+    /// Narrows the area's side for this rule (`Enemies` or `Allies` in a
+    /// `Both` area). Default: the area's side.
+    #[serde(default)]
+    pub affects: Option<Side>,
+    /// `Inside` only: the aura stays its `duration_ms` after the unit
+    /// leaves or the zone ends, instead of ending at once. Default `false`.
+    #[serde(default)]
+    pub linger: bool,
+    /// Plain effects (no `Conditional` or `Interrupt`); an `Inside` rule's
+    /// are auras that modify (movement speed, damage done or taken).
+    pub effects: Vec<EffectData>,
 }
 
 /// An area's shape; distances in millimetres.
@@ -641,9 +693,45 @@ impl EffectData {
 }
 impl AbilityData {
     /// Every effect the ability may resolve, in aura order
-    /// ([`EffectData::leaves`]).
+    /// ([`EffectData::leaves`]), then its zone rules' effects in rule order
+    /// (ADR 0102).
     pub fn leaves(&self) -> Vec<&EffectData> {
-        self.effects.iter().flat_map(EffectData::leaves).collect()
+        self.effects
+            .iter()
+            .flat_map(EffectData::leaves)
+            .chain(self.zone_effects())
+            .collect()
+    }
+
+    /// Every effect of the zone's rules, in order (none without a zone).
+    pub fn zone_effects(&self) -> impl Iterator<Item = &EffectData> {
+        self.area
+            .iter()
+            .flat_map(|area| &area.zone)
+            .flat_map(|zone| &zone.rules)
+            .flat_map(|rule| &rule.effects)
+    }
+
+    /// Whether casting it leaves a marker or a zone on the ground for a
+    /// while (ADR 0102): a telegraphed or zone area.
+    pub fn lingers(&self) -> bool {
+        self.area
+            .as_ref()
+            .is_some_and(|area| area.delay_ms > 0 || area.zone.is_some())
+    }
+
+    /// Whether it leaves a team zone (TEMPLATE.md, ADR 0102): a zone with
+    /// a rule that makes allies take less damage (a negative `DamageTaken`
+    /// reaching `Allies`, or a `Both` area's allies by default).
+    pub fn team_zone(&self) -> bool {
+        self.area.as_ref().is_some_and(|area| {
+            area.zone.iter().flat_map(|zone| &zone.rules).any(|rule| {
+                rule.affects.unwrap_or(area.affects) != Side::Enemies
+                    && rule.effects.iter().any(|effect| {
+                        matches!(effect, EffectData::DamageTaken { percent, .. } if *percent < 0)
+                    })
+            })
+        })
     }
 
     /// Whether some effect of the ability leaves an aura.
@@ -1350,6 +1438,34 @@ fn build_kits(
                 .filter(|(_, (owner, _))| Some(*owner) == own)
                 .map(|(spell, _)| SpellId::new(spell as u16)),
         );
+        // Each lingering ability holds at most one marker or zone per
+        // fighter (ADR 0102), so this bounds a fighter's areas.
+        let lingering = kit
+            .iter()
+            .filter(|spell| {
+                let (owner, index) = spells[spell.index()];
+                classes[owner].1.abilities[index].lingers()
+            })
+            .count();
+        if lingering > crate::zones::MAX_FIGHTER_AREAS {
+            errors.push(format!(
+                "{at}: the kit has {lingering} telegraphed or zone abilities counting `includes`, more than {}",
+                crate::zones::MAX_FIGHTER_AREAS
+            ));
+        }
+        // At most one team zone a kit (TEMPLATE.md).
+        let team_zones = kit
+            .iter()
+            .filter(|spell| {
+                let (owner, index) = spells[spell.index()];
+                classes[owner].1.abilities[index].team_zone()
+            })
+            .count();
+        if team_zones > 1 {
+            errors.push(format!(
+                "{at}: the kit has {team_zones} team zones (allies inside take less damage) counting `includes`, more than 1"
+            ));
+        }
         if kit.len() > MAX_KIT_ABILITIES {
             errors.push(format!(
                 "{at}: the kit has {} abilities counting `includes`, more than {MAX_KIT_ABILITIES} (TEMPLATE.md's category maxima)",
@@ -1424,11 +1540,15 @@ fn validate_ability(
         check_range(ability.range_mm, 1, MAX_RANGE_MM, &at, "range_mm", errors);
     }
     let leaves = ability.leaves().len();
-    if ability.effects.is_empty() {
+    let zone = ability
+        .area
+        .as_ref()
+        .is_some_and(|area| area.zone.is_some());
+    if ability.effects.is_empty() && !zone {
         errors.push(format!("{at}: `effects` is empty"));
     } else if leaves > crate::auras::MAX_SPELL_EFFECTS {
         errors.push(format!(
-            "{at}: `effects` lists {leaves}, at most {} are allowed (a `Conditional` counts the effects of its branches)",
+            "{at}: `effects` lists {leaves}, at most {} are allowed (a `Conditional` counts the effects of its branches, and a zone's rules count theirs)",
             crate::auras::MAX_SPELL_EFFECTS
         ));
     }
@@ -1450,9 +1570,10 @@ fn validate_ability(
         )),
         None => {}
     }
+    let side = ability.area.as_ref().map(|area| area.affects);
     for (index, effect) in ability.effects.iter().enumerate() {
         let at = format!("{at} effect {}", index + 1);
-        validate_effect(effect, ability, rules, &at, errors);
+        validate_effect(effect, ability, side, rules, &at, errors);
         if let EffectData::Conditional {
             condition,
             then,
@@ -1473,7 +1594,7 @@ fn validate_ability(
                         EffectData::Interrupt { .. } => errors.push(format!(
                             "{at}: an `Interrupt` cannot be conditional"
                         )),
-                        _ => validate_effect(inner, ability, rules, &at, errors),
+                        _ => validate_effect(inner, ability, side, rules, &at, errors),
                     }
                 }
             }
@@ -1620,6 +1741,116 @@ fn validate_area(
     }
     for (index, filter) in area.filters.iter().enumerate() {
         validate_condition(filter, &format!("{at} filter {}", index + 1), 1, errors);
+    }
+    validate_lingering(ability, area, rules, &at, errors);
+}
+
+/// Longest telegraph delay (ADR 0102): long enough for any warning, short
+/// enough that a marker is about what happens next.
+pub const MAX_DELAY_MS: u32 = 10_000;
+/// Longest ground zone (ADR 0102).
+pub const MAX_ZONE_MS: u32 = 60_000;
+
+/// Checks an area's telegraph and zone (ADR 0102): whole-tick times within
+/// their limits, a warning inside the delay, shapes with a fixed place (no
+/// chain; a zone is a circle), and each zone rule's trigger, side and
+/// effects.
+fn validate_lingering(
+    ability: &AbilityData,
+    area: &AreaData,
+    rules: Option<&CombatRules>,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    use crate::zones::Trigger;
+    if area.delay_ms > 0 {
+        check_time(area.delay_ms, true, at, "delay_ms", errors);
+        check_range(area.delay_ms, 1, MAX_DELAY_MS, at, "delay_ms", errors);
+    }
+    if area.warn_ms > 0 {
+        check_time(area.warn_ms, true, at, "warn_ms", errors);
+        if area.warn_ms > area.delay_ms {
+            errors.push(format!(
+                "{at}: `warn_ms` {} is longer than `delay_ms` {} (the warning is the end of the delay)",
+                area.warn_ms, area.delay_ms
+            ));
+        }
+    }
+    let lingers = area.delay_ms > 0 || area.zone.is_some();
+    if lingers && matches!(area.shape, ShapeData::Chain { .. }) {
+        errors.push(format!(
+            "{at}: a `Chain` has no fixed place, so it cannot be telegraphed or leave a zone"
+        ));
+    }
+    let Some(zone) = &area.zone else {
+        return;
+    };
+    let at = format!("{at} `zone`");
+    check_time(zone.duration_ms, true, &at, "duration_ms", errors);
+    check_range(zone.duration_ms, 1, MAX_ZONE_MS, &at, "duration_ms", errors);
+    if !matches!(
+        area.shape,
+        ShapeData::AroundCaster { .. } | ShapeData::AroundTarget { .. } | ShapeData::AtPoint { .. }
+    ) {
+        errors.push(format!(
+            "{at}: a zone is a circle: its area's shape must be `AroundCaster`, `AroundTarget` or `AtPoint`"
+        ));
+    }
+    let ticks = zone.rules.iter().any(|rule| rule.when == Trigger::Tick);
+    if ticks {
+        check_time(zone.interval_ms, true, &at, "interval_ms", errors);
+        if zone.interval_ms > 0 && !zone.duration_ms.is_multiple_of(zone.interval_ms) {
+            errors.push(format!(
+                "{at}: `duration_ms` {} is not a whole number of `interval_ms` {}",
+                zone.duration_ms, zone.interval_ms
+            ));
+        }
+    } else if zone.interval_ms != 0 {
+        errors.push(format!(
+            "{at}: `interval_ms` is only for a zone with a `Tick` rule"
+        ));
+    }
+    if zone.rules.is_empty() {
+        errors.push(format!("{at}: `rules` is empty"));
+    }
+    for (index, rule) in zone.rules.iter().enumerate() {
+        let at = format!("{at} rule {}", index + 1);
+        let side = match rule.affects {
+            None => area.affects,
+            Some(side) if side == area.affects || area.affects == Side::Both => side,
+            Some(side) => {
+                errors.push(format!(
+                    "{at}: `affects` `{side:?}` is outside the area's `{:?}`",
+                    area.affects
+                ));
+                side
+            }
+        };
+        if rule.linger && rule.when != Trigger::Inside {
+            errors.push(format!("{at}: `linger` is only for an `Inside` rule"));
+        }
+        if rule.effects.is_empty() {
+            errors.push(format!("{at}: `effects` is empty"));
+        }
+        for (index, effect) in rule.effects.iter().enumerate() {
+            let at = format!("{at} effect {}", index + 1);
+            match effect {
+                EffectData::Conditional { .. } | EffectData::Interrupt { .. } => {
+                    errors.push(format!(
+                        "{at}: a zone rule holds plain effects (no `Conditional` or `Interrupt`)"
+                    ));
+                    continue;
+                }
+                EffectData::MovementSpeed { .. }
+                | EffectData::DamageDone { .. }
+                | EffectData::DamageTaken { .. } => {}
+                _ if rule.when == Trigger::Inside => errors.push(format!(
+                    "{at}: an `Inside` rule holds auras that modify (`MovementSpeed`, `DamageDone`, `DamageTaken`); apply other effects on `Enter`, `FirstEnter` or `Tick`"
+                )),
+                _ => {}
+            }
+            validate_effect(effect, ability, Some(side), rules, &at, errors);
+        }
     }
 }
 
@@ -1831,16 +2062,17 @@ fn validate_references(
     }
 }
 
+/// Checks one effect's values and that `side` may take it: with an area
+/// the effects reach the units it picks, so its side (or a zone rule's,
+/// ADR 0102) decides; without one (`None`), the target type (ADR 0100).
 fn validate_effect(
     effect: &EffectData,
     ability: &AbilityData,
+    side: Option<Side>,
     rules: Option<&CombatRules>,
     at: &str,
     errors: &mut Vec<String>,
 ) {
-    // With an area the effects reach the units it picks, so its side
-    // decides; without one, the target type (ADR 0100).
-    let side = ability.area.as_ref().map(|area| area.affects);
     let harmful = |errors: &mut Vec<String>, kind: &str| match side {
         Some(Side::Enemies) => {}
         Some(_) => errors.push(format!("{at}: {kind} needs `area.affects = \"Enemies\"`")),

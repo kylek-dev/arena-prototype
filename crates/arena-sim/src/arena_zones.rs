@@ -1,0 +1,397 @@
+//! The arena's zone step (phase 4z, ADR 0102): telegraphs count down and
+//! act, zones update who holds their slots and fire their rules, and the
+//! areas this tick's casts put down join their casters. Everything reads
+//! the pre-damage state ([`Before`]) and queues into this tick's
+//! [`Outcome`], as casts do; only a zone's inside auras are kept full or
+//! taken off directly, as 4c takes off broken controls.
+//!
+//! See [`crate::zones`] for the timing.
+
+use super::{
+    ArenaEvent, AuraRemoval, Before, Combatant, Outcome, Source, area_units, on_side,
+    queue_effects_on,
+};
+use crate::area::{Placement, facing_direction};
+use crate::auras::Aura;
+use crate::spells::{Spell, SpellId};
+use crate::zones::{GroundArea, MAX_FIGHTER_AREAS, SlotOrder, Stage, Trigger, Zone, ZoneRule};
+
+/// Advances every fighter's areas one tick, by caster then in the order
+/// they landed: a telegraph whose delay ends acts and becomes its zone or
+/// ends; a zone updates its slots and fires its rules, and ends after its
+/// last tick.
+pub(super) fn step(fighters: &mut [Combatant], before: Before, out: &mut Outcome) {
+    for owner in 0..fighters.len() {
+        let mut index = 0;
+        while index < fighters[owner].areas.len() {
+            let mut area = fighters[owner].areas[index];
+            area.remaining_ticks = area.remaining_ticks.saturating_sub(1);
+            let lasts = match area.stage {
+                Stage::Telegraph if area.remaining_ticks == 0 => {
+                    resolve(owner, &mut area, before, out)
+                }
+                Stage::Telegraph => true,
+                Stage::Zone => update_zone(fighters, owner, &mut area, before, out),
+            };
+            if lasts {
+                fighters[owner].areas[index] = area;
+                index += 1;
+            } else {
+                fighters[owner].areas.remove(index);
+            }
+        }
+    }
+}
+
+/// Adds the areas this tick's casts put down to their casters' (`placed`,
+/// in cast order). A caster's earlier area of the same spell is replaced:
+/// it ends without its `End` rules, its inside auras taken off (and any
+/// its holders were to get this tick dropped). A caster
+/// holding [`MAX_FIGHTER_AREAS`] already (never, with the loader's kit
+/// limit) loses its oldest the same way.
+pub(super) fn place(
+    fighters: &mut [Combatant],
+    placed: Vec<(usize, GroundArea)>,
+    out: &mut Outcome,
+) {
+    for (owner, area) in placed {
+        let old = fighters[owner]
+            .areas
+            .iter()
+            .position(|held| held.spell == area.spell)
+            .or_else(|| (fighters[owner].areas.len() >= MAX_FIGHTER_AREAS).then_some(0));
+        if let Some(index) = old {
+            let gone = fighters[owner].areas.remove(index);
+            // Nor does an inside aura its zone queued this tick land.
+            let leaves = inside_leaves(gone.spell, false);
+            out.applications.retain(|(_, aura)| {
+                !(aura.spell == gone.spell && aura.caster == owner && leaves.contains(&aura.effect))
+            });
+            release_all(fighters, owner, &gone, out.events);
+        }
+        fighters[owner].areas.push(area);
+    }
+}
+
+/// Ends every area `owner` holds without its `End` rules (a hub respawn
+/// resetting the fighter): each zone's holders lose its inside auras.
+pub(super) fn drop_all(fighters: &mut [Combatant], owner: usize, events: &mut Vec<ArenaEvent>) {
+    for area in std::mem::take(&mut fighters[owner].areas) {
+        release_all(fighters, owner, &area, events);
+    }
+}
+
+/// Every holder of `area` (a zone) lets go of its inside auras.
+fn release_all(
+    fighters: &mut [Combatant],
+    owner: usize,
+    area: &GroundArea,
+    events: &mut Vec<ArenaEvent>,
+) {
+    if area.stage == Stage::Zone {
+        for unit in units(area.holders) {
+            release_inside_auras(fighters, owner, area.spell, unit, events);
+        }
+    }
+}
+
+/// Where a fixed area lies: its centre (a cone's or line's apex too) and
+/// its aim; no unit comes first.
+fn placement(area: &GroundArea) -> Placement {
+    Placement {
+        origin: area.centre,
+        centre: area.centre,
+        direction: facing_direction(area.aim),
+        first: None,
+    }
+}
+
+/// A telegraph whose delay ended: its effects reach the units its area
+/// picks now; it becomes its zone, or ends (`false`).
+fn resolve(owner: usize, area: &mut GroundArea, before: Before, out: &mut Outcome) -> bool {
+    let spell = area.spell;
+    let def = spell.spell();
+    let Some(shape) = def.area.as_ref() else {
+        return false;
+    };
+    out.events.push(ArenaEvent::AreaResolved {
+        actor: owner,
+        spell,
+    });
+    for target in area_units(
+        owner,
+        shape,
+        &placement(area),
+        usize::from(shape.max_targets),
+        before.pre_combat,
+        (before.slots, before.layout),
+    ) {
+        queue_effects_on(
+            owner,
+            spell,
+            (&def.effects, 0),
+            target,
+            Source::Spell(spell),
+            before,
+            out,
+        );
+    }
+    match &shape.zone {
+        Some(zone) => {
+            area.stage = Stage::Zone;
+            area.remaining_ticks = zone.duration_ticks;
+            true
+        }
+        None => false,
+    }
+}
+
+/// One tick of a zone: who holds its slots now (units of its side inside
+/// it and in sight of its centre, at most its cap, [`SlotOrder`]), then
+/// its rules: `Leave` on living units that lost a slot, `Enter` and
+/// `FirstEnter` on those that took one, `Inside` auras on every holder,
+/// `Tick` when due, and on its last tick `End`. `false` once it ends.
+fn update_zone(
+    fighters: &mut [Combatant],
+    owner: usize,
+    area: &mut GroundArea,
+    before: Before,
+    out: &mut Outcome,
+) -> bool {
+    let spell = area.spell;
+    let def = spell.spell();
+    let Some((shape, zone)) = def
+        .area
+        .as_ref()
+        .and_then(|shape| Some((shape, shape.zone.as_ref()?)))
+    else {
+        return false;
+    };
+    let ending = area.remaining_ticks == 0;
+    let inside = area_units(
+        owner,
+        shape,
+        &placement(area),
+        usize::MAX,
+        before.pre_combat,
+        (before.slots, before.layout),
+    );
+    let cap = usize::from(shape.max_targets);
+    let holders: Vec<usize> = match zone.slots {
+        SlotOrder::Nearest => inside.iter().copied().take(cap).collect(),
+        SlotOrder::FirstIn => {
+            let kept = inside.iter().filter(|&&unit| area.holds(unit)).count();
+            let mut free = cap.saturating_sub(kept);
+            inside
+                .iter()
+                .copied()
+                .filter(|&unit| {
+                    area.holds(unit)
+                        || (free > 0 && {
+                            free -= 1;
+                            true
+                        })
+                })
+                .collect()
+        }
+    };
+    let held = bits(&holders);
+    // Those who lost their slot (in actor order): the living leave.
+    for unit in units(area.holders & !held) {
+        if before.pre_combat[unit].health == 0 {
+            continue;
+        }
+        fire(owner, spell, zone, Trigger::Leave, unit, before, out);
+        release_inside_auras(fighters, owner, spell, unit, out.events);
+    }
+    for &unit in &holders {
+        if !area.holds(unit) {
+            fire(owner, spell, zone, Trigger::Enter, unit, before, out);
+            if area.entered & (1 << unit) == 0 {
+                area.entered |= 1 << unit;
+                fire(owner, spell, zone, Trigger::FirstEnter, unit, before, out);
+            }
+        }
+        if !ending {
+            keep_inside_auras(fighters, owner, def, zone, unit, before, out);
+        }
+    }
+    if zone.interval_ticks > 0 && area.remaining_ticks.is_multiple_of(zone.interval_ticks) {
+        for &unit in &holders {
+            fire(owner, spell, zone, Trigger::Tick, unit, before, out);
+        }
+    }
+    area.holders = held;
+    if !ending {
+        return true;
+    }
+    for &unit in &holders {
+        fire(owner, spell, zone, Trigger::End, unit, before, out);
+        release_inside_auras(fighters, owner, spell, unit, out.events);
+    }
+    false
+}
+
+/// Queues the effects of `zone`'s rules for `when` on `unit`, each rule
+/// only on its side. `Tick` hits and heals are periodic, the others the
+/// spell's own.
+fn fire(
+    owner: usize,
+    spell: SpellId,
+    zone: &Zone,
+    when: Trigger,
+    unit: usize,
+    before: Before,
+    out: &mut Outcome,
+) {
+    let source = if when == Trigger::Tick {
+        Source::Periodic(spell)
+    } else {
+        Source::Spell(spell)
+    };
+    for rule in rules_for(zone, when, owner, unit, before) {
+        queue_effects_on(
+            owner,
+            spell,
+            (&rule.effects, rule.first_leaf),
+            unit,
+            source,
+            before,
+            out,
+        );
+    }
+}
+
+/// `zone`'s rules for `when` that reach `unit` (its side as `owner` sees
+/// it).
+fn rules_for<'z>(
+    zone: &'z Zone,
+    when: Trigger,
+    owner: usize,
+    unit: usize,
+    before: Before<'z>,
+) -> impl Iterator<Item = &'z ZoneRule> {
+    zone.rules
+        .iter()
+        .filter(move |rule| rule.when == when && on_side(before.slots, owner, unit, rule.affects))
+}
+
+/// Keeps `unit`'s inside auras of the zone from running out: one it holds
+/// starts over quietly once half its time has gone (so a snapshot delta
+/// sends it about twice an aura's length, not every tick); one it lacks is
+/// queued to land in 4c (an `AuraApplied`).
+fn keep_inside_auras(
+    fighters: &mut [Combatant],
+    owner: usize,
+    def: &Spell,
+    zone: &Zone,
+    unit: usize,
+    before: Before,
+    out: &mut Outcome,
+) {
+    for rule in rules_for(zone, Trigger::Inside, owner, unit, before) {
+        for (offset, effect) in rule.effects.iter().enumerate() {
+            let Some(duration) = effect.aura_duration() else {
+                continue;
+            };
+            let leaf = (rule.first_leaf + offset) as u8;
+            if !fighters[unit]
+                .auras
+                .top_up(def.id, leaf, owner, duration, duration / 2 + 1)
+            {
+                out.applications.push((
+                    unit,
+                    Aura {
+                        spell: def.id,
+                        effect: leaf,
+                        caster: owner,
+                        remaining_ticks: duration,
+                    },
+                ));
+            }
+        }
+    }
+}
+
+/// The effect numbers of `spell`'s zone's `Inside` rules: the lingering
+/// ones when `linger`, else the others. Whatever side each rule has.
+fn inside_leaves(spell: SpellId, linger: bool) -> Vec<u8> {
+    spell
+        .spell()
+        .area
+        .as_ref()
+        .and_then(|shape| shape.zone.as_ref())
+        .map(|zone| {
+            zone.rules
+                .iter()
+                .filter(|rule| rule.when == Trigger::Inside && rule.linger == linger)
+                .flat_map(|rule| {
+                    (rule.first_leaf..rule.first_leaf + rule.effects.len()).map(|l| l as u8)
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// `unit` lets go of `owner`'s inside auras of `spell`'s zone as it
+/// leaves, or the zone ends: non-lingering ones are taken off (an
+/// `AuraRemoved`, `Expired`); lingering ones start over at their full time,
+/// quietly, and run it out. Whatever side `unit` is on now.
+fn release_inside_auras(
+    fighters: &mut [Combatant],
+    owner: usize,
+    spell: SpellId,
+    unit: usize,
+    events: &mut Vec<ArenaEvent>,
+) {
+    if unit >= fighters.len() {
+        return;
+    }
+    let def = spell.spell();
+    let lingering = inside_leaves(spell, true);
+    for leaf in lingering {
+        if let Some(duration) = def
+            .leaves()
+            .get(usize::from(leaf))
+            .and_then(|effect| effect.aura_duration())
+        {
+            fighters[unit]
+                .auras
+                .top_up(spell, leaf, owner, duration, u32::MAX);
+        }
+    }
+    let leaves = inside_leaves(spell, false);
+    if leaves.is_empty() {
+        return;
+    }
+    let mut removed = Vec::new();
+    fighters[unit].auras.remove_where(|aura| {
+        let ours = aura.spell == spell && aura.caster == owner && leaves.contains(&aura.effect);
+        if ours {
+            removed.push(*aura);
+        }
+        ours
+    });
+    for aura in removed {
+        events.push(ArenaEvent::AuraRemoved {
+            actor: owner,
+            target: unit,
+            spell: aura.spell,
+            effect: aura.effect,
+            reason: AuraRemoval::Expired,
+        });
+    }
+}
+
+/// One bit per actor in `actors`.
+fn bits(actors: &[usize]) -> u64 {
+    actors
+        .iter()
+        .filter(|&&actor| actor < 64)
+        .fold(0, |acc, &actor| acc | (1 << actor))
+}
+
+/// The actors whose bits are set, in order.
+fn units(bits: u64) -> impl Iterator<Item = usize> {
+    (0..64).filter(move |&actor| bits & (1 << actor) != 0)
+}

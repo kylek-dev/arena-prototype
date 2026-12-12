@@ -5,7 +5,8 @@
 # shared 4-spell kit (`includes`) and a sap, with a one-handed weapon. Since
 # slice 1.3a it also carries the area fixtures (ADR 0100), one per area
 # shape, kept off the default `test` class so default gameplay is unchanged,
-# and since slice 1.3b the ground-target fixtures (ADR 0101).
+# since slice 1.3b the ground-target fixtures (ADR 0101), and since slice
+# 1.3c the telegraph and zone fixtures (ADR 0102).
 # `fixture = true` keeps it out of the class picker and away from bots.
 # Format: docs/ABILITIES.md.
 
@@ -351,3 +352,142 @@ shape = { type = "AtPoint", radius_mm = 5_000 }
 affects = "Enemies"
 max_targets = 3
 filters = [{ type = "TargetHasAura", ability = "test_brand", own = true }]
+
+# Telegraph and zone fixtures (ADR 0102): a delayed blast, a zone after a
+# telegraph, a heal zone and a first-in zone with an end trigger. For tests,
+# the headless zone scenario and custom matches. Test values, not a design;
+# they cost nothing. A kit holds at most four such abilities.
+
+# A telegraphed blast: a marker for 1 s (its last 0.3 s a warning), then
+# damage to the enemies inside it at that moment.
+[[abilities]]
+id = "test_ground_flare"
+name = "Test Ground Flare"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }]
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 5_000 }
+affects = "Enemies"
+max_targets = 3
+delay_ms = 1_000
+warn_ms = 300
+
+# A team zone after a short telegraph: enemies inside move slower and allies
+# inside take less damage, neither after leaving; an enemy is hit each time
+# it takes a slot and slowed a moment when it loses one; at most three units
+# at a time, nearest to the centre first (one side per rule).
+[[abilities]]
+id = "test_ground_mire"
+name = "Test Ground Mire"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 20_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = []
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 6_000 }
+affects = "Both"
+max_targets = 3
+delay_ms = 600
+
+[abilities.area.zone]
+duration_ms = 4_000
+
+[[abilities.area.zone.rules]]
+when = "Inside"
+affects = "Enemies"
+effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 1_000 }]
+
+[[abilities.area.zone.rules]]
+when = "Inside"
+affects = "Allies"
+effects = [{ type = "DamageTaken", percent = -20, duration_ms = 1_000 }]
+
+[[abilities.area.zone.rules]]
+when = "Enter"
+affects = "Enemies"
+effects = [{ type = "Damage", amount = 300, categories = ["Shadow"] }]
+
+[[abilities.area.zone.rules]]
+when = "Leave"
+affects = "Enemies"
+effects = [{ type = "MovementSpeed", percent = -20, duration_ms = 500 }]
+
+# A heal zone: allies inside are healed every second, at most three at a
+# time.
+[[abilities]]
+id = "test_ground_font"
+name = "Test Ground Font"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 10_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = []
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 5_000 }
+affects = "Allies"
+max_targets = 3
+
+[abilities.area.zone]
+duration_ms = 3_000
+interval_ms = 1_000
+
+[[abilities.area.zone.rules]]
+when = "Tick"
+effects = [{ type = "Heal", amount = 600 }]
+
+# A first-in zone with two slots: the first two enemies to enter are slowed
+# (for 1 s more after leaving), rooted once per cast as they first enter,
+# and hit when the zone ends; a slot frees when its holder leaves.
+[[abilities]]
+id = "test_ground_eddy"
+name = "Test Ground Eddy"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+effects = []
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 5_000 }
+affects = "Enemies"
+max_targets = 2
+
+[abilities.area.zone]
+duration_ms = 3_000
+slots = "FirstIn"
+
+[[abilities.area.zone.rules]]
+when = "Inside"
+linger = true
+effects = [{ type = "MovementSpeed", percent = -30, duration_ms = 1_000 }]
+
+[[abilities.area.zone.rules]]
+when = "FirstEnter"
+effects = [{ type = "ApplyCC", category = "Root", duration_ms = 1_000 }]
+
+[[abilities.area.zone.rules]]
+when = "End"
+effects = [{ type = "Damage", amount = 900, categories = ["Shadow"] }]
