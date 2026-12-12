@@ -44,6 +44,16 @@ afterEach(() => {
 });
 
 describe("production input routing", () => {
+  it("never selects the whole page with Ctrl+A, but leaves it to text fields", () => {
+    // While loading too: the highlight stayed over the game (2026-12-12).
+    engine.set(null);
+    expect(key("KeyA", { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(key("KeyA", { metaKey: true }).defaultPrevented).toBe(true);
+    const field = document.querySelector("input")!;
+    field.focus();
+    expect(key("KeyA", { ctrlKey: true }).defaultPrevented).toBe(false);
+  });
+
   it("toggles nameplates once, supports remapping, and respects typing/menu ownership", () => {
     key("KeyW");
     key("KeyV");

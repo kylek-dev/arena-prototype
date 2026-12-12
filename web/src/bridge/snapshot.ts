@@ -99,7 +99,24 @@ export type StartupState = {
   ready: boolean;
   pending: number;
   timedOut: boolean;
+  /** For the loading bar: characters, textures and sky loaded of all, then
+   * how far the sweep has got (0 to 1). Absent from older clients. */
+  loaded?: number;
+  total?: number;
+  warm?: number;
+  /** The hub world's own warmup: its town's models loaded of all, how far
+   * its sweep has got, and whether it is done (true outside a hub world).
+   * Absent from older clients. */
+  hub?: { ready: boolean; loaded: number; total: number; warm?: number };
 };
+
+const isWarm = (warm: unknown) =>
+  warm === undefined || (typeof warm === "number" && warm >= 0 && warm <= 1);
+const isCount = (done: unknown, total: unknown) =>
+  Number.isInteger(done) &&
+  Number.isInteger(total) &&
+  (done as number) >= 0 &&
+  (done as number) <= (total as number);
 
 const STARTUP_PHASES = new Set(["assets", "render", "warming", "ready"]);
 const CAST_OUTCOMES = new Set<CastOutcome>(["completed", "cancelled", "interrupted"]);
@@ -126,7 +143,14 @@ function validStartup(value: unknown): value is StartupState {
     s.ready === (s.phase === "ready") &&
     Number.isInteger(s.pending) &&
     s.pending >= 0 &&
-    typeof s.timedOut === "boolean"
+    typeof s.timedOut === "boolean" &&
+    ((s.loaded === undefined && s.total === undefined) || isCount(s.loaded, s.total)) &&
+    isWarm(s.warm) &&
+    (s.hub === undefined ||
+      (!!s.hub &&
+        typeof s.hub.ready === "boolean" &&
+        isCount(s.hub.loaded, s.hub.total) &&
+        isWarm(s.hub.warm)))
   );
 }
 
@@ -267,6 +291,12 @@ export function needsImmediateDelivery(previous: Snapshot | null, next: Snapshot
     next.tickRate !== previous.tickRate ||
     snapshotRemainingSeconds(next) !== snapshotRemainingSeconds(previous) ||
     next.startup?.ready !== previous.startup?.ready ||
+    next.startup?.hub?.ready !== previous.startup?.hub?.ready ||
+    next.startup?.hub?.loaded !== previous.startup?.hub?.loaded ||
+    next.startup?.hub?.warm !== previous.startup?.hub?.warm ||
+    next.startup?.phase !== previous.startup?.phase ||
+    next.startup?.loaded !== previous.startup?.loaded ||
+    next.startup?.warm !== previous.startup?.warm ||
     next.hoveredUnit !== previous.hoveredUnit ||
     next.cooldown > previous.cooldown ||
     (next.cooldown === 0) !== (previous.cooldown === 0) ||

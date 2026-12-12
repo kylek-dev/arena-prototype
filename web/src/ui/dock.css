@@ -138,50 +138,142 @@
   color: var(--pal-gold-5);
   font-size: 13px;
 }
-/* The Queue tab: one full-width button per bracket. */
+/* The Queue tab (ADR 0089): the unranked/ranked switch, the season line,
+   then one row per bracket: its size large at the left, who may queue,
+   and in ranked the standing at the right (tier and points, or the
+   placement matches as squares). Square corners and a plain border,
+   like the stone windows: no coloured edge stripes. */
 .play-queue-modes {
   display: grid;
   gap: 8px;
 }
-/* Unranked or ranked (ADR 0089), above the brackets. */
+.play-queue-modes > * {
+  width: 100%;
+}
 .play-ranked-switch {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 3px;
-  border: 1px solid var(--gray-6);
-  border-radius: var(--radius-3);
-  background: var(--pal-night-2);
+  gap: 2px;
+  padding: 2px;
+  background: var(--pal-obsidian-1);
+  border: 1px solid var(--pal-obsidian-6);
+  border-radius: 0;
 }
 .play-ranked-switch button {
-  padding: 6px 10px;
+  padding: 7px 10px;
   color: var(--gray-11);
   background: none;
   border: 0;
-  border-radius: var(--radius-2);
-  font: inherit;
+  border-radius: 0;
   font-size: 13px;
-  cursor: pointer;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.play-ranked-switch button:hover {
+  color: var(--gray-12);
 }
 .play-ranked-switch button[aria-checked="true"] {
-  color: var(--gray-12);
-  background: var(--gray-5);
-  font-weight: 600;
+  color: var(--pal-gold-5);
+  background: linear-gradient(180deg, var(--pal-obsidian-5), var(--pal-obsidian-4));
+  box-shadow:
+    inset 0 -2px 0 var(--pal-gold-3),
+    var(--obsidian-sheen);
 }
 .play-ranked-switch button:focus-visible {
   outline: 2px solid var(--accent-8);
   outline-offset: 1px;
 }
-.play-queue-label {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-}
-.play-queue-standing {
-  color: var(--pal-gold-5);
+.play-season {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 0 2px 8px;
+  color: var(--gray-11);
   font-size: 12px;
-  font-weight: 400;
+  border-bottom: 1px solid var(--pal-obsidian-6);
 }
-.play-queue-modes > * {
-  width: 100%;
+.play-season-name {
+  color: var(--pal-gold-4);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.play-bracket {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 14px;
+  color: var(--gray-12);
+  text-align: left;
+  background: var(--pal-obsidian-3);
+  border: 1px solid var(--pal-obsidian-7);
+  border-radius: 0;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+.play-queue-modes .play-bracket:not([aria-disabled]):hover {
+  background: var(--pal-obsidian-4);
+  border-color: var(--pal-gold-2);
+}
+.play-queue-modes .play-bracket:not([aria-disabled]):hover .play-bracket-size {
+  color: var(--pal-gold-5);
+}
+.play-bracket:focus-visible {
+  outline: 2px solid var(--accent-8);
+  outline-offset: 1px;
+}
+.play-bracket[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.play-bracket-size {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.play-bracket-body,
+.play-bracket-standing {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.play-bracket-standing {
+  justify-items: end;
+}
+.play-bracket-name,
+.play-bracket-tier {
+  font-size: 13px;
+  font-weight: 600;
+}
+.play-bracket-tier {
+  color: var(--pal-gold-5);
+}
+.play-bracket-party,
+.play-bracket-points {
+  color: var(--gray-11);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.play-bracket-pips {
+  display: flex;
+  gap: 3px;
+}
+.play-bracket-pips > span {
+  width: 9px;
+  height: 9px;
+  background: var(--pal-obsidian-1);
+  border: 1px solid var(--pal-obsidian-8);
+}
+.play-bracket-pips > span[data-done] {
+  background: var(--pal-gold-3);
+  border-color: var(--pal-gold-4);
+}
+.play-queue-modes .play-bracket[aria-disabled]:hover {
+  border-color: var(--pal-obsidian-7);
 }

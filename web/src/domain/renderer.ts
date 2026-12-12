@@ -9,6 +9,13 @@ export const ENGINE_MODULE: Record<Renderer, string> = {
   webgl2: "pkg/arena_client.js",
 };
 
+/** Each engine module's WebAssembly, fetched by the loader so the loading
+ * bar can count its bytes. */
+export const ENGINE_WASM: Record<Renderer, string> = {
+  webgpu: "pkg/arena_client_webgpu_bg.wasm",
+  webgl2: "pkg/arena_client_bg.wasm",
+};
+
 /** `?renderer=webgpu` or `?renderer=webgl2` forces a build, for comparison. */
 export function requestedRenderer(search: string): Renderer | undefined {
   const value = new URLSearchParams(search).get("renderer");

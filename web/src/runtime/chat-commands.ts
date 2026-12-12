@@ -20,7 +20,9 @@ import { characterKits, customizerVisible } from "../state/appearance";
 import { accountService } from "../state/account";
 import { mapEditorVisible } from "../state/map-editor";
 import { networkLink } from "../state/network";
-import { friendsWindowVisible, openPlay } from "../state/windows";
+import { friendsWindowVisible, inventoryWindowVisible, openPlay } from "../state/windows";
+import { previewMessages } from "../domain/progress-preview";
+import { togglePerformanceDisplay } from "../features/performance/PerformanceDisplay";
 import { reopenPostMatchScoreboard } from "../state/scoreboard";
 import { customLobbyVisible, engine, selectedLayout, setMode, setPanel } from "../state/session";
 
@@ -209,11 +211,35 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
     run: () => friendsWindowVisible.set(true),
   },
   {
+    name: "inventory",
+    aliases: ["inv"],
+    description: "Open the Inventory window: ranked standings, level, currencies and items.",
+    run: () => inventoryWindowVisible.set(true),
+  },
+  {
+    name: "preview",
+    usage: "<loot|rank|party|all> [option]",
+    description:
+      "Show sample reward, rank and party drop notices and chat lines (loot epic, loot rare dup, rank placed, party legendary). Nothing is saved.",
+    admin: true,
+    run(args, ctx) {
+      const shown = previewMessages(args);
+      if ("error" in shown) ctx.say(shown.error);
+      else for (const message of shown.messages) ctx.queue.preview(JSON.stringify(message));
+    },
+  },
+  {
     name: "scoreboard",
     description: "Show the last match's scoreboard again.",
     run(_, ctx) {
       if (!reopenPostMatchScoreboard()) ctx.say("No completed match is available.");
     },
+  },
+  {
+    name: "fps",
+    aliases: ["latency", "ping"],
+    description: "Show or hide the FPS and latency display.",
+    run: () => togglePerformanceDisplay(),
   },
   {
     name: "diagnostics",

@@ -122,7 +122,7 @@ fn take(
         }
         return;
     }
-    if !startup.ready() && progress.frames < MAX_FRAMES {
+    if !(startup.ready() && startup.hub_ready()) && progress.frames < MAX_FRAMES {
         return;
     }
     if let Some((eye, target)) = shot.view {

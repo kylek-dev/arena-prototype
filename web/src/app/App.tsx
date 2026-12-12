@@ -4,6 +4,7 @@ import { Theme } from "@radix-ui/themes";
 import { Frames } from "../features/unit-frames/Frames";
 import { UnitMenu } from "../features/unit-frames/UnitMenu";
 import { ControlAlert } from "../features/auras/ControlAlert";
+import { PerformanceDisplay } from "../features/performance/PerformanceDisplay";
 import { PlayerAuras } from "../features/auras/PlayerAuras";
 import { PlayerCastBar } from "../features/cast-bar/PlayerCastBar";
 import { Nameplates } from "../features/nameplates/Nameplates";
@@ -25,6 +26,7 @@ import { Scoreboard } from "../features/scoreboard/Scoreboard";
 import { CustomLobby } from "../features/custom-lobby/CustomLobby";
 import { SpectatorHud } from "../features/spectator/SpectatorHud";
 import { MatchReady } from "../features/queue/MatchReady";
+import { ProgressNotices } from "../features/rewards/ProgressNotices";
 import { InvitePrompt } from "../features/friends/InvitePrompt";
 import { ChatBox } from "../features/chat/ChatBox";
 import { Launcher } from "../features/launcher/Launcher";
@@ -118,6 +120,7 @@ export function App() {
             <span className="menu-hint">{menuKey ? label(menuKey) : "Shift+Tab"} · Menu</span>
             <Nameplates />
             <CombatText />
+            <PerformanceDisplay />
             {spectating ? (
               <SpectatorHud />
             ) : (
@@ -157,6 +160,7 @@ export function App() {
           <MatchReady />
           <QueueBar />
           <InvitePrompt />
+          <ProgressNotices />
         </CenterPanel>
         <WindowDock />
         <MapEditor />

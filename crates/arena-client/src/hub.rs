@@ -632,6 +632,27 @@ impl HubAssets {
     fn model(&self, model: Model) -> Handle<WorldAsset> {
         self.models[model.0].clone()
     }
+
+    /// How many of the placed models have loaded with everything they use
+    /// (or failed to), of how many: the hub cover waits for them all.
+    pub(crate) fn progress(&self, server: &AssetServer) -> (usize, usize) {
+        let mut total = 0;
+        let mut done = 0;
+        for handle in &self.models {
+            let Some(state) = server.get_load_state(handle.id()) else {
+                continue;
+            };
+            total += 1;
+            let failed = state.is_failed()
+                || server
+                    .get_recursive_dependency_load_state(handle.id())
+                    .is_some_and(|state| state.is_failed());
+            if failed || server.is_loaded_with_dependencies(handle.id()) {
+                done += 1;
+            }
+        }
+        (done, total)
+    }
 }
 
 /// Shows the plaza while the network session is in a hub world, and the

@@ -13,6 +13,9 @@ import {
   parseCustomFragment,
   parsePartyFragment,
   parseQueueMessage,
+  modeLabel,
+  queueModeOf,
+  type QueueMessage,
   queueUrl,
   requests,
   type LobbySlot,
@@ -46,6 +49,12 @@ import {
   type ChatTab,
 } from "../domain/chat";
 import { createStore } from "../state/store";
+import { addNotice, inventoryUnseen } from "../state/progress";
+import { inventory, loadInventory } from "../state/inventory";
+import { postMatchScoreboard } from "../state/scoreboard";
+import { partyDropText, rewardChatLines } from "../domain/rewards";
+import { ratingChangeText } from "../domain/ranked";
+import { loadRanked } from "../state/ranked";
 import { HUB_REFUSALS, OUT_OF_HUB, hubRequests, type HubState } from "../domain/hub";
 
 type TextSocket = {
@@ -203,9 +212,46 @@ export function createQueue(deps: QueueDeps) {
       end(state.get().connection === "online" ? "lost" : "unreachable");
     };
   };
-  const receive = (data: unknown) => {
+  /** Tells the player in game what a match paid, how their rank moved and
+   * what their party found: chat lines, and a notice unless the
+   * scoreboard is showing it. A preview shows the same and changes
+   * nothing else. */
+  const say = (text: string) => chat.set(systemChat(chat.get(), text));
+  const progress = (message: QueueMessage, preview: boolean) => {
+    const tag = preview ? " (preview)" : "";
+    const onScoreboard = !preview && postMatchScoreboard.get() !== null;
+    if (message.type === "rewarded") {
+      for (const line of rewardChatLines(message)) say(line + tag);
+      if (!onScoreboard) addNotice({ kind: "reward", reward: message, preview });
+      if (preview) return;
+      if (message.drop && !message.drop.duplicate) inventoryUnseen.set(true);
+      if (inventory.get().inventory) void loadInventory();
+    } else if (message.type === "rated") {
+      say(
+        `Ranked ${modeLabel(queueModeOf(message.queue))}: ${ratingChangeText(message.before, message.after)}${tag}`,
+      );
+      if (!onScoreboard)
+        addNotice({
+          kind: "rating",
+          queue: message.queue,
+          standing: message.standing,
+          before: message.before,
+          after: message.after,
+          preview,
+        });
+      if (!preview) void loadRanked();
+    } else if (message.type === "party_drop") {
+      say(partyDropText(message.from, message.drop) + tag);
+      addNotice({ kind: "party_drop", from: message.from, drop: message.drop, preview });
+    }
+  };
+  const receive = (data: unknown, preview = false) => {
     const message = parseQueueMessage(data);
     if (!message) return;
+    if (preview) {
+      progress(message, true);
+      return;
+    }
     const current = state.get();
     const now = deps.now();
     switch (message.type) {
@@ -318,9 +364,14 @@ export function createQueue(deps: QueueDeps) {
         break;
       case "rated":
         update({ rated: message });
+        progress(message, false);
         break;
       case "rewarded":
         update({ rewarded: message });
+        progress(message, false);
+        break;
+      case "party_drop":
+        progress(message, false);
         break;
       case "match":
         challengeAsked = null;
@@ -624,6 +675,12 @@ export function createQueue(deps: QueueDeps) {
           : { ...log, error: null },
       );
       request(message, "chat");
+    },
+    /** Shows a reward, rating or party drop message (its JSON text) as if
+     * the door had sent it (`/preview`): its notice and chat lines, marked as a
+     * preview; nothing is saved and the scoreboard is left alone. */
+    preview(data: unknown) {
+      receive(data, true);
     },
     /** Adds a system line (written by the page, never sent). */
     system(text: string) {

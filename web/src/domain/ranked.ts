@@ -99,6 +99,18 @@ export function standingText(standing: RankStanding) {
   return `Placements · ${done} of ${PLACEMENTS} played`;
 }
 
+/** A bracket's standing laid out for the queue panel's bracket rows. */
+export type BracketStanding =
+  | { kind: "placed"; tier: string; points: number }
+  | { kind: "placing"; done: number; total: number };
+
+export function bracketStanding(standing: RankStanding): BracketStanding {
+  const tier = tierText(standing);
+  if (tier !== null && standing.points !== null)
+    return { kind: "placed", tier, points: standing.points };
+  return { kind: "placing", done: PLACEMENTS - standing.placementsLeft, total: PLACEMENTS };
+}
+
 /** What a ranked match did, for the scoreboard. */
 export function ratingChangeText(before: RankStanding, after: RankStanding) {
   const tier = tierText(after);

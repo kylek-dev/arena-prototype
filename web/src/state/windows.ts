@@ -5,6 +5,8 @@ export const playWindowVisible = createStore(false);
 export const friendsWindowVisible = createStore(false);
 /** H: the hub's players around you (ADR 0056). */
 export const hubWindowVisible = createStore(false);
+/** I: ranked standings, level, currencies and items (ADRs 0089, 0090). */
+export const inventoryWindowVisible = createStore(false);
 export type PlayTab = "practice" | "queue" | "host";
 /** The Play window's tab, kept while it is closed. */
 export const playTab = createStore<PlayTab>("queue");
@@ -15,8 +17,13 @@ export function openPlay(tab: PlayTab = playTab.get()) {
 }
 /** Closes them all; `true` when one was open (Escape closes them first). */
 export function closeLauncherWindows() {
-  const open = playWindowVisible.get() || friendsWindowVisible.get() || hubWindowVisible.get();
+  const open =
+    playWindowVisible.get() ||
+    friendsWindowVisible.get() ||
+    hubWindowVisible.get() ||
+    inventoryWindowVisible.get();
   playWindowVisible.set(false);
+  inventoryWindowVisible.set(false);
   friendsWindowVisible.set(false);
   hubWindowVisible.set(false);
   return open;

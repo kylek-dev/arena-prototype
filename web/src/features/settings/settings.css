@@ -58,7 +58,7 @@
 .settings-tab[aria-current="true"] {
   background: var(--gray-a4);
   color: var(--gray-12);
-  box-shadow: inset 2px 0 0 var(--accent-9);
+  font-weight: 600;
 }
 .settings-tab:focus-visible {
   outline-offset: -2px;

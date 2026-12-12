@@ -113,6 +113,13 @@ export function parseItem(raw: unknown): Item | null {
   return { id: v.id, name: v.name, kind: v.kind as ItemKind, rarity: v.rarity, spell };
 }
 
+/** A drop as the door sends it: an item and whether it was already owned. */
+export function parseDrop(raw: unknown): Drop | null {
+  const item = parseItem(raw);
+  const duplicate = object(raw)?.duplicate;
+  return item && typeof duplicate === "boolean" ? { ...item, duplicate } : null;
+}
+
 /** The queue's `rewarded` message; `null` when not understood. */
 export function parseRewarded(raw: unknown): Reward | null {
   const v = object(raw);
@@ -126,10 +133,8 @@ export function parseRewarded(raw: unknown): Reward | null {
   if (typeof v.first_win !== "boolean" || typeof v.glory_capped !== "boolean") return null;
   let drop: Drop | null = null;
   if (v.drop !== null && v.drop !== undefined) {
-    const item = parseItem(v.drop);
-    const duplicate = object(v.drop)?.duplicate;
-    if (!item || typeof duplicate !== "boolean") return null;
-    drop = { ...item, duplicate };
+    drop = parseDrop(v.drop);
+    if (!drop) return null;
   }
   return {
     type: "rewarded",
@@ -251,4 +256,34 @@ export function byRarity<T extends Item>(items: T[]): [Rarity, T[]][] {
       items.filter((item) => item.rarity === rarity).sort((a, b) => a.name.localeCompare(b.name)),
     ])
     .filter(([, group]) => group.length > 0);
+}
+
+/** "Moss Dye (common dye)": a drop named for a chat line. */
+function dropName(drop: Drop) {
+  return `${drop.name} (${rarityName(drop.rarity).toLowerCase()} ${kindName(drop.kind).toLowerCase()})`;
+}
+
+/** The chat lines a reward adds to its player's own chat, in order. */
+export function rewardChatLines(reward: Reward): string[] {
+  const paid = [`+${grouped(reward.experience)} experience`, `+${grouped(reward.marks)} Marks`];
+  if (reward.glory > 0) paid.push(`+${grouped(reward.glory)} Glory`);
+  const bonuses = [
+    reward.firstWin ? "first win of the day" : null,
+    reward.streak >= 2 ? `${reward.streak} wins in a row` : null,
+  ].filter((bonus) => bonus !== null);
+  const lines = [`Rewards: ${paid.join(", ")}${bonuses.length ? ` (${bonuses.join(", ")})` : ""}.`];
+  if (reward.after.level > reward.before.level)
+    lines.push(`Level up! You reached level ${reward.after.level}.`);
+  if (reward.drop)
+    lines.push(
+      reward.drop.duplicate
+        ? `You received ${dropName(reward.drop)}, already owned: salvaged into ${grouped(reward.materials)} Materials.`
+        : `You received ${dropName(reward.drop)}.`,
+    );
+  return lines;
+}
+
+/** The chat line a party member's drop adds. */
+export function partyDropText(from: string, drop: Drop) {
+  return `${from} received ${dropName(drop)}.`;
 }

@@ -133,7 +133,7 @@
   }
 }
 
-/* The inventory (account menu). */
+/* The inventory (the in-game Inventory window). */
 .inventory {
   display: grid;
   gap: 12px;
@@ -180,9 +180,11 @@
   justify-content: space-between;
   gap: 12px;
   padding: 4px 8px;
-  border-left: 2px solid var(--rarity);
   background: var(--pal-night-2);
   font-size: 13px;
+}
+.inventory-item-name {
+  color: var(--rarity);
 }
 .inventory-item-kind {
   color: var(--gray-11);
@@ -198,4 +200,145 @@
   display: grid;
   gap: 4px;
   font-size: 12px;
+}
+
+/* In-game notices (ADRs 0089, 0090): what a match paid, a rank change and
+   a party member's drop, stacked under the queue bar. Square corners and
+   a plain border on dark glass; a drop keeps its rarity's colour. */
+.progress-notices {
+  display: grid;
+  gap: 8px;
+  width: min(380px, calc(100vw - 32px));
+}
+.progress-notice {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  color: var(--gray-12);
+  background: linear-gradient(180deg, var(--pal-obsidian-3), var(--pal-obsidian-2));
+  border: 1px solid var(--pal-obsidian-7);
+  box-shadow:
+    var(--obsidian-sheen),
+    0 8px 24px color-mix(in srgb, var(--pal-obsidian-1) 70%, transparent);
+  font-size: 13px;
+  animation: progress-notice-arrive 220ms ease-out;
+}
+.progress-notice-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.progress-notice-title {
+  color: var(--pal-gold-4);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.progress-notice-preview {
+  color: var(--gray-11);
+}
+.progress-notice-close {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--gray-11);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font-size: 16px;
+  line-height: 1;
+}
+.progress-notice-close:hover {
+  color: var(--gray-12);
+}
+.progress-notice-lines,
+.progress-notice-rating {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.progress-notice-lines {
+  color: var(--gray-11);
+}
+.progress-notice-rating {
+  font-size: 14px;
+  font-weight: 600;
+}
+.progress-notice-rating.won {
+  color: var(--pal-leaf-5);
+}
+.progress-notice-rating.lost {
+  color: var(--pal-ember-5);
+}
+.progress-pips {
+  display: flex;
+  gap: 3px;
+}
+.progress-pips > span {
+  width: 9px;
+  height: 9px;
+  background: var(--pal-obsidian-1);
+  border: 1px solid var(--pal-obsidian-8);
+}
+.progress-pips > span[data-done] {
+  background: var(--pal-gold-3);
+  border-color: var(--pal-gold-4);
+}
+@keyframes progress-notice-arrive {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-notice {
+    animation: none;
+  }
+}
+
+/* The Inventory window (I): the account's ranked standings above the
+   inventory. */
+.inventory-window .inventory {
+  min-width: 0;
+}
+.inventory-ranked {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 12px;
+}
+.inventory-ranked h3,
+.inventory-section-title {
+  margin: 0 0 2px;
+  color: var(--pal-gold-4);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.inventory-ranked-row {
+  display: grid;
+  grid-template-columns: 3em 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  background: var(--pal-obsidian-3);
+  border: 1px solid var(--pal-obsidian-6);
+  font-size: 13px;
+}
+.inventory-ranked-mode {
+  font-weight: 700;
+}
+.inventory-ranked-tier {
+  color: var(--pal-gold-5);
+  font-weight: 600;
+}
+.inventory-ranked-detail {
+  color: var(--gray-11);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }

@@ -26,7 +26,7 @@ It left the method's details and every number to this slice.
   - `ranked_unavailable`;
   - `ranked_locked`.
 - **Matching.**
-  - **The search window.** A ranked match is built round the party at the front of the queue. It takes parties whose mean rating is within the front party's window: 150 points, widening by 5 a second of its wait, up to 1000. The queue tries again every 250 ms, so the window widens on its own.
+  - **The search window.** A ranked match is built round the party at the front of the queue. It takes parties whose mean rating is within the front party's window: 150 points, widening by 25 a second of its wait, up to 1000; once the front party has waited 45 seconds, anyone in the bracket will do. (Amended 2026-12-11: it widened by 5 a second with no opening, so two accounts testing waited longer after every match, about 34 s after the first, and past a 1000-point gap could never meet again. With few players in a bracket every result pulls the same players apart.) The queue tries again every 250 ms, so the window widens on its own.
   - **Choosing parties.** Parties are taken in queue order, so earlier parties go first. A set of parties that can't be split into two even teams is skipped.
   - **The split.** The chosen parties go into the two teams whose summed ratings are closest.
   - **Premades.** A premade party of two or three faces a premade of its own size on the other team. Once it has waited 90 seconds, it takes solo players too.

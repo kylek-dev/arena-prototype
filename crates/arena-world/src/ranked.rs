@@ -55,9 +55,15 @@ pub const MAX_DRAW: i32 = 15;
 /// The search window: rating gap allowed between parties at first ...
 pub const WINDOW_BASE: i64 = 150;
 /// ... widening by this many points a second of waiting ...
-pub const WINDOW_GROWTH: i64 = 5;
-/// ... up to this.
+pub const WINDOW_GROWTH: i64 = 25;
+/// ... up to this ...
 pub const WINDOW_MAX: i64 = 1000;
+/// ... until a party has waited this long: then anyone in its bracket will
+/// do. With few players in a bracket (two accounts testing, a new
+/// server), every result pulls the same two players further apart, and
+/// without this they would wait longer each time and, past `WINDOW_MAX`,
+/// never meet again (2026-12-11).
+pub const OPEN_AFTER: Duration = Duration::from_secs(45);
 /// A premade party waits this long for another premade of its size before
 /// it takes a team of solo players (ADR 0087).
 pub const PREMADE_WAIT: Duration = Duration::from_secs(90);
@@ -345,6 +351,9 @@ pub fn placed(played: u32) -> bool {
 
 /// The rating gap (whole points) ranked matching allows after `waited`.
 pub fn window(waited: Duration) -> i64 {
+    if waited >= OPEN_AFTER {
+        return i64::MAX;
+    }
     let seconds = i64::try_from(waited.as_secs()).unwrap_or(i64::MAX);
     WINDOW_BASE
         .saturating_add(seconds.saturating_mul(WINDOW_GROWTH))

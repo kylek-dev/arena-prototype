@@ -226,6 +226,7 @@ function frameName(id: string, bars: readonly { id: string }[]) {
     playerBuffs: "Your buffs",
     playerDebuffs: "Your debuffs",
     controlAlert: "Crowd control alert",
+    performance: "FPS and latency",
   };
   const bar = bars.findIndex((b) => b.id === id);
   return names[id] ?? (bar >= 0 ? `Action bar ${bar + 1}` : id);

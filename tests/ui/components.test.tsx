@@ -248,11 +248,18 @@ it("keeps the loading screen over the arena until render warmup settles", () => 
     engine.set(snapshot({ frames: 500, startup: { ...warming, phase: "assets" } }));
   });
   const { rerender } = render(<Loading />);
-  expect(screen.getByRole("status").textContent).toContain("Loading character");
-  act(() => engine.set(snapshot({ frames: 520, startup: warming })));
+  const bar = () => screen.getByRole("progressbar", { name: "Loading the arena" });
+  expect(bar().getAttribute("aria-valuetext")).toBe("Loading characters and textures, 40%");
+  act(() => engine.set(snapshot({ frames: 520, startup: { ...warming, warm: 0.5 } })));
   rerender(<Loading />);
   expect(screen.getByRole("region", { name: "Arena startup" })).toBeTruthy();
-  expect(screen.getByRole("status").textContent).toContain("Preparing the arena");
+  expect(bar().getAttribute("aria-valuetext")).toBe("Preparing the graphics, 90%");
+  // A sweep that starts over never moves the bar back.
+  act(() => engine.set(snapshot({ frames: 540, startup: { ...warming, warm: 0.1 } })));
+  rerender(<Loading />);
+  expect(bar().getAttribute("aria-valuenow")).toBe("90");
+  // Nothing says it is a single-opponent, offline experiment any more.
+  expect(screen.queryByText(/One opponent|No multiplayer|experiment/)).toBeNull();
   act(() =>
     engine.set(snapshot({ frames: 560, startup: { ...warming, phase: "ready", ready: true } })),
   );

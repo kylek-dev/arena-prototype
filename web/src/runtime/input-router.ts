@@ -100,6 +100,16 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
     focusPolicy.restore();
   });
   function keydown(e: KeyboardEvent) {
+    // Select-all outside a text field highlights the whole page, and the
+    // highlight stays over the game (the user's report of 2026-12-12). A
+    // binding on Ctrl+A still reaches the game below.
+    if (
+      e.code === "KeyA" &&
+      (e.ctrlKey || e.metaKey) &&
+      !e.altKey &&
+      !isTextEntry(document.activeElement)
+    )
+      e.preventDefault();
     if (draggingSpell.get() || pressingSpell.get()) return;
     const mode = interaction.get();
     // A plain Escape stops the current cast before it closes or opens anything.

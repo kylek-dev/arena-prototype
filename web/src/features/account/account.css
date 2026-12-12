@@ -126,15 +126,14 @@
 }
 .history-match {
   border: 1px solid var(--gray-6);
-  border-left: 3px solid var(--gray-8);
   border-radius: var(--radius-2);
   background: var(--pal-night-2);
 }
 .history-won {
-  border-left-color: var(--pal-leaf-4);
+  border-color: color-mix(in srgb, var(--pal-leaf-4) 45%, var(--gray-6));
 }
 .history-lost {
-  border-left-color: var(--pal-ember-3);
+  border-color: color-mix(in srgb, var(--pal-ember-3) 45%, var(--gray-6));
 }
 .history-match summary {
   display: grid;

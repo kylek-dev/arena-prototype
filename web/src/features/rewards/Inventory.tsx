@@ -8,7 +8,7 @@ import {
   oddsLines,
   rarityName,
 } from "../../domain/rewards";
-import "../rewards/rewards.css";
+import "./rewards.css";
 import { inventory, loadInventory } from "../../state/inventory";
 import { useStore } from "../../state/store";
 

@@ -358,6 +358,44 @@ fn a_finished_match_reports_its_result_holders_and_scores() {
     assert_eq!(loser.score.damage_taken, 25);
 }
 
+/// Ranked lockouts, losses and rewards read `connected` (ADR 0089, 0090):
+/// leaving from the final scoreboard, or being closed once the result has
+/// lingered, is not leaving the match; going before the result is.
+#[test]
+fn the_report_counts_who_was_there_when_the_result_was_decided() {
+    let pulse = || InputFrame {
+        seq: 1,
+        action: InputFrame::pulse(1),
+        ..InputFrame::default()
+    };
+    let mut session = running(one_hit_from_victory());
+    session.receive(0, conn(0), pulse());
+    session.tick();
+    // The loser leaves from the scoreboard, then the session closes the rest.
+    session.detach(1, conn(1));
+    while !session.is_ended() {
+        session.tick();
+    }
+    let report = session.report(5).expect("a result");
+    assert!(
+        report
+            .seats
+            .iter()
+            .all(|seat| seat.joined && seat.connected)
+    );
+
+    let mut session = running(one_hit_from_victory());
+    session.detach(1, conn(1));
+    session.receive(0, conn(0), pulse());
+    session.tick();
+    while !session.is_ended() {
+        session.tick();
+    }
+    let report = session.report(5).expect("a result");
+    assert!(report.seats[0].connected);
+    assert!(!report.seats[1].connected, "gone before the result");
+}
+
 #[test]
 fn finished_matches_report_the_result_linger_then_close() {
     let mut session = running(one_hit_from_victory());

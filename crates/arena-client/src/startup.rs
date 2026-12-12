@@ -8,6 +8,12 @@
 //! (so scenery outside the first view is prepared too) and the Pulse lightning is
 //! drawn. Readiness then needs a full sweep plus a settled home view in which no
 //! GPU upload is pending and no new pipeline appears; any new work restarts it.
+//!
+//! Entering a hub world does the same once more behind the page's hub cover:
+//! the town's models load (they are fetched at startup but are too many to
+//! hold the first screen for) and a sweep compiles their shaders, so turning
+//! the camera in the town does not stall on them. Later visits wait only for
+//! the models, whose pipelines are already built.
 use std::{collections::HashSet, f32::consts::TAU};
 
 use bevy::{
@@ -19,7 +25,11 @@ use bevy::{
     },
 };
 
-const SWEEP_VIEWS: u32 = 4;
+/// Headings the camera visits, 45° apart: the view is about 72–77° wide
+/// (45° tall), so four headings 90° apart left a wedge between each pair
+/// never drawn, and turning into one stalled the first time (the user's
+/// report of 2026-12-12).
+const SWEEP_VIEWS: u32 = 8;
 /// Long enough for a view's new pipelines to show up in the render report
 /// (queued during one render frame, seen at the next extraction).
 const FRAMES_PER_VIEW: u32 = 6;
@@ -52,6 +62,30 @@ pub struct State {
     last_frame: u64,
     last_pipelines: usize,
     pending: usize,
+    hub: HubWarmup,
+    /// What the loading screen's bar shows: assets loaded of all, then the
+    /// longest quiet run the sweep has reached (never goes back).
+    loaded: usize,
+    total: usize,
+    best: u32,
+    /// Busy frames (uploads pending, a new pipeline, a stall) since the
+    /// assets were done: the camera keeps turning through the headings on
+    /// them, so work outstanding in one direction cannot hold it in another.
+    busy: u32,
+}
+
+/// Quiet frames a warmup needs: the four views of the sweep, then home.
+const WARM_FRAMES: u32 = SWEEP_VIEWS * FRAMES_PER_VIEW + HOME_FRAMES;
+
+/// The second warmup, for the hub world's town.
+#[derive(Default)]
+struct HubWarmup {
+    /// While in a hub world: its own warmup, run after the arena's.
+    warmup: Option<Box<State>>,
+    /// A sweep has finished once; later visits only wait for the models.
+    warmed: bool,
+    loaded: usize,
+    total: usize,
 }
 
 impl State {
@@ -59,10 +93,42 @@ impl State {
         self.ready
     }
 
+    /// Whether a hub world's town has loaded and warmed (true outside one).
+    pub fn hub_ready(&self) -> bool {
+        self.hub.warmup.as_ref().is_none_or(|warmup| warmup.ready)
+    }
+
+    /// How far the sweep has got, 0 to 1, for the loading bar.
+    fn warm(&self) -> f32 {
+        if self.ready {
+            1.0
+        } else {
+            (self.best as f32 / WARM_FRAMES as f32).min(1.0)
+        }
+    }
+
+    /// Whether either warmup still needs the render world's report.
+    fn watching(&self) -> bool {
+        !self.ready || !self.hub_ready()
+    }
+
     /// Camera yaw offset while warming up behind the overlay, else `None`.
     pub fn sweep(&self) -> Option<f32> {
+        self.own_sweep().or_else(|| {
+            self.hub
+                .warmup
+                .as_ref()
+                .and_then(|warmup| warmup.own_sweep())
+        })
+    }
+
+    fn own_sweep(&self) -> Option<f32> {
         (self.assets_done && !self.ready).then(|| {
-            let view = self.stable / FRAMES_PER_VIEW;
+            let view = if self.stable > 0 {
+                self.stable / FRAMES_PER_VIEW
+            } else {
+                (self.busy / FRAMES_PER_VIEW) % SWEEP_VIEWS
+            };
             if view < SWEEP_VIEWS {
                 view as f32 * TAU / SWEEP_VIEWS as f32
             } else {
@@ -73,7 +139,7 @@ impl State {
 
     pub fn json(&self) -> String {
         format!(
-            r#"{{"phase":"{}","ready":{},"pending":{},"timedOut":{}}}"#,
+            r#"{{"phase":"{}","ready":{},"pending":{},"timedOut":{},"loaded":{},"total":{},"warm":{:.2},"hub":{{"ready":{},"loaded":{},"total":{},"warm":{:.2},"pending":{},"timedOut":{}}}}}"#,
             if self.phase.is_empty() {
                 "assets"
             } else {
@@ -81,8 +147,57 @@ impl State {
             },
             self.ready,
             self.pending,
-            self.timed_out
+            self.timed_out,
+            self.loaded,
+            self.total,
+            self.warm(),
+            self.hub_ready(),
+            self.hub.loaded,
+            self.hub.total,
+            self.hub.warmup.as_ref().map_or(1.0, |warmup| warmup.warm()),
+            // For `?debug`: what the hub's warmup waits on, and whether it
+            // gave up waiting.
+            self.hub.warmup.as_ref().map_or(0, |warmup| warmup.pending),
+            self.hub
+                .warmup
+                .as_ref()
+                .is_some_and(|warmup| warmup.timed_out),
         )
+    }
+
+    /// Advance the hub's warmup: `in_hub` while the scene is a hub world,
+    /// with `loaded` of its `total` models loaded (or failed). It starts
+    /// once the arena's own warmup is done, so the two sweeps never fight.
+    fn advance_hub(
+        &mut self,
+        in_hub: bool,
+        (loaded, total): (usize, usize),
+        render: Renderer,
+        dt: f32,
+    ) {
+        self.hub.loaded = loaded;
+        self.hub.total = total;
+        if !in_hub {
+            self.hub.warmup = None;
+            return;
+        }
+        let warmup = self.hub.warmup.get_or_insert_default();
+        if !self.ready || warmup.ready {
+            return;
+        }
+        let models_done = loaded >= total;
+        if self.hub.warmed {
+            // Pipelines and uploads stay from the first visit.
+            if models_done {
+                warmup.ready = true;
+                warmup.phase = "ready";
+            }
+            return;
+        }
+        warmup.advance(true, models_done, render, dt);
+        if warmup.ready {
+            self.hub.warmed = true;
+        }
     }
 
     fn advance(&mut self, character_done: bool, scenery_done: bool, render: Renderer, dt: f32) {
@@ -128,6 +243,7 @@ impl State {
             return;
         }
         if render.pending > 0 || compiled || render.pipelines == 0 || dt == 0.0 {
+            self.busy += 1;
             self.stable = 0;
             self.seconds = 0.0;
             self.phase = "render";
@@ -135,10 +251,9 @@ impl State {
         }
         self.phase = "warming";
         self.stable += 1;
+        self.best = self.best.max(self.stable);
         self.seconds += dt;
-        if self.stable >= SWEEP_VIEWS * FRAMES_PER_VIEW + HOME_FRAMES
-            && self.seconds >= SETTLE_SECONDS
-        {
+        if self.stable >= WARM_FRAMES && self.seconds >= SETTLE_SECONDS {
             self.ready = true;
             self.phase = "ready";
         }
@@ -155,6 +270,7 @@ impl Plugin for StartupPlugin {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn update(
     mut state: ResMut<State>,
     render: Res<Renderer>,
@@ -162,10 +278,31 @@ pub(crate) fn update(
     character: Res<crate::character::CharacterModel>,
     textures: Res<crate::textures::ArenaTextures>,
     sky: Res<crate::sky::Sky>,
+    hub: Option<Res<crate::hub::Hub>>,
+    hub_assets: Option<Res<crate::hub::HubAssets>>,
+    server: Res<AssetServer>,
+    mips: Option<Res<crate::textures::MipQueue>>,
 ) {
+    let (textures_loaded, textures_total) = textures.progress();
+    let character_done = character.status() != "loading";
+    state.loaded = textures_loaded + usize::from(sky.ready()) + usize::from(character_done);
+    state.total = textures_total + 2;
     state.advance(
-        character.status() != "loading",
+        character_done,
         textures.ready() && sky.ready(),
+        *render,
+        time.delta_secs(),
+    );
+    let (loaded, total) = hub_assets.map_or((0, 0), |assets| assets.progress(&server));
+    // A model still waiting for mips is not done: they upload again after.
+    let progress = if mips.is_none_or(|mips| mips.is_empty()) {
+        (loaded, total)
+    } else {
+        (loaded.min(total.saturating_sub(1)), total)
+    };
+    state.advance_hub(
+        hub.is_some_and(|hub| hub.active()),
+        progress,
         *render,
         time.delta_secs(),
     );
@@ -180,7 +317,7 @@ fn inspect_renderer(
     images: Res<RenderAssets<GpuImage>>,
     meshes: Res<RenderAssets<RenderMesh>>,
 ) {
-    if main.get_resource::<State>().is_none_or(State::ready) {
+    if !main.get_resource::<State>().is_some_and(State::watching) {
         return;
     }
     let mut mesh_query = main.query::<&Mesh3d>();
@@ -260,17 +397,64 @@ mod tests {
         assert_eq!(state.sweep(), None);
         let mut distinct = headings.clone();
         distinct.dedup();
-        assert_eq!(
-            distinct,
-            vec![0.0, TAU / 4.0, TAU / 2.0, 3.0 * TAU / 4.0, 0.0]
-        );
+        let mut expected: Vec<f32> = (0..SWEEP_VIEWS)
+            .map(|view| view as f32 * TAU / SWEEP_VIEWS as f32)
+            .collect();
+        expected.push(0.0);
+        assert_eq!(distinct, expected);
         assert!(state.json().contains(r#""ready":true"#));
+        assert!(state.json().contains(r#""warm":1.00"#), "{}", state.json());
         assert!(!state.timed_out);
         state.advance(false, false, Renderer::default(), DT);
         assert!(
             state.ready(),
             "later graphics changes must not re-lock startup"
         );
+    }
+
+    #[test]
+    fn the_hub_waits_for_its_models_and_a_sweep_once_then_only_for_models() {
+        let mut state = State::default();
+        let mut render = Renderer {
+            pipelines: 3,
+            ..default()
+        };
+        let hub = |state: &mut State, render: &mut Renderer, progress, frames: u32| {
+            for _ in 0..frames {
+                render.frame += 1;
+                state.advance(true, true, *render, DT);
+                state.advance_hub(true, progress, *render, DT);
+            }
+        };
+        assert!(
+            state.hub_ready(),
+            "outside a hub world there is nothing to wait for"
+        );
+        // Entered before the arena's own warmup ends: that one sweeps first.
+        hub(&mut state, &mut render, (3, 10), 1);
+        assert!(!state.ready() && !state.hub_ready());
+        hub(&mut state, &mut render, (3, 10), 200);
+        assert!(state.ready());
+        assert!(!state.hub_ready(), "models still loading");
+        assert_eq!(state.sweep(), None, "no sweep before the models load");
+        assert!(
+            state
+                .json()
+                .contains(r#""hub":{"ready":false,"loaded":3,"total":10,"warm":0.00,"pending":0,"timedOut":false}"#)
+        );
+        // Loaded: the town is swept like the arena, then ready.
+        hub(&mut state, &mut render, (10, 10), 1);
+        assert!(state.sweep().is_some());
+        hub(&mut state, &mut render, (10, 10), 200);
+        assert!(state.hub_ready());
+        assert_eq!(state.sweep(), None);
+        // Leaving and coming back waits only for the models, without a sweep.
+        state.advance_hub(false, (10, 10), render, DT);
+        hub(&mut state, &mut render, (9, 10), 50);
+        assert!(!state.hub_ready());
+        assert_eq!(state.sweep(), None);
+        hub(&mut state, &mut render, (10, 10), 1);
+        assert!(state.hub_ready());
     }
 
     #[test]
@@ -281,7 +465,7 @@ mod tests {
             ..default()
         };
         run(&mut state, &mut render, 2 * FRAMES_PER_VIEW + 1);
-        assert_eq!(state.sweep(), Some(TAU / 2.0));
+        assert_eq!(state.sweep(), Some(2.0 * TAU / SWEEP_VIEWS as f32));
         // A view revealed a new shader variant: start over from the first view.
         render.pipelines += 1;
         run(&mut state, &mut render, 1);
@@ -293,6 +477,24 @@ mod tests {
         }
         assert!(!state.ready());
         assert_eq!(state.stable, 0);
+    }
+
+    #[test]
+    fn the_camera_keeps_turning_through_every_heading_while_work_is_pending() {
+        let mut state = State::default();
+        let mut render = Renderer {
+            pipelines: 3,
+            pending: 1,
+            ..default()
+        };
+        let mut seen = HashSet::new();
+        for _ in 0..SWEEP_VIEWS * FRAMES_PER_VIEW {
+            seen.insert(state.sweep().map(f32::to_bits));
+            run(&mut state, &mut render, 1);
+        }
+        seen.remove(&None);
+        assert_eq!(seen.len(), SWEEP_VIEWS as usize, "every heading drawn");
+        assert!(!state.ready());
     }
 
     #[test]

@@ -54,7 +54,8 @@ export function UnitMenu() {
   const menu = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const party = request?.kind === "party" ? request : null;
-  const slot = request && request.kind !== "party" ? request : null;
+  const framed = request?.kind === "frame" ? request : null;
+  const slot = request && request.kind !== "party" && request.kind !== "frame" ? request : null;
   const unit =
     slot && state && !state.spectating ? resolveUnit(slot.tag, unitRoster(state, focused)) : null;
   const mate = (handle: string | null | undefined) =>
@@ -65,11 +66,13 @@ export function UnitMenu() {
   const gone =
     !!request &&
     (editing ||
-      (party
-        ? // They left the party, or joined this match (their live frame replaces this one).
-          !mate(party.handle) ||
-          !!state?.roster?.some((entry) => !!entry.handle && same(entry.handle, party.handle))
-        : !unit || unit.id !== (slot as { unitId: string }).unitId));
+      (framed
+        ? false
+        : party
+          ? // They left the party, or joined this match (their live frame replaces this one).
+            !mate(party.handle) ||
+            !!state?.roster?.some((entry) => !!entry.handle && same(entry.handle, party.handle))
+          : !unit || unit.id !== (slot as { unitId: string }).unitId));
   useEffect(() => {
     if (gone) closeUnitMenu();
   }, [gone]);
@@ -106,7 +109,31 @@ export function UnitMenu() {
       document.removeEventListener("pointerdown", away);
     };
   }, [request]);
-  if (!request || (!unit && !party) || gone) return null;
+  if (!request || (!unit && !party && !framed) || gone) return null;
+  const editLayout = (frame: string): Item => ({
+    label: "Edit layout",
+    run: () => {
+      // Layout mode with this frame picked, ready to drag or nudge.
+      setMode("layout");
+      selectedLayout.set(frame);
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>(`.placed[aria-label="Edit ${frame}"]`)?.focus(),
+      );
+    },
+  });
+  if (framed)
+    return (
+      <MenuList
+        menu={menu}
+        place={place}
+        request={request}
+        name={framed.title}
+        items={[
+          editLayout(framed.frame),
+          ...(framed.hide ? [{ label: "Hide", run: framed.hide }] : []),
+        ]}
+      />
+    );
   const self = slot?.tag === "Player";
   const name = party ? party.handle : (unit?.name ?? "");
   const handle = party ? party.handle : (unit?.handle ?? null);
@@ -187,23 +214,25 @@ export function UnitMenu() {
             : { label: "Leave party", run: () => queue.leaveParty() },
         ]
       : []),
-    ...(request.frame
-      ? [
-          {
-            label: "Edit layout",
-            run: () => {
-              // Layout mode with this frame picked, ready to drag or nudge.
-              const frame = request.frame as string;
-              setMode("layout");
-              selectedLayout.set(frame);
-              requestAnimationFrame(() =>
-                document.querySelector<HTMLElement>(`.placed[aria-label="Edit ${frame}"]`)?.focus(),
-              );
-            },
-          },
-        ]
-      : []),
+    ...(request.frame ? [editLayout(request.frame)] : []),
   ];
+  return <MenuList menu={menu} place={place} request={request} name={name} items={items} />;
+}
+
+/** The menu itself: its title and items, kept on screen. */
+function MenuList({
+  menu,
+  place,
+  request,
+  name,
+  items,
+}: {
+  menu: React.RefObject<HTMLDivElement | null>;
+  place: { left: number; top: number } | null;
+  request: { x: number; y: number };
+  name: string;
+  items: Item[];
+}) {
   return (
     <div
       ref={menu}

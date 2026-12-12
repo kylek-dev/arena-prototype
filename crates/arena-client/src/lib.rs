@@ -305,6 +305,7 @@ pub fn run() {
 fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
     app.insert_resource(practice_window_settings(cfg!(target_arch = "wasm32")))
         .insert_resource(ClearColor(palette::color(palette::NIGHT_6)))
+        .init_resource::<textures::MipQueue>()
         .insert_resource(graphics::shadow_map())
         .insert_resource(GlobalAmbientLight {
             brightness: 500.0,

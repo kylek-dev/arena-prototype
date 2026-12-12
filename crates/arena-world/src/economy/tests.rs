@@ -352,3 +352,41 @@ fn played_out_no_account_waits_longer_than_the_maximum() {
     let (_, _, longest) = play(100_000, false);
     assert!(longest < EPIC_AT_MOST, "{longest}");
 }
+
+#[test]
+fn a_match_of_at_least_fifteen_seconds_pays() {
+    use crate::results::{Outcome, Player};
+    let player = |seat: u8, account: Option<u64>| Player {
+        seat,
+        team: seat % 2,
+        account,
+        handle: None,
+        standing: if seat == 0 {
+            Standing::Won
+        } else {
+            Standing::Lost
+        },
+        left: false,
+        joined: true,
+        score: Default::default(),
+    };
+    let ticks = |seconds: u64| seconds * arena_sim::TICKS_PER_SECOND;
+    let mut recorded = Recorded {
+        match_id: 1,
+        kind: Kind::Queue,
+        mode: crate::matchmaker::Mode::Duel,
+        ranked: false,
+        outcome: Outcome::Won { team: 0 },
+        ticks: ticks(15),
+        ended: NOON,
+        players: vec![player(0, Some(7)), player(1, Some(8))],
+    };
+    let me = recorded.players[0].clone();
+    assert_eq!(MIN_SECONDS, 15);
+    assert!(rewarded(&recorded, &me));
+    recorded.ticks = ticks(15) - 1;
+    assert!(
+        !rewarded(&recorded, &me),
+        "a moment short of 15 s pays nothing"
+    );
+}

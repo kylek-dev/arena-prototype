@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { enteringHub } from "../../web/src/domain/hub";
+import { enteringHub, hubSceneReady } from "../../web/src/domain/hub";
 import type { LinkState } from "../../web/src/domain/network";
 
 // The scene is covered while the page enters a hub world, so the practice
@@ -28,4 +28,17 @@ it("never covers otherwise, so it cannot stick", () => {
   // Out of the hub, or practice.
   expect(enteringHub("out", null, false)).toBe(false);
   expect(enteringHub("out", link({ phase: "connecting", world: true }), false)).toBe(false);
+});
+
+it("stays until the town has loaded and warmed", () => {
+  const town = (ready: boolean) => ({
+    hub: true,
+    startup: { hub: { ready, loaded: 1, total: 2 } },
+  });
+  expect(hubSceneReady(null)).toBe(false);
+  expect(hubSceneReady({ hub: false })).toBe(false);
+  expect(hubSceneReady(town(false))).toBe(false);
+  expect(hubSceneReady(town(true))).toBe(true);
+  // An older client without the warmup is ready once it draws the world.
+  expect(hubSceneReady({ hub: true, startup: {} })).toBe(true);
 });

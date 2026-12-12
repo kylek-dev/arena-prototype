@@ -169,12 +169,16 @@ fn is_hub_model(path: &bevy::asset::AssetPath) -> bool {
 /// arena textures. glTF images load without mips, so distant models shimmer
 /// and sample neighbouring UV islands as specks. Character colour textures
 /// get mips; hub models get them for their normal maps too, which are seen
-/// from much farther away. Runs once per newly added image.
+/// from much farther away. Runs once per newly added image, a few
+/// milliseconds' worth a frame: the town's textures arrive in bursts, and
+/// doing them all at once held the page's only thread for seconds.
 pub fn mip_model_textures(
     mut events: MessageReader<AssetEvent<Image>>,
     server: Res<AssetServer>,
     mut images: ResMut<Assets<Image>>,
+    mut queue: ResMut<MipQueue>,
 ) {
+    let queue = &mut queue.0;
     for event in events.read() {
         let AssetEvent::Added { id } = event else {
             continue;
@@ -189,13 +193,37 @@ pub fn mip_model_textures(
         } else {
             continue;
         };
-        if let Some(mut image) = images.get_mut(*id)
+        queue.push_back((*id, linear_too));
+    }
+    let start = bevy::platform::time::Instant::now();
+    while let Some((id, linear_too)) = queue.pop_front() {
+        if let Some(mut image) = images.get_mut(id)
             && mip_chain(&mut image, linear_too)
         {
             anisotropic(&mut image.sampler);
         }
+        if start.elapsed() > MIP_BUDGET {
+            break;
+        }
     }
 }
+
+/// Model textures still waiting for their mips (and whether linear data
+/// gets them too); the hub cover waits for it to empty.
+#[derive(Resource, Default)]
+pub struct MipQueue(std::collections::VecDeque<(AssetId<Image>, bool)>);
+
+impl MipQueue {
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+/// Time a frame may spend on model mips before the rest wait a frame.
+/// (GPU uploads are not spread the same way: Bevy 0.20's
+/// `RenderAssetBytesPerFrame` was tried on 2026-12-11 and meshes it put off
+/// were never drawn: the hub's floor, the player and the dummies vanished.)
+const MIP_BUDGET: std::time::Duration = std::time::Duration::from_millis(6);
 
 /// Trilinear and 8× anisotropic filtering, as the arena's own textures have.
 /// glTF samplers ask for neither, so roof tiles, cobbles and timber seen at a
@@ -223,6 +251,10 @@ pub fn add_mips(image: &mut Image) -> bool {
 
 /// `add_mips`, and with `linear_too` also for linear RGBA8 data such as
 /// normal maps, averaged as stored rather than through the sRGB curve.
+///
+/// In 16-bit integers through lookup tables, not floats: the hub's 215
+/// textures took 2.9 s natively in floats (several times that in the
+/// browser, on its one thread), about four times their JPEG decoding.
 fn mip_chain(image: &mut Image, linear_too: bool) -> bool {
     let srgb = match image.texture_descriptor.format {
         TextureFormat::Rgba8UnormSrgb => true,
@@ -237,89 +269,114 @@ fn mip_chain(image: &mut Image, linear_too: bool) -> bool {
     let Some(base) = image.data.as_ref() else {
         return false;
     };
+    let tables = srgb_tables();
+    // Colour channels in 16-bit linear light (or as stored), alpha as stored.
     let decode = |value: u8| {
         if srgb {
-            to_linear(value)
+            tables.to_linear[value as usize]
         } else {
-            f32::from(value) / 255.0
+            u16::from(value) * 257
         }
     };
-    let encode = |value: f32| {
+    let as_stored = |value: u16| ((u32::from(value) * 255 + 32_767) / 65_535) as u8;
+    let encode = |value: u16| {
         if srgb {
-            to_srgb(value)
+            tables.to_srgb[value as usize]
         } else {
-            (value.clamp(0.0, 1.0) * 255.0).round() as u8
+            as_stored(value)
         }
     };
-    let lut: [f32; 256] = std::array::from_fn(|i| decode(i as u8));
     let (mut width, mut height) = (image.width(), image.height());
-    // A full 2D mip chain adds at most ~1/3 more texels (plus rounding on odd sizes).
-    let mut data = Vec::with_capacity(base.len() + base.len() / 2 + 16);
-    data.extend_from_slice(base);
-    let mut level: Vec<f32> = Vec::with_capacity(base.len());
-    for p in base.as_chunks::<4>().0 {
-        level.extend_from_slice(&[
-            lut[p[0] as usize],
-            lut[p[1] as usize],
-            lut[p[2] as usize],
-            f32::from(p[3]) / 255.0,
-        ]);
-    }
-    let mut next: Vec<f32> = Vec::with_capacity(base.len() / 4 + 4);
+    // The base level as 16-bit values, read straight from the bytes; each
+    // level below is averaged from the one above.
+    let mut level: Vec<u16> = Vec::new();
+    let mut next: Vec<u16> = Vec::new();
+    let mut out: Vec<u8> = Vec::with_capacity(base.len() / 3 + 16);
     let mut levels = 1;
     while width > 1 || height > 1 {
         let (next_w, next_h) = ((width / 2).max(1), (height / 2).max(1));
         next.clear();
-        next.resize((next_w * next_h * 4) as usize, 0.0);
-        let row_stride = (width * 4) as usize;
+        next.resize((next_w * next_h * 4) as usize, 0);
+        let first = levels == 1;
+        let at = |i: usize, c: usize| -> u32 {
+            if first {
+                let v = base[i];
+                u32::from(if c == 3 {
+                    u16::from(v) * 257
+                } else {
+                    decode(v)
+                })
+            } else {
+                u32::from(level[i])
+            }
+        };
         if width >= 2 && height >= 2 {
+            let row_stride = (width * 4) as usize;
             for y in 0..next_h {
                 let row0 = (y * 2) as usize * row_stride;
                 let row1 = row0 + row_stride;
                 let dst_row = (y * next_w * 4) as usize;
                 for x in 0..next_w {
                     let c0 = (x * 8) as usize;
-                    let c1 = c0 + 4;
                     let dst = dst_row + (x * 4) as usize;
                     for c in 0..4 {
-                        next[dst + c] = 0.25
-                            * (level[row0 + c0 + c]
-                                + level[row0 + c1 + c]
-                                + level[row1 + c0 + c]
-                                + level[row1 + c1 + c]);
+                        let sum = at(row0 + c0 + c, c)
+                            + at(row0 + c0 + 4 + c, c)
+                            + at(row1 + c0 + c, c)
+                            + at(row1 + c0 + 4 + c, c);
+                        next[dst + c] = ((sum + 2) >> 2) as u16;
                     }
                 }
             }
         } else {
+            // A one-texel-wide or -tall level: its edge texel counts twice.
+            let texel = |x: u32, y: u32, c: usize| {
+                at(
+                    ((y.min(height - 1) * width + x.min(width - 1)) * 4) as usize + c,
+                    c,
+                )
+            };
             for y in 0..next_h {
                 for x in 0..next_w {
                     let to = ((y * next_w + x) * 4) as usize;
-                    for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                        let sx = (x * 2 + dx).min(width - 1);
-                        let sy = (y * 2 + dy).min(height - 1);
-                        let from = ((sy * width + sx) * 4) as usize;
-                        for c in 0..4 {
-                            next[to + c] += level[from + c] * 0.25;
-                        }
+                    for c in 0..4 {
+                        let sum = texel(x * 2, y * 2, c)
+                            + texel(x * 2 + 1, y * 2, c)
+                            + texel(x * 2, y * 2 + 1, c)
+                            + texel(x * 2 + 1, y * 2 + 1, c);
+                        next[to + c] = ((sum + 2) >> 2) as u16;
                     }
                 }
             }
         }
         for p in next.as_chunks::<4>().0 {
-            data.extend_from_slice(&[
-                encode(p[0]),
-                encode(p[1]),
-                encode(p[2]),
-                (p[3] * 255.0).round() as u8,
-            ]);
+            out.extend_from_slice(&[encode(p[0]), encode(p[1]), encode(p[2]), as_stored(p[3])]);
         }
         std::mem::swap(&mut level, &mut next);
         (width, height) = (next_w, next_h);
         levels += 1;
     }
+    let mut data = image.data.take().unwrap_or_default();
+    data.extend_from_slice(&out);
     image.data = Some(data);
     image.texture_descriptor.mip_level_count = levels;
     true
+}
+
+/// sRGB bytes to 16-bit linear light and back, built once.
+struct SrgbTables {
+    to_linear: [u16; 256],
+    to_srgb: Box<[u8]>,
+}
+
+fn srgb_tables() -> &'static SrgbTables {
+    static TABLES: std::sync::OnceLock<SrgbTables> = std::sync::OnceLock::new();
+    TABLES.get_or_init(|| SrgbTables {
+        to_linear: std::array::from_fn(|i| (to_linear(i as u8) * 65_535.0).round() as u16),
+        to_srgb: (0..=u16::MAX)
+            .map(|v| to_srgb(f32::from(v) / 65_535.0))
+            .collect(),
+    })
 }
 
 struct Pending {
@@ -339,6 +396,13 @@ pub struct ArenaTextures {
 impl ArenaTextures {
     pub(crate) fn ready(&self) -> bool {
         self.pending.iter().all(|p| p.done)
+    }
+    /// How many of the textures are attached, of how many.
+    pub(crate) fn progress(&self) -> (usize, usize) {
+        (
+            self.pending.iter().filter(|p| p.done).count(),
+            self.pending.len(),
+        )
     }
     /// Loads each tiling texture and remembers which materials it belongs to.
     /// `normals` are normal maps: loaded as data, not colour, and attached

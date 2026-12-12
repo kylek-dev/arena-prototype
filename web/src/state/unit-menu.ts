@@ -16,7 +16,10 @@ export type UnitMenuRequest =
       y: number;
       frame: string | null;
     }
-  | { kind: "party"; handle: string; x: number; y: number; frame: "team" };
+  | { kind: "party"; handle: string; x: number; y: number; frame: "team" }
+  /** A HUD frame that shows no unit (the FPS and latency display): only
+   * its own items (editing its place, hiding it), under its name. */
+  | { kind: "frame"; title: string; x: number; y: number; frame: string; hide?: () => void };
 export const unitMenu = createStore<UnitMenuRequest | null>(null);
 
 export function openUnitMenu(request: UnitMenuRequest) {

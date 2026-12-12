@@ -65,65 +65,92 @@
   }
 }
 
+/* The match-ready window, in the dark stone frame of the other windows
+   (obsidian.css), square corners, a textured gold countdown bar in a
+   recessed track, a square per player that fills when they accept, and
+   flat buttons. No circles, no coloured edge stripes. */
 .match-ready {
+  position: relative;
   width: min(420px, 100%);
+  box-sizing: border-box;
   display: grid;
   gap: 14px;
   justify-items: center;
-  padding: 24px;
+  padding: 26px 28px 24px;
   text-align: center;
   color: var(--gray-12);
-  background: var(--pal-night-2);
-  border: 1px solid var(--pal-gold-4);
-  border-radius: var(--radius-5);
-  box-shadow: var(--shadow-6);
 }
 .match-ready h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--pal-gold-5);
 }
 .match-ready-countdown {
   width: 100%;
   display: grid;
-  gap: 6px;
+  gap: 8px;
   justify-items: center;
 }
 .match-ready-seconds {
-  font-size: 40px;
-  font-weight: 800;
+  font-size: 38px;
+  font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 6px var(--pal-obsidian-1);
 }
 .match-ready-track {
   width: 100%;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--pal-night-4);
+  height: 10px;
+  box-sizing: border-box;
+  padding: 1px;
+  background: var(--pal-obsidian-1);
+  border: 1px solid var(--pal-obsidian-7);
+  box-shadow: inset 0 1px 3px var(--pal-obsidian-1);
 }
+/* The unit frames' bar recipe: a gradient round the colour, a highlight
+   along the top and sand grain over the fill. */
 .match-ready-fill {
+  --bar-color: var(--pal-gold-3);
+  position: relative;
   height: 100%;
-  background: var(--pal-gold-4);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--bar-color) 85%, var(--pal-night-12)) 0%,
+    var(--bar-color) 45%,
+    color-mix(in srgb, var(--bar-color) 60%, var(--pal-night-1)) 100%
+  );
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--pal-night-12) 20%, transparent);
   transition: width 250ms linear;
+}
+.match-ready-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/assets/textures/ground-sand.png") center / 128px;
+  mix-blend-mode: overlay;
+  pointer-events: none;
 }
 .match-ready-players {
   display: flex;
-  gap: 8px;
+  gap: 6px;
 }
 .match-ready-player {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 2px solid var(--pal-night-8);
+  width: 22px;
+  height: 8px;
+  background: var(--pal-obsidian-3);
+  border: 1px solid var(--pal-obsidian-8);
 }
 .match-ready-player.accepted {
-  border-color: var(--pal-leaf-4);
   background: var(--pal-leaf-4);
+  border-color: var(--pal-leaf-5);
 }
 .match-ready-detail {
   margin: 0;
+  max-width: 32em;
   font-size: 13px;
+  line-height: 1.45;
   color: var(--gray-11);
 }
 .match-ready-actions {
@@ -131,6 +158,36 @@
   display: grid;
   grid-template-columns: 2fr 1fr;
   gap: 8px;
+  margin-top: 2px;
+}
+.match-ready-actions .rt-Button {
+  height: 40px;
+  border-radius: 2px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  box-shadow: none;
+}
+.match-ready-actions .match-ready-accept {
+  color: var(--pal-obsidian-1);
+  background: linear-gradient(180deg, var(--pal-gold-4), var(--pal-gold-3));
+  border: 1px solid var(--pal-gold-5);
+}
+.match-ready-actions .match-ready-accept:hover {
+  background: linear-gradient(180deg, var(--pal-gold-5), var(--pal-gold-4));
+}
+.match-ready-actions .match-ready-decline {
+  color: var(--gray-11);
+  background: var(--pal-obsidian-4);
+  border: 1px solid var(--pal-obsidian-7);
+}
+.match-ready-actions .match-ready-decline:hover {
+  color: var(--gray-12);
+  background: var(--pal-obsidian-5);
+}
+.match-ready-actions .rt-Button:focus-visible {
+  outline: 1px solid var(--pal-gold-6);
+  outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
   .queue-pulse {
