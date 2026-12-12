@@ -105,8 +105,9 @@ pub const MAX_KIT_ABILITIES: usize = 33;
 /// Most abilities a test fixture class's kit may hold (`fixture = true`,
 /// ADR 0104): the mechanic fixtures of every Phase 1 slice live on
 /// `test_melee`, which outgrew a roster kit; a fixture is never offered to
-/// players or bots. The frame budget test counts kits this long.
-pub const MAX_FIXTURE_KIT_ABILITIES: usize = 48;
+/// players or bots. The frame budget test counts kits this long. Raised
+/// from 48 to 56 by the dispel fixtures (ADR 0105).
+pub const MAX_FIXTURE_KIT_ABILITIES: usize = 56;
 
 /// `combat.toml`: rules every class plays by.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -603,6 +604,12 @@ pub struct AbilityData {
     /// proposed). Default none: every control and lockout stops it as usual.
     #[serde(default)]
     pub usable_while: Vec<Hindrance>,
+    /// The dispel type of every aura it leaves (ADR 0105): `Magic`,
+    /// `Poison`, `Curse`, `Bleed`, or `None` (nothing dispels them).
+    /// Every lasting aura has a type: this, or its effect's own `dispel`
+    /// (a buff `Magic` or `None`); the loader refuses an aura without one.
+    #[serde(default)]
+    pub dispel: Option<crate::dispel::DispelType>,
     /// Cast gates (ADR 0098): every one must hold when the cast starts and
     /// again when a timed cast completes. Default none.
     #[serde(default)]
@@ -720,6 +727,12 @@ pub struct ScaleData {
     pub max: u32,
 }
 
+/// A cleanse takes crowd control of its types unless its data says
+/// `include_control = false` (ADR 0105).
+const fn include_control_default() -> bool {
+    true
+}
+
 /// What an ability does (ADR 0064 effect kinds the rules resolve today).
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(tag = "type", deny_unknown_fields)]
@@ -743,21 +756,33 @@ pub enum EffectData {
         duration_ms: u32,
         tick_interval_ms: u32,
         categories: DamageCategories,
+        /// This effect's own dispel type, over the ability's (ADR 0105).
+        #[serde(default)]
+        dispel: Option<crate::dispel::DispelType>,
     },
     /// `amount` every `tick_interval_ms` for `duration_ms`.
     HealOverTime {
         amount: u32,
         duration_ms: u32,
         tick_interval_ms: u32,
+        /// This effect's own dispel type, over the ability's (ADR 0105).
+        #[serde(default)]
+        dispel: Option<crate::dispel::DispelType>,
     },
     ApplyCC {
         category: Control,
         duration_ms: u32,
+        /// This effect's own dispel type, over the ability's (ADR 0105).
+        #[serde(default)]
+        dispel: Option<crate::dispel::DispelType>,
     },
     /// Negative slows, positive quickens.
     MovementSpeed {
         percent: i32,
         duration_ms: u32,
+        /// This effect's own dispel type, over the ability's (ADR 0105).
+        #[serde(default)]
+        dispel: Option<crate::dispel::DispelType>,
     },
     /// Damage the bearer deals changed by `percent`; with `category`,
     /// only damage of that category; with `except_caster`, not damage to
@@ -769,6 +794,9 @@ pub enum EffectData {
         category: Option<DamageCategory>,
         #[serde(default)]
         except_caster: bool,
+        /// This effect's own dispel type, over the ability's (ADR 0105).
+        #[serde(default)]
+        dispel: Option<crate::dispel::DispelType>,
     },
     /// Damage the bearer takes changed by `percent`; with `category`, only
     /// damage of that category; with `except_caster`, not damage from the
@@ -780,6 +808,9 @@ pub enum EffectData {
         category: Option<DamageCategory>,
         #[serde(default)]
         except_caster: bool,
+        /// This effect's own dispel type, over the ability's (ADR 0105).
+        #[serde(default)]
+        dispel: Option<crate::dispel::DispelType>,
     },
     /// Healing the bearer does changed by `percent` (default 0), plus a
     /// bonus that grows with its missing health (ADR 0103).
@@ -789,6 +820,9 @@ pub enum EffectData {
         duration_ms: u32,
         #[serde(default)]
         missing_health: Option<MissingHealthData>,
+        /// This effect's own dispel type, over the ability's (ADR 0105).
+        #[serde(default)]
+        dispel: Option<crate::dispel::DispelType>,
     },
     /// Healing the bearer receives changed by `percent`: negative is
     /// healing reduction (ADR 0103). `spread_max_ms` caps a copy spread to
@@ -798,6 +832,9 @@ pub enum EffectData {
         duration_ms: u32,
         #[serde(default)]
         spread_max_ms: Option<u32>,
+        /// This effect's own dispel type, over the ability's (ADR 0105).
+        #[serde(default)]
+        dispel: Option<crate::dispel::DispelType>,
     },
     /// An absorb shield of `amount` (plus `scale`) for `duration_ms`
     /// (ADR 0103): damage drains it before health. `on_depleted` fires when
@@ -820,12 +857,52 @@ pub enum EffectData {
         on_depleted: Option<ShieldTriggerData>,
         #[serde(default)]
         on_removed: Option<ShieldTriggerData>,
+        /// This effect's own dispel type, over the ability's (ADR 0105).
+        #[serde(default)]
+        dispel: Option<crate::dispel::DispelType>,
     },
-    /// Strips the target's absorb shields, newest first: all of them, or
-    /// at most `max` (ADR 0103). Each fires its `on_removed`.
-    RemoveShields {
+    /// Takes harmful auras off a friend (ADR 0105): those of its dispel
+    /// `types`, damage over time of its damage `categories`, and with
+    /// `roots_and_slows` roots and slows; never one typed `None`, and a
+    /// bleed only when `types` names `Bleed`. Crowd control follows its
+    /// type; `include_control = false` leaves it (roots excepted with
+    /// `roots_and_slows`). At most `max` (all without), newest first unless
+    /// `order = "Oldest"`. `on_each` fires once per aura taken;
+    /// `transfer_percent` moves what it takes onto the caster with that
+    /// percent of its time left (Draw the Taint).
+    Cleanse {
         #[serde(default)]
         max: Option<u32>,
+        #[serde(default)]
+        types: Vec<crate::dispel::DispelType>,
+        #[serde(default)]
+        categories: Vec<DamageCategory>,
+        #[serde(default)]
+        roots_and_slows: bool,
+        #[serde(default = "include_control_default")]
+        include_control: bool,
+        #[serde(default)]
+        order: crate::dispel::RemovalOrder,
+        #[serde(default)]
+        transfer_percent: Option<u32>,
+        #[serde(default)]
+        on_each: Vec<ShieldTriggerData>,
+    },
+    /// Takes buffs off an enemy (ADR 0105), tier by tier in `priority`
+    /// (`Shields`, `HealsOverTime`, `Buffs`: any buff left), at most `max`
+    /// in all (every buff its tiers match without), newest first unless
+    /// `order = "Oldest"`; only buffs of its dispel `types` (a buff is
+    /// `Magic` or `None`). A stripped shield fires its `on_removed`;
+    /// `on_each` fires once per aura taken.
+    Purge {
+        types: Vec<crate::dispel::DispelType>,
+        priority: Vec<crate::dispel::PurgeTier>,
+        #[serde(default)]
+        max: Option<u32>,
+        #[serde(default)]
+        order: crate::dispel::RemovalOrder,
+        #[serde(default)]
+        on_each: Vec<ShieldTriggerData>,
     },
     /// Starts the caster's auras of `ability` on the target over at their
     /// full duration, if it bears them (ADR 0103).
@@ -874,6 +951,9 @@ pub enum EffectData {
         /// swing meanwhile.
         #[serde(default)]
         ends_on_hostile: bool,
+        /// This effect's own dispel type, over the ability's (ADR 0105).
+        #[serde(default)]
+        dispel: Option<crate::dispel::DispelType>,
     },
     /// A parry stance for `duration_ms` (ADR 0104, a buff): enemy weapon
     /// blows (weapon abilities and swings) from within `arc_degrees` of
@@ -881,6 +961,9 @@ pub enum EffectData {
     Parry {
         duration_ms: u32,
         arc_degrees: u32,
+        /// This effect's own dispel type, over the ability's (ADR 0105).
+        #[serde(default)]
+        dispel: Option<crate::dispel::DispelType>,
     },
     /// Removes the target's crowd control of these kinds and, with
     /// `slows`, its slows (ADR 0104: Break Free, root and slow removal).
@@ -916,29 +999,77 @@ impl EffectData {
             Self::Conditional {
                 then, otherwise, ..
             } => then.iter().chain(otherwise).collect(),
-            // A shield's trigger effects follow it (ADR 0103).
-            Self::Shield { .. } => std::iter::once(self)
-                .chain(self.trigger_effects())
-                .collect(),
+            // A shield's trigger effects follow it (ADR 0103), as a
+            // dispel's per-removal effects do (ADR 0105).
+            Self::Shield { .. } | Self::Cleanse { .. } | Self::Purge { .. } => {
+                std::iter::once(self)
+                    .chain(self.trigger_effects())
+                    .collect()
+            }
             other => vec![other],
         }
     }
 
-    /// A shield's trigger effects, `on_depleted` before `on_removed` (none
-    /// for any other effect).
+    /// A shield's trigger effects, `on_depleted` before `on_removed`, or a
+    /// dispel's `on_each` effects (none for any other effect).
     pub fn trigger_effects(&self) -> impl Iterator<Item = &EffectData> {
-        let (depleted, removed) = match self {
-            Self::Shield {
-                on_depleted,
-                on_removed,
-                ..
-            } => (on_depleted.as_ref(), on_removed.as_ref()),
-            _ => (None, None),
+        let (depleted, removed): (Option<&ShieldTriggerData>, Option<&ShieldTriggerData>) =
+            match self {
+                Self::Shield {
+                    on_depleted,
+                    on_removed,
+                    ..
+                } => (on_depleted.as_ref(), on_removed.as_ref()),
+                _ => (None, None),
+            };
+        let each: &[ShieldTriggerData] = match self {
+            Self::Cleanse { on_each, .. } | Self::Purge { on_each, .. } => on_each,
+            _ => &[],
         };
         depleted
             .into_iter()
             .chain(removed)
+            .chain(each)
             .flat_map(|trigger| &trigger.effects)
+    }
+
+    /// Whether the aura this effect leaves harms its bearer (a debuff, as
+    /// [`crate::spells::SpellEffect::polarity`] decides).
+    pub const fn leaves_debuff(&self) -> bool {
+        match *self {
+            Self::DamageOverTime { .. } | Self::ApplyCC { .. } => true,
+            Self::MovementSpeed { percent, .. }
+            | Self::DamageDone { percent, .. }
+            | Self::HealingDone { percent, .. }
+            | Self::HealingTaken { percent, .. } => percent < 0,
+            Self::DamageTaken { percent, .. } => percent > 0,
+            _ => false,
+        }
+    }
+
+    /// This effect's own dispel type, if it names one (ADR 0105); its
+    /// aura's type is this, else its ability's.
+    pub const fn own_dispel(&self) -> Option<crate::dispel::DispelType> {
+        match *self {
+            Self::DamageOverTime { dispel, .. }
+            | Self::HealOverTime { dispel, .. }
+            | Self::Shield { dispel, .. }
+            | Self::Immunity { dispel, .. }
+            | Self::Parry { dispel, .. }
+            | Self::ApplyCC { dispel, .. }
+            | Self::MovementSpeed { dispel, .. }
+            | Self::DamageDone { dispel, .. }
+            | Self::DamageTaken { dispel, .. }
+            | Self::HealingDone { dispel, .. }
+            | Self::HealingTaken { dispel, .. } => dispel,
+            _ => None,
+        }
+    }
+
+    /// Whether this effect is a healing reduction (a negative
+    /// `HealingTaken`), which is never dispellable (ADR 0105).
+    pub const fn reduces_healing(&self) -> bool {
+        matches!(*self, Self::HealingTaken { percent, .. } if percent < 0)
     }
 
     /// Whether this effect leaves an aura (it lasts).
@@ -1959,16 +2090,20 @@ fn validate_ability(
         )),
         None => {}
     }
+    validate_dispel_types(ability, &at, errors);
     let side = ability.area.as_ref().map(|area| area.affects);
     for (index, effect) in ability.effects.iter().enumerate() {
         let at = format!("{at} effect {}", index + 1);
         validate_effect(effect, ability, side, rules, &at, errors);
-        // A shield's leaves are itself and its triggers, which may gain.
-        let gains = !matches!(effect, EffectData::Shield { .. })
-            && effect
-                .leaves()
-                .iter()
-                .any(|effect| matches!(effect, EffectData::GainResource { .. }));
+        // A shield's leaves are itself and its triggers, which may gain, as
+        // are a dispel's (ADR 0105).
+        let gains = !matches!(
+            effect,
+            EffectData::Shield { .. } | EffectData::Cleanse { .. } | EffectData::Purge { .. }
+        ) && effect
+            .leaves()
+            .iter()
+            .any(|effect| matches!(effect, EffectData::GainResource { .. }));
         if gains {
             errors.push(format!(
                 "{at}: `GainResource` is only for a shield trigger (resource gains from abilities come with slice 1.9)"
@@ -1991,6 +2126,18 @@ fn validate_ability(
                         errors,
                     );
                 }
+            }
+        }
+        if let EffectData::Cleanse { on_each, .. } | EffectData::Purge { on_each, .. } = effect {
+            let purge = matches!(effect, EffectData::Purge { .. });
+            for (index, trigger) in on_each.iter().enumerate() {
+                let at = format!("{at} `on_each` {}", index + 1);
+                if purge && trigger.to == Recipient::Bearer {
+                    errors.push(format!(
+                        "{at}: a purge's `on_each` goes to its `Caster` (the bearer is an enemy)"
+                    ));
+                }
+                validate_each(class, ability, trigger, rules, &at, errors);
             }
         }
         if let EffectData::Conditional {
@@ -2018,6 +2165,9 @@ fn validate_ability(
                         )),
                         EffectData::Immunity { .. } | EffectData::Parry { .. } => errors.push(
                             format!("{at}: an `Immunity` or `Parry` cannot be conditional"),
+                        ),
+                        EffectData::Cleanse { .. } | EffectData::Purge { .. } => errors.push(
+                            format!("{at}: a `Cleanse` or `Purge` cannot be conditional"),
                         ),
                         _ => validate_effect(inner, ability, side, rules, &at, errors),
                     }
@@ -2265,9 +2415,11 @@ fn validate_lingering(
                 | EffectData::Shield { .. }
                 | EffectData::GainResource { .. }
                 | EffectData::Immunity { .. }
-                | EffectData::Parry { .. } => {
+                | EffectData::Parry { .. }
+                | EffectData::Cleanse { .. }
+                | EffectData::Purge { .. } => {
                     errors.push(format!(
-                        "{at}: a zone rule holds plain effects (no `Conditional`, `Interrupt`, `Shield`, `GainResource`, `Immunity` or `Parry`)"
+                        "{at}: a zone rule holds plain effects (no `Conditional`, `Interrupt`, `Shield`, `GainResource`, `Immunity`, `Parry`, `Cleanse` or `Purge`)"
                     ));
                     continue;
                 }
@@ -2608,6 +2760,7 @@ fn validate_effect(
             amount,
             duration_ms,
             tick_interval_ms,
+            ..
         } => {
             helpful(errors, "HealOverTime");
             over_time(amount, duration_ms, tick_interval_ms, errors);
@@ -2619,6 +2772,7 @@ fn validate_effect(
         EffectData::MovementSpeed {
             percent: value,
             duration_ms,
+            ..
         } => {
             // In an area a slow, like the debuffs below, is harmful: it
             // reaches enemies only (ADR 0100). A single-target one keeps
@@ -2655,6 +2809,7 @@ fn validate_effect(
             percent: value,
             duration_ms,
             ref missing_health,
+            ..
         } => {
             if value < 0 && side.is_some() {
                 harmful(errors, "Less healing done (negative `HealingDone`)");
@@ -2666,6 +2821,7 @@ fn validate_effect(
             percent: value,
             duration_ms,
             spread_max_ms,
+            ..
         } => {
             if value < 0 && side.is_some() {
                 harmful(errors, "Healing reduction (negative `HealingTaken`)");
@@ -2724,10 +2880,90 @@ fn validate_effect(
                 }
             }
         }
-        EffectData::RemoveShields { max } => {
-            harmful(errors, "RemoveShields");
+        EffectData::Cleanse {
+            max,
+            ref types,
+            ref categories,
+            roots_and_slows,
+            include_control,
+            transfer_percent,
+            ..
+        } => {
+            helpful(errors, "Cleanse");
             if let Some(max) = max {
                 check_range(max, 1, crate::auras::MAX_AURAS as u32, at, "max", errors);
+            }
+            if types.is_empty() && categories.is_empty() && !roots_and_slows {
+                errors.push(format!(
+                    "{at}: a `Cleanse` needs `types`, `categories` or `roots_and_slows = true`"
+                ));
+            }
+            if types.contains(&crate::dispel::DispelType::Undispellable) {
+                errors.push(format!(
+                    "{at}: `types` cannot name `None`: nothing dispels it"
+                ));
+            }
+            for (index, kind) in types.iter().enumerate() {
+                if types[..index].contains(kind) {
+                    errors.push(format!("{at}: `types` names `{}` twice", kind.name()));
+                }
+            }
+            for (index, category) in categories.iter().enumerate() {
+                if categories[..index].contains(category) {
+                    errors.push(format!("{at}: `categories` names `{category:?}` twice"));
+                }
+            }
+            if let Some(percent) = transfer_percent {
+                check_range(percent, 1, 100, at, "transfer_percent", errors);
+                // It moves auras from a friend to the caster.
+                if ability.target_type != TargetType::FriendlyNotSelf || ability.area.is_some() {
+                    errors.push(format!(
+                        "{at}: `transfer_percent` is for a `FriendlyNotSelf` ability without an area (it moves auras from the friend onto the caster)"
+                    ));
+                }
+                // A transfer never moves crowd control (ADR 0105).
+                if include_control || roots_and_slows {
+                    errors.push(format!(
+                        "{at}: a transfer never moves crowd control: `transfer_percent` needs `include_control = false` and no `roots_and_slows`"
+                    ));
+                }
+            }
+        }
+        EffectData::Purge {
+            ref types,
+            ref priority,
+            max,
+            ..
+        } => {
+            harmful(errors, "Purge");
+            // A buff is `Magic` or `None`, so a purge names `Magic`.
+            if types.is_empty() {
+                errors.push(format!(
+                    "{at}: `types` is empty: a purge names the buff types it takes (`Magic`)"
+                ));
+            }
+            for (index, kind) in types.iter().enumerate() {
+                if *kind != crate::dispel::DispelType::Magic {
+                    errors.push(format!(
+                        "{at}: `types` cannot name `{}`: a buff is `Magic` or `None`, so a purge takes `Magic`",
+                        kind.name()
+                    ));
+                } else if types[..index].contains(kind) {
+                    errors.push(format!("{at}: `types` names `{}` twice", kind.name()));
+                }
+            }
+            if let Some(max) = max {
+                check_range(max, 1, crate::auras::MAX_AURAS as u32, at, "max", errors);
+            }
+            if priority.is_empty() {
+                errors.push(format!(
+                    "{at}: `priority` is empty: list `Shields`, `HealsOverTime` or `Buffs` in the order taken"
+                ));
+            }
+            for (index, tier) in priority.iter().enumerate() {
+                if priority[..index].contains(tier) {
+                    errors.push(format!("{at}: `priority` names `{tier:?}` twice"));
+                }
             }
         }
         // Its ability is checked by `validate_references`.
@@ -2778,6 +3014,7 @@ fn validate_effect(
         EffectData::Parry {
             duration_ms,
             arc_degrees,
+            ..
         } => {
             helpful(errors, "Parry");
             check_time(duration_ms, true, at, "duration_ms", errors);
@@ -2843,6 +3080,111 @@ fn validate_healing_done(
             "missing_health.max_percent",
             errors,
         );
+    }
+}
+
+/// Whether an ability is physical or martial for dispels (ADR 0105): a
+/// weapon blow (`weapon = true`), or one dealing `Physical` damage (direct
+/// or over time). Schools (slice 1.8) will add the martial school.
+pub fn is_martial(ability: &AbilityData) -> bool {
+    ability.weapon
+        || ability.leaves().iter().any(|effect| match effect {
+            EffectData::Damage { categories, .. }
+            | EffectData::DamageOverTime { categories, .. } => {
+                categories.to_vec().contains(&DamageCategory::Physical)
+            }
+            _ => false,
+        })
+}
+
+/// Checks the dispel types of an ability's auras (ADR 0105): every debuff
+/// has one (its effect's `dispel`, else the ability's); a physical or
+/// martial ability's auras are `None` or `Bleed`; a healing reduction is
+/// `None`.
+fn validate_dispel_types(ability: &AbilityData, at: &str, errors: &mut Vec<String>) {
+    use crate::dispel::DispelType;
+    let martial = is_martial(ability);
+    let not_martial = |kind: DispelType, at: &str, errors: &mut Vec<String>| {
+        if martial && !matches!(kind, DispelType::Undispellable | DispelType::Bleed) {
+            errors.push(format!(
+                "{at}: a physical or martial ability's effects are never dispellable: `dispel` is `None` or `Bleed`, not `{}`",
+                kind.name()
+            ));
+        }
+    };
+    if let Some(kind) = ability.dispel {
+        not_martial(kind, at, errors);
+    }
+    let mut missing = false;
+    for (index, effect) in ability.leaves().into_iter().enumerate() {
+        let at = format!("{at} leaf {}", index + 1);
+        if let Some(kind) = effect.own_dispel() {
+            not_martial(kind, &at, errors);
+        }
+        if !effect.lasts() {
+            continue;
+        }
+        match effect.own_dispel().or(ability.dispel) {
+            None => missing = true,
+            Some(kind) if effect.reduces_healing() && kind != DispelType::Undispellable => {
+                errors.push(format!(
+                    "{at}: a healing reduction is never dispellable: its `dispel` is `None`, not `{}` (name `dispel = \"None\"` on the effect when the ability's type is another)",
+                    kind.name()
+                ));
+            }
+            Some(kind)
+                if !effect.leaves_debuff()
+                    && !matches!(kind, DispelType::Magic | DispelType::Undispellable) =>
+            {
+                errors.push(format!(
+                    "{at}: a buff's `dispel` is `Magic` or `None`, not `{}` (name it on the effect when the ability's type is another)",
+                    kind.name()
+                ));
+            }
+            Some(_) => {}
+        }
+    }
+    if missing {
+        errors.push(format!(
+            "{at}: `dispel` is missing: every aura names its dispel type (`Magic`, `Poison`, `Curse` or `Bleed` for a debuff, `Magic` for a buff, or `None` when nothing dispels it), on the ability or on the effect"
+        ));
+    }
+}
+
+/// Checks a dispel's `on_each` trigger (ADR 0105): at least one effect,
+/// each a `Heal` without a scale or a `GainResource` (to the `Caster`,
+/// naming a resource of the class), fired once per aura taken.
+fn validate_each(
+    class: Option<&ClassData>,
+    ability: &AbilityData,
+    trigger: &ShieldTriggerData,
+    rules: Option<&CombatRules>,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    let mut fit = true;
+    for (index, effect) in trigger.effects.iter().enumerate() {
+        if !matches!(
+            effect,
+            EffectData::Heal { scale: None, .. } | EffectData::GainResource { .. }
+        ) {
+            errors.push(format!(
+                "{at} effect {}: an `on_each` holds a `Heal` (without `scale`) or a `GainResource`",
+                index + 1
+            ));
+            fit = false;
+        }
+        // The bearer may be of another class: a gain goes to the caster.
+        if matches!(effect, EffectData::GainResource { .. }) && trigger.to == Recipient::Bearer {
+            errors.push(format!(
+                "{at} effect {}: an `on_each` `GainResource` goes to the dispel's `Caster`, not the unit it dispelled",
+                index + 1
+            ));
+            fit = false;
+        }
+    }
+    if fit {
+        validate_trigger(class, ability, trigger, rules, at, errors);
     }
 }
 

@@ -70,6 +70,25 @@ fn missing(bonus: Option<data::MissingHealthData>) -> String {
     })
 }
 
+/// A dispel's per-removal triggers (ADR 0105), or nothing.
+fn each(on_each: &[data::ShieldTriggerData]) -> String {
+    if on_each.is_empty() {
+        return String::new();
+    }
+    let triggers: Vec<_> = on_each
+        .iter()
+        .map(|trigger| {
+            let inner: Vec<_> = trigger.effects.iter().map(effect).collect();
+            format!(
+                "{{ to: \"{:?}\", effects: [{}] }}",
+                trigger.to,
+                inner.join(", ")
+            )
+        })
+        .collect();
+    format!(", onEach: [{}]", triggers.join(", "))
+}
+
 /// A count scaling as the file writes it (ADR 0098), or nothing.
 fn scale(scale: &Option<ScaleData>) -> String {
     scale.as_ref().map_or_else(String::new, |scale| {
@@ -118,8 +137,23 @@ fn condition(condition: &ConditionData) -> String {
     }
 }
 
-/// One effect as the file writes it: its `type` and fields, times in ms.
+/// One effect as the file writes it: its `type` and fields, times in ms,
+/// and its own dispel type if it names one (ADR 0105).
 fn effect(effect: &EffectData) -> String {
+    let written = effect_fields(effect);
+    match effect.own_dispel() {
+        Some(kind) => format!(
+            "{}, dispel: {} }}",
+            written
+                .strip_suffix(" }")
+                .expect("an effect closes its braces"),
+            quote(kind.name())
+        ),
+        None => written,
+    }
+}
+
+fn effect_fields(effect: &EffectData) -> String {
     match *effect {
         EffectData::Damage {
             amount,
@@ -139,6 +173,7 @@ fn effect(effect: &EffectData) -> String {
             duration_ms,
             tick_interval_ms,
             categories: c,
+            ..
         } => format!(
             "{{ type: \"DamageOverTime\", amount: {amount}, durationMs: {duration_ms}, tickIntervalMs: {tick_interval_ms}, categories: {} }}",
             categories(c.to_vec())
@@ -147,18 +182,21 @@ fn effect(effect: &EffectData) -> String {
             amount,
             duration_ms,
             tick_interval_ms,
+            ..
         } => format!(
             "{{ type: \"HealOverTime\", amount: {amount}, durationMs: {duration_ms}, tickIntervalMs: {tick_interval_ms} }}"
         ),
         EffectData::ApplyCC {
             category,
             duration_ms,
+            ..
         } => format!(
             "{{ type: \"ApplyCC\", category: \"{category:?}\", durationMs: {duration_ms} }}"
         ),
         EffectData::MovementSpeed {
             percent,
             duration_ms,
+            ..
         } => {
             format!("{{ type: \"MovementSpeed\", percent: {percent}, durationMs: {duration_ms} }}")
         }
@@ -167,6 +205,7 @@ fn effect(effect: &EffectData) -> String {
             duration_ms,
             category,
             except_caster,
+            ..
         } => format!(
             "{{ type: \"DamageDone\", percent: {percent}, durationMs: {duration_ms}{} }}",
             damage_filter(category, except_caster)
@@ -176,6 +215,7 @@ fn effect(effect: &EffectData) -> String {
             duration_ms,
             category,
             except_caster,
+            ..
         } => format!(
             "{{ type: \"DamageTaken\", percent: {percent}, durationMs: {duration_ms}{} }}",
             damage_filter(category, except_caster)
@@ -184,6 +224,7 @@ fn effect(effect: &EffectData) -> String {
             percent,
             duration_ms,
             missing_health,
+            ..
         } => format!(
             "{{ type: \"HealingDone\", percent: {percent}, durationMs: {duration_ms}{} }}",
             missing(missing_health)
@@ -192,6 +233,7 @@ fn effect(effect: &EffectData) -> String {
             percent,
             duration_ms,
             spread_max_ms,
+            ..
         } => format!(
             "{{ type: \"HealingTaken\", percent: {percent}, durationMs: {duration_ms}{} }}",
             spread_max_ms.map_or_else(String::new, |ms| format!(", spreadMaxMs: {ms}"))
@@ -204,6 +246,7 @@ fn effect(effect: &EffectData) -> String {
             max_percent,
             ref on_depleted,
             ref on_removed,
+            ..
         } => {
             let scale = shield_scale.map_or_else(String::new, |scale| match scale {
                 data::ShieldScaleData::CasterMaxHealth { percent } => {
@@ -244,10 +287,71 @@ fn effect(effect: &EffectData) -> String {
                 trigger("onRemoved", on_removed)
             )
         }
-        EffectData::RemoveShields { max } => format!(
-            "{{ type: \"RemoveShields\"{} }}",
-            max.map_or_else(String::new, |max| format!(", max: {max}"))
-        ),
+        EffectData::Cleanse {
+            max,
+            ref types,
+            ref categories,
+            roots_and_slows,
+            include_control,
+            order,
+            transfer_percent,
+            ref on_each,
+        } => {
+            let types: Vec<_> = types.iter().map(|kind| quote(kind.name())).collect();
+            let mut out = format!("{{ type: \"Cleanse\", types: [{}]", types.join(", "));
+            if !categories.is_empty() {
+                let _ = write!(
+                    out,
+                    ", categories: {}",
+                    self::categories(categories.clone())
+                );
+            }
+            if roots_and_slows {
+                out.push_str(", rootsAndSlows: true");
+            }
+            if !include_control {
+                out.push_str(", includeControl: false");
+            }
+            if let Some(max) = max {
+                let _ = write!(out, ", max: {max}");
+            }
+            if order == arena_sim::dispel::RemovalOrder::Oldest {
+                out.push_str(", order: \"Oldest\"");
+            }
+            if let Some(percent) = transfer_percent {
+                let _ = write!(out, ", transferPercent: {percent}");
+            }
+            out.push_str(&each(on_each));
+            out.push_str(" }");
+            out
+        }
+        EffectData::Purge {
+            ref types,
+            ref priority,
+            max,
+            order,
+            ref on_each,
+        } => {
+            let types: Vec<_> = types.iter().map(|kind| quote(kind.name())).collect();
+            let priority: Vec<_> = priority
+                .iter()
+                .map(|tier| quote(&format!("{tier:?}")))
+                .collect();
+            let mut out = format!(
+                "{{ type: \"Purge\", types: [{}], priority: [{}]",
+                types.join(", "),
+                priority.join(", ")
+            );
+            if let Some(max) = max {
+                let _ = write!(out, ", max: {max}");
+            }
+            if order == arena_sim::dispel::RemovalOrder::Oldest {
+                out.push_str(", order: \"Oldest\"");
+            }
+            out.push_str(&each(on_each));
+            out.push_str(" }");
+            out
+        }
         EffectData::RefreshAura { ref ability } => {
             format!("{{ type: \"RefreshAura\", ability: {} }}", quote(ability))
         }
@@ -271,6 +375,7 @@ fn effect(effect: &EffectData) -> String {
             pause_periodic,
             cancel_on_recast,
             ends_on_hostile,
+            ..
         } => {
             let to: Vec<_> = to.iter().map(|kind| quote(&format!("{kind:?}"))).collect();
             let mut out = format!(
@@ -298,6 +403,7 @@ fn effect(effect: &EffectData) -> String {
         EffectData::Parry {
             duration_ms,
             arc_degrees,
+            ..
         } => format!("{{ type: \"Parry\", durationMs: {duration_ms}, arcDegrees: {arc_degrees} }}"),
         EffectData::RemoveControls {
             ref controls,
@@ -364,7 +470,7 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
     let effects: Vec<_> = ability.effects.iter().map(effect).collect();
     let conditions: Vec<_> = ability.conditions.iter().map(condition).collect();
     format!(
-        "  {{\n    id: {},\n    index: {index},\n    name: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    groundRadiusMm: {ground_radius},\n    castWhileMoving: {},\n    weapon: {},\n    usableWhile: [{}],\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
+        "  {{\n    id: {},\n    index: {index},\n    name: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    groundRadiusMm: {ground_radius},\n    castWhileMoving: {},\n    weapon: {},\n    dispel: {},\n    usableWhile: [{}],\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
         quote(&ability.id),
         quote(&ability.name),
         class.map_or_else(|| "null".to_owned(), quote),
@@ -375,6 +481,9 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
         ability.range_mm,
         ability.cast_while_moving,
         ability.weapon,
+        ability
+            .dispel
+            .map_or_else(|| "null".to_owned(), |kind| quote(kind.name())),
         ability
             .usable_while
             .iter()
@@ -510,6 +619,9 @@ export type ControlKind = \"Stun\" | \"Incapacitate\" | \"Fear\" | \"Silence\" |
 /** What an ability is still usable through (ADR 0104): a control that
  * stops casts, or an interrupt's lockout. */
 export type Hindrance = \"Stun\" | \"Incapacitate\" | \"Fear\" | \"Silence\" | \"Lockout\";
+/** An aura's dispel type (ADR 0105); \"None\": nothing dispels it. A buff
+ * is \"Magic\" or \"None\". */
+export type DispelType = \"Magic\" | \"Poison\" | \"Curse\" | \"Bleed\" | \"None\";
 
 /** A count scaling (ADR 0098): `perAura` more for each of `auras` (ability
  * ids) that has the caster's aura on the target, at most `max` in all. */
@@ -535,7 +647,7 @@ export type ShieldTrigger = {{
 }};
 
 /** One effect as the class file writes it; times in milliseconds. */
-export type SpellEffectData =
+export type SpellEffectData = (
   | {{
       readonly type: \"Damage\";
       readonly amount: number;
@@ -600,7 +712,27 @@ export type SpellEffectData =
       readonly onDepleted?: ShieldTrigger;
       readonly onRemoved?: ShieldTrigger;
     }}
-  | {{ readonly type: \"RemoveShields\"; readonly max?: number }}
+  | {{
+      readonly type: \"Cleanse\";
+      readonly types: readonly DispelType[];
+      readonly categories?: readonly DamageCategory[];
+      readonly rootsAndSlows?: true;
+      /** false: it leaves crowd control (roots excepted with rootsAndSlows). */
+      readonly includeControl?: false;
+      readonly max?: number;
+      readonly order?: \"Oldest\";
+      readonly transferPercent?: number;
+      readonly onEach?: readonly ShieldTrigger[];
+    }}
+  | {{
+      readonly type: \"Purge\";
+      /** The buff types it takes (a buff is \"Magic\" or \"None\"). */
+      readonly types: readonly DispelType[];
+      readonly priority: readonly (\"Shields\" | \"HealsOverTime\" | \"Buffs\")[];
+      readonly max?: number;
+      readonly order?: \"Oldest\";
+      readonly onEach?: readonly ShieldTrigger[];
+    }}
   | {{ readonly type: \"RefreshAura\"; readonly ability: SpellKey }}
   | {{ readonly type: \"GainResource\"; readonly resource: string; readonly amount: number }}
   | {{ readonly type: \"Interrupt\"; readonly lockoutMs: number }}
@@ -630,7 +762,10 @@ export type SpellEffectData =
       readonly condition: SpellCondition;
       readonly then: readonly SpellEffectData[];
       readonly else: readonly SpellEffectData[];
-    }};
+    }}) & {{
+  /** Its own dispel type, over the ability's (ADR 0105). */
+  readonly dispel?: DispelType;
+}};
 
 /** One ability of the combat data (docs/ABILITIES.md); times in ms, ranges in mm. */
 export type SpellRow = {{
@@ -658,6 +793,10 @@ export type SpellRow = {{
   readonly castWhileMoving: boolean;
   /** A weapon blow (ADR 0099): a disarm stops it, a silence does not. */
   readonly weapon: boolean;
+  /** The dispel type of the auras it leaves (ADR 0105), unless an effect
+   * names its own; \"None\" when nothing dispels them; null when the data
+   * names none (each aura's effect does, or it leaves none). */
+  readonly dispel: DispelType | null;
   /** Crowd control, or an interrupt lockout, that does not stop it (ADR 0104). */
   readonly usableWhile: readonly Hindrance[];
   /** Cast gates: every one must hold (ADR 0098). */

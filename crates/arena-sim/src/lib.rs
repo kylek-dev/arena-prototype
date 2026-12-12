@@ -202,6 +202,7 @@ pub mod combat_state;
 pub mod conditions;
 pub mod data;
 pub mod diminishing;
+pub mod dispel;
 pub mod effects;
 pub mod formulas;
 pub mod hub;

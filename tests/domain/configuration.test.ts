@@ -409,6 +409,35 @@ describe("preferences and profiles", () => {
     expect(validateConfig({ ...config, uiScale: 9 }).uiScale).toBe(1.6);
     expect(validateConfig({ ...config, uiScale: "big" }).uiScale).toBe(1);
   });
+  it("colours auras by dispel type only when the profile turned it on (ADR 0105)", () => {
+    const config = initial().profiles[0].config;
+    expect(config.auraDispelColours).toBe(false);
+    // Profiles saved before the option keep the old edges.
+    expect(validateConfig({ ...config, auraDispelColours: undefined }).auraDispelColours).toBe(
+      false,
+    );
+    expect(validateConfig({ ...config, auraDispelColours: "yes" }).auraDispelColours).toBe(false);
+    const on = validateConfig({ ...config, auraDispelColours: true });
+    expect(on.auraDispelColours).toBe(true);
+    // It persists: saved through the store and read back, it holds.
+    const saved: string[] = [];
+    const persistence = new Persistence(
+      {
+        getItem: () => null,
+        setItem: (_, v) => {
+          saved.push(v);
+        },
+      },
+      () => {},
+    );
+    const prefs = initial();
+    persistence.schedule({
+      ...prefs,
+      profiles: [{ ...prefs.profiles[0], config: on }],
+    });
+    persistence.flush();
+    expect(parsePreferences(saved[0]).profiles[0].config.auraDispelColours).toBe(true);
+  });
   it("shows empty action bar slots unless the profile turned them off", () => {
     const config = initial().profiles[0].config;
     expect(config.showEmptySlots).toBe(true);

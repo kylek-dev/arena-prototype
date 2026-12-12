@@ -372,6 +372,12 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
         can_cast_while_moving: ability.cast_while_moving,
         weapon: ability.weapon,
         usable_while: ability.usable_while.clone(),
+        dispel: ability.dispel,
+        dispels: ability
+            .leaves()
+            .iter()
+            .map(|effect| effect.own_dispel().or(ability.dispel))
+            .collect(),
         conditions: ability
             .conditions
             .iter()
@@ -484,6 +490,25 @@ fn zone_from_data(
     }
 }
 
+/// The rules' triggers from validated data (a dispel's `on_each`,
+/// ADR 0105).
+fn triggers_from_data(
+    data: &'static CombatData,
+    triggers: &[crate::data::ShieldTriggerData],
+) -> Vec<ShieldTrigger> {
+    triggers
+        .iter()
+        .map(|trigger| ShieldTrigger {
+            to: trigger.to,
+            effects: trigger
+                .effects
+                .iter()
+                .map(|inner| effect_from_data(data, inner))
+                .collect(),
+        })
+        .collect()
+}
+
 fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffect {
     use crate::data::ticks;
     let scale = |scale: &Option<ScaleData>| {
@@ -519,6 +544,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             duration_ms,
             tick_interval_ms,
             categories,
+            ..
         } => SpellEffect::DamageOverTime {
             // Validation keeps the total within `data::MAX_AMOUNT`.
             total_damage: amount * (duration_ms / tick_interval_ms),
@@ -530,6 +556,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             amount,
             duration_ms,
             tick_interval_ms,
+            ..
         } => SpellEffect::HealOverTime {
             total_heal: amount * (duration_ms / tick_interval_ms),
             duration_ticks: ticks(duration_ms),
@@ -538,6 +565,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
         EffectData::ApplyCC {
             category,
             duration_ms,
+            ..
         } => SpellEffect::CrowdControl {
             control: category,
             duration_ticks: ticks(duration_ms),
@@ -545,6 +573,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
         EffectData::MovementSpeed {
             percent,
             duration_ms,
+            ..
         } => SpellEffect::MovementSpeed {
             percentage: percent as i16,
             duration_ticks: ticks(duration_ms),
@@ -554,6 +583,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             duration_ms,
             category,
             except_caster,
+            ..
         } => SpellEffect::DamageDone {
             percentage: percent as i16,
             duration_ticks: ticks(duration_ms),
@@ -567,6 +597,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             duration_ms,
             category,
             except_caster,
+            ..
         } => SpellEffect::DamageTaken {
             percentage: percent as i16,
             duration_ticks: ticks(duration_ms),
@@ -579,6 +610,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             percent,
             duration_ms,
             missing_health,
+            ..
         } => SpellEffect::HealingDone {
             percentage: percent as i16,
             duration_ticks: ticks(duration_ms),
@@ -588,6 +620,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             percent,
             duration_ms,
             spread_max_ms,
+            ..
         } => SpellEffect::HealingTaken {
             percentage: percent as i16,
             duration_ticks: ticks(duration_ms),
@@ -601,6 +634,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             max_percent,
             ref on_depleted,
             ref on_removed,
+            ..
         } => {
             let trigger = |trigger: &Option<ShieldTriggerData>| {
                 trigger.as_ref().map(|trigger| ShieldTrigger {
@@ -639,10 +673,53 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                 on_removed: trigger(on_removed),
             }
         }
-        EffectData::RemoveShields { max } => SpellEffect::RemoveShields {
-            // Validation keeps it within `MAX_AURAS`.
-            max: max.map(|max| max as u8),
+        EffectData::Cleanse {
+            max,
+            ref types,
+            ref categories,
+            roots_and_slows,
+            include_control,
+            order,
+            transfer_percent,
+            ref on_each,
+            ..
+        } => SpellEffect::Cleanse {
+            rule: crate::dispel::CleanseRule {
+                // Validation keeps these within `MAX_AURAS` and 100.
+                max: max.map(|max| max as u8),
+                types: types.iter().fold(0, |set, kind| set | kind.bit()),
+                categories: categories
+                    .iter()
+                    .fold(0, |set, category| set | category.bit()),
+                roots_and_slows,
+                include_control,
+                order,
+                transfer_percent: transfer_percent.map(|percent| percent as u8),
+            },
+            on_each: triggers_from_data(data, on_each),
         },
+        EffectData::Purge {
+            ref types,
+            ref priority,
+            max,
+            order,
+            ref on_each,
+        } => {
+            let mut tiers = [None; 3];
+            // Validation names each tier at most once.
+            for (slot, tier) in tiers.iter_mut().zip(priority) {
+                *slot = Some(*tier);
+            }
+            SpellEffect::Purge {
+                rule: crate::dispel::PurgeRule {
+                    types: types.iter().fold(0, |set, kind| set | kind.bit()),
+                    tiers,
+                    max: max.map(|max| max as u8),
+                    order,
+                },
+                on_each: triggers_from_data(data, on_each),
+            }
+        }
         EffectData::RefreshAura { ref ability } => SpellEffect::RefreshAura {
             spell: data.spell_id(ability).expect("validated ability id"),
         },
@@ -666,6 +743,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             pause_periodic,
             cancel_on_recast,
             ends_on_hostile,
+            ..
         } => SpellEffect::Immunity {
             duration_ticks: ticks(duration_ms),
             immunity: crate::auras::Immunity {
@@ -685,6 +763,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
         EffectData::Parry {
             duration_ms,
             arc_degrees,
+            ..
         } => SpellEffect::Parry {
             duration_ticks: ticks(duration_ms),
             half_angle: half_angle_from_degrees(arc_degrees),
@@ -1109,10 +1188,20 @@ pub enum SpellEffect {
         on_removed: Option<ShieldTrigger>,
     },
 
-    /// Strips the target's shields, newest first: all, or at most `max`
-    /// (ADR 0103).
-    RemoveShields {
-        max: Option<u8>,
+    /// Takes harmful auras off a friend by `rule` (ADR 0105), firing
+    /// `on_each` once per aura taken; with a transfer, moves them onto the
+    /// caster. Its trigger effects follow it in [`Spell::leaves`].
+    Cleanse {
+        rule: crate::dispel::CleanseRule,
+        on_each: Vec<ShieldTrigger>,
+    },
+
+    /// Takes buffs off an enemy by `rule` (ADR 0105: absorb shields, heals
+    /// over time, other buffs, in its priority), firing `on_each` once per
+    /// aura taken. Its trigger effects follow it in [`Spell::leaves`].
+    Purge {
+        rule: crate::dispel::PurgeRule,
+        on_each: Vec<ShieldTrigger>,
     },
 
     /// Starts the caster's auras of `spell` on the target over at their
@@ -1358,6 +1447,10 @@ impl SpellEffect {
                         .flat_map(|trigger| &trigger.effects),
                 )
                 .collect(),
+            // A dispel's per-removal effects follow it (ADR 0105).
+            Self::Cleanse { on_each, .. } | Self::Purge { on_each, .. } => std::iter::once(self)
+                .chain(on_each.iter().flat_map(|trigger| &trigger.effects))
+                .collect(),
             other => vec![other],
         }
     }
@@ -1446,10 +1539,22 @@ pub struct Spell {
     /// Crowd control (and an interrupt lockout) that does not stop it
     /// (data `usable_while`, ADR 0104).
     pub usable_while: Vec<Hindrance>,
+    /// The dispel type of the auras it leaves (data `dispel`, ADR 0105);
+    /// `None` when the data names none (then every aura's effect names its
+    /// own, or it leaves none; see `dispels`).
+    pub dispel: Option<crate::dispel::DispelType>,
+    /// The dispel type of each leaf's aura (ADR 0105): the effect's own
+    /// `dispel`, else the ability's; by leaf index, as auras name effects.
+    pub dispels: Vec<Option<crate::dispel::DispelType>>,
     pub effects: Vec<SpellEffect>,
 }
 
 impl Spell {
+    /// The dispel type of the aura its leaf `effect` leaves (ADR 0105).
+    pub fn dispel_of(&self, effect: u8) -> Option<crate::dispel::DispelType> {
+        self.dispels.get(usize::from(effect)).copied().flatten()
+    }
+
     /// Every effect the spell may resolve, in order, with a `Conditional`'s
     /// branches in its place (`effects` before `otherwise`) and the
     /// `Conditional` itself left out. An aura's effect number indexes this.
@@ -1581,6 +1686,8 @@ impl Spell {
             can_cast_while_moving: false,
             weapon: false,
             usable_while: Vec::new(),
+            dispel: None,
+            dispels: Vec::new(),
             effects: Vec::new(),
         }
     }

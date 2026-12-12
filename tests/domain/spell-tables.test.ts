@@ -56,6 +56,7 @@ function fixture(overrides: Partial<SpellRow> = {}): SpellRow {
     effects: [],
     conditions: [],
     groundRadiusMm: null,
+    dispel: null,
     ...overrides,
   };
 }

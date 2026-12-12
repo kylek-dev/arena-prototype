@@ -83,6 +83,11 @@ export type Config = {
   /** Ground spells cast at the cursor the moment their key is pressed,
    * instead of showing the reticle to aim first (ADR 0101). */
   groundCastAtCursor: boolean;
+  /** Buff and debuff edges take their dispel type's colour (ADR 0105):
+   * every debuff's, and an enemy buff's the player can purge. Off: jade
+   * buffs, ember debuffs, arcane crowd control. Tooltips name the type
+   * either way. */
+  auraDispelColours: boolean;
   nameplates: { friendly: boolean; enemy: boolean };
   /** The whole interface's size: every HUD frame's own scale is
    * multiplied by it, and nameplates and windows follow it. */
@@ -170,6 +175,7 @@ export function defaultConfig(): Config {
     showEmptySlots: true,
     castBufferMs: CAST_BUFFER_MS.initial,
     groundCastAtCursor: false,
+    auraDispelColours: false,
     nameplates: { friendly: true, enemy: true },
     uiScale: UI_SCALE.initial,
     barText: { ...DEFAULT_BAR_TEXT },
@@ -450,6 +456,7 @@ export function validateConfig(value: unknown): Config {
       num(r.castBufferMs, CAST_BUFFER_MS.initial, CAST_BUFFER_MS.min, CAST_BUFFER_MS.max),
     ),
     groundCastAtCursor: bool(r.groundCastAtCursor, false),
+    auraDispelColours: bool(r.auraDispelColours, false),
     nameplates: {
       friendly: bool(record(r.nameplates).friendly, true),
       enemy: bool(record(r.nameplates).enemy, true),

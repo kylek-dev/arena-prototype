@@ -2,6 +2,7 @@
 //! combat telemetry for objective balance and tick-compute tracking.
 
 pub mod area;
+pub mod dispel;
 pub mod ground;
 pub mod immunity;
 pub mod mechanics;

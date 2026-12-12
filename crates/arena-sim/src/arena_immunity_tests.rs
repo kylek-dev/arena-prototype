@@ -195,9 +195,11 @@ fn harmful_immunity_refuses_debuffs_and_crowd_control_without_diminishing_return
     // A shield strip is refused too.
     cast(&mut arena, 1, "test_ward", 1);
     let events = cast(&mut arena, 0, "test_guardbreak", 1);
+    // Each of its two purges and its blow (ADR 0105).
     assert_eq!(
         immune(&events),
         [
+            (0, 1, spell("test_guardbreak")),
             (0, 1, spell("test_guardbreak")),
             (0, 1, spell("test_guardbreak"))
         ]
@@ -385,6 +387,18 @@ fn category_immunity_takes_only_its_category_and_removal_takes_damage_over_time(
     // A Shadow blow lands.
     let events = cast(&mut arena, 0, "pulse", 1);
     assert_eq!(hits(&events).len(), 1);
+    // A bleed (Blood damage over time) is not its category: it stays
+    // (M19; bleeds go only to abilities naming Bleed, ADR 0105).
+    let mut arena = fixture_match(1);
+    cast(&mut arena, 0, "test_venom", 1);
+    cast(&mut arena, 0, "test_gash", 1);
+    let events = cast(&mut arena, 1, "test_antidote", 1);
+    assert_eq!(
+        removed(&events, "test_venom"),
+        [(1, AuraRemoval::Dispelled)]
+    );
+    assert!(removed(&events, "test_gash").is_empty());
+    assert!(holds(&arena, 1, "test_gash"));
 }
 
 #[test]

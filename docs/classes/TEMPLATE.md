@@ -79,7 +79,7 @@ Healers also keep **1–2 damage abilities** (listed in this block, tagged
 
 - **Healing Reduction Debuff (0–1):** A critical debuff (typically reducing healing received by 25%–50%) maintained on the primary target to make kills possible.
 - **Offensive Purge / Strip (0–1):** An ability that removes beneficial buffs, absorb shields, or heal-over-time effects from an enemy.
-- **Defensive Cleanse (0–2):** Tools to remove harmful magic, poison, curse, or bleed effects from yourself or allies (with healers possessing a fast ~8-second cooldown cleanse).
+- **Defensive Cleanse (0–2):** Tools to remove harmful magic, poison, curse, or bleed effects from yourself or allies (with healers possessing a fast ~8-second cooldown cleanse). See "Dispels" below: magic crowd control can be cleansed; physical, martial and healing-reduction effects cannot; bleeds only by abilities that name them.
 - **Teammate Peel / External Utility (1–2):** Protective abilities (such as damage transfers or group mitigation zones) used to save a teammate who has run out of personal defensives.
 
 The Universal CC Break is one common ability shared by every class,
@@ -93,6 +93,58 @@ with it ([ADR 0104](../decisions/0104-immunity-break-free-and-parry.md)).
 Proposed (ADR 0104, for the user): having no school, Break Free is also
 usable while silenced and through an interrupt's lockout, so a stun with
 a silence always has a way out (data `usable_while`).
+
+### Dispels (decided 2026-12-12)
+
+Every harmful effect has a **dispel type**: Magic, Poison, Curse, Bleed or
+None (cannot be dispelled). Cleanses remove effects by type; purges remove
+an enemy's buffs. The rules:
+
+- **Physical and martial effects can never be dispelled.** Weapon blows,
+  martial techniques and anything else physical get dispel type None.
+- **Bleed is the one physical exception:** it can be removed, but only by
+  abilities that name Bleed. A cleanse that removes "any type" does not
+  remove bleeds unless it says so.
+- **Magic crowd control can be dispelled.** Crowd control follows its
+  dispel type like any other effect, so a Magic stun, incapacitate, fear,
+  silence, root or slow can be cleansed. As a generalization, casters' and
+  healers' crowd control is usually Magic; a melee class's crowd control
+  is Magic only when the effect is magical, and physical or martial crowd
+  control is never dispellable. A cleanse may still exclude crowd control
+  in its own text, and kits written before this rule keep their wording.
+- **Healing reduction can never be dispelled**, whatever its source: its
+  dispel type is always None.
+- **Each type has a colour, and the game always shows it.** A harmful
+  effect's icon has a full stone edge lined in its type's colour (all four
+  sides, never one edge), and its tooltip names the type in that colour:
+
+  | Type | Colour | Palette swatch |
+  |---|---|---|
+  | Magic | blue | `sky-5` |
+  | Poison | green | `leaf-5` |
+  | Curse | purple | `arcane-5` |
+  | Bleed | red | `ember-3` |
+  | None (cannot be dispelled) | grey | `night-9` |
+
+  The type colour replaces the old ember edge for debuffs and arcane edge
+  for crowd control. The colours are proposed and pending the user's
+  visual review. **The coloured edges are an interface option** ("Colour
+  buffs and debuffs by dispel type", off by default); with it off, edges
+  stay as they were (jade buffs, ember debuffs, arcane crowd control).
+  The tooltip always names the type, whatever the option.
+- **Buffs have a dispel type too:** Magic, or None (cannot be purged).
+  Physical and martial buffs are None, like physical debuffs. Purges remove
+  buffs by type.
+- **Purgeable buffs are marked for players who can purge them.** When the
+  option is on and the player's kit has a purge that could remove an
+  enemy's buff, that buff's icon edge takes the type colour (Magic blue);
+  buffs the player cannot purge keep the jade edge. Players without a purge
+  see no mark. The tooltip says "Magic: you can purge this" or "Cannot be
+  purged".
+- A kit gives each harmful ability's dispel type in its entry (a
+  **Dispel:** line); the loader refuses a physical or martial effect with
+  a type other than None or Bleed, and a healing reduction with any type
+  other than None.
 
 ### Area effects (limited, decided 2026-12-12)
 
