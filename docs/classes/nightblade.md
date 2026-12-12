@@ -1,14 +1,15 @@
 # Nightblade
 
-**Role:** Melee · **Status:** Proposal, 2026-12-12
+**Role:** Melee · **Status:** Proposal, 2026-12-12 (revised: area limits)
 **Resource:** Energy and Dread.
 - **Energy** (0–100) regenerates 10 per second at all times and never
   decays. Builders, crowd control and utility cost Energy. It is the class's
   pace limiter: a Nightblade can spend faster than it regenerates, so it
   pools Energy before an opener or a burst window.
 - **Dread** (0–100) starts at 0 each round. Builders, ambushes and
-  area hits generate it (Twinfang Cut +20, Twilight Reel +10 per enemy hit,
-  Crescent Toss +10, Nightburst +10 per enemy hit, ambush and rear-strike
+  area hits generate it (Twinfang Cut +20, Twilight Reel +10 per enemy hit
+  up to 30, Crescent Toss +10, Nightburst +10 per enemy hit up to 20, ambush
+  and rear-strike
   bonuses from From the Dark). Finishers need at least 40 Dread and consume
   all of it; their effect scales with the amount spent. After 6 s without
   dealing damage, Dread decays by 10 per second.
@@ -30,10 +31,12 @@ brawl; that is the Gladiator's job. It wins by choosing when the fight starts.
 In play the Nightblade opens from the Veil with crowd control on one enemy and
 a burst on another, darts in and out with a teleport, and leaves when the
 trade turns against it. It is best at opening kills, locking a healer out of
-the fight and peeling with short area fears and roots. Its clear weakness is
-sustained pressure once its Veil, teleport and defensives are spent: it has
-little armour, a modest self-heal paid for with Dread, and it bleeds damage
-if an opponent keeps damage-over-time effects on it so it cannot reset.
+the fight and peeling with a short area fear and a thrown root. Its clear
+weakness is sustained pressure once its Veil, teleport and defensives are
+spent: it has little armour, a modest self-heal paid for with Dread, and it
+bleeds damage if an opponent keeps damage-over-time effects on it so it
+cannot reset. It hits one target at a time; its only area damage is a spin
+that reaches enemies standing next to its target.
 
 **Signature mechanic: the Veil.** No other class can become unseen. A
 Veiled Nightblade cannot be targeted, starts the fight on its own terms, and
@@ -45,10 +48,10 @@ other kit has: hide, strike, vanish, strike again.
 
 | Category | Subcategory | Count (range) | Abilities |
 |---|---|---|---|
-| Damage & Burst (7, range 5–8) | Filler / Builder | 2 (1–2) | Twinfang Cut, Twilight Reel |
+| Damage & Burst (7, range 5–8) | Filler / Builder | 1 (1–2) | Twinfang Cut |
 | | Core Spender / Hard-Hitter | 2 (1–2) | Quiet Severance, Hollow Rend |
 | | Major Burst Cooldown | 1 (1–2) | Moonless Hour |
-| | Mini-Burst / Setup | 1 (1–2) | Umbral Double |
+| | Mini-Burst / Setup | 2 (1–2) | Umbral Double, Twilight Reel |
 | | Execute / Finisher | 1 (0–1) | Dusk Verdict |
 | Crowd Control & Disruption (6, range 5–9) | Interrupt | 1 (1) | Severed Word |
 | | Hard Stun | 1 (1) | Hiltfall |
@@ -68,10 +71,13 @@ other kit has: hide, strike, vanish, strike again.
 | | Teammate Peel / External | 2 (1–2) | Shade Pact, Pall of Night |
 
 **Totals:** 23 actives (22 class abilities plus the shared CC break),
-2 passives (From the Dark, Paired Blades). **Area abilities (4):** Twilight
-Reel (area damage, around caster), Nightburst (area fear, around caster),
-Pinned Shadows (area root, ground circle), Pall of Night (ground zone,
-mitigation and slow).
+2 passives (From the Dark, Paired Blades). **Area abilities (3):**
+- **Area damage (1):** Twilight Reel (around the main target 3 m, at most
+  3 enemies, 30 s cooldown, only with a main target in melee reach).
+- **Area crowd control (1):** Nightburst (fear around caster 5 m, at most
+  2 enemies, 60 s cooldown).
+- **Team zone (1):** Pall of Night (ground circle 6 m, allies take less
+  damage; no effect on enemies, so not crowd control).
 
 ## Abilities
 
@@ -89,20 +95,6 @@ mitigation and slow).
   ambush or rear strike fill Dread for a finisher.
 - **Icon brief:** two crossed curved daggers leaving pale silver slash trails
   on a near-black ground; crisp and fast.
-
-### Twilight Reel
-- **Category:** Filler / Builder (secondary: area damage)
-- **Cast:** instant · **Cooldown:** none · **GCD:** normal
-- **Cost:** 40 Energy; generates 10 Dread per enemy hit (at most 30)
-- **Range / target:** Self
-- **Area:** around caster 5 m; every enemy inside, no cap; not telegraphed
-- **Effects:** the Nightblade spins, both blades trailing shadow, dealing 4%
-  Shadow damage to each enemy within 5 m. School: Umbral.
-- **Use:** the builder when two enemies stack on a healer or around a
-  pillar. It breaks incapacitates, including the Nightblade's own Shroud the
-  Eyes, so watch who stands near.
-- **Icon brief:** a dark violet ring of blade trails around a crouched
-  silhouette, motion-blurred, dusk tones.
 
 ### Quiet Severance
 - **Category:** Core Spender / Hard-Hitter
@@ -163,6 +155,25 @@ mitigation and slow).
   enemy's spent defensive.
 - **Icon brief:** a hooded figure and its translucent violet mirror image
   striking from opposite sides; cold, uneasy.
+
+### Twilight Reel
+- **Category:** Mini-Burst / Setup Cooldown (secondary: area damage)
+- **Cast:** instant · **Cooldown:** 30 s · **GCD:** normal
+- **Cost:** 30 Energy; generates 10 Dread per enemy hit (at most 30)
+- **Range / target:** 2 m, Enemy (needs a main target in melee reach)
+- **Area:** around target 3 m: the main target plus up to 2 other enemies
+  within 3 m of it (at most 3 enemies, nearest to the main target first);
+  not telegraphed, but only reaches enemies standing close to the target
+- **Effects:** usable only with an enemy target in melee reach. The
+  Nightblade spins through the target's space, both blades trailing shadow:
+  8% Shadow damage to the main target and 4% Shadow damage to each other
+  enemy hit. School: Umbral.
+- **Use:** a spike between Moonless Hours when a healer or a teammate stands
+  next to the kill target, or a quick Dread refill before Hiltfall. It
+  breaks incapacitates, including the Nightblade's own Shroud the Eyes, so
+  watch who stands near the target.
+- **Icon brief:** a dark violet ring of blade trails around a crouched
+  silhouette, motion-blurred, dusk tones.
 
 ### Dusk Verdict
 - **Category:** Execute / Finisher
@@ -225,13 +236,14 @@ mitigation and slow).
 ### Nightburst
 - **Category:** Instant / Micro-CC (secondary: area crowd control)
 - **Cast:** instant · **Cooldown:** 60 s · **GCD:** normal
-- **Cost:** 20 Energy; generates 10 Dread per enemy hit (at most 30)
+- **Cost:** 20 Energy; generates 10 Dread per enemy hit (at most 20)
 - **Range / target:** Self
-- **Area:** around caster 5 m; every enemy inside, no cap; not telegraphed
-  (instant, so it is short and on a long cooldown)
-- **Effects:** a pulse of absolute dark: each enemy within 5 m is Feared
-  for 2 s (runs from the Nightblade). Each unit hit gets its own fear
-  diminishing returns. School: Umbral.
+- **Area:** around caster 5 m; at most 2 enemies, nearest first; not
+  telegraphed (instant, so it is short and on a long cooldown)
+- **Effects:** a pulse of absolute dark: up to 2 enemies within 5 m are
+  Feared for 2 s (run from the Nightblade). Each unit hit gets its own fear
+  diminishing returns. The Nightblade's only area crowd control. School:
+  Umbral.
 - **Use:** peel two melee off a healer, or scatter enemies just before
   Draw the Veil so nobody is watching where the Nightblade goes.
 - **Icon brief:** a black starburst exploding outward from a crouched
@@ -251,20 +263,18 @@ mitigation and slow).
   a curved return path drawn back toward the viewer.
 
 ### Pinned Shadows
-- **Category:** Root / Knockback / Pull (secondary: area crowd control)
-- **Cast:** instant · **Cooldown:** 40 s · **GCD:** normal
+- **Category:** Root / Knockback / Pull
+- **Cast:** instant · **Cooldown:** 30 s · **GCD:** normal
 - **Cost:** 25 Energy
-- **Range / target:** 20 m, Ground
-- **Area:** ground circle 4 m; every enemy inside when it lands, no cap;
-  telegraphed: a ring of thrown blades marks the circle 0.8 s before it
-  takes hold
-- **Effects:** after 0.8 s, blades stake the shadows of every enemy in the
-  circle: Root for 3 s. Damage does not break it. Each unit hit gets its own
-  root diminishing returns. School: Umbral.
-- **Use:** pin enemies on a pillar's far side or away from their healer;
-  readable enough that alert players step out.
-- **Icon brief:** three daggers stuck point-down into a pool of shadow,
-  black tendrils clutching a pair of boots; top-down view.
+- **Range / target:** 20 m, Enemy
+- **Area:** single target
+- **Effects:** a thrown blade stakes the target's shadow to the ground:
+  Root for 3 s. Damage does not break it. Root diminishing returns apply.
+  School: Umbral.
+- **Use:** pin a melee away from the Nightblade's healer, or hold a kiting
+  caster on the wrong side of a pillar.
+- **Icon brief:** a dagger stuck point-down into a pool of shadow, black
+  tendrils clutching a pair of boots; top-down view.
 
 ### Defensives & Anti-CC
 
@@ -396,16 +406,19 @@ mitigation and slow).
   ground, a thin violet thread between them.
 
 ### Pall of Night
-- **Category:** Teammate Peel / External Utility (secondary: area zone)
+- **Category:** Teammate Peel / External Utility (secondary: team zone)
 - **Cast:** instant · **Cooldown:** 90 s · **GCD:** normal
 - **Cost:** 30 Energy
 - **Range / target:** 25 m, Ground
-- **Area:** ground circle 6 m (zone 6 s); affects every unit inside, no cap;
-  visible as a dark mist the moment it lands
-- **Effects:** a pall of night settles: allies inside take 25% less damage;
-  enemies inside move 30% slower. School: Umbral.
+- **Area:** ground circle 6 m (zone 6 s); affects allies inside (at most 3,
+  the Nightblade included); visible as a dark mist the moment it lands
+- **Effects:** a pall of night settles: allies inside take 25% less damage.
+  It does not affect enemies (no slow), so it is the kit's one team zone and
+  not crowd control. School: Umbral.
 - **Use:** drop it on a healer under melee pressure, or on the team during
   the enemy's burst; it is also where a Nightblade goes to draw the Veil.
+  Enemies can still walk in, so pair it with Nightburst or Pinned Shadows to
+  peel.
 - **Icon brief:** a dome of deep blue mist on the ground with faint stars
   inside and blurred figures sheltering in it; calm, protective.
 
@@ -426,7 +439,8 @@ mitigation and slow).
 - **Category:** passive
 - **Effects:** auto attacks alternate hands, swinging every 1 s for 1%
   Physical damage (the same damage per second as the standard 2 s, 2%
-  swing), and each swing restores 4 Energy.
+  swing), and each swing restores 4 Energy. Swings hit the target only;
+  they never cleave.
 - **Use:** staying in melee reach keeps Energy flowing; kiting the
   Nightblade starves it.
 - **Icon brief:** two short curved blades held in reverse grip, mirrored,
@@ -444,27 +458,32 @@ stuns for 4 s.
 Umbral Double, applies Gloomscar, builds with Twinfang Cut (double Dread) and
 spends on Quiet Severance, with the shade echoing each hit. A second finisher
 lands as the stun ends; Dusk Verdict takes the target if it drops below 30%.
+If the enemy healer or a second enemy stands within 3 m of the target,
+Twilight Reel adds a spike and splash damage; if they are spread, it waits.
 Severed Word stops the healer's first heal once they wake.
 
 **Defensive trade.** Crossed Blades answers the enemy's mini-burst; Become the
 Dark answers their major burst. Shade Pact covers a teammate under pressure,
-and Pall of Night protects both. Feast of Fear converts unused Dread into
+and Pall of Night protects both; Pinned Shadows or Nightburst keeps the
+attackers from following into it. Feast of Fear converts unused Dread into
 health when the healer is controlled.
 
-**Reset.** When the trade goes bad, Nightburst scatters nearby enemies, the
-Nightblade breaks line of sight and draws the Veil in combat, heals with Feast
-of Fear if it has Dread, and waits for Energy to refill and Moonrun or
-Shadeslip to come back before opening again.
+**Reset.** When the trade goes bad, Nightburst scatters the two nearest
+enemies, the Nightblade breaks line of sight and draws the Veil in combat,
+heals with Feast of Fear if it has Dread, and waits for Energy to refill and
+Moonrun or Shadeslip to come back before opening again.
 
 ## Strengths, weaknesses and counterplay
 
 **Strengths.** Chooses when fights begin; strong single-target opener; long
-stun scaled by Dread; area peel (fear and root) and a team mitigation zone;
-can reset a fight that is going badly.
+stun scaled by Dread; peel from a short area fear and a ranged root; a team
+mitigation zone; can reset a fight that is going badly.
 
 **Weaknesses.** Short reach and only one ranged attack; low passive damage
 reduction; sustain is a Dread-funded self-heal; little to do once Veil,
-Shadeslip and defensives are spent; Energy starves if kept out of melee.
+Shadeslip and defensives are spent; Energy starves if kept out of melee;
+almost no area damage (Twilight Reel only near its target, every 30 s) and
+one area crowd control capped at two enemies.
 
 **What beats it.** Damage-over-time classes (PlagueDoctor, Necromancer)
 keep it from re-entering the Veil; knockbacks, roots and slows keep it out
@@ -473,8 +492,9 @@ Disarm its Blade half. Area damage and pulses around a healer reveal or
 break a Veiled approach.
 
 **What it beats.** Casters and healers caught without a pillar; teams that
-spread out and cannot peel for each other; opponents who spend defensives
-early into its mini-burst.
+cannot peel for each other; teams that stack on their kill target, which
+feeds Twilight Reel; opponents who spend defensives early into its
+mini-burst.
 
 **Reading its threats.**
 - A Veiled Nightblade shows as a shimmer within 2.5 m; guarding a healer
@@ -483,8 +503,11 @@ early into its mini-burst.
   expect Hiltfall or Quiet Severance.
 - Moonless Hour shows a dark halo; Umbral Double shows a shade behind its
   target; both say "defensive now".
-- Pinned Shadows shows its ring 0.8 s before it roots; Shroud the Eyes from
-  outside the Veil has a 1.5 s cast bar.
+- Twilight Reel only reaches enemies within 3 m of the Nightblade's target:
+  staying spread from a teammate under attack avoids it. Shroud the Eyes
+  from outside the Veil has a 1.5 s cast bar.
+- Nightburst is the Nightblade's only area crowd control and catches at most
+  two enemies; after it, the Nightblade has no area peel for 60 s.
 - Hollow Rend and Gloomscar are debuffs a healer can cleanse.
 
 ## New mechanics
@@ -494,13 +517,13 @@ early into its mini-burst.
   decay (Dread after 6 s without dealing damage).
 - **Spend-all finishers:** consume all of a resource above a minimum and
   scale damage, DoT total, stun duration or heal with the amount spent.
-- **Area resolution:** around caster (Twilight Reel 5 m, Nightburst 5 m) and
-  ground circle (Pinned Shadows 4 m, Pall of Night 6 m), no target caps,
-  with per-unit diminishing returns.
-- **Delayed (telegraphed) ground effect:** Pinned Shadows lands 0.8 s after
-  placement with a visible marker.
+- **Area resolution with target caps:** around target (Twilight Reel 3 m
+  around the main target, at most 3 enemies, nearest to the target first,
+  needs a main target in melee reach), around caster (Nightburst 5 m, at
+  most 2 enemies, nearest first, per-unit fear diminishing returns) and
+  ground circle (Pall of Night 6 m, at most 3 allies).
 - **Ground zones:** Pall of Night, a 6 s zone applying a damage-taken buff to
-  allies and a slow to enemies while they stand in it.
+  allies while they stand in it (no effect on enemies).
 - **Stealth (the Veil):** untargetable beyond a detection radius (2.5 m),
   shimmer inside it, break rules (damage dealt, hostile ability, damage taken
   after 1 s grace), in-combat duration cap, slowed movement, abilities that
@@ -544,8 +567,12 @@ early into its mini-burst.
   current diminishing returns (second stun half, third none)?
 - Does Hollow Rend at 24% over 12 s outvalue Quiet Severance at 20% too
   often, or is cleansable damage a fair trade?
-- Does Twilight Reel (no cooldown, 5 m) make the Nightblade too good in 3v3
-  stacks, or too punishing to its own team's incapacitates?
+- Is Twilight Reel (30 s, 3 m around the main target, at most 3 enemies)
+  useful often enough to earn its slot, or should its condition change to
+  "only during Moonless Hour" with a shorter cooldown (no less than 15 s)?
+- With Pinned Shadows now single target and Pall of Night no longer
+  slowing, is Nightburst (2 enemies, 60 s) enough area peel for a class
+  whose identity includes peeling?
 - Should in-combat Draw the Veil also clear damage-over-time effects, or is
   "DoTs keep you visible" the right counter?
 - Is 30% damage transfer on Shade Pact enough to matter, given the

@@ -1,9 +1,9 @@
 # Riftcaller
 
-**Role:** Caster · **Status:** Proposal, 2026-12-12
+**Role:** Caster · **Status:** Proposal, 2026-12-12 (revised: area limits)
 **Resource:** Flux (new), 0–100, starts each round at 0. Gained by builders
 (Rift Bolt, Score the Air) and by moving enemies with rifts (passive Restless
-Space). Spent by spenders, the execute, Pare Away and Reknit. Decays: after
+Space, capped by the area limits and Displacement DR). Spent by spenders, the execute, Pare Away and Reknit. Decays: after
 6 s without gaining Flux it drains 5 a second. Above 80 Flux the caster is
 **Brimming** (passive): stronger spenders, small self-damage.
 **Range:** long. Most spells reach 30 m; Pocket Fold and the self-centred
@@ -35,8 +35,13 @@ target.
 **Signature mechanic: Tears.** These are persistent ground anchors that
 both teams can see. The Riftcaller has at most 2 at a time (3 during
 Seamrend), and each lasts 15 s. Stepthrough and Misplace use the newest
-Tear. Seam Collapse uses all of them. No other class places anchors that
-later move units.
+Tear. Seam Collapse uses all of them, but still catches at most 2 enemies.
+No other class places anchors that later move units.
+
+Its pressure is single target. Area effects are few and capped: two area
+damage spells on long cooldowns, and its displacement obeys the shared
+Displacement diminishing returns, so moving the same enemy again soon moves
+it half as far, then not at all.
 
 ## Kit summary
 
@@ -70,10 +75,15 @@ later move units.
 | **Utility total** | **3 (3–6)** | |
 
 **Totals:** 23 actives (22 class abilities and the shared CC break), 2
-passives (Restless Space, Brimming). **Area abilities (5):** Score the Air
-(area damage), Seam Collapse (area damage and pull), Ashfall Breach (area
-damage zone), Repulse Seam (area knockback and slow), Bent Haven (area
-mitigation and slow zone).
+passives (Restless Space, Brimming). **Area abilities (4):**
+- **Area damage (2 of 1–2):** Seam Collapse (15 s, max 2 enemies), Ashfall
+  Breach (40 s, max 3 enemies).
+- **Area crowd control (3 of 0–3):** Seam Collapse (pull, max 2), Repulse
+  Seam (knockback and slow, max 2), Bent Haven (enemy slow, max 2).
+- **Team zone (1 of at most 1):** Bent Haven (counted as area crowd control
+  because it slows enemies).
+
+Score the Air no longer deals damage; it only places a Tear and builds Flux.
 
 ## Abilities
 
@@ -99,14 +109,14 @@ mitigation and slow zone).
 - **Cast:** instant · **Cooldown:** 8 s · **GCD:** normal
 - **Cost:** generates 10 Flux
 - **Range / target:** 30 m, Ground (line of sight)
-- **Area:** ground circle 3 m, instant, no target cap, not telegraphed
-  (small, low damage)
+- **Area:** single point, no damage and no area effect (the Tear itself is
+  visible to both teams)
 - **Effects:** Opens a Tear at the point (lasts 15 s; if this exceeds the
-  maximum, the oldest Tear closes). Enemies within 3 m take 5 Arcane
-  damage. School: Rift.
+  maximum, the oldest Tear closes). It deals no damage. School: Rift.
 - **Use:** pre-place Tears near a pillar, behind the enemy healer or along
   your escape route. You can cast it while moving, so it builds Flux on the
-  run.
+  run. It is a builder by resource, not by damage: its 8 s cooldown is fine
+  because it hits nobody.
 - **Icon brief:** a hand-drawn scratch across empty air, with the seam
   glowing white-violet and amber sparks along its edge.
 
@@ -128,15 +138,21 @@ mitigation and slow zone).
 - **Cast:** instant · **Cooldown:** 15 s · **GCD:** normal
 - **Cost:** 30 Flux
 - **Range / target:** Self (acts on all of the caster's Tears; no range limit)
-- **Area:** around each Tear 5 m; no target cap; telegraphed. Tears flare
-  for 0.4 s before they collapse, and Tears are always visible.
-- **Effects:** After 0.4 s, every Tear collapses. Each enemy within 5 m of
-  a Tear takes 14 Arcane damage and is pulled to that Tear's centre. A unit
-  near two Tears is hit once, by the nearest. All Tears are consumed.
-  School: Rift.
-- **Use:** punish a team grouped near your Tears, or pull a melee back off
-  your healer onto a Tear you placed earlier. Two Tears let you hit both
-  enemies.
+- **Area:** around each Tear 5 m; at most 2 enemies in total across all
+  Tears (area damage and area CC cap), nearest to a Tear first;
+  telegraphed. Tears flare for 0.4 s before they collapse, and Tears are
+  always visible.
+- **Effects:** After 0.4 s, every Tear collapses. Up to 2 enemies within
+  5 m of a Tear take 14 Arcane damage and are pulled to that Tear's centre.
+  A unit near two Tears is hit once, by the nearest. The pull uses
+  Displacement DR per unit: a second displacement within the window pulls
+  half as far, a third does not move the unit (the damage still lands).
+  All Tears are consumed, even during Seamrend with 3 Tears out. School:
+  Rift.
+- **Use:** pull a melee back off your healer onto a Tear you placed
+  earlier, or catch two enemies standing near your Tears. The pull is
+  weaker than Misplace (5 m at most, no root), which pays for its shorter
+  cooldown.
 - **Icon brief:** two violet rifts folding inward into one bright amber
   point, with lines of force bending toward it.
 
@@ -159,14 +175,16 @@ mitigation and slow zone).
 - **Cast:** instant · **Cooldown:** 40 s · **GCD:** normal
 - **Cost:** none
 - **Range / target:** 30 m, Ground (line of sight)
-- **Area:** ground circle 6 m, zone 4 s; no target cap; telegraphed (a rift
-  ring shows for 1 s before the first tick)
+- **Area:** ground circle 4 m, zone 4 s; at most 3 enemies per tick,
+  nearest to the centre first; telegraphed (a rift ring shows for 1 s
+  before the first tick)
 - **Effects:** A rift opens above the point and rains arcane fire. After
   1 s, enemies inside take 4 Arcane damage every 1 s for 4 ticks (16
-  total). School: Arcane.
-- **Use:** pressure between Seamrends, timed when the enemy stands still
-  (rooted, stunned or after Seam Collapse pulls them together). It also
-  zones melee off a pillar.
+  total). No crowd control. School: Arcane.
+- **Use:** pressure between Seamrends on a target that stands still
+  (rooted by Misplace, stunned, or on a Tear after Seam Collapse). It also
+  zones melee off a pillar. Enemies who see the ring can walk out, so it
+  rewards control first.
 - **Icon brief:** a violet tear in a night sky raining glowing amber ash
   onto cracked stone.
 
@@ -250,15 +268,17 @@ mitigation and slow zone).
 
 ### Repulse Seam
 - **Category:** Root / Knockback / Pull (secondary: Snare, area)
-- **Cast:** instant · **Cooldown:** 30 s · **GCD:** normal
+- **Cast:** instant · **Cooldown:** 40 s · **GCD:** normal
 - **Cost:** none
 - **Range / target:** Self
-- **Area:** around caster 8 m; no target cap; not telegraphed (instant
-  peel; a longer cooldown makes up for it)
-- **Effects:** Space bursts outward. Enemies within 8 m are knocked back 8 m
-  away from the caster and slowed 50% for 3 s. Each enemy moved grants Flux
-  through Restless Space. The knockback is a displacement with no DR; the
-  slow has no DR. School: Rift.
+- **Area:** around caster 6 m; at most 2 enemies, nearest first; not
+  telegraphed (instant peel; the long cooldown makes up for it)
+- **Effects:** Space bursts outward. Up to 2 enemies within 6 m are knocked
+  back 6 m away from the caster and slowed 50% for 3 s. The knockback uses
+  Displacement DR per unit (second within the window: 3 m; third: no
+  movement); the slow is shorter than Stretched Mile's and, like other
+  slows, has no DR. Each enemy moved grants Flux through Restless Space.
+  School: Rift.
 - **Use:** peel melee off yourself or off a healer standing next to you.
   Use it near ledges or pillars to break their line of sight.
 - **Icon brief:** a violet ring blasting outward from a central figure, with
@@ -272,7 +292,10 @@ mitigation and slow zone).
 - **Area:** single target
 - **Effects:** The target is teleported to the caster's newest Tear, which
   is consumed. It is then **Rooted** 2 s (root DR). Line of sight is
-  checked from the caster to the target only. School: Rift.
+  checked from the caster to the target only. The teleport counts as a
+  displacement (Displacement DR): at the second step the target lands
+  halfway to the Tear, at the third it does not move and the Tear is not
+  consumed; the root still applies under its own DR. School: Rift.
 - **Use:** yank a healer out from behind a pillar into the open, or move a
   melee onto a Tear far from your team. The signature play.
 - **Icon brief:** a figure vanishing from one violet rift and stumbling out
@@ -393,10 +416,13 @@ mitigation and slow zone).
 - **Cast:** instant · **Cooldown:** 120 s · **GCD:** normal
 - **Cost:** none
 - **Range / target:** 30 m, Ground
-- **Area:** ground circle 5 m, zone 6 s; no target cap; telegraphed (a
-  visible dome of bent light for its whole duration)
-- **Effects:** Allies inside take 20% less damage. Enemies inside move 40%
-  slower. Neither effect stays after the unit leaves the zone. School: Rift.
+- **Area:** ground circle 5 m, zone 6 s; the kit's one team zone; the
+  enemy slow reaches at most 2 enemies at a time, nearest to the centre
+  first; telegraphed (a visible dome of bent light for its whole duration)
+- **Effects:** Allies inside take 20% less damage. Up to 2 enemies inside
+  move 40% slower (weaker than Stretched Mile's 50%; slows have no DR).
+  Neither effect stays after the unit leaves the zone. Because it slows
+  enemies, it counts as area crowd control. School: Rift.
 - **Use:** a safe spot for a teammate who has used their defensives, or for
   your team during the enemy's burst.
 - **Icon brief:** a shallow dome of warped space over stone, with figures
@@ -406,7 +432,10 @@ mitigation and slow zone).
 
 ### Restless Space
 - **Effects:** Each enemy the Riftcaller moves with Repulse Seam, Seam
-  Collapse or Misplace grants 8 Flux, at most 24 per ability use.
+  Collapse or Misplace grants 8 Flux, at most 16 per ability use (the area
+  crowd control cap is 2 enemies). A unit counts only if it actually moves:
+  a half-distance move under Displacement DR still grants 8, but a unit
+  that does not move (third displacement, or immune) grants nothing.
 - **Use:** displacement feeds damage, so the control plays and the damage
   plays share one rhythm.
 - **Icon brief:** small amber motes drifting from a displaced figure toward
@@ -432,9 +461,13 @@ incoming melee.
 **Burst window:** with 2 Tears out and around 60 Flux, Misplace the enemy
 healer onto a Tear in the open, then cast Elsewhere on them or keep them
 in view. Pocket Fold the kill target and press Seamrend. Sundering Lance
-applies Unravelled, Score the Air opens a third Tear, and Seam Collapse
-pulls both enemies together. Follow with Ashfall Breach on the cluster.
-Finish with Fold Shut below 30%.
+applies Unravelled; Score the Air opens a fresh Tear beside the kill
+target. Seam Collapse pulls the kill target (and at most one other enemy)
+onto the Tears; the healer already has Displacement DR from Misplace, so a
+second pull on them moves them only half as far. Drop Ashfall Breach on
+the stunned or pulled kill target. Finish with Fold Shut below 30%. Most of
+the damage is single target: the two area spells add to the kill, they do
+not carry it.
 
 **Defensive trade:** when the enemy melee commits, use Repulse Seam, then
 Stepthrough to the escape Tear and Frictionless if it is still on you. Use
@@ -455,7 +488,11 @@ those positions. Casters without a gap closer struggle to escape its range.
 **Weak against:** sustained melee pressure once Stepthrough and Frictionless
 are down. Its damage needs long casts (Rift Bolt 1.5 s, Sundering Lance
 2 s), so interrupts and line-of-sight play hurt it. Purging Seamrend (if
-purgeable) or forcing it to spend Flux on Reknit slows its burst.
+purgeable) or forcing it to spend Flux on Reknit slows its burst. It is not
+a cleave class: its area spells catch 2–3 enemies at most on 15–40 s
+cooldowns, and spread-out teams take almost no area damage. Chained
+displacement runs into Displacement DR, so after one move an enemy has a
+window where the next one is weak.
 
 **Reading it:**
 - **Tears** are always visible to both teams. Stand away from them and the
@@ -463,7 +500,10 @@ purgeable) or forcing it to spend Flux on Reknit slows its burst.
   Watch where they are placed: a Tear near you is a threat; a Tear behind
   a pillar is an escape route.
 - **Seam Collapse** flares for 0.4 s; step out of 5 m.
-- **Ashfall Breach** shows its ring 1 s before damage.
+- **Ashfall Breach** shows its 4 m ring 1 s before damage.
+- **Displacement DR:** after Misplace, Seam Collapse or Repulse Seam moves
+  you, the next move within the window is half distance and the third does
+  nothing. That is the time to stand your ground near a Tear.
 - **Brimming** crackles: 80+ Flux means a spender is coming, which is the
   time to interrupt the Arcane school or press a defensive.
 - **Seamrend** shows split seams on the caster: trade a major defensive or
@@ -487,9 +527,12 @@ purgeable) or forcing it to spend Flux on Reknit slows its burst.
 - **Ground targeting:** placing effects at a world point (Score the Air,
   Ashfall Breach, Bent Haven).
 - **Area resolution, shapes needed:** around caster (Repulse Seam), ground
-  circle instant (Score the Air), ground circle zone with ticking damage
-  (Ashfall Breach), ground zone with an aura while inside (Bent Haven),
-  around an entity (Seam Collapse around each Tear).
+  circle zone with ticking damage (Ashfall Breach), ground zone with an
+  aura while inside (Bent Haven), around an entity (Seam Collapse around
+  each Tear).
+- **Area target caps:** nearest-first caps per use (Seam Collapse 2 across
+  all Tears, Repulse Seam 2, Ashfall Breach 3 per tick) and per zone at a
+  time (Bent Haven's enemy slow 2).
 - **Delayed effect / telegraph:** effects that land after a visible delay
   (Seam Collapse 0.4 s, Ashfall Breach 1 s).
 - **Teleport:** self to point (Stepthrough), enemy to point (Misplace),
@@ -497,6 +540,9 @@ purgeable) or forcing it to spend Flux on Reknit slows its burst.
   walls.
 - **Knockback:** pushing units away from a point (Repulse Seam).
 - **Pull to point:** moving units to a location (Seam Collapse).
+- **Displacement DR kind:** knockbacks, pulls and Misplace's enemy teleport
+  share one DR kind: half distance on the second, no movement on the
+  third.
 - **Healing reduction debuff:** Unravelled (25% less healing received).
 - **Offensive purge:** remove the newest buff or absorb (Pare Away).
 - **Absorb shields:** needed so Pare Away can strip them (owned by other
@@ -509,7 +555,8 @@ purgeable) or forcing it to spend Flux on Reknit slows its burst.
 - **Flux refund on kill:** Fold Shut's conditional refund within 1 s.
 - **Cooldown modification by aura:** Seamrend shortens Score the Air's
   cooldown and halves Flux costs.
-- **Resource gain per unit displaced:** Restless Space trigger.
+- **Resource gain per unit displaced:** Restless Space trigger, only for
+  units that actually moved.
 
 ## Open questions
 
@@ -521,13 +568,19 @@ purgeable) or forcing it to spend Flux on Reknit slows its burst.
   would give melee an answer, but it adds a mechanic.
 - Misplace plus Elsewhere on a healer may be too strong. Does Misplace need
   the target to be in line of sight of the Tear, or a longer cooldown?
-- Does Seam Collapse pulling two enemies together, followed by Ashfall
-  Breach, make 2v2 cleave too easy?
+- Seam Collapse onto one Tear followed by Ashfall Breach still hits 2
+  enemies. Is that too much for a niche area kit, or should Ashfall Breach
+  become a single-target spell (a rift over one enemy) and leave Seam
+  Collapse as the only area damage?
+- Should Seam Collapse's damage reach 3 enemies (the area damage cap) while
+  its pull stays at 2, or keep one cap of 2 for clarity (current)?
+- Should Misplace's teleport share Displacement DR (current), or stay
+  outside it as the single-target signature move?
 - Is the 6 s Flux decay delay long enough to carry Flux between pillar
   breaks?
 - Should Interstice allow movement? Moving while immune is strong in pillar
   maps.
 - Is Brimming's self-damage worth its complexity, or should high Flux just
   give the bonus?
-- How does the knockback interact with DR (none planned), and should moving
-  a unit grant Flux when the unit is immune to displacement?
+- How long is the Displacement DR window? It decides how often Seam
+  Collapse (15 s) can follow Misplace or Repulse Seam on the same enemy.

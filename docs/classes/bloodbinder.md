@@ -1,6 +1,6 @@
 # Bloodbinder
 
-**Role:** Healer · **Status:** Proposal, 2026-12-12
+**Role:** Healer · **Status:** Proposal, 2026-12-12 (revised: area limits)
 **Resource:** Blood (0–100). Each round starts at 20 Blood. The Bloodbinder
 gains 1 Blood for every 1 health it loses for any reason: health paid for its
 own spells, enemy damage, and damage moved onto it by its bonds. Vein Hook
@@ -28,8 +28,8 @@ Its signature mechanic is the **bond**: a visible red thread between the
 Bloodbinder and allies that moves damage and healing between them. Kinbond
 links it to one ally for the whole fight, takes a fifth of the damage that
 ally takes, and sends overhealing across the link in both directions.
-Communion of Blood binds the whole team for a few seconds so that focused
-burst is split evenly. Exchanged Hearts swaps two health bars outright. No
+Communion of Blood binds the Bloodbinder and up to two allies for a few
+seconds so that focused burst is split evenly. Exchanged Hearts swaps two health bars outright. No
 other class moves health between units: the Wildkeeper heals with nature and
 a beast, and the Tidesinger cleanses and heals with water and song.
 
@@ -59,10 +59,15 @@ sprint 1; healing reduction 1 (0–1), purge 0 (0–1), cleanse 1 (0–2), peel 
 (1–2).
 
 **Totals:** 24 actives (23 class abilities plus the shared CC break) and 2
-passives (Lifeprice, Bled Thin). **Area abilities (5):** Crimson Font (area
-heal), Communion of Blood (area heal and damage sharing), Bursting Vessels
-(area damage), Vertigo Bloom (area crowd control), Congealing Pool (area
-crowd control).
+passives (Lifeprice, Bled Thin). **Area abilities (4),** within the healer
+limits in TEMPLATE.md:
+- **Area heals (2 of 1–2, at most 3 allies each):** Crimson Font, Communion
+  of Blood (heal and damage-sharing link).
+- **Area crowd control (2 of 0–3, at most 2 enemies each):** Vertigo Bloom
+  (incapacitate), Congealing Pool (root).
+- **Team zone:** none (Communion of Blood is a link, not a zone).
+- **Area damage:** none, as for every healer; Bursting Vessels is single
+  target.
 
 ## Abilities
 
@@ -86,8 +91,10 @@ crowd control).
 - **Cast:** instant · **Cooldown:** 10 s · **GCD:** normal
 - **Cost:** 5 health (generates 5 Blood)
 - **Range / target:** 30 m, Ground
-- **Area:** ground circle 5 m (zone 6 s); every ally standing in it, no cap;
-  visible red pool, friendly so no warning is needed
+- **Area:** ground circle 5 m (zone 6 s); at most 3 allies standing in it,
+  nearest to the centre first; the Bloodbinder never takes a place, since its
+  own pool does not heal it; visible red pool, friendly so no warning is
+  needed
 - **Effects:** opens a pool of the Bloodbinder's blood. Each ally in the pool
   is healed 2.5 per second for up to 6 s (15 total). The Bloodbinder is not
   healed by its own pool. Blood school.
@@ -115,10 +122,11 @@ crowd control).
 - **Cast:** instant · **Cooldown:** 150 s · **GCD:** normal
 - **Cost:** 10 health (generates 10 Blood)
 - **Range / target:** Self
-- **Area:** around caster 30 m; every ally in line of sight, no cap (two
-  allies at most in 3v3); not telegraphed (friendly)
+- **Area:** around caster 30 m; the Bloodbinder plus at most 2 allies in
+  line of sight, nearest first (3 linked units at most, the Bloodbinder
+  included); not telegraphed (friendly)
 - **Effects:**
-  1. Heals each linked ally (not the Bloodbinder) for 15.
+  1. Heals each linked ally (at most 2; not the Bloodbinder) for 15.
   2. For 8 s, links the Bloodbinder and those allies. Damage dealt to any
      linked unit is split evenly between all living linked units within
      40 m of each other, after the struck unit's own damage reductions; each
@@ -174,19 +182,17 @@ crowd control).
   silhouette, droplets flying back toward the viewer.
 
 ### Bursting Vessels
-- **Category:** Healing & Throughput: damage (Mini-Burst; secondary: area
-  damage)
+- **Category:** Healing & Throughput: damage (Mini-Burst)
 - **Cast:** instant · **Cooldown:** 12 s · **GCD:** normal
 - **Cost:** 20 Blood
 - **Range / target:** 30 m, Enemy
-- **Area:** around target 6 m; the target plus every other enemy within 6 m
-  of it, no cap (two more at most in 3v3); not telegraphed
-- **Effects:** deals 9 Blood damage to the target and 6 to each other enemy
-  in range, then applies a bleed of 1 Blood damage per second for 6 s to
-  every enemy hit. Blood school.
-- **Use:** punishes stacked enemies and adds pressure on a kill target, at
-  the price of Blood that could have been a big heal.
-- **Icon brief:** a cluster of red veins on dark skin bursting outward in a
+- **Area:** single target
+- **Effects:** bursts the veins of one enemy: deals 12 Blood damage, then
+  applies a bleed of 1 Blood damage per second for 6 s. Blood school.
+- **Use:** an instant spike on the kill target during the team's push, at
+  the price of Blood that could have been a big heal. Its bleed breaks
+  Bloodless Swoon, so keep it off the swooning enemy.
+- **Icon brief:** red veins on a dark silhouette's arm bursting outward in a
   starburst of droplets, harsh red on black.
 
 ### Crowd Control & Disruption
@@ -236,15 +242,15 @@ crowd control).
 - **Cast:** instant · **Cooldown:** 40 s · **GCD:** normal
 - **Cost:** 10 health (generates 10 Blood)
 - **Range / target:** Self
-- **Area:** around caster 7 m; every enemy in range, no cap (three at most in
-  3v3); not telegraphed, the short range is the counterplay
+- **Area:** around caster 7 m; at most 2 enemies in range, nearest first;
+  not telegraphed, the short range is the counterplay
 - **Effects:** drops the blood pressure of everyone nearby: Incapacitate 3 s
   on each enemy hit; any damage breaks it on that unit. Each enemy hit has its
   own Incapacitate diminishing returns, shared with Bloodless Swoon. Blood
   school.
 - **Use:** peels melee off the Bloodbinder or its partner, or stops two
   enemies at once to cast a Red Wellspring. Shorter and on a longer cooldown
-  than Bloodless Swoon because it hits everyone nearby.
+  than Bloodless Swoon because it can hit two enemies.
 - **Icon brief:** a red flower of light blooming outward in a ring, figures
   at its edge reeling, dizzy spiral lines.
 
@@ -267,12 +273,13 @@ crowd control).
 - **Cast:** instant · **Cooldown:** 30 s · **GCD:** normal
 - **Cost:** 15 Blood
 - **Range / target:** 30 m, Ground
-- **Area:** ground circle 5 m (zone 4 s); every enemy in it, no cap;
-  telegraphed: a dark puddle spreads for 1 s before it sets
-- **Effects:** after the 1 s warning, Root 3 s on each enemy inside. For the
-  rest of the 4 s zone, an enemy who walks in is rooted for 3 s; each enemy
-  can be rooted once per cast. Each unit has its own Root diminishing
-  returns. Blood school.
+- **Area:** ground circle 5 m (zone 4 s); at most 2 enemies rooted per
+  cast; telegraphed: a dark puddle spreads for 1 s before it sets
+- **Effects:** after the 1 s warning, Root 3 s on the enemies inside, nearest
+  to the centre first. For the rest of the 4 s zone, an enemy who walks in is
+  rooted for 3 s while the cast has rooted fewer than 2; each enemy can be
+  rooted once per cast. Each unit has its own Root diminishing returns. Blood
+  school.
 - **Use:** lay it under a melee chasing the healer, or in a doorway the
   enemy must cross; readable, so it is best on units already committed.
 - **Icon brief:** a thick, glossy red puddle with grasping tendrils rising
@@ -443,9 +450,9 @@ crowd control).
     them, and they do not break incapacitate. They do count as health lost,
     so each point gives 1 Blood.
   - Life paid never comes back: health-cost spells cannot target the
-    Bloodbinder, its own Crimson Font does not heal it, and its health-cost
-    heals neither echo to it (Communion of Blood) nor flow back to it as
-    overhealing (Kinbond).
+    Bloodbinder, its own Crimson Font does not heal it (nor take one of the
+    pool's three places), and its health-cost heals neither echo to it
+    (Communion of Blood) nor flow back to it as overhealing (Kinbond).
 - **Icon brief:** a set of scales with a heart on one pan and a drop of blood
   on the other, dark gold and red.
 
@@ -473,12 +480,13 @@ Offering casts, paying health. At 40 Blood a Red Wellspring lands the big
 heal. If the enemy presses its major burst, Communion of Blood splits the
 damage three ways; if the ally still drops below 30%, Opened Artery or
 Exchanged Hearts saves them. Curdle stops the enemy healer's response, and
-Vertigo Bloom or Congealing Pool peels melee.
+Vertigo Bloom or Congealing Pool peels up to two melee.
 
 **Own burst window.** With Blood to spare, the Bloodbinder supports its
 team's push: Bloodless Swoon on the enemy healer, Heartseize on the kill
-target when their partner's damage cooldowns are up, Bursting Vessels if the
-enemies stand together, Thinned Blood kept on the target. Every Blood spent
+target when their partner's damage cooldowns are up, Bursting Vessels on the
+kill target, Thinned Blood kept on the target. All of its pressure is single
+target: it has no area damage. Every Blood spent
 on offence is a big heal not available, so the push has to be timed.
 
 **Defensive trade.** When the enemy turns on the Bloodbinder, its health is
@@ -498,15 +506,15 @@ healing.
 **Strengths.** Very good against single-target burst: Kinbond, Communion of
 Blood and Exchanged Hearts spread or move the damage, and damage taken turns
 into Blood. Strong throughput when it is allowed to play low (Bled Thin).
-Two area crowd control tools for peeling melee. A cleanse that also works on
-healing reduction.
+Two area crowd control tools for peeling melee, each catching at most two
+enemies. A cleanse that also works on healing reduction.
 
 **Weaknesses.** Its health is its mana: a team that pressures the
 Bloodbinder steadily, rather than bursting its partner, drains both its
 health and its healing. Cheap heals cannot heal itself, so its self-sustain
 depends on Blood, Vein Hook and the bond. Communion does nothing against
 evenly spread area damage. Threadwalk needs the bond. Only one ordinary
-escape.
+escape. No area damage: its offence is single target and costs Blood.
 
 **Counterplay.**
 - **Read the thread.** Kinbond is a visible red line; break it by pulling the
@@ -518,22 +526,27 @@ escape.
   a Bloodbinder at under 25 Blood has no stun and no instant self-heal.
 - **Cast bars.** Red Wellspring (2.5 s) and Bloodless Swoon (1.7 s) are the
   interrupt targets. Interrupting locks the whole Blood school.
-- **Communion of Blood** shows a red web over the whole team for 8 s: hold
-  burst until it ends, or switch to area damage.
+- **Communion of Blood** shows a red web over the Bloodbinder and up to two
+  allies for 8 s: hold burst until it ends, or switch to area damage.
 - **Healing reduction and pressure** on the Bloodbinder's partner make every
   health point it spends worth less.
 - **Telegraphs.** Congealing Pool spreads for 1 s before it roots: step out.
   Vertigo Bloom reaches only 7 m: melee who stay at the edge or come in with
-  a CC break ready take less risk.
+  a CC break ready take less risk. Each catches at most two enemies, so
+  spreading out keeps a third free.
 
 ## New mechanics
 
 - **Area resolution:** around caster (Communion of Blood 30 m, Vertigo Bloom
-  7 m), ground circle (Crimson Font 5 m, Congealing Pool 5 m) and around
-  target (Bursting Vessels 6 m), with per-unit diminishing returns.
-- **Ground zones:** a lasting circle that heals units in it each tick
-  (Crimson Font) or roots units on entry once per cast (Congealing Pool), with
-  a 1 s telegraph before it acts.
+  7 m) and ground circle (Crimson Font 5 m, Congealing Pool 5 m), with
+  per-unit diminishing returns.
+- **Area target caps:** nearest to the centre first; area heals at most 3
+  allies (Crimson Font; Communion of Blood 3 linked units including the
+  Bloodbinder), area crowd control at most 2 enemies (Vertigo Bloom,
+  Congealing Pool, counted across the whole zone).
+- **Ground zones:** a lasting circle that heals up to 3 units in it each tick
+  (Crimson Font) or roots units on entry once per cast up to the cap
+  (Congealing Pool), with a 1 s telegraph before it acts.
 - **Health costs:** spell costs paid in caster health, validated at start,
   charged at completion, never lethal, not reduced by absorbs or reductions.
 - **Resource gain on health lost:** Blood gained 1 for 1 from any health loss
@@ -588,5 +601,11 @@ escape.
   death?
 - Should Bled Thin show on the HUD (for example a red glow scaling with the
   bonus) so the opponent can read it?
+- Congealing Pool's cap of 2 counts walk-ins after it sets: should the cap
+  apply only when it sets, with walk-ins free, or is a hard 2 per cast
+  clearer to read?
+- With Bursting Vessels single target, is 12 damage plus a bleed for 20
+  Blood on a 12 s cooldown worth pressing over Red Wellspring, or should it
+  be cheaper?
 - Is the round-start Blood (20) enough for an opener without health costs, or
   does it push the Bloodbinder into paying health immediately every round?

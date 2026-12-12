@@ -1,6 +1,6 @@
 # Tidesinger
 
-**Role:** Healer · **Status:** Proposal, 2026-12-12
+**Role:** Healer · **Status:** Proposal, 2026-12-12 (revised: area limits)
 **Resource:** Cadence (new), 0–100, starts each round at 30. Gained by
 Song-school spells and by alternating schools ("on the beat", see the
 passive Call and Response). Spent by Tide-school spells. Decays: when no
@@ -29,11 +29,13 @@ allies. She has no companion and pays no life: her only currency is
 rhythm, kept by alternating sung verses with the water's reply.
 
 She plays as a flowing mid-range healer who keeps moving, weaves instant
-Song spells between Tide casts and controls space rather than single
-targets: knockbacks, a dragging eddy, and a line wave that pushes a melee
-off her partner. She is the best cleanser in the roster: an 8-second
-cleanse that removes up to three harmful effects of any type, plus an area
-cleanse that can lift fears and incapacitates from a whole team.
+Song spells between Tide casts and peels with water: a ring of spray, a
+dragging eddy and a line wave that push one or two melee off her partner.
+Her area spells are small and niche (heals reach at most three allies,
+control at most two enemies) and she has no area damage. She is the best
+single-target cleanser in the roster: an 8-second cleanse that removes up
+to three harmful effects of any type, backed by a slow sung rain that
+rinses one effect from herself and one partner.
 
 Her weakness is sustained single-target burst: her biggest heals cost
 Cadence, which decays under crowd control, so a long stun chain leaves her
@@ -47,20 +49,20 @@ Cadence).
 
 | Category | Count | Abilities |
 |---|---|---|
-| Healing & Throughput (5–8) | 8 | Lilting Rill, Mounting Swell, Brimwater, Floodtide Canticle, Breakwater Veil, Drawn Ashore, Saltlash (damage), Rolling Breaker (damage) |
+| Healing & Throughput (5–8) | 7 | Lilting Rill, Mounting Swell, Brimwater, Floodtide Canticle, Breakwater Veil, Drawn Ashore, Saltlash (damage) |
 | · Efficient Heal / Builder (1–2) | 1 | Lilting Rill |
 | · Big Heal (1–2) | 2 | Mounting Swell, Brimwater |
 | · Major Healing Cooldown (1–2) | 1 | Floodtide Canticle |
 | · Mini Healing Cooldown (1–2) | 1 | Breakwater Veil |
 | · Emergency Save (0–1) | 1 | Drawn Ashore |
-| · Damage (1–2) | 2 | Saltlash, Rolling Breaker |
-| Crowd Control & Disruption (5–9) | 6 | Drowned Note, Sunken Bell, Shoalsleep Air, Saltmouth, Dragging Eddy, Spindrift Ring |
+| · Damage (1–2) | 1 | Saltlash |
+| Crowd Control & Disruption (5–9) | 7 | Drowned Note, Sunken Bell, Shoalsleep Air, Saltmouth, Dragging Eddy, Spindrift Ring, Rolling Breaker |
 | · Interrupt (1) | 1 | Drowned Note |
 | · Hard Stun (1) | 1 | Sunken Bell |
 | · Long-Duration CC (0–1) | 1 | Shoalsleep Air |
 | · Instant / Micro-CC (1–2) | 1 | Saltmouth |
 | · Snare / Slow (1) | 1 | Dragging Eddy |
-| · Root / Knockback / Pull (1–2) | 1 | Spindrift Ring |
+| · Root / Knockback / Pull (1–2) | 2 | Spindrift Ring, Rolling Breaker |
 | Defensives & Anti-CC (3–6) | 4 | Break Free, Sink Beneath, Nacre Mantle, Freshet |
 | · Universal CC Break (1) | 1 | Break Free (shared) |
 | · Major Defensive / Immunity (1–2) | 1 | Sink Beneath |
@@ -76,11 +78,14 @@ Cadence).
 | · Teammate Peel (1–2) | 1 | Hollow of the Wave |
 
 **Totals:** 23 actives (22 class abilities plus the shared CC break),
-1 passive (Call and Response). **Area abilities (6):** Brimwater (area
-heal), Floodtide Canticle (area heal), Rolling Breaker (area damage and
-knockback), Dragging Eddy (area slow and pull), Spindrift Ring (area
-knockback), Clearing Refrain (area cleanse). Area heal: yes. Area damage:
-yes. Area crowd control: yes (three).
+1 passive (Call and Response). **Area abilities (6):**
+- **Area heals (2 of 1–2, cap 3 allies, self included):** Brimwater,
+  Floodtide Canticle.
+- **Area crowd control (3 of 0–3, cap 2 enemies):** Rolling Breaker (line
+  push), Dragging Eddy (slow zone and pull), Spindrift Ring (knockback).
+- **Team zone:** none.
+- **Other area:** Clearing Refrain (area cleanse, cap 2 allies).
+- **Area damage:** none (healer).
 
 ## Abilities
 
@@ -116,9 +121,10 @@ yes. Area crowd control: yes (three).
 - **Cast:** 2.5 s cast · **Cooldown:** 10 s · **GCD:** normal
 - **Cost:** 35 Cadence
 - **Range / target:** 30 m, Ground
-- **Area:** ground circle 8 m, instant; cap 5 allies (self included);
-  telegraphed to allies and enemies by a rippling ring during the cast
-- **Effects:** Tide school. Heals every ally in the circle for 14%.
+- **Area:** ground circle 8 m, instant; cap 3 allies (self included),
+  nearest to the centre first; telegraphed to allies and enemies by a
+  rippling ring during the cast
+- **Effects:** Tide school. Heals up to 3 allies in the circle for 14%.
 - **Use:** the team heal for 3v3 or when cleave hits both partners; place
   it where allies will be when the cast ends.
 - **Icon brief:** a round pool overflowing its stone rim, bright
@@ -129,11 +135,12 @@ yes. Area crowd control: yes (three).
 - **Cast:** channel 4 s · **Cooldown:** 120 s · **GCD:** normal
 - **Cost:** generates 20 Cadence when the channel completes
 - **Range / target:** Self
-- **Area:** around caster 12 m, every ally in range (no cap); visible as a
-  rising column of water around the singer for the whole channel
-- **Effects:** Song school. Heals every ally within 12 m for 4% every
+- **Area:** around caster 12 m; cap 3 allies (the singer and the two
+  nearest allies in range); visible as a rising column of water around the
+  singer for the whole channel
+- **Effects:** Song school. Heals up to 3 allies within 12 m for 4% every
   0.5 s (8 pulses, 32% each). If the channel completes, removes one
-  harmful effect from each ally in range (any dispel type, not crowd
+  harmful effect from each of those allies (any dispel type, not crowd
   control). Interrupting the channel stops further pulses.
 - **Use:** traded against the enemy's major burst; the enemy must
   interrupt Song, stun her or break line of sight to stop it.
@@ -178,21 +185,6 @@ yes. Area crowd control: yes (three).
   between Song spells.
 - **Icon brief:** a whip of seawater cracking with salt crystals flying,
   sharp grey-green.
-
-### Rolling Breaker
-- **Category:** Damage (area damage; secondary: Knockback)
-- **Cast:** 1.5 s cast · **Cooldown:** 20 s · **GCD:** normal
-- **Cost:** 30 Cadence
-- **Range / target:** Line from the caster in the facing direction
-- **Area:** line 18 m × 4 m; every enemy in it (no cap); telegraphed by a
-  foam strip on the ground during the cast
-- **Effects:** Tide school. 12% Water damage to every enemy in the line,
-  then pushes each 5 m away from the caster along the line (Displacement
-  DR, each unit hit has its own DR).
-- **Use:** clears melee off a partner and hits several enemies in 3v3; the
-  telegraph lets alert opponents sidestep.
-- **Icon brief:** a long breaking wave rolling left to right across the
-  frame, foam churning, slate and white.
 
 ### Crowd Control & Disruption
 
@@ -252,11 +244,13 @@ yes. Area crowd control: yes (three).
 - **Cast:** instant · **Cooldown:** 12 s · **GCD:** normal
 - **Cost:** 15 Cadence
 - **Range / target:** 35 m, Ground
-- **Area:** ground circle 7 m, zone 6 s; every enemy in it (no cap);
-  telegraphed: a visible whirlpool on the ground for the whole zone
-- **Effects:** Tide school. Enemies inside are slowed 50% (lingers 1 s
-  after leaving). When the zone ends, enemies still inside are pulled 3 m
-  toward the centre (Displacement DR).
+- **Area:** ground circle 7 m, zone 6 s; cap 2 enemies (the first two
+  inside, nearest to the centre when placed; a slot frees when an enemy
+  leaves); telegraphed: a visible whirlpool on the ground for the whole
+  zone
+- **Effects:** Tide school. Up to 2 enemies inside are slowed 50% (lingers
+  1 s after leaving). When the zone ends, those still inside are pulled
+  3 m toward the centre (Displacement DR).
 - **Use:** keeps melee off the healer or pins casters away from a pillar;
   enemies can walk out, slowly.
 - **Icon brief:** a spiralling whirlpool seen from above, dark centre and
@@ -267,14 +261,32 @@ yes. Area crowd control: yes (three).
 - **Cast:** instant · **Cooldown:** 25 s · **GCD:** normal
 - **Cost:** 20 Cadence
 - **Range / target:** Self
-- **Area:** around caster 8 m; every enemy in range (no cap); not
+- **Area:** around caster 8 m; cap 2 enemies, nearest first; not
   telegraphed (instant), but short range
-- **Effects:** Tide school. Pushes every enemy within 8 m 8 m away from the
-  caster (Displacement DR, each unit has its own DR). No damage.
+- **Effects:** Tide school. Pushes the 2 nearest enemies within 8 m 8 m
+  away from the caster. No damage. Displacement DR, each unit its own: the
+  second displacement within the window moves half as far, the third does
+  not move the unit.
 - **Use:** the peel when two melee collapse on her; can knock enemies off
   ledges or out of a teammate's line of sight.
 - **Icon brief:** a ring of spray exploding outward from a central figure,
   white mist on blue, explosive.
+
+### Rolling Breaker
+- **Category:** Root / Knockback / Pull (area crowd control; secondary:
+  damage on the first enemy only)
+- **Cast:** 1.5 s cast · **Cooldown:** 24 s · **GCD:** normal
+- **Cost:** 20 Cadence
+- **Range / target:** Line from the caster in the facing direction
+- **Area:** line 18 m × 4 m; cap 2 enemies, nearest to the caster first;
+  telegraphed by a foam strip on the ground during the cast
+- **Effects:** Tide school. 8% Water damage to the first enemy in the line
+  only, then pushes the first 2 enemies 5 m away from the caster along the
+  line (Displacement DR, each unit its own).
+- **Use:** a ranged peel: clears a melee off a partner who is out of
+  Spindrift Ring's reach; the telegraph lets alert opponents sidestep.
+- **Icon brief:** a long breaking wave rolling left to right across the
+  frame, foam churning, slate and white.
 
 ### Defensives & Anti-CC
 
@@ -374,16 +386,18 @@ yes. Area crowd control: yes (three).
 
 ### Clearing Refrain
 - **Category:** Defensive Cleanse (area)
-- **Cast:** instant · **Cooldown:** 45 s · **GCD:** normal
+- **Cast:** instant · **Cooldown:** 60 s · **GCD:** normal
 - **Cost:** none
 - **Range / target:** 30 m, Ground
-- **Area:** ground circle 8 m, instant; cap 5 allies (self included); not
-  telegraphed (helpful only)
-- **Effects:** Song school. A sung rain falls on the circle. Removes up to
-  2 harmful effects from each ally, any dispel type, and may remove Fear,
-  Incapacitate, Silence and Root (not Stun).
-- **Use:** the answer to an area fear or a spread of curses in 3v3; can
-  free a partner from long CC while she is not controlled herself.
+- **Area:** ground circle 8 m, instant; cap 2 allies (self included),
+  nearest to the centre first; not telegraphed (helpful only)
+- **Effects:** Song school. A sung rain falls on the circle. Removes 1
+  harmful effect from each of up to 2 allies: any dispel type (magic,
+  poison, curse, bleed), or a root or slow. Does not remove loss-of-control
+  effects (stun, incapacitate, fear) or silence.
+- **Use:** a backup when she and her partner are both carrying a damage
+  over time or root and Clearwater Rinse is on cooldown; much weaker than
+  the single-target Rinse, which stays her main cleanse.
 - **Icon brief:** soft silver rain falling from a single sung note above a
   circle, clouds parting, gentle light.
 
@@ -427,15 +441,16 @@ healer for her partner's push.
 Swell on the beat after each Song spell, and uses Breakwater Veil on the
 target. When the enemy commits its major burst, she channels Floodtide
 Canticle; if they interrupt Song, she continues with Tide heals (Mounting
-Swell, Brimwater) from stored Cadence. Spindrift Ring or Rolling Breaker
-clear melee off the target; Drawn Ashore pulls a dying partner out of
-reach.
+Swell, Brimwater) from stored Cadence. Spindrift Ring (close) or Rolling
+Breaker (at range) pushes one or two melee off the target; Drawn Ashore
+pulls a dying partner out of reach.
 
 **Defensive trade.** If she is the target: Nacre Mantle against a
 mini-burst, Sink Beneath against a major one, Freshet on top. Wavecrest
 Glide and Flowing Stride take her behind pillars. Clearwater Rinse every
 8 s keeps her partner free of damage-over-time and roots; Clearing Refrain
-answers an area fear.
+rinses one more effect from both of them when Rinse is on cooldown. Fears
+and stuns are left to each player's Break Free.
 
 **Reset.** Between windows she rebuilds Cadence with Rill and Saltlash on
 the beat and does not let it decay: standing idle out of combat range for
@@ -445,11 +460,12 @@ Floodtide Canticle and Sink Beneath before taking the next fight.
 ## Strengths, weaknesses and counterplay
 
 **Strengths.**
-- Best cleanser: damage-over-time classes (PlagueDoctor, Necromancer) and
-  root-and-kite plans lose value against her.
+- Best single-target cleanser: damage-over-time classes (PlagueDoctor,
+  Necromancer) and root-and-kite plans lose value against her.
 - Two schools: a single interrupt does not stop her healing.
-- Space control: three area peels (Rolling Breaker, Spindrift Ring,
-  Dragging Eddy) are strong against melee and cleave teams and in 3v3.
+- Peels: three small area peels (Rolling Breaker, Spindrift Ring, Dragging
+  Eddy), each moving or slowing up to two enemies, are strong against
+  double-melee teams.
 
 **Weaknesses.**
 - Lower single-target healing than other healers: her big heals cost
@@ -457,6 +473,9 @@ Floodtide Canticle and Sink Beneath before taking the next fight.
 - Cadence decays under crowd control: a long stun or fear chain leaves her
   without Tide spells when the burst lands.
 - Her group heal is a 4-second channel that must stand still.
+- Niche area: no area damage, area heals reach at most three allies and
+  area peels at most two enemies; her area cleanse takes one effect from
+  two allies every 60 s and never lifts crowd control.
 - Displacement shares one DR, so her peels lose strength if she uses them
   back to back.
 
@@ -470,7 +489,9 @@ Floodtide Canticle and Sink Beneath before taking the next fight.
 - Step out of the Rolling Breaker foam strip and the Brimwater ring; leave
   Dragging Eddy before it ends to avoid the pull.
 - Fight on open ground without ledges, and keep melee spread so Spindrift
-  Ring hits one target, not two.
+  Ring hits one target, not two; in 3v3 a third enemy is never moved.
+- Lean on loss-of-control effects: her cleanses do not remove stun,
+  incapacitate or fear.
 
 ## New mechanics
 
@@ -484,16 +505,21 @@ Floodtide Canticle and Sink Beneath before taking the next fight.
 - **Spell schools Tide and Song** for interrupt lockouts (a class with two
   schools).
 - **Area effects:** around caster (Spindrift Ring, Floodtide Canticle),
-  ground circle (Brimwater, Clearing Refrain), line (Rolling Breaker);
-  target caps; telegraph markers during casts.
-- **Ground zones:** persistent area with per-tick effects and an
+  ground circle (Brimwater, Clearing Refrain), line (Rolling Breaker, with
+  a first-target-only damage component); target caps chosen nearest to
+  the centre or caster first (3 allies for heals, 2 enemies for crowd
+  control, 2 allies for the cleanse); telegraph markers during casts.
+- **Ground zones:** persistent area with per-tick effects, a capped number
+  of affected enemies (slots that free when an enemy leaves) and an
   end-of-zone trigger (Dragging Eddy).
 - **Channelled spells with pulses** and an on-completion effect (Floodtide
   Canticle).
 - **Absorb shields** with an on-break trigger (Breakwater Veil).
 - **Knockback away from a point** (Spindrift Ring, Rolling Breaker), **pull
   toward a point** (Dragging Eddy) and **pull an ally toward the caster**
-  (Drawn Ashore), stopping at walls; a **Displacement DR** kind.
+  (Drawn Ashore), stopping at walls; a shared **Displacement DR** kind for
+  knockbacks and pulls (second within the window moves half as far, third
+  does not move the unit).
 - **Immunity to displacement** (Hollow of the Wave).
 - **Dash** in the movement direction (Wavecrest Glide).
 - **Full damage and crowd control immunity** with a self cast lockout
@@ -501,9 +527,9 @@ Floodtide Canticle and Sink Beneath before taking the next fight.
 - **Root and slow immunity** and removal of movement impairments
   (Flowing Stride).
 - **Dispel types** on harmful effects (magic, poison, curse, bleed), a
-  **cleanse** that removes N effects of any type, can include roots/slows
-  or chosen crowd control kinds, and triggers per removed effect (heal,
-  Cadence).
+  **cleanse** that removes N effects of any type, can include roots/slows,
+  excludes loss-of-control effects and silence, and triggers per removed
+  effect (heal, Cadence).
 - **Shared universal CC break** (common ability).
 - **Conditional cast requirement on the target's health** (Drawn Ashore;
   the Conditional effect exists, a cast gate may not).
@@ -512,8 +538,9 @@ Floodtide Canticle and Sink Beneath before taking the next fight.
 
 - Is an 8-second cleanse of three effects too strong against
   damage-over-time classes? Alternative: 2 effects, or 10 s.
-- Should Clearing Refrain remove Fear and Incapacitate, or only Root and
-  Silence, so it does not undercut the shared CC break?
+- Clearing Refrain at 2 allies, 1 effect and 60 s: still worth a button,
+  or should it be cut (Defensive Cleanse allows 0–2) now that Floodtide
+  Canticle also rinses one effect from up to 3 allies?
 - Does the two-school split make her too hard to lock out? Test a shared
   1 s lockout on both schools for any interrupt.
 - Is the 3 s beat window readable and achievable with a 1.15 s GCD and
@@ -521,7 +548,11 @@ Floodtide Canticle and Sink Beneath before taking the next fight.
 - Cadence decay of 10/s after 4 s: punishing enough to reward stuns, or
   too harsh when she must break line of sight?
 - Should the enemy see her Cadence value, or only the beat ring?
-- Eight Healing & Throughput abilities is the top of the range: could
-  Brimwater be cut if Floodtide Canticle covers team healing?
+- Two area heals capped at 3: does Brimwater still earn its slot, or does
+  Floodtide Canticle cover team healing well enough?
+- Is a 50% slow zone on a 12 s cooldown (Dragging Eddy) too strong next to
+  her single-target slow (Saltlash, 30%), given the template asks area
+  control to be weaker than single target?
 - Displacement DR reset window and whether knockbacks into walls or off
-  ledges need extra rules.
+  ledges need extra rules. Three displacement peels share one DR: does
+  that make them too weak back to back?
