@@ -1365,3 +1365,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important findings. Minor (fixed): allocation-free cooldown encoding, `checked_sub` on unsorted entries, `ARENA_WRITE_GENERATED` must be `1` and is refused under CI, test payloads built with postcard (valid past 127 spells), cached attack id, bots count a data mismatch, a test for the full-snapshot fallback.
 - **Learnings:** `Combatant` is no longer `Copy` (cooldowns are a `Vec`); a 3v3 `--simulate` hash comparison against the parent commit proves index assignment kept behaviour.
 - **Next Recommended Slice:** 0.4, health and resources at scale (`auto/class-health-scale`).
+
+## 2026-12-12 — Class kits slice 0.4: health and resources at scale
+- **Branch / Commit:** `auto/class-health-scale`
+- **Base / PR:** `auto/class-spell-list` (#179), stacked
+- **Lane:** A, with a Lane B part (HUD number formatting, pending human review in `docs/UI-REVIEW.md`)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 0.4 (ADR 0094 proposed).
+- **Changes:** health, amounts and costs are `u32` in sim, wire (varints), client and page (amounts capped at 4,000,000 by the loader, maths in `u64`); each fighter carries up to 4 resources from its class file, each with its own regen and decay (Plague Doctor gains Toxicity); health 30,000 with amounts ×300 (proposed); `web/src/domain/numbers.ts` formats exact values with separators and floating text short from 10k; protocol 16→17, rules 10→11.
+- **Checks Observed:** `run-critics.sh --auto` pass (775 Rust, 60 Python, 72 node, 93 Vitest files / 668 tests; headless winner 0; smoke 1142 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important findings (the smoke's lack of hits is spawn distance, ~94 m, versus a 4 s run, not a regression). Minor (fixed): scaling marked proposed, ADR wording, delta tests for resource slot 1 and health over 65,535, combat text bounded, a Blight test no longer pinned to tuning, no `Vec` in `Resources::start()`, plan text.
+- **Learnings:** a delta checks values against the fighter's pool, so tests of big pools go through the rules' `from_sources` data, not the shipped files.
+- **Next Recommended Slice:** 0.5, classes and per-player kits (`auto/class-kits-per-player`).

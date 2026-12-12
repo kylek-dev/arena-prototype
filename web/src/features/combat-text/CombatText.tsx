@@ -3,6 +3,7 @@ import type { Snapshot } from "../../bridge/snapshot";
 import {
   type CombatTextProjection,
   assignLanes,
+  combatTextLabel,
   laneOffset,
   ownOutgoingText,
 } from "../../domain/units/combat-text";
@@ -53,8 +54,7 @@ export function CombatText() {
               ["--lane-y" as string]: `${offset.y}px`,
             }}
           >
-            {entry.delta > 0 ? "+" : ""}
-            {Math.abs(entry.delta)}
+            {combatTextLabel(entry.delta)}
           </span>
         );
       })}

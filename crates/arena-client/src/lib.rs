@@ -41,7 +41,7 @@ use arena_sim::arena::{
     CastAction, Combatant, Position, attack_cooldown, attack_damage, attack_range,
 };
 use arena_sim::spells::{
-    ATTACK_SPELL, GcdType, SpellId, SpellTarget, calculate_gcd_ticks, max_resource,
+    ARENA_RESOURCE, ATTACK_SPELL, GcdType, SpellId, SpellTarget, calculate_gcd_ticks, max_resource,
 };
 use bevy::{asset::AssetMetaCheck, core_pipeline::tonemapping::Tonemapping, prelude::*};
 
@@ -1020,7 +1020,7 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
             } => {
                 practice
                     .combat_text
-                    .record(actor, target, -i32::from(damage));
+                    .record(actor, target, -i64::from(damage));
                 practice.feedback = hit_feedback(damage);
                 let tick = practice.arena.tick();
                 practice.push_zap(lightning::Zap::new(actor, target, tick));
@@ -1032,7 +1032,7 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
             } => {
                 practice
                     .combat_text
-                    .record(actor, target, i32::from(amount));
+                    .record(actor, target, i64::from(amount));
                 if actor == 0 {
                     practice.feedback = heal_feedback(amount);
                 }
@@ -1118,8 +1118,8 @@ const DEFEATED_FEEDBACK: &str = "You are defeated · your team fights on";
 /// the combat data, made once: `(amount, is_heal, line)`. Hits and heals
 /// carry no spell yet, so a hit or heal of exactly a spell's amount is taken
 /// for that spell (slice 0.6 sends spell ids instead).
-fn kit_feedback() -> &'static [(u16, bool, String)] {
-    static LINES: std::sync::OnceLock<Vec<(u16, bool, String)>> = std::sync::OnceLock::new();
+fn kit_feedback() -> &'static [(u32, bool, String)] {
+    static LINES: std::sync::OnceLock<Vec<(u32, bool, String)>> = std::sync::OnceLock::new();
     LINES.get_or_init(|| {
         let hit = |key: &str| {
             let spell = SpellId::named(key).spell();
@@ -1127,7 +1127,7 @@ fn kit_feedback() -> &'static [(u16, bool, String)] {
             (
                 damage,
                 false,
-                format!("{} hit · {damage} damage", spell.name),
+                format!("{} hit · {} damage", spell.name, thousands(damage)),
             )
         };
         let mend = SpellId::named("mend").spell();
@@ -1137,20 +1137,34 @@ fn kit_feedback() -> &'static [(u16, bool, String)] {
             (
                 mend.heal(),
                 true,
-                format!("{} healed · {} health", mend.name, mend.heal()),
+                format!("{} healed · {} health", mend.name, thousands(mend.heal())),
             ),
         ]
     })
 }
 
-fn hit_feedback(damage: u16) -> &'static str {
+/// `value` with a comma between each group of three digits (`12,000`), as
+/// the page formats exact amounts (`web/src/domain/numbers.ts`).
+fn thousands(value: u32) -> String {
+    let digits = value.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+
+fn hit_feedback(damage: u32) -> &'static str {
     kit_feedback()
         .iter()
         .find(|(amount, heal, _)| !heal && *amount == damage)
         .map_or("Spell hit", |(_, _, line)| line.as_str())
 }
 
-fn heal_feedback(amount: u16) -> &'static str {
+fn heal_feedback(amount: u32) -> &'static str {
     kit_feedback()
         .iter()
         .find(|(healed, heal, _)| *heal && *healed == amount)
@@ -1358,7 +1372,7 @@ fn network_receive(
                 } => {
                     practice
                         .combat_text
-                        .record(actor, target, -i32::from(damage));
+                        .record(actor, target, -i64::from(damage));
                     if actor == 0 {
                         practice.feedback = hit_feedback(damage);
                     }
@@ -1372,7 +1386,7 @@ fn network_receive(
                 } => {
                     practice
                         .combat_text
-                        .record(actor, target, i32::from(amount));
+                        .record(actor, target, i64::from(amount));
                     if actor == 0 {
                         practice.feedback = heal_feedback(amount);
                     }
@@ -1719,17 +1733,19 @@ fn publish(
         first_unit = false;
         let _ = write!(
             json,
-            r#"{{"actor":{},"tag":"{}","x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"cast":"#,
+            r#"{{"actor":{},"tag":"{}","x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"resources":"#,
             actor,
             tags[actor],
             // Ground position (mm), for the page's tab targeting cone.
             fighter.position.x,
             fighter.position.z,
             fighter.health,
-            fighter.resource,
+            fighter.resource(ARENA_RESOURCE),
             fighter.gcd_remaining,
             fighter.lockout_remaining,
         );
+        write_resources_json(&mut json, fighter);
+        json.push_str(r#","cast":"#);
         write_active_cast_json(&mut json, fighter.active_cast);
         json.push_str(r#","auras":"#);
         write_auras_json(&mut json, &fighter.auras, &tags);
@@ -1745,16 +1761,18 @@ fn publish(
     }
     let _ = write!(
         json,
-        r#"],"tick":{},"frames":{},"player":{{"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"cast":"#,
+        r#"],"tick":{},"frames":{},"player":{{"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"resources":"#,
         practice.arena.tick(),
         practice.frames,
         player.position.x,
         player.position.z,
         player.health,
-        player.resource,
+        player.resource(ARENA_RESOURCE),
         player.gcd_remaining,
         player.lockout_remaining,
     );
+    write_resources_json(&mut json, player);
+    json.push_str(r#","cast":"#);
     write_active_cast_json(&mut json, player.active_cast);
     json.push_str(r#","auras":"#);
     write_auras_json(&mut json, &player.auras, &tags);
@@ -1762,15 +1780,17 @@ fn publish(
     write_buffered_cast_json(&mut json, player.buffered_cast);
     let _ = write!(
         json,
-        r#","yaw":{}}},"target":{{"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"cast":"#,
+        r#","yaw":{}}},"target":{{"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"resources":"#,
         practice.facing,
         target.position.x,
         target.position.z,
         target.health,
-        target.resource,
+        target.resource(ARENA_RESOURCE),
         target.gcd_remaining,
         target.lockout_remaining,
     );
+    write_resources_json(&mut json, target);
+    json.push_str(r#","cast":"#);
     write_active_cast_json(&mut json, target.active_cast);
     json.push_str(r#","auras":"#);
     write_auras_json(&mut json, &target.auras, &tags);
@@ -1802,7 +1822,7 @@ fn publish(
     write_scoreboard_json(&mut json, practice.scoreboard.as_deref());
     let _ = write!(
         json,
-        r#","maxRoundTicks":{},"tickRate":{},"camera":{{"yaw":{},"pitch":{},"distance":{}}},"character":{{"status":"{}","meshes":{},"animated":true}},"maxHealth":{},"maxResource":{},"pulse":{{"damage":{},"range":{},"cooldown":{}}},"spells":{{"#,
+        r#","maxRoundTicks":{},"tickRate":{},"camera":{{"yaw":{},"pitch":{},"distance":{}}},"character":{{"status":"{}","meshes":{},"animated":true}},"maxHealth":{},"maxResource":{},"resourceKinds":{},"pulse":{{"damage":{},"range":{},"cooldown":{}}},"spells":{{"#,
         practice.arena.max_round_ticks(),
         rate,
         orbit.yaw,
@@ -1811,7 +1831,8 @@ fn publish(
         character.status(),
         character.meshes,
         arena_sim::arena::max_health(),
-        max_resource(),
+        max_resource(ARENA_RESOURCE),
+        resource_kinds_json(),
         attack_damage(),
         attack_range() / 1000,
         attack_cooldown() as f64 / TICKS_PER_SECOND as f64,
@@ -1997,7 +2018,7 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, 
             json.push(',');
         }
         let def = spell.definition();
-        let cost: u16 = def.resource_costs.iter().map(|cost| cost.amount).sum();
+        let cost: u32 = def.resource_costs.iter().map(|cost| cost.amount).sum();
         let (effective_cd, max_cd_ticks) = effective_cooldown(
             player,
             spell,
@@ -2022,7 +2043,7 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, 
 
 /// The damage or healing a spell deals in all (over time included), for the
 /// action bar's tooltip; `0` for spells that do neither.
-fn spell_power(def: &arena_sim::spells::Spell) -> u16 {
+fn spell_power(def: &arena_sim::spells::Spell) -> u32 {
     use arena_sim::spells::SpellEffect;
     def.effects
         .iter()
@@ -2032,7 +2053,35 @@ fn spell_power(def: &arena_sim::spells::Spell) -> u16 {
             SpellEffect::HealOverTime { total_heal, .. } => total_heal,
             _ => 0,
         })
-        .sum()
+        .fold(0, u32::saturating_add)
+}
+
+/// A fighter's resources for the page (ADR 0094): one value per resource of
+/// its class, in the order of [`resource_kinds_json`].
+fn write_resources_json(json: &mut String, fighter: &arena_sim::arena::Combatant) {
+    use std::fmt::Write;
+    json.push('[');
+    for (index, value) in fighter.resources.as_slice().iter().enumerate() {
+        if index > 0 {
+            json.push(',');
+        }
+        let _ = write!(json, "{value}");
+    }
+    json.push(']');
+}
+
+/// The arena class's resources for the page, in a fighter's order: each
+/// resource's data id and maximum (`[{"id":"Mana","max":100},...]`). Made once.
+fn resource_kinds_json() -> &'static str {
+    static JSON: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    JSON.get_or_init(|| {
+        let kinds: Vec<String> = arena_sim::spells::kit()
+            .resources
+            .iter()
+            .map(|kit| format!(r#"{{"id":"{}","max":{}}}"#, kit.resource.name(), kit.max))
+            .collect();
+        format!("[{}]", kinds.join(","))
+    })
 }
 
 fn write_active_cast_json(json: &mut String, cast: Option<ActiveCastState>) {
@@ -2440,8 +2489,14 @@ mod tests {
         for &spell in SpellId::all() {
             assert!(json.contains(&format!(r#""{}":{{"#, spell.key())));
         }
+        // Blight's power is its damage over time, from the data.
+        let blight = SpellId::named("blight").spell();
         assert!(
-            json.contains(r#""cost":15,"range":12,"castTime":0.00,"power":30}"#),
+            json.contains(&format!(
+                r#""blight":{{"cooldown":0.000,"maxCooldown":0.000,"status":"Out of range","cost":{},"range":12,"castTime":0.00,"power":{}}}"#,
+                blight.cost(),
+                spell_power(blight)
+            )),
             "Blight: {json}"
         );
     }
@@ -2603,13 +2658,13 @@ mod tests {
         app.world_mut().run_schedule(FixedUpdate);
         let practice = app.world().resource::<Practice>();
         assert!(practice.arena.fighters()[0].active_cast.is_some());
-        let pool = practice.arena.fighters()[0].resource;
+        let pool = practice.arena.fighters()[0].resources;
 
         app.world_mut().resource_mut::<Practice>().stop_cast = true;
         app.world_mut().run_schedule(FixedUpdate);
         let practice = app.world().resource::<Practice>();
         assert!(practice.arena.fighters()[0].active_cast.is_none());
-        assert_eq!(practice.arena.fighters()[0].resource, pool);
+        assert_eq!(practice.arena.fighters()[0].resources, pool);
         assert_eq!(practice.feedback, "Cast cancelled");
         assert!(!practice.stop_cast, "the press is consumed");
 
@@ -2689,7 +2744,7 @@ mod tests {
             {
                 let mut practice = app.world_mut().resource_mut::<Practice>();
                 let mut fighters = practice.arena.fighters().to_vec();
-                fighters[0].resource = 0;
+                fighters[0].set_resource(ARENA_RESOURCE, 0);
                 let layout = practice.arena.layout().clone();
                 practice.arena = Arena::restore(layout, 0, fighters, None).unwrap();
             }
@@ -2709,8 +2764,18 @@ mod tests {
             (TICKS_PER_SECOND * 10 - 1..=TICKS_PER_SECOND * 10).contains(&advanced),
             "{advanced}"
         );
-        // +1 every 3 ticks: about 100 over ten seconds.
-        assert!(practice.arena.fighters()[0].resource >= 95);
+        // Ten seconds of regeneration (capped at the pool), give or take a
+        // tick's worth.
+        let regen = arena_sim::spells::kit()
+            .resource(ARENA_RESOURCE)
+            .and_then(|kit| kit.regen)
+            .unwrap();
+        let ten_seconds = (u64::from(regen.amount) * TICKS_PER_SECOND * 10 / regen.every_ticks)
+            .min(u64::from(max_resource(ARENA_RESOURCE)));
+        assert!(
+            u64::from(practice.arena.fighters()[0].resource(ARENA_RESOURCE))
+                >= ten_seconds * 95 / 100
+        );
         assert!(practice.catch_up.debt_secs < 1.0 / TICKS_PER_SECOND as f64);
 
         // Slow frames behind the loading overlay are not time away.
@@ -3310,7 +3375,7 @@ mod tests {
         app.world_mut().run_schedule(FixedUpdate);
         assert_eq!(
             app.world().resource::<Practice>().combat_text.entries[0].delta,
-            -25
+            -i64::from(arena_sim::arena::attack_damage())
         );
         app.world_mut().resource_mut::<Practice>().cast = Some(SpellId::named(ATTACK_SPELL));
         app.world_mut().run_schedule(FixedUpdate);

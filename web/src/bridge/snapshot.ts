@@ -13,7 +13,7 @@ import {
   isValidScoreboardEntry,
   type ScoreboardEntry,
 } from "../domain/scoreboard";
-import type { Entity } from "../domain/units/selection";
+import type { Entity, UnitResource } from "../domain/units/selection";
 import type { UnitTag } from "../domain/units/tags";
 /** `x`/`z`: the unit's ground position in millimetres (the engine's rule
  * units), for tab targeting; absent from older clients. */
@@ -81,6 +81,9 @@ export type Snapshot = {
   tickRate?: number;
   /** Maximum primary resource pool; absent from older clients. */
   maxResource?: number;
+  /** The arena class's resources in a unit's order: each one's data id and
+   * maximum (ADR 0094); absent from older clients. */
+  resourceKinds?: ResourceKind[];
   character: { status: string };
   /** Render warmup behind the loading screen; absent from older clients. */
   startup?: StartupState;
@@ -89,6 +92,59 @@ export type Snapshot = {
   /** Per-spell authoritative cooldowns, costs, ranges and readiness; absent from older clients. */
   spells?: Record<SpellKey, SpellSnapshot>;
 };
+
+/** One resource of the class every unit plays: its data id and maximum. */
+export type ResourceKind = { id: string; max: number };
+
+/** Health, damage, healing and resources are 32-bit in the rules and on the
+ * wire (ADR 0094): nothing the engine reports may exceed this. */
+export const MAX_U32 = 0xffff_ffff;
+/** Most resources one class (and so one unit) has (`MAX_RESOURCES`). */
+export const MAX_RESOURCES = 4;
+const RESOURCE_ID_RE = /^[A-Za-z]{1,32}$/;
+
+/** A whole, non-negative amount that fits 32 bits. */
+export function isAmount(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= MAX_U32;
+}
+
+/** The engine's resource kinds: 1 to `MAX_RESOURCES`, distinct ids, each
+ * with a maximum of at least 1. */
+function validateResourceKinds(raw: unknown): ResourceKind[] {
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > MAX_RESOURCES)
+    throw new Error("Invalid resource kinds");
+  const kinds: ResourceKind[] = [];
+  for (const value of raw as Record<string, unknown>[]) {
+    const id = value?.id;
+    const max = value?.max;
+    if (
+      typeof id !== "string" ||
+      !RESOURCE_ID_RE.test(id) ||
+      kinds.some((kind) => kind.id === id) ||
+      !isAmount(max) ||
+      max < 1
+    )
+      throw new Error("Invalid resource kind");
+    kinds.push({ id, max });
+  }
+  return kinds;
+}
+
+/** A unit's resources: one value per kind, each within its maximum. */
+function validateResources(raw: unknown, kinds: ResourceKind[] | undefined): UnitResource[] {
+  if (!kinds || !Array.isArray(raw) || raw.length !== kinds.length)
+    throw new Error("Invalid unit resources");
+  return kinds.map((kind, index) => {
+    const value: unknown = raw[index];
+    if (!isAmount(value) || value > kind.max) throw new Error("Invalid unit resources");
+    return { id: kind.id, value, max: kind.max };
+  });
+}
+
+/** A unit's health: a 32-bit amount within the pool. */
+function isHealth(value: unknown, maxHealth: number): value is number {
+  return isAmount(value) && value <= maxHealth;
+}
 
 /** Highest `tickRate` accepted: the rules run at 30 and the engine keeps a
  * measured rate within 15% of that; anything near this is corrupt. */
@@ -165,15 +221,18 @@ function validatePosition(unit: { x?: unknown; z?: unknown }): { x?: number; z?:
 function validateCombatFields(
   unit: {
     resource?: unknown;
+    resources?: unknown;
     gcdRemaining?: unknown;
     lockoutRemaining?: unknown;
     cast?: unknown;
     auras?: unknown;
   },
   maxResource: number | undefined,
+  kinds: ResourceKind[] | undefined,
 ): {
   resource?: number;
   maxResource?: number;
+  resources?: UnitResource[];
   gcdRemaining?: number;
   lockoutRemaining?: number;
   cast?: ActiveCast | null;
@@ -182,6 +241,7 @@ function validateCombatFields(
   const out: {
     resource?: number;
     maxResource?: number;
+    resources?: UnitResource[];
     gcdRemaining?: number;
     lockoutRemaining?: number;
     cast?: ActiveCast | null;
@@ -190,15 +250,14 @@ function validateCombatFields(
   // Buffs and debuffs (ADR 0064); absent from older engines.
   if (unit.auras !== undefined) out.auras = validateAuras(unit.auras);
   if (unit.resource !== undefined) {
-    if (
-      !isNonNegativeSafeInt(unit.resource) ||
-      (maxResource !== undefined && unit.resource > maxResource)
-    ) {
+    if (!isAmount(unit.resource) || (maxResource !== undefined && unit.resource > maxResource)) {
       throw new Error("Invalid unit resource");
     }
     out.resource = unit.resource;
     if (maxResource !== undefined) out.maxResource = maxResource;
   }
+  // Every resource of the class (ADR 0094); absent from older engines.
+  if (unit.resources !== undefined) out.resources = validateResources(unit.resources, kinds);
   if (unit.gcdRemaining !== undefined) {
     if (!isNonNegativeSafeInt(unit.gcdRemaining)) throw new Error("Invalid unit GCD");
     out.gcdRemaining = unit.gcdRemaining;
@@ -323,6 +382,7 @@ function worldRoster(
   raw: unknown,
   maxHealth: number,
   maxResource: number | undefined,
+  kinds: ResourceKind[] | undefined,
 ): RosterEntry[] {
   if (!Array.isArray(raw) || raw.length < 1 || raw.length > MAX_WORLD_FIGHTERS)
     throw new Error("Invalid world roster");
@@ -339,10 +399,7 @@ function worldRoster(
       typeof tag !== "string" ||
       (actor === 0 ? tag !== "Player" : !WORLD_TAG_RE.test(tag)) ||
       tags.has(tag) ||
-      typeof unit.health !== "number" ||
-      !Number.isFinite(unit.health) ||
-      unit.health < 0 ||
-      unit.health > maxHealth ||
+      !isHealth(unit.health, maxHealth) ||
       (unit.connected !== undefined && typeof unit.connected !== "boolean")
     )
       throw new Error("Invalid world unit");
@@ -353,9 +410,9 @@ function worldRoster(
     roster.push({
       actor: actor as number,
       tag: tag as UnitTag,
-      health: unit.health,
+      health: unit.health as number,
       maxHealth,
-      ...validateCombatFields(unit, maxResource),
+      ...validateCombatFields(unit, maxResource, kinds),
       ...validatePosition(unit),
       id: actor === 0 ? "practice-player" : `world-actor-${actor}`,
       // Players are named by the relayed handles (`withHandles`).
@@ -467,12 +524,11 @@ export function adaptSnapshot(raw: unknown): Snapshot {
     throw new Error("Invalid engine snapshot flags");
   const maxHealth = (raw as { maxHealth?: number }).maxHealth;
   const maxResource = (raw as { maxResource?: unknown }).maxResource;
-  if (
-    maxResource !== undefined &&
-    (typeof maxResource !== "number" || !Number.isSafeInteger(maxResource) || maxResource < 1)
-  ) {
+  if (maxResource !== undefined && (!isAmount(maxResource) || maxResource < 1)) {
     throw new Error("Invalid maximum resource");
   }
+  const rawKinds = (raw as { resourceKinds?: unknown }).resourceKinds;
+  const resourceKinds = rawKinds !== undefined ? validateResourceKinds(rawKinds) : undefined;
   if (r.combatText !== undefined) {
     if (!Array.isArray(r.combatText) || r.combatText.length > 32)
       throw new Error("Invalid combat text projections");
@@ -517,12 +573,11 @@ export function adaptSnapshot(raw: unknown): Snapshot {
       }
     }
   }
-  if (!Number.isFinite(maxHealth) || !maxHealth || maxHealth < 1)
-    throw new Error("Invalid maximum health");
+  if (!isAmount(maxHealth) || maxHealth < 1) throw new Error("Invalid maximum health");
   let roster: RosterEntry[] | undefined;
   let networked = false;
   if (r.roster !== undefined && hub) {
-    roster = worldRoster(r.roster, maxHealth, maxResource);
+    roster = worldRoster(r.roster, maxHealth, maxResource, resourceKinds);
     networked = true;
     if (
       r.selectedActor !== null &&
@@ -552,16 +607,10 @@ export function adaptSnapshot(raw: unknown): Snapshot {
     for (let actor = 0; actor < r.roster.length; actor += 1) {
       const unit = r.roster[actor];
       const tag = expectedActorTag(actor);
-      if (
-        unit.actor !== actor ||
-        unit.tag !== tag ||
-        !Number.isFinite(unit.health) ||
-        unit.health < 0 ||
-        unit.health > maxHealth
-      )
+      if (unit.actor !== actor || unit.tag !== tag || !isHealth(unit.health, maxHealth))
         throw new Error("Invalid practice unit");
       const conn = (unit as { connected?: boolean }).connected;
-      const combat = validateCombatFields(unit, maxResource);
+      const combat = validateCombatFields(unit, maxResource, resourceKinds);
       roster[actor] = {
         actor,
         tag: tag as UnitTag,
@@ -601,8 +650,9 @@ export function adaptSnapshot(raw: unknown): Snapshot {
       throw new Error("Inconsistent selection");
   }
   if (
-    r.player.health > maxHealth ||
-    r.target.health > maxHealth ||
+    !isHealth(r.player.health, maxHealth) ||
+    !isHealth(r.target.health, maxHealth) ||
+    !isAmount(r.pulse.damage) ||
     r.pulse.damage <= 0 ||
     r.pulse.cooldown <= 0
   ) {
@@ -640,17 +690,18 @@ export function adaptSnapshot(raw: unknown): Snapshot {
       }
     }
   }
-  const playerCombat = validateCombatFields(r.player, maxResource);
+  const playerCombat = validateCombatFields(r.player, maxResource, resourceKinds);
   const buffered: unknown = (r.player as { buffered?: unknown }).buffered;
   if (buffered !== undefined && buffered !== null && !isValidSpellKey(buffered))
     throw new Error("Invalid buffered spell");
-  const targetCombat = validateCombatFields(r.target, maxResource);
+  const targetCombat = validateCombatFields(r.target, maxResource, resourceKinds);
   const spells = r.spells !== undefined ? validateSpells(r.spells) : undefined;
   const opponent = roster?.find((unit) => unit.actor === 1);
   const castEnds = r.castEnds !== undefined ? validateCastEnds(r.castEnds, roster) : undefined;
   return {
     ...r,
     ...(maxResource !== undefined ? { maxResource } : {}),
+    ...(resourceKinds !== undefined ? { resourceKinds } : {}),
     ...(spells !== undefined ? { spells } : {}),
     ...(scoreboard !== undefined ? { scoreboard } : {}),
     ...(castEnds !== undefined ? { castEnds } : {}),

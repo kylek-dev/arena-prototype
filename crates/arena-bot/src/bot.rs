@@ -674,12 +674,12 @@ mod tests {
     use arena_protocol::{FighterState, WireCast, WireSpell};
     use arena_sim::spells::SpellId;
 
-    fn fighter(x: i32, z: i32, health: u16) -> FighterState {
+    fn fighter(x: i32, z: i32, health: u32) -> FighterState {
         FighterState {
             x,
             z,
             health,
-            resource: arena_sim::spells::max_resource(),
+            resources: arena_protocol::WireResources(arena_sim::arena::Resources::start()),
             connected: true,
             ..FighterState::default()
         }

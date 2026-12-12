@@ -3,7 +3,7 @@ use crate::arena::Combatant;
 use crate::map::Layout;
 
 pub const SWING_INTERVAL_TICKS: u64 = 2 * TICKS_PER_SECOND;
-pub const SWING_DAMAGE: u16 = 2;
+pub const SWING_DAMAGE: u32 = 2;
 
 // Keep one of these per fighter. The first swing is ready immediately.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -23,7 +23,7 @@ impl AutoAttackState {
         selected_enemy: Option<&Combatant>,
         is_casting: bool,
         layout: &Layout,
-    ) -> Option<u16> {
+    ) -> Option<u32> {
         if is_casting || attacker.health == 0 || tick < self.ready_at {
             return None;
         }

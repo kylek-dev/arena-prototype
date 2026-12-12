@@ -68,6 +68,16 @@ export type SpellRow = {
   readonly effects: readonly SpellEffectData[];
 };
 
+/** One resource of a class: its id, maximum and starting value. */
+export type ResourceRow = {
+  readonly id: string;
+  readonly max: number;
+  readonly start: number;
+};
+
 export declare const DATA_VERSION: string;
 export declare const ARENA_CLASS: string;
+export declare const MAX_AMOUNT: number;
+export declare const ARENA_HEALTH: number;
+export declare const ARENA_RESOURCES: readonly ResourceRow[];
 export declare const SPELLS: readonly SpellRow[];

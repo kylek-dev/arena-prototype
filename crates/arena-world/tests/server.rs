@@ -8,6 +8,7 @@ use arena_protocol::{
     ClientMessage, ErrorCode, FighterState, InputFrame, PROTOCOL_VERSION, ServerMessage, Snapshot,
     Welcome, WireEvent, WireRejection, WireResult,
 };
+use arena_sim::arena::{attack_damage, max_health};
 use arena_world::ticket::{Claims, TicketKey, from_hex};
 use arena_world::{Config, NewMatch, Running, start};
 use futures_util::stream::SplitSink;
@@ -19,6 +20,14 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
 
 const WAIT: Duration = Duration::from_secs(5);
+
+/// How much of the arena resource (Mana) a fighter holds (ADR 0094: a
+/// fighter carries every resource of its class).
+fn mana(fighter: &FighterState) -> u32 {
+    fighter
+        .combatant()
+        .resource(arena_sim::spells::ARENA_RESOURCE)
+}
 
 fn config(dev: bool) -> Config {
     let mut config = Config::new(TicketKey::random());
@@ -223,7 +232,7 @@ async fn two_players_play_a_match_the_server_decides() {
                 .any(|event| event.event == WireEvent::Rejected(WireRejection::OutOfRange))
         })
         .await;
-    assert_eq!(refused.fighters[0].health, 100);
+    assert_eq!(refused.fighters[0].health, max_health());
     let tick = refused.tick;
     let seen_by_first = first.snapshot_until(|snapshot| snapshot.tick >= tick).await;
     assert!(
@@ -806,7 +815,7 @@ async fn a_round_that_reaches_the_time_limit_ends_in_a_time_limit_draw() {
 #[tokio::test]
 async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_websockets() {
     use arena_protocol::{WireAction, WireInterruptReason, WireSpell};
-    use arena_sim::spells::SpellId;
+    use arena_sim::spells::{ARENA_RESOURCE, SpellId, max_resource};
 
     // Ticks run at 200 Hz (5 ms) in this test, so allow proportional message rate while walking into range.
     let mut cfg = config(true);
@@ -819,7 +828,7 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
 
     // Wait for running tick, then cast Mend on self (always in range/LoS from spawn).
     let start = first.snapshot_until(|s| s.tick > 0).await;
-    assert_eq!(start.fighters[0].resource, 100);
+    assert_eq!(mana(&start.fighters[0]), max_resource(ARENA_RESOURCE));
     first
         .input(InputFrame {
             action: WireAction::Cast {
@@ -846,7 +855,7 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
         })
         .await;
     // Timed casts charge on completion, so starting Mend spends nothing.
-    assert_eq!(started.fighters[0].resource, 100);
+    assert_eq!(mana(&started.fighters[0]), max_resource(ARENA_RESOURCE));
     assert!(started.fighters[0].gcd_remaining > 0);
     assert!(started.fighters[0].active_cast.is_some());
 
@@ -867,7 +876,7 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
         .await;
     assert_eq!(cancelled.fighters[0].active_cast, None);
     assert_eq!(cancelled.fighters[0].cooldowns[3], 0);
-    assert_eq!(cancelled.fighters[0].resource, 100);
+    assert_eq!(mana(&cancelled.fighters[0]), max_resource(ARENA_RESOURCE));
 
     // Both players walk toward center until within Quell range (8 m).
     let mut latest = cancelled;
@@ -887,7 +896,7 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
     let _ready = first
         .snapshot_until(|s| {
             s.fighters[0].gcd_remaining == 0
-                && s.fighters[0].resource >= SpellId::named("rift_bolt").spell().cost()
+                && mana(&s.fighters[0]) >= SpellId::named("rift_bolt").spell().cost()
         })
         .await;
     first
@@ -943,8 +952,8 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
     assert_eq!(interrupted.fighters[0].active_cast, None);
     assert!(interrupted.fighters[0].lockout_remaining > 0);
     // Neither the cancelled Mend nor the interrupted Rift Bolt spent anything.
-    assert_eq!(interrupted.fighters[0].resource, 100);
-    assert_eq!(interrupted.fighters[1].health, 100);
+    assert_eq!(mana(&interrupted.fighters[0]), max_resource(ARENA_RESOURCE));
+    assert_eq!(interrupted.fighters[1].health, max_health());
 
     // Seat 0 tries to Pulse while locked out -> Silenced rejection.
     first
@@ -960,7 +969,7 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
                 .any(|e| e.event == WireEvent::Rejected(WireRejection::Silenced))
         })
         .await;
-    assert_eq!(silenced.fighters[1].health, 100);
+    assert_eq!(silenced.fighters[1].health, max_health());
 
     running.shut_down(Duration::ZERO).await.unwrap();
 }
@@ -1233,8 +1242,8 @@ async fn live_ws_finished_match_delivers_identical_authoritative_scoreboard_matc
     let mut observed_heal_done = [0u32; 2];
     let mut observed_heal_recv = [0u32; 2];
 
-    // Seat 0 hits seat 1 once (25 dmg), then seat 1 hits seat 0 once (25 dmg) and casts Mend
-    // on itself (restoring 25 effective HP, capping 5 overheal), then seat 0 finishes seat 1.
+    // Seat 0 hits seat 1 once (a Pulse), then seat 1 hits seat 0 once and casts Mend
+    // on itself (restoring the Pulse's worth, the rest overheal), then seat 0 finishes seat 1.
     a.input(InputFrame {
         action: InputFrame::pulse(1),
         ..InputFrame::default()
@@ -1264,16 +1273,16 @@ async fn live_ws_finished_match_delivers_identical_authoritative_scoreboard_matc
                     target,
                     damage,
                 } => {
-                    observed_done[usize::from(actor)] += u32::from(damage);
-                    observed_taken[usize::from(target)] += u32::from(damage);
+                    observed_done[usize::from(actor)] += damage;
+                    observed_taken[usize::from(target)] += damage;
                 }
                 WireEvent::Healed {
                     actor,
                     target,
                     amount,
                 } => {
-                    observed_heal_done[usize::from(actor)] += u32::from(amount);
-                    observed_heal_recv[usize::from(target)] += u32::from(amount);
+                    observed_heal_done[usize::from(actor)] += amount;
+                    observed_heal_recv[usize::from(target)] += amount;
                 }
                 _ => {}
             }
@@ -1284,8 +1293,8 @@ async fn live_ws_finished_match_delivers_identical_authoritative_scoreboard_matc
         }
         assert_eq!(snap.scoreboard, None);
         if !mend_started
-            && snap.fighters[0].health < 100
-            && snap.fighters[1].health < 100
+            && snap.fighters[0].health < max_health()
+            && snap.fighters[1].health < max_health()
             && snap.fighters[1].gcd_remaining == 0
         {
             mend_started = true;
@@ -1333,13 +1342,13 @@ async fn live_ws_finished_match_delivers_identical_authoritative_scoreboard_matc
         .as_ref()
         .expect("final snapshot carries scoreboard");
     assert_eq!(board.len(), 2);
-    assert_eq!(board[0].damage_done, 125);
-    assert_eq!(board[0].damage_taken, 25);
+    assert_eq!(board[0].damage_done, 5 * attack_damage());
+    assert_eq!(board[0].damage_taken, attack_damage());
     assert_eq!(board[0].killing_blows, 1);
-    assert_eq!(board[1].damage_done, 25);
-    assert_eq!(board[1].damage_taken, 125);
-    assert_eq!(board[1].healing_done, 25);
-    assert_eq!(board[1].healing_received, 25);
+    assert_eq!(board[1].damage_done, attack_damage());
+    assert_eq!(board[1].damage_taken, 5 * attack_damage());
+    assert_eq!(board[1].healing_done, attack_damage());
+    assert_eq!(board[1].healing_received, attack_damage());
     assert_eq!(board[1].killing_blows, 0);
     for seat in 0..2 {
         assert_eq!(board[seat].damage_done, observed_done[seat]);

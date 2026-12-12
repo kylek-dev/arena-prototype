@@ -15,11 +15,11 @@ pub use cooldowns::WireCooldowns;
 
 use arena_sim::arena::{
     ActiveCastState, ActorInput, Arena, ArenaEvent, Axes, BufferedCast, CastAction, Combatant,
-    InterruptReason, MAX_ROSTER, MAX_ROUND_TICKS, Occupant, Position, Rejection, RoundResult,
-    Rules, Slot, max_cast_buffer_ticks,
+    InterruptReason, MAX_ROSTER, MAX_ROUND_TICKS, Occupant, Position, Rejection, Resources,
+    RoundResult, Rules, Slot, max_cast_buffer_ticks,
 };
 use arena_sim::auras::{Aura, Auras, MAX_AURAS};
-use arena_sim::spells::SpellId;
+use arena_sim::spells::{MAX_RESOURCES, SpellId};
 use serde::{Deserialize, Serialize};
 
 /// Bumped on any incompatible change to a message layout. `Hello` stays
@@ -50,7 +50,11 @@ use serde::{Deserialize, Serialize};
 ///     are lists of the spells cooling down (`(gap, ticks)` pairs) in
 ///     snapshots and deltas instead of a fixed array and a `u32` mask, and
 ///     `Welcome.data` carries the combat data version.
-pub const PROTOCOL_VERSION: u16 = 16;
+/// 17: health and resources at scale (ADR 0094): `FighterState.health`,
+///     `Hit.damage` and `Healed.amount` are `u32`, and `FighterState.resources`
+///     (a list of every resource of the class, at most `MAX_RESOURCES`)
+///     replaces the single `resource`, in snapshots and deltas.
+pub const PROTOCOL_VERSION: u16 = 17;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -63,7 +67,10 @@ pub const PROTOCOL_VERSION: u16 = 16;
 ///    damage modifiers, and the test spells (ADR 0064).
 /// 10: spells are the combat data's abilities, numbered by their order in the
 ///    data (ADR 0093); a replay needs the same data version (`Welcome.data`).
-pub const RULES_VERSION: u32 = 10;
+/// 11: health and amounts at scale (ADR 0094): 30,000 health and spell
+///    amounts ×300, 32-bit health, and every resource of the class with its
+///    own regeneration and decay.
+pub const RULES_VERSION: u32 = 11;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends; a full 3v3 snapshot is far smaller.
@@ -709,6 +716,50 @@ impl From<WireCast> for ActiveCastState {
     }
 }
 
+/// A fighter's resources on the wire (ADR 0094): a sequence of at most
+/// [`MAX_RESOURCES`] varint values, one per resource of the fighter's class in
+/// the class file's order. Decoding refuses longer lists; whether the count
+/// and each value fit the class is checked with the rest of the fighter by
+/// [`Combatant::is_valid`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WireResources(pub Resources);
+
+impl Serialize for WireResources {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.0.as_slice())
+    }
+}
+
+impl<'de> Deserialize<'de> for WireResources {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visit;
+        impl<'de> serde::de::Visitor<'de> for Visit {
+            type Value = WireResources;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                write!(f, "at most {MAX_RESOURCES} resource values")
+            }
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> Result<Self::Value, A::Error> {
+                let mut values = [0u32; MAX_RESOURCES];
+                let mut len = 0;
+                while let Some(value) = seq.next_element::<u32>()? {
+                    if len == MAX_RESOURCES {
+                        return Err(serde::de::Error::invalid_length(len + 1, &self));
+                    }
+                    values[len] = value;
+                    len += 1;
+                }
+                Resources::from_slice(&values[..len])
+                    .map(WireResources)
+                    .ok_or_else(|| serde::de::Error::invalid_length(len, &self))
+            }
+        }
+        deserializer.deserialize_seq(Visit)
+    }
+}
+
 /// A fighter's auras on the wire (ADR 0064): a sequence of at most
 /// [`MAX_AURAS`] `(spell, effect, caster, remaining_ticks)`, in the order the
 /// rules hold them. Decoding refuses longer lists; what each aura may be is
@@ -787,8 +838,10 @@ pub struct FighterState {
     pub height: i32,
     pub vertical_velocity: i32,
     pub momentum: [i32; 2],
-    pub health: u16,
-    pub resource: u16,
+    /// Health (ADR 0094: 32-bit, a varint on the wire).
+    pub health: u32,
+    /// Every resource of the fighter's class (ADR 0094).
+    pub resources: WireResources,
     pub gcd_remaining: u32,
     pub lockout_remaining: u32,
     /// Personal cooldowns, one per spell; only the nonzero ones are sent
@@ -821,7 +874,7 @@ impl FighterState {
                 z: self.momentum[1],
             },
             health: self.health,
-            resource: self.resource,
+            resources: self.resources.0,
             gcd_remaining: self.gcd_remaining,
             lockout_remaining: self.lockout_remaining,
             cooldowns: self.cooldowns.0.clone(),
@@ -839,7 +892,7 @@ impl FighterState {
             vertical_velocity: fighter.vertical_velocity,
             momentum: [fighter.momentum.x, fighter.momentum.z],
             health: fighter.health,
-            resource: fighter.resource,
+            resources: WireResources(fighter.resources),
             gcd_remaining: fighter.gcd_remaining,
             lockout_remaining: fighter.lockout_remaining,
             cooldowns: WireCooldowns(fighter.cooldowns.clone()),
@@ -957,12 +1010,12 @@ pub enum WireEvent {
     Hit {
         actor: u8,
         target: u8,
-        damage: u16,
+        damage: u32,
     },
     Healed {
         actor: u8,
         target: u8,
-        amount: u16,
+        amount: u32,
     },
     Finished(WireResult),
     /// Only ever sent to the actor whose intent was refused.

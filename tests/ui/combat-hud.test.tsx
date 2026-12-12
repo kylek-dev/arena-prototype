@@ -39,10 +39,12 @@ it("gives every live and sample frame separate health and resource bars", () => 
   for (const role of ["player", "target", "focus", "opponent"]) {
     const health = screen.getByRole("meter", { name: `${role} health` });
     expect(within(health).getByText(role === "player" ? "100/100" : "75/100")).toBeTruthy();
+    // No resource reported: a placeholder bar with no number, and no pool
+    // size assumed (ADR 0094).
     const resource = screen.getByRole("meter", { name: `${role} resource` });
-    expect(within(resource).getByText("100/100")).toBeTruthy();
-    expect(resource.getAttribute("aria-valuenow")).toBe("100");
-    expect(resource.getAttribute("aria-valuetext")).toContain("not implemented");
+    expect(within(resource).getByText("—")).toBeTruthy();
+    expect(resource.getAttribute("aria-valuenow")).toBe("0");
+    expect(resource.getAttribute("aria-valuetext")).toBe("No resource reported");
   }
   expect(screen.queryByText(/Practice opponent|Equalized practice|selected|Defeated/)).toBeNull();
   expect(document.querySelector(".unit-frame .eyebrow")).toBeNull();

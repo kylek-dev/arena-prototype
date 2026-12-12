@@ -1,3 +1,12 @@
+import { MAX_AMOUNT } from "../../generated/spells.js";
+import { formatShort } from "../numbers";
+
+/** A floating number's text: healing with a `+`, damage bare, both short
+ * (`7,500`, `12.5k`; ADR 0094). */
+export function combatTextLabel(delta: number): string {
+  return `${delta > 0 ? "+" : ""}${formatShort(Math.abs(delta))}`;
+}
+
 export type CombatTextProjection = {
   id: number;
   source: string;
@@ -17,6 +26,9 @@ export function validCombatText(value: CombatTextProjection): boolean {
     typeof value.target === "string" &&
     Number.isSafeInteger(value.delta) &&
     value.delta !== 0 &&
+    // One hit or heal changes health by at most a whole pool, and no pool
+    // exceeds the data's limit (ADR 0094).
+    Math.abs(value.delta) <= MAX_AMOUNT &&
     [value.x, value.y, value.progress].every((n) => Number.isFinite(n) && n >= 0 && n <= 1)
   );
 }
@@ -54,7 +66,7 @@ export function laneOffset(lane: number): { x: number; y: number } {
 /** Where a number in `lane` is drawn now: its box's centre and size. */
 function box(entry: CombatTextProjection, lane: number, view: TextView) {
   const offset = laneOffset(lane);
-  const chars = String(Math.abs(entry.delta)).length + (entry.delta > 0 ? 1 : 0);
+  const chars = combatTextLabel(entry.delta).length;
   return {
     x: entry.x * view.width + offset.x * view.scale,
     // Drawn above its anchor (translate -100%): the box's centre.

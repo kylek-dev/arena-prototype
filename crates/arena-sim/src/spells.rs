@@ -16,17 +16,18 @@ pub use crate::formulas::calculate_gcd_ticks;
 pub const ARENA_CLASS: Class = Class::PlagueDoctor;
 pub const ARENA_RESOURCE: Resource = Resource::Mana;
 
+/// Most resources one class may define, and so one fighter may hold
+/// (ADR 0094). Validation enforces it; the wire bounds its lists by it.
+pub const MAX_RESOURCES: usize = 4;
+
 /// The arena class's numbers, resolved from the combat data once.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArenaKit {
     /// Health of every fighter.
-    pub max_health: u16,
-    /// Most of [`ARENA_RESOURCE`] a fighter holds.
-    pub max_resource: u16,
-    /// [`ARENA_RESOURCE`] a fresh fighter starts with.
-    pub start_resource: u16,
-    /// Passive regeneration of [`ARENA_RESOURCE`], if any.
-    pub regen: Option<Regen>,
+    pub max_health: u32,
+    /// The class's resources in data order: a fighter's
+    /// [`crate::arena::Resources`] hold one value per entry, in this order.
+    pub resources: Vec<ResourceKit>,
     /// Every spell, in [`SpellId`] order.
     pub spells: Vec<Spell>,
     /// Every spell's id, in order (`0..spells.len()`).
@@ -35,12 +36,26 @@ pub struct ArenaKit {
     pub attack: SpellId,
 }
 
-/// Passive resource regeneration: `amount` on every tick that is a multiple
-/// of `every_ticks`.
+/// One of a class's resources, in the rules' units.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ResourceKit {
+    pub resource: Resource,
+    /// Most of it a fighter holds.
+    pub max: u32,
+    /// What a fresh fighter starts with.
+    pub start: u32,
+    /// Passive regeneration, if any.
+    pub regen: Option<Regen>,
+    /// Passive decay towards 0, if any.
+    pub decay: Option<Regen>,
+}
+
+/// Passive resource change (regeneration or decay): `amount` on every tick
+/// that is a multiple of `every_ticks`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Regen {
     pub every_ticks: u64,
-    pub amount: u16,
+    pub amount: u32,
 }
 
 /// The arena kit from the embedded combat data.
@@ -49,9 +64,9 @@ pub fn kit() -> &'static ArenaKit {
     KIT.get_or_init(|| ArenaKit::from_data(CombatData::embedded()))
 }
 
-/// Most of [`ARENA_RESOURCE`] a fighter holds.
-pub fn max_resource() -> u16 {
-    kit().max_resource
+/// Most of `resource` a fighter holds (0 if its class lacks it).
+pub fn max_resource(resource: Resource) -> u32 {
+    kit().resource(resource).map_or(0, |kit| kit.max)
 }
 
 impl ArenaKit {
@@ -61,20 +76,23 @@ impl ArenaKit {
         let class = data
             .class_of(ARENA_CLASS)
             .expect("combat data defines the arena class");
-        let resource = class
-            .resources
-            .iter()
-            .find(|resource| resource.resource() == ARENA_RESOURCE)
-            .expect("the arena class has the arena resource");
+        let rate = |rate: data::Rate| Regen {
+            every_ticks: u64::from(data::ticks(rate.every_ms)),
+            amount: rate.amount,
+        };
         Self {
-            // Validation keeps pools and amounts within u16.
-            max_health: class.health_pool as u16,
-            max_resource: resource.max as u16,
-            start_resource: resource.start as u16,
-            regen: resource.regen.map(|rate| Regen {
-                every_ticks: u64::from(data::ticks(rate.every_ms)),
-                amount: rate.amount as u16,
-            }),
+            max_health: class.health_pool,
+            resources: class
+                .resources
+                .iter()
+                .map(|resource| ResourceKit {
+                    resource: resource.resource(),
+                    max: resource.max,
+                    start: resource.start,
+                    regen: resource.regen.map(rate),
+                    decay: resource.decay.map(rate),
+                })
+                .collect(),
             spells: data
                 .spell_ids()
                 .map(|id| spell_from_data(data, id))
@@ -85,6 +103,18 @@ impl ArenaKit {
                 .expect("the data loader requires the attack spell"),
         }
     }
+
+    /// Where `resource` sits in a fighter's resources, if the class has it.
+    pub fn slot(&self, resource: Resource) -> Option<usize> {
+        self.resources
+            .iter()
+            .position(|kit| kit.resource == resource)
+    }
+
+    /// The class's definition of `resource`, if it has it.
+    pub fn resource(&self, resource: Resource) -> Option<&ResourceKit> {
+        self.resources.iter().find(|kit| kit.resource == resource)
+    }
 }
 
 /// Builds the rules' [`Spell`] for `id` from validated data. Every spell
@@ -94,7 +124,7 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
     let resource_costs = match Resource::from_name(&ability.resource) {
         Some(resource) => vec![ResourceAmount {
             resource,
-            amount: ability.resource_cost as u16,
+            amount: ability.resource_cost,
         }],
         None => Vec::new(),
     };
@@ -127,19 +157,18 @@ fn effect_from_data(effect: EffectData) -> SpellEffect {
     use crate::data::ticks;
     match effect {
         EffectData::Damage { amount, categories } => SpellEffect::Damage {
-            amount: amount as u16,
+            amount,
             categories: categories.to_vec(),
         },
-        EffectData::Heal { amount } => SpellEffect::Heal {
-            amount: amount as u16,
-        },
+        EffectData::Heal { amount } => SpellEffect::Heal { amount },
         EffectData::DamageOverTime {
             amount,
             duration_ms,
             tick_interval_ms,
             categories,
         } => SpellEffect::DamageOverTime {
-            total_damage: (amount * (duration_ms / tick_interval_ms)) as u16,
+            // Validation keeps the total within `data::MAX_AMOUNT`.
+            total_damage: amount * (duration_ms / tick_interval_ms),
             duration_ticks: ticks(duration_ms),
             tick_interval_ticks: ticks(tick_interval_ms),
             categories: categories.to_vec(),
@@ -149,7 +178,7 @@ fn effect_from_data(effect: EffectData) -> SpellEffect {
             duration_ms,
             tick_interval_ms,
         } => SpellEffect::HealOverTime {
-            total_heal: (amount * (duration_ms / tick_interval_ms)) as u16,
+            total_heal: amount * (duration_ms / tick_interval_ms),
             duration_ticks: ticks(duration_ms),
             tick_interval_ticks: ticks(tick_interval_ms),
         },
@@ -388,22 +417,22 @@ pub enum EffectKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ResourceAmount {
     pub resource: Resource,
-    pub amount: u16,
+    pub amount: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SpellEffect {
     Damage {
-        amount: u16,
+        amount: u32,
         categories: Vec<DamageCategory>,
     },
 
     Heal {
-        amount: u16,
+        amount: u32,
     },
 
     DamageOverTime {
-        total_damage: u16,
+        total_damage: u32,
         duration_ticks: u32,
         tick_interval_ticks: u32,
         categories: Vec<DamageCategory>,
@@ -412,7 +441,7 @@ pub enum SpellEffect {
     /// Pulses `total_heal / (duration_ticks / tick_interval_ticks)` healing
     /// every `tick_interval_ticks` (a buff).
     HealOverTime {
-        total_heal: u16,
+        total_heal: u32,
         duration_ticks: u32,
         tick_interval_ticks: u32,
     },
@@ -452,12 +481,12 @@ pub enum SpellEffect {
 
     GainResource {
         resource: Resource,
-        amount: u16,
+        amount: u32,
     },
 
     ReduceResource {
         resource: Resource,
-        amount: u16,
+        amount: u32,
     },
 
     Interrupt {
@@ -582,7 +611,7 @@ pub struct Spell {
     pub target: SpellTarget,
 
     pub resource_costs: Vec<ResourceAmount>,
-    pub health_cost: u16,
+    pub health_cost: u32,
 
     pub cast_ticks: u32,
     pub cooldown_ticks: u32,
@@ -613,7 +642,7 @@ impl Spell {
     }
 
     /// What the spell costs in [`ARENA_RESOURCE`].
-    pub fn cost(&self) -> u16 {
+    pub fn cost(&self) -> u32 {
         self.resource_costs
             .iter()
             .filter(|cost| cost.resource == ARENA_RESOURCE)
@@ -621,25 +650,25 @@ impl Spell {
     }
 
     /// Damage of the spell's instant damage effects.
-    pub fn damage(&self) -> u16 {
+    pub fn damage(&self) -> u32 {
         self.effects
             .iter()
             .map(|effect| match effect {
                 SpellEffect::Damage { amount, .. } => *amount,
                 _ => 0,
             })
-            .fold(0, u16::saturating_add)
+            .fold(0, u32::saturating_add)
     }
 
     /// Healing of the spell's instant heal effects.
-    pub fn heal(&self) -> u16 {
+    pub fn heal(&self) -> u32 {
         self.effects
             .iter()
             .map(|effect| match effect {
                 SpellEffect::Heal { amount } => *amount,
                 _ => 0,
             })
-            .fold(0, u16::saturating_add)
+            .fold(0, u32::saturating_add)
     }
 
     /// Lockout of the spell's interrupt, or 0 if it does not interrupt.

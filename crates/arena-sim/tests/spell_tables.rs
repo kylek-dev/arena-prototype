@@ -128,8 +128,8 @@ fn row(index: usize, class: &str, ability: &AbilityData) -> String {
     )
 }
 
-/// The table: every spell in index order, the arena class and the data
-/// version.
+/// The table: every spell in index order, the arena class with its health
+/// pool and resources, and the data version.
 fn table(data: &CombatData) -> String {
     let mut out = format!("// {BANNER}\n\n");
     let _ = writeln!(
@@ -150,6 +150,32 @@ fn table(data: &CombatData) -> String {
         "export const ARENA_CLASS = {};\n",
         quote(data::class_id(ARENA_CLASS))
     );
+    let arena = data
+        .class_of(ARENA_CLASS)
+        .expect("the data defines the arena class");
+    let _ = writeln!(
+        out,
+        "/** The largest pool or amount the data may hold (`data::MAX_AMOUNT`, ADR 0094). */\nexport const MAX_AMOUNT = {};\n",
+        data::MAX_AMOUNT
+    );
+    let _ = writeln!(
+        out,
+        "/** The arena class's health pool (ADR 0094). */\nexport const ARENA_HEALTH = {};\n",
+        arena.health_pool
+    );
+    out.push_str(
+        "/** The arena class's resources, in a fighter's order (ADR 0094). */\nexport const ARENA_RESOURCES = [\n",
+    );
+    for resource in &arena.resources {
+        let _ = writeln!(
+            out,
+            "  {{ id: {}, max: {}, start: {} }},",
+            quote(&resource.id),
+            resource.max,
+            resource.start
+        );
+    }
+    out.push_str("];\n\n");
     out.push_str(
         "/** Every ability of the combat data, in spell index order (ADR 0093). */\nexport const SPELLS = [\n",
     );
@@ -221,8 +247,18 @@ export type SpellRow = {{
   readonly effects: readonly SpellEffectData[];
 }};
 
+/** One resource of a class: its id, maximum and starting value. */
+export type ResourceRow = {{
+  readonly id: string;
+  readonly max: number;
+  readonly start: number;
+}};
+
 export declare const DATA_VERSION: string;
 export declare const ARENA_CLASS: string;
+export declare const MAX_AMOUNT: number;
+export declare const ARENA_HEALTH: number;
+export declare const ARENA_RESOURCES: readonly ResourceRow[];
 export declare const SPELLS: readonly SpellRow[];
 ",
         keys.join("\n")

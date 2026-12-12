@@ -517,7 +517,7 @@ mod tests {
     use super::*;
     use arena_protocol::{TickEvent, WireEvent, WireRejection};
 
-    fn fighter(x: i32, z: i32, health: u16) -> FighterState {
+    fn fighter(x: i32, z: i32, health: u32) -> FighterState {
         FighterState {
             x,
             z,

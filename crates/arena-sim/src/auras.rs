@@ -56,12 +56,12 @@ impl Aura {
 pub enum AuraEffect {
     /// Damage every `interval` ticks.
     DamageOverTime {
-        per_pulse: u16,
+        per_pulse: u32,
         interval: u32,
     },
     /// Healing every `interval` ticks.
     HealOverTime {
-        per_pulse: u16,
+        per_pulse: u32,
         interval: u32,
     },
     Control(Control),
@@ -105,10 +105,9 @@ pub fn aura_spec(spell: SpellId, effect: u8) -> Option<AuraSpec> {
 pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
     let duration_ticks = effect.aura_duration().filter(|&ticks| ticks > 0)?;
     let polarity = effect.polarity()?;
-    let pulse = |total: u16, interval: u32| {
+    let pulse = |total: u32, interval: u32| {
         (interval > 0 && duration_ticks.is_multiple_of(interval))
-            .then(|| u16::try_from(u32::from(total) / (duration_ticks / interval)).ok())
-            .flatten()
+            .then(|| total / (duration_ticks / interval))
     };
     let effect = match *effect {
         SpellEffect::DamageOverTime {
@@ -359,10 +358,11 @@ impl Auras {
 }
 
 /// `amount` after the dealer's and the taker's damage modifiers (percent).
-pub fn modified_damage(amount: u16, done_percent: i32, taken_percent: i32) -> u16 {
+pub fn modified_damage(amount: u32, done_percent: i32, taken_percent: i32) -> u32 {
+    // Fits an i64: amount < 2^32 and each factor is at most a few thousand.
     let scaled =
         i64::from(amount) * i64::from(100 + done_percent) * i64::from(100 + taken_percent) / 10_000;
-    scaled.clamp(0, i64::from(u16::MAX)) as u16
+    scaled.clamp(0, i64::from(u32::MAX)) as u32
 }
 
 #[cfg(test)]
@@ -393,11 +393,20 @@ mod tests {
         }
         let blight = aura_spec(SpellId::named("blight"), 0).unwrap();
         assert_eq!(blight.polarity, Polarity::Debuff);
+        let SpellEffect::DamageOverTime {
+            total_damage,
+            duration_ticks,
+            tick_interval_ticks,
+            ..
+        } = SpellId::named("blight").spell().effects[0]
+        else {
+            panic!("blight is damage over time");
+        };
         assert_eq!(
             blight.effect,
             AuraEffect::DamageOverTime {
-                per_pulse: 5,
-                interval: 30
+                per_pulse: total_damage / (duration_ticks / tick_interval_ticks),
+                interval: tick_interval_ticks
             }
         );
         assert_eq!(
@@ -509,7 +518,9 @@ mod tests {
         assert_eq!(stunned.fear_source(), None);
         assert_eq!(modified_damage(100, 25, 20), 150);
         assert_eq!(modified_damage(100, 0, -30), 70);
-        assert_eq!(modified_damage(u16::MAX, 200, 200), u16::MAX);
+        assert_eq!(modified_damage(u32::MAX, 200, 200), u32::MAX);
+        assert_eq!(modified_damage(3_000, 25, 20), 4_500);
+        assert_eq!(modified_damage(u32::MAX, -90, 0), u32::MAX / 10);
     }
 
     #[test]
