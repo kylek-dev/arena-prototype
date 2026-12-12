@@ -142,8 +142,20 @@ Facts the slices build on, with places to read:
   server does not set yet). `effects::apply_spell_effects` is removed.
   `arena-headless` with no arguments also runs a DR and conditional-spell
   scenario on test fixtures (`test_verdict`, `test_mercy`, `test_tend`).
-- **Written but never called:** auto attacks (`auto_attacks.rs`),
-  `area_radius`.
+- **Wired in slice 1.2** ([ADR 0099](../docs/decisions/0099-melee-auto-attacks.md),
+  rules 14, protocol 21): melee auto attacks (`auto_attacks.rs`, arena
+  phase 4): a class with a weapon swings on its own at the enemy it is
+  engaged with (last cast at or swung at), else the nearest in melee reach
+  and sight under no incapacitate (never breaking its team's controls by
+  itself), at its data swing time and damage, granting its
+  `OnSwing` resources; casting, disarms and lost control stop swings,
+  silences and moving do not. The swing timer is per fighter, hashed and on
+  the wire (`MASK_SWING` in deltas). Abilities are weapon blows by their
+  data `weapon` tag (`haft_strike` tagged), not by Physical damage. The
+  `test_melee` class (`fixture = true`: hidden from the picker and bots)
+  plays them until the melee kits; bots with a weapon close to melee reach,
+  and `arena-headless` with no arguments also runs a melee scenario.
+- **Written but never called:** `area_radius`.
 - **Wire events** (since slice 0.6, protocol 19,
   [ADR 0096](../docs/decisions/0096-spell-aware-combat-events.md)): `Hit` and
   `Healed` carry a `Source` (`Spell`, `Periodic` pulse, `AutoAttack`,
@@ -151,9 +163,9 @@ Facts the slices build on, with places to read:
   lockout; the rules emit `AuraApplied`/`AuraRefreshed`/`AuraRemoved`
   (`Expired`, `Broken`, `Replaced`), `ControlApplied`/`ControlBroken` and
   `Died` (killer and killing spell; the scoreboard counts it). `Absorbed`,
-  `Dispelled`, `Displaced`, `Summoned`, `Source::AutoAttack`/`Environment` and
+  `Dispelled`, `Displaced`, `Summoned`, `Source::Environment` and
   `AuraRemoval::Dispelled` are on the wire but reserved: slices 1.4, 1.6, 1.7
-  and 1.10 only emit them. The client names spells from the event (no
+  and 1.10 only emit them (`Source::AutoAttack` is sent from slice 1.2). The client names spells from the event (no
   damage-value guess) and draws the lightning only for direct hits of spells
   with `vfx = "lightning"` in the data (Pulse); floating combat text carries
   the spell id. Clients ignore aura, control and death events so far.
@@ -269,7 +281,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
   (data steps and window; a Displacement kind for knockbacks and pulls),
   spell conditions (target/caster has effect, health thresholds, stunned),
   passive spell modifiers, crit and resilience only if data enables them.
-- [ ] **1.2 Melee auto attacks.** Melee classes only; weapon swing time,
+- [x] **1.2 Melee auto attacks.** Done: swings from class data with an engaged target, `weapon = true` tag, `test_melee` fixture class (not offered to players), protocol 21, rules 14, ADR 0099. Melee classes only; weapon swing time,
   damage and resource per swing from class data (two-handed 3 s, one-handed
   1 s); stops while casting, under disarm and loss of control; weapon blows
   as a spell tag that Disarm blocks and Silence allows.

@@ -184,7 +184,7 @@ fn row(index: usize, class: &str, ability: &AbilityData) -> String {
     let effects: Vec<_> = ability.effects.iter().map(effect).collect();
     let conditions: Vec<_> = ability.conditions.iter().map(condition).collect();
     format!(
-        "  {{\n    id: {},\n    index: {index},\n    name: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    castWhileMoving: {},\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
+        "  {{\n    id: {},\n    index: {index},\n    name: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    castWhileMoving: {},\n    weapon: {},\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
         quote(&ability.id),
         quote(&ability.name),
         quote(class),
@@ -194,6 +194,7 @@ fn row(index: usize, class: &str, ability: &AbilityData) -> String {
         ability.cooldown_ms,
         ability.range_mm,
         ability.cast_while_moving,
+        ability.weapon,
         conditions.join(", "),
         effects
             .iter()
@@ -272,13 +273,14 @@ fn table(data: &CombatData) -> String {
         };
         let _ = writeln!(
             out,
-            "  {{\n    id: {},\n    index: {},\n    name: {},\n    role: \"{role}\",\n    colour: {},\n    summary: {},\n    playable: {},\n    healthPool: {},\n    resources: [",
+            "  {{\n    id: {},\n    index: {},\n    name: {},\n    role: \"{role}\",\n    colour: {},\n    summary: {},\n    playable: {},\n    fixture: {},\n    healthPool: {},\n    resources: [",
             quote(&file.id),
             class.index(),
             quote(&file.name),
             quote(&file.colour),
             quote(&file.summary),
             file.playable,
+            file.fixture,
             file.health_pool,
         );
         for resource in &file.resources {
@@ -387,6 +389,8 @@ export type SpellRow = {{
   readonly gcdMs: number | null;
   readonly rangeMm: number;
   readonly castWhileMoving: boolean;
+  /** A weapon blow (ADR 0099): a disarm stops it, a silence does not. */
+  readonly weapon: boolean;
   /** Cast gates: every one must hold (ADR 0098). */
   readonly conditions: readonly SpellCondition[];
   readonly effects: readonly SpellEffectData[];
@@ -411,6 +415,9 @@ export type ClassRow = {{
   readonly summary: string;
   /** Whether a seat may play it. */
   readonly playable: boolean;
+  /** A test fixture (ADR 0099): playable, but not offered in the class
+   * picker. */
+  readonly fixture: boolean;
   readonly healthPool: number;
   readonly resources: readonly ResourceRow[];
   /** Classes whose abilities open its kit. */

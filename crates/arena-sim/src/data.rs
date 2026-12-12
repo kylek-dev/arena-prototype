@@ -35,7 +35,7 @@ pub const COMBAT: Source<'static> = Source {
 
 /// Every class file, embedded, in [`Class::ALL`] order (the order the data
 /// version hashes them in, and the order that numbers their abilities).
-pub const CLASSES: [Source<'static>; 10] = [
+pub const CLASSES: [Source<'static>; 11] = [
     Source {
         path: "assets/data/classes/gladiator.toml",
         text: include_str!("../../../assets/data/classes/gladiator.toml"),
@@ -75,6 +75,10 @@ pub const CLASSES: [Source<'static>; 10] = [
     Source {
         path: "assets/data/classes/test.toml",
         text: include_str!("../../../assets/data/classes/test.toml"),
+    },
+    Source {
+        path: "assets/data/classes/test_melee.toml",
+        text: include_str!("../../../assets/data/classes/test_melee.toml"),
     },
 ];
 
@@ -225,6 +229,11 @@ pub struct ClassData {
     /// abilities. Default `true`.
     #[serde(default = "playable_by_default")]
     pub playable: bool,
+    /// A test fixture (ADR 0099): a playable class for tests, the headless
+    /// runner and custom matches that the class picker does not list and
+    /// bots never pick. Not the default class. Default `false`.
+    #[serde(default)]
+    pub fixture: bool,
     /// Classes whose abilities open this class's kit, in order, defined
     /// once in their own files (ADR 0095). An included class may not
     /// include others. Default none.
@@ -300,8 +309,9 @@ pub struct ResourceData {
     /// Passive decay towards 0, if any (ADR 0094).
     #[serde(default)]
     pub decay: Option<Rate>,
-    /// Events that grant the resource (parsed and validated; slice 1.9
-    /// applies them).
+    /// Events that grant the resource. `OnSwing` applies from slice 1.2
+    /// (ADR 0099), and only on a class with a weapon; slice 1.9 applies the
+    /// others (parsed and validated until then).
     pub gains: Vec<Gain>,
 }
 
@@ -331,7 +341,8 @@ pub enum GainTrigger {
     OnUnitMoved,
 }
 
-/// A class's weapon swings (TEMPLATE.md "Auto attacks"; slice 1.2 plays them).
+/// A class's weapon swings (TEMPLATE.md "Auto attacks"; played since slice
+/// 1.2, ADR 0099).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AutoAttackData {
@@ -397,6 +408,11 @@ pub struct AbilityData {
     /// 0 for `Self` abilities.
     pub range_mm: u32,
     pub cast_while_moving: bool,
+    /// A weapon blow (ADR 0099): a disarm stops it and a silence does not;
+    /// every other ability is stopped by a silence and not by a disarm.
+    /// Separate from the damage categories. Default `false`.
+    #[serde(default)]
+    pub weapon: bool,
     /// Cast gates (ADR 0098): every one must hold when the cast starts and
     /// again when a timed cast completes. Default none.
     #[serde(default)]
@@ -759,6 +775,14 @@ impl CombatData {
         self.class_of(class).is_some_and(|class| class.playable)
     }
 
+    /// Whether `class` is offered to players and bots: playable and not a
+    /// test fixture (ADR 0099). The class picker lists only these, and bots
+    /// pick only these.
+    pub fn is_offered(&self, class: Class) -> bool {
+        self.class_of(class)
+            .is_some_and(|class| class.playable && !class.fixture)
+    }
+
     /// Where `spell` is defined: its class file and ability.
     ///
     /// # Panics
@@ -1053,6 +1077,12 @@ fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
             }
         }
         for gain in &resource.gains {
+            if gain.trigger == GainTrigger::OnSwing && class.auto_attack.weapon == Weapon::None {
+                errors.push(format!(
+                    "{at}: `gains` `OnSwing` needs a weapon: class `{}` has no auto attacks",
+                    class.id
+                ));
+            }
             check_range(
                 gain.amount,
                 1,
@@ -1089,6 +1119,11 @@ fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
                 None => errors.push(format!("{at}: `auto_attack.damage` is missing")),
             }
         }
+    }
+    if class.fixture && !class.playable {
+        errors.push(format!(
+            "{at}: `fixture`: a test fixture is a class a seat may play; it cannot say `playable = false`"
+        ));
     }
     if class.abilities.is_empty() && class.includes.is_empty() && class.playable {
         errors.push(format!(
@@ -1252,6 +1287,9 @@ fn build_kits(
         )),
         Some((path, class)) if !class.playable => errors.push(format!(
             "{path}: class `{default}`: the default class must be playable"
+        )),
+        Some((path, class)) if class.fixture => errors.push(format!(
+            "{path}: class `{default}`: the default class cannot be a test fixture"
         )),
         Some(_) => {}
     }

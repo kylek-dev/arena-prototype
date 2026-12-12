@@ -104,6 +104,33 @@ fn scaled_snapshot() -> Snapshot {
     Snapshot::capture(&arena, 9, events, &[true, true])
 }
 
+/// A 1v1 with the melee test fixture mid-swing and its swing as an event
+/// (protocol 21, ADR 0099), for the fuzzer to mutate.
+fn melee_snapshot() -> Snapshot {
+    let layout = arena_map::colosseum().layout;
+    let arena = Arena::seated(layout.clone(), &[Class::TestMelee, Class::Test]).unwrap();
+    let mut fighters = arena.fighters().to_vec();
+    fighters[1].position = Position {
+        x: fighters[0].position.x + 1_000,
+        z: fighters[0].position.z,
+    };
+    let mut arena = Arena::restore(layout, 0, fighters, None).unwrap();
+    let events: Vec<TickEvent> = arena
+        .step(&[])
+        .iter()
+        .filter_map(WireEvent::for_spectator)
+        .map(|event| TickEvent { tick: 0, event })
+        .collect();
+    assert!(events.iter().any(|item| matches!(
+        item.event,
+        WireEvent::Hit {
+            source: WireSource::AutoAttack,
+            ..
+        }
+    )));
+    Snapshot::capture(&arena, 3, events, &[true, true])
+}
+
 /// A full 3v3 snapshot with every event kind (protocol 19's new and reserved
 /// ones too), at the event limit.
 fn busy_snapshot() -> Snapshot {
@@ -305,6 +332,7 @@ fn server_samples() -> Vec<ServerMessage> {
         )),
         ServerMessage::Snapshot(busy_snapshot()),
         ServerMessage::Snapshot(scaled_snapshot()),
+        ServerMessage::Snapshot(melee_snapshot()),
         ServerMessage::Pong { nonce: 1 },
         ServerMessage::Countdown { ticks: 150 },
         ServerMessage::Error(ErrorCode::VersionMismatch),
@@ -451,15 +479,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 20);
+    assert_eq!(PROTOCOL_VERSION, 21);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 20,
+            protocol: 21,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 20, 2, 0xAB, 0xCD, 0]
+        [0, 21, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -479,13 +507,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 20,
+            protocol: 21,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 20, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 20, ticket, Some
+            0, 21, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 21, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -515,9 +543,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 13, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 14, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 13, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 14, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -544,6 +572,19 @@ fn the_wire_layout_is_pinned() {
             .windows(fighters.len())
             .any(|window| window == fighters)
     );
+    // 21: the swing timer, a varint, then the engagement (`None` 0, or
+    // `Some` 1, actor, chosen) close each fighter's rule state, after the
+    // diminishing returns and before `connected` (ADR 0099).
+    let mut fighter = snapshot.fighters[0].clone();
+    fighter.swing_remaining = 300;
+    let bytes = postcard::to_allocvec(&fighter).unwrap();
+    assert_eq!(bytes[bytes.len() - 4..], [0xAC, 0x02, 0, 1]);
+    fighter.engaged = Some(WireEngaged {
+        actor: 1,
+        chosen: true,
+    });
+    let bytes = postcard::to_allocvec(&fighter).unwrap();
+    assert_eq!(bytes[bytes.len() - 6..], [0xAC, 0x02, 1, 1, 1, 1]);
     // 18: `NotInKit` is the rejection after `Disarmed`.
     assert_eq!(
         postcard::to_allocvec(&WireRejection::NotInKit).unwrap(),
@@ -717,8 +758,13 @@ fn the_wire_layout_is_pinned() {
     fighter.diminishing = WireDiminishing(dr);
     let encoded = postcard::to_allocvec(&fighter).unwrap();
     let auras = postcard::to_allocvec(&fighter.auras).unwrap();
-    let tail = [&auras[..], &bytes[..], &[1]].concat();
-    assert!(encoded.ends_with(&tail), "auras, DR, connected");
+    // 21: the swing timer and the engagement (0 and none here) sit between
+    // the DR and `connected`.
+    let tail = [&auras[..], &bytes[..], &[0, 0], &[1]].concat();
+    assert!(
+        encoded.ends_with(&tail),
+        "auras, DR, swing timer, engagement, connected"
+    );
     // 16: a spell is its index in the combat data (ADR 0093), a varint; the
     // indices come from the data, so the bytes are built from them.
     let blight_id = SpellId::named("blight");
@@ -2137,7 +2183,14 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                     }
                     for fighter in &snapshot.fighters {
                         // 20: diminishing returns included (ADR 0098).
+                        // 21: the swing timer within its class's swing time.
                         assert!(fighter.combatant().is_valid(count));
+                        assert!(
+                            fighter.swing_remaining
+                                <= arena_sim::spells::class_kit(fighter.class.0)
+                                    .auto_attack
+                                    .map_or(0, |attack| attack.swing_ticks)
+                        );
                         // 17: 32-bit health within the pool, and one value per
                         // resource of the class, each within its maximum.
                         // 18: a class that can be seated.
@@ -2189,6 +2242,15 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                             } => {
                                 assert!(usize::from(actor) < count);
                                 assert!(usize::from(target) < count);
+                                // 21: swings only from a class with a weapon,
+                                // and never as heals (ADR 0099).
+                                if source == WireSource::AutoAttack {
+                                    let class = snapshot.fighters[usize::from(actor)].class.0;
+                                    assert!(
+                                        arena_sim::spells::class_kit(class).auto_attack.is_some()
+                                    );
+                                    assert!(matches!(item.event, WireEvent::Hit { .. }));
+                                }
                                 if let WireSource::Periodic(spell) = source {
                                     assert!(SpellId::from(spell).spell().effects.iter().any(
                                         |effect| matches!(
@@ -2753,7 +2815,7 @@ fn events_the_rules_could_not_send_are_refused() {
             source: None,
         },
     ] {
-        assert!(event.is_valid(2), "{event:?}");
+        assert!(event.is_valid(&[Class::DEFAULT; 2]), "{event:?}");
     }
 }
 
@@ -2793,7 +2855,7 @@ fn every_rules_event_reaches_players_and_spectators_alike() {
     for event in events {
         let seen = WireEvent::for_spectator(&event).expect("public");
         assert_eq!(WireEvent::for_recipient(&event, 1), Some(seen));
-        assert!(seen.is_valid(2));
+        assert!(seen.is_valid(&[Class::DEFAULT; 2]));
     }
     // An actor past the wire's range is withheld, not truncated.
     assert_eq!(
@@ -2957,8 +3019,144 @@ fn emitted_events_must_match_what_their_spells_do() {
             reason: WireResisted::Diminished,
         },
     ] {
-        assert!(good.is_valid(2), "{good:?}");
+        assert!(good.is_valid(&[Class::DEFAULT; 2]), "{good:?}");
     }
+}
+
+/// 21: an auto attack (a hit, a killing blow or an absorbed blow naming
+/// one) comes only from a fighter whose class has a weapon, by the classes
+/// of the snapshot's fighters, and never heals (ADR 0099).
+#[test]
+fn auto_attacks_come_only_from_fighters_with_a_weapon() {
+    let layout = arena_map::colosseum().layout;
+    let arena = Arena::seated(layout, &[Class::TestMelee, Class::Test]).unwrap();
+    let base = Snapshot::capture(&arena, 0, Vec::new(), &[true, true]);
+    let classes = [Class::TestMelee, Class::Test];
+    let hit = |actor, target| WireEvent::Hit {
+        actor,
+        target,
+        damage: 300,
+        source: WireSource::AutoAttack,
+    };
+    let died = |actor, killer| WireEvent::Died {
+        actor,
+        killer: Some(killer),
+        source: Some(WireSource::AutoAttack),
+    };
+    let absorbed = |actor, target| WireEvent::Absorbed {
+        actor,
+        target,
+        amount: 1,
+        source: WireSource::AutoAttack,
+        shield_caster: target,
+        shield: WireSpell::named("pulse"),
+    };
+    let decodes = |event: WireEvent| {
+        let snapshot = Snapshot {
+            events: vec![TickEvent { tick: 1, event }],
+            ..base.clone()
+        };
+        let frame = ServerMessage::Snapshot(snapshot.clone()).encode();
+        match ServerMessage::decode(&frame) {
+            Ok(decoded) => {
+                assert_eq!(decoded, ServerMessage::Snapshot(snapshot));
+                true
+            }
+            Err(error) => {
+                assert_eq!(error, DecodeError::OverLimit);
+                false
+            }
+        }
+    };
+    // The armed fighter (actor 0) may swing; the test class (actor 1) has
+    // no weapon.
+    for (event, valid) in [
+        (hit(0, 1), true),
+        (died(1, 0), true),
+        (absorbed(0, 1), true),
+        (hit(1, 0), false),
+        (died(0, 1), false),
+        (absorbed(1, 0), false),
+        (
+            WireEvent::Healed {
+                actor: 0,
+                target: 0,
+                amount: 5,
+                source: WireSource::AutoAttack,
+            },
+            false,
+        ),
+    ] {
+        assert_eq!(event.is_valid(&classes), valid, "{event:?}");
+        assert_eq!(decodes(event), valid, "{event:?}");
+    }
+    // A class past the roster arms nobody; the environment needs no weapon.
+    assert!(!hit(0, 1).is_valid(&[Class::Test, Class::Test]));
+    assert!(
+        WireEvent::Hit {
+            actor: 1,
+            target: 0,
+            damage: 1,
+            source: WireSource::Environment,
+        }
+        .is_valid(&classes)
+    );
+    // The rules' own swings pass: a melee fighter in reach of its enemy.
+    let mut fighters = arena.fighters().to_vec();
+    fighters[1].position = Position {
+        x: fighters[0].position.x + 1_000,
+        z: fighters[0].position.z,
+    };
+    let mut arena = Arena::restore(arena_map::colosseum().layout, 0, fighters, None).unwrap();
+    let events = arena.step(&[]);
+    let swing = events
+        .iter()
+        .find_map(|event| {
+            WireEvent::for_spectator(event).filter(|seen| {
+                matches!(
+                    seen,
+                    WireEvent::Hit {
+                        source: WireSource::AutoAttack,
+                        ..
+                    }
+                )
+            })
+        })
+        .expect("the melee fighter swings");
+    assert!(swing.is_valid(&classes));
+    let snapshot = Snapshot::capture(
+        &arena,
+        0,
+        vec![TickEvent {
+            tick: 0,
+            event: swing,
+        }],
+        &[true, true],
+    );
+    assert_eq!(
+        snapshot.fighters[0].swing_remaining,
+        arena.fighters()[0].swing_remaining
+    );
+    assert!(snapshot.fighters[0].swing_remaining > 0);
+    assert_eq!(
+        snapshot.fighters[0].engaged,
+        Some(WireEngaged {
+            actor: 1,
+            chosen: false
+        })
+    );
+    // An engagement on a friend is refused.
+    let mut friendly = snapshot.clone();
+    friendly.fighters[0].engaged = Some(WireEngaged {
+        actor: 0,
+        chosen: true,
+    });
+    assert_eq!(
+        ServerMessage::decode(&ServerMessage::Snapshot(friendly).encode()),
+        Err(DecodeError::OverLimit)
+    );
+    let decoded = ServerMessage::decode(&ServerMessage::Snapshot(snapshot.clone()).encode());
+    assert_eq!(decoded, Ok(ServerMessage::Snapshot(snapshot)));
 }
 
 /// 20: a snapshot fighter's diminishing returns must be a state the rules

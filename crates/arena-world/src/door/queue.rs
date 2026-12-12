@@ -2848,11 +2848,14 @@ fn requested_class(message: &FromClient) -> Option<&str> {
 }
 
 /// The refusal for a class nobody may play: `unknown_class` for an id no
-/// class has, `class_unavailable` for a class whose kit is not built yet.
+/// class has, `class_unavailable` for a class whose kit is not built yet or
+/// a test fixture (ADR 0099).
 fn class_refusal(error: &ticket::ClassError) -> &'static str {
     match error {
         ticket::ClassError::Unknown(_) => "unknown_class",
-        ticket::ClassError::NotPlayable(_) => "class_unavailable",
+        ticket::ClassError::NotPlayable(_) | ticket::ClassError::NotOffered(_) => {
+            "class_unavailable"
+        }
     }
 }
 
@@ -3121,12 +3124,13 @@ async fn connection(socket: &mut WebSocket, door: Arc<Door>, address: IpAddr, ho
                     other => other,
                 };
                 // A class to play is checked here (ADR 0097): one nobody may
-                // play refuses the whole request, which then changes nothing;
-                // a playable one is the player's before the request runs.
+                // play, or a test fixture (ADR 0099), refuses the whole
+                // request, which then changes nothing; an offered one is the
+                // player's before the request runs.
                 if let Ok(asked) = &message
                     && let Some(id) = requested_class(asked)
                 {
-                    match ticket::seat_class(Some(id)) {
+                    match ticket::offered_class(Some(id)) {
                         Err(error) => {
                             let code = class_refusal(&error);
                             if !say(socket, &ToClient::Refused { code: code.into() }).await {
@@ -3411,6 +3415,9 @@ mod tests {
             assert_eq!(class_refusal(&error), "class_unavailable");
         }
         assert_eq!(ticket::seat_class(Some("test")), Ok(Class::DEFAULT));
+        // A test fixture is never offered at the door (ADR 0099).
+        let fixture = ticket::offered_class(Some("test_melee")).unwrap_err();
+        assert_eq!(class_refusal(&fixture), "class_unavailable");
     }
 
     #[test]

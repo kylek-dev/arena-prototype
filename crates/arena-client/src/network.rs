@@ -1517,6 +1517,8 @@ fn with_own_combat(view: Combatant, fresh: &Combatant) -> Combatant {
         cooldowns: fresh.cooldowns.clone(),
         active_cast: fresh.active_cast,
         buffered_cast: fresh.buffered_cast,
+        swing_remaining: fresh.swing_remaining,
+        engaged: fresh.engaged,
         ..view
     }
 }

@@ -2523,3 +2523,74 @@ fn a_tick_of_many_pulsing_and_expiring_auras_stays_decodable_for_everyone() {
     }
     assert_eq!(busiest, expected, "the busy tick reached every seat whole");
 }
+
+/// Swings score like any hit (ADR 0099): the melee test fixture, standing
+/// over an enemy with two swings of health left, is credited the damage and
+/// the killing blow, and the snapshots carry `AutoAttack` hits that decode.
+#[test]
+fn auto_attacks_credit_damage_and_the_killing_blow() {
+    use arena_sim::arena::Position;
+    use arena_sim::classes::Class;
+    let layout = arena_map::colosseum().layout;
+    let seated = Arena::seated(layout.clone(), &[Class::TestMelee, Class::Test]).unwrap();
+    let damage = arena_sim::spells::class_kit(Class::TestMelee)
+        .auto_attack
+        .unwrap()
+        .damage;
+    let mut fighters = seated.fighters().to_vec();
+    fighters[1].position = Position {
+        x: fighters[0].position.x + 1_000,
+        z: fighters[0].position.z,
+    };
+    fighters[1].health = 2 * damage;
+    let mut session = running(Arena::restore(layout, 0, fighters, None).unwrap());
+    let mut swings = 0;
+    for _ in 0..120 {
+        let out = session.tick();
+        if let Some(snapshot) = snapshot(&out, conn(1)) {
+            let frame = ServerMessage::Snapshot(snapshot.clone()).encode();
+            assert!(ServerMessage::decode(&frame).is_ok(), "{snapshot:?}");
+            swings += snapshot
+                .events
+                .iter()
+                .filter(|item| {
+                    matches!(
+                        item.event,
+                        WireEvent::Hit {
+                            actor: 0,
+                            source: arena_protocol::WireSource::AutoAttack,
+                            ..
+                        }
+                    )
+                })
+                .count();
+        }
+        if session.arena().result().is_some() {
+            break;
+        }
+    }
+    assert_eq!(
+        session.arena().result(),
+        Some(arena_sim::arena::RoundResult::Won { team: 0 })
+    );
+    assert_eq!(swings, 2);
+    let board = session.scoreboard();
+    assert_eq!(board[0].damage_done, 2 * damage);
+    assert_eq!(board[0].killing_blows, 1);
+    assert_eq!(board[1].damage_taken, 2 * damage);
+    assert_eq!(board[1].killing_blows, 0);
+    // Each match is a new round: its session starts every weapon ready and
+    // engaged with nobody, whatever the last match left.
+    assert!(session.arena().fighters()[0].engaged.is_some());
+    let next = running(
+        Arena::seated(
+            arena_map::colosseum().layout,
+            &[Class::TestMelee, Class::Test],
+        )
+        .unwrap(),
+    );
+    for fighter in next.arena().fighters() {
+        assert_eq!(fighter.swing_remaining, 0);
+        assert_eq!(fighter.engaged, None);
+    }
+}

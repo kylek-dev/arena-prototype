@@ -51,7 +51,9 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 5_000
 cast_while_moving = true
-# Physical damage makes it a weapon blow, so disarms have something to stop.
+# A weapon blow (ADR 0099), so disarms have something to stop and silences
+# something to leave alone.
+weapon = true
 effects = [{ type = "Damage", amount = 3_600, categories = ["Physical"] }]
 
 [[abilities]]

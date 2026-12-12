@@ -463,9 +463,10 @@ impl Predictor {
     /// `actor` this player's seat, `ack` the last input it applied) and
     /// replays the inputs it has not applied yet. Active casts, held spells
     /// and auras other than crowd control and movement speed are stripped
-    /// from the local prediction arena so timed cast completions, held casts
-    /// firing, damage, kills, resources, the GCD and round endings are never
-    /// client-predicted (ADR 0048, ADR 0064).
+    /// from the local prediction arena, and weapons do not swing in it, so
+    /// timed cast completions, held casts firing, damage, kills, resources,
+    /// the GCD and round endings are never client-predicted (ADR 0048,
+    /// ADR 0064, ADR 0099).
     /// Returns how far the prediction moved, in millimetres, or `None` if
     /// there was none yet.
     pub fn reconcile(
@@ -508,6 +509,8 @@ impl Predictor {
             _ => Arena::restore(layout.clone(), tick, fighters, result)?
                 .with_round_limit(round_ticks)?,
         };
+        // Nor swings (ADR 0099): their damage and kills are the server's.
+        arena.set_auto_attacks(false);
         for (_, input) in &self.pending {
             step(&mut arena, actor, *input);
         }
@@ -570,6 +573,7 @@ impl Predictor {
             self.arena = None;
             return None;
         };
+        arena.set_auto_attacks(false);
         if arena.slots().get(actor).map(|slot| slot.occupant)
             != Some(arena_sim::arena::Occupant::Player)
         {
@@ -955,6 +959,52 @@ mod tests {
                 "{spell:?}: movement is still predicted"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod swing_tests {
+    use super::*;
+    use arena_sim::arena::{Axes, Position};
+    use arena_sim::classes::Class;
+
+    /// A replay never swings (ADR 0099): a melee player standing over an
+    /// enemy with one swing of health left keeps walking in its prediction
+    /// instead of predicting the kill and the end of the round.
+    #[test]
+    fn a_replay_never_predicts_a_swing() {
+        let layout = arena_map::colosseum().layout;
+        let seated = Arena::seated(layout.clone(), &[Class::TestMelee, Class::Test]).unwrap();
+        let mut fighters = seated.fighters().to_vec();
+        fighters[1].position = Position {
+            x: fighters[0].position.x + 500,
+            z: fighters[0].position.z,
+        };
+        let damage = arena_sim::spells::class_kit(Class::TestMelee)
+            .auto_attack
+            .unwrap()
+            .damage;
+        fighters[1].health = damage;
+        let walk = ActorInput {
+            movement: Some(Axes { x: 0, z: -1000 }),
+            ..ActorInput::default()
+        };
+        // The server's own arena swings and wins on the first tick.
+        let mut server = Arena::restore(layout.clone(), 0, fighters.clone(), None).unwrap();
+        step(&mut server, 0, walk);
+        assert!(server.result().is_some());
+        // The prediction does not.
+        let mut predictor = Predictor::default();
+        predictor.reconcile(&layout, 0, fighters.clone(), None, 0, 0);
+        for seq in 1..=3 {
+            predictor.apply(seq, walk);
+        }
+        let predicted = predictor.predicted().unwrap();
+        assert_eq!(
+            predicted.position.z,
+            fighters[0].position.z - 3 * arena_sim::arena::MOVE_PER_TICK
+        );
+        assert_eq!(predicted.swing_remaining, 0, "no swing replayed");
     }
 }
 

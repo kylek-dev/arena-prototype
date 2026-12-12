@@ -15,8 +15,8 @@ pub use cooldowns::WireCooldowns;
 
 use arena_sim::arena::{
     ActiveCastState, ActorInput, Arena, ArenaEvent, AuraRemoval, Axes, BufferedCast, CastAction,
-    Combatant, Displacement, InterruptReason, Interrupter, MAX_ROSTER, MAX_ROUND_TICKS, Occupant,
-    Position, Rejection, Resisted, Resources, RoundResult, Rules, Slot, Source,
+    Combatant, Displacement, Engaged, InterruptReason, Interrupter, MAX_ROSTER, MAX_ROUND_TICKS,
+    Occupant, Position, Rejection, Resisted, Resources, RoundResult, Rules, Slot, Source,
     max_cast_buffer_ticks,
 };
 use arena_sim::auras::{Aura, Auras, MAX_AURAS, MAX_SPELL_EFFECTS, aura_spec};
@@ -69,7 +69,14 @@ use serde::{Deserialize, Serialize};
 /// 20: diminishing returns (ADR 0098): `FighterState.diminishing` (each DR
 ///     kind with a running window) in snapshots and in deltas (`MASK_DR`, a
 ///     `u32` mask), and the `ControlResisted` event after `Died`.
-pub const PROTOCOL_VERSION: u16 = 20;
+/// 21: melee auto attacks (ADR 0099): `FighterState.swing_remaining` (the
+///     swing timer) and `FighterState.engaged` (the enemy the weapon is
+///     engaged with) in snapshots and in deltas (`MASK_SWING`,
+///     `MASK_ENGAGED`); `AutoAttack`
+///     hits are sent, and decoding accepts one (and a killing blow or
+///     absorb naming it) only from a fighter whose class has a weapon, and
+///     never as a heal. The `test_melee` class (index 10) is on the wire.
+pub const PROTOCOL_VERSION: u16 = 21;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -92,7 +99,14 @@ pub const PROTOCOL_VERSION: u16 = 20;
 ///    conditional or count-scaled amounts, class passives, and crits and
 ///    resilience behind a data switch (off); the state hash covers the DR
 ///    state (ADR 0098).
-pub const RULES_VERSION: u32 = 13;
+/// 14: melee auto attacks (ADR 0099): a class with a weapon swings on its
+///    swing timer at the enemy it is engaged with (the last it cast at or
+///    swung at), else the nearest in melee reach under no incapacitate
+///    (stopped by casting, disarms and lost control; none in a hub world),
+///    each swing granting its `OnSwing` resources; abilities are weapon
+///    blows by their data `weapon` tag, not by Physical damage; the state
+///    hash covers the swing timer and the engagement.
+pub const RULES_VERSION: u32 = 14;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends; a full 3v3 snapshot is far smaller.
@@ -883,6 +897,30 @@ impl<'de> Deserialize<'de> for WireAuras {
     }
 }
 
+/// The enemy a fighter's weapon is engaged with (ADR 0099): its actor and
+/// whether the fighter chose it by casting at it. The roster checks it
+/// (an enemy, a fighter with a weapon, none in a hub world).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WireEngaged {
+    pub actor: u8,
+    pub chosen: bool,
+}
+
+impl WireEngaged {
+    fn of(engaged: Engaged) -> Self {
+        Self {
+            actor: u8::try_from(engaged.actor).unwrap_or(u8::MAX),
+            chosen: engaged.chosen,
+        }
+    }
+    fn engaged(self) -> Engaged {
+        Engaged {
+            actor: usize::from(self.actor),
+            chosen: self.chosen,
+        }
+    }
+}
+
 /// A fighter's diminishing returns on the wire (ADR 0098): every DR kind
 /// with a running window, in kind order, as `(kind, applications,
 /// ticks_left)`. Decoding refuses unknown kinds, kinds out of order or
@@ -979,6 +1017,11 @@ pub struct FighterState {
     pub auras: WireAuras,
     /// Diminishing returns per DR kind (ADR 0098).
     pub diminishing: WireDiminishing,
+    /// Ticks until the fighter's weapon may swing again (ADR 0099); 0 for a
+    /// class without a weapon.
+    pub swing_remaining: u32,
+    /// The enemy the fighter's weapon is engaged with (ADR 0099).
+    pub engaged: Option<WireEngaged>,
     /// Whether this fighter's player is attached. A disconnected fighter
     /// stands idle (no forfeit) and its player may rejoin with the same
     /// ticket; clients show it as disconnected. Not part of the rules or
@@ -1010,6 +1053,8 @@ impl FighterState {
             facing: self.facing,
             auras: self.auras.0,
             diminishing: self.diminishing.0,
+            swing_remaining: self.swing_remaining,
+            engaged: self.engaged.map(WireEngaged::engaged),
         }
     }
     pub fn new(fighter: &Combatant, connected: bool) -> Self {
@@ -1030,6 +1075,8 @@ impl FighterState {
             buffered_cast: fighter.buffered_cast.map(WireBufferedCast::from),
             auras: WireAuras(fighter.auras),
             diminishing: WireDiminishing(fighter.diminishing),
+            swing_remaining: fighter.swing_remaining,
+            engaged: fighter.engaged.map(WireEngaged::of),
             connected,
         }
     }
@@ -1140,8 +1187,10 @@ impl From<WireSource> for Source {
 impl WireSource {
     /// A spell source names a spell whose data does what the event says:
     /// a direct hit damages (`heal` false) or heals (`heal` true), a
-    /// periodic pulse deals damage or healing over time.
-    fn is_valid(self, heal: bool) -> bool {
+    /// periodic pulse deals damage or healing over time. An auto attack
+    /// only damages, and only from an actor whose class has a weapon
+    /// (`armed`, ADR 0099).
+    fn is_valid(self, heal: bool, armed: bool) -> bool {
         let does = |spell: WireSpell, pick: fn(&SpellEffect, bool) -> bool| {
             // Any effect it may resolve, a `Conditional`'s branches too.
             SpellId::from(spell)
@@ -1161,7 +1210,8 @@ impl WireSource {
                 SpellEffect::HealOverTime { .. } => heal,
                 _ => false,
             }),
-            Self::AutoAttack | Self::Environment => true,
+            Self::AutoAttack => !heal && armed,
+            Self::Environment => true,
         }
     }
 }
@@ -1691,14 +1741,22 @@ impl WireEvent {
         }
     }
 
-    /// Whether the event could come from the rules in a snapshot of `count`
-    /// fighters: every actor in the roster, spells in the data (checked by
-    /// [`WireSpell`]), an aura effect its spell leaves, crowd control its
-    /// spell applies, a periodic source that pulses, and a killing blow with
-    /// both its killer and its source or neither. A `Finished` event's team
-    /// is checked with the result.
-    pub fn is_valid(&self, count: usize) -> bool {
+    /// Whether the event could come from the rules in a snapshot whose
+    /// fighters have `classes`, in actor order: every actor in the roster,
+    /// spells in the data (checked by [`WireSpell`]), an aura effect its
+    /// spell leaves, crowd control its spell applies, a periodic source
+    /// that pulses, an auto attack only from a fighter whose class has a
+    /// weapon (ADR 0099), and a killing blow with both its killer and its
+    /// source or neither. A `Finished` event's team is checked with the
+    /// result.
+    pub fn is_valid(&self, classes: &[Class]) -> bool {
+        let count = classes.len();
         let valid_actor = |a: u8| usize::from(a) < count;
+        let armed = |a: u8| {
+            classes
+                .get(usize::from(a))
+                .is_some_and(|&class| arena_sim::spells::class_kit(class).auto_attack.is_some())
+        };
         let leaves_aura = |spell: WireSpell, effect: u8| {
             usize::from(effect) < MAX_SPELL_EFFECTS && aura_spec(spell.into(), effect).is_some()
         };
@@ -1750,13 +1808,13 @@ impl WireEvent {
                 target,
                 source,
                 ..
-            } => valid_actor(actor) && valid_actor(target) && source.is_valid(false),
+            } => valid_actor(actor) && valid_actor(target) && source.is_valid(false, armed(actor)),
             Self::Healed {
                 actor,
                 target,
                 source,
                 ..
-            } => valid_actor(actor) && valid_actor(target) && source.is_valid(true),
+            } => valid_actor(actor) && valid_actor(target) && source.is_valid(true, armed(actor)),
             Self::AuraApplied {
                 actor,
                 target,
@@ -1834,7 +1892,7 @@ impl WireEvent {
                 valid_actor(actor)
                     && valid_actor(target)
                     && valid_actor(shield_caster)
-                    && source.is_valid(false)
+                    && source.is_valid(false, armed(actor))
             }
             Self::Dispelled {
                 actor,
@@ -1852,7 +1910,7 @@ impl WireEvent {
                 valid_actor(actor)
                     && killer.is_some() == source.is_some()
                     && killer.is_none_or(valid_actor)
-                    && source.is_none_or(|source| source.is_valid(false))
+                    && source.is_none_or(|source| source.is_valid(false, killer.is_some_and(armed)))
             }
             Self::Finished(result) => valid_result(result),
             Self::Rejected(_) => true,
@@ -2050,16 +2108,26 @@ fn valid_snapshot(snapshot: &Snapshot) -> bool {
         {
             return false;
         }
-        for fighter in &snapshot.fighters {
-            if !fighter.combatant().is_valid(count) {
-                return false;
-            }
+        let fighters: Vec<Combatant> = snapshot
+            .fighters
+            .iter()
+            .map(FighterState::combatant)
+            .collect();
+        if !fighters.iter().all(|fighter| fighter.is_valid(count))
+            || !arena_sim::arena::valid_engagements(&fighters)
+        {
+            return false;
         }
     }
+    let classes: Vec<Class> = snapshot
+        .fighters
+        .iter()
+        .map(|fighter| fighter.class.0)
+        .collect();
     snapshot
         .events
         .iter()
-        .all(|item| item.event.is_valid(count))
+        .all(|item| item.event.is_valid(&classes))
 }
 
 fn valid_appearances(appearances: &[Option<WireAppearance>]) -> bool {

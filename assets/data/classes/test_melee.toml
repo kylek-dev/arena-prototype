@@ -1,0 +1,59 @@
+# Test melee class: a test fixture (ADR 0099), not a roster class. Every
+# melee class of the roster waits for its kit (`playable = false`), so this
+# class lets tests, `arena-headless --classes` and custom matches
+# (`/dev/match?classes=`) play auto attacks before then: the PlagueDoctor's
+# shared 4-spell kit (`includes`) and a sap, with a one-handed weapon. `fixture = true`
+# keeps it out of the class picker and away from bots.
+# Format: docs/ABILITIES.md.
+
+id = "test_melee"
+name = "Test Melee"
+role = "melee"
+playable = true
+fixture = true
+# proposed: a neutral grey for test classes, the user may choose another
+colour = "night-11"
+# Health (ADR 0094): the reference pool.
+health_pool = 30_000
+# The kit starts with every ability of these classes, in their order.
+includes = ["plaguedoctor"]
+summary = "A test fixture: the PlagueDoctor's 4-spell kit and a sap, with a one-handed weapon."
+guide = "A test fixture for auto attacks: stand within melee reach of an enemy and the weapon swings on its own."
+
+# The PlagueDoctor's Mana, unchanged, so the included kit costs what it
+# costs the test class.
+[[resources]]
+id = "Mana"
+max = 100
+start = 100
+regen = { amount = 1, every_ms = 100 }
+gains = []
+
+# Built only by swings, so the resource gained per swing shows.
+[[resources]]
+id = "Energy"
+max = 100
+start = 0
+gains = [{ trigger = "OnSwing", amount = 4 }]
+
+# The one-handed row of TEMPLATE.md "Auto attacks": a swing every 1 s for 1%
+# of the reference pool.
+[auto_attack]
+weapon = "one_handed"
+swing_ms = 1_000
+damage = 300
+
+# A fixture ability: an instant incapacitate in melee reach, so tests can
+# show a fighter's own control is not broken by its swings (ADR 0099).
+[[abilities]]
+id = "test_melee_sap"
+name = "Test Sap"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 20
+cast_time_ms = 0
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = 2_000
+cast_while_moving = false
+effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 6_000 }]

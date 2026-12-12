@@ -1420,3 +1420,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important findings. Minor (fixed): refresh shortening a running control, tests pinning shipped DR steps, uncapped passive totals, rejection tests for nesting depth and limits, ADR wording and open items (cast-gate refusal, seed in snapshots before crits), spell power helpers counting branches.
 - **Learnings:** DR is recorded when a control lands (so early breaks still count) and resisted controls still deal their damage. A re-run of `check.sh` after the bookkeeping edits failed once on an unrelated flaky test (`tests/ui/account.test.tsx` expected "2 minutes ago" for a match ended exactly 120 s earlier; a wall-clock step under WSL made it "1 minute"); the fixture now ends 150 s earlier, and `check.sh` passed again (837 Rust, 691 Vitest, 73 node, 60 Python).
 - **Next Recommended Slice:** 1.2, melee auto attacks (`auto/mech-auto-attacks`).
+
+## 2026-12-12 — Class kits slice 1.2: melee auto attacks
+- **Branch / Commit:** `auto/mech-auto-attacks`
+- **Base / PR:** `auto/mech-dr-conditions` (#184), stacked
+- **Lane:** A (machine-verified)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.2, matrix rows M05, M06 (ADR 0099 proposed).
+- **Changes:** fighters whose class has a weapon swing on a timer from class data (damage and `OnSwing` resource gains from data, no cleave, no crit), stopped by timed casts, disarm, stun, incapacitate and fear but not silence, root or movement; an engaged target per fighter (a cast at an enemy, or the last swing) with auto-pick of the nearest enemy in reach that is not incapacitated, and casting an incapacitate clears the engagement; `weapon = true` replaces the "any Physical damage" heuristic (same spells); `Source::AutoAttack` hits, decode only from armed fighters; hub has auto attacks off; `test_melee` fixture class (`fixture = true`, never offered to players by the door); protocol 20→21, rules 13→14.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (861 Rust, 60 Python, 73 node, 95 Vitest files / 692 tests; headless winner 0; smoke 1140 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** two rounds. Important (fixed): players could choose the `test_melee` fixture in public queues (door now uses `offered_class`); swings broke a teammate's incapacitate on the nearest enemy (engaged target); then a fighter's own incapacitate cast was broken by its next swing (casting one clears the engagement). Minor (fixed): dead attackers, fresh rounds, hub off, stealth TODO, ADR notes.
+- **Learnings:** with no selected target on the wire, automatic melee must avoid damage-breakable controls; a selected target in `InputFrame` is the later fix (ADR 0099).
+- **Next Recommended Slice:** 1.3, area resolution (`auto/mech-area`).

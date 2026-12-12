@@ -151,6 +151,9 @@ pub enum ClassError {
     Unknown(String),
     /// The class exists but cannot be played yet (its kit is not built).
     NotPlayable(Class),
+    /// A test fixture (ADR 0099): seated only by id on development and
+    /// custom paths, never chosen at the door.
+    NotOffered(Class),
 }
 
 impl std::fmt::Display for ClassError {
@@ -158,13 +161,16 @@ impl std::fmt::Display for ClassError {
         match self {
             Self::Unknown(id) => write!(f, "unknown class {id:?}"),
             Self::NotPlayable(class) => write!(f, "class {} cannot be played yet", class.id()),
+            Self::NotOffered(class) => write!(f, "class {} is a test fixture", class.id()),
         }
     }
 }
 
 /// The class a seat asked for by data id (ADR 0095): none is the default
 /// class; an unknown id or a class that cannot be played is refused, never
-/// silently swapped.
+/// silently swapped. A test fixture (`test_melee`, ADR 0099) is playable, so
+/// this development and custom path (`/dev/match?classes=`, issued tickets)
+/// seats it; the door asks [`offered_class`] instead.
 pub fn seat_class(id: Option<&str>) -> Result<Class, ClassError> {
     let Some(id) = id else {
         return Ok(Class::DEFAULT);
@@ -174,6 +180,19 @@ pub fn seat_class(id: Option<&str>) -> Result<Class, ClassError> {
         Ok(class)
     } else {
         Err(ClassError::NotPlayable(class))
+    }
+}
+
+/// The class a player chose at the door (`set_class`, queues, lobbies,
+/// challenges; ADR 0097): as [`seat_class`], and a test fixture is refused
+/// too (ADR 0099), so no client, modified or not, plays one in a public or
+/// custom match it formed there.
+pub fn offered_class(id: Option<&str>) -> Result<Class, ClassError> {
+    let class = seat_class(id)?;
+    if arena_sim::data::CombatData::embedded().is_offered(class) {
+        Ok(class)
+    } else {
+        Err(ClassError::NotOffered(class))
     }
 }
 
@@ -946,6 +965,19 @@ mod tests {
         assert_eq!(seat_class(None), Ok(Class::DEFAULT));
         assert_eq!(seat_class(Some("plaguedoctor")), Ok(Class::PlagueDoctor));
         assert_eq!(seat_class(Some("test")), Ok(Class::Test));
+        // A test fixture is seated by id on the development path, never
+        // offered at the door (ADR 0099).
+        assert_eq!(seat_class(Some("test_melee")), Ok(Class::TestMelee));
+        assert_eq!(
+            offered_class(Some("test_melee")),
+            Err(ClassError::NotOffered(Class::TestMelee))
+        );
+        assert_eq!(offered_class(None), Ok(Class::DEFAULT));
+        assert_eq!(offered_class(Some("plaguedoctor")), Ok(Class::PlagueDoctor));
+        assert_eq!(
+            offered_class(Some("gladiator")),
+            Err(ClassError::NotPlayable(Class::Gladiator))
+        );
         assert_eq!(
             seat_class(Some("paladin")),
             Err(ClassError::Unknown("paladin".into()))

@@ -24,7 +24,7 @@ The data lives in `assets/data` (implemented):
 | `assets/data/combat.toml` | Global combat rules (§2.1) |
 | `assets/data/classes/<class>.toml` | One class: health, resources, auto attack, guide text and its abilities (§2.2) |
 
-There is one file per class of the roster plus `test` (ADR 0095). `plaguedoctor.toml` holds the four-spell arena kit; `test.toml` holds one effect test spell per kind of effect (ADR 0064) and includes the PlagueDoctor kit; the other eight classes have their header data (health, resources, auto attack) and `playable = false` with no abilities until their slices build their kits. Every fighter has a class, carries that class's resources and health pool, and casts only from its class's kit; a seat given no class plays `test`, which keeps matches as they were before classes.
+There is one file per class of the roster plus `test` (ADR 0095). `plaguedoctor.toml` holds the four-spell arena kit; `test.toml` holds one effect test spell per kind of effect (ADR 0064) and includes the PlagueDoctor kit; the other eight classes have their header data (health, resources, auto attack) and `playable = false` with no abilities until their slices build their kits. `test_melee.toml` is a **test fixture** (`fixture = true`, [ADR 0099](decisions/0099-melee-auto-attacks.md)): the PlagueDoctor kit and an instant incapacitate of its own (`test_melee_sap`, the last spell of the data, outside the test class's kit) with a one-handed weapon, so tests, `arena-headless --classes` and custom matches can play auto attacks before any melee class has a kit; the class picker and bots never offer it. Every fighter has a class, carries that class's resources and health pool, and casts only from its class's kit; a seat given no class plays `test`, which keeps matches as they were before classes.
 
 The rules embed these files at compile time (`include_str!` in `crates/arena-sim/src/data.rs`), parse and validate them once, and read every number from them; the server, the browser client, bots and tests all play by the same bytes, and the rules never read files at run time. A match records the **data version**, a content hash of the files (§9.1).
 
@@ -67,7 +67,7 @@ Diminishing returns apply in matches from slice 1.1; crit and resilience only wh
 
 | Key | Type | Meaning |
 |---|---|---|
-| `id` | string | A roster id: `gladiator`, `nightblade`, `sunwarden`, `necromancer`, `plaguedoctor`, `riftcaller`, `wildkeeper`, `bloodbinder`, `tidesinger`, or `test` |
+| `id` | string | A roster id: `gladiator`, `nightblade`, `sunwarden`, `necromancer`, `plaguedoctor`, `riftcaller`, `wildkeeper`, `bloodbinder`, `tidesinger`, `test` or `test_melee` |
 | `name` | string | Display name |
 | `role` | `melee`, `caster` or `healer` | The class's one role (ADR 0091) |
 | `colour` | string | Class colour: a swatch id in `docs/palette.json` (the roster in `docs/classes/TEMPLATE.md`) |
@@ -77,6 +77,7 @@ Diminishing returns apply in matches from slice 1.1; crit and resilience only wh
 | `[[resources]]` | array of tables | The class's resources, below: at most 4, each fighter carries all of them in this order |
 | `[auto_attack]` | table | Weapon swings, below |
 | `playable` | boolean, default `true` | Whether a seat may play the class. `false` for a class whose kit is not built yet: it needs no abilities, and the server, headless runner and wire all refuse it ([ADR 0095](decisions/0095-classes-and-per-player-kits.md)) |
+| `fixture` | boolean, default `false` | A test fixture ([ADR 0099](decisions/0099-melee-auto-attacks.md)): a class a seat may play (it cannot also say `playable = false`, and the default class is never one) that the class picker and bots leave out; the door still seats it when asked by id. Only `test_melee` |
 | `includes` | list of class ids, default empty | Classes whose abilities this class's kit shares by reference, before its own: `test` includes `plaguedoctor`. One level only (an included class includes nothing itself); not itself, not twice, only classes with a file |
 | `[[abilities]]` | array of tables | The class's own abilities (§3); a class's **kit** is its included classes' abilities, in `includes` order, then its own |
 | `[[passives]]` | array of tables, default empty | Always-on modifiers of the class's kit, below ([ADR 0098](decisions/0098-diminishing-returns-conditions-and-passives.md)); an included class's passives apply too, first |
@@ -101,9 +102,9 @@ Each `[[resources]]` entry:
 | `start` | integer ≤ `max` | What a fresh fighter starts with |
 | `regen` | `{ amount, every_ms }`, optional | Passive regeneration: `amount` (1–`max`) every `every_ms` |
 | `decay` | `{ amount, every_ms }`, optional | Passive decay, same shape, applied after regeneration while the fighter lives |
-| `gains` | list of `{ trigger, amount }` | Events that grant the resource: `OnHit`, `OnSwing`, `OnDamageTaken`, `OnAllyDamagedNearby`, `OnDotTick`, `OnUnitMoved` (validated; applied from slice 1.9) |
+| `gains` | list of `{ trigger, amount }` | Events that grant the resource: `OnHit`, `OnSwing`, `OnDamageTaken`, `OnAllyDamagedNearby`, `OnDotTick`, `OnUnitMoved` (validated; `OnSwing` applied from slice 1.2 to each swing, and only on a class with a weapon; the rest from slice 1.9) |
 
-`[auto_attack]`: `weapon = "none"` for casters and healers; melee classes use `"one_handed"` or `"two_handed"` with `swing_ms` and `damage` (validated; played from slice 1.2).
+`[auto_attack]`: `weapon = "none"` for casters and healers; melee classes use `"one_handed"` or `"two_handed"` with `swing_ms` and `damage`. Played from slice 1.2 ([ADR 0099](decisions/0099-melee-auto-attacks.md)): a fighter with a weapon swings on its own at the enemy it is engaged with (the last it cast a spell at or swung at) while that enemy is alive, within `melee_reach_mm` and in sight; otherwise at the nearest such enemy (ties to the lowest actor) under no incapacitate, which it then engages, so swings never break a control by themselves (an enemy the fighter cast at still takes them, unless the cast was an incapacitate, which engages nobody). No swings in a hub world. A swing comes once every `swing_ms` (in whole ticks) and deals `damage` changed by the attacker's damage-done and the target's damage-taken auras (no crit, no passives, never missing, no cleave), each swing granting the class's `OnSwing` resources. The timer starts ready (the first swing lands the tick an enemy is in reach), restarts on each swing and counts down every tick, in reach or not. Swings stop while the fighter casts a timed spell, is disarmed or has lost control (stunned, incapacitated or feared); a silence, root, interrupt lockout or moving does not stop them. They are a `Hit` with source `AutoAttack`, can break an incapacitate and can kill.
 
 Example:
 
@@ -159,6 +160,7 @@ Implemented (every field required unless marked optional):
 | `gcd_ms` | integer, optional | Only with `gcd = "Custom"`: the ability's own global cooldown, at most twice `gcd_ms` in `combat.toml` |
 | `range_mm` | integer | Maximum range; 0 for `Self`, 1–65,535 otherwise |
 | `cast_while_moving` | boolean | Whether moving does not stop the cast |
+| `weapon` | boolean, default `false` | A **weapon blow** ([ADR 0099](decisions/0099-melee-auto-attacks.md)): a disarm stops it and a silence does not. Without it the ability is a spell: a silence stops it and a disarm does not. Before slice 1.2 any ability with `Physical` damage counted as a weapon blow; `haft_strike`, the only one, is now tagged |
 | `effects` | array of tables | Effects applied when the ability succeeds (§4), one to four (a `Conditional` counts the effects of its branches) |
 | `conditions` | array of tables, optional | Conditions that must all hold for the cast to start and complete (§5); a failed one refuses the cast |
 | `vfx` | string, optional | The visual each direct hit of the ability draws in the client; presentation only, the rules never read it. Known keys: `lightning` (forking lightning from the caster's hand to the target; Pulse's). Any other value is rejected. Combat events name the spell, so the client picks the visual by spell, never by amount ([ADR 0096](decisions/0096-spell-aware-combat-events.md)); slice 2.3 replaces this key with the full visual registry |
@@ -215,7 +217,7 @@ Implemented effect types (`type` selects one; unknown types and fields are rejec
 
 | Type | Fields | Description |
 |---|---|---|
-| `Damage` | `amount`, `categories` | Instant damage; `categories` lists one or two of `Physical`, `Shadow`, `Poison`, `Blood`, `Nature`, `Pet` (Physical makes it a weapon blow). `Enemy` only |
+| `Damage` | `amount`, `categories` | Instant damage; `categories` lists one or two of `Physical`, `Shadow`, `Poison`, `Blood`, `Nature`, `Pet` (a weapon blow is the ability's `weapon` tag, §3, not its category). `Enemy` only |
 | `Heal` | `amount` | Instant healing up to maximum health. Not on `Enemy` |
 | `DamageOverTime` | `amount`, `duration_ms`, `tick_interval_ms`, `categories` | `amount` every tick interval; the duration must be a whole number of intervals. `Enemy` only |
 | `HealOverTime` | `amount`, `duration_ms`, `tick_interval_ms` | `amount` every tick interval. Not on `Enemy` |
@@ -487,7 +489,8 @@ Implemented checks:
 - Resources: known names, listed once per class, `start` ≤ `max`, regeneration and decay amounts within `max`.
 - Every ability cost names a resource of its class (or `None` with cost 0) and is at most that resource's `max`; an included ability's cost must also name a resource of each class that includes it.
 - Kits: a playable class's kit is not empty and contains `pulse` (the attack input); a class with no abilities and no includes says `playable = false`; `includes` follow the rules in §2.2.
-- Auto attacks: only melee classes have a weapon; a weapon needs `swing_ms` and `damage`, no weapon takes neither.
+- Auto attacks: only melee classes have a weapon; a weapon needs `swing_ms` and `damage`, no weapon takes neither. An `OnSwing` gain needs a weapon.
+- Test fixtures: a `fixture` class cannot say `playable = false`, and the default class is not a fixture.
 - The class id is on the roster and used by one file only, the name, summary (at most 200 characters) and guide are not empty, and the class colour is a swatch in `docs/palette.json`.
 - The default class (`test`, played by a seat given no class) has a file and is playable.
 - Global rules: GCD 1–10,000 ms, haste step 1–100 % and at most the GCD, modifier limits in range, melee reach above 0, cast buffer at most 255 ticks, crit damage 100–1000 % and chance 0–100 %, resilience 0–100 %, diminishing-returns steps 0–100 %, never rising, ending at 0 and at most 255 of them, reset window above 0, no control mapped to `Displacement`, area caps at least 1.
@@ -605,6 +608,8 @@ Implemented in slice 0.5 ([ADR 0095](decisions/0095-classes-and-per-player-kits.
 Implemented in slice 0.6 ([ADR 0096](decisions/0096-spell-aware-combat-events.md)): the optional `vfx` key (`lightning`, Pulse's), which the client reads by the spell each combat event names.
 
 Implemented in slice 1.1 ([ADR 0098](decisions/0098-diminishing-returns-conditions-and-passives.md)): diminishing returns in matches per target and DR kind (§8, the `kinds` mapping in §2.1), spell conditions as cast gates, `Conditional` effects and count-scaled amounts (§4, §5), class passives (§2.2), and the crit and resilience switches (off). `RULES_VERSION` 13, `PROTOCOL_VERSION` 20.
+
+Implemented in slice 1.2 ([ADR 0099](decisions/0099-melee-auto-attacks.md)): auto attacks (§2.2 `[auto_attack]`) and `OnSwing` gains in matches, the ability `weapon` tag (§3) in place of the Physical rule, and the `fixture` flag with the `test_melee` test class. `RULES_VERSION` 14, `PROTOCOL_VERSION` 21.
 
 Not yet: the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 

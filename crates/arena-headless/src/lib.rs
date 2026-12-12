@@ -2,6 +2,7 @@
 //! combat telemetry for objective balance and tick-compute tracking.
 
 pub mod mechanics;
+pub mod melee;
 pub mod policy;
 pub mod runner;
 pub mod telemetry;

@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "f6b81afa2d412e96";
+export const DATA_VERSION = "a8056ff396b26d20";
 
 /** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
 export const DEFAULT_CLASS = "test";
@@ -28,6 +28,7 @@ export const CLASSES = [
     colour: "ember-5",
     summary: "The Gladiator is the arena's champion: a fighter in scarred plate swinging a two-handed greatsword, playing to the stands.",
     playable: false,
+    fixture: false,
     healthPool: 30000,
     resources: [
       { id: "Momentum", max: 100, start: 0 },
@@ -43,6 +44,7 @@ export const CLASSES = [
     colour: "arcane-5",
     summary: "The Nightblade is a shadow skirmisher who fights with a pair of short curved blades and the dark itself.",
     playable: false,
+    fixture: false,
     healthPool: 30000,
     resources: [
       { id: "Energy", max: 100, start: 100 },
@@ -59,6 +61,7 @@ export const CLASSES = [
     colour: "gold-4",
     summary: "The Sunwarden is a zealot of the kiln: someone who believes the sun is a furnace and that a fighter is metal to be tempered in it.",
     playable: false,
+    fixture: false,
     healthPool: 30000,
     resources: [
       { id: "Zeal", max: 100, start: 0 },
@@ -74,6 +77,7 @@ export const CLASSES = [
     colour: "arcane-6",
     summary: "The Necromancer is a pale grave-scholar who keeps an account of every wound.",
     playable: false,
+    fixture: false,
     healthPool: 30000,
     resources: [
       { id: "Suffering", max: 100, start: 0 },
@@ -90,6 +94,7 @@ export const CLASSES = [
     colour: "ochre-1",
     summary: "A masked physician who carries the sickness instead of curing it.",
     playable: true,
+    fixture: false,
     healthPool: 30000,
     resources: [
       { id: "Mana", max: 100, start: 100 },
@@ -106,6 +111,7 @@ export const CLASSES = [
     colour: "sky-5",
     summary: "The Riftcaller cuts the air open.",
     playable: false,
+    fixture: false,
     healthPool: 30000,
     resources: [
       { id: "Flux", max: 100, start: 0 },
@@ -121,6 +127,7 @@ export const CLASSES = [
     colour: "leaf-5",
     summary: "The Wildkeeper is a warden of the deep woods who fights beside the Rootbound Hound, a long-legged hound of black bark and moss with lichen-green eyes.",
     playable: false,
+    fixture: false,
     healthPool: 30000,
     resources: [
       { id: "LifeEssence", max: 100, start: 60 },
@@ -136,6 +143,7 @@ export const CLASSES = [
     colour: "ember-3",
     summary: "The Bloodbinder heals with its own life.",
     playable: false,
+    fixture: false,
     healthPool: 30000,
     resources: [
       { id: "Blood", max: 100, start: 20 },
@@ -151,6 +159,7 @@ export const CLASSES = [
     colour: "teal-4",
     summary: "The Tidesinger is a sea-chanter who sings the water into motion.",
     playable: false,
+    fixture: false,
     healthPool: 30000,
     resources: [
       { id: "Cadence", max: 100, start: 30 },
@@ -166,6 +175,7 @@ export const CLASSES = [
     colour: "night-11",
     summary: "The PlagueDoctor's 4-spell kit plus one test spell per kind of effect.",
     playable: true,
+    fixture: false,
     healthPool: 30000,
     resources: [
       { id: "Mana", max: 100, start: 100 },
@@ -173,6 +183,23 @@ export const CLASSES = [
     ],
     includes: ["plaguedoctor"],
     kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+  },
+  {
+    id: "test_melee",
+    index: 10,
+    name: "Test Melee",
+    role: "melee",
+    colour: "night-11",
+    summary: "A test fixture: the PlagueDoctor's 4-spell kit and a sap, with a one-handed weapon.",
+    playable: true,
+    fixture: true,
+    healthPool: 30000,
+    resources: [
+      { id: "Mana", max: 100, start: 100 },
+      { id: "Energy", max: 100, start: 0 },
+    ],
+    includes: ["plaguedoctor"],
+    kit: [0, 1, 2, 3, 21],
   },
 ];
 
@@ -192,6 +219,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 6000,
     castWhileMoving: true,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "Damage", amount: 7500, categories: ["Shadow"] },
@@ -211,6 +239,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: false,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "Damage", amount: 12000, categories: ["Shadow"] },
@@ -230,6 +259,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 8000,
     castWhileMoving: true,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "Interrupt", lockoutMs: 2000 },
@@ -249,6 +279,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: false,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "Heal", amount: 9000 },
@@ -268,6 +299,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 5000,
     castWhileMoving: true,
+    weapon: true,
     conditions: [],
     effects: [
       { type: "Damage", amount: 3600, categories: ["Physical"] },
@@ -287,6 +319,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: true,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "DamageOverTime", amount: 1500, durationMs: 6000, tickIntervalMs: 1000, categories: ["Poison"] },
@@ -306,6 +339,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: true,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "HealOverTime", amount: 1500, durationMs: 6000, tickIntervalMs: 1000 },
@@ -325,6 +359,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 6000,
     castWhileMoving: true,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "ApplyCC", category: "Stun", durationMs: 2000 },
@@ -344,6 +379,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: false,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "ApplyCC", category: "Incapacitate", durationMs: 6000 },
@@ -363,6 +399,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: false,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "ApplyCC", category: "Fear", durationMs: 4000 },
@@ -382,6 +419,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: true,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "ApplyCC", category: "Silence", durationMs: 3000 },
@@ -401,6 +439,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: true,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "ApplyCC", category: "Root", durationMs: 4000 },
@@ -420,6 +459,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 6000,
     castWhileMoving: true,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "ApplyCC", category: "Disarm", durationMs: 5000 },
@@ -439,6 +479,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: true,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "MovementSpeed", percent: -50, durationMs: 6000 },
@@ -458,6 +499,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 0,
     castWhileMoving: true,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "MovementSpeed", percent: 40, durationMs: 6000 },
@@ -477,6 +519,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 0,
     castWhileMoving: true,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "DamageDone", percent: 25, durationMs: 10000 },
@@ -496,6 +539,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: true,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "DamageTaken", percent: 20, durationMs: 8000 },
@@ -515,6 +559,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: true,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "DamageTaken", percent: -30, durationMs: 6000 },
@@ -534,6 +579,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: true,
+    weapon: false,
     conditions: [{ type: "Any", conditions: [{ type: "TargetHealthAbove", percent: 80 }, { type: "TargetHealthBelow", percent: 20 }] }],
     effects: [
       { type: "Conditional", condition: { type: "TargetHealthAbove", percent: 80 }, then: [{ type: "Damage", amount: 4800, categories: ["Shadow"] }], else: [{ type: "Damage", amount: 6600, categories: ["Shadow"] }] },
@@ -553,6 +599,7 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: true,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "Damage", amount: 4200, categories: ["Poison"], scale: { perAura: 900, auras: ["blight", "hobble"], max: 5700 } },
@@ -572,9 +619,30 @@ export const SPELLS = [
     gcdMs: null,
     rangeMm: 12000,
     castWhileMoving: true,
+    weapon: false,
     conditions: [],
     effects: [
       { type: "Conditional", condition: { type: "TargetHasAura", ability: "wellspring", own: true }, then: [{ type: "Heal", amount: 2400 }], else: [{ type: "Heal", amount: 1200 }] },
+    ],
+  },
+  {
+    id: "test_melee_sap",
+    index: 21,
+    name: "Test Sap",
+    class: "test_melee",
+    target: "Enemy",
+    resource: "Mana",
+    cost: 20,
+    castMs: 0,
+    cooldownMs: 12000,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 2000,
+    castWhileMoving: false,
+    weapon: false,
+    conditions: [],
+    effects: [
+      { type: "ApplyCC", category: "Incapacitate", durationMs: 6000 },
     ],
   },
 ];

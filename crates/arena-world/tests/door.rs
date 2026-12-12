@@ -480,6 +480,14 @@ mod queue {
                 .await;
             assert_eq!(bo.next_event().await, refused("class_unavailable"));
         }
+        // A test fixture is playable by id on development paths but never
+        // offered at the door, with the queue request or `set_class` (ADR
+        // 0099).
+        ann.say(r#"{"type":"queue","mode":"1v1","class":"test_melee"}"#)
+            .await;
+        assert_eq!(ann.next_event().await, refused("class_unavailable"));
+        bo.say(r#"{"type":"set_class","class":"test_melee"}"#).await;
+        assert_eq!(bo.next_event().await, refused("class_unavailable"));
         // Bo picks a class first, then queues without naming one: the
         // refused requests left Ann out of the queue, so Bo waits alone.
         bo.say(r#"{"type":"set_class","class":"plaguedoctor"}"#)
@@ -533,6 +541,9 @@ mod queue {
             .await;
             assert_eq!(host.next_event().await, refused("class_unavailable"));
         }
+        host.say(r#"{"type":"create_lobby","mode":"1v1","class":"test_melee"}"#)
+            .await;
+        assert_eq!(host.next_event().await, refused("class_unavailable"));
         host.say(r#"{"type":"create_lobby","mode":"1v1","class":"plaguedoctor"}"#)
             .await;
         let code = match host.next_event().await {

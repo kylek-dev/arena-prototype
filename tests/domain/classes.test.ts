@@ -31,6 +31,7 @@ function row(
     colour: "arcane-5",
     summary: `Who ${id} is.`,
     playable,
+    fixture: false,
     healthPool: 30_000,
     resources: [{ id: "LifeEssence", max: 100, start: 0 }],
     includes: [],
@@ -62,9 +63,27 @@ describe("the class picker (ADR 0097)", () => {
     ]);
   });
 
-  it("lists every class of the generated table once", () => {
+  it("lists every class of the generated table once, but no test fixture", () => {
     const listed = classGroups().flatMap((group) => group.classes.map((entry) => entry.id));
-    expect([...listed].sort()).toEqual(CLASSES.map((entry) => entry.id).sort());
+    expect([...listed].sort()).toEqual(
+      CLASSES.filter((entry) => !entry.fixture)
+        .map((entry) => entry.id)
+        .sort(),
+    );
+    // The melee test fixture (ADR 0099) is in the table, playable, unlisted.
+    const fixture = CLASSES.find((entry) => entry.fixture);
+    expect(fixture?.playable).toBe(true);
+    expect(listed).not.toContain(fixture?.id);
+  });
+
+  it("leaves test fixtures out of the picker and its choices (ADR 0099)", () => {
+    const melee = { ...row("melee_fixture", "melee", true, 5), fixture: true };
+    const groups = classGroups([...SYNTHETIC, melee]);
+    expect(groups.flatMap((group) => group.classes.map((entry) => entry.id))).not.toContain(
+      "melee_fixture",
+    );
+    expect(isSelectable(melee)).toBe(false);
+    expect(initialClass("melee_fixture", [...SYNTHETIC, melee])).toBe(DEFAULT_CLASS);
   });
 
   it("names the test class the Test kit and writes the role and resources", () => {
