@@ -320,6 +320,18 @@ pub struct AbilityData {
     pub cast_while_moving: bool,
     /// Applied in order.
     pub effects: Vec<EffectData>,
+    /// The visual its hits show, if any (presentation only; the full
+    /// registry comes with slice 2.3).
+    #[serde(default)]
+    pub vfx: Option<Vfx>,
+}
+
+/// A spell visual the client knows how to draw (ADR 0096).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Vfx {
+    /// Forking lightning from the caster's hand to the target, on each hit.
+    Lightning,
 }
 
 /// What an ability does (ADR 0064 effect kinds the rules resolve today).

@@ -46,6 +46,8 @@ export function CombatText() {
           <span
             key={entry.id}
             className={entry.delta > 0 ? "healing" : "damage"}
+            data-spell={entry.spell ?? undefined}
+            data-periodic={entry.periodic ? "" : undefined}
             style={{
               left: `${entry.x * 100}%`,
               top: `${entry.y * 100}%`,

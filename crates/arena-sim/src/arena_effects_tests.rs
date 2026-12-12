@@ -156,6 +156,7 @@ fn healing_over_time_restores_its_total_on_a_friend() {
                 actor: 0,
                 target: 2,
                 amount,
+                ..
             } => Some(amount),
             _ => None,
         })

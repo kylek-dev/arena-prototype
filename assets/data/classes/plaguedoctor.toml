@@ -56,6 +56,8 @@ cast_while_moving = true
 # 25% of the pool. Amounts scaled ×300 with health: proposed (ADR 0094),
 # user to tune.
 effects = [{ type = "Damage", amount = 7_500, categories = ["Shadow"] }]
+# Each hit draws the lightning bolt (docs/ABILITIES.md, `vfx`).
+vfx = "lightning"
 
 [[abilities]]
 id = "rift_bolt"

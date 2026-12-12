@@ -1387,3 +1387,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important findings. Minor (fixed): the page checked every unit against the player's class (would throw once classes differ), proposed markings, signed-ticket and restore tests for classes outside the kit, deploy note (door and world ship together).
 - **Learnings:** default matches reproduce the parent build's telemetry field for field across 20-match batches at team sizes 1 to 3, a stronger no-behaviour-change proof than state hashes once the hash gains new fields.
 - **Next Recommended Slice:** 0.6, spell-aware combat events (`auto/class-spell-events`).
+
+## 2026-12-12 — Class kits slice 0.6: spell-aware combat events
+- **Branch / Commit:** `auto/class-spell-events`
+- **Base / PR:** `auto/class-kits-per-player` (#181), stacked
+- **Lane:** A, with a Lane B part (lightning only for its spell, feedback line text; pending human review in `docs/UI-REVIEW.md`)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 0.6 (ADR 0096 proposed).
+- **Changes:** `Hit` and `Healed` carry a `Source` (spell, periodic, auto attack, environment); new events for aura applied/refreshed/removed, crowd control applied/broken, interrupts naming the interrupter, and deaths naming killer and spell (the scoreboard credits killing blows from `Died`); absorbed, dispelled, displaced and summoned are reserved on the wire; the client's damage-value guess is gone and the lightning fires only for spells with `vfx = "lightning"`; `fit_events` keeps snapshots within 256 events; protocol 18→19.
+- **Checks Observed:** `run-critics.sh --auto` pass (808 Rust, 60 Python, 72 node, 93 Vitest files / 671 tests; headless winner 0; smoke 1142 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important findings. Minor (fixed): event cap on match ticks, stricter decode for interrupts, broken auras and spell sources, practice feedback note, ADR notes on `vfx` changing the data version and on health costs keeping killing blows.
+- **Learnings:** the HUD reads auras from snapshots, so clearing auras without removal events (death, hub leave) leaves no stale icons; events are for logs and effects, not state.
+- **Next Recommended Slice:** 0.7, class choice in the game (`auto/class-choice-ui`, Lane B).

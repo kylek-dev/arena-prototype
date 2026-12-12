@@ -1029,7 +1029,13 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
                         actor: 0,
                         spell: WireSpell::named("rift_bolt"),
                         reason: WireInterruptReason::Interrupted,
-                        by: Some(1),
+                        by: Some(arena_protocol::WireInterrupter {
+                            actor: 1,
+                            spell: WireSpell::named("quell"),
+                            lockout_ticks: arena_sim::spells::SpellId::named("quell")
+                                .spell()
+                                .interrupt_lockout_ticks(),
+                        }),
                     }
             })
         })
@@ -1369,6 +1375,7 @@ async fn live_ws_finished_match_delivers_identical_authoritative_scoreboard_matc
                     actor,
                     target,
                     damage,
+                    ..
                 } => {
                     observed_done[usize::from(actor)] += damage;
                     observed_taken[usize::from(target)] += damage;
@@ -1377,6 +1384,7 @@ async fn live_ws_finished_match_delivers_identical_authoritative_scoreboard_matc
                     actor,
                     target,
                     amount,
+                    ..
                 } => {
                     observed_heal_done[usize::from(actor)] += amount;
                     observed_heal_recv[usize::from(target)] += amount;

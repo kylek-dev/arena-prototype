@@ -300,6 +300,9 @@ fn events_show_when_the_view_reaches_them_and_rejections_at_once() {
                         actor: 0,
                         target: 1,
                         damage: 25,
+                        source: arena_protocol::WireSource::Periodic(
+                            arena_protocol::WireSpell::named("blight"),
+                        ),
                     },
                 },
                 TickEvent {
@@ -327,7 +330,9 @@ fn events_show_when_the_view_reaches_them_and_rejections_at_once() {
         vec![Shown::Hit {
             actor: 1,
             target: 0,
-            damage: 25
+            damage: 25,
+            // The source carries through as sent: a pulse of Blight.
+            source: arena_sim::arena::Source::Periodic(SpellId::named("blight")),
         }]
     );
 }
@@ -940,7 +945,11 @@ fn cast_and_interrupt_events_and_active_cast_targets_translate_to_local_numberin
                 actor: 0,
                 spell: WireSpell::named("rift_bolt"),
                 reason: WireInterruptReason::Interrupted,
-                by: Some(1),
+                by: Some(arena_protocol::WireInterrupter {
+                    actor: 1,
+                    spell: WireSpell::named("quell"),
+                    lockout_ticks: 60,
+                }),
             },
         },
     ];
@@ -967,7 +976,12 @@ fn cast_and_interrupt_events_and_active_cast_targets_translate_to_local_numberin
                 actor: 1,
                 spell: SpellId::named("rift_bolt"),
                 reason: InterruptReason::Interrupted,
-                by: Some(0),
+                // The interrupter is renumbered like every other actor.
+                by: Some(arena_sim::arena::Interrupter {
+                    actor: 0,
+                    spell: SpellId::named("quell"),
+                    lockout_ticks: 60,
+                }),
             },
         ]
     );

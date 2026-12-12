@@ -1,6 +1,8 @@
-//! Pulse presentation: several thin, forking blue lightning strands from the
-//! caster's casting hand to the target. Presentation only. The rules have
-//! already resolved the hit, and nothing here feeds back into the simulation.
+//! The lightning visual (`vfx = "lightning"` in a spell's data; Pulse's
+//! today): several thin, forking blue lightning strands from the caster's
+//! casting hand to the target, drawn for each direct hit of such a spell
+//! (ADR 0096). Presentation only. The rules have already resolved the hit,
+//! and nothing here feeds back into the simulation.
 //!
 //! One additive, unlit mesh is rebuilt every frame while a bolt lives. Each
 //! main strand bows away from the others and is roughened by midpoint
@@ -46,7 +48,8 @@ const GLOW_HALF_WIDTH: f32 = 0.05;
 const CORE: Vec3 = Vec3::new(1.5, 2.6, 6.0);
 const GLOW: Vec3 = Vec3::new(0.08, 0.32, 1.5);
 
-/// One Pulse's lightning, recorded when the rules report a hit.
+/// One bolt, recorded when the rules report a direct hit of a spell whose
+/// data asks for the lightning.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Zap {
     pub actor: usize,

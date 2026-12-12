@@ -329,6 +329,12 @@ impl SpellId {
         &CombatData::embedded().ability(self).1.id
     }
 
+    /// The visual the data gives its hits (`vfx`), if any. Presentation
+    /// only: the rules never read it.
+    pub fn vfx(self) -> Option<crate::data::Vfx> {
+        CombatData::embedded().ability(self).1.vfx
+    }
+
     /// This spell's rules, from the combat data.
     pub fn spell(self) -> &'static Spell {
         &kit().spells[self.index()]

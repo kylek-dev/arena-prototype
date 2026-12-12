@@ -184,6 +184,18 @@ impl Shared {
                         }
                         // `Finished` is tracked per `match_id` below; `Rejected` is private per seat.
                         WireEvent::Finished(_) | WireEvent::Rejected(_) => {}
+                        // Auras, crowd control, deaths and the reserved events
+                        // (ADR 0096) are not combat metrics yet.
+                        WireEvent::AuraApplied { .. }
+                        | WireEvent::AuraRefreshed { .. }
+                        | WireEvent::AuraRemoved { .. }
+                        | WireEvent::ControlApplied { .. }
+                        | WireEvent::ControlBroken { .. }
+                        | WireEvent::Absorbed { .. }
+                        | WireEvent::Dispelled { .. }
+                        | WireEvent::Displaced { .. }
+                        | WireEvent::Summoned { .. }
+                        | WireEvent::Died { .. } => {}
                     }
                 }
             }
@@ -1129,6 +1141,9 @@ mod tests {
                         actor: 0,
                         target: 1,
                         damage: 25,
+                        source: arena_protocol::WireSource::Spell(
+                            arena_protocol::WireSpell::named("pulse"),
+                        ),
                     },
                 },
                 TickEvent {
@@ -1205,6 +1220,9 @@ mod tests {
                     actor: 1,
                     target: 0,
                     damage: 30,
+                    source: arena_protocol::WireSource::Spell(arena_protocol::WireSpell::named(
+                        "pulse",
+                    )),
                 },
             }],
         };
@@ -1246,6 +1264,9 @@ mod tests {
                     actor: 0,
                     target: 1,
                     damage: 99,
+                    source: arena_protocol::WireSource::Spell(arena_protocol::WireSpell::named(
+                        "pulse",
+                    )),
                 },
             }],
         };

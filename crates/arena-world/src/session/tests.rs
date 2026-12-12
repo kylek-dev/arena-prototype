@@ -1,5 +1,5 @@
 use super::*;
-use arena_protocol::{FighterState, WireRejection};
+use arena_protocol::{FighterState, WireInterrupter, WireRejection};
 use arena_sim::arena::{ArenaCommand, MAX_ROUND_TICKS, attack_cooldown, attack_damage, max_health};
 
 const LIMITS: Limits = Limits {
@@ -994,7 +994,11 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
                 actor: 0,
                 spell: WireSpell::named("rift_bolt"),
                 reason: WireInterruptReason::Interrupted,
-                by: Some(1),
+                by: Some(WireInterrupter {
+                    actor: 1,
+                    spell: WireSpell::named("quell"),
+                    lockout_ticks: SpellId::named("quell").spell().interrupt_lockout_ticks(),
+                }),
             }
     }));
 
@@ -1179,7 +1183,8 @@ fn session_enforces_monotonic_bounded_view_tick_for_targeting_lag_comp() {
         WireEvent::Hit {
             actor: 0,
             target: 1,
-            damage
+            damage,
+            ..
         } if damage == attack_damage()
     )));
 }
@@ -1252,7 +1257,8 @@ fn session_view_tick_zero_cap_and_backlog_folding_preserve_lag_comp_boundaries()
             WireEvent::Hit {
                 actor: 0,
                 target: 1,
-                damage
+                damage,
+                ..
             } if damage == attack_damage()
         )
     }));
@@ -1394,7 +1400,8 @@ fn session_view_tick_zero_cap_and_backlog_folding_preserve_lag_comp_boundaries()
             WireEvent::Hit {
                 actor: 0,
                 target: 1,
-                damage
+                damage,
+                ..
             } if damage == attack_damage()
         )
     }));
@@ -1446,6 +1453,7 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
                     actor,
                     target,
                     damage,
+                    ..
                 } => {
                     dmg_done[usize::from(actor)] += damage;
                     dmg_taken[usize::from(target)] += damage;
@@ -1454,6 +1462,7 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
                     actor,
                     target,
                     amount,
+                    ..
                 } => {
                     heal_done[usize::from(actor)] += amount;
                     heal_recv[usize::from(target)] += amount;
@@ -2426,4 +2435,91 @@ fn a_seat_cannot_cast_outside_its_class_kit() {
         theirs.events
     );
     assert!(!theirs.fighters[0].auras.0.is_empty());
+}
+
+/// A 3v3 where every fighter, at half health, carries a full set of auras
+/// that all act on the same tick: Blight and Wellspring from every fighter
+/// pulse and expire, an incapacitate breaks, and the rest expire. The
+/// busiest tick auras can make.
+fn every_aura_acts_at_once() -> Arena {
+    use arena_sim::auras::{Aura, Auras, MAX_AURAS};
+    use arena_sim::spells::SpellId;
+    let mut fighters = arena(3).fighters().to_vec();
+    for (index, fighter) in fighters.iter_mut().enumerate() {
+        let enemy = (index + 1) % 6;
+        let mut list: Vec<Aura> = Vec::new();
+        for caster in 0..6 {
+            for spell in ["blight", "wellspring"] {
+                list.push(Aura {
+                    spell: SpellId::named(spell),
+                    effect: 0,
+                    caster,
+                    remaining_ticks: 0,
+                });
+            }
+        }
+        for spell in ["slumber", "hobble", "mark_of_ruin", "thornbind"] {
+            list.push(Aura {
+                spell: SpellId::named(spell),
+                effect: 0,
+                caster: enemy,
+                remaining_ticks: 0,
+            });
+        }
+        assert_eq!(list.len(), MAX_AURAS);
+        fighter.auras = Auras::from_list(&list).unwrap();
+        fighter.health = fighter.max_health() / 2;
+    }
+    Arena::restore(arena_map::colosseum().layout, 0, fighters, None).unwrap()
+}
+
+#[test]
+fn a_tick_of_many_pulsing_and_expiring_auras_stays_decodable_for_everyone() {
+    // The rules alone: every aura makes its events in one tick (per fighter
+    // 6 hits, 6 heals, 15 expiries, and the incapacitate's break and its
+    // control event).
+    let mut rules = every_aura_acts_at_once();
+    let expected = rules.step(&[]).len();
+    assert_eq!(expected, 6 * (6 + 6 + 15 + 2));
+
+    let mut session = session_with(every_aura_acts_at_once());
+    let mut encoded = session_with(every_aura_acts_at_once());
+    for seat in 0..6 {
+        session.attach(seat, conn(seat));
+        encoded.attach(seat, conn(seat));
+    }
+    session.attach_spectator(1, 900);
+    encoded.attach_spectator(1, 900);
+    let mut busiest = 0;
+    for _ in 0..3 {
+        let out = session.tick();
+        let mut frames = Vec::new();
+        encoded.tick_encoded(|out| match out {
+            EncodedOut::Frame { conn, frame } => frames.push((conn, frame)),
+            EncodedOut::SharedFrame { conn, frame } => frames.push((conn, frame.to_vec())),
+            EncodedOut::Close { .. } => panic!("unexpected close"),
+        });
+        for (conn, frame) in &frames {
+            let Ok(ServerMessage::Snapshot(snapshot)) = ServerMessage::decode(frame) else {
+                // Countdowns and other messages are not snapshots.
+                continue;
+            };
+            assert!(snapshot.events.len() <= arena_protocol::MAX_EVENTS);
+            busiest = busiest.max(snapshot.events.len());
+            assert!(
+                out.iter()
+                    .any(|sent| matches!(sent, Out::Send { conn: to, .. } if to == conn)),
+                "both paths send to {conn}"
+            );
+        }
+        for sent in &out {
+            if let Out::Send { message, .. } = sent {
+                assert!(
+                    ServerMessage::decode(&message.encode()).is_ok(),
+                    "{message:?}"
+                );
+            }
+        }
+    }
+    assert_eq!(busiest, expected, "the busy tick reached every seat whole");
 }

@@ -5,7 +5,7 @@ use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{
     ActorInput, Arena, ArenaCommand, ArenaEvent, Axes, BufferedCast, CastAction, HUB_PLAYER_CAP,
     HUB_RESPAWN_TICKS, InterruptReason, MAX_LAG_COMP_TICKS, MAX_ROSTER, MAX_ROUND_TICKS, Occupant,
-    Position, Rejection, Rules, Slot, max_cast_buffer_ticks, max_health, vacant_fighter,
+    Position, Rejection, Rules, Slot, Source, max_cast_buffer_ticks, max_health, vacant_fighter,
 };
 use arena_sim::hub::{TRAINING_POSTS, plaza};
 use arena_sim::spells::SpellId;
@@ -197,7 +197,8 @@ fn players_are_friendly_harmful_spells_hit_only_training_enemies() {
     assert!(events.contains(&ArenaEvent::Hit {
         actor: a,
         target: 0,
-        damage: SpellId::named("pulse").spell().damage()
+        damage: SpellId::named("pulse").spell().damage(),
+        source: Source::Spell(SpellId::named("pulse")),
     }));
     assert_eq!(
         arena.fighters()[0].health,
@@ -555,7 +556,8 @@ fn scripted_commands_work_with_a_full_roster() {
     assert!(events.contains(&ArenaEvent::Hit {
         actor: players[0],
         target: 0,
-        damage: SpellId::named("pulse").spell().damage()
+        damage: SpellId::named("pulse").spell().damage(),
+        source: Source::Spell(SpellId::named("pulse")),
     }));
     assert!(events.contains(&ArenaEvent::Jumped {
         actor: *players.last().unwrap()

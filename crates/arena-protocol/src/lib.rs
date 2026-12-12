@@ -14,13 +14,13 @@ pub mod prediction;
 pub use cooldowns::WireCooldowns;
 
 use arena_sim::arena::{
-    ActiveCastState, ActorInput, Arena, ArenaEvent, Axes, BufferedCast, CastAction, Combatant,
-    InterruptReason, MAX_ROSTER, MAX_ROUND_TICKS, Occupant, Position, Rejection, Resources,
-    RoundResult, Rules, Slot, max_cast_buffer_ticks,
+    ActiveCastState, ActorInput, Arena, ArenaEvent, AuraRemoval, Axes, BufferedCast, CastAction,
+    Combatant, Displacement, InterruptReason, Interrupter, MAX_ROSTER, MAX_ROUND_TICKS, Occupant,
+    Position, Rejection, Resources, RoundResult, Rules, Slot, Source, max_cast_buffer_ticks,
 };
-use arena_sim::auras::{Aura, Auras, MAX_AURAS};
+use arena_sim::auras::{Aura, Auras, MAX_AURAS, MAX_SPELL_EFFECTS, aura_spec};
 use arena_sim::classes::Class;
-use arena_sim::spells::{MAX_RESOURCES, SpellId};
+use arena_sim::spells::{Control, MAX_RESOURCES, SpellEffect, SpellId};
 use serde::{Deserialize, Serialize};
 
 /// Bumped on any incompatible change to a message layout. `Hello` stays
@@ -58,7 +58,13 @@ use serde::{Deserialize, Serialize};
 /// 18: classes and per-player kits (ADR 0095): `FighterState.class` (the
 ///     class's index, checked against the classes the data can seat) in
 ///     snapshots and in deltas (`MASK_CLASS`), and the `NotInKit` rejection.
-pub const PROTOCOL_VERSION: u16 = 18;
+/// 19: spell-aware combat events (ADR 0096): `Hit` and `Healed` carry a
+///     `WireSource` (spell, periodic pulse, auto attack or environment),
+///     `CastInterrupted.by` names the interrupter's spell and lockout, and
+///     new events follow `Rejected`: aura applied, refreshed and removed,
+///     crowd control applied and broken, absorbed, dispelled, displaced,
+///     summoned and died.
+pub const PROTOCOL_VERSION: u16 = 19;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -1021,11 +1027,219 @@ impl From<InterruptReason> for WireInterruptReason {
     }
 }
 
+/// What dealt a hit, a heal or an absorbed blow ([`Source`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WireSource {
+    Spell(WireSpell),
+    /// A pulse of the damage or healing over time the spell left.
+    Periodic(WireSpell),
+    AutoAttack,
+    Environment,
+}
+impl From<Source> for WireSource {
+    fn from(source: Source) -> Self {
+        match source {
+            Source::Spell(spell) => Self::Spell(spell.into()),
+            Source::Periodic(spell) => Self::Periodic(spell.into()),
+            Source::AutoAttack => Self::AutoAttack,
+            Source::Environment => Self::Environment,
+        }
+    }
+}
+impl From<WireSource> for Source {
+    fn from(source: WireSource) -> Self {
+        match source {
+            WireSource::Spell(spell) => Self::Spell(spell.into()),
+            WireSource::Periodic(spell) => Self::Periodic(spell.into()),
+            WireSource::AutoAttack => Self::AutoAttack,
+            WireSource::Environment => Self::Environment,
+        }
+    }
+}
+impl WireSource {
+    /// A spell source names a spell whose data does what the event says:
+    /// a direct hit damages (`heal` false) or heals (`heal` true), a
+    /// periodic pulse deals damage or healing over time.
+    fn is_valid(self, heal: bool) -> bool {
+        let does = |spell: WireSpell, pick: fn(&SpellEffect, bool) -> bool| {
+            SpellId::from(spell)
+                .spell()
+                .effects
+                .iter()
+                .any(|effect| pick(effect, heal))
+        };
+        match self {
+            Self::Spell(spell) => does(spell, |effect, heal| match effect {
+                SpellEffect::Damage { .. } => !heal,
+                SpellEffect::Heal { .. } => heal,
+                _ => false,
+            }),
+            Self::Periodic(spell) => does(spell, |effect, heal| match effect {
+                SpellEffect::DamageOverTime { .. } => !heal,
+                SpellEffect::HealOverTime { .. } => heal,
+                _ => false,
+            }),
+            Self::AutoAttack | Self::Environment => true,
+        }
+    }
+}
+
+/// Who interrupted a cast ([`Interrupter`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WireInterrupter {
+    pub actor: u8,
+    pub spell: WireSpell,
+    pub lockout_ticks: u32,
+}
+impl WireInterrupter {
+    /// The rules' interrupter, its actor renamed through `actor` (a client
+    /// renumbering seats); `None` when `actor` knows no such actor.
+    pub fn interrupter(self, actor: impl FnOnce(u8) -> Option<usize>) -> Option<Interrupter> {
+        Some(Interrupter {
+            actor: actor(self.actor)?,
+            spell: self.spell.into(),
+            lockout_ticks: self.lockout_ticks,
+        })
+    }
+}
+
+/// Why an aura left ([`AuraRemoval`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WireAuraRemoval {
+    Expired,
+    Dispelled,
+    Broken,
+    Replaced,
+}
+impl From<AuraRemoval> for WireAuraRemoval {
+    fn from(reason: AuraRemoval) -> Self {
+        match reason {
+            AuraRemoval::Expired => Self::Expired,
+            AuraRemoval::Dispelled => Self::Dispelled,
+            AuraRemoval::Broken => Self::Broken,
+            AuraRemoval::Replaced => Self::Replaced,
+        }
+    }
+}
+impl From<WireAuraRemoval> for AuraRemoval {
+    fn from(reason: WireAuraRemoval) -> Self {
+        match reason {
+            WireAuraRemoval::Expired => Self::Expired,
+            WireAuraRemoval::Dispelled => Self::Dispelled,
+            WireAuraRemoval::Broken => Self::Broken,
+            WireAuraRemoval::Replaced => Self::Replaced,
+        }
+    }
+}
+
+/// A kind of crowd control ([`Control`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WireControl {
+    Stun,
+    Incapacitate,
+    Fear,
+    Silence,
+    Root,
+    Disarm,
+}
+impl From<Control> for WireControl {
+    fn from(control: Control) -> Self {
+        match control {
+            Control::Stun => Self::Stun,
+            Control::Incapacitate => Self::Incapacitate,
+            Control::Fear => Self::Fear,
+            Control::Silence => Self::Silence,
+            Control::Root => Self::Root,
+            Control::Disarm => Self::Disarm,
+        }
+    }
+}
+impl From<WireControl> for Control {
+    fn from(control: WireControl) -> Self {
+        match control {
+            WireControl::Stun => Self::Stun,
+            WireControl::Incapacitate => Self::Incapacitate,
+            WireControl::Fear => Self::Fear,
+            WireControl::Silence => Self::Silence,
+            WireControl::Root => Self::Root,
+            WireControl::Disarm => Self::Disarm,
+        }
+    }
+}
+
+/// How a displacement moved its target ([`Displacement`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WireDisplacement {
+    Knockback,
+    Pull,
+    Teleport,
+    Charge,
+}
+impl From<Displacement> for WireDisplacement {
+    fn from(kind: Displacement) -> Self {
+        match kind {
+            Displacement::Knockback => Self::Knockback,
+            Displacement::Pull => Self::Pull,
+            Displacement::Teleport => Self::Teleport,
+            Displacement::Charge => Self::Charge,
+        }
+    }
+}
+impl From<WireDisplacement> for Displacement {
+    fn from(kind: WireDisplacement) -> Self {
+        match kind {
+            WireDisplacement::Knockback => Self::Knockback,
+            WireDisplacement::Pull => Self::Pull,
+            WireDisplacement::Teleport => Self::Teleport,
+            WireDisplacement::Charge => Self::Charge,
+        }
+    }
+}
+
 /// An event and the tick it happened on (the tick before advancing).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TickEvent {
     pub tick: u64,
     pub event: WireEvent,
+}
+
+/// Fits one snapshot's events within [`MAX_EVENTS`], so a tick busier than a
+/// snapshot may carry never makes every recipient refuse it (ADR 0096).
+/// Aura bookkeeping goes first, latest first (every fighter's auras are in
+/// its state anyway); then the latest of the rest, always keeping a
+/// `Finished`. Order is kept.
+pub fn fit_events(events: &mut Vec<TickEvent>) {
+    let aura = |item: &TickEvent| {
+        matches!(
+            item.event,
+            WireEvent::AuraApplied { .. }
+                | WireEvent::AuraRefreshed { .. }
+                | WireEvent::AuraRemoved { .. }
+        )
+    };
+    let excess = events.len().saturating_sub(MAX_EVENTS);
+    if excess == 0 {
+        return;
+    }
+    // Keep the earliest aura events, dropping the latest `excess` of them.
+    let auras = events.iter().filter(|item| aura(item)).count();
+    let mut kept_auras = auras.saturating_sub(excess);
+    events.retain(|item| {
+        if !aura(item) {
+            return true;
+        }
+        let keep = kept_auras > 0;
+        kept_auras = kept_auras.saturating_sub(1);
+        keep
+    });
+    if events.len() > MAX_EVENTS {
+        let finished = events
+            .iter()
+            .position(|item| matches!(item.event, WireEvent::Finished(_)))
+            .map(|at| events.remove(at));
+        events.truncate(MAX_EVENTS - usize::from(finished.is_some()));
+        events.extend(finished);
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1048,21 +1262,95 @@ pub enum WireEvent {
         actor: u8,
         spell: WireSpell,
         reason: WireInterruptReason,
-        by: Option<u8>,
+        by: Option<WireInterrupter>,
     },
     Hit {
         actor: u8,
         target: u8,
         damage: u32,
+        source: WireSource,
     },
     Healed {
         actor: u8,
         target: u8,
         amount: u32,
+        source: WireSource,
     },
     Finished(WireResult),
     /// Only ever sent to the actor whose intent was refused.
     Rejected(WireRejection),
+    AuraApplied {
+        actor: u8,
+        target: u8,
+        spell: WireSpell,
+        effect: u8,
+        duration_ticks: u32,
+    },
+    AuraRefreshed {
+        actor: u8,
+        target: u8,
+        spell: WireSpell,
+        effect: u8,
+        duration_ticks: u32,
+    },
+    AuraRemoved {
+        actor: u8,
+        target: u8,
+        spell: WireSpell,
+        effect: u8,
+        reason: WireAuraRemoval,
+    },
+    ControlApplied {
+        actor: u8,
+        target: u8,
+        spell: WireSpell,
+        control: WireControl,
+        duration_ticks: u32,
+    },
+    ControlBroken {
+        actor: u8,
+        target: u8,
+        spell: WireSpell,
+        control: WireControl,
+        by: Option<u8>,
+    },
+    /// Reserved (ADR 0096): no absorbs yet.
+    Absorbed {
+        actor: u8,
+        target: u8,
+        amount: u32,
+        source: WireSource,
+        shield_caster: u8,
+        shield: WireSpell,
+    },
+    /// Reserved (ADR 0096): no dispels yet.
+    Dispelled {
+        actor: u8,
+        target: u8,
+        spell: WireSpell,
+        aura_caster: u8,
+        aura: WireSpell,
+    },
+    /// Reserved (ADR 0096): no displacement yet. Positions in mm, `[x, z]`.
+    Displaced {
+        actor: u8,
+        target: u8,
+        spell: WireSpell,
+        kind: WireDisplacement,
+        from: [i32; 2],
+        to: [i32; 2],
+    },
+    /// Reserved (ADR 0096): no summons yet.
+    Summoned {
+        actor: u8,
+        spell: WireSpell,
+        kind: u16,
+    },
+    Died {
+        actor: u8,
+        killer: Option<u8>,
+        source: Option<WireSource>,
+    },
 }
 impl WireEvent {
     /// What `recipient` may see of a rules event. Movement is visible in the
@@ -1112,30 +1400,329 @@ impl WireEvent {
                 actor: actor(index)?,
                 spell: spell.into(),
                 reason: reason.into(),
-                by: opt_actor(by)?,
+                by: match by {
+                    None => None,
+                    Some(by) => Some(WireInterrupter {
+                        actor: actor(by.actor)?,
+                        spell: by.spell.into(),
+                        lockout_ticks: by.lockout_ticks,
+                    }),
+                },
             }),
             ArenaEvent::Hit {
                 actor: index,
                 target,
                 damage,
+                source,
             } => Some(Self::Hit {
                 actor: actor(index)?,
                 target: actor(target)?,
                 damage,
+                source: source.into(),
             }),
             ArenaEvent::Healed {
                 actor: index,
                 target,
                 amount,
+                source,
             } => Some(Self::Healed {
                 actor: actor(index)?,
                 target: actor(target)?,
                 amount,
+                source: source.into(),
+            }),
+            ArenaEvent::AuraApplied {
+                actor: index,
+                target,
+                spell,
+                effect,
+                duration_ticks,
+            } => Some(Self::AuraApplied {
+                actor: actor(index)?,
+                target: actor(target)?,
+                spell: spell.into(),
+                effect,
+                duration_ticks,
+            }),
+            ArenaEvent::AuraRefreshed {
+                actor: index,
+                target,
+                spell,
+                effect,
+                duration_ticks,
+            } => Some(Self::AuraRefreshed {
+                actor: actor(index)?,
+                target: actor(target)?,
+                spell: spell.into(),
+                effect,
+                duration_ticks,
+            }),
+            ArenaEvent::AuraRemoved {
+                actor: index,
+                target,
+                spell,
+                effect,
+                reason,
+            } => Some(Self::AuraRemoved {
+                actor: actor(index)?,
+                target: actor(target)?,
+                spell: spell.into(),
+                effect,
+                reason: reason.into(),
+            }),
+            ArenaEvent::ControlApplied {
+                actor: index,
+                target,
+                spell,
+                control,
+                duration_ticks,
+            } => Some(Self::ControlApplied {
+                actor: actor(index)?,
+                target: actor(target)?,
+                spell: spell.into(),
+                control: control.into(),
+                duration_ticks,
+            }),
+            ArenaEvent::ControlBroken {
+                actor: index,
+                target,
+                spell,
+                control,
+                by,
+            } => Some(Self::ControlBroken {
+                actor: actor(index)?,
+                target: actor(target)?,
+                spell: spell.into(),
+                control: control.into(),
+                by: opt_actor(by)?,
+            }),
+            ArenaEvent::Absorbed {
+                actor: index,
+                target,
+                amount,
+                source,
+                shield_caster,
+                shield,
+            } => Some(Self::Absorbed {
+                actor: actor(index)?,
+                target: actor(target)?,
+                amount,
+                source: source.into(),
+                shield_caster: actor(shield_caster)?,
+                shield: shield.into(),
+            }),
+            ArenaEvent::Dispelled {
+                actor: index,
+                target,
+                spell,
+                aura_caster,
+                aura,
+            } => Some(Self::Dispelled {
+                actor: actor(index)?,
+                target: actor(target)?,
+                spell: spell.into(),
+                aura_caster: actor(aura_caster)?,
+                aura: aura.into(),
+            }),
+            ArenaEvent::Displaced {
+                actor: index,
+                target,
+                spell,
+                kind,
+                from,
+                to,
+            } => Some(Self::Displaced {
+                actor: actor(index)?,
+                target: actor(target)?,
+                spell: spell.into(),
+                kind: kind.into(),
+                from: [from.x, from.z],
+                to: [to.x, to.z],
+            }),
+            ArenaEvent::Summoned {
+                actor: index,
+                spell,
+                kind,
+            } => Some(Self::Summoned {
+                actor: actor(index)?,
+                spell: spell.into(),
+                kind,
+            }),
+            ArenaEvent::Died {
+                actor: index,
+                killer,
+                source,
+            } => Some(Self::Died {
+                actor: actor(index)?,
+                killer: opt_actor(killer)?,
+                source: source.map(WireSource::from),
             }),
             ArenaEvent::Finished(result) => Some(Self::Finished(result.into())),
             ArenaEvent::Rejected { actor, reason } => {
                 (actor == recipient).then(|| Self::Rejected(reason.into()))
             }
+        }
+    }
+
+    /// Whether the event could come from the rules in a snapshot of `count`
+    /// fighters: every actor in the roster, spells in the data (checked by
+    /// [`WireSpell`]), an aura effect its spell leaves, crowd control its
+    /// spell applies, a periodic source that pulses, and a killing blow with
+    /// both its killer and its source or neither. A `Finished` event's team
+    /// is checked with the result.
+    pub fn is_valid(&self, count: usize) -> bool {
+        let valid_actor = |a: u8| usize::from(a) < count;
+        let leaves_aura = |spell: WireSpell, effect: u8| {
+            usize::from(effect) < MAX_SPELL_EFFECTS && aura_spec(spell.into(), effect).is_some()
+        };
+        let applies = |spell: WireSpell, control: WireControl| {
+            let control = Control::from(control);
+            SpellId::from(spell).spell().effects.iter().any(
+                |effect| matches!(effect, SpellEffect::CrowdControl { control: c, .. } if *c == control),
+            )
+        };
+        let timed = |spell: WireSpell| SpellId::from(spell).spell().cast_ticks > 0;
+        match *self {
+            Self::Jumped { actor } => valid_actor(actor),
+            Self::CastStarted {
+                actor,
+                spell,
+                target,
+                duration_ticks,
+            } => {
+                valid_actor(actor)
+                    && target.is_none_or(valid_actor)
+                    && timed(spell)
+                    && duration_ticks > 0
+            }
+            Self::CastCompleted { actor, target, .. } => {
+                valid_actor(actor) && target.is_none_or(valid_actor)
+            }
+            // Only an interrupt names an interrupter: one whose spell
+            // interrupts, with a lockout.
+            Self::CastInterrupted {
+                actor,
+                spell,
+                reason,
+                by,
+            } => {
+                valid_actor(actor)
+                    && timed(spell)
+                    && by.is_none_or(|by| {
+                        reason == WireInterruptReason::Interrupted
+                            && valid_actor(by.actor)
+                            && by.lockout_ticks > 0
+                            && SpellId::from(by.spell)
+                                .spell()
+                                .effects
+                                .iter()
+                                .any(|effect| matches!(effect, SpellEffect::Interrupt { .. }))
+                    })
+            }
+            Self::Hit {
+                actor,
+                target,
+                source,
+                ..
+            } => valid_actor(actor) && valid_actor(target) && source.is_valid(false),
+            Self::Healed {
+                actor,
+                target,
+                source,
+                ..
+            } => valid_actor(actor) && valid_actor(target) && source.is_valid(true),
+            Self::AuraApplied {
+                actor,
+                target,
+                spell,
+                effect,
+                duration_ticks,
+            }
+            | Self::AuraRefreshed {
+                actor,
+                target,
+                spell,
+                effect,
+                duration_ticks,
+            } => {
+                valid_actor(actor)
+                    && valid_actor(target)
+                    && leaves_aura(spell, effect)
+                    && duration_ticks > 0
+            }
+            // Damage breaks only an incapacitate.
+            Self::AuraRemoved {
+                actor,
+                target,
+                spell,
+                effect,
+                reason,
+            } => {
+                valid_actor(actor)
+                    && valid_actor(target)
+                    && leaves_aura(spell, effect)
+                    && (reason != WireAuraRemoval::Broken
+                        || aura_spec(spell.into(), effect).is_some_and(|spec| {
+                            spec.effect
+                                == arena_sim::auras::AuraEffect::Control(Control::Incapacitate)
+                        }))
+            }
+            Self::ControlApplied {
+                actor,
+                target,
+                spell,
+                control,
+                duration_ticks,
+            } => {
+                valid_actor(actor)
+                    && valid_actor(target)
+                    && applies(spell, control)
+                    && duration_ticks > 0
+            }
+            Self::ControlBroken {
+                actor,
+                target,
+                spell,
+                control,
+                by,
+            } => {
+                valid_actor(actor)
+                    && valid_actor(target)
+                    && by.is_none_or(valid_actor)
+                    && applies(spell, control)
+            }
+            Self::Absorbed {
+                actor,
+                target,
+                source,
+                shield_caster,
+                ..
+            } => {
+                valid_actor(actor)
+                    && valid_actor(target)
+                    && valid_actor(shield_caster)
+                    && source.is_valid(false)
+            }
+            Self::Dispelled {
+                actor,
+                target,
+                aura_caster,
+                ..
+            } => valid_actor(actor) && valid_actor(target) && valid_actor(aura_caster),
+            Self::Displaced { actor, target, .. } => valid_actor(actor) && valid_actor(target),
+            Self::Summoned { actor, .. } => valid_actor(actor),
+            Self::Died {
+                actor,
+                killer,
+                source,
+            } => {
+                valid_actor(actor)
+                    && killer.is_some() == source.is_some()
+                    && killer.is_none_or(valid_actor)
+                    && source.is_none_or(|source| source.is_valid(false))
+            }
+            Self::Finished(result) => valid_result(result),
+            Self::Rejected(_) => true,
         }
     }
 
@@ -1336,42 +1923,10 @@ fn valid_snapshot(snapshot: &Snapshot) -> bool {
             }
         }
     }
-    let valid_actor = |a: u8| usize::from(a) < count;
-    for item in &snapshot.events {
-        let ok = match item.event {
-            WireEvent::Jumped { actor } => valid_actor(actor),
-            WireEvent::CastStarted {
-                actor,
-                spell,
-                target,
-                duration_ticks,
-            } => {
-                valid_actor(actor)
-                    && target.is_none_or(valid_actor)
-                    && SpellId::from(spell).definition().cast_ticks > 0
-                    && duration_ticks > 0
-            }
-            WireEvent::CastCompleted { actor, target, .. } => {
-                valid_actor(actor) && target.is_none_or(valid_actor)
-            }
-            WireEvent::CastInterrupted {
-                actor, spell, by, ..
-            } => {
-                valid_actor(actor)
-                    && by.is_none_or(valid_actor)
-                    && SpellId::from(spell).definition().cast_ticks > 0
-            }
-            WireEvent::Hit { actor, target, .. } | WireEvent::Healed { actor, target, .. } => {
-                valid_actor(actor) && valid_actor(target)
-            }
-            WireEvent::Finished(result) => valid_result(result),
-            WireEvent::Rejected(_) => true,
-        };
-        if !ok {
-            return false;
-        }
-    }
-    true
+    snapshot
+        .events
+        .iter()
+        .all(|item| item.event.is_valid(count))
 }
 
 fn valid_appearances(appearances: &[Option<WireAppearance>]) -> bool {

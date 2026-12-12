@@ -8,6 +8,8 @@ import { castError } from "../../web/src/runtime/cast-feedback";
 import { nameplateNotice, setNameplates } from "../../web/src/runtime/nameplate-feedback";
 import { config, persistence } from "../../web/src/state/config";
 import { snapshot } from "./fixtures";
+import { SPELLS } from "../../web/src/generated/spells.js";
+import { combatTextSpell, validCombatText } from "../../web/src/domain/units/combat-text";
 
 afterEach(() => {
   cleanup();
@@ -137,4 +139,51 @@ it("offsets numbers that land together so they do not overlap", () => {
   expect(first.style.getPropertyValue("--lane-y")).toBe("0px");
   expect(second.style.getPropertyValue("--lane-y")).toBe("-26px");
   expect(second.style.getPropertyValue("--lane-x")).toBe("14px");
+});
+
+it("names the spell of each number from the generated tables (ADR 0096)", () => {
+  const entry = {
+    id: 1,
+    source: "Player",
+    target: "Opponent1",
+    delta: -7_500,
+    spell: "pulse" as const,
+    periodic: false,
+    x: 0.4,
+    y: 0.3,
+    progress: 0,
+  };
+  const pulse = SPELLS.find((row) => row.id === "pulse");
+  expect(combatTextSpell(entry)?.name).toBe(pulse?.name);
+  expect(combatTextSpell({ ...entry, spell: null })).toBeNull();
+  // Valid: a spell, a pulse over time of a spell, no spell at all, or the
+  // older shape without the fields.
+  for (const ok of [
+    entry,
+    { ...entry, spell: "blight" as const, periodic: true },
+    { ...entry, spell: null, periodic: false },
+    { ...entry, spell: undefined, periodic: undefined },
+  ]) {
+    expect(validCombatText(ok)).toBe(true);
+  }
+  // Refused: a spell the data lacks, a pulse without its spell, a non-boolean flag.
+  for (const bad of [
+    { ...entry, spell: "fireworks" },
+    { ...entry, spell: 0 },
+    { ...entry, spell: null, periodic: true },
+    { ...entry, periodic: "yes" },
+  ]) {
+    expect(validCombatText(bad as unknown as typeof entry)).toBe(false);
+  }
+  error.set("");
+  nameplateScene.set(
+    snapshot({
+      combatText: [entry, { ...entry, id: 2, spell: "blight", periodic: true, delta: -1_500 }],
+    }),
+  );
+  render(<CombatText />);
+  expect(screen.getByText("7,500").dataset.spell).toBe("pulse");
+  expect(screen.getByText("7,500").dataset.periodic).toBeUndefined();
+  expect(screen.getByText("1,500").dataset.spell).toBe("blight");
+  expect(screen.getByText("1,500").dataset.periodic).toBe("");
 });
