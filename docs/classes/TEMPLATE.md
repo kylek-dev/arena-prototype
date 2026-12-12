@@ -1,0 +1,229 @@
+# Class kit template
+
+**Status:** Proposal, 2026-12-12. Class kits are design documents: nothing
+here is implemented yet. Numbers are provisional and set by playtests.
+
+A class decides which spells a player can use. Each class has one role and
+one kit, described in its own file in this folder. Every kit fills the same
+categories below, so kits can be compared side by side and gaps are easy to
+see.
+
+## Roster
+
+| Class | Role | Theme | Resource (from `classes.rs`) | File |
+|---|---|---|---|---|
+| Gladiator | Melee | Arena champion, two-handed greatsword | Momentum | [gladiator.md](gladiator.md) |
+| Nightblade | Melee | Shadow skirmisher, paired blades, ambush | Energy + Dread | [nightblade.md](nightblade.md) |
+| Sunwarden | Melee | Radiant zealot with hammer and chain (new) | Zeal (new) | [sunwarden.md](sunwarden.md) |
+| Necromancer | Caster | Death magic, souls and ghouls | Suffering | [necromancer.md](necromancer.md) |
+| PlagueDoctor | Caster | Toxins, contagion, alchemical darts | Mana + Toxicity | [plaguedoctor.md](plaguedoctor.md) |
+| Riftcaller | Caster | Spatial rifts, displacement, arcane fire (new) | Flux (new) | [riftcaller.md](riftcaller.md) |
+| Wildkeeper | Healer | Nature warden with a beast companion | LifeEssence | [wildkeeper.md](wildkeeper.md) |
+| Bloodbinder | Healer | Blood magic: heals paid in life, bonds between allies | Blood | [bloodbinder.md](bloodbinder.md) |
+| Tidesinger | Healer | Water and song: currents, tides, cleansing (new) | Cadence (new) | [tidesinger.md](tidesinger.md) |
+
+Sunwarden, Riftcaller and Tidesinger are working names for new classes. The
+code still has healer specialisations (PlagueSurgeon, BloodHealer,
+NatureGuardian) from before this roster; one role per class replaces them
+once accepted.
+
+## Categories and counts
+
+Each kit has a number of abilities in every category, within the given range.
+An ability counts in one primary category; it may name a secondary one (for
+example a charge that also roots). Prefer the low end of a range unless the
+class identity needs more: the game wants few, meaningful buttons
+([GAME.md](../GAME.md)). Suggested total: 20–26 actives plus 0–3 passives.
+
+### Damage & Burst Kit (5–8 abilities)
+
+- **Filler / Builder (1–2):** Low-cooldown or spammable attacks used to generate combat resources and apply steady pressure between setups.
+- **Core Spender / Hard-Hitter (1–2):** Primary high-damage abilities used to force enemy defensives once a target is locked down.
+- **Major Burst Cooldown (1–2):** A 1.5-to-2-minute offensive amplifier that defines a team's main attack window and forces the opponent to trade a major defensive.
+- **Mini-Burst / Setup Cooldown (1–2):** A 30-to-45-second damage spike timed around Diminishing Returns (DR) resets to create pressure between major cooldowns.
+- **Execute / Finisher (0–1):** High-damage abilities unlocked only when a target drops below a low health threshold (typically 20%–35%) to secure kills through healing.
+
+**Healers use Healing & Throughput (5–8 abilities) instead,** with the same shape:
+
+- **Efficient Heal / Builder (1–2):** cheap or low-cooldown heals (or heal-over-time) that keep allies topped up and build the resource.
+- **Big Heal (1–2):** the main cast-time heal that answers a burst window if the healer is free to cast.
+- **Major Healing Cooldown (1–2):** a 1.5-to-3-minute throughput amplifier or group heal traded against the enemy's major burst.
+- **Mini Healing Cooldown (1–2):** a 30-to-45-second instant heal or shield for the pressure between major cooldowns.
+- **Emergency Save (0–1):** a strong heal or effect usable only when an ally is below 20%–35% health.
+
+Healers also keep **1–2 damage abilities** (listed in this block, tagged
+`damage`) so they can pressure in 2v2.
+
+### Crowd Control & Disruption (5–9 abilities)
+
+- **Interrupt / Spell Lock (1):** A 12-to-24-second instant ability (usable outside the global cooldown) that cancels an enemy's cast and locks out that ability category.
+- **Hard Stun (1):** A 30-to-60-second stun used on the primary kill target to prevent them from activating defensives during a burst window.
+- **Spammable / Long-Duration CC (0–1):** Castable incapacitates or fears (lasting 6–8 seconds) used on an enemy healer to shut down healing during an offensive push.
+- **Instant / Micro-CC (1–2):** Short 2-to-4-second disorients, incapacitates, or silences used to peel enemy burst, stop casts, or chain into longer crowd control.
+- **Snare / Slow (1):** A spammable or passive ~50% movement speed reduction used to prevent melee fighters from sticking to targets or casters from breaking line-of-sight.
+- **Root / Knockback / Pull (1–2):** Positional tools used to peel attackers off a healer, knock enemies off ledges, or yank targets out from behind cover.
+
+### Defensives & Anti-CC (3–6 abilities)
+
+- **Universal CC Break (1):** A 1.5-to-2-minute universal cooldown that immediately clears all loss-of-control effects.
+- **Major Defensive / Immunity (1–2):** A 2-to-5-minute emergency button (such as full damage immunity or high parry/dodge) traded directly against an enemy's major burst cooldown.
+- **Minor Defensive / Wall (1–2):** A 45-to-90-second flat damage reduction (20%–40%) or absorb shield traded against an enemy's mini-burst.
+- **Self-Sustain / Off-Heal (1):** An instant or castable heal used while kiting behind cover to stabilize when the team's healer is incapacitated.
+
+### Mobility & Positioning (2–4 abilities)
+
+- **Gap Closer / Escape (1–2):** Instant teleports, charges, or leaps used aggressively to close distance or defensively to break line-of-sight.
+- **Sprint / Snare Immunity (1):** A temporary movement speed burst or root/slow immunity used to cross the map or escape melee pressure.
+
+### Buffs, Debuffs & Team Utility (3–6 abilities)
+
+- **Healing Reduction Debuff (0–1):** A critical debuff (typically reducing healing received by 25%–50%) maintained on the primary target to make kills possible.
+- **Offensive Purge / Strip (0–1):** An ability that removes beneficial buffs, absorb shields, or heal-over-time effects from an enemy.
+- **Defensive Cleanse (0–2):** Tools to remove harmful magic, poison, curse, or bleed effects from yourself or allies (with healers possessing a fast ~8-second cooldown cleanse).
+- **Teammate Peel / External Utility (1–2):** Protective abilities (such as damage transfers or group mitigation zones) used to save a teammate who has run out of personal defensives.
+
+The Universal CC Break is one common ability shared by every class,
+**Break Free**: instant, off the GCD, 120 s cooldown, no cost, no school;
+removes every loss-of-control effect (stun, incapacitate, fear) on the
+caster. It does not remove roots, slows or silences: classes answer those
+with their own Sprint / Snare Immunity tools. Kits list it as
+"Break Free (shared)" and count it in their totals.
+
+### Area effects (required in every kit)
+
+Team fights need spells that hit more than one unit. Area is a property of
+an ability, not a separate category: the abilities above can be area
+abilities. Every kit has at least:
+
+- **One area damage ability** (healers: one area heal and one area
+  damage ability), for example a cleave, a ground blast, a cone, a pulse
+  around the caster or a damage-over-time field.
+- **One area crowd control or disruption ability,** for example a
+  stun or fear around the caster, a root or slow field, a knockback ring,
+  a cone silence or an area interrupt.
+
+Most kits will have three to six area abilities. Area crowd control is
+strong: keep durations shorter or cooldowns longer than the single-target
+equivalent, and say how it counts for diminishing returns (each unit hit
+gets its own DR). Say whether an area hurts every enemy in it or has a
+target cap, and whether it is telegraphed (a visible marker or cast before
+it lands) so opponents can step out.
+
+Area shapes:
+
+- **Around the caster:** radius in metres (a pulse, a nova, a whirl).
+- **Ground circle:** placed at a range, radius in metres; instant or
+  lasting a few seconds as a zone.
+- **Cone:** from the caster, reach in metres and angle in degrees.
+- **Line:** from the caster, length and width in metres.
+- **Around the target:** a splash or cleave on units near the main target.
+- **Chain:** jumps between nearby units, with a jump count and range.
+
+## The game's rules today
+
+Kits use these so they can be built from data later. Source:
+`crates/arena-sim/src/` (`spells.rs`, `formulas.rs`, `arena.rs`,
+`auto_attacks.rs`), [ABILITIES.md](../ABILITIES.md) and ADR 0064.
+
+- **Time:** 30 ticks a second. Global cooldown 1.15 s; a spell can be
+  off the GCD or use a custom GCD. GCD starts with the cast; the cooldown
+  starts when the cast completes; an interrupted cast costs nothing.
+- **Health:** every unit has 100 health, so damage and healing numbers read
+  as a percentage of a full health bar. Resources go to 100.
+- **Distances:** millimetres in code; write metres. Melee reach 2 m. Run
+  speed about 7.2 m/s. Test spells reach 6 m (instant) and 12 m (cast).
+- **Casting:** casts stop movement unless the spell allows casting while
+  moving. Range and line of sight are checked at start and at completion.
+- **Targets:** Enemy, Friendly (includes self), Self, plus Ground and Cone
+  from the data draft.
+- **Effects that exist:** Damage, Heal, DamageOverTime, HealOverTime,
+  CrowdControl, MovementSpeed (slow or haste), DamageDone and DamageTaken
+  modifiers, Summon, GainResource / ReduceResource, Interrupt (lockout),
+  Conditional (target health above/below, target has/lacks an effect,
+  caster has an effect, target stunned).
+- **Crowd control kinds:** Stun, Incapacitate (any damage breaks it), Fear
+  (runs from the caster), Silence (no spells, weapon blows allowed), Root
+  (no walking), Disarm (no weapon blows). Stun, incapacitate and fear take
+  control away.
+- **Diminishing returns (current formula):** per target and kind, the
+  second application lasts half as long, the third does nothing. The reset
+  window is not decided.
+- **Damage categories:** Physical, Shadow, Poison, Blood, Nature, Pet. A
+  new category (for example Radiant, Arcane, Frost) is a new mechanic.
+- **Interrupt lockout:** a lockout stops a spell school; schools are not
+  fully defined yet, so name the school a spell belongs to.
+- **Auras:** one caster's aura from one spell refreshes, not stacks.
+  Death clears auras.
+
+- **Area effects today:** none in play. The draft data contract has Ground
+  and Cone targets and a passive `BecomeAoE` (turn a spell into a radius),
+  but nothing resolves an area yet, so every area ability needs the new
+  area mechanic: list its shapes under "New mechanics".
+
+Anything else (area effects, absorb shields, immunity, knockback, pull, charge, leap,
+teleport, stealth, dispel/purge/cleanse, healing reduction, damage
+transfer, ground zones, charges, procs, CC break) is a **new mechanic**:
+use it if the kit needs it, and list it in the class file's "New mechanics"
+section so the implementation phase can plan it.
+
+## Originality
+
+Use original names and ideas (AGENTS.md: no Blizzard names, data or
+spells). Generic words are fine ("Interrupt", "Stun"), but spell names must
+not copy a known game's spell (no "Kidney Shot", "Polymorph",
+"Blink", "Divine Shield", "Mortal Strike", and so on). The kit should feel
+like this class, not a renamed class from another game.
+
+## Class file format
+
+Each class file follows this outline, in this order.
+
+```markdown
+# <Class>
+
+**Role:** Melee | Caster | Healer · **Status:** Proposal, <date>
+**Resource:** <name(s)>: how it is gained, spent and whether it decays.
+**Range:** where the class fights (melee 2 m, mid 20 m, long 30 m...).
+**Damage categories / schools:** ...
+
+## Identity
+Two or three short paragraphs: fantasy, how the class plays, what it is
+best at, its clear weakness, and the one signature mechanic no other class has.
+
+## Kit summary
+Table: category → count → ability names. Check every range in TEMPLATE.md
+is met. Totals line: actives, passives, and area abilities (named).
+
+## Abilities
+One subsection per ability, grouped by the template categories in order:
+### <Ability name>
+- **Category:** <template category> (secondary: <optional>)
+- **Cast:** instant | <s> cast | channel <s> · **Cooldown:** <s> · **GCD:** normal | off | <s>
+- **Cost:** <amount resource> or generates <amount>
+- **Range / target:** <m>, Enemy | Friendly | Self | Ground | Cone <deg>
+- **Area:** single target | around caster <r> m | ground circle <r> m
+  (zone <s>) | cone <m>/<deg> | line <m>×<m> | around target <r> m |
+  chain <jumps>×<m>; target cap if any; telegraphed or not
+- **Effects:** what it does, in order, with numbers (damage/heal in % of
+  max health, durations in s). Name the CC kind and the school.
+- **Use:** one or two lines on when and why a player presses it.
+- **Icon brief:** one line describing the icon art (subject, colour, mood)
+  for the implementation phase. No images now.
+
+## Passives
+0–3 passives, same fields where they apply.
+
+## Gameplay loop
+How an opener, a burst window, a defensive trade and a reset play out.
+
+## Strengths, weaknesses and counterplay
+What beats this class and what it beats; how an opponent reads and answers
+its threats (visible auras, cast bars, telegraphs).
+
+## New mechanics
+Bulleted list of every mechanic the kit needs that the simulation does not
+have yet (see "The game's rules today"), one line each.
+
+## Open questions
+Balance or design questions for playtests.
+```
