@@ -10,6 +10,7 @@ pub mod melee;
 pub mod movement;
 pub mod policy;
 pub mod runner;
+pub mod schools;
 pub mod shields;
 pub mod telemetry;
 pub mod zones;

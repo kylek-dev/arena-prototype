@@ -223,7 +223,7 @@ function Nameplate({
       <UnitCast unitId={unit.id} cast={activeCast} who={unit.name} variant="nameplate" />
       {lockedOut && (
         <span className="nameplate-lockout" aria-hidden="true">
-          Locked
+          {unit.lockoutSchool ? `${unit.lockoutSchool} locked` : "Locked"}
         </span>
       )}
     </button>

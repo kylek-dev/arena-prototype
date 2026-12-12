@@ -175,7 +175,7 @@ fn class_with_abilities(count: usize) -> String {
         text.push_str(&format!(
             "\n[[abilities]]\nid = \"extra_{n}\"\nname = \"Extra {n}\"\ntarget_type = \"Enemy\"\n\
              resource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 1_000\n\
-             gcd = \"Normal\"\nrange_mm = 6_000\ncast_while_moving = true\n\
+             gcd = \"Normal\"\nrange_mm = 6_000\ncast_while_moving = true\nschool = \"Alchemy\"\n\
              effects = [{{ type = \"Damage\", amount = {}, categories = [\"Shadow\"] }}]\n",
             n + 1
         ));
@@ -605,6 +605,8 @@ fn fixture_spells_keep_their_old_values() {
                 dispel,
                 // One effect each, of the ability's type.
                 dispels: vec![dispel; spell.leaves().len()],
+                // Each ability's school (ADR 0107), as the fixture names it.
+                school: data.school_of(spell.id),
                 ..spell
             }
         })
@@ -846,8 +848,8 @@ fn values_out_of_range_are_rejected() {
     assert_error(
         &with_class(
             TEST,
-            "range_mm = 0\ncast_while_moving = true\ndispel = \"Magic\"\neffects = [{ type = \"DamageDone\"",
-            "range_mm = 5_000\ncast_while_moving = true\ndispel = \"Magic\"\neffects = [{ type = \"DamageDone\"",
+            "range_mm = 0\ncast_while_moving = true\nschool = \"Alchemy\"\ndispel = \"Magic\"\neffects = [{ type = \"DamageDone\"",
+            "range_mm = 5_000\ncast_while_moving = true\nschool = \"Alchemy\"\ndispel = \"Magic\"\neffects = [{ type = \"DamageDone\"",
         ),
         &[
             FIXTURE_PATHS[TEST],
@@ -1827,6 +1829,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Magic"
 conditions = [{ type = "Any", conditions = [{ type = "TargetHealthAbove", percent = 80 }, { type = "TargetHealthBelow", percent = 20 }] }]
 
@@ -1847,6 +1850,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Alchemy"
 effects = [{ type = "Damage", amount = 14, categories = ["Poison"], scale = { per_aura = 3, auras = ["blight", "hobble"], max = 19 } }]
 
 [[abilities]]
@@ -1860,6 +1864,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Alchemy"
 
 [[abilities.effects]]
 type = "Conditional"
@@ -2206,7 +2211,7 @@ fn area_ability(target: &str, cooldown_ms: u32, effects: &str, area: &str) -> St
         format!("area = {area}\n")
     };
     format!(
-        "\n[[abilities]]\nid = \"area_probe\"\nname = \"Area Probe\"\ntarget_type = \"{target}\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = {cooldown_ms}\ngcd = \"Normal\"\nrange_mm = {range}\ncast_while_moving = true\ndispel = \"Magic\"\neffects = {effects}\n{area}"
+        "\n[[abilities]]\nid = \"area_probe\"\nname = \"Area Probe\"\ntarget_type = \"{target}\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = {cooldown_ms}\ngcd = \"Normal\"\nrange_mm = {range}\ncast_while_moving = true\nschool = \"Alchemy\"\ndispel = \"Magic\"\neffects = {effects}\n{area}"
     )
 }
 
@@ -2693,7 +2698,7 @@ fn kits_hold_at_most_the_template_maximum() {
         (0..count)
             .map(|index| {
                 format!(
-                    "\n[[abilities]]\nid = \"filler_{index}\"\nname = \"Filler {index}\"\ntarget_type = \"Enemy\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 0\ngcd = \"Normal\"\nrange_mm = 20_000\ncast_while_moving = true\neffects = {AREA_DAMAGE}\n"
+                    "\n[[abilities]]\nid = \"filler_{index}\"\nname = \"Filler {index}\"\ntarget_type = \"Enemy\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 0\ngcd = \"Normal\"\nrange_mm = 20_000\ncast_while_moving = true\nschool = \"Alchemy\"\neffects = {AREA_DAMAGE}\n"
                 )
             })
             .collect()
@@ -3119,6 +3124,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Magic"
 
 [[abilities.effects]]
@@ -3141,6 +3147,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Magic"
 effects = [
   { type = "HealingTaken", percent = -25, duration_ms = 6_000, spread_max_ms = 3_000, dispel = "None" },
@@ -3159,6 +3166,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Curse"
 effects = [
   { type = "Purge", types = ["Magic"], priority = ["Shields"], max = 1 },
@@ -3178,6 +3186,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Magic"
 effects = [{ type = "Shield", amount = 3, duration_ms = 12_000, max_percent = 34, scale = { type = "PerSummon", percent_per = 8, max_percent = 24 } }]
 
@@ -3474,7 +3483,7 @@ fn bad_shields_and_modifiers_are_rejected() {
 /// immunity rules (ADR 0104).
 fn self_ability(effects: &str, more: &str) -> String {
     format!(
-        "\n[[abilities]]\nid = \"immunity_probe\"\nname = \"Immunity Probe\"\ntarget_type = \"Self\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 0\ngcd = \"Normal\"\nrange_mm = 0\ncast_while_moving = true\ndispel = \"Magic\"\n{more}effects = {effects}\n"
+        "\n[[abilities]]\nid = \"immunity_probe\"\nname = \"Immunity Probe\"\ntarget_type = \"Self\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 0\ngcd = \"Normal\"\nrange_mm = 0\ncast_while_moving = true\nschool = \"Alchemy\"\ndispel = \"Magic\"\n{more}effects = {effects}\n"
     )
 }
 
@@ -3596,7 +3605,7 @@ fn immunity_parry_and_removal_effects_are_checked() {
 /// close every playable kit (none other), have no class, and cost nothing.
 #[test]
 fn shared_abilities_close_every_playable_kit() {
-    let shared = "\n[[shared_abilities]]\nid = \"unbind\"\nname = \"Unbind\"\ntarget_type = \"Self\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 120_000\ngcd = \"Off\"\nrange_mm = 0\ncast_while_moving = true\nusable_while = [\"Stun\", \"Incapacitate\", \"Fear\"]\neffects = [{ type = \"RemoveControls\", controls = [\"Stun\", \"Incapacitate\", \"Fear\"] }]\n";
+    let shared = "\n[[shared_abilities]]\nid = \"unbind\"\nname = \"Unbind\"\ntarget_type = \"Self\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 120_000\ngcd = \"Off\"\nrange_mm = 0\ncast_while_moving = true\nschool = \"Alchemy\"\nusable_while = [\"Stun\", \"Incapacitate\", \"Fear\"]\neffects = [{ type = \"RemoveControls\", controls = [\"Stun\", \"Incapacitate\", \"Fear\"] }]\n";
     let combat = format!("{FIXTURE_COMBAT}{shared}");
     let data = load(&combat, FIXTURE_CLASSES).unwrap();
     let before = fixture();
@@ -3652,6 +3661,7 @@ fn dispels_read_and_are_checked() {
                 include_control: true,
                 order: RemovalOrder::Oldest,
                 transfer_percent: None,
+                include_healing_reduction: false,
             },
             on_each: vec![
                 ShieldTrigger {
@@ -3760,7 +3770,20 @@ fn dispels_read_and_are_checked() {
             .expect_err("an unknown type"),
         &["unknown variant `Disease`"],
     );
-    let cases: [(&str, &str); 11] = [
+    // A transfer may move healing reduction (Shoulder the Wound); a plain
+    // cleanse may not, any type or not.
+    let shoulder = r#"[{ type = "Cleanse", types = ["Magic"], include_control = false, max = 2, transfer_percent = 50, include_healing_reduction = true }]"#;
+    let data = with_ability(&area_ability("FriendlyNotSelf", 0, shoulder, "")).unwrap();
+    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
+    assert!(matches!(
+        kit.spells.last().unwrap().effects[0],
+        SpellEffect::Cleanse { rule, .. } if rule.include_healing_reduction
+    ));
+    let cases: [(&str, &str); 12] = [
+        (
+            r#"[{ type = "Cleanse", types = ["Magic", "Poison", "Curse", "Bleed"], include_healing_reduction = true }]"#,
+            "`include_healing_reduction` is only for a transfer (`transfer_percent`): a healing reduction is never dispelled",
+        ),
         (
             r#"[{ type = "Cleanse" }]"#,
             "needs `types`, `categories` or `roots_and_slows = true`",
@@ -4128,5 +4151,148 @@ fn movement_effects_read_and_are_checked() {
         ))
         .expect_err("min on self"),
         &["immunity_probe", "`min_range_mm` needs a target or a point"],
+    );
+}
+
+/// Schools (ADR 0107): the rules' list names them in order, every ability
+/// names one or "None", and a `physical` school's abilities are physical
+/// or martial for dispels.
+#[test]
+fn schools_are_read_in_order_and_named_by_every_ability() {
+    use crate::schools::School;
+    let data = fixture();
+    let ids: Vec<_> = data.rules().schools.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["Martial", "Alchemy", "Nature"]);
+    assert!(data.rules().schools[0].physical);
+    assert!(!data.rules().schools[1].physical);
+    assert_eq!(data.school("Alchemy"), Some(School::new(1)));
+    assert_eq!(data.school("None"), None);
+    assert_eq!(data.school("Frost"), None);
+    let kit = fixture_kit();
+    let school = |key: &str| kit.spells[data.spell_id(key).unwrap().index()].school;
+    assert_eq!(school("rift_bolt"), Some(School::new(1)));
+    assert_eq!(school("mend"), Some(School::new(2)));
+    assert_eq!(school("haft_strike"), Some(School::new(0)));
+    // "None": a schoolless ability.
+    let none = area_ability("Enemy", 0, AREA_DAMAGE, "").replace("\"Alchemy\"", "\"None\"");
+    let data: &'static CombatData = Box::leak(Box::new(with_ability(&none).unwrap()));
+    let kit = ArenaKit::from_data(data);
+    assert_eq!(
+        kit.spells[data.spell_id("area_probe").unwrap().index()].school,
+        None
+    );
+}
+
+/// The loader refuses an ability without a school or naming one the rules
+/// lack, `Lockout` on a schoolless ability, and a bad school list.
+#[test]
+fn schools_are_checked() {
+    // Missing: the field is required.
+    let missing = area_ability("Enemy", 0, AREA_DAMAGE, "").replace("school = \"Alchemy\"\n", "");
+    assert_error(
+        &with_ability(&missing).expect_err("no school"),
+        &["missing field `school`"],
+    );
+    let unknown = area_ability("Enemy", 0, AREA_DAMAGE, "").replace("\"Alchemy\"", "\"Frost\"");
+    assert_error(
+        &with_ability(&unknown).expect_err("an unknown school"),
+        &[
+            "area_probe",
+            "`school` `Frost` is not a school of combat.toml",
+            "Martial, Alchemy, Nature",
+        ],
+    );
+    // Only an ability with a school can be locked out.
+    let schoolless = area_ability("Enemy", 0, AREA_DAMAGE, "")
+        .replace("\"Alchemy\"\n", "\"None\"\nusable_while = [\"Lockout\"]\n");
+    assert_error(
+        &with_ability(&schoolless).expect_err("Lockout without a school"),
+        &["area_probe", "names `Lockout` on an ability with no school"],
+    );
+    let locked = area_ability("Enemy", 0, AREA_DAMAGE, "").replace(
+        "\"Alchemy\"\n",
+        "\"Alchemy\"\nusable_while = [\"Lockout\"]\n",
+    );
+    with_ability(&locked).unwrap();
+    // The list: no "None", one capitalised word each, each once.
+    for (to, error) in [
+        (
+            "id = \"None\"",
+            "must be one capitalised word, not \"None\"",
+        ),
+        ("id = \"nature\"", "must be one capitalised word"),
+        ("id = \"Two Words\"", "must be one capitalised word"),
+        (
+            "id = \"Alchemy\"\n\n[[schools]]\nid = \"Alchemy\"",
+            "`id` is used twice",
+        ),
+    ] {
+        let errors = with_rules("id = \"Nature\"", to);
+        assert_error(&errors, &["combat.toml", error]);
+    }
+    let mut many = FIXTURE_COMBAT.to_owned();
+    for n in 0..crate::schools::MAX_SCHOOLS {
+        many.push_str(&format!(
+            "\n[[schools]]\nid = \"Extra{}\"\n",
+            char::from(b'A' + n as u8)
+        ));
+    }
+    assert_error(
+        &load(&many, FIXTURE_CLASSES).expect_err("too many schools"),
+        &["`schools` lists 19, at most 16 are allowed"],
+    );
+}
+
+/// A `physical` school makes its abilities physical or martial for
+/// dispels (ADR 0105, ADR 0107): a damage-free Martial control is `None`
+/// or `Bleed`, never `Magic`; the same control of a spell school may be
+/// `Magic`.
+#[test]
+fn a_physical_schools_effects_are_never_dispellable() {
+    let shout = |school: &str, dispel: &str| {
+        area_ability("Enemy", 0, AREA_STUN, "")
+            .replace("\"Alchemy\"", &format!("\"{school}\""))
+            .replace("dispel = \"Magic\"", &format!("dispel = \"{dispel}\""))
+    };
+    assert_error(
+        &with_ability(&shout("Martial", "Magic")).expect_err("a martial Magic stun"),
+        &[
+            "area_probe",
+            "a physical or martial ability's effects are never dispellable",
+        ],
+    );
+    with_ability(&shout("Martial", "None")).unwrap();
+    with_ability(&shout("Alchemy", "Magic")).unwrap();
+    let data = fixture();
+    let martial = data.ability(data.spell_id("clout").unwrap());
+    assert!(is_martial(martial, Some(data.rules())));
+    assert!(!is_martial(martial, None));
+}
+
+/// The damage categories Radiant, Arcane and Water (ADR 0107) read like
+/// the others; a name the rules lack is refused.
+#[test]
+fn radiant_arcane_and_water_are_damage_categories() {
+    use crate::spells::DamageCategory;
+    for (name, category) in [
+        ("Radiant", DamageCategory::Radiant),
+        ("Arcane", DamageCategory::Arcane),
+        ("Water", DamageCategory::Water),
+    ] {
+        let effects = format!("[{{ type = \"Damage\", amount = 10, categories = [\"{name}\"] }}]");
+        let data: &'static CombatData = Box::leak(Box::new(
+            with_ability(&area_ability("Enemy", 0, &effects, "")).unwrap(),
+        ));
+        let kit = ArenaKit::from_data(data);
+        let probe = &kit.spells[data.spell_id("area_probe").unwrap().index()];
+        assert!(matches!(
+            &probe.effects[0],
+            SpellEffect::Damage { categories, .. } if categories == &[category]
+        ));
+    }
+    let frost = r#"[{ type = "Damage", amount = 10, categories = ["Frost"] }]"#;
+    assert_error(
+        &with_ability(&area_ability("Enemy", 0, frost, "")).expect_err("no Frost category"),
+        &["unknown variant `Frost`"],
     );
 }

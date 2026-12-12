@@ -633,7 +633,7 @@ fn harmful_immunity_refuses_interrupts_and_ignores_enemy_refreshes() {
             .any(|event| matches!(event, ArenaEvent::CastInterrupted { .. }))
     );
     assert!(arena.fighters[1].active_cast.is_some());
-    assert_eq!(arena.fighters[1].lockout_remaining, 0);
+    assert!(arena.fighters[1].lockouts.is_empty());
 }
 
 /// A zone's `Inside` aura and its `Enter` blow are refused by the
@@ -659,27 +659,33 @@ fn a_zones_inside_aura_and_entry_blow_are_refused_by_immunity() {
     assert!(holds(&arena, 0, "test_ground_mire"));
 }
 
-/// Break Free has no school (ADR 0104, proposed): a silence or an
+/// Break Free has no school (ADR 0104, ADR 0107): a silence or an
 /// interrupt's lockout on top of a stun never keeps it from being pressed,
-/// while an ability usable only while stunned is still shut out.
+/// while an ability usable only while stunned is still shut out by a
+/// silence (and, with a school, only by its own school's lockout).
 #[test]
 fn break_free_is_usable_while_silenced_and_locked_out() {
     let mut arena = fixture_match(1);
     // Locked out: 1 interrupts 0's cast, then stuns it.
     cast(&mut arena, 0, "rift_bolt", 1);
     cast(&mut arena, 1, "quell", 0);
-    assert!(arena.fighters[0].lockout_remaining > 0);
+    assert!(arena.fighters[0].is_locked_out());
     cast(&mut arena, 1, "test_bash", 0);
     assert!(arena.fighters[0].auras.controls().lost_control());
+    // Rift Bolt's school is locked; the seal's (another) is not.
     assert_eq!(
-        rejection(&try_cast(&mut arena, 0, "test_seal", 0)),
-        Some(Rejection::Silenced)
+        arena.can_cast(0, SpellId::named("pulse"), Some(1)),
+        Err(Rejection::Stunned)
+    );
+    assert_eq!(
+        arena.can_cast(0, SpellId::named("test_seal"), Some(0)),
+        Ok(())
     );
     cast(&mut arena, 0, "break_free", 0);
     assert!(!arena.fighters[0].auras.controls().lost_control());
-    assert!(arena.fighters[0].lockout_remaining > 0);
+    assert!(arena.fighters[0].is_locked_out());
     // Silenced (by the test class's Hush) and stunned.
-    arena.fighters[0].lockout_remaining = 0;
+    arena.fighters[0].lockouts = crate::schools::Lockouts::EMPTY;
     let hush = SpellId::named("hush");
     arena.fighters[0].auras.apply(Aura {
         spell: hush,

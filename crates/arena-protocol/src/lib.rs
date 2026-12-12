@@ -22,6 +22,7 @@ use arena_sim::arena::{
 use arena_sim::auras::{Aura, Auras, MAX_AURAS, MAX_SPELL_EFFECTS, aura_spec};
 use arena_sim::classes::Class;
 use arena_sim::diminishing::{DR_KINDS, Diminishing, DrEntry, DrKind};
+use arena_sim::schools::{Lockouts, School};
 use arena_sim::spells::{Control, MAX_RESOURCES, SpellEffect, SpellId};
 use arena_sim::zones::{GroundArea, MAX_FIGHTER_AREAS, Stage};
 use serde::{Deserialize, Serialize};
@@ -109,7 +110,13 @@ use serde::{Deserialize, Serialize};
 ///     (decoding accepts one only from a spell that moves that way, with
 ///     its points on the floor's bounds), the `DisplacementResisted` event
 ///     after `Parried`, and the `Rooted` rejection after `CannotAct`.
-pub const PROTOCOL_VERSION: u16 = 28;
+/// 29: spell schools (ADR 0107): each fighter's `lockouts` (every locked
+///     school and its ticks left, `WireLockouts`) in place of the one
+///     `lockout_remaining`, in snapshots and in deltas (`MASK_LOCKOUT`
+///     carries the list); decoding refuses a school the data lacks or one
+///     outside the fighter's kit. `CastInterrupted` is unchanged: the
+///     locked school is the stopped spell's.
+pub const PROTOCOL_VERSION: u16 = 29;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -187,13 +194,21 @@ pub const PROTOCOL_VERSION: u16 = 28;
 ///    beside a target, an enemy to a point and swaps land at once on open
 ///    floor; the state hash covers each fighter's move in progress; the
 ///    melee fixture's movement spells.
-pub const RULES_VERSION: u32 = 21;
+/// 22: spell schools (ADR 0107): an interrupt locks only the stopped
+///    spell's school (none for a schoolless spell) for the interrupter's
+///    lockout, each school on its own timer; other schools and schoolless
+///    abilities stay castable; a physical school's abilities are never
+///    dispellable; the damage categories Radiant, Arcane and Water; the
+///    PlagueDoctor's Mend in another school than its damage; the state
+///    hash covers each school's timer; the melee fixture's school spells.
+pub const RULES_VERSION: u32 = 22;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
 /// world with full kits cooling down was about 17 KiB at worst then, and is
-/// about 28 KiB with the fixture kit's 68 abilities and a move on every
-/// fighter (protocol 28, measured by `the_largest_world_snapshot_fits_a_frame`,
+/// about 28 KiB with the fixture kit's 68 abilities, a move and every
+/// lockable school locked on every fighter (protocol 29, measured by
+/// `the_largest_world_snapshot_fits_a_frame`,
 /// which also bounds two-byte spell indices); a full 3v3 snapshot is far
 /// smaller. The server never sends a larger frame.
 pub const MAX_SERVER_FRAME: usize = 32 * 1024;
@@ -1243,6 +1258,68 @@ impl WireMotion {
     }
 }
 
+/// A fighter's interrupt lockouts on the wire (ADR 0107, protocol 29):
+/// every locked school, in school order, as `(school, ticks_left)`; no
+/// locked school is one byte (an empty list). Decoding refuses a school the
+/// data lacks, schools out of order or repeated, and a lock of 0 ticks;
+/// [`Combatant::is_valid`] checks that each school is one of the fighter's
+/// kit.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WireLockouts(pub Lockouts);
+
+impl Serialize for WireLockouts {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeSeq;
+        let mut seq = serializer.serialize_seq(Some(self.0.active().count()))?;
+        for (school, ticks) in self.0.active() {
+            seq.serialize_element(&(school.index() as u8, ticks))?;
+        }
+        seq.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for WireLockouts {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visit;
+        impl<'de> serde::de::Visitor<'de> for Visit {
+            type Value = WireLockouts;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                write!(
+                    f,
+                    "the data's schools in order, each locked for a tick or more"
+                )
+            }
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> Result<Self::Value, A::Error> {
+                let mut locks = Lockouts::EMPTY;
+                let mut next = 0usize;
+                while let Some((school, ticks)) = seq.next_element::<(u8, u32)>()? {
+                    let Some(school) =
+                        School::from_index(usize::from(school)).filter(|s| s.index() >= next)
+                    else {
+                        return Err(serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(u64::from(school)),
+                            &self,
+                        ));
+                    };
+                    if ticks == 0 {
+                        return Err(serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(0),
+                            &self,
+                        ));
+                    }
+                    locks.set(school, ticks);
+                    next = school.index() + 1;
+                }
+                Ok(WireLockouts(locks))
+            }
+        }
+        deserializer.deserialize_seq(Visit)
+    }
+}
+
 /// A fighter's diminishing returns on the wire (ADR 0098): every DR kind
 /// with a running window, in kind order, as `(kind, applications,
 /// ticks_left)`. Decoding refuses unknown kinds, kinds out of order or
@@ -1327,7 +1404,9 @@ pub struct FighterState {
     /// Every resource of the fighter's class (ADR 0094).
     pub resources: WireResources,
     pub gcd_remaining: u32,
-    pub lockout_remaining: u32,
+    /// Interrupt lockouts per school (ADR 0107, protocol 29; was one
+    /// `lockout_remaining`).
+    pub lockouts: WireLockouts,
     /// Personal cooldowns, one per spell; only the nonzero ones are sent
     /// (ADR 0093).
     pub cooldowns: WireCooldowns,
@@ -1373,7 +1452,7 @@ impl FighterState {
             health: self.health,
             resources: self.resources.0,
             gcd_remaining: self.gcd_remaining,
-            lockout_remaining: self.lockout_remaining,
+            lockouts: self.lockouts.0,
             cooldowns: self.cooldowns.0.clone(),
             active_cast: self.active_cast.map(ActiveCastState::from),
             buffered_cast: self.buffered_cast.map(BufferedCast::from),
@@ -1397,7 +1476,7 @@ impl FighterState {
             health: fighter.health,
             resources: WireResources(fighter.resources),
             gcd_remaining: fighter.gcd_remaining,
-            lockout_remaining: fighter.lockout_remaining,
+            lockouts: WireLockouts(fighter.lockouts),
             cooldowns: WireCooldowns(fighter.cooldowns.clone()),
             active_cast: fighter.active_cast.map(WireCast::from),
             facing: fighter.facing,

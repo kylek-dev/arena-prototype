@@ -56,6 +56,7 @@ function fixture(overrides: Partial<SpellRow> = {}): SpellRow {
     rangeMm: 7500,
     minRangeMm: 0,
     castWhileMoving: false,
+    school: "Alchemy",
     weapon: false,
     usableWhile: [],
     effects: [],

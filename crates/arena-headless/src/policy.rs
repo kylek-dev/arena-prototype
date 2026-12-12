@@ -209,7 +209,7 @@ pub fn decide(
         })
         .map(|(idx, _)| idx);
     if let Some(victim) = casting_enemy
-        && me.lockout_remaining == 0
+        && !me.lockouts.blocks(SpellId::named("quell").spell())
         && me.cooldowns[SpellId::named("quell").index()] == 0
         && can_afford(me, SpellId::named("quell"))
     {
@@ -229,7 +229,7 @@ pub fn decide(
     // Stagger Rift Bolt casts across mid-range and combat so bots weave visible timed casts.
     let can_bolt = distance <= f64::from(SpellId::named("rift_bolt").spell().range)
         && me.height == 0
-        && me.lockout_remaining == 0
+        && !me.lockouts.blocks(SpellId::named("rift_bolt").spell())
         && me.gcd_remaining == 0
         && me.cooldowns[SpellId::named("rift_bolt").index()] == 0
         && can_afford(me, SpellId::named("rift_bolt"));
@@ -254,7 +254,7 @@ pub fn decide(
 
     let attack = SpellId::attack();
     let can_pulse = distance <= f64::from(attack_range())
-        && me.lockout_remaining == 0
+        && !me.lockouts.blocks(attack.spell())
         && me.gcd_remaining == 0
         && me.cooldowns[attack.index()] == 0
         && can_afford(me, attack);

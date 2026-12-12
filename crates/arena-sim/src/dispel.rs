@@ -119,8 +119,13 @@ pub struct CleanseRule {
     pub include_control: bool,
     pub order: RemovalOrder,
     /// Moves what it takes onto the caster with this percent of the time
-    /// left (Draw the Taint).
+    /// left (Shoulder the Wound).
     pub transfer_percent: Option<u8>,
+    /// A transfer that moves healing reductions too (data
+    /// `include_healing_reduction`, decided 2026-12-12): a healing
+    /// reduction stays undispellable, and only a transfer that says so
+    /// carries it off. Never on a plain cleanse (validation).
+    pub include_healing_reduction: bool,
 }
 impl CleanseRule {
     /// Whether it takes `aura`: a debuff of a dispellable type (a bleed
@@ -134,6 +139,11 @@ impl CleanseRule {
         };
         if spec.polarity != Polarity::Debuff {
             return false;
+        }
+        // A healing reduction is never dispelled; a transfer that names it
+        // moves it (Shoulder the Wound).
+        if matches!(spec.effect, AuraEffect::HealingTaken(change) if change < 0) {
+            return self.include_healing_reduction && self.transfer_percent.is_some();
         }
         let Some(kind) = dispel_type(aura).filter(|&kind| kind != DispelType::Undispellable) else {
             return false;
@@ -268,6 +278,7 @@ mod tests {
             include_control: true,
             order: RemovalOrder::Newest,
             transfer_percent: None,
+            include_healing_reduction: false,
         }
     }
 
@@ -400,6 +411,21 @@ mod tests {
         assert!(rule.takes(&aura("test_pin", 1, 1)), "a slow moves");
         assert!(rule.takes(&aura("test_gash", 0, 1)), "it names Bleed");
         assert!(!rule.takes(&aura("test_gash", 1, 1)), "healing reduction");
+        assert!(!rule.takes(&aura("test_sear", 0, 1)), "healing reduction");
+        // A transfer that names healing reduction moves it (Shoulder the
+        // Wound); a plain cleanse never takes it, whatever it names.
+        let shoulder = CleanseRule {
+            include_healing_reduction: true,
+            ..rule
+        };
+        assert!(shoulder.takes(&aura("test_gash", 1, 1)));
+        assert!(shoulder.takes(&aura("test_sear", 0, 1)));
+        let plain = CleanseRule {
+            include_healing_reduction: true,
+            transfer_percent: None,
+            ..rule
+        };
+        assert!(!plain.takes(&aura("test_sear", 0, 1)));
         assert_eq!(transferred_ticks(31, 50), 15);
         assert_eq!(transferred_ticks(1, 50), 0);
         assert_eq!(transferred_ticks(u32::MAX, 100), u32::MAX);

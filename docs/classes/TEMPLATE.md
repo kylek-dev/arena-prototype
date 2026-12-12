@@ -90,9 +90,10 @@ with their own Sprint / Snare Immunity tools. Kits list it as
 "Break Free (shared)" and count it in their totals. It is defined once,
 in `combat.toml` `[[shared_abilities]]`, and every playable kit closes
 with it ([ADR 0104](../decisions/0104-immunity-break-free-and-parry.md)).
-Proposed (ADR 0104, for the user): having no school, Break Free is also
-usable while silenced and through an interrupt's lockout, so a stun with
-a silence always has a way out (data `usable_while`).
+Proposed (ADR 0104, for the user): Break Free is also usable while
+silenced (data `usable_while`), so a stun with a silence always has a way
+out; it has no school, so an interrupt's lockout never stops it
+([ADR 0107](../decisions/0107-spell-schools-and-lockouts.md)).
 
 ### Dispels (decided 2026-12-12)
 
@@ -117,6 +118,9 @@ an enemy's buffs. The rules:
   in its own text, and kits written before this rule keep their wording.
 - **Healing reduction can never be dispelled**, whatever its source: its
   dispel type is always None.
+  It can still be **moved**: a transfer that names healing reduction
+  (Bloodbinder's Shoulder the Wound) takes it onto the caster (the user's
+  decision, 2026-12-12).
 - **Each type has a colour, and the game always shows it.** A harmful
   effect's icon has a full stone edge lined in its type's colour (all four
   sides, never one edge), and its tooltip names the type in that colour:
@@ -298,10 +302,18 @@ Kits use these so they can be built from data later. Source:
 - **Diminishing returns (current formula):** per target and kind, the
   second application lasts half as long, the third does nothing. The reset
   window is not decided. Knockbacks and pulls share a Displacement kind.
-- **Damage categories:** Physical, Shadow, Poison, Blood, Nature, Pet. A
-  new category (for example Radiant, Arcane, Frost) is a new mechanic.
-- **Interrupt lockout:** a lockout stops a spell school; schools are not
-  fully defined yet, so name the school a spell belongs to.
+- **Damage categories:** Physical, Shadow, Poison, Blood, Nature, Pet,
+  Radiant, Arcane, Water (the last three since slice 1.8). Another
+  category (for example Frost) is a new mechanic.
+- **Interrupt lockout:** an interrupt locks the school of the spell it
+  stopped for the interrupter's lockout; other schools stay castable, each
+  school's lock runs on its own, and an ability with no school (Break
+  Free) is never locked. Every ability names its school; the schools are
+  listed in `combat.toml` (proposed list in
+  [ADR 0107](../decisions/0107-spell-schools-and-lockouts.md)): Martial,
+  Blade and Weapon (physical, so never dispellable), Umbral, Radiant,
+  Shadow, Necromancy, Alchemy, Nature, Arcane, Rift, Beast, Blood, Tide,
+  Song.
 - **Auras:** one caster's aura from one spell refreshes, not stacks.
   Death clears auras.
 

@@ -36,6 +36,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 5_000
 cast_while_moving = true
+school = "Martial"
 # A weapon blow (ADR 0099), so disarms have something to stop and silences
 # something to leave alone.
 weapon = true
@@ -52,6 +53,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Poison"
 # 5 a second for 6 s: 30 in all.
 effects = [{ type = "DamageOverTime", amount = 5, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Poison"] }]
@@ -67,6 +69,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Nature"
 dispel = "Magic"
 effects = [{ type = "HealOverTime", amount = 5, duration_ms = 6_000, tick_interval_ms = 1_000 }]
 
@@ -81,6 +84,7 @@ cooldown_ms = 10_000
 gcd = "Normal"
 range_mm = 6_000
 cast_while_moving = true
+school = "Martial"
 dispel = "None"
 effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 2_000 }]
 
@@ -95,6 +99,7 @@ cooldown_ms = 12_000
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = false
+school = "Nature"
 dispel = "Magic"
 effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 6_000 }]
 
@@ -109,6 +114,7 @@ cooldown_ms = 12_000
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = false
+school = "Alchemy"
 dispel = "Magic"
 effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 4_000 }]
 
@@ -123,6 +129,7 @@ cooldown_ms = 12_000
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Magic"
 effects = [{ type = "ApplyCC", category = "Silence", duration_ms = 3_000 }]
 
@@ -137,6 +144,7 @@ cooldown_ms = 8_000
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Nature"
 dispel = "Magic"
 effects = [{ type = "ApplyCC", category = "Root", duration_ms = 4_000 }]
 
@@ -151,6 +159,7 @@ cooldown_ms = 15_000
 gcd = "Normal"
 range_mm = 6_000
 cast_while_moving = true
+school = "Martial"
 dispel = "None"
 effects = [{ type = "ApplyCC", category = "Disarm", duration_ms = 5_000 }]
 
@@ -165,6 +174,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Martial"
 dispel = "None"
 effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 6_000 }]
 
@@ -179,6 +189,7 @@ cooldown_ms = 12_000
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Nature"
 dispel = "Magic"
 effects = [{ type = "MovementSpeed", percent = 40, duration_ms = 6_000 }]
 
@@ -193,6 +204,7 @@ cooldown_ms = 20_000
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Magic"
 effects = [{ type = "DamageDone", percent = 25, duration_ms = 10_000 }]
 
@@ -207,6 +219,7 @@ cooldown_ms = 10_000
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Curse"
 effects = [{ type = "DamageTaken", percent = 20, duration_ms = 8_000 }]
 
@@ -221,5 +234,6 @@ cooldown_ms = 20_000
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Nature"
 dispel = "Magic"
 effects = [{ type = "DamageTaken", percent = -30, duration_ms = 6_000 }]

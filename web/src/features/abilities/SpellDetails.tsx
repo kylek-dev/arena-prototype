@@ -1,6 +1,6 @@
 import type { Snapshot } from "../../bridge/snapshot";
 import type { AbilityId } from "../../domain/action-bars/model";
-import { SPELLS, availability } from "../../domain/abilities/catalog";
+import { SPELLS, availability, spellSchool } from "../../domain/abilities/catalog";
 import { TooltipCard } from "../../ui/Tooltip";
 import { spellRow } from "../../domain/casting";
 import { formatAmount } from "../../domain/numbers";
@@ -11,6 +11,12 @@ const HEALS: ReadonlySet<AbilityId> = new Set(["mend", "wellspring"]);
 /** A cost with its resource's name from the data (`10 Mana`), or `None`. */
 function costText(cost: number, resource: string) {
   return resource === "None" || cost === 0 ? "None" : `${formatAmount(cost)} ${resource}`;
+}
+
+/** An interrupt's lockout from the data, in seconds; 0 for other spells. */
+function lockoutSeconds(ability: AbilityId) {
+  const interrupt = spellRow(ability).effects.find((effect) => effect.type === "Interrupt");
+  return interrupt?.type === "Interrupt" ? interrupt.lockoutMs / 1000 : 0;
 }
 
 // Shared by spellbook and slotted spells. Combat values only come from the engine.
@@ -30,8 +36,8 @@ export function SpellDetails({
   const facts = state
     ? spec
       ? [
-          ...(ability === "quell"
-            ? [{ label: "Lockout", value: "2 s" }]
+          ...(lockoutSeconds(ability) > 0
+            ? [{ label: "Lockout", value: `${lockoutSeconds(ability)} s` }]
             : spec.power > 0
               ? [
                   {
@@ -40,6 +46,8 @@ export function SpellDetails({
                   },
                 ]
               : []),
+          // Its school (ADR 0107): what an interrupt of it locks.
+          { label: "School", value: spellSchool(ability) },
           { label: "Cost", value: costText(spec.cost, spellRow(ability).resource) },
           { label: "Range", value: spec.range > 0 ? `${spec.range} m` : "Self" },
           { label: "Cast", value: spec.castTime > 0 ? `${spec.castTime} s` : "Instant" },

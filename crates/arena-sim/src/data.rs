@@ -127,12 +127,28 @@ pub struct CombatRules {
     pub diminishing_returns: DiminishingReturns,
     pub area_caps: AreaCaps,
     pub shields: ShieldRules,
+    /// The spell schools (ADR 0107): an interrupt locks the school of the
+    /// cast it stops. Every ability names one, or `"None"`. At most
+    /// [`crate::schools::MAX_SCHOOLS`]; their order gives their indices.
+    pub schools: Vec<SchoolData>,
     /// Abilities every playable class has, defined once (ADR 0104):
     /// TEMPLATE.md's shared Break Free. Each closes every playable class's
     /// kit, after its own abilities; their spell indices follow every class
     /// file's. They cost nothing (`resource = "None"`). Default none.
     #[serde(default)]
     pub shared_abilities: Vec<AbilityData>,
+}
+
+/// One spell school of `combat.toml` (ADR 0107).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SchoolData {
+    /// Its name, as abilities' `school` names it (one capitalised word).
+    pub id: String,
+    /// Its abilities are physical or martial for dispels (ADR 0105): their
+    /// effects are never dispellable (`None`, or `Bleed`). Default `false`.
+    #[serde(default)]
+    pub physical: bool,
 }
 
 /// Absorb shields (ADR 0103): how much one unit may hold and which shield a
@@ -605,15 +621,21 @@ pub struct AbilityData {
     #[serde(default)]
     pub min_range_mm: u32,
     pub cast_while_moving: bool,
+    /// Its spell school (ADR 0107): one of `combat.toml`'s `[[schools]]`,
+    /// or `"None"` for an ability no interrupt locks out (Break Free, and
+    /// the defensives and mobility a kit keeps out of every school).
+    /// Required.
+    pub school: String,
     /// A weapon blow (ADR 0099): a disarm stops it and a silence does not;
     /// every other ability is stopped by a silence and not by a disarm.
     /// Separate from the damage categories. Default `false`.
     #[serde(default)]
     pub weapon: bool,
-    /// What does not stop it (ADR 0104): any of the crowd controls `Stun`,
-    /// `Incapacitate`, `Fear` and `Silence`, and an interrupt's `Lockout`
-    /// (Break Free is usable through all five; silence and lockout
-    /// proposed). Default none: every control and lockout stops it as usual.
+    /// What does not stop it (ADR 0104, ADR 0107): any of the crowd
+    /// controls `Stun`, `Incapacitate`, `Fear` and `Silence`, and `Lockout`:
+    /// usable while any school is locked, its own included (only an ability
+    /// with a school may name it; a schoolless one is never locked out).
+    /// Default none: every control and its school's lockout stop it.
     #[serde(default)]
     pub usable_while: Vec<Hindrance>,
     /// The dispel type of every aura it leaves (ADR 0105): `Magic`,
@@ -891,7 +913,9 @@ pub enum EffectData {
     /// `roots_and_slows`). At most `max` (all without), newest first unless
     /// `order = "Oldest"`. `on_each` fires once per aura taken;
     /// `transfer_percent` moves what it takes onto the caster with that
-    /// percent of its time left (Draw the Taint).
+    /// percent of its time left (Shoulder the Wound), and with
+    /// `include_healing_reduction` healing reductions too (only on a
+    /// transfer: a healing reduction is never dispelled).
     Cleanse {
         #[serde(default)]
         max: Option<u32>,
@@ -907,6 +931,8 @@ pub enum EffectData {
         order: crate::dispel::RemovalOrder,
         #[serde(default)]
         transfer_percent: Option<u32>,
+        #[serde(default)]
+        include_healing_reduction: bool,
         #[serde(default)]
         on_each: Vec<ShieldTriggerData>,
     },
@@ -1578,6 +1604,21 @@ impl CombatData {
     pub fn spell_id(&self, key: &str) -> Option<SpellId> {
         self.keys.get(key).copied()
     }
+
+    /// The school with id `key` (ADR 0107); `None` for "None" and for a
+    /// name the data does not define.
+    pub fn school(&self, key: &str) -> Option<crate::schools::School> {
+        self.rules
+            .schools
+            .iter()
+            .position(|school| school.id == key)
+            .map(|index| crate::schools::School::new(index as u8))
+    }
+
+    /// `spell`'s school (ADR 0107), `None` for a schoolless ability.
+    pub fn school_of(&self, spell: SpellId) -> Option<crate::schools::School> {
+        self.school(&self.ability(spell).school)
+    }
 }
 
 fn version(combat: Source<'_>, classes: &[Source<'_>]) -> u64 {
@@ -1792,6 +1833,46 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
             field,
             errors,
         );
+    }
+    validate_schools(&rules.schools, path, errors);
+}
+
+/// What an ability's `school` says when it has none (ADR 0107).
+pub const NO_SCHOOL: &str = "None";
+
+/// Checks the school list (ADR 0107): at least one, at most
+/// [`crate::schools::MAX_SCHOOLS`], each a capitalised word used once and
+/// never "None".
+fn validate_schools(schools: &[SchoolData], path: &str, errors: &mut Vec<String>) {
+    if schools.is_empty() {
+        errors.push(format!("{path}: `schools` is empty"));
+    }
+    if schools.len() > crate::schools::MAX_SCHOOLS {
+        errors.push(format!(
+            "{path}: `schools` lists {}, at most {} are allowed",
+            schools.len(),
+            crate::schools::MAX_SCHOOLS
+        ));
+    }
+    for (index, school) in schools.iter().enumerate() {
+        let word = school
+            .id
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_uppercase())
+            && school.id.chars().all(|c| c.is_ascii_alphabetic());
+        if !word || school.id == NO_SCHOOL {
+            errors.push(format!(
+                "{path}: school `{}`: `id` must be one capitalised word, not \"{NO_SCHOOL}\"",
+                school.id
+            ));
+        }
+        if schools[..index].iter().any(|other| other.id == school.id) {
+            errors.push(format!(
+                "{path}: school `{}`: `id` is used twice",
+                school.id
+            ));
+        }
     }
 }
 
@@ -2207,6 +2288,31 @@ fn validate_ability(
             errors.push(format!("{at}: `usable_while` names `{hindrance:?}` twice"));
         }
     }
+    // Its school (ADR 0107): one of the rules' list, or "None". Only an
+    // ability with a school can be locked out, so only one names `Lockout`.
+    if ability.school == NO_SCHOOL {
+        if ability.usable_while.contains(&Hindrance::Lockout) {
+            errors.push(format!(
+                "{at}: `usable_while` names `Lockout` on an ability with no school, which no lockout stops"
+            ));
+        }
+    } else if let Some(rules) = rules
+        && !rules
+            .schools
+            .iter()
+            .any(|school| school.id == ability.school)
+    {
+        let known: Vec<_> = rules
+            .schools
+            .iter()
+            .map(|school| school.id.as_str())
+            .collect();
+        errors.push(format!(
+            "{at}: `school` `{}` is not a school of combat.toml (one of {}, or \"{NO_SCHOOL}\")",
+            ability.school,
+            known.join(", ")
+        ));
+    }
     if ability.target_type == TargetType::SelfTarget {
         if ability.range_mm != 0 {
             errors.push(format!("{at}: `range_mm` must be 0 for a `Self` ability"));
@@ -2255,7 +2361,7 @@ fn validate_ability(
         )),
         None => {}
     }
-    validate_dispel_types(ability, &at, errors);
+    validate_dispel_types(ability, rules, &at, errors);
     // One move of the caster (or of its target, for a teleport or a swap)
     // per ability (ADR 0106).
     if ability
@@ -3105,9 +3211,16 @@ fn validate_effect(
             roots_and_slows,
             include_control,
             transfer_percent,
+            include_healing_reduction,
             ..
         } => {
             helpful(errors, "Cleanse");
+            // Healing reduction is never dispelled: only a transfer moves it.
+            if include_healing_reduction && transfer_percent.is_none() {
+                errors.push(format!(
+                    "{at}: `include_healing_reduction` is only for a transfer (`transfer_percent`): a healing reduction is never dispelled"
+                ));
+            }
             if let Some(max) = max {
                 check_range(max, 1, crate::auras::MAX_AURAS as u32, at, "max", errors);
             }
@@ -3553,11 +3666,18 @@ fn validate_healing_done(
     }
 }
 
-/// Whether an ability is physical or martial for dispels (ADR 0105): a
-/// weapon blow (`weapon = true`), or one dealing `Physical` damage (direct
-/// or over time). Schools (slice 1.8) will add the martial school.
-pub fn is_martial(ability: &AbilityData) -> bool {
+/// Whether an ability is physical or martial for dispels (ADR 0105,
+/// ADR 0107): a weapon blow (`weapon = true`), one of a `physical` school
+/// of `rules` (Martial, Weapon, Blade), or one dealing `Physical` damage
+/// (direct or over time).
+pub fn is_martial(ability: &AbilityData, rules: Option<&CombatRules>) -> bool {
     ability.weapon
+        || rules.is_some_and(|rules| {
+            rules
+                .schools
+                .iter()
+                .any(|school| school.physical && school.id == ability.school)
+        })
         || ability.leaves().iter().any(|effect| match effect {
             EffectData::Damage { categories, .. }
             | EffectData::DamageOverTime { categories, .. } => {
@@ -3571,9 +3691,14 @@ pub fn is_martial(ability: &AbilityData) -> bool {
 /// has one (its effect's `dispel`, else the ability's); a physical or
 /// martial ability's auras are `None` or `Bleed`; a healing reduction is
 /// `None`.
-fn validate_dispel_types(ability: &AbilityData, at: &str, errors: &mut Vec<String>) {
+fn validate_dispel_types(
+    ability: &AbilityData,
+    rules: Option<&CombatRules>,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
     use crate::dispel::DispelType;
-    let martial = is_martial(ability);
+    let martial = is_martial(ability, rules);
     let not_martial = |kind: DispelType, at: &str, errors: &mut Vec<String>| {
         if martial && !matches!(kind, DispelType::Undispellable | DispelType::Bleed) {
             errors.push(format!(

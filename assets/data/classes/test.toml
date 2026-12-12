@@ -40,6 +40,9 @@ gains = []
 [auto_attack]
 weapon = "none"
 
+# Schools (ADR 0107), test values: weapon blows and physical effects
+# Martial (a physical school), other harm Alchemy, help and buffs Nature.
+
 [[abilities]]
 id = "haft_strike"
 name = "Haft Strike"
@@ -51,6 +54,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 5_000
 cast_while_moving = true
+school = "Martial"
 # A weapon blow (ADR 0099), so disarms have something to stop and silences
 # something to leave alone.
 weapon = true
@@ -67,6 +71,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Poison"  # proposed (ADR 0105)
 # 1,500 a second for 6 s: 9,000 in all (30% of the pool).
 effects = [{ type = "DamageOverTime", amount = 1_500, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Poison"] }]
@@ -82,6 +87,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Nature"
 # 1,500 a second for 6 s: 9,000 in all (30% of the pool).
 dispel = "Magic"  # proposed (ADR 0105)
 effects = [{ type = "HealOverTime", amount = 1_500, duration_ms = 6_000, tick_interval_ms = 1_000 }]
@@ -97,6 +103,7 @@ cooldown_ms = 10_000
 gcd = "Normal"
 range_mm = 6_000
 cast_while_moving = true
+school = "Martial"
 dispel = "None"  # proposed (ADR 0105)
 effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 2_000 }]
 
@@ -111,6 +118,7 @@ cooldown_ms = 12_000
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = false
+school = "Nature"
 dispel = "Magic"  # proposed (ADR 0105)
 effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 6_000 }]
 
@@ -125,6 +133,7 @@ cooldown_ms = 12_000
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = false
+school = "Alchemy"
 dispel = "Magic"  # proposed (ADR 0105)
 effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 4_000 }]
 
@@ -139,6 +148,7 @@ cooldown_ms = 12_000
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Magic"  # proposed (ADR 0105)
 effects = [{ type = "ApplyCC", category = "Silence", duration_ms = 3_000 }]
 
@@ -153,6 +163,7 @@ cooldown_ms = 8_000
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Nature"
 dispel = "Magic"  # proposed (ADR 0105)
 effects = [{ type = "ApplyCC", category = "Root", duration_ms = 4_000 }]
 
@@ -167,6 +178,7 @@ cooldown_ms = 15_000
 gcd = "Normal"
 range_mm = 6_000
 cast_while_moving = true
+school = "Martial"
 dispel = "None"  # proposed (ADR 0105)
 effects = [{ type = "ApplyCC", category = "Disarm", duration_ms = 5_000 }]
 
@@ -181,6 +193,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Martial"
 dispel = "None"  # proposed (ADR 0105)
 effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 6_000 }]
 
@@ -195,6 +208,7 @@ cooldown_ms = 12_000
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Nature"
 dispel = "Magic"  # proposed (ADR 0105)
 effects = [{ type = "MovementSpeed", percent = 40, duration_ms = 6_000 }]
 
@@ -209,6 +223,7 @@ cooldown_ms = 20_000
 gcd = "Normal"
 range_mm = 0
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Magic"  # proposed (ADR 0105)
 effects = [{ type = "DamageDone", percent = 25, duration_ms = 10_000 }]
 
@@ -223,6 +238,7 @@ cooldown_ms = 10_000
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Alchemy"
 dispel = "Curse"  # proposed (ADR 0105)
 effects = [{ type = "DamageTaken", percent = 20, duration_ms = 8_000 }]
 
@@ -237,6 +253,7 @@ cooldown_ms = 20_000
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Nature"
 dispel = "Magic"  # proposed (ADR 0105)
 effects = [{ type = "DamageTaken", percent = -30, duration_ms = 6_000 }]
 
@@ -256,6 +273,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Alchemy"
 # Usable only above 80% or below 20% health, with a damage per branch.
 conditions = [{ type = "Any", conditions = [{ type = "TargetHealthAbove", percent = 80 }, { type = "TargetHealthBelow", percent = 20 }] }]
 
@@ -276,6 +294,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Alchemy"
 # 4,200 plus 900 for each of Blight and Hobble the caster has on the
 # target, at most 5,700.
 effects = [{ type = "Damage", amount = 4_200, categories = ["Poison"], scale = { per_aura = 900, auras = ["blight", "hobble"], max = 5_700 } }]
@@ -291,6 +310,7 @@ cooldown_ms = 0
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = true
+school = "Nature"
 
 [[abilities.effects]]
 type = "Conditional"

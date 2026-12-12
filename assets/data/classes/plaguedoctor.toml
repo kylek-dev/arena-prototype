@@ -44,6 +44,11 @@ gains = []
 [auto_attack]
 weapon = "none"
 
+# Schools (ADR 0107), proposed until the kit replaces these spells: the
+# damage spells and the interrupt are Alchemy, the heal Nature (the kit's
+# two schools, docs/classes/plaguedoctor.md), so an interrupted Rift Bolt
+# leaves Mend castable.
+
 [[abilities]]
 id = "pulse"
 name = "Pulse"
@@ -55,6 +60,7 @@ cooldown_ms = 1_000
 gcd = "Normal"
 range_mm = 6_000
 cast_while_moving = true
+school = "Alchemy"
 # 25% of the pool. Amounts scaled ×300 with health: proposed (ADR 0094),
 # user to tune.
 effects = [{ type = "Damage", amount = 7_500, categories = ["Shadow"] }]
@@ -72,6 +78,7 @@ cooldown_ms = 2_000
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = false
+school = "Alchemy"
 # 40% of the pool.
 effects = [{ type = "Damage", amount = 12_000, categories = ["Shadow"] }]
 
@@ -86,6 +93,7 @@ cooldown_ms = 6_000
 gcd = "Off"
 range_mm = 8_000
 cast_while_moving = true
+school = "Alchemy"
 effects = [{ type = "Interrupt", lockout_ms = 2_000 }]
 
 [[abilities]]
@@ -99,5 +107,6 @@ cooldown_ms = 3_000
 gcd = "Normal"
 range_mm = 12_000
 cast_while_moving = false
+school = "Nature"
 # 30% of the pool.
 effects = [{ type = "Heal", amount = 9_000 }]
