@@ -27,6 +27,42 @@ pub enum Resource {
     LifeEssence,
 }
 
+impl Resource {
+    pub const ALL: [Self; 9] = [
+        Self::Mana,
+        Self::Energy,
+        Self::Rage,
+        Self::Toxicity,
+        Self::Momentum,
+        Self::Dread,
+        Self::Blood,
+        Self::Suffering,
+        Self::LifeEssence,
+    ];
+
+    /// The resource's id in combat data files (`assets/data`).
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Mana => "Mana",
+            Self::Energy => "Energy",
+            Self::Rage => "Rage",
+            Self::Toxicity => "Toxicity",
+            Self::Momentum => "Momentum",
+            Self::Dread => "Dread",
+            Self::Blood => "Blood",
+            Self::Suffering => "Suffering",
+            Self::LifeEssence => "LifeEssence",
+        }
+    }
+
+    /// The resource a data file names, if it exists.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|resource| resource.name() == name)
+    }
+}
+
 impl Class {
     pub fn resources(&self) -> Vec<Resource> {
         match self {

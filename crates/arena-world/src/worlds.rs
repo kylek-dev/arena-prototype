@@ -145,7 +145,11 @@ impl App {
         );
         drop(worlds);
         Metrics::add(&self.metrics.worlds_active, 1);
-        tracing::info!(match_id = %MatchId(id), "hub world started by its first connection");
+        tracing::info!(
+            match_id = %MatchId(id),
+            combat_data = %arena_sim::data::CombatData::embedded().version_hex(),
+            "hub world started by its first connection"
+        );
         tokio::spawn(run_world(self.clone(), id, world, receiver, report));
         Ok(sender)
     }

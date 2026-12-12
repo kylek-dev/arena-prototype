@@ -332,6 +332,11 @@ dependencies = [
 [[package]]
 name = "arena-sim"
 version = "0.1.0"
+dependencies = [
+ "arena-palette",
+ "serde",
+ "toml",
+]
 
 [[package]]
 name = "arena-textures"

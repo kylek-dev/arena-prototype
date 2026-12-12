@@ -4,8 +4,8 @@
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{
     ActorInput, Arena, ArenaCommand, ArenaEvent, Axes, BufferedCast, CastAction, HUB_PLAYER_CAP,
-    HUB_RESPAWN_TICKS, InterruptReason, MAX_CAST_BUFFER_TICKS, MAX_HEALTH, MAX_LAG_COMP_TICKS,
-    MAX_ROSTER, MAX_ROUND_TICKS, Occupant, Position, Rejection, Rules, Slot, vacant_fighter,
+    HUB_RESPAWN_TICKS, InterruptReason, MAX_LAG_COMP_TICKS, MAX_ROSTER, MAX_ROUND_TICKS, Occupant,
+    Position, Rejection, Rules, Slot, max_cast_buffer_ticks, max_health, vacant_fighter,
 };
 use arena_sim::hub::{TRAINING_POSTS, plaza};
 use arena_sim::spells::SpellId;
@@ -76,7 +76,7 @@ fn a_new_world_has_its_training_enemies_and_no_players() {
         assert_eq!(arena.team(index), Some(1));
         assert_eq!(arena.fighters()[index].position, *home);
         assert_eq!(arena.fighters()[index].facing, *facing);
-        assert_eq!(arena.fighters()[index].health, MAX_HEALTH);
+        assert_eq!(arena.fighters()[index].health, max_health());
         assert!(plaza().walkable(*home));
     }
     assert_eq!(arena.result(), None);
@@ -117,7 +117,7 @@ fn players_join_with_fresh_ids_up_to_the_cap_and_reuse_vacant_slots() {
     assert_eq!(newcomer, leaver, "the first vacant slot is reused");
     assert!(arena.slots()[newcomer].id > old_id, "never the old id");
     assert!(!ids.contains(&arena.slots()[newcomer].id));
-    assert_eq!(arena.fighters()[newcomer].health, MAX_HEALTH);
+    assert_eq!(arena.fighters()[newcomer].health, max_health());
 }
 
 #[test]
@@ -177,7 +177,7 @@ fn players_are_friendly_harmful_spells_hit_only_training_enemies() {
     // Harmful at a player: refused.
     let events = arena.advance(&inputs(&[(a, cast(SpellId::Pulse, b))]));
     assert_eq!(rejected(&events, a), vec![Rejection::InvalidTarget]);
-    assert_eq!(arena.fighters()[b].health, MAX_HEALTH);
+    assert_eq!(arena.fighters()[b].health, max_health());
 
     // Helpful at a training enemy: refused.
     let events = arena.advance(&inputs(&[(b, cast(SpellId::Mend, 0))]));
@@ -190,7 +190,7 @@ fn players_are_friendly_harmful_spells_hit_only_training_enemies() {
         target: 0,
         damage: 25
     }));
-    assert_eq!(arena.fighters()[0].health, MAX_HEALTH - 25);
+    assert_eq!(arena.fighters()[0].health, max_health() - 25);
 
     // Helpful at another player: starts (Mend is a timed cast).
     let events = arena.advance(&inputs(&[(b, cast(SpellId::Mend, a))]));
@@ -223,7 +223,7 @@ fn training_enemies_and_vacant_slots_never_act() {
     assert_eq!(rejected(&events, vacant), vec![Rejection::InvalidActor; 4]);
     assert_eq!(arena.fighters()[0].position, before.position);
     assert_eq!(arena.fighters()[0].facing, before.facing);
-    assert_eq!(arena.fighters()[players[0]].health, MAX_HEALTH);
+    assert_eq!(arena.fighters()[players[0]].health, max_health());
 
     // Nobody can aim at a vacant slot.
     let events = arena.advance(&inputs(&[(players[0], cast(SpellId::Mend, vacant))]));
@@ -261,7 +261,7 @@ fn a_world_never_ends_and_the_fallen_stand_up_at_home() {
     }
     arena.advance(&[]);
     let enemy = arena.fighters()[0];
-    assert_eq!(enemy.health, MAX_HEALTH);
+    assert_eq!(enemy.health, max_health());
     assert_eq!(enemy.position, TRAINING_POSTS[0].0);
     assert_eq!(arena.slots()[0].respawn_at, None);
     assert_eq!(arena.slots()[0].occupant, Occupant::TrainingEnemy);
@@ -476,7 +476,7 @@ fn leaving_drops_held_casts_aimed_at_the_leaver() {
     // Pulse starts the GCD; Mend pressed during it is held (cast buffer).
     arena.advance(&inputs(&[(healer, cast(SpellId::Pulse, 0))]));
     let held = ActorInput {
-        cast_buffer_ticks: MAX_CAST_BUFFER_TICKS,
+        cast_buffer_ticks: max_cast_buffer_ticks(),
         ..cast(SpellId::Mend, leaver)
     };
     let mut gcd = arena.fighters()[healer].gcd_remaining;

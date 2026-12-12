@@ -49,6 +49,18 @@ fn main() -> ExitCode {
     // exporter blocks, which an async context must not do.
     let telemetry = arena_world::logging::init("arena-world");
     let profiler = arena_world::profiling::start("arena-world");
+    // Fail fast on invalid combat data (ADR 0092) instead of at the first match.
+    use arena_sim::data::{CLASSES, COMBAT, CombatData};
+    if let Err(errors) = CombatData::from_sources(COMBAT, &CLASSES) {
+        tracing::error!(reason = %errors.join("; "), "arena-world has invalid combat data");
+        profiler.stop();
+        telemetry.shutdown();
+        return ExitCode::FAILURE;
+    }
+    tracing::info!(
+        combat_data = %CombatData::embedded().version_hex(),
+        "combat data loaded"
+    );
     let code = match tokio::runtime::Runtime::new() {
         Ok(runtime) => {
             let result = runtime.block_on(run());

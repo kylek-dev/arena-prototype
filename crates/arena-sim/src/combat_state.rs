@@ -273,7 +273,7 @@ impl CombatState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::spells::{ARENA_CLASS, RIFT_BOLT_CAST_TICKS, RIFT_BOLT_COOLDOWN_TICKS};
+    use crate::spells::{ARENA_CLASS, SpellId};
 
     #[test]
     fn instant_spell_starts_gcd_and_personal_cooldown_while_off_gcd_bypasses_gcd() {
@@ -353,14 +353,14 @@ mod tests {
 
         // Cast to completion: the GCD runs out during the cast as usual.
         assert_eq!(combat.start_cast(&bolt), Ok(CastStart::Casting));
-        for _ in 1..RIFT_BOLT_CAST_TICKS {
+        for _ in 1..SpellId::RiftBolt.spell().cast_ticks {
             assert_eq!(combat.tick(), None);
         }
         assert_eq!(combat.tick(), Some(SpellId::RiftBolt));
         assert!(!combat.is_casting());
         assert_eq!(
             combat.cooldown_remaining(SpellId::RiftBolt),
-            RIFT_BOLT_COOLDOWN_TICKS
+            SpellId::RiftBolt.spell().cooldown_ticks
         );
 
         combat.reset_spell_cooldown(SpellId::RiftBolt);

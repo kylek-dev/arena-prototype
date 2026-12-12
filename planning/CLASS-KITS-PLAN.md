@@ -95,18 +95,21 @@ say which parts are implemented.
 
 Facts the slices build on, with places to read:
 
-- **Spells** are a hand-written match in `crates/arena-sim/src/spells.rs`
+- **Spells** are a fixed `SpellId` enum in `crates/arena-sim/src/spells.rs`
   (18 spells: a 4-spell kit plus 14 effect test spells, all on
   `ARENA_CLASS = PlagueDoctor`). Every fighter knows every spell
-  (`arena.rs`, `known_spells = &SpellId::ALL`). No data loading exists;
-  `crates/arena-sim/Abilities_example.toml` is unused.
+  (`arena.rs`, `known_spells = &SpellId::ALL`). Since slice 0.2 their numbers,
+  health, resources and the global rules are data in `assets/data`
+  (`plaguedoctor.toml`, `test.toml`, `combat.toml`), embedded and validated by
+  `crates/arena-sim/src/data.rs` (ADR 0092); `crates/arena-sim/Abilities_example.toml`
+  is unused.
 - **The spell list is copied by hand in 7 places:** `spells.rs`, `WireSpell`
   (`arena-protocol`), `arena-client` `spell_key_str`, `web/src/domain/casting.ts`,
   `web/input.js` `CAST_CODES`, `web/src/domain/abilities/catalog.ts` (tooltip
   text with numbers typed in), `web/src/domain/action-bars/model.ts`.
 - **Limits:** `delta.rs` asserts at most 32 spells (u32 cooldown masks);
   health and resources are u16 everywhere (sim, wire, delta, JS validation);
-  `MAX_HEALTH = 100`; interrupt lockout is one global lock, no schools.
+  health is 100 (`health_pool` in data, read by `arena::max_health()`); interrupt lockout is one global lock, no schools.
 - **Written but never called:** diminishing returns
   (`formulas::calculate_cc_duration_ticks`), crit and resilience,
   `effects::apply_spell_effects`, auto attacks (`auto_attacks.rs`), spell
@@ -162,7 +165,7 @@ a proposed ADR where a slice makes a significant choice.
   it. Add a slice to Phase 1 for anything not covered. Proof: every
   "New mechanics" bullet in all nine files maps to a row (list unmatched
   ones as zero).
-- [ ] **0.2 Combat data files and loader.** `assets/data/combat.toml`
+- [x] **0.2 Combat data files and loader.** Done: `assets/data/`, `arena_sim::data`, ADR 0092. `assets/data/combat.toml`
   (global rules: GCD, melee reach, DR steps and window, area caps, cast
   buffer, crit/resilience), `assets/data/classes/<class>.toml` (health pool,
   resources with max/start/regen/decay/gains, auto attack, ability list,

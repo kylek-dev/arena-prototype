@@ -805,7 +805,7 @@ async fn a_round_that_reaches_the_time_limit_ends_in_a_time_limit_draw() {
 #[tokio::test]
 async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_websockets() {
     use arena_protocol::{WireAction, WireInterruptReason, WireSpell};
-    use arena_sim::spells::{MEND_CAST_TICKS, RIFT_BOLT_CAST_TICKS, RIFT_BOLT_COST};
+    use arena_sim::spells::SpellId;
 
     // Ticks run at 200 Hz (5 ms) in this test, so allow proportional message rate while walking into range.
     let mut cfg = config(true);
@@ -837,8 +837,8 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
                         actor: 0,
                         spell: WireSpell::Mend,
                         target: Some(0),
-                        duration_ticks: MEND_CAST_TICKS,
-                    }
+                        duration_ticks,
+                    } if duration_ticks == SpellId::Mend.spell().cast_ticks
                 )
             })
         })
@@ -881,10 +881,11 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
         latest = first.snapshot_until(|s| s.ack == seq).await;
     }
 
-    // Wait until Seat 0's GCD is clear and resource >= RIFT_BOLT_COST, then cast Rift Bolt.
+    // Wait until Seat 0's GCD is clear and resource >= SpellId::RiftBolt.spell().cost(), then cast Rift Bolt.
     let _ready = first
         .snapshot_until(|s| {
-            s.fighters[0].gcd_remaining == 0 && s.fighters[0].resource >= RIFT_BOLT_COST
+            s.fighters[0].gcd_remaining == 0
+                && s.fighters[0].resource >= SpellId::RiftBolt.spell().cost()
         })
         .await;
     first
@@ -905,8 +906,8 @@ async fn server_judges_timed_casts_resources_cooldowns_and_interrupts_over_webso
                         actor: 0,
                         spell: WireSpell::RiftBolt,
                         target: Some(1),
-                        duration_ticks: RIFT_BOLT_CAST_TICKS,
-                    }
+                        duration_ticks,
+                    } if duration_ticks == SpellId::RiftBolt.spell().cast_ticks
                 )
             })
         })

@@ -27,14 +27,11 @@ use crate::spells::{Control, Polarity, SpellEffect, SpellId};
 pub const MAX_AURAS: usize = 16;
 /// Most effects one spell may list (an aura's effect index is below this).
 pub const MAX_SPELL_EFFECTS: usize = 4;
-/// Movement speed never drops below this percentage of normal from slows
-/// (roots stop walking altogether).
-pub const MIN_SPEED_PERCENT: i32 = 30;
-/// Movement speed never rises above this percentage of normal.
-pub const MAX_SPEED_PERCENT: i32 = 200;
-/// Damage modifiers sum, then clamp to this range of percentages.
-pub const MIN_DAMAGE_MODIFIER: i32 = -90;
-pub const MAX_DAMAGE_MODIFIER: i32 = 200;
+
+/// Where summed auras clamp: `modifier_limits` in `assets/data/combat.toml`.
+fn limits() -> &'static crate::data::ModifierLimits {
+    &crate::data::CombatData::embedded().rules().modifier_limits
+}
 
 /// A timed aura on a fighter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -302,7 +299,7 @@ impl Auras {
     }
 
     /// Walking speed in percent of normal: the strongest quickening plus the
-    /// strongest slow, within [`MIN_SPEED_PERCENT`]..=[`MAX_SPEED_PERCENT`].
+    /// strongest slow, within the speed limits in combat data.
     pub fn speed_percent(&self) -> i32 {
         let (mut fastest, mut slowest) = (0i32, 0i32);
         for aura in self.iter() {
@@ -311,7 +308,8 @@ impl Auras {
                 slowest = slowest.min(i32::from(change));
             }
         }
-        (100 + fastest + slowest).clamp(MIN_SPEED_PERCENT, MAX_SPEED_PERCENT)
+        let limits = limits();
+        (100 + fastest + slowest).clamp(limits.min_speed_percent, limits.max_speed_percent)
     }
 
     /// The summed damage-done modifier in percent, clamped.
@@ -335,7 +333,7 @@ impl Auras {
             .filter_map(|aura| pick(aura.spec()?.effect))
             .map(i32::from)
             .sum::<i32>()
-            .clamp(MIN_DAMAGE_MODIFIER, MAX_DAMAGE_MODIFIER)
+            .clamp(limits().min_damage_percent, limits().max_damage_percent)
     }
 
     /// Whether these auras are ones the rules could hold: packed, each a real

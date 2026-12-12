@@ -1,6 +1,6 @@
 use super::*;
 use arena_protocol::{FighterState, WireRejection};
-use arena_sim::arena::{ATTACK_COOLDOWN, ArenaCommand, MAX_ROUND_TICKS};
+use arena_sim::arena::{ArenaCommand, MAX_ROUND_TICKS, attack_cooldown};
 
 const LIMITS: Limits = Limits {
     queue: 3,
@@ -70,7 +70,7 @@ fn one_hit_from_victory() -> Arena {
             actor: 0,
             target: 1,
         }]);
-        for _ in 0..ATTACK_COOLDOWN {
+        for _ in 0..attack_cooldown() {
             arena.step(&[]);
         }
     }
@@ -911,7 +911,7 @@ fn round_clock_expiry_finishes_session_as_time_limit_draw_lingers_and_closes() {
 fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preservation() {
     use arena_protocol::{WireAction, WireInterruptReason, WireSpell};
     use arena_sim::arena::{Combatant, Position};
-    use arena_sim::spells::{INTERRUPT_LOCKOUT_TICKS, RIFT_BOLT_CAST_TICKS};
+    use arena_sim::spells::SpellId;
 
     // A part-spent pool, so the reconnect check below proves it is preserved
     // verbatim rather than merely refilled.
@@ -947,7 +947,7 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
     assert_eq!(snap0.fighters[0].resource, POOL);
     assert_eq!(
         snap0.fighters[0].active_cast.unwrap().remaining_ticks,
-        RIFT_BOLT_CAST_TICKS
+        SpellId::RiftBolt.spell().cast_ticks
     );
     assert!(snap1.events.iter().any(|e| matches!(
         e.event,
@@ -955,8 +955,8 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
             actor: 0,
             spell: WireSpell::RiftBolt,
             target: Some(1),
-            duration_ticks: RIFT_BOLT_CAST_TICKS,
-        }
+            duration_ticks,
+        } if duration_ticks == SpellId::RiftBolt.spell().cast_ticks
     )));
 
     // Seat 1 interrupts with Quell; Seat 0 gets locked out.
@@ -977,7 +977,7 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
     assert_eq!(snap0.fighters[0].active_cast, None);
     assert_eq!(
         snap0.fighters[0].lockout_remaining,
-        INTERRUPT_LOCKOUT_TICKS - 1
+        SpellId::Quell.spell().interrupt_lockout_ticks() - 1
     );
     assert!(snap0.events.iter().any(|e| {
         e.event
@@ -994,7 +994,7 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
     let restored = snapshot(&reconnect, 900).unwrap();
     assert_eq!(
         restored.fighters[0].lockout_remaining,
-        INTERRUPT_LOCKOUT_TICKS - 1
+        SpellId::Quell.spell().interrupt_lockout_ticks() - 1
     );
     // The interrupted cast spent nothing.
     assert_eq!(restored.fighters[0].resource, POOL);
@@ -1028,7 +1028,7 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
 
 #[test]
 fn session_enforces_monotonic_bounded_view_tick_for_targeting_lag_comp() {
-    use arena_sim::arena::{ATTACK_DAMAGE, ATTACK_RANGE, Combatant, Position};
+    use arena_sim::arena::{Combatant, Position, attack_damage, attack_range};
     let layout = arena_map::colosseum().layout;
     // Start fighters at 5,800 mm apart (within Pulse 6,000 mm range).
     let fighters = vec![
@@ -1147,7 +1147,7 @@ fn session_enforces_monotonic_bounded_view_tick_for_targeting_lag_comp() {
         );
         honest.tick();
     }
-    assert!(honest.arena().fighters()[1].position.x > ATTACK_RANGE);
+    assert!(honest.arena().fighters()[1].position.x > attack_range());
     honest.receive(
         0,
         conn(0),
@@ -1166,13 +1166,13 @@ fn session_enforces_monotonic_bounded_view_tick_for_targeting_lag_comp() {
             actor: 0,
             target: 1,
             damage
-        } if damage == ATTACK_DAMAGE
+        } if damage == attack_damage()
     )));
 }
 
 #[test]
 fn session_view_tick_zero_cap_and_backlog_folding_preserve_lag_comp_boundaries() {
-    use arena_sim::arena::{ATTACK_DAMAGE, Combatant, MAX_LAG_COMP_TICKS, Position};
+    use arena_sim::arena::{Combatant, MAX_LAG_COMP_TICKS, Position, attack_damage};
     let layout = arena_map::colosseum().layout;
 
     // 1. view_tick == 0 yields 0 rewind without modifying max_view_tick, so a
@@ -1239,12 +1239,14 @@ fn session_view_tick_zero_cap_and_backlog_folding_preserve_lag_comp_boundaries()
                 actor: 0,
                 target: 1,
                 damage
-            } if damage == ATTACK_DAMAGE
+            } if damage == attack_damage()
         )
     }));
 
     // Advance past MAX_LAG_COMP_TICKS + 2 ticks and reset Pulse cooldown so we test the cap.
-    for _ in 0..(arena_sim::spells::PULSE_COOLDOWN_TICKS + u32::from(MAX_LAG_COMP_TICKS)) {
+    for _ in 0..(arena_sim::spells::SpellId::Pulse.spell().cooldown_ticks
+        + u32::from(MAX_LAG_COMP_TICKS))
+    {
         session.tick();
     }
     session.receive(
@@ -1329,7 +1331,7 @@ fn session_view_tick_zero_cap_and_backlog_folding_preserve_lag_comp_boundaries()
             },
         );
     }
-    assert!(folding.arena().fighters()[1].position.x > arena_sim::arena::ATTACK_RANGE);
+    assert!(folding.arena().fighters()[1].position.x > arena_sim::arena::attack_range());
     // Clear existing idle frames and set up exact fold: 2 frames to fold + MAX_BACKLOG trailing.
     let drain = folding.seats[0].pending.len();
     for _ in 0..drain {
@@ -1377,7 +1379,7 @@ fn session_view_tick_zero_cap_and_backlog_folding_preserve_lag_comp_boundaries()
                 actor: 0,
                 target: 1,
                 damage
-            } if damage == ATTACK_DAMAGE
+            } if damage == attack_damage()
         )
     }));
 }
@@ -1386,7 +1388,7 @@ fn session_view_tick_zero_cap_and_backlog_folding_preserve_lag_comp_boundaries()
 fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
     use arena_protocol::WireSpell;
     use arena_sim::arena::{Combatant, Position};
-    use arena_sim::spells::MEND_CAST_TICKS;
+    use arena_sim::spells::SpellId;
 
     let layout = arena_map::colosseum().layout;
     let fighters = vec![
@@ -1480,8 +1482,8 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
             ..InputFrame::default()
         },
     );
-    // 1 tick to start the timed cast in Phase 4b, plus MEND_CAST_TICKS in Phase 4a to complete.
-    for _ in 0..=MEND_CAST_TICKS {
+    // 1 tick to start the timed cast in Phase 4b, plus SpellId::Mend.spell().cast_ticks in Phase 4a to complete.
+    for _ in 0..=SpellId::Mend.spell().cast_ticks {
         let out = session.tick();
         observe(
             &out,
@@ -1508,7 +1510,7 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
             ..InputFrame::default()
         },
     );
-    for _ in 0..=MEND_CAST_TICKS {
+    for _ in 0..=SpellId::Mend.spell().cast_ticks {
         let out = session.tick();
         observe(
             &out,
@@ -1565,7 +1567,7 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
             final_out = out;
             break;
         }
-        for _ in 0..ATTACK_COOLDOWN {
+        for _ in 0..attack_cooldown() {
             let out = session.tick();
             observe(
                 &out,
@@ -1758,7 +1760,7 @@ fn killing_blows_handle_simultaneous_team_kills_overkill_mutual_draws_and_time_l
             ..InputFrame::default()
         },
     );
-    for _ in 0..=arena_sim::spells::MEND_CAST_TICKS {
+    for _ in 0..=arena_sim::spells::SpellId::Mend.spell().cast_ticks {
         team_heal.tick();
     }
     assert_eq!(team_heal.arena().fighters()[2].health, 90);
@@ -2203,7 +2205,7 @@ fn session_spectator_tick_encoded_drains_when_empty_refuses_stale_finished_and_h
 #[test]
 fn idle_seats_keep_regenerating_on_the_servers_clock() {
     use arena_sim::arena::{Combatant, Position};
-    use arena_sim::spells::{RESOURCE_REGEN_AMOUNT, RESOURCE_REGEN_INTERVAL};
+    use arena_sim::spells::kit;
 
     // Online play never depends on a client's frames: a seat whose browser
     // tab is hidden sends nothing, yet its pool refills with the server's
@@ -2218,13 +2220,13 @@ fn idle_seats_keep_regenerating_on_the_servers_clock() {
     let mut session = running(Arena::restore(layout, 0, fighters, None).unwrap());
     let start = session.arena.tick();
     let start_resource = session.arena.fighters()[0].resource;
-    let ticks = 30 * RESOURCE_REGEN_INTERVAL;
+    let ticks = 30 * kit().regen.expect("arena resource regenerates").every_ticks;
     let mut last = None;
     for _ in 0..ticks {
         last = snapshot(&session.tick(), conn(0)).cloned().or(last);
     }
     assert_eq!(session.arena.tick(), start + ticks);
-    let expected = start_resource + 30 * RESOURCE_REGEN_AMOUNT;
+    let expected = start_resource + 30 * kit().regen.expect("arena resource regenerates").amount;
     assert_eq!(session.arena.fighters()[0].resource, expected);
     assert_eq!(last.unwrap().fighters[0].resource, expected);
 }

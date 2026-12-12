@@ -155,6 +155,7 @@ pub fn run_matches(layout: &Layout, config: &HeadlessConfig) -> Result<HeadlessR
         schema_version: TELEMETRY_SCHEMA_VERSION,
         map: config.map_name.clone(),
         map_hash,
+        combat_data_version: arena_sim::data::CombatData::embedded().version_hex(),
         team_size: config.team_size,
         tick_rate: TICKS_PER_SECOND,
         round_ticks: config.round_ticks,

@@ -90,6 +90,10 @@ fn load_map(map_path: Option<&Path>) -> Result<arena_map::MapFile, String> {
 }
 
 fn run_scripted_duel() {
+    println!(
+        "combat data {}",
+        arena_sim::data::CombatData::embedded().version_hex()
+    );
     let mut duel = Duel::default();
     for tick in 0..(5 * TICKS_PER_SECOND) {
         let mut commands = Vec::new();

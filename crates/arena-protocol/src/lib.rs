@@ -12,8 +12,8 @@ pub mod prediction;
 
 use arena_sim::arena::{
     ActiveCastState, ActorInput, Arena, ArenaEvent, Axes, BufferedCast, CastAction, Combatant,
-    InterruptReason, MAX_CAST_BUFFER_TICKS, MAX_ROSTER, MAX_ROUND_TICKS, Occupant, Position,
-    Rejection, RoundResult, Rules, Slot,
+    InterruptReason, MAX_ROSTER, MAX_ROUND_TICKS, Occupant, Position, Rejection, RoundResult,
+    Rules, Slot, max_cast_buffer_ticks,
 };
 use arena_sim::auras::{Aura, Auras, MAX_AURAS};
 use arena_sim::spells::SpellId;
@@ -257,7 +257,7 @@ pub struct InputFrame {
     /// server-recorded target positions.
     pub view_tick: u64,
     /// The player's cast buffer in ticks for this frame's `Cast` (`0` = off;
-    /// the rules cap it at `MAX_CAST_BUFFER_TICKS`).
+    /// the rules cap it at `max_cast_buffer_ticks()`).
     pub cast_buffer: u8,
 }
 impl InputFrame {
@@ -287,7 +287,7 @@ impl InputFrame {
                     spell: spell.into(),
                     target: target.map(usize::from),
                 });
-                slot.cast_buffer_ticks = self.cast_buffer.min(MAX_CAST_BUFFER_TICKS);
+                slot.cast_buffer_ticks = self.cast_buffer.min(max_cast_buffer_ticks());
             }
             WireAction::CancelCast => {
                 slot.action = Some(CastAction::Cancel);

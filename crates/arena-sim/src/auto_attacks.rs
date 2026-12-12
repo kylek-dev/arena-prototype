@@ -2,7 +2,6 @@ use crate::TICKS_PER_SECOND;
 use crate::arena::Combatant;
 use crate::map::Layout;
 
-pub const MELEE_RANGE_MM: i32 = 2_000;
 pub const SWING_INTERVAL_TICKS: u64 = 2 * TICKS_PER_SECOND;
 pub const SWING_DAMAGE: u16 = 2;
 
@@ -36,7 +35,8 @@ impl AutoAttackState {
         }
 
         let distance_squared = attacker.position.distance_squared(enemy.position);
-        if distance_squared > i64::from(MELEE_RANGE_MM).pow(2) {
+        let reach = crate::data::CombatData::embedded().rules().melee_reach_mm;
+        if distance_squared > i64::from(reach).pow(2) {
             return None;
         }
 

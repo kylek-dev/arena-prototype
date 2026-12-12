@@ -42,8 +42,7 @@ use crate::map::{Layout, MAX_TEAM};
 use crate::specs::Specialisation;
 use crate::spells::Control;
 use crate::spells::{
-    ARENA_CLASS, ARENA_RESOURCE, GcdType, MAX_RESOURCE, PULSE_COOLDOWN_TICKS, PULSE_DAMAGE,
-    PULSE_RANGE, RESOURCE_REGEN_AMOUNT, RESOURCE_REGEN_INTERVAL, SpellEffect, SpellId,
+    ARENA_CLASS, ARENA_RESOURCE, GcdType, SpellEffect, SpellId, kit, max_resource,
 };
 
 /// 7.2 m/s at 30 Hz.
@@ -52,10 +51,22 @@ pub const MOVE_PER_TICK: i32 = 240;
 pub const JUMP_SPEED: i32 = 220;
 pub const GRAVITY: i32 = 20;
 pub const BODY_RADIUS: i32 = 450;
-pub const ATTACK_RANGE: i32 = PULSE_RANGE as i32;
-pub const ATTACK_COOLDOWN: u64 = PULSE_COOLDOWN_TICKS as u64;
-pub const ATTACK_DAMAGE: u16 = PULSE_DAMAGE;
-pub const MAX_HEALTH: u16 = 100;
+/// Pulse's range (the original attack), from combat data.
+pub fn attack_range() -> i32 {
+    i32::from(SpellId::Pulse.spell().range)
+}
+/// Pulse's cooldown in ticks, from combat data.
+pub fn attack_cooldown() -> u64 {
+    u64::from(SpellId::Pulse.spell().cooldown_ticks)
+}
+/// Pulse's damage, from combat data.
+pub fn attack_damage() -> u16 {
+    SpellId::Pulse.spell().damage()
+}
+/// Every fighter's health: the arena class's pool in combat data.
+pub fn max_health() -> u16 {
+    kit().max_health
+}
 /// Longest a round may last: twenty minutes of ticks. A round still running
 /// at its last tick ends in a draw, so passive play cannot hold a match (and
 /// the server hosting it) open indefinitely.
@@ -69,10 +80,14 @@ pub const ARENA_HASTE_PERCENTAGE: u32 = Specialisation::Toxicologist.stat_templa
 /// Maximum ticks of authoritative target-position history retained for bounded
 /// server-side targeting lag compensation (6 ticks = 200 ms at 30 Hz; ADR 0049).
 pub const MAX_LAG_COMP_TICKS: u8 = 6;
-/// Longest cast buffer: 12 ticks (400 ms at 30 Hz). A cast intent sent this
-/// close to the end of the sender's GCD or active cast is held and fires on
-/// the tick they end (ADR 0058).
-pub const MAX_CAST_BUFFER_TICKS: u8 = 12;
+/// Longest cast buffer in ticks (`cast_buffer_ms` in combat data; 400 ms is
+/// 12 ticks at 30 Hz). A cast intent sent this close to the end of the
+/// sender's GCD or active cast is held and fires on the tick they end (ADR 0058).
+pub fn max_cast_buffer_ticks() -> u8 {
+    crate::data::CombatData::embedded()
+        .rules()
+        .cast_buffer_ticks()
+}
 /// Most fighters one arena holds: a match's two teams of [`MAX_TEAM`], or a
 /// hub world's players and training enemies (ADR 0057). Per-tick scratch
 /// arrays are this long, so the rules never allocate per fighter.
@@ -149,9 +164,6 @@ pub const HUB_RESPAWN_TICKS: u64 = 5 * TICKS_PER_SECOND;
 const _: () = assert!(HUB_PLAYER_CAP + crate::hub::TRAINING_POSTS.len() <= MAX_ROSTER);
 // Every player of a full world has an arrival place of their own.
 const _: () = assert!(HUB_PLAYER_CAP <= crate::hub::MAX_HUB_PLAYERS);
-pub use crate::spells::{
-    INTERRUPT_LOCKOUT_TICKS as LOCKOUT_TICKS, MAX_RESOURCE as ARENA_MAX_RESOURCE,
-};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Position {
@@ -190,7 +202,7 @@ pub struct Combatant {
     /// Actual ground displacement at takeoff; no air steering or speed stacking.
     pub momentum: Position,
     pub health: u16,
-    /// Current primary resource (`0..=MAX_RESOURCE`).
+    /// Current primary resource (`0..=max_resource()`).
     pub resource: u16,
     /// Remaining ticks on the global cooldown.
     pub gcd_remaining: u32,
@@ -212,14 +224,14 @@ pub struct Combatant {
 }
 impl Combatant {
     /// A fresh standing fighter at `position` with full health and resources.
-    pub const fn new(position: Position, facing: u16) -> Self {
+    pub fn new(position: Position, facing: u16) -> Self {
         Self {
             position,
             height: 0,
             vertical_velocity: 0,
             momentum: Position { x: 0, z: 0 },
-            health: MAX_HEALTH,
-            resource: MAX_RESOURCE,
+            health: max_health(),
+            resource: kit().start_resource,
             gcd_remaining: 0,
             lockout_remaining: 0,
             cooldowns: [0; SpellId::COUNT],
@@ -292,7 +304,7 @@ impl Combatant {
     /// Canonical combatant state invariant check shared by `Arena::restore`
     /// and wire-protocol snapshot decoding.
     pub fn is_valid(&self, roster_len: usize) -> bool {
-        if self.health > MAX_HEALTH || self.resource > MAX_RESOURCE {
+        if self.health > max_health() || self.resource > max_resource() {
             return false;
         }
         // The fallen carry no auras.
@@ -351,7 +363,7 @@ pub struct ActorInput {
     /// inside [`Arena::advance`]). Never carries client coordinates.
     pub rewind_ticks: u8,
     /// The sender's cast buffer for this tick's `Cast`, in ticks (capped at
-    /// [`MAX_CAST_BUFFER_TICKS`]; `0` = off). A cast pressed while an active
+    /// [`max_cast_buffer_ticks()`]; `0` = off). A cast pressed while an active
     /// cast, the GCD or its own cooldown still blocks it, ending within this
     /// many ticks, is held and validated on the tick it fires (ADR 0058).
     pub cast_buffer_ticks: u8,
@@ -881,7 +893,7 @@ impl Arena {
 
 /// A vacant hub slot's fighter: fallen, so nothing acts for it, and never
 /// targeted because its slot is vacant.
-pub const fn vacant_fighter() -> Combatant {
+pub fn vacant_fighter() -> Combatant {
     let mut fighter = Combatant::new(Position { x: 0, z: 0 }, 0);
     fighter.health = 0;
     fighter.resource = 0;
@@ -1082,7 +1094,7 @@ impl Arena {
             id: actor,
             class: ARENA_CLASS,
             health: &mut health,
-            max_health: MAX_HEALTH,
+            max_health: max_health(),
             resources: &mut resources,
             known_spells: &SpellId::ALL,
             active_effects: &[],
@@ -1364,7 +1376,7 @@ impl Arena {
                 id: actor,
                 class: ARENA_CLASS,
                 health: &mut health,
-                max_health: MAX_HEALTH,
+                max_health: max_health(),
                 resources: &mut resources,
                 known_spells: &SpellId::ALL,
                 active_effects: &[],
@@ -1440,7 +1452,7 @@ impl Arena {
             let (spell, target, rewind_ticks, buffer_ticks) = match input.action {
                 Some(CastAction::Cast { spell, target }) => {
                     self.fighters[actor].buffered_cast = None;
-                    let buffer = input.cast_buffer_ticks.min(MAX_CAST_BUFFER_TICKS);
+                    let buffer = input.cast_buffer_ticks.min(max_cast_buffer_ticks());
                     (spell, target, input.rewind_ticks, buffer)
                 }
                 _ => match self.fighters[actor].buffered_cast {
@@ -1470,7 +1482,7 @@ impl Arena {
                 id: actor,
                 class: ARENA_CLASS,
                 health: &mut health,
-                max_health: MAX_HEALTH,
+                max_health: max_health(),
                 resources: &mut resources,
                 known_spells: &SpellId::ALL,
                 active_effects: &[],
@@ -1614,7 +1626,7 @@ impl Arena {
         }
         for &(actor, target, amount) in &heals[..heal_count] {
             let restored =
-                effects::apply_heal(&mut self.fighters[target].health, MAX_HEALTH, amount);
+                effects::apply_heal(&mut self.fighters[target].health, max_health(), amount);
             if restored > 0 {
                 events.push(ArenaEvent::Healed {
                     actor,
@@ -1676,7 +1688,9 @@ impl Arena {
 
         // 6. End-of-tick timer decay and passive resource regeneration.
         let next_tick = self.tick.saturating_add(1);
-        let regen = next_tick.is_multiple_of(RESOURCE_REGEN_INTERVAL);
+        let regen = kit()
+            .regen
+            .filter(|regen| next_tick.is_multiple_of(regen.every_ticks));
         for fighter in &mut self.fighters {
             fighter.gcd_remaining = fighter.gcd_remaining.saturating_sub(1);
             fighter.lockout_remaining = fighter.lockout_remaining.saturating_sub(1);
@@ -1684,8 +1698,10 @@ impl Arena {
                 *cd = cd.saturating_sub(1);
             }
             fighter.auras.decay();
-            if regen && fighter.health > 0 {
-                effects::gain_resource(&mut fighter.resource, MAX_RESOURCE, RESOURCE_REGEN_AMOUNT);
+            if let Some(regen) = regen
+                && fighter.health > 0
+            {
+                effects::gain_resource(&mut fighter.resource, max_resource(), regen.amount);
             }
         }
         self.tick = next_tick;
@@ -1889,7 +1905,7 @@ fn target_context(
         id: target,
         is_friendly,
         health: defender.health,
-        max_health: MAX_HEALTH,
+        max_health: max_health(),
         distance_squared: attacker.position.distance_squared(defender.position) as u64,
         has_line_of_sight: actor == target
             || layout.line_of_sight(attacker.position, defender.position),
@@ -2329,7 +2345,7 @@ mod tests {
                 ArenaEvent::Hit {
                     actor: 1,
                     target: 0,
-                    damage: ATTACK_DAMAGE
+                    damage: attack_damage()
                 },
             ]
         );
@@ -2397,14 +2413,14 @@ mod tests {
             vec![rejected(0, Rejection::OutOfRange)]
         );
         let gap = arena.fighters()[0].position.z - arena.fighters()[1].position.z;
-        for _ in 0..(gap - ATTACK_RANGE) / MOVE_PER_TICK + 1 {
+        for _ in 0..(gap - attack_range()) / MOVE_PER_TICK + 1 {
             arena.step(&[forward()]);
         }
         arena.step(&[ATTACK]);
         assert_eq!(arena.fighters()[1].health, 75);
         assert_eq!(
             arena.fighters()[0].cooldown_remaining(SpellId::Pulse),
-            PULSE_COOLDOWN_TICKS - 1
+            SpellId::Pulse.spell().cooldown_ticks - 1
         );
         while arena.fighters()[0].cooldown_remaining(SpellId::Pulse) > 0 {
             assert_eq!(
@@ -2736,7 +2752,7 @@ mod tests {
 
     #[test]
     fn restored_mid_cast_fighter_pays_exactly_once_on_completion() {
-        use crate::spells::{RIFT_BOLT_CAST_TICKS, RIFT_BOLT_COST};
+        use crate::spells::SpellId;
 
         // A reconnect or replay restores a fighter mid-cast with a part-spent
         // pool on a tick that never regenerates before completion.
@@ -2746,7 +2762,7 @@ mod tests {
             spell: SpellId::RiftBolt,
             target: Some(1),
             remaining_ticks: 2,
-            total_ticks: RIFT_BOLT_CAST_TICKS,
+            total_ticks: SpellId::RiftBolt.spell().cast_ticks,
         });
         original.fighters[0].gcd_remaining = 0;
         let mut restored = Arena::restore(
@@ -2765,12 +2781,15 @@ mod tests {
             target: Some(1),
         }));
         // Tick 2 completes (tick 3 regenerates +1 at its end).
-        assert_eq!(restored.fighters()[0].resource, 50 - RIFT_BOLT_COST + 1);
+        assert_eq!(
+            restored.fighters()[0].resource,
+            50 - SpellId::RiftBolt.spell().cost() + 1
+        );
         for _ in 0..10 {
             restored.step(&[]);
         }
         assert!(
-            restored.fighters()[0].resource > 50 - RIFT_BOLT_COST,
+            restored.fighters()[0].resource > 50 - SpellId::RiftBolt.spell().cost(),
             "never charged twice"
         );
     }
@@ -2778,8 +2797,8 @@ mod tests {
     #[test]
     fn simultaneous_lethal_hits_both_land_and_draw() {
         let mut arena = close_quarters(1, 3_000);
-        arena.fighters[0].health = ATTACK_DAMAGE;
-        arena.fighters[1].health = ATTACK_DAMAGE;
+        arena.fighters[0].health = attack_damage();
+        arena.fighters[1].health = attack_damage();
         let mut swapped = arena.clone();
         let commands = [
             ArenaCommand::Attack {
@@ -2802,12 +2821,12 @@ mod tests {
                 ArenaEvent::Hit {
                     actor: 0,
                     target: 1,
-                    damage: ATTACK_DAMAGE
+                    damage: attack_damage()
                 },
                 ArenaEvent::Hit {
                     actor: 1,
                     target: 0,
-                    damage: ATTACK_DAMAGE
+                    damage: attack_damage()
                 },
                 ArenaEvent::Finished(RoundResult::Draw),
             ]
@@ -2855,25 +2874,26 @@ mod tests {
                 ArenaEvent::Hit {
                     actor: 0,
                     target: 1,
-                    damage: ATTACK_DAMAGE
+                    damage: attack_damage()
                 },
                 ArenaEvent::Hit {
                     actor: 1,
                     target: 0,
-                    damage: ATTACK_DAMAGE
+                    damage: attack_damage()
                 },
                 ArenaEvent::Hit {
                     actor: 3,
                     target: 0,
-                    damage: ATTACK_DAMAGE
+                    damage: attack_damage()
                 },
             ]
         );
         assert_eq!(arena.fighters[0].health, 0);
-        assert_eq!(arena.fighters[1].health, MAX_HEALTH - ATTACK_DAMAGE);
+        assert_eq!(arena.fighters[1].health, max_health() - attack_damage());
         assert_eq!(arena.result(), None, "actor 2 still stands for team 0");
         assert!([0, 1, 3].iter().all(|&actor| {
-            arena.fighters[actor].cooldown_remaining(SpellId::Pulse) == PULSE_COOLDOWN_TICKS - 1
+            arena.fighters[actor].cooldown_remaining(SpellId::Pulse)
+                == SpellId::Pulse.spell().cooldown_ticks - 1
         }));
         // Last enemy of team 0 falls: team 1 wins.
         arena.fighters[2].health = 10;
@@ -3059,8 +3079,8 @@ mod tests {
                     height: 0,
                     vertical_velocity: 0,
                     momentum: Position { x: 0, z: 0 },
-                    health: MAX_HEALTH,
-                    resource: MAX_RESOURCE,
+                    health: max_health(),
+                    resource: max_resource(),
                     gcd_remaining: 0,
                     lockout_remaining: 0,
                     cooldowns: [0; SpellId::COUNT],
@@ -3188,7 +3208,7 @@ mod tests {
         // An elimination on that last tick still wins.
         let mut arena = close_quarters(1, 3_000);
         arena.tick = MAX_ROUND_TICKS - 1;
-        arena.fighters[1].health = ATTACK_DAMAGE;
+        arena.fighters[1].health = attack_damage();
         assert_eq!(
             arena.step(&[ATTACK]).last(),
             Some(&ArenaEvent::Finished(RoundResult::Won { team: 0 }))
@@ -3196,8 +3216,8 @@ mod tests {
         // Simultaneous mutual elimination on that last tick is a Draw, not a TimeLimitDraw.
         let mut mutual = close_quarters(1, 3_000);
         mutual.tick = MAX_ROUND_TICKS - 1;
-        mutual.fighters[0].health = ATTACK_DAMAGE;
-        mutual.fighters[1].health = ATTACK_DAMAGE;
+        mutual.fighters[0].health = attack_damage();
+        mutual.fighters[1].health = attack_damage();
         let events = mutual.step(&[
             ATTACK,
             ArenaCommand::Attack {
@@ -3236,14 +3256,14 @@ mod tests {
                 ArenaEvent::Hit {
                     actor: 0,
                     target: 1,
-                    damage: ATTACK_DAMAGE
+                    damage: attack_damage()
                 },
                 ArenaEvent::Finished(RoundResult::TimeLimitDraw)
             ]
         );
         assert_eq!(
             saturated.fighters()[0].cooldown_remaining(SpellId::Pulse),
-            PULSE_COOLDOWN_TICKS
+            SpellId::Pulse.spell().cooldown_ticks
         );
         assert_eq!(saturated.tick(), u64::MAX);
     }
@@ -3287,10 +3307,7 @@ mod tests {
 
     #[test]
     fn timed_casts_enforce_gcd_per_spell_cooldowns_resources_and_completion_rechecks() {
-        use crate::spells::{
-            MEND_CAST_TICKS, MEND_COOLDOWN_TICKS, MEND_COST, MEND_HEAL, PULSE_COST,
-            RIFT_BOLT_CAST_TICKS, RIFT_BOLT_COOLDOWN_TICKS, RIFT_BOLT_COST, RIFT_BOLT_DAMAGE,
-        };
+        use crate::spells::SpellId;
 
         // Start Rift Bolt at 10 m (within 12 m Rift Bolt range, outside 6 m Pulse range).
         let mut arena = close_quarters(1, 10_000);
@@ -3305,12 +3322,12 @@ mod tests {
                 actor: 0,
                 spell: SpellId::RiftBolt,
                 target: Some(1),
-                duration_ticks: RIFT_BOLT_CAST_TICKS,
+                duration_ticks: SpellId::RiftBolt.spell().cast_ticks,
             }]
         );
         // Resource is NOT spent at cast start; GCD started (29 - 1 = 28 after tick 0);
         // personal CD not started yet.
-        assert_eq!(arena.fighters()[0].resource, MAX_RESOURCE);
+        assert_eq!(arena.fighters()[0].resource, max_resource());
         assert_eq!(arena.fighters()[0].gcd_remaining, 28);
         assert_eq!(arena.fighters()[0].cooldown_remaining(SpellId::RiftBolt), 0);
         assert_eq!(
@@ -3318,8 +3335,8 @@ mod tests {
             Some(ActiveCastState {
                 spell: SpellId::RiftBolt,
                 target: Some(1),
-                remaining_ticks: RIFT_BOLT_CAST_TICKS,
-                total_ticks: RIFT_BOLT_CAST_TICKS,
+                remaining_ticks: SpellId::RiftBolt.spell().cast_ticks,
+                total_ticks: SpellId::RiftBolt.spell().cast_ticks,
             })
         );
 
@@ -3334,14 +3351,14 @@ mod tests {
         );
         assert_eq!(
             arena.fighters()[0].active_cast.unwrap().remaining_ticks,
-            RIFT_BOLT_CAST_TICKS - 1
+            SpellId::RiftBolt.spell().cast_ticks - 1
         );
 
         // Stand still until the completion tick (tick 45): Rift Bolt completes and hits for 40.
-        for _ in 2..RIFT_BOLT_CAST_TICKS {
+        for _ in 2..SpellId::RiftBolt.spell().cast_ticks {
             assert_eq!(arena.step(&[]), vec![]);
         }
-        assert_eq!(arena.fighters()[1].health, MAX_HEALTH);
+        assert_eq!(arena.fighters()[1].health, max_health());
         assert_eq!(
             arena.step(&[]),
             vec![
@@ -3353,24 +3370,30 @@ mod tests {
                 ArenaEvent::Hit {
                     actor: 0,
                     target: 1,
-                    damage: RIFT_BOLT_DAMAGE,
+                    damage: SpellId::RiftBolt.spell().damage(),
                 },
             ]
         );
-        assert_eq!(arena.fighters()[1].health, MAX_HEALTH - RIFT_BOLT_DAMAGE);
+        assert_eq!(
+            arena.fighters()[1].health,
+            max_health() - SpellId::RiftBolt.spell().damage()
+        );
         assert_eq!(arena.fighters()[0].active_cast, None);
         assert_eq!(
             arena.fighters()[0].cooldown_remaining(SpellId::RiftBolt),
-            RIFT_BOLT_COOLDOWN_TICKS - 1
+            SpellId::RiftBolt.spell().cooldown_ticks - 1
         );
         // The pool stayed full (regen capped) for the whole cast; the cost is
         // charged only now, on the completion tick.
-        assert_eq!(arena.fighters()[0].resource, MAX_RESOURCE - RIFT_BOLT_COST);
+        assert_eq!(
+            arena.fighters()[0].resource,
+            max_resource() - SpellId::RiftBolt.spell().cost()
+        );
 
         // Re-check range on completion tick: enemy walks past 12 m just before completion.
         let mut range_loss = close_quarters(1, 11_900);
         range_loss.step(&[cast_bolt]);
-        for _ in 1..RIFT_BOLT_CAST_TICKS {
+        for _ in 1..SpellId::RiftBolt.spell().cast_ticks {
             assert_eq!(range_loss.step(&[]), vec![]);
         }
         let events = range_loss.step(&[ArenaCommand::Move {
@@ -3384,10 +3407,10 @@ mod tests {
             reason: InterruptReason::OutOfRange,
             by: None,
         }));
-        assert_eq!(range_loss.fighters()[1].health, MAX_HEALTH);
+        assert_eq!(range_loss.fighters()[1].health, max_health());
         assert_eq!(
             range_loss.fighters()[0].resource,
-            MAX_RESOURCE,
+            max_resource(),
             "a cast that fails its completion re-check spends nothing"
         );
         assert_eq!(
@@ -3413,10 +3436,10 @@ mod tests {
                 actor: 0,
                 spell: SpellId::RiftBolt,
                 target: Some(1),
-                duration_ticks: RIFT_BOLT_CAST_TICKS,
+                duration_ticks: SpellId::RiftBolt.spell().cast_ticks,
             }]
         );
-        for _ in 1..RIFT_BOLT_CAST_TICKS {
+        for _ in 1..SpellId::RiftBolt.spell().cast_ticks {
             // Enemy steps behind the pillar mid-cast; cast continues until completion re-check.
             if los_loss.tick() == 10 {
                 los_loss.fighters[1].position.z = pillar.center.z;
@@ -3432,10 +3455,10 @@ mod tests {
                 by: None,
             }]
         );
-        assert_eq!(los_loss.fighters()[1].health, MAX_HEALTH);
-        assert_eq!(los_loss.fighters()[0].resource, MAX_RESOURCE);
+        assert_eq!(los_loss.fighters()[1].health, max_health());
+        assert_eq!(los_loss.fighters()[0].resource, max_resource());
 
-        // Friendly heal (Mend) heals self or teammate up to MAX_HEALTH, never enemy.
+        // Friendly heal (Mend) heals self or teammate up to max_health(), never enemy.
         let mut heal_arena = close_quarters(2, 2_000);
         heal_arena.fighters[2].health = 50;
         assert_eq!(
@@ -3456,11 +3479,11 @@ mod tests {
                 actor: 0,
                 spell: SpellId::Mend,
                 target: Some(2),
-                duration_ticks: MEND_CAST_TICKS,
+                duration_ticks: SpellId::Mend.spell().cast_ticks,
             }]
         );
-        assert_eq!(heal_arena.fighters()[0].resource, MAX_RESOURCE);
-        for _ in 1..MEND_CAST_TICKS {
+        assert_eq!(heal_arena.fighters()[0].resource, max_resource());
+        for _ in 1..SpellId::Mend.spell().cast_ticks {
             heal_arena.step(&[]);
         }
         assert_eq!(
@@ -3474,20 +3497,26 @@ mod tests {
                 ArenaEvent::Healed {
                     actor: 0,
                     target: 2,
-                    amount: MEND_HEAL,
+                    amount: SpellId::Mend.spell().heal(),
                 },
             ]
         );
-        assert_eq!(heal_arena.fighters()[2].health, 50 + MEND_HEAL);
-        assert_eq!(heal_arena.fighters()[0].resource, MAX_RESOURCE - MEND_COST);
+        assert_eq!(
+            heal_arena.fighters()[2].health,
+            50 + SpellId::Mend.spell().heal()
+        );
+        assert_eq!(
+            heal_arena.fighters()[0].resource,
+            max_resource() - SpellId::Mend.spell().cost()
+        );
         assert_eq!(
             heal_arena.fighters()[0].cooldown_remaining(SpellId::Mend),
-            MEND_COOLDOWN_TICKS - 1
+            SpellId::Mend.spell().cooldown_ticks - 1
         );
 
         // Insufficient resource rejects cleanly without starting cooldown or GCD.
         let mut oom = close_quarters(1, 3_000);
-        oom.fighters[0].resource = PULSE_COST - 1;
+        oom.fighters[0].resource = SpellId::Pulse.spell().cost() - 1;
         assert_eq!(
             oom.step(&[ATTACK]),
             vec![rejected(0, Rejection::NotEnoughResource)]
@@ -3525,8 +3554,8 @@ mod tests {
         arena.advance(&[press(SpellId::Pulse, 0)]);
 
         // One tick outside the window, a window of 0, or one past the cap: rejected as before.
-        idle_until_gcd(&mut arena, MAX_CAST_BUFFER_TICKS as u32 + 1);
-        for buffer in [MAX_CAST_BUFFER_TICKS, 0, u8::MAX] {
+        idle_until_gcd(&mut arena, max_cast_buffer_ticks() as u32 + 1);
+        for buffer in [max_cast_buffer_ticks(), 0, u8::MAX] {
             assert_eq!(
                 arena.clone().advance(&[press(SpellId::RiftBolt, buffer)]),
                 vec![rejected(0, Rejection::GlobalCooldown)]
@@ -3535,11 +3564,11 @@ mod tests {
 
         // Inside the window: held without a rejection, and fired on the first
         // tick the GCD is over, with no gap.
-        idle_until_gcd(&mut arena, MAX_CAST_BUFFER_TICKS as u32);
+        idle_until_gcd(&mut arena, max_cast_buffer_ticks() as u32);
         let mut held = arena.clone();
         assert_eq!(held.advance(&[press(SpellId::RiftBolt, 12)]), vec![]);
         assert_eq!(held.fighters()[0].buffered_cast, buffered);
-        for _ in 1..MAX_CAST_BUFFER_TICKS {
+        for _ in 1..max_cast_buffer_ticks() {
             assert_eq!(held.advance(&[]), vec![]);
         }
         assert_eq!(held.fighters()[0].gcd_remaining, 0);
@@ -3549,7 +3578,7 @@ mod tests {
                 actor: 0,
                 spell: SpellId::RiftBolt,
                 target: Some(1),
-                duration_ticks: crate::spells::RIFT_BOLT_CAST_TICKS,
+                duration_ticks: crate::spells::SpellId::RiftBolt.spell().cast_ticks,
             }]
         );
         assert_eq!(held.fighters()[0].buffered_cast, None);
@@ -3585,7 +3614,7 @@ mod tests {
         // A held spell is validated when it fires: moving then rejects a stationary cast.
         let mut moved = arena.clone();
         moved.advance(&[press(SpellId::RiftBolt, 12)]);
-        for _ in 1..MAX_CAST_BUFFER_TICKS {
+        for _ in 1..max_cast_buffer_ticks() {
             moved.advance(&[]);
         }
         assert_eq!(
@@ -3613,7 +3642,7 @@ mod tests {
         assert_eq!(arena.fighters()[0].ticks_until_free(SpellId::Pulse), 10);
         assert_eq!(arena.advance(&[press(SpellId::Pulse, 12)]), vec![]);
         let mut fired = None;
-        for tick in 1..=MAX_CAST_BUFFER_TICKS {
+        for tick in 1..=max_cast_buffer_ticks() {
             let events = arena.advance(&[]);
             assert!(
                 !events
@@ -3624,7 +3653,7 @@ mod tests {
             if events.contains(&ArenaEvent::Hit {
                 actor: 0,
                 target: 1,
-                damage: ATTACK_DAMAGE,
+                damage: attack_damage(),
             }) {
                 fired = Some(tick);
                 break;
@@ -3636,7 +3665,7 @@ mod tests {
 
     #[test]
     fn cast_buffer_fires_on_the_tick_a_cast_lands_and_drops_on_interrupt() {
-        use crate::spells::RIFT_BOLT_DAMAGE;
+        use crate::spells::SpellId;
 
         let mut arena = close_quarters(1, 5_000);
         arena.advance(&[press(SpellId::RiftBolt, 0)]);
@@ -3666,12 +3695,12 @@ mod tests {
                 ArenaEvent::Hit {
                     actor: 0,
                     target: 1,
-                    damage: RIFT_BOLT_DAMAGE,
+                    damage: SpellId::RiftBolt.spell().damage(),
                 },
                 ArenaEvent::Hit {
                     actor: 0,
                     target: 1,
-                    damage: ATTACK_DAMAGE,
+                    damage: attack_damage(),
                 },
             ]
         );
@@ -3690,7 +3719,7 @@ mod tests {
 
     #[test]
     fn only_completed_casts_keep_their_gcd() {
-        use crate::spells::RIFT_BOLT_CAST_TICKS;
+        use crate::spells::SpellId;
 
         let cast_bolt = ArenaCommand::Cast {
             actor: 0,
@@ -3727,7 +3756,7 @@ mod tests {
             assert!(events.contains(&ArenaEvent::Hit {
                 actor: 0,
                 target: 1,
-                damage: PULSE_DAMAGE,
+                damage: SpellId::Pulse.spell().damage(),
             }));
         }
 
@@ -3735,7 +3764,7 @@ mod tests {
         // exactly as before, and an instant keeps its full GCD.
         let mut arena = close_quarters(1, 5_000);
         arena.step(&[cast_bolt]);
-        for _ in 1..RIFT_BOLT_CAST_TICKS {
+        for _ in 1..SpellId::RiftBolt.spell().cast_ticks {
             arena.step(&[]);
         }
         assert!(arena.step(&[]).contains(&ArenaEvent::CastCompleted {
@@ -3750,7 +3779,7 @@ mod tests {
 
     #[test]
     fn interrupts_off_gcd_lockout_movement_cancel_and_fake_casting_work_authoritatively() {
-        use crate::spells::{INTERRUPT_LOCKOUT_TICKS, QUELL_COOLDOWN_TICKS, QUELL_COST};
+        use crate::spells::SpellId;
 
         let mut arena = close_quarters(1, 5_000);
         // Actor 1 fires Pulse (starts GCD = 29), Actor 0 starts Rift Bolt on tick 0.
@@ -3769,12 +3798,12 @@ mod tests {
             actor: 0,
             spell: SpellId::RiftBolt,
             target: Some(1),
-            duration_ticks: crate::spells::RIFT_BOLT_CAST_TICKS,
+            duration_ticks: crate::spells::SpellId::RiftBolt.spell().cast_ticks,
         }));
         assert!(events.contains(&ArenaEvent::Hit {
             actor: 1,
             target: 0,
-            damage: ATTACK_DAMAGE,
+            damage: attack_damage(),
         }));
         // Actor 1 is on GCD (28 ticks left) and cannot cast Rift Bolt,
         // but CAN cast off-GCD Quell to interrupt Actor 0!
@@ -3807,28 +3836,30 @@ mod tests {
         assert_eq!(arena.fighters()[0].active_cast, None);
         assert_eq!(
             arena.fighters()[0].lockout_remaining,
-            INTERRUPT_LOCKOUT_TICKS - 1
+            SpellId::Quell.spell().interrupt_lockout_ticks() - 1
         );
         // The interrupted cast spent no resource, refunded its GCD, and its
         // personal cooldown did NOT start.
-        assert_eq!(arena.fighters()[0].resource, MAX_RESOURCE);
+        assert_eq!(arena.fighters()[0].resource, max_resource());
         assert_eq!(arena.fighters()[0].gcd_remaining, 0);
         assert_eq!(arena.fighters()[0].cooldown_remaining(SpellId::RiftBolt), 0);
         // Quell spent its cost and started its 6 s cooldown without resetting Actor 1's GCD.
         assert_eq!(
             arena.fighters()[1].cooldown_remaining(SpellId::Quell),
-            QUELL_COOLDOWN_TICKS - 1
+            SpellId::Quell.spell().cooldown_ticks - 1
         );
         assert_eq!(
             arena.fighters()[1].resource,
-            MAX_RESOURCE - crate::spells::PULSE_COST - QUELL_COST
+            max_resource()
+                - crate::spells::SpellId::Pulse.spell().cost()
+                - SpellId::Quell.spell().cost()
         );
         // During lockout, Actor 0 cannot cast any spell.
         assert_eq!(
             arena.step(&[ATTACK]),
             vec![rejected(0, Rejection::Silenced)]
         );
-        for _ in 0..INTERRUPT_LOCKOUT_TICKS {
+        for _ in 0..SpellId::Quell.spell().interrupt_lockout_ticks() {
             arena.step(&[]);
         }
         assert_eq!(arena.fighters()[0].lockout_remaining, 0);
@@ -3861,7 +3892,7 @@ mod tests {
             assert_eq!(juke.fighters()[0].lockout_remaining, 0);
             assert_eq!(
                 juke.fighters()[0].resource,
-                MAX_RESOURCE,
+                max_resource(),
                 "a cancelled or moved-out-of cast spends nothing"
             );
             assert_eq!(
@@ -3871,7 +3902,7 @@ mod tests {
             );
             assert_eq!(
                 juke.fighters()[1].cooldown_remaining(SpellId::Quell),
-                QUELL_COOLDOWN_TICKS - 1,
+                SpellId::Quell.spell().cooldown_ticks - 1,
                 "baited interrupt still enters cooldown"
             );
             assert!(events.contains(&ArenaEvent::CastInterrupted {
@@ -3902,7 +3933,7 @@ mod tests {
                 rejected(0, Rejection::Moving),
             ]
         );
-        assert_eq!(move_start.fighters()[0].resource, MAX_RESOURCE);
+        assert_eq!(move_start.fighters()[0].resource, max_resource());
         assert_eq!(
             move_start.step(&[ArenaCommand::CancelCast { actor: 0 }]),
             vec![rejected(0, Rejection::NotCasting)]
@@ -3910,7 +3941,7 @@ mod tests {
 
         // A lethal hit interrupts an in-progress cast as CasterDead and never leaves a dead caster casting.
         let mut lethal = close_quarters(1, 5_000);
-        lethal.fighters[0].health = ATTACK_DAMAGE;
+        lethal.fighters[0].health = attack_damage();
         lethal.step(&[ArenaCommand::Cast {
             actor: 0,
             spell: SpellId::RiftBolt,
@@ -3936,12 +3967,12 @@ mod tests {
         let bad_cases: Vec<Vec<Combatant>> = vec![
             {
                 let mut f = valid.clone();
-                f[0].health = MAX_HEALTH + 1;
+                f[0].health = max_health() + 1;
                 f
             },
             {
                 let mut f = valid.clone();
-                f[0].resource = MAX_RESOURCE + 1;
+                f[0].resource = max_resource() + 1;
                 f
             },
             {
@@ -4003,17 +4034,17 @@ mod tests {
 
     #[test]
     fn simultaneous_combat_boundaries_stay_order_independent_and_respect_movement() {
-        use crate::spells::{MEND_CAST_TICKS, QUELL_COOLDOWN_TICKS, RIFT_BOLT_CAST_TICKS};
+        use crate::spells::SpellId;
 
         // 1. Simultaneous lethal damage + Mend completion on the same tick never revives a dead target.
         let mut lethal_heal = close_quarters(2, 2_000);
-        lethal_heal.fighters[0].health = ATTACK_DAMAGE;
+        lethal_heal.fighters[0].health = attack_damage();
         lethal_heal.step(&[ArenaCommand::Cast {
             actor: 2,
             spell: SpellId::Mend,
             target: Some(0),
         }]);
-        for _ in 1..MEND_CAST_TICKS {
+        for _ in 1..SpellId::Mend.spell().cast_ticks {
             lethal_heal.step(&[]);
         }
         let mut swapped = lethal_heal.clone();
@@ -4041,7 +4072,7 @@ mod tests {
 
         // 2. Target dying before completion tick interrupts the cast as TargetDead without personal CD.
         let mut target_dead = close_quarters(2, 2_000);
-        target_dead.fighters[1].health = ATTACK_DAMAGE;
+        target_dead.fighters[1].health = attack_damage();
         target_dead.step(&[ArenaCommand::Cast {
             actor: 0,
             spell: SpellId::RiftBolt,
@@ -4053,7 +4084,7 @@ mod tests {
             target: 1,
         }]);
         assert_eq!(target_dead.fighters()[1].health, 0);
-        for _ in 2..RIFT_BOLT_CAST_TICKS {
+        for _ in 2..SpellId::RiftBolt.spell().cast_ticks {
             assert_eq!(target_dead.step(&[]), vec![]);
         }
         assert_eq!(
@@ -4094,7 +4125,7 @@ mod tests {
         assert!(same_tick.fighters()[0].active_cast.is_some());
         assert_eq!(
             same_tick.fighters()[1].cooldown_remaining(SpellId::Quell),
-            QUELL_COOLDOWN_TICKS - 1
+            SpellId::Quell.spell().cooldown_ticks - 1
         );
 
         // 4. Zero-vector Move { x: 0, z: 0 } keeps stationary casts running; jumping interrupts/blocks them.
@@ -4186,7 +4217,7 @@ mod tests {
             vec![ArenaEvent::Hit {
                 actor: 0,
                 target: 1,
-                damage: ATTACK_DAMAGE,
+                damage: attack_damage(),
             }]
         );
 
@@ -4236,7 +4267,7 @@ mod tests {
 
         // Zero range creep against stationary targets: standing 1 mm out of range
         // (6,001 mm) is ALWAYS rejected even with full `MAX_LAG_COMP_TICKS` rewind.
-        let mut stationary = close_quarters(1, ATTACK_RANGE + 1);
+        let mut stationary = close_quarters(1, attack_range() + 1);
         stationary.position_history.clear();
         for _ in 0..MAX_LAG_COMP_TICKS {
             stationary.advance(&[]);
@@ -4253,7 +4284,7 @@ mod tests {
 
     #[test]
     fn bounded_lag_comp_respects_pillar_los_no_mix_and_match_and_strict_completion() {
-        use crate::spells::{RIFT_BOLT_CAST_TICKS, RIFT_BOLT_RANGE};
+        use crate::spells::SpellId;
         let layout = fixture();
         let pillar = layout.pillars[0];
         // Caster sits directly south of pillar[0]; target starts east of the
@@ -4275,8 +4306,14 @@ mod tests {
         assert!(layout.walkable(visible_pos));
         assert!(layout.line_of_sight(caster_pos, visible_pos));
         assert!(!layout.line_of_sight(caster_pos, hidden_pos));
-        assert!(caster_pos.distance_squared(hidden_pos) <= i64::from(RIFT_BOLT_RANGE).pow(2));
-        assert!(caster_pos.distance_squared(visible_pos) <= i64::from(RIFT_BOLT_RANGE).pow(2));
+        assert!(
+            caster_pos.distance_squared(hidden_pos)
+                <= i64::from(SpellId::RiftBolt.spell().range).pow(2)
+        );
+        assert!(
+            caster_pos.distance_squared(visible_pos)
+                <= i64::from(SpellId::RiftBolt.spell().range).pow(2)
+        );
 
         let mut arena = Arena::practice(layout.clone(), 1).unwrap();
         arena.fighters[0].position = caster_pos;
@@ -4320,7 +4357,7 @@ mod tests {
 
         // Timed cast completions (Phase 4a) do NOT rewind: target staying hidden
         // interrupts RiftBolt on its completion tick as LineOfSight.
-        for _ in 1..RIFT_BOLT_CAST_TICKS {
+        for _ in 1..SpellId::RiftBolt.spell().cast_ticks {
             assert_eq!(rewound.advance(&[]), vec![]);
         }
         assert_eq!(
@@ -4340,7 +4377,10 @@ mod tests {
             z: caster_pos.z,
         };
         assert!(layout.line_of_sight(caster_pos, far_visible));
-        assert!(caster_pos.distance_squared(far_visible) > i64::from(RIFT_BOLT_RANGE).pow(2));
+        assert!(
+            caster_pos.distance_squared(far_visible)
+                > i64::from(SpellId::RiftBolt.spell().range).pow(2)
+        );
         let mut mix = Arena::practice(layout.clone(), 1).unwrap();
         mix.fighters[0].position = caster_pos;
         mix.fighters[1].position = far_visible;

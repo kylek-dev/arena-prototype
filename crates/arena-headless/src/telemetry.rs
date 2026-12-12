@@ -434,6 +434,8 @@ pub struct HeadlessReport {
     pub schema_version: u32,
     pub map: String,
     pub map_hash: u64,
+    /// Content hash of the combat data files the matches played by (ADR 0092).
+    pub combat_data_version: String,
     pub team_size: usize,
     pub tick_rate: u64,
     pub round_ticks: u64,
@@ -532,6 +534,7 @@ impl fmt::Display for HeadlessReport {
             self.tick_compute.ticks_per_second,
         )?;
         writeln!(f, "state hash     {:016x}", self.combined_state_hash)?;
+        writeln!(f, "combat data    {}", self.combat_data_version)?;
         Ok(())
     }
 }

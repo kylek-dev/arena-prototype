@@ -1075,7 +1075,7 @@ mod tests {
             SnapshotDelta::apply(&s1, &trailing),
             Err(DecodeError::Malformed)
         );
-        // Invalid health (> MAX_HEALTH) rejected by `valid_snapshot`.
+        // Invalid health (> max_health()) rejected by `valid_snapshot`.
         let mut invalid_hp = good;
         invalid_hp.fighters[0].mask = MASK_HEALTH;
         invalid_hp.fighters[0].health = 9999;
