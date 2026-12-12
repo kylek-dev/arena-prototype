@@ -7,5 +7,6 @@ pub mod mechanics;
 pub mod melee;
 pub mod policy;
 pub mod runner;
+pub mod shields;
 pub mod telemetry;
 pub mod zones;

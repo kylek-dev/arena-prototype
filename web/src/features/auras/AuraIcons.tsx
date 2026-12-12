@@ -8,6 +8,7 @@ import {
   controlLabel,
   formatAuraTime,
 } from "../../domain/units/auras";
+import { formatAmount } from "../../domain/numbers";
 import { Hint, TooltipCard } from "../../ui/Tooltip";
 import { SpellIcon } from "../abilities/SpellIcon";
 import "./auras.css";
@@ -22,6 +23,8 @@ export function auraEffectLabel(aura: Aura): string {
       return "Healing over time";
     case "movement":
       return aura.debuff ? "Slowed" : "Quickened";
+    case "shield":
+      return aura.amount ? `Absorbs ${formatAmount(aura.amount)}` : "Shield";
     default:
       return "Modifier";
   }

@@ -1465,3 +1465,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** Important (fixed): Enter and Leave rules never ran at runtime. Minor (fixed): one team zone per kit enforced, recasts and hub respawns no longer leave inside auras behind, take-off ignores side changes, replacement asserted, inside auras refresh at half time instead of every tick.
 - **Learnings:** zone holders are recomputed from who is inside each tick, so slots free on leave and death without bookkeeping.
 - **Next Recommended Slice:** 1.4, shields and modifiers (`auto/mech-shields`).
+
+## 2026-12-12 — Class kits slice 1.4: shields and modifiers
+- **Branch / Commit:** `auto/mech-shields`
+- **Base / PR:** `auto/mech-zones` (#188), stacked
+- **Lane:** A, with a Lane B part (absorb band, tooltip, "Absorbed" text; pending human review in `docs/UI-REVIEW.md`)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.4, matrix rows M13–M17 (ADR 0103 proposed).
+- **Changes:** one pipeline for damage (base → filtered damage done incl. passives → filtered damage taken → crit/resilience → shields → health) and healing (base → healing done with a missing-health bonus → strongest healing-taken increase and reduction); absorb shields with `Oldest` order, a 50% unit cap, `stack = Replace|Add` and per-shield caps, a per-summon percent scale (count 0 until 1.10), `on_depleted` and `on_removed` triggers, a remove-shields effect; `Absorbed` and `Dispelled` emitted; aura amounts on the wire; protocol 24→25, rules 17→18; largest frame 24,250 of 32,768 bytes.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (965 Rust, 60 Python, 74 node, 96 Vitest files / 701 tests; headless winner 0 and shield scenario; smoke 1140 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** Important (fixed): Sun Tithe's adding shields and Ossuary Mantle's per-Ghoul scaling could not be written (now `stack = "Add"`, `max_percent`, `PerSummon { percent_per, max_percent }`). Minor (fixed): strip events before hits, refreshed shields move to the end, periodic absorbs drop with their hits, combat text clamped, `Bearer` resource gains refused, no trigger when the bearer dies, open items listed.
+- **Learnings:** check each mechanic against the kits' exact wording before calling a matrix row done; the reviewer caught two kits the first design could not express.
+- **Next Recommended Slice:** 1.5, immunity and control removal (`auto/mech-immunity`).

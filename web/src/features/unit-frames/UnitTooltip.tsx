@@ -1,5 +1,7 @@
 import { resolveUnit } from "../../domain/units/tags";
 import { barText } from "../../domain/units/bar-text";
+import { absorbTotal } from "../../domain/units/auras";
+import { formatAmount } from "../../domain/numbers";
 import type { Entity } from "../../domain/units/selection";
 import { unitRoster } from "../../runtime/commands";
 import { hoveredFrame } from "../../runtime/unit-hover";
@@ -56,6 +58,10 @@ export function UnitTooltip() {
           title={unit.name}
           facts={[
             { label: "Health", value: barText(unit.health, unit.maxHealth, textStyle) },
+            // What its shields absorb before health (ADR 0103), if any.
+            ...(absorbTotal(unit.auras) > 0
+              ? [{ label: "Absorb", value: formatAmount(absorbTotal(unit.auras)) }]
+              : []),
             // Every resource of the unit's class (ADR 0094), else its one
             // resource, else nothing to show.
             ...(unit.resources?.length

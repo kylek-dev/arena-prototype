@@ -2455,6 +2455,7 @@ fn every_aura_acts_at_once() -> Arena {
                     effect: 0,
                     caster,
                     remaining_ticks: 0,
+                    amount: 0,
                 });
             }
         }
@@ -2464,6 +2465,7 @@ fn every_aura_acts_at_once() -> Arena {
                 effect: 0,
                 caster: enemy,
                 remaining_ticks: 0,
+                amount: 0,
             });
         }
         assert_eq!(list.len(), MAX_AURAS);

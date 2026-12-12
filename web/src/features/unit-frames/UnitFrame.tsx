@@ -10,6 +10,8 @@ import { barText } from "../../domain/units/bar-text";
 import { useConfigSelector } from "../../state/config";
 import { SPELLS } from "../../domain/abilities/catalog";
 import {
+  absorbSegment,
+  absorbTotal,
   auraSeconds,
   controlLabel,
   formatAuraTime,
@@ -59,6 +61,9 @@ export function UnitFrame({
   const resourceValue = hasResource ? (unit.resource as number) : 0;
   const resourceWidth = hasResource ? resourcePercent(resourceValue, maxResource) : unit ? 100 : 0;
   const healthWidth = unit ? Math.min(100, Math.max(0, (unit.health / unit.maxHealth) * 100)) : 0;
+  // What shields absorb, drawn past the health it guards (ADR 0103).
+  const absorb = unit && !unit.disconnected ? absorbTotal(unit.auras) : 0;
+  const shield = unit ? absorbSegment(unit.health, unit.maxHealth, absorb) : null;
   const lockedOut = !unit?.disconnected && (unit?.lockoutRemaining ?? 0) > 0;
   const low = isLowHealth(unit, alerts.lowHealth);
   const lowResource = isLowResource(unit, alerts.lowResource);
@@ -117,6 +122,13 @@ export function UnitFrame({
             className="health-trail"
             style={{ left: `${trail.to * 100}%`, width: `${(trail.from - trail.to) * 100}%` }}
             onAnimationEnd={endTrail}
+          />
+        )}
+        {shield && (
+          <span
+            className="health-absorb"
+            aria-hidden="true"
+            style={{ left: `${shield.left}%`, width: `${shield.width}%` }}
           />
         )}
         <span className="bar-value">

@@ -32,6 +32,11 @@
 //!   (no cleave), never miss and do not roll critical strikes.
 
 use crate::data::{self, AutoAttackData, Weapon};
+use crate::spells::DamageCategory;
+
+/// The damage category of a swing, for modifiers limited to a category
+/// (ADR 0103): weapons deal Physical damage.
+pub const SWING_CATEGORIES: [DamageCategory; 1] = [DamageCategory::Physical];
 
 /// A class's weapon swings, in the rules' units.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -87,7 +87,11 @@ use serde::{Deserialize, Serialize};
 /// 24: telegraphs and ground zones (ADR 0102): each fighter's `areas` after
 ///     `engaged` (in snapshots, and in deltas behind `MASK_AREAS`), and the
 ///     `AreaResolved` event after `ControlResisted`.
-pub const PROTOCOL_VERSION: u16 = 24;
+/// 25: shields and modifiers (ADR 0103): each aura carries an `amount` after
+///     `remaining_ticks` (what a shield still holds, 0 for other auras; in
+///     snapshots and deltas), and `Absorbed`, `Dispelled` (of shields) and
+///     `AuraRemoved` with reason `Broken` for a drained shield are sent.
+pub const PROTOCOL_VERSION: u16 = 25;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -132,7 +136,14 @@ pub const PROTOCOL_VERSION: u16 = 24;
 ///    rules (tick, inside aura, enter, first entry, leave, end), each
 ///    caster's areas in its state and the state hash; the melee fixture's
 ///    zone spells.
-pub const RULES_VERSION: u32 = 17;
+/// 18: absorb shields and modifiers (ADR 0103): shields drain before health
+///    in event order (capped per unit, consumed in the data's order) with
+///    depletion and removal triggers, shield removal, healing-done and
+///    healing-taken modifiers, damage modifiers filtered by category or
+///    caster, aura refreshes; a hit's health damage is capped after its
+///    shields; the state hash covers what each shield holds; the melee
+///    fixture's shield and modifier spells.
+pub const RULES_VERSION: u32 = 18;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -935,8 +946,9 @@ impl<'de> Deserialize<'de> for WireResources {
 }
 
 /// A fighter's auras on the wire (ADR 0064): a sequence of at most
-/// [`MAX_AURAS`] `(spell, effect, caster, remaining_ticks)`, in the order the
-/// rules hold them. Decoding refuses longer lists; what each aura may be is
+/// [`MAX_AURAS`] `(spell, effect, caster, remaining_ticks, amount)`, in the
+/// order the rules hold them (`amount`: what a shield still holds, ADR
+/// 0103; 0 for other auras). Decoding refuses longer lists; what each aura may be is
 /// checked with the rest of the fighter by [`Combatant::is_valid`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WireAuras(pub Auras);
@@ -947,6 +959,7 @@ struct WireAura {
     effect: u8,
     caster: u8,
     remaining_ticks: u32,
+    amount: u32,
 }
 
 impl Serialize for WireAuras {
@@ -959,6 +972,7 @@ impl Serialize for WireAuras {
                 effect: aura.effect,
                 caster: aura.caster as u8,
                 remaining_ticks: aura.remaining_ticks,
+                amount: aura.amount,
             })?;
         }
         seq.end()
@@ -982,6 +996,7 @@ impl<'de> Deserialize<'de> for WireAuras {
                     effect: 0,
                     caster: 0,
                     remaining_ticks: 0,
+                    amount: 0,
                 }; MAX_AURAS];
                 let mut len = 0;
                 while let Some(aura) = seq.next_element::<WireAura>()? {
@@ -993,6 +1008,7 @@ impl<'de> Deserialize<'de> for WireAuras {
                         effect: aura.effect,
                         caster: usize::from(aura.caster),
                         remaining_ticks: aura.remaining_ticks,
+                        amount: aura.amount,
                     };
                     len += 1;
                 }
@@ -1601,6 +1617,9 @@ pub fn fit_events(events: &mut Vec<TickEvent>) {
             } | WireEvent::Healed {
                 source: WireSource::Periodic(_),
                 ..
+            } | WireEvent::Absorbed {
+                source: WireSource::Periodic(_),
+                ..
             }
         )
     };
@@ -1703,7 +1722,7 @@ pub enum WireEvent {
         control: WireControl,
         by: Option<u8>,
     },
-    /// Reserved (ADR 0096): no absorbs yet.
+    /// A shield took `amount` of a blow (ADR 0103, sent since protocol 25).
     Absorbed {
         actor: u8,
         target: u8,
@@ -1712,7 +1731,8 @@ pub enum WireEvent {
         shield_caster: u8,
         shield: WireSpell,
     },
-    /// Reserved (ADR 0096): no dispels yet.
+    /// `actor`'s `spell` stripped `aura_caster`'s `aura` (ADR 0103: shields
+    /// only, sent since protocol 25; dispels come with slice 1.6).
     Dispelled {
         actor: u8,
         target: u8,
@@ -2011,6 +2031,25 @@ impl WireEvent {
                 .applies_control(Control::from(control))
         };
         let timed = |spell: WireSpell| SpellId::from(spell).spell().cast_ticks > 0;
+        // Shields and their removal (ADR 0103).
+        let shields = |spell: WireSpell| {
+            SpellId::from(spell)
+                .spell()
+                .leaves()
+                .iter()
+                .any(|effect| matches!(effect, SpellEffect::Shield { .. }))
+        };
+        let shield_aura = |spell: WireSpell, effect: u8| {
+            aura_spec(spell.into(), effect)
+                .is_some_and(|spec| spec.effect == arena_sim::auras::AuraEffect::Shield)
+        };
+        let strips = |spell: WireSpell| {
+            SpellId::from(spell)
+                .spell()
+                .leaves()
+                .iter()
+                .any(|effect| matches!(effect, SpellEffect::RemoveShields { .. }))
+        };
         match *self {
             Self::Jumped { actor } => valid_actor(actor),
             Self::CastStarted {
@@ -2079,7 +2118,8 @@ impl WireEvent {
                     && leaves_aura(spell, effect)
                     && duration_ticks > 0
             }
-            // Damage breaks only an incapacitate.
+            // Damage breaks only an incapacitate or drains a shield; only a
+            // shield is stripped (dispels come with slice 1.6).
             Self::AuraRemoved {
                 actor,
                 target,
@@ -2090,11 +2130,19 @@ impl WireEvent {
                 valid_actor(actor)
                     && valid_actor(target)
                     && leaves_aura(spell, effect)
-                    && (reason != WireAuraRemoval::Broken
-                        || aura_spec(spell.into(), effect).is_some_and(|spec| {
-                            spec.effect
-                                == arena_sim::auras::AuraEffect::Control(Control::Incapacitate)
-                        }))
+                    && match reason {
+                        WireAuraRemoval::Broken => {
+                            shield_aura(spell, effect)
+                                || aura_spec(spell.into(), effect).is_some_and(|spec| {
+                                    spec.effect
+                                        == arena_sim::auras::AuraEffect::Control(
+                                            Control::Incapacitate,
+                                        )
+                                })
+                        }
+                        WireAuraRemoval::Dispelled => shield_aura(spell, effect),
+                        WireAuraRemoval::Expired | WireAuraRemoval::Replaced => true,
+                    }
             }
             Self::ControlApplied {
                 actor,
@@ -2130,21 +2178,32 @@ impl WireEvent {
             Self::Absorbed {
                 actor,
                 target,
+                amount,
                 source,
                 shield_caster,
-                ..
+                shield,
             } => {
                 valid_actor(actor)
                     && valid_actor(target)
                     && valid_actor(shield_caster)
+                    && amount > 0
+                    && shields(shield)
                     && source.is_valid(false, armed(actor))
             }
+            // Only shields are stripped so far (ADR 0103).
             Self::Dispelled {
                 actor,
                 target,
+                spell,
                 aura_caster,
-                ..
-            } => valid_actor(actor) && valid_actor(target) && valid_actor(aura_caster),
+                aura,
+            } => {
+                valid_actor(actor)
+                    && valid_actor(target)
+                    && valid_actor(aura_caster)
+                    && strips(spell)
+                    && shields(aura)
+            }
             Self::Displaced { actor, target, .. } => valid_actor(actor) && valid_actor(target),
             Self::Summoned { actor, .. } => valid_actor(actor),
             // Only a telegraphed area acts after a delay.

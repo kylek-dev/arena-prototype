@@ -1152,6 +1152,13 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 damage,
                 source,
             } => show_hit(practice, actor, target, damage, source),
+            ArenaEvent::Absorbed {
+                actor,
+                target,
+                amount,
+                source,
+                ..
+            } => practice.combat_text.absorb(actor, target, amount, source),
             ArenaEvent::Healed {
                 actor,
                 target,
@@ -1254,9 +1261,7 @@ const NO_POINT_FEEDBACK: &str = "Aim at the ground";
 /// spell, the player's own feedback line, and the spell's visual (`vfx` in
 /// the data; only direct hits draw it, never a pulse over time).
 fn show_hit(practice: &mut Practice, actor: usize, target: usize, damage: u32, source: Source) {
-    practice
-        .combat_text
-        .record(actor, target, -i64::from(damage), source);
+    practice.combat_text.hit(actor, target, damage, source);
     if actor == 0 {
         practice.feedback = source_feedback(source, false);
     }
@@ -1506,6 +1511,12 @@ fn network_receive(
                     damage,
                     source,
                 } => show_hit(&mut practice, actor, target, damage, source),
+                network::Shown::Absorbed {
+                    actor,
+                    target,
+                    amount,
+                    source,
+                } => practice.combat_text.absorb(actor, target, amount, source),
                 network::Shown::Healed {
                     actor,
                     target,
@@ -2012,10 +2023,11 @@ fn publish(
             );
             let _ = write!(
                 json,
-                r#"{{"id":{},"source":"Player","target":"{}","delta":{},"spell":{},"periodic":{},"x":{},"y":{},"progress":{}}}"#,
+                r#"{{"id":{},"source":"Player","target":"{}","delta":{},"absorbed":{},"spell":{},"periodic":{},"x":{},"y":{},"progress":{}}}"#,
                 entry.id,
                 tags.get(entry.target).map_or("", String::as_str),
                 entry.delta,
+                entry.absorbed,
                 spell,
                 entry.source.is_periodic(),
                 point.x,
@@ -2280,7 +2292,11 @@ fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[
                 }),
             ),
             AuraEffect::MovementSpeed(_) => ("movement", None),
-            AuraEffect::DamageDone(_) | AuraEffect::DamageTaken(_) => ("modifier", None),
+            AuraEffect::DamageDone(..)
+            | AuraEffect::DamageTaken(..)
+            | AuraEffect::HealingDone(..)
+            | AuraEffect::HealingTaken(_) => ("modifier", None),
+            AuraEffect::Shield => ("shield", None),
         };
         if !first {
             json.push(',');
@@ -2300,10 +2316,11 @@ fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[
         }
         let _ = write!(
             json,
-            r#","debuff":{},"remainingTicks":{},"durationTicks":{},"caster":"#,
+            r#","debuff":{},"remainingTicks":{},"durationTicks":{},"amount":{},"caster":"#,
             spec.polarity == Polarity::Debuff,
             aura.remaining_ticks,
             spec.duration_ticks,
+            aura.amount,
         );
         match tags.get(aura.caster).filter(|tag| !tag.is_empty()) {
             Some(tag) => {
@@ -2667,12 +2684,21 @@ mod tests {
                 effect: 0,
                 caster: 1,
                 remaining_ticks: 40,
+                amount: 0,
             },
             Aura {
                 spell: SpellId::named("quicken"),
                 effect: 0,
                 caster: 0,
                 remaining_ticks: 3,
+                amount: 0,
+            },
+            Aura {
+                spell: SpellId::named("test_ward"),
+                effect: 0,
+                caster: 0,
+                remaining_ticks: 200,
+                amount: 4_500,
             },
         ])
         .unwrap();
@@ -2682,9 +2708,12 @@ mod tests {
             json,
             concat!(
                 r#"[{"spell":"clout","kind":"control","control":"stun","debuff":true,"#,
-                r#""remainingTicks":40,"durationTicks":60,"caster":null},"#,
+                r#""remainingTicks":40,"durationTicks":60,"amount":0,"caster":null},"#,
                 r#"{"spell":"quicken","kind":"movement","control":null,"debuff":false,"#,
-                r#""remainingTicks":3,"durationTicks":180,"caster":"Player"}]"#
+                r#""remainingTicks":3,"durationTicks":180,"amount":0,"caster":"Player"},"#,
+                // A shield says what it still holds (ADR 0103).
+                r#"{"spell":"test_ward","kind":"shield","control":null,"debuff":false,"#,
+                r#""remainingTicks":200,"durationTicks":240,"amount":4500,"caster":"Player"}]"#
             )
         );
         json.clear();

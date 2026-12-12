@@ -263,9 +263,20 @@ Kits use these so they can be built from data later. Source:
   Areas around a summon or following a unit (1.10), per-side caps inside
   one zone and per-cast application caps are still to come: list those
   under "New mechanics".
+- **Shields and modifiers.** Absorb shields (a flat amount or a share of
+  maximum or missing health or per summon consumed, stacking up to the
+  data's cap per unit, a recast starting the shield over or adding to it
+  up to its own cap, drained in the data's order, with effects when
+  drained or stripped),
+  stripping shields, healing reduction (the strongest one counts) and its
+  refresh by another ability, healing done scaled by missing health, and
+  damage modifiers limited to one category or leaving out their caster are
+  played from slice 1.4
+  ([ADR 0103](../decisions/0103-shields-and-modifiers.md)). Spreading a
+  debuff (1.13) and the summons a shield counts (1.10) are still to come.
 
-Anything else (absorb shields, immunity, knockback, pull, charge, leap,
-teleport, stealth, dispel/purge/cleanse, healing reduction, damage
+Anything else (immunity, knockback, pull, charge, leap,
+teleport, stealth, dispel/cleanse of other auras, damage
 transfer, charges, procs, CC break) is a **new mechanic**:
 use it if the kit needs it, and list it in the class file's "New mechanics"
 section so the implementation phase can plan it.

@@ -806,6 +806,7 @@ mod tests {
             effect: 0,
             caster: 1,
             remaining_ticks,
+            amount: 0,
         };
         let mut fighters = Arena::practice(layout(), 1).unwrap().fighters().to_vec();
         fighters[0].position = Position { x: 0, z: 0 };

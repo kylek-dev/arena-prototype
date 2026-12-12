@@ -967,12 +967,14 @@ mod tests {
                     effect: 0,
                     caster: 0,
                     remaining_ticks: 100,
+                    amount: 0,
                 },
                 arena_sim::auras::Aura {
                     spell: SpellId::named("hobble"),
                     effect: 0,
                     caster: 0,
                     remaining_ticks: 0,
+                    amount: 0,
                 },
             ])
             .unwrap(),
@@ -999,6 +1001,7 @@ mod tests {
                 effect: 0,
                 caster: 0,
                 remaining_ticks: 99,
+                amount: 0,
             }])
             .unwrap(),
         );
@@ -1033,6 +1036,7 @@ mod tests {
                             effect: 0,
                             caster,
                             remaining_ticks,
+                            amount: 0,
                         })
                         .collect::<Vec<_>>(),
                 )
@@ -1064,6 +1068,7 @@ mod tests {
                 effect: 0,
                 caster: 0,
                 remaining_ticks: 179,
+                amount: 0,
             }])
             .unwrap(),
         );

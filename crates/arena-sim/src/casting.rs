@@ -887,6 +887,7 @@ mod tests {
             effect: 0,
             caster: 0,
             remaining_ticks: 10,
+            amount: 0,
         }])
         .unwrap();
 

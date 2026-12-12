@@ -5,6 +5,7 @@ import { formatAmount } from "../../domain/numbers";
 import { UnitCast } from "../cast-bar/UnitCast";
 import { Spark, useHealthChanges } from "../unit-frames/health-effects";
 import { isLowHealth } from "../../domain/units/alerts";
+import { absorbSegment, absorbTotal } from "../../domain/units/auras";
 import { castEndings } from "../../runtime/cast-endings";
 import { visibleNameplates } from "../../domain/units/nameplates";
 import type { UnitTag } from "../../domain/units/tags";
@@ -156,6 +157,10 @@ function Nameplate({
   const lockedOut =
     !unit.disconnected && !activeCast && !ending && (unit.lockoutRemaining ?? 0) > 0;
   const health = Math.min(100, Math.max(0, (unit.health / unit.maxHealth) * 100));
+  // What shields absorb, past the health it guards (ADR 0103).
+  const shield = unit.disconnected
+    ? null
+    : absorbSegment(unit.health, unit.maxHealth, absorbTotal(unit.auras));
   const { trail, heal, endTrail } = useHealthChanges(unit);
   const lowHealth = useConfigSelector((c) => c.alerts.lowHealth);
   return (
@@ -203,6 +208,13 @@ function Nameplate({
             width: `${(trail.from - trail.to) * 100}%`,
           }}
           onAnimationEnd={endTrail}
+        />
+      )}
+      {shield && (
+        <span
+          className="health-absorb"
+          aria-hidden="true"
+          style={{ left: `${shield.left}%`, width: `${shield.width}%` }}
         />
       )}
       <span className="nameplate-name" aria-hidden="true">

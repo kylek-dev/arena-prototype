@@ -1,11 +1,17 @@
 //! Outgoing, non-self health changes only. Positive deltas are healing.
 //! Each names what dealt it (ADR 0096), so the page can say which spell.
+//! A blow a shield took whole shows as "Absorbed" (ADR 0103): the rules
+//! report each `Absorbed` before its hit, so the hit can tell.
 use arena_sim::arena::Source;
+use arena_sim::data::MAX_AMOUNT;
 
 #[derive(Default)]
 pub(super) struct CombatText {
     next_id: u64,
     pub entries: Vec<Entry>,
+    /// This tick's absorbs not yet matched to their hit, as (actor, target,
+    /// source, amount).
+    absorbs: Vec<(usize, usize, Source, u32)>,
 }
 
 pub(super) struct Entry {
@@ -15,13 +21,54 @@ pub(super) struct Entry {
     pub delta: i64,
     /// What dealt it, as the rules reported.
     pub source: Source,
+    /// What shields took of a blow that never reached health; 0 otherwise.
+    pub absorbed: u32,
     pub age: f32,
 }
 
 impl CombatText {
     pub fn record(&mut self, actor: usize, target: usize, delta: i64, source: Source) {
+        if delta != 0 {
+            self.push(actor, target, delta, source, 0);
+        }
+    }
+
+    /// A shield took `amount` of a blow; its hit follows.
+    pub fn absorb(&mut self, actor: usize, target: usize, amount: u32, source: Source) {
+        if actor != 0 || target == 0 || self.absorbs.len() == 32 {
+            return;
+        }
+        match self
+            .absorbs
+            .iter_mut()
+            .find(|(a, t, s, _)| (*a, *t, *s) == (actor, target, source))
+        {
+            // The page refuses more than the data's largest amount.
+            Some(pending) => pending.3 = pending.3.saturating_add(amount).min(MAX_AMOUNT),
+            None => self
+                .absorbs
+                .push((actor, target, source, amount.min(MAX_AMOUNT))),
+        }
+    }
+
+    /// A hit for `damage` to health: a number, or "Absorbed" when shields
+    /// took all of it.
+    pub fn hit(&mut self, actor: usize, target: usize, damage: u32, source: Source) {
+        let absorbed = self
+            .absorbs
+            .iter()
+            .position(|&(a, t, s, _)| (a, t, s) == (actor, target, source))
+            .map_or(0, |at| self.absorbs.swap_remove(at).3);
+        if damage == 0 && absorbed > 0 {
+            self.push(actor, target, 0, source, absorbed);
+        } else {
+            self.record(actor, target, -i64::from(damage), source);
+        }
+    }
+
+    fn push(&mut self, actor: usize, target: usize, delta: i64, source: Source, absorbed: u32) {
         // Practice actor 0 is local. Never infer attribution from health snapshots.
-        if actor != 0 || target == 0 || delta == 0 {
+        if actor != 0 || target == 0 {
             return;
         }
         self.next_id += 1;
@@ -33,11 +80,14 @@ impl CombatText {
             target,
             delta,
             source,
+            absorbed,
             age: 0.0,
         });
     }
 
     pub fn advance(&mut self, seconds: f32) {
+        // Every absorb's hit came in the same tick.
+        self.absorbs.clear();
         for entry in &mut self.entries {
             entry.age += seconds;
         }
@@ -75,6 +125,35 @@ mod tests {
         text.record(0, 1, -25, pulse());
         text = CombatText::default();
         assert!(text.entries.is_empty());
+    }
+
+    #[test]
+    fn a_blow_shields_took_whole_shows_as_absorbed() {
+        let mut text = CombatText::default();
+        // Whole: "Absorbed" with the amount, no number.
+        text.absorb(0, 1, 40, pulse());
+        text.absorb(0, 1, 20, pulse());
+        text.hit(0, 1, 0, pulse());
+        // In part: the health number only.
+        text.absorb(0, 2, 40, pulse());
+        text.hit(0, 2, 25, pulse());
+        // Not the player's: nothing.
+        text.absorb(1, 0, 40, pulse());
+        text.hit(1, 0, 0, pulse());
+        let shown: Vec<_> = text
+            .entries
+            .iter()
+            .map(|entry| (entry.target, entry.delta, entry.absorbed))
+            .collect();
+        assert_eq!(shown, [(1, 0, 60), (2, -25, 0)]);
+        // Never past the largest amount the page accepts.
+        text.absorb(0, 3, MAX_AMOUNT, pulse());
+        text.absorb(0, 3, MAX_AMOUNT, pulse());
+        text.hit(0, 3, 0, pulse());
+        assert_eq!(text.entries[2].absorbed, MAX_AMOUNT);
+        // A hit for nothing without an absorb shows nothing.
+        text.hit(0, 1, 0, pulse());
+        assert_eq!(text.entries.len(), 3);
     }
 
     #[test]

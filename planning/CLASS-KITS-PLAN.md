@@ -199,6 +199,21 @@ Facts the slices build on, with places to read:
   enemies, teal for allies; telegraph, warning and zone looks; pending
   human review). The zone test spells are on the `test_melee` fixture
   class; `arena-headless` with no arguments also runs a zone scenario.
+- **Wired in slice 1.4** ([ADR 0103](../docs/decisions/0103-shields-and-modifiers.md),
+  rules 18, protocol 25): shields and modifiers. `Shield` auras hold an
+  amount (`Aura.amount`, hashed, on the wire), optionally scaled, stack
+  additively to `shields.max_absorb_percent` of maximum health, drain in
+  `shields.consume_order` (`Oldest`) before health with an `Absorbed` per
+  shield, and fire `on_depleted` or `on_removed` triggers (to caster or
+  bearer; expiry fires nothing); `RemoveShields` strips them (`Dispelled`).
+  `HealingTaken` (healing reduction, not stacking), `RefreshAura`,
+  `HealingDone` auras and passives scaled by missing health, and `category`
+  / `except_caster` filters on damage modifiers. One documented pipeline:
+  done mods → taken mods → crit/resilience → shields → health; healing done
+  → healing taken; healing limits in `modifier_limits`. Health bars draw an
+  absorb band and floating text says "Absorbed" (pending human review). The
+  shield test spells are on the `test_melee` fixture class;
+  `arena-headless` with no arguments also runs a shield scenario.
 - **Wire events** (since slice 0.6, protocol 19,
   [ADR 0096](../docs/decisions/0096-spell-aware-combat-events.md)): `Hit` and
   `Healed` carry a `Source` (`Spell`, `Periodic` pulse, `AutoAttack`,
@@ -206,9 +221,9 @@ Facts the slices build on, with places to read:
   lockout; the rules emit `AuraApplied`/`AuraRefreshed`/`AuraRemoved`
   (`Expired`, `Broken`, `Replaced`), `ControlApplied`/`ControlBroken` and
   `Died` (killer and killing spell; the scoreboard counts it). `Absorbed`,
-  `Dispelled`, `Displaced`, `Summoned`, `Source::Environment` and
-  `AuraRemoval::Dispelled` are on the wire but reserved: slices 1.4, 1.6, 1.7
-  and 1.10 only emit them (`Source::AutoAttack` is sent from slice 1.2). The client names spells from the event (no
+  `Dispelled` and `AuraRemoval::Dispelled` are sent for shields from slice
+  1.4; `Displaced`, `Summoned` and `Source::Environment` are on the wire but
+  reserved: slices 1.7 and 1.10 only emit them (`Source::AutoAttack` is sent from slice 1.2). The client names spells from the event (no
   damage-value guess) and draws the lightning only for direct hits of spells
   with `vfx = "lightning"` in the data (Pulse); floating combat text carries
   the spell id. Clients ignore aura, control and death events so far.
@@ -343,7 +358,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
     sent to clients; lasting zones with per-tick effects, inside auras,
     enter/leave and once-per-cast entry effects, ally- or enemy-only
     effects, zone-wide caps with slots, end triggers (M10, M11).
-- [ ] **1.4 Shields and modifiers.** Absorb shields (stacking and order
+- [x] **1.4 Shields and modifiers.** Done: shields with scales, an additive cap and the data's consume order, `Absorbed`, depletion and removal triggers, `RemoveShields`, healing reduction and `RefreshAura`, healing done scaled by missing health, category and except-caster damage filters, the pipeline written down, absorb bands and "Absorbed" text (pending human review), protocol 25, rules 18, ADR 0103; spread copies (1.13), per-summon counts (1.10) and `Radiant` (1.8) deferred. Absorb shields (stacking and order
   rules), healing done, healing received and healing reduction, damage
   taken modifiers that exclude a source, shields that trigger when broken.
 - [ ] **1.5 Immunity and control removal.** Damage immunity, CC immunity,

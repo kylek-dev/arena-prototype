@@ -491,6 +491,7 @@ fn the_fallen_lose_their_auras_and_restores_check_them() {
         effect: 0,
         caster: 0,
         remaining_ticks: seconds(2),
+        amount: 0,
     }])
     .unwrap();
     assert!(Arena::restore(fixture(), 5, fighters.clone(), None).is_some());
@@ -499,6 +500,7 @@ fn the_fallen_lose_their_auras_and_restores_check_them() {
         effect: 0,
         caster: 2,
         remaining_ticks: 1,
+        amount: 0,
     }])
     .unwrap();
     assert!(Arena::restore(fixture(), 5, fighters.clone(), None).is_none());
@@ -507,6 +509,7 @@ fn the_fallen_lose_their_auras_and_restores_check_them() {
         effect: 0,
         caster: 0,
         remaining_ticks: seconds(2) + 1,
+        amount: 0,
     }])
     .unwrap();
     assert!(Arena::restore(fixture(), 5, fighters.clone(), None).is_none());
@@ -515,6 +518,7 @@ fn the_fallen_lose_their_auras_and_restores_check_them() {
         effect: 0,
         caster: 0,
         remaining_ticks: 1,
+        amount: 0,
     }])
     .unwrap();
     fighters[1].health = 0;
@@ -623,12 +627,14 @@ fn a_stun_root_or_incapacitate_holds_a_feared_fighter_in_place() {
                 effect: 0,
                 caster: 0,
                 remaining_ticks: 100,
+                amount: 0,
             },
             Aura {
                 spell: holder,
                 effect: 0,
                 caster: 0,
                 remaining_ticks: 50,
+                amount: 0,
             },
         ])
         .unwrap();

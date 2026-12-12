@@ -50,6 +50,9 @@ They show fields this draft proposes but the loader does not accept yet (§3). T
 | `haste.step_percent`, `haste.step_ms` | integers, 1–100 and 0–`gcd_ms` | Every full `step_percent` of haste removes `step_ms` from the GCD |
 | `modifier_limits.min_speed_percent`, `.max_speed_percent` | 0–100 and 100–1000 | Summed slows and quickening clamp walking speed to this range, in percent of normal |
 | `modifier_limits.min_damage_percent`, `.max_damage_percent` | −100–0 and 0–1000 | Summed damage-done and damage-taken modifiers clamp to this range |
+| `modifier_limits.min_healing_percent`, `.max_healing_percent` | −100–0 and 0–1000 | Healing-done and healing-taken modifiers clamp to this range (−90 and 200 shipped, proposed; [ADR 0103](decisions/0103-shields-and-modifiers.md)) |
+| `shields.max_absorb_percent` | integer, 1–1000 | Most all of a unit's shields absorb together, in percent of its maximum health (50, proposed) |
+| `shields.consume_order` | `Oldest`, `Newest`, `Smallest` or `SoonestToExpire` | Which shield a blow drains first; ties go to the one that landed first (`Oldest`, proposed) |
 | `crit.enabled` | boolean | Whether direct damage can strike critically in matches; `false` (shipped) leaves every hit as it was ([ADR 0098](decisions/0098-diminishing-returns-conditions-and-passives.md)) |
 | `crit.chance_percent` | integer, 0–100 | Chance that a direct damage effect strikes critically, rolled from the match seed |
 | `crit.damage_percent` | integer, 100–1000 | A critical strike deals this percentage of the damage |
@@ -91,8 +94,9 @@ Each `[[passives]]` entry has an `id` (unique across all classes), a `name` and 
 | `CategoryDamage` | `category`, `percent` | Damage of that damage category deals `percent` more, same range |
 | `CastWhileMoving` | `ability` | The ability (in the kit) can be cast while moving |
 | `GlobalCooldown` | `percent` | The kit's global cooldown is `percent` of normal, 50–200, not 100; at most one per kit |
+| `HealingDone` | `percent` (default 0), `missing_health` (optional) | The class heals for `percent` more, plus the missing-health bonus (§4.5); `percent` is 0 only with `missing_health` ([ADR 0103](decisions/0103-shields-and-modifiers.md)) |
 
-Damage bonuses that apply to a hit are summed and join the caster's `DamageDone` auras as one modifier, the total clamped to `modifier_limits`.
+Damage bonuses that apply to a hit are summed and join the caster's `DamageDone` auras as one modifier, the total clamped to `modifier_limits`; healing bonuses join its `HealingDone` auras the same way.
 
 Each `[[resources]]` entry:
 
@@ -300,8 +304,14 @@ Implemented effect types (`type` selects one; unknown types and fields are rejec
 | `HealOverTime` | `amount`, `duration_ms`, `tick_interval_ms` | `amount` every tick interval. Not on `Enemy` |
 | `ApplyCC` | `category`, `duration_ms` | Crowd control: `Stun`, `Incapacitate`, `Fear`, `Silence`, `Root` or `Disarm`. `Enemy` only |
 | `MovementSpeed` | `percent`, `duration_ms` | Movement speed changed by `percent` (not 0, within the speed limits in `modifier_limits`, −70 to 100 today; negative slows) |
-| `DamageDone` | `percent`, `duration_ms` | Damage the bearer deals changed by `percent` (not 0, within the damage limits in `modifier_limits`) |
-| `DamageTaken` | `percent`, `duration_ms` | Damage the bearer takes changed by `percent` (same limits) |
+| `DamageDone` | `percent`, `duration_ms`, `category` (optional), `except_caster` (default false) | Damage the bearer deals changed by `percent` (not 0, within the damage limits in `modifier_limits`); with `category`, only blows of that category; with `except_caster`, not blows to the aura's caster (§4.5) |
+| `DamageTaken` | `percent`, `duration_ms`, `category`, `except_caster` | Damage the bearer takes changed by `percent` (same limits and filters; `except_caster`: not blows from the aura's caster) |
+| `HealingDone` | `percent` (default 0), `duration_ms`, `missing_health` (optional) | Healing the bearer does changed by `percent`, plus the missing-health bonus (§4.5); `percent` is 0 only with `missing_health` |
+| `HealingTaken` | `percent`, `duration_ms`, `spread_max_ms` (optional) | Healing the bearer receives changed by `percent` (negative: a healing reduction, a debuff); `spread_max_ms` caps a spread copy (slice 1.13) |
+| `Shield` | `amount`, `duration_ms`, `scale`, `stack`, `max_percent`, `on_depleted`, `on_removed` (all but `duration_ms` optional) | Absorbs damage before health (§4.5). Not on `Enemy`, not in a `Conditional` or a zone rule |
+| `RemoveShields` | `max` (optional, 1–16) | Strips the target's shields, newest first, at most `max`; fires their `on_removed`. `Enemy` only |
+| `RefreshAura` | `ability` | Starts the caster's own auras of `ability` (which must leave one) on the target over at their full time; never crowd control |
+| `GainResource` | `resource`, `amount` | The recipient gains `amount` of a resource of the class. Only in a shield trigger until slice 1.9 |
 | `Interrupt` | `lockout_ms` | Interrupts a cast and locks the target out of casting. `Enemy` only |
 | `Conditional` | `condition`, `then`, `else` (optional) | When the spell lands, `then`'s effects if the condition (§5) holds for its caster and target, else `else`'s. Branches hold no `Conditional` and no `Interrupt`; `then` is not empty ([ADR 0098](decisions/0098-diminishing-returns-conditions-and-passives.md)) |
 
@@ -313,7 +323,7 @@ effects = [{ type = "Damage", amount = 4_200, categories = ["Poison"], scale = {
 
 A spell's **leaves** are its effects with each `Conditional` replaced by its `then` effects and then its `else` effects; an aura's effect index on the wire is its place among the leaves.
 
-Amounts are 1–4,000,000 (a periodic effect's total too); health and amounts are 32-bit and the math saturates, so the cap keeps every sum far from overflow ([ADR 0094](decisions/0094-health-at-scale.md)). Write them against the 30,000 reference pool: 7,500 is a quarter of a fighter's health. `Absorb`, `GenerateResource` and `Summon` below are proposals the loader rejects until their slices (1.4, 1.9, 1.10).
+Amounts are 1–4,000,000 (a periodic effect's total too); health and amounts are 32-bit and the math saturates, so the cap keeps every sum far from overflow ([ADR 0094](decisions/0094-health-at-scale.md)). Write them against the 30,000 reference pool: 7,500 is a quarter of a fighter's health. `GenerateResource` and `Summon` below are proposals the loader rejects until their slices (1.9, 1.10); `Absorb` is `Shield` (§4.5).
 
 ### 4.1 Basic Effects
 
@@ -321,7 +331,7 @@ Amounts are 1–4,000,000 (a periodic effect's total too); health and amounts ar
 |---|---|---|
 | `Damage` | `amount` | Deals damage to a target |
 | `Heal` | `amount` | Restores health up to maximum HP |
-| `Absorb` | `amount`, `duration_ms` | Applies a temporary damage shield |
+| `Shield` | `amount`, `duration_ms` | Applies a temporary damage shield (§4.5; once proposed as `Absorb`) |
 | `ApplyCC` | `category`, `duration_ms` | Applies crowd control, subject to DR and immunity |
 
 ### 4.2 Damage Over Time
@@ -415,6 +425,33 @@ The ability's main resource cost is separate from the summon effect's resource c
 Summoned units are controlled and validated by the authoritative simulation.
 
 Summon duration, pet AI, and maximum active pet count are not yet defined.
+
+### 4.5 Shields and Modifiers
+
+Implemented in slice 1.4 ([ADR 0103](decisions/0103-shields-and-modifiers.md)).
+
+**The pipeline.** Damage: base (with its count scale) → the dealer's damage done (its auras whose filter passes, plus passives; summed, clamped) → the taker's damage taken (filtered, summed, clamped) → crit and resilience when enabled → shields → health. Healing: base → the healer's healing done (auras with their missing-health bonuses, plus passives; summed, clamped) → the target's healing taken (the strongest increase plus the strongest reduction; reductions do not stack) → health. Modifiers read the state before the tick's damage.
+
+**Shields.** A `Shield` holds `amount`, plus its `scale` if any: `{ type = "CasterMaxHealth", percent }`, `TargetMaxHealth`, `CasterMissingHealth` (percent 1–100) or `{ type = "PerSummon", percent_per, max_percent }` (`percent_per` of the caster's maximum health per summon consumed, at most `max_percent`; 0 until summons, slice 1.10). A recast of the caster's own shield starts it over (`stack = "Replace"`, the default) or adds to what is left (`stack = "Add"`), its time starting over and the shield moving to the end of the list; `max_percent` (1–1000) caps that one shield in percent of the bearer's maximum health. Sun Tithe, adding up to 20%: `stack = "Add", max_percent = 20`. Shields together stack additively up to `shields.max_absorb_percent` of the bearer's maximum health; one landing past it holds only the room left and, with none, does not land. Blows drain them in `shields.consume_order`, each drained part reported as `Absorbed` before the blow's `Hit`, whose damage is what reached health. A shield drained to nothing ends `Broken` and fires `on_depleted`; one stripped by `RemoveShields` ends `Dispelled` and fires `on_removed`; expiry fires nothing. A shield drained or stripped in the tick its bearer falls fires nothing. A trigger is `{ to = "Caster" | "Bearer", effects = [...] }` with helpful effects, or `GainResource` (to the `Caster` only):
+
+```toml
+[[abilities.effects]]
+type = "Shield"
+amount = 3_000
+duration_ms = 8_000
+on_depleted = { to = "Caster", effects = [{ type = "GainResource", resource = "Energy", amount = 10 }] }
+on_removed = { to = "Bearer", effects = [{ type = "MovementSpeed", percent = 30, duration_ms = 3_000 }] }
+```
+
+A shield's trigger effects follow it among the spell's leaves (§4), `on_depleted` first.
+
+**Missing-health bonus.** `missing_health = { every_percent, percent, max_percent }` (on `HealingDone` auras and passives) adds `percent` for each whole `every_percent` of the healer's health missing, at most `max_percent`. Bled Thin, +1% per 4% missing up to +20%:
+
+```toml
+effects = [{ type = "HealingDone", duration_ms = 10_000, missing_health = { every_percent = 4, percent = 1, max_percent = 20 } }]
+```
+
+**Filters.** `category` limits a `DamageDone` or `DamageTaken` to one damage category (`Pet` stands for pet damage until summons). `except_caster = true` leaves out blows to (done) or from (taken) the aura's caster: Champion's Challenge, "deals 30% less damage to everyone but you", is `{ type = "DamageDone", percent = -30, duration_ms = 6_000, except_caster = true }`.
 
 ## 5. Conditional Casting
 
@@ -694,6 +731,8 @@ Implemented in slice 1.3a ([ADR 0100](decisions/0100-area-shapes-caps-and-friend
 Implemented in slice 1.3b ([ADR 0101](decisions/0101-ground-point-targeting.md)): the `Ground` target type (§3.1) with the `AtPoint` area shape (§3.2), a cast at a point on the wire (`CastAt`), the server's range, open floor and line of sight checks for the point, the `InvalidPoint` refusal, and the client's aiming reticle. The ground test spells (`test_ground_blast`, `test_ground_mend`, `test_ground_snare`) are on the `test_melee` fixture class only. `RULES_VERSION` 16, `PROTOCOL_VERSION` 23.
 
 Implemented in slice 1.3c ([ADR 0102](decisions/0102-telegraphs-and-ground-zones.md)): telegraphs (`delay_ms`, `warn_ms`) and ground zones (`zone`: duration, interval, slots and rules) on areas (§3.2.1), each caster's areas in its state and on the wire, the `AreaResolved` event, and ground decals in the client. The zone test spells (`test_ground_flare`, `test_ground_mire`, `test_ground_font`, `test_ground_eddy`) are on the `test_melee` fixture class only. `RULES_VERSION` 17, `PROTOCOL_VERSION` 24.
+
+Implemented in slice 1.4 ([ADR 0103](decisions/0103-shields-and-modifiers.md)): shields (`Shield` with scales, stacking to `shields.max_absorb_percent`, the data's consume order, `on_depleted` and `on_removed` triggers), `RemoveShields`, `HealingTaken` (healing reduction, a spread cap for 1.13), `RefreshAura`, `HealingDone` auras and passives with a missing-health bonus, `category` and `except_caster` filters on damage modifiers, the healing limits, and the pipeline in §4.5. `Absorbed` and `Dispelled` are sent; auras carry their amount on the wire. The shield test spells are on the `test_melee` fixture class only. `RULES_VERSION` 18, `PROTOCOL_VERSION` 25.
 
 Not yet: the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 

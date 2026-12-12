@@ -306,6 +306,8 @@ fn keep_inside_auras(
                         effect: leaf,
                         caster: owner,
                         remaining_ticks: duration,
+                        // A zone holds no shields (validation, ADR 0103).
+                        amount: 0,
                     },
                 ));
             }

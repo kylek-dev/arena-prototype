@@ -42,7 +42,16 @@ export type SpellKey =
   | "test_ground_flare"
   | "test_ground_mire"
   | "test_ground_font"
-  | "test_ground_eddy";
+  | "test_ground_eddy"
+  | "test_ward"
+  | "test_clot_ward"
+  | "test_hide"
+  | "test_sear"
+  | "test_reopen"
+  | "test_bled_thin"
+  | "test_challenge"
+  | "test_guardbreak"
+  | "test_tithe_ward";
 
 export type DamageCategory = "Physical" | "Shadow" | "Poison" | "Blood" | "Nature" | "Pet";
 export type ControlKind = "Stun" | "Incapacitate" | "Fear" | "Silence" | "Root" | "Disarm";
@@ -62,6 +71,13 @@ export type SpellCondition =
   | { readonly type: "CasterHasAura"; readonly ability: SpellKey }
   | { readonly type: "TargetStunned" | "TargetLostControl" }
   | { readonly type: "Any" | "All"; readonly conditions: readonly SpellCondition[] };
+
+/** Effects a shield fires on its caster or its bearer when damage drains it
+ * (`onDepleted`) or an effect strips it (`onRemoved`), ADR 0103. */
+export type ShieldTrigger = {
+  readonly to: "Caster" | "Bearer";
+  readonly effects: readonly SpellEffectData[];
+};
 
 /** One effect as the class file writes it; times in milliseconds. */
 export type SpellEffectData =
@@ -87,8 +103,51 @@ export type SpellEffectData =
     }
   | { readonly type: "ApplyCC"; readonly category: ControlKind; readonly durationMs: number }
   | { readonly type: "MovementSpeed"; readonly percent: number; readonly durationMs: number }
-  | { readonly type: "DamageDone"; readonly percent: number; readonly durationMs: number }
-  | { readonly type: "DamageTaken"; readonly percent: number; readonly durationMs: number }
+  | {
+      readonly type: "DamageDone" | "DamageTaken";
+      readonly percent: number;
+      readonly durationMs: number;
+      /** Only blows of this category count (ADR 0103). */
+      readonly category?: DamageCategory;
+      /** Blows to (done) or from (taken) the aura's caster do not count. */
+      readonly exceptCaster?: boolean;
+    }
+  | {
+      readonly type: "HealingDone";
+      readonly percent: number;
+      readonly durationMs: number;
+      /** `percent` more per full `everyPercent` of health missing, at most
+       * `maxPercent` (ADR 0103). */
+      readonly missingHealth?: {
+        readonly everyPercent: number;
+        readonly percent: number;
+        readonly maxPercent: number;
+      };
+    }
+  | {
+      readonly type: "HealingTaken";
+      readonly percent: number;
+      readonly durationMs: number;
+      /** Longest a spread copy lasts (slice 1.13). */
+      readonly spreadMaxMs?: number;
+    }
+  | {
+      readonly type: "Shield";
+      readonly amount: number;
+      readonly durationMs: number;
+      readonly scale?:
+        | { readonly type: "CasterMaxHealth" | "TargetMaxHealth" | "CasterMissingHealth"; readonly percent: number }
+        | { readonly type: "PerSummon"; readonly percentPer: number; readonly maxPercent: number };
+      /** "Add" tops the caster's shield up; absent, a recast starts it over. */
+      readonly stack?: "Add";
+      /** The most it holds, in percent of the bearer's maximum health. */
+      readonly maxPercent?: number;
+      readonly onDepleted?: ShieldTrigger;
+      readonly onRemoved?: ShieldTrigger;
+    }
+  | { readonly type: "RemoveShields"; readonly max?: number }
+  | { readonly type: "RefreshAura"; readonly ability: SpellKey }
+  | { readonly type: "GainResource"; readonly resource: string; readonly amount: number }
   | { readonly type: "Interrupt"; readonly lockoutMs: number }
   | {
       readonly type: "Conditional";
