@@ -141,6 +141,9 @@ for the user; do not block on it:
 - Team composition rules for 2v2/3v3 (role limits): none for now.
 - Removing the effect test spells: keep them in a "test" class usable in
   custom matches until the user says otherwise.
+- A pre-round preparation phase (matrix row M65, only Bloodbinder's
+  Kinbond asks for it): do not build one; Kinbond is cast during the round
+  like any ability. The question is in `planning/BACKLOG.md`.
 
 Must ask (block the slice): changes to a kit's design, renaming a class,
 anything that costs money, removing shipped features.
@@ -152,7 +155,8 @@ a proposed ADR where a slice makes a significant choice.
 
 ### Phase 0: data and plumbing (Lane A unless noted)
 
-- [ ] **0.1 Mechanics matrix.** Read every class file's "New mechanics"
+- [x] **0.1 Mechanics matrix.** Done: [CLASS-MECHANICS.md](CLASS-MECHANICS.md),
+  65 mechanics, all 180 kit bullets mapped. Read every class file's "New mechanics"
   section and write `planning/CLASS-MECHANICS.md`: one row per mechanic,
   the classes and abilities that need it, and the slice below that builds
   it. Add a slice to Phase 1 for anything not covered. Proof: every
@@ -203,8 +207,9 @@ a proposed ADR where a slice makes a significant choice.
 
 Each slice adds the mechanic to the simulation, its data fields and
 validation, wire state or events, and a headless scenario. No class
-abilities yet beyond fixtures. Use `planning/CLASS-MECHANICS.md` (0.1) to
-confirm scope.
+abilities yet beyond fixtures. Each slice also builds every row that
+[CLASS-MECHANICS.md](CLASS-MECHANICS.md) maps to it, including its
+"Scope notes for existing slices"; read its rows before starting.
 
 - [ ] **1.1 Wire the dead code.** Diminishing returns per target and kind
   (data steps and window; a Displacement kind for knockbacks and pulls),
@@ -252,7 +257,12 @@ confirm scope.
   a damage over time for its remaining damage.
 - [ ] **1.14 Ground anchors.** Persistent owned ground objects (Riftcaller
   Tears) with caps, lifetimes and interactions.
-- [ ] **1.x** Any further slice that 0.1 added.
+- [ ] **1.15 Aura rules and fear variants.** An aura on only one target
+  per caster (a new cast ends the old one), effects that cure the caster's
+  own auras on landing, spreading that skips units under the caster's
+  incapacitate, a fear that breaks after a damage threshold with a grace
+  time, and a fear that runs from a unit other than the caster (a
+  companion). Matrix rows M63, M64.
 
 ### Phase 2: shared presentation (Lane B unless noted)
 

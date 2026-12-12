@@ -1330,3 +1330,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** Important (fixed): a live region mounted already filled is often not read, so the first stun could go unannounced; the region now stays mounted and only its text changes (a plain `aria-live` span, since the chat's refusals already use `role="alert"`). Minor (fixed): default lowered to clear the top-centre messages at 800×600, `losesControl` reused.
 - **Learnings:** a page-wide test querying `getByRole("alert")` breaks when another always-mounted alert region exists; prefer `aria-live` without a role for regions that stay mounted.
 - **Next Recommended Slice:** the user's browser review of the stack (scenarios 47–50); follow-ups in the backlog (diminishing returns, dispels, immunities, icons for the test spells).
+
+## 2026-12-12 — Class kits slice 0.1: mechanics matrix
+- **Branch / Commit:** `auto/class-mechanics-matrix`
+- **Base / PR:** `main` (first slice of the class kits stack)
+- **Lane:** A (docs and planning only)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 0.1 (ADR 0091).
+- **Changes:** `planning/CLASS-MECHANICS.md`: 65 mechanics rows with the classes, abilities, status in code and building slice; all 180 "New mechanics" bullets across the nine kits mapped (0 unmatched). The plan gains slice 1.15 (aura rules and fear variants), a note that each Phase 1 slice builds its matrix rows, and the default "no preparation phase" (question for the user in `BACKLOG.md`).
+- **Checks Observed:** `./scripts/check.sh` and `cargo run -p arena-headless --locked` through `run-critics.sh --auto --base main`: pass (737 Rust tests, 60 Python, 91 Vitest files / 653 tests; headless winner 0). Smoke, web build and WASM not applicable (no code change).
+- **Fresh-Eyes Review:** Important (fixed): the matrix pointed M65 at a slice 1.16 the plan does not add (now "deferred, user decision"); a stale "copy these into the plan" note. Minor (fixed): missing M09 mappings, two class counts, Bloodbinder's school, "usable while moving" split across 1.8 and 1.13, a scope note repeating the plan.
+- **Learnings:** the kits lean hardest on area shapes and caps, ground zones, DR, schools, resources, Break Free and root removal (all nine classes each); Gladiator's pilot needs 0.4, 1.1–1.9 and 1.13 but not 1.10–1.12, 1.14 or 1.15.
+- **Next Recommended Slice:** 0.2, combat data files and loader (`auto/class-data-loader`).
