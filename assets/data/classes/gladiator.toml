@@ -1,0 +1,37 @@
+# Gladiator: arena champion with a two-handed greatsword.
+# The class design is docs/classes/gladiator.md; its kit is built in Phase 3
+# of planning/CLASS-KITS-PLAN.md. Until then the class has no abilities and
+# cannot be chosen for a seat (`playable = false`). Format: docs/ABILITIES.md.
+
+id = "gladiator"
+name = "Gladiator"
+role = "melee"
+playable = false
+# Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
+colour = "ember-5"
+# Health (ADR 0094): the reference pool for the kits.
+# proposed default (ADR 0091), user to tune
+health_pool = 30_000
+# The kit (Phase 3) fills this in.
+abilities = []
+guide = "TODO(Phase 3): how the Gladiator plays, from docs/classes/gladiator.md."
+
+# Momentum, 0–100, starts at 0 (docs/classes/gladiator.md). Gained by landing
+# weapon blows (+8 a swing, passive Two-Handed Arc), by builder and
+# gap-closer abilities, by being struck by enemy weapon blows or melee
+# abilities (+3 a hit) and by landing control (passive Spectacle); those
+# arrive with the kit and resource gains (slice 1.9). Decays by 10 a second,
+# but only after 6 s without dealing or taking damage: the delay is slice 1.9.
+[[resources]]
+id = "Momentum"
+max = 100
+start = 0
+decay = { amount = 10, every_ms = 1_000 }
+gains = [{ trigger = "OnSwing", amount = 8 }]
+
+# Two-handed greatsword: a swing every 3 s for 3% of the reference pool
+# (TEMPLATE.md "Auto attacks"). Swings arrive in slice 1.2.
+[auto_attack]
+weapon = "two_handed"
+swing_ms = 3_000
+damage = 900

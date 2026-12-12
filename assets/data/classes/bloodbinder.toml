@@ -1,0 +1,31 @@
+# Bloodbinder: blood magic: heals paid in life, bonds between allies.
+# The class design is docs/classes/bloodbinder.md; its kit is built in Phase 3
+# of planning/CLASS-KITS-PLAN.md. Until then the class has no abilities and
+# cannot be chosen for a seat (`playable = false`). Format: docs/ABILITIES.md.
+
+id = "bloodbinder"
+name = "Bloodbinder"
+role = "healer"
+playable = false
+# Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
+colour = "ember-3"
+# Health (ADR 0094): the reference pool for the kits.
+# proposed default (ADR 0091), user to tune
+health_pool = 30_000
+# The kit (Phase 3) fills this in.
+abilities = []
+guide = "TODO(Phase 3): how the Bloodbinder plays, from docs/classes/bloodbinder.md."
+
+# Blood, 0–100, a round starts at 20 (docs/classes/bloodbinder.md). Gained
+# 1 for every 1% health the Bloodbinder loses, by Vein Hook and by a used-up
+# Clotting Ward (slice 1.9). Decays by 3 a second, but only after 8 s with no
+# Blood gained: the delay is slice 1.9.
+[[resources]]
+id = "Blood"
+max = 100
+start = 20
+decay = { amount = 3, every_ms = 1_000 }
+gains = []
+
+[auto_attack]
+weapon = "none"

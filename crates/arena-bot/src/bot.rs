@@ -679,7 +679,9 @@ mod tests {
             x,
             z,
             health,
-            resources: arena_protocol::WireResources(arena_sim::arena::Resources::start()),
+            resources: arena_protocol::WireResources(arena_sim::arena::Resources::start(
+                arena_sim::classes::Class::DEFAULT,
+            )),
             connected: true,
             ..FighterState::default()
         }

@@ -1,14 +1,18 @@
 //! Loader tests. They read a frozen copy of the combat data as of slice 0.2
-//! (`tests/fixtures/combat-data-0.2`), never the shipped files' numbers, so
-//! retuning `assets/data` never breaks them.
+//! (`tests/fixtures/combat-data-0.2`, plus the test class's `includes` from
+//! slice 0.5), never the shipped files' numbers, so retuning `assets/data`
+//! never breaks them.
 
 use super::*;
-use crate::spells::{
-    ARENA_CLASS, ARENA_RESOURCE, ArenaKit, GcdType, ResourceAmount, Spell, SpellEffect, SpellTarget,
-};
+use crate::spells::{ArenaKit, GcdType, ResourceAmount, Spell, SpellEffect, SpellTarget};
 
 const PD: usize = 0;
 const TEST: usize = 1;
+/// Where the fixture's class files would live in `assets/data`.
+const FIXTURE_PATHS: [&str; 2] = [
+    "assets/data/classes/plaguedoctor.toml",
+    "assets/data/classes/test.toml",
+];
 
 /// The fixture's text: the rules file, then the class files.
 const FIXTURE_COMBAT: &str = include_str!("../tests/fixtures/combat-data-0.2/combat.toml");
@@ -35,11 +39,11 @@ fn load(combat: &str, classes: [&str; 2]) -> Result<CombatData, Vec<String>> {
         },
         &[
             Source {
-                path: CLASSES[PD].path,
+                path: FIXTURE_PATHS[PD],
                 text: classes[PD],
             },
             Source {
-                path: CLASSES[TEST].path,
+                path: FIXTURE_PATHS[TEST],
                 text: classes[TEST],
             },
         ],
@@ -77,21 +81,29 @@ fn assert_error(errors: &[String], parts: &[&str]) {
 
 #[test]
 fn shipped_files_load_and_validate() {
-    let data = load(COMBAT.text, [CLASSES[PD].text, CLASSES[TEST].text]).unwrap();
+    let data = CombatData::from_sources(COMBAT, &CLASSES).unwrap();
     assert_eq!(&data, CombatData::embedded());
+    // Every class of the rules has its file, in wire order.
     let ids: Vec<_> = data
         .classes()
         .iter()
         .map(|class| class.id.as_str())
         .collect();
-    assert_eq!(ids, ["plaguedoctor", "test"]);
+    let all: Vec<_> = Class::ALL.iter().map(|class| class.id()).collect();
+    assert_eq!(ids, all);
+    for (source, class) in CLASSES.iter().zip(Class::ALL) {
+        assert_eq!(
+            source.path,
+            format!("assets/data/classes/{}.toml", class.id())
+        );
+    }
     // Every ability is one spell, found by its id.
     for spell in data.spell_ids() {
         assert_eq!(data.spell_id(&data.ability(spell).1.id), Some(spell));
         assert_eq!(SpellId::from_key(spell.key()), Some(spell));
     }
     assert_eq!(SpellId::from_key("nope"), None);
-    assert!(data.class_of(ARENA_CLASS).is_some());
+    assert!(data.is_playable(Class::DEFAULT));
     assert_eq!(
         data.classes()
             .iter()
@@ -105,7 +117,7 @@ fn shipped_files_load_and_validate() {
 #[test]
 fn fixture_class_reads_as_written() {
     let data = fixture();
-    let pd = data.class_of(ARENA_CLASS).unwrap();
+    let pd = data.class_of(Class::PlagueDoctor).unwrap();
     assert_eq!(pd.colour, "ochre-1");
     assert_eq!(pd.role, Role::Caster);
     assert_eq!(pd.auto_attack.weapon, Weapon::None);
@@ -154,7 +166,7 @@ fn spell_indices_follow_the_order_of_the_files() {
 /// A synthetic third class file with `count` abilities `extra_0`, ...
 fn class_with_abilities(count: usize) -> String {
     let mut text = String::from(
-        "id = \"riftcaller\"\nname = \"Riftcaller\"\nrole = \"caster\"\ncolour = \"sky-5\"\n\
+        "id = \"riftcaller\"\nname = \"Riftcaller\"\nrole = \"caster\"\nplayable = false\ncolour = \"sky-5\"\n\
          health_pool = 100\nguide = \"synthetic\"\n\n[[resources]]\nid = \"Mana\"\nmax = 100\n\
          start = 100\ngains = []\n\n[auto_attack]\nweapon = \"none\"\n",
     );
@@ -179,11 +191,11 @@ fn load_with_extra(extra: &str) -> Result<CombatData, Vec<String>> {
         },
         &[
             Source {
-                path: CLASSES[PD].path,
+                path: FIXTURE_PATHS[PD],
                 text: FIXTURE_CLASSES[PD],
             },
             Source {
-                path: CLASSES[TEST].path,
+                path: FIXTURE_PATHS[TEST],
                 text: FIXTURE_CLASSES[TEST],
             },
             Source {
@@ -280,11 +292,12 @@ fn fixture_kit_keeps_the_old_health_and_resource() {
     // The constants these replaced: MAX_HEALTH, MAX_RESOURCE,
     // RESOURCE_REGEN_INTERVAL and RESOURCE_REGEN_AMOUNT.
     let kit = fixture_kit();
+    let kit = kit.class(Class::PlagueDoctor);
     assert_eq!(kit.max_health, 100);
     assert_eq!(
         kit.resources,
         [crate::spells::ResourceKit {
-            resource: ARENA_RESOURCE,
+            resource: Resource::Mana,
             max: 100,
             start: 100,
             regen: Some(crate::spells::Regen {
@@ -313,7 +326,7 @@ fn fixture_spells_keep_their_old_values() {
                  effect: SpellEffect| Spell {
         target,
         resource_costs: vec![ResourceAmount {
-            resource: ARENA_RESOURCE,
+            resource: Resource::Mana,
             amount: cost,
         }],
         cast_ticks,
@@ -322,7 +335,16 @@ fn fixture_spells_keep_their_old_values() {
         range,
         can_cast_while_moving: cast_ticks == 0,
         effects: vec![effect],
-        ..Spell::active(id, name, ARENA_CLASS)
+        // The four-spell kit is the PlagueDoctor's, the rest the test class's.
+        ..Spell::active(
+            id,
+            name,
+            if id.index() < 4 {
+                Class::PlagueDoctor
+            } else {
+                Class::Test
+            },
+        )
     };
     let normal = GcdType::Normal;
     let damage = |amount, category| SpellEffect::Damage {
@@ -530,9 +552,9 @@ fn fixture_spells_keep_their_old_values() {
 #[test]
 fn version_is_stable_and_follows_the_content() {
     // The shipped files: two loads agree with the embedded data.
-    let shipped = [CLASSES[PD].text, CLASSES[TEST].text];
-    let first = load(COMBAT.text, shipped).unwrap().version();
-    assert_eq!(first, load(COMBAT.text, shipped).unwrap().version());
+    let shipped = || CombatData::from_sources(COMBAT, &CLASSES).unwrap();
+    let first = shipped().version();
+    assert_eq!(first, shipped().version());
     assert_eq!(first, CombatData::embedded().version());
     assert_eq!(
         CombatData::embedded().version_hex(),
@@ -554,7 +576,7 @@ fn malformed_toml_is_rejected() {
     let errors = with_rules("gcd_ms = 1_150", "gcd_ms = = 1_150");
     assert_error(&errors, &[COMBAT.path, "line"]);
     let errors = with_class(PD, "[auto_attack]", "[auto_attack");
-    assert_error(&errors, &[CLASSES[PD].path]);
+    assert_error(&errors, &[FIXTURE_PATHS[PD]]);
 }
 
 #[test]
@@ -572,7 +594,7 @@ fn unknown_fields_are_rejected() {
             "id = \"rift_bolt\"",
             "id = \"rift_bolt\"\nschool = \"Shadow\"",
         ),
-        &[CLASSES[PD].path, "school"],
+        &[FIXTURE_PATHS[PD], "school"],
     );
     // In an effect too.
     assert_error(
@@ -581,7 +603,7 @@ fn unknown_fields_are_rejected() {
             "{ type = \"Heal\", amount = 30 }",
             "{ type = \"Heal\", amount = 30, crit = true }",
         ),
-        &[CLASSES[PD].path, "crit"],
+        &[FIXTURE_PATHS[PD], "crit"],
     );
 }
 
@@ -593,7 +615,7 @@ fn unknown_kinds_are_rejected() {
             "{ type = \"Heal\", amount = 30 }",
             "{ type = \"Absorb\", amount = 30 }",
         ),
-        &[CLASSES[PD].path, "Absorb"],
+        &[FIXTURE_PATHS[PD], "Absorb"],
     );
     assert_error(
         &with_class(
@@ -601,15 +623,15 @@ fn unknown_kinds_are_rejected() {
             "target_type = \"Self\"\nresource = \"Mana\"\nresource_cost = 10\ncast_time_ms = 0\ncooldown_ms = 12_000",
             "target_type = \"Ground\"\nresource = \"Mana\"\nresource_cost = 10\ncast_time_ms = 0\ncooldown_ms = 12_000",
         ),
-        &[CLASSES[TEST].path, "Ground"],
+        &[FIXTURE_PATHS[TEST], "Ground"],
     );
     assert_error(
         &with_class(TEST, "category = \"Stun\"", "category = \"Sleep\""),
-        &[CLASSES[TEST].path, "Sleep"],
+        &[FIXTURE_PATHS[TEST], "Sleep"],
     );
     assert_error(
         &with_class(PD, "role = \"caster\"", "role = \"tank\""),
-        &[CLASSES[PD].path, "tank"],
+        &[FIXTURE_PATHS[PD], "tank"],
     );
 }
 
@@ -629,17 +651,17 @@ fn spell_ids_are_unique_and_include_the_attack() {
     // An empty id.
     assert_error(
         &with_class(PD, "id = \"mend\"", "id = \" \""),
-        &[CLASSES[PD].path, "`id` is empty"],
+        &[FIXTURE_PATHS[PD], "`id` is empty"],
     );
     // A duplicate.
     let errors = with_class(TEST, "id = \"hush\"", "id = \"mend\"");
     assert_error(
         &errors,
         &[
-            CLASSES[TEST].path,
+            FIXTURE_PATHS[TEST],
             "`mend`",
             "defined twice",
-            CLASSES[PD].path,
+            FIXTURE_PATHS[PD],
         ],
     );
 }
@@ -652,7 +674,7 @@ fn missing_fields_are_rejected() {
             "cast_time_ms = 1_500\ncooldown_ms = 3_000",
             "cooldown_ms = 3_000",
         ),
-        &[CLASSES[PD].path, "cast_time_ms"],
+        &[FIXTURE_PATHS[PD], "cast_time_ms"],
     );
     assert_error(
         &with_rules(
@@ -668,11 +690,11 @@ fn negative_and_zero_values_are_rejected_where_forbidden() {
     // Negative where only counts make sense: the parser refuses them.
     assert_error(
         &with_class(PD, "resource_cost = 35", "resource_cost = -35"),
-        &[CLASSES[PD].path, "-35"],
+        &[FIXTURE_PATHS[PD], "-35"],
     );
     assert_error(
         &with_class(PD, "health_pool = 100", "health_pool = 0"),
-        &[CLASSES[PD].path, "class `plaguedoctor`", "`health_pool`"],
+        &[FIXTURE_PATHS[PD], "class `plaguedoctor`", "`health_pool`"],
     );
     assert_error(
         &with_class(
@@ -681,7 +703,7 @@ fn negative_and_zero_values_are_rejected_where_forbidden() {
             "category = \"Stun\", duration_ms = 0",
         ),
         &[
-            CLASSES[TEST].path,
+            FIXTURE_PATHS[TEST],
             "ability `clout` effect 1",
             "`duration_ms` must be above 0",
         ],
@@ -692,15 +714,23 @@ fn negative_and_zero_values_are_rejected_where_forbidden() {
             "tick_interval_ms = 1_000, categories",
             "tick_interval_ms = 0, categories",
         ),
-        &[CLASSES[TEST].path, "ability `blight`", "`tick_interval_ms`"],
+        &[
+            FIXTURE_PATHS[TEST],
+            "ability `blight`",
+            "`tick_interval_ms`",
+        ],
     );
     assert_error(
         &with_class(PD, "amount = 40", "amount = 0"),
-        &[CLASSES[PD].path, "ability `rift_bolt` effect 1", "`amount`"],
+        &[
+            FIXTURE_PATHS[PD],
+            "ability `rift_bolt` effect 1",
+            "`amount`",
+        ],
     );
     assert_error(
         &with_class(TEST, "percent = -50", "percent = 0"),
-        &[CLASSES[TEST].path, "ability `hobble`", "`percent`"],
+        &[FIXTURE_PATHS[TEST], "ability `hobble`", "`percent`"],
     );
     assert_error(
         &with_rules("gcd_ms = 1_150", "gcd_ms = 0"),
@@ -717,7 +747,7 @@ fn values_out_of_range_are_rejected() {
             "cast_time_ms = 1_550\ncooldown_ms = 2_000",
         ),
         &[
-            CLASSES[PD].path,
+            FIXTURE_PATHS[PD],
             "ability `rift_bolt`",
             "`cast_time_ms`",
             "whole number of ticks",
@@ -729,7 +759,7 @@ fn values_out_of_range_are_rejected() {
             "duration_ms = 6_000, tick_interval_ms = 1_000, categories",
             "duration_ms = 6_500, tick_interval_ms = 1_000, categories",
         ),
-        &[CLASSES[TEST].path, "ability `blight`", "`duration_ms`"],
+        &[FIXTURE_PATHS[TEST], "ability `blight`", "`duration_ms`"],
     );
     assert_error(
         &with_class(
@@ -738,14 +768,14 @@ fn values_out_of_range_are_rejected() {
             "range_mm = 5_000\ncast_while_moving = true\neffects = [{ type = \"DamageDone\"",
         ),
         &[
-            CLASSES[TEST].path,
+            FIXTURE_PATHS[TEST],
             "ability `fervor`",
             "`range_mm` must be 0",
         ],
     );
     assert_error(
         &with_class(PD, "range_mm = 8_000", "range_mm = 0"),
-        &[CLASSES[PD].path, "ability `quell`", "`range_mm`"],
+        &[FIXTURE_PATHS[PD], "ability `quell`", "`range_mm`"],
     );
     assert_error(
         &with_class(
@@ -753,15 +783,15 @@ fn values_out_of_range_are_rejected() {
             "gcd = \"Off\"\nrange_mm = 8_000",
             "gcd = \"Off\"\ngcd_ms = 500\nrange_mm = 8_000",
         ),
-        &[CLASSES[PD].path, "ability `quell`", "`gcd_ms` is only for"],
+        &[FIXTURE_PATHS[PD], "ability `quell`", "`gcd_ms` is only for"],
     );
     assert_error(
         &with_class(PD, "cooldown_ms = 6_000", "cooldown_ms = 0"),
-        &[CLASSES[PD].path, "ability `quell`", "every tick"],
+        &[FIXTURE_PATHS[PD], "ability `quell`", "every tick"],
     );
     assert_error(
         &with_class(PD, "resource_cost = 40", "resource_cost = 101"),
-        &[CLASSES[PD].path, "ability `mend`", "`resource_cost`"],
+        &[FIXTURE_PATHS[PD], "ability `mend`", "`resource_cost`"],
     );
     assert_error(
         &with_rules(
@@ -777,7 +807,7 @@ fn values_out_of_range_are_rejected() {
             "{ type = \"Damage\", amount = 30, categories = [\"Shadow\"] }",
         ),
         &[
-            CLASSES[PD].path,
+            FIXTURE_PATHS[PD],
             "ability `mend` effect 1",
             "needs `target_type = \"Enemy\"`",
         ],
@@ -800,14 +830,14 @@ fn resource_rules_are_checked() {
     assert_error(
         &with_class(PD, "start = 100", "start = 101"),
         &[
-            CLASSES[PD].path,
+            FIXTURE_PATHS[PD],
             "resource `Mana`",
             "`start` 101 is above `max` 100",
         ],
     );
     assert_error(
         &with_class(PD, "max = 100", "max = 0"),
-        &[CLASSES[PD].path, "resource `Mana`", "`max`"],
+        &[FIXTURE_PATHS[PD], "resource `Mana`", "`max`"],
     );
     assert_error(
         &with_class(
@@ -815,34 +845,20 @@ fn resource_rules_are_checked() {
             "regen = { amount = 1, every_ms = 100 }",
             "regen = { amount = 1, every_ms = 0 }",
         ),
-        &[CLASSES[PD].path, "resource `Mana`", "`regen.every_ms`"],
+        &[FIXTURE_PATHS[PD], "resource `Mana`", "`regen.every_ms`"],
     );
     assert_error(
         &with_class(PD, "id = \"Mana\"", "id = \"Mojo\""),
-        &[CLASSES[PD].path, "resource `Mojo`", "not a resource"],
+        &[FIXTURE_PATHS[PD], "resource `Mojo`", "not a resource"],
     );
-    // An ability cost must name a resource of its own class.
-    // An ability cost must name a resource of its own class.
+    // An ability cost must name a resource of its own class (and of the
+    // classes that include it; see `costs_name_a_resource_of_their_class`).
     assert_error(
         &with_class(TEST, "id = \"Mana\"", "id = \"Toxicity\""),
         &[
-            CLASSES[TEST].path,
+            FIXTURE_PATHS[TEST],
             "ability `blight`",
-            "`resource` `Mana` is not a resource of the class",
-        ],
-    );
-    // Until per-player kits, every cost is Mana.
-    assert_error(
-        &with_class(
-            PD,
-            "resource = \"Mana\"\nresource_cost = 40",
-            "resource = \"Toxicity\"\nresource_cost = 40",
-        ),
-        &[
-            CLASSES[PD].path,
-            "ability `mend`",
-            "`Toxicity`",
-            "slice 0.5",
+            "`resource` `Mana` is not a resource of class `test`",
         ],
     );
     assert_error(
@@ -852,7 +868,7 @@ fn resource_rules_are_checked() {
             "resource = \"None\"\nresource_cost = 40",
         ),
         &[
-            CLASSES[PD].path,
+            FIXTURE_PATHS[PD],
             "ability `mend`",
             "`resource_cost` must be 0",
         ],
@@ -863,7 +879,7 @@ fn resource_rules_are_checked() {
             "weapon = \"none\"",
             "weapon = \"two_handed\"\nswing_ms = 3_000\ndamage = 9",
         ),
-        &[CLASSES[PD].path, "only melee classes auto attack"],
+        &[FIXTURE_PATHS[PD], "only melee classes auto attack"],
     );
 }
 
@@ -872,7 +888,7 @@ fn class_ids_and_colours_are_checked() {
     assert_error(
         &with_class(PD, "colour = \"ochre-1\"", "colour = \"#c3af32\""),
         &[
-            CLASSES[PD].path,
+            FIXTURE_PATHS[PD],
             "class `plaguedoctor`",
             "`colour`",
             "docs/palette.json",
@@ -880,16 +896,17 @@ fn class_ids_and_colours_are_checked() {
     );
     assert_error(
         &with_class(TEST, "id = \"test\"", "id = \"plaguedoctor\""),
-        &[CLASSES[TEST].path, "class `plaguedoctor`", "used twice"],
+        &[FIXTURE_PATHS[TEST], "class `plaguedoctor`", "used twice"],
     );
+    // The default class's kit includes the PlagueDoctor's.
     assert_error(
         &with_class(PD, "id = \"plaguedoctor\"", "id = \"necromancer\""),
-        &["no class file defines class `plaguedoctor` with resource `Mana`"],
+        &["`includes` names `plaguedoctor`, which no class file defines"],
     );
     assert_error(
         &with_class(TEST, "id = \"test\"", "id = \"paladin\""),
         &[
-            CLASSES[TEST].path,
+            FIXTURE_PATHS[TEST],
             "class `paladin`",
             "not a class of the roster",
         ],
@@ -1145,7 +1162,7 @@ fn every_rule_rejects_its_bad_value() {
         ),
     ];
     for &(class, from, to, parts) in classes {
-        let mut expected = vec![CLASSES[class].path];
+        let mut expected = vec![FIXTURE_PATHS[class]];
         expected.extend_from_slice(parts);
         assert_error(&with_class(class, from, to), &expected);
     }
@@ -1166,7 +1183,7 @@ fn empty_lists_are_rejected() {
     assert_error(
         &errors,
         &[
-            CLASSES[PD].path,
+            FIXTURE_PATHS[PD],
             "class `plaguedoctor`",
             "`abilities` is empty",
         ],
@@ -1180,7 +1197,7 @@ fn empty_lists_are_rejected() {
     assert_error(
         &errors,
         &[
-            CLASSES[PD].path,
+            FIXTURE_PATHS[PD],
             "class `plaguedoctor`",
             "`resources` is empty",
         ],
@@ -1227,10 +1244,11 @@ fn thirty_thousand_health_with_percentage_amounts() {
     use crate::auras::{AuraEffect, modified_damage, spec_of};
     use crate::effects::{apply_damage, apply_heal};
     let data: &'static CombatData = Box::leak(Box::new(scaled_fixture()));
-    let kit = ArenaKit::from_data(data);
+    let arena = ArenaKit::from_data(data);
+    let kit = arena.class(Class::PlagueDoctor);
     let pool = kit.max_health;
     assert_eq!(pool, 30_000);
-    let spell = |key: &str| &kit.spells[data.spell_id(key).unwrap().index()];
+    let spell = |key: &str| &arena.spells[data.spell_id(key).unwrap().index()];
     let hit = spell("pulse").damage();
     assert_eq!(hit, pool / 10, "a 10% hit is 3,000");
     assert_eq!(spell("rift_bolt").damage(), pool * 40 / 100);
@@ -1274,7 +1292,7 @@ fn thirty_thousand_health_with_percentage_amounts() {
             .iter()
             .map(|r| (r.resource, r.max, r.start))
             .collect::<Vec<_>>(),
-        [(ARENA_RESOURCE, 100, 100), (Resource::Toxicity, 100, 0)]
+        [(Resource::Mana, 100, 100), (Resource::Toxicity, 100, 0)]
     );
     assert_eq!(kit.slot(Resource::Toxicity), Some(1));
     assert_eq!(
@@ -1316,8 +1334,8 @@ fn amounts_up_to_the_limit_load_and_the_math_saturates() {
         load(FIXTURE_COMBAT, [&pd, &test]).expect("limits load"),
     ));
     let kit = ArenaKit::from_data(data);
-    assert_eq!(kit.max_health, MAX_AMOUNT);
-    assert_eq!(kit.resources[0].max, MAX_AMOUNT);
+    assert_eq!(kit.class(Class::PlagueDoctor).max_health, MAX_AMOUNT);
+    assert_eq!(kit.class(Class::PlagueDoctor).resources[0].max, MAX_AMOUNT);
     assert_eq!(
         kit.spells[data.spell_id("pulse").unwrap().index()].damage(),
         MAX_AMOUNT
@@ -1339,4 +1357,260 @@ fn amounts_up_to_the_limit_load_and_the_math_saturates() {
     assert_eq!(modified_damage(u32::MAX, 200, 200), u32::MAX);
     assert_eq!(modified_damage(MAX_AMOUNT, 200, 200), MAX_AMOUNT * 9);
     assert_eq!(MAX_AMOUNT.checked_mul(1_000), Some(4_000_000_000));
+}
+
+/// The fixture with one edit to each of its class files (`None` keeps it).
+fn load_edited(
+    pd: Option<(&str, &str)>,
+    test: Option<(&str, &str)>,
+) -> Result<CombatData, Vec<String>> {
+    let pd = pd.map_or_else(
+        || FIXTURE_CLASSES[PD].to_owned(),
+        |(from, to)| edit(FIXTURE_CLASSES[PD], from, to),
+    );
+    let test = test.map_or_else(
+        || FIXTURE_CLASSES[TEST].to_owned(),
+        |(from, to)| edit(FIXTURE_CLASSES[TEST], from, to),
+    );
+    load(FIXTURE_COMBAT, [&pd, &test])
+}
+
+const TEST_INCLUDES: &str = "includes = [\"plaguedoctor\"]";
+
+/// Every shipped class loads (ADR 0095): the roster's classes without a kit
+/// yet are not playable and know nothing; the PlagueDoctor knows the shared
+/// four-spell kit; the default test class knows every spell, the shared
+/// kit first, so a default fighter knows what every fighter knew before.
+#[test]
+fn shipped_classes_have_their_kits() {
+    let data = CombatData::embedded();
+    for class in Class::ALL {
+        let file = data.class_of(class).expect("every class has a file");
+        assert_eq!(
+            file.health_pool,
+            data.class_of(Class::DEFAULT).unwrap().health_pool
+        );
+        assert!(!file.resources.is_empty(), "{class:?}");
+        let playable = matches!(class, Class::PlagueDoctor | Class::Test);
+        assert_eq!(data.is_playable(class), playable, "{class:?}");
+        assert_eq!(file.playable, playable, "{class:?}");
+        if !playable {
+            assert!(data.kit_of(class).is_empty(), "{class:?}");
+        }
+    }
+    let shared = ["pulse", "rift_bolt", "quell", "mend"].map(SpellId::named);
+    assert_eq!(data.kit_of(Class::PlagueDoctor), shared);
+    let every: Vec<_> = data.spell_ids().collect();
+    assert_eq!(data.kit_of(Class::Test), every);
+    assert_eq!(data.kit("test"), Some(every.as_slice()));
+    assert_eq!(data.kit("paladin"), None);
+    // Melee classes carry their weapons, in data only until slice 1.2.
+    for class in [Class::Gladiator, Class::Nightblade, Class::Sunwarden] {
+        let file = data.class_of(class).unwrap();
+        assert_eq!(file.role, Role::Melee);
+        assert_ne!(file.auto_attack.weapon, Weapon::None, "{class:?}");
+    }
+    let resources = |class: Class| -> Vec<&str> {
+        data.class_of(class)
+            .unwrap()
+            .resources
+            .iter()
+            .map(|r| r.id.as_str())
+            .collect()
+    };
+    assert_eq!(resources(Class::Nightblade), ["Energy", "Dread"]);
+    assert_eq!(resources(Class::Necromancer), ["Suffering", "Souls"]);
+    assert_eq!(resources(Class::Sunwarden), ["Zeal"]);
+    assert_eq!(resources(Class::Riftcaller), ["Flux"]);
+    assert_eq!(resources(Class::Tidesinger), ["Cadence"]);
+    assert_eq!(resources(Class::Test), resources(Class::PlagueDoctor));
+}
+
+/// A kit opens with the abilities of the classes it includes, defined once
+/// in their own files (ADR 0095).
+#[test]
+fn includes_share_abilities_by_reference() {
+    let data = fixture();
+    let shared: Vec<_> = (0..4).map(SpellId::new).collect();
+    assert_eq!(data.kit_of(Class::PlagueDoctor), shared);
+    let test = data.kit_of(Class::Test);
+    assert_eq!(test.len(), data.spell_count());
+    assert_eq!(&test[..4], shared.as_slice());
+    // Each included ability is still defined once, by its own class.
+    assert_eq!(data.ability(test[0]).0.id, "plaguedoctor");
+    // Without the include the test class lacks the attack, so it cannot be
+    // playable.
+    let errors = load_edited(None, Some((TEST_INCLUDES, ""))).unwrap_err();
+    assert_error(
+        &errors,
+        &[FIXTURE_PATHS[TEST], "class `test`", "needs ability `pulse`"],
+    );
+}
+
+#[test]
+fn bad_includes_are_rejected() {
+    for (to, message) in [
+        (
+            "includes = [\"paladin\"]",
+            "names `paladin`, which no class file defines",
+        ),
+        ("includes = [\"test\"]", "names the class itself"),
+        (
+            "includes = [\"plaguedoctor\", \"plaguedoctor\"]",
+            "names `plaguedoctor` twice",
+        ),
+    ] {
+        let errors = load_edited(None, Some((TEST_INCLUDES, to))).unwrap_err();
+        assert_error(&errors, &[FIXTURE_PATHS[TEST], "class `test`", message]);
+    }
+    // One level only: an included class includes nobody.
+    let errors = load_edited(
+        Some((
+            "role = \"caster\"",
+            "role = \"caster\"\nincludes = [\"test\"]",
+        )),
+        None,
+    )
+    .unwrap_err();
+    assert_error(
+        &errors,
+        &["class `test`", "which includes other classes itself"],
+    );
+}
+
+/// The default class must exist and be playable; a playable class needs
+/// abilities and the attack; only `playable = false` may have no kit, and
+/// such a class may still define abilities.
+#[test]
+fn playable_rules_are_checked() {
+    let errors = load_edited(
+        None,
+        Some(("role = \"caster\"", "role = \"caster\"\nplayable = false")),
+    )
+    .unwrap_err();
+    assert_error(
+        &errors,
+        &[FIXTURE_PATHS[TEST], "the default class must be playable"],
+    );
+    let errors = load_edited(None, Some(("id = \"test\"", "id = \"gladiator\""))).unwrap_err();
+    assert_error(&errors, &["no class file defines class `test`"]);
+    // A non-playable class may have no abilities.
+    let pd = FIXTURE_CLASSES[PD];
+    let first_table = pd.find("[[resources]]").unwrap();
+    let (top, tables) = pd.split_at(first_table);
+    let tables = &tables[..tables.find("[[abilities]]").unwrap()];
+    let bare = format!("{top}playable = false\nabilities = []\n\n{tables}")
+        .replace("id = \"plaguedoctor\"", "id = \"riftcaller\"");
+    let data = CombatData::from_sources(
+        Source {
+            path: COMBAT.path,
+            text: FIXTURE_COMBAT,
+        },
+        &[
+            Source {
+                path: FIXTURE_PATHS[PD],
+                text: FIXTURE_CLASSES[PD],
+            },
+            Source {
+                path: FIXTURE_PATHS[TEST],
+                text: FIXTURE_CLASSES[TEST],
+            },
+            Source {
+                path: "assets/data/classes/riftcaller.toml",
+                text: &bare,
+            },
+        ],
+    )
+    .expect("a class without a kit loads when it is not playable");
+    assert!(!data.is_playable(Class::Riftcaller));
+    assert!(data.kit_of(Class::Riftcaller).is_empty());
+    assert!(data.is_playable(Class::PlagueDoctor));
+    assert!(
+        !data.is_playable(Class::Gladiator),
+        "absent classes are not playable"
+    );
+    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
+    assert!(!kit.class(Class::Riftcaller).playable);
+    assert!(!kit.class(Class::Gladiator).playable);
+    assert_eq!(kit.class(Class::Gladiator).max_health, 0);
+    // A playable class with an empty kit is refused.
+    let playable_bare = bare.replace("playable = false\n", "");
+    let errors = CombatData::from_sources(
+        Source {
+            path: COMBAT.path,
+            text: FIXTURE_COMBAT,
+        },
+        &[
+            Source {
+                path: FIXTURE_PATHS[PD],
+                text: FIXTURE_CLASSES[PD],
+            },
+            Source {
+                path: FIXTURE_PATHS[TEST],
+                text: FIXTURE_CLASSES[TEST],
+            },
+            Source {
+                path: "assets/data/classes/riftcaller.toml",
+                text: &playable_bare,
+            },
+        ],
+    )
+    .unwrap_err();
+    assert_error(
+        &errors,
+        &[
+            "riftcaller.toml",
+            "`abilities` is empty",
+            "playable = false",
+        ],
+    );
+}
+
+/// A cost names a resource of the class that defines the ability, and of
+/// every class that includes it (slice 0.5 lifts 0.2's Mana-only rule).
+#[test]
+fn costs_name_a_resource_of_their_class() {
+    let toxic =
+        "[[resources]]\nid = \"Toxicity\"\nmax = 100\nstart = 0\ngains = []\n\n[auto_attack]";
+    let mend_in_toxicity = (
+        "resource = \"Mana\"\nresource_cost = 40",
+        "resource = \"Toxicity\"\nresource_cost = 40",
+    );
+    // A resource the class lacks.
+    let errors = load_edited(Some(mend_in_toxicity), None).unwrap_err();
+    assert_error(
+        &errors,
+        &[
+            FIXTURE_PATHS[PD],
+            "ability `mend`",
+            "`Toxicity` is not a resource of class `plaguedoctor`",
+        ],
+    );
+    // Its own second resource is fine for the class, but the test class
+    // that includes it cannot pay.
+    let pd = edit(
+        &edit(FIXTURE_CLASSES[PD], mend_in_toxicity.0, mend_in_toxicity.1),
+        "[auto_attack]",
+        toxic,
+    );
+    let errors = load(FIXTURE_COMBAT, [&pd, FIXTURE_CLASSES[TEST]]).unwrap_err();
+    assert_eq!(errors.len(), 1, "{errors:#?}");
+    assert_error(
+        &errors,
+        &[
+            FIXTURE_PATHS[TEST],
+            "included ability `mend`",
+            "not a resource of class `test`",
+        ],
+    );
+    // Once the includer has it too, it loads and the spell costs Toxicity.
+    let test = edit(FIXTURE_CLASSES[TEST], "[auto_attack]", toxic);
+    let data: &'static CombatData = Box::leak(Box::new(
+        load(FIXTURE_COMBAT, [&pd, &test]).expect("both can pay"),
+    ));
+    let kit = ArenaKit::from_data(data);
+    let mend = &kit.spells[data.spell_id("mend").unwrap().index()];
+    assert_eq!(mend.cost(Resource::Toxicity), 40);
+    assert_eq!(mend.cost(Resource::Mana), 0);
+    assert_eq!(mend.class, Class::PlagueDoctor);
 }

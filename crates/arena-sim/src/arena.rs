@@ -36,13 +36,13 @@ use std::collections::BTreeMap;
 use crate::TICKS_PER_SECOND;
 use crate::auras::{Aura, AuraEffect, Auras, MAX_AURAS, modified_damage};
 use crate::casting::{CastError, CasterContext, CastingState, PreparedCast, TargetContext};
-use crate::classes::Resource;
+use crate::classes::{Class, Resource};
 use crate::combat_state::{ActiveCast, CastStateError, CombatState};
 use crate::effects;
 use crate::map::{Layout, MAX_TEAM};
 use crate::specs::Specialisation;
 use crate::spells::Control;
-use crate::spells::{ARENA_CLASS, GcdType, MAX_RESOURCES, SpellEffect, SpellId, kit};
+use crate::spells::{GcdType, MAX_RESOURCES, SpellEffect, SpellId, class_kit};
 
 /// 7.2 m/s at 30 Hz.
 pub const MOVE_PER_TICK: i32 = 240;
@@ -62,9 +62,9 @@ pub fn attack_cooldown() -> u64 {
 pub fn attack_damage() -> u32 {
     SpellId::attack().spell().damage()
 }
-/// Every fighter's health: the arena class's pool in combat data.
-pub fn max_health() -> u32 {
-    kit().max_health
+/// Health of a fighter of `class`: its pool in combat data.
+pub fn max_health(class: Class) -> u32 {
+    class_kit(class).max_health
 }
 /// Longest a round may last: twenty minutes of ticks. A round still running
 /// at its last tick ends in a draw, so passive play cannot hold a match (and
@@ -194,7 +194,7 @@ pub struct ActiveCastState {
 }
 
 /// A fighter's resources (ADR 0094): one value per resource of its class,
-/// in the order the class file lists them ([`crate::spells::ArenaKit::resources`]),
+/// in the order the class file lists them ([`crate::spells::ClassKit::resources`]),
 /// at most [`MAX_RESOURCES`]. Stored inline, so a fighter never allocates
 /// for them; slots past `len` are always 0.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -217,9 +217,9 @@ impl Resources {
         Some(out)
     }
 
-    /// The arena class's resources at their starting values.
-    pub fn start() -> Self {
-        let resources = &kit().resources;
+    /// `class`'s resources at their starting values.
+    pub fn start(class: Class) -> Self {
+        let resources = &class_kit(class).resources;
         let mut out = Self {
             len: u8::try_from(resources.len()).expect("validation caps a class's resources"),
             values: [0; MAX_RESOURCES],
@@ -254,10 +254,10 @@ impl Resources {
         }
     }
 
-    /// Whether these are the arena class's resources: one value per
-    /// resource of the class, each within its maximum.
-    pub fn is_valid(&self) -> bool {
-        let kits = &kit().resources;
+    /// Whether these are `class`'s resources: one value per resource of
+    /// the class, each within its maximum.
+    pub fn is_valid(&self, class: Class) -> bool {
+        let kits = &class_kit(class).resources;
         self.len() == kits.len()
             && self
                 .as_slice()
@@ -269,13 +269,16 @@ impl Resources {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Combatant {
+    /// The fighter's class (ADR 0095), fixed when it is seated: its health
+    /// pool, its resources and its kit, the only spells it may cast.
+    pub class: Class,
     pub position: Position,
     pub height: i32,
     pub vertical_velocity: i32,
     /// Actual ground displacement at takeoff; no air steering or speed stacking.
     pub momentum: Position,
-    /// Health, `0..=max_health()` (ADR 0094: 32-bit, pools in the tens of
-    /// thousands).
+    /// Health, `0..=` its class's pool (ADR 0094: 32-bit, pools in the tens
+    /// of thousands).
     pub health: u32,
     /// Every resource of the fighter's class, each `0..=` its maximum.
     pub resources: Resources,
@@ -299,15 +302,23 @@ pub struct Combatant {
     pub auras: Auras,
 }
 impl Combatant {
-    /// A fresh standing fighter at `position` with full health and resources.
+    /// A fresh standing fighter of the default class ([`Class::DEFAULT`])
+    /// at `position` with full health and resources.
     pub fn new(position: Position, facing: u16) -> Self {
+        Self::of_class(Class::DEFAULT, position, facing)
+    }
+
+    /// A fresh standing fighter of `class` at `position` with full health
+    /// and its class's starting resources.
+    pub fn of_class(class: Class, position: Position, facing: u16) -> Self {
         Self {
+            class,
             position,
             height: 0,
             vertical_velocity: 0,
             momentum: Position { x: 0, z: 0 },
-            health: max_health(),
-            resources: Resources::start(),
+            health: max_health(class),
+            resources: Resources::start(class),
             gcd_remaining: 0,
             lockout_remaining: 0,
             cooldowns: vec![0; SpellId::count()],
@@ -339,9 +350,24 @@ impl Combatant {
         self.cooldowns[spell.index()]
     }
 
+    /// This fighter's class's health pool.
+    pub fn max_health(&self) -> u32 {
+        max_health(self.class)
+    }
+
+    /// The spells this fighter may cast: its class's kit (ADR 0095).
+    pub fn kit(&self) -> &'static [SpellId] {
+        &class_kit(self.class).spells
+    }
+
+    /// Whether `spell` is in this fighter's kit.
+    pub fn knows(&self, spell: SpellId) -> bool {
+        class_kit(self.class).knows(spell)
+    }
+
     /// How much of `resource` this fighter holds (0 if its class lacks it).
     pub fn resource(&self, resource: Resource) -> u32 {
-        kit()
+        class_kit(self.class)
             .slot(resource)
             .and_then(|slot| self.resources.as_slice().get(slot).copied())
             .unwrap_or(0)
@@ -350,16 +376,17 @@ impl Combatant {
     /// Sets `resource` to `value` (clamped to its maximum); does nothing if
     /// the fighter's class lacks it.
     pub fn set_resource(&mut self, resource: Resource, value: u32) {
-        if let Some(slot) = kit().slot(resource)
+        let kit = class_kit(self.class);
+        if let Some(slot) = kit.slot(resource)
             && let Some(current) = self.resources.as_mut_slice().get_mut(slot)
         {
-            *current = value.min(kit().resources[slot].max);
+            *current = value.min(kit.resources[slot].max);
         }
     }
 
     /// Every resource as a map, for `casting` to check and charge costs.
     fn resource_map(&self) -> BTreeMap<Resource, u32> {
-        kit()
+        class_kit(self.class)
             .resources
             .iter()
             .map(|kit| kit.resource)
@@ -369,7 +396,7 @@ impl Combatant {
 
     /// Writes back what `casting` left in a map from [`Self::resource_map`].
     fn store_resource_map(&mut self, map: &BTreeMap<Resource, u32>) {
-        for (slot, kit) in kit().resources.iter().enumerate() {
+        for (slot, kit) in class_kit(self.class).resources.iter().enumerate() {
             if let Some(value) = self.resources.as_mut_slice().get_mut(slot) {
                 *value = map.get(&kit.resource).copied().unwrap_or(0).min(kit.max);
             }
@@ -417,7 +444,11 @@ impl Combatant {
     /// Canonical combatant state invariant check shared by `Arena::restore`
     /// and wire-protocol snapshot decoding.
     pub fn is_valid(&self, roster_len: usize) -> bool {
-        if self.health > max_health() || !self.resources.is_valid() {
+        // A seat plays only a playable class (ADR 0095).
+        if !class_kit(self.class).playable
+            || self.health > self.max_health()
+            || !self.resources.is_valid(self.class)
+        {
             return false;
         }
         // One cooldown per spell of the combat data.
@@ -431,6 +462,7 @@ impl Combatant {
         if let Some(cast) = self.active_cast {
             let def = cast.spell.definition();
             if self.health == 0
+                || !self.knows(cast.spell)
                 || def.cast_ticks == 0
                 || cast.total_ticks == 0
                 || cast.remaining_ticks == 0
@@ -441,7 +473,9 @@ impl Combatant {
             }
         }
         if let Some(buffered) = self.buffered_cast
-            && (self.health == 0 || buffered.target.is_some_and(|t| t >= roster_len))
+            && (self.health == 0
+                || !self.knows(buffered.spell)
+                || buffered.target.is_some_and(|t| t >= roster_len))
         {
             return false;
         }
@@ -573,6 +607,8 @@ pub enum Rejection {
     Disarmed,
     OutOfRange,
     LineOfSight,
+    /// The spell is not in the caster's class kit (ADR 0095).
+    NotInKit,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InterruptReason {
@@ -740,19 +776,36 @@ impl Arena {
     /// Team `t`'s `k`th member starts at that team's `k`th room spawn, facing
     /// the other team's rooms. The layout must already be valid (see
     /// `Layout::validate`).
+    /// Every fighter plays the default class ([`Class::DEFAULT`]).
     pub fn practice(layout: Layout, team_size: usize) -> Option<Self> {
         if !(1..=MAX_TEAM).contains(&team_size) {
+            return None;
+        }
+        Self::seated(layout, &vec![Class::DEFAULT; team_size * 2])
+    }
+
+    /// A match whose actor `i` plays `classes[i]` (ADR 0095), otherwise as
+    /// [`Self::practice`]: `None` unless there are 2–6 classes, an even
+    /// count, every one playable, and the layout has the spawns.
+    pub fn seated(layout: Layout, classes: &[Class]) -> Option<Self> {
+        let team_size = classes.len() / 2;
+        if !(1..=MAX_TEAM).contains(&team_size)
+            || !classes.len().is_multiple_of(2)
+            || !classes.iter().all(|&class| class_kit(class).playable)
+        {
             return None;
         }
         let spawns = [layout.spawns(0), layout.spawns(1)];
         if spawns.iter().any(|team| team.len() < team_size) {
             return None;
         }
-        let fighters: Vec<Combatant> = (0..team_size * 2)
-            .map(|index| {
+        let fighters: Vec<Combatant> = classes
+            .iter()
+            .enumerate()
+            .map(|(index, &class)| {
                 // Team 0's rooms lie toward +Z, so it faces −Z (angle 0).
                 let facing = if index % 2 == 0 { 0 } else { HALF_TURN };
-                Combatant::new(spawns[index % 2][index / 2], facing)
+                Combatant::of_class(class, spawns[index % 2][index / 2], facing)
             })
             .collect();
         let mut position_history = PositionHistory::default();
@@ -1209,11 +1262,10 @@ impl Arena {
         let mut resources = fighter.resource_map();
         let caster = CasterContext {
             id: actor,
-            class: ARENA_CLASS,
             health: &mut health,
-            max_health: max_health(),
+            max_health: fighter.max_health(),
             resources: &mut resources,
-            known_spells: SpellId::all(),
+            known_spells: fighter.kit(),
             active_effects: &[],
             is_stunned: fighter.auras.controls().lost_control(),
             silence_blocks_spell: silence_blocks(fighter, spell),
@@ -1490,11 +1542,10 @@ impl Arena {
             let mut resources = self.fighters[actor].resource_map();
             let mut caster = CasterContext {
                 id: actor,
-                class: ARENA_CLASS,
                 health: &mut health,
-                max_health: max_health(),
+                max_health: self.fighters[actor].max_health(),
                 resources: &mut resources,
-                known_spells: SpellId::all(),
+                known_spells: self.fighters[actor].kit(),
                 active_effects: &[],
                 is_stunned: self.fighters[actor].auras.controls().lost_control(),
                 silence_blocks_spell: silence_blocks(&self.fighters[actor], active.spell),
@@ -1580,6 +1631,12 @@ impl Arena {
                     _ => continue,
                 },
             };
+            // A spell outside the fighter's kit is refused at once, never held
+            // (ADR 0095): a held spell is always one the fighter may cast.
+            if !self.fighters[actor].knows(spell) {
+                reject(&mut events, actor, Rejection::NotInKit);
+                continue;
+            }
             // Held when only the GCD or the active cast blocks it now and that
             // wait ends within the sender's buffer. Nothing else is judged yet:
             // range, movement, costs and the rest are checked when it fires,
@@ -1595,11 +1652,10 @@ impl Arena {
             let mut resources = self.fighters[actor].resource_map();
             let mut caster = CasterContext {
                 id: actor,
-                class: ARENA_CLASS,
                 health: &mut health,
-                max_health: max_health(),
+                max_health: self.fighters[actor].max_health(),
                 resources: &mut resources,
-                known_spells: SpellId::all(),
+                known_spells: self.fighters[actor].kit(),
                 active_effects: &[],
                 is_stunned: self.fighters[actor].auras.controls().lost_control(),
                 silence_blocks_spell: silence_blocks(&self.fighters[actor], spell),
@@ -1740,8 +1796,8 @@ impl Arena {
             fighter.health = fighter.health.saturating_sub(damage);
         }
         for &(actor, target, amount) in &heals[..heal_count] {
-            let restored =
-                effects::apply_heal(&mut self.fighters[target].health, max_health(), amount);
+            let max = self.fighters[target].max_health();
+            let restored = effects::apply_heal(&mut self.fighters[target].health, max, amount);
             if restored > 0 {
                 events.push(ArenaEvent::Healed {
                     actor,
@@ -1820,7 +1876,7 @@ impl Arena {
                     .resources
                     .as_mut_slice()
                     .iter_mut()
-                    .zip(&kit().resources)
+                    .zip(&class_kit(fighter.class).resources)
                 {
                     effects::gain_resource(value, kit.max, due(kit.regen));
                     *value = value.saturating_sub(due(kit.decay));
@@ -1910,6 +1966,8 @@ impl Arena {
             Some(RoundResult::TimeLimitDraw) => [2, 1],
         });
         for fighter in fighters {
+            // The class decides the kit and the resources (ADR 0095).
+            hash.write(&[fighter.class.index()]);
             for value in [
                 fighter.position.x,
                 fighter.position.z,
@@ -2035,7 +2093,7 @@ fn target_context(
         id: target,
         is_friendly,
         health: defender.health,
-        max_health: max_health(),
+        max_health: defender.max_health(),
         distance_squared: attacker.position.distance_squared(defender.position) as u64,
         has_line_of_sight: actor == target
             || layout.line_of_sight(attacker.position, defender.position),
@@ -2162,12 +2220,9 @@ fn queue_spell_effects(
 
 fn rejection_from(error: CastError) -> Rejection {
     match error {
-        CastError::CasterDead | CastError::InvalidHealth | CastError::WrongClass => {
-            Rejection::InvalidActor
-        }
-        CastError::InvalidTarget | CastError::TargetDead | CastError::UnknownSpell => {
-            Rejection::InvalidTarget
-        }
+        CastError::CasterDead | CastError::InvalidHealth => Rejection::InvalidActor,
+        CastError::NotInKit => Rejection::NotInKit,
+        CastError::InvalidTarget | CastError::TargetDead => Rejection::InvalidTarget,
         CastError::Timing(CastStateError::AlreadyCasting) => Rejection::AlreadyCasting,
         CastError::Timing(CastStateError::SpellCooldown { .. }) => Rejection::Cooldown,
         CastError::Timing(CastStateError::GlobalCooldown { .. }) => Rejection::GlobalCooldown,
@@ -2286,7 +2341,7 @@ impl Fnv {
 #[cfg(test)]
 mod tests {
     use crate::map::{Pillar, fixture};
-    use crate::spells::{ARENA_RESOURCE, max_resource};
+    use crate::spells::max_resource;
     /// Floor half-extents of the synthetic fixture layout.
     const ARENA_X: i32 = 54_000;
     const ARENA_Z: i32 = 42_000;
@@ -2304,7 +2359,9 @@ mod tests {
     }
     /// Where the arena resource sits in a fighter's resources.
     fn mana_slot() -> usize {
-        kit().slot(ARENA_RESOURCE).unwrap()
+        crate::spells::class_kit(Class::DEFAULT)
+            .slot(Resource::Mana)
+            .unwrap()
     }
     #[test]
     fn relayout_keeps_the_round_only_while_every_fighter_stays_walkable() {
@@ -2500,7 +2557,10 @@ mod tests {
                 },
             ]
         );
-        assert_eq!(arena.fighters[0].health, max_health() - attack_damage());
+        assert_eq!(
+            arena.fighters[0].health,
+            max_health(crate::classes::Class::DEFAULT) - attack_damage()
+        );
         assert_eq!(arena.fighters[0].position.z, before.z - MOVE_PER_TICK);
         assert!(arena.fighters[0].height > 0);
         arena.result = Some(RoundResult::Won { team: 1 });
@@ -2568,7 +2628,10 @@ mod tests {
             arena.step(&[forward()]);
         }
         arena.step(&[ATTACK]);
-        assert_eq!(arena.fighters()[1].health, max_health() - attack_damage());
+        assert_eq!(
+            arena.fighters()[1].health,
+            max_health(crate::classes::Class::DEFAULT) - attack_damage()
+        );
         assert_eq!(
             arena.fighters()[0].cooldown_remaining(SpellId::named("pulse")),
             SpellId::named("pulse").spell().cooldown_ticks - 1
@@ -2908,7 +2971,7 @@ mod tests {
         // A reconnect or replay restores a fighter mid-cast with a part-spent
         // pool on a tick that never regenerates before completion.
         let mut original = close_quarters(1, 10_000);
-        original.fighters[0].set_resource(ARENA_RESOURCE, 50);
+        original.fighters[0].set_resource(crate::classes::Resource::Mana, 50);
         original.fighters[0].active_cast = Some(ActiveCastState {
             spell: SpellId::named("rift_bolt"),
             target: Some(1),
@@ -2924,7 +2987,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(restored.step(&[]), vec![]);
-        assert_eq!(restored.fighters()[0].resource(ARENA_RESOURCE), 50);
+        assert_eq!(
+            restored.fighters()[0].resource(crate::classes::Resource::Mana),
+            50
+        );
         let events = restored.step(&[]);
         assert!(events.contains(&ArenaEvent::CastCompleted {
             actor: 0,
@@ -2933,15 +2999,20 @@ mod tests {
         }));
         // Tick 2 completes (tick 3 regenerates +1 at its end).
         assert_eq!(
-            restored.fighters()[0].resource(ARENA_RESOURCE),
-            50 - SpellId::named("rift_bolt").spell().cost() + 1
+            restored.fighters()[0].resource(crate::classes::Resource::Mana),
+            50 - SpellId::named("rift_bolt")
+                .spell()
+                .cost(crate::classes::Resource::Mana)
+                + 1
         );
         for _ in 0..10 {
             restored.step(&[]);
         }
         assert!(
-            restored.fighters()[0].resource(ARENA_RESOURCE)
-                > 50 - SpellId::named("rift_bolt").spell().cost(),
+            restored.fighters()[0].resource(crate::classes::Resource::Mana)
+                > 50 - SpellId::named("rift_bolt")
+                    .spell()
+                    .cost(crate::classes::Resource::Mana),
             "never charged twice"
         );
     }
@@ -3042,7 +3113,10 @@ mod tests {
             ]
         );
         assert_eq!(arena.fighters[0].health, 0);
-        assert_eq!(arena.fighters[1].health, max_health() - attack_damage());
+        assert_eq!(
+            arena.fighters[1].health,
+            max_health(crate::classes::Class::DEFAULT) - attack_damage()
+        );
         assert_eq!(arena.result(), None, "actor 2 still stands for team 0");
         assert!([0, 1, 3].iter().all(|&actor| {
             arena.fighters[actor].cooldown_remaining(SpellId::named("pulse"))
@@ -3225,6 +3299,7 @@ mod tests {
             next_id: 1,
             fighters: vec![
                 Combatant {
+                    class: Class::Test,
                     position: Position {
                         x: -1_000,
                         z: 2_000,
@@ -3245,6 +3320,7 @@ mod tests {
                     auras: Auras::EMPTY,
                 },
                 Combatant {
+                    class: Class::Test,
                     position: Position {
                         x: 1_000,
                         z: -2_000,
@@ -3289,7 +3365,8 @@ mod tests {
         assert_eq!(arena.state_hash(), GOLDEN_STATE_HASH);
         assert_eq!(arena.clone().state_hash(), arena.state_hash());
         let mut seen = vec![arena.state_hash()];
-        let mutations: [fn(&mut Arena); 19] = [
+        let mutations: [fn(&mut Arena); 20] = [
+            |a| a.fighters[0].class = Class::PlagueDoctor,
             |a| {
                 a.fighters[1].auras = Auras::from_list(&[Aura {
                     spell: SpellId::named("blight"),
@@ -3485,8 +3562,11 @@ mod tests {
         // Resource is NOT spent at cast start; GCD started (29 - 1 = 28 after tick 0);
         // personal CD not started yet.
         assert_eq!(
-            arena.fighters()[0].resource(ARENA_RESOURCE),
-            max_resource(ARENA_RESOURCE)
+            arena.fighters()[0].resource(crate::classes::Resource::Mana),
+            max_resource(
+                crate::classes::Class::DEFAULT,
+                crate::classes::Resource::Mana
+            )
         );
         assert_eq!(arena.fighters()[0].gcd_remaining, 28);
         assert_eq!(
@@ -3521,7 +3601,10 @@ mod tests {
         for _ in 2..SpellId::named("rift_bolt").spell().cast_ticks {
             assert_eq!(arena.step(&[]), vec![]);
         }
-        assert_eq!(arena.fighters()[1].health, max_health());
+        assert_eq!(
+            arena.fighters()[1].health,
+            max_health(crate::classes::Class::DEFAULT)
+        );
         assert_eq!(
             arena.step(&[]),
             vec![
@@ -3539,7 +3622,8 @@ mod tests {
         );
         assert_eq!(
             arena.fighters()[1].health,
-            max_health() - SpellId::named("rift_bolt").spell().damage()
+            max_health(crate::classes::Class::DEFAULT)
+                - SpellId::named("rift_bolt").spell().damage()
         );
         assert_eq!(arena.fighters()[0].active_cast, None);
         assert_eq!(
@@ -3549,8 +3633,13 @@ mod tests {
         // The pool stayed full (regen capped) for the whole cast; the cost is
         // charged only now, on the completion tick.
         assert_eq!(
-            arena.fighters()[0].resource(ARENA_RESOURCE),
-            max_resource(ARENA_RESOURCE) - SpellId::named("rift_bolt").spell().cost()
+            arena.fighters()[0].resource(crate::classes::Resource::Mana),
+            max_resource(
+                crate::classes::Class::DEFAULT,
+                crate::classes::Resource::Mana
+            ) - SpellId::named("rift_bolt")
+                .spell()
+                .cost(crate::classes::Resource::Mana)
         );
 
         // Re-check range on completion tick: enemy walks past 12 m just before completion.
@@ -3570,10 +3659,16 @@ mod tests {
             reason: InterruptReason::OutOfRange,
             by: None,
         }));
-        assert_eq!(range_loss.fighters()[1].health, max_health());
         assert_eq!(
-            range_loss.fighters()[0].resource(ARENA_RESOURCE),
-            max_resource(ARENA_RESOURCE),
+            range_loss.fighters()[1].health,
+            max_health(crate::classes::Class::DEFAULT)
+        );
+        assert_eq!(
+            range_loss.fighters()[0].resource(crate::classes::Resource::Mana),
+            max_resource(
+                crate::classes::Class::DEFAULT,
+                crate::classes::Resource::Mana
+            ),
             "a cast that fails its completion re-check spends nothing"
         );
         assert_eq!(
@@ -3618,13 +3713,19 @@ mod tests {
                 by: None,
             }]
         );
-        assert_eq!(los_loss.fighters()[1].health, max_health());
         assert_eq!(
-            los_loss.fighters()[0].resource(ARENA_RESOURCE),
-            max_resource(ARENA_RESOURCE)
+            los_loss.fighters()[1].health,
+            max_health(crate::classes::Class::DEFAULT)
+        );
+        assert_eq!(
+            los_loss.fighters()[0].resource(crate::classes::Resource::Mana),
+            max_resource(
+                crate::classes::Class::DEFAULT,
+                crate::classes::Resource::Mana
+            )
         );
 
-        // Friendly heal (Mend) heals self or teammate up to max_health(), never enemy.
+        // Friendly heal (Mend) heals self or teammate up to max_health(crate::classes::Class::DEFAULT), never enemy.
         let mut heal_arena = close_quarters(2, 2_000);
         heal_arena.fighters[2].health = 50;
         assert_eq!(
@@ -3649,8 +3750,11 @@ mod tests {
             }]
         );
         assert_eq!(
-            heal_arena.fighters()[0].resource(ARENA_RESOURCE),
-            max_resource(ARENA_RESOURCE)
+            heal_arena.fighters()[0].resource(crate::classes::Resource::Mana),
+            max_resource(
+                crate::classes::Class::DEFAULT,
+                crate::classes::Resource::Mana
+            )
         );
         for _ in 1..SpellId::named("mend").spell().cast_ticks {
             heal_arena.step(&[]);
@@ -3675,8 +3779,13 @@ mod tests {
             50 + SpellId::named("mend").spell().heal()
         );
         assert_eq!(
-            heal_arena.fighters()[0].resource(ARENA_RESOURCE),
-            max_resource(ARENA_RESOURCE) - SpellId::named("mend").spell().cost()
+            heal_arena.fighters()[0].resource(crate::classes::Resource::Mana),
+            max_resource(
+                crate::classes::Class::DEFAULT,
+                crate::classes::Resource::Mana
+            ) - SpellId::named("mend")
+                .spell()
+                .cost(crate::classes::Resource::Mana)
         );
         assert_eq!(
             heal_arena.fighters()[0].cooldown_remaining(SpellId::named("mend")),
@@ -3685,7 +3794,13 @@ mod tests {
 
         // Insufficient resource rejects cleanly without starting cooldown or GCD.
         let mut oom = close_quarters(1, 3_000);
-        oom.fighters[0].set_resource(ARENA_RESOURCE, SpellId::named("pulse").spell().cost() - 1);
+        oom.fighters[0].set_resource(
+            crate::classes::Resource::Mana,
+            SpellId::named("pulse")
+                .spell()
+                .cost(crate::classes::Resource::Mana)
+                - 1,
+        );
         assert_eq!(
             oom.step(&[ATTACK]),
             vec![rejected(0, Rejection::NotEnoughResource)]
@@ -4036,8 +4151,11 @@ mod tests {
         // The interrupted cast spent no resource, refunded its GCD, and its
         // personal cooldown did NOT start.
         assert_eq!(
-            arena.fighters()[0].resource(ARENA_RESOURCE),
-            max_resource(ARENA_RESOURCE)
+            arena.fighters()[0].resource(crate::classes::Resource::Mana),
+            max_resource(
+                crate::classes::Class::DEFAULT,
+                crate::classes::Resource::Mana
+            )
         );
         assert_eq!(arena.fighters()[0].gcd_remaining, 0);
         assert_eq!(
@@ -4050,10 +4168,16 @@ mod tests {
             SpellId::named("quell").spell().cooldown_ticks - 1
         );
         assert_eq!(
-            arena.fighters()[1].resource(ARENA_RESOURCE),
-            max_resource(ARENA_RESOURCE)
-                - crate::spells::SpellId::named("pulse").spell().cost()
-                - SpellId::named("quell").spell().cost()
+            arena.fighters()[1].resource(crate::classes::Resource::Mana),
+            max_resource(
+                crate::classes::Class::DEFAULT,
+                crate::classes::Resource::Mana
+            ) - crate::spells::SpellId::named("pulse")
+                .spell()
+                .cost(crate::classes::Resource::Mana)
+                - SpellId::named("quell")
+                    .spell()
+                    .cost(crate::classes::Resource::Mana)
         );
         // During lockout, Actor 0 cannot cast any spell.
         assert_eq!(
@@ -4092,8 +4216,11 @@ mod tests {
             assert_eq!(juke, swapped);
             assert_eq!(juke.fighters()[0].lockout_remaining, 0);
             assert_eq!(
-                juke.fighters()[0].resource(ARENA_RESOURCE),
-                max_resource(ARENA_RESOURCE),
+                juke.fighters()[0].resource(crate::classes::Resource::Mana),
+                max_resource(
+                    crate::classes::Class::DEFAULT,
+                    crate::classes::Resource::Mana
+                ),
                 "a cancelled or moved-out-of cast spends nothing"
             );
             assert_eq!(
@@ -4135,8 +4262,11 @@ mod tests {
             ]
         );
         assert_eq!(
-            move_start.fighters()[0].resource(ARENA_RESOURCE),
-            max_resource(ARENA_RESOURCE)
+            move_start.fighters()[0].resource(crate::classes::Resource::Mana),
+            max_resource(
+                crate::classes::Class::DEFAULT,
+                crate::classes::Resource::Mana
+            )
         );
         assert_eq!(
             move_start.step(&[ArenaCommand::CancelCast { actor: 0 }]),
@@ -4171,12 +4301,15 @@ mod tests {
         let bad_cases: Vec<Vec<Combatant>> = vec![
             {
                 let mut f = valid.clone();
-                f[0].health = max_health() + 1;
+                f[0].health = max_health(crate::classes::Class::DEFAULT) + 1;
                 f
             },
             {
                 let mut f = valid.clone();
-                f[0].resources.as_mut_slice()[mana_slot()] = max_resource(ARENA_RESOURCE) + 1;
+                f[0].resources.as_mut_slice()[mana_slot()] = max_resource(
+                    crate::classes::Class::DEFAULT,
+                    crate::classes::Resource::Mana,
+                ) + 1;
                 f
             },
             {
@@ -4233,6 +4366,44 @@ mod tests {
         ];
         for fighters in bad_cases {
             assert!(Arena::restore(fixture(), 1, fighters, None).is_none());
+        }
+
+        // A cast or held spell outside the fighter's kit (ADR 0095): the
+        // test class has `slumber` and `blight`, the PlagueDoctor has not.
+        let slumber = SpellId::named("slumber");
+        let outside_kit: [fn(&mut Combatant); 2] = [
+            |fighter| {
+                fighter.active_cast = Some(ActiveCastState {
+                    spell: SpellId::named("slumber"),
+                    target: Some(1),
+                    remaining_ticks: 10,
+                    total_ticks: SpellId::named("slumber").spell().cast_ticks,
+                });
+            },
+            |fighter| {
+                fighter.buffered_cast = Some(BufferedCast {
+                    spell: SpellId::named("blight"),
+                    target: Some(1),
+                });
+            },
+        ];
+        assert!(slumber.spell().cast_ticks > 0);
+        for set in outside_kit {
+            let mut f = valid.clone();
+            set(&mut f[0]);
+            assert_eq!(f[0].class, crate::classes::Class::Test);
+            assert!(Arena::restore(fixture(), 1, f.clone(), None).is_some());
+            let plague = Combatant::of_class(
+                crate::classes::Class::PlagueDoctor,
+                f[0].position,
+                f[0].facing,
+            );
+            f[0] = Combatant {
+                class: plague.class,
+                resources: plague.resources,
+                ..f[0].clone()
+            };
+            assert!(Arena::restore(fixture(), 1, f, None).is_none());
         }
     }
 
@@ -4661,7 +4832,8 @@ mod tests {
         }
     }
 
-    const GOLDEN_STATE_HASH: u64 = 18_118_579_387_582_118_814;
+    // Slice 0.5 (rules 12): the hash covers each fighter's class.
+    const GOLDEN_STATE_HASH: u64 = 7_212_616_974_330_019_984;
 }
 
 #[cfg(test)]

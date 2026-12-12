@@ -69,12 +69,12 @@ fn scaled_snapshot() -> Snapshot {
     let mut arena = colosseum(1);
     arena.step(&[ArenaCommand::Jump { actor: 1 }]);
     let mut fighters = arena.fighters().to_vec();
-    fighters[0].health = arena_sim::arena::max_health() / 3 + 1;
+    fighters[0].health = arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT) / 3 + 1;
     for (value, kit) in fighters[1]
         .resources
         .as_mut_slice()
         .iter_mut()
-        .zip(&arena_sim::spells::kit().resources)
+        .zip(&arena_sim::spells::class_kit(arena_sim::classes::Class::DEFAULT).resources)
     {
         *value = kit.max / 2 + 1;
     }
@@ -84,7 +84,7 @@ fn scaled_snapshot() -> Snapshot {
         event: WireEvent::Hit {
             actor: 1,
             target: 0,
-            damage: arena_sim::arena::max_health() / 3,
+            damage: arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT) / 3,
         },
     }];
     Snapshot::capture(&arena, 9, events, &[true, true])
@@ -338,15 +338,15 @@ fn ordinary_traffic_is_small() {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 17);
+    assert_eq!(PROTOCOL_VERSION, 18);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 17,
+            protocol: 18,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 17, 2, 0xAB, 0xCD, 0]
+        [0, 18, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -366,13 +366,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 17,
+            protocol: 18,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 17, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 17, ticket, Some
+            0, 18, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 18, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -402,9 +402,39 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 11, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 12, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 11, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 12, 0xAC, 0x02, 1, 1, 0]
+    );
+    // 18: a fighter's class is one byte, its index in `Class::ALL`; an
+    // index past the last class is refused (ADR 0095).
+    assert_eq!(
+        postcard::to_allocvec(&WireClass(Class::Test)).unwrap(),
+        [Class::Test.index()]
+    );
+    for class in Class::ALL {
+        assert_eq!(
+            postcard::from_bytes::<WireClass>(&[class.index()]),
+            Ok(WireClass(class))
+        );
+    }
+    let past = u8::try_from(Class::ALL.len()).unwrap();
+    assert!(postcard::from_bytes::<WireClass>(&[past]).is_err());
+    assert!(postcard::from_bytes::<WireClass>(&[u8::MAX]).is_err());
+    // 18: the class leads each fighter of a snapshot.
+    let snapshot = Snapshot::capture(&colosseum(1), 0, Vec::new(), &[true, true]);
+    let frame = ServerMessage::Snapshot(snapshot.clone()).encode();
+    let fighters = postcard::to_allocvec(&snapshot.fighters).unwrap();
+    assert_eq!(fighters[..2], [2, Class::DEFAULT.index()]);
+    assert!(
+        frame
+            .windows(fighters.len())
+            .any(|window| window == fighters)
+    );
+    // 18: `NotInKit` is the rejection after `Disarmed`.
+    assert_eq!(
+        postcard::to_allocvec(&WireRejection::NotInKit).unwrap(),
+        [17]
     );
     // 17: resources are a length-prefixed list of varints, one per resource
     // of the class (30,000 is 0xB0 0xEA 0x01); more than MAX_RESOURCES is
@@ -852,12 +882,16 @@ fn malformed_frames_are_rejected_not_trusted() {
     let bad_snapshots = vec![
         {
             let mut s = base_snap.clone();
-            s.fighters[0].health = arena_sim::arena::max_health() + 1;
+            s.fighters[0].health =
+                arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT) + 1;
             s
         },
         {
             let mut s = base_snap.clone();
-            let max = arena_sim::spells::max_resource(arena_sim::spells::ARENA_RESOURCE);
+            let max = arena_sim::spells::max_resource(
+                arena_sim::classes::Class::DEFAULT,
+                arena_sim::classes::Resource::Mana,
+            );
             s.fighters[0].resources.0.as_mut_slice()[0] = max + 1;
             s
         },
@@ -1836,8 +1870,12 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                         assert!(fighter.combatant().is_valid(count));
                         // 17: 32-bit health within the pool, and one value per
                         // resource of the class, each within its maximum.
-                        assert!(fighter.health <= arena_sim::arena::max_health());
-                        let kits = &arena_sim::spells::kit().resources;
+                        // 18: a class that can be seated.
+                        let class = fighter.class.0;
+                        let kit = arena_sim::spells::class_kit(class);
+                        assert!(kit.playable);
+                        assert!(fighter.health <= arena_sim::arena::max_health(class));
+                        let kits = &kit.resources;
                         let values = fighter.resources.0.as_slice();
                         assert!(values.len() == kits.len() && values.len() <= MAX_RESOURCES);
                         assert!(values.iter().zip(kits).all(|(&v, kit)| v <= kit.max));
@@ -2016,5 +2054,59 @@ fn snapshots_refuse_auras_the_rules_could_not_hold() {
             ..aura(0, 1)
         }])
         .is_err()
+    );
+}
+
+/// Each fighter's class travels in the snapshot (ADR 0095): a mixed match
+/// round trips; a class past the last one, or one the data cannot seat, is
+/// refused; and the resources must be the class's.
+#[test]
+fn seat_classes_decode_within_bounds() {
+    let layout = arena_map::colosseum().layout;
+    let arena = Arena::seated(layout, &[Class::PlagueDoctor, Class::Test]).unwrap();
+    let snapshot = Snapshot::capture(&arena, 0, Vec::new(), &[true, true]);
+    assert_eq!(snapshot.fighters[0].class, WireClass(Class::PlagueDoctor));
+    assert_eq!(snapshot.fighters[1].class, WireClass(Class::Test));
+    let frame = ServerMessage::Snapshot(snapshot.clone()).encode();
+    assert_eq!(
+        ServerMessage::decode(&frame),
+        Ok(ServerMessage::Snapshot(snapshot.clone()))
+    );
+    // The class byte of fighter 0 sits right after the fighter count.
+    let fighters = postcard::to_allocvec(&snapshot.fighters).unwrap();
+    let at = frame
+        .windows(fighters.len())
+        .position(|window| window == fighters)
+        .expect("the fighters are in the frame")
+        + 1;
+    assert_eq!(frame[at], Class::PlagueDoctor.index());
+    for bad in [u8::try_from(Class::ALL.len()).unwrap(), u8::MAX] {
+        let mut frame = frame.clone();
+        frame[at] = bad;
+        assert!(ServerMessage::decode(&frame).is_err(), "class {bad}");
+    }
+    // A class without a kit cannot be seated, even with its own resources.
+    let mut gladiator = snapshot.clone();
+    let kit = arena_sim::spells::class_kit(Class::Gladiator);
+    gladiator.fighters[0].class = WireClass(Class::Gladiator);
+    gladiator.fighters[0].health = kit.max_health;
+    gladiator.fighters[0].resources = WireResources(
+        Resources::from_slice(&kit.resources.iter().map(|r| r.start).collect::<Vec<_>>()).unwrap(),
+    );
+    assert_eq!(
+        ServerMessage::decode(&ServerMessage::Snapshot(gladiator).encode()),
+        Err(DecodeError::OverLimit)
+    );
+    // A cast outside the fighter's kit is not a state the rules make.
+    let mut outside = snapshot;
+    outside.fighters[0].active_cast = Some(WireCast {
+        spell: SpellId::named("slumber").into(),
+        target: Some(1),
+        remaining_ticks: 10,
+        total_ticks: 45,
+    });
+    assert_eq!(
+        ServerMessage::decode(&ServerMessage::Snapshot(outside).encode()),
+        Err(DecodeError::OverLimit)
     );
 }

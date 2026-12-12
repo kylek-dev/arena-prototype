@@ -1,0 +1,30 @@
+# Wildkeeper: nature warden with a beast companion.
+# The class design is docs/classes/wildkeeper.md; its kit is built in Phase 3
+# of planning/CLASS-KITS-PLAN.md. Until then the class has no abilities and
+# cannot be chosen for a seat (`playable = false`). Format: docs/ABILITIES.md.
+
+id = "wildkeeper"
+name = "Wildkeeper"
+role = "healer"
+playable = false
+# Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
+colour = "leaf-5"
+# Health (ADR 0094): the reference pool for the kits.
+# proposed default (ADR 0091), user to tune
+health_pool = 30_000
+# The kit (Phase 3) fills this in.
+abilities = []
+guide = "TODO(Phase 3): how the Wildkeeper plays, from docs/classes/wildkeeper.md."
+
+# LifeEssence, 0–100, a round starts at 60 (docs/classes/wildkeeper.md).
+# Regenerates 1 a second at all times and never decays. Also gained by
+# healing that lands, Briarcut hits and hound bites (slice 1.9).
+[[resources]]
+id = "LifeEssence"
+max = 100
+start = 60
+regen = { amount = 1, every_ms = 1_000 }
+gains = []
+
+[auto_attack]
+weapon = "none"

@@ -15,6 +15,7 @@ import {
 } from "../domain/scoreboard";
 import type { Entity, UnitResource } from "../domain/units/selection";
 import type { UnitTag } from "../domain/units/tags";
+import { CLASSES, type ClassRow } from "../generated/spells.js";
 /** `x`/`z`: the unit's ground position in millimetres (the engine's rule
  * units), for tab targeting; absent from older clients. */
 export type RosterEntry = Entity & { actor: number; tag: UnitTag; x?: number; z?: number };
@@ -102,6 +103,32 @@ export const MAX_U32 = 0xffff_ffff;
 /** Most resources one class (and so one unit) has (`MAX_RESOURCES`). */
 export const MAX_RESOURCES = 4;
 const RESOURCE_ID_RE = /^[A-Za-z]{1,32}$/;
+
+/** What a unit is checked and sized against: its health pool, its primary
+ * resource's maximum and its resource kinds. */
+type UnitLimits = {
+  maxHealth: number;
+  maxResource: number | undefined;
+  kinds: ResourceKind[] | undefined;
+};
+
+/** The limits of a unit of class index `raw` (ADR 0095), from the generated
+ * class table: its pool, resources and the maximum of the resource spells
+ * cost (Mana, else its first). A unit that names no class (older engines)
+ * keeps `fallback`, the player's class. A class the table does not have or
+ * no seat may play is corrupt. */
+function unitLimits(raw: unknown, fallback: UnitLimits, classes: readonly ClassRow[]): UnitLimits {
+  if (raw === undefined) return fallback;
+  const row = Number.isInteger(raw) ? classes.find((entry) => entry.index === raw) : undefined;
+  if (!row || !row.playable || row.resources.length < 1 || row.resources.length > MAX_RESOURCES)
+    throw new Error("Invalid unit class");
+  const kinds = row.resources.map(({ id, max }) => ({ id, max }));
+  return {
+    maxHealth: row.healthPool,
+    maxResource: (kinds.find((kind) => kind.id === "Mana") ?? kinds[0]).max,
+    kinds,
+  };
+}
 
 /** A whole, non-negative amount that fits 32 bits. */
 export function isAmount(value: unknown): value is number {
@@ -380,9 +407,8 @@ export function needsImmediateDelivery(previous: Snapshot | null, next: Snapshot
  * tag once. */
 function worldRoster(
   raw: unknown,
-  maxHealth: number,
-  maxResource: number | undefined,
-  kinds: ResourceKind[] | undefined,
+  fallback: UnitLimits,
+  classes: readonly ClassRow[],
 ): RosterEntry[] {
   if (!Array.isArray(raw) || raw.length < 1 || raw.length > MAX_WORLD_FIGHTERS)
     throw new Error("Invalid world roster");
@@ -392,6 +418,7 @@ function worldRoster(
   for (const unit of raw as Record<string, unknown>[]) {
     const actor = unit?.actor;
     const tag = unit?.tag;
+    const { maxHealth, maxResource, kinds } = unitLimits(unit?.class, fallback, classes);
     if (
       !Number.isInteger(actor) ||
       (actor as number) <= previous ||
@@ -464,7 +491,9 @@ function validateCastEnds(raw: unknown, roster: RosterEntry[] | undefined): Cast
   return ends;
 }
 
-export function adaptSnapshot(raw: unknown): Snapshot {
+/** The engine's snapshot, checked. Each unit is checked and sized by its own
+ * class from `classes` (the generated table; tests pass their own). */
+export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASSES): Snapshot {
   if (!raw || typeof raw !== "object") throw new Error("Invalid engine snapshot");
   const r = raw as Snapshot;
   if (
@@ -574,10 +603,16 @@ export function adaptSnapshot(raw: unknown): Snapshot {
     }
   }
   if (!isAmount(maxHealth) || maxHealth < 1) throw new Error("Invalid maximum health");
+  // The page-level limits are the player's class's (older engines send no
+  // class and size every unit by them).
+  const fallback: UnitLimits = { maxHealth, maxResource, kinds: resourceKinds };
+  const playerLimits = unitLimits((r.player as { class?: unknown }).class, fallback, classes);
+  if (playerLimits.maxHealth !== maxHealth) throw new Error("Invalid player class");
+  const targetLimits = unitLimits((r.target as { class?: unknown }).class, fallback, classes);
   let roster: RosterEntry[] | undefined;
   let networked = false;
   if (r.roster !== undefined && hub) {
-    roster = worldRoster(r.roster, maxHealth, maxResource, resourceKinds);
+    roster = worldRoster(r.roster, fallback, classes);
     networked = true;
     if (
       r.selectedActor !== null &&
@@ -607,15 +642,16 @@ export function adaptSnapshot(raw: unknown): Snapshot {
     for (let actor = 0; actor < r.roster.length; actor += 1) {
       const unit = r.roster[actor];
       const tag = expectedActorTag(actor);
-      if (unit.actor !== actor || unit.tag !== tag || !isHealth(unit.health, maxHealth))
+      const limits = unitLimits((unit as { class?: unknown }).class, fallback, classes);
+      if (unit.actor !== actor || unit.tag !== tag || !isHealth(unit.health, limits.maxHealth))
         throw new Error("Invalid practice unit");
       const conn = (unit as { connected?: boolean }).connected;
-      const combat = validateCombatFields(unit, maxResource, resourceKinds);
+      const combat = validateCombatFields(unit, limits.maxResource, limits.kinds);
       roster[actor] = {
         actor,
         tag: tag as UnitTag,
         health: unit.health,
-        maxHealth,
+        maxHealth: limits.maxHealth,
         ...combat,
         ...validatePosition(unit as { x?: unknown; z?: unknown }),
         id:
@@ -650,8 +686,8 @@ export function adaptSnapshot(raw: unknown): Snapshot {
       throw new Error("Inconsistent selection");
   }
   if (
-    !isHealth(r.player.health, maxHealth) ||
-    !isHealth(r.target.health, maxHealth) ||
+    !isHealth(r.player.health, playerLimits.maxHealth) ||
+    !isHealth(r.target.health, targetLimits.maxHealth) ||
     !isAmount(r.pulse.damage) ||
     r.pulse.damage <= 0 ||
     r.pulse.cooldown <= 0
@@ -690,11 +726,11 @@ export function adaptSnapshot(raw: unknown): Snapshot {
       }
     }
   }
-  const playerCombat = validateCombatFields(r.player, maxResource, resourceKinds);
+  const playerCombat = validateCombatFields(r.player, playerLimits.maxResource, playerLimits.kinds);
   const buffered: unknown = (r.player as { buffered?: unknown }).buffered;
   if (buffered !== undefined && buffered !== null && !isValidSpellKey(buffered))
     throw new Error("Invalid buffered spell");
-  const targetCombat = validateCombatFields(r.target, maxResource, resourceKinds);
+  const targetCombat = validateCombatFields(r.target, targetLimits.maxResource, targetLimits.kinds);
   const spells = r.spells !== undefined ? validateSpells(r.spells) : undefined;
   const opponent = roster?.find((unit) => unit.actor === 1);
   const castEnds = r.castEnds !== undefined ? validateCastEnds(r.castEnds, roster) : undefined;
@@ -717,7 +753,7 @@ export function adaptSnapshot(raw: unknown): Snapshot {
     target: {
       ...r.target,
       ...targetCombat,
-      maxHealth,
+      maxHealth: targetLimits.maxHealth,
       id: "practice-opponent",
       name: opponent?.name ?? "Enemy Bot",
       ...(opponent?.disconnected ? { disconnected: true } : {}),

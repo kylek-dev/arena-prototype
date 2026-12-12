@@ -1,7 +1,9 @@
 # Test class: one test spell per kind of effect (ADR 0064), kept for custom
-# matches (CLASS-KITS-PLAN "Decisions the run may not make"). Until per-player
-# kits arrive (slice 0.5) every fighter is a PlagueDoctor and knows these too,
-# paying with the PlagueDoctor's Mana. Format: docs/ABILITIES.md.
+# matches (CLASS-KITS-PLAN "Decisions the run may not make"). It is the
+# default class: a seat given no class plays it (ADR 0095). Its kit is the
+# PlagueDoctor's shared 4-spell kit (`includes`, defined once in
+# plaguedoctor.toml) followed by the test spells below, so a default fighter
+# knows every spell it knew before classes. Format: docs/ABILITIES.md.
 
 id = "test"
 name = "Test"
@@ -13,13 +15,24 @@ colour = "night-11"
 # is proposed (ADR 0094), user to tune.
 # proposed default (ADR 0091), user to tune
 health_pool = 30_000
+# The kit starts with every ability of these classes, in their order.
+includes = ["plaguedoctor"]
 guide = "TODO(Phase 3): the effect test spells, one per kind of effect."
 
+# The PlagueDoctor's resources, unchanged, so a default fighter holds and
+# pays exactly what it did before classes (slice 0.5).
 [[resources]]
 id = "Mana"
 max = 100
 start = 100
 regen = { amount = 1, every_ms = 100 }
+gains = []
+
+[[resources]]
+id = "Toxicity"
+max = 100
+start = 0
+decay = { amount = 5, every_ms = 1_000 }
 gains = []
 
 [auto_attack]

@@ -19,6 +19,7 @@ use arena_sim::arena::{
     RoundResult, Rules, Slot, max_cast_buffer_ticks,
 };
 use arena_sim::auras::{Aura, Auras, MAX_AURAS};
+use arena_sim::classes::Class;
 use arena_sim::spells::{MAX_RESOURCES, SpellId};
 use serde::{Deserialize, Serialize};
 
@@ -54,7 +55,10 @@ use serde::{Deserialize, Serialize};
 ///     `Hit.damage` and `Healed.amount` are `u32`, and `FighterState.resources`
 ///     (a list of every resource of the class, at most `MAX_RESOURCES`)
 ///     replaces the single `resource`, in snapshots and deltas.
-pub const PROTOCOL_VERSION: u16 = 17;
+/// 18: classes and per-player kits (ADR 0095): `FighterState.class` (the
+///     class's index, checked against the classes the data can seat) in
+///     snapshots and in deltas (`MASK_CLASS`), and the `NotInKit` rejection.
+pub const PROTOCOL_VERSION: u16 = 18;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -70,7 +74,10 @@ pub const PROTOCOL_VERSION: u16 = 17;
 /// 11: health and amounts at scale (ADR 0094): 30,000 health and spell
 ///    amounts ×300, 32-bit health, and every resource of the class with its
 ///    own regeneration and decay.
-pub const RULES_VERSION: u32 = 11;
+/// 12: classes and per-player kits (ADR 0095): each fighter has a class, its
+///    health and resources are its class's, it may cast only its class's kit,
+///    and the state hash covers the class.
+pub const RULES_VERSION: u32 = 12;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends; a full 3v3 snapshot is far smaller.
@@ -716,6 +723,36 @@ impl From<WireCast> for ActiveCastState {
     }
 }
 
+/// A fighter's class on the wire (ADR 0095): its [`Class::index`], one byte.
+/// Decoding refuses an index past the last class; whether the class may be
+/// seated is checked with the rest of the fighter by [`Combatant::is_valid`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WireClass(pub Class);
+
+impl Default for WireClass {
+    fn default() -> Self {
+        Self(Class::DEFAULT)
+    }
+}
+
+impl Serialize for WireClass {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_u8(self.0.index())
+    }
+}
+
+impl<'de> Deserialize<'de> for WireClass {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = u8::deserialize(deserializer)?;
+        Class::from_index(index).map(WireClass).ok_or_else(|| {
+            serde::de::Error::invalid_value(
+                serde::de::Unexpected::Unsigned(u64::from(index)),
+                &"a class index",
+            )
+        })
+    }
+}
+
 /// A fighter's resources on the wire (ADR 0094): a sequence of at most
 /// [`MAX_RESOURCES`] varint values, one per resource of the fighter's class in
 /// the class file's order. Decoding refuses longer lists; whether the count
@@ -833,6 +870,10 @@ impl<'de> Deserialize<'de> for WireAuras {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FighterState {
+    /// The fighter's class (ADR 0095): with the combat data it names the
+    /// fighter's kit, health pool and resources, so every client knows what
+    /// every fighter may cast.
+    pub class: WireClass,
     pub x: i32,
     pub z: i32,
     pub height: i32,
@@ -863,6 +904,7 @@ impl FighterState {
     /// The rule state this describes (without `connected`).
     pub fn combatant(&self) -> Combatant {
         Combatant {
+            class: self.class.0,
             position: Position {
                 x: self.x,
                 z: self.z,
@@ -886,6 +928,7 @@ impl FighterState {
     }
     pub fn new(fighter: &Combatant, connected: bool) -> Self {
         Self {
+            class: WireClass(fighter.class),
             x: fighter.position.x,
             z: fighter.position.z,
             height: fighter.height,
@@ -1125,6 +1168,8 @@ pub enum WireRejection {
     LineOfSight,
     Stunned,
     Disarmed,
+    /// The spell is not in the caster's class kit (ADR 0095).
+    NotInKit,
 }
 impl From<WireRejection> for Rejection {
     fn from(reason: WireRejection) -> Self {
@@ -1146,6 +1191,7 @@ impl From<WireRejection> for Rejection {
             WireRejection::LineOfSight => Self::LineOfSight,
             WireRejection::Stunned => Self::Stunned,
             WireRejection::Disarmed => Self::Disarmed,
+            WireRejection::NotInKit => Self::NotInKit,
         }
     }
 }
@@ -1169,6 +1215,7 @@ impl From<Rejection> for WireRejection {
             Rejection::LineOfSight => Self::LineOfSight,
             Rejection::Stunned => Self::Stunned,
             Rejection::Disarmed => Self::Disarmed,
+            Rejection::NotInKit => Self::NotInKit,
         }
     }
 }

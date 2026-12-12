@@ -1,0 +1,31 @@
+# Tidesinger: water and song: currents, tides and cleansing.
+# The class design is docs/classes/tidesinger.md; its kit is built in Phase 3
+# of planning/CLASS-KITS-PLAN.md. Until then the class has no abilities and
+# cannot be chosen for a seat (`playable = false`). Format: docs/ABILITIES.md.
+
+id = "tidesinger"
+name = "Tidesinger"
+role = "healer"
+playable = false
+# Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
+colour = "teal-4"
+# Health (ADR 0094): the reference pool for the kits.
+# proposed default (ADR 0091), user to tune
+health_pool = 30_000
+# The kit (Phase 3) fills this in.
+abilities = []
+guide = "TODO(Phase 3): how the Tidesinger plays, from docs/classes/tidesinger.md."
+
+# Cadence, 0–100, a round starts at 30 (docs/classes/tidesinger.md). Gained
+# by Song-school spells and by alternating schools (passive Call and
+# Response; slice 1.9). Drops by 10 a second, but only while no spell has
+# completed for 4 s: the condition is slice 1.9.
+[[resources]]
+id = "Cadence"
+max = 100
+start = 30
+decay = { amount = 10, every_ms = 1_000 }
+gains = []
+
+[auto_attack]
+weapon = "none"

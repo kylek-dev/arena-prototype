@@ -76,7 +76,10 @@ fn a_new_world_has_its_training_enemies_and_no_players() {
         assert_eq!(arena.team(index), Some(1));
         assert_eq!(arena.fighters()[index].position, *home);
         assert_eq!(arena.fighters()[index].facing, *facing);
-        assert_eq!(arena.fighters()[index].health, max_health());
+        assert_eq!(
+            arena.fighters()[index].health,
+            max_health(arena_sim::classes::Class::DEFAULT)
+        );
         assert!(plaza().walkable(*home));
     }
     assert_eq!(arena.result(), None);
@@ -117,7 +120,10 @@ fn players_join_with_fresh_ids_up_to_the_cap_and_reuse_vacant_slots() {
     assert_eq!(newcomer, leaver, "the first vacant slot is reused");
     assert!(arena.slots()[newcomer].id > old_id, "never the old id");
     assert!(!ids.contains(&arena.slots()[newcomer].id));
-    assert_eq!(arena.fighters()[newcomer].health, max_health());
+    assert_eq!(
+        arena.fighters()[newcomer].health,
+        max_health(arena_sim::classes::Class::DEFAULT)
+    );
 }
 
 #[test]
@@ -177,7 +183,10 @@ fn players_are_friendly_harmful_spells_hit_only_training_enemies() {
     // Harmful at a player: refused.
     let events = arena.advance(&inputs(&[(a, cast(SpellId::named("pulse"), b))]));
     assert_eq!(rejected(&events, a), vec![Rejection::InvalidTarget]);
-    assert_eq!(arena.fighters()[b].health, max_health());
+    assert_eq!(
+        arena.fighters()[b].health,
+        max_health(arena_sim::classes::Class::DEFAULT)
+    );
 
     // Helpful at a training enemy: refused.
     let events = arena.advance(&inputs(&[(b, cast(SpellId::named("mend"), 0))]));
@@ -192,7 +201,7 @@ fn players_are_friendly_harmful_spells_hit_only_training_enemies() {
     }));
     assert_eq!(
         arena.fighters()[0].health,
-        max_health() - SpellId::named("pulse").spell().damage()
+        max_health(arena_sim::classes::Class::DEFAULT) - SpellId::named("pulse").spell().damage()
     );
 
     // Helpful at another player: starts (Mend is a timed cast).
@@ -226,7 +235,10 @@ fn training_enemies_and_vacant_slots_never_act() {
     assert_eq!(rejected(&events, vacant), vec![Rejection::InvalidActor; 4]);
     assert_eq!(arena.fighters()[0].position, before.position);
     assert_eq!(arena.fighters()[0].facing, before.facing);
-    assert_eq!(arena.fighters()[players[0]].health, max_health());
+    assert_eq!(
+        arena.fighters()[players[0]].health,
+        max_health(arena_sim::classes::Class::DEFAULT)
+    );
 
     // Nobody can aim at a vacant slot.
     let events = arena.advance(&inputs(&[(
@@ -267,7 +279,7 @@ fn a_world_never_ends_and_the_fallen_stand_up_at_home() {
     }
     arena.advance(&[]);
     let enemy = arena.fighters()[0].clone();
-    assert_eq!(enemy.health, max_health());
+    assert_eq!(enemy.health, max_health(arena_sim::classes::Class::DEFAULT));
     assert_eq!(enemy.position, TRAINING_POSTS[0].0);
     assert_eq!(arena.slots()[0].respawn_at, None);
     assert_eq!(arena.slots()[0].occupant, Occupant::TrainingEnemy);

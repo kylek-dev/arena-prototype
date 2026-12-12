@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 use crate::cooldowns::{CooldownList, take_cooldown_list};
 use crate::{
     DecodeError, FighterScore, FighterState, MAX_EVENTS, MAX_FIGHTERS, MAX_SERVER_FRAME,
-    MAX_WORLD_FIGHTERS, Snapshot, TickEvent, WireAuras, WireBufferedCast, WireCast, WireResources,
-    WireResult, WireRoster, valid_snapshot,
+    MAX_WORLD_FIGHTERS, Snapshot, TickEvent, WireAuras, WireBufferedCast, WireCast, WireClass,
+    WireResources, WireResult, WireRoster, valid_snapshot,
 };
 
 /// Bitmask flags for [`FighterDelta`]. Most frequently changing fields occupy
@@ -34,8 +34,9 @@ pub const MASK_CONNECTED_FLIP: u16 = 1 << 12;
 pub const MASK_BUFFERED_CAST: u16 = 1 << 13;
 /// Auras differ from the previous snapshot's after plain decay (ADR 0064).
 pub const MASK_AURAS: u16 = 1 << 14;
-/// Mask bits a decoder accepts.
-const MASK_KNOWN: u16 = (1 << 15) - 1;
+/// The class changed (a hub slot holding someone new, ADR 0095); encoded
+/// first, before the fields it gives meaning to.
+pub const MASK_CLASS: u16 = 1 << 15;
 
 /// Per-field change counters accumulated across consecutive snapshots.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,6 +90,7 @@ pub struct DeltaSize {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FighterDelta {
     pub mask: u16,
+    pub class: WireClass,
     pub dx: i32,
     pub dz: i32,
     pub dfacing: i32,
@@ -218,6 +220,10 @@ impl SnapshotDelta {
         for (p, c) in prev.fighters.iter().zip(&curr.fighters) {
             counts.fighter_ticks += 1;
             let mut d = FighterDelta::default();
+            if c.class != p.class {
+                d.mask |= MASK_CLASS;
+                d.class = c.class;
+            }
             if c.x != p.x {
                 d.mask |= MASK_DX;
                 d.dx = c.x.wrapping_sub(p.x);
@@ -363,6 +369,9 @@ impl SnapshotDelta {
         .expect("delta header always encodes");
         for f in &self.fighters {
             out = postcard::to_extend(&f.mask, out).expect("mask encodes");
+            if f.mask & MASK_CLASS != 0 {
+                out = postcard::to_extend(&f.class, out).expect("class encodes");
+            }
             if f.mask & MASK_DX != 0 {
                 out = postcard::to_extend(&f.dx, out).expect("dx encodes");
             }
@@ -426,6 +435,9 @@ impl SnapshotDelta {
         let hash_bytes = postcard_len(&self.hash);
         for f in &self.fighters {
             total += postcard_len(&f.mask);
+            if f.mask & MASK_CLASS != 0 {
+                total += postcard_len(&f.class);
+            }
             if f.mask & MASK_DX != 0 {
                 total += postcard_len(&f.dx);
             }
@@ -542,10 +554,8 @@ impl SnapshotDelta {
             let (mask, next) =
                 postcard::take_from_bytes::<u16>(rest).map_err(|_| DecodeError::Malformed)?;
             rest = next;
-            // Reject unknown reserved mask bits.
-            if mask & !MASK_KNOWN != 0 {
-                return Err(DecodeError::Malformed);
-            }
+            // Every one of the 16 mask bits names a field (no reserved bits
+            // since the class bit, protocol 18), so any mask is well formed.
             let mut f = FighterState {
                 gcd_remaining: expected_timer(base.gcd_remaining, tick_delta),
                 lockout_remaining: expected_timer(base.lockout_remaining, tick_delta),
@@ -560,6 +570,12 @@ impl SnapshotDelta {
                 auras: expected_auras(base.auras, tick_delta),
                 ..base.clone()
             };
+            if mask & MASK_CLASS != 0 {
+                let (class, next) = postcard::take_from_bytes::<WireClass>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.class = class;
+            }
             if mask & MASK_DX != 0 {
                 let (dx, next) =
                     postcard::take_from_bytes::<i32>(rest).map_err(|_| DecodeError::Malformed)?;
@@ -1031,11 +1047,37 @@ mod tests {
                 Err(DecodeError::Malformed)
             );
         }
-        // Unknown reserved mask bit.
+        // A class change travels under its bit (a PlagueDoctor holds the
+        // same resources as the default class, so the state stays valid).
+        let mut reclassed = s1.clone();
+        reclassed.tick += 1;
+        reclassed.fighters[0].class = crate::WireClass(arena_sim::classes::Class::PlagueDoctor);
+        let (change, _) = SnapshotDelta::from_pair(&s1, &reclassed).unwrap();
+        assert_eq!(change.fighters[0].mask, MASK_CLASS);
+        assert_eq!(change.fighters[1].mask, 0);
+        assert_eq!(SnapshotDelta::apply(&s1, &change.encode()), Ok(reclassed));
+        // Every mask bit is in use since the class bit (protocol 18): a
+        // class byte past the last class is malformed, and a class the
+        // data cannot seat (or whose resources differ) fails validation.
         let mut bad = good.clone();
-        bad.fighters[0].mask = 1u16 << 15;
+        bad.fighters[0].mask = MASK_CLASS;
+        bad.fighters[0].class = crate::WireClass(arena_sim::classes::Class::Gladiator);
+        let mut frame = bad.encode();
         assert_eq!(
-            SnapshotDelta::apply(&s1, &bad.encode()),
+            SnapshotDelta::apply(&s1, &frame),
+            Err(DecodeError::OverLimit)
+        );
+        // The class byte follows fighter 0's mask.
+        let mask = postcard::to_allocvec(&MASK_CLASS).unwrap();
+        let at = frame
+            .windows(mask.len())
+            .position(|window| window == mask)
+            .expect("fighter 0's mask")
+            + mask.len();
+        assert_eq!(frame[at], arena_sim::classes::Class::Gladiator.index());
+        frame[at] = u8::try_from(arena_sim::classes::Class::ALL.len()).unwrap();
+        assert_eq!(
+            SnapshotDelta::apply(&s1, &frame),
             Err(DecodeError::Malformed)
         );
         // Cooldown lists (ADR 0093): an index past the data's spells, and
@@ -1096,10 +1138,11 @@ mod tests {
             SnapshotDelta::apply(&s1, &trailing),
             Err(DecodeError::Malformed)
         );
-        // Invalid health (> max_health()) rejected by `valid_snapshot`.
+        // Invalid health (> max_health(arena_sim::classes::Class::DEFAULT)) rejected by `valid_snapshot`.
         let mut invalid_hp = good;
         invalid_hp.fighters[0].mask = MASK_HEALTH;
-        invalid_hp.fighters[0].health = arena_sim::arena::max_health() + 1;
+        invalid_hp.fighters[0].health =
+            arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT) + 1;
         assert_eq!(
             SnapshotDelta::apply(&s1, &invalid_hp.encode()),
             Err(DecodeError::OverLimit)
@@ -1198,8 +1241,9 @@ mod tests {
         // The largest health the data allows round-trips through a delta.
         let mut full = prev.clone();
         full.tick += 1;
-        full.fighters[0].health = arena_sim::arena::max_health();
-        full.fighters[1].health = arena_sim::arena::max_health() - 1;
+        full.fighters[0].health = arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT);
+        full.fighters[1].health =
+            arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT) - 1;
         let (delta, _) = SnapshotDelta::from_pair(&prev, &full).unwrap();
         assert_eq!(SnapshotDelta::apply(&prev, &delta.encode()), Ok(full));
     }

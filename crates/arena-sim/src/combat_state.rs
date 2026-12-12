@@ -273,7 +273,8 @@ impl CombatState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::spells::{ARENA_CLASS, SpellId};
+    use crate::classes::Class;
+    use crate::spells::SpellId;
 
     #[test]
     fn instant_spell_starts_gcd_and_personal_cooldown_while_off_gcd_bypasses_gcd() {
@@ -322,7 +323,12 @@ mod tests {
         );
 
         // Passive spells are always rejected without modifying timers.
-        let passive = Spell::passive(SpellId::named("mend"), "Passive", ARENA_CLASS, Vec::new());
+        let passive = Spell::passive(
+            SpellId::named("mend"),
+            "Passive",
+            Class::DEFAULT,
+            Vec::new(),
+        );
         assert_eq!(
             combat.start_cast(&passive),
             Err(CastStateError::PassiveSpell)
@@ -379,7 +385,7 @@ mod tests {
         let mut combat = CombatState::new();
         combat.set_haste_percentage(23);
         let pulse = SpellId::named("pulse").definition();
-        let mut channel = Spell::active(SpellId::named("mend"), "Off-GCD channel", ARENA_CLASS);
+        let mut channel = Spell::active(SpellId::named("mend"), "Off-GCD channel", Class::DEFAULT);
         channel.gcd = GcdType::OffGcd;
         channel.cast_ticks = 20;
 
@@ -399,7 +405,7 @@ mod tests {
         let mut combat = CombatState::new();
         combat.set_haste_percentage(50);
         combat.set_gcd_multiplier_percentage(50);
-        let mut custom = Spell::active(SpellId::named("pulse"), "Custom", ARENA_CLASS);
+        let mut custom = Spell::active(SpellId::named("pulse"), "Custom", Class::DEFAULT);
         custom.gcd = GcdType::Custom(12);
         assert_eq!(combat.gcd_ticks_for(&custom), 12);
     }

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::classes::{Class, Resource};
+use crate::classes::Resource;
 use crate::combat_state::{CastStart, CastStateError, CombatState};
 use crate::spells::{Spell, SpellCondition, SpellId, SpellTarget, SpellType};
 
@@ -10,10 +10,10 @@ pub type UnitId = usize;
 // Borrow the player's actual values, so paying costs updates the player.
 pub struct CasterContext<'a> {
     pub id: UnitId,
-    pub class: Class,
     pub health: &'a mut u32,
     pub max_health: u32,
     pub resources: &'a mut BTreeMap<Resource, u32>,
+    /// The caster's kit (ADR 0095): the only spells it may cast.
     pub known_spells: &'a [SpellId],
     pub active_effects: &'a [SpellId],
     pub is_stunned: bool,
@@ -55,8 +55,8 @@ pub struct PreparedCast {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CastError {
     Timing(CastStateError),
-    WrongClass,
-    UnknownSpell,
+    /// The spell is not in the caster's kit (ADR 0095).
+    NotInKit,
     CasterDead,
     InvalidHealth,
     Stunned,
@@ -166,12 +166,8 @@ impl CastingState {
             return Err(CastError::InvalidHealth);
         }
 
-        if spell.class != caster.class {
-            return Err(CastError::WrongClass);
-        }
-
         if !caster.known_spells.contains(&spell.id) {
-            return Err(CastError::UnknownSpell);
+            return Err(CastError::NotInKit);
         }
 
         let resolved = resolve_target(spell, caster, target)?;
@@ -475,12 +471,8 @@ fn validate_cast(
 ) -> Result<Option<UnitId>, CastError> {
     check_caster(spell, caster)?;
 
-    if spell.class != caster.class {
-        return Err(CastError::WrongClass);
-    }
-
     if !caster.known_spells.contains(&spell.id) {
-        return Err(CastError::UnknownSpell);
+        return Err(CastError::NotInKit);
     }
 
     let resolved = resolve_target(spell, caster, target)?;
@@ -538,7 +530,8 @@ fn condition_met(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::spells::{ARENA_CLASS, ARENA_RESOURCE, ResourceAmount, SpellId};
+    use crate::classes::Class;
+    use crate::spells::{ResourceAmount, SpellId};
 
     fn enemy_target(distance: u64, los: bool) -> TargetContext<'static> {
         TargetContext {
@@ -554,7 +547,7 @@ mod tests {
     }
 
     fn resources(mana: u32) -> BTreeMap<Resource, u32> {
-        BTreeMap::from([(ARENA_RESOURCE, mana)])
+        BTreeMap::from([(Resource::Mana, mana)])
     }
 
     #[test]
@@ -568,7 +561,6 @@ mod tests {
 
         let mut caster = CasterContext {
             id: 0,
-            class: ARENA_CLASS,
             health: &mut health,
             max_health: 100,
             resources: &mut pool,
@@ -584,20 +576,20 @@ mod tests {
             casting.try_cast(&mut combat, &mut caster, &bolt, Some(&target)),
             Ok(None)
         );
-        assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&100));
+        assert_eq!(caster.resources.get(&Resource::Mana), Some(&100));
         for _ in 1..SpellId::named("rift_bolt").spell().cast_ticks {
             assert_eq!(
                 casting.tick(&mut combat, &mut caster, Some(&target)),
                 Ok(None)
             );
-            assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&100));
+            assert_eq!(caster.resources.get(&Resource::Mana), Some(&100));
         }
         let finished = casting
             .tick(&mut combat, &mut caster, Some(&target))
             .unwrap()
             .expect("cast completes");
         assert_eq!(finished.spell.id, SpellId::named("rift_bolt"));
-        assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&65));
+        assert_eq!(caster.resources.get(&Resource::Mana), Some(&65));
         assert_eq!(*caster.health, 100);
         assert!(casting.pending_cast().is_none());
     }
@@ -614,7 +606,6 @@ mod tests {
 
         let mut caster = CasterContext {
             id: 0,
-            class: ARENA_CLASS,
             health: &mut health,
             max_health: 100,
             resources: &mut pool,
@@ -637,19 +628,19 @@ mod tests {
                 Ok(None)
             );
         }
-        *caster.resources.get_mut(&ARENA_RESOURCE).unwrap() = 34;
+        *caster.resources.get_mut(&Resource::Mana).unwrap() = 34;
         assert_eq!(
             casting.tick(&mut combat, &mut caster, Some(&target)),
-            Err(CastError::NotEnoughResource(ARENA_RESOURCE))
+            Err(CastError::NotEnoughResource(Resource::Mana))
         );
         assert!(casting.pending_cast().is_none());
         assert!(!combat.is_casting());
-        assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&34));
+        assert_eq!(caster.resources.get(&Resource::Mana), Some(&34));
         assert_eq!(*caster.health, 100);
         assert_eq!(combat.cooldown_remaining(SpellId::named("rift_bolt")), 0);
 
         // Health dropped mid-cast so the health cost would be lethal.
-        *caster.resources.get_mut(&ARENA_RESOURCE).unwrap() = 100;
+        *caster.resources.get_mut(&Resource::Mana).unwrap() = 100;
         while combat.gcd_remaining() > 0 {
             let _ = casting.tick(&mut combat, &mut caster, Some(&target));
         }
@@ -673,7 +664,7 @@ mod tests {
         assert!(!combat.is_casting());
         assert_eq!(combat.cooldown_remaining(SpellId::named("rift_bolt")), 0);
         assert_eq!(*caster.health, 30);
-        assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&100));
+        assert_eq!(caster.resources.get(&Resource::Mana), Some(&100));
 
         // Affordable at completion: both costs are charged exactly once.
         *caster.health = 100;
@@ -694,7 +685,7 @@ mod tests {
                 .is_some()
         );
         assert_eq!(*caster.health, 70);
-        assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&65));
+        assert_eq!(caster.resources.get(&Resource::Mana), Some(&65));
     }
 
     #[test]
@@ -709,7 +700,6 @@ mod tests {
 
         let mut caster = CasterContext {
             id: 0,
-            class: ARENA_CLASS,
             health: &mut health,
             max_health: 100,
             resources: &mut pool,
@@ -725,7 +715,7 @@ mod tests {
             casting.try_cast(&mut combat, &mut caster, &bolt, Some(&target)),
             Ok(None)
         );
-        assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&100));
+        assert_eq!(caster.resources.get(&Resource::Mana), Some(&100));
         assert_eq!(casting.pending_target_id(), Some(1));
 
         // Walk out of range on the final tick: cast fails, no resource is spent,
@@ -742,7 +732,7 @@ mod tests {
             Err(CastError::OutOfRange)
         );
         assert!(casting.pending_cast().is_none());
-        assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&100));
+        assert_eq!(caster.resources.get(&Resource::Mana), Some(&100));
         assert_eq!(combat.cooldown_remaining(SpellId::named("rift_bolt")), 0);
 
         // Start again and lose LoS on the completion tick.
@@ -764,7 +754,7 @@ mod tests {
             casting.tick(&mut combat, &mut caster, Some(&blocked)),
             Err(CastError::NoLineOfSight)
         );
-        assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&100));
+        assert_eq!(caster.resources.get(&Resource::Mana), Some(&100));
         assert_eq!(combat.cooldown_remaining(SpellId::named("rift_bolt")), 0);
     }
 
@@ -779,7 +769,6 @@ mod tests {
 
         let mut caster = CasterContext {
             id: 0,
-            class: ARENA_CLASS,
             health: &mut health,
             max_health: 100,
             resources: &mut pool,
@@ -793,18 +782,18 @@ mod tests {
 
         assert_eq!(
             casting.try_cast(&mut combat, &mut caster, &bolt, Some(&target)),
-            Err(CastError::NotEnoughResource(ARENA_RESOURCE))
+            Err(CastError::NotEnoughResource(Resource::Mana))
         );
-        assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&20));
+        assert_eq!(caster.resources.get(&Resource::Mana), Some(&20));
         assert_eq!(combat.gcd_remaining(), 0);
 
-        *caster.resources.get_mut(&ARENA_RESOURCE).unwrap() = 100;
+        *caster.resources.get_mut(&Resource::Mana).unwrap() = 100;
         caster.is_moving = true;
         assert_eq!(
             casting.try_cast(&mut combat, &mut caster, &bolt, Some(&target)),
             Err(CastError::Moving)
         );
-        assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&100));
+        assert_eq!(caster.resources.get(&Resource::Mana), Some(&100));
 
         caster.is_moving = false;
         assert_eq!(
@@ -817,22 +806,22 @@ mod tests {
             Err(CastError::Moving)
         );
         assert!(!combat.is_casting());
-        assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&100));
+        assert_eq!(caster.resources.get(&Resource::Mana), Some(&100));
     }
 
     #[test]
     fn repeated_costs_health_costs_and_conditions_are_enforced_strictly() {
         let mut combat = CombatState::new();
         let mut casting = CastingState::new();
-        let mut spell = Spell::active(SpellId::named("pulse"), "Blood Pact", ARENA_CLASS);
+        let mut spell = Spell::active(SpellId::named("pulse"), "Blood Pact", Class::DEFAULT);
         spell.range = 6_000;
         spell.resource_costs = vec![
             ResourceAmount {
-                resource: ARENA_RESOURCE,
+                resource: Resource::Mana,
                 amount: 30,
             },
             ResourceAmount {
-                resource: ARENA_RESOURCE,
+                resource: Resource::Mana,
                 amount: 25,
             },
         ];
@@ -852,7 +841,6 @@ mod tests {
 
         let mut caster = CasterContext {
             id: 0,
-            class: ARENA_CLASS,
             health: &mut health,
             max_health: 100,
             resources: &mut pool,
@@ -871,9 +859,9 @@ mod tests {
         target.health = 49;
         assert_eq!(
             casting.try_cast(&mut combat, &mut caster, &spell, Some(&target)),
-            Err(CastError::NotEnoughResource(ARENA_RESOURCE))
+            Err(CastError::NotEnoughResource(Resource::Mana))
         );
-        *caster.resources.get_mut(&ARENA_RESOURCE).unwrap() = 55;
+        *caster.resources.get_mut(&Resource::Mana).unwrap() = 55;
         assert_eq!(
             casting.try_cast(&mut combat, &mut caster, &spell, Some(&target)),
             Err(CastError::NotEnoughHealth)
@@ -885,7 +873,7 @@ mod tests {
             .unwrap();
         assert_eq!(prepared.target_id, Some(1));
         assert_eq!(*caster.health, 1);
-        assert_eq!(caster.resources.get(&ARENA_RESOURCE), Some(&0));
+        assert_eq!(caster.resources.get(&Resource::Mana), Some(&0));
     }
 
     #[test]
@@ -898,7 +886,6 @@ mod tests {
         let target = enemy_target(5_000, true);
         let mut caster = CasterContext {
             id: 0,
-            class: ARENA_CLASS,
             health: &mut health,
             max_health: 100,
             resources: &mut pool,
@@ -917,5 +904,41 @@ mod tests {
             Err(CastError::StateMismatch)
         );
         assert!(!combat.is_casting());
+    }
+
+    /// A spell outside the caster's kit is refused before anything else is
+    /// checked or paid (ADR 0095), from a standing start and through the
+    /// read-only check alike.
+    #[test]
+    fn a_spell_outside_the_kit_is_refused() {
+        let mut combat = CombatState::new();
+        let mut casting = CastingState::new();
+        let bolt = SpellId::named("rift_bolt").definition();
+        let kit = [SpellId::named("pulse")];
+        let mut health = 100u32;
+        let mut pool = resources(100);
+        let target = enemy_target(5_000, true);
+        let mut caster = CasterContext {
+            id: 0,
+            health: &mut health,
+            max_health: 100,
+            resources: &mut pool,
+            known_spells: &kit,
+            active_effects: &[],
+            is_stunned: false,
+            silence_blocks_spell: false,
+            disarm_blocks_spell: false,
+            is_moving: false,
+        };
+        assert_eq!(
+            casting.can_cast(&combat, &caster, &bolt, Some(&target)),
+            Err(CastError::NotInKit)
+        );
+        assert_eq!(
+            casting.try_cast(&mut combat, &mut caster, &bolt, Some(&target)),
+            Err(CastError::NotInKit)
+        );
+        assert!(!combat.is_casting());
+        assert_eq!(caster.resources.get(&Resource::Mana), Some(&100));
     }
 }

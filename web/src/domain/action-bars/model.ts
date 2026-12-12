@@ -1,22 +1,24 @@
 import type { SpellKey } from "../casting";
-import { ARENA_CLASS, SPELLS } from "../../generated/spells.js";
+import { CLASSES, DEFAULT_CLASS, SPELLS } from "../../generated/spells.js";
 import { barLayout, type Layout } from "../layout/model";
 export type AbilityId = SpellKey;
 const ids = (rows: typeof SPELLS) => rows.map((spell) => spell.id);
 const crowdControl = (spell: (typeof SPELLS)[number]) =>
   spell.effects.some((effect) => effect.type === "ApplyCC");
-/** The arena kit, the arena class's abilities in data order: a new bar starts with these. */
-export const KIT_ABILITIES: readonly AbilityId[] = ids(
-  SPELLS.filter((spell) => spell.class === ARENA_CLASS),
-);
-/** The other classes' abilities (the effect test spells of ADR 0064) other
- * than crowd control, in data order. */
+/** The classes the default class includes (ADR 0095): the shared arena kit's. */
+const SHARED_KIT_CLASSES: readonly string[] =
+  CLASSES.find((row) => row.id === DEFAULT_CLASS)?.includes ?? [];
+const shared = (spell: (typeof SPELLS)[number]) => SHARED_KIT_CLASSES.includes(spell.class);
+/** The shared arena kit, in data order: a new bar starts with these. */
+export const KIT_ABILITIES: readonly AbilityId[] = ids(SPELLS.filter(shared));
+/** The other abilities (the effect test spells of ADR 0064) other than
+ * crowd control, in data order. */
 export const EFFECT_TEST_ABILITIES: readonly AbilityId[] = ids(
-  SPELLS.filter((spell) => spell.class !== ARENA_CLASS && !crowdControl(spell)),
+  SPELLS.filter((spell) => !shared(spell) && !crowdControl(spell)),
 );
-/** The other classes' crowd control abilities (ADR 0064), in data order. */
+/** The other crowd control abilities (ADR 0064), in data order. */
 export const CROWD_CONTROL_TEST_ABILITIES: readonly AbilityId[] = ids(
-  SPELLS.filter((spell) => spell.class !== ARENA_CLASS && crowdControl(spell)),
+  SPELLS.filter((spell) => !shared(spell) && crowdControl(spell)),
 );
 /** Every ability, in the spellbook's order. */
 export const ABILITY_IDS: readonly AbilityId[] = [

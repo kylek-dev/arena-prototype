@@ -16,7 +16,7 @@ use arena_sim::{Command, Duel, TICKS_PER_SECOND};
 
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel)";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel; classes default to the test class)";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -201,6 +201,20 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Mode, String> {
             "--map" => {
                 map_path = Some(PathBuf::from(value("--map")?));
             }
+            "--classes" => {
+                let raw = value("--classes")?;
+                let ids: Vec<&str> = raw.split(',').collect();
+                let [team0, team1] = ids[..] else {
+                    return Err(format!(
+                        "--classes takes two class ids, team 0's and team 1's, got {raw}\n{USAGE}"
+                    ));
+                };
+                let class = |id: &str| {
+                    arena_sim::classes::Class::from_id(id)
+                        .ok_or_else(|| format!("--classes: unknown class {id}\n{USAGE}"))
+                };
+                config.classes = [class(team0)?, class(team1)?];
+            }
             "--per-match" => {
                 config.include_per_match = true;
             }
@@ -261,7 +275,18 @@ mod tests {
                 assert!(config.include_per_match);
                 assert!(map_path.is_none());
                 assert!(json);
+                assert_eq!(config.classes, [arena_sim::classes::Class::DEFAULT; 2]);
             }
+            other => panic!("expected Simulate, got {other:?}"),
+        }
+        match parse_args(args(&["--classes", "plaguedoctor,test"])).unwrap() {
+            Mode::Simulate { config, .. } => assert_eq!(
+                config.classes,
+                [
+                    arena_sim::classes::Class::PlagueDoctor,
+                    arena_sim::classes::Class::Test
+                ]
+            ),
             other => panic!("expected Simulate, got {other:?}"),
         }
 
@@ -281,6 +306,12 @@ mod tests {
             &["--map"][..],
             &["--unknown"][..],
             &["--seed"][..],
+            &["--classes"][..],
+            &["--classes", "test"][..],
+            &["--classes", "test,paladin"][..],
+            &["--classes", "test,test,test"][..],
+            // Known but not playable yet.
+            &["--classes", "gladiator,test"][..],
         ] {
             assert!(parse_args(args(bad)).is_err(), "{bad:?}");
         }

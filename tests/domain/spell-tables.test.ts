@@ -20,7 +20,15 @@ import {
   spellLabel,
   spellRow,
 } from "../../web/src/domain/casting";
-import { ARENA_CLASS, DATA_VERSION, SPELLS as TABLE } from "../../web/src/generated/spells.js";
+import {
+  CLASSES,
+  DATA_VERSION,
+  DEFAULT_CLASS,
+  SPELLS as TABLE,
+} from "../../web/src/generated/spells.js";
+
+/** The classes the default class includes: the shared arena kit's (ADR 0095). */
+const SHARED = CLASSES.find((row) => row.id === DEFAULT_CLASS)?.includes ?? [];
 
 /** A synthetic spell, so the filler's tests never read shipped numbers. */
 function fixture(overrides: Partial<SpellRow> = {}): SpellRow {
@@ -49,7 +57,28 @@ describe("the generated spell table", () => {
     TABLE.forEach((spell, index) => expect(spell.index).toBe(index));
     expect(new Set(TABLE.map((spell) => spell.id)).size).toBe(TABLE.length);
     expect(DATA_VERSION).toMatch(/^[0-9a-f]{16}$/);
-    expect(TABLE.some((spell) => spell.class === ARENA_CLASS)).toBe(true);
+    expect(SHARED.length).toBeGreaterThan(0);
+    expect(TABLE.some((spell) => SHARED.includes(spell.class))).toBe(true);
+  });
+
+  it("lists every class in wire order with its kit (ADR 0095)", () => {
+    CLASSES.forEach((row, index) => expect(row.index).toBe(index));
+    const byId = new Map(CLASSES.map((row) => [row.id, row]));
+    const fallback = byId.get(DEFAULT_CLASS);
+    expect(fallback?.playable).toBe(true);
+    for (const row of CLASSES) {
+      for (const spell of row.kit) expect(TABLE[spell]).toBeDefined();
+      // A class without a kit cannot be seated.
+      if (row.kit.length === 0) expect(row.playable).toBe(false);
+      // A kit opens with its included classes' abilities, then its own.
+      const included = row.includes.flatMap((id) =>
+        TABLE.filter((spell) => spell.class === id).map((spell) => spell.index),
+      );
+      const own = TABLE.filter((spell) => spell.class === row.id).map((spell) => spell.index);
+      expect(row.kit).toEqual([...included, ...own]);
+    }
+    // The default class knows every spell, as every fighter did before classes.
+    expect(fallback?.kit).toEqual(TABLE.map((spell) => spell.index));
   });
 
   it("is the page's one spell list", () => {
@@ -68,9 +97,9 @@ describe("the generated spell table", () => {
 
   it("groups the spellbook from the table: the arena kit, then the rest by crowd control", () => {
     const ids = (rows: readonly SpellRow[]) => rows.map((spell) => spell.id);
-    const others = TABLE.filter((spell) => spell.class !== ARENA_CLASS);
+    const others = TABLE.filter((spell) => !SHARED.includes(spell.class));
     const cc = (spell: SpellRow) => spell.effects.some((effect) => effect.type === "ApplyCC");
-    expect(KIT_ABILITIES).toEqual(ids(TABLE.filter((spell) => spell.class === ARENA_CLASS)));
+    expect(KIT_ABILITIES).toEqual(ids(TABLE.filter((spell) => SHARED.includes(spell.class))));
     expect(EFFECT_TEST_ABILITIES).toEqual(ids(others.filter((spell) => !cc(spell))));
     expect(CROWD_CONTROL_TEST_ABILITIES).toEqual(ids(others.filter(cc)));
     expect([...ABILITY_IDS].sort()).toEqual([...SPELL_KEY_LIST].sort());

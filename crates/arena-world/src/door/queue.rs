@@ -835,6 +835,7 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                                     |guest| super::auth::guest_handle_for(*guest),
                                 )),
                                 admin: false,
+                                class: None,
                             };
                             renamed.push(*conn);
                         }
@@ -2658,6 +2659,7 @@ pub(super) async fn upgrade(
         admin: account
             .zip(door.identity.as_ref())
             .is_some_and(|(account, identity)| identity.is_admin(account.id)),
+        class: None,
     };
     ws.max_message_size(MAX_MESSAGE)
         .max_frame_size(MAX_MESSAGE)
@@ -3171,6 +3173,7 @@ mod tests {
             account: Some(account),
             handle: Handle::new(name, number),
             admin: false,
+            class: None,
         };
         let holders: HashMap<QueueConn, Holder> = [
             (1, holder(10, "Rook", 42)),

@@ -41,7 +41,7 @@ use arena_sim::arena::{
     CastAction, Combatant, Position, attack_cooldown, attack_damage, attack_range,
 };
 use arena_sim::spells::{
-    ARENA_RESOURCE, ATTACK_SPELL, GcdType, SpellId, SpellTarget, calculate_gcd_ticks, max_resource,
+    ATTACK_SPELL, GcdType, SpellId, SpellTarget, calculate_gcd_ticks, max_resource,
 };
 use bevy::{asset::AssetMetaCheck, core_pipeline::tonemapping::Tonemapping, prelude::*};
 
@@ -1096,6 +1096,7 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
         Err(arena_sim::arena::Rejection::Silenced) => "Locked out",
         Err(arena_sim::arena::Rejection::Stunned) => "Lost control",
         Err(arena_sim::arena::Rejection::Disarmed) => "Disarmed",
+        Err(arena_sim::arena::Rejection::NotInKit) => "Not in your kit",
         Err(arena_sim::arena::Rejection::Moving) => "Stand still to cast",
         Err(arena_sim::arena::Rejection::LineOfSight) => "Line of sight blocked",
         Err(arena_sim::arena::Rejection::InvalidTarget) => "Invalid target",
@@ -1192,6 +1193,7 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::Silenced => "Casting locked out",
         arena_sim::arena::Rejection::Stunned => "You can't act while crowd controlled",
         arena_sim::arena::Rejection::Disarmed => "You are disarmed",
+        arena_sim::arena::Rejection::NotInKit => "Your class does not have that spell",
         arena_sim::arena::Rejection::LineOfSight => "Line of sight blocked by pillar",
         arena_sim::arena::Rejection::MatchOver => "Round complete · reset to play again",
         // The player's own fighter is down; in a team match the round goes on.
@@ -1733,14 +1735,16 @@ fn publish(
         first_unit = false;
         let _ = write!(
             json,
-            r#"{{"actor":{},"tag":"{}","x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"resources":"#,
+            r#"{{"actor":{},"tag":"{}","class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"resources":"#,
             actor,
             tags[actor],
+            // The page sizes and checks each unit by its own class (ADR 0095).
+            fighter.class.index(),
             // Ground position (mm), for the page's tab targeting cone.
             fighter.position.x,
             fighter.position.z,
             fighter.health,
-            fighter.resource(ARENA_RESOURCE),
+            fighter.resource(arena_sim::classes::Resource::Mana),
             fighter.gcd_remaining,
             fighter.lockout_remaining,
         );
@@ -1761,13 +1765,14 @@ fn publish(
     }
     let _ = write!(
         json,
-        r#"],"tick":{},"frames":{},"player":{{"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"resources":"#,
+        r#"],"tick":{},"frames":{},"player":{{"class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"resources":"#,
         practice.arena.tick(),
         practice.frames,
+        player.class.index(),
         player.position.x,
         player.position.z,
         player.health,
-        player.resource(ARENA_RESOURCE),
+        player.resource(arena_sim::classes::Resource::Mana),
         player.gcd_remaining,
         player.lockout_remaining,
     );
@@ -1780,12 +1785,13 @@ fn publish(
     write_buffered_cast_json(&mut json, player.buffered_cast);
     let _ = write!(
         json,
-        r#","yaw":{}}},"target":{{"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"resources":"#,
+        r#","yaw":{}}},"target":{{"class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"resources":"#,
         practice.facing,
+        target.class.index(),
         target.position.x,
         target.position.z,
         target.health,
-        target.resource(ARENA_RESOURCE),
+        target.resource(arena_sim::classes::Resource::Mana),
         target.gcd_remaining,
         target.lockout_remaining,
     );
@@ -1830,9 +1836,10 @@ fn publish(
         orbit.distance,
         character.status(),
         character.meshes,
-        arena_sim::arena::max_health(),
-        max_resource(ARENA_RESOURCE),
-        resource_kinds_json(),
+        // The page's bars are sized for the player's own class (ADR 0095).
+        player.max_health(),
+        max_resource(player.class, arena_sim::classes::Resource::Mana),
+        resource_kinds_json(player.class),
         attack_damage(),
         attack_range() / 1000,
         attack_cooldown() as f64 / TICKS_PER_SECOND as f64,
@@ -2070,12 +2077,14 @@ fn write_resources_json(json: &mut String, fighter: &arena_sim::arena::Combatant
     json.push(']');
 }
 
-/// The arena class's resources for the page, in a fighter's order: each
-/// resource's data id and maximum (`[{"id":"Mana","max":100},...]`). Made once.
-fn resource_kinds_json() -> &'static str {
-    static JSON: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    JSON.get_or_init(|| {
-        let kinds: Vec<String> = arena_sim::spells::kit()
+/// `class`'s resources for the page, in a fighter's order: each resource's
+/// data id and maximum (`[{"id":"Mana","max":100},...]`). Made once per
+/// class.
+fn resource_kinds_json(class: arena_sim::classes::Class) -> &'static str {
+    static JSON: [std::sync::OnceLock<String>; arena_sim::classes::Class::ALL.len()] =
+        [const { std::sync::OnceLock::new() }; arena_sim::classes::Class::ALL.len()];
+    JSON[usize::from(class.index())].get_or_init(|| {
+        let kinds: Vec<String> = arena_sim::spells::class_kit(class)
             .resources
             .iter()
             .map(|kit| format!(r#"{{"id":"{}","max":{}}}"#, kit.resource.name(), kit.max))
@@ -2494,7 +2503,7 @@ mod tests {
         assert!(
             json.contains(&format!(
                 r#""blight":{{"cooldown":0.000,"maxCooldown":0.000,"status":"Out of range","cost":{},"range":12,"castTime":0.00,"power":{}}}"#,
-                blight.cost(),
+                blight.cost(arena_sim::classes::Resource::Mana),
                 spell_power(blight)
             )),
             "Blight: {json}"
@@ -2744,7 +2753,7 @@ mod tests {
             {
                 let mut practice = app.world_mut().resource_mut::<Practice>();
                 let mut fighters = practice.arena.fighters().to_vec();
-                fighters[0].set_resource(ARENA_RESOURCE, 0);
+                fighters[0].set_resource(arena_sim::classes::Resource::Mana, 0);
                 let layout = practice.arena.layout().clone();
                 practice.arena = Arena::restore(layout, 0, fighters, None).unwrap();
             }
@@ -2766,14 +2775,17 @@ mod tests {
         );
         // Ten seconds of regeneration (capped at the pool), give or take a
         // tick's worth.
-        let regen = arena_sim::spells::kit()
-            .resource(ARENA_RESOURCE)
+        let regen = arena_sim::spells::class_kit(arena_sim::classes::Class::DEFAULT)
+            .resource(arena_sim::classes::Resource::Mana)
             .and_then(|kit| kit.regen)
             .unwrap();
         let ten_seconds = (u64::from(regen.amount) * TICKS_PER_SECOND * 10 / regen.every_ticks)
-            .min(u64::from(max_resource(ARENA_RESOURCE)));
+            .min(u64::from(max_resource(
+                arena_sim::classes::Class::DEFAULT,
+                arena_sim::classes::Resource::Mana,
+            )));
         assert!(
-            u64::from(practice.arena.fighters()[0].resource(ARENA_RESOURCE))
+            u64::from(practice.arena.fighters()[0].resource(arena_sim::classes::Resource::Mana))
                 >= ten_seconds * 95 / 100
         );
         assert!(practice.catch_up.debt_secs < 1.0 / TICKS_PER_SECOND as f64);
@@ -3790,7 +3802,7 @@ mod tests {
 
     #[test]
     fn pulse_presentation_metadata_matches_the_practice_rules() {
-        let health = arena_sim::arena::max_health();
+        let health = arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT);
         assert_eq!(health.div_ceil(attack_damage()), 4);
         assert_eq!(attack_range() / 1000, 6);
         assert_eq!(attack_cooldown() as f64 / TICKS_PER_SECOND as f64, 1.0);
