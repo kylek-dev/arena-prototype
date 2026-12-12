@@ -171,6 +171,7 @@ fn row(index: usize, class: &str, ability: &AbilityData) -> String {
     let target = match ability.target_type {
         TargetType::Enemy => "Enemy",
         TargetType::Friendly => "Friendly",
+        TargetType::FriendlyNotSelf => "FriendlyNotSelf",
         TargetType::SelfTarget => "Self",
     };
     let gcd = match ability.gcd {
@@ -379,7 +380,8 @@ export type SpellRow = {{
   readonly name: string;
   /** The class file that defines it. */
   readonly class: string;
-  readonly target: \"Enemy\" | \"Friendly\" | \"Self\";
+  /** \"FriendlyNotSelf\": a friend, never the caster (ADR 0100). */
+  readonly target: \"Enemy\" | \"Friendly\" | \"FriendlyNotSelf\" | \"Self\";
   /** A resource of the class that defines it, or \"None\". */
   readonly resource: string;
   readonly cost: number;

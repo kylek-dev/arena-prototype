@@ -6,9 +6,11 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
+use crate::area::{Area, Centre, Shape, half_angle_from_degrees};
 use crate::classes::{Class, Resource};
 use crate::data::{
-    self, CombatData, ConditionData, EffectData, Gcd, PassiveEffectData, ScaleData, TargetType,
+    self, AreaData, CombatData, ConditionData, EffectData, Gcd, PassiveEffectData, ScaleData,
+    ShapeData, TargetType,
 };
 pub use crate::formulas::calculate_gcd_ticks;
 
@@ -324,6 +326,7 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
         target: match ability.target_type {
             TargetType::Enemy => SpellTarget::Enemy,
             TargetType::Friendly => SpellTarget::Friendly,
+            TargetType::FriendlyNotSelf => SpellTarget::FriendlyNotSelf,
             TargetType::SelfTarget => SpellTarget::SelfTarget,
         },
         resource_costs,
@@ -347,7 +350,55 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             .iter()
             .map(|effect| effect_from_data(data, effect))
             .collect(),
+        area: ability.area.as_ref().map(|area| area_from_data(data, area)),
         ..Spell::active(id, &ability.name, class)
+    }
+}
+
+/// The rules' [`Area`] from a validated `area` (ADR 0100).
+fn area_from_data(data: &'static CombatData, area: &AreaData) -> Area {
+    let shape = match area.shape {
+        ShapeData::AroundCaster { radius_mm } => Shape::Circle {
+            centre: Centre::Caster,
+            radius: radius_mm,
+        },
+        ShapeData::AroundTarget { radius_mm } => Shape::Circle {
+            centre: Centre::Target,
+            radius: radius_mm,
+        },
+        ShapeData::Cone {
+            radius_mm,
+            angle_degrees,
+            aim,
+        } => Shape::Cone {
+            radius: radius_mm,
+            half_angle: half_angle_from_degrees(angle_degrees),
+            aim,
+        },
+        ShapeData::Line {
+            length_mm,
+            width_mm,
+            aim,
+        } => Shape::Line {
+            length: length_mm,
+            width: width_mm,
+            aim,
+        },
+        ShapeData::Chain { jump_radius_mm } => Shape::Chain {
+            jump_radius: jump_radius_mm,
+        },
+    };
+    Area {
+        shape,
+        affects: area.affects,
+        // Validation keeps it within the roster size.
+        max_targets: area.max_targets as u8,
+        order: area.order,
+        filters: area
+            .filters
+            .iter()
+            .map(|filter| condition_from_data(data, filter))
+            .collect(),
     }
 }
 
@@ -564,6 +615,8 @@ pub enum SpellType {
 pub enum SpellTarget {
     Enemy,
     Friendly, // Includes the caster.
+    /// A friend other than the caster (ADR 0100).
+    FriendlyNotSelf,
     SelfTarget,
     NoTarget, // Used by passives.
 }
@@ -899,7 +952,9 @@ pub struct Spell {
     pub gcd: GcdType,
 
     pub range: u16,
-    pub area_radius: u16, // Zero means single target.
+    /// The units the effects reach instead of the target alone (ADR 0100);
+    /// `None` is single target.
+    pub area: Option<Area>,
 
     // All conditions must pass unless Any is used.
     pub conditions: Vec<SpellCondition>,
@@ -1006,7 +1061,7 @@ impl Spell {
             gcd: GcdType::Normal,
 
             range: 0,
-            area_radius: 0,
+            area: None,
 
             conditions: Vec::new(),
 

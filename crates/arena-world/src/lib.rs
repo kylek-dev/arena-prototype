@@ -1081,6 +1081,27 @@ static REFUSALS: [SharedThrottle; 3] = [
 /// hundreds of matches still writes one line per window.
 static OVERRUNS: SharedThrottle = SharedThrottle::new(anomaly::REPORT_EVERY);
 static DROPS: SharedThrottle = SharedThrottle::new(anomaly::REPORT_EVERY);
+static OVERSIZED: SharedThrottle = SharedThrottle::new(anomaly::REPORT_EVERY);
+
+/// Whether a frame fits the protocol's server frame limit. One that does
+/// not is never sent (the client would drop the connection, ADR 0100): it
+/// is counted in `frames_oversized` and logged as an error.
+fn fits_frame(frame: &[u8], metrics: &Metrics) -> bool {
+    if frame.len() <= arena_protocol::MAX_SERVER_FRAME {
+        return true;
+    }
+    Metrics::add(&metrics.frames_oversized, 1);
+    if let Some(suppressed) = OVERSIZED.allow(std::time::Instant::now()) {
+        tracing::error!(
+            frame_bytes = frame.len(),
+            limit_bytes = arena_protocol::MAX_SERVER_FRAME,
+            suppressed_reports = suppressed,
+            reason = "oversized_frame",
+            "did not send a frame over the protocol's frame limit"
+        );
+    }
+    false
+}
 
 async fn reject(socket: &mut WebSocket, app: &App, code: ErrorCode) {
     app.metrics.record_error(code);
@@ -1108,6 +1129,9 @@ async fn reject(socket: &mut WebSocket, app: &App, code: ErrorCode) {
 /// Sends one message from the match; `false` once the connection is done.
 async fn forward(socket: &mut WebSocket, app: &App, outgoing: Outbound) -> bool {
     match outgoing {
+        // Every frame to a client passes here: one over the limit is
+        // skipped, and the connection stays.
+        Outbound::Frame(frame) if !fits_frame(&frame, &app.metrics) => true,
         Outbound::Frame(frame) => socket.send(Message::Binary(frame)).await.is_ok(),
         Outbound::Close(Some(code)) => {
             reject(socket, app, code).await;
@@ -1481,6 +1505,19 @@ pub fn fnv1a(bytes: &[u8]) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A frame over the protocol's limit is never sent, and is counted
+    /// (ADR 0100); one at the limit is.
+    #[test]
+    fn frames_over_the_limit_are_not_sent_and_are_counted() {
+        let metrics = Metrics::default();
+        let limit = arena_protocol::MAX_SERVER_FRAME;
+        assert!(fits_frame(&vec![0; limit], &metrics));
+        assert_eq!(metrics.frames_oversized.load(Ordering::Relaxed), 0);
+        assert!(!fits_frame(&vec![0; limit + 1], &metrics));
+        assert_eq!(metrics.frames_oversized.load(Ordering::Relaxed), 1);
+        assert!(metrics.render().contains("frames_oversized_total 1"));
+    }
 
     #[test]
     fn match_state_reads_the_registry() {

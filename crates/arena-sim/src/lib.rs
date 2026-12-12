@@ -192,6 +192,7 @@ mod tests {
     }
 }
 
+pub mod area;
 pub mod arena;
 pub mod auras;
 pub mod auto_attacks;

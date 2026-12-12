@@ -76,7 +76,9 @@ silence = "Silence"
 root = "Root"
 disarm = "Disarm"
 
-# Area target caps (TEMPLATE.md "Area effects"; slice 1.3 uses them).
+# Area target caps (TEMPLATE.md "Area effects", ADR 0100): validation
+# refuses an ability whose `area.max_targets` is above the cap for what it
+# does; the nearest units to the area's centre come first.
 [area_caps]
 # Most enemies one area damage ability hits.
 damage = 3
@@ -84,3 +86,6 @@ damage = 3
 crowd_control = 3
 # Most allies one area heal reaches, the healer included.
 heal = 3
+# No spammable area damage: an ability that damages more than one enemy has
+# at least this cooldown. proposed (ADR 0100), user to tune
+min_damage_cooldown_ms = 15_000

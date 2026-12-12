@@ -3,7 +3,7 @@
 //! breaks them.
 
 use super::*;
-use crate::auras::aura_spec;
+use crate::auras::{MAX_AURAS, aura_spec};
 use crate::map::fixture;
 use crate::spells::max_resource;
 

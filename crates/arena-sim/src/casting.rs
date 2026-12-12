@@ -414,8 +414,13 @@ fn resolve_target<'a>(
 
         SpellTarget::SelfTarget => Some(self_target),
 
-        SpellTarget::Enemy | SpellTarget::Friendly => {
+        SpellTarget::Enemy | SpellTarget::Friendly | SpellTarget::FriendlyNotSelf => {
             let requested = target.ok_or(CastError::InvalidTarget)?;
+
+            // "Friendly (not self)" refuses the caster (ADR 0100).
+            if requested.id == caster.id && spell.target == SpellTarget::FriendlyNotSelf {
+                return Err(CastError::InvalidTarget);
+            }
 
             let target = if requested.id == caster.id {
                 self_target
@@ -423,7 +428,7 @@ fn resolve_target<'a>(
                 *requested
             };
 
-            let needs_friendly = spell.target == SpellTarget::Friendly;
+            let needs_friendly = spell.target != SpellTarget::Enemy;
 
             if target.is_friendly != needs_friendly {
                 return Err(CastError::InvalidTarget);

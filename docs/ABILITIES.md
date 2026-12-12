@@ -59,9 +59,10 @@ They show fields this draft proposes but the loader does not accept yet (§3). T
 | `diminishing_returns.steps_percent` | list of 0–100, never rising, ending at 0, at most 255 | Duration of the 1st, 2nd, 3rd... application of one DR kind on one target within the window; later applications use the last step |
 | `diminishing_returns.reset_window_ms` | integer > 0 | The window resets this long after the last application that landed (20 s, a proposed default for the user to tune) |
 | `diminishing_returns.kinds.stun`, `.incapacitate`, `.fear`, `.silence`, `.root`, `.disarm` | DR kind | The DR kind (§8) each crowd control counts toward: `Stun`, `Incapacitate`, `Fear`, `Silence`, `Root` or `Disarm` (not `Displacement`) |
-| `area_caps.damage`, `.crowd_control`, `.heal` | integer ≥ 1 | Most units one area ability affects (TEMPLATE.md "Area effects") |
+| `area_caps.damage`, `.crowd_control`, `.heal` | integer, 1 to the roster size (44) | Most units one area ability affects (TEMPLATE.md "Area effects"): an ability's `area.max_targets` may not exceed the cap of anything it does (§3.2) |
+| `area_caps.min_damage_cooldown_ms` | integer, whole ticks | Shortest cooldown of an area damage ability (one whose area may damage more than one enemy): no spammable area damage. 15 s, proposed ([ADR 0100](decisions/0100-area-shapes-caps-and-friendly-rules.md)) |
 
-Diminishing returns apply in matches from slice 1.1; crit and resilience only when enabled; area caps are parsed and validated but not used yet (slice 1.3).
+Diminishing returns apply in matches from slice 1.1; crit and resilience only when enabled; area caps from slice 1.3a (§3.2).
 
 ### 2.2 Class Files: `classes/<class>.toml`
 
@@ -151,7 +152,7 @@ Implemented (every field required unless marked optional):
 |---|---|---|
 | `id` | string | Unique, stable ability identifier across all class files: code, saved action bars and the page name a spell by it. Each id is defined exactly once; the data must define `pulse`, which the attack input casts. Its **spell index**, the number the rules' tables and the wire use, is its position in the data: the class files in order (`arena_sim::data::CLASSES`), then each file's abilities in the order written, from 0 ([ADR 0093](decisions/0093-one-spell-list.md)); at most 1024 abilities in all |
 | `name` | string | Display name |
-| `target_type` | string | `Enemy`, `Friendly` (a friend or oneself) or `Self` |
+| `target_type` | string | `Enemy`, `Friendly` (a friend or oneself), `FriendlyNotSelf` (a friend, never oneself: a cast at oneself is refused as an invalid target) or `Self` |
 | `resource` | string | A resource of the class, or `None` |
 | `resource_cost` | integer | Amount consumed: 1 to the resource's `max`, or 0 with `None` |
 | `cast_time_ms` | integer | Casting time; 0 means instant |
@@ -161,11 +162,12 @@ Implemented (every field required unless marked optional):
 | `range_mm` | integer | Maximum range; 0 for `Self`, 1–65,535 otherwise |
 | `cast_while_moving` | boolean | Whether moving does not stop the cast |
 | `weapon` | boolean, default `false` | A **weapon blow** ([ADR 0099](decisions/0099-melee-auto-attacks.md)): a disarm stops it and a silence does not. Without it the ability is a spell: a silence stops it and a disarm does not. Before slice 1.2 any ability with `Physical` damage counted as a weapon blow; `haft_strike`, the only one, is now tagged |
-| `effects` | array of tables | Effects applied when the ability succeeds (§4), one to four (a `Conditional` counts the effects of its branches) |
+| `effects` | array of tables | Effects applied when the ability succeeds (§4), one to four (a `Conditional` counts the effects of its branches): to its target, or with an `area` to each unit the area picks |
+| `area` | table, optional | The units the effects reach instead of the target alone (§3.2, [ADR 0100](decisions/0100-area-shapes-caps-and-friendly-rules.md)) |
 | `conditions` | array of tables, optional | Conditions that must all hold for the cast to start and complete (§5); a failed one refuses the cast |
 | `vfx` | string, optional | The visual each direct hit of the ability draws in the client; presentation only, the rules never read it. Known keys: `lightning` (forking lightning from the caster's hand to the target; Pulse's). Any other value is rejected. Combat events name the spell, so the client picks the visual by spell, never by amount ([ADR 0096](decisions/0096-spell-aware-combat-events.md)); slice 2.3 replaces this key with the full visual registry |
 
-Proposed, not accepted by the loader yet (unknown fields are rejected): `class` (the file says it), `spec`, `needs_los` (every ability needs line of sight today), `school` (slice 1.8), `animation_clip`, `vfx_id` (slice 2.3, replacing `vfx`), `icon_id` (slice 2.1), `cone_angle` (slice 1.3). The draft's `condition` table is implemented as `conditions` (§5).
+Proposed, not accepted by the loader yet (unknown fields are rejected): `class` (the file says it), `spec`, `needs_los` (every ability needs line of sight today), `school` (slice 1.8), `animation_clip`, `vfx_id` (slice 2.3, replacing `vfx`), `icon_id` (slice 2.1). The draft's `condition` table is implemented as `conditions` (§5), its `Cone` target type and `cone_angle` as an `area` with a `Cone` shape (§3.2), its `Ally` as `Friendly` and `FriendlyNotSelf`, and its `Ground` target waits for slice 1.3b.
 
 The draft table:
 
@@ -197,15 +199,46 @@ Damage, healing, and resource values are fixed prototype numbers. Scaling formul
 
 ### 3.1 Target Types
 
-- `Enemy`: Targets an enemy unit.
-- `Ally`: Targets a friendly unit.
-- `Self`: Targets the caster.
-- `Ground`: Targets a position in the world.
-- `Cone`: Affects valid targets inside a cone originating from the caster.
+Implemented: `Enemy` (an enemy unit), `Friendly` (a friendly unit or oneself), `FriendlyNotSelf` (a friendly unit other than the caster, slice 1.3a) and `Self` (the caster). Draft, not yet: `Ground` (a position in the world, slice 1.3b). The draft's `Cone` is an area shape (§3.2), not a target type.
 
-For Cone abilities, `range` represents the cone's maximum reach, and `cone_angle` represents its total width in degrees.
+The client supplies its target and facing, but the server determines which units are actually hit.
 
-The client supplies an aiming direction, but the server determines which targets are actually hit.
+### 3.2 Areas
+
+Implemented in slice 1.3a ([ADR 0100](decisions/0100-area-shapes-caps-and-friendly-rules.md)). An ability with an `area` applies each of its effects to each unit the area picks, in the order picked, instead of to its target alone; the target (or the caster, for `Self`) is still validated as usual (range, sight, side) and places or aims the area. Example, a nova that stuns the three nearest enemies within 6 m:
+
+```toml
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 6_000 }
+affects = "Enemies"
+max_targets = 3
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `shape` | table | One of the shapes below, by `type` |
+| `affects` | `Enemies`, `Allies` or `Both` | The caster's enemies; its allies, the caster included; or everyone. Harmful effects (damage, damage over time, crowd control, interrupts, slows, negative `DamageDone`, positive `DamageTaken`) need `Enemies` and heals need `Allies`, whatever the target type; `Both` is only for buffs |
+| `max_targets` | integer | Most units the area affects, at least 1 and at most the `area_caps` (§2.1) of what it does: `damage` with `Damage` or `DamageOverTime`, `crowd_control` with `ApplyCC`, `Interrupt` or a slow (negative `MovementSpeed`), `heal` with `Heal` or `HealOverTime`; an area doing none of these is capped by the roster size (44), allies and enemies together for `Both`. A cap of 1 hits only the first unit (a line that stops at the first enemy) |
+| `order` | `Nearest` (default) or `LowestHealth` | Which units come first when more are inside than `max_targets`: nearest to the centre, or the lowest health fraction (then nearest). `LowestHealth` with `max_targets = 1` and `Allies` is "the lowest-health ally within the radius" |
+| `filters` | list of conditions, default none | §5 conditions each unit must meet, read with the unit as the target: `{ type = "TargetHasAura", ability = "x", own = true }` keeps only units carrying the caster's own aura of `x` |
+
+| Shape `type` | Fields | Reaches |
+|---|---|---|
+| `AroundCaster` | `radius_mm` | Units within the radius of the caster |
+| `AroundTarget` | `radius_mm` | Units within the radius of the target, the target first; not on `Self` abilities |
+| `Cone` | `radius_mm`, `angle_degrees` (1–180, the full width), `aim` | Units within the radius of the caster and at most half the angle from the aim (180° is the half-plane ahead) |
+| `Line` | `length_mm`, `width_mm`, `aim` | Units in the rectangle `length_mm` long and `width_mm` wide that starts at the caster and runs along the aim |
+| `Chain` | `jump_radius_mm` | The target, then again and again the unit nearest the last one within the jump radius, never one already hit, until `max_targets` (so `max_targets − 1` jumps) or none is in reach; `affects` must be the target's side (`Enemies` for `Enemy`, `Allies` otherwise), `order` must be `Nearest`, not on `Self` abilities |
+
+`aim` is `Facing` (the caster's facing as the spell resolves) or `Target` (from the caster toward its target, the facing if they stand on one spot; not on `Self` abilities). Distances are 1 to 65,535 mm.
+
+How the units are picked, against the state before the tick's damage like every other effect:
+
+1. Every living unit on the affected side (the caster's team by actor parity in a match, by slot in a hub world) that meets every filter.
+2. Those inside the shape (a unit is its position, as for ranges; on an edge counts as inside, within rounding: a cone's half angle to about 0.005°, an aimed direction to about 1/16384 of the distance across a diagonal) and in line of sight of where the area starts: the centre of a circle, the caster for a cone or a line, the last link for a chain (pillars and walls block it, as for casts).
+3. In order: the target of `AroundTarget` first, then by `order`, ties to the nearer to the centre, then to the lower actor index; at most `max_targets`.
+
+Each picked unit takes every effect as if it were the spell's target: a `Conditional` decides for that unit, a scaled amount counts that unit's auras, each crowd control counts toward that unit's own diminishing returns (§8), and each hit, heal and aura is its own combat event (`Hit`, `Healed`, `AuraApplied`, `ControlApplied`) naming the spell. Geometry is integer only (ADR 0100). Not yet: ground circles and ground targeting (slice 1.3b), telegraphs and lasting zones (1.3c), areas around another unit such as a summon (the shape hook exists; slice 1.10), and per-effect targeting within an area (the main target only, or the others only).
 
 ## 4. Effect Types
 
@@ -484,21 +517,22 @@ Implemented checks:
 - Times are whole ticks and at most ten minutes; a periodic effect's duration is a whole number of its tick interval.
 - `gcd_ms` only with `gcd = "Custom"`, and then above 0 and at most twice the global cooldown; an instant ability off the global cooldown has a cooldown (else it could fire every tick).
 - `Self` abilities have range 0, every other ability a range above 0.
-- Damage, damage over time, crowd control and interrupts target an `Enemy`; heals do not.
+- Damage, damage over time, crowd control and interrupts target an `Enemy`; heals do not. With an `area` its `affects` decides instead: harmful effects need `Enemies` (in an area slows, negative `DamageDone` and positive `DamageTaken` are harmful too), heals `Allies`.
+- Areas (§3.2): sizes 1–65,535 mm, cone angles 1–180°, `AroundTarget`, `Chain` and `aim = "Target"` not on `Self` abilities, a chain on its target's side and nearest first, `max_targets` from 1 to the cap of what the ability does (`area_caps`), an area damage ability whose `max_targets` is above 1 with a cooldown of at least `area_caps.min_damage_cooldown_ms`, and filters checked as conditions. TEMPLATE.md's per-role limits on how many area abilities a kit has are a kit-review matter, not a data rule.
 - Percent modifiers are not 0 and lie within `modifier_limits`; an ability lists one to four effects.
 - Resources: known names, listed once per class, `start` ≤ `max`, regeneration and decay amounts within `max`.
 - Every ability cost names a resource of its class (or `None` with cost 0) and is at most that resource's `max`; an included ability's cost must also name a resource of each class that includes it.
-- Kits: a playable class's kit is not empty and contains `pulse` (the attack input); a class with no abilities and no includes says `playable = false`; `includes` follow the rules in §2.2.
+- Kits: at most 33 abilities in a class's kit, included classes' counted (`MAX_KIT_ABILITIES`, TEMPLATE.md's category maxima, ADR 0100); a playable class's kit is not empty and contains `pulse` (the attack input); a class with no abilities and no includes says `playable = false`; `includes` follow the rules in §2.2.
 - Auto attacks: only melee classes have a weapon; a weapon needs `swing_ms` and `damage`, no weapon takes neither. An `OnSwing` gain needs a weapon.
 - Test fixtures: a `fixture` class cannot say `playable = false`, and the default class is not a fixture.
 - The class id is on the roster and used by one file only, the name, summary (at most 200 characters) and guide are not empty, and the class colour is a swatch in `docs/palette.json`.
 - The default class (`test`, played by a seat given no class) has a file and is playable.
-- Global rules: GCD 1–10,000 ms, haste step 1–100 % and at most the GCD, modifier limits in range, melee reach above 0, cast buffer at most 255 ticks, crit damage 100–1000 % and chance 0–100 %, resilience 0–100 %, diminishing-returns steps 0–100 %, never rising, ending at 0 and at most 255 of them, reset window above 0, no control mapped to `Displacement`, area caps at least 1.
+- Global rules: GCD 1–10,000 ms, haste step 1–100 % and at most the GCD, modifier limits in range, melee reach above 0, cast buffer at most 255 ticks, crit damage 100–1000 % and chance 0–100 %, resilience 0–100 %, diminishing-returns steps 0–100 %, never rising, ending at 0 and at most 255 of them, reset window above 0, no control mapped to `Displacement`, area caps 1 to the roster size, the area damage cooldown whole ticks.
 - Conditions (§5): percentages 1–99, `Any` and `All` not empty, at most three levels of them, named abilities exist and leave an aura. `Conditional` effects: `then` not empty, no `Conditional` or `Interrupt` in a branch, at most four effects counting both branches.
 - Scales: `per_aura` 1–4,000,000, `max` from `amount` to 4,000,000, `auras` not empty, listed once, each leaving an aura.
 - Passives (§2.2): ids unique, a name, one to four effects, abilities in the class's kit, damage percent 1 to `max_damage_percent`, global cooldown 50–200 % and not 100, at most one global cooldown passive per kit (includes counted).
 
-Still to add with their mechanics: schools, specializations, Cone angles, `GenerateResource` triggers matched to a DoT, the summon unit registry and `max_summons`, and animation, VFX and icon ids once their registries exist.
+Still to add with their mechanics: schools, specializations, `GenerateResource` triggers matched to a DoT, the summon unit registry and `max_summons`, and animation, VFX and icon ids once their registries exist.
 
 ### 9.1 Data Version
 
@@ -579,7 +613,7 @@ Included in proposed v0.2:
 - Damage over time.
 - Resource generation.
 - Summoned units.
-- Cone targeting.
+- Cone targeting (implemented as area shapes, §3.2).
 - Conditional casting.
 
 Not yet included:
@@ -611,12 +645,14 @@ Implemented in slice 1.1 ([ADR 0098](decisions/0098-diminishing-returns-conditio
 
 Implemented in slice 1.2 ([ADR 0099](decisions/0099-melee-auto-attacks.md)): auto attacks (§2.2 `[auto_attack]`) and `OnSwing` gains in matches, the ability `weapon` tag (§3) in place of the Physical rule, and the `fixture` flag with the `test_melee` test class. `RULES_VERSION` 14, `PROTOCOL_VERSION` 21.
 
+Implemented in slice 1.3a ([ADR 0100](decisions/0100-area-shapes-caps-and-friendly-rules.md)): the ability `area` (§3.2: around the caster or the target, cones, lines and chains; caps, order and filters), `area_caps` in use with `min_damage_cooldown_ms` (§2.1), and the `FriendlyNotSelf` target type (§3.1). The area test spells are on the `test_melee` fixture class only, so the default class plays as before. A kit holds at most 33 abilities (§9). `RULES_VERSION` 15, `PROTOCOL_VERSION` 22 (server frames up to 32 KiB; the messages are unchanged).
+
 Not yet: the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 
 Before implementing the rest, the team should review:
 
 1. Ability field names and supported effect types.
 2. Resource identifiers and class/spec restrictions.
-3. Cone targeting and conditional casting.
+3. Ground targeting, telegraphs and zones (slices 1.3b and 1.3c).
 4. DoT and summon behavior.
 5. Casting, cooldown, and DR rules.

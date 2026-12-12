@@ -224,8 +224,8 @@ Kits use these so they can be built from data later. Source:
   speed about 7.2 m/s. Test spells reach 6 m (instant) and 12 m (cast).
 - **Casting:** casts stop movement unless the spell allows casting while
   moving. Range and line of sight are checked at start and at completion.
-- **Targets:** Enemy, Friendly (includes self), Self, plus Ground and Cone
-  from the data draft.
+- **Targets:** Enemy, Friendly (includes self), Friendly (not self) and
+  Self; Ground from the data draft (slice 1.3b).
 - **Effects that exist:** Damage, Heal, DamageOverTime, HealOverTime,
   CrowdControl, MovementSpeed (slow or haste), DamageDone and DamageTaken
   modifiers, Summon, GainResource / ReduceResource, Interrupt (lockout),
@@ -245,12 +245,17 @@ Kits use these so they can be built from data later. Source:
 - **Auras:** one caster's aura from one spell refreshes, not stacks.
   Death clears auras.
 
-- **Area effects today:** none in play. The draft data contract has Ground
-  and Cone targets and a passive `BecomeAoE` (turn a spell into a radius),
-  but nothing resolves an area yet, so every area ability needs the new
-  area mechanic: list its shapes under "New mechanics".
+- **Area effects today:** played from slice 1.3a
+  ([ADR 0100](../decisions/0100-area-shapes-caps-and-friendly-rules.md)):
+  around the caster, around the target, cone (from the facing or toward
+  the target), line (a cap of 1 hits only the first unit) and chain, with
+  the target caps and the 15 s area damage cooldown checked on load,
+  nearest to the centre first (or lowest health first), per-unit filters,
+  and each unit its own diminishing returns. Ground circles and ground
+  aiming (1.3b), telegraphs and lasting zones (1.3c) and areas around a
+  summon (1.10) are still to come: list those under "New mechanics".
 
-Anything else (area effects, absorb shields, immunity, knockback, pull, charge, leap,
+Anything else (ground, telegraph and zone areas, absorb shields, immunity, knockback, pull, charge, leap,
 teleport, stealth, dispel/purge/cleanse, healing reduction, damage
 transfer, ground zones, charges, procs, CC break) is a **new mechanic**:
 use it if the kit needs it, and list it in the class file's "New mechanics"
