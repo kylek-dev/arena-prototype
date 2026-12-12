@@ -1,6 +1,6 @@
 import { TooltipProvider } from "../../web/src/ui/Tooltip";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { MatchTicket } from "../../web/src/domain/network";
 import { MatchReady } from "../../web/src/features/queue/MatchReady";
 import { QueueBar } from "../../web/src/features/queue/QueueBar";
@@ -12,6 +12,10 @@ import { ranked, rankedChosen } from "../../web/src/state/ranked";
 import { accountService } from "../../web/src/state/account";
 import { createAccount } from "../../web/src/runtime/account";
 import { vi } from "vitest";
+import { ProgressNotices } from "../../web/src/features/rewards/ProgressNotices";
+import { inventoryUnseen, progressNotices } from "../../web/src/state/progress";
+import { postMatchScoreboard } from "../../web/src/state/scoreboard";
+import { runSlash } from "../../web/src/runtime/chat-commands";
 
 type Fake = {
   readyState: number;
@@ -403,15 +407,17 @@ it("the Play window switches to ranked queues, with each bracket's standing", as
   expect(reads).toEqual([]);
   await act(async () => fireEvent.click(within(kind).getByRole("radio", { name: "Ranked" })));
   expect(reads).toEqual(["/api/ranked"]);
-  expect(screen.getByText("Preseason. Ratings never decay.")).toBeTruthy();
-  const pairs = screen.getByRole("button", { name: /^Ranked 2v2/ });
-  expect(pairs.textContent).toContain("Vanguard II · 1450");
-  expect(screen.getByRole("button", { name: /^Ranked 1v1/ }).textContent).toContain(
-    "Unrated · 5 placement matches",
+  expect(screen.getByText("Preseason").closest("p")?.textContent).toBe(
+    "PreseasonRatings never decay",
   );
-  expect(screen.getByRole("button", { name: /^Ranked 3v3/ }).textContent).toContain(
-    "Placements · 2 of 5 played",
-  );
+  const pairs = screen.getByRole("button", { name: "Ranked 2v2, Vanguard II · 1450" });
+  expect(pairs.textContent).toContain("Vanguard II1450 points");
+  const solo = screen.getByRole("button", { name: "Ranked 1v1, Unrated · 5 placement matches" });
+  expect(solo.textContent).toContain("Unrated");
+  expect(solo.querySelectorAll(".play-bracket-pips > [data-done]")).toHaveLength(0);
+  const trios = screen.getByRole("button", { name: "Ranked 3v3, Placements · 2 of 5 played" });
+  expect(trios.textContent).toContain("Placements");
+  expect(trios.querySelectorAll(".play-bracket-pips > [data-done]")).toHaveLength(2);
   fireEvent.click(pairs);
   fake.open();
   expect(fake.sent().at(-1)).toEqual({ type: "queue", mode: "ranked_2v2" });
@@ -439,4 +445,151 @@ it("a guest sees ranked closed until they log in", async () => {
   );
   const button = screen.getByRole("button", { name: /^Ranked 1v1/ });
   expect(button.getAttribute("aria-disabled")).toBe("true");
+});
+
+describe("rewards, rank changes and party drops in game", () => {
+  const level = (level: number, into: number, needed: number) => ({ level, into, needed });
+  const rewarded = (drop: object | null) => ({
+    type: "rewarded",
+    match_id: "00000000000000ab",
+    experience: 150,
+    before: level(1, 100, 1000),
+    after: level(1, 250, 1000),
+    marks: 40,
+    glory: 30,
+    materials: 0,
+    first_win: false,
+    streak: 0,
+    glory_capped: false,
+    wallet: { marks: 40, glory: 30, materials: 0, glory_this_week: 30, glory_cap: 1000 },
+    drop,
+  });
+  const EPIC = {
+    id: "look-quell-frostbind",
+    name: "Quell: Frostbind",
+    kind: "spell_look",
+    rarity: "epic",
+    spell: "Quell",
+    duplicate: false,
+  };
+  const unplaced = (played: number) => ({
+    mode: "1v1",
+    points: null,
+    tier: null,
+    division: null,
+    played,
+    placements_left: 5 - played,
+    wins: played,
+    losses: 0,
+    draws: 0,
+  });
+  const chatText = (fake: ReturnType<typeof withQueue>) =>
+    fake.queue.chat.get().messages.map((message) => message.text);
+  const notices = () =>
+    screen.queryAllByRole("status").filter((n) => n.closest(".progress-notice"));
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", async () => ({ ok: false, status: 503, json: async () => ({}) }));
+  });
+  afterEach(() => {
+    progressNotices.set([]);
+    inventoryUnseen.set(false);
+    postMatchScoreboard.set(null);
+  });
+
+  it("shows what a match paid as it arrives, says it in chat and marks the new item", () => {
+    const fake = withQueue();
+    render(<ProgressNotices />);
+    fake.queue.queue("1v1");
+    fake.open();
+    fake.say(rewarded(EPIC));
+    const notice = screen.getByRole("status", { name: "Match rewards" });
+    expect(notice.textContent).toContain("+150 experience");
+    expect(notice.textContent).toContain("Epic drop!");
+    expect(notice.textContent).toContain("Epic spell look: Quell: Frostbind");
+    expect(chatText(fake)).toEqual([
+      "Rewards: +150 experience, +40 Marks, +30 Glory.",
+      "You received Quell: Frostbind (epic spell look).",
+    ]);
+    expect(inventoryUnseen.get()).toBe(true);
+    // The scoreboard's panel still gets it.
+    expect(fake.queue.state.get().rewarded?.drop?.name).toBe("Quell: Frostbind");
+    fireEvent.click(within(notice).getByRole("button", { name: "Dismiss" }));
+    expect(notices()).toHaveLength(0);
+  });
+
+  it("shows a rank change and a party member's drop, and goes by itself", () => {
+    vi.useFakeTimers();
+    try {
+      const fake = withQueue();
+      render(<ProgressNotices />);
+      fake.queue.queue("1v1");
+      fake.open();
+      fake.say({
+        type: "rated",
+        queue: "ranked_1v1",
+        standing: "won",
+        before: unplaced(1),
+        after: unplaced(2),
+      });
+      const rank = screen.getByRole("status", { name: "Ranked 1v1" });
+      expect(rank.textContent).toContain("Placement match 2 of 5 played.");
+      expect(rank.querySelectorAll(".progress-pips > [data-done]")).toHaveLength(2);
+      fake.say({ type: "party_drop", from: "Wren#0007", drop: { ...EPIC, rarity: "rare" } });
+      expect(screen.getByRole("status", { name: "Party" }).textContent).toContain(
+        "Wren#0007 found an item.",
+      );
+      expect(chatText(fake)).toEqual([
+        "Ranked 1v1: Placement match 2 of 5 played.",
+        "Wren#0007 received Quell: Frostbind (rare spell look).",
+      ]);
+      // Someone else's drop is not this player's new item.
+      expect(inventoryUnseen.get()).toBe(false);
+      act(() => vi.advanceTimersByTime(10_000));
+      expect(notices()).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves the notice to the scoreboard while it shows, but still says it in chat", () => {
+    const fake = withQueue();
+    render(<ProgressNotices />);
+    fake.queue.queue("1v1");
+    fake.open();
+    postMatchScoreboard.set({} as never);
+    fake.say(rewarded(null));
+    expect(notices()).toHaveLength(0);
+    expect(chatText(fake)).toEqual(["Rewards: +150 experience, +40 Marks, +30 Glory."]);
+  });
+
+  it("an admin's /preview shows sample notices and chat lines and changes nothing else", () => {
+    const fake = withQueue();
+    render(<ProgressNotices />);
+    const ctx = {
+      queue: fake.queue,
+      admin: true,
+      inMatch: false,
+      spectating: false,
+      say: (text: string) => fake.queue.system(text),
+      fetch: async () => new Response(null, { status: 404 }),
+    };
+    act(() => void runSlash("/preview all", ctx));
+    expect(notices().map((n) => n.getAttribute("aria-label"))).toEqual([
+      "Match rewards (preview)",
+      "Ranked 1v1 (preview)",
+      "Party (preview)",
+    ]);
+    expect(chatText(fake).every((line) => line.endsWith("(preview)"))).toBe(true);
+    expect(chatText(fake)).toContain(
+      "Ranked 1v1: +22 points · Up to Vanguard II (1412). (preview)",
+    );
+    expect(fake.queue.state.get().rewarded).toBeNull();
+    expect(inventoryUnseen.get()).toBe(false);
+    act(() => void runSlash("/preview loot shiny", ctx));
+    expect(chatText(fake).at(-1)).toMatch(/^Usage: \/preview loot/);
+    // Players are told the command does not exist.
+    act(() => void runSlash("/preview all", { ...ctx, admin: false }));
+    expect(chatText(fake).at(-1)).toMatch(/Unknown command \/preview/);
+  });
 });

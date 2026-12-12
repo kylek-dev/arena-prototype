@@ -68,10 +68,16 @@ function Window({ queue }: { queue: Queue }) {
       </p>
       {ready.you ? null : (
         <div className="match-ready-actions">
-          <Button size="3" autoFocus onClick={() => queue.accept()}>
+          <Button size="3" className="match-ready-accept" autoFocus onClick={() => queue.accept()}>
             Accept
           </Button>
-          <Button size="3" variant="soft" color="gray" onClick={() => queue.decline()}>
+          <Button
+            size="3"
+            variant="soft"
+            color="gray"
+            className="match-ready-decline"
+            onClick={() => queue.decline()}
+          >
             Decline
           </Button>
         </div>

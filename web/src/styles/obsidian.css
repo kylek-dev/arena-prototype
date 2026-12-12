@@ -31,6 +31,8 @@
     .dialog,
     .dock-window,
     .movable-window,
+    .match-ready,
+    .loading-panel,
     .rt-BaseDialogContent,
     .rt-PopoverContent,
     .rt-BaseMenuContent,
@@ -47,7 +49,8 @@
    shape at any size. It is drawn under the window's content, over its
    gradient; `--window-stone` is how thick its stone shows. Menus and
    popovers are too small for it and keep a hairline border. */
-.overlay-theme :is(.dialog, .dock-window, .movable-window, .rt-BaseDialogContent) {
+.overlay-theme
+  :is(.dialog, .dock-window, .movable-window, .match-ready, .loading-panel, .rt-BaseDialogContent) {
   --window-stone: 11px;
   isolation: isolate;
   border-color: transparent;
@@ -58,7 +61,15 @@
   /* Keeps the title bar and body inside the stone. */
   padding: 9px;
 }
-.overlay-theme :is(.dialog, .dock-window, .movable-window, .rt-BaseDialogContent)::before {
+.overlay-theme
+  :is(
+    .dialog,
+    .dock-window,
+    .movable-window,
+    .match-ready,
+    .loading-panel,
+    .rt-BaseDialogContent
+  )::before {
   content: "";
   position: absolute;
   inset: 0;

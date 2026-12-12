@@ -229,10 +229,15 @@ fn shown_points_chase_the_hidden_rating() {
 fn the_search_window_widens_with_waiting() {
     assert_eq!(window(Duration::ZERO), WINDOW_BASE);
     assert_eq!(
-        window(Duration::from_secs(30)),
-        WINDOW_BASE + 30 * WINDOW_GROWTH
+        window(Duration::from_secs(10)),
+        WINDOW_BASE + 10 * WINDOW_GROWTH
     );
-    assert_eq!(window(Duration::from_secs(3600)), WINDOW_MAX);
+    assert_eq!(window(Duration::from_secs(40)), WINDOW_MAX);
+    // After a while anyone in the bracket will do: a gap no window
+    // reaches still meets.
+    assert_eq!(window(OPEN_AFTER - Duration::from_secs(1)), WINDOW_MAX);
+    assert_eq!(window(OPEN_AFTER), i64::MAX);
+    assert_eq!(window(Duration::from_secs(3600)), i64::MAX);
 }
 
 fn seat(team: u8, standing: Standing, joined: bool, left: bool) -> Seat {

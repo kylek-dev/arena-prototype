@@ -6,7 +6,7 @@ import { parseChatLine, type ChatChannel, type ChatLine } from "./chat";
 import { isHandle } from "./handles";
 import { parseTicket, type MatchTicket } from "./network";
 import { parseStanding, type RankStanding } from "./ranked";
-import { parseRewarded, type Reward } from "./rewards";
+import { type Drop, parseDrop, parseRewarded, type Reward } from "./rewards";
 
 export type QueueMode = "1v1" | "2v2" | "3v3";
 export const QUEUE_MODES: readonly {
@@ -206,6 +206,8 @@ export type QueueMessage =
     }
   /** A rewarded match paid this account (ADR 0090). */
   | Reward
+  /** A party member found a drop (told to the party only). */
+  | { type: "party_drop"; from: string; drop: Drop }
   | { type: "stopped"; reason: string }
   | { type: "refused"; code: string }
   | {
@@ -312,6 +314,10 @@ export function parseQueueMessage(text: unknown): QueueMessage | null {
     }
     case "rewarded":
       return parseRewarded(v);
+    case "party_drop": {
+      const drop = parseDrop(v.drop);
+      return isHandle(v.from) && drop ? { type: "party_drop", from: v.from, drop } : null;
+    }
     case "stopped":
       return word(v.reason) ? { type: "stopped", reason: v.reason } : null;
     case "refused":

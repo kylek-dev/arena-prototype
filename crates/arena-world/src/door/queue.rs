@@ -204,6 +204,13 @@ pub enum ToClient {
         wallet: super::rewards::Wallet,
         drop: Option<super::rewards::ShownDrop>,
     },
+    /// A party member, `from`, found `drop` (the user's choice,
+    /// 2026-12-11): told to the rest of the party only, never the town
+    /// (ADR 0090), so each member's chat shows what the others got.
+    PartyDrop {
+        from: String,
+        drop: super::rewards::ShownDrop,
+    },
     /// Searching: `waiting` players (including this party) want `mode`;
     /// this search has run `waited_ms`; recent matches took about
     /// `expected_ms` to find (`None` until there have been a few).
@@ -789,8 +796,18 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                     Vec::new()
                 }
                 Some(Command::Rewarded { account, message }) => {
-                    for conn in by_account.get(&account).into_iter().flatten() {
+                    let own: Vec<QueueConn> =
+                        by_account.get(&account).into_iter().flatten().copied().collect();
+                    for conn in &own {
                         send(&conns, *conn, message.clone());
+                    }
+                    if let ToClient::Rewarded {
+                        drop: Some(drop), ..
+                    } = &message
+                    {
+                        for (mate, notice) in party_drop(&mm, &holders, &chat, &own, drop) {
+                            send(&conns, mate, notice);
+                        }
                     }
                     Vec::new()
                 }
@@ -2156,6 +2173,53 @@ fn hidden(
     blocks(a, b) || blocks(b, a)
 }
 
+/// Who hears that the account on `own` (its open connections) found
+/// `drop`: the other members of those connections' parties, each once,
+/// never the account's own other tabs, and never anyone either side
+/// blocked.
+fn party_drop(
+    mm: &Matchmaker,
+    holders: &HashMap<QueueConn, Holder>,
+    chat: &ChatState,
+    own: &[QueueConn],
+    drop: &super::rewards::ShownDrop,
+) -> Vec<(QueueConn, ToClient)> {
+    let Some(from) = own
+        .iter()
+        .find_map(|conn| holders.get(conn).and_then(|holder| holder.handle))
+    else {
+        return Vec::new();
+    };
+    let account = own
+        .iter()
+        .find_map(|conn| holders.get(conn).and_then(|holder| holder.account));
+    let mut heard: Vec<QueueConn> = Vec::new();
+    for &conn in own {
+        for mate in mm.party_mates(conn) {
+            let same_account = account.is_some()
+                && holders.get(&mate).and_then(|holder| holder.account) == account;
+            if same_account
+                || own.contains(&mate)
+                || heard.contains(&mate)
+                || hidden(chat, holders, conn, mate)
+            {
+                continue;
+            }
+            heard.push(mate);
+        }
+    }
+    heard
+        .into_iter()
+        .map(|mate| {
+            let notice = ToClient::PartyDrop {
+                from: from.to_string(),
+                drop: drop.clone(),
+            };
+            (mate, notice)
+        })
+        .collect()
+}
+
 /// The instance directory exchange with the world server (ADR 0057): at
 /// most one in flight, and world tickets held until an exchange started
 /// after their placement answers, so the world server knows the new
@@ -3083,6 +3147,66 @@ mod tests {
         assert!(!directory.answered_lately(start + super::super::worlds::CONFIRM_WITHIN));
         let _ = directory.finished(1, true, start + super::super::worlds::CONFIRM_WITHIN);
         assert!(directory.answered_lately(start + super::super::worlds::CONFIRM_WITHIN));
+    }
+
+    #[test]
+    fn a_drop_is_told_to_the_rest_of_the_party_only() {
+        use crate::economy::{ItemKind, Rarity};
+        let now = Instant::now();
+        let mut mm = Matchmaker::new(Duration::from_secs(15), |_| 0);
+        for conn in 1..=4 {
+            mm.connect(conn, Guest::from(conn), now);
+        }
+        let out = mm.create_party(1, now);
+        let code = out
+            .iter()
+            .find_map(|out| match out {
+                Out::Party { conn: 1, view } => view.code.clone(),
+                _ => None,
+            })
+            .expect("an invite code");
+        mm.join_party(2, &code, now);
+        mm.join_party(3, &code, now);
+        let holder = |account: u64, name: &str, number: u16| Holder {
+            account: Some(account),
+            handle: Handle::new(name, number),
+            admin: false,
+        };
+        let holders: HashMap<QueueConn, Holder> = [
+            (1, holder(10, "Rook", 42)),
+            (2, holder(20, "Wren", 7)),
+            (3, holder(30, "Fenn", 1234)),
+            (4, holder(40, "Lark", 1)),
+        ]
+        .into();
+        let drop = super::super::rewards::ShownDrop {
+            item: super::super::rewards::ShownItem {
+                id: "dye-moss".into(),
+                name: "Moss Dye".into(),
+                kind: ItemKind::Dye,
+                rarity: Rarity::Common,
+                spell: None,
+            },
+            duplicate: false,
+        };
+        let mut chat = ChatState::default();
+        let told = party_drop(&mm, &holders, &chat, &[1], &drop);
+        let mut to: Vec<QueueConn> = told.iter().map(|(conn, _)| *conn).collect();
+        to.sort_unstable();
+        assert_eq!(to, vec![2, 3], "the party, not the dropper or player 4");
+        assert_eq!(
+            serde_json::to_string(&told[0].1).unwrap(),
+            r#"{"type":"party_drop","from":"Rook#0042","drop":{"id":"dye-moss","name":"Moss Dye","kind":"dye","rarity":"common","spell":null,"duplicate":false}}"#
+        );
+        // A member who blocked the dropper hears nothing.
+        chat.blocks.insert(3, [10].into());
+        let told = party_drop(&mm, &holders, &chat, &[1], &drop);
+        assert_eq!(
+            told.iter().map(|(conn, _)| *conn).collect::<Vec<_>>(),
+            vec![2]
+        );
+        // A party of one tells nobody.
+        assert!(party_drop(&mm, &holders, &chat, &[4], &drop).is_empty());
     }
 
     #[test]

@@ -6,10 +6,16 @@ import {
   isBigDrop,
   levelText,
   oddsLines,
+  parseDrop,
   parseInventory,
   parseRewarded,
+  partyDropText,
+  rewardChatLines,
   rewardLines,
 } from "../../web/src/domain/rewards";
+import { parseQueueMessage } from "../../web/src/domain/matchmaking";
+import { previewMessages } from "../../web/src/domain/progress-preview";
+import { ratingChangeText } from "../../web/src/domain/ranked";
 
 const level = (level: number, into: number, needed: number) => ({ level, into, needed });
 const wallet = { marks: 140, glory: 30, materials: 0, glory_this_week: 30, glory_cap: 1000 };
@@ -153,4 +159,61 @@ it("reads an inventory and words the published odds", () => {
     { ...raw, level: null },
   ])
     expect(parseInventory(bad)).toBeNull();
+});
+
+it("words a reward and a party member's drop for the chat", () => {
+  const reward = parseRewarded(REWARDED)!;
+  expect(rewardChatLines(reward)).toEqual([
+    "Rewards: +350 experience, +140 Marks, +30 Glory (first win of the day, 3 wins in a row).",
+    "Level up! You reached level 2.",
+    "You received Rift Bolt: Starfall (legendary spell look).",
+  ]);
+  const dye = { id: "dye-moss", name: "Moss Dye", kind: "dye", rarity: "common", spell: null };
+  const duplicate = parseRewarded({
+    ...REWARDED,
+    after: level(1, 950, 1000),
+    first_win: false,
+    streak: 0,
+    glory: 0,
+    materials: 5,
+    drop: { ...dye, duplicate: true },
+  })!;
+  expect(rewardChatLines(duplicate)).toEqual([
+    "Rewards: +350 experience, +140 Marks.",
+    "You received Moss Dye (common dye), already owned: salvaged into 5 Materials.",
+  ]);
+  expect(partyDropText("Wren#0007", parseDrop({ ...dye, duplicate: false })!)).toBe(
+    "Wren#0007 received Moss Dye (common dye).",
+  );
+  expect(parseDrop({ ...dye })).toBeNull();
+});
+
+it("previews every kind of notice in the door's own format", () => {
+  const kinds = (args: string) => {
+    const shown = previewMessages(args);
+    if ("error" in shown) throw new Error(shown.error);
+    return shown.messages.map(
+      (message) => parseQueueMessage(JSON.stringify(message))?.type ?? "unparsed",
+    );
+  };
+  for (const rarity of ["common", "uncommon", "rare", "epic", "legendary", "none"])
+    expect(kinds(`loot ${rarity}`)).toEqual(["rewarded"]);
+  expect(kinds("loot rare dup")).toEqual(["rewarded"]);
+  for (const kind of ["placement", "placed", "up", "down"])
+    expect(kinds(`rank ${kind}`)).toEqual(["rated"]);
+  expect(kinds("party epic")).toEqual(["party_drop"]);
+  expect(kinds("all")).toEqual(["rewarded", "rated", "party_drop"]);
+  for (const bad of ["", "loot shiny", "rank sideways", "party none", "coins"])
+    expect("error" in previewMessages(bad), bad).toBe(true);
+  // The rank samples move the way they say.
+  const rank = (kind: string) => {
+    const shown = previewMessages(`rank ${kind}`);
+    const message =
+      "messages" in shown ? parseQueueMessage(JSON.stringify(shown.messages[0])) : null;
+    return message?.type === "rated" ? ratingChangeText(message.before, message.after) : null;
+  };
+  expect(rank("placement")).toBe("Placement match 2 of 5 played.");
+  expect(rank("placed")).toBe("Placed in Vanguard III with 1340 points.");
+  expect(rank("up")).toBe("+22 points · Up to Vanguard II (1412).");
+  expect(rank("down")).toBe("−19 points · Down to Sentinel I (1286).");
 });

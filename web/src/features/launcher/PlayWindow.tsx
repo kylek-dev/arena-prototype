@@ -10,7 +10,7 @@ import {
   queueBlocked,
   queueId,
 } from "../../domain/matchmaking";
-import { standingText } from "../../domain/ranked";
+import { bracketStanding, type RankStanding, standingText } from "../../domain/ranked";
 import { LOADING_ACCOUNT } from "../../runtime/account";
 import { accountService } from "../../state/account";
 import { loadRanked, ranked as rankedStandings, rankedChosen } from "../../state/ranked";
@@ -129,6 +129,33 @@ function RankedSwitch({ ranked }: { ranked: boolean }) {
   );
 }
 
+/** A ranked bracket's tier and points, or its placement matches as squares. */
+function BracketStanding({ standing }: { standing: RankStanding | undefined }) {
+  if (!standing) return <span className="play-bracket-standing" />;
+  const view = bracketStanding(standing);
+  if (view.kind === "placed")
+    return (
+      <span className="play-bracket-standing">
+        <span className="play-bracket-tier">{view.tier}</span>
+        <span className="play-bracket-points">{view.points} points</span>
+      </span>
+    );
+  return (
+    <span className="play-bracket-standing">
+      <span className="play-bracket-tier">{view.done === 0 ? "Unrated" : "Placements"}</span>
+      <span
+        className="play-bracket-pips"
+        role="img"
+        aria-label={`${view.done} of ${view.total} placement matches played`}
+      >
+        {Array.from({ length: view.total }, (_, i) => (
+          <span key={i} data-done={i < view.done || undefined} />
+        ))}
+      </span>
+    </span>
+  );
+}
+
 function QueueTab({ queue }: { queue: Queue }) {
   const state = useStore(queue.state, (s) => s);
   const party = state.party?.code ? state.party : null;
@@ -186,12 +213,17 @@ function QueueTab({ queue }: { queue: Queue }) {
         <>
           <RankedSwitch ranked={ranked} />
           {ranked && (
-            <p className="play-status">
-              {loggedIn === false
-                ? "Log in on the launcher page to play ranked."
-                : standings
-                  ? `${standings.season.name}. Ratings never decay.`
-                  : "Ranked matches are rated, with five placement matches per bracket."}
+            <p className="play-season">
+              {loggedIn === false ? (
+                "Log in on the launcher page to play ranked."
+              ) : standings ? (
+                <>
+                  <span className="play-season-name">{standings.season.name}</span>
+                  <span>Ratings never decay</span>
+                </>
+              ) : (
+                "Rated matches, with five placement matches per bracket."
+              )}
             </p>
           )}
           <div className="play-queue-modes">
@@ -203,21 +235,28 @@ function QueueTab({ queue }: { queue: Queue }) {
                 : undefined;
               return (
                 <Hint key={id} text={blocked ?? (ranked ? `Ranked: ${mode.hint}` : mode.hint)}>
-                  <Button
-                    size="3"
-                    variant="surface"
+                  <button
+                    type="button"
+                    className="play-bracket"
                     aria-disabled={blocked ? true : undefined}
+                    aria-label={
+                      ranked
+                        ? `Ranked ${mode.label}${standing ? `, ${standingText(standing)}` : ""}`
+                        : mode.label
+                    }
                     onClick={() => {
                       if (!blocked) queue.queue(id);
                     }}
                   >
-                    <span className="play-queue-label">
-                      {ranked ? `Ranked ${mode.label}` : mode.label}
-                      {standing && (
-                        <span className="play-queue-standing">{standingText(standing)}</span>
-                      )}
+                    <span className="play-bracket-size">{mode.label}</span>
+                    <span className="play-bracket-body">
+                      <span className="play-bracket-name">{ranked ? "Ranked" : "Unranked"}</span>
+                      <span className="play-bracket-party">
+                        {mode.maxParty === 1 ? "Solo" : `Solo or a party of ${mode.maxParty}`}
+                      </span>
                     </span>
-                  </Button>
+                    {ranked && <BracketStanding standing={standing} />}
+                  </button>
                 </Hint>
               );
             })}

@@ -5,6 +5,7 @@ import type { BarTextStyle } from "../../domain/units/bar-text";
 import { type CooldownNumbers } from "../../domain/abilities/cooldown-presentation";
 import { ALERT_THRESHOLD, type Alert, type AlertPreferences } from "../../domain/units/alerts";
 import { Check, Group, Row } from "./controls";
+import { togglePerformanceDisplay } from "../performance/PerformanceDisplay";
 import type { ControlAlertPreferences } from "../../domain/units/auras";
 
 /** Settings → Interface → General: what the whole interface shows. Saved
@@ -15,6 +16,7 @@ export function InterfaceSettings() {
   const alerts = useConfigSelector((c) => c.alerts);
   const control = useConfigSelector((c) => c.controlAlert);
   const numbers = useConfigSelector((c) => c.cooldownNumbers);
+  const performance = useConfigSelector((c) => c.frames.performance.visible);
   const setNumbers = (next: Partial<CooldownNumbers>) =>
     updateConfig((c) => ({ ...c, cooldownNumbers: { ...c.cooldownNumbers, ...next } }));
   const setAlert = (which: keyof AlertPreferences, next: Partial<Alert>) =>
@@ -133,6 +135,14 @@ export function InterfaceSettings() {
           hint="The seconds left, over each action button's cooldown sweep."
           checked={numbers.enabled}
           onChange={(enabled) => setNumbers({ enabled })}
+        />
+      </Group>
+      <Group title="Performance">
+        <Check
+          label="Show FPS and latency"
+          hint="Frames a second and the round trip to the server, coloured green, gold or red. Also /fps; move it in Edit layout."
+          checked={performance}
+          onChange={(show) => togglePerformanceDisplay(show)}
         />
       </Group>
     </div>

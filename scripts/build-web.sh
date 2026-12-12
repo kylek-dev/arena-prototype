@@ -55,11 +55,16 @@ rm -rf web/public/pkg
 wasm-bindgen --target web "${bindgen_flags[@]}" --out-dir web/public/pkg --out-name arena_client "target/wasm32-unknown-unknown/$profile/arena_client.wasm"
 wasm-bindgen --target web "${bindgen_flags[@]}" --out-dir web/public/pkg --out-name arena_client_webgpu "target/webgpu/wasm32-unknown-unknown/$profile/arena_client.wasm"
 python3 - <<'PY'
-import gzip
+import gzip, json
 from pathlib import Path
+sizes = {}
 for name, label in (('arena_client', 'WebGL2'), ('arena_client_webgpu', 'WebGPU')):
     p = Path(f'web/public/pkg/{name}_bg.wasm')
+    sizes[p.name] = p.stat().st_size
     print(f'{label} WASM: {p.stat().st_size:,} bytes; gzip: {len(gzip.compress(p.read_bytes())):,} bytes')
+# The loading bar counts the engine's bytes against these (a compressed
+# response carries no usable length).
+Path('web/public/pkg/sizes.json').write_text(json.dumps(sizes) + '\n')
 PY
 echo "Build and bindings: $((SECONDS-start_seconds)) seconds"
 npm run build

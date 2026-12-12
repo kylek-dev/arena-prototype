@@ -52,6 +52,7 @@ export type FrameRole =
   | "playerBuffs"
   | "playerDebuffs"
   | "controlAlert"
+  | "performance"
   | "chat"
   | "launcher";
 export type Config = {
@@ -152,6 +153,9 @@ export function defaultConfig(): Config {
       // Centred, about a third of the way down: in sight while fighting,
       // below the top-centre messages down to 800×600.
       controlAlert: layout(0.5, 0.36),
+      // The FPS and latency display: off until the player turns it on;
+      // top, right of centre, clear of the frames and the queue bar.
+      performance: { ...layout(0.78, 0.005), visible: false },
     },
     castBarAttached: false,
     chatSize: { ...CHAT_SIZE.initial },
@@ -213,7 +217,7 @@ function cleanLayout(v: unknown, d: Layout): Layout {
     x: num(r.x, d.x, 0, 1),
     y: num(r.y, d.y, 0, 1),
     scale: num(r.scale, 1, 0.6, 1.6),
-    visible: bool(r.visible, true),
+    visible: bool(r.visible, d.visible),
     locked: bool(r.locked, false),
   };
   // Only frames that draw a background keep its opacity; profiles from
@@ -308,6 +312,7 @@ export function validateConfig(value: unknown): Config {
     "toggleFriendlyNameplates",
     "toggleSheath",
     "previousTarget",
+    "inventory",
   ]) {
     if (
       !(action in rawBindings) &&
@@ -406,6 +411,7 @@ export function validateConfig(value: unknown): Config {
       playerBuffs: cleanLayout(frames.playerBuffs, d.frames.playerBuffs),
       playerDebuffs: cleanLayout(frames.playerDebuffs, d.frames.playerDebuffs),
       controlAlert: cleanLayout(frames.controlAlert, d.frames.controlAlert),
+      performance: cleanLayout(frames.performance, d.frames.performance),
     },
     castBarAttached: bool(r.castBarAttached, false),
     chatSize: newDefaultChatSize(cleanChatSize(r.chatSize), bool(r.chatSizeCustom, false)),

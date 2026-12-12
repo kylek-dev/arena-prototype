@@ -220,14 +220,29 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
     );
     assert!((session.stats.input_ms.unwrap() - 100.0).abs() < 1e-6);
     // Pings: at most once a second, and a pong measures the round trip.
+    session.receive(&feed(1, vec![]), 1.0, &layout());
     let ping = session.ping(1.0).unwrap();
     assert_eq!(session.ping(1.5), None);
     let Ok(ClientMessage::Ping { nonce }) = ClientMessage::decode(&ping) else {
         panic!()
     };
+    session.receive(&feed(1, vec![]), 1.04, &layout());
     session.receive(
         &feed(1, vec![ServerMessage::Pong { nonce }.encode()]),
         1.08,
+        &layout(),
+    );
+    assert!((session.stats.rtt_ms.unwrap() - 80.0).abs() < 1e-6);
+    // A stalled frame while a ping is out (the page busy loading): that
+    // round trip is the stall's, not the network's, and is not counted.
+    let ping = session.ping(2.1).unwrap();
+    let Ok(ClientMessage::Ping { nonce }) = ClientMessage::decode(&ping) else {
+        panic!()
+    };
+    session.receive(&feed(1, vec![]), 2.12, &layout());
+    session.receive(
+        &feed(1, vec![ServerMessage::Pong { nonce }.encode()]),
+        2.52,
         &layout(),
     );
     assert!((session.stats.rtt_ms.unwrap() - 80.0).abs() < 1e-6);

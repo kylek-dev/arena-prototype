@@ -20,7 +20,9 @@ pub mod store;
 pub const BASIS: u32 = 10_000;
 
 /// A match shorter than this pays nothing (ADR 0087: too short to be real).
-pub const MIN_SECONDS: u64 = 30;
+/// 15 s since 2026-12-11, at the user's request: their 1v1s often end in
+/// 17–23 s, and 30 s left most of them unpaid.
+pub const MIN_SECONDS: u64 = 15;
 
 /// Experience for any rewarded match, more for a win or a draw, and for
 /// the day's first win.

@@ -1,6 +1,12 @@
 import { draggingSpell, engine, interaction, setPanel } from "../../state/session";
 import { useStore } from "../../state/store";
-import { friendsWindowVisible, hubWindowVisible, playWindowVisible } from "../../state/windows";
+import {
+  friendsWindowVisible,
+  hubWindowVisible,
+  inventoryWindowVisible,
+  playWindowVisible,
+} from "../../state/windows";
+import { InventoryWindow } from "../rewards/InventoryWindow";
 import { HubWindow } from "../hub/HubWindow";
 import { DockWindow } from "../../ui/DockWindow";
 import { Spellbook } from "../spellbook/Spellbook";
@@ -8,7 +14,7 @@ import { FriendsWindow } from "./FriendsWindow";
 import { PlayWindow } from "./PlayWindow";
 import "../../ui/dock.css";
 
-/** The window dock (playtest inbox): Spells, Friends, Play and Hub open
+/** The window dock (playtest inbox): Spells, Friends, Play, Hub and Inventory open
  * here, at the left middle of the screen, each the same size, side by side
  * in that order when several are open. */
 export function WindowDock() {
@@ -18,8 +24,9 @@ export function WindowDock() {
   const friends = useStore(friendsWindowVisible, (v) => v);
   const play = useStore(playWindowVisible, (v) => v);
   const hub = useStore(hubWindowVisible, (v) => v);
+  const inventory = useStore(inventoryWindowVisible, (v) => v);
   const showSpells = spells && !spectating;
-  if (!showSpells && !friends && !play && !hub) return null;
+  if (!showSpells && !friends && !play && !hub && !inventory) return null;
   return (
     <div className="window-dock">
       {showSpells && (
@@ -36,6 +43,7 @@ export function WindowDock() {
       {friends && <FriendsWindow />}
       {play && <PlayWindow />}
       {hub && <HubWindow />}
+      {inventory && <InventoryWindow />}
     </div>
   );
 }

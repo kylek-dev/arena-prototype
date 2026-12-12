@@ -229,8 +229,12 @@ pub struct Session {
     seq: u32,
     unacked: VecDeque<(u32, f64)>,
     nonce: u32,
-    pings: VecDeque<(u32, f64)>,
+    /// Pings in flight: nonce, when sent, and whether a stalled frame came
+    /// since (its round trip would count the stall, not the network).
+    pings: VecDeque<(u32, f64, bool)>,
     last_ping: Option<f64>,
+    /// When `receive` last ran: a long gap is a stalled page.
+    last_frame: Option<f64>,
     predictor: Predictor,
     pacer: Pacer,
     /// The server's tick rate on this client's clock.
@@ -416,6 +420,19 @@ impl Session {
     /// rejected intents. `now` is in seconds.
     pub fn receive(&mut self, feed: &Feed, now: f64, layout: &Layout) -> Vec<Rejection> {
         let mut rejections = Vec::new();
+        // A pong is read once a frame, so a page busy loading (a long frame)
+        // would add its stall to the round trip: 200 ms and more on entering
+        // the hub (the user's report of 2026-12-12). Pings in flight across
+        // such a frame are not measured.
+        if self
+            .last_frame
+            .is_some_and(|last| now - last > STALL_SECONDS)
+        {
+            for ping in &mut self.pings {
+                ping.2 = true;
+            }
+        }
+        self.last_frame = Some(now);
         // Running ticks this frame delivered, for the tick-rate estimate.
         let mut frame_ticks = Vec::new();
         if feed.generation == 0 {
@@ -688,9 +705,11 @@ impl Session {
                     }
                 }
                 ServerMessage::Pong { nonce } => {
-                    if let Some(index) = self.pings.iter().position(|(sent, _)| *sent == nonce) {
-                        let (_, at) = self.pings.remove(index).expect("found ping");
-                        smooth(&mut self.stats.rtt_ms, (now - at) * 1000.0);
+                    if let Some(index) = self.pings.iter().position(|(sent, _, _)| *sent == nonce) {
+                        let (_, at, stalled) = self.pings.remove(index).expect("found ping");
+                        if !stalled {
+                            smooth(&mut self.stats.rtt_ms, (now - at) * 1000.0);
+                        }
                     }
                 }
                 ServerMessage::Error(code) => self.phase = Phase::Closed(code),
@@ -1089,7 +1108,7 @@ impl Session {
         }
         self.last_ping = Some(now);
         self.nonce = self.nonce.wrapping_add(1);
-        self.pings.push_back((self.nonce, now));
+        self.pings.push_back((self.nonce, now, false));
         if self.pings.len() > 8 {
             self.pings.pop_front();
         }
@@ -1428,6 +1447,9 @@ fn fnv1a_update(mut hash: u64, bytes: &[u8]) -> u64 {
 }
 
 /// Exponential smoothing: a new sample moves the estimate an eighth of the way.
+/// A gap between frames longer than this is a stall, not a slow frame rate.
+const STALL_SECONDS: f64 = 0.1;
+
 fn smooth(estimate: &mut Option<f64>, sample: f64) {
     *estimate = Some(estimate.map_or(sample, |value| value + (sample - value) / 8.0));
 }

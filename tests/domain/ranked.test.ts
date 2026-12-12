@@ -3,6 +3,7 @@ import {
   parseRanked,
   parseStanding,
   ratingChangeText,
+  bracketStanding,
   standingText,
   tierText,
   type RankStanding,
@@ -71,6 +72,18 @@ it("words tiers, placements and standings", () => {
   expect(standingText({ ...placing, played: 0, placementsLeft: 5 })).toBe(
     "Unrated · 5 placement matches",
   );
+});
+
+it("lays out a bracket's standing for the queue rows", () => {
+  const placed = parseStanding(PLACED) as RankStanding;
+  const placing = parseStanding(PLACING) as RankStanding;
+  expect(bracketStanding(placed)).toEqual({ kind: "placed", tier: "Vanguard III", points: 1350 });
+  expect(bracketStanding(placing)).toEqual({ kind: "placing", done: 2, total: 5 });
+  expect(bracketStanding({ ...placing, played: 0, placementsLeft: 5 })).toEqual({
+    kind: "placing",
+    done: 0,
+    total: 5,
+  });
 });
 
 it("words what a ranked match did", () => {

@@ -171,3 +171,18 @@ export function enteringHub(
     !sceneIsHub
   );
 }
+
+/** The engine's view of the hub scene, from its HUD snapshot. */
+type HubScene = {
+  hub?: boolean;
+  startup?: { hub?: { ready: boolean; loaded: number; total: number } };
+} | null;
+
+/** Whether the renderer draws the hub world and its town is ready to turn
+ * around in: its models loaded and their shaders built behind the cover
+ * (the user's report of 2026-12-11: the camera stuttered while the town's
+ * models were still loading). Older clients without the warmup count as
+ * ready once they draw the world. */
+export function hubSceneReady(scene: HubScene): boolean {
+  return !!scene?.hub && scene.startup?.hub?.ready !== false;
+}

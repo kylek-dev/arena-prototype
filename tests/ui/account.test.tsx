@@ -6,6 +6,8 @@ import { createAccount } from "../../web/src/runtime/account";
 import { accountService } from "../../web/src/state/account";
 import { matchHistory } from "../../web/src/state/match-history";
 import { inventory } from "../../web/src/state/inventory";
+import { InventoryWindow } from "../../web/src/features/rewards/InventoryWindow";
+import { inventoryUnseen } from "../../web/src/state/progress";
 
 type Reply = { status: number; body?: unknown } | "offline";
 const GUEST = { account: null, admin: false, login: true, handle: null, rename_at: null };
@@ -108,14 +110,7 @@ it("logs out through WorkOS's page, and everywhere through its own route", async
     within(screen.getByRole("menu", { name: "Account" }))
       .getAllByRole("menuitem")
       .map((item) => item.textContent),
-  ).toEqual([
-    "Match history…",
-    "Inventory…",
-    "Change name…",
-    "Log out",
-    "Log out everywhere",
-    "Delete account…",
-  ]);
+  ).toEqual(["Match history…", "Change name…", "Log out", "Log out everywhere", "Delete account…"]);
   // Escape closes it.
   fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
   expect(screen.queryByRole("menu")).toBeNull();
@@ -138,7 +133,7 @@ it("moves the keyboard into the menu and closes it on a click or tab away", asyn
   fireEvent.click(trigger);
   expect(document.activeElement?.textContent).toBe("Match history…");
   fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
-  expect(document.activeElement?.textContent).toBe("Inventory…");
+  expect(document.activeElement?.textContent).toBe("Change name…");
   fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
   fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
   expect(document.activeElement?.textContent).toBe("Delete account…");
@@ -449,7 +444,7 @@ it("shows the match history, each match opening into both teams' scores", async 
   expect(within(table).getByText("Opponents")).toBeTruthy();
 });
 
-it("shows the inventory: level, currencies, items by rarity and the drop rates", async () => {
+it("the in-game Inventory window shows ranked standings, level, currencies, items and the drop rates", async () => {
   const { account } = fakeAccount({ "/api/auth/me": { status: 200, body: ROOK } });
   await account.refresh();
   const odds = {
@@ -498,18 +493,55 @@ it("shows the inventory: level, currencies, items by rarity and the drop rates",
     },
   ];
   const fetched: string[] = [];
+  const standings = {
+    season: { name: "Preseason", preseason: true },
+    brackets: [
+      {
+        mode: "1v1",
+        points: 1450,
+        tier: "vanguard",
+        division: 2,
+        played: 14,
+        placements_left: 0,
+        wins: 9,
+        losses: 5,
+        draws: 0,
+      },
+      {
+        mode: "3v3",
+        points: null,
+        tier: null,
+        division: null,
+        played: 2,
+        placements_left: 3,
+        wins: 1,
+        losses: 1,
+        draws: 0,
+      },
+    ],
+  };
   vi.stubGlobal("fetch", async (url: URL) => {
     fetched.push(url.pathname);
-    return { ok: true, status: 200, json: async () => answers.shift() };
+    const body = url.pathname === "/api/ranked" ? standings : answers.shift();
+    return { ok: true, status: 200, json: async () => body };
   });
-  bar();
-  await pick("Inventory…");
-  expect(fetched).toEqual(["/api/inventory"]);
+  // A new item is marked until the window opens.
+  inventoryUnseen.set(true);
+  const shown = render(<InventoryWindow />);
+  await act(async () => {});
+  expect(inventoryUnseen.get()).toBe(false);
+  expect(fetched.sort()).toEqual(["/api/inventory", "/api/ranked"]);
   const dialog = () => screen.getByRole("dialog", { name: "Inventory" });
   expect(within(dialog()).getByText(/No items yet/)).toBeTruthy();
-  fireEvent.keyDown(dialog(), { key: "Escape" });
-  await pick("Inventory…");
-  expect(fetched).toHaveLength(2);
+  const rankedRows = within(dialog()).getByRole("region", { name: "Ranked" });
+  expect(rankedRows.textContent).toContain("Vanguard II · 1450 points");
+  expect(rankedRows.textContent).toContain("9 won · 5 lost");
+  expect(rankedRows.textContent).toContain("Placements · 2 of 5 played");
+  expect(rankedRows.textContent).toContain("Unrated");
+  shown.unmount();
+  render(<InventoryWindow />);
+  await act(async () => {});
+  expect(fetched.filter((path) => path === "/api/inventory")).toHaveLength(2);
   expect(
     within(dialog()).getByRole("meter", { name: "Experience" }).getAttribute("aria-valuetext"),
   ).toBe("Level 3 · 50 / 1,200");
@@ -521,7 +553,7 @@ it("shows the inventory: level, currencies, items by rarity and the drop rates",
   const headings = within(dialog())
     .getAllByRole("heading", { level: 3 })
     .map((h) => h.textContent);
-  expect(headings).toEqual(["Epic (1)", "Common (1)"]);
+  expect(headings).toEqual(["Ranked · Preseason", "Epic (1)", "Common (1)"]);
   expect(within(dialog()).getByText("Quell: Frostbind").closest("section")?.className).toContain(
     "rarity-epic",
   );

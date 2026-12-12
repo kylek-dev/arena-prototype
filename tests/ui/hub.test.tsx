@@ -286,7 +286,7 @@ it("covers the scene while entering the hub, and not once out of it", () => {
     fake.queue.joinHub();
   });
   fake.open();
-  expect(screen.getByRole("status").textContent).toBe("Entering the hub…");
+  expect(screen.getByRole("heading", { name: "Entering the hub" })).toBeTruthy();
   // Refused: practice shows again, with the hub's notice elsewhere.
   fake.say({ type: "refused", code: "hub_full" });
   expect(screen.queryByText("Entering the hub…")).toBeNull();

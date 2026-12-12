@@ -2,6 +2,8 @@ import type { Snapshot } from "../bridge/snapshot";
 import type { AbilityId } from "../domain/action-bars/model";
 import { createStore } from "./store";
 export const engine = createStore<Snapshot | null>(null);
+/** The engine's download while it arrives (`loader.ts`), for the loading bar. */
+export const engineDownload = createStore<{ loaded: number; total: number } | null>(null);
 // Render-rate presentation, separate from the throttled ordinary HUD snapshot.
 export const nameplateScene = createStore<Snapshot | null>(null);
 export const focus = createStore<string | null>(null);

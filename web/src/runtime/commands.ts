@@ -6,6 +6,7 @@ import { nameplateNotice, setNameplates } from "./nameplate-feedback";
 import { resolveUnit, type UnitTag, type UnitRoster } from "../domain/units/tags";
 import type { Snapshot } from "../bridge/snapshot";
 import { config } from "../state/config";
+import { inventoryWindowVisible } from "../state/windows";
 import { tabTarget } from "./tab-targeting";
 import { drawWeapon, toggleSheath } from "../state/weapons";
 import {
@@ -119,7 +120,14 @@ export function stopCasting() {
 }
 
 export function dispatch(action: string) {
-  const interfaceAction = ["menu", "settings", "spellbook", "quickBind", "layout"].includes(action);
+  const interfaceAction = [
+    "menu",
+    "settings",
+    "spellbook",
+    "inventory",
+    "quickBind",
+    "layout",
+  ].includes(action);
   if (!interfaceAction && (draggingSpell.get() || error.get() || blocksGameplay())) return;
   const s = engine.get();
   if (!interfaceAction && !isEngineReady(s)) return;
@@ -152,6 +160,9 @@ export function dispatch(action: string) {
         break;
       case "settings":
         setPanel(interaction.get().panel === "settings" ? null : "settings");
+        break;
+      case "inventory":
+        inventoryWindowVisible.set(!inventoryWindowVisible.get());
         break;
     }
     return;
@@ -210,6 +221,9 @@ export function dispatch(action: string) {
       break;
     case "spellbook":
       setPanel(interaction.get().panel === "spellbook" ? null : "spellbook");
+      break;
+    case "inventory":
+      inventoryWindowVisible.set(!inventoryWindowVisible.get());
       break;
     case "quickBind":
       setMode("quick");

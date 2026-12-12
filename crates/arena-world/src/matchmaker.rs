@@ -1986,10 +1986,20 @@ mod tests {
         mm.queue(1, duel, 1500, start);
         // 500 points apart: too far at first.
         assert!(offered(&mm.queue(2, duel, 2000, start)).is_empty());
-        assert!(offered(&mm.tick(start + Duration::from_secs(60))).is_empty());
-        // After 70 s the window reaches 500.
-        let later = start + Duration::from_secs(70);
+        assert!(offered(&mm.tick(start + Duration::from_secs(13))).is_empty());
+        // After 14 s the window reaches 500.
+        let later = start + Duration::from_secs(14);
         assert_eq!(offered(&mm.tick(later)), [1, 2]);
+        mm.check();
+        // Further apart than any window: they still meet once the first
+        // has waited long enough (two players who keep meeting drift apart).
+        let mut mm = self::mm();
+        connect(&mut mm, 1..=2, start);
+        mm.queue(1, duel, 400, start);
+        assert!(offered(&mm.queue(2, duel, 2600, start)).is_empty());
+        let open = crate::ranked::OPEN_AFTER;
+        assert!(offered(&mm.tick(start + open - Duration::from_secs(1))).is_empty());
+        assert_eq!(offered(&mm.tick(start + open)), [1, 2]);
         mm.check();
         // A close rating is matched at once.
         let mut mm = self::mm();

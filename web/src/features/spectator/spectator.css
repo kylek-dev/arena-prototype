@@ -35,12 +35,10 @@
 
 .spectator-team.team-a .spectator-team-head {
   color: var(--pal-sky-6);
-  border-left: 3px solid var(--pal-sky-4);
 }
 
 .spectator-team.team-b .spectator-team-head {
   color: var(--pal-ember-5);
-  border-right: 3px solid var(--pal-ember-4);
   text-align: right;
 }
 

@@ -146,6 +146,11 @@ struct Seat {
     /// Authoritative combat totals accumulated for this seat across the match
     /// (retained across disconnects and reconnects).
     score: FighterScore,
+    /// Whether a connection held this seat on the tick the rules decided
+    /// the result. The match report reads this, not the live connection:
+    /// the session closes every seat once the result has lingered, and a
+    /// player may leave the final scoreboard sooner; neither left the match.
+    present_at_result: bool,
     /// Character look locked on this seat's first join (`None` until the seat joins).
     appearance: Option<Option<WireAppearance>>,
     /// `Name#1234` from the first ticket for this seat that names one.
@@ -258,7 +263,7 @@ impl Session {
                     player: seat.holder.map_or(0, |(player, _)| player),
                     account: seat.holder.and_then(|(_, account)| account),
                     joined: seat.joined,
-                    connected: seat.conn.is_some(),
+                    connected: seat.present_at_result,
                     score: seat.score,
                 })
                 .collect(),
@@ -988,6 +993,9 @@ impl Session {
                 Metrics::add(&self.metrics.ticks, 1);
                 if let Some(result) = self.arena.result() {
                     self.phase = Phase::Finished { at: self.clock };
+                    for seat in &mut self.seats {
+                        seat.present_at_result = seat.conn.is_some();
+                    }
                     self.metrics.record_result(result);
                 } else if self.seats.iter().all(|seat| {
                     seat.conn.is_none()

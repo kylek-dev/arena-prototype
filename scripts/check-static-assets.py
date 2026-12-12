@@ -48,7 +48,7 @@ for character in characters:
     assert (DIST / character).is_file(), character
 
 paths = ['index.html', 'pkg/arena_client.js', 'pkg/arena_client_bg.wasm',
-         'pkg/arena_client_webgpu.js', 'pkg/arena_client_webgpu_bg.wasm',
+         'pkg/arena_client_webgpu.js', 'pkg/arena_client_webgpu_bg.wasm', 'pkg/sizes.json',
          'assets/licenses/universal-strafes-MIT.txt',
          'assets/character.json', 'assets/weapons/verdant-eclipse.glb',
          'assets/weapons/gladiator-greatsword.glb',

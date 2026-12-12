@@ -9,9 +9,11 @@ import { createStore, useStore } from "../../state/store";
 import {
   friendsWindowVisible,
   hubWindowVisible,
+  inventoryWindowVisible,
   openPlay,
   playWindowVisible,
 } from "../../state/windows";
+import { inventoryUnseen } from "../../state/progress";
 import type { LinkState } from "../../domain/network";
 import "./launcher.css";
 
@@ -25,10 +27,12 @@ type Entry = {
   open: boolean;
   disabled: boolean;
   toggle: () => void;
+  /** Something new to see inside (a new item). */
+  marked?: boolean;
 };
 
 /** The in-game launcher (playtest inbox): one-letter buttons, each with a
- * full tooltip, that open the Play, Friends, Hub, Spells and Customize
+ * full tooltip, that open the Play, Friends, Hub, Inventory, Spells and Customize
  * windows.
  * Movable with the layout editor like the frames. */
 export function Launcher() {
@@ -38,6 +42,8 @@ export function Launcher() {
   const play = useStore(playWindowVisible, (v) => v);
   const friends = useStore(friendsWindowVisible, (v) => v);
   const hub = useStore(hubWindowVisible, (v) => v);
+  const inventory = useStore(inventoryWindowVisible, (v) => v);
+  const unseen = useStore(inventoryUnseen, (v) => v);
   const customizing = useStore(customizerVisible, (v) => v);
   const kits = useStore(characterKits, (k) => k.length > 0);
   const link = useStore(networkLink, (l) => l);
@@ -70,6 +76,17 @@ export function Launcher() {
       open: hub,
       disabled: false,
       toggle: () => hubWindowVisible.set(!hub),
+    },
+    {
+      letter: "I",
+      name: "Inventory",
+      hint: unseen
+        ? "Inventory: a new item has arrived. Your ranked standings, level, currencies and items."
+        : "Inventory: your ranked standings, level, currencies and items.",
+      open: inventory,
+      disabled: false,
+      toggle: () => inventoryWindowVisible.set(!inventory),
+      marked: unseen,
     },
     {
       letter: "S",
@@ -109,7 +126,7 @@ export function Launcher() {
             <button
               type="button"
               className="launcher-button"
-              aria-label={entry.name}
+              aria-label={entry.marked ? `${entry.name} (new item)` : entry.name}
               aria-pressed={entry.open}
               aria-disabled={entry.disabled || undefined}
               tabIndex={editing ? -1 : 0}
@@ -118,6 +135,7 @@ export function Launcher() {
               }}
             >
               {entry.letter}
+              {entry.marked && <span className="launcher-marker" aria-hidden="true" />}
             </button>
           </Hint>
         ))}
