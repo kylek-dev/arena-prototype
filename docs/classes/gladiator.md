@@ -213,7 +213,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Cast:** instant · **Cooldown:** 30 s · **GCD:** normal
 - **Cost:** none
 - **Range / target:** 4 m, Cone 120°
-- **Area:** cone 4 m/120°; up to 2 enemies (nearest to the caster first);
+- **Area:** cone 4 m/120°; up to 3 enemies (nearest to the caster first);
   not telegraphed (instant, readable from the caster's facing)
 - **Effects:** knockback of 5 m directly away from the caster; no damage.
   Knockbacks share the Displacement diminishing returns kind: each enemy
@@ -440,7 +440,7 @@ and never give Decapitate a window.
   enemies step out of its 4 m radius.
 - Vaulting Strike shows its landing marker during the flight, gold when it
   will deal damage.
-- Broadside is a 4 m cone from the front and moves at most two enemies:
+- Broadside is a 4 m cone from the front and moves at most three enemies:
   stay out of the Gladiator's facing near ledges and blockers.
 - Healers can top a target above 20% to close the execute window; a
   fresh target can take a small hit before the opener to close the 80%

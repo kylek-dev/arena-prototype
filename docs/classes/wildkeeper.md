@@ -78,8 +78,8 @@ healer limits:
 - **Area heals (1 of 1–2):** Pack Oath (up to 3 allies, the keeper
   included).
 - **Area damage:** none (healers have no area damage).
-- **Area crowd control (2 of 0–3):** Bristling Howl (fear, up to 2
-  enemies), Heaving Roots (knockback and root, up to 2 enemies;
+- **Area crowd control (2 of 0–3):** Bristling Howl (fear, up to 3
+  enemies), Heaving Roots (knockback and root, up to 3 enemies;
   Displacement diminishing returns).
 - **Team zone (1 of at most 1):** Sheltering Canopy (allies inside take
   less damage; it neither heals nor slows, so it has no target cap and is
@@ -241,7 +241,7 @@ healer limits:
 - **Cost:** 10 LifeEssence
 - **Range / target:** Self (centred on the hound); hound command (Beast
   school)
-- **Area:** around the hound 8 m; up to 2 enemies, nearest to the hound
+- **Area:** around the hound 8 m; up to 3 enemies, nearest to the hound
   first; telegraphed (the hound rears and bristles for 0.4 s first)
 - **Effects:** Fear for 3 s, running away from the hound. Each enemy hit
   takes its own Fear diminishing returns.
@@ -274,7 +274,7 @@ healer limits:
 - **Cast:** instant · **Cooldown:** 35 s · **GCD:** normal
 - **Cost:** 10 LifeEssence
 - **Range / target:** Self
-- **Area:** around the keeper 6 m; up to 2 enemies, nearest to the keeper
+- **Area:** around the keeper 6 m; up to 3 enemies, nearest to the keeper
   first; not telegraphed
 - **Effects:** roots burst from the ground and throw enemies 7 m away from
   the keeper, then Root them for 2 s where they land. Each enemy hit takes
@@ -472,7 +472,7 @@ silence and Nature lockout; steady heal over time and a capped group heal
 **Weaknesses.** Main heals have cast times and can be interrupted; the
 keeper has little mobility without the hound; no magic cleanse; essence
 runs dry if the keeper only casts big heals. No area damage: all of its
-pressure is single target. Its area peel catches at most two enemies, and
+pressure is single target. Its area peel catches at most three enemies, and
 repeated Heaving Roots knockbacks lose distance to Displacement
 diminishing returns.
 
@@ -494,7 +494,7 @@ keeper and the hound wastes less than it seems; focus one of them.
 - Area resolution: around caster, around a companion (moving centre),
   ground circle, a ground zone lasting several seconds (Sheltering
   Canopy), target caps (3 allies for Pack Oath, nearest to the hound and
-  excluding it; 2 enemies for Bristling Howl and Heaving Roots, nearest
+  excluding it; 3 enemies for Bristling Howl and Heaving Roots, nearest
   first), and telegraph markers.
 - Persistent companion: one per keeper, 100 health, damage reduction
   (including a separate reduction against area effects), death and
@@ -543,8 +543,8 @@ keeper and the hound wastes less than it seems; focus one of them.
   other healers' major cooldowns.
 - Gnawing Brambles is now a single-target damage over time: does it need
   its 20 s cooldown, or does it overlap Briarcut too much?
-- With Bristling Howl and Heaving Roots capped at 2 enemies, is the
-  keeper's peel enough against three melee in 3v3?
+- With Bristling Howl and Heaving Roots each reaching 3 enemies, is the
+  keeper's area peel too strong in 3v3?
 - Sheltering Canopy has no target cap because it neither heals nor
   controls; check that 20% for a whole stacked team is not too strong.
 - The data-format example **Renewal** (ABILITIES.md) is the Wildkeeper's

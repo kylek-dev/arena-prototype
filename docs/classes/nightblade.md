@@ -8,7 +8,7 @@
   pools Energy before an opener or a burst window.
 - **Dread** (0–100) starts at 0 each round. Builders, ambushes and
   area hits generate it (Twinfang Cut +20, Twilight Reel +10 per enemy hit
-  up to 30, Crescent Toss +10, Nightburst +10 per enemy hit up to 20, ambush
+  up to 30, Crescent Toss +10, Nightburst +10 per enemy hit up to 30, ambush
   and rear-strike
   bonuses from From the Dark). Finishers need at least 40 Dread and consume
   all of it; their effect scales with the amount spent. After 6 s without
@@ -75,7 +75,7 @@ other kit has: hide, strike, vanish, strike again.
 - **Area damage (1):** Twilight Reel (around the main target 3 m, at most
   3 enemies, 30 s cooldown, only with a main target in melee reach).
 - **Area crowd control (1):** Nightburst (fear around caster 5 m, at most
-  2 enemies, 60 s cooldown).
+  3 enemies, 60 s cooldown).
 - **Team zone (1):** Pall of Night (ground circle 6 m, allies take less
   damage; no effect on enemies, so not crowd control).
 
@@ -236,11 +236,11 @@ other kit has: hide, strike, vanish, strike again.
 ### Nightburst
 - **Category:** Instant / Micro-CC (secondary: area crowd control)
 - **Cast:** instant · **Cooldown:** 60 s · **GCD:** normal
-- **Cost:** 20 Energy; generates 10 Dread per enemy hit (at most 20)
+- **Cost:** 20 Energy; generates 10 Dread per enemy hit (at most 30)
 - **Range / target:** Self
-- **Area:** around caster 5 m; at most 2 enemies, nearest first; not
+- **Area:** around caster 5 m; at most 3 enemies, nearest first; not
   telegraphed (instant, so it is short and on a long cooldown)
-- **Effects:** a pulse of absolute dark: up to 2 enemies within 5 m are
+- **Effects:** a pulse of absolute dark: up to 3 enemies within 5 m are
   Feared for 2 s (run from the Nightblade). Each unit hit gets its own fear
   diminishing returns. The Nightblade's only area crowd control. School:
   Umbral.
@@ -483,7 +483,7 @@ mitigation zone; can reset a fight that is going badly.
 reduction; sustain is a Dread-funded self-heal; little to do once Veil,
 Shadeslip and defensives are spent; Energy starves if kept out of melee;
 almost no area damage (Twilight Reel only near its target, every 30 s) and
-one area crowd control capped at two enemies.
+one area crowd control capped at three enemies.
 
 **What beats it.** Damage-over-time classes (PlagueDoctor, Necromancer)
 keep it from re-entering the Veil; knockbacks, roots and slows keep it out
@@ -507,7 +507,7 @@ mini-burst.
   staying spread from a teammate under attack avoids it. Shroud the Eyes
   from outside the Veil has a 1.5 s cast bar.
 - Nightburst is the Nightblade's only area crowd control and catches at most
-  two enemies; after it, the Nightblade has no area peel for 60 s.
+  three enemies; after it, the Nightblade has no area peel for 60 s.
 - Hollow Rend and Gloomscar are debuffs a healer can cleanse.
 
 ## New mechanics
@@ -520,7 +520,7 @@ mini-burst.
 - **Area resolution with target caps:** around target (Twilight Reel 3 m
   around the main target, at most 3 enemies, nearest to the target first,
   needs a main target in melee reach), around caster (Nightburst 5 m, at
-  most 2 enemies, nearest first, per-unit fear diminishing returns) and
+  most 3 enemies, nearest first, per-unit fear diminishing returns) and
   ground circle (Pall of Night 6 m, at most 3 allies).
 - **Ground zones:** Pall of Night, a 6 s zone applying a damage-taken buff to
   allies while they stand in it (no effect on enemies).
@@ -571,7 +571,7 @@ mini-burst.
   useful often enough to earn its slot, or should its condition change to
   "only during Moonless Hour" with a shorter cooldown (no less than 15 s)?
 - With Pinned Shadows now single target and Pall of Night no longer
-  slowing, is Nightburst (2 enemies, 60 s) enough area peel for a class
+  slowing, is Nightburst (3 enemies, 60 s) enough area peel for a class
   whose identity includes peeling?
 - Should in-combat Draw the Veil also clear damage-over-time effects, or is
   "DoTs keep you visible" the right counter?
