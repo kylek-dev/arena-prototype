@@ -18,6 +18,7 @@ opponent nameplate stuck greyed out." (illustrations only, not reported bugs).
 Requests from the user, 2026-12-12 (class kits; [ADR 0091](../docs/decisions/0091-class-kits-and-tunable-combat-data.md), proposed): implement the missing mechanics, then the nine class kits with icons, visuals, tooltips and an in-game class guide. Work through [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice by slice and check slices off there.
 
 - [ ] (Lane A + B) Class kits: every slice in `planning/CLASS-KITS-PLAN.md`.
+- [ ] (Question for the user) Should rounds get a short preparation phase before the start, so Bloodbinder's Kinbond can be cast before combat (matrix row M65)? Until answered, no phase is built and Kinbond is cast during the round.
 
 Requests from the user, 2026-11-30 (effects, buffs and debuffs; [ADR 0064](../docs/decisions/0064-effects-buffs-and-debuffs.md), proposed; a stack of `auto/effects-*` PRs):
 
