@@ -22,9 +22,10 @@ say which parts are implemented.
 - **Binding:** [AGENTS.md](../AGENTS.md) and the iteration loop
   [.agents/skills/iterate-game/SKILL.md](../.agents/skills/iterate-game/SKILL.md).
   One bounded slice per iteration, on its own `auto/<slug>` branch stacked
-  on the previous slice's branch (the first stacks on `feat/class-kits`,
-  which carries the design docs). Push and open a PR per slice; never merge;
-  never push to `main`.
+  on the previous slice's branch (the first starts from `main`, which has
+  the design docs since PR #175). Push and open a PR per slice; never merge;
+  never push to `main`. Check the current branch before every commit and
+  push with an explicit branch name (`git push origin <branch>`).
 - **Order:** slices run in the order below. A slice starts only when the
   slices it depends on are done. Check its box here and in
   `planning/BACKLOG.md`, and log it in `planning/ITERATION-LOG.md`.
