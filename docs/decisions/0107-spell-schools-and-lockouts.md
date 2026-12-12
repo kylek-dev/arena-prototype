@@ -43,11 +43,19 @@ The `test_melee` fixture gains `test_kick` (a Martial interrupt with its own loc
 
 - Kits write a school on every ability; an interrupt's effect depends on what it stops. Bot interrupt policy is unchanged (it reads whether its own attack or spell is locked).
 - `arena-headless` with no arguments runs a schools scenario: Quell locks Rift Bolt's school, Pulse (same school) is refused, Mend (another) starts and a kick locks its school too, a third-school command and Break Free go through, and Pulse lands once its lock ends.
-- **Not yet expressible, deferred:** hound commands as pet abilities (1.10); usable while moving (1.13); an ability of two schools: an ability has one school today, so Crucible Blow (Sunwarden: Weapon for the blow, Radiant for the second hit) cannot say which hit an interrupt or a school rule sees (no kit change made).
+- **Not yet expressible, deferred:** hound commands as pet abilities (1.10); usable while moving (1.13). (An ability of two schools was deferred here; decided 2026-12-12 and built in slice 1.9, below.)
+
+## Decided 2026-12-12 (built in slice 1.9, [ADR 0108](0108-resource-systems.md))
+
+The user decided the Gladiator and Sunwarden items; each is a school flag or an effect field in data, never code by name:
+
+- **A silence never stops Martial abilities**, like weapon blows: `silence_exempt = true` on Martial in `combat.toml`. A silence still stops every other school's spells and leaves weapon blows alone as before; a Martial lockout from an interrupt still applies.
+- **Interrupts never lock out the Weapon school** (Disarm covers weapon blows): `lockable = false` on Weapon. An interrupt of a Weapon cast stops it but locks nothing; `lockable()` (the school fixtures' and the protocol's lock check) ignores such a school, and the loader refuses `usable_while = ["Lockout"]` on an ability of it (pointless).
+- **Per-effect schools:** a `Damage` or `DamageOverTime` effect may name its own `school`, overriding the ability's for that effect: Crucible Blow is a Physical weapon blow, then a Radiant hit in the Radiant school. An effect with a school of its own that is not physical is not a weapon blow (a parry or disarm rule sees only the blow), and the dispel physical test reads it on its own; the cast's school (its lockout and its beat) stays the ability's. The melee fixture's `test_crucible` shows it.
 
 ## Open items (for the user)
 
 - Every school assignment above, the school list itself, and which schools are physical (Martial, Blade, Weapon).
-- Gladiator and Sunwarden: whether a silence should stop Martial abilities (today a silence stops spells, not `weapon` blows, regardless of school), and whether a Weapon lockout should exist at all.
+- ~~Gladiator and Sunwarden: whether a silence should stop Martial abilities, and whether a Weapon lockout should exist at all.~~ Decided 2026-12-12: no and no (above).
 - The Bloodbinder's "consider a shared lockout" for Exchanged Hearts and Opened Artery is a shared **cooldown** between two abilities, not a school rule; it is a kit question, and not expressible until shared cooldowns exist. The Tidesinger's "test a shared 1 s lockout" is likewise an undecided kit question, not part of schools.
 - The lockout HUD look (palette arcane edge and school label).

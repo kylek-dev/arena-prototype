@@ -31,14 +31,15 @@ gains = []
 
 # Pays for the damage spenders of the class's own kit (docs/classes/plaguedoctor.md);
 # no ability of today's shared kit costs it. Starts empty and drains 5 a
-# second. The kit drains it only after 6 s with no strain ticking, and fills
-# it from builders and strain ticks; both arrive with the kit (Phase 3) and
-# resource gains (slice 1.9), so until then it stays at 0.
+# second, only after 6 s with no strain ticking: a strain's tick is damage
+# dealt, so the decay waits for 6 s without dealing damage (ADR 0108; a
+# direct hit also restarts it, proposed, user to review). Builders and
+# strain ticks fill it with the kit (Phase 3), so until then it stays at 0.
 [[resources]]
 id = "Toxicity"
 max = 100
 start = 0
-decay = { amount = 5, every_ms = 1_000 }
+decay = { amount = 5, every_ms = 1_000, when = "NoDamageDealt", after_ms = 6_000 }
 gains = []
 
 [auto_attack]

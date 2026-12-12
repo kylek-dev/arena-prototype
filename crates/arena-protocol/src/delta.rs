@@ -13,7 +13,7 @@ use crate::{
     DecodeError, FighterScore, FighterState, MAX_EVENTS, MAX_FIGHTERS, MAX_SERVER_FRAME,
     MAX_WORLD_FIGHTERS, Snapshot, TickEvent, WireAreas, WireAuras, WireBufferedCast, WireCast,
     WireClass, WireDiminishing, WireLockouts, WireMotion, WireResources, WireResult, WireRoster,
-    valid_snapshot,
+    WireTempo, valid_snapshot,
 };
 
 /// Bitmask flags for [`FighterDelta`]. Most frequently changing fields occupy
@@ -58,8 +58,12 @@ pub const MASK_AREAS: u32 = 1 << 19;
 /// The timed move differs from the previous snapshot's after plain
 /// countdown (one began, ended early or changed; ADR 0106, protocol 28).
 pub const MASK_MOTION: u32 = 1 << 20;
+/// The resource timing differs from the previous snapshot's after plain
+/// countdown (a hold restarted, a beat began or ended early; ADR 0108,
+/// protocol 30).
+pub const MASK_TEMPO: u32 = 1 << 21;
 /// Every bit a mask may set.
-const MASK_ALL: u32 = (MASK_MOTION << 1) - 1;
+const MASK_ALL: u32 = (MASK_TEMPO << 1) - 1;
 
 /// Per-field change counters accumulated across consecutive snapshots.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -136,6 +140,7 @@ pub struct FighterDelta {
     pub engaged: Option<crate::WireEngaged>,
     pub areas: WireAreas,
     pub motion: Option<WireMotion>,
+    pub tempo: WireTempo,
 }
 
 /// Lossless delta for one [`Snapshot`] relative to a prior snapshot.
@@ -241,6 +246,13 @@ fn expected_motion(prev: Option<WireMotion>, tick_delta: u64) -> Option<WireMoti
         remaining_ticks: motion.remaining_ticks - dt,
         ..motion
     })
+}
+
+/// `prev`'s resource timing after `tick_delta` ticks of plain countdown
+/// (ADR 0108): every hold `tick_delta` shorter (not below 0), the beat
+/// too, gone once it would reach 0.
+fn expected_tempo(prev: WireTempo, tick_delta: u64) -> WireTempo {
+    WireTempo(prev.0.after(tick_delta))
 }
 
 /// `prev`'s lockouts after `tick_delta` ticks of plain countdown
@@ -433,6 +445,10 @@ impl SnapshotDelta {
                 d.mask |= MASK_MOTION;
                 d.motion = c.motion;
             }
+            if c.tempo != expected_tempo(p.tempo, tick_delta) {
+                d.mask |= MASK_TEMPO;
+                d.tempo = c.tempo;
+            }
             if c.connected != p.connected {
                 d.mask |= MASK_CONNECTED_FLIP;
                 counts.connected_changed += 1;
@@ -538,6 +554,9 @@ impl SnapshotDelta {
             if f.mask & MASK_MOTION != 0 {
                 out = postcard::to_extend(&f.motion, out).expect("motion encodes");
             }
+            if f.mask & MASK_TEMPO != 0 {
+                out = postcard::to_extend(&f.tempo, out).expect("tempo encodes");
+            }
         }
         postcard::to_extend(&self.events, out).expect("events encode")
     }
@@ -614,6 +633,9 @@ impl SnapshotDelta {
             }
             if f.mask & MASK_MOTION != 0 {
                 total += postcard_len(&f.motion);
+            }
+            if f.mask & MASK_TEMPO != 0 {
+                total += postcard_len(&f.tempo);
             }
             if f.mask & MASK_AREAS != 0 {
                 total += postcard_len(&f.areas);
@@ -692,7 +714,7 @@ impl SnapshotDelta {
             let (mask, next) =
                 postcard::take_from_bytes::<u32>(rest).map_err(|_| DecodeError::Malformed)?;
             rest = next;
-            // Every bit up to `MASK_MOTION` names a field; a higher one is
+            // Every bit up to `MASK_TEMPO` names a field; a higher one is
             // not a mask this protocol writes.
             if mask & !MASK_ALL != 0 {
                 return Err(DecodeError::Malformed);
@@ -713,6 +735,7 @@ impl SnapshotDelta {
                 swing_remaining: expected_timer(base.swing_remaining, tick_delta),
                 areas: expected_areas(&base.areas, tick_delta),
                 motion: expected_motion(base.motion, tick_delta),
+                tempo: expected_tempo(base.tempo, tick_delta),
                 ..base.clone()
             };
             if mask & MASK_CLASS != 0 {
@@ -842,6 +865,12 @@ impl SnapshotDelta {
                     .map_err(|_| DecodeError::Malformed)?;
                 rest = next;
                 f.motion = motion;
+            }
+            if mask & MASK_TEMPO != 0 {
+                let (tempo, next) = postcard::take_from_bytes::<WireTempo>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.tempo = tempo;
             }
             if mask & MASK_CONNECTED_FLIP != 0 {
                 f.connected = !f.connected;
@@ -1588,10 +1617,53 @@ mod tests {
 
         // A mask bit no field names.
         let (mut delta, _) = SnapshotDelta::from_pair(&prev, &again).unwrap();
-        delta.fighters[0].mask |= MASK_MOTION << 1;
+        delta.fighters[0].mask |= MASK_TEMPO << 1;
         assert_eq!(
             SnapshotDelta::apply(&prev, &delta.encode()),
             Err(DecodeError::Malformed)
         );
+    }
+}
+
+#[cfg(test)]
+mod tempo_tests {
+    use super::*;
+    use arena_sim::resources::{Beat, Tempo};
+
+    /// The resource timing (ADR 0108) travels only when it did not simply
+    /// count down, and round-trips when it does.
+    #[test]
+    fn tempo_travels_only_when_it_differs_from_countdown() {
+        let arena = arena_sim::arena::Arena::seated(
+            arena_map::colosseum().layout,
+            &[arena_sim::classes::Class::TestMelee; 2],
+        )
+        .unwrap();
+        let prev = Snapshot::capture(&arena, 1, Vec::new(), &[true; crate::MAX_FIGHTERS]);
+        let school = arena_sim::spells::SpellId::named("test_cone")
+            .spell()
+            .school
+            .unwrap();
+        let mut curr = prev.clone();
+        curr.tick += 3;
+        for fighter in &mut curr.fighters {
+            fighter.tempo = WireTempo(fighter.tempo.0.after(3));
+        }
+        let (delta, _) = SnapshotDelta::from_pair(&prev, &curr).unwrap();
+        assert!(delta.fighters.iter().all(|f| f.mask & MASK_TEMPO == 0));
+        // A hold restarted and a beat began.
+        curr.fighters[1].tempo = WireTempo(Tempo {
+            beat: Some(Beat {
+                school,
+                ticks_left: 20,
+            }),
+            ..prev.fighters[1].tempo.0
+        });
+        let (delta, _) = SnapshotDelta::from_pair(&prev, &curr).unwrap();
+        assert_eq!(delta.fighters[1].mask & MASK_TEMPO, MASK_TEMPO);
+        let frame = delta.encode();
+        assert_eq!(delta.encoded_size().total_bytes, frame.len());
+        let applied = SnapshotDelta::apply(&prev, &frame).unwrap();
+        assert_eq!(applied.fighters, curr.fighters);
     }
 }

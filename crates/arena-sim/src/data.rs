@@ -96,6 +96,21 @@ pub const MAX_AMOUNT: u32 = 4_000_000;
 const MAX_RANGE_MM: u32 = u16::MAX as u32;
 /// Longest time any field may name: ten minutes.
 pub const MAX_TIME_MS: u32 = 600_000;
+/// Longest a resource rule may wait (ADR 0108): a decay's `after_ms`, a
+/// beat's `window_ms` and `resources.out_of_combat_ms`. A fighter's holds
+/// and beat travel in every snapshot, so a short bound keeps them two
+/// bytes each.
+pub const MAX_RESOURCE_WAIT_MS: u32 = 60_000;
+
+/// [`check_time`], and no longer than [`MAX_RESOURCE_WAIT_MS`].
+fn check_wait(ms: u32, at: &str, field: &str, errors: &mut Vec<String>) {
+    check_time(ms, true, at, field, errors);
+    if ms > MAX_RESOURCE_WAIT_MS {
+        errors.push(format!(
+            "{at}: `{field}` {ms} ms is longer than {MAX_RESOURCE_WAIT_MS} ms"
+        ));
+    }
+}
 /// Most abilities one class's kit may hold, included classes' counted
 /// (ADR 0100): the sum of TEMPLATE.md's category maxima (8 damage or
 /// healing, 9 control, 6 defensives, 4 mobility, 6 team utility), which keeps
@@ -106,9 +121,10 @@ pub const MAX_KIT_ABILITIES: usize = 33;
 /// ADR 0104): the mechanic fixtures of every Phase 1 slice live on
 /// `test_melee`, which outgrew a roster kit; a fixture is never offered to
 /// players or bots. The frame budget test counts kits this long. Raised
-/// from 48 to 56 by the dispel fixtures (ADR 0105), and to 68 by the
-/// movement fixtures (ADR 0106).
-pub const MAX_FIXTURE_KIT_ABILITIES: usize = 68;
+/// from 48 to 56 by the dispel fixtures (ADR 0105), to 68 by the
+/// movement fixtures (ADR 0106), and to 74 by the resource fixtures
+/// (ADR 0108).
+pub const MAX_FIXTURE_KIT_ABILITIES: usize = 74;
 
 /// `combat.toml`: rules every class plays by.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -127,6 +143,8 @@ pub struct CombatRules {
     pub diminishing_returns: DiminishingReturns,
     pub area_caps: AreaCaps,
     pub shields: ShieldRules,
+    /// Resource timing and modifier limits (ADR 0108).
+    pub resources: ResourceRules,
     /// The spell schools (ADR 0107): an interrupt locks the school of the
     /// cast it stops. Every ability names one, or `"None"`. At most
     /// [`crate::schools::MAX_SCHOOLS`]; their order gives their indices.
@@ -149,6 +167,32 @@ pub struct SchoolData {
     /// effects are never dispellable (`None`, or `Bleed`). Default `false`.
     #[serde(default)]
     pub physical: bool,
+    /// A silence does not stop its abilities (ADR 0107, decided
+    /// 2026-12-12: Martial), as it never stops weapon blows. Default
+    /// `false`.
+    #[serde(default)]
+    pub silence_exempt: bool,
+    /// An interrupt that stops one of its casts locks it out (ADR 0107).
+    /// `false` (the Sunwarden's Weapon, decided 2026-12-12: Disarm covers
+    /// weapon blows): the cast still stops, but nothing is locked. Default
+    /// `true`.
+    #[serde(default = "yes")]
+    pub lockable: bool,
+}
+
+/// Resource rules every class plays by (ADR 0108, `[resources]` in
+/// `combat.toml`).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResourceRules {
+    /// A fighter is out of combat once it has neither dealt damage to an
+    /// enemy nor taken damage from one for this long: a resource whose
+    /// decay waits `when = "OutOfCombat"` decays only then.
+    pub out_of_combat_ms: u32,
+    /// Gain and regeneration modifiers (`ResourceRates` auras) on one
+    /// resource sum, then clamp to this range, in percent (-100 stops it).
+    pub min_rate_percent: i32,
+    pub max_rate_percent: i32,
 }
 
 /// Absorb shields (ADR 0103): how much one unit may hold and which shield a
@@ -371,6 +415,17 @@ pub enum PassiveEffectData {
         #[serde(default)]
         missing_health: Option<MissingHealthData>,
     },
+    /// `resource` (of the class) is granted by a gain rule (ADR 0108):
+    /// Spectacle, Restless Space, Call and Response.
+    ResourceGain { resource: String, gain: GainData },
+    /// While `resource` (of the class) is at `at_least` or more, the
+    /// fighter bears the auras of `ability`, a `passive` ability of the
+    /// class (ADR 0108): White Heat, Brimming.
+    Threshold {
+        resource: String,
+        at_least: u32,
+        ability: String,
+    },
 }
 
 /// A modifier bonus that grows with the bearer's missing health (ADR 0103):
@@ -398,17 +453,19 @@ pub struct ResourceData {
     /// A resource name ([`Resource::name`]).
     pub id: String,
     pub max: u32,
+    /// What a fighter holds as each round starts.
     pub start: u32,
     /// Passive regeneration, if any.
     #[serde(default)]
     pub regen: Option<Rate>,
-    /// Passive decay towards 0, if any (ADR 0094).
+    /// Passive decay towards 0, if any (ADR 0094), at once or only after a
+    /// pause (ADR 0108).
     #[serde(default)]
-    pub decay: Option<Rate>,
-    /// Events that grant the resource. `OnSwing` applies from slice 1.2
-    /// (ADR 0099), and only on a class with a weapon; slice 1.9 applies the
-    /// others (parsed and validated until then).
-    pub gains: Vec<Gain>,
+    pub decay: Option<DecayData>,
+    /// Events that grant the resource (ADR 0108; `OnSwing` since slice
+    /// 1.2, ADR 0099). Default none.
+    #[serde(default)]
+    pub gains: Vec<GainData>,
 }
 
 /// `amount` every `every_ms`.
@@ -419,24 +476,142 @@ pub struct Rate {
     pub every_ms: u32,
 }
 
+/// A resource's decay (ADR 0094, ADR 0108): `amount` every `every_ms`
+/// (on the ticks that are multiples of it), at all times (`when =
+/// "Always"`, the default) or only once its fighter has gone without
+/// something for a while: `after_ms` without a gain of it (`NoGain`),
+/// without dealing damage to an enemy (`NoDamageDealt`) or without
+/// completing a spell (`NoSpellCompleted`), or out of combat
+/// (`OutOfCombat`: `combat.toml`'s `resources.out_of_combat_ms` without
+/// dealing or taking damage).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Gain {
-    pub trigger: GainTrigger,
+pub struct DecayData {
     pub amount: u32,
+    pub every_ms: u32,
+    #[serde(default)]
+    pub when: DecayWhen,
+    /// The pause, for `NoGain`, `NoDamageDealt` and `NoSpellCompleted`.
+    #[serde(default)]
+    pub after_ms: Option<u32>,
 }
 
-/// What grants a resource (CLASS-KITS-PLAN slice 1.9).
+/// When a resource decays (ADR 0108).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+pub enum DecayWhen {
+    /// At all times.
+    #[default]
+    Always,
+    /// `after_ms` after the last gain of the resource.
+    NoGain,
+    /// `after_ms` after the fighter last dealt damage to an enemy.
+    NoDamageDealt,
+    /// `after_ms` after the fighter last completed a spell.
+    NoSpellCompleted,
+    /// While the fighter is out of combat (`resources.out_of_combat_ms`).
+    OutOfCombat,
+}
+
+/// A rule that grants a resource when something happens (ADR 0108): on a
+/// class resource (the resource is that one) or in a passive.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GainData {
+    pub trigger: GainTrigger,
+    /// Granted each time it fires (per `every_percent` where that applies).
+    pub amount: u32,
+    /// Only events of these abilities count (the spell that caused them).
+    /// Default all.
+    #[serde(default)]
+    pub abilities: Vec<String>,
+    /// The most one cast grants by this rule (per ability use: one spell's
+    /// events in one tick). Default no cap.
+    #[serde(default)]
+    pub max_per_cast: Option<u32>,
+    /// `amount` for each full `every_percent` of health (the fighter's own,
+    /// or the hurt ally's) lost: `OnHealthLost`, `OnAllyDamagedNearby`,
+    /// and optionally `OnDamageTaken`.
+    #[serde(default)]
+    pub every_percent: Option<u32>,
+    /// How near the hurt ally stands (`OnAllyDamagedNearby`).
+    #[serde(default)]
+    pub range_mm: Option<u32>,
+    /// Only every `every_pulse`-th pulse of the aura counts (`OnDotTick`,
+    /// `OnHealTick`). Default every pulse.
+    #[serde(default)]
+    pub every_pulse: Option<u32>,
+    /// How long a beat lasts (`OnBeat`).
+    #[serde(default)]
+    pub window_ms: Option<u32>,
+    /// Only while the fighter bears an aura of this ability (Grit,
+    /// Slagskin). Default always.
+    #[serde(default)]
+    pub while_aura: Option<String>,
+    /// Only while the fighter bears no aura of this ability (Soulwither's
+    /// every second pulse, outside Gravetide). Default always.
+    #[serde(default)]
+    pub unless_aura: Option<String>,
+}
+
+/// What grants a resource (ADR 0108). "The fighter" is the one whose
+/// class or passive holds the rule; "enemy" and "ally" are its.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum GainTrigger {
-    OnHit,
+    /// Each of the fighter's weapon swings (ADR 0099).
     OnSwing,
+    /// Each enemy weapon swing that strikes the fighter (a parried swing,
+    /// or one an immunity meets, does not): the Gladiator's "struck by
+    /// enemy weapon blows".
+    OnSwingTaken,
+    /// Each enemy one of the fighter's abilities strikes (once per enemy
+    /// per cast, shields or not): an area's "per enemy hit".
+    OnHit,
+    /// Each weapon blow of the fighter's that strikes an enemy: a weapon
+    /// effect of an ability (swings are `OnSwing`'s), once per ability and
+    /// enemy a tick.
+    OnWeaponBlowDealt,
+    /// Each enemy ability's weapon blow that strikes the fighter (swings
+    /// are `OnSwingTaken`'s).
+    OnWeaponBlowTaken,
+    /// Each blow the fighter parries.
+    OnParry,
+    /// Each crowd control the fighter lands on an enemy (not one resisted).
+    OnControlLanded,
+    /// Each enemy cast the fighter interrupts.
+    OnInterrupt,
+    /// Each enemy blow that strikes the fighter (direct, over time or
+    /// swing), or with `every_percent` per share of health it costs.
     OnDamageTaken,
+    /// An ally (not the fighter) within `range_mm` losing health to an
+    /// enemy: `amount` per full `every_percent` of its health.
     OnAllyDamagedNearby,
+    /// Each pulse of the fighter's damage over time on an enemy.
     OnDotTick,
+    /// Each pulse of the fighter's healing over time that restores health.
+    OnHealTick,
+    /// Each unit one tick of the fighter's ground zone strikes.
+    OnZoneTick,
+    /// Each aura the fighter's purge or cleanse takes.
+    OnDispel,
+    /// Each enemy the fighter's ability moves (one that does not move
+    /// counts nothing).
     OnUnitMoved,
+    /// `amount` per full `every_percent` of the fighter's health lost, for
+    /// any reason: damage and health costs (Lifeprice).
+    OnHealthLost,
+    /// Each spell the fighter completes (an instant when cast, a timed
+    /// spell when its cast ends).
+    OnSpellCompleted,
+    /// An on-GCD spell of the fighter completing within `window_ms` of one
+    /// of another school (Call and Response).
+    OnBeat,
+    /// Reserved for summons (slice 1.10): each hit of the fighter's pet.
+    OnPetHit,
+    /// Reserved for summons (slice 1.10): each of the fighter's pets dying.
+    OnPetDeath,
+    /// Reserved for spreading (slice 1.13): each jump of a strain.
+    OnStrainJump,
 }
-
 /// A class's weapon swings (TEMPLATE.md "Auto attacks"; played since slice
 /// 1.2, ADR 0099).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -606,6 +781,23 @@ pub struct AbilityData {
     /// that includes it), or `None` with a cost of 0.
     pub resource: String,
     pub resource_cost: u32,
+    /// Paid in the caster's own health (ADR 0108, Lifeprice): checked when
+    /// the cast starts and again when it completes, charged on completion,
+    /// never lethal (a cast it would kill is refused), and never reduced by
+    /// shields or damage modifiers. Against the reference pool, as amounts
+    /// are. Default 0.
+    #[serde(default)]
+    pub health_cost: u32,
+    /// A finisher (ADR 0108): needs at least `min` of `resource` (of the
+    /// class) and spends all of it, on top of any `resource_cost`; its
+    /// effects' `per_spent` grow with the amount spent. Default none.
+    #[serde(default)]
+    pub spend_all: Option<SpendAllData>,
+    /// Not cast: the auras a `Threshold` passive puts on its fighter
+    /// (ADR 0108). A passive ability is `Self`, instant, off the global
+    /// cooldown, free, and only leaves auras. Default `false`.
+    #[serde(default)]
+    pub passive: bool,
     /// 0 is instant.
     pub cast_time_ms: u32,
     pub cooldown_ms: u32,
@@ -659,6 +851,14 @@ pub struct AbilityData {
     /// registry comes with slice 2.3).
     #[serde(default)]
     pub vfx: Option<Vfx>,
+}
+
+/// A finisher's spend (ADR 0108): all of `resource`, at least `min`.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpendAllData {
+    pub resource: String,
+    pub min: u32,
 }
 
 /// A spell visual the client knows how to draw (ADR 0096).
@@ -778,20 +978,34 @@ const fn yes() -> bool {
 #[serde(tag = "type", deny_unknown_fields)]
 pub enum EffectData {
     Damage {
+        /// May be 0 on a finisher whose `per_spent` gives it all.
         amount: u32,
         categories: DamageCategories,
         /// Count scaling of `amount`, if any.
         #[serde(default)]
         scale: Option<ScaleData>,
+        /// Added per point a finisher spends (ADR 0108). Default 0.
+        #[serde(default)]
+        per_spent: u32,
+        /// This effect's own spell school, over the ability's (ADR 0107,
+        /// decided 2026-12-12: Crucible Blow's Radiant hit after its Weapon
+        /// blow). Default the ability's.
+        #[serde(default)]
+        school: Option<String>,
     },
     Heal {
+        /// May be 0 on a finisher whose `per_spent` gives it all.
         amount: u32,
         /// Count scaling of `amount`, if any.
         #[serde(default)]
         scale: Option<ScaleData>,
+        /// Added per point a finisher spends (ADR 0108). Default 0.
+        #[serde(default)]
+        per_spent: u32,
     },
     /// `amount` every `tick_interval_ms` for `duration_ms`.
     DamageOverTime {
+        /// May be 0 on a finisher whose `per_spent` gives it all.
         amount: u32,
         duration_ms: u32,
         tick_interval_ms: u32,
@@ -799,6 +1013,17 @@ pub enum EffectData {
         /// This effect's own dispel type, over the ability's (ADR 0105).
         #[serde(default)]
         dispel: Option<crate::dispel::DispelType>,
+        /// Added to each pulse per point a finisher spends (ADR 0108).
+        /// Default 0.
+        #[serde(default)]
+        per_spent: u32,
+        /// This effect's own spell school, over the ability's (ADR 0107).
+        #[serde(default)]
+        school: Option<String>,
+        /// A pulse never takes its bearer below 1 health (ADR 0108,
+        /// Brimming). Default `false`.
+        #[serde(default)]
+        non_lethal: bool,
     },
     /// `amount` every `tick_interval_ms` for `duration_ms`.
     HealOverTime {
@@ -812,6 +1037,11 @@ pub enum EffectData {
     ApplyCC {
         category: Control,
         duration_ms: u32,
+        /// A finisher's longer control (ADR 0108, Hiltfall): when it spent
+        /// at least a step's `at_least`, the highest such step's `add_ms`
+        /// is added to the duration. Default none.
+        #[serde(default)]
+        per_spent_steps: Vec<SpentStep>,
         /// This effect's own dispel type, over the ability's (ADR 0105).
         #[serde(default)]
         dispel: Option<crate::dispel::DispelType>,
@@ -957,11 +1187,31 @@ pub enum EffectData {
     RefreshAura {
         ability: String,
     },
-    /// The unit gains `amount` of `resource` if it has it (ADR 0103; a
-    /// shield trigger's resource refund).
+    /// The caster gains `amount` of `resource` (ADR 0108: an ability's
+    /// "generates"; with an area, once per unit it reaches), or a trigger's
+    /// recipient does (ADR 0103: a shield's or a dispel's refund).
     GainResource {
         resource: String,
         amount: u32,
+    },
+    /// While it lasts (a buff, ADR 0108), the bearer's gains of `resource`
+    /// change by `gain_percent` and its regeneration by `regen_percent`
+    /// (summed with others, clamped to `resources.min_rate_percent` and
+    /// `max_rate_percent`; -100 stops them), and with `pause_decay` it
+    /// does not decay (Roar of the Stands, Molten Vigil, Moonless Hour,
+    /// Sink Beneath).
+    ResourceRates {
+        resource: String,
+        duration_ms: u32,
+        #[serde(default)]
+        gain_percent: i32,
+        #[serde(default)]
+        regen_percent: i32,
+        #[serde(default)]
+        pause_decay: bool,
+        /// This effect's own dispel type, over the ability's (ADR 0105).
+        #[serde(default)]
+        dispel: Option<crate::dispel::DispelType>,
     },
     Interrupt {
         lockout_ms: u32,
@@ -1217,7 +1467,8 @@ impl EffectData {
             | Self::DamageDone { dispel, .. }
             | Self::DamageTaken { dispel, .. }
             | Self::HealingDone { dispel, .. }
-            | Self::HealingTaken { dispel, .. } => dispel,
+            | Self::HealingTaken { dispel, .. }
+            | Self::ResourceRates { dispel, .. } => dispel,
             _ => None,
         }
     }
@@ -1265,8 +1516,51 @@ impl EffectData {
                 | Self::Shield { .. }
                 | Self::Immunity { .. }
                 | Self::Parry { .. }
+                | Self::ResourceRates { .. }
         )
     }
+
+    /// This effect's own spell school, if it names one (ADR 0107).
+    pub fn own_school(&self) -> Option<&str> {
+        match self {
+            Self::Damage { school, .. } | Self::DamageOverTime { school, .. } => school.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// What it adds per point a finisher spends (ADR 0108); 0 for every
+    /// effect but `Damage`, `Heal` and `DamageOverTime`.
+    pub const fn per_spent(&self) -> u32 {
+        match *self {
+            Self::Damage { per_spent, .. }
+            | Self::Heal { per_spent, .. }
+            | Self::DamageOverTime { per_spent, .. } => per_spent,
+            _ => 0,
+        }
+    }
+
+    /// A finisher's crowd control steps (ADR 0108); none for every other
+    /// effect.
+    pub fn spent_steps(&self) -> &[SpentStep] {
+        match self {
+            Self::ApplyCC {
+                per_spent_steps, ..
+            } => per_spent_steps,
+            _ => &[],
+        }
+    }
+}
+
+/// Most steps one finisher's crowd control may hold (ADR 0108).
+pub const MAX_SPENT_STEPS: usize = 4;
+
+/// A step of a finisher's crowd control (ADR 0108): spending at least
+/// `at_least` adds `add_ms` to its duration.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpentStep {
+    pub at_least: u32,
+    pub add_ms: u32,
 }
 
 /// What an `Immunity` makes its bearer immune to (ADR 0104).
@@ -1835,6 +2129,25 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
         );
     }
     validate_schools(&rules.schools, path, errors);
+    let resources = &rules.resources;
+    check_wait(
+        resources.out_of_combat_ms,
+        path,
+        "resources.out_of_combat_ms",
+        errors,
+    );
+    if !(-100..=0).contains(&resources.min_rate_percent) {
+        errors.push(format!(
+            "{path}: `resources.min_rate_percent` is {}, must be -100 to 0",
+            resources.min_rate_percent
+        ));
+    }
+    if !(0..=1_000).contains(&resources.max_rate_percent) {
+        errors.push(format!(
+            "{path}: `resources.max_rate_percent` is {}, must be 0 to 1000",
+            resources.max_rate_percent
+        ));
+    }
 }
 
 /// What an ability's `school` says when it has none (ADR 0107).
@@ -1874,6 +2187,110 @@ fn validate_schools(schools: &[SchoolData], path: &str, errors: &mut Vec<String>
             ));
         }
     }
+}
+
+/// Most a gain rule's `every_percent` may be: a share of a health pool.
+const MAX_GAIN_PERCENT: u32 = 100;
+
+/// Checks one gain rule (ADR 0108) of `resource` in `class`: its amount,
+/// and the fields its trigger takes and needs. The abilities it names are
+/// checked by `validate_references`.
+fn validate_gain(
+    class: &ClassData,
+    resource: &ResourceData,
+    gain: &GainData,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    use GainTrigger as T;
+    let at = format!("{at} gain `{:?}`", gain.trigger);
+    check_range(gain.amount, 1, resource.max, &at, "amount", errors);
+    // Reserved: nothing raises them until their slices land.
+    if matches!(gain.trigger, T::OnPetHit | T::OnPetDeath | T::OnStrainJump) {
+        errors.push(format!(
+            "{at}: this trigger arrives with summons (slice 1.10) or spreading (slice 1.13)"
+        ));
+    }
+    if gain.trigger == T::OnSwing && class.auto_attack.weapon == Weapon::None {
+        errors.push(format!(
+            "{at}: `OnSwing` needs a weapon: class `{}` has no auto attacks",
+            class.id
+        ));
+    }
+    let field =
+        |present: bool, allowed: bool, needed: bool, name: &str, errors: &mut Vec<String>| {
+            if present && !allowed {
+                errors.push(format!("{at}: `{name}` does not apply to this trigger"));
+            } else if !present && needed {
+                errors.push(format!("{at}: this trigger needs `{name}`"));
+            }
+        };
+    let percent_needed = matches!(gain.trigger, T::OnHealthLost | T::OnAllyDamagedNearby);
+    field(
+        gain.every_percent.is_some(),
+        percent_needed || gain.trigger == T::OnDamageTaken,
+        percent_needed,
+        "every_percent",
+        errors,
+    );
+    if let Some(percent) = gain.every_percent {
+        check_range(percent, 1, MAX_GAIN_PERCENT, &at, "every_percent", errors);
+    }
+    let nearby = gain.trigger == T::OnAllyDamagedNearby;
+    field(gain.range_mm.is_some(), nearby, nearby, "range_mm", errors);
+    if let Some(range) = gain.range_mm {
+        check_range(range, 1, MAX_RANGE_MM, &at, "range_mm", errors);
+    }
+    field(
+        gain.every_pulse.is_some(),
+        matches!(gain.trigger, T::OnDotTick | T::OnHealTick),
+        false,
+        "every_pulse",
+        errors,
+    );
+    if let Some(every) = gain.every_pulse {
+        check_range(every, 2, MAX_GAIN_PERCENT, &at, "every_pulse", errors);
+    }
+    let beat = gain.trigger == T::OnBeat;
+    field(gain.window_ms.is_some(), beat, beat, "window_ms", errors);
+    if let Some(ms) = gain.window_ms {
+        check_wait(ms, &at, "window_ms", errors);
+    }
+    field(
+        gain.max_per_cast.is_some(),
+        matches!(
+            gain.trigger,
+            T::OnHit
+                | T::OnControlLanded
+                | T::OnInterrupt
+                | T::OnUnitMoved
+                | T::OnDispel
+                | T::OnZoneTick
+        ),
+        false,
+        "max_per_cast",
+        errors,
+    );
+    if let Some(max) = gain.max_per_cast {
+        check_range(max, gain.amount, resource.max, &at, "max_per_cast", errors);
+    }
+    // Swings, hurt allies and the reserved triggers name no spell of
+    // their own to filter by.
+    field(
+        !gain.abilities.is_empty(),
+        !matches!(
+            gain.trigger,
+            T::OnSwing
+                | T::OnSwingTaken
+                | T::OnAllyDamagedNearby
+                | T::OnPetHit
+                | T::OnPetDeath
+                | T::OnStrainJump
+        ),
+        false,
+        "abilities",
+        errors,
+    );
 }
 
 fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
@@ -1935,7 +2352,11 @@ fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
                 resource.start, resource.max
             ));
         }
-        for (field, rate) in [("regen", resource.regen), ("decay", resource.decay)] {
+        let decay = resource.decay.map(|decay| Rate {
+            amount: decay.amount,
+            every_ms: decay.every_ms,
+        });
+        for (field, rate) in [("regen", resource.regen), ("decay", decay)] {
             if let Some(rate) = rate {
                 check_range(
                     rate.amount,
@@ -1954,21 +2375,25 @@ fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
                 );
             }
         }
-        for gain in &resource.gains {
-            if gain.trigger == GainTrigger::OnSwing && class.auto_attack.weapon == Weapon::None {
-                errors.push(format!(
-                    "{at}: `gains` `OnSwing` needs a weapon: class `{}` has no auto attacks",
-                    class.id
-                ));
-            }
-            check_range(
-                gain.amount,
-                1,
-                resource.max,
-                &at,
-                &format!("gains {:?} amount", gain.trigger),
-                errors,
+        if let Some(decay) = resource.decay {
+            let waits = matches!(
+                decay.when,
+                DecayWhen::NoGain | DecayWhen::NoDamageDealt | DecayWhen::NoSpellCompleted
             );
+            match decay.after_ms {
+                Some(ms) if waits => check_wait(ms, &at, "decay.after_ms", errors),
+                None if waits => errors.push(format!(
+                    "{at}: `decay.when = \"{:?}\"` needs `decay.after_ms`",
+                    decay.when
+                )),
+                Some(_) => errors.push(format!(
+                    "{at}: `decay.after_ms` is only for `when` `NoGain`, `NoDamageDealt` or `NoSpellCompleted` (`OutOfCombat` waits `resources.out_of_combat_ms`)"
+                )),
+                None => {}
+            }
+        }
+        for gain in &resource.gains {
+            validate_gain(class, resource, gain, &at, errors);
         }
     }
     let attack = &class.auto_attack;
@@ -2276,7 +2701,11 @@ fn validate_ability(
         (_, Some(_)) => errors.push(format!("{at}: `gcd_ms` is only for `gcd = \"Custom\"`")),
         _ => {}
     }
-    if ability.gcd == Gcd::Off && ability.cooldown_ms == 0 && ability.cast_time_ms == 0 {
+    if ability.gcd == Gcd::Off
+        && ability.cooldown_ms == 0
+        && ability.cast_time_ms == 0
+        && !ability.passive
+    {
         errors.push(format!(
             "{at}: `cooldown_ms` is 0 on an instant off the global cooldown, so it could fire every tick"
         ));
@@ -2377,23 +2806,34 @@ fn validate_ability(
             "{at}: at most one `Charge`, `Leap`, `Dash`, `Teleport`, `TeleportTarget` or `Swap` per ability"
         ));
     }
+    validate_resource_rules(class, ability, rules, &at, errors);
     let side = ability.area.as_ref().map(|area| area.affects);
     for (index, effect) in ability.effects.iter().enumerate() {
         let at = format!("{at} effect {}", index + 1);
         validate_effect(effect, ability, side, rules, &at, errors);
-        // A shield's leaves are itself and its triggers, which may gain, as
-        // are a dispel's (ADR 0105).
-        let gains = !matches!(
+        // An ability's own gain (ADR 0108) is its caster's: a resource of
+        // its class (a shield's and a dispel's triggers check theirs).
+        if !matches!(
             effect,
             EffectData::Shield { .. } | EffectData::Cleanse { .. } | EffectData::Purge { .. }
-        ) && effect
-            .leaves()
-            .iter()
-            .any(|effect| matches!(effect, EffectData::GainResource { .. }));
-        if gains {
-            errors.push(format!(
-                "{at}: `GainResource` is only for a shield trigger (resource gains from abilities come with slice 1.9)"
-            ));
+        ) {
+            for leaf in effect.leaves() {
+                let EffectData::GainResource { resource, .. } = leaf else {
+                    continue;
+                };
+                match class {
+                    Some(class) if !class.resources.iter().any(|held| held.id == *resource) => {
+                        errors.push(format!(
+                            "{at}: `GainResource` `resource` `{resource}` is not a resource of class `{}`",
+                            class.id
+                        ));
+                    }
+                    Some(_) => {}
+                    None => errors.push(format!(
+                        "{at}: a shared ability has no class, so no resource to gain"
+                    )),
+                }
+            }
         }
         if let EffectData::Shield {
             on_depleted,
@@ -2462,6 +2902,170 @@ fn validate_ability(
                     }
                 }
             }
+        }
+    }
+}
+
+/// Checks a finisher's crowd control steps (ADR 0108): only on a
+/// finisher, at most [`MAX_SPENT_STEPS`], each spending more than the
+/// last (above the finisher's minimum, within its resource) and adding
+/// more time (at most [`MAX_RESOURCE_WAIT_MS`]).
+fn validate_spent_steps(
+    class: Option<&ClassData>,
+    ability: &AbilityData,
+    steps: &[SpentStep],
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    if steps.is_empty() {
+        return;
+    }
+    let Some(spend) = &ability.spend_all else {
+        errors.push(format!(
+            "{at}: `per_spent_steps` needs a finisher (`spend_all`)"
+        ));
+        return;
+    };
+    if steps.len() > MAX_SPENT_STEPS {
+        errors.push(format!(
+            "{at}: `per_spent_steps` holds {} steps, more than {MAX_SPENT_STEPS}",
+            steps.len()
+        ));
+    }
+    let most = class
+        .and_then(|class| {
+            class
+                .resources
+                .iter()
+                .find(|held| held.id == spend.resource)
+        })
+        .map_or(u32::MAX, |held| held.max);
+    let mut last = (spend.min, 0);
+    for step in steps {
+        if step.at_least <= last.0 || step.at_least > most {
+            errors.push(format!(
+                "{at}: `per_spent_steps` `at_least` {} is not above {} and at most {most}",
+                step.at_least, last.0
+            ));
+        }
+        if step.add_ms <= last.1 {
+            errors.push(format!(
+                "{at}: `per_spent_steps` `add_ms` {} is not more than {}",
+                step.add_ms, last.1
+            ));
+        }
+        check_wait(step.add_ms, at, "per_spent_steps.add_ms", errors);
+        last = (step.at_least, step.add_ms);
+    }
+}
+
+/// Checks an ability's resource rules (ADR 0108) and its effects'
+/// schools (ADR 0107): a health cost below the class's pool, a finisher's
+/// spend, what `per_spent` needs, a passive ability's shape, and that a
+/// school no interrupt locks is not named with `usable_while = ["Lockout"]`.
+fn validate_resource_rules(
+    class: Option<&ClassData>,
+    ability: &AbilityData,
+    rules: Option<&CombatRules>,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    if ability.health_cost > 0 {
+        match class {
+            Some(class) => check_range(
+                ability.health_cost,
+                1,
+                class.health_pool.saturating_sub(1).max(1),
+                at,
+                "health_cost",
+                errors,
+            ),
+            None => errors.push(format!(
+                "{at}: a shared ability costs nothing: no `health_cost`"
+            )),
+        }
+    }
+    if let Some(spend) = &ability.spend_all {
+        match class.and_then(|class| {
+            class
+                .resources
+                .iter()
+                .find(|held| held.id == spend.resource)
+        }) {
+            Some(held) => check_range(spend.min, 1, held.max, at, "spend_all.min", errors),
+            None => errors.push(format!(
+                "{at}: `spend_all.resource` `{}` is not a resource of its class",
+                spend.resource
+            )),
+        }
+        if spend.resource == ability.resource {
+            errors.push(format!(
+                "{at}: `spend_all` spends all of `{}`, so `resource` names another (or `None`)",
+                spend.resource
+            ));
+        }
+    }
+    for leaf in ability.leaves() {
+        let per_spent = leaf.per_spent();
+        if per_spent > 0 && ability.spend_all.is_none() {
+            errors.push(format!("{at}: `per_spent` needs a finisher (`spend_all`)"));
+        }
+        if per_spent > MAX_AMOUNT / 1_000 {
+            errors.push(format!(
+                "{at}: `per_spent` {per_spent} is more than {} per point",
+                MAX_AMOUNT / 1_000
+            ));
+        }
+        let zero = match *leaf {
+            EffectData::Damage { amount, .. }
+            | EffectData::Heal { amount, .. }
+            | EffectData::DamageOverTime { amount, .. } => amount == 0,
+            _ => false,
+        };
+        if zero && per_spent == 0 {
+            errors.push(format!("{at}: `amount` is 0 without `per_spent`"));
+        }
+        validate_spent_steps(class, ability, leaf.spent_steps(), at, errors);
+        if let Some(key) = leaf.own_school()
+            && let Some(rules) = rules
+            && !rules.schools.iter().any(|school| school.id == key)
+        {
+            errors.push(format!(
+                "{at}: effect `school` `{key}` is not a school of combat.toml"
+            ));
+        }
+    }
+    if let Some(rules) = rules
+        && ability.usable_while.contains(&Hindrance::Lockout)
+        && rules
+            .schools
+            .iter()
+            .any(|school| school.id == ability.school && !school.lockable)
+    {
+        errors.push(format!(
+            "{at}: `usable_while` names `Lockout`, but no interrupt locks school `{}`",
+            ability.school
+        ));
+    }
+    if ability.passive {
+        let lasting = ability.leaves().iter().all(|effect| {
+            effect.lasts() && !effect.leaves_debuff()
+                || matches!(effect, EffectData::DamageOverTime { .. })
+        });
+        if ability.target_type != TargetType::SelfTarget
+            || ability.cast_time_ms != 0
+            || ability.cooldown_ms != 0
+            || ability.gcd != Gcd::Off
+            || ability.resource != "None"
+            || ability.health_cost != 0
+            || ability.spend_all.is_some()
+            || ability.area.is_some()
+            || !ability.conditions.is_empty()
+            || !lasting
+        {
+            errors.push(format!(
+                "{at}: a `passive` ability is `Self`, instant, `gcd = \"Off\"`, free, without cooldown, area or conditions, and only leaves auras"
+            ));
         }
     }
 }
@@ -2886,6 +3490,7 @@ fn validate_references(
                 | EffectData::Heal {
                     amount,
                     scale: Some(scale),
+                    ..
                 }) = effect
                 else {
                     continue;
@@ -2911,6 +3516,38 @@ fn validate_references(
     let mut ids: BTreeMap<&str, &str> = BTreeMap::new();
     for (index, (path, class)) in classes.iter().enumerate() {
         let at = format!("{path}: class `{}`", class.id);
+        // The abilities gain rules name (ADR 0108): any class's, or a
+        // shared one; `while_aura` and `unless_aura` one that leaves an
+        // aura.
+        let gain_names = |gain: &GainData, at: &str, errors: &mut Vec<String>| {
+            for id in &gain.abilities {
+                if !keys.contains_key(id.as_str()) {
+                    errors.push(format!(
+                        "{at}: `abilities` names `{id}`, which no class file defines"
+                    ));
+                }
+            }
+            if let Some(id) = &gain.while_aura {
+                aura(id, at, "while_aura", errors);
+            }
+            if let Some(id) = &gain.unless_aura {
+                aura(id, at, "unless_aura", errors);
+                if gain.while_aura.as_ref() == Some(id) {
+                    errors.push(format!(
+                        "{at}: `while_aura` and `unless_aura` both name `{id}`: it never fires"
+                    ));
+                }
+            }
+        };
+        for resource in &class.resources {
+            for gain in &resource.gains {
+                gain_names(
+                    gain,
+                    &format!("{at} resource `{}` gain `{:?}`", resource.id, gain.trigger),
+                    errors,
+                );
+            }
+        }
         for passive in &class.passives {
             let at = format!("{at} passive `{}`", passive.id);
             if passive.id.trim().is_empty() {
@@ -2956,6 +3593,37 @@ fn validate_references(
                         missing_health,
                     } => {
                         validate_healing_done(*percent, missing_health.as_ref(), rules, &at, errors)
+                    }
+                    PassiveEffectData::ResourceGain { resource, gain } => {
+                        match class.resources.iter().find(|held| held.id == *resource) {
+                            Some(held) => validate_gain(class, held, gain, &at, errors),
+                            None => errors.push(format!(
+                                "{at}: `resource` `{resource}` is not a resource of class `{}`",
+                                class.id
+                            )),
+                        }
+                        gain_names(gain, &at, errors);
+                    }
+                    PassiveEffectData::Threshold {
+                        resource,
+                        at_least,
+                        ability,
+                    } => {
+                        match class.resources.iter().find(|held| held.id == *resource) {
+                            Some(held) => {
+                                check_range(*at_least, 1, held.max, &at, "at_least", errors)
+                            }
+                            None => errors.push(format!(
+                                "{at}: `resource` `{resource}` is not a resource of class `{}`",
+                                class.id
+                            )),
+                        }
+                        in_kit(ability, errors);
+                        if ability_of(ability).is_some_and(|data| !data.passive) {
+                            errors.push(format!(
+                                "{at}: `ability` `{ability}` is not a `passive` ability"
+                            ));
+                        }
                     }
                 }
             }
@@ -3008,8 +3676,11 @@ fn validate_effect(
         )),
         None => {}
     };
+    // A finisher's effect may get its whole amount from `per_spent`
+    // (ADR 0108); `validate_resource_rules` checks that one of them gives.
+    let least = u32::from(effect.per_spent() == 0);
     let over_time = |amount: u32, duration_ms: u32, tick_ms: u32, errors: &mut Vec<String>| {
-        check_range(amount, 1, MAX_AMOUNT, at, "amount", errors);
+        check_range(amount, least, MAX_AMOUNT, at, "amount", errors);
         check_time(duration_ms, true, at, "duration_ms", errors);
         check_time(tick_ms, true, at, "tick_interval_ms", errors);
         if tick_ms > 0 && !duration_ms.is_multiple_of(tick_ms) {
@@ -3049,19 +3720,30 @@ fn validate_effect(
     match *effect {
         EffectData::Damage { amount, .. } => {
             harmful(errors, "Damage");
-            check_range(amount, 1, MAX_AMOUNT, at, "amount", errors);
+            check_range(amount, least, MAX_AMOUNT, at, "amount", errors);
         }
         EffectData::Heal { amount, .. } => {
             helpful(errors, "Heal");
-            check_range(amount, 1, MAX_AMOUNT, at, "amount", errors);
+            check_range(amount, least, MAX_AMOUNT, at, "amount", errors);
         }
         EffectData::DamageOverTime {
             amount,
             duration_ms,
             tick_interval_ms,
+            non_lethal,
             ..
         } => {
-            harmful(errors, "DamageOverTime");
+            // A passive ability's damage over time is its own fighter's
+            // (Brimming, ADR 0108), and never kills it.
+            if ability.passive {
+                if !non_lethal {
+                    errors.push(format!(
+                        "{at}: a `passive` ability's `DamageOverTime` hurts its own fighter: it must be `non_lethal`"
+                    ));
+                }
+            } else {
+                harmful(errors, "DamageOverTime");
+            }
             over_time(amount, duration_ms, tick_interval_ms, errors);
         }
         EffectData::HealOverTime {
@@ -3301,6 +3983,41 @@ fn validate_effect(
         EffectData::RefreshAura { .. } => {}
         EffectData::GainResource { amount, .. } => {
             check_range(amount, 1, MAX_AMOUNT, at, "amount", errors);
+        }
+        EffectData::ResourceRates {
+            ref resource,
+            duration_ms,
+            gain_percent,
+            regen_percent,
+            pause_decay,
+            ..
+        } => {
+            helpful(errors, "ResourceRates");
+            check_time(duration_ms, true, at, "duration_ms", errors);
+            if Resource::from_name(resource).is_none() {
+                errors.push(format!("{at}: `resource` `{resource}` is not a resource"));
+            }
+            let (min, max) = rules.map_or((-100, 1_000), |rules| {
+                (
+                    rules.resources.min_rate_percent,
+                    rules.resources.max_rate_percent,
+                )
+            });
+            for (field, value) in [
+                ("gain_percent", gain_percent),
+                ("regen_percent", regen_percent),
+            ] {
+                if !(min..=max).contains(&value) {
+                    errors.push(format!(
+                        "{at}: `{field}` is {value}, must be {min} to {max}"
+                    ));
+                }
+            }
+            if gain_percent == 0 && regen_percent == 0 && !pause_decay {
+                errors.push(format!(
+                    "{at}: a `ResourceRates` changes nothing: give `gain_percent`, `regen_percent` or `pause_decay`"
+                ));
+            }
         }
         EffectData::Interrupt { lockout_ms } => {
             harmful(errors, "Interrupt");
@@ -3687,6 +4404,31 @@ pub fn is_martial(ability: &AbilityData, rules: Option<&CombatRules>) -> bool {
         })
 }
 
+/// Whether one effect of an ability is physical or martial for dispels
+/// (ADR 0105, ADR 0107). An effect in a school of its own (decided
+/// 2026-12-12) is when that school is `physical` or it deals `Physical`
+/// damage; every other effect is when the ability is ([`is_martial`]).
+pub fn is_martial_effect(
+    ability: &AbilityData,
+    effect: &EffectData,
+    rules: Option<&CombatRules>,
+) -> bool {
+    let Some(school) = effect.own_school() else {
+        return is_martial(ability, rules);
+    };
+    rules.is_some_and(|rules| {
+        rules
+            .schools
+            .iter()
+            .any(|known| known.physical && known.id == school)
+    }) || match effect {
+        EffectData::Damage { categories, .. } | EffectData::DamageOverTime { categories, .. } => {
+            categories.to_vec().contains(&DamageCategory::Physical)
+        }
+        _ => false,
+    }
+}
+
 /// Checks the dispel types of an ability's auras (ADR 0105): every debuff
 /// has one (its effect's `dispel`, else the ability's); a physical or
 /// martial ability's auras are `None` or `Bleed`; a healing reduction is
@@ -3698,8 +4440,9 @@ fn validate_dispel_types(
     errors: &mut Vec<String>,
 ) {
     use crate::dispel::DispelType;
-    let martial = is_martial(ability, rules);
-    let not_martial = |kind: DispelType, at: &str, errors: &mut Vec<String>| {
+    // Each effect is judged by its own school (ADR 0107): the ability's
+    // type binds every effect that inherits it.
+    let not_martial = |martial: bool, kind: DispelType, at: &str, errors: &mut Vec<String>| {
         if martial && !matches!(kind, DispelType::Undispellable | DispelType::Bleed) {
             errors.push(format!(
                 "{at}: a physical or martial ability's effects are never dispellable: `dispel` is `None` or `Bleed`, not `{}`",
@@ -3707,14 +4450,17 @@ fn validate_dispel_types(
             ));
         }
     };
-    if let Some(kind) = ability.dispel {
-        not_martial(kind, at, errors);
-    }
     let mut missing = false;
     for (index, effect) in ability.leaves().into_iter().enumerate() {
         let at = format!("{at} leaf {}", index + 1);
-        if let Some(kind) = effect.own_dispel() {
-            not_martial(kind, &at, errors);
+        let martial = is_martial_effect(ability, effect, rules);
+        match effect.own_dispel() {
+            Some(kind) => not_martial(martial, kind, &at, errors),
+            None => {
+                if let Some(kind) = ability.dispel {
+                    not_martial(martial, kind, &at, errors);
+                }
+            }
         }
         if !effect.lasts() {
             continue;

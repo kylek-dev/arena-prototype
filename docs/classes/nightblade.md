@@ -387,7 +387,8 @@ other kit has: hide, strike, vanish, strike again.
 - **Area:** single target
 - **Effects:** marks the target with a shadow scar for 12 s: healing
   received is reduced by 30%. Twinfang Cut and Hollow Rend refresh it.
-  A debuff, so cleanses can remove it. School: Umbral.
+  A healing reduction, so it cannot be dispelled (template "Dispels").
+  School: Umbral.
 - **Use:** keep it on the kill target; refresh it for free with the
   builder.
 - **Icon brief:** a dark violet scar across a pale hand, a green healing
@@ -509,7 +510,9 @@ mini-burst.
   from outside the Veil has a 1.5 s cast bar.
 - Nightburst is the Nightblade's only area crowd control and catches at most
   three enemies; after it, the Nightblade has no area peel for 60 s.
-- Hollow Rend and Gloomscar are debuffs a healer can cleanse.
+- Hollow Rend's shadow wound is a debuff a healer can cleanse (if Magic);
+  Gloomscar cannot be cleansed, so its counter is outhealing it or killing
+  the Nightblade.
 
 ## New mechanics
 

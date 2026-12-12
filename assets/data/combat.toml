@@ -106,6 +106,18 @@ min_damage_cooldown_ms = 15_000
 max_absorb_percent = 50
 consume_order = "Oldest"
 
+# Class resources (ADR 0108). A fighter is out of combat once it has
+# neither dealt damage to an enemy nor taken damage from one for
+# `out_of_combat_ms`: a resource whose decay waits `when = "OutOfCombat"`
+# decays only then. `ResourceRates` auras on one resource sum their gain
+# and regeneration percentages, then clamp to `min_rate_percent` (-100
+# stops it) and `max_rate_percent`.
+# proposed (ADR 0108), user to tune
+[resources]
+out_of_combat_ms = 6_000
+min_rate_percent = -100
+max_rate_percent = 200
+
 # Spell schools (ADR 0107): every ability names one, or "None". An
 # interrupt locks the school of the cast it stops, for the interrupting
 # ability's lockout: the fighter's other schools and its schoolless
@@ -114,11 +126,15 @@ consume_order = "Oldest"
 # new ones at the end. A `physical` school's abilities are physical or
 # martial for dispels (ADR 0105): their effects are never dispellable.
 # Martial (Gladiator), Weapon (Sunwarden's hammer and chain) and Blade
-# (Nightblade's weapon techniques) are; the rest are spells.
+# (Nightblade's weapon techniques) are; the rest are spells. A silence
+# never stops a `silence_exempt` school (Martial), and an interrupt never
+# locks a school with `lockable = false` (Weapon: Disarm covers weapon
+# blows); it still stops the cast (both decided 2026-12-12).
 # proposed (ADR 0107), user to review
 [[schools]]
 id = "Martial"
 physical = true
+silence_exempt = true
 
 [[schools]]
 id = "Blade"
@@ -133,6 +149,7 @@ id = "Radiant"
 [[schools]]
 id = "Weapon"
 physical = true
+lockable = false
 
 [[schools]]
 id = "Shadow"

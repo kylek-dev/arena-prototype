@@ -137,10 +137,48 @@ fn condition(condition: &ConditionData) -> String {
     }
 }
 
+/// An effect's finisher scaling and own school (ADR 0107, ADR 0108),
+/// written only when set.
+fn extras(effect: &EffectData) -> String {
+    let mut out = String::new();
+    if effect.per_spent() > 0 {
+        let _ = write!(out, ", perSpent: {}", effect.per_spent());
+    }
+    let steps = effect.spent_steps();
+    if !steps.is_empty() {
+        let steps: Vec<String> = steps
+            .iter()
+            .map(|step| format!("{{ atLeast: {}, addMs: {} }}", step.at_least, step.add_ms))
+            .collect();
+        let _ = write!(out, ", perSpentSteps: [{}]", steps.join(", "));
+    }
+    if let Some(school) = effect.own_school() {
+        let _ = write!(out, ", school: {}", quote(school));
+    }
+    if let EffectData::DamageOverTime {
+        non_lethal: true, ..
+    } = effect
+    {
+        out.push_str(", nonLethal: true");
+    }
+    out
+}
+
 /// One effect as the file writes it: its `type` and fields, times in ms,
 /// and its own dispel type if it names one (ADR 0105).
 fn effect(effect: &EffectData) -> String {
     let written = effect_fields(effect);
+    let extra = extras(effect);
+    let written = if extra.is_empty() {
+        written
+    } else {
+        format!(
+            "{}{extra} }}",
+            written
+                .strip_suffix(" }")
+                .expect("an effect closes its braces")
+        )
+    };
     match effect.own_dispel() {
         Some(kind) => format!(
             "{}, dispel: {} }}",
@@ -192,6 +230,7 @@ fn effect_fields(effect: &EffectData) -> String {
             amount,
             categories: c,
             scale: ref scaled,
+            ..
         } => format!(
             "{{ type: \"Damage\", amount: {amount}, categories: {}{} }}",
             categories(c.to_vec()),
@@ -200,6 +239,7 @@ fn effect_fields(effect: &EffectData) -> String {
         EffectData::Heal {
             amount,
             scale: ref scaled,
+            ..
         } => format!("{{ type: \"Heal\", amount: {amount}{} }}", scale(scaled)),
         EffectData::DamageOverTime {
             amount,
@@ -399,6 +439,17 @@ fn effect_fields(effect: &EffectData) -> String {
             amount,
         } => format!(
             "{{ type: \"GainResource\", resource: {}, amount: {amount} }}",
+            quote(resource)
+        ),
+        EffectData::ResourceRates {
+            ref resource,
+            duration_ms,
+            gain_percent,
+            regen_percent,
+            pause_decay,
+            ..
+        } => format!(
+            "{{ type: \"ResourceRates\", resource: {}, durationMs: {duration_ms}, gainPercent: {gain_percent}, regenPercent: {regen_percent}, pauseDecay: {pause_decay} }}",
             quote(resource)
         ),
         EffectData::Interrupt { lockout_ms } => {
@@ -609,8 +660,25 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
         .map_or_else(|| "null".to_owned(), |ms| ms.to_string());
     let effects: Vec<_> = ability.effects.iter().map(effect).collect();
     let conditions: Vec<_> = ability.conditions.iter().map(condition).collect();
+    // Health costs, spend-all finishers and passive abilities (ADR 0108),
+    // written only when set.
+    let mut resources = String::new();
+    if ability.health_cost > 0 {
+        let _ = writeln!(resources, "    healthCost: {},", ability.health_cost);
+    }
+    if let Some(spend) = &ability.spend_all {
+        let _ = writeln!(
+            resources,
+            "    spendAll: {{ resource: {}, min: {} }},",
+            quote(&spend.resource),
+            spend.min
+        );
+    }
+    if ability.passive {
+        resources.push_str("    passive: true,\n");
+    }
     format!(
-        "  {{\n    id: {},\n    index: {index},\n    name: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    minRangeMm: {},\n    groundRadiusMm: {ground_radius},\n    castWhileMoving: {},\n    school: {},\n    weapon: {},\n    dispel: {},\n    usableWhile: [{}],\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
+        "  {{\n    id: {},\n    index: {index},\n    name: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n{resources}    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    minRangeMm: {},\n    groundRadiusMm: {ground_radius},\n    castWhileMoving: {},\n    school: {},\n    weapon: {},\n    dispel: {},\n    usableWhile: [{}],\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
         quote(&ability.id),
         quote(&ability.name),
         class.map_or_else(|| "null".to_owned(), quote),
@@ -822,14 +890,28 @@ export type SpellEffectData = (
       readonly amount: number;
       readonly categories: readonly DamageCategory[];
       readonly scale?: AmountScale;
+      /** Added per point a finisher spends (ADR 0108). */
+      readonly perSpent?: number;
+      /** Its own school, over the ability's (ADR 0107). */
+      readonly school?: string;
     }}
-  | {{ readonly type: \"Heal\"; readonly amount: number; readonly scale?: AmountScale }}
+  | {{
+      readonly type: \"Heal\";
+      readonly amount: number;
+      readonly scale?: AmountScale;
+      readonly perSpent?: number;
+    }}
   | {{
       readonly type: \"DamageOverTime\";
       readonly amount: number;
       readonly durationMs: number;
       readonly tickIntervalMs: number;
       readonly categories: readonly DamageCategory[];
+      /** Added to each pulse per point a finisher spends (ADR 0108). */
+      readonly perSpent?: number;
+      readonly school?: string;
+      /** Never takes the last health (ADR 0108). */
+      readonly nonLethal?: true;
     }}
   | {{
       readonly type: \"HealOverTime\";
@@ -843,6 +925,8 @@ export type SpellEffectData = (
       readonly durationMs: number;
       /** Timed from the landing of the move it rides with (ADR 0106). */
       readonly afterMove?: true;
+      /** A finisher's steps: spending at least `atLeast` adds `addMs`, the highest step reached (ADR 0108). */
+      readonly perSpentSteps?: readonly {{ readonly atLeast: number; readonly addMs: number }}[];
     }}
   | {{ readonly type: \"MovementSpeed\"; readonly percent: number; readonly durationMs: number }}
   | {{
@@ -913,6 +997,14 @@ export type SpellEffectData = (
     }}
   | {{ readonly type: \"RefreshAura\"; readonly ability: SpellKey }}
   | {{ readonly type: \"GainResource\"; readonly resource: string; readonly amount: number }}
+  | {{
+      readonly type: \"ResourceRates\";
+      readonly resource: string;
+      readonly durationMs: number;
+      readonly gainPercent: number;
+      readonly regenPercent: number;
+      readonly pauseDecay: boolean;
+    }}
   | {{ readonly type: \"Interrupt\"; readonly lockoutMs: number }}
   | {{
       readonly type: \"Immunity\";
@@ -1012,6 +1104,12 @@ export type SpellRow = {{
   /** A resource of the class that defines it, or \"None\". */
   readonly resource: string;
   readonly cost: number;
+  /** Health it costs, paid as it completes; never lethal (ADR 0108). */
+  readonly healthCost?: number;
+  /** A finisher: spends all of a resource, at least `min` (ADR 0108). */
+  readonly spendAll?: {{ readonly resource: string; readonly min: number }};
+  /** A passive's auras, held by a threshold, never cast (ADR 0108). */
+  readonly passive?: true;
   readonly castMs: number;
   readonly cooldownMs: number;
   readonly gcd: \"Normal\" | \"Off\" | \"Custom\";

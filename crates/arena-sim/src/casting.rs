@@ -79,6 +79,9 @@ pub struct PreparedCast {
     pub target_id: Option<UnitId>,
     /// The ground point of a `Ground` spell (ADR 0101).
     pub point: Option<Position>,
+    /// What a finisher spent of its `spend_all` resource (ADR 0108), set
+    /// when its costs are paid; 0 for any other spell.
+    pub spent: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -169,14 +172,15 @@ impl CastingState {
             caster_id: caster.id,
             target_id,
             point: caster.ground.map(|ground| ground.point),
+            spent: 0,
         };
 
         let started = combat.start_cast(spell).map_err(CastError::Timing)?;
 
         match started {
             CastStart::Instant(_) => {
-                pay_costs(caster, spell, &costs);
-                Ok(Some(prepared))
+                let spent = pay_costs(caster, spell, &costs);
+                Ok(Some(PreparedCast { spent, ..prepared }))
             }
 
             CastStart::Casting => {
@@ -322,7 +326,7 @@ impl CastingState {
 
         match combat.tick() {
             Some(id) => {
-                let finished = self.pending.take().ok_or(CastError::StateMismatch)?;
+                let mut finished = self.pending.take().ok_or(CastError::StateMismatch)?;
 
                 if finished.spell.id != id {
                     return Err(CastError::StateMismatch);
@@ -330,7 +334,7 @@ impl CastingState {
 
                 // Costs were re-checked above on this same tick.
                 let costs = completion_costs.ok_or(CastError::StateMismatch)?;
-                pay_costs(caster, &finished.spell, &costs);
+                finished.spent = pay_costs(caster, &finished.spell, &costs);
 
                 Ok(Some(finished))
             }
@@ -375,7 +379,15 @@ fn check_costs(
         }
     }
 
-    // HP costs must leave at least 1 HP.
+    // A finisher needs at least its minimum (ADR 0108).
+    if let Some((resource, min)) = spell.spend_all
+        && caster.resources.get(&resource).copied().unwrap_or(0) < min
+    {
+        return Err(CastError::NotEnoughResource(resource));
+    }
+
+    // HP costs must leave at least 1 HP (ADR 0108: never lethal; a cast
+    // it would kill is refused).
     if spell.health_cost >= *caster.health && spell.health_cost > 0 {
         return Err(CastError::NotEnoughHealth);
     }
@@ -383,8 +395,15 @@ fn check_costs(
     Ok(costs)
 }
 
-/// Charges costs already confirmed by [`check_costs`] on the same state.
-fn pay_costs(caster: &mut CasterContext<'_>, spell: &Spell, costs: &BTreeMap<Resource, u32>) {
+/// Charges costs already confirmed by [`check_costs`] on the same state,
+/// returning what a finisher spent of its `spend_all` resource (all of it,
+/// ADR 0108; 0 for any other spell). A health cost is taken from health
+/// directly: shields and damage modifiers never lower it.
+fn pay_costs(
+    caster: &mut CasterContext<'_>,
+    spell: &Spell,
+    costs: &BTreeMap<Resource, u32>,
+) -> u32 {
     *caster.health = caster.health.saturating_sub(spell.health_cost);
 
     for (resource, &amount) in costs {
@@ -392,6 +411,13 @@ fn pay_costs(caster: &mut CasterContext<'_>, spell: &Spell, costs: &BTreeMap<Res
             *current = current.saturating_sub(amount);
         }
     }
+
+    spell.spend_all.map_or(0, |(resource, _)| {
+        caster
+            .resources
+            .get_mut(&resource)
+            .map_or(0, std::mem::take)
+    })
 }
 
 fn check_caster(spell: &Spell, caster: &CasterContext<'_>) -> Result<(), CastError> {

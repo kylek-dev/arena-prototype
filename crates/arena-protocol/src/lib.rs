@@ -22,6 +22,7 @@ use arena_sim::arena::{
 use arena_sim::auras::{Aura, Auras, MAX_AURAS, MAX_SPELL_EFFECTS, aura_spec};
 use arena_sim::classes::Class;
 use arena_sim::diminishing::{DR_KINDS, Diminishing, DrEntry, DrKind};
+use arena_sim::resources::{Beat, Tempo};
 use arena_sim::schools::{Lockouts, School};
 use arena_sim::spells::{Control, MAX_RESOURCES, SpellEffect, SpellId};
 use arena_sim::zones::{GroundArea, MAX_FIGHTER_AREAS, Stage};
@@ -116,7 +117,14 @@ use serde::{Deserialize, Serialize};
 ///     carries the list); decoding refuses a school the data lacks or one
 ///     outside the fighter's kit. `CastInterrupted` is unchanged: the
 ///     locked school is the stopped spell's.
-pub const PROTOCOL_VERSION: u16 = 29;
+/// 30: resource systems (ADR 0108): each fighter's resource timing
+///     (`tempo`, a `WireTempo`: the hold on each waiting decay, trailing
+///     zeros dropped, and the beat's school and ticks left) after `motion`,
+///     in snapshots and in deltas behind `MASK_TEMPO`; decoding refuses
+///     more holds than `MAX_RESOURCES`, a school the data lacks and a beat
+///     of 0 ticks. An interrupt of a cast in a school no interrupt locks
+///     (Weapon) locks nothing.
+pub const PROTOCOL_VERSION: u16 = 30;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -201,15 +209,25 @@ pub const PROTOCOL_VERSION: u16 = 29;
 ///    dispellable; the damage categories Radiant, Arcane and Water; the
 ///    PlagueDoctor's Mend in another school than its damage; the state
 ///    hash covers each school's timer; the melee fixture's school spells.
-pub const RULES_VERSION: u32 = 22;
+/// 23: resource systems (ADR 0108): resources gain from combat events by
+///    data rules (swings move into them), an ability's resource gain is its
+///    caster's, decay may wait for no gain, no damage dealt, no completed
+///    spell or out of combat, spend-all finishers scale per point spent,
+///    health costs feed Blood, threshold auras, gain and regeneration
+///    modifiers, the beat; a silence never stops a `silence_exempt` school
+///    (Martial), an interrupt never locks a school that is not `lockable`
+///    (Weapon), and an effect may name its own school; the class kits'
+///    decay waits; the state hash covers each fighter's holds and beat;
+///    the melee fixture's resource spells.
+pub const RULES_VERSION: u32 = 23;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
 /// world with full kits cooling down was about 17 KiB at worst then, and is
-/// about 28 KiB with the fixture kit's 68 abilities, a move and every
-/// lockable school locked on every fighter (protocol 29, measured by
-/// `the_largest_world_snapshot_fits_a_frame`,
-/// which also bounds two-byte spell indices); a full 3v3 snapshot is far
+/// 30,503 bytes with the fixture kit's 74 abilities, a move, every
+/// lockable school locked and the longest resource timing on every fighter
+/// (protocol 30; 32,291 bytes counting two-byte spell indices, measured by
+/// `the_largest_world_snapshot_fits_a_frame`); a full 3v3 snapshot is far
 /// smaller. The server never sends a larger frame.
 pub const MAX_SERVER_FRAME: usize = 32 * 1024;
 /// Largest join ticket accepted in `Hello`.
@@ -1320,6 +1338,85 @@ impl<'de> Deserialize<'de> for WireLockouts {
     }
 }
 
+/// A fighter's resource timing on the wire (ADR 0108, protocol 30): its
+/// holds (ticks before each waiting decay may run) in resource order with
+/// trailing zeros dropped, then its beat as `(school, ticks_left)` if any.
+/// A fighter with neither is two bytes. Decoding refuses more holds than
+/// `MAX_RESOURCES`, a school the data lacks and a beat of 0 ticks;
+/// [`Combatant::is_valid`] checks the rest against the fighter's class.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WireTempo(pub Tempo);
+
+impl Serialize for WireTempo {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let holds = &self.0.holds;
+        let used = holds
+            .iter()
+            .rposition(|&hold| hold > 0)
+            .map_or(0, |last| last + 1);
+        let beat = self
+            .0
+            .beat
+            .map(|beat| (beat.school.index() as u8, beat.ticks_left));
+        (&holds[..used], beat).serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for WireTempo {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        /// At most `MAX_RESOURCES` holds, read without allocating.
+        struct Holds([u32; MAX_RESOURCES]);
+        impl<'de> Deserialize<'de> for Holds {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                struct Visit;
+                impl<'de> serde::de::Visitor<'de> for Visit {
+                    type Value = Holds;
+                    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        write!(f, "at most {MAX_RESOURCES} resource holds")
+                    }
+                    fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                        self,
+                        mut seq: A,
+                    ) -> Result<Self::Value, A::Error> {
+                        let mut holds = [0; MAX_RESOURCES];
+                        let mut count = 0;
+                        while let Some(hold) = seq.next_element::<u32>()? {
+                            let slot = holds
+                                .get_mut(count)
+                                .ok_or_else(|| A::Error::invalid_length(count + 1, &self))?;
+                            *slot = hold;
+                            count += 1;
+                        }
+                        Ok(Holds(holds))
+                    }
+                }
+                deserializer.deserialize_seq(Visit)
+            }
+        }
+        let (Holds(holds), beat) = <(Holds, Option<(u8, u32)>)>::deserialize(deserializer)?;
+        let beat = match beat {
+            None => None,
+            Some((school, ticks_left)) => {
+                let school = School::from_index(usize::from(school)).ok_or_else(|| {
+                    D::Error::invalid_value(
+                        serde::de::Unexpected::Unsigned(u64::from(school)),
+                        &"a school of the data",
+                    )
+                })?;
+                if ticks_left == 0 {
+                    return Err(D::Error::invalid_value(
+                        serde::de::Unexpected::Unsigned(0),
+                        &"a beat of a tick or more",
+                    ));
+                }
+                Some(Beat { school, ticks_left })
+            }
+        };
+        Ok(WireTempo(Tempo { holds, beat }))
+    }
+}
+
 /// A fighter's diminishing returns on the wire (ADR 0098): every DR kind
 /// with a running window, in kind order, as `(kind, applications,
 /// ticks_left)`. Decoding refuses unknown kinds, kinds out of order or
@@ -1428,6 +1525,8 @@ pub struct FighterState {
     /// The fighter's knockback, pull, charge, leap or dash in progress
     /// (ADR 0106, protocol 28).
     pub motion: Option<WireMotion>,
+    /// The fighter's resource timing (ADR 0108, protocol 30).
+    pub tempo: WireTempo,
     /// Whether this fighter's player is attached. A disconnected fighter
     /// stands idle (no forfeit) and its player may rejoin with the same
     /// ticket; clients show it as disconnected. Not part of the rules or
@@ -1463,6 +1562,7 @@ impl FighterState {
             engaged: self.engaged.map(WireEngaged::engaged),
             areas: self.areas.0.clone(),
             motion: self.motion.map(WireMotion::motion),
+            tempo: self.tempo.0,
         }
     }
     pub fn new(fighter: &Combatant, connected: bool) -> Self {
@@ -1487,6 +1587,7 @@ impl FighterState {
             engaged: fighter.engaged.map(WireEngaged::of),
             areas: WireAreas(fighter.areas.clone()),
             motion: fighter.motion.map(WireMotion::of),
+            tempo: WireTempo(fighter.tempo),
             connected,
         }
     }

@@ -556,6 +556,17 @@ fn the_largest_world_snapshot_fits_a_frame() {
             remaining_ticks: arena_sim::forced::MAX_MOTION_TICKS,
             untargetable: true,
         });
+        // 30: every resource held as long as a resource rule may wait,
+        // and a beat as long (ADR 0108): the most a fighter's tempo takes.
+        let wait = arena_sim::data::ticks(arena_sim::data::MAX_RESOURCE_WAIT_MS);
+        let last = arena_sim::schools::School::all().last().unwrap();
+        fighter.tempo = WireTempo(arena_sim::resources::Tempo {
+            holds: [wait; arena_sim::spells::MAX_RESOURCES],
+            beat: Some(arena_sim::resources::Beat {
+                school: last,
+                ticks_left: wait,
+            }),
+        });
     }
     let frame = ServerMessage::Snapshot(snapshot).encode();
     // With more than 127 spells an index takes two bytes: each fighter's
@@ -683,15 +694,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 29);
+    assert_eq!(PROTOCOL_VERSION, 30);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 29,
+            protocol: 30,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 29, 2, 0xAB, 0xCD, 0]
+        [0, 30, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -711,13 +722,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 29,
+            protocol: 30,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 29, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 29, ticket, Some
+            0, 30, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 30, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -747,9 +758,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 22, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 23, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 22, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 23, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -783,13 +794,16 @@ fn the_wire_layout_is_pinned() {
     let mut fighter = snapshot.fighters[0].clone();
     fighter.swing_remaining = 300;
     let bytes = postcard::to_allocvec(&fighter).unwrap();
-    assert_eq!(bytes[bytes.len() - 6..], [0xAC, 0x02, 0, 0, 0, 1]);
+    assert_eq!(bytes[bytes.len() - 8..], [0xAC, 0x02, 0, 0, 0, 0, 0, 1]);
     fighter.engaged = Some(WireEngaged {
         actor: 1,
         chosen: true,
     });
     let bytes = postcard::to_allocvec(&fighter).unwrap();
-    assert_eq!(bytes[bytes.len() - 8..], [0xAC, 0x02, 1, 1, 1, 0, 0, 1]);
+    assert_eq!(
+        bytes[bytes.len() - 10..],
+        [0xAC, 0x02, 1, 1, 1, 0, 0, 0, 0, 1]
+    );
     // 28: a move is `Some` 1, its kind, spell index, goal (0 a point and
     // its `[x, z]` as zigzag varints, or 1 a unit and its stop), step and
     // ticks left as varints, and whether it makes its unit untargetable.
@@ -804,8 +818,8 @@ fn the_wire_layout_is_pinned() {
     });
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(
-        bytes[bytes.len() - 10..],
-        [1, 0, shove, 0, 2, 1, 100, 5, 0, 1]
+        bytes[bytes.len() - 12..],
+        [1, 0, shove, 0, 2, 1, 100, 5, 0, 0, 0, 1]
     );
     fighter.motion = Some(WireMotion {
         kind: WireDisplacement::Charge,
@@ -821,8 +835,8 @@ fn the_wire_layout_is_pinned() {
     let rush = u8::try_from(SpellId::named("test_rush").index()).unwrap();
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(
-        bytes[bytes.len() - 12..],
-        [1, 3, rush, 1, 1, 0xDC, 0x0B, 0xE8, 0x07, 90, 0, 1]
+        bytes[bytes.len() - 14..],
+        [1, 3, rush, 1, 1, 0xDC, 0x0B, 0xE8, 0x07, 90, 0, 0, 0, 1]
     );
     // 25: an aura is its spell index, effect, caster, ticks left and what
     // it holds as a varint (a shield's amount, 0 for other auras; ADR 0103).
@@ -1134,12 +1148,12 @@ fn the_wire_layout_is_pinned() {
     let encoded = postcard::to_allocvec(&fighter).unwrap();
     let auras = postcard::to_allocvec(&fighter.auras).unwrap();
     // 21: the swing timer and the engagement (0 and none here), and 24: the
-    // areas (none), and 28: the timed move (none), sit between the DR and
-    // `connected`.
-    let tail = [&auras[..], &bytes[..], &[0, 0, 0, 0], &[1]].concat();
+    // areas (none), 28: the timed move (none), and 30: the resource
+    // timing (no holds, no beat), sit between the DR and `connected`.
+    let tail = [&auras[..], &bytes[..], &[0, 0, 0, 0], &[0, 0], &[1]].concat();
     assert!(
         encoded.ends_with(&tail),
-        "auras, DR, swing timer, engagement, areas, motion, connected"
+        "auras, DR, swing timer, engagement, areas, motion, tempo, connected"
     );
     // 29: a fighter's lockouts are a list of (school, ticks left) for each
     // locked school, in school order (600 ticks is 0xD8 0x04), after the
@@ -4427,4 +4441,53 @@ fn moves_round_trip_and_are_checked() {
         [22]
     );
     assert!(postcard::from_bytes::<WireRejection>(&[23]).is_err());
+}
+
+/// 30: a fighter's resource timing (ADR 0108) is its holds with trailing
+/// zeros dropped, then its beat (`None` 0, or `Some` 1, school, ticks);
+/// decoding refuses too many holds, an unknown school and an empty beat,
+/// and a snapshot refuses a tempo its class could not hold.
+#[test]
+fn tempo_is_pinned_and_checked() {
+    use arena_sim::resources::{Beat, Tempo};
+    let song = arena_sim::schools::School::all()
+        .find(|school| {
+            arena_sim::data::CombatData::embedded().rules().schools[school.index()].id == "Song"
+        })
+        .unwrap();
+    let tempo = Tempo {
+        holds: [0, 180, 0, 0],
+        beat: Some(Beat {
+            school: song,
+            ticks_left: 90,
+        }),
+    };
+    let bytes = [2, 0, 0xB4, 0x01, 1, song.index() as u8, 90];
+    assert_eq!(postcard::to_allocvec(&WireTempo(tempo)).unwrap(), bytes);
+    assert_eq!(
+        postcard::from_bytes::<WireTempo>(&bytes),
+        Ok(WireTempo(tempo))
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireTempo::default()).unwrap(),
+        [0, 0]
+    );
+    let schools = arena_sim::schools::School::count() as u8;
+    for bad in [
+        &[5, 1, 1, 1, 1, 1, 0][..],
+        &[0, 1, schools, 5],
+        &[0, 1, 0, 0],
+    ] {
+        assert!(postcard::from_bytes::<WireTempo>(bad).is_err(), "{bad:?}");
+    }
+    // A snapshot of a hold on a resource that never waits is refused.
+    let mut snapshot = Snapshot::capture(&colosseum(1), 1, Vec::new(), &[true; MAX_FIGHTERS]);
+    let frame = ServerMessage::Snapshot(snapshot.clone()).encode();
+    assert!(ServerMessage::decode(&frame).is_ok());
+    snapshot.fighters[0].tempo = WireTempo(Tempo {
+        holds: [5, 0, 0, 0],
+        beat: None,
+    });
+    let frame = ServerMessage::Snapshot(snapshot).encode();
+    assert!(ServerMessage::decode(&frame).is_err());
 }

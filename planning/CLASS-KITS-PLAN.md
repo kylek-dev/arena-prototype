@@ -442,7 +442,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
   each validated against the map and its walls, with Displacement DR.
 - [x] **1.8 Interrupt schools.** Done: 15 schools from data (Martial, Blade and Weapon physical, which also marks effects martial for dispels), a required school on every ability (Break Free none), per-school lockouts with the interrupter's length (the longer lock wins), `usable_while` stunned and silenced fixtures, Radiant, Arcane and Water damage, school lockouts on the action bar (pending human review), protocol 29, rules 22, ADR 0107; Shoulder the Wound (renamed from Draw the Taint) may move healing reduction; usable while moving (1.13) and hound commands (1.10) deferred. Spell schools from data; lockout per
   school; abilities usable while silenced or stunned where a kit says so.
-- [ ] **1.9 Resource systems.** Gain triggers (on hit, on swing, on damage
+- [x] **1.9 Resource systems.** Done: gain rules on resources and passives read from each tick's events (weapon effects, swings dealt and taken, parries, controls, interrupts, damage taken by self or a nearby ally, damage-over-time pulses with `every_pulse`, zone ticks, purges, units hit or moved, health lost, spells completed, beats), decay waits (no gain, no damage, no spell, out of combat) with pause auras, spend-all finishers with linear and stepped scaling, health costs that cannot kill, threshold passives, rate modifiers, beat tracking, and the user's school rules (Martial ignores silence, Weapon never locked, per-effect schools); protocol 30, rules 23, ADR 0108; the 5 Zeal a second cap (1.13), Exchanged Hearts' cap (1.12), pet and strain triggers (1.10, 1.13) deferred. Gain triggers (on hit, on swing, on damage
   taken, on nearby ally damaged, on DoT tick, on unit moved), decay after
   idle, spend-all finishers that scale, health costs that cannot kill,
   thresholds that change abilities, out-of-combat drain.
@@ -461,14 +461,17 @@ abilities yet beyond fixtures. Each slice also builds every row that
   behind-the-target check.
 - [ ] **1.12 Links and bonds.** Damage share, redirect and transfer,
   health swap, leech, heal echo, overheal transfer. Movement that targets
-  the bond partner (Threadwalk, from 1.7).
+  the bond partner (Threadwalk, from 1.7). Exchanged Hearts' per-source cap on
+  Blood gained (from 1.9).
 - [ ] **1.13 Procs, channels and modifiers.** Auras that modify other
   abilities, cooldown resets and refunds, charges, channels (including
   while moving), casting while moving, spreading damage over time, consuming
   a damage over time for its remaining damage. Interruptible channels must
   count as lockable for school lockouts (`arena.rs` `lockable` counts only
   timed casts since 1.8), and a shared cooldown between two abilities
-  (Bloodbinder's Exchanged Hearts and Opened Artery).
+  (Bloodbinder's Exchanged Hearts and Opened Artery), and a per-second cap
+  on resource gains (Sunwarden: at most 5 Zeal a second, from 1.9; it needs
+  a per-fighter counter on the wire, so after 1.10's frame work).
 - [ ] **1.14 Ground anchors.** Persistent owned ground objects (Riftcaller
   Tears) with caps, lifetimes and interactions.
 - [ ] **1.15 Aura rules and fear variants.** An aura on only one target

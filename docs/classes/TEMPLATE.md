@@ -295,9 +295,14 @@ Kits use these so they can be built from data later. Source:
   modifiers, Summon, GainResource / ReduceResource, Interrupt (lockout),
   Conditional (target health above/below, target has/lacks an effect,
   caster has an effect, target stunned).
+- **Schools and lockouts (decided 2026-12-12):** Silence never stops
+  Martial abilities. Interrupts never lock out the Weapon school: Disarm is
+  the answer to weapon blows. A spell may trigger effects in different
+  schools (Crucible Blow: a Weapon blow, then a Radiant hit); each effect
+  carries its own school.
 - **Crowd control kinds:** Stun, Incapacitate (any damage breaks it), Fear
-  (runs from the caster), Silence (no spells, weapon blows allowed), Root
-  (no walking), Disarm (no weapon blows). Stun, incapacitate and fear take
+  (runs from the caster), Silence (no spells; weapon blows and Martial
+  abilities allowed), Root (no walking), Disarm (no weapon blows). Stun, incapacitate and fear take
   control away.
 - **Diminishing returns (current formula):** per target and kind, the
   second application lasts half as long, the third does nothing. The reset

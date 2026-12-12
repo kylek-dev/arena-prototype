@@ -19,15 +19,16 @@ summary = "The Bloodbinder heals with its own life."
 guide = "TODO(Phase 3): how the Bloodbinder plays, from docs/classes/bloodbinder.md."
 
 # Blood, 0–100, a round starts at 20 (docs/classes/bloodbinder.md). Gained
-# 1 for every 1% health the Bloodbinder loses, by Vein Hook and by a used-up
-# Clotting Ward (slice 1.9). Decays by 3 a second, but only after 8 s with no
-# Blood gained: the delay is slice 1.9.
+# 1 for every 1% health the Bloodbinder loses for any reason, health paid
+# for its spells included (ADR 0108); Vein Hook and a used-up Clotting Ward
+# arrive with the kit (Phase 3). Decays by 3 a second, but only after 8 s
+# with no Blood gained.
 [[resources]]
 id = "Blood"
 max = 100
 start = 20
-decay = { amount = 3, every_ms = 1_000 }
-gains = []
+decay = { amount = 3, every_ms = 1_000, when = "NoGain", after_ms = 8_000 }
+gains = [{ trigger = "OnHealthLost", amount = 1, every_percent = 1 }]
 
 [auto_attack]
 weapon = "none"

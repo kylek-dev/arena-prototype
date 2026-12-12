@@ -541,8 +541,9 @@ Floodtide Canticle and Sink Beneath before taking the next fight.
 - Clearing Refrain at 2 allies, 1 effect and 60 s: still worth a button,
   or should it be cut (Defensive Cleanse allows 0–2) now that Floodtide
   Canticle also rinses one effect from up to 3 allies?
-- Does the two-school split make her too hard to lock out? Test a shared
-  1 s lockout on both schools for any interrupt.
+- ~~Does the two-school split make her too hard to lock out?~~ Decided
+  2026-12-12: no shared lockout; her schools stay separate, and enemies
+  answer the switch with stuns or silences.
 - Is the 3 s beat window readable and achievable with a 1.15 s GCD and
   2–2.5 s casts, or should it be 3.5 s?
 - Cadence decay of 10/s after 4 s: punishing enough to reward stuns, or

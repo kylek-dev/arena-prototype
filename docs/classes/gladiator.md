@@ -486,9 +486,8 @@ and never give Decapitate a window.
 
 ## Open questions
 
-- Should Silence and interrupt lockouts stop Martial abilities, or only
-  weapon blows via Disarm? The current rule says Silence allows weapon blows;
-  Martial abilities sit between the two.
+- ~~Should Silence stop Martial abilities?~~ Decided 2026-12-12: no.
+  Silence allows weapon blows and Martial abilities.
 - Is the 80% opener window too strong at the start of every round, when every
   target is above 80%? A fixed opener of Headlong, Sweeping Cut and
   Decapitate deals about 22% damage in two seconds.

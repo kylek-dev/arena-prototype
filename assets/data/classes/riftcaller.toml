@@ -19,14 +19,14 @@ summary = "The Riftcaller cuts the air open."
 guide = "TODO(Phase 3): how the Riftcaller plays, from docs/classes/riftcaller.md."
 
 # Flux, 0–100, starts at 0 (docs/classes/riftcaller.md). Gained by builders
-# and by moving enemies with rifts (passive Restless Space; slice 1.9).
-# Drains 5 a second, but only after 6 s without gaining Flux: the delay is
-# slice 1.9.
+# and by moving enemies with rifts (passive Restless Space): both arrive
+# with the kit (Phase 3). Drains 5 a second, but only after 6 s without
+# gaining Flux (ADR 0108).
 [[resources]]
 id = "Flux"
 max = 100
 start = 0
-decay = { amount = 5, every_ms = 1_000 }
+decay = { amount = 5, every_ms = 1_000, when = "NoGain", after_ms = 6_000 }
 gains = []
 
 [auto_attack]

@@ -9,6 +9,7 @@ pub mod mechanics;
 pub mod melee;
 pub mod movement;
 pub mod policy;
+pub mod resources;
 pub mod runner;
 pub mod schools;
 pub mod shields;

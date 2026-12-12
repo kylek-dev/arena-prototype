@@ -52,6 +52,14 @@ pub struct ClassKit {
     /// Its weapon swings (ADR 0099), or `None` for a class without a
     /// weapon (casters, healers, and classes the data lacks).
     pub auto_attack: Option<crate::auto_attacks::AutoAttack>,
+    /// Its gain rules (ADR 0108): its resources' `gains` in order, then
+    /// its `ResourceGain` passives (the included classes' first).
+    pub gains: Vec<crate::resources::GainRule>,
+    /// Its `Threshold` passives (ADR 0108).
+    pub thresholds: Vec<crate::resources::Threshold>,
+    /// How long its beat lasts (its `OnBeat` rule's window, ticks); 0 for
+    /// a class that keeps no beat (ADR 0108).
+    pub beat_window: u32,
 }
 
 /// A class's passive modifiers (ADR 0098), resolved from its `passives`.
@@ -146,8 +154,14 @@ pub struct ResourceKit {
     pub regen: Option<Regen>,
     /// Passive decay towards 0, if any.
     pub decay: Option<Regen>,
-    /// Gained with each weapon swing that lands (its `OnSwing` gains,
-    /// summed; 0 without; ADR 0099).
+    /// What the decay waits for (ADR 0108).
+    pub decay_when: data::DecayWhen,
+    /// Ticks the decay waits after that (its `after_ms`, or for
+    /// `OutOfCombat` the rules' `out_of_combat_ms`); 0 when it does not
+    /// wait. A fighter's [`crate::resources::Tempo`] counts it down.
+    pub decay_after: u32,
+    /// Gained with each weapon swing (its `OnSwing` gains, summed; 0
+    /// without; ADR 0099). The gain rules apply them (ADR 0108).
     pub on_swing: u32,
 }
 
@@ -197,7 +211,22 @@ impl ArenaKit {
                             max: resource.max,
                             start: resource.start,
                             regen: resource.regen.map(rate),
-                            decay: resource.decay.map(rate),
+                            decay: resource.decay.map(|decay| {
+                                rate(data::Rate {
+                                    amount: decay.amount,
+                                    every_ms: decay.every_ms,
+                                })
+                            }),
+                            decay_when: resource
+                                .decay
+                                .map_or_else(Default::default, |decay| decay.when),
+                            decay_after: resource.decay.map_or(0, |decay| match decay.when {
+                                data::DecayWhen::Always => 0,
+                                data::DecayWhen::OutOfCombat => {
+                                    data::ticks(data.rules().resources.out_of_combat_ms)
+                                }
+                                _ => data::ticks(decay.after_ms.unwrap_or(0)),
+                            }),
                             on_swing: resource
                                 .gains
                                 .iter()
@@ -208,6 +237,13 @@ impl ArenaKit {
                     spells: data.kit_of(class).to_vec(),
                     passives: passives_from_data(data, file),
                     auto_attack: crate::auto_attacks::AutoAttack::from_data(&file.auto_attack),
+                    gains: gains_from_data(data, file),
+                    thresholds: thresholds_from_data(data, file),
+                    beat_window: gains_from_data(data, file)
+                        .iter()
+                        .map(|rule| rule.window)
+                        .max()
+                        .unwrap_or(0),
                 },
                 None => ClassKit {
                     class,
@@ -217,6 +253,9 @@ impl ArenaKit {
                     spells: Vec::new(),
                     passives: Passives::default(),
                     auto_attack: None,
+                    gains: Vec::new(),
+                    thresholds: Vec::new(),
+                    beat_window: 0,
                 },
             })
             .collect();
@@ -258,6 +297,93 @@ impl ClassKit {
     }
 }
 
+/// The classes whose passives a class has, in order: its includes', then
+/// its own (ADR 0098).
+fn passive_sources<'a>(
+    data: &'a CombatData,
+    file: &'a data::ClassData,
+) -> impl Iterator<Item = &'a data::PassiveEffectData> {
+    file.includes
+        .iter()
+        .filter_map(|id| data.class(id))
+        .chain(std::iter::once(file))
+        .flat_map(|class| &class.passives)
+        .flat_map(|passive| &passive.effects)
+}
+
+/// A class's gain rules from validated data (ADR 0108): its resources'
+/// `gains`, then its `ResourceGain` passives.
+fn gains_from_data(
+    data: &'static CombatData,
+    file: &data::ClassData,
+) -> Vec<crate::resources::GainRule> {
+    let slot = |id: &str| {
+        file.resources
+            .iter()
+            .position(|resource| resource.id == id)
+            .expect("validated resource of the class")
+    };
+    let rule = |slot: usize, gain: &data::GainData| crate::resources::GainRule {
+        slot,
+        trigger: gain.trigger,
+        amount: gain.amount,
+        abilities: gain
+            .abilities
+            .iter()
+            .map(|id| data.spell_id(id).expect("validated ability id"))
+            .collect(),
+        max_per_cast: gain.max_per_cast,
+        every_percent: gain.every_percent,
+        range: gain.range_mm,
+        every_pulse: gain.every_pulse,
+        window: gain.window_ms.map_or(0, data::ticks),
+        while_aura: gain
+            .while_aura
+            .as_ref()
+            .map(|id| data.spell_id(id).expect("validated ability id")),
+        unless_aura: gain
+            .unless_aura
+            .as_ref()
+            .map(|id| data.spell_id(id).expect("validated ability id")),
+    };
+    let own = file
+        .resources
+        .iter()
+        .enumerate()
+        .flat_map(|(slot, resource)| resource.gains.iter().map(move |gain| (slot, gain)))
+        .map(|(slot, gain)| rule(slot, gain));
+    let passive = passive_sources(data, file).filter_map(|effect| match effect {
+        PassiveEffectData::ResourceGain { resource, gain } => Some(rule(slot(resource), gain)),
+        _ => None,
+    });
+    own.chain(passive).collect()
+}
+
+/// A class's `Threshold` passives from validated data (ADR 0108).
+fn thresholds_from_data(
+    data: &'static CombatData,
+    file: &data::ClassData,
+) -> Vec<crate::resources::Threshold> {
+    passive_sources(data, file)
+        .filter_map(|effect| match effect {
+            PassiveEffectData::Threshold {
+                resource,
+                at_least,
+                ability,
+            } => Some(crate::resources::Threshold {
+                slot: file
+                    .resources
+                    .iter()
+                    .position(|held| held.id == *resource)
+                    .expect("validated resource of the class"),
+                at_least: *at_least,
+                spell: data.spell_id(ability).expect("validated ability id"),
+            }),
+            _ => None,
+        })
+        .collect()
+}
+
 /// A class's passives from validated data: the included classes' first,
 /// then its own (ADR 0098).
 fn passives_from_data(data: &'static CombatData, file: &data::ClassData) -> Passives {
@@ -269,34 +395,37 @@ fn passives_from_data(data: &'static CombatData, file: &data::ClassData) -> Pass
         .chain(std::iter::once(file))
         .flat_map(|class| &class.passives)
         .flat_map(|passive| &passive.effects)
-        .map(|effect| match effect {
+        .filter_map(|effect| match effect {
             PassiveEffectData::SpellDamage { ability, percent } => {
-                SpellEffect::IncreaseSpellDamage {
+                Some(SpellEffect::IncreaseSpellDamage {
                     spell: spell(ability),
                     percentage: *percent as u16,
-                }
+                })
             }
             PassiveEffectData::CategoryDamage { category, percent } => {
-                SpellEffect::IncreaseCategoryDamage {
+                Some(SpellEffect::IncreaseCategoryDamage {
                     category: *category,
                     percentage: *percent as u16,
-                }
+                })
             }
             PassiveEffectData::CastWhileMoving { ability } => {
-                SpellEffect::AllowCastingWhileMoving {
+                Some(SpellEffect::AllowCastingWhileMoving {
                     spell: spell(ability),
-                }
+                })
             }
-            PassiveEffectData::GlobalCooldown { percent } => SpellEffect::ModifyGcd {
+            PassiveEffectData::GlobalCooldown { percent } => Some(SpellEffect::ModifyGcd {
                 multiplier_percentage: *percent as u16,
-            },
+            }),
             PassiveEffectData::HealingDone {
                 percent,
                 missing_health,
-            } => SpellEffect::IncreaseHealingDone {
+            } => Some(SpellEffect::IncreaseHealingDone {
                 percentage: *percent as i16,
                 missing_health: missing_health.map(MissingHealth::from_data),
-            },
+            }),
+            // Resource passives are the kit's gain rules and thresholds
+            // (ADR 0108).
+            PassiveEffectData::ResourceGain { .. } | PassiveEffectData::Threshold { .. } => None,
         })
         .collect();
     Passives { effects }
@@ -364,6 +493,18 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             TargetType::Ground => SpellTarget::Ground,
         },
         resource_costs,
+        health_cost: ability.health_cost,
+        spend_all: ability.spend_all.as_ref().map(|spend| {
+            (
+                Resource::from_name(&spend.resource).expect("validated resource name"),
+                spend.min,
+            )
+        }),
+        spell_type: if ability.passive {
+            SpellType::Passive
+        } else {
+            SpellType::Active
+        },
         cast_ticks: data::ticks(ability.cast_time_ms),
         cooldown_ticks: data::ticks(ability.cooldown_ms),
         gcd: match ability.gcd {
@@ -382,6 +523,27 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             .leaves()
             .iter()
             .map(|effect| effect.own_dispel().or(ability.dispel))
+            .collect(),
+        leaf_rules: ability
+            .leaves()
+            .iter()
+            .map(|effect| {
+                let own = effect.own_school().and_then(|key| data.school(key));
+                LeafRules {
+                    school: own.or(data.school_of(id)),
+                    weapon: ability.weapon
+                        && own.is_none_or(|school| data.rules().schools[school.index()].physical),
+                    per_spent: effect.per_spent(),
+                    steps: steps_of(effect.spent_steps()),
+                    non_lethal: matches!(
+                        effect,
+                        EffectData::DamageOverTime {
+                            non_lethal: true,
+                            ..
+                        }
+                    ),
+                }
+            })
             .collect(),
         conditions: ability
             .conditions
@@ -532,6 +694,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             amount,
             categories,
             scale: ref scaled,
+            ..
         } => SpellEffect::Damage {
             amount,
             categories: categories.to_vec(),
@@ -540,6 +703,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
         EffectData::Heal {
             amount,
             scale: ref scaled,
+            ..
         } => SpellEffect::Heal {
             amount,
             scale: scale(scaled),
@@ -738,6 +902,22 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
         } => SpellEffect::GainResource {
             resource: Resource::from_name(resource).expect("validated resource name"),
             amount,
+        },
+        EffectData::ResourceRates {
+            ref resource,
+            duration_ms,
+            gain_percent,
+            regen_percent,
+            pause_decay,
+            ..
+        } => SpellEffect::ResourceRates {
+            rates: crate::resources::Rates {
+                resource: Resource::from_name(resource).expect("validated resource name"),
+                gain_percent: gain_percent as i16,
+                regen_percent: regen_percent as i16,
+                pause_decay,
+            },
+            duration_ticks: ticks(duration_ms),
         },
         EffectData::Interrupt { lockout_ms } => SpellEffect::Interrupt {
             lockout_ticks: ticks(lockout_ms),
@@ -1339,6 +1519,14 @@ pub enum SpellEffect {
         amount: u32,
     },
 
+    /// The bearer's gains of `resource` change by `gain_percent`, its
+    /// regeneration by `regen_percent`, and with `pause_decay` it does not
+    /// decay, while the aura lasts (ADR 0108, a buff).
+    ResourceRates {
+        rates: crate::resources::Rates,
+        duration_ticks: u32,
+    },
+
     ReduceResource {
         resource: Resource,
         amount: u32,
@@ -1589,7 +1777,8 @@ impl SpellEffect {
             | Self::HealingTaken { duration_ticks, .. }
             | Self::Shield { duration_ticks, .. }
             | Self::Immunity { duration_ticks, .. }
-            | Self::Parry { duration_ticks, .. } => Some(*duration_ticks),
+            | Self::Parry { duration_ticks, .. }
+            | Self::ResourceRates { duration_ticks, .. } => Some(*duration_ticks),
             _ => None,
         }
     }
@@ -1635,7 +1824,8 @@ impl SpellEffect {
             Self::HealOverTime { .. }
             | Self::Shield { .. }
             | Self::Immunity { .. }
-            | Self::Parry { .. } => Polarity::Buff,
+            | Self::Parry { .. }
+            | Self::ResourceRates { .. } => Polarity::Buff,
             Self::MovementSpeed { percentage, .. }
             | Self::DamageDone { percentage, .. }
             | Self::HealingDone { percentage, .. }
@@ -1672,6 +1862,7 @@ impl SpellEffect {
             | Self::HealingTaken { .. } => EffectKind::Modifier,
             Self::Shield { .. } => EffectKind::Shield,
             Self::Immunity { .. } | Self::Parry { .. } => EffectKind::Immunity,
+            Self::ResourceRates { .. } => EffectKind::Modifier,
             _ => return None,
         })
     }
@@ -1688,7 +1879,11 @@ pub struct Spell {
     pub target: SpellTarget,
 
     pub resource_costs: Vec<ResourceAmount>,
+    /// Paid in the caster's health on completion, never lethal (ADR 0108).
     pub health_cost: u32,
+    /// A finisher's spend (ADR 0108): all of the resource, at least the
+    /// amount.
+    pub spend_all: Option<(Resource, u32)>,
 
     pub cast_ticks: u32,
     pub cooldown_ticks: u32,
@@ -1724,10 +1919,71 @@ pub struct Spell {
     /// The dispel type of each leaf's aura (ADR 0105): the effect's own
     /// `dispel`, else the ability's; by leaf index, as auras name effects.
     pub dispels: Vec<Option<crate::dispel::DispelType>>,
+    /// Each leaf's own rules, by leaf index (ADR 0107, ADR 0108).
+    pub leaf_rules: Vec<LeafRules>,
     pub effects: Vec<SpellEffect>,
 }
 
+/// What one leaf of a spell carries beside its effect (ADR 0107, ADR
+/// 0108): its spell school (its own, else the spell's), whether it is a
+/// weapon blow (the spell's, unless the leaf names a school that is not
+/// physical), what a finisher adds per point spent (an amount) or by
+/// steps (crowd control time), and whether its pulses spare the last
+/// health.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LeafRules {
+    pub school: Option<crate::schools::School>,
+    pub weapon: bool,
+    pub per_spent: u32,
+    /// A finisher's crowd control steps, `(at_least, add_ticks)`, in
+    /// rising order; unused steps add nothing.
+    pub steps: [(u32, u32); crate::data::MAX_SPENT_STEPS],
+    pub non_lethal: bool,
+}
+
+impl LeafRules {
+    /// Whether a finisher's crowd control grows by steps.
+    pub fn has_steps(&self) -> bool {
+        self.steps[0].1 > 0
+    }
+
+    /// Ticks a finisher's crowd control gains for `spent` points: the
+    /// highest step reached (ADR 0108).
+    pub fn step_ticks(&self, spent: u32) -> u32 {
+        self.steps
+            .iter()
+            .filter(|&&(at_least, add)| add > 0 && at_least <= spent)
+            .map(|&(_, add)| add)
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// The most ticks its steps add.
+    pub fn most_step_ticks(&self) -> u32 {
+        self.steps.iter().map(|&(_, add)| add).max().unwrap_or(0)
+    }
+}
+
+/// Validated steps as `(at_least, add_ticks)`, the rest unused.
+fn steps_of(steps: &[crate::data::SpentStep]) -> [(u32, u32); crate::data::MAX_SPENT_STEPS] {
+    let mut out = [(0, 0); crate::data::MAX_SPENT_STEPS];
+    for (slot, step) in out.iter_mut().zip(steps) {
+        *slot = (step.at_least, crate::data::ticks(step.add_ms));
+    }
+    out
+}
+
 impl Spell {
+    /// The rules of leaf `effect` (the spell's own school and weapon tag
+    /// for a leaf it does not describe).
+    pub fn leaf(&self, effect: usize) -> LeafRules {
+        self.leaf_rules.get(effect).copied().unwrap_or(LeafRules {
+            school: self.school,
+            weapon: self.weapon,
+            ..LeafRules::default()
+        })
+    }
+
     /// The dispel type of the aura its leaf `effect` leaves (ADR 0105).
     pub fn dispel_of(&self, effect: u8) -> Option<crate::dispel::DispelType> {
         self.dispels.get(usize::from(effect)).copied().flatten()
@@ -1896,6 +2152,7 @@ impl Spell {
 
             resource_costs: Vec::new(),
             health_cost: 0,
+            spend_all: None,
 
             cast_ticks: 0,
             cooldown_ticks: 0,
@@ -1914,6 +2171,7 @@ impl Spell {
             usable_while: Vec::new(),
             dispel: None,
             dispels: Vec::new(),
+            leaf_rules: Vec::new(),
             effects: Vec::new(),
         }
     }
@@ -1974,7 +2232,22 @@ mod tests {
                     .owner(spell_id)
                     .map(|class| Class::from_id(&class.id).unwrap())
             );
-            assert_eq!(def.spell_type, SpellType::Active);
+            // A passive ability is held by a threshold, never cast
+            // (ADR 0108).
+            let passive = def.class.is_some_and(|class| {
+                class_kit(class)
+                    .thresholds
+                    .iter()
+                    .any(|held| held.spell == spell_id)
+            });
+            assert_eq!(
+                def.spell_type,
+                if passive {
+                    SpellType::Passive
+                } else {
+                    SpellType::Active
+                }
+            );
             assert_eq!(def.range > 0, def.target != SpellTarget::SelfTarget);
             // Only a zone may do nothing as it lands (ADR 0102).
             assert!(

@@ -86,6 +86,12 @@ export type SpellKey =
   | "test_chainvault"
   | "test_kick"
   | "test_command"
+  | "test_sever"
+  | "test_feast"
+  | "test_offering"
+  | "test_sink"
+  | "test_brimming"
+  | "test_crucible"
   | "break_free";
 
 export type DamageCategory =
@@ -137,14 +143,28 @@ export type SpellEffectData = (
       readonly amount: number;
       readonly categories: readonly DamageCategory[];
       readonly scale?: AmountScale;
+      /** Added per point a finisher spends (ADR 0108). */
+      readonly perSpent?: number;
+      /** Its own school, over the ability's (ADR 0107). */
+      readonly school?: string;
     }
-  | { readonly type: "Heal"; readonly amount: number; readonly scale?: AmountScale }
+  | {
+      readonly type: "Heal";
+      readonly amount: number;
+      readonly scale?: AmountScale;
+      readonly perSpent?: number;
+    }
   | {
       readonly type: "DamageOverTime";
       readonly amount: number;
       readonly durationMs: number;
       readonly tickIntervalMs: number;
       readonly categories: readonly DamageCategory[];
+      /** Added to each pulse per point a finisher spends (ADR 0108). */
+      readonly perSpent?: number;
+      readonly school?: string;
+      /** Never takes the last health (ADR 0108). */
+      readonly nonLethal?: true;
     }
   | {
       readonly type: "HealOverTime";
@@ -158,6 +178,8 @@ export type SpellEffectData = (
       readonly durationMs: number;
       /** Timed from the landing of the move it rides with (ADR 0106). */
       readonly afterMove?: true;
+      /** A finisher's steps: spending at least `atLeast` adds `addMs`, the highest step reached (ADR 0108). */
+      readonly perSpentSteps?: readonly { readonly atLeast: number; readonly addMs: number }[];
     }
   | { readonly type: "MovementSpeed"; readonly percent: number; readonly durationMs: number }
   | {
@@ -228,6 +250,14 @@ export type SpellEffectData = (
     }
   | { readonly type: "RefreshAura"; readonly ability: SpellKey }
   | { readonly type: "GainResource"; readonly resource: string; readonly amount: number }
+  | {
+      readonly type: "ResourceRates";
+      readonly resource: string;
+      readonly durationMs: number;
+      readonly gainPercent: number;
+      readonly regenPercent: number;
+      readonly pauseDecay: boolean;
+    }
   | { readonly type: "Interrupt"; readonly lockoutMs: number }
   | {
       readonly type: "Immunity";
@@ -327,6 +357,12 @@ export type SpellRow = {
   /** A resource of the class that defines it, or "None". */
   readonly resource: string;
   readonly cost: number;
+  /** Health it costs, paid as it completes; never lethal (ADR 0108). */
+  readonly healthCost?: number;
+  /** A finisher: spends all of a resource, at least `min` (ADR 0108). */
+  readonly spendAll?: { readonly resource: string; readonly min: number };
+  /** A passive's auras, held by a threshold, never cast (ADR 0108). */
+  readonly passive?: true;
   readonly castMs: number;
   readonly cooldownMs: number;
   readonly gcd: "Normal" | "Off" | "Custom";

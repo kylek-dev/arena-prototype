@@ -111,6 +111,12 @@ consume_order = "Oldest"
 
 # Spell schools (ADR 0107, added with slice 1.8): a physical one and two
 # spell schools, enough for the loader's tests.
+# Class resources (ADR 0108), frozen.
+[resources]
+out_of_combat_ms = 6_000
+min_rate_percent = -100
+max_rate_percent = 200
+
 [[schools]]
 id = "Martial"
 physical = true

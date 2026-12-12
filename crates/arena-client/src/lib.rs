@@ -2364,7 +2364,9 @@ fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[
             AuraEffect::DamageDone(..)
             | AuraEffect::DamageTaken(..)
             | AuraEffect::HealingDone(..)
-            | AuraEffect::HealingTaken(_) => ("modifier", None),
+            | AuraEffect::HealingTaken(_)
+            // Resource rates (ADR 0108) show as the modifiers they are.
+            | AuraEffect::ResourceRates(_) => ("modifier", None),
             AuraEffect::Shield => ("shield", None),
             AuraEffect::Immunity(_) => ("immunity", None),
             AuraEffect::Parry { .. } => ("parry", None),

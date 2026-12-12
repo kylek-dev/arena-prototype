@@ -48,8 +48,13 @@ pub struct Aura {
     pub caster: usize,
     /// Ticks left after this one (`0..=duration`); see the module notes.
     pub remaining_ticks: u32,
-    /// What a shield still absorbs (ADR 0103); 0 for every other aura.
+    /// What a shield still absorbs (ADR 0103); for damage over time a
+    /// finisher scaled, each pulse (ADR 0108); 0 for every other aura.
     pub amount: u32,
+}
+
+fn spec_effect(aura: &Aura) -> Option<AuraEffect> {
+    aura.spec().map(|spec| spec.effect)
 }
 impl Aura {
     /// Whether this is an absorb shield (ADR 0103).
@@ -99,6 +104,9 @@ pub enum AuraEffect {
     Parry {
         half_angle: u16,
     },
+    /// Resource gain and regeneration modifiers and a decay pause (ADR
+    /// 0108).
+    ResourceRates(crate::resources::Rates),
 }
 
 /// What a unit is immune to and what else holds while it is (ADR 0104):
@@ -217,8 +225,20 @@ pub fn aura_spec(spell: SpellId, effect: u8) -> Option<AuraSpec> {
         for &spell in SpellId::all() {
             // Effects number by the spell's leaves: a `Conditional`'s
             // branch effects take its place (ADR 0098).
-            for (index, effect) in spell.spell().leaves().into_iter().enumerate() {
-                table[spell.index()][index] = spec_of(effect);
+            let def = spell.spell();
+            for (index, effect) in def.leaves().into_iter().enumerate() {
+                let mut spec = spec_of(effect);
+                // A finisher's crowd control may last longer by its
+                // highest step (ADR 0108).
+                if let Some(spec) = &mut spec
+                    && matches!(effect, SpellEffect::CrowdControl { .. })
+                    && def.spend_all.is_some()
+                {
+                    spec.longest_ticks = spec
+                        .longest_ticks
+                        .saturating_add(def.leaf(index).most_step_ticks());
+                }
+                table[spell.index()][index] = spec;
             }
         }
         table
@@ -274,6 +294,7 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
         SpellEffect::Shield { .. } => AuraEffect::Shield,
         SpellEffect::Immunity { immunity, .. } => AuraEffect::Immunity(immunity),
         SpellEffect::Parry { half_angle, .. } => AuraEffect::Parry { half_angle },
+        SpellEffect::ResourceRates { rates, .. } => AuraEffect::ResourceRates(rates),
         _ => return None,
     };
     Some(AuraSpec {
@@ -667,6 +688,42 @@ impl Auras {
 
     /// The healing-taken modifier (ADR 0103): the strongest increase plus
     /// the strongest reduction (healing reductions do not stack), clamped.
+    /// The `ResourceRates` auras on `resource` (ADR 0108).
+    fn rates(
+        &self,
+        resource: crate::classes::Resource,
+    ) -> impl Iterator<Item = crate::resources::Rates> + '_ {
+        self.iter().filter_map(move |aura| match spec_effect(aura) {
+            Some(AuraEffect::ResourceRates(rates)) if rates.resource == resource => Some(rates),
+            _ => None,
+        })
+    }
+
+    /// The summed gain modifier on `resource`, in percent, clamped to
+    /// `resources.min_rate_percent` and `max_rate_percent` (ADR 0108).
+    pub fn gain_percent(&self, resource: crate::classes::Resource) -> i32 {
+        clamp_rate(
+            self.rates(resource)
+                .map(|rates| i32::from(rates.gain_percent))
+                .sum(),
+        )
+    }
+
+    /// The summed regeneration modifier on `resource`, clamped as
+    /// [`Self::gain_percent`].
+    pub fn regen_percent(&self, resource: crate::classes::Resource) -> i32 {
+        clamp_rate(
+            self.rates(resource)
+                .map(|rates| i32::from(rates.regen_percent))
+                .sum(),
+        )
+    }
+
+    /// Whether an aura pauses `resource`'s decay (ADR 0108).
+    pub fn decay_paused(&self, resource: crate::classes::Resource) -> bool {
+        self.rates(resource).any(|rates| rates.pause_decay)
+    }
+
     pub fn healing_taken_percent(&self) -> i32 {
         let (mut most, mut least) = (0i32, 0i32);
         for aura in self.iter() {
@@ -733,11 +790,16 @@ impl Auras {
             aura.spec()
                 .is_some_and(|spec| aura.remaining_ticks <= spec.longest_ticks)
                 // A shield holds something (a drained one is gone), within
-                // the data's amounts; no other aura holds an amount.
-                && if aura.is_shield() {
-                    (1..=crate::data::MAX_AMOUNT).contains(&aura.amount)
-                } else {
-                    aura.amount == 0
+                // the data's amounts; damage over time a finisher scaled
+                // holds its pulse (ADR 0108); no other aura holds an amount.
+                && match spec_effect(aura) {
+                    Some(AuraEffect::Shield) => (1..=crate::data::MAX_AMOUNT).contains(&aura.amount),
+                    Some(AuraEffect::DamageOverTime { .. })
+                        if aura.spell.spell().leaf(usize::from(aura.effect)).per_spent > 0 =>
+                    {
+                        aura.amount <= crate::data::MAX_AMOUNT
+                    }
+                    _ => aura.amount == 0,
                 }
                 && aura.caster < roster_len
                 && !held[..index].iter().flatten().any(|earlier| {
@@ -761,6 +823,18 @@ pub struct Blow<'a> {
 /// A summed damage modifier clamped to `modifier_limits`.
 pub fn clamp_damage_percent(percent: i32) -> i32 {
     percent.clamp(limits().min_damage_percent, limits().max_damage_percent)
+}
+
+/// A resource rate modifier clamped to `resources` (ADR 0108).
+pub fn clamp_rate(percent: i32) -> i32 {
+    let rules = &crate::data::CombatData::embedded().rules().resources;
+    percent.clamp(rules.min_rate_percent, rules.max_rate_percent)
+}
+
+/// `amount` changed by `percent` (at least -100), rounded down (ADR 0108).
+pub fn rated(amount: u32, percent: i32) -> u32 {
+    let scaled = i64::from(amount) * i64::from(100 + percent.max(-100)) / 100;
+    u32::try_from(scaled).unwrap_or(u32::MAX)
 }
 
 /// A healing modifier clamped to `modifier_limits` (ADR 0103).

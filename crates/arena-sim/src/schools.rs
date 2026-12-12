@@ -8,6 +8,12 @@
 //! schoolless abilities are never locked. Each school's lock runs on its
 //! own; a new lock on a school already locked keeps the longer time.
 //!
+//! A school marked `silence_exempt` (Martial) is not stopped by a silence,
+//! and one marked `lockable = false` (Weapon) is never locked out: an
+//! interrupt stops its cast and locks nothing (both decided 2026-12-12).
+//! An effect may carry its own school (Crucible Blow's Radiant hit after its
+//! Weapon blow): `Spell::leaf`.
+//!
 //! A school marked `physical` (the Gladiator's Martial, the Sunwarden's
 //! Weapon, the Nightblade's Blade) makes its abilities physical or martial
 //! for dispels (ADR 0105): their effects are never dispellable.
@@ -75,6 +81,18 @@ impl School {
     /// Whether its abilities are physical or martial for dispels (ADR 0105).
     pub fn physical(self) -> bool {
         CombatData::embedded().rules().schools[self.index()].physical
+    }
+
+    /// Whether a silence leaves its abilities alone (Martial; decided
+    /// 2026-12-12).
+    pub fn silence_exempt(self) -> bool {
+        CombatData::embedded().rules().schools[self.index()].silence_exempt
+    }
+
+    /// Whether an interrupt locks it (every school but Weapon; decided
+    /// 2026-12-12: Disarm covers weapon blows).
+    pub fn lockable(self) -> bool {
+        CombatData::embedded().rules().schools[self.index()].lockable
     }
 }
 

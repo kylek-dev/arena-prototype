@@ -385,8 +385,9 @@ healer limits:
 - **Cost:** 10 LifeEssence
 - **Range / target:** 30 m, Friendly (relayable through the hound)
 - **Area:** single target
-- **Effects:** removes all Poison and Blood damage-over-time effects, roots
-  and slows from the ally. It does not remove Shadow effects, curses or
+- **Effects:** removes all Poison, Blood and Bleed damage-over-time
+  effects, roots and slows from the ally (it names Bleed, so it takes
+  bleeds). It does not remove Shadow effects, curses or
   other magic (that is the Tidesinger's specialty).
 - **Use:** answer poison and bleed pressure, or free a rooted ally.
 - **Icon brief:** a green leaf drawing dark droplets out of a wound,

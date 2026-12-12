@@ -19,15 +19,16 @@ summary = "The Tidesinger is a sea-chanter who sings the water into motion."
 guide = "TODO(Phase 3): how the Tidesinger plays, from docs/classes/tidesinger.md."
 
 # Cadence, 0–100, a round starts at 30 (docs/classes/tidesinger.md). Gained
-# by Song-school spells and by alternating schools (passive Call and
-# Response; slice 1.9). Drops by 10 a second, but only while no spell has
-# completed for 4 s: the condition is slice 1.9.
+# by Song-school spells (the kit, Phase 3) and by alternating schools:
+# a spell completed within 3 s after a spell of the other school is on the
+# beat and grants 8 (passive Call and Response; ADR 0108). Drops by 10 a
+# second, but only while no spell has completed for 4 s.
 [[resources]]
 id = "Cadence"
 max = 100
 start = 30
-decay = { amount = 10, every_ms = 1_000 }
-gains = []
+decay = { amount = 10, every_ms = 1_000, when = "NoSpellCompleted", after_ms = 4_000 }
+gains = [{ trigger = "OnBeat", amount = 8, window_ms = 3_000 }]
 
 [auto_attack]
 weapon = "none"

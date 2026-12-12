@@ -10,7 +10,8 @@
 # shield and modifier fixtures (ADR 0103), since slice 1.5 the
 # immunity, removal and parry fixtures (ADR 0104), since slice 1.6 the
 # dispel fixtures (ADR 0105), since slice 1.7 the movement fixtures
-# (ADR 0106), and since slice 1.8 the school fixtures (ADR 0107). Every
+# (ADR 0106), since slice 1.8 the school fixtures (ADR 0107), and since
+# slice 1.9 the resource fixtures (ADR 0108). Every
 # ability names its school (`school`; the choices are test values: weapon
 # blows and physical damage Martial, other harm Alchemy, help Nature, a few
 # shaped after a kit ability its kit's school, and `test_ground_mend` none,
@@ -32,7 +33,7 @@ colour = "night-11"
 health_pool = 30_000
 # The kit starts with every ability of these classes, in their order.
 includes = ["plaguedoctor"]
-summary = "A test fixture: the PlagueDoctor's 4-spell kit, a sap, and the area, ground, zone, shield, modifier, immunity, parry, dispel, movement and school test spells, with a one-handed weapon."
+summary = "A test fixture: the PlagueDoctor's 4-spell kit, a sap, and the area, ground, zone, shield, modifier, immunity, parry, dispel, movement, school and resource test spells, with a one-handed weapon."
 guide = "A test fixture for auto attacks: stand within melee reach of an enemy and the weapon swings on its own."
 
 # The PlagueDoctor's Mana, unchanged, so the included kit costs what it
@@ -50,6 +51,47 @@ id = "Energy"
 max = 100
 start = 0
 gains = [{ trigger = "OnSwing", amount = 4 }]
+
+# Slice 1.9 (ADR 0108): resource systems. Momentum is the finishers' and
+# rate modifiers' resource: built by Test Offering, by Test Burst's hits (5
+# an enemy, at most 10 a cast), by Test Crucible's weapon blows and enemy
+# swings that strike it (3 each, the Gladiator's rule), by Test Nova's
+# control (10 a unit) and on the beat (8 for a spell
+# answering another school within 3 s); it decays 10 a second only out of
+# combat. Test values, not a design.
+[[resources]]
+id = "Momentum"
+max = 100
+start = 0
+decay = { amount = 10, every_ms = 1_000, when = "OutOfCombat" }
+gains = [
+  { trigger = "OnHit", amount = 5, abilities = ["test_burst"], max_per_cast = 10 },
+  { trigger = "OnWeaponBlowTaken", amount = 3, abilities = ["test_crucible"] },
+  { trigger = "OnSwingTaken", amount = 3 },
+  { trigger = "OnControlLanded", amount = 10, abilities = ["test_nova"] },
+  { trigger = "OnBeat", amount = 8, window_ms = 3_000 },
+]
+
+# Blood: 1 for each 1% of health Test Offering costs (Lifeprice's shape),
+# and 1 for every second pulse of Test Venom, every pulse while the
+# fighter bears Test Command (Soulwither under Gravetide's shape),
+# decaying 3 a second after 8 s with none gained; at 80 or more the
+# fighter bears Test Brimming (passive `test_brimming_passive`).
+[[resources]]
+id = "Blood"
+max = 100
+start = 0
+decay = { amount = 3, every_ms = 1_000, when = "NoGain", after_ms = 8_000 }
+gains = [
+  { trigger = "OnHealthLost", amount = 1, every_percent = 1, abilities = ["test_offering"] },
+  { trigger = "OnDotTick", amount = 1, abilities = ["test_venom"], every_pulse = 2, unless_aura = "test_command" },
+  { trigger = "OnDotTick", amount = 1, abilities = ["test_venom"], while_aura = "test_command" },
+]
+
+[[passives]]
+id = "test_brimming_passive"
+name = "Test Brimming"
+effects = [{ type = "Threshold", resource = "Blood", at_least = 80, ability = "test_brimming" }]
 
 # The one-handed row of TEMPLATE.md "Auto attacks": a swing every 1 s for 1%
 # of the reference pool.
@@ -1363,3 +1405,137 @@ school = "Beast"
 usable_while = ["Silence"]
 dispel = "Magic"
 effects = [{ type = "MovementSpeed", percent = 20, duration_ms = 3_000 }]
+
+# Slice 1.9 (ADR 0108): resource systems. Test values, not a design. The
+# beat and the Martial silence rule use Test Cone (Martial) and Pulse
+# (Alchemy); few new abilities, since each one costs every fighter of a
+# full hub world's snapshot its cooldown.
+
+# Quiet Severance, Hollow Rend and Hiltfall's shapes in one: spends all
+# Momentum (at least 40) on 30 damage a point, a bleed of 5 a point each
+# 2 s pulse, and a stun of 1 s and 20 ms more a point (Hiltfall's steps,
+# linear).
+[[abilities]]
+id = "test_sever"
+name = "Test Sever"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 5_000
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+spend_all = { resource = "Momentum", min = 40 }
+effects = [
+  { type = "Damage", amount = 0, per_spent = 30, categories = ["Physical"] },
+  { type = "DamageOverTime", amount = 0, per_spent = 5, duration_ms = 6_000, tick_interval_ms = 2_000, categories = ["Physical"] },
+  { type = "ApplyCC", category = "Stun", duration_ms = 1_000, per_spent_steps = [{ at_least = 60, add_ms = 1_000 }, { at_least = 80, add_ms = 2_000 }] },
+]
+
+# Feast of Fear and Roar of the Stands' shapes in one: spends all Momentum
+# (at least 20) to heal the caster 50 a point, then doubles its Momentum
+# gains for 10 s.
+[[abilities]]
+id = "test_feast"
+name = "Test Feast"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+spend_all = { resource = "Momentum", min = 20 }
+effects = [
+  { type = "Heal", amount = 0, per_spent = 50 },
+  { type = "ResourceRates", resource = "Momentum", duration_ms = 10_000, gain_percent = 100 },
+]
+
+# Vital Offering's shape: a 1.5 s heal on a friend paid in 1,800 health
+# (6%), which becomes 6 Blood; and 20 Momentum to its caster (an ability's
+# gain is its caster's, not its target's).
+[[abilities]]
+id = "test_offering"
+name = "Test Offering"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+health_cost = 1_800
+cast_time_ms = 1_500
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 40_000
+cast_while_moving = false
+school = "Blood"
+effects = [
+  { type = "Heal", amount = 3_000 },
+  { type = "GainResource", resource = "Momentum", amount = 20 },
+]
+# Sink Beneath's shape: for 6 s Momentum neither decays nor is gained, and
+# Mana regenerates half as fast.
+[[abilities]]
+id = "test_sink"
+name = "Test Sink"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 1_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [
+  { type = "ResourceRates", resource = "Momentum", duration_ms = 6_000, gain_percent = -100, pause_decay = true },
+  { type = "ResourceRates", resource = "Mana", duration_ms = 6_000, regen_percent = -50 },
+]
+
+# Brimming's shape, held by `test_brimming_passive` while Blood is 80 or
+# more: +15% damage done, and 300 damage a second that never kills.
+[[abilities]]
+id = "test_brimming"
+name = "Test Brimming"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "None"
+passive = true
+dispel = "None"
+effects = [
+  { type = "DamageDone", percent = 15, duration_ms = 1_000 },
+  { type = "DamageOverTime", amount = 300, duration_ms = 1_000, tick_interval_ms = 1_000, categories = ["Arcane"], non_lethal = true },
+]
+
+# Crucible Blow's shape (decided 2026-12-12): a 1 s Weapon-school cast, an
+# 8% Physical weapon blow, then an 8% Radiant hit in its own school. An
+# interrupt stops it but locks nothing (Weapon is not lockable); a parry
+# turns the blow, not the Radiant hit.
+[[abilities]]
+id = "test_crucible"
+name = "Test Crucible"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 1_000
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 2_000
+cast_while_moving = false
+school = "Weapon"
+weapon = true
+effects = [
+  { type = "Damage", amount = 2_400, categories = ["Physical"] },
+  { type = "Damage", amount = 2_400, categories = ["Radiant"], school = "Radiant" },
+]

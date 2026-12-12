@@ -52,6 +52,7 @@ use crate::diminishing::Diminishing;
 use crate::effects;
 use crate::forced::{ForcedMotion, MotionGoal, Pace};
 use crate::map::{Layout, MAX_TEAM};
+pub use crate::resources::Tempo;
 use crate::schools::Lockouts;
 use crate::specs::Specialisation;
 use crate::spells::Control;
@@ -363,6 +364,9 @@ pub struct Combatant {
     /// A timed move in progress (ADR 0106): a knockback or pull on it, or
     /// its own charge, leap or dash. Its own walking and jumping wait.
     pub motion: Option<ForcedMotion>,
+    /// Its resources' timing (ADR 0108): the hold on each waiting decay,
+    /// and its beat.
+    pub tempo: Tempo,
 }
 impl Combatant {
     /// A fresh standing fighter of the default class ([`Class::DEFAULT`])
@@ -394,6 +398,7 @@ impl Combatant {
             engaged: None,
             areas: Vec::new(),
             motion: None,
+            tempo: Tempo::start(class),
         }
     }
 
@@ -555,6 +560,7 @@ impl Combatant {
         if !class_kit(self.class).playable
             || self.health > self.max_health()
             || !self.resources.is_valid(self.class)
+            || !self.tempo.is_valid(self.class)
         {
             return false;
         }
@@ -2145,6 +2151,12 @@ impl Arena {
         let mut still_casting_after_4a = [false; MAX_ROSTER];
         let mut interrupts = [None::<Interrupter>; MAX_ROSTER];
 
+        // Health paid for spells (ADR 0108: Lifeprice's Blood) and every
+        // spell completed this tick (the beat, `NoSpellCompleted` decay and
+        // `OnSpellCompleted`), in order.
+        let mut paid: Vec<(usize, SpellId, u32)> = Vec::new();
+        let mut completed: Vec<(usize, SpellId)> = Vec::new();
+
         // 4a. Explicit cancellations and in-progress timed casts.
         // Collect completed casts first so `still_casting_after_4a` is finalized
         // across every actor before any completion effects are queued.
@@ -2205,6 +2217,11 @@ impl Arena {
             match casting.tick(&mut combat, &mut caster, target_ctx.as_ref()) {
                 Ok(Some(prepared)) => {
                     // Timed casts pay their costs only when they complete.
+                    let cost = self.fighters[actor].health.saturating_sub(health);
+                    if cost > 0 {
+                        paid.push((actor, active.spell, cost));
+                    }
+                    completed.push((actor, active.spell));
                     self.fighters[actor].health = health;
                     self.fighters[actor].store_resource_map(&resources);
                     self.fighters[actor].active_cast = None;
@@ -2258,6 +2275,7 @@ impl Arena {
                 rolls,
                 still_casting: &still_casting_after_4a,
                 anchor: None,
+                spent: 0,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -2445,6 +2463,11 @@ impl Arena {
                     if let Some(engaged) = engage {
                         fighter.engaged = engaged;
                     }
+                    let cost = fighter.health.saturating_sub(health);
+                    if cost > 0 {
+                        paid.push((actor, spell, cost));
+                    }
+                    completed.push((actor, spell));
                     fighter.health = health;
                     fighter.store_resource_map(&resources);
                     fighter.gcd_remaining = combat.gcd_remaining();
@@ -2467,6 +2490,7 @@ impl Arena {
                         rolls,
                         still_casting: &still_casting_after_4a,
                         anchor: None,
+                        spent: 0,
                     };
                     let mut out = Outcome {
                         queued: &mut queued,
@@ -2518,13 +2542,25 @@ impl Arena {
                             });
                             continue;
                         }
-                        let damage = blow_damage(
+                        // A finisher's damage over time holds its own
+                        // pulse (ADR 0108).
+                        let per_pulse = if aura.amount > 0 {
+                            aura.amount
+                        } else {
+                            per_pulse
+                        };
+                        let mut damage = blow_damage(
                             pre_combat,
                             (aura.caster, target),
                             Some(aura.spell),
                             categories,
                             per_pulse,
                         );
+                        // A non-lethal pulse spares the last health
+                        // (ADR 0108, Brimming).
+                        if aura.spell.spell().leaf(usize::from(aura.effect)).non_lethal {
+                            damage = damage.min(bearer.health.saturating_sub(1));
+                        }
                         if damage > 0 {
                             events.push(ArenaEvent::Hit {
                                 actor: aura.caster,
@@ -2561,6 +2597,7 @@ impl Arena {
                 rolls,
                 still_casting: &still_casting_after_4a,
                 anchor: None,
+                spent: 0,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -2587,6 +2624,7 @@ impl Arena {
                 rolls,
                 still_casting: &still_casting_after_4a,
                 anchor: None,
+                spent: 0,
             };
             for (actor, before) in pre_combat.iter().enumerate() {
                 let Some(attack) = class_kit(before.class).auto_attack else {
@@ -2652,19 +2690,12 @@ impl Arena {
                         source: Source::AutoAttack,
                     }),
                 }
-                // The timer restarts and the target stays engaged; each
-                // resource gains its per-swing amount.
+                // The timer restarts and the target stays engaged; the
+                // swing's `OnSwing` gains come with the tick's other gains
+                // (ADR 0108).
                 let fighter = &mut self.fighters[actor];
                 fighter.swing_remaining = attack.swing_ticks;
                 fighter.engaged = Some(engaged);
-                for (value, kit) in fighter
-                    .resources
-                    .as_mut_slice()
-                    .iter_mut()
-                    .zip(&class_kit(fighter.class).resources)
-                {
-                    effects::gain_resource(value, kit.max, kit.on_swing);
-                }
             }
         }
 
@@ -2679,7 +2710,11 @@ impl Arena {
             {
                 // The stopped spell's school is locked (ADR 0107); a
                 // schoolless cast is stopped but locks nothing.
-                if let Some(school) = active.spell.spell().school {
+                // A school no interrupt locks (Weapon, decided 2026-12-12)
+                // is stopped but not locked.
+                if let Some(school) = active.spell.spell().school
+                    && school.lockable()
+                {
                     self.fighters[target]
                         .lockouts
                         .lock(school, by.lockout_ticks);
@@ -2841,6 +2876,7 @@ impl Arena {
                 rolls,
                 still_casting: &still_casting_after_4a,
                 anchor: None,
+                spent: 0,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -2877,6 +2913,7 @@ impl Arena {
                     rolls,
                     still_casting: &still_casting_after_4a,
                     anchor: None,
+                    spent: 0,
                 };
                 let mut out = Outcome {
                     queued: &mut queued,
@@ -2958,6 +2995,7 @@ impl Arena {
             rolls,
             still_casting: &still_casting_after_4a,
             anchor: None,
+            spent: 0,
         };
         for &(target, mut aura) in &applications {
             if self.fighters[target].health == 0 {
@@ -3207,26 +3245,20 @@ impl Arena {
             }
         }
         queued.gains.extend(later_gains);
-        // Resource gains (shield triggers, ADR 0103), for the living.
-        for &(unit, resource, amount) in &queued.gains {
-            let fighter = &mut self.fighters[unit];
-            if fighter.health == 0 {
-                continue;
-            }
-            let kit = class_kit(fighter.class);
-            if let Some((slot, held)) = kit.slot(resource).zip(kit.resource(resource)) {
-                effects::gain_resource(
-                    &mut fighter.resources.as_mut_slice()[slot],
-                    held.max,
-                    amount,
-                );
-            }
-        }
         // Moves (ADR 0106), in the order queued, after this tick's damage
         // and auras, for the living.
         for &queued_move in &queued.moves {
             self.apply_move(queued_move, pre_combat, &mut events);
         }
+        // Resources (ADR 0108), once everything else of the tick's combat
+        // has landed: beats, gains earned by the tick's events and the
+        // spells' own gains, then the holds of waiting decays.
+        self.resource_step(
+            pre_combat,
+            &events,
+            &queued.gains,
+            (&paid, &completed, &queued.blows),
+        );
         for (actor, before) in pre_combat.iter().enumerate() {
             if before.health > 0 && self.fighters[actor].health == 0 {
                 let blow = killing_blow(&events, actor, before.health);
@@ -3283,6 +3315,9 @@ impl Arena {
             rate.filter(|rate| next_tick.is_multiple_of(rate.every_ticks))
                 .map_or(0, |rate| rate.amount)
         };
+        // Threshold auras (ADR 0108) by the resources the tick's combat
+        // left, before the auras count down.
+        self.hold_thresholds(&mut events);
         for (target, fighter) in self.fighters.iter_mut().enumerate() {
             fighter.gcd_remaining = fighter.gcd_remaining.saturating_sub(1);
             fighter.lockouts.decay();
@@ -3312,20 +3347,196 @@ impl Arena {
                     reason: AuraRemoval::Expired,
                 });
             }
+            // Regeneration scaled by `ResourceRates` auras, then decay
+            // unless it waits (its hold runs) or an aura pauses it
+            // (ADR 0108); then the holds and the beat count down.
             if fighter.health > 0 {
-                for (value, kit) in fighter
-                    .resources
-                    .as_mut_slice()
-                    .iter_mut()
-                    .zip(&class_kit(fighter.class).resources)
-                {
-                    effects::gain_resource(value, kit.max, due(kit.regen));
-                    *value = value.saturating_sub(due(kit.decay));
+                for (slot, kit) in class_kit(fighter.class).resources.iter().enumerate() {
+                    let value = &mut fighter.resources.as_mut_slice()[slot];
+                    let regen = crate::auras::rated(
+                        due(kit.regen),
+                        fighter.auras.regen_percent(kit.resource),
+                    );
+                    effects::gain_resource(value, kit.max, regen);
+                    let waits =
+                        fighter.tempo.holds[slot] > 0 || fighter.auras.decay_paused(kit.resource);
+                    if !waits {
+                        *value = value.saturating_sub(due(kit.decay));
+                    }
                 }
             }
+            fighter.tempo.count_down();
         }
         self.tick = next_tick;
         events
+    }
+
+    /// The tick's resource step (ADR 0108), after its damage, healing,
+    /// auras, removals and moves: each spell completed moves its caster's
+    /// beat (on the beat when it answers another school in time), an
+    /// interrupt breaks the beat, the gain rules read the tick's events,
+    /// those gains and the spells' own `GainResource` effects land on the
+    /// living scaled by their `ResourceRates` auras, and each waiting decay
+    /// whose event came starts its wait over.
+    fn resource_step(
+        &mut self,
+        pre_combat: &[Combatant],
+        events: &[ArenaEvent],
+        spell_gains: &[(usize, Resource, u32)],
+        (paid, completed, blows): (
+            &[crate::resources::Paid],
+            &[crate::resources::Completion],
+            &[crate::resources::Blow],
+        ),
+    ) {
+        use crate::data::DecayWhen;
+        let mut beats = Vec::new();
+        for &(actor, spell) in completed {
+            let fighter = &mut self.fighters[actor];
+            let window = class_kit(fighter.class).beat_window;
+            let (on_beat, beat) = crate::resources::step_beat(fighter.tempo.beat, spell, window);
+            fighter.tempo.beat = beat;
+            if on_beat {
+                beats.push((actor, spell));
+            }
+        }
+        for event in events {
+            if let ArenaEvent::CastInterrupted {
+                actor,
+                reason: InterruptReason::Interrupted,
+                ..
+            } = *event
+            {
+                self.fighters[actor].tempo.beat = None;
+            }
+        }
+        let slots = &self.slots;
+        let friendly_to = |a: usize, b: usize| friendly(slots, a, b);
+        let facts = crate::resources::TickFacts {
+            before: pre_combat,
+            friendly: &friendly_to,
+            paid,
+            completed,
+            beats: &beats,
+            blows,
+        };
+        let earned = crate::resources::earned(events, &facts);
+        let mut gained = [[false; MAX_RESOURCES]; MAX_ROSTER];
+        let spell_gains = spell_gains.iter().filter_map(|&(unit, resource, amount)| {
+            let slot = class_kit(self.fighters.get(unit)?.class).slot(resource)?;
+            Some(crate::resources::Earned { unit, slot, amount })
+        });
+        for gain in earned.into_iter().chain(spell_gains.collect::<Vec<_>>()) {
+            let fighter = &mut self.fighters[gain.unit];
+            if fighter.health == 0 {
+                continue;
+            }
+            let Some(kit) = class_kit(fighter.class).resources.get(gain.slot) else {
+                continue;
+            };
+            let amount = crate::auras::rated(gain.amount, fighter.auras.gain_percent(kit.resource));
+            if amount > 0 {
+                effects::gain_resource(
+                    &mut fighter.resources.as_mut_slice()[gain.slot],
+                    kit.max,
+                    amount,
+                );
+                gained[gain.unit][gain.slot] = true;
+            }
+        }
+        // Who dealt damage to an enemy, and who took damage from one.
+        let mut dealt = [false; MAX_ROSTER];
+        let mut taken = [false; MAX_ROSTER];
+        for event in events {
+            if let ArenaEvent::Hit { actor, target, .. } = *event
+                && friendly(&self.slots, actor, target) == Some(false)
+            {
+                dealt[actor] = true;
+                taken[target] = true;
+            }
+        }
+        for (unit, fighter) in self.fighters.iter_mut().enumerate() {
+            let class = fighter.class;
+            for (slot, kit) in class_kit(class).resources.iter().enumerate() {
+                let restart = match kit.decay_when {
+                    DecayWhen::Always => false,
+                    DecayWhen::NoGain => gained[unit][slot],
+                    DecayWhen::NoDamageDealt => dealt[unit],
+                    DecayWhen::OutOfCombat => dealt[unit] || taken[unit],
+                    DecayWhen::NoSpellCompleted => {
+                        completed.iter().any(|&(actor, _)| actor == unit)
+                    }
+                };
+                if restart {
+                    fighter.tempo.restart(class, slot);
+                }
+            }
+        }
+    }
+
+    /// Puts on and takes off each living fighter's threshold auras
+    /// (ADR 0108): while its resource is at the threshold or above, the
+    /// passive ability's auras stay on (one about to run out starts over
+    /// without an event); below it they come off (`AuraRemoved`,
+    /// `Expired`). Runs before the tick's aura countdown.
+    fn hold_thresholds(&mut self, events: &mut Vec<ArenaEvent>) {
+        for (unit, fighter) in self.fighters.iter_mut().enumerate() {
+            if fighter.health == 0 {
+                continue;
+            }
+            for threshold in &class_kit(fighter.class).thresholds {
+                let held = fighter
+                    .resources
+                    .as_slice()
+                    .get(threshold.slot)
+                    .is_some_and(|&value| value >= threshold.at_least);
+                let spell = threshold.spell;
+                let mine = |aura: &Aura| aura.spell == spell && aura.caster == unit;
+                if !held {
+                    cancel_like_expiry(fighter, unit, mine, events);
+                    continue;
+                }
+                for (index, effect) in spell.spell().leaves().into_iter().enumerate() {
+                    let Some(spec) = crate::auras::spec_of(effect) else {
+                        continue;
+                    };
+                    let index = index as u8;
+                    // Auras are packed, so a position is a slot.
+                    let slot = fighter.auras.iter().position(|aura| {
+                        aura.spell == spell && aura.caster == unit && aura.effect == index
+                    });
+                    match slot.and_then(|slot| fighter.auras.get_mut(slot)) {
+                        // One aura count-down from its end goes round
+                        // again: it reads its full duration after this
+                        // tick's countdown.
+                        Some(aura) => {
+                            if aura.remaining_ticks <= 1 {
+                                aura.remaining_ticks = spec.duration_ticks + 1;
+                            }
+                        }
+                        None => {
+                            let aura = Aura {
+                                spell,
+                                effect: index,
+                                caster: unit,
+                                remaining_ticks: spec.duration_ticks + 1,
+                                amount: 0,
+                            };
+                            let landed = fighter.auras.apply(aura);
+                            push_landed(
+                                events,
+                                unit,
+                                Aura {
+                                    remaining_ticks: spec.duration_ticks,
+                                    ..aura
+                                },
+                                landed,
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// Applies one queued move (ADR 0106). An enemy's knockback, pull,
@@ -3692,6 +3903,17 @@ impl Arena {
                     hash.write(&motion.remaining_ticks.to_le_bytes());
                 }
             }
+            // Resource timing (ADR 0108): holds, then the beat.
+            for hold in &fighter.tempo.holds {
+                hash.write(&hold.to_le_bytes());
+            }
+            match fighter.tempo.beat {
+                None => hash.write(&[0]),
+                Some(beat) => {
+                    hash.write(&[1, beat.school.index() as u8]);
+                    hash.write(&beat.ticks_left.to_le_bytes());
+                }
+            }
         }
         hash.0
     }
@@ -3754,6 +3976,7 @@ fn hydrate_casting(fighter: &Combatant, actor: usize) -> (CombatState, CastingSt
                     caster_id: actor,
                     target_id: cast.target,
                     point: cast.point,
+                    spent: 0,
                 }),
             )
         }
@@ -4146,6 +4369,8 @@ struct Before<'a> {
     /// The centre of the area the effects come from (ADR 0106: what a
     /// knockback or pull `Centre` means), if any.
     anchor: Option<Position>,
+    /// What the finisher being resolved spent (ADR 0108); 0 otherwise.
+    spent: u32,
 }
 
 /// What one tick's combat queues to apply together in 4c, and its events.
@@ -4171,6 +4396,8 @@ struct Queued {
     refreshes: Vec<(usize, usize, SpellId)>,
     /// `(unit, resource, amount)`: a resource to gain.
     gains: Vec<(usize, crate::classes::Resource, u32)>,
+    /// `(actor, target, spell)`: a weapon effect that struck (ADR 0108).
+    blows: Vec<crate::resources::Blow>,
     /// `(actor, spell, target, what)`: crowd control, slows or damage over
     /// time to take off the target (ADR 0104), or a cleanse's harmful
     /// auras (ADR 0105).
@@ -4347,6 +4574,7 @@ fn queue_spell_effects(
     // A knockback or pull `Centre` is the area's.
     let before = Before {
         anchor: cast_placement(actor, prepared, before.pre_combat).map(|at| at.centre),
+        spent: prepared.spent,
         ..before
     };
     if let Some(area) = landed_area(actor, prepared, before.pre_combat) {
@@ -4435,10 +4663,17 @@ fn queue_effects_on(
             )
         })
     };
+    let def = spell.spell();
     for (index, effect) in resolved {
+        let leaf = def.leaf(index);
+        // What a finisher adds for what it spent (ADR 0108).
+        let bonus = leaf.per_spent.saturating_mul(before.spent);
         if let Some(duration) = effect.aura_duration() {
             // A shield holds its amount, scaled against the state before
             // this tick's damage (ADR 0103); its cap applies as it lands.
+            // A finisher's damage over time holds its pulse, and its
+            // crowd control lasts longer (ADR 0108).
+            let mut duration = duration;
             let amount = match effect {
                 SpellEffect::Shield { amount, scale, .. } => {
                     let bonus = scale.map_or(0, |scale| {
@@ -4446,6 +4681,22 @@ fn queue_effects_on(
                         scale.bonus((caster.health, caster.max_health()), bearer.max_health(), 0)
                     });
                     amount.saturating_add(bonus).min(crate::data::MAX_AMOUNT)
+                }
+                SpellEffect::DamageOverTime { .. } if leaf.per_spent > 0 => {
+                    let base = crate::auras::aura_spec(spell, index as u8).map_or(0, |spec| {
+                        match spec.effect {
+                            AuraEffect::DamageOverTime { per_pulse, .. } => per_pulse,
+                            _ => 0,
+                        }
+                    });
+                    base.saturating_add(bonus).min(crate::data::MAX_AMOUNT)
+                }
+                SpellEffect::CrowdControl { .. } if leaf.has_steps() => {
+                    duration = duration.saturating_add(leaf.step_ticks(before.spent)).min(
+                        crate::auras::aura_spec(spell, index as u8)
+                            .map_or(duration, |spec| spec.longest_ticks),
+                    );
+                    0
                 }
                 _ => 0,
             };
@@ -4469,10 +4720,10 @@ fn queue_effects_on(
                 scale,
             } => {
                 // An immune target or a parry facing a weapon blow takes
-                // nothing (ADR 0104).
-                if let Some(event) =
-                    blow_outcome(before, (actor, target), categories, spell.is_weapon_blow())
-                        .event(actor, target, source)
+                // nothing (ADR 0104); an effect in a school of its own
+                // that is not physical is no weapon blow (ADR 0107).
+                if let Some(event) = blow_outcome(before, (actor, target), categories, leaf.weapon)
+                    .event(actor, target, source)
                 {
                     out.events.push(event);
                     continue;
@@ -4486,7 +4737,7 @@ fn queue_effects_on(
                     (actor, target),
                     Some(spell),
                     categories,
-                    scaled(*amount, scale),
+                    scaled(*amount, scale).saturating_add(bonus),
                 );
                 let damage = before
                     .rolls
@@ -4497,12 +4748,21 @@ fn queue_effects_on(
                     damage,
                     source,
                 });
+                // A weapon effect that landed is a weapon blow (ADR 0108).
+                if leaf.weapon {
+                    out.queued.blows.push((actor, target, spell));
+                }
             }
             SpellEffect::Heal { amount, scale } => {
                 out.heals.push((
                     actor,
                     target,
-                    healing(pre_combat, actor, target, scaled(*amount, scale)),
+                    healing(
+                        pre_combat,
+                        actor,
+                        target,
+                        scaled(*amount, scale).saturating_add(bonus),
+                    ),
                     source,
                 ));
             }
@@ -4560,8 +4820,11 @@ fn queue_effects_on(
             SpellEffect::RefreshAura { spell: of } => {
                 out.queued.refreshes.push((target, actor, *of));
             }
+            // An ability's gain is its caster's (ADR 0108), once per unit it
+            // reaches; a trigger's goes to its recipient, which validation
+            // makes the caster too.
             SpellEffect::GainResource { resource, amount } => {
-                out.queued.gains.push((target, *resource, *amount));
+                out.queued.gains.push((actor, *resource, *amount));
             }
             SpellEffect::RemoveControls { controls, slows } => {
                 let controls = controls
@@ -5046,6 +5309,33 @@ fn push_landed(events: &mut Vec<ArenaEvent>, target: usize, aura: Aura, landed: 
     }
 }
 
+/// Takes `bearer`'s auras that `pick` chooses off as if their time ran out
+/// (`AuraRemoved`, `Expired`): a threshold no longer met (ADR 0108).
+fn cancel_like_expiry(
+    fighter: &mut Combatant,
+    bearer: usize,
+    pick: impl Fn(&Aura) -> bool,
+    events: &mut Vec<ArenaEvent>,
+) {
+    let mut gone = Vec::new();
+    fighter.auras.remove_where(|aura| {
+        let take = pick(aura);
+        if take {
+            gone.push(*aura);
+        }
+        take
+    });
+    for aura in gone {
+        events.push(ArenaEvent::AuraRemoved {
+            actor: aura.caster,
+            target: bearer,
+            spell: aura.spell,
+            effect: aura.effect,
+            reason: AuraRemoval::Expired,
+        });
+    }
+}
+
 /// Ends `bearer`'s auras that `pick` chooses early (ADR 0104), each with
 /// an `AuraRemoved` (`Cancelled`).
 fn cancel_auras(
@@ -5169,10 +5459,11 @@ fn hold_through_move(auras: &mut crate::auras::Auras, spell: SpellId, caster: us
 /// spell of the kit (the only kind that can be interrupted) is of that
 /// school (ADR 0107).
 pub fn lockable(kit: &[SpellId], school: crate::schools::School) -> bool {
-    kit.iter().any(|spell| {
-        let spell = spell.spell();
-        spell.cast_ticks > 0 && spell.school == Some(school)
-    })
+    school.lockable()
+        && kit.iter().any(|spell| {
+            let spell = spell.spell();
+            spell.cast_ticks > 0 && spell.school == Some(school)
+        })
 }
 
 /// Whether `fighter` may not cast `spell` for a lockout of its school
@@ -5186,7 +5477,13 @@ fn silence_blocks(fighter: &Combatant, spell: SpellId) -> bool {
             .controls()
             .against(spell)
             .has(Control::Silence)
-            && !spell.is_weapon_blow())
+            && !spell.is_weapon_blow()
+            // A silence never stops a `silence_exempt` school (Martial,
+            // decided 2026-12-12, ADR 0107).
+            && !spell
+                .spell()
+                .school
+                .is_some_and(crate::schools::School::silence_exempt))
 }
 
 /// Whether a disarm stops `fighter`'s `spell`: a weapon blow, by the data's
@@ -6278,6 +6575,7 @@ mod tests {
                     engaged: None,
                     areas: Vec::new(),
                     motion: None,
+                    tempo: Tempo::IDLE,
                 },
                 Combatant {
                     class: Class::Test,
@@ -6345,6 +6643,7 @@ mod tests {
                         remaining_ticks: 5,
                         untargetable: false,
                     }),
+                    tempo: Tempo::IDLE,
                 },
             ],
             result: None,
@@ -6354,8 +6653,16 @@ mod tests {
         assert_eq!(arena.state_hash(), GOLDEN_STATE_HASH);
         assert_eq!(arena.clone().state_hash(), arena.state_hash());
         let mut seen = vec![arena.state_hash()];
-        let mutations: [fn(&mut Arena); 47] = [
+        let mutations: [fn(&mut Arena); 49] = [
             |a| a.fighters[0].class = Class::PlagueDoctor,
+            // Resource timing (ADR 0108): a hold, and a beat.
+            |a| a.fighters[1].tempo.holds[1] = 30,
+            |a| {
+                a.fighters[1].tempo.beat = Some(crate::resources::Beat {
+                    school: crate::schools::School::new(0),
+                    ticks_left: 9,
+                });
+            },
             // What a shield holds (ADR 0103).
             |a| {
                 a.fighters[1].auras = Auras::from_list(&[Aura {
@@ -7967,8 +8274,11 @@ mod tests {
     // fighter's timed move after its areas, and the cooldowns of the
     // movement fixtures before Break Free's (ADR 0106). Slice 1.8 (rules
     // 22): a timer per spell school in place of the one lockout timer, and
-    // the school fixtures' cooldowns before Break Free's (ADR 0107).
-    const GOLDEN_STATE_HASH: u64 = 16_758_526_220_793_329_748;
+    // the school fixtures' cooldowns before Break Free's (ADR 0107). Slice
+    // 1.9 (rules 23): each fighter's resource holds and beat after its timed
+    // move, and the resource fixtures' cooldowns before Break Free's
+    // (ADR 0108).
+    const GOLDEN_STATE_HASH: u64 = 17_451_092_032_308_642_470;
 }
 
 #[path = "arena_zones.rs"]
@@ -8021,3 +8331,7 @@ mod movement_tests;
 #[cfg(test)]
 #[path = "arena_school_tests.rs"]
 mod school_tests;
+
+#[cfg(test)]
+#[path = "arena_resource_tests.rs"]
+mod resource_tests;

@@ -309,6 +309,8 @@ fn fixture_kit_keeps_the_old_health_and_resource() {
                 amount: 1
             }),
             decay: None,
+            decay_when: crate::data::DecayWhen::Always,
+            decay_after: 0,
             on_swing: 0,
         }]
     );
@@ -607,6 +609,18 @@ fn fixture_spells_keep_their_old_values() {
                 dispels: vec![dispel; spell.leaves().len()],
                 // Each ability's school (ADR 0107), as the fixture names it.
                 school: data.school_of(spell.id),
+                // Every effect in its ability's school; none scales by a
+                // finisher (ADR 0108).
+                leaf_rules: vec![
+                    crate::spells::LeafRules {
+                        school: data.school_of(spell.id),
+                        weapon: spell.weapon,
+                        per_spent: 0,
+                        steps: [(0, 0); crate::data::MAX_SPENT_STEPS],
+                        non_lethal: false,
+                    };
+                    spell.leaves().len()
+                ],
                 ..spell
             }
         })
@@ -1106,7 +1120,7 @@ fn every_rule_rejects_its_bad_value() {
             PD,
             "gains = []",
             "gains = [{ trigger = \"OnHit\", amount = 0 }]",
-            &["resource `Mana`", "gains OnHit amount"],
+            &["resource `Mana`", "gain `OnHit`", "`amount` is 0"],
         ),
         (
             PD,
@@ -3408,11 +3422,12 @@ fn bad_shields_and_modifiers_are_rejected() {
                 "`resource` `Energy` is not a resource",
             ],
         ),
-        // A resource gain outside a shield trigger.
+        // An ability's resource gain (its caster's, ADR 0108) names a
+        // resource of the class.
         (
             "{ type = \"Purge\", types = [\"Magic\"], priority = [\"Shields\"], max = 1 },",
-            "{ type = \"Purge\", types = [\"Magic\"], priority = [\"Shields\"], max = 1 },\n  { type = \"GainResource\", resource = \"Mana\", amount = 5 },",
-            &["ability `breaker`", "only for a shield trigger"],
+            "{ type = \"Purge\", types = [\"Magic\"], priority = [\"Shields\"], max = 1 },\n  { type = \"GainResource\", resource = \"Energy\", amount = 5 },",
+            &["ability `breaker`", "`Energy`"],
         ),
         // Scales and spreads out of range.
         (
@@ -4294,5 +4309,342 @@ fn radiant_arcane_and_water_are_damage_categories() {
     assert_error(
         &with_ability(&area_ability("Enemy", 0, frost, "")).expect_err("no Frost category"),
         &["unknown variant `Frost`"],
+    );
+}
+
+/// A synthetic class of every resource rule (ADR 0108), valid as written.
+const RESOURCE_PROBE: &str = r#"id = "riftcaller"
+name = "Riftcaller"
+role = "caster"
+playable = false
+colour = "sky-5"
+health_pool = 30_000
+summary = "synthetic"
+guide = "synthetic"
+
+[[resources]]
+id = "Flux"
+max = 100
+start = 0
+decay = { amount = 5, every_ms = 1_000, when = "NoGain", after_ms = 6_000 }
+gains = [
+  { trigger = "OnHealthLost", amount = 1, every_percent = 1 },
+  { trigger = "OnBeat", amount = 8, window_ms = 3_000 },
+  { trigger = "OnSpellCompleted", amount = 1, unless_aura = "probe_rates" },
+  { trigger = "OnSpellCompleted", amount = 2, while_aura = "probe_rates" },
+]
+
+[[passives]]
+id = "probe_brim"
+name = "Probe Brim"
+effects = [
+  { type = "Threshold", resource = "Flux", at_least = 80, ability = "probe_held" },
+  { type = "ResourceGain", resource = "Flux", gain = { trigger = "OnHit", amount = 2, abilities = ["probe_finish"], max_per_cast = 6 } },
+]
+
+[auto_attack]
+weapon = "none"
+
+[[abilities]]
+id = "probe_finish"
+name = "Probe Finish"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+spend_all = { resource = "Flux", min = 20 }
+cast_time_ms = 0
+cooldown_ms = 1_000
+gcd = "Normal"
+range_mm = 6_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [
+  { type = "Damage", amount = 0, per_spent = 10, categories = ["Shadow"] },
+  { type = "ApplyCC", category = "Stun", duration_ms = 1_000, dispel = "None", per_spent_steps = [{ at_least = 40, add_ms = 1_000 }, { at_least = 70, add_ms = 2_000 }] },
+]
+
+[[abilities]]
+id = "probe_pay"
+name = "Probe Pay"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+health_cost = 1_000
+cast_time_ms = 0
+cooldown_ms = 1_000
+gcd = "Normal"
+range_mm = 6_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "Heal", amount = 100 }]
+
+[[abilities]]
+id = "probe_held"
+name = "Probe Held"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "None"
+passive = true
+dispel = "None"
+effects = [
+  { type = "DamageDone", percent = 10, duration_ms = 1_000 },
+  { type = "DamageOverTime", amount = 10, duration_ms = 1_000, tick_interval_ms = 1_000, categories = ["Shadow"], non_lethal = true },
+]
+
+[[abilities]]
+id = "probe_rates"
+name = "Probe Rates"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 1_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = [{ type = "ResourceRates", resource = "Flux", duration_ms = 5_000, gain_percent = 50 }]
+"#;
+
+/// Every resource rule (ADR 0108) loads into the kit, and each bad value is
+/// refused with its place.
+#[test]
+fn resource_systems_load_and_are_checked() {
+    let data = load_with_extra(RESOURCE_PROBE).expect("the probe is valid");
+    let probe = data.class("riftcaller").unwrap();
+    assert_eq!(probe.resources[0].gains.len(), 4);
+    let rates = data.spell_id("probe_rates");
+    let finish = data.spell_id("probe_finish").unwrap();
+    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
+    let gains = &kit.class(crate::classes::Class::Riftcaller).gains;
+    assert!(
+        gains
+            .iter()
+            .any(|gain| gain.unless_aura == rates && gain.while_aura.is_none())
+    );
+    assert!(
+        gains
+            .iter()
+            .any(|gain| gain.while_aura == rates && gain.unless_aura.is_none())
+    );
+    let stun = kit.spells[finish.index()].leaf(1);
+    assert!(stun.has_steps());
+    assert_eq!(
+        (
+            stun.step_ticks(39),
+            stun.step_ticks(40),
+            stun.step_ticks(69),
+            stun.step_ticks(100)
+        ),
+        (0, 30, 30, 60)
+    );
+    let bad = |from: &str, to: &str, parts: &[&str]| {
+        let errors = load_with_extra(&edit(RESOURCE_PROBE, from, to))
+            .expect_err("the edit must be rejected");
+        let mut expected = vec!["riftcaller.toml"];
+        expected.extend_from_slice(parts);
+        assert_error(&errors, &expected);
+    };
+    // Decay waits.
+    bad(
+        ", when = \"NoGain\", after_ms = 6_000",
+        ", when = \"NoGain\"",
+        &["resource `Flux`", "needs `decay.after_ms`"],
+    );
+    bad(
+        ", when = \"NoGain\", after_ms = 6_000",
+        ", after_ms = 6_000",
+        &["`decay.after_ms` is only for"],
+    );
+    bad(
+        ", when = \"NoGain\", after_ms = 6_000",
+        ", when = \"OutOfCombat\", after_ms = 6_000",
+        &["`decay.after_ms` is only for"],
+    );
+    // Gain rules.
+    bad(
+        "amount = 1, every_percent = 1 }",
+        "amount = 1 }",
+        &["gain `OnHealthLost`", "needs `every_percent`"],
+    );
+    bad(
+        "amount = 8, window_ms = 3_000 }",
+        "amount = 8 }",
+        &["gain `OnBeat`", "needs `window_ms`"],
+    );
+    bad(
+        "window_ms = 3_000",
+        "window_ms = 60_100",
+        &["`window_ms` 60100 ms is longer than 60000 ms"],
+    );
+    bad(
+        "after_ms = 6_000",
+        "after_ms = 90_000",
+        &["`decay.after_ms` 90000 ms is longer than 60000 ms"],
+    );
+    bad(
+        "trigger = \"OnBeat\"",
+        "trigger = \"OnPetHit\"",
+        &["arrives with summons"],
+    );
+    bad(
+        "trigger = \"OnBeat\", amount = 8",
+        "trigger = \"OnSwing\", amount = 8",
+        &["needs a weapon"],
+    );
+    bad(
+        "amount = 2, abilities = [\"probe_finish\"]",
+        "amount = 2, abilities = [\"nothing\"]",
+        &["`nothing`"],
+    );
+    bad("max_per_cast = 6", "max_per_cast = 1", &["`max_per_cast`"]);
+    bad(
+        "unless_aura = \"probe_rates\"",
+        "unless_aura = \"probe_pay\"",
+        &["`unless_aura` names `probe_pay`, which leaves no aura"],
+    );
+    bad(
+        "unless_aura = \"probe_rates\"",
+        "unless_aura = \"nothing\"",
+        &["`unless_aura` names `nothing`"],
+    );
+    bad(
+        "amount = 2, while_aura = \"probe_rates\"",
+        "amount = 2, while_aura = \"probe_rates\", unless_aura = \"probe_rates\"",
+        &["both name `probe_rates`"],
+    );
+    // A finisher's crowd control steps.
+    bad(
+        "at_least = 40, add_ms",
+        "at_least = 20, add_ms",
+        &["ability `probe_finish`", "`at_least` 20 is not above 20"],
+    );
+    bad(
+        "at_least = 70, add_ms",
+        "at_least = 101, add_ms",
+        &["`at_least` 101 is not above 40 and at most 100"],
+    );
+    bad(
+        "at_least = 70, add_ms = 2_000",
+        "at_least = 70, add_ms = 1_000",
+        &["`add_ms` 1000 is not more than 1000"],
+    );
+    bad(
+        "at_least = 70, add_ms = 2_000",
+        "at_least = 70, add_ms = 2_050",
+        &["`per_spent_steps.add_ms` 2050 ms is not a whole number of ticks"],
+    );
+    bad(
+        "add_ms = 2_000 }]",
+        "add_ms = 2_000 }, { at_least = 80, add_ms = 3_000 }, { at_least = 90, add_ms = 4_000 }, { at_least = 100, add_ms = 5_000 }]",
+        &["holds 5 steps, more than 4"],
+    );
+    bad(
+        "{ at_least = 40, add_ms = 1_000 }",
+        "{ at_least = 40, add_ms = 1_000, per_point = 1 }",
+        &["unknown field `per_point`"],
+    );
+    // Thresholds.
+    bad("at_least = 80", "at_least = 101", &["at_least"]);
+    bad(
+        "ability = \"probe_held\"",
+        "ability = \"probe_rates\"",
+        &["is not a `passive` ability"],
+    );
+    // Finishers and health costs.
+    bad(
+        "min = 20",
+        "min = 0",
+        &["ability `probe_finish`", "spend_all.min"],
+    );
+    bad(
+        "resource = \"Flux\", min = 20",
+        "resource = \"Mana\", min = 20",
+        &["`spend_all.resource` `Mana`"],
+    );
+    bad(
+        "spend_all = { resource = \"Flux\", min = 20 }\n",
+        "",
+        &["ability `probe_finish`", "needs a finisher"],
+    );
+    bad(
+        "health_cost = 1_000",
+        "health_cost = 30_000",
+        &["ability `probe_pay`", "health_cost"],
+    );
+    bad(
+        "per_spent = 10, categories = [\"Shadow\"] }",
+        "per_spent = 10, categories = [\"Shadow\"], school = \"Song\" }",
+        &["`school` `Song`"],
+    );
+    // Passive abilities and their pulse.
+    bad(
+        "passive = true",
+        "passive = false",
+        &["ability `probe_held`"],
+    );
+    bad(", non_lethal = true", "", &["ability `probe_held`"]);
+    bad(
+        "cooldown_ms = 0\ngcd = \"Off\"",
+        "cooldown_ms = 0\ngcd = \"Normal\"",
+        &["a `passive` ability is"],
+    );
+    // Rate auras.
+    bad(
+        "gain_percent = 50",
+        "gain_percent = 300",
+        &["`gain_percent` is 300"],
+    );
+    bad(
+        "gain_percent = 50",
+        "gain_percent = 0",
+        &["changes nothing"],
+    );
+}
+
+/// The global resource rules and the school flags decided 2026-12-12.
+#[test]
+fn resource_rules_and_school_flags_are_checked() {
+    assert_error(
+        &with_rules("min_rate_percent = -100", "min_rate_percent = 10"),
+        &["`resources.min_rate_percent` is 10"],
+    );
+    assert_error(
+        &with_rules("max_rate_percent = 200", "max_rate_percent = 5_000"),
+        &["`resources.max_rate_percent` is 5000"],
+    );
+    // A school no interrupt locks: `usable_while = ["Lockout"]` is
+    // pointless there.
+    let rules = edit(
+        FIXTURE_COMBAT,
+        "id = \"Martial\"\nphysical = true\n",
+        "id = \"Martial\"\nphysical = true\nlockable = false\nsilence_exempt = true\n",
+    );
+    let data = load(&rules, FIXTURE_CLASSES).expect("the flags load");
+    let martial = data
+        .rules()
+        .schools
+        .iter()
+        .find(|school| school.id == "Martial")
+        .unwrap();
+    assert!(!martial.lockable && martial.silence_exempt);
+    let test = edit(
+        FIXTURE_CLASSES[TEST],
+        "id = \"haft_strike\"",
+        "id = \"haft_strike\"\nusable_while = [\"Lockout\"]",
+    );
+    assert_error(
+        &load(&rules, [FIXTURE_CLASSES[PD], &test]).expect_err("Lockout on Martial"),
+        &[
+            "ability `haft_strike`",
+            "no interrupt locks school `Martial`",
+        ],
     );
 }

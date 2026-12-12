@@ -20,23 +20,23 @@ guide = "TODO(Phase 3): how the Necromancer plays, from docs/classes/necromancer
 
 # Suffering, 0–100, starts at 0 (docs/classes/necromancer.md). Gained from
 # bolts, Soulwither and ghoul claws, and from each ghoul the enemy kills
-# (Phase 3 and slice 1.9); no passive regeneration. Drains 5 a second, but
-# only after 6 s out of combat: the delay is slice 1.9.
+# (Phase 3); no passive regeneration. Drains 5 a second, but only out of
+# combat (ADR 0108).
 [[resources]]
 id = "Suffering"
 max = 100
 start = 0
-decay = { amount = 5, every_ms = 1_000 }
+decay = { amount = 5, every_ms = 1_000, when = "OutOfCombat" }
 gains = []
 
 # Souls, 0–5, a round starts with 2. Torn out by Soulwither ticks and Rend
-# the Ward (Phase 3 and slice 1.9); no passive regeneration. Out of combat
-# one Soul fades every 6 s: the out-of-combat condition is slice 1.9.
+# the Ward (Phase 3); no passive regeneration. Out of combat one Soul fades
+# every 6 s (ADR 0108).
 [[resources]]
 id = "Souls"
 max = 5
 start = 2
-decay = { amount = 1, every_ms = 6_000 }
+decay = { amount = 1, every_ms = 6_000, when = "OutOfCombat" }
 gains = []
 
 [auto_attack]

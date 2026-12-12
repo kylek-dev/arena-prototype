@@ -149,8 +149,8 @@ target.
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
 - **Effects:** 8% Physical damage, then 8% Radiant damage. The target takes
-  10% more damage from all sources for 6 s (debuff). School: Weapon for the
-  blow, Radiant for the second hit.
+  10% more damage from all sources for 6 s (debuff). Two effects with
+  their own schools: Weapon for the blow, Radiant for the second hit.
 - **Use:** pressed after a stun or with a teammate's cooldown to spike a
   target between Molten Vigil windows; refills Zeal at once.
 - **Icon brief:** a cracked stone crucible split by a hammer, molten metal
@@ -368,7 +368,8 @@ target.
 - **Range / target:** 20 m, Friendly (includes self)
 - **Area:** single target
 - **Effects:** removes one harmful damage-over-time aura (Poison, Blood,
-  Shadow or Nature) from the target, newest first. School: Radiant.
+  Shadow, Nature or Bleed: the flame cauterises a wound) from the target,
+  newest first. School: Radiant.
 - **Use:** burns off a dangerous DoT or a contagion before it spreads; a
   slow cleanse compared with a healer's.
 - **Icon brief:** green rot curling away in a clean white flame on an open
@@ -554,5 +555,5 @@ is being shielded and how often, a cue for purges.
   against casters? Consider a longer Chain Haul cooldown.
 - Zeal decay timing (5 s, 10 per second) against the 20 m kite pattern of
   casters: tune with real matches.
-- Weapon school: should a Weapon lockout from an interrupt exist at all,
-  since Disarm already covers weapon blows?
+- ~~Weapon school: should a Weapon lockout from an interrupt exist?~~
+  Decided 2026-12-12: no; Disarm covers weapon blows.

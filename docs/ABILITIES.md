@@ -64,7 +64,9 @@ They show fields this draft proposes but the loader does not accept yet (§3). T
 | `diminishing_returns.kinds.stun`, `.incapacitate`, `.fear`, `.silence`, `.root`, `.disarm` | DR kind | The DR kind (§8) each crowd control counts toward: `Stun`, `Incapacitate`, `Fear`, `Silence`, `Root` or `Disarm` (not `Displacement`) |
 | `area_caps.damage`, `.crowd_control`, `.heal` | integer, 1 to the roster size (44) | Most units one area ability affects (TEMPLATE.md "Area effects"): an ability's `area.max_targets` may not exceed the cap of anything it does (§3.2) |
 | `area_caps.min_damage_cooldown_ms` | integer, whole ticks | Shortest cooldown of an area damage ability (one whose area may damage more than one enemy): no spammable area damage. 15 s, proposed ([ADR 0100](decisions/0100-area-shapes-caps-and-friendly-rules.md)) |
-| `[[schools]]` | `id` (a capitalised word, not `None`, unique), `physical` (boolean, default false); 1–16 of them | The spell schools in order ([ADR 0107](decisions/0107-spell-schools-and-lockouts.md)): what every ability's `school` names and an interrupt locks. A `physical` school's abilities are physical or martial for dispels (§4.7). Shipped (proposed): Martial, Blade and Weapon (physical), Umbral, Radiant, Shadow, Necromancy, Alchemy, Nature, Arcane, Rift, Beast, Blood, Tide, Song |
+| `resources.out_of_combat_ms` | integer, whole ticks, at most 60,000 | A fighter is **out of combat** once it has neither dealt damage to an enemy nor taken damage from one for this long; a resource whose decay waits `OutOfCombat` decays only then (6,000, proposed; [ADR 0108](decisions/0108-resource-systems.md)) |
+| `resources.min_rate_percent`, `.max_rate_percent` | −100–0 and 0–1000 | `ResourceRates` auras on one resource sum their gain and regeneration percentages, then clamp to this range (−100 stops it; −100 and 200 shipped, proposed) |
+| `[[schools]]` | `id` (a capitalised word, not `None`, unique), `physical` (boolean, default false), `silence_exempt` (default false), `lockable` (default true); 1–16 of them | The spell schools in order ([ADR 0107](decisions/0107-spell-schools-and-lockouts.md)): what every ability's `school` names and an interrupt locks. A `physical` school's abilities are physical or martial for dispels (§4.7); a silence never stops a `silence_exempt` school's abilities (Martial); an interrupt stops a cast of a school with `lockable = false` but locks nothing (Weapon; both decided 2026-12-12). Shipped (proposed): Martial, Blade and Weapon (physical), Umbral, Radiant, Shadow, Necromancy, Alchemy, Nature, Arcane, Rift, Beast, Blood, Tide, Song |
 | `[[shared_abilities]]` | abilities (§3), default none | Abilities every playable class has, closing its kit after its own ([ADR 0104](decisions/0104-immunity-break-free-and-parry.md)): Break Free (`break_free`). Their spell ids follow every class file's; they cost nothing (`resource = "None"`), belong to no class (`class: null` in the page's tables) and count toward the kit limit |
 
 Diminishing returns apply in matches from slice 1.1; crit and resilience only when enabled; area caps from slice 1.3a (§3.2).
@@ -97,6 +99,8 @@ Each `[[passives]]` entry has an `id` (unique across all classes), a `name` and 
 | `CastWhileMoving` | `ability` | The ability (in the kit) can be cast while moving |
 | `GlobalCooldown` | `percent` | The kit's global cooldown is `percent` of normal, 50–200, not 100; at most one per kit |
 | `HealingDone` | `percent` (default 0), `missing_health` (optional) | The class heals for `percent` more, plus the missing-health bonus (§4.5); `percent` is 0 only with `missing_health` ([ADR 0103](decisions/0103-shields-and-modifiers.md)) |
+| `ResourceGain` | `resource`, `gain` (a gain rule, below) | A gain rule of the class's `resource`, as in its `gains` ([ADR 0108](decisions/0108-resource-systems.md)): a passive such as Call and Response or Restless Space |
+| `Threshold` | `resource`, `at_least`, `ability` | While the class's `resource` is `at_least` (1 to its `max`) or more, the fighter bears the auras of `ability`, a `passive` ability of its kit (§3); below, they come off (`AuraRemoved`, `Expired`). Brimming, White Heat ([ADR 0108](decisions/0108-resource-systems.md)) |
 
 Damage bonuses that apply to a hit are summed and join the caster's `DamageDone` auras as one modifier, the total clamped to `modifier_limits`; healing bonuses join its `HealingDone` auras the same way.
 
@@ -108,8 +112,30 @@ Each `[[resources]]` entry:
 | `max` | integer, 1–4,000,000 | Most the fighter holds (kits keep resources small, 100 or less) |
 | `start` | integer ≤ `max` | What a fresh fighter starts with |
 | `regen` | `{ amount, every_ms }`, optional | Passive regeneration: `amount` (1–`max`) every `every_ms` |
-| `decay` | `{ amount, every_ms }`, optional | Passive decay, same shape, applied after regeneration while the fighter lives |
-| `gains` | list of `{ trigger, amount }` | Events that grant the resource: `OnHit`, `OnSwing`, `OnDamageTaken`, `OnAllyDamagedNearby`, `OnDotTick`, `OnUnitMoved` (validated; `OnSwing` applied from slice 1.2 to each swing, and only on a class with a weapon; the rest from slice 1.9) |
+| `decay` | `{ amount, every_ms, when, after_ms }`, optional | Passive decay, applied after regeneration while the fighter lives, at every multiple of `every_ms` of the match clock. `when` (default `Always`) says what it waits for ([ADR 0108](decisions/0108-resource-systems.md)): `NoGain` (`after_ms` without a gain of the resource), `NoDamageDealt` (`after_ms` without dealing damage to an enemy), `NoSpellCompleted` (`after_ms` without completing a spell) or `OutOfCombat` (`resources.out_of_combat_ms` without dealing or taking damage; no `after_ms`). `after_ms` is whole ticks, at most 60,000, and only with the first three. A round starts inside every wait. A `ResourceRates` aura may pause it |
+| `gains` | list of gain rules, default none | What grants the resource: each a rule below. `ResourceGain` passives add more |
+
+A **gain rule** ([ADR 0108](decisions/0108-resource-systems.md)) is `{ trigger, amount, ... }`: each time the trigger fires in a tick, the fighter whose class holds the rule gains `amount` (1 to the resource's `max`), after the tick's damage, healing, auras, removals and moves, scaled by its `ResourceRates` auras. "Enemy" and "ally" are the fighter's; a fighter down as the tick began gains nothing. Triggers:
+
+| Trigger | Fires for each |
+|---|---|
+| `OnSwing` | Weapon swing of the fighter that lands, is parried or meets an immunity (a class with a weapon; ADR 0099) |
+| `OnHit` | Enemy one of its spells strikes (once per spell and enemy each tick, shields or not): an area's "per enemy hit" |
+| `OnSwingTaken` | Enemy weapon swing that strikes the fighter (not one it parries or an immunity meets) |
+| `OnWeaponBlowDealt`, `OnWeaponBlowTaken` | Weapon blow it deals to, or takes from, an enemy: a `weapon` effect that struck, once per spell and unit a tick. Swings are `OnSwing`'s and `OnSwingTaken`'s, never these; a parried blow is none even when the same spell's hit of another school lands |
+| `OnParry` | Blow it parried |
+| `OnControlLanded` | Crowd control it landed on an enemy (`ControlApplied`) |
+| `OnInterrupt` | Enemy cast it interrupted |
+| `OnDamageTaken` | Blow from an enemy; with `every_percent`, `amount` per full `every_percent` of its maximum health those blows took |
+| `OnAllyDamagedNearby` | Full `every_percent` of an ally's maximum health that enemies took while the ally stood within `range_mm` (required) |
+| `OnHealthLost` | Full `every_percent` (required) of its maximum health it lost for any reason, health costs included (Blood) |
+| `OnDotTick`, `OnHealTick`, `OnZoneTick` | Pulse of its damage over time on an enemy, of its heal over time that healed, or of its zone that hit; on `OnDotTick` and `OnHealTick`, `every_pulse` (2 or more) keeps every n-th pulse of the aura (an aura extended past its duration has no pulse count and is skipped) |
+| `OnDispel` | Aura its dispel took |
+| `OnUnitMoved` | Enemy its spell moved (`Displaced`) |
+| `OnSpellCompleted` | Spell it completed (an instant, or a timed cast's end) |
+| `OnBeat` | Spell it completed **on the beat** (Call and Response): an on-GCD spell with a school, completing within `window_ms` (required, at most 60,000; exactly `window_ms` later counts) of the completion of its last on-GCD spell of another school. Off-GCD spells neither trigger nor reset the beat; an interrupt breaks it |
+
+Optional fields: `abilities` (only events of these spells of the kit count; health lost counts only those spells' blows and health costs), `max_per_cast` (the most one spell's events grant in one tick, on `OnHit`, `OnControlLanded`, `OnInterrupt`, `OnUnitMoved`, `OnDispel`, `OnZoneTick`), `while_aura` (only while the fighter bears that ability's aura: Grit, Slagskin), `unless_aura` (only while it bears none; with a `while_aura` rule on the same trigger it expresses an override: Soulwither's every second pulse, every pulse under Gravetide). Counts of health shares lie on a grid of whole shares, so many small losses add up as one large one would. `OnPetHit`, `OnPetDeath` and `OnStrainJump` are reserved for slices 1.10 and 1.13 and refused today.
 
 `[auto_attack]`: `weapon = "none"` for casters and healers; melee classes use `"one_handed"` or `"two_handed"` with `swing_ms` and `damage`. Played from slice 1.2 ([ADR 0099](decisions/0099-melee-auto-attacks.md)): a fighter with a weapon swings on its own at the enemy it is engaged with (the last it cast a spell at or swung at) while that enemy is alive, within `melee_reach_mm` and in sight; otherwise at the nearest such enemy (ties to the lowest actor) under no incapacitate, which it then engages, so swings never break a control by themselves (an enemy the fighter cast at still takes them, unless the cast was an incapacitate, which engages nobody). No swings in a hub world. A swing comes once every `swing_ms` (in whole ticks) and deals `damage` changed by the attacker's damage-done and the target's damage-taken auras (no crit, no passives, never missing, no cleave), each swing granting the class's `OnSwing` resources. The timer starts ready (the first swing lands the tick an enemy is in reach), restarts on each swing and counts down every tick, in reach or not. Swings stop while the fighter casts a timed spell, is disarmed or has lost control (stunned, incapacitated or feared); a silence, root, interrupt lockout or moving does not stop them. They are a `Hit` with source `AutoAttack`, can break an incapacitate and can kill.
 
@@ -161,6 +187,9 @@ Implemented (every field required unless marked optional):
 | `target_type` | string | `Enemy`, `Friendly` (a friend or oneself), `FriendlyNotSelf` (a friend, never oneself: a cast at oneself is refused as an invalid target), `EnemyOrFriendly` or `EnemyOrFriendlyNotSelf` (a unit of either side, §3.1), `Self` or `Ground` |
 | `resource` | string | A resource of the class, or `None` |
 | `resource_cost` | integer | Amount consumed: 1 to the resource's `max`, or 0 with `None` |
+| `health_cost` | integer, default 0 | Health paid ([ADR 0108](decisions/0108-resource-systems.md)): checked as the cast starts and as it completes, taken when it completes, straight from health (shields and modifiers never lower it). Never lethal: a cast it would kill is refused (`NotEnoughResource`), or stopped at completion. 1 to the class's pool less 1; class abilities only. Lost health feeds `OnHealthLost` (Blood) |
+| `spend_all` | `{ resource, min }`, optional | A **finisher** ([ADR 0108](decisions/0108-resource-systems.md)): refused below `min` (1 to the resource's `max`), it spends all of the class's `resource` (not its `resource`) when it lands, and each effect's `per_spent` (§4) scales by the points spent |
+| `passive` | boolean, default `false` | Never cast: its auras are held by a `Threshold` passive ([ADR 0108](decisions/0108-resource-systems.md)). `Self`, instant, `gcd = "Off"`, free, no cooldown, area or conditions, only auras; its damage over time is `non_lethal` |
 | `cast_time_ms` | integer | Casting time; 0 means instant |
 | `cooldown_ms` | integer | The ability's own cooldown |
 | `gcd` | string | `Normal` (the global cooldown after haste), `Off`, or `Custom` |
@@ -308,9 +337,9 @@ Implemented effect types (`type` selects one; unknown types and fields are rejec
 |---|---|---|
 | `Damage` | `amount`, `categories` | Instant damage; `categories` lists one or two of `Physical`, `Shadow`, `Poison`, `Blood`, `Nature`, `Pet`, `Radiant`, `Arcane`, `Water` (the last three from slice 1.8: a closed list in the engine, since immunities, modifiers and cleanses name categories; [ADR 0107](decisions/0107-spell-schools-and-lockouts.md)) (a weapon blow is the ability's `weapon` tag, §3, not its category). `Enemy` only |
 | `Heal` | `amount` | Instant healing up to maximum health. Not on `Enemy` |
-| `DamageOverTime` | `amount`, `duration_ms`, `tick_interval_ms`, `categories` | `amount` every tick interval; the duration must be a whole number of intervals. `Enemy` only |
+| `DamageOverTime` | `amount`, `duration_ms`, `tick_interval_ms`, `categories`, `non_lethal` (default false) | `amount` every tick interval; the duration must be a whole number of intervals. `Enemy` only, except on a `passive` ability, whose damage over time is on its bearer and must be `non_lethal`: a pulse never takes the last health point (Brimming) |
 | `HealOverTime` | `amount`, `duration_ms`, `tick_interval_ms` | `amount` every tick interval. Not on `Enemy` |
-| `ApplyCC` | `category`, `duration_ms`, `after_move` (default false) | Crowd control: `Stun`, `Incapacitate`, `Fear`, `Silence`, `Root` or `Disarm`. `Enemy` only. With `after_move = true` (an ability with a `Knockback` or `Pull`) it is timed from the move's landing, not the cast (§4.8) |
+| `ApplyCC` | `category`, `duration_ms`, `after_move` (default false), `per_spent_steps` (default none) | Crowd control: `Stun`, `Incapacitate`, `Fear`, `Silence`, `Root` or `Disarm`. `Enemy` only. With `after_move = true` (an ability with a `Knockback` or `Pull`) it is timed from the move's landing, not the cast (§4.8). A finisher's lasts longer by the highest of its `per_spent_steps = [{ at_least, add_ms }]` it spent at least `at_least` for (before diminishing returns; at most 4 steps, each `at_least` above the last and the finisher's `min`, each `add_ms` more than the last, at most 60,000): Hiltfall's 3, 4 or 5 s |
 | `MovementSpeed` | `percent`, `duration_ms` | Movement speed changed by `percent` (not 0, within the speed limits in `modifier_limits`, −70 to 100 today; negative slows) |
 | `DamageDone` | `percent`, `duration_ms`, `category` (optional), `except_caster` (default false) | Damage the bearer deals changed by `percent` (not 0, within the damage limits in `modifier_limits`); with `category`, only blows of that category; with `except_caster`, not blows to the aura's caster (§4.5) |
 | `DamageTaken` | `percent`, `duration_ms`, `category`, `except_caster` | Damage the bearer takes changed by `percent` (same limits and filters; `except_caster`: not blows from the aura's caster) |
@@ -319,7 +348,8 @@ Implemented effect types (`type` selects one; unknown types and fields are rejec
 | `Shield` | `amount`, `duration_ms`, `scale`, `stack`, `max_percent`, `on_depleted`, `on_removed` (all but `duration_ms` optional) | Absorbs damage before health (§4.5). Not on `Enemy`, not in a `Conditional` or a zone rule |
 | `Purge` | `types` (`Magic`), `priority` (tiers `Shields`, `HealsOverTime`, `Buffs`), `max` (optional, 1–16), `order` (`Newest`, the default, or `Oldest`), `on_each` (optional) | Takes the target's buffs of its `types`, by tier in `priority` order, at most `max` in all (§4.7). Stripped shields fire their `on_removed`. `Enemy` only, not in a `Conditional` or a zone rule. Replaces slice 1.4's `RemoveShields` |
 | `RefreshAura` | `ability` | Starts the caster's own auras of `ability` (which must leave one) on the target over at their full time; never crowd control |
-| `GainResource` | `resource`, `amount` | The recipient gains `amount` of a resource of the class. Only in a shield trigger until slice 1.9 |
+| `GainResource` | `resource`, `amount` | The caster gains `amount` of a resource of its class ([ADR 0108](decisions/0108-resource-systems.md)): once for each unit the ability reaches (an area's "per enemy hit"), scaled by its `ResourceRates` auras. In a shield trigger or an `on_each`, the trigger's recipient, which is the caster. Not on a shared ability |
+| `ResourceRates` | `resource`, `duration_ms`, `gain_percent` (default 0), `regen_percent` (default 0), `pause_decay` (default false) | A buff ([ADR 0108](decisions/0108-resource-systems.md)): the bearer's gains (from rules and abilities) of `resource` change by `gain_percent` and its regeneration by `regen_percent` (summed over its auras, clamped to `resources.min_rate_percent` and `max_rate_percent`, rounded down), and with `pause_decay` it does not decay. Roar of the Stands (+100), Molten Vigil (+50), Sink Beneath (−100, paused). Not on `Enemy`; changes something |
 | `Interrupt` | `lockout_ms` | Interrupts a timed cast and locks the target out of that spell's school for `lockout_ms` (the interrupter's, [ADR 0107](decisions/0107-spell-schools-and-lockouts.md)); other schools stay castable, a schoolless cast locks nothing, and a second lock on a school keeps the longer time. `Enemy` only |
 | `Immunity` | `duration_ms`, `to`, `category`, `untargetable`, `cannot_cast`, `cannot_move`, `pause_periodic`, `cancel_on_recast`, `ends_on_hostile` (all but `duration_ms` optional) | An immunity aura (§4.6). Not on `Enemy`, not in a `Conditional` or a zone rule |
 | `Parry` | `duration_ms`, `arc_degrees` (1–180) | A parry stance (§4.6): enemy weapon blows from within the arc of the bearer's facing deal nothing. Not on `Enemy`, not in a `Conditional` or a zone rule |
@@ -336,6 +366,8 @@ Implemented effect types (`type` selects one; unknown types and fields are rejec
 | `Swap` | `blocked_by_root` (default false) | The caster and its target (an `Enemy`, `FriendlyNotSelf` or `EnemyOrFriendlyNotSelf` ability, no area) trade places at once (§4.8) |
 | `Conditional` | `condition`, `then`, `else` (optional) | When the spell lands, `then`'s effects if the condition (§5) holds for its caster and target, else `else`'s. Branches hold no `Conditional` and no `Interrupt`; `then` is not empty ([ADR 0098](decisions/0098-diminishing-returns-conditions-and-passives.md)) |
 
+**Finishers and own schools** ([ADR 0108](decisions/0108-resource-systems.md), [ADR 0107](decisions/0107-spell-schools-and-lockouts.md)): on a `spend_all` ability, `Damage`, `Heal` and `DamageOverTime` take `per_spent` (0 to 4,000 per point; `amount` may then be 0): the amount, or each pulse, grows by `per_spent` times the points spent, in integer maths (Quiet Severance, Hollow Rend, Feast of Fear). `Damage` and `DamageOverTime` may name their own `school` (decided 2026-12-12), over the ability's: an effect in a school of its own that is not physical is no weapon blow (a parry sees only the blow), and the dispel physical test reads its school; the cast's lockout and beat stay the ability's school (Crucible Blow: a Physical weapon blow, then a Radiant hit).
+
 `Damage` and `Heal` take an optional `scale = { per_aura, auras, max }`: the amount grows by `per_aura` for each ability in `auras` (each leaving an aura, listed once) whose aura the caster has on the target, at most `max` (from `amount` to 4,000,000). Example, 4,200 plus 900 per Blight or Hobble, at most 5,700:
 
 ```toml
@@ -344,7 +376,7 @@ effects = [{ type = "Damage", amount = 4_200, categories = ["Poison"], scale = {
 
 A spell's **leaves** are its effects with each `Conditional` replaced by its `then` effects and then its `else` effects; an aura's effect index on the wire is its place among the leaves.
 
-Amounts are 1–4,000,000 (a periodic effect's total too); health and amounts are 32-bit and the math saturates, so the cap keeps every sum far from overflow ([ADR 0094](decisions/0094-health-at-scale.md)). Write them against the 30,000 reference pool: 7,500 is a quarter of a fighter's health. `GenerateResource` and `Summon` below are proposals the loader rejects until their slices (1.9, 1.10); `Absorb` is `Shield` (§4.5).
+Amounts are 1–4,000,000 (a periodic effect's total too); health and amounts are 32-bit and the math saturates, so the cap keeps every sum far from overflow ([ADR 0094](decisions/0094-health-at-scale.md)). Write them against the 30,000 reference pool: 7,500 is a quarter of a fighter's health. `Summon` below is a proposal the loader rejects until slice 1.10 (`GenerateResource` became gain rules and `GainResource`, slice 1.9); `Absorb` is `Shield` (§4.5).
 
 ### 4.1 Basic Effects
 
@@ -383,7 +415,9 @@ DoT timing and stacking rules must be implemented in the simulation.
 
 ### 4.3 Resource Generation
 
-**Type:** `GenerateResource`
+Implemented in slice 1.9 as gain rules (§2.2) and `GainResource` (§4); Soulwither's Souls will be two `OnDotTick` rules with `abilities = ["soulwither"]` when its kit lands (Phase 3): `every_pulse = 2, unless_aura = "gravetide"` and `while_aura = "gravetide"`. The draft below is kept for reference; the loader rejects `GenerateResource`.
+
+**Type:** `GenerateResource` (draft)
 
 Fields:
 
@@ -646,7 +680,7 @@ Example:
 
 Each resource must have a maximum capacity defined by the gameplay system.
 
-Resource regeneration, decay, and starting values are outside the scope of this document.
+Starting values, regeneration and decay are in the class file (§2.2); gains, finishers, health costs, thresholds and rate modifiers in §2.2, §3 and §4 ([ADR 0108](decisions/0108-resource-systems.md)). A fresh fighter (each round) starts at `start`, inside every decay's wait.
 
 ## 7. Casting and Validation
 
@@ -867,6 +901,8 @@ Implemented in slice 1.6 ([ADR 0105](decisions/0105-dispels.md)): dispel types o
 Implemented in slice 1.7 ([ADR 0106](decisions/0106-movement.md)): `Knockback`, `Pull`, `Charge`, `Leap`, `Dash`, `Teleport`, `TeleportTarget` and `Swap` (§4.8) as timed moves on the unit or instant landings, wall-aware; the shared `Displacement` diminishing returns and `Immunity { to = ["Displacement"] }` on enemy moves; `blocked_by_root` and the `Rooted` refusal; `min_range_mm` and the `TooClose` refusal; the two-sided `EnemyOrFriendly` and `EnemyOrFriendlyNotSelf` target types; `after_move` crowd control. `Displaced` is sent and `DisplacementResisted` added; each fighter's move in progress is on the wire. The movement test spells are on the `test_melee` fixture class only (the fixture's `test_ground_eddy` gained Dragging Eddy's end pull). `RULES_VERSION` 21, `PROTOCOL_VERSION` 28.
 
 Implemented in slice 1.8 ([ADR 0107](decisions/0107-spell-schools-and-lockouts.md)): spell schools (`[[schools]]` in `combat.toml`, a required `school` on every ability, `"None"` for Break Free; proposed schools for every existing spell); an interrupt locks the stopped spell's school for the interrupter's `lockout_ms`, each school on its own timer, and `usable_while = ["Lockout"]` passes any of them; physical schools count as martial for dispels; damage categories `Radiant`, `Arcane` and `Water`. The action bar greys a locked school's spells with the time left; tooltips name the school. `RULES_VERSION` 22, `PROTOCOL_VERSION` 29.
+
+Implemented in slice 1.9 ([ADR 0108](decisions/0108-resource-systems.md)): gain rules on resources and `ResourceGain` passives (every trigger but the reserved pet and spreading ones), fed by the tick's combat events after everything else lands; `GainResource` in abilities, to the caster; decay that waits (`NoGain`, `NoDamageDealt`, `NoSpellCompleted`, `OutOfCombat` with `resources.out_of_combat_ms`); spend-all finishers with `per_spent` on damage, heals and damage over time and `per_spent_steps` on crowd control; health costs (never lethal, past shields, feeding Blood); `Threshold` passives over `passive` abilities with `non_lethal` damage over time; `ResourceRates` auras (gain and regeneration percentages, decay pause); the beat (`OnBeat`). The class files got their kits' decay waits, the Bloodbinder's Blood per 1% lost, the Sunwarden's Zeal from hurt allies, the Gladiator's Momentum from weapon blows and swings taken and the Tidesinger's Call and Response. Decided 2026-12-12: Martial is `silence_exempt`, Weapon is not `lockable`, and effects may name their own school. Each fighter's holds and beat are hashed and on the wire. The resource test spells are on the `test_melee` fixture class only. `RULES_VERSION` 23, `PROTOCOL_VERSION` 30.
 
 Not yet: the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 

@@ -1520,3 +1520,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important findings. Minor (fixed): Crucible Blow's two schools listed as not expressible, the Bloodbinder item reworded as a shared cooldown (added to 1.13), stale Break Free and backlog wording, a longer lock re-rendering at once, frames naming the locked school. Interruptible channels must become lockable in 1.13 (plan updated).
 - **Learnings:** check what a kit's wording actually means before modelling it (the "shared lockout" was a shared cooldown).
 - **Next Recommended Slice:** 1.9, resource systems (`auto/mech-resources`).
+
+## 2026-12-12 — Class kits slice 1.9: resource systems
+- **Branch / Commit:** `auto/mech-resources`
+- **Base / PR:** `auto/mech-schools` (#193), stacked
+- **Lane:** A (no visual change; resource-bar decay dimming deferred)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.9, matrix rows M34–M40 (ADR 0108 proposed); plus the user's school rules (silence never stops Martial, interrupts never lock Weapon, per-effect schools).
+- **Changes:** `resources.rs` earns gains after each tick from its events; decay waits per resource with pause auras and an out-of-combat state; `spend_all` finishers (linear and `per_spent_steps`); health costs; threshold passives; `ResourceRates` modifiers; beat tracking; `OnSwingTaken`; school flags `silence_exempt` and `lockable`, per-effect `school`; resource timing on the wire (two bytes idle); protocol 29→30, rules 22→23.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1099 Rust, 60 Python, 75 node, 101 Vitest files / 724 tests; headless winner 0 and resources scenario; smoke 1140 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical. Important (fixed): Hiltfall's stepped stun and Gravetide's every-tick Soul had no owning slice, so built here; the Zeal per-second cap and Exchanged Hearts' cap assigned to 1.13 and 1.12 in the plan. Minor (fixed): swings no longer double-count as weapon blows (with a new `OnSwingTaken` so Gladiator's Momentum from enemy swings stays expressible), extended auras' pulse index, ADR wording, the beat window's last tick.
+- **Learnings:** the frame has 477 bytes left with two-byte spell indices; fixes extended existing fixtures instead of adding abilities. 1.10 must start with owner-only cooldowns.
+- **Next Recommended Slice:** 1.10, summons and companions (`auto/mech-summons`), first commit the frame work.
