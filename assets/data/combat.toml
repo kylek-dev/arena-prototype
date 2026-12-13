@@ -261,6 +261,8 @@ id = "Song"
 [[shared_abilities]]
 id = "break_free"
 name = "Break Free"
+# Its painted icon (ADR 0120); every shared ability names one.
+icon_id = "break-free"
 target_type = "Self"
 resource = "None"
 resource_cost = 0

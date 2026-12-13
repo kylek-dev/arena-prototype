@@ -29,6 +29,12 @@ cargo test -p arena-sim -p arena-protocol -p arena-world -p arena-bot -p arena-h
 # Presentation contracts and character-relative movement regressions.
 cargo test -p arena-client --lib --locked
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/unit -p 'test_*.py'
+# The icon pipeline's image tests need Pillow and NumPy (ADR 0120); uv
+# supplies pinned ones where it is installed, else they stay skipped above.
+if command -v uv >/dev/null 2>&1; then
+  PYTHONDONTWRITEBYTECODE=1 uv run --quiet --no-project --with pillow==12.3.0 --with numpy==2.2.6 \
+    python -m unittest discover -s tests/unit -p 'test_prepare_icons.py'
+fi
 # The hub town plan the rules compile in matches its sources (ADR 0081).
 python3 scripts/hub/build_town_plan.py --check
 # Hub models refer to shared textures, every one present and used.

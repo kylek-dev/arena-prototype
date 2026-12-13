@@ -62,6 +62,12 @@ impl Class {
         }
     }
 
+    /// A class of the roster in `docs/classes/TEMPLATE.md`, not one of the
+    /// two test classes ([`Self::Test`], [`Self::TestMelee`]).
+    pub const fn on_roster(self) -> bool {
+        !matches!(self, Self::Test | Self::TestMelee)
+    }
+
     /// The class a data file id names, if any.
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|class| class.id() == id)
@@ -160,6 +166,9 @@ mod tests {
         assert_eq!(Class::from_index(u8::MAX), None);
         assert_eq!(Class::from_id("paladin"), None);
         assert_eq!(Class::DEFAULT, Class::Test);
+        // Nine roster classes; the two test classes are not on it.
+        assert_eq!(Class::ALL.iter().filter(|c| c.on_roster()).count(), 9);
+        assert!(!Class::Test.on_roster() && !Class::TestMelee.on_roster());
     }
 
     #[test]

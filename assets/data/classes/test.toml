@@ -63,6 +63,8 @@ effects = [{ type = "Damage", amount = 3_600, categories = ["Physical"] }]
 [[abilities]]
 id = "blight"
 name = "Blight"
+# A painted icon (ADR 0120): optional on the test class, the sample of slice 2.1.
+icon_id = "blight"
 target_type = "Enemy"
 resource = "Mana"
 resource_cost = 15
@@ -95,6 +97,8 @@ effects = [{ type = "HealOverTime", amount = 1_500, duration_ms = 6_000, tick_in
 [[abilities]]
 id = "clout"
 name = "Clout"
+# A painted icon (ADR 0120), the sample of slice 2.1.
+icon_id = "clout"
 target_type = "Enemy"
 resource = "Mana"
 resource_cost = 15

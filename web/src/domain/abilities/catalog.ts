@@ -2,19 +2,33 @@ import type { Snapshot } from "../../bridge/snapshot";
 import type { AbilityId } from "../action-bars/model";
 import { SPELLS as GENERATED_SPELLS } from "../../generated/spells.js";
 import { cooldownRulesText, fillTooltip, groundTargetText, sidesText } from "./tooltip-template";
-// Prepared by scripts/prepare_icons.py; Vite fingerprints the URLs.
-import pulseIcon1x from "../../../../assets/icons/spells/pulse-128.webp";
-import pulseIcon2x from "../../../../assets/icons/spells/pulse-256.webp";
-import riftBoltIcon1x from "../../../../assets/icons/spells/rift-bolt-128.webp";
-import riftBoltIcon2x from "../../../../assets/icons/spells/rift-bolt-256.webp";
-import quellIcon1x from "../../../../assets/icons/spells/quell-128.webp";
-import quellIcon2x from "../../../../assets/icons/spells/quell-256.webp";
-import mendIcon1x from "../../../../assets/icons/spells/mend-128.webp";
-import mendIcon2x from "../../../../assets/icons/spells/mend-256.webp";
 
 /** A painted icon at 1x and 2x for the 64 px slot. Spells without one fall back to `symbol`
  * (the test spells' symbols end in U+FE0E so they draw as text, never colour emoji). */
 export type SpellIconImage = { x1: string; x2: string };
+
+/** The prepared icons (`scripts/prepare_icons.py`, ADR 0120), by path; Vite
+ * fingerprints the URLs. */
+const ICON_FILES = import.meta.glob("../../../../assets/icons/spells/*.webp", {
+  eager: true,
+  query: "?url",
+  import: "default",
+}) as Record<string, string>;
+
+/** The painted icon the data names (`icon_id`, the table's `icon`), when
+ * both its sizes are prepared; otherwise none, and the spell shows its
+ * symbol. */
+export function iconImage(
+  icon: string | null,
+  files: Record<string, string> = ICON_FILES,
+): SpellIconImage | undefined {
+  if (!icon) return undefined;
+  const url = (size: number) =>
+    Object.entries(files).find(([path]) => path.endsWith(`/${icon}-${size}.webp`))?.[1];
+  const x1 = url(128);
+  const x2 = url(256);
+  return x1 && x2 ? { x1, x2 } : undefined;
+}
 
 export type SpellMeta = {
   id: AbilityId;
@@ -25,12 +39,12 @@ export type SpellMeta = {
   friendly?: boolean;
 };
 
-/** How a spell looks and reads: its icon or symbol and its tooltip template,
+/** How a spell reads without a painted icon, and its tooltip template,
  * whose `{placeholders}` are filled from the combat data (`fillTooltip`).
- * Names, targets and every number come from the generated spell table
- * (ADR 0093); icons and templates move into the data with slices 2.1 and
- * 2.2. A spell without an entry shows `FALLBACK_SYMBOL` and no text. */
-type SpellArt = { symbol: string; icon?: SpellIconImage; tooltip: string };
+ * Names, targets, icons (ADR 0120) and every number come from the
+ * generated spell table (ADR 0093); templates move into the data with
+ * slice 2.2. A spell without an entry shows `FALLBACK_SYMBOL` and no text. */
+type SpellArt = { symbol: string; tooltip: string };
 
 /** Shown for a spell without its own symbol or icon. */
 export const FALLBACK_SYMBOL = "✧\uFE0E";
@@ -38,25 +52,21 @@ export const FALLBACK_SYMBOL = "✧\uFE0E";
 export const SPELL_ART: Partial<Record<AbilityId, SpellArt>> = {
   pulse: {
     symbol: "ϟ",
-    icon: { x1: pulseIcon1x, x2: pulseIcon2x },
     tooltip:
       "Release a focused burst at your selected opponent. Instant, usable while moving, requires range and line of sight.",
   },
   rift_bolt: {
     symbol: "✦",
-    icon: { x1: riftBoltIcon1x, x2: riftBoltIcon2x },
     tooltip:
       "Channel a heavy arcane bolt at your selected opponent. Stand still while casting; moving cancels the cast.",
   },
   quell: {
     symbol: "⊘",
-    icon: { x1: quellIcon1x, x2: quellIcon2x },
     tooltip:
       "Off-GCD interrupt against a casting opponent. Cancels their cast and locks out that spell's school for {lockout}.",
   },
   mend: {
     symbol: "✚",
-    icon: { x1: mendIcon1x, x2: mendIcon2x },
     tooltip:
       "Channel a restorative heal on your friendly target, or yourself when no ally is targeted. Stand still while casting.",
   },
@@ -171,7 +181,8 @@ export const SPELLS: Record<AbilityId, SpellMeta> = Object.fromEntries(
       symbol: art?.symbol ?? FALLBACK_SYMBOL,
       description: rules ? (opened ? `${opened} ${rules}` : rules) : opened,
     };
-    if (art?.icon) meta.icon = art.icon;
+    const icon = iconImage(spell.icon);
+    if (icon) meta.icon = icon;
     if (spell.target !== "Enemy") meta.friendly = true;
     return [spell.id, meta];
   }),

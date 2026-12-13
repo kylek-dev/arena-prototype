@@ -1,8 +1,10 @@
 //! The page's spell tables, generated from the combat data (ADR 0093).
 //!
 //! `web/src/generated/spells.js` (the table) and `spells.d.ts` (its types)
-//! hold every ability of the embedded data in spell index order. This test
-//! fails when they differ from what the data makes, so a data change that
+//! hold every ability of the embedded data in spell index order, and
+//! `assets/icons/manifest.json` every painted icon the data names (ADR 0120,
+//! read by `scripts/prepare_icons.py`). This test fails when they differ
+//! from what the data makes, so a data change that
 //! is not regenerated never ships. Regenerate with
 //!
 //! ```text
@@ -1143,9 +1145,13 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
         );
     }
     format!(
-        "  {{\n    id: {},\n    index: {index},\n    name: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n{resources}    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    minRangeMm: {},\n    groundRadiusMm: {ground_radius},\n    castWhileMoving: {},\n    school: {},\n    weapon: {},\n    dispel: {},\n    usableWhile: [{}],\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
+        "  {{\n    id: {},\n    index: {index},\n    name: {},\n    icon: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n{resources}    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    minRangeMm: {},\n    groundRadiusMm: {ground_radius},\n    castWhileMoving: {},\n    school: {},\n    weapon: {},\n    dispel: {},\n    usableWhile: [{}],\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
         quote(&ability.id),
         quote(&ability.name),
+        ability
+            .icon_id
+            .as_deref()
+            .map_or_else(|| "null".to_owned(), quote),
         class.map_or_else(|| "null".to_owned(), quote),
         quote(&ability.resource),
         ability.resource_cost,
@@ -1762,6 +1768,9 @@ export type SpellRow = {{
   /** Its spell index: the wire's and the engine's number for it. */
   readonly index: number;
   readonly name: string;
+  /** Its painted icon (ADR 0120): `assets/icons/spells/<icon>-{{128,256}}.webp`;
+   * null for a test spell without one, which shows a text symbol. */
+  readonly icon: string | null;
   /** The class file that defines it; null for a shared ability every
    * playable class has (ADR 0104). */
   readonly class: string | null;
@@ -1956,35 +1965,95 @@ export declare const UNITS: readonly UnitRow[];
     )
 }
 
-fn generated_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../web/src/generated")
+/// The repository root.
+fn repo_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The icon manifest (ADR 0120): every ability with a painted icon, in
+/// spell index order, with the class folder its master lives in
+/// (`assets/icons/source/<class>/<icon>.png` or `.jpg`; `shared` for a
+/// shared ability). `scripts/prepare_icons.py` reads it.
+fn manifest(data: &CombatData) -> String {
+    let mut out = format!("{{\n  \"generated\": {},\n  \"icons\": [", quote(BANNER));
+    let mut first = true;
+    for spell in data.spell_ids() {
+        let ability = data.ability(spell);
+        let Some(icon) = &ability.icon_id else {
+            continue;
+        };
+        let class = data
+            .owner(spell)
+            .map_or(data::SHARED_ICON_FOLDER, |class| class.id.as_str());
+        let _ = write!(
+            out,
+            "{}\n    {{ \"icon\": {}, \"class\": {}, \"ability\": {}, \"name\": {} }}",
+            if first { "" } else { "," },
+            quote(icon),
+            quote(class),
+            quote(&ability.id),
+            quote(&ability.name),
+        );
+        first = false;
+    }
+    out.push_str("\n  ]\n}\n");
+    out
 }
 
 #[test]
 fn generated_spell_tables_match_the_data() {
     let data = CombatData::embedded();
-    let files = [("spells.js", table(data)), ("spells.d.ts", types(data))];
-    let dir = generated_dir();
+    let files = [
+        ("web/src/generated/spells.js", table(data)),
+        ("web/src/generated/spells.d.ts", types(data)),
+        ("assets/icons/manifest.json", manifest(data)),
+    ];
+    let root = repo_root();
     // `ARENA_WRITE_GENERATED=1` rewrites the files; CI only ever checks them.
     if std::env::var("ARENA_WRITE_GENERATED").as_deref() == Ok("1") {
         assert!(
             std::env::var_os("CI").is_none(),
             "ARENA_WRITE_GENERATED=1 is refused under CI: regenerate locally and commit the files"
         );
-        std::fs::create_dir_all(&dir).unwrap();
         for (name, text) in &files {
-            std::fs::write(dir.join(name), text).unwrap();
+            let path = root.join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
         }
     }
     for (name, text) in &files {
-        let path = dir.join(name);
-        let on_disk = std::fs::read_to_string(&path).unwrap_or_default();
+        let on_disk = std::fs::read_to_string(root.join(name)).unwrap_or_default();
         assert!(
             on_disk == *text,
-            "web/src/generated/{name} is stale: regenerate it with \
+            "{name} is stale: regenerate it with \
              `ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables`"
         );
     }
+}
+
+/// The manifest names every icon id of the data once, in spell order, and
+/// only those.
+#[test]
+fn the_icon_manifest_lists_every_icon() {
+    let data = CombatData::embedded();
+    let manifest = manifest(data);
+    let icons: Vec<_> = data
+        .spell_ids()
+        .filter_map(|spell| data.ability(spell).icon_id.clone())
+        .collect();
+    assert!(!icons.is_empty());
+    assert_eq!(manifest.matches("\"icon\": ").count(), icons.len());
+    let mut from = 0;
+    for icon in &icons {
+        let entry = format!("\"icon\": {}", quote(icon));
+        from += manifest[from..]
+            .find(&entry)
+            .unwrap_or_else(|| panic!("{entry} in order"));
+    }
+    assert!(manifest.contains(&format!(
+        "\"class\": {}, \"ability\": \"break_free\"",
+        quote(data::SHARED_ICON_FOLDER)
+    )));
 }
 
 /// The table holds every spell once, in index order, as the rules see it.

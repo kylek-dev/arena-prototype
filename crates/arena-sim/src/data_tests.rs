@@ -739,19 +739,19 @@ fn unknown_kinds_are_rejected() {
 #[test]
 fn spell_ids_are_unique_and_include_the_attack() {
     // Any id is a spell now (ADR 0093); renaming one keeps its index.
-    let renamed = edit(FIXTURE_CLASSES[PD], "id = \"quell\"", "id = \"quelll\"");
+    let renamed = edit(FIXTURE_CLASSES[PD], "\nid = \"quell\"", "\nid = \"quelll\"");
     let data = load(FIXTURE_COMBAT, [&renamed, FIXTURE_CLASSES[TEST]]).unwrap();
     assert_eq!(data.spell_id("quelll").map(SpellId::index), Some(2));
     assert_eq!(data.spell_id("quell"), None);
     // The rules' attack must exist.
-    let errors = with_class(PD, "id = \"pulse\"", "id = \"pulsar\"");
+    let errors = with_class(PD, "\nid = \"pulse\"", "\nid = \"pulsar\"");
     assert_error(
         &errors,
         &["no class file defines ability `pulse`", "the rules need"],
     );
     // An empty id.
     assert_error(
-        &with_class(PD, "id = \"mend\"", "id = \" \""),
+        &with_class(PD, "\nid = \"mend\"", "\nid = \" \""),
         &[FIXTURE_PATHS[PD], "`id` is empty"],
     );
     // A duplicate.
@@ -1190,8 +1190,8 @@ fn every_rule_rejects_its_bad_value() {
         // The weapon tag is a boolean.
         (
             PD,
-            "id = \"quell\"",
-            "id = \"quell\"\nweapon = \"yes\"",
+            "\nid = \"quell\"",
+            "\nid = \"quell\"\nweapon = \"yes\"",
             &["weapon", "boolean"],
         ),
         (
@@ -3624,7 +3624,7 @@ fn immunity_parry_and_removal_effects_are_checked() {
 /// close every playable kit (none other), have no class, and cost nothing.
 #[test]
 fn shared_abilities_close_every_playable_kit() {
-    let shared = "\n[[shared_abilities]]\nid = \"unbind\"\nname = \"Unbind\"\ntarget_type = \"Self\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 120_000\ngcd = \"Off\"\nrange_mm = 0\ncast_while_moving = true\nschool = \"Alchemy\"\nusable_while = [\"Stun\", \"Incapacitate\", \"Fear\"]\neffects = [{ type = \"RemoveControls\", controls = [\"Stun\", \"Incapacitate\", \"Fear\"] }]\n";
+    let shared = "\n[[shared_abilities]]\nid = \"unbind\"\nname = \"Unbind\"\nicon_id = \"unbind\"\ntarget_type = \"Self\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 120_000\ngcd = \"Off\"\nrange_mm = 0\ncast_while_moving = true\nschool = \"Alchemy\"\nusable_while = [\"Stun\", \"Incapacitate\", \"Fear\"]\neffects = [{ type = \"RemoveControls\", controls = [\"Stun\", \"Incapacitate\", \"Fear\"] }]\n";
     let combat = format!("{FIXTURE_COMBAT}{shared}");
     let data = load(&combat, FIXTURE_CLASSES).unwrap();
     let before = fixture();
@@ -6321,4 +6321,64 @@ fn the_preparation_phase_reads_and_validates() {
         ),
         &["round.preparation_carry_min_ms", "whole number of ticks"],
     );
+}
+
+/// Icon ids (ADR 0120): read as written, required on a playable roster
+/// class's abilities and on shared ones, optional on the test classes',
+/// well formed and one ability's alone.
+#[test]
+fn icon_ids_are_checked() {
+    let data = fixture();
+    let pulse = data.ability(data.spell_id("pulse").unwrap());
+    assert_eq!(pulse.icon_id.as_deref(), Some("pulse"));
+    // The test class's own abilities need none.
+    let blight = data.ability(data.spell_id("blight").unwrap());
+    assert_eq!(blight.icon_id, None);
+    // A playable roster class's ability must name one.
+    assert_error(
+        &with_class(PD, "icon_id = \"quell\"\n", ""),
+        &["ability `quell`", "`icon_id` is missing"],
+    );
+    // A test class may give one; then it is checked like any.
+    let named = edit(
+        FIXTURE_CLASSES[TEST],
+        "id = \"blight\"\nname = \"Blight\"\n",
+        "id = \"blight\"\nname = \"Blight\"\nicon_id = \"blight\"\n",
+    );
+    let data = load(FIXTURE_COMBAT, [FIXTURE_CLASSES[PD], &named]).unwrap();
+    let blight = data.ability(data.spell_id("blight").unwrap());
+    assert_eq!(blight.icon_id.as_deref(), Some("blight"));
+    let taken = named.replacen("icon_id = \"blight\"", "icon_id = \"mend\"", 1);
+    assert_error(
+        &load(FIXTURE_COMBAT, [FIXTURE_CLASSES[PD], &taken]).expect_err("a shared icon"),
+        &[
+            "ability `blight`",
+            "`icon_id` `mend` is already the icon of",
+            "ability `mend`",
+        ],
+    );
+    for bad in [
+        "Pulse",
+        "rift_bolt",
+        "-pulse",
+        "pulse-",
+        "rift--bolt",
+        "9lives",
+        "",
+    ] {
+        assert!(!is_icon_id(bad), "{bad:?}");
+        assert_error(
+            &with_class(PD, "icon_id = \"pulse\"", &format!("icon_id = \"{bad}\"")),
+            &["ability `pulse`", "lowercase letters and digits"],
+        );
+    }
+    assert!(!is_icon_id(&"a".repeat(MAX_ICON_ID_CHARS + 1)));
+    for good in [
+        "pulse",
+        "rift-bolt",
+        "a1-b2",
+        &"a".repeat(MAX_ICON_ID_CHARS),
+    ] {
+        assert!(is_icon_id(good), "{good:?}");
+    }
 }

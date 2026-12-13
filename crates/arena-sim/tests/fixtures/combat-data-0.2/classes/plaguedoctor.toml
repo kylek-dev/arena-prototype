@@ -29,6 +29,8 @@ weapon = "none"
 [[abilities]]
 id = "pulse"
 name = "Pulse"
+# Icon ids (ADR 0120, added with slice 2.1): required on a playable roster class.
+icon_id = "pulse"
 target_type = "Enemy"
 resource = "Mana"
 resource_cost = 10
@@ -43,6 +45,7 @@ effects = [{ type = "Damage", amount = 25, categories = ["Shadow"] }]
 [[abilities]]
 id = "rift_bolt"
 name = "Rift Bolt"
+icon_id = "rift-bolt"
 target_type = "Enemy"
 resource = "Mana"
 resource_cost = 35
@@ -57,6 +60,7 @@ effects = [{ type = "Damage", amount = 40, categories = ["Shadow"] }]
 [[abilities]]
 id = "quell"
 name = "Quell"
+icon_id = "quell"
 target_type = "Enemy"
 resource = "Mana"
 resource_cost = 15
@@ -71,6 +75,7 @@ effects = [{ type = "Interrupt", lockout_ms = 2_000 }]
 [[abilities]]
 id = "mend"
 name = "Mend"
+icon_id = "mend"
 target_type = "Friendly"
 resource = "Mana"
 resource_cost = 40

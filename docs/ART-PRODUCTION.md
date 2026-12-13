@@ -176,6 +176,118 @@ the start.
 6. **Provenance:** an entry in [assets/README.md](../assets/README.md) with
    the tool, plan, date, concept source and licence.
 
+## Spell icons
+
+One brief for every ability icon, so a bar of icons from nine classes reads as
+one set ([ADR 0120](decisions/0120-icon-ids-and-the-icon-pipeline.md); status:
+proposed, pending the user's review of the first sample in
+[UI-REVIEW.md](UI-REVIEW.md)).
+
+### Style brief
+
+- **Square and full-bleed.** A 1:1 painting whose ground fills the whole
+  square edge to edge. No border, frame, ring, badge, plate or bevel: the HUD
+  draws the slot's black stone border.
+- **No text.** No letters, numbers, runes or marks that read as writing, no
+  watermark.
+- **Painted.** A hand-painted stylized fantasy look with visible brushwork,
+  matching [ART-DIRECTION.md](ART-DIRECTION.md); not a photo, 3D render or
+  flat vector.
+- **One subject, readable at 40 px.** One object or effect, centred, filling
+  about three quarters of the square, with a bold silhouette and a clear value
+  split: a bright subject on a dark ground. Detail that only shows close up is
+  fine; meaning that depends on it is not. No characters, faces or portraits.
+- **Palette, except the spell's own light.** The ground, metal, stone, glass,
+  cloth and every other surface use [palette.json](palette.json) colours
+  (metal and stone from `night` and `stone`, highlights `night-12`). The
+  spell's light (fire, venom, lightning, a heal's glow) may be any colour and
+  the most saturated thing in the icon, as spell effects are
+  ([palette.json](palette.json) "exemptions"). Never brown-dominant: no wood,
+  leather or rust as a large area.
+- **A role colour cue: the ground.** The ground is a dark painted wash of the
+  ability's role colour, darkest toward the corners, with soft mottled brush
+  texture and no shapes in it; never a stripe on one edge, a corner tab, a
+  ring or a circular halo. The role is the ability's primary category in
+  [TEMPLATE.md](classes/TEMPLATE.md):
+
+  | Role (template category) | Ground | Swatches |
+  | --- | --- | --- |
+  | Damage and burst (and a healer's damage) | deep crimson | `ember-1` to `ember-2` |
+  | Healing and throughput | deep green | `leaf-1` to `leaf-2` |
+  | Crowd control and disruption (interrupts too) | deep violet | `arcane-1` to `arcane-2` |
+  | Defensives and anti-control (Break Free) | dark slate | `night-2` to `stone-1` |
+  | Mobility and positioning | deep teal | `teal-1` to `teal-2` |
+  | Buffs, debuffs and team utility | deep blue | `sky-1` to `sky-2` |
+
+  The subject must part from its ground in value, not only in hue: on the
+  slate ground in particular, light iron and stone with the spell's light
+  rather than painting grey on grey.
+- **Original.** No likeness to another game's icons.
+- **Passives and class emblems** (Phase 3) follow the same brief; a passive
+  takes its role's ground.
+
+### Prompt template
+
+`scripts/gen-image.sh --aspect 1:1 "<prompt>" assets/icons/source/<class>/<icon_id>.jpg`
+(`<class>` is the class file's id, `shared` for a shared ability). The prompt:
+
+> Square game ability icon, a hand-painted stylized fantasy digital painting
+> with visible painterly brushwork, like a painted action-bar icon. One clear
+> subject, centred, filling about three quarters of the square, with a bold
+> readable silhouette and strong light-against-dark contrast so it still reads
+> as a tiny 40 pixel thumbnail. Outside the glowing spell light, use only cool
+> blue-black, slate grey stone and iron, and the background colour named
+> below. No text, no letters, no numbers, no runes, no symbols that look like
+> writing, no border, no frame, no ring, no circle, no circular halo, no badge,
+> no UI elements, no watermark, no characters or faces, no brown, no wood, no
+> leather. An original design, not taken from any existing game.
+> Subject: **{what the ability does, as one object or effect}**.
+> Spell light: **{its colours}**. Background: **{the role's ground in words,
+> e.g. "a deep crimson red wash (the damage role colour)"}**, filling the whole
+> square edge to edge, darkest toward the corners, soft mottled brush texture,
+> no shapes or objects in it.
+
+Write the subject from the ability's design (what a player should read at a
+glance), never from another game's icon. Keep names, people and private
+details out of prompts. One class at a time; a failed generation is retried
+once, then logged and skipped (the class kits plan, "Icons").
+
+### Rejection checklist
+
+Look at the master and at the 128 px file shrunk to 40 px beside the other
+icons (a contact sheet). Regenerate when any holds:
+
+- text, letters, numbers or rune-like writing anywhere;
+- a border, frame, ring, circular halo or badge, or a ground that is not
+  full-bleed;
+- a brown-dominant palette, or surfaces outside the palette other than the
+  spell's light;
+- the subject unreadable at 40 px: too small, too busy, or the same value as
+  its ground;
+- the ground not its role's colour, or a stripe or tab carrying the colour;
+- a character, face or portrait as the subject, or a likeness to another
+  game's icon.
+
+### Pipeline
+
+1. The ability names its icon in data: `icon_id` (lowercase words joined by
+   hyphens; [ABILITIES.md](ABILITIES.md) §3), required on every ability of a
+   playable roster class and every shared ability.
+2. Regenerate the manifest: `ARENA_WRITE_GENERATED=1 cargo test -p arena-sim
+   --test spell_tables` writes `assets/icons/manifest.json` with the spell
+   tables.
+3. Generate the master into `assets/icons/source/<class>/<icon_id>.jpg`
+   (gitignored) with the prompt template, and check it against the rejection
+   checklist.
+4. Prepare: `uv run --no-project --with pillow --with numpy python
+   scripts/prepare_icons.py [icon_id ...]` writes
+   `assets/icons/spells/<icon_id>-{128,256}.webp`. It fails, naming the file
+   to make, when an icon of the manifest has no master (`--check` only checks).
+5. Commit the WebP files (never the masters), record provenance in
+   [assets/README.md](../assets/README.md) and a pending entry in
+   [UI-REVIEW.md](UI-REVIEW.md). The page shows the icon wherever the spell
+   appears; a spell whose icon is not prepared shows its text symbol.
+
 ## Definition of done (per asset)
 
 - It meets the quality bar at combat distance and in the customizer close-up.

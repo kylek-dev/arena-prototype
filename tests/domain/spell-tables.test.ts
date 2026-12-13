@@ -4,7 +4,12 @@
 // These tests read the table, never typed-in spell lists or numbers, so
 // retuning or adding a spell does not break them.
 import { describe, expect, it } from "vitest";
-import { FALLBACK_SYMBOL, SPELL_ART, SPELLS } from "../../web/src/domain/abilities/catalog";
+import {
+  FALLBACK_SYMBOL,
+  iconImage,
+  SPELL_ART,
+  SPELLS,
+} from "../../web/src/domain/abilities/catalog";
 import {
   fillTooltip,
   cooldownRulesText,
@@ -46,6 +51,7 @@ function fixture(overrides: Partial<SpellRow> = {}): SpellRow {
     id: "pulse",
     index: 0,
     name: "Fixture",
+    icon: null,
     class: "test",
     target: "Enemy",
     resource: "Mana",
@@ -156,6 +162,48 @@ describe("the generated spell table", () => {
         if (spell.minRangeMm > 0) expect(meta.description).toContain(`${spell.minRangeMm / 1000}–`);
       }
     }
+  });
+});
+
+describe("painted icons (ADR 0120)", () => {
+  it("come from the data's icon ids; a spell without a prepared one shows its symbol", () => {
+    // The icons prepared now, by id (both sizes). A kit may name icons
+    // before they are painted (ADR 0120), so not every id is here.
+    const files = import.meta.glob("../../assets/icons/spells/*.webp", {
+      eager: true,
+      query: "?url",
+      import: "default",
+    }) as Record<string, string>;
+    const prepared = new Set(
+      Object.keys(files)
+        .map((path) => /\/([a-z0-9-]+)-128\.webp$/.exec(path)?.[1])
+        .filter((id): id is string => !!id && iconImage(id, files) !== undefined),
+    );
+    expect(TABLE.some((spell) => spell.icon !== null && prepared.has(spell.icon))).toBe(true);
+    for (const spell of TABLE) {
+      const meta = SPELLS[spell.id];
+      expect(meta.symbol.length).toBeGreaterThan(0);
+      if (spell.icon !== null && prepared.has(spell.icon)) {
+        // Every prepared pair the data names is picked up.
+        expect(meta.icon?.x1, spell.id).toContain(`${spell.icon}-128`);
+        expect(meta.icon?.x2, spell.id).toContain(`${spell.icon}-256`);
+      } else {
+        // No id, or named but not prepared yet: the symbol shows.
+        expect(meta.icon, spell.id).toBeUndefined();
+      }
+    }
+  });
+
+  it("needs both sizes of the named icon, never a near name", () => {
+    const files = {
+      "../assets/icons/spells/rift-bolt-128.webp": "a.webp",
+      "../assets/icons/spells/rift-bolt-256.webp": "b.webp",
+      "../assets/icons/spells/bolt-128.webp": "c.webp",
+    };
+    expect(iconImage("rift-bolt", files)).toEqual({ x1: "a.webp", x2: "b.webp" });
+    expect(iconImage("bolt", files)).toBeUndefined();
+    expect(iconImage(null, files)).toBeUndefined();
+    expect(iconImage("nova", files)).toBeUndefined();
   });
 });
 

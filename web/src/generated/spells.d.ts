@@ -560,6 +560,9 @@ export type SpellRow = {
   /** Its spell index: the wire's and the engine's number for it. */
   readonly index: number;
   readonly name: string;
+  /** Its painted icon (ADR 0120): `assets/icons/spells/<icon>-{128,256}.webp`;
+   * null for a test spell without one, which shows a text symbol. */
+  readonly icon: string | null;
   /** The class file that defines it; null for a shared ability every
    * playable class has (ADR 0104). */
   readonly class: string | null;

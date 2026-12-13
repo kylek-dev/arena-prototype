@@ -1663,3 +1663,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important; no way found to harm an enemy during the phase. Minor (fixed): teleports held at the gate after expiry procs, tests independent of shipped phase length, durations exclude the phase, countdown hidden while reconnecting and scaled, doc comments, five tests. The user decided four questions mid-slice (carry-over, health, stealth, countdown).
 - **Learnings:** clamp confinement after every movement source, procs included, or a late teleport escapes.
 - **Next Recommended Slice:** Phase 2, shared presentation (icons, tooltips, visuals, combat log, class guide).
+
+## 2026-12-13 — Class kits slice 2.1: icon pipeline
+- **Branch / Commit:** `auto/icon-pipeline`
+- **Base / PR:** `auto/mech-prep` (#206), stacked
+- **Lane:** B (three sample icons and the brief pending human review), with Lane A for the manifest and script
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 2.1 (ADR 0120 proposed).
+- **Changes:** `icon_id` slugs validated in data; the spell table's `icon`; a generated icon manifest checked for staleness; `prepare_icons.py` driven by the manifest; `catalog.ts` icon lookup by id (hard-coded imports removed); style brief and prompt template; three icons made with `gen-image.sh` (one Break Free retry); icon tests under uv with Pillow in `check.sh`. The log noted no hand use of Antigravity during the batch.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1343 Rust, 69 Python plus 9 under uv, 75 node, 104 Vitest files / 747 tests; headless winner 0; smoke 1137 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical. Important (fixed): a web test required every named icon to be painted, which would block Phase 3 step a. Minor (fixed): master extensions aligned, passives and emblems noted as a follow-up, the icon pixel test run under uv.
+- **Learnings:** gates must allow named-but-unpainted icons so data can lead art.
+- **Next Recommended Slice:** 2.2, tooltips from data (`auto/tooltips`).

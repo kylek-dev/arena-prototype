@@ -1,0 +1,12 @@
+{
+  "generated": "Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.",
+  "icons": [
+    { "icon": "pulse", "class": "plaguedoctor", "ability": "pulse", "name": "Pulse" },
+    { "icon": "rift-bolt", "class": "plaguedoctor", "ability": "rift_bolt", "name": "Rift Bolt" },
+    { "icon": "quell", "class": "plaguedoctor", "ability": "quell", "name": "Quell" },
+    { "icon": "mend", "class": "plaguedoctor", "ability": "mend", "name": "Mend" },
+    { "icon": "blight", "class": "test", "ability": "blight", "name": "Blight" },
+    { "icon": "clout", "class": "test", "ability": "clout", "name": "Clout" },
+    { "icon": "break-free", "class": "shared", "ability": "break_free", "name": "Break Free" }
+  ]
+}

@@ -552,7 +552,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
 
 ### Phase 2: shared presentation (Lane B unless noted)
 
-- [ ] **2.1 Icon pipeline.** A manifest from data `icon_id` replaces the
+- [x] **2.1 Icon pipeline.** Done: `icon_id` in ability data (required on playable and shared abilities), `assets/icons/manifest.json` generated with the spell tables, `prepare_icons.py` reading it and failing on a missing or doubled master, the web finding icons by id with a symbol fallback, the style brief in `docs/ART-PRODUCTION.md` (role shown by the ground colour), three sample icons (Blight, Clout, Break Free) pending human review, provenance recorded; ADR 0120. Passive and class-emblem icons follow before Phase 3 step d. A manifest from data `icon_id` replaces the
   hard-coded dict in `scripts/prepare_icons.py`; one style brief for all
   icons (square, no text, the palette in `docs/palette.json` except spell
   colour, painted, readable at 40 px, a role colour cue) in

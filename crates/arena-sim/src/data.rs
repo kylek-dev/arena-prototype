@@ -1506,6 +1506,15 @@ pub struct AbilityData {
     /// registry comes with slice 2.3).
     #[serde(default)]
     pub vfx: Option<Vfx>,
+    /// Its painted icon (ADR 0120; presentation only, the rules never read
+    /// it): lowercase words joined by hyphens, at most [`MAX_ICON_ID_CHARS`],
+    /// one ability's alone. The icon pipeline paints
+    /// `assets/icons/source/<class>/<icon_id>.png` (or `.jpg`) into
+    /// `assets/icons/spells/<icon_id>-{128,256}.webp`. Required on every
+    /// ability of a playable roster class and on every shared ability;
+    /// optional on the test classes', which show a text symbol without one.
+    #[serde(default)]
+    pub icon_id: Option<String>,
     /// Needs, or spends, the caster's own summons (ADR 0110). Default
     /// none.
     #[serde(default)]
@@ -1646,6 +1655,11 @@ pub const MAX_CONSUME_PERCENT: u32 = 500;
 pub const MAX_CHARGES: u32 = 5;
 /// Most tags one ability carries (ADR 0114).
 pub const MAX_TAGS: usize = 4;
+/// Longest icon id (ADR 0120): it names files, so a short slug.
+pub const MAX_ICON_ID_CHARS: usize = 40;
+/// The class folder of a shared ability's icon master (ADR 0120), which
+/// has no class of its own.
+pub const SHARED_ICON_FOLDER: &str = "shared";
 
 /// A cooldown an ability starts on others of its kit (ADR 0114).
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -2990,6 +3004,7 @@ impl CombatData {
             let at = format!("{}: shared ability `{}`", combat.path, ability.id);
             validate_ability(None, ability, rules.as_ref(), &at, &mut errors);
         }
+        validate_icons(&parsed, (combat.path, shared), &mut errors);
         let kits = spells.as_ref().map(|(spells, keys)| {
             build_kits(&parsed, shared, spells, keys, &class_paths, &mut errors)
         });
@@ -4095,6 +4110,72 @@ fn build_kits(
         Some(_) => {}
     }
     kits
+}
+
+/// Whether `id` is a valid icon id (ADR 0120): 1 to [`MAX_ICON_ID_CHARS`]
+/// lowercase ASCII letters and digits in words joined by single hyphens,
+/// starting with a letter, so it names a file on every system.
+pub fn is_icon_id(id: &str) -> bool {
+    id.len() <= MAX_ICON_ID_CHARS
+        && id.starts_with(|c: char| c.is_ascii_lowercase())
+        && id.split('-').all(|word| {
+            !word.is_empty()
+                && word
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        })
+}
+
+/// Checks the abilities' icon ids (ADR 0120): each well formed and one
+/// ability's alone, and present on every ability of a playable roster
+/// class and every shared ability, which players see on their bars. The
+/// test classes' abilities may go without (a text symbol stands in).
+fn validate_icons(
+    classes: &[(&str, ClassData)],
+    (combat_path, shared): (&str, &[AbilityData]),
+    errors: &mut Vec<String>,
+) {
+    let owned = classes.iter().flat_map(|(path, class)| {
+        let required = class.playable && Class::from_id(&class.id).is_some_and(Class::on_roster);
+        class.abilities.iter().map(move |ability| {
+            (
+                format!("{path}: class `{}` ability `{}`", class.id, ability.id),
+                ability,
+                required,
+            )
+        })
+    });
+    let common = shared.iter().map(|ability| {
+        (
+            format!("{combat_path}: shared ability `{}`", ability.id),
+            ability,
+            true,
+        )
+    });
+    let mut seen: BTreeMap<&str, String> = BTreeMap::new();
+    for (at, ability, required) in owned.chain(common) {
+        let Some(icon) = ability.icon_id.as_deref() else {
+            if required {
+                errors.push(format!(
+                    "{at}: `icon_id` is missing (every ability of a playable roster class, and every shared ability, names its painted icon)"
+                ));
+            }
+            continue;
+        };
+        if !is_icon_id(icon) {
+            errors.push(format!(
+                "{at}: `icon_id` `{icon}` must be lowercase letters and digits in words joined by single hyphens, starting with a letter, at most {MAX_ICON_ID_CHARS} characters"
+            ));
+            continue;
+        }
+        if let Some(other) = seen.get(icon) {
+            errors.push(format!(
+                "{at}: `icon_id` `{icon}` is already the icon of {other}"
+            ));
+            continue;
+        }
+        seen.insert(icon, at);
+    }
 }
 
 /// Checks one ability of `class`, or a shared ability (`None`, ADR 0104);
