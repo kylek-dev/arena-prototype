@@ -7,6 +7,7 @@ pub mod channels;
 pub mod companion;
 pub mod controls;
 pub mod dispel;
+pub mod gladiator;
 pub mod ground;
 pub mod immunity;
 pub mod links;

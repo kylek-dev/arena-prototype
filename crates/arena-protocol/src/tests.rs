@@ -88,8 +88,38 @@ fn client_samples() -> Vec<ClientMessage> {
             view_tick: u64::MAX,
             ..InputFrame::default()
         }),
+        // The attack input (ADR 0125).
+        ClientMessage::Input(InputFrame {
+            seq: 7,
+            action: WireAction::Attack { target: u8::MAX },
+            cast_buffer: 3,
+            ..InputFrame::default()
+        }),
         ClientMessage::Ping { nonce: 0xDEAD_BEEF },
     ]
+}
+
+/// The attack input crosses as a target alone (ADR 0125): merged into the
+/// slot it is the rules' `CastAction::Attack`, carrying the cast buffer a
+/// caster's basic spell uses; any action decodes as valid.
+#[test]
+fn the_attack_input_merges_as_the_rules_attack() {
+    let frame = InputFrame {
+        seq: 1,
+        action: WireAction::Attack { target: 1 },
+        cast_buffer: 2,
+        ..InputFrame::default()
+    };
+    assert!(frame.action.is_valid());
+    let mut slot = arena_sim::arena::ActorInput::default();
+    frame.merge_into(&mut slot);
+    assert_eq!(
+        slot.action,
+        Some(arena_sim::arena::CastAction::Attack { target: 1 })
+    );
+    assert_eq!(slot.cast_buffer_ticks, 2);
+    let message = ClientMessage::Input(frame);
+    assert_eq!(ClientMessage::decode(&message.encode()), Ok(message));
 }
 
 /// A 1v1 snapshot with health and every resource at values that take
@@ -954,15 +984,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 41);
+    assert_eq!(PROTOCOL_VERSION, 42);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 41,
+            protocol: 42,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 41, 2, 0xAB, 0xCD, 0]
+        [0, 42, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -1020,10 +1050,10 @@ fn the_wire_layout_is_pinned() {
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
         // round_ticks 600 (0xD8 0x04), preparation_ticks 450 (0xC2 0x03,
-        // protocol 40, ADR 0119), rules 36, data 300 (0xAC 0x02), map 1,
+        // protocol 40, ADR 0119), rules 37, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
         [
-            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 36, 0xAC, 0x02, 1, 1, 0
+            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 37, 0xAC, 0x02, 1, 1, 0
         ]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
@@ -1232,6 +1262,12 @@ fn the_wire_layout_is_pinned() {
         })
         .unwrap(),
         [3, blast_index, 3, 0xD8, 0x04]
+    );
+    // 42: the attack input is `WireAction` variant 4 with its target
+    // (ADR 0125).
+    assert_eq!(
+        postcard::to_allocvec(&WireAction::Attack { target: 5 }).unwrap(),
+        [4, 5]
     );
     let mend_index = u8::try_from(WireSpell::named("test_ground_mend").index()).unwrap();
     assert_eq!(
@@ -1752,7 +1788,7 @@ fn the_wire_layout_is_pinned() {
             0x03,
             1,
             1,
-            u8::try_from(SpellId::named(arena_sim::spells::ATTACK_SPELL).index()).unwrap(),
+            u8::try_from(SpellId::attack().index()).unwrap(),
             1,
             3,
             120,
@@ -5267,10 +5303,22 @@ fn moves_round_trip_and_are_checked() {
         postcard::to_allocvec(&WireRejection::NoAnchor).unwrap(),
         [26]
     );
-    // 40: `Preparation` (ADR 0119) the last.
+    // 40: `Preparation` (ADR 0119); 42: `NoSwings` (ADR 0125) the last.
     assert_eq!(
         postcard::to_allocvec(&WireRejection::Preparation).unwrap(),
         [27]
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireRejection::NoSwings).unwrap(),
+        [28]
+    );
+    assert_eq!(
+        Rejection::from(WireRejection::NoSwings),
+        Rejection::NoSwings
+    );
+    assert_eq!(
+        WireRejection::from(Rejection::NoSwings),
+        WireRejection::NoSwings
     );
     assert_eq!(
         Rejection::from(WireRejection::Preparation),
@@ -5280,7 +5328,7 @@ fn moves_round_trip_and_are_checked() {
         WireRejection::from(Rejection::Preparation),
         WireRejection::Preparation
     );
-    assert!(postcard::from_bytes::<WireRejection>(&[28]).is_err());
+    assert!(postcard::from_bytes::<WireRejection>(&[29]).is_err());
 }
 
 /// 30: a fighter's resource timing (ADR 0108) is its holds with trailing

@@ -45,6 +45,7 @@ pub static UNIT_KIT: ClassKit = ClassKit {
         effects: Vec::new(),
     },
     auto_attack: None,
+    attack: None,
     gains: Vec::new(),
     thresholds: Vec::new(),
     beat_window: 0,

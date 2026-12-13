@@ -1729,3 +1729,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical; every ability checked against the kit. Important (fixed): purges had gone back to "newest first" against the user's random rule. Minor (fixed): a doc comment, a self-strike visual test, tooltip wording. The user decided Guardbreaker, Broadside, Vaulting Strike and the attack input mid-slice.
 - **Learnings:** loading kits before fixtures shifted every spell index and seeded draw; stable ids keep seeded tests still as kits arrive.
 - **Next Recommended Slice:** Gladiator step b: the attack input (auto-attack for weapon classes), then behaviour tests (`auto/gladiator-tests`).
+
+## 2026-12-13 — Class kits Phase 3, Gladiator step b: attack input and behaviour tests
+- **Branch / Commit:** `auto/gladiator-tests`
+- **Base / PR:** `auto/gladiator-data` (#212), stacked
+- **Lane:** A, with a Lane B part (the weapon's attack slot; pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 recipe step b for the Gladiator, with the user's attack-input decision (ADR 0125 proposed).
+- **Changes:** per-class `attack` (`weapon = true` engages the target; `spell = ...` casts a basic spell), `ATTACK_SPELL` removed, `Attack { target }` action and `NoSwings` rejection, the bar's attack slot, bots engaging, `Arena::trial` for scenarios; 24 Gladiator behaviour tests and 9 attack tests; a scripted Gladiator headless scenario; protocol 41→42, rules 36→37.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1422 Rust, 69 Python plus 9 under uv, 75 node, 109 Vitest files / 814 tests; headless winner 0 and the Gladiator scenario; smoke 1136 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): hub block filter for attacks, refusal tests for hidden, untargetable and hub targets, held spells no longer delayed a tick, engaging while controlled recorded as proposed, Decapitate thresholds read from data, an icon id for the attack slot, PROTOCOL.md placement, `Arena::trial` marked test-only.
+- **Learnings:** class behaviour tests read the embedded kit like the other arena tests; hard-coded design numbers must still come from the data.
+- **Next Recommended Slice:** Gladiator step c, bot play, and turning the class playable (`auto/gladiator-bots`).

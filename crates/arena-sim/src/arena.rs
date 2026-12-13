@@ -57,7 +57,7 @@ pub use crate::resources::Tempo;
 use crate::schools::Lockouts;
 use crate::specs::Specialisation;
 use crate::spells::Control;
-use crate::spells::{GcdType, MAX_RESOURCES, Spell, SpellEffect, SpellId, class_kit};
+use crate::spells::{Attack, GcdType, MAX_RESOURCES, Spell, SpellEffect, SpellId, class_kit};
 use crate::zones::GroundArea;
 
 /// 7.2 m/s at 30 Hz.
@@ -929,6 +929,13 @@ pub enum CastAction {
         point: Position,
     },
     Cancel,
+    /// The attack input at `target` (ADR 0125): its class's `attack`. A
+    /// class with a weapon engages `target` (its swings go to it, ADR
+    /// 0099), with no cast; a caster casts its basic spell at it, exactly as
+    /// a [`Self::Cast`] of that spell.
+    Attack {
+        target: usize,
+    },
 }
 
 /// One actor's intent for one tick. `None`/`false` fields are idle.
@@ -962,7 +969,13 @@ impl ActorInput {
             + usize::from(self.action.is_some())
     }
 
-    /// Convenience helper for the default Pulse attack against `target`.
+    /// The attack input at `target` (ADR 0125): its class's `attack`.
+    pub fn attack(target: usize) -> Option<CastAction> {
+        Some(CastAction::Attack { target })
+    }
+
+    /// A cast of the default class's basic spell ([`SpellId::attack`]) at
+    /// `target`, whatever the fighter's class.
     pub fn pulse(target: usize) -> Option<CastAction> {
         Some(CastAction::Cast {
             spell: SpellId::attack(),
@@ -986,7 +999,9 @@ pub enum ArenaCommand {
         actor: usize,
         facing: u16,
     },
-    /// Shorthand for `Cast { actor, spell: SpellId::attack(), target: Some(target) }`.
+    /// The attack input (ADR 0125, [`CastAction::Attack`]): engages
+    /// `target` for a class with a weapon, else casts the class's basic
+    /// spell at it.
     Attack {
         actor: usize,
         target: usize,
@@ -1073,6 +1088,10 @@ pub enum Rejection {
     /// The round has not started: only friendly spells may be cast in its
     /// preparation phase, and no attack (ADR 0119).
     Preparation,
+    /// The attack input of a class with a weapon where weapons do not
+    /// swing: a hub world, or a world with auto attacks turned off (ADR
+    /// 0125).
+    NoSwings,
 }
 /// What happened to a ground anchor (ADR 0117).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1656,11 +1675,35 @@ impl Arena {
     /// [`Self::practice`]: `None` unless there are 2–6 classes, an even
     /// count, every one playable, and the layout has the spawns.
     pub fn seated(layout: Layout, classes: &[Class]) -> Option<Self> {
+        if !classes.iter().all(|&class| class_kit(class).playable) {
+            return None;
+        }
+        Self::seat(layout, classes)
+    }
+
+    /// A trial of kits still in development (Phase 3 step b, ADR 0125: a
+    /// class's headless scenario before it is playable): as
+    /// [`Self::seated`], but a class the data defines with a kit may be
+    /// seated whether or not a seat may play it yet.
+    ///
+    /// **For tests and the headless runner only**, never a server or
+    /// client: such an arena is no match. Its fighters of an unplayable
+    /// class do not restore or cross the wire, and a kit not yet playable
+    /// lacks the shared abilities.
+    #[doc(hidden)]
+    pub fn trial(layout: Layout, classes: &[Class]) -> Option<Self> {
+        if !classes.iter().all(|&class| {
+            let kit = class_kit(class);
+            kit.max_health > 0 && !kit.spells.is_empty()
+        }) {
+            return None;
+        }
+        Self::seat(layout, classes)
+    }
+
+    fn seat(layout: Layout, classes: &[Class]) -> Option<Self> {
         let team_size = classes.len() / 2;
-        if !(1..=MAX_TEAM).contains(&team_size)
-            || !classes.len().is_multiple_of(2)
-            || !classes.iter().all(|&class| class_kit(class).playable)
-        {
+        if !(1..=MAX_TEAM).contains(&team_size) || !classes.len().is_multiple_of(2) {
             return None;
         }
         let spawns = [layout.spawns(0), layout.spawns(1)];
@@ -2805,8 +2848,54 @@ impl Arena {
             Err(Rejection::Preparation)
         }
     }
+    /// Whether `actor`'s attack input at `target` would be accepted now
+    /// (ADR 0125): its basic spell's [`Self::can_cast`] for a caster, the
+    /// engagement's checks ([`Self::engagement_refusal`]) for a class with
+    /// a weapon.
     pub fn can_attack(&self, actor: usize, target: usize) -> Result<(), Rejection> {
-        self.can_cast(actor, SpellId::attack(), Some(target))
+        let Some(fighter) = self.fighters.get(actor) else {
+            return Err(Rejection::InvalidActor);
+        };
+        match class_kit(fighter.class).attack {
+            Some(Attack::Spell(spell)) => self.can_cast(actor, spell, Some(target)),
+            Some(Attack::Weapon) => self.engagement_refusal(actor, target).map_or(Ok(()), Err),
+            None => Err(Rejection::NotInKit),
+        }
+    }
+
+    /// Why `actor`'s weapon may not engage `target` now (ADR 0125), or
+    /// `None`: it must stand, the round must be on (not over, not in its
+    /// preparation phase), weapons must swing here (not a hub, auto attacks
+    /// on), and `target` must be a living enemy it may target and see past
+    /// stealth. Reach and sight are not judged: the swings wait for them
+    /// (ADR 0099).
+    pub fn engagement_refusal(&self, actor: usize, target: usize) -> Option<Rejection> {
+        let fighter = self.fighters.get(actor)?;
+        if fighter.health == 0 || fighter.unit.is_some() {
+            return Some(Rejection::InvalidActor);
+        }
+        if self.result.is_some() {
+            return Some(Rejection::MatchOver);
+        }
+        if self.preparing() {
+            return Some(Rejection::Preparation);
+        }
+        if !self.auto_attacks || self.rules == Rules::Hub {
+            return Some(Rejection::NoSwings);
+        }
+        let Some(enemy) = self.fighters.get(target) else {
+            return Some(Rejection::InvalidTarget);
+        };
+        if friendly(&self.slots, actor, target) != Some(false)
+            || enemy.health == 0
+            || crate::stealth::hidden_from(fighter, enemy)
+        {
+            return Some(Rejection::InvalidTarget);
+        }
+        if enemy.untargetable() {
+            return Some(Rejection::Untargetable);
+        }
+        None
     }
 
     /// Bins a scripted command list into per-actor slots, then advances one
@@ -2848,7 +2937,7 @@ impl Arena {
                 }
                 ArenaCommand::Attack { target, .. } => {
                     slot.action.is_none() && {
-                        slot.action = ActorInput::pulse(target);
+                        slot.action = ActorInput::attack(target);
                         true
                     }
                 }
@@ -3489,7 +3578,39 @@ impl Arena {
         // visited: a held spell fires on ticks its player sends nothing.
         for (actor, &actor_moving) in moving.iter().enumerate().take(count) {
             let input = inputs.get(actor).copied().unwrap_or_default();
-            let (spell, target, point, rewind_ticks, buffer_ticks) = match input.action {
+            // The attack input (ADR 0125): a caster's casts its basic
+            // spell, exactly as a press of it; a weapon's engages the
+            // target (the swings of 4s go to it) and casts nothing: for the
+            // rest of this tick it is no press, so a buffered spell whose
+            // wait is over still fires.
+            let action = match input.action {
+                Some(CastAction::Attack { target }) => {
+                    match self.fighters[actor].class_kit().attack {
+                        Some(Attack::Spell(spell)) => Some(CastAction::Cast {
+                            spell,
+                            target: Some(target),
+                        }),
+                        Some(Attack::Weapon) => {
+                            match self.engagement_refusal(actor, target) {
+                                Some(reason) => reject(&mut events, actor, reason),
+                                None => {
+                                    self.fighters[actor].engaged = Some(Engaged {
+                                        actor: target,
+                                        chosen: true,
+                                    });
+                                }
+                            }
+                            None
+                        }
+                        None => {
+                            reject(&mut events, actor, Rejection::NotInKit);
+                            None
+                        }
+                    }
+                }
+                other => other,
+            };
+            let (spell, target, point, rewind_ticks, buffer_ticks) = match action {
                 Some(CastAction::Cast { spell, target }) => {
                     self.fighters[actor].buffered_cast = None;
                     let buffer = input.cast_buffer_ticks.min(max_cast_buffer_ticks());
@@ -12262,3 +12383,7 @@ mod control_tests;
 #[cfg(test)]
 #[path = "arena_preparation_tests.rs"]
 mod preparation_tests;
+
+#[cfg(test)]
+#[path = "arena_gladiator_tests.rs"]
+mod gladiator_tests;

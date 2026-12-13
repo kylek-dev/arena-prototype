@@ -2,7 +2,6 @@
 use std::time::Duration;
 
 use arena_sim::arena::{Combatant, GRAVITY, JUMP_SPEED};
-use arena_sim::spells::SpellId;
 use bevy::prelude::*;
 
 /// Indices are fixed by scripts/prepare_character.py, not source export order.
@@ -212,9 +211,14 @@ impl Controller {
             || sample.tick < self.tick
             || !(0.0..=0.1).contains(&sample.dt)
             || delta.xz().length() > 1.0;
-        let pulse_cd = sample
-            .fighter
-            .cooldown_remaining(SpellId::named(arena_sim::spells::ATTACK_SPELL));
+        // The class's basic spell (ADR 0125); a weapon's swings play their
+        // own clip.
+        let pulse_cd = match sample.fighter.class_kit().attack {
+            Some(arena_sim::spells::Attack::Spell(spell)) => {
+                sample.fighter.cooldown_remaining(spell)
+            }
+            _ => 0,
+        };
         let pulse_started = !reset && pulse_cd > self.pulse_cd;
         let channeling = !reset && sample.fighter.active_cast.is_some();
         let channel_started = channeling && !self.was_channeling;
@@ -412,6 +416,7 @@ pub(crate) fn animate(
 mod tests {
     use super::*;
     use arena_sim::arena::{Arena, ArenaCommand};
+    use arena_sim::spells::SpellId;
 
     fn controller() -> Controller {
         Controller::new(Timing::BASE_MALE)

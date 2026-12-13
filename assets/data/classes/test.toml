@@ -19,6 +19,8 @@ colour = "night-11"
 # is proposed (ADR 0094), user to tune.
 # proposed default (ADR 0091), user to tune
 health_pool = 30_000
+# The attack input (ADR 0125): no weapon, so it casts the basic spell.
+attack = { spell = "pulse" }
 # The kit starts with every ability of these classes, in their order.
 includes = ["plaguedoctor"]
 # From the header above: the class has no design file.

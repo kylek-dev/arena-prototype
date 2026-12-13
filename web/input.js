@@ -37,12 +37,13 @@ export class InputState {
   }
 
   keyUp(code) { this.held.delete(code); }
-  requestAttack() { this.requestCast('pulse'); }
+  /** The attack input (ABI field 2, ADR 0125): the engine resolves it by
+   * class, engaging a weapon or casting the basic spell. */
+  requestAttack() { this.attack = true; }
   requestCast(spell) {
     const code = CAST_CODES[spell] ?? 0;
     if (!code) return;
     this.castSpell = code;
-    if (spell === 'pulse') this.attack = true;
   }
   /** The cast buffer setting in ms, sent every frame (ABI field 22, ADR 0058). */
   setCastBuffer(ms) {

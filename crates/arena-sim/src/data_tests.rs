@@ -4,7 +4,7 @@
 //! never breaks them.
 
 use super::*;
-use crate::spells::{ArenaKit, GcdType, ResourceAmount, Spell, SpellEffect, SpellTarget};
+use crate::spells::{ArenaKit, Attack, GcdType, ResourceAmount, Spell, SpellEffect, SpellTarget};
 
 const PD: usize = 0;
 const TEST: usize = 1;
@@ -743,11 +743,11 @@ fn spell_ids_are_unique_and_include_the_attack() {
     let data = load(FIXTURE_COMBAT, [&renamed, FIXTURE_CLASSES[TEST]]).unwrap();
     assert_eq!(data.spell_id("quelll").map(SpellId::index), Some(2));
     assert_eq!(data.spell_id("quell"), None);
-    // The rules' attack must exist.
+    // A class's basic spell must exist (ADR 0125).
     let errors = with_class(PD, "\nid = \"pulse\"", "\nid = \"pulsar\"");
     assert_error(
         &errors,
-        &["no class file defines ability `pulse`", "the rules need"],
+        &["`attack.spell` names `pulse`, which no class file defines"],
     );
     // An empty id.
     assert_error(
@@ -1644,12 +1644,16 @@ fn includes_share_abilities_by_reference() {
     assert_eq!(&test[..4], shared.as_slice());
     // Each included ability is still defined once, by its own class.
     assert_eq!(data.owner(test[0]).unwrap().id, "plaguedoctor");
-    // Without the include the test class lacks the attack, so it cannot be
-    // playable.
+    // Without the include the test class lacks its basic spell, so its
+    // attack input has nothing to cast (ADR 0125).
     let errors = load_edited(None, Some((TEST_INCLUDES, ""))).unwrap_err();
     assert_error(
         &errors,
-        &[FIXTURE_PATHS[TEST], "class `test`", "needs ability `pulse`"],
+        &[
+            FIXTURE_PATHS[TEST],
+            "class `test`",
+            "`attack.spell` names `pulse`, which is not in the class's kit",
+        ],
     );
 }
 
@@ -1707,7 +1711,8 @@ fn playable_rules_are_checked() {
     let (top, tables) = pd.split_at(first_table);
     let tables = &tables[..tables.find("[[abilities]]").unwrap()];
     let bare = format!("{top}playable = false\nabilities = []\n\n{tables}")
-        .replace("id = \"plaguedoctor\"", "id = \"riftcaller\"");
+        .replace("id = \"plaguedoctor\"", "id = \"riftcaller\"")
+        .replace("attack = { spell = \"pulse\" }\n", "");
     let data = CombatData::from_sources(
         Source {
             path: COMBAT.path,
@@ -6765,4 +6770,148 @@ fn the_gladiator_data_holds_its_kit_file() {
     assert!(!file.playable && !data.is_playable(Class::Gladiator));
     assert_eq!(data.kit_of(Class::Gladiator).len(), file.abilities.len());
     assert!(!file.guide.checked);
+}
+
+/// The attack input of a class (ADR 0125, the user's decision 2026-12-13):
+/// a playable class says what it does, a class with a weapon attacks with
+/// it, a class without one names a spell of its kit cast at an enemy, and
+/// the default class attacks with a spell.
+#[test]
+fn attack_input_rules_are_checked() {
+    let attack = "attack = { spell = \"pulse\" }";
+    // Required on a playable class.
+    assert_error(
+        &with_class(PD, &format!("{attack}\n"), ""),
+        &[FIXTURE_PATHS[PD], "a playable class needs `attack`"],
+    );
+    // Exactly one of the two.
+    for both in [
+        "attack = { weapon = true, spell = \"pulse\" }",
+        "attack = {}",
+    ] {
+        assert_error(
+            &with_class(PD, attack, both),
+            &[
+                FIXTURE_PATHS[PD],
+                "exactly one of `weapon = true` and `spell`",
+            ],
+        );
+    }
+    // A weapon attack needs a weapon.
+    assert_error(
+        &with_class(PD, attack, "attack = { weapon = true }"),
+        &[
+            FIXTURE_PATHS[PD],
+            "`attack.weapon`: the class has no weapon",
+        ],
+    );
+    // A spell that is not cast at an enemy.
+    assert_error(
+        &with_class(PD, attack, "attack = { spell = \"mend\" }"),
+        &[FIXTURE_PATHS[PD], "`mend`, which does not target an enemy"],
+    );
+    // Unknown fields are refused.
+    assert!(
+        with_class(PD, attack, "attack = { swing = true }")
+            .iter()
+            .any(|error| error.contains("swing"))
+    );
+    // A class with a weapon attacks with it, never a spell.
+    let armed = |attack_line: &str| {
+        edit(
+            &edit(
+                &edit(FIXTURE_CLASSES[PD], "role = \"caster\"", "role = \"melee\""),
+                "[auto_attack]\nweapon = \"none\"",
+                "[auto_attack]\nweapon = \"one_handed\"\nswing_ms = 2_000\ndamage = 3",
+            ),
+            attack,
+            attack_line,
+        )
+    };
+    let errors = load(FIXTURE_COMBAT, [&armed(attack), FIXTURE_CLASSES[TEST]]).unwrap_err();
+    assert_error(
+        &errors,
+        &[FIXTURE_PATHS[PD], "a class with a weapon attacks with it"],
+    );
+    // A weapon attack may name its painted icon, in the icon form; a
+    // spell attack may not.
+    let errors = load(
+        FIXTURE_COMBAT,
+        [
+            &armed("attack = { weapon = true, icon_id = \"Big_Sword\" }"),
+            FIXTURE_CLASSES[TEST],
+        ],
+    )
+    .unwrap_err();
+    assert_error(
+        &errors,
+        &[FIXTURE_PATHS[PD], "`attack.icon_id` `Big_Sword` must be"],
+    );
+    assert_error(
+        &with_class(
+            PD,
+            attack,
+            "attack = { spell = \"pulse\", icon_id = \"pulse-art\" }",
+        ),
+        &[
+            FIXTURE_PATHS[PD],
+            "`attack.icon_id` only goes with `weapon = true`",
+        ],
+    );
+    let data = load(
+        FIXTURE_COMBAT,
+        [
+            &armed("attack = { weapon = true, icon_id = \"greatsword-swing\" }"),
+            FIXTURE_CLASSES[TEST],
+        ],
+    )
+    .unwrap();
+    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
+    assert_eq!(kit.class(Class::PlagueDoctor).attack, Some(Attack::Weapon));
+    assert_eq!(
+        kit.class(Class::Test).attack,
+        Some(Attack::Spell(kit.attack))
+    );
+    // The default class attacks with a spell: the rules' shorthand attack.
+    let default_armed = edit(
+        &edit(
+            &edit(
+                FIXTURE_CLASSES[TEST],
+                "role = \"caster\"",
+                "role = \"melee\"",
+            ),
+            "[auto_attack]\nweapon = \"none\"",
+            "[auto_attack]\nweapon = \"one_handed\"\nswing_ms = 2_000\ndamage = 3",
+        ),
+        attack,
+        "attack = { weapon = true }",
+    );
+    let errors = load(FIXTURE_COMBAT, [FIXTURE_CLASSES[PD], &default_armed]).unwrap_err();
+    assert_error(
+        &errors,
+        &[
+            FIXTURE_PATHS[TEST],
+            "the default class attacks with a spell",
+        ],
+    );
+    // The shipped classes: the Gladiator swings, the casters cast Pulse.
+    let shipped = CombatData::embedded();
+    let attack_of = |class: Class| {
+        let file = shipped.class_of(class).unwrap();
+        (file.attack.clone(), file.auto_attack.weapon)
+    };
+    assert_eq!(
+        attack_of(Class::Gladiator).0.map(|attack| attack.weapon),
+        Some(true)
+    );
+    for class in [Class::PlagueDoctor, Class::Test] {
+        assert_eq!(
+            attack_of(class)
+                .0
+                .and_then(|attack| attack.spell)
+                .as_deref(),
+            Some("pulse"),
+            "{class:?}"
+        );
+    }
 }

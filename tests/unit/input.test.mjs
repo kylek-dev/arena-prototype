@@ -328,9 +328,9 @@ test('the Rust bridge input array keeps its positional contract and drains delta
   input.wheel(-30);
   down(input, 2, 2);
   move(input, 2, 10, 5);
-  // The attack casts Pulse: its cast code is its spell index + 1 (ADR 0093).
-  const pulse = SPELLS.find((spell) => spell.id === 'pulse').index + 1;
-  assert.deepEqual(input.readInput(), [0, -1, 1, 1, 0, 0, 10, 5, 120, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, pulse, -2, 0, 0, 0]);
+  // The attack input is field 2 alone: the engine resolves it by class
+  // (ADR 0125), so no cast code rides with it.
+  assert.deepEqual(input.readInput(), [0, -1, 1, 1, 0, 0, 10, 5, 120, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0]);
   assert.deepEqual(input.readInput(), [0, -1, 0, 0, 0, 0, 0, 0, 0, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0]);
 });
 
@@ -357,7 +357,8 @@ test('requestCast encodes each spell of the table in the appended bridge field a
     input.requestCast(spell.id);
     const frame = input.readInput();
     assert.equal(frame[19], spell.index + 1, spell.id);
-    assert.equal(frame[2], spell.id === 'pulse' ? 1 : 0);
+    // A cast is never the attack input, Pulse included (ADR 0125).
+    assert.equal(frame[2], 0);
     assert.equal(input.readInput()[19], 0);
   }
   input.requestCast('no_such_spell');

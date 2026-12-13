@@ -155,12 +155,20 @@ mod tests {
     const PD: &str = include_str!("../tests/fixtures/combat-data-0.2/classes/plaguedoctor.toml");
     const TEST: &str = include_str!("../tests/fixtures/combat-data-0.2/classes/test.toml");
 
-    /// The fixture with the test class given `weapon` (melee, so it may).
+    /// The fixture with the PlagueDoctor given `weapon` (melee, so it may;
+    /// with a weapon it attacks with it, ADR 0125; the default test class
+    /// keeps its basic spell).
     fn fixture_with(weapon: &str) -> CombatData {
-        let test = TEST
+        let attack = if weapon.contains("\"none\"") {
+            "attack = { spell = \"pulse\" }"
+        } else {
+            "attack = { weapon = true }"
+        };
+        let pd = PD
             .replacen("role = \"caster\"", "role = \"melee\"", 1)
+            .replacen("attack = { spell = \"pulse\" }", attack, 1)
             .replacen("[auto_attack]\nweapon = \"none\"", weapon, 1);
-        assert_ne!(test, TEST, "the edit applies");
+        assert_ne!(pd, PD, "the edit applies");
         CombatData::from_sources(
             Source {
                 path: "assets/data/combat.toml",
@@ -169,11 +177,11 @@ mod tests {
             &[
                 Source {
                     path: "assets/data/classes/plaguedoctor.toml",
-                    text: PD,
+                    text: &pd,
                 },
                 Source {
                     path: "assets/data/classes/test.toml",
-                    text: &test,
+                    text: TEST,
                 },
             ],
         )
@@ -181,7 +189,7 @@ mod tests {
     }
 
     fn attack_of(data: &CombatData) -> Option<AutoAttack> {
-        AutoAttack::from_data(&data.class("test").unwrap().auto_attack)
+        AutoAttack::from_data(&data.class("plaguedoctor").unwrap().auto_attack)
     }
 
     /// The template's two weapons (TEMPLATE.md "Auto attacks"), written in
@@ -208,7 +216,7 @@ mod tests {
                 damage: 300,
             })
         );
-        // The fixture's own test class has no weapon.
+        // The fixture's own PlagueDoctor has no weapon.
         let none = fixture_with("[auto_attack]\nweapon = \"none\"");
         assert_eq!(attack_of(&none), None);
     }

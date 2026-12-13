@@ -529,12 +529,18 @@ impl World {
             } else {
                 player.over_backlog_since = None;
             }
-            // Nobody aims at someone they cannot see; they are told what
-            // aiming at an empty slot tells them.
-            if let Some(CastAction::Cast {
-                target: Some(target),
-                ..
-            }) = slot.action
+            // Nobody aims at someone they cannot see, by a cast or the
+            // attack input (ADR 0125); they are told what aiming at an
+            // empty slot tells them.
+            let aimed = match slot.action {
+                Some(CastAction::Cast {
+                    target: Some(target),
+                    ..
+                })
+                | Some(CastAction::Attack { target }) => Some(target),
+                _ => None,
+            };
+            if let Some(target) = aimed
                 && hidden.contains(&target)
             {
                 slot.action = None;

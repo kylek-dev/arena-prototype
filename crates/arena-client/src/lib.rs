@@ -49,7 +49,7 @@ use arena_sim::arena::{
     ARENA_HASTE_PERCENTAGE, ActiveCastState, ActorInput, Arena, ArenaEvent, Axes, BufferedCast,
     CastAction, Combatant, Position, Source, attack_cooldown, attack_damage, attack_range,
 };
-use arena_sim::spells::{GcdType, SpellId, SpellTarget, calculate_gcd_ticks};
+use arena_sim::spells::{Attack, GcdType, SpellId, SpellTarget, calculate_gcd_ticks};
 use bevy::{asset::AssetMetaCheck, core_pipeline::tonemapping::Tonemapping, prelude::*};
 
 /// Fighters the client can draw at once: a hub world's roster (ADR 0057),
@@ -122,6 +122,10 @@ struct Practice {
     facings: Vec<f32>,
     selected: Option<usize>,
     cast: Option<SpellId>,
+    /// The attack input of a class with a weapon (ADR 0125): engage the
+    /// selected enemy on the next tick (a caster's attack input is a
+    /// `cast` of its basic spell).
+    attack: bool,
     /// A ground spell to cast at a point on the next tick (ADR 0101).
     cast_at: Option<(SpellId, Position)>,
     /// The ground spell being aimed (ADR 0101).
@@ -182,6 +186,7 @@ impl Practice {
             facings,
             selected: None,
             cast: None,
+            attack: false,
             cast_at: None,
             aim: aiming::Aim::default(),
             aim_point: None,
@@ -793,6 +798,7 @@ fn read_controls(
         }
         practice.selected = None;
         practice.cast = None;
+        practice.attack = false;
         practice.cast_at = None;
         practice.aim.end();
         practice.aim_point = None;
@@ -915,7 +921,22 @@ fn update_aim(
             cast_at_point(practice, spell, floor_at(cursor));
         }
     }
-    if let Some(spell) = input.cast.or(input.attack.then(SpellId::attack)) {
+    // The attack input (ADR 0125): a caster presses its basic spell, a
+    // weapon engages the selected enemy with no cast.
+    let attack = input
+        .attack
+        .then(|| practice.arena.fighters()[0].class_kit().attack)
+        .flatten();
+    if input.cast.is_none() && attack == Some(Attack::Weapon) {
+        // Like a unit spell's key, it ends ground aiming.
+        practice.aim.end();
+        practice.attack = true;
+    }
+    let basic = match attack {
+        Some(Attack::Spell(spell)) => Some(spell),
+        _ => None,
+    };
+    if let Some(spell) = input.cast.or(basic) {
         match practice.aim.press(spell, input.ground_at_cursor) {
             aiming::Press::Cast(spell) => practice.cast = Some(spell),
             aiming::Press::AtCursor(spell) => {
@@ -1060,6 +1081,9 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
         // through `network_receive`.
         let jump = std::mem::take(&mut practice.jump);
         let mut action = take_stop_cast(&mut practice);
+        if let Some(attack) = take_attack(&mut practice) {
+            action = Some(attack);
+        }
         if let Some(spell) = std::mem::take(&mut practice.cast) {
             if let Some(target) = resolve_cast_target(&practice.arena, spell, practice.selected) {
                 action = Some(CastAction::Cast {
@@ -1099,6 +1123,9 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
         rewind_ticks: 0,
         cast_buffer_ticks: practice.cast_buffer_ticks,
     };
+    if let Some(attack) = take_attack(&mut practice) {
+        input.action = Some(attack);
+    }
     if let Some(spell) = std::mem::take(&mut practice.cast) {
         if let Some(target) = resolve_cast_target(&practice.arena, spell, practice.selected) {
             input.action = Some(CastAction::Cast {
@@ -1114,6 +1141,21 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
     }
     let events = practice.arena.advance(&[input]);
     apply_practice_events(&mut practice, events);
+}
+
+/// A pending weapon attack press (ADR 0125) as this tick's intent at the
+/// selected enemy; with none selected the player is told. A spell pressed
+/// on the same tick replaces it (one combat action per tick).
+fn take_attack(practice: &mut Practice) -> Option<CastAction> {
+    if !std::mem::take(&mut practice.attack) {
+        return None;
+    }
+    // The rules judge the side; the player is never its own target.
+    let target = practice.selected.filter(|&target| target != 0);
+    if target.is_none() {
+        practice.feedback = "Select an enemy first";
+    }
+    target.map(|target| CastAction::Attack { target })
 }
 
 /// A pending "Stop casting" press as this tick's cancel intent. A spell
@@ -1377,6 +1419,7 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
         Err(arena_sim::arena::Rejection::NoAnchor) => "None in reach",
         // Before the round only friendly spells (ADR 0119).
         Err(arena_sim::arena::Rejection::Preparation) => "After the gates open",
+        Err(arena_sim::arena::Rejection::NoSwings) => "Weapons rest here",
         // The player is down while teammates may fight on: not the round's end.
         Err(arena_sim::arena::Rejection::InvalidActor) => "You are defeated",
         Err(_) => "Round complete",
@@ -1384,9 +1427,22 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
 }
 
 /// The action bar's status for the local player (actor 0) attacking
-/// `target`.
+/// `target` (ADR 0125): its basic spell's status for a caster, the
+/// engagement's for a weapon.
 fn attack_status(arena: &Arena, target: usize) -> &'static str {
-    spell_status(arena, SpellId::attack(), Some(target))
+    match arena.fighters()[0].class_kit().attack {
+        Some(Attack::Spell(spell)) => spell_status(arena, spell, Some(target)),
+        Some(Attack::Weapon) => match arena.can_attack(0, target) {
+            Ok(()) => "Ready",
+            Err(arena_sim::arena::Rejection::InvalidTarget) => "Select an enemy",
+            Err(arena_sim::arena::Rejection::Untargetable) => "Untargetable",
+            Err(arena_sim::arena::Rejection::Preparation) => "After the gates open",
+            Err(arena_sim::arena::Rejection::NoSwings) => "Weapons rest here",
+            Err(arena_sim::arena::Rejection::InvalidActor) => "You are defeated",
+            Err(_) => "Round complete",
+        },
+        None => "Not in your kit",
+    }
 }
 
 /// Feedback when a defeated player tries to act while the round goes on.
@@ -1482,6 +1538,8 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::NoAnchor => "Nothing of yours in reach for that",
         // Before the round only friendly spells (ADR 0119).
         arena_sim::arena::Rejection::Preparation => "Only friendly spells until the gates open",
+        // A weapon's attack in the hub (ADR 0125): nobody swings there.
+        arena_sim::arena::Rejection::NoSwings => "Weapons don't swing here",
         arena_sim::arena::Rejection::MatchOver => "Round complete · reset to play again",
         // The player's own fighter is down; in a team match the round goes on.
         arena_sim::arena::Rejection::InvalidActor => DEFEATED_FEEDBACK,
@@ -2992,7 +3050,8 @@ fn focus_cursor(x: f32, y: f32) -> Option<Vec2> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use arena_sim::spells::ATTACK_SPELL;
+    /// The default class's basic spell (its attack input, ADR 0125).
+    const PULSE: &str = "pulse";
     use arena_sim::spells::SpellId;
 
     #[test]
@@ -3143,8 +3202,8 @@ mod tests {
         // Each GCD spell reports the same remaining/full pair, so their sweeps match.
         for (spell, own) in [
             (
-                SpellId::named(ATTACK_SPELL),
-                SpellId::named(ATTACK_SPELL).spell().cooldown_ticks,
+                SpellId::named(PULSE),
+                SpellId::named(PULSE).spell().cooldown_ticks,
             ),
             (
                 SpellId::named("rift_bolt"),
@@ -3571,7 +3630,7 @@ mod tests {
             Some(0)
         );
         assert_eq!(
-            resolve_cast_target(&practice, SpellId::named(ATTACK_SPELL), Some(1)),
+            resolve_cast_target(&practice, SpellId::named(PULSE), Some(1)),
             Some(1)
         );
         // A hub world: other players at odd locals are friends too, and a
@@ -3787,7 +3846,7 @@ mod tests {
         {
             let mut practice = app.world_mut().resource_mut::<Practice>();
             practice.selected = Some(1);
-            practice.cast = Some(SpellId::named(ATTACK_SPELL));
+            practice.cast = Some(SpellId::named(PULSE));
         }
         app.world_mut().run_schedule(FixedUpdate);
         let inputs: Vec<_> = sent()
@@ -4032,7 +4091,7 @@ mod tests {
         {
             let mut practice = app.world_mut().resource_mut::<Practice>();
             practice.selected = Some(1);
-            practice.cast = Some(SpellId::named(ATTACK_SPELL));
+            practice.cast = Some(SpellId::named(PULSE));
         }
         app.world_mut().run_schedule(FixedUpdate);
         assert!(
@@ -4053,14 +4112,14 @@ mod tests {
                     z: -1000,
                 }]);
             }
-            practice.cast = Some(SpellId::named(ATTACK_SPELL));
+            practice.cast = Some(SpellId::named(PULSE));
         }
         app.world_mut().run_schedule(FixedUpdate);
         assert_eq!(
             app.world().resource::<Practice>().combat_text.entries[0].delta,
             -i64::from(arena_sim::arena::attack_damage())
         );
-        app.world_mut().resource_mut::<Practice>().cast = Some(SpellId::named(ATTACK_SPELL));
+        app.world_mut().resource_mut::<Practice>().cast = Some(SpellId::named(PULSE));
         app.world_mut().run_schedule(FixedUpdate);
         assert_eq!(
             app.world().resource::<Practice>().combat_text.entries.len(),
@@ -4209,13 +4268,29 @@ mod tests {
             ..default()
         };
         update_aim(&mut practice, &mut press, floor, hover);
+        // The melee fixture's attack key (ADR 0125) engages with its weapon:
+        // no cast, aiming ended.
+        let mut swing = Input {
+            attack: true,
+            ..default()
+        };
+        assert_eq!(practice.aim.spell(), Some(blast));
+        update_aim(&mut practice, &mut swing, floor, hover);
+        assert_eq!(practice.aim.spell(), None);
+        assert!(practice.attack);
+        assert_ne!(practice.cast, Some(SpellId::attack()));
+        // A caster's attack key presses its basic spell.
+        let mut caster = Practice {
+            selected: Some(1),
+            ..default()
+        };
         let mut pulse = Input {
             attack: true,
             ..default()
         };
-        update_aim(&mut practice, &mut pulse, floor, hover);
-        assert_eq!(practice.aim.spell(), None);
-        assert_eq!(practice.cast, Some(SpellId::attack()));
+        update_aim(&mut caster, &mut pulse, floor, hover);
+        assert_eq!(caster.cast, Some(SpellId::attack()));
+        assert!(!caster.attack);
     }
 
     #[test]

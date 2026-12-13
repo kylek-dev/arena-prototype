@@ -37,6 +37,9 @@ fixture = true
 colour = "night-11"
 # Health (ADR 0094): the reference pool.
 health_pool = 30_000
+# The attack input (ADR 0125): it has a weapon, so the input engages the
+# target and the weapon swings at it (ADR 0099).
+attack = { weapon = true }
 # The kit starts with every ability of these classes, in their order.
 includes = ["plaguedoctor"]
 summary = "A test fixture: the PlagueDoctor's 4-spell kit, a sap, and the area, ground, zone, shield, modifier, immunity, parry, dispel, movement, school and resource test spells, with a one-handed weapon."

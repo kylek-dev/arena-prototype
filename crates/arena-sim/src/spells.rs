@@ -27,7 +27,8 @@ pub struct ArenaKit {
     pub spells: Vec<Spell>,
     /// Every spell's id, in order (`0..spells.len()`).
     pub ids: Vec<SpellId>,
-    /// The spell the attack input casts ([`ATTACK_SPELL`]), looked up once.
+    /// The default class's basic spell (its `attack`, ADR 0125): the
+    /// rules' shorthand attack ([`SpellId::attack`]), looked up once.
     pub attack: SpellId,
     /// One per class, in [`Class::ALL`] order ([`Self::class`]).
     pub classes: Vec<ClassKit>,
@@ -57,6 +58,9 @@ pub struct ClassKit {
     /// Its weapon swings (ADR 0099), or `None` for a class without a
     /// weapon (casters, healers, and classes the data lacks).
     pub auto_attack: Option<crate::auto_attacks::AutoAttack>,
+    /// What its attack input does (ADR 0125), or `None` for a class whose
+    /// data does not say (one nobody may play yet).
+    pub attack: Option<Attack>,
     /// Its gain rules (ADR 0108): its resources' `gains` in order, then
     /// its `ResourceGain` passives (the included classes' first).
     pub gains: Vec<crate::resources::GainRule>,
@@ -215,7 +219,7 @@ impl ArenaKit {
             every_ticks: u64::from(data::ticks(rate.every_ms)),
             amount: rate.amount,
         };
-        let classes = Class::ALL
+        let classes: Vec<ClassKit> = Class::ALL
             .into_iter()
             .map(|class| match data.class_of(class) {
                 Some(file) => ClassKit {
@@ -256,6 +260,17 @@ impl ArenaKit {
                     spells: data.kit_of(class).to_vec(),
                     passives: passives_from_data(data, file),
                     auto_attack: crate::auto_attacks::AutoAttack::from_data(&file.auto_attack),
+                    attack: file.attack.as_ref().and_then(|attack| {
+                        if attack.weapon {
+                            Some(Attack::Weapon)
+                        } else {
+                            attack
+                                .spell
+                                .as_deref()
+                                .and_then(|id| data.spell_id(id))
+                                .map(Attack::Spell)
+                        }
+                    }),
                     gains: gains_from_data(data, file),
                     thresholds: thresholds_from_data(data, file),
                     beat_window: gains_from_data(data, file)
@@ -306,6 +321,7 @@ impl ArenaKit {
                     spells: Vec::new(),
                     passives: Passives::default(),
                     auto_attack: None,
+                    attack: None,
                     gains: Vec::new(),
                     thresholds: Vec::new(),
                     beat_window: 0,
@@ -321,9 +337,10 @@ impl ArenaKit {
                 .map(|id| spell_from_data(data, id))
                 .collect(),
             ids: data.spell_ids().collect(),
-            attack: data
-                .spell_id(ATTACK_SPELL)
-                .expect("the data loader requires the attack spell"),
+            attack: match classes[usize::from(Class::DEFAULT.index())].attack {
+                Some(Attack::Spell(spell)) => spell,
+                _ => unreachable!("the data loader requires the default class's basic spell"),
+            },
             classes,
             units: units_from_data(data),
             anchors: anchors_from_data(data),
@@ -1556,9 +1573,16 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
     }
 }
 
-/// The ability the `attack` input casts (`ActorInput::attack`): the arena
-/// kit's original attack. Validation requires the data to define it.
-pub const ATTACK_SPELL: &str = "pulse";
+/// What a class's attack input does (ADR 0125, the user's decision
+/// 2026-12-13; `attack` in its class file): a class with a weapon engages
+/// its target and swings at it (ADR 0099), a caster casts its basic spell.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Attack {
+    /// Engage the target: the weapon swings at it while it is in reach.
+    Weapon,
+    /// Cast this spell of the class's kit at the target.
+    Spell(SpellId),
+}
 
 /// Most abilities the combat data may define in all, across every class
 /// file: spell indices fit in a `u16`, and wire decoders bound their lists by
@@ -1594,7 +1618,9 @@ impl SpellId {
         CombatData::embedded().spell_count()
     }
 
-    /// The spell the attack input casts ([`ATTACK_SPELL`]).
+    /// The default class's basic spell (its `attack`, ADR 0125): the
+    /// shorthand attack of scripts and tests. A fighter's own attack input
+    /// is its class's ([`ClassKit::attack`]).
     pub fn attack() -> Self {
         kit().attack
     }
@@ -3295,10 +3321,13 @@ mod tests {
         }
         assert_eq!(SpellId::from_index(SpellId::count()), None);
         assert_eq!(SpellId::from_key("no_such_spell"), None);
-        assert!(SpellId::from_key(ATTACK_SPELL).is_some());
+        assert_eq!(
+            class_kit(Class::DEFAULT).attack,
+            Some(Attack::Spell(SpellId::attack()))
+        );
 
         let passive = Spell::passive(
-            SpellId::named(ATTACK_SPELL),
+            SpellId::attack(),
             "Haste Passive",
             Class::DEFAULT,
             vec![SpellEffect::ModifyGcd {

@@ -864,3 +864,267 @@ fn a_fighter_s_own_incapacitate_survives_its_swings() {
     );
     assert!(incapacitated(&arena));
 }
+
+// ---- The attack input (ADR 0125) -------------------------------------------
+
+fn refusal(events: &[ArenaEvent], actor: usize) -> Option<Rejection> {
+    events.iter().find_map(|event| match *event {
+        ArenaEvent::Rejected { actor: who, reason } if who == actor => Some(reason),
+        _ => None,
+    })
+}
+
+/// A 2v2: the melee fixture in seat 0, its friend in seat 2 and two
+/// enemies of the default class, all out of reach of each other.
+fn attack_match() -> Arena {
+    let mut arena = Arena::seated(
+        fixture(),
+        &[
+            Class::TestMelee,
+            Class::DEFAULT,
+            Class::DEFAULT,
+            Class::DEFAULT,
+        ],
+    )
+    .unwrap();
+    for (actor, x) in [0, 6_000, -6_000, 12_000].into_iter().enumerate() {
+        arena.fighters[actor].position = Position { x, z: 0 };
+    }
+    arena
+}
+
+/// A weapon's attack input engages the target out of reach with no cast,
+/// GCD or cost; the swings wait for reach, then go to it.
+#[test]
+fn a_weapons_attack_input_engages_and_its_swings_wait_for_reach() {
+    assert_eq!(class_kit(Class::TestMelee).attack, Some(Attack::Weapon));
+    let mut arena = attack_match();
+    assert_eq!(arena.can_attack(0, 1), Ok(()));
+    let before = arena.fighters[0].clone();
+    let events = arena.step(&[ArenaCommand::Attack {
+        actor: 0,
+        target: 1,
+    }]);
+    assert_eq!(refusal(&events, 0), None);
+    assert!(swings(&events).is_empty(), "out of reach");
+    let after = &arena.fighters[0];
+    assert_eq!(
+        after.engaged,
+        Some(Engaged {
+            actor: 1,
+            chosen: true
+        })
+    );
+    assert_eq!(after.gcd_remaining, 0);
+    assert_eq!(after.active_cast, None);
+    assert_eq!(after.resources, before.resources);
+    assert_eq!(after.cooldowns, before.cooldowns);
+    // In reach, the swing goes to it.
+    arena.fighters[1].position = Position { x: reach(), z: 0 };
+    assert_eq!(
+        swings(&arena.step(&[])),
+        [(0, 1, attack_of(Class::TestMelee).damage)]
+    );
+}
+
+/// What a weapon's attack input refuses, in the rules and the read-only
+/// check alike: itself, a friend, the fallen, a unit outside the roster, a
+/// fallen attacker, a match without swings, and the preparation phase.
+#[test]
+fn a_weapons_attack_input_refuses_what_it_may_not_engage() {
+    let check = |arena: &mut Arena, actor: usize, target: usize, reason: Rejection| {
+        assert_eq!(arena.can_attack(actor, target), Err(reason));
+        let events = arena.step(&[ArenaCommand::Attack { actor, target }]);
+        assert_eq!(refusal(&events, actor), Some(reason), "{target}");
+        assert_eq!(arena.fighters[actor].engaged, None);
+    };
+    let mut arena = attack_match();
+    check(&mut arena, 0, 0, Rejection::InvalidTarget);
+    check(&mut arena, 0, 2, Rejection::InvalidTarget);
+    check(&mut arena, 0, 9, Rejection::InvalidTarget);
+    arena.fighters[1].health = 0;
+    check(&mut arena, 0, 1, Rejection::InvalidTarget);
+    let mut arena = attack_match();
+    arena.fighters[0].health = 0;
+    check(&mut arena, 0, 1, Rejection::InvalidActor);
+    let mut arena = attack_match();
+    arena.set_auto_attacks(false);
+    check(&mut arena, 0, 1, Rejection::NoSwings);
+    let mut arena = attack_match().with_preparation(30).unwrap();
+    check(&mut arena, 0, 1, Rejection::Preparation);
+    // An enemy hidden in stealth beyond detection is no target; an
+    // untargetable one (held by an ally's Test Hold) is refused as such.
+    let mut melee = Arena::seated(fixture(), &[Class::TestMelee; 4]).unwrap();
+    for (actor, x) in [0, 20_000, -6_000, 12_000].into_iter().enumerate() {
+        melee.fighters[actor].position = Position { x, z: 0 };
+    }
+    let mut hidden = melee.clone();
+    let veil = hidden.step(&[ArenaCommand::Cast {
+        actor: 1,
+        spell: SpellId::named("test_veil"),
+        target: Some(1),
+    }]);
+    assert_eq!(refusal(&veil, 1), None);
+    assert!(crate::stealth::is_stealthed(&hidden.fighters[1].auras));
+    check(&mut hidden, 0, 1, Rejection::InvalidTarget);
+    let held = melee.step(&[ArenaCommand::Cast {
+        actor: 2,
+        spell: SpellId::named("test_hold"),
+        target: Some(3),
+    }]);
+    assert_eq!(refusal(&held, 2), None);
+    check(&mut melee, 0, 3, Rejection::Untargetable);
+    // The hub: nobody swings there.
+    let mut hub = Arena::hub();
+    let player = hub.join().unwrap();
+    let dummy = (0..hub.slots().len())
+        .find(|&slot| hub.slots()[slot].occupant == Occupant::TrainingEnemy)
+        .unwrap();
+    let at = hub.fighters[player].position;
+    hub.fighters[player] = Combatant::of_class(Class::TestMelee, at, 0);
+    check(&mut hub, player, dummy, Rejection::NoSwings);
+}
+
+/// A caster's attack input is a cast of its basic spell: the same events
+/// and state as pressing that spell.
+#[test]
+fn a_casters_attack_input_casts_its_basic_spell() {
+    let Some(Attack::Spell(basic)) = class_kit(Class::DEFAULT).attack else {
+        panic!("the default class attacks with a spell");
+    };
+    assert_eq!(basic, SpellId::attack());
+    let mut attacked = attack_match();
+    let mut cast = attacked.clone();
+    for arena in [&mut attacked, &mut cast] {
+        // Within the spell's range, out of the weapon's reach.
+        arena.fighters[1].position = Position {
+            x: attack_range().max(reach() + 1_000) - 500,
+            z: 0,
+        };
+    }
+    let a = attacked.step(&[ArenaCommand::Attack {
+        actor: 1,
+        target: 0,
+    }]);
+    let b = cast.step(&[ArenaCommand::Cast {
+        actor: 1,
+        spell: basic,
+        target: Some(0),
+    }]);
+    assert_eq!(a, b);
+    assert!(
+        a.iter().any(|event| matches!(
+            event,
+            ArenaEvent::Hit {
+                actor: 1,
+                target: 0,
+                ..
+            }
+        )),
+        "{a:?}"
+    );
+    assert_eq!(attacked.state_hash(), cast.state_hash());
+    assert_eq!(attacked.can_attack(1, 0), cast.can_cast(1, basic, Some(0)));
+}
+
+/// A weapon's attack input is no press for the held spell: a buffered
+/// spell whose wait is over fires on a tick the attack input is sent, as
+/// on a tick with no input.
+#[test]
+fn a_weapons_attack_input_does_not_hold_back_a_buffered_spell() {
+    let mut arena = attack_match();
+    arena.fighters[1].position = Position { x: 4_000, z: 0 };
+    let pulse = SpellId::attack();
+    assert!(arena.fighters[0].knows(pulse));
+    arena.fighters[0].gcd_remaining = 2;
+    let mut inputs = vec![ActorInput::default(); arena.fighters.len()];
+    inputs[0].action = Some(CastAction::Cast {
+        spell: pulse,
+        target: Some(1),
+    });
+    inputs[0].cast_buffer_ticks = max_cast_buffer_ticks();
+    let events = arena.advance(&inputs);
+    assert_eq!(refusal(&events, 0), None);
+    assert!(arena.fighters[0].buffered_cast.is_some(), "held");
+    let mut fired = false;
+    for _ in 0..max_cast_buffer_ticks() {
+        let mut inputs = vec![ActorInput::default(); arena.fighters.len()];
+        inputs[0].action = ActorInput::attack(3);
+        let events = arena.advance(&inputs);
+        assert_eq!(refusal(&events, 0), None);
+        if events.iter().any(|event| {
+            matches!(
+                event,
+                ArenaEvent::Hit { actor: 0, target: 1, source: Source::Spell(s), .. } if *s == pulse
+            )
+        }) {
+            fired = true;
+            break;
+        }
+    }
+    assert!(fired, "the held Pulse fired under the attack input");
+    assert_eq!(arena.fighters[0].buffered_cast, None);
+    // That tick the spell, resolved after the attack input, engaged its own
+    // target (ADR 0099); the next press engages 3 again.
+    assert_eq!(arena.fighters[0].engaged.map(|e| e.actor), Some(1));
+    let mut inputs = vec![ActorInput::default(); arena.fighters.len()];
+    inputs[0].action = ActorInput::attack(3);
+    arena.advance(&inputs);
+    assert_eq!(
+        arena.fighters[0].engaged,
+        Some(Engaged {
+            actor: 3,
+            chosen: true
+        })
+    );
+}
+
+/// A proposed default (ADR 0125): a stunned fighter may still switch its
+/// weapon's target with the attack input; its swings wait for the stun to
+/// end, then go to the new target.
+#[test]
+fn a_stunned_weapon_may_switch_targets_and_its_swings_wait() {
+    let mut arena = Arena::seated(fixture(), &[Class::TestMelee; 4]).unwrap();
+    for (actor, x) in [0, reach(), -6_000, -reach()].into_iter().enumerate() {
+        arena.fighters[actor].position = Position { x, z: 0 };
+    }
+    // Enemy 1 stuns 0 (its swing that tick may land before the stun).
+    let bash = arena.step(&[ArenaCommand::Cast {
+        actor: 1,
+        spell: SpellId::named("test_bash"),
+        target: Some(0),
+    }]);
+    assert_eq!(refusal(&bash, 1), None);
+    assert!(
+        arena.fighters[0]
+            .auras
+            .iter()
+            .any(|aura| aura.spell == SpellId::named("test_bash"))
+    );
+    arena.fighters[0].swing_remaining = 0;
+    let events = arena.step(&[ArenaCommand::Attack {
+        actor: 0,
+        target: 3,
+    }]);
+    assert_eq!(refusal(&events, 0), None);
+    assert_eq!(arena.fighters[0].engaged.map(|e| e.actor), Some(3));
+    let mut stunned = events;
+    while arena.fighters[0]
+        .auras
+        .iter()
+        .any(|aura| aura.spell == SpellId::named("test_bash"))
+    {
+        stunned.extend(arena.step(&[]));
+    }
+    assert!(
+        !swings(&stunned).iter().any(|&(actor, ..)| actor == 0),
+        "no swing while stunned"
+    );
+    let after: Vec<_> = (0..3).flat_map(|_| arena.step(&[])).collect();
+    assert!(
+        swings(&after)
+            .iter()
+            .any(|&(actor, target, _)| actor == 0 && target == 3),
+        "{after:?}"
+    );
+}

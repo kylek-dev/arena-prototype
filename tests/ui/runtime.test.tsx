@@ -10,6 +10,10 @@ import { pendingBinding } from "../../web/src/state/binding-capture";
 import { installInput } from "../../web/src/runtime/input-router";
 import { activateSlot, dispatch, input } from "../../web/src/runtime/commands";
 import { snapshot } from "./fixtures";
+import { SPELLS } from "../../web/src/generated/spells.js";
+
+/** Pulse's cast code: its spell index + 1 (ADR 0093). */
+const PULSE = SPELLS.find((spell) => spell.id === "pulse")!.index + 1;
 
 let router: ReturnType<typeof installInput>;
 let canvas: HTMLCanvasElement;
@@ -248,9 +252,9 @@ describe("production input routing", () => {
 
   it("drains one-shot intent, ignores repeats and consumes repeated Tab", () => {
     key("Digit1");
-    expect(router.sample()[2]).toBe(1);
+    expect(router.sample()[19]).toBe(PULSE);
     key("Digit1", { repeat: true });
-    expect(router.sample()[2]).toBe(0);
+    expect(router.sample()[19]).toBe(0);
     expect(key("Tab", { repeat: true }).defaultPrevented).toBe(true);
   });
 
@@ -400,7 +404,9 @@ describe("production input routing", () => {
     interaction.set({ ...interaction.get(), panel: "spellbook" });
     key("KeyW");
     key("Digit1");
-    expect(router.sample().slice(0, 3)).toEqual([0, -1, 1]);
+    const frame = router.sample();
+    expect(frame.slice(0, 2)).toEqual([0, -1]);
+    expect(frame[19]).toBe(PULSE);
   });
 
   it("focus remains independent of target and uses current entity state", () => {
@@ -417,19 +423,50 @@ describe("production input routing", () => {
   });
 
   it("slot click and keyboard use the same assignment and authoritative availability", () => {
+    // A caster's attack slot casts its basic spell (ADR 0125).
     activateSlot("bar-1-s1");
-    expect(router.sample()[2]).toBe(1);
+    let frame = router.sample();
+    expect([frame[2], frame[19]]).toEqual([0, PULSE]);
     // A recharge beyond the cast buffer's reach blocks the press locally.
     engine.set(snapshot({ cooldown: 2 }));
     activateSlot("bar-1-s1");
     key("Digit1");
-    expect(router.sample()[2]).toBe(0);
+    expect(router.sample()[19]).toBe(0);
     release("Digit1");
     engine.set(snapshot({ selected: false }));
     key("Digit1");
-    expect(router.sample()[2]).toBe(0);
+    expect(router.sample()[19]).toBe(0);
     engine.set(snapshot());
+    // Another spell's slot is never the attack input.
     activateSlot("bar-1-s2");
-    expect(router.sample()[2]).toBe(0);
+    frame = router.sample();
+    expect(frame[2]).toBe(0);
+    expect(frame[19]).not.toBe(PULSE);
+  });
+
+  it("a weapon class's attack slot shows the weapon attack, symbol until its icon is prepared", () => {
+    engine.set(snapshot({ playerClass: "test_melee" }));
+    render(
+      <Tooltip.Provider>
+        <ActionSlot slot={{ id: "bar-1-s1", ability: "pulse" }} number={1} />
+      </Tooltip.Provider>,
+    );
+    const slot = screen.getByRole("button", { name: "Slot 1 Attack" });
+    // The fixture names no painted icon: the crossed-swords symbol.
+    expect(slot.querySelector(".weapon-attack")?.textContent).toBe("\u2694\uFE0E");
+    expect(slot.querySelector("img")).toBeNull();
+    expect(slot.getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("a weapon class's attack slot sends the attack input, not the basic spell (ADR 0125)", () => {
+    engine.set(snapshot({ playerClass: "test_melee" }));
+    activateSlot("bar-1-s1");
+    let frame = router.sample();
+    expect([frame[2], frame[19]]).toEqual([1, 0]);
+    // The engine's status refuses it: nothing is sent.
+    engine.set(snapshot({ playerClass: "test_melee", attackStatus: "Weapons rest here" }));
+    activateSlot("bar-1-s1");
+    frame = router.sample();
+    expect([frame[2], frame[19]]).toEqual([0, 0]);
   });
 });

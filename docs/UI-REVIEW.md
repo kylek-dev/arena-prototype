@@ -556,3 +556,10 @@ Automated tests passed locally (the sim's death auras, the protocol's hiding and
 - **Faithful.** The text matches its class file in `docs/classes/` (shortened, nothing new).
 
 Automated tests passed locally (the loader's guide checks and the shipped guides, the generated table carrying them, the page's guide list, stepping and notices, the window's sections, abilities and tooltips, its navigation and Escape, the three entry points and the fixture and hidden-unit exclusions); no browser was launched and no rendered pass is claimed.
+
+2026-12-13: **pending human review (Lane B).** The weapon attack slot ([ADR 0125](decisions/0125-attack-input-per-class.md), Phase 3 Gladiator step b; the look is proposed). For a class with a weapon (today only the `test_melee` fixture is playable; the Gladiator once it is), the action bar's attack slot (the slot holding Pulse) shows a crossed-swords symbol (U+2694 in text presentation) in place of Pulse's icon (or the weapon attack's painted icon, `attack.icon_id`, once step d prepares one), an "Attack" tooltip with its key and, when refused, the engine's reason ("Select an enemy", "Weapons rest here"), greyed like an unusable spell while refused. Pressing it sends the attack input alone. Check:
+
+- **Symbol.** The crossed swords render as a glyph, not an emoji, at the slot's size, and read as "attack" beside painted spell icons (or say what icon it should have).
+- **Tooltip.** The text and the refusal footer read clearly.
+
+Automated tests passed locally (the class table's attack per class, the slot's weapon detection, the attack slot sending field 2 alone for a weapon class and the basic spell's cast for a caster, a refusal sending nothing). No browser check was run.

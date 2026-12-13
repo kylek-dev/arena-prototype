@@ -793,9 +793,22 @@ export type ClassRow = {
   readonly includes: readonly string[];
   /** The spell indices a fighter of the class may cast, in kit order. */
   readonly kit: readonly number[];
+  /** What its attack input does (ADR 0125): its weapon swings, or its
+   * basic spell is cast; `null` for a class whose data does not say yet. */
+  readonly attack: AttackRow | null;
   /** Its in-game guide (ADR 0124). */
   readonly guide: ClassGuide;
 };
+
+/** A class's attack input (ADR 0125). */
+export type AttackRow =
+  | {
+      readonly weapon: true;
+      /** The weapon attack's painted icon (`attack.icon_id`, ADR 0120),
+       * shown once prepared; else the bar's symbol. */
+      readonly icon?: string;
+    }
+  | { readonly spell: SpellKey };
 
 /** A class's guide (ADR 0124), shortened from its class file: empty parts
  * only on a class whose kit is not built yet. */

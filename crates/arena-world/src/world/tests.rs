@@ -297,6 +297,39 @@ fn blocked_players_never_see_each_other() {
     assert_eq!(member_ids(&sent(&out, 20)), vec![a_id]);
 }
 
+/// The attack input (ADR 0125) at a blocked player is refused before the
+/// rules see it, as a cast at them is: only an empty slot's refusal.
+#[test]
+fn the_attack_input_never_reaches_a_blocked_player() {
+    let mut world = world();
+    join(&mut world, 1, 10);
+    join(&mut world, 2, 20);
+    let (a, b) = (world.players[0].slot, world.players[1].slot);
+    world.set_blocks(block_set([(2, 1)]));
+    world.receive(
+        10,
+        InputFrame {
+            action: WireAction::Attack { target: b as u8 },
+            ..input(1, 0)
+        },
+    );
+    let out = world.tick();
+    let fighter = &world.arena().fighters()[a];
+    assert!(fighter.active_cast.is_none());
+    assert_eq!(fighter.engaged, None);
+    assert_eq!(fighter.gcd_remaining, 0);
+    assert_eq!(
+        snapshot_for(&out, 10)
+            .events
+            .iter()
+            .map(|item| item.event)
+            .collect::<Vec<_>>(),
+        vec![WireEvent::Rejected(
+            arena_protocol::WireRejection::InvalidTarget
+        )]
+    );
+}
+
 #[test]
 fn a_blocked_arrival_is_hidden_from_the_start() {
     let mut world = world();

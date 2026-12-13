@@ -7,7 +7,12 @@ import {
   hasGuide,
   stepGuideClass,
   actorGuideClass,
+  attackOf,
+  attackSpell,
+  attacksWithWeapon,
   classIdOfIndex,
+  isWeaponAttackSlot,
+  weaponAttackIcon,
   classLabel,
   initialClass,
   isSelectable,
@@ -41,6 +46,7 @@ function row(
     resources: [{ id: "LifeEssence", max: 100, start: 0 }],
     includes: [],
     kit,
+    attack: null,
     guide: guideOf(id, playable),
   };
 }
@@ -307,5 +313,48 @@ describe("the class guide of a unit (ADR 0124)", () => {
     expect(actorGuideClass(view, 4, classes)).toBeNull();
     expect(actorGuideClass(view, 9, classes)).toBeNull();
     expect(actorGuideClass(null, 1, classes)).toBeNull();
+  });
+});
+
+describe("the attack input (ADR 0125)", () => {
+  const classes: readonly ClassRow[] = [
+    { ...row("test", "caster", true, 0, [0]), attack: { spell: "pulse" } },
+    { ...row("blade", "melee", true, 1, [1]), attack: { weapon: true } },
+    row("unbuilt", "melee", false, 2),
+  ];
+
+  it("reads each class's attack from the table", () => {
+    expect(attackOf("test", classes)).toEqual({ spell: "pulse" });
+    expect(attackOf("blade", classes)).toEqual({ weapon: true });
+    expect(attackOf("unbuilt", classes)).toBeNull();
+    expect(attackOf("nobody", classes)).toBeNull();
+  });
+
+  it("puts a weapon class's attack in the slot holding the default class's basic spell", () => {
+    expect(attackSpell(classes)).toBe("pulse");
+    expect(attacksWithWeapon({ playerClass: "blade" }, classes)).toBe(true);
+    expect(attacksWithWeapon({ playerClass: "test" }, classes)).toBe(false);
+    // The default class until the engine reports one.
+    expect(attacksWithWeapon(null, classes)).toBe(false);
+    expect(isWeaponAttackSlot({ playerClass: "blade" }, "pulse", classes)).toBe(true);
+    expect(isWeaponAttackSlot({ playerClass: "blade" }, "mend", classes)).toBe(false);
+    expect(isWeaponAttackSlot({ playerClass: "test" }, "pulse", classes)).toBe(false);
+    expect(isWeaponAttackSlot({ playerClass: "blade" }, null, classes)).toBe(false);
+  });
+
+  it("names the weapon attack's painted icon when the class gives one", () => {
+    const armed: readonly ClassRow[] = [
+      ...classes,
+      { ...row("axe", "melee", true, 3, [1]), attack: { weapon: true, icon: "axe-chop" } },
+    ];
+    expect(weaponAttackIcon({ playerClass: "axe" }, armed)).toBe("axe-chop");
+    expect(weaponAttackIcon({ playerClass: "blade" }, armed)).toBeNull();
+    expect(weaponAttackIcon({ playerClass: "test" }, armed)).toBeNull();
+  });
+
+  it("matches the shipped data: the default class casts Pulse, the Gladiator swings", () => {
+    expect(attackOf(DEFAULT_CLASS)).toEqual({ spell: "pulse" });
+    expect(attackOf("gladiator")).toEqual({ weapon: true });
+    expect(attackOf("plaguedoctor")).toEqual({ spell: "pulse" });
   });
 });

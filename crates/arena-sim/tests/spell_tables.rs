@@ -1355,9 +1355,10 @@ fn table(data: &CombatData) -> String {
         }
         let _ = writeln!(
             out,
-            "    ],\n    includes: [{}],\n    kit: [{}],",
+            "    ],\n    includes: [{}],\n    kit: [{}],\n    attack: {},",
             includes.join(", "),
-            kit.join(", ")
+            kit.join(", "),
+            attack_row(file.attack.as_ref()),
         );
         out.push_str(&guide_row(&file.guide));
         out.push_str("  },\n");
@@ -2068,9 +2069,22 @@ export type ClassRow = {{
   readonly includes: readonly string[];
   /** The spell indices a fighter of the class may cast, in kit order. */
   readonly kit: readonly number[];
+  /** What its attack input does (ADR 0125): its weapon swings, or its
+   * basic spell is cast; `null` for a class whose data does not say yet. */
+  readonly attack: AttackRow | null;
   /** Its in-game guide (ADR 0124). */
   readonly guide: ClassGuide;
 }};
+
+/** A class's attack input (ADR 0125). */
+export type AttackRow =
+  | {{
+      readonly weapon: true;
+      /** The weapon attack's painted icon (`attack.icon_id`, ADR 0120),
+       * shown once prepared; else the bar's symbol. */
+      readonly icon?: string;
+    }}
+  | {{ readonly spell: SpellKey }};
 
 /** A class's guide (ADR 0124), shortened from its class file: empty parts
  * only on a class whose kit is not built yet. */
@@ -2223,6 +2237,20 @@ fn quoting_escapes_what_javascript_needs() {
     assert_eq!(quote("\u{1}"), "\"\\u0001\"");
 }
 
+/// A class's attack input as the page reads it (ADR 0125).
+fn attack_row(attack: Option<&arena_sim::data::AttackData>) -> String {
+    match attack {
+        None => "null".to_owned(),
+        Some(attack) => match &attack.spell {
+            Some(spell) => format!("{{ spell: {} }}", quote(spell)),
+            None => match &attack.icon_id {
+                Some(icon) => format!("{{ weapon: true, icon: {} }}", quote(icon)),
+                None => "{ weapon: true }".to_owned(),
+            },
+        },
+    }
+}
+
 /// The table lists every class in wire order with the kit the rules give it.
 #[test]
 fn the_table_lists_every_class_and_its_kit() {
@@ -2243,6 +2271,15 @@ fn the_table_lists_every_class_and_its_kit() {
         let row = &table[from..from + table[from..].find("\n  },").expect("row end")];
         let kit = format!("kit: [{}],", kit.join(", "));
         assert!(row.contains(&kit), "{kit} in {row}");
+        // Its attack input (ADR 0125), as the rules resolve it.
+        let attack = match arena_sim::spells::class_kit(class).attack {
+            None => "attack: null,".to_owned(),
+            Some(arena_sim::spells::Attack::Weapon) => "attack: { weapon: true },".to_owned(),
+            Some(arena_sim::spells::Attack::Spell(spell)) => {
+                format!("attack: {{ spell: {} }},", quote(spell.key()))
+            }
+        };
+        assert!(row.contains(&attack), "{attack} in {row}");
     }
 }
 

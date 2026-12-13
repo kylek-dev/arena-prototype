@@ -77,3 +77,7 @@ The class template decided auto attacks on 2026-12-12 (melee only; the weapon se
 ## Changed by the user, 2026-12-13 (slice 1.15, [ADR 0118](0118-control-behaviour-and-aura-rules.md))
 
 - **"Damage-breakable control" now means one that takes the target out of the fight and that damage may break**: an incapacitate or a fear by its category's default (any damage; past 15% after 0.5 s), not a stun (never breaks) and not a root, even when a root breaks past a threshold. Swings keep hitting rooted (and stunned) units; swings and pets pause, and a spell that applies such a control engages nobody, only for incapacitates, fears and any control an ability makes take control away and breakable. `Control::breaks_on_damage` is replaced by `AuraSpec::pauses_attacks` (the control takes control away and its `breaks` is not `Never`), read by `Auras::under_breakable_control`, the pet AI and `Spell::applies_breakable_control`. Decided by the user.
+
+## Changed by the user, 2026-12-13 ([ADR 0125](0125-attack-input-per-class.md))
+
+- **The attack input engages.** For a class with a weapon the attack input no longer casts Pulse: it engages the chosen enemy (as a cast at it would) with no cast, cost or GCD, so the swings follow the player's choice. This is the "later step" of Engaging above, done through the input rather than a selected target on `InputFrame`.

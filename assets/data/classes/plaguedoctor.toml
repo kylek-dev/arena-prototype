@@ -12,6 +12,8 @@ colour = "ochre-1"
 # Health (ADR 0094): the reference pool for the kits.
 # proposed default (ADR 0091), user to tune
 health_pool = 30_000
+# The attack input (ADR 0125): no weapon, so it casts the basic spell.
+attack = { spell = "pulse" }
 # The first sentence of the Identity section of docs/classes/plaguedoctor.md.
 summary = "A masked physician who carries the sickness instead of curing it."
 # The in-game class guide (ADR 0124), shortened for the screen from

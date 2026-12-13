@@ -11,6 +11,8 @@ colour = "ochre-1"
 # Today's health (u16 in the rules until slice 0.4 widens it; the reference
 # pool for the kits is 30,000).
 health_pool = 100
+# The attack input (ADR 0125): no weapon, so it casts the basic spell.
+attack = { spell = "pulse" }
 summary = "A synthetic class summary."
 # The class guide (ADR 0124, added in slice 2.5).
 [guide]

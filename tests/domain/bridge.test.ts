@@ -443,6 +443,7 @@ describe("engine snapshot boundary", () => {
       resources: resources.map((kind) => ({ ...kind, start: 0 })),
       includes: [],
       kit: [0],
+      attack: null,
       guide: CLASSES[0].guide,
     });
     const classes = [

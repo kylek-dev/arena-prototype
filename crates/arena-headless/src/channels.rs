@@ -197,6 +197,11 @@ pub fn run(layout: &Layout) -> Result<ChannelsReport, String> {
         fighters[0].set_resource(Resource::Momentum, 100);
         fighters[0].cooldowns[spell("test_millwheel").index()] = 0;
         fighters[0].gcd_remaining = 0;
+        // Whatever its bot began meanwhile is dropped: with a weapon its
+        // attack input engages and costs no GCD (ADR 0125), so it may have
+        // started a timed cast.
+        fighters[0].active_cast = None;
+        fighters[0].buffered_cast = None;
     })?;
     cast(&mut arena, &mut report, (0, "test_millwheel", 1))?;
     while arena.fighters()[0].gcd_remaining > 0 {

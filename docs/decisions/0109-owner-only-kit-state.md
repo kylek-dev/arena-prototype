@@ -50,3 +50,7 @@ That leaves 12,171 bytes of the 32,768-byte frame (13,703 without the two-byte a
 - **A per-fighter private digest in the snapshot**, so clients could check the full `state_hash`. It costs 8 bytes per fighter and verifies nothing a client can act on.
 - **A larger frame.** It only defers the problem and grows every hub frame with every kit.
 - **Sending others' cooldowns as deltas only.** A keyframe would still carry every kit.
+
+## Note, 2026-12-13 ([ADR 0125](0125-attack-input-per-class.md))
+
+- `ATTACK_SPELL` is gone: the attack input is per class. The public cooldown above is still Pulse's, now read as the default class's basic spell (`SpellId::attack()`), for every class; a per-class cue stays the later option named above.

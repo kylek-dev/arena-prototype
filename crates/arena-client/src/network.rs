@@ -1358,6 +1358,12 @@ impl Session {
                 }
             }
             Some(CastAction::CastAt { .. }) => WireAction::None,
+            // The attack input (ADR 0125): the server resolves the class's
+            // attack, so only the target crosses.
+            Some(CastAction::Attack { target }) => self
+                .server_actor(target)
+                .and_then(|actor| u8::try_from(actor).ok())
+                .map_or(WireAction::None, |target| WireAction::Attack { target }),
         };
         Some(
             ClientMessage::Input(InputFrame {
@@ -1369,7 +1375,7 @@ impl Session {
                 view_tick: self.last_view_tick,
                 cast_buffer: if matches!(
                     wire_action,
-                    WireAction::Cast { .. } | WireAction::CastAt { .. }
+                    WireAction::Cast { .. } | WireAction::CastAt { .. } | WireAction::Attack { .. }
                 ) {
                     self.cast_buffer
                 } else {

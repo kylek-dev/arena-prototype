@@ -202,7 +202,11 @@ use serde::{Deserialize, Serialize};
 ///     spell does not leave as an aura; not sent to an enemy the fallen
 ///     was hidden from in stealth, and a link cast by a unit hidden from
 ///     the recipient is withheld like its `AuraRemoved`).
-pub const PROTOCOL_VERSION: u16 = 41;
+/// 42: the attack input per class (ADR 0125): `WireAction::Attack` after
+///     `CastAt` (a target, no spell: the server resolves the sender's
+///     class's `attack`, engaging its weapon or casting its basic spell)
+///     and the `NoSwings` rejection after `Preparation`.
+pub const PROTOCOL_VERSION: u16 = 42;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -411,7 +415,12 @@ pub const PROTOCOL_VERSION: u16 = 41;
 ///    spell no longer change its rolls.
 /// 36: `BreakShields` breaks every absorb shield on an enemy whatever its
 ///    dispel type (not a dispel; harmful immunity refuses it).
-pub const RULES_VERSION: u32 = 36;
+/// 37: the attack input is per class (ADR 0125, the user's decision
+///    2026-12-13): a class with a weapon engages its target, with no cast,
+///    so its swings go to it; a caster casts its class's basic spell
+///    (`attack` in its class file) instead of the fixed `pulse`. The melee
+///    fixture's attack input no longer casts Pulse.
+pub const RULES_VERSION: u32 = 37;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -643,13 +652,19 @@ pub enum WireAction {
         spell: WireSpell,
         point: WirePoint,
     },
+    /// The attack input at a target (protocol 42, ADR 0125): the server
+    /// resolves the sender's class's `attack` (its weapon engages the
+    /// target, or its basic spell is cast at it).
+    Attack {
+        target: u8,
+    },
 }
 impl WireAction {
     /// Whether this action names a point exactly when its spell is a
     /// ground spell (ADR 0101).
     pub fn is_valid(self) -> bool {
         match self {
-            Self::None | Self::CancelCast => true,
+            Self::None | Self::CancelCast | Self::Attack { .. } => true,
             Self::Cast { spell, .. } => !SpellId::from(spell).targets_ground(),
             Self::CastAt { spell, .. } => SpellId::from(spell).targets_ground(),
         }
@@ -717,6 +732,14 @@ impl InputFrame {
             }
             WireAction::CancelCast => {
                 slot.action = Some(CastAction::Cancel);
+            }
+            // A caster's attack casts its basic spell, so the buffer
+            // applies to it as to any cast.
+            WireAction::Attack { target } => {
+                slot.action = Some(CastAction::Attack {
+                    target: usize::from(target),
+                });
+                slot.cast_buffer_ticks = self.cast_buffer.min(max_cast_buffer_ticks());
             }
         }
     }
@@ -3976,6 +3999,9 @@ pub enum WireRejection {
     /// The round has not started: only friendly spells may be cast in its
     /// preparation phase, and no attack (ADR 0119, protocol 40).
     Preparation,
+    /// A weapon's attack input where weapons do not swing (ADR 0125,
+    /// protocol 42).
+    NoSwings,
 }
 impl From<WireRejection> for Rejection {
     fn from(reason: WireRejection) -> Self {
@@ -4008,6 +4034,7 @@ impl From<WireRejection> for Rejection {
             WireRejection::NoBond => Self::NoBond,
             WireRejection::NoAnchor => Self::NoAnchor,
             WireRejection::Preparation => Self::Preparation,
+            WireRejection::NoSwings => Self::NoSwings,
         }
     }
 }
@@ -4042,6 +4069,7 @@ impl From<Rejection> for WireRejection {
             Rejection::NoBond => Self::NoBond,
             Rejection::NoAnchor => Self::NoAnchor,
             Rejection::Preparation => Self::Preparation,
+            Rejection::NoSwings => Self::NoSwings,
         }
     }
 }

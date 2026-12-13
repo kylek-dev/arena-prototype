@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "8a0c9810878dd0c2";
+export const DATA_VERSION = "d5f13ba736228f78";
 
 /** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
 export const DEFAULT_CLASS = "test";
@@ -35,6 +35,7 @@ export const CLASSES = [
     ],
     includes: [],
     kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+    attack: { weapon: true },
     guide: {
       role: "Melee champion with a two-handed greatsword: single-target pressure, a parry against other melee and an execute, building Momentum in the thick of the fight.",
       resource: "Momentum (0–100) comes from weapon blows (+8 a swing), builders, gap closers, enemy blows taken and control landed. Spent on hard hits, control and the self-heal. It decays 10 a second after 6 s without dealing or taking damage.",
@@ -64,6 +65,7 @@ export const CLASSES = [
     ],
     includes: [],
     kit: [],
+    attack: null,
     guide: {
       role: "Melee shadow skirmisher with paired blades: chooses when fights begin from the Veil, opens with a long stun scaled by Dread and can reset a fight that goes badly.",
       resource: "Energy (0–100) regenerates 10 a second and pays for builders, control and utility: pool it before an opener. Dread comes from builders, ambushes and area hits; finishers need 40 and spend it all. Dread decays after 6 s without damage.",
@@ -92,6 +94,7 @@ export const CLASSES = [
     ],
     includes: [],
     kit: [],
+    attack: null,
     guide: {
       role: "Melee radiant zealot with hammer and chain: guards a healer or caster partner against dives and keeps steady single-target pressure with healing reduction and a purge.",
       resource: "Zeal (0–100) comes from hammer and chain blows and from allies getting hurt nearby. It pays for Radiant strikes, the off-heal and the purge. After 5 s with no Zeal gained it falls 10 a second.",
@@ -121,6 +124,7 @@ export const CLASSES = [
     ],
     includes: [],
     kit: [],
+    attack: null,
     guide: {
       role: "Long-range caster of death magic: its curses and its Ghouls are two sources of pressure that keep healing reduced and split the enemy's attention.",
       resource: "Suffering (0–100) comes from Pallid Bolt, Soulwither, Ghoul claws and Ghouls the enemy kills; Requiem Spike, Reaper's Crescent and the curses spend it. Souls (0–5) come from Soulwither and Rend the Ward and raise Ghouls and heal.",
@@ -150,6 +154,7 @@ export const CLASSES = [
     ],
     includes: [],
     kit: [19, 20, 21, 22, 162],
+    attack: { spell: "pulse" },
     guide: {
       role: "Long-range pressure caster: seeds two strains that spread across the enemy team, keeps healing reduction up and collapses the damage into one locked-down target.",
       resource: "Mana (0–100) starts full and pays for builders, control and defensives. Toxicity pays for the damage spenders: builders, strain ticks and Catching Fever jumps fill it, and it drains after 6 s without your damage.",
@@ -178,6 +183,7 @@ export const CLASSES = [
     ],
     includes: [],
     kit: [],
+    attack: null,
     guide: {
       role: "Long-range caster of spatial rifts: places Tears, moves enemies out of their positions and bursts the kill target with Arcane fire.",
       resource: "Flux (0–100) comes from Rift Bolt, Score the Air and moving enemies with rifts; spenders, the execute, Pare Away and Reknit spend it. It drains after 6 s without gain. Above 80 you are Brimming: stronger spenders, small self-damage.",
@@ -206,6 +212,7 @@ export const CLASSES = [
     ],
     includes: [],
     kit: [],
+    attack: null,
     guide: {
       role: "Healer with a hound companion: heals around line of sight through the hound, peels hard, and gives commands even while silenced.",
       resource: "Life Essence (0–100) starts at 60 and regenerates 1 a second. Healing that lands, Briarcut hits and the hound's bites add more. Heals, most control and the bramble attack spend it: pre-healing full allies builds nothing.",
@@ -234,6 +241,7 @@ export const CLASSES = [
     ],
     includes: [],
     kit: [],
+    attack: null,
     guide: {
       role: "Healer of blood magic: pays for heals with its own life and binds allies to share and move damage. Strong against single-target burst.",
       resource: "Blood (0–100) starts at 20 and comes from health lost for any reason (1 per 1%), Vein Hook and used-up Clotting Wards. It pays for the big heals, hard control and the self-heal, and decays after 8 s without gain. Cheap spells cost health.",
@@ -262,6 +270,7 @@ export const CLASSES = [
     ],
     includes: [],
     kit: [],
+    attack: null,
     guide: {
       role: "Healer of water and song: the best single-target cleanser, with two spell schools so one interrupt never stops her healing, and small area peels.",
       resource: "Cadence (0–100) starts at 30. Song spells and alternating schools on the beat build it; Tide spells spend it. When no spell completes for 4 s it drops 10 a second, so stuns, fears and kiting drain it.",
@@ -291,6 +300,7 @@ export const CLASSES = [
     ],
     includes: ["plaguedoctor"],
     kit: [19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 162],
+    attack: { spell: "pulse" },
     guide: {
       role: "The test kit: the PlagueDoctor's four spells plus one test spell per kind of effect, for custom matches and practice.",
       resource: "Mana (0–100) starts full, regenerates and pays for the spells. Toxicity is carried but nothing spends it yet.",
@@ -322,6 +332,7 @@ export const CLASSES = [
     ],
     includes: ["plaguedoctor"],
     kit: [19, 20, 21, 22, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162],
+    attack: { weapon: true },
     guide: {
       role: "A test fixture for auto attacks and the mechanics of each slice; never offered in the class picker.",
       resource: "Mana pays for the included spells; its other resources are there for the resource fixtures.",

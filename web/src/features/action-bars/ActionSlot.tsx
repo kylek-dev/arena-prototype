@@ -2,6 +2,7 @@ import type { Slot } from "../../domain/action-bars/model";
 import {
   SPELLS,
   actionTint,
+  iconImage,
   availability,
   spellCooldown,
   spellLockout,
@@ -18,7 +19,7 @@ import { beginSpellPress } from "../../runtime/spell-drag";
 import { useRef } from "react";
 import { Cooldown } from "./Cooldown";
 import { SpellIcon } from "../abilities/SpellIcon";
-import { ownKit } from "../../domain/classes";
+import { isWeaponAttackSlot, ownKit, weaponAttackIcon } from "../../domain/classes";
 export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
   const state = useStore(engine, (s) => s),
     mode = useStore(interaction, (s) => s);
@@ -26,7 +27,13 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
     pair = useConfigSelector((c) => c.bindings[`slot:${slot.id}`]);
   // A spell outside the player's own kit (ADR 0097) shows as an empty
   // slot; the profile keeps it for a class that has it.
-  const ability = slot.ability && ownKit(state).has(slot.ability) ? slot.ability : null;
+  // The attack slot of a class with a weapon (ADR 0125) holds its weapon
+  // attack, not the basic spell the profile keeps there.
+  const weapon = isWeaponAttackSlot(state, slot.ability);
+  const ability = !weapon && slot.ability && ownKit(state).has(slot.ability) ? slot.ability : null;
+  const weaponStatus = weapon ? (state?.attackStatus ?? "") : "";
+  // Its painted icon once step d prepares it; the crossed swords until then.
+  const weaponIcon = weapon ? iconImage(weaponAttackIcon(state)) : undefined;
   const meta = ability ? SPELLS[ability] : null;
   const status = ability ? availability(state, ability) : "";
   const cooling = !!ability && spellCooldown(state, ability) > 0;
@@ -50,7 +57,14 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
   return (
     <Hint
       text={
-        ability ? (
+        weapon ? (
+          <TooltipCard
+            title="Attack"
+            shortcut={pair?.filter(Boolean).map(label).join(" / ") || "Unbound"}
+            description="Engage your target with your weapon: your swings go to it whenever it is in reach. No cast and no global cooldown."
+            footer={weaponStatus === "Ready" ? undefined : weaponStatus}
+          />
+        ) : ability ? (
           <SpellDetails
             ability={ability}
             state={state}
@@ -72,15 +86,22 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
       }
     >
       <button
-        className={`action-slot ${mode.quick && mode.hovered === slot.id ? "binding-hover" : ""} ${dropTarget ? "drop-target" : ""} ${ability ? "" : "empty"} ${keyHeld ? "key-held" : ""}`}
+        className={`action-slot ${mode.quick && mode.hovered === slot.id ? "binding-hover" : ""} ${dropTarget ? "drop-target" : ""} ${ability || weapon ? "" : "empty"} ${keyHeld ? "key-held" : ""}`}
         data-spell-drop-slot={slot.id}
-        data-unusable={ability ? actionTint(state, ability) : undefined}
+        data-unusable={
+          ability
+            ? actionTint(state, ability)
+            : weapon && weaponStatus !== "Ready"
+              ? "unavailable"
+              : undefined
+        }
+        data-weapon-attack={weapon ? "true" : undefined}
         data-buffered={!!ability && state?.player.buffered === ability ? "true" : undefined}
         data-locked={lockout > 0 ? "true" : undefined}
         data-modified={live?.modified ? "true" : undefined}
         data-spell-draggable={!locked && !!ability && !mode.quick && !mode.layout}
-        aria-label={`Slot ${number} ${meta ? meta.name : "empty"}`}
-        aria-disabled={!ability || status !== "Ready"}
+        aria-label={`Slot ${number} ${weapon ? "Attack" : meta ? meta.name : "empty"}`}
+        aria-disabled={weapon ? weaponStatus !== "Ready" : !ability || status !== "Ready"}
         draggable={false}
         onMouseEnter={() => hover("pointer", true)}
         onMouseLeave={() => hover("pointer", false)}
@@ -95,7 +116,19 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
         onDragStart={(event) => event.preventDefault()}
       >
         <kbd>{pair?.filter(Boolean).map(label).join(" / ")}</kbd>
-        {meta ? (
+        {weapon && weaponIcon ? (
+          <img
+            className="spell-icon"
+            src={weaponIcon.x1}
+            srcSet={`${weaponIcon.x1} 1x, ${weaponIcon.x2} 2x`}
+            alt=""
+            draggable={false}
+          />
+        ) : weapon ? (
+          <span className="spell-symbol weapon-attack" aria-hidden="true">
+            {"\u2694\uFE0E"}
+          </span>
+        ) : meta ? (
           <SpellIcon spell={meta} />
         ) : (
           <span className="spell-symbol" aria-hidden="true">

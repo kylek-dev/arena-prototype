@@ -688,6 +688,9 @@ pub fn decide(actor: usize, snapshot: &Snapshot, rng: &mut Rng, memory: &mut Mem
             spell: spell.into(),
             point: point.into(),
         },
+        Some(CastAction::Attack { target }) => {
+            u8::try_from(target).map_or(WireAction::None, |target| WireAction::Attack { target })
+        }
     };
     InputFrame {
         seq: 0,

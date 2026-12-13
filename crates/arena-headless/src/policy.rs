@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use arena_sim::arena::{ActorInput, Axes, CastAction, Combatant, attack_range};
 use arena_sim::auras::AuraEffect;
-use arena_sim::spells::{Control, SpellId};
+use arena_sim::spells::{Attack, Control, SpellId};
 
 /// Human-like reaction delay (ticks, ~0.47 s at 30 Hz) before attempting an
 /// off-GCD `Quell` interrupt on a casting enemy so cast bars remain readable.
@@ -63,7 +63,8 @@ pub struct Memory {
 /// state. Bots chase the nearest standing enemy, strafe at close range (a
 /// bot whose class has a weapon closes to melee reach first, so its swings
 /// land; ADR 0099), cast
-/// timed `RiftBolt` and instant `Pulse`, interrupt casting enemies with
+/// timed `RiftBolt`, press the attack input (ADR 0125: a weapon engages the
+/// target once, a caster casts its basic spell, `Pulse`), interrupt casting enemies with
 /// off-GCD `Quell`, face their target, and jump occasionally. A bot that
 /// has lost control presses Break Free [`BREAK_FREE_REACTION_TICKS`] after
 /// it first saw that (`memory`),
@@ -273,21 +274,31 @@ pub fn decide(
         };
     }
 
-    let attack = SpellId::attack();
-    let can_pulse = distance <= f64::from(attack_range())
-        && !me.lockouts.blocks(attack.spell())
-        && me.gcd_remaining == 0
-        && me.cooldowns[attack.index()] == 0
-        && can_afford(me, attack);
+    // The attack input (ADR 0125): a weapon engages the target it chases
+    // (once: its swings then stay on it), a caster casts its basic spell.
+    let action = match arena_sim::spells::class_kit(me.class).attack {
+        Some(Attack::Weapon) => {
+            let engaged = me
+                .engaged
+                .is_some_and(|engaged| engaged.actor == index && engaged.chosen);
+            (!engaged).then_some(CastAction::Attack { target: index })
+        }
+        Some(Attack::Spell(attack)) => (distance <= f64::from(attack.spell().range)
+            && !me.lockouts.blocks(attack.spell())
+            && me.gcd_remaining == 0
+            && me.cooldowns[attack.index()] == 0
+            && can_afford(me, attack))
+        .then_some(CastAction::Cast {
+            spell: attack,
+            target: Some(index),
+        }),
+        None => None,
+    };
     ActorInput {
         movement: Some(movement),
         facing: Some(facing),
         jump: rng.unit() < 1.0 / 90.0,
-        action: if can_pulse {
-            ActorInput::pulse(index)
-        } else {
-            None
-        },
+        action,
         rewind_ticks: 0,
         cast_buffer_ticks: 0,
     }
@@ -701,6 +712,60 @@ mod tests {
             &mut Memory::default(),
         );
         assert!(input.movement.is_some_and(|m| m.x.abs() > 700), "{input:?}");
+    }
+
+    /// The attack input (ADR 0125): a bot with a weapon engages the enemy
+    /// it chases, once (no press while it is chosen), and a caster casts
+    /// its basic spell.
+    #[test]
+    fn bots_press_their_classs_attack_input() {
+        use arena_sim::auto_attacks::Engaged;
+        use arena_sim::classes::Class;
+        let mut melee = Combatant::of_class(Class::TestMelee, Position { x: 0, z: 0 }, 0);
+        let enemy = Combatant::of_class(Class::Test, Position { x: 0, z: -1_000 }, 0);
+        // Its rolls stay off Rift Bolt: try ticks until the attack shows.
+        let attacked = (0..20).any(|tick| {
+            decide(
+                0,
+                tick,
+                &[melee.clone(), enemy.clone()],
+                &mut Rng::new(tick),
+                &mut Memory::default(),
+            )
+            .action
+                == Some(CastAction::Attack { target: 1 })
+        });
+        assert!(attacked);
+        melee.engaged = Some(Engaged {
+            actor: 1,
+            chosen: true,
+        });
+        for tick in 0..20 {
+            let input = decide(
+                0,
+                tick,
+                &[melee.clone(), enemy.clone()],
+                &mut Rng::new(tick),
+                &mut Memory::default(),
+            );
+            assert!(
+                !matches!(input.action, Some(CastAction::Attack { .. })),
+                "engaged already: {input:?}"
+            );
+        }
+        let caster = Combatant::of_class(Class::Test, Position { x: 0, z: 0 }, 0);
+        let pulsed = (0..20).any(|tick| {
+            decide(
+                0,
+                tick,
+                &[caster.clone(), enemy.clone()],
+                &mut Rng::new(tick),
+                &mut Memory::default(),
+            )
+            .action
+                == ActorInput::pulse(1)
+        });
+        assert!(pulsed);
     }
 
     /// Before the gates open (ADR 0119) a bot stands still and buffs

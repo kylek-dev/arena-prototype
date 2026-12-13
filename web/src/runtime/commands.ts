@@ -1,7 +1,7 @@
 import { InputState } from "../../input.js";
 import { availability, canActivate, canBuffer, isEngineReady } from "../domain/abilities/catalog";
 import { isAbilityId } from "../domain/action-bars/model";
-import { ownKit } from "../domain/classes";
+import { isWeaponAttackSlot, ownKit } from "../domain/classes";
 import { beginCast, clearCastFeedback, rejectCast } from "./cast-feedback";
 import { nameplateNotice, setNameplates } from "./nameplate-feedback";
 import { resolveUnit, type UnitTag, type UnitRoster } from "../domain/units/tags";
@@ -97,6 +97,17 @@ export function activateSlot(id: string) {
   const state = engine.get();
   if (!slot?.ability || !isAbilityId(slot.ability) || !isEngineReady(state) || state?.spectating)
     return;
+  // The attack slot of a class with a weapon (ADR 0125): its attack
+  // input engages the target; the engine answers with its status.
+  if (isWeaponAttackSlot(state, slot.ability)) {
+    if (state.attackStatus !== "Ready") {
+      rejectCast(state.attackStatus);
+      return;
+    }
+    drawWeapon();
+    input.requestAttack();
+    return;
+  }
   // Another class's spell in the slot: the slot shows empty, and so does nothing.
   if (!ownKit(state).has(slot.ability)) return;
   const { castBufferMs } = config();

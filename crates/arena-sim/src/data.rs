@@ -19,9 +19,7 @@ use std::collections::BTreeMap;
 
 use crate::area::{Aim, Order, Side};
 use crate::diminishing::DrKind;
-use crate::spells::{
-    ATTACK_SPELL, Control, DamageCategory, Hindrance, MAX_RESOURCES, MAX_SPELLS, SpellId,
-};
+use crate::spells::{Control, DamageCategory, Hindrance, MAX_RESOURCES, MAX_SPELLS, SpellId};
 
 /// A data file: where it lives (for error messages) and its text.
 #[derive(Clone, Copy, Debug)]
@@ -683,6 +681,12 @@ pub struct ClassData {
     pub guide: GuideData,
     pub resources: Vec<ResourceData>,
     pub auto_attack: AutoAttackData,
+    /// What the attack input does for the class (ADR 0125, the user's
+    /// decision 2026-12-13): a class with a weapon starts its swings
+    /// (`{ weapon = true }`), a caster casts its basic spell
+    /// (`{ spell = "pulse" }`). Required on a playable class.
+    #[serde(default)]
+    pub attack: Option<AttackData>,
     /// Passive modifiers every fighter of the class has (ADR 0098), with
     /// those of the classes it `includes` first. Default none.
     #[serde(default)]
@@ -1337,6 +1341,25 @@ pub struct AutoAttackData {
     /// Damage per swing; required with a weapon, absent without one.
     #[serde(default)]
     pub damage: Option<u32>,
+}
+
+/// The attack input of a class (ADR 0125, `attack` in a class file):
+/// exactly one of `weapon = true` (a class with a weapon: the input engages
+/// the target and its swings run, ADR 0099) or `spell` (a class without
+/// one: the input casts that ability of its kit at the target).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AttackData {
+    #[serde(default)]
+    pub weapon: bool,
+    #[serde(default)]
+    pub spell: Option<String>,
+    /// The weapon attack's painted icon for the action bar (ADR 0120's
+    /// pipeline: `assets/icons/spells/<icon_id>-{128,256}.webp`), only with
+    /// `weapon = true`; until it is prepared the bar shows a symbol. A
+    /// basic spell's icon is its own.
+    #[serde(default)]
+    pub icon_id: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -3083,7 +3106,7 @@ impl CombatData {
         let shared: &[AbilityData] = rules
             .as_ref()
             .map_or(&[], |rules| rules.shared_abilities.as_slice());
-        let spells = index_spells(&parsed, (combat.path, shared), &class_paths, &mut errors);
+        let spells = index_spells(&parsed, (combat.path, shared), &mut errors);
         for (path, class) in &parsed {
             for ability in &class.abilities {
                 let at = format!("{path}: class `{}` ability `{}`", class.id, ability.id);
@@ -4013,13 +4036,11 @@ fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
 /// Gives every ability its [`SpellId`] (ADR 0093): the class files in
 /// order, then each file's abilities in order, from 0, then the shared
 /// abilities of `combat.toml` (ADR 0104). Every id is defined exactly once,
-/// there are at most [`MAX_SPELLS`], and the ability the rules name
-/// ([`ATTACK_SPELL`]) is among them.
+/// and there are at most [`MAX_SPELLS`].
 #[allow(clippy::type_complexity)]
 fn index_spells(
     classes: &[(&str, ClassData)],
     (combat_path, shared): (&str, &[AbilityData]),
-    class_paths: &str,
     errors: &mut Vec<String>,
 ) -> Option<(Vec<(Option<usize>, usize)>, BTreeMap<String, SpellId>)> {
     let mut spells: Vec<(Option<usize>, usize)> = Vec::new();
@@ -4073,11 +4094,6 @@ fn index_spells(
         keys.insert(ability.id.clone(), SpellId::new(spells.len() as u16));
         spells.push((owner, ability_index));
     }
-    if !keys.contains_key(ATTACK_SPELL) {
-        errors.push(format!(
-            "{class_paths}: no class file defines ability `{ATTACK_SPELL}`, which the rules need (the attack input casts it)"
-        ));
-    }
     (errors.len() == before).then_some((spells, keys))
 }
 
@@ -4125,13 +4141,72 @@ fn check_cost(
     }
 }
 
+/// Checks a class's `attack` (ADR 0125, the user's decision 2026-12-13):
+/// required on a playable class; exactly one of `weapon = true` and
+/// `spell`; a class with a weapon attacks with it, a class without one
+/// with a spell of its kit that is cast at an enemy unit.
+fn check_attack(
+    class: &ClassData,
+    kit: &[SpellId],
+    keys: &BTreeMap<String, SpellId>,
+    target_of: impl Fn(SpellId) -> TargetType,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    let Some(attack) = &class.attack else {
+        if class.playable {
+            errors.push(format!(
+                "{at}: a playable class needs `attack` (`{{ weapon = true }}` with a weapon, else `{{ spell = \"...\" }}`, ADR 0125)"
+            ));
+        }
+        return;
+    };
+    let armed = class.auto_attack.weapon != Weapon::None;
+    match (attack.weapon, attack.spell.as_deref()) {
+        (true, Some(_)) | (false, None) => errors.push(format!(
+            "{at}: `attack` takes exactly one of `weapon = true` and `spell`"
+        )),
+        (true, None) if !armed => errors.push(format!(
+            "{at}: `attack.weapon`: the class has no weapon (`auto_attack.weapon = \"none\"`)"
+        )),
+        (true, None) => {}
+        (false, Some(_)) if armed => errors.push(format!(
+            "{at}: `attack.spell`: a class with a weapon attacks with it (`attack = {{ weapon = true }}`, ADR 0125)"
+        )),
+        (false, Some(id)) => match keys.get(id) {
+            None => errors.push(format!(
+                "{at}: `attack.spell` names `{id}`, which no class file defines"
+            )),
+            Some(spell) if !kit.contains(spell) => errors.push(format!(
+                "{at}: `attack.spell` names `{id}`, which is not in the class's kit"
+            )),
+            Some(&spell) if target_of(spell) != TargetType::Enemy => errors.push(format!(
+                "{at}: `attack.spell` names `{id}`, which does not target an enemy (`target_type = \"Enemy\"`)"
+            )),
+            Some(_) => {}
+        },
+    }
+    if let Some(icon) = attack.icon_id.as_deref() {
+        if !attack.weapon {
+            errors.push(format!(
+                "{at}: `attack.icon_id` only goes with `weapon = true` (a basic spell's icon is its own)"
+            ));
+        } else if !is_icon_id(icon) {
+            errors.push(format!(
+                "{at}: `attack.icon_id` `{icon}` must be lowercase letters and digits in words joined by single hyphens, starting with a letter, at most {MAX_ICON_ID_CHARS} characters"
+            ));
+        }
+    }
+}
+
 /// Builds every class's kit (ADR 0095): the abilities of the classes it
 /// `includes`, in order, then its own, then for a playable class the shared
 /// abilities (ADR 0104). An included class must be another
 /// class of the data that includes nobody itself, named once, and the
 /// including class must be able to pay for its abilities. A playable class
-/// needs the ability the attack input casts ([`ATTACK_SPELL`]), and the
-/// default class ([`Class::DEFAULT`]) must be defined and playable.
+/// says what its attack input does ([`check_attack`]), and the default
+/// class ([`Class::DEFAULT`]) must be defined, playable and attack with a
+/// spell.
 fn build_kits(
     classes: &[(&str, ClassData)],
     shared: &[AbilityData],
@@ -4221,14 +4296,14 @@ fn build_kits(
                 kit.len()
             ));
         }
-        if class.playable
-            && let Some(attack) = keys.get(ATTACK_SPELL)
-            && !kit.contains(attack)
-        {
-            errors.push(format!(
-                "{at}: a playable class's kit needs ability `{ATTACK_SPELL}` (the attack input casts it); include it or say `playable = false`"
-            ));
-        }
+        check_attack(
+            class,
+            &kit,
+            keys,
+            |spell| def(&spell).target_type,
+            &at,
+            errors,
+        );
         kits.push(kit);
     }
     let default = Class::DEFAULT.id();
@@ -4239,6 +4314,18 @@ fn build_kits(
         Some((path, class)) if !class.playable => errors.push(format!(
             "{path}: class `{default}`: the default class must be playable"
         )),
+        // The default class's basic spell is the rules' shorthand attack
+        // (`SpellId::attack`, ADR 0125).
+        Some((path, class))
+            if class
+                .attack
+                .as_ref()
+                .is_some_and(|attack| attack.spell.is_none()) =>
+        {
+            errors.push(format!(
+                "{path}: class `{default}`: the default class attacks with a spell (`attack = {{ spell = \"...\" }}`)"
+            ))
+        }
         Some((path, class)) if class.fixture => errors.push(format!(
             "{path}: class `{default}`: the default class cannot be a test fixture"
         )),

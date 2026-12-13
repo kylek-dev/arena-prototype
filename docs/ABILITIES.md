@@ -87,6 +87,7 @@ Diminishing returns apply in matches from slice 1.1; crit and resilience only wh
 | `[guide]` | table | The in-game class guide, below ([ADR 0124](decisions/0124-class-guide.md)) |
 | `[[resources]]` | array of tables | The class's resources, below: at most 4, each fighter carries all of them in this order |
 | `[auto_attack]` | table | Weapon swings, below |
+| `attack` | `{ weapon = true, icon_id? }` or `{ spell = "<id>" }`, optional | What the attack input does ([ADR 0125](decisions/0125-attack-input-per-class.md), the user's decision 2026-12-13). `weapon = true`: it engages the target with the class's weapon, with no cast, cost or GCD; the swings follow it whenever it is in reach (`[auto_attack]`, below); the class needs `[auto_attack]`. `spell`: it casts that basic spell of the kit, which must target an enemy; a class with a weapon may not name one. Exactly one of the two. A weapon attack may name its painted icon in `icon_id` (the ability `icon_id` form, §3); the action bar shows it once prepared, a symbol until then. Required on a playable class; the default class's must be a spell. A weapon's attack is refused `NoSwings` where swings are off (the hub, a match without auto attacks), `Preparation` before the gates open, and as an invalid target at oneself, a friend or a fallen or hidden unit |
 | `playable` | boolean, default `true` | Whether a seat may play the class. `false` for a class whose kit is not built yet: it needs no abilities, and the server, headless runner and wire all refuse it ([ADR 0095](decisions/0095-classes-and-per-player-kits.md)) |
 | `fixture` | boolean, default `false` | A test fixture ([ADR 0099](decisions/0099-melee-auto-attacks.md)): a class a seat may play (it cannot also say `playable = false`, and the default class is never one) that the class picker and bots leave out; the door still seats it when asked by id. Only `test_melee` |
 | `includes` | list of class ids, default empty | Classes whose abilities this class's kit shares by reference, before its own: `test` includes `plaguedoctor`. One level only (an included class includes nothing itself); not itself, not twice, only classes with a file |
@@ -165,6 +166,7 @@ name = "PlagueDoctor"
 role = "caster"
 colour = "ochre-1"
 health_pool = 100
+attack = { spell = "pulse" }
 summary = "A masked physician who carries the sickness instead of curing it."
 
 [guide]
@@ -210,7 +212,7 @@ Implemented (every field required unless marked optional):
 
 | Field | Type | Description |
 |---|---|---|
-| `id` | string | Unique, stable ability identifier across all class files: code, saved action bars and the page name a spell by it. Each id is defined exactly once; the data must define `pulse`, which the attack input casts. Its **spell index**, the number the rules' tables and the wire use, is its position in the data: the class files in order (`arena_sim::data::CLASSES`), then each file's abilities in the order written, from 0 ([ADR 0093](decisions/0093-one-spell-list.md)); at most 1024 abilities in all |
+| `id` | string | Unique, stable ability identifier across all class files: code, saved action bars and the page name a spell by it. Each id is defined exactly once; the default class's `attack` names its basic spell (`pulse`), which client helpers and tests read as the attack. Its **spell index**, the number the rules' tables and the wire use, is its position in the data: the class files in order (`arena_sim::data::CLASSES`), then each file's abilities in the order written, from 0 ([ADR 0093](decisions/0093-one-spell-list.md)); at most 1024 abilities in all |
 | `name` | string | Display name |
 | `target_type` | string | `Enemy`, `Friendly` (a friend or oneself), `FriendlyNotSelf` (a friend, never oneself: a cast at oneself is refused as an invalid target), `EnemyOrFriendly` or `EnemyOrFriendlyNotSelf` (a unit of either side, §3.1), `Self`, `Ground`, or `BondPartner` (the caster's bond partner whatever the cast names, refused `NoBond` without one; a friend for range and sight, §4.10) |
 | `resource` | string | A resource of the class, or `None` |
@@ -1047,7 +1049,7 @@ The loader (`crates/arena-sim/src/data.rs`, implemented) deserializes the files 
 Implemented checks:
 
 - The TOML parses; no unknown fields anywhere; every required field is present.
-- Ability ids are non-empty and unique across all class files; `pulse` (the attack input's spell) is among them; there are at most 1024 abilities in all (`MAX_SPELLS`, ADR 0093).
+- Ability ids are non-empty and unique across all class files; there are at most 1024 abilities in all (`MAX_SPELLS`, ADR 0093).
 - Target types, effect types, CC categories, damage categories, roles, weapons and gain triggers are known values.
 - Counts, amounts and times are not negative (the parser refuses them); health pools, resource maximums, effect amounts and durations, tick intervals, interrupt lockouts and regeneration rates are above zero.
 - Times are whole ticks and at most ten minutes; a periodic effect's duration is a whole number of its tick interval.
@@ -1061,6 +1063,7 @@ Implemented checks:
 - Kits: at most 33 abilities in a class's kit, included classes' and shared abilities counted (`MAX_KIT_ABILITIES`, TEMPLATE.md's category maxima, ADR 0100), 68 for a test fixture (`MAX_FIXTURE_KIT_ABILITIES`, ADR 0104, raised by ADR 0105 and ADR 0106); a playable class's kit is not empty and contains `pulse` (the attack input); a class with no abilities and no includes says `playable = false`; `includes` follow the rules in §2.2.
 - Auto attacks: only melee classes have a weapon; a weapon needs `swing_ms` and `damage`, no weapon takes neither. An `OnSwing` gain needs a weapon.
 - Test fixtures: a `fixture` class cannot say `playable = false`, and the default class is not a fixture.
+- The attack input (§2.2 `attack`, ADR 0125): a playable class defines it; exactly one of `weapon = true` and `spell`; a weapon needs `[auto_attack]` and a class with a weapon names no spell; a named spell exists, is in the class's kit and targets an enemy; `icon_id` only with `weapon = true`, in the icon form; the default class attacks with a spell.
 - The class id is on the roster and used by one file only, the name and summary (at most 200 characters) are not empty, and the class colour is a swatch in `docs/palette.json`.
 - The guide (§2.2 `[guide]`): no unknown keys; each text part at most 240 characters (`MAX_GUIDE_TEXT_CHARS`), each list at most 4 points (`MAX_GUIDE_POINTS`) of at most 100 characters (`MAX_GUIDE_POINT_CHARS`), no blank point; every part filled on a playable class; `checked` only on a playable class.
 - The default class (`test`, played by a seat given no class) has a file and is playable.
@@ -1233,6 +1236,8 @@ Implemented in slice 2.2 ([ADR 0121](decisions/0121-tooltips-from-data.md), prop
 Implemented in slice 2.3 ([ADR 0122](decisions/0122-spell-visuals-registry.md), proposed): the optional ability `vfx_id` (§3) in place of `vfx`, checked for its form by the loader; the client's visuals registry `assets/data/visuals.toml` (parts, school swatches and defaults, caps; outside the hashed combat data) resolves every spell to a look. The PlagueDoctor's spells and many test spells name shared looks; the rest draw their school's default. No rules or protocol version change (the data version changes, as with any data edit).
 
 Changed by the user (2026-12-13, Phase 3a Gladiator): `BreakShields` (§4.7) breaks every absorb shield whatever its dispel type; it is not a dispel ([ADR 0105](decisions/0105-dispels.md)). Guardbreaker is a break and a purge of one buff at random. `RULES_VERSION` 36; no protocol version change.
+
+Changed by the user (2026-12-13, Phase 3 Gladiator step b, [ADR 0125](decisions/0125-attack-input-per-class.md)): the attack input is per class. A class with a weapon engages its target (the swings follow it; no cast, cost or GCD) and a caster casts its own basic spell, the class's `attack` (§2.2), replacing the fixed Pulse; a playable class must define it. The new `NoSwings` refusal. `RULES_VERSION` 37, `PROTOCOL_VERSION` 42 (the `Attack` action and the `NoSwings` rejection).
 
 Not yet: the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 

@@ -29,7 +29,7 @@ use arena_sim::{Command, Duel, TICKS_PER_SECOND};
 
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls and preparation scenarios; classes default to the test class)";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation and Gladiator scenarios; classes default to the test class)";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -134,10 +134,14 @@ fn main() -> ExitCode {
                 eprintln!("arena-headless: controls scenario: {message}");
                 return ExitCode::FAILURE;
             }
-            match run_preparation() {
+            if let Err(message) = run_preparation() {
+                eprintln!("arena-headless: preparation scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            match run_gladiator() {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(message) => {
-                    eprintln!("arena-headless: preparation scenario: {message}");
+                    eprintln!("arena-headless: Gladiator scenario: {message}");
                     ExitCode::FAILURE
                 }
             }
@@ -598,6 +602,37 @@ fn run_controls() -> Result<(), String> {
         report.swoon_moved,
         report.startle_broken,
         report.flask_landings
+    );
+    Ok(())
+}
+
+fn run_gladiator() -> Result<(), String> {
+    use arena_headless::gladiator;
+    println!("Gladiator scenario (Phase 3 step b, ADR 0125)");
+    let layout = arena_map::colosseum().layout;
+    let report = gladiator::run(&layout)?;
+    for (tick, step) in &report.steps {
+        println!("tick={tick}: {step:?}");
+    }
+    gladiator::check(&report)?;
+    println!(
+        "Headlong +{} Momentum, stopped {} mm away; engaged {}, {} swing(s); Decapitate opener {}; Pulse under Grit {}; interrupted {}; stunned {}, Crowd-Pleaser {}; Draught {}; knocked back {}; Roar-empowered vault {}; slowed {}, Millwheel {} pulse(s); died {:?}; hash {:016x}",
+        report.headlong_momentum,
+        report.headlong_gap_mm,
+        report.engaged,
+        report.swings,
+        report.opener,
+        report.pulse_under_grit,
+        report.interrupted,
+        report.stunned,
+        report.crowd_pleaser,
+        report.draught,
+        report.knocked_back,
+        report.vault,
+        report.slowed,
+        report.millwheel,
+        report.died,
+        report.hash
     );
     Ok(())
 }

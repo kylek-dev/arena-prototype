@@ -6,6 +6,7 @@ import {
   CLASSES,
   DEFAULT_CLASS,
   SPELLS,
+  type AttackRow,
   type ClassRow,
   type SpellKey,
 } from "../generated/spells.js";
@@ -219,4 +220,54 @@ export function actorGuideClass(
   const unit = view?.roster?.find((entry) => entry.actor === owner);
   if (!unit || unit.hidden || !hasGuide(unit.classId, classes)) return null;
   return unit.classId ?? null;
+}
+
+// ---- The attack input (ADR 0125) ------------------------------------------
+
+/** What class `id`'s attack input does: its weapon swings, or a basic
+ * spell is cast; `null` for a class whose data does not say. */
+export function attackOf(
+  id: string | null | undefined,
+  classes: readonly ClassRow[] = CLASSES,
+): AttackRow | null {
+  return classById(id, classes)?.attack ?? null;
+}
+
+/** The basic spell the action bar's attack slot holds: the default
+ * class's (Pulse). For a class with a weapon that slot is its weapon
+ * attack instead. */
+export function attackSpell(classes: readonly ClassRow[] = CLASSES): SpellKey | null {
+  const attack = attackOf(DEFAULT_CLASS, classes);
+  return attack && "spell" in attack ? attack.spell : null;
+}
+
+/** Whether the player's attack input swings a weapon (ADR 0125): its
+ * class's, from the engine's report; the default class's until one is
+ * reported. */
+export function attacksWithWeapon(
+  state: { playerClass?: string } | null | undefined,
+  classes: readonly ClassRow[] = CLASSES,
+): boolean {
+  const attack = attackOf(state?.playerClass ?? DEFAULT_CLASS, classes);
+  return !!attack && "weapon" in attack;
+}
+
+/** The painted icon id of the player's weapon attack (`attack.icon_id`),
+ * if its class names one; `null` otherwise or for a caster. */
+export function weaponAttackIcon(
+  state: { playerClass?: string } | null | undefined,
+  classes: readonly ClassRow[] = CLASSES,
+): string | null {
+  const attack = attackOf(state?.playerClass ?? DEFAULT_CLASS, classes);
+  return attack && "weapon" in attack ? (attack.icon ?? null) : null;
+}
+
+/** Whether a slot holding `ability` is the player's weapon attack: the
+ * attack slot (holding the basic spell) of a class with a weapon. */
+export function isWeaponAttackSlot(
+  state: { playerClass?: string } | null | undefined,
+  ability: string | null | undefined,
+  classes: readonly ClassRow[] = CLASSES,
+): boolean {
+  return !!ability && ability === attackSpell(classes) && attacksWithWeapon(state, classes);
 }

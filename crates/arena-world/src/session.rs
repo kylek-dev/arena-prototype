@@ -112,7 +112,8 @@ pub(crate) fn apply_frame(
             .min(u64::from(MAX_LAG_COMP_TICKS)) as u8
     };
     match frame.action {
-        WireAction::Cast { .. } => slot.rewind_ticks = rewind,
+        // A caster's attack casts its basic spell at a unit (ADR 0125).
+        WireAction::Cast { .. } | WireAction::Attack { .. } => slot.rewind_ticks = rewind,
         // A ground point stands still: no rewind (ADR 0101).
         WireAction::CastAt { .. } | WireAction::CancelCast => slot.rewind_ticks = 0,
         WireAction::None => {}
