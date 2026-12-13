@@ -24,6 +24,8 @@ The arena had one spell visual, Pulse's forking lightning, chosen by a single-va
 - Projectiles that fly after the hit has landed, with the impact waiting for them (about 0.2 to 0.45 s at arena ranges), rather than no projectile at all.
 - Aura motes for every non-passive aura with a look that has them (at most three looks per unit), and a glyph inside ground areas.
 
+**Amended by [ADR 0127](0127-class-weapons-swings-tints-and-clips.md) (proposed, 2026-12-13, the Gladiator's step e):** a look may carry its own `tint` and a `clip` for its caster's character, a `swing` part draws a weapon's arc, a class's weapon swings draw a look of their own (`[classes.<id>]`, with the model it holds), a parry glints, and a displacement shows its mover's instant cast. "Weapon swings draw nothing" no longer holds for a class with a swing look.
+
 ## Consequences
 
 - A class's looks (Phase 3, step e) are data: a `[vfx.<id>]` table and `vfx_id` on its abilities; a look is checked the moment the client's tests run. A new kind of part (a new mesh, a texture, a shader) is a code change in `crates/arena-client/src/spell_vfx/`.

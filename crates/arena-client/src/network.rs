@@ -138,10 +138,12 @@ pub enum Shown {
         target: usize,
         spell: SpellId,
     },
-    /// `spell` moved `target` from `from` to `to` (ADR 0106): a
+    /// `actor`'s `spell` moved `target` from `from` to `to` (ADR 0106): a
     /// `teleport` (or swap) draws its streak (ADR 0122); a timed move's
-    /// trail comes from the state.
+    /// trail comes from the state; the mover's instant cast flashes
+    /// (ADR 0127). `actor` is `None` when it is not on this player's roster.
     Displaced {
+        actor: Option<usize>,
         target: usize,
         spell: SpellId,
         teleport: bool,
@@ -1189,13 +1191,14 @@ impl Session {
                 spell: spell.into(),
             },
             WireEvent::Displaced {
+                actor,
                 target,
                 spell,
                 kind,
                 from,
                 to,
-                ..
             } => Shown::Displaced {
+                actor: local(actor),
                 target: local(target)?,
                 spell: spell.into(),
                 teleport: kind == WireDisplacement::Teleport,

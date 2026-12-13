@@ -3,7 +3,11 @@
 //! file is the client's, never part of the hashed combat data.
 use std::collections::BTreeMap;
 
-use arena_sim::{data::CombatData, spells::SpellId};
+use arena_sim::{
+    classes::Class,
+    data::{CombatData, Weapon},
+    spells::SpellId,
+};
 use bevy::math::Vec3;
 use serde::Deserialize;
 
@@ -27,6 +31,9 @@ const MAX_MOTES: u32 = 12;
 const MAX_POINTS: u32 = 12;
 const MAX_BRIGHTNESS: f32 = 8.0;
 const MAX_RATE: f32 = 10.0;
+const MAX_DEGREES: f32 = 360.0;
+/// Where weapon models live in the served assets (ADR 0053).
+const WEAPON_DIR: &str = "weapons/";
 
 /// The file as written.
 #[derive(Clone, Debug, Deserialize)]
@@ -35,7 +42,34 @@ pub(crate) struct File {
     pub limits: Limits,
     pub body: Body,
     pub schools: BTreeMap<String, SchoolLook>,
+    #[serde(default)]
+    pub held: Held,
+    /// By class id of the combat data.
+    #[serde(default)]
+    pub classes: BTreeMap<String, ClassLook>,
     pub vfx: BTreeMap<String, Parts>,
+}
+
+/// The weapon model a fighter holds when its class names none: none
+/// unless `default` names one (the user's decision 2026-12-13, ADR 0127:
+/// a class without a weapon of its own goes empty-handed).
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Held {
+    #[serde(default)]
+    pub default: Option<String>,
+}
+
+/// A class's weapon in hand and the look its weapon swings draw (ADR 0127).
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ClassLook {
+    /// The model held in the right-hand socket, under the served assets.
+    #[serde(default)]
+    pub weapon: Option<String>,
+    /// The look of each weapon swing (its auto attack, ADR 0099).
+    #[serde(default)]
+    pub swing: Option<String>,
 }
 
 /// Caps on effects drawn at once.
@@ -47,6 +81,7 @@ pub(crate) struct Limits {
     pub trails: usize,
     pub lightning: usize,
     pub flashes: usize,
+    pub swings: usize,
     pub casts: usize,
     pub auras: usize,
     pub auras_per_unit: usize,
@@ -71,12 +106,22 @@ pub(crate) struct SchoolLook {
     pub fallback: String,
 }
 
-/// One look: its parts, each optional.
+/// One look: its parts, each optional, its own colours if it has them,
+/// and the clip its caster plays.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Parts {
+    /// Two palette swatches replacing the school's (ADR 0127).
+    #[serde(default)]
+    pub tint: Option<Tint>,
+    /// The caster's character clip on an instant cast or a weapon swing
+    /// (ADR 0127); timed casts and channels play the cast clip anyway.
+    #[serde(default)]
+    pub clip: Option<ClipName>,
     #[serde(default)]
     pub cast: Option<CastPart>,
+    #[serde(default)]
+    pub swing: Option<SwingPart>,
     #[serde(default)]
     pub projectile: Option<ProjectilePart>,
     #[serde(default)]
@@ -89,6 +134,61 @@ pub(crate) struct Parts {
     pub ground: Option<GroundPart>,
     #[serde(default)]
     pub trail: Option<TrailPart>,
+}
+
+impl Parts {
+    /// Whether it draws nothing: no part (a tint or a clip alone is no look).
+    fn draws_nothing(&self) -> bool {
+        self.cast.is_none()
+            && self.swing.is_none()
+            && self.projectile.is_none()
+            && self.beam.is_none()
+            && self.impact.is_none()
+            && self.aura.is_none()
+            && self.ground.is_none()
+            && self.trail.is_none()
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Tint {
+    pub core: String,
+    pub glow: String,
+}
+
+/// A clip of the character kits (`character_animation::Clip`) a look may
+/// ask for.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ClipName {
+    /// The strike (the kits' Attack clip).
+    Attack,
+    /// The cast gesture (the kits' Cast clip).
+    Cast,
+}
+
+/// A weapon's arc around its wielder: swept once on an instant cast or a
+/// swing, or turning for as long as a channel lasts when `spin` is set.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SwingPart {
+    /// The arc's span (degrees), centred on the wielder's facing.
+    pub arc: f32,
+    /// From the wielder's centre to the arc (m).
+    pub radius: f32,
+    pub width: f32,
+    /// Of the arc's centre above the feet (m).
+    pub height: f32,
+    /// The arc's plane, turned about the facing (degrees): 0 sweeps level
+    /// from the right to the left, 90 chops from overhead down, 180 sweeps
+    /// level back from the left.
+    pub tilt: f32,
+    pub duration_ms: u32,
+    /// Turns a second while the spell is channelled; 0 for one sweep.
+    #[serde(default)]
+    pub spin: f32,
+    pub brightness: f32,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -202,6 +302,9 @@ pub(crate) struct Registry {
     pub limits: Limits,
     pub body: Body,
     looks: Vec<Look>,
+    /// By class index: its weapon model and its swings' look.
+    classes: Vec<(Option<String>, Option<Look>)>,
+    held: Option<String>,
 }
 
 impl Registry {
@@ -228,16 +331,47 @@ impl Registry {
         let looks = spells(data)
             .map(|spell| resolve(&file, data, spell))
             .collect();
+        let classes = Class::ALL
+            .iter()
+            .map(|class| match file.classes.get(class.id()) {
+                Some(entry) => (
+                    entry.weapon.clone(),
+                    entry.swing.as_deref().map(|id| {
+                        let none = &file.schools[NO_SCHOOL];
+                        look_of(&file, id, false, (&none.core, &none.glow))
+                    }),
+                ),
+                None => (None, None),
+            })
+            .collect();
         Ok(Self {
             limits: file.limits,
             body: file.body,
             looks,
+            classes,
+            held: file.held.default,
         })
     }
 
     /// `spell`'s look.
     pub(crate) fn look(&self, spell: SpellId) -> &Look {
         &self.looks[spell.index()]
+    }
+
+    /// The look of `class`'s weapon swings, if it has one.
+    pub(crate) fn swing(&self, class: Class) -> Option<&Look> {
+        self.classes
+            .get(usize::from(class.index()))
+            .and_then(|(_, swing)| swing.as_ref())
+    }
+
+    /// The weapon model a fighter of `class` holds: its own, else the
+    /// shared default if the file names one, else none (empty-handed).
+    pub(crate) fn weapon(&self, class: Class) -> Option<&str> {
+        self.classes
+            .get(usize::from(class.index()))
+            .and_then(|(weapon, _)| weapon.as_deref())
+            .or(self.held.as_deref())
     }
 }
 
@@ -248,10 +382,20 @@ fn spells(data: &CombatData) -> impl Iterator<Item = SpellId> + '_ {
 
 fn resolve(file: &File, data: &CombatData, spell: SpellId) -> Look {
     let ability = data.ability(spell);
-    let tint = &file.schools[ability.school.as_str()];
+    let school = &file.schools[ability.school.as_str()];
     let (id, fallback) = match ability.vfx_id.as_deref() {
         Some(id) => (id, false),
-        None => (tint.fallback.as_str(), true),
+        None => (school.fallback.as_str(), true),
+    };
+    look_of(file, id, fallback, (&school.core, &school.glow))
+}
+
+/// Look `id` of a checked file, in its own tint or else `school`'s swatches.
+fn look_of(file: &File, id: &str, fallback: bool, school: (&str, &str)) -> Look {
+    let parts = file.vfx[id].clone();
+    let (core, glow) = match &parts.tint {
+        Some(tint) => (tint.core.as_str(), tint.glow.as_str()),
+        None => school,
     };
     let linear = |swatch: &str| {
         let c = palette::color(palette::by_id(swatch).expect("checked")).to_linear();
@@ -260,9 +404,9 @@ fn resolve(file: &File, data: &CombatData, spell: SpellId) -> Look {
     Look {
         id: id.to_owned(),
         fallback,
-        parts: file.vfx[id].clone(),
-        core: linear(&tint.core),
-        glow: linear(&tint.glow),
+        core: linear(core),
+        glow: linear(glow),
+        parts,
     }
 }
 
@@ -274,6 +418,7 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
         ("trails", limits.trails),
         ("lightning", limits.lightning),
         ("flashes", limits.flashes),
+        ("swings", limits.swings),
         ("casts", limits.casts),
         ("auras", limits.auras),
         ("auras_per_unit", limits.auras_per_unit),
@@ -325,6 +470,36 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
             ));
         }
     }
+    if let Some(model) = &file.held.default {
+        check_weapon(errors, "held.default", model);
+    }
+    for (key, entry) in &file.classes {
+        let at = format!("classes.{key}");
+        let Some(class) = data.class(key) else {
+            errors.push(format!("{PATH}: `{at}` is not a class of the combat data"));
+            continue;
+        };
+        if entry.weapon.is_none() && entry.swing.is_none() {
+            errors.push(format!(
+                "{PATH}: `{at}` names neither a `weapon` nor a `swing`"
+            ));
+        }
+        if let Some(model) = &entry.weapon {
+            check_weapon(errors, &format!("{at}.weapon"), model);
+        }
+        if let Some(swing) = &entry.swing {
+            if !file.vfx.contains_key(swing) {
+                errors.push(format!(
+                    "{PATH}: `{at}.swing` `{swing}` is not a look of `vfx`"
+                ));
+            }
+            if class.auto_attack.weapon == Weapon::None {
+                errors.push(format!(
+                    "{PATH}: `{at}.swing`: class `{key}` has no weapon swings (`auto_attack.weapon` is none)"
+                ));
+            }
+        }
+    }
     for (id, parts) in &file.vfx {
         if !arena_sim::data::is_vfx_id(id) {
             errors.push(format!(
@@ -345,6 +520,19 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
                 ability.id
             ));
         }
+    }
+}
+
+/// A weapon model's path: a GLB under the served `weapons/` folder.
+fn check_weapon(errors: &mut Vec<String>, at: &str, model: &str) {
+    let name = model.strip_prefix(WEAPON_DIR).unwrap_or("");
+    let ok = name
+        .strip_suffix(".glb")
+        .is_some_and(arena_sim::data::is_vfx_id);
+    if !ok {
+        errors.push(format!(
+            "{PATH}: `{at}` `{model}` must be `{WEAPON_DIR}<name>.glb`, its name lowercase words joined by hyphens"
+        ));
     }
 }
 
@@ -369,8 +557,67 @@ fn count(errors: &mut Vec<String>, at: &str, value: u32, min: u32, max: u32) {
 }
 
 fn check_parts(at: &str, parts: &Parts, errors: &mut Vec<String>) {
-    if parts == &Parts::default() {
+    if parts.draws_nothing() {
         errors.push(format!("{PATH}: `{at}` has no parts"));
+    }
+    if let Some(tint) = &parts.tint {
+        for (which, swatch) in [("core", &tint.core), ("glow", &tint.glow)] {
+            if palette::by_id(swatch).is_none() {
+                errors.push(format!(
+                    "{PATH}: `{at}.tint.{which}` `{swatch}` is not a swatch of docs/palette.json"
+                ));
+            }
+        }
+    }
+    if let Some(swing) = parts.swing {
+        range(
+            errors,
+            &format!("{at}.swing.arc"),
+            swing.arc,
+            10.0,
+            MAX_DEGREES,
+        );
+        positive(
+            errors,
+            &format!("{at}.swing.radius"),
+            swing.radius,
+            MAX_SIZE,
+        );
+        positive(errors, &format!("{at}.swing.width"), swing.width, MAX_SIZE);
+        range(
+            errors,
+            &format!("{at}.swing.height"),
+            swing.height,
+            0.0,
+            MAX_SIZE,
+        );
+        range(
+            errors,
+            &format!("{at}.swing.tilt"),
+            swing.tilt,
+            -180.0,
+            180.0,
+        );
+        count(
+            errors,
+            &format!("{at}.swing.duration_ms"),
+            swing.duration_ms,
+            1,
+            MAX_MS,
+        );
+        range(
+            errors,
+            &format!("{at}.swing.spin"),
+            swing.spin,
+            -MAX_RATE,
+            MAX_RATE,
+        );
+        positive(
+            errors,
+            &format!("{at}.swing.brightness"),
+            swing.brightness,
+            MAX_BRIGHTNESS,
+        );
     }
     if parts.projectile.is_some() && parts.beam.is_some() {
         errors.push(format!(

@@ -1762,3 +1762,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical. Important (fixed): provenance updated for the rerun's icon and counts. Minor (fixed): masters prepared before checks, Two-Handed Arc's place stated, a temporary path removed, passives in the spellbook deferred, sword proportions flagged for review.
 - **Learnings:** Gemini's image quota ran out after about eight icons; split a class's icons across quota windows and keep the batch resumable (it skips existing masters).
 - **Next Recommended Slice:** Gladiator step e, visuals and animation (`auto/gladiator-visuals`); the 14 remaining icons once the quota resets.
+
+## 2026-12-13 — Class kits Phase 3, Gladiator step e: visuals and animation
+- **Branch / Commit:** `auto/gladiator-visuals`
+- **Base / PR:** `auto/gladiator-icons` (#215), stacked
+- **Lane:** B (every look and clip pending human review), with Lane A for registry checks and client tests
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 recipe step e for the Gladiator (ADR 0127 proposed; ADRs 0053 and 0122 noted).
+- **Changes:** 20 Gladiator looks in `visuals.toml`; a `swing` part (one-off arcs and Millwheel's turning arc); per-look `tint` and `clip`; parry glints; knockbacks, charges and leaps flash their caster for every class; held weapons from `[held]`/`[classes]` (Gladiator: greatsword; others empty-handed); placeholder clips (Attack, Cast, run).
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1447 Rust, 70 Python plus 10 under uv, 75 node, 110 Vitest files / 821 tests; headless winner 0; smoke skipped by `--auto` for client-only Rust changes, last run clean in this slice at 1140 hash checks, 0 mismatches; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important; hiding holds for every new part. Minor (fixed): turning arcs counted against the swing cap, a held weapon swaps when its class's model differs, clip requests cleared with the world. The user decided empty hands for weaponless classes and the two-handed swing as the first clip.
+- **Learnings:** presentation fields (tints, clips, held models) belong in the client-only visuals file so balance data and its hash stay untouched.
+- **Next Recommended Slice:** Gladiator steps f and g, tooltips, guide and docs (`auto/gladiator-docs`).

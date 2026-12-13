@@ -169,6 +169,10 @@ kit keeps the generated shape and paint and replaces everything else.
   sheathed and using an ability draws it. The state is presentation only: it
   is not saved, not part of the combat input, and not sent to other players,
   so other fighters always hold theirs drawn. The other sockets are unused.
+  Since [ADR 0127](0127-class-weapons-swings-tints-and-clips.md) (proposed)
+  the model comes from the visuals registry by the fighter's class (the
+  Gladiator's own entry); since the user's decision of 2026-12-13 a class
+  without a weapon of its own holds nothing.
 - Hair and beards have no joints of their own; away from the skin they are
   rigid on the head. The tied-back ponytail clears the back in all ten clips;
   longer hair would need its own joints.

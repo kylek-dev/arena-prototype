@@ -343,6 +343,25 @@ its look with `vfx_id` in its class file
   by several abilities is fine. A new kind of part (a new mesh or shader) is
   a code change: add it to the registry's parts, keep it data-driven and
   palette-tinted, and record it in the ADR.
+- **Weapons, swings, tints and clips** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md),
+  proposed). A look may carry its own `tint` (two palette swatches instead
+  of its school's, so one school's abilities differ: the Gladiator's bleeds
+  are ember, its sand pale sand and gold, its parry steel) and a `clip`
+  (`attack` or `cast`) its caster plays on an instant cast or a weapon swing.
+  A `swing` part sweeps a weapon's arc around the caster (`tilt` turns it
+  from a level sweep to an overhead chop; `spin` turns it through a
+  channel). `[classes.<id>]` names the class's weapon model in hand and its
+  swings' look; a class without one goes empty-handed (the user's decision
+  2026-12-13).
+- **Clips the kits lack** (step e found them for the Gladiator; record each
+  class's in its UI-REVIEW entry). Make the **two-handed swing first** (the
+  auto attack and most strikes; the user's decision 2026-12-13), the rest in
+  no set order: an overhead chop
+  (strikes play the unarmed Attack punch), a spin (Millwheel's channel
+  plays the cast clip), a leap (Vaulting Strike plays the run, with no
+  height), a charge (Headlong plays the run), a roar, a guard pose and a
+  drink (each plays the cast gesture). A new clip is a kit build change
+  (`build_kit.py`, ADR 0053) and a `Clip` in `character_animation.rs`.
 - **Review.** Each new look gets a pending entry in
   [UI-REVIEW.md](UI-REVIEW.md) saying how to trigger it (practice spells,
   `/dev/match?classes=`), to be judged in both browser builds.

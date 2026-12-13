@@ -1282,9 +1282,12 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 actor,
                 target,
                 source,
-            } => practice
-                .combat_text
-                .avoid(actor, target, source, combat_text::Avoided::Parry),
+            } => {
+                practice
+                    .combat_text
+                    .avoid(actor, target, source, combat_text::Avoided::Parry);
+                spell_vfx::on_parried(practice, actor, target, source);
+            }
             ArenaEvent::Healed {
                 actor,
                 target,
@@ -1317,14 +1320,15 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 ..
             } => spell_vfx::on_applied(practice, actor, target, spell),
             ArenaEvent::Displaced {
+                actor,
                 target,
                 spell,
                 kind,
                 from,
                 to,
-                ..
             } => spell_vfx::on_displaced(
                 practice,
+                Some(actor),
                 target,
                 spell,
                 kind == arena_sim::arena::Displacement::Teleport,
@@ -1673,6 +1677,14 @@ fn network_receive(
                     {
                         practice.selected = None;
                     }
+                    // Clips asked in another world, or of a slot's former
+                    // holder, are not this one's (ADR 0127).
+                    if world.tick() < practice.arena.tick()
+                        || (0..world.slots().len())
+                            .any(|actor| held(&practice.arena, actor) != held(&world, actor))
+                    {
+                        practice.vfx.forget_gestures();
+                    }
                     practice.arena = world;
                 }
             }
@@ -1683,6 +1695,10 @@ fn network_receive(
             || practice.arena.fighters() != view.fighters.as_slice()
             || practice.arena.result() != view.result
         {
+            // A new match: clips asked in the last one are not this one's.
+            if view.tick < practice.arena.tick() {
+                practice.vfx.forget_gestures();
+            }
             practice.arena =
                 Arena::restore(map.0.layout.clone(), view.tick, view.fighters, view.result)
                     .and_then(|arena| arena.with_round_limit(session.round_ticks()))
@@ -1736,16 +1752,21 @@ fn network_receive(
                     target,
                     source,
                     parried,
-                } => practice.combat_text.avoid(
-                    actor,
-                    target,
-                    source,
+                } => {
+                    practice.combat_text.avoid(
+                        actor,
+                        target,
+                        source,
+                        if parried {
+                            combat_text::Avoided::Parry
+                        } else {
+                            combat_text::Avoided::Immune
+                        },
+                    );
                     if parried {
-                        combat_text::Avoided::Parry
-                    } else {
-                        combat_text::Avoided::Immune
-                    },
-                ),
+                        spell_vfx::on_parried(&mut practice, actor, target, source);
+                    }
+                }
                 network::Shown::Healed {
                     actor,
                     target,
@@ -1801,12 +1822,20 @@ fn network_receive(
                     }
                 }
                 network::Shown::Displaced {
+                    actor,
                     target,
                     spell,
                     teleport,
                     from,
                     to,
-                } => spell_vfx::on_displaced(&mut practice, target, spell, teleport, (from, to)),
+                } => spell_vfx::on_displaced(
+                    &mut practice,
+                    actor,
+                    target,
+                    spell,
+                    teleport,
+                    (from, to),
+                ),
                 network::Shown::Jumped { .. } | network::Shown::CastStarted { .. } => {}
             }
         }

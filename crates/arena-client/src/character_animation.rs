@@ -4,6 +4,8 @@ use std::time::Duration;
 use arena_sim::arena::{Combatant, GRAVITY, JUMP_SPEED};
 use bevy::prelude::*;
 
+use crate::spell_vfx::registry::ClipName;
+
 /// Indices are fixed by scripts/prepare_character.py, not source export order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(usize)]
@@ -58,6 +60,9 @@ pub struct Timing {
     pub jump: (f32, f32),
     /// Cast: the cosmetic gather/release portion played on a successful Pulse.
     pub cast: (f32, f32),
+    /// Attack: the strike played on a weapon blow or a look's `clip =
+    /// "attack"` (ADR 0127).
+    pub attack: (f32, f32),
     /// Older local characters have one combined jump clip, not separate edges.
     pub jump_edges: Option<JumpEdges>,
     /// Shared length of locomotion loops whose footfalls are frame-aligned
@@ -71,12 +76,16 @@ impl Timing {
     pub const BASE_MALE: Self = Self {
         jump: (1.0 / 30.0 + 1.6 * 0.19, 1.0 / 30.0 + 1.6 * 0.79),
         cast: (1.0 / 30.0 + 2.0 * 0.60, 1.0 / 30.0 + 2.0 * 0.60 + 0.8),
+        // Not measured: this model no longer ships (ADR 0053).
+        attack: (1.0 / 30.0, 1.0 / 30.0 + 0.8),
         jump_edges: None,
         locomotion_cycle: None,
     };
 }
 
 const CAST_SPEED: f32 = 1.5;
+/// The strike plays a little quicker than authored, so a blow reads at once.
+const ATTACK_SPEED: f32 = 1.3;
 const CHANNEL_SPEED: f32 = 0.55;
 /// Share of rule flight that plays the complete authored takeoff, so it hands
 /// over to the airborne loop exactly on that loop's first pose.
@@ -100,6 +109,10 @@ pub(crate) struct Controller {
     pulse_cd: u32,
     cast_remaining: f32,
     was_channeling: bool,
+    /// The tick of the last clip a look asked of this character
+    /// (`spell_vfx::Gesture`), so each is played once.
+    gesture_tick: Option<u64>,
+    attack_remaining: f32,
     current: Option<Clip>,
     locomotion: Option<Clip>,
     was_airborne: bool,
@@ -114,6 +127,9 @@ struct Sample {
     fighter: Combatant,
     overstep: f32,
     dt: f32,
+    /// The clip last asked of this character by a spell's look or a weapon
+    /// swing (ADR 0127).
+    gesture: Option<crate::spell_vfx::Gesture>,
 }
 
 #[derive(Debug)]
@@ -123,6 +139,7 @@ struct Playback {
     seek: Option<f32>,
     reset: bool,
     cast_started: bool,
+    attack_started: bool,
 }
 
 fn locomotion(velocity: Vec2, previous: Option<Clip>) -> Clip {
@@ -194,6 +211,8 @@ impl Controller {
             pulse_cd: 0,
             cast_remaining: 0.0,
             was_channeling: false,
+            gesture_tick: None,
+            attack_remaining: 0.0,
             current: None,
             locomotion: None,
             was_airborne: false,
@@ -219,14 +238,32 @@ impl Controller {
             }
             _ => 0,
         };
-        let pulse_started = !reset && pulse_cd > self.pulse_cd;
+        // A clip a look asked for, once per asking tick (ADR 0127). A
+        // reset forgets it rather than replaying it.
+        let asked = sample
+            .gesture
+            .filter(|gesture| self.gesture_tick != Some(gesture.tick));
+        if let Some(gesture) = sample.gesture {
+            self.gesture_tick = Some(gesture.tick);
+        }
+        let asked = asked.filter(|_| !reset).map(|gesture| gesture.clip);
+        let pulse_started = !reset && (pulse_cd > self.pulse_cd || asked == Some(ClipName::Cast));
+        let attack_started = asked == Some(ClipName::Attack);
         let channeling = !reset && sample.fighter.active_cast.is_some();
         let channel_started = channeling && !self.was_channeling;
         let cast_started = pulse_started || channel_started;
         self.previous = Some(sample.position);
         self.tick = sample.tick;
         self.pulse_cd = pulse_cd;
-        self.cast_remaining = if reset {
+        // The newest gesture wins: a strike ends a cast gesture, and back.
+        self.attack_remaining = if reset || cast_started {
+            0.0
+        } else if attack_started {
+            (self.timing.attack.1 - self.timing.attack.0) / ATTACK_SPEED
+        } else {
+            (self.attack_remaining - sample.dt).max(0.0)
+        };
+        self.cast_remaining = if reset || (attack_started && !channeling) {
             0.0
         } else if pulse_started {
             (self.timing.cast.1 - self.timing.cast.0) / CAST_SPEED
@@ -274,6 +311,9 @@ impl Controller {
             // Play the cast clip on a rule-owned Pulse cooldown edge or while
             // channeling an authoritative timed cast, never on rejected input.
             Clip::Cast
+        } else if self.attack_remaining > 0.0 {
+            // A weapon blow or a strike the rules confirmed (ADR 0127).
+            Clip::Attack
         } else if self.timing.jump_edges.is_some() && self.land_remaining > 0.0 {
             Clip::JumpLand
         } else {
@@ -292,6 +332,7 @@ impl Controller {
                     }
                 }
                 Clip::Idle => 1.0,
+                Clip::Attack => ATTACK_SPEED,
                 _ => (velocity.length() / 2.4).clamp(0.65, 2.0),
             },
             seek: match clip {
@@ -312,10 +353,12 @@ impl Controller {
                             * (1.0 - self.land_remaining / LANDING_SECONDS).clamp(0.0, 1.0)
                 }),
                 Clip::Cast => Some(self.timing.cast.0),
+                Clip::Attack => Some(self.timing.attack.0),
                 _ => None,
             },
             reset,
             cast_started,
+            attack_started,
         }
     }
 }
@@ -355,6 +398,7 @@ pub(crate) fn animate(
             fighter,
             overstep: fixed.overstep_fraction(),
             dt: time.delta_secs(),
+            gesture: practice.vfx.gesture(actor),
         });
         let nodes = if controller.nodes.is_empty() {
             &model.nodes
@@ -370,7 +414,8 @@ pub(crate) fn animate(
         }
         let change = playback.reset
             || controller.current != Some(playback.clip)
-            || (playback.clip == Clip::Cast && playback.cast_started);
+            || (playback.clip == Clip::Cast && playback.cast_started)
+            || (playback.clip == Clip::Attack && playback.attack_started);
         if change {
             // Aligned loops continue the current step rather than restarting.
             let carried = controller
@@ -433,6 +478,7 @@ mod tests {
                 .clone(),
             overstep: 0.5,
             dt: 1.0 / 60.0,
+            gesture: None,
         }
     }
 
@@ -477,6 +523,49 @@ mod tests {
         }
         assert_eq!(controller.cast_remaining, 0.0);
         assert_eq!(controller.step(sample(Vec3::ZERO, 80)).clip, Clip::Idle);
+    }
+
+    #[test]
+    fn a_looks_strike_plays_the_attack_clip_once_and_a_cast_gesture_the_cast() {
+        use crate::spell_vfx::Gesture;
+        let asked = |tick: u64, clip| {
+            let mut sample = sample(Vec3::ZERO, tick);
+            sample.gesture = Some(Gesture { tick: 5, clip });
+            sample
+        };
+        let mut animated = controller();
+        animated.step(sample(Vec3::ZERO, 4));
+        let playback = animated.step(asked(5, ClipName::Attack));
+        assert_eq!(playback.clip, Clip::Attack);
+        assert!(playback.attack_started && !playback.cast_started);
+        assert_eq!(playback.seek, Some(animated.timing.attack.0));
+        // The same asking tick is not replayed; the strike runs its length.
+        let length = (animated.timing.attack.1 - animated.timing.attack.0) / ATTACK_SPEED;
+        let frames = (length / (1.0 / 60.0)).ceil() as u64;
+        for tick in 6..6 + frames - 1 {
+            let playback = animated.step(asked(tick, ClipName::Attack));
+            assert_eq!(playback.clip, Clip::Attack, "{tick}");
+            assert!(!playback.attack_started);
+        }
+        let after = 6 + frames + 1;
+        assert_eq!(
+            animated.step(asked(after, ClipName::Attack)).clip,
+            Clip::Idle
+        );
+        // A cast gesture plays the cast clip, as a basic spell's does.
+        let mut animated = controller();
+        animated.step(sample(Vec3::ZERO, 4));
+        let playback = animated.step(asked(5, ClipName::Cast));
+        assert_eq!(playback.clip, Clip::Cast);
+        assert!(playback.cast_started);
+        // A gesture seen across a reset is dropped, not replayed.
+        let mut animated = controller();
+        animated.step(sample(Vec3::ZERO, 20));
+        let mut reset = asked(0, ClipName::Attack);
+        reset.tick = 0;
+        assert_eq!(animated.step(reset).clip, Clip::Idle);
+        let playback = animated.step(asked(1, ClipName::Attack));
+        assert_eq!(playback.clip, Clip::Idle);
     }
 
     #[test]

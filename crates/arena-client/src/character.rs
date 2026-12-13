@@ -29,6 +29,8 @@ pub const BASE_FEMALE: Profile = Profile {
     timing: Timing {
         jump: (8.0 / 30.0, 25.0 / 30.0),
         cast: (14.0 / 30.0, 36.0 / 30.0),
+        // Not measured: this model no longer ships (ADR 0053).
+        attack: (0.0, 0.8),
         jump_edges: None,
         locomotion_cycle: None,
     },
@@ -51,6 +53,9 @@ pub const QUATERNIUS_FEMALE: Profile = Profile {
     timing: Timing {
         jump: (0.0, 2.5),
         cast: (0.0, 0.5),
+        // The kits' Attack clip, all 26 frames (UAL1's punch: unarmed until
+        // two-handed clips exist, ADR 0053 and 0127).
+        attack: (0.0, 26.0 / 30.0),
         jump_edges: Some(JumpEdges {
             // The complete UAL1 takeoff (it ends on Jump_Loop's first pose) and
             // full landing/recovery. No gameplay windup; world takeoff still

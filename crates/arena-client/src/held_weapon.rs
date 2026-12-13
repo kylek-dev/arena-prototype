@@ -1,13 +1,22 @@
-//! The Gladiator's two-handed sword, held in the right-hand socket of every
-//! finished kit (ADR 0053), or carried on the back when the local player
-//! sheathes it. The weapon GLB is built in the hand socket's own frame, so it
-//! is parented there with an identity transform and follows every clip.
+//! The weapon in hand: held in the right-hand socket of every finished kit
+//! (ADR 0053), or carried on the back when the local player sheathes it.
+//! Which model a fighter holds is the visuals registry's (ADR 0127): its
+//! class's `weapon` (the Gladiator's two-handed greatsword); a class without
+//! one goes empty-handed (the user's decision 2026-12-13; until then every
+//! kit held the greatsword, ADR 0053).
+//! Weapon GLBs are built in the hand socket's own frame, so each is
+//! parented there with an identity transform and follows every clip.
 //! Presentation only: no combat rules.
+use std::collections::HashMap;
+
+use arena_sim::classes::Class;
 use bevy::prelude::*;
 
-use crate::appearance::KitInstance;
+use crate::{appearance::KitInstance, spell_vfx::registry::Registry};
 
-/// Built by scripts/finished_kit/weapon_build.py, shipped by prepare_weapon.py.
+/// The Gladiator's greatsword: built by scripts/finished_kit/weapon_build.py,
+/// shipped by prepare_weapon.py (the registry names it; its texture is
+/// preloaded by `textures`).
 pub const PATH: &str = "weapons/gladiator-greatsword.glb";
 /// The kit node that holds it drawn: +Y along the grip towards the blade.
 pub const SOCKET: &str = "socket_weapon_r";
@@ -23,10 +32,12 @@ const BACK_GRIP: Vec3 = Vec3::new(-0.12, 0.20, -0.055);
 #[derive(Resource, Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sheathed(pub bool);
 
-/// A held weapon scene and the two sockets of its kit it moves between.
+/// A held weapon scene, the model it shows and the two sockets of its kit
+/// it moves between.
 #[derive(Component)]
 pub struct HeldWeapon {
     actor: usize,
+    model: String,
     hand: Entity,
     back: Option<Entity>,
 }
@@ -73,17 +84,68 @@ pub fn sockets_to_fill<'a>(
         .collect()
 }
 
-/// Give every ready kit instance its sword, once, starting in the hand.
+/// The model a fighter of `class` holds, if any (`class` `None`: the actor
+/// is not in the roster yet), by the visuals registry.
+pub fn model(registry: &Registry, class: Option<Class>) -> Option<&str> {
+    match class {
+        Some(class) => registry.weapon(class),
+        None => registry.weapon(Class::DEFAULT),
+    }
+}
+
+/// The held weapons (entity, actor, model) whose model is no longer the
+/// one their fighter's class holds (`wanted`, by actor; `None` holds
+/// nothing): they go, and [`attach`] fills their sockets again with the
+/// right one, if any.
+pub fn to_replace<'a>(
+    weapons: impl IntoIterator<Item = (Entity, usize, &'a str)>,
+    wanted: impl Fn(usize) -> Option<&'a str>,
+) -> Vec<Entity> {
+    weapons
+        .into_iter()
+        .filter(|(_, actor, model)| Some(*model) != wanted(*actor))
+        .map(|(entity, _, _)| entity)
+        .collect()
+}
+
+/// The model the fighter of `actor` holds now, by its class in the
+/// snapshot the client draws.
+fn wanted(practice: &crate::Practice, actor: usize) -> Option<&'static str> {
+    let class = practice
+        .arena
+        .fighters()
+        .get(actor)
+        .map(|fighter| fighter.class);
+    model(Registry::embedded(), class)
+}
+
+/// Give every ready kit instance its fighter's weapon, starting in the
+/// hand; a weapon whose fighter's class now holds another model is
+/// replaced.
+#[allow(clippy::too_many_arguments)]
 pub fn attach(
     mut commands: Commands,
     server: Res<AssetServer>,
+    practice: Res<crate::Practice>,
     instances: Query<(Entity, &KitInstance)>,
     children: Query<&Children>,
     names: Query<&Name>,
-    held: Query<&HeldWeapon>,
-    mut scene: Local<Option<Handle<WorldAsset>>>,
+    held: Query<(Entity, &HeldWeapon)>,
+    mut scenes: Local<HashMap<String, Handle<WorldAsset>>>,
 ) {
-    let holding: Vec<Entity> = held.iter().map(|weapon| weapon.hand).collect();
+    let stale = to_replace(
+        held.iter()
+            .map(|(entity, weapon)| (entity, weapon.actor, weapon.model.as_str())),
+        |actor| wanted(&practice, actor),
+    );
+    for &entity in &stale {
+        commands.entity(entity).despawn();
+    }
+    let holding: Vec<Entity> = held
+        .iter()
+        .filter(|(entity, _)| !stale.contains(entity))
+        .map(|(_, weapon)| weapon.hand)
+        .collect();
     for (root, instance) in &instances {
         if !instance.ready {
             continue;
@@ -96,9 +158,15 @@ pub fn attach(
             .iter()
             .find(|(_, name)| *name == BACK_SOCKET)
             .map(|(e, _)| *e);
+        let Some(path) = wanted(&practice, instance.actor) else {
+            continue;
+        };
         for hand in sockets_to_fill(sockets.iter().copied(), &holding) {
-            let handle = scene
-                .get_or_insert_with(|| server.load(GltfAssetLabel::Scene(0).from_asset(PATH)))
+            let handle = scenes
+                .entry(path.to_owned())
+                .or_insert_with(|| {
+                    server.load(GltfAssetLabel::Scene(0).from_asset(path.to_owned()))
+                })
                 .clone();
             commands.entity(hand).with_children(|parent| {
                 parent.spawn((
@@ -107,6 +175,7 @@ pub fn attach(
                     Visibility::Inherited,
                     HeldWeapon {
                         actor: instance.actor,
+                        model: path.to_owned(),
                         hand,
                         back,
                     },
@@ -139,6 +208,74 @@ pub fn place(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_gladiator_holds_its_greatsword_and_the_model_ships() {
+        let registry = Registry::embedded();
+        let gladiator = Class::from_id("gladiator").unwrap();
+        assert_eq!(model(registry, Some(gladiator)), Some(PATH));
+        // Its class names it.
+        let file: crate::spell_vfx::registry::File =
+            toml::from_str(crate::spell_vfx::registry::EMBEDDED).unwrap();
+        assert_eq!(file.classes["gladiator"].weapon.as_deref(), Some(PATH));
+        // A class without a weapon of its own holds nothing (the user's
+        // decision 2026-12-13): the casters, the default class, and an
+        // actor not yet in the roster.
+        assert_eq!(file.held.default, None);
+        for caster in [Class::PlagueDoctor, Class::Riftcaller, Class::Test] {
+            assert_eq!(model(registry, Some(caster)), None, "{caster:?}");
+        }
+        assert_eq!(model(registry, None), None);
+        // Every model the registry names is a source asset that
+        // prepare_weapon.py ships (assets/weapons/<name>/<name>.glb).
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        for class in Class::ALL {
+            let Some(served) = model(registry, Some(class)) else {
+                continue;
+            };
+            let name = served
+                .strip_prefix("weapons/")
+                .and_then(|rest| rest.strip_suffix(".glb"))
+                .unwrap();
+            let source = root.join(format!("weapons/{name}/{name}.glb"));
+            assert!(source.is_file(), "{}", source.display());
+        }
+    }
+
+    #[test]
+    fn a_weapon_whose_fighters_class_holds_another_model_is_replaced() {
+        let mut world = World::new();
+        let [kept, swapped, unknown] = [(); 3].map(|_| world.spawn_empty().id());
+        let sword = "weapons/gladiator-greatsword.glb";
+        let wanted = |actor: usize| match actor {
+            1 => Some("weapons/nightblade-dagger.glb"),
+            2 => None,
+            _ => Some(sword),
+        };
+        let emptied = world.spawn_empty().id();
+        let weapons = [
+            (kept, 0, sword),
+            (swapped, 1, sword),
+            (emptied, 2, sword),
+            (unknown, 7, sword),
+        ];
+        assert_eq!(to_replace(weapons, wanted), vec![swapped, emptied]);
+        // Once it holds the right model, it stays.
+        assert!(to_replace([(swapped, 1, "weapons/nightblade-dagger.glb")], wanted).is_empty());
+        // The shipped registry: a Gladiator keeps its greatsword; a seat
+        // now played by a PlagueDoctor drops it.
+        let registry = Registry::embedded();
+        let by_class = |actor: usize| {
+            model(
+                registry,
+                Some([Class::Gladiator, Class::PlagueDoctor][actor % 2]),
+            )
+        };
+        assert_eq!(
+            to_replace([(kept, 0, PATH), (swapped, 1, PATH)], by_class),
+            vec![swapped]
+        );
+    }
 
     #[test]
     fn only_empty_right_hand_sockets_get_a_sword() {

@@ -7,7 +7,8 @@
 #
 # A look is built from a few reusable parts, each optional, all tinted by
 # the casting ability's school (the `[schools]` table: two palette swatches
-# from docs/palette.json, a bright `core` and a softer `glow`). Every part is
+# from docs/palette.json, a bright `core` and a softer `glow`) unless the
+# look has its own `tint` (ADR 0127). Every part is
 # drawn additive and unlit into one shared mesh: no lights, no shadows, the
 # same on WebGPU and WebGL2. Sizes are metres, times milliseconds,
 # `brightness` multiplies the swatch so values above 1 feed the bloom.
@@ -39,6 +40,23 @@
 #   trail       a ribbon behind a unit moved by the ability (knockback,
 #               pull, charge, leap, dash), or a streak from where a teleport
 #               or swap left to where it landed.
+#   swing       a weapon's arc around the caster (ADR 0127): swept once,
+#               from one end to the other, on an instant cast or a weapon
+#               swing; `arc` degrees centred on the facing, `radius` out
+#               from the body at `height`, its plane turned `tilt` degrees
+#               about the facing (0 sweeps level from the right, 90 chops
+#               down from overhead, 180 sweeps level back from the left).
+#               With `spin` (turns a second) it turns for as long as the
+#               spell is channelled instead.
+#
+# A look may also carry (ADR 0127):
+#
+#   tint        `{ core, glow }`, two palette swatches replacing its
+#               school's, so one school's abilities can differ in colour.
+#   clip        the character clip its caster plays on an instant cast or
+#               a weapon swing: "attack" (the strike) or "cast" (the cast
+#               gesture). Timed casts and channels play the cast clip
+#               anyway; charges and leaps play the run from their movement.
 #
 # Never drawn for what the viewer must not see (ADR 0109, 0112): a unit
 # hidden in stealth has no cast glow, auras or trail, a projectile needs
@@ -51,6 +69,7 @@ impacts = 32
 trails = 12
 lightning = 12
 flashes = 16
+swings = 16
 # Per frame: units casting, auras drawn (and per unit), ground glyphs.
 casts = 16
 auras = 48
@@ -85,6 +104,19 @@ Beast = { core = "gold-6", glow = "leaf-4", fallback = "strike" }
 Blood = { core = "ember-5", glow = "ember-2", fallback = "bolt" }
 Tide = { core = "teal-5", glow = "cerulean-1", fallback = "bolt" }
 Song = { core = "sky-7", glow = "sky-4", fallback = "bolt" }
+
+# The weapon a fighter holds in its right hand (ADR 0053, 0127): its
+# class's `weapon` below. A class without one holds nothing (the user's
+# decision 2026-12-13); `default = "weapons/<name>.glb"` here would give
+# every such class that model instead.
+[held]
+
+# Per class (ADR 0127): `weapon`, the model in hand (served path, built in
+# the hand socket's frame); `swing`, the look each weapon swing (its auto
+# attack, ADR 0099) draws, for a class whose weapon swings.
+[classes.gladiator]
+weapon = "weapons/gladiator-greatsword.glb"
+swing = "gladiator-arc"
 
 # The shared looks. Phase 3 adds each class's own.
 
@@ -166,3 +198,167 @@ trail = { width = 0.35, duration_ms = 360, height = 1.0, brightness = 2.2 }
 # Stealth: the stealth shimmer (ADR 0112) is the look; nothing more.
 [vfx.veil]
 cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
+
+# ---- The Gladiator (Phase 3 step e; docs/classes/gladiator.md) ----------
+#
+# Every Gladiator ability is Martial (sand-7 and gold-3): strikes sweep the
+# greatsword's arc and play the strike clip; shouts, stances and the
+# draught play the cast gesture. Tints keep to the palette with no browns:
+# sand is the pale sands and golds, bleeds the embers, steel the stones.
+# Proposed, pending the user's review (docs/UI-REVIEW.md).
+
+# Two-Handed Arc: each weapon swing (its auto attack), a level sweep and
+# a small burst.
+[vfx.gladiator-arc]
+clip = "attack"
+swing = { arc = 140.0, radius = 1.3, width = 0.28, height = 1.15, tilt = 15.0, duration_ms = 260, brightness = 1.3 }
+impact = { shards = 4, size = 0.35, duration_ms = 200, brightness = 1.4 }
+
+# Sweeping Cut: a broad level sweep.
+[vfx.sweeping-cut]
+clip = "attack"
+swing = { arc = 170.0, radius = 1.5, width = 0.4, height = 1.1, tilt = 8.0, duration_ms = 300, brightness = 1.9 }
+impact = { shards = 6, size = 0.5, duration_ms = 240, brightness = 1.8 }
+
+# Crowd-Pleaser: an overhead chop in the crowd's gold, a heavy burst.
+[vfx.crowd-pleaser]
+tint = { core = "gold-5", glow = "gold-3" }
+clip = "attack"
+swing = { arc = 150.0, radius = 1.4, width = 0.5, height = 1.3, tilt = 90.0, duration_ms = 340, brightness = 2.4 }
+impact = { shards = 10, size = 0.85, duration_ms = 380, brightness = 2.4 }
+
+# Decapitate: a steep diagonal cut, pale steel edged in crimson.
+[vfx.decapitate]
+tint = { core = "sand-8", glow = "ember-3" }
+clip = "attack"
+swing = { arc = 160.0, radius = 1.5, width = 0.55, height = 1.35, tilt = 55.0, duration_ms = 360, brightness = 2.8 }
+impact = { shards = 12, size = 0.9, duration_ms = 420, brightness = 2.6 }
+
+# Millwheel: the blade's arc turning about the Gladiator for the whole
+# channel; a burst on each enemy each pulse.
+[vfx.millwheel]
+swing = { arc = 220.0, radius = 1.9, width = 0.45, height = 1.0, tilt = 4.0, duration_ms = 300, spin = -1.6, brightness = 1.8 }
+impact = { shards = 5, size = 0.45, duration_ms = 220, brightness = 1.6 }
+
+# Pommel Crack: a short rising jab, a tight burst.
+[vfx.pommel-crack]
+clip = "attack"
+swing = { arc = 70.0, radius = 0.9, width = 0.25, height = 1.3, tilt = 120.0, duration_ms = 200, brightness = 1.8 }
+impact = { shards = 5, size = 0.4, duration_ms = 220, brightness = 2.0 }
+
+# Skull Ringer: a short downward blow, gold stars circling the head while
+# the stun lasts.
+[vfx.skull-ringer]
+tint = { core = "gold-5", glow = "gold-4" }
+clip = "attack"
+swing = { arc = 90.0, radius = 1.1, width = 0.3, height = 1.5, tilt = 95.0, duration_ms = 240, brightness = 2.0 }
+impact = { shards = 7, size = 0.55, duration_ms = 300, brightness = 2.2 }
+aura = { motes = 4, radius = 0.3, height = 1.95, size = 0.07, spin = 0.8, bob = 0.03, brightness = 1.8 }
+
+# Fistful of Sand: a low toss of pale sand, a spray on the face, grit
+# hanging about the eyes while the blind lasts.
+[vfx.fistful-of-sand]
+tint = { core = "sand-7", glow = "gold-6" }
+clip = "attack"
+projectile = { shape = "orb", size = 0.1, speed = 22.0, max_flight_ms = 260, arc = 0.15, tail = 1.0, brightness = 1.6 }
+impact = { shards = 12, size = 0.5, duration_ms = 320, brightness = 1.6 }
+aura = { motes = 6, radius = 0.25, height = 1.75, size = 0.04, spin = 0.5, bob = 0.05, brightness = 1.3 }
+
+# Heel Cutter: a low slash at the ankles; the bleed's drops circle the
+# feet while the slow lasts.
+[vfx.heel-cutter]
+tint = { core = "ember-3", glow = "ember-2" }
+clip = "attack"
+swing = { arc = 110.0, radius = 1.2, width = 0.3, height = 0.35, tilt = -10.0, duration_ms = 240, brightness = 1.9 }
+impact = { shards = 6, size = 0.4, duration_ms = 260, brightness = 1.8 }
+aura = { motes = 3, radius = 0.35, height = 0.15, size = 0.06, spin = -0.3, bob = 0.04, brightness = 1.4 }
+
+# Serrated Draw: a backhand drag across the body; a slow bleed at the
+# chest while the healing it receives is lowered.
+[vfx.serrated-draw]
+tint = { core = "ember-3", glow = "ember-2" }
+clip = "attack"
+swing = { arc = 130.0, radius = 1.3, width = 0.35, height = 1.15, tilt = 150.0, duration_ms = 300, brightness = 2.0 }
+impact = { shards = 7, size = 0.45, duration_ms = 300, brightness = 1.9 }
+aura = { motes = 4, radius = 0.42, height = 0.95, size = 0.06, spin = -0.25, bob = 0.18, brightness = 1.3 }
+
+# Broadside: a wide level swat with the flat of the blade; a trail behind
+# each enemy it throws.
+[vfx.broadside]
+tint = { core = "stone-7", glow = "gold-3" }
+clip = "attack"
+swing = { arc = 120.0, radius = 2.4, width = 0.6, height = 1.0, tilt = 0.0, duration_ms = 320, brightness = 2.0 }
+trail = { width = 0.4, duration_ms = 340, height = 0.9, brightness = 1.6 }
+
+# Guardbreaker: a heavy cut and a wide shatter of glassy shards, the
+# shields it broke.
+[vfx.guardbreaker]
+tint = { core = "stone-7", glow = "sky-4" }
+clip = "attack"
+swing = { arc = 140.0, radius = 1.4, width = 0.45, height = 1.25, tilt = 70.0, duration_ms = 320, brightness = 2.2 }
+impact = { shards = 16, size = 1.0, duration_ms = 420, brightness = 2.6 }
+
+# Champion's Guard: a steel glint on the hand, two glints crossing before
+# the chest while the parry lasts, and a bright glint each time it turns a
+# blow (its burst, drawn on each parry).
+[vfx.champions-guard]
+tint = { core = "sand-8", glow = "stone-6" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.4 }
+aura = { motes = 2, radius = 0.32, height = 1.3, size = 0.1, spin = 1.4, bob = 0.02, brightness = 2.0 }
+impact = { shards = 6, size = 0.5, duration_ms = 220, brightness = 3.0 }
+
+# Grit: iron-grey motes, close and slow, while it lasts.
+[vfx.grit]
+tint = { core = "stone-7", glow = "stone-5" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.6 }
+aura = { motes = 4, radius = 0.5, height = 1.0, size = 0.08, spin = -0.2, bob = 0.06, brightness = 1.3 }
+
+# Roar of the Stands: a burst of gold, then gold dust drifting wide around
+# the Gladiator for the 12 s.
+[vfx.roar-of-the-stands]
+tint = { core = "gold-5", glow = "gold-3" }
+clip = "cast"
+cast = { size = 0.32, pulse_hz = 0.0, flash_ms = 320, brightness = 2.6 }
+aura = { motes = 12, radius = 0.9, height = 1.2, size = 0.05, spin = 0.15, bob = 0.35, brightness = 1.6 }
+
+# Victor's Draught: a pale gold glow and rising motes, a soft burst on
+# each pulse of the heal.
+[vfx.victors-draught]
+tint = { core = "gold-6", glow = "leaf-4" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 260, brightness = 1.8 }
+impact = { shards = 6, size = 0.6, duration_ms = 420, periodic = 0.5, brightness = 1.6 }
+aura = { motes = 3, radius = 0.45, height = 1.0, size = 0.06, spin = 0.25, bob = 0.22, brightness = 1.4 }
+
+# Headlong: a wide trail along the rush (the run clip plays from the
+# movement itself).
+[vfx.headlong]
+cast = { size = 0.14, pulse_hz = 0.0, flash_ms = 180, brightness = 1.6 }
+trail = { width = 0.6, duration_ms = 460, height = 0.8, brightness = 2.0 }
+
+# Vaulting Strike: a gold trail through the leap, a bold glyph in the
+# landing circle and, empowered, a burst on each enemy it lands on.
+[vfx.vaulting-strike]
+tint = { core = "gold-5", glow = "gold-3" }
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
+trail = { width = 0.5, duration_ms = 480, height = 1.1, brightness = 2.0 }
+ground = { points = 8, size = 0.85, width = 0.07, spin = 0.1, phases = [0.7, 1.3, 0.8], brightness = 1.5 }
+impact = { shards = 9, size = 0.7, duration_ms = 360, brightness = 2.2 }
+
+# Unchained: quick pale motes about the feet while it lasts.
+[vfx.unchained]
+tint = { core = "sand-8", glow = "sky-4" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 200, brightness = 2.0 }
+aura = { motes = 5, radius = 0.45, height = 0.2, size = 0.06, spin = 1.2, bob = 0.05, brightness = 1.5 }
+
+# Champion's Challenge: a burst on the challenged enemy and an ember mark
+# turning over its head while the challenge lasts.
+[vfx.champions-challenge]
+tint = { core = "ember-5", glow = "gold-4" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
+impact = { shards = 6, size = 0.5, duration_ms = 280, brightness = 2.0 }
+aura = { motes = 3, radius = 0.22, height = 2.15, size = 0.08, spin = 0.4, bob = 0.03, brightness = 1.7 }

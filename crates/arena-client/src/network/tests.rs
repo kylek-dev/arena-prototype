@@ -449,6 +449,7 @@ fn a_displacement_shows_with_its_spell_and_ends_for_the_spell_visuals() {
     }
     let landed = |spell, teleport| Shown::Displaced {
         // Server actor 0 is the opponent here (local 1).
+        actor: Some(1),
         target: 1,
         spell: SpellId::named(spell),
         teleport,

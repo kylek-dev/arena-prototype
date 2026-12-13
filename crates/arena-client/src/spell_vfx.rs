@@ -16,6 +16,10 @@
 //! written into one additive, unlit mesh rebuilt in reused buffers: no
 //! entity or allocation churn, no lights (WebGL2 keeps one), one draw.
 //!
+//! A look may also sweep a weapon's arc around its caster, tint itself
+//! apart from its school and ask the caster's character for a clip
+//! (ADR 0127); a class's weapon swings draw their own look the same way.
+//!
 //! Hiding (ADR 0109, 0112): nothing is drawn for a unit this player must
 //! not see. The server already drops events naming a hidden unit; here a
 //! projectile and a beam also need their caster shown, an impact its unit,
@@ -27,6 +31,8 @@ mod tests;
 
 use arena_sim::{
     arena::{Interrupter, Position, Source},
+    auras::AuraEffect,
+    classes::Class,
     spells::{SpellId, SpellType},
     zones::Phase,
 };
@@ -40,7 +46,7 @@ use bevy::{
 
 use crate::{FighterVisual, Practice, lightning, world};
 use geometry::Geometry;
-use registry::{Limits, Look, Registry};
+use registry::{ClipName, Limits, Look, Registry};
 
 /// Points a movement trail keeps (one sampled per few centimetres moved).
 const TRAIL_POINTS: usize = 16;
@@ -53,6 +59,27 @@ const MIN_FLIGHT: f32 = 0.04;
 const GLYPH_LIFT: f32 = 0.018;
 /// A diamond's width against its length.
 const DIAMOND_ASPECT: f32 = 0.38;
+/// Points along a swing's arc.
+const ARC_POINTS: usize = 12;
+/// Share of a swing's life its leading edge takes to cross the arc.
+const SWING_SWEEP: f32 = 0.45;
+
+/// Whose look an effect draws: a spell's, or a class's weapon swings'.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Of {
+    Spell(SpellId),
+    Weapon(Class),
+}
+
+impl Registry {
+    /// The look `of` draws (a class without a swing look draws nothing).
+    pub(crate) fn look_of(&self, of: Of) -> Option<&Look> {
+        match of {
+            Of::Spell(spell) => Some(self.look(spell)),
+            Of::Weapon(class) => self.swing(class),
+        }
+    }
+}
 
 /// A projectile in flight from `actor` to `target`; its impact waits for it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -70,7 +97,7 @@ pub(crate) struct Projectile {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Impact {
     pub unit: usize,
-    pub spell: SpellId,
+    pub of: Of,
     /// Of the part's size: 1 for a direct blow, less for a pulse.
     pub scale: f32,
     seed: u32,
@@ -107,6 +134,22 @@ pub(crate) struct Flash {
     age: f32,
 }
 
+/// A weapon's arc swept around `unit`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Swing {
+    pub unit: usize,
+    pub of: Of,
+    age: f32,
+}
+
+/// The clip a look asked `unit`'s character to play, on `tick`
+/// (`character_animation` plays each tick's once).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Gesture {
+    pub tick: u64,
+    pub clip: ClipName,
+}
+
 /// One blow drawn this tick, so the several events of one spell landing
 /// (a hit, its aura, its control) draw it once.
 type Struck = (u64, usize, usize, SpellId);
@@ -120,6 +163,9 @@ pub(crate) struct Effects {
     pub(crate) streaks: Vec<Streak>,
     pub(crate) trails: Vec<Trail>,
     pub(crate) flashes: Vec<Flash>,
+    pub(crate) swings: Vec<Swing>,
+    /// The latest clip asked of each unit's character, by actor.
+    gestures: Vec<Option<Gesture>>,
     /// The blows (caster, target, spell) and flashes (caster, caster,
     /// spell) already drawn, by tick.
     struck: Vec<Struck>,
@@ -151,6 +197,8 @@ impl Effects {
             streaks: Vec::with_capacity(limits.trails),
             trails: Vec::with_capacity(limits.trails),
             flashes: Vec::with_capacity(limits.flashes),
+            swings: Vec::with_capacity(limits.swings),
+            gestures: vec![None; crate::MAX_ACTORS],
             struck: Vec::with_capacity(limits.projectiles + limits.flashes),
             arrived: Vec::with_capacity(limits.projectiles),
         }
@@ -175,15 +223,41 @@ impl Effects {
             && self.streaks.is_empty()
             && self.trails.is_empty()
             && self.flashes.is_empty()
+            && self.swings.is_empty()
     }
 
-    fn impact(&mut self, unit: usize, spell: SpellId, scale: f32, seed: u32) {
+    /// The clip last asked of `actor`'s character, and on which tick.
+    pub(crate) fn gesture(&self, actor: usize) -> Option<Gesture> {
+        self.gestures.get(actor).copied().flatten()
+    }
+
+    /// Forgets every clip asked so far: the world they were asked in was
+    /// replaced (a new match or hub, or a slot taken by someone else).
+    pub(crate) fn forget_gestures(&mut self) {
+        self.gestures.fill(None);
+    }
+
+    fn ask(&mut self, actor: usize, tick: u64, clip: ClipName) {
+        if let Some(slot) = self.gestures.get_mut(actor) {
+            *slot = Some(Gesture { tick, clip });
+        }
+    }
+
+    fn swing(&mut self, unit: usize, of: Of) {
+        push_capped(
+            &mut self.swings,
+            self.limits.swings,
+            Swing { unit, of, age: 0.0 },
+        );
+    }
+
+    fn impact(&mut self, unit: usize, of: Of, scale: f32, seed: u32) {
         push_capped(
             &mut self.impacts,
             self.limits.impacts,
             Impact {
                 unit,
-                spell,
+                of,
                 scale,
                 seed,
                 age: 0.0,
@@ -195,8 +269,13 @@ impl Effects {
 /// What a hit or heal from `source` on `target` draws (ADR 0122): the
 /// caster's flash for an instant spell, the lightning beam, then the blow
 /// ([`strike`]); a pulse over time only its smaller impact, when the look
-/// asks. Weapon swings and the world draw nothing here.
+/// asks; a weapon swing its class's swing look ([`weapon_blow`]). The
+/// world draws nothing here.
 pub(crate) fn on_blow(practice: &mut Practice, actor: usize, target: usize, source: Source) {
+    if source == Source::AutoAttack {
+        weapon_blow(practice, actor, Some(target));
+        return;
+    }
     let Some(spell) = source.spell() else {
         return;
     };
@@ -207,7 +286,9 @@ pub(crate) fn on_blow(practice: &mut Practice, actor: usize, target: usize, sour
             && practice.shows(target)
         {
             let seed = seed(practice.arena.tick(), actor, target, spell);
-            practice.vfx.impact(target, spell, impact.periodic, seed);
+            practice
+                .vfx
+                .impact(target, Of::Spell(spell), impact.periodic, seed);
         }
         return;
     }
@@ -253,6 +334,78 @@ pub(crate) fn on_completed(practice: &mut Practice, actor: usize, spell: SpellId
     flash(practice, actor, spell);
 }
 
+/// What a parried blow draws (`Parried`, ADR 0104): the burst of the
+/// parrier's parry stance look on the parrier (its glint), and a parried
+/// weapon swing its arc on the attacker, with no burst.
+pub(crate) fn on_parried(practice: &mut Practice, actor: usize, parrier: usize, source: Source) {
+    if source == Source::AutoAttack {
+        weapon_blow(practice, actor, None);
+    }
+    if !practice.shows(parrier) {
+        return;
+    }
+    let stance = practice.arena.fighters().get(parrier).and_then(|fighter| {
+        fighter
+            .auras
+            .iter()
+            .find(|aura| {
+                matches!(
+                    aura.spec().map(|s| s.effect),
+                    Some(AuraEffect::Parry { .. })
+                )
+            })
+            .map(|aura| aura.spell)
+    });
+    let Some(spell) = stance else {
+        return;
+    };
+    if Registry::embedded().look(spell).parts.impact.is_none() {
+        return;
+    }
+    let tick = practice.arena.tick();
+    if !practice.vfx.first((tick, actor, parrier, spell)) {
+        return;
+    }
+    let seed = seed(tick, actor, parrier, spell);
+    practice.vfx.impact(parrier, Of::Spell(spell), 1.0, seed);
+}
+
+/// A weapon swing of `actor` (its auto attack) landing on `target`, or
+/// turned (`None`): its class's swing look sweeps its arc and asks its
+/// clip, and bursts on a shown target. A summoned unit's blows, and a
+/// class without a swing look, draw nothing.
+fn weapon_blow(practice: &mut Practice, actor: usize, target: Option<usize>) {
+    let Some(fighter) = practice.arena.fighters().get(actor) else {
+        return;
+    };
+    if fighter.unit.is_some() {
+        return;
+    }
+    let class = fighter.class;
+    let Some(look) = Registry::embedded().swing(class) else {
+        return;
+    };
+    let tick = practice.arena.tick();
+    if practice.shows(actor) {
+        if look.parts.swing.is_some() {
+            practice.vfx.swing(actor, Of::Weapon(class));
+        }
+        if let Some(clip) = look.parts.clip {
+            practice.vfx.ask(actor, tick, clip);
+        }
+    }
+    if let Some(target) = target
+        && look.parts.impact.is_some()
+        && practice.shows(target)
+    {
+        let seed = hash(
+            tick as u32,
+            (actor as u32) ^ ((target as u32) << 8) ^ 0xff_0000,
+        );
+        practice.vfx.impact(target, Of::Weapon(class), 1.0, seed);
+    }
+}
+
 fn seed(tick: u64, actor: usize, target: usize, spell: SpellId) -> u32 {
     hash(
         tick as u32,
@@ -260,13 +413,15 @@ fn seed(tick: u64, actor: usize, target: usize, spell: SpellId) -> u32 {
     )
 }
 
-/// The brief hand glow of `actor`'s instant `spell`, once a tick, when the
-/// look has a cast part and the viewer sees the caster.
+/// What `actor`'s instant `spell` draws on its caster, once a tick, when
+/// the viewer sees the caster: the brief hand glow of its cast part, the
+/// sweep of its swing part, and the clip its look asks for.
 fn flash(practice: &mut Practice, actor: usize, spell: SpellId) {
     if spell.spell().cast_ticks > 0 || !practice.shows(actor) {
         return;
     }
-    if Registry::embedded().look(spell).parts.cast.is_none() {
+    let parts = &Registry::embedded().look(spell).parts;
+    if parts.cast.is_none() && parts.swing.is_none() && parts.clip.is_none() {
         return;
     }
     // Keyed apart from the blows (no unit has this index), so an instant
@@ -275,16 +430,24 @@ fn flash(practice: &mut Practice, actor: usize, spell: SpellId) {
     if !practice.vfx.first((tick, actor, usize::MAX, spell)) {
         return;
     }
-    let limit = practice.vfx.limits.flashes;
-    push_capped(
-        &mut practice.vfx.flashes,
-        limit,
-        Flash {
-            unit: actor,
-            spell,
-            age: 0.0,
-        },
-    );
+    if parts.cast.is_some() {
+        let limit = practice.vfx.limits.flashes;
+        push_capped(
+            &mut practice.vfx.flashes,
+            limit,
+            Flash {
+                unit: actor,
+                spell,
+                age: 0.0,
+            },
+        );
+    }
+    if parts.swing.is_some() {
+        practice.vfx.swing(actor, Of::Spell(spell));
+    }
+    if let Some(clip) = parts.clip {
+        practice.vfx.ask(actor, tick, clip);
+    }
 }
 
 /// `actor`'s `spell` landing on `target`, once a tick however many events
@@ -323,20 +486,26 @@ fn strike(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) 
         return;
     }
     if look.parts.impact.is_some() {
-        practice.vfx.impact(target, spell, 1.0, seed);
+        practice.vfx.impact(target, Of::Spell(spell), 1.0, seed);
     }
 }
 
-/// What a displacement draws: a teleport's or swap's streak from where
-/// `target` left to where it landed. Timed moves draw their trail from the
-/// state instead.
+/// What a displacement draws: the mover's instant cast (a charge, a leap
+/// or a knockback that neither damages nor lays an aura still flashes,
+/// sweeps and asks its clip, once a tick, ADR 0127), and a teleport's or
+/// swap's streak from where `target` left to where it landed. Timed moves
+/// draw their trail from the state instead.
 pub(crate) fn on_displaced(
     practice: &mut Practice,
+    actor: Option<usize>,
     target: usize,
     spell: SpellId,
     teleport: bool,
     (from, to): (Position, Position),
 ) {
+    if let Some(actor) = actor {
+        flash(practice, actor, spell);
+    }
     if !teleport || !practice.shows(target) {
         return;
     }
@@ -568,6 +737,66 @@ pub(crate) fn build(
         casts += 1;
     }
 
+    // Channelled swings: a weapon's arc turning about each shown unit for
+    // as long as it channels a spell whose swing spins, at most
+    // `limits.swings` a frame.
+    let mut turning = 0;
+    for (actor, fighter) in fighters.iter().enumerate() {
+        if turning >= limits.swings {
+            break;
+        }
+        let (Some(cast), Some(unit)) = (fighter.active_cast, drawn.at(actor)) else {
+            continue;
+        };
+        let look = registry.look(cast.spell);
+        let Some(part) = look.parts.swing.filter(|part| part.spin != 0.0) else {
+            continue;
+        };
+        if !shows(actor) {
+            continue;
+        }
+        let head = now * part.spin * 360.0;
+        let tail = head - part.arc.copysign(part.spin);
+        arc(out, look, &part, unit, (tail, head), (0.1, 0.9), view);
+        turning += 1;
+    }
+
+    // Swings: an instant strike's arc swept once around its unit, its
+    // leading edge crossing from one end to the other, then fading.
+    practice.vfx.swings.retain_mut(|swing| {
+        let Some(look) = registry.look_of(swing.of) else {
+            return false;
+        };
+        let (Some(part), Some(unit)) = (look.parts.swing, drawn.at(swing.unit)) else {
+            return false;
+        };
+        swing.age += dt;
+        let life = part.duration_ms as f32 / 1000.0;
+        if swing.age >= life || !shows(swing.unit) {
+            return false;
+        }
+        let t = swing.age / life;
+        let lead = (t / SWING_SWEEP).min(1.0);
+        let fade = if t <= SWING_SWEEP {
+            1.0
+        } else {
+            1.0 - (t - SWING_SWEEP) / (1.0 - SWING_SWEEP)
+        };
+        let half = part.arc * 0.5;
+        // From the right (or overhead) end towards the other.
+        let head = half - part.arc * lead;
+        arc(
+            out,
+            look,
+            &part,
+            unit,
+            (half, head),
+            (0.1 * fade, fade),
+            view,
+        );
+        true
+    });
+
     // Flashes: an instant cast's brief glow on the hand, fading.
     practice.vfx.flashes.retain_mut(|flash| {
         let look = registry.look(flash.spell);
@@ -787,7 +1016,7 @@ pub(crate) fn build(
             if look.parts.impact.is_some() {
                 arrived.push(Impact {
                     unit: shot.target,
-                    spell: shot.spell,
+                    of: Of::Spell(shot.spell),
                     scale: 1.0,
                     seed: shot.seed,
                     age: 0.0,
@@ -836,7 +1065,9 @@ pub(crate) fn build(
 
     // Impacts: a flash and shards flying out from the struck unit's chest.
     effects.impacts.retain_mut(|impact| {
-        let look = registry.look(impact.spell);
+        let Some(look) = registry.look_of(impact.of) else {
+            return false;
+        };
         let Some(part) = look.parts.impact else {
             return false;
         };
@@ -886,6 +1117,37 @@ pub(crate) fn build(
         push_capped(&mut effects.impacts, limits.impacts, impact);
     }
     effects.arrived = arrived;
+}
+
+/// A swing's arc around `unit` from angle `from` to `to` (degrees from
+/// its facing, in the plane the part's tilt turns), brightest at `to`.
+fn arc(
+    out: &mut Geometry,
+    look: &Look,
+    part: &registry::SwingPart,
+    unit: &GlobalTransform,
+    (from, to): (f32, f32),
+    alphas: (f32, f32),
+    view: View,
+) {
+    let rotation = unit.rotation();
+    // Models face their local −Z.
+    let forward = rotation * Vec3::NEG_Z;
+    let right = rotation * Vec3::X;
+    let (sin, cos) = part.tilt.to_radians().sin_cos();
+    let side = right * cos + Vec3::Y * sin;
+    let centre = unit.translation() + Vec3::Y * part.height;
+    let points: [Vec3; ARC_POINTS] = std::array::from_fn(|k| {
+        let angle = (from + (to - from) * k as f32 / (ARC_POINTS - 1) as f32).to_radians();
+        centre + (forward * angle.cos() + side * angle.sin()) * part.radius
+    });
+    out.ribbon(
+        &points,
+        view.eye,
+        part.width,
+        (look.core * part.brightness, look.glow * part.brightness),
+        alphas,
+    );
 }
 
 /// An aura's motes around a unit standing at `feet`: `slot` lifts and

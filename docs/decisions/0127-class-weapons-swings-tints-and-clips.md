@@ -1,0 +1,49 @@
+# ADR 0127: Class weapons, swing arcs, look tints and clips in the visuals registry
+
+Date: 2026-12-13. **Status: proposed (implemented on `auto/gladiator-visuals`, Phase 3 Gladiator step e of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)); the looks are pending the user's review ([UI-REVIEW.md](../UI-REVIEW.md)); two points were decided by the user on 2026-12-13 (see "Decided").** Extends [ADR 0122](0122-spell-visuals-registry.md) (the visuals registry). Builds on [ADR 0053](0053-finished-character-kits.md) (finished kits, the greatsword in `socket_weapon_r`), [ADR 0099](0099-melee-auto-attacks.md) (weapon swings), [ADR 0104](0104-immunity-break-free-and-parry.md) (parries), [ADR 0106](0106-movement.md) (displacements) and [ADR 0125](0125-attack-input-per-class.md) (the attack input).
+
+## Context
+
+Step e of each class asks for "the class's spell looks in the registry, its weapon in hand where it has one, cast and attack clips mapped". The Gladiator, the pilot, showed four gaps in ADR 0122's registry:
+
+- Every Gladiator ability is Martial, so every look was tinted the same sand and gold: a bleed, a sand toss, a parry glint and the crowd's gold dust could not differ in colour.
+- A greatsword strike had nothing to draw but a hand flash and a burst (or a projectile flying from the hand, which reads as a spell). Weapon swings, the class's main damage, drew nothing at all.
+- No clip played for an instant ability or a weapon swing: the character stood or ran through every strike. Only timed casts, channels and a caster's basic spell played the cast clip.
+- An instant move that neither damages nor lays an aura (Broadside's knockback, Headlong's charge) sent no event the visuals used, so it showed nothing on its caster.
+
+The weapon was already in hand: every finished kit held the Gladiator's greatsword (ADR 0053), whatever its class.
+
+## Decision
+
+- **`tint` on a look:** `{ core, glow }`, two palette swatches replacing its school's, checked against `docs/palette.json` like the schools'. Without it a look keeps its school's swatches.
+- **A `swing` part:** a weapon's arc around its caster, one ribbon facing the camera: `arc` degrees centred on the facing, `radius` out from the body at `height`, its plane turned `tilt` degrees about the facing (0 sweeps level from the right, 90 chops down from overhead, 180 sweeps back from the left), lasting `duration_ms`: its leading edge crosses the arc in the first 45% of that, then it fades. With `spin` (turns a second) it instead turns about the caster for as long as the spell's channel runs, drawn from the state like the cast glow. Additive and unlit in the one mesh; `limits.swings` caps both the swept arcs kept at once (the oldest goes) and the turning arcs drawn a frame; a hidden caster draws none.
+- **`clip` on a look:** `"attack"` (the kits' Attack clip) or `"cast"` (the Cast clip), played by the caster's character on an instant cast of the spell or on a weapon swing. The visuals keep the last clip asked of each unit with its tick (`Effects::gesture`); `character_animation` plays each asking tick's clip once (never again after a reset), the strike for its authored length at 1.3× speed, below airborne and timed casts and above landing and locomotion in priority; the newest gesture replaces an older one, and the stored requests are forgotten when the network world is replaced (a new match or hub world, or a hub slot taken by someone else). Timed casts and channels play the cast clip as before; charges and leaps play the run from their movement.
+- **Instant casts show from more events:** besides hits, heals, auras, controls, interrupts and completions (ADR 0122), a `Displaced` names its mover (`Shown::Displaced.actor`, from the wire's `actor`), so a knockback, a charge or a leap flashes, sweeps and asks its clip on the mover once a tick, however many units it moves.
+- **A parry glint:** `Parried` bursts the `impact` of the parrier's parry stance look (the aura with a `Parry` effect) on the parrier; a parried weapon swing still sweeps its arc, with no burst on the target.
+- **Per class, `[classes.<id>]`:** `weapon`, the model held in the right-hand socket (a `weapons/<name>.glb` served path); `swing`, the look each weapon swing (auto attack) draws, tinted by its own `tint` or else the schoolless swatches. A swing look is refused for a class whose `auto_attack.weapon` is `none`. A class without a `weapon` holds nothing; an optional `[held] default` would give every such class one model (the shipped file names none). `held_weapon::attach` picks the model by the fighter's class from the registry when its kit is ready (one handle per model).
+- **The Gladiator** gets 20 looks of its own (every ability and its swings): strikes sweep the greatsword and play the strike clip (Sweeping Cut level, Crowd-Pleaser overhead in gold, Decapitate a steep cut edged in crimson, Heel Cutter low, Serrated Draw a backhand, Pommel Crack and Skull Ringer short, Guardbreaker with the widest shatter, Broadside a wide flat swat with trails behind the thrown); Millwheel turns its arc for the channel; Roar of the Stands, Champion's Guard, Grit, Victor's Draught, Unchained and Champion's Challenge play the cast gesture with motes (gold dust, two crossing steel glints, iron motes, rising heals, quick pale motes at the feet, an ember mark over the challenged head); Fistful of Sand tosses a pale sand orb and leaves grit at eye level; Headlong and Vaulting Strike leave trails (the vault also its landing glyph and burst). Its weapon is the greatsword it already held, and now it alone holds one.
+
+## Proposed (user to confirm)
+
+- Every look's numbers and tints (no browns: sand is `sand-7`/`sand-8` and the pale golds; bleeds `ember-3`/`ember-2`; steel the light stones).
+- The strike clip is the kits' unarmed Attack (a punch) at 1.3×: the greatsword is swung one-handed by a punch until two-handed clips exist (ADR 0053's next step). The strike plays full-body, so a Gladiator striking on the run slides in the strike pose, as a caster's cast clip already does.
+
+## Decided (the user, 2026-12-13)
+
+- **A class without a weapon of its own goes empty-handed.** Only classes mapped in the registry hold a model: today the Gladiator, its greatsword. Every other class (the casters, the default `test` class and so browser practice, the classes still without kits) holds nothing; until now every finished kit held the greatsword (ADR 0053). `[held] default` is left unset.
+- **The clip order:** the **two-handed swing** is made first (it serves the auto attack and most strikes); the other missing clips below follow in no set order.
+
+## Consequences
+
+- A class's step e is data: its looks, `tint`s, `clip`s and `[classes.<id>]` entry; the client's tests check them at once.
+- **Missing clips, recorded for the art backlog** (the two-handed swing first, the user's decision; the rest unordered): a two-handed swing for the auto attack and most strikes, an overhead chop, a spin for Millwheel (the channel plays the cast clip), a leap for Vaulting Strike (a leap has no height in the rules and plays the run; no visual arc either), a charge for Headlong (it plays the run), a roar or shout for Roar of the Stands, a guard pose for Champion's Guard, and a drink for Victor's Draught (each plays the cast gesture).
+- Each held weapon remembers its model; when its fighter's class (from the snapshot drawn) maps to another model, it is removed and its socket filled again with the right one.
+- `Displaced` now flashes the mover of every instant move, for every class (Test Shove and the other fixtures too).
+- No wire, rules or data-version change beyond the Gladiator's `vfx_id`s (the registry is not hashed, ADR 0122); the client's `Shown::Displaced` carries the mover the wire already sent.
+
+## Alternatives considered
+
+- **Tints per ability in the class file.** Colour is presentation; the class files are hashed combat data (ADR 0122).
+- **Keying swing looks and models by weapon kind (`two_handed`).** Two classes with the same kind of weapon (the Nightblade and the Sunwarden are both one-handed) would share one look and one model; by class each has its own.
+- **Driving clips from cooldown edges, as the basic spell's cast clip is.** Abilities without a cooldown (Heel Cutter, Serrated Draw) never show an edge, and an enemy's cooldowns are not on the wire (ADR 0109); the events every viewer receives are.
+- **A projectile or a ground glyph for strikes.** They read as spells; a blade's arc reads as a blade.
