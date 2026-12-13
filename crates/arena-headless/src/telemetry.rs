@@ -326,6 +326,7 @@ impl CombatMetrics {
             | ArenaEvent::Regrown { .. }
             | ArenaEvent::Transferred { .. }
             | ArenaEvent::Spread { .. }
+            | ArenaEvent::Anchor { .. }
             | ArenaEvent::AreaResolved { .. }
             | ArenaEvent::Immune { .. }
             | ArenaEvent::Parried { .. }
@@ -630,6 +631,7 @@ pub const fn rejection_key(reason: Rejection) -> &'static str {
         Rejection::NoSummons => "no_summons",
         Rejection::NoCompanion => "no_companion",
         Rejection::NoBond => "no_bond",
+        Rejection::NoAnchor => "no_anchor",
     }
 }
 

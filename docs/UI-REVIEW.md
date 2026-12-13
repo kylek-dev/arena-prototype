@@ -492,3 +492,11 @@ Automated Rust, DOM and domain tests passed locally; no browser was launched and
 - **Ending.** Pressing another spell mid-channel ends it (cancelled drain) and casts; Escape cancels it; an enemy's interrupt or stun shows it interrupted.
 
 Automated Rust, DOM and domain tests passed locally; no browser was launched and no rendered or networked pass is claimed.
+
+2026-12-12: **pending human review (Lane B).** Ground anchor markers ([ADR 0117](decisions/0117-ground-anchors.md), slice 1.14 of the class kits plan; the look is a placeholder, palette colours only, no circles). Each anchor (the Riftcaller's Tears; on the fixture, Test Tears) stands on the floor as a vertical rift sliver: two thin crossed diamonds about 1.6 m tall, just above the floor, teal (`teal-4`) for your team's anchors and ember (`ember-4`) for the enemy's; while it flares before a collapse it brightens (`teal-5`/`ember-5`) and grows a little. Both teams see every anchor, a stealthed owner's too. When no Tear is in reach a spell that needs one shows "None in reach" on the bar. The anchor test spells (`test_score`, `test_step`, `test_rift`, `test_collapse`, `test_rend`) are on the `test_melee` fixture only: seat it with `POST /dev/match?team_size=1&classes=test_melee,test_melee` on a `--dev` world server and put them on the bars from the spellbook. What to check, in both the WebGPU and WebGL2 builds, from both seats:
+
+- **Marker.** Test Score drops a sliver at the aimed point; it reads from any camera angle (never edge-on to nothing), does not read as a ground decal, the target marker or the reticle, and does not hide units standing on it. A third Tear makes the oldest vanish; one lasts 15 s.
+- **Sides.** From the enemy seat the same Tear is ember; with Test Veil (stealth) on the owner, the enemy still sees its Tears.
+- **Use.** Test Step jumps onto the newest Tear and it vanishes; Test Rift moves the enemy onto a Tear near it; Test Collapse brightens every Tear for 0.4 s, then pulls nearby enemies in and they all vanish.
+
+Automated Rust, DOM and domain tests passed locally; no browser was launched and no rendered or networked pass is claimed.

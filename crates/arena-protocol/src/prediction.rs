@@ -545,8 +545,11 @@ fn strip_unpredicted(fighter: &mut Combatant) {
         fighter.active_cast = None;
     }
     fighter.buffered_cast = None;
-    // Telegraphs and zones act on others (ADR 0102): never replayed.
+    // Telegraphs and zones act on others (ADR 0102): never replayed; nor
+    // are ground anchors, whose flares act and which close on their own
+    // (ADR 0117).
     fighter.areas.clear();
+    fighter.anchors.clear();
     fighter.auras.remove_where(|aura| {
         !matches!(
             aura.spec().map(|spec| spec.effect),
@@ -582,6 +585,7 @@ impl Predictor {
             fighter.buffered_cast = None;
             fighter.auras = crate::WireAuras(combatant.auras);
             fighter.areas = crate::WireAreas::default();
+            fighter.anchors = crate::WireAnchors::default();
         }
         let Some(mut arena) = stripped.hub_arena() else {
             self.arena = None;

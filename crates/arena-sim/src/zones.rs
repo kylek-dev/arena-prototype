@@ -216,6 +216,9 @@ impl GroundArea {
                 anchor < roster_len && matches!(area.shape, Shape::Circle { .. })
             })
             && !matches!(area.shape, Shape::Chain { .. })
+            // An area around anchors waits as its anchors' flares, never
+            // as a telegraph (ADR 0117).
+            && !area.around_anchors()
             && (directed || self.aim == 0)
             && ground_point_in_bounds(self.centre)
     }

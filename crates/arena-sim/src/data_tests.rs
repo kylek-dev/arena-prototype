@@ -5831,3 +5831,276 @@ fn spreading_and_consumes_read_and_are_checked() {
         &["`spread` changes abilities that spread"],
     );
 }
+
+/// An anchor kind and the abilities that open, use and collapse it (ADR
+/// 0117), added to the fixture's test class.
+const ANCHORS: &str = r#"
+[[anchors]]
+id = "rift"
+name = "Rift"
+lifetime_ms = 15_000
+cap = 2
+cap_raised_by = [{ ability = "bulwark", add = 1 }]
+model = "tear"
+
+[[abilities]]
+id = "score"
+name = "Score"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+effects = [{ type = "OpenAnchor", anchor = "rift" }]
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 1_000 }
+affects = "Allies"
+max_targets = 1
+
+[[abilities]]
+id = "mark_rift"
+name = "Mark Rift"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+effects = [{ type = "OpenAnchor", anchor = "rift", at = "Target" }]
+
+[[abilities]]
+id = "stepthrough"
+name = "Stepthrough"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 20_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+anchor = { kind = "rift", within_mm = 30_000, consume = true, required = false }
+effects = [{ type = "Teleport", to = "Anchor", distance_mm = 10_000 }]
+
+[[abilities]]
+id = "misplace"
+name = "Misplace"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+anchor = { kind = "rift", within_mm = 20_000, from = "Target", consume = true }
+effects = [{ type = "TeleportTarget", to = "Anchor" }]
+
+[[abilities]]
+id = "collapse"
+name = "Collapse"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+anchor = { kind = "rift", pick = "All", consume = true }
+effects = [{ type = "Damage", amount = 100, categories = ["Physical"] }]
+
+[abilities.area]
+shape = { type = "AroundAnchors", radius_mm = 5_000 }
+affects = "Enemies"
+max_targets = 3
+delay_ms = 400
+"#;
+
+fn anchors_texts() -> [String; 2] {
+    [
+        FIXTURE_CLASSES[PD].to_owned(),
+        format!("{}{ANCHORS}", FIXTURE_CLASSES[TEST]),
+    ]
+}
+
+/// The anchors fixture with one edit to its test class.
+fn with_anchors(from: &str, to: &str) -> Vec<String> {
+    let [pd, test] = anchors_texts();
+    load(FIXTURE_COMBAT, [&pd, &edit(&test, from, to)]).expect_err("the edit must be rejected")
+}
+
+#[test]
+fn anchors_load_into_the_registry_and_their_uses_into_the_spells() {
+    use crate::anchors::{AnchorAt, AnchorFrom, AnchorKind, AnchorPick, AnchorUse};
+    use crate::spells::SpellEffect;
+    let [pd, test] = anchors_texts();
+    let data: &'static CombatData = Box::leak(Box::new(
+        load(FIXTURE_COMBAT, [&pd, &test]).expect("the anchors load"),
+    ));
+    assert_eq!(data.anchors().len(), 1);
+    assert_eq!(data.anchor_index("rift"), Some(0));
+    let kit = ArenaKit::from_data(data);
+    let rift = &kit.anchors[0];
+    assert_eq!(rift.lifetime_ticks, 450);
+    assert_eq!(rift.cap, 2);
+    let id = |key: &str| data.spell_id(key).unwrap();
+    assert_eq!(rift.cap_raised_by, vec![(id("bulwark"), 1)]);
+    assert_eq!(rift.max_cap(), 3);
+    assert_eq!(
+        kit.spells[id("score").index()].effects,
+        vec![SpellEffect::OpenAnchor {
+            kind: AnchorKind(0),
+            at: AnchorAt::Point,
+        }]
+    );
+    assert_eq!(
+        kit.spells[id("mark_rift").index()].effects,
+        vec![SpellEffect::OpenAnchor {
+            kind: AnchorKind(0),
+            at: AnchorAt::Target,
+        }]
+    );
+    assert_eq!(
+        kit.spells[id("misplace").index()].anchor,
+        Some(AnchorUse {
+            kind: AnchorKind(0),
+            pick: AnchorPick::Newest,
+            within_mm: 20_000,
+            from: AnchorFrom::Target,
+            consume: true,
+            required: true,
+        })
+    );
+    let step = &kit.spells[id("stepthrough").index()];
+    assert!(!step.anchor.unwrap().required);
+    let collapse = &kit.spells[id("collapse").index()];
+    assert_eq!(collapse.anchor.unwrap().pick, AnchorPick::All);
+    let area = collapse.area.as_ref().unwrap();
+    assert!(area.around_anchors());
+    // Its anchors flare instead of a marker: no telegraph, no kit area.
+    assert!(!area.lingers());
+    assert_eq!(area.delay_ticks, 12);
+}
+
+#[test]
+fn impossible_anchors_and_anchor_uses_are_rejected() {
+    let at = |id: &str| format!("anchor `{id}`");
+    assert_error(
+        &with_anchors("lifetime_ms = 15_000", "lifetime_ms = 0"),
+        &[&at("rift"), "lifetime_ms"],
+    );
+    assert_error(
+        &with_anchors("lifetime_ms = 15_000", "lifetime_ms = 90_000"),
+        &[&at("rift"), "lifetime_ms"],
+    );
+    assert_error(&with_anchors("cap = 2", "cap = 0"), &[&at("rift"), "cap"]);
+    // Past the most one fighter holds, with its raise.
+    assert_error(
+        &with_anchors("cap = 2", "cap = 4"),
+        &[&at("rift"), "MAX_FIGHTER_ANCHORS"],
+    );
+    assert_error(
+        &with_anchors(r#"ability = "bulwark""#, r#"ability = "nothing""#),
+        &[&at("rift"), "nothing"],
+    );
+    assert_error(
+        &with_anchors(r#"model = "tear""#, r#"model = "Tear!""#),
+        &[&at("rift"), "model"],
+    );
+    // An unknown kind, opened or used.
+    assert_error(
+        &with_anchors(
+            r#"effects = [{ type = "OpenAnchor", anchor = "rift" }]"#,
+            r#"effects = [{ type = "OpenAnchor", anchor = "ghost" }]"#,
+        ),
+        &["`score`", "ghost"],
+    );
+    assert_error(
+        &with_anchors(
+            r#"anchor = { kind = "rift", pick = "All""#,
+            r#"anchor = { kind = "ghost", pick = "All""#,
+        ),
+        &["`collapse`", "ghost"],
+    );
+    // At the point only for a ground ability; at the target only for one
+    // cast at a unit.
+    assert_error(
+        &with_anchors(
+            r#"anchor = "rift", at = "Target" }"#,
+            r#"anchor = "rift", at = "Point" }"#,
+        ),
+        &["`mark_rift`", "Ground"],
+    );
+    // Only among the ability's own effects, once.
+    assert_error(
+        &with_anchors(
+            r#"effects = [{ type = "OpenAnchor", anchor = "rift", at = "Target" }]"#,
+            r#"effects = [{ type = "Conditional", condition = { type = "TargetStunned" }, then = [{ type = "OpenAnchor", anchor = "rift", at = "Target" }] }]"#,
+        ),
+        &["`mark_rift`", "own `effects`"],
+    );
+    // A rule for an instant ability, measured from a target it has, `All`
+    // for an area around the anchors, and a use for it.
+    assert_error(
+        &with_anchors(
+            r#"range_mm = 0
+cast_while_moving = true
+school = "Nature"
+anchor = { kind = "rift", within_mm = 30_000"#,
+            r#"range_mm = 0
+cast_while_moving = true
+school = "Nature"
+anchor = { kind = "rift", from = "Target", within_mm = 30_000"#,
+        ),
+        &["`stepthrough`", "from"],
+    );
+    assert_error(
+        &with_anchors(
+            r#"within_mm = 20_000, from = "Target", consume = true }"#,
+            r#"within_mm = 20_000, from = "Target", consume = true, pick = "All" }"#,
+        ),
+        &["`misplace`", "All"],
+    );
+    assert_error(
+        &with_anchors(
+            r#"effects = [{ type = "TeleportTarget", to = "Anchor" }]"#,
+            r#"effects = [{ type = "TeleportTarget", offset_mm = 3_000 }]"#,
+        ),
+        &["`misplace`", "uses no anchor"],
+    );
+    assert_error(
+        &with_anchors(
+            r#"anchor = { kind = "rift", within_mm = 20_000, from = "Target", consume = true }
+"#,
+            "",
+        ),
+        &["`misplace`", "needs an `anchor` rule"],
+    );
+    // Anchors that flare close as their area acts.
+    assert_error(
+        &with_anchors(
+            r#"anchor = { kind = "rift", pick = "All", consume = true }"#,
+            r#"anchor = { kind = "rift", pick = "All" }"#,
+        ),
+        &["`collapse`", "consume = true"],
+    );
+    assert_error(
+        &with_anchors(
+            r#"effects = [{ type = "TeleportTarget", to = "Anchor" }]"#,
+            r#"effects = [{ type = "TeleportTarget", to = "Anchor", offset_mm = 1_000 }]"#,
+        ),
+        &["`misplace`", "offset_mm"],
+    );
+}

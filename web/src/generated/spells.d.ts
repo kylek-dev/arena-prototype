@@ -134,6 +134,10 @@ export type SpellKey =
   | "test_fever"
   | "test_rupture"
   | "test_toll"
+  | "test_score"
+  | "test_collapse"
+  | "test_rift"
+  | "test_rend"
   | "break_free";
 
 export type DamageCategory =
@@ -474,13 +478,24 @@ export type SpellEffectData = (
     }
   | {
       readonly type: "Teleport";
-      readonly to: "Point" | "Forward" | "BehindTarget" | "BesideTarget" | "Companion";
+      readonly to: "Point" | "Forward" | "BehindTarget" | "BesideTarget" | "Companion" | "Anchor";
       readonly distanceMm?: number;
       readonly offsetMm?: number;
       /** true: refused while rooted. */
       readonly blockedByRoot?: true;
     }
-  | { readonly type: "TeleportTarget"; readonly offsetMm: number }
+  | {
+      readonly type: "TeleportTarget";
+      readonly offsetMm: number;
+      /** ADR 0117: onto the newest anchor the ability finds. */
+      readonly to?: "Anchor";
+    }
+  | {
+      /** Opens one of the caster's ground anchors (ADR 0117). */
+      readonly type: "OpenAnchor";
+      readonly anchor: string;
+      readonly at: "Point" | "Caster" | "Target";
+    }
   | {
       readonly type: "Swap";
       readonly blockedByRoot?: true;
@@ -619,6 +634,17 @@ export type SpellRow = {
     readonly radiusMm: number;
     readonly maxHosts: number;
     readonly copyMaxMs?: number;
+  };
+  /** Uses the caster's ground anchors of `kind` (ADR 0117): the newest or
+   * all of them within `withinMm` (0: any) of the caster or the target,
+   * closing those used with `consume`, refused without one if `required`. */
+  readonly anchor?: {
+    readonly kind: string;
+    readonly pick: "Newest" | "All";
+    readonly withinMm: number;
+    readonly from: "Caster" | "Target";
+    readonly consume: boolean;
+    readonly required: boolean;
   };
   /** Resolved through the caster's companion (ADR 0111): always, or as a
    * fallback within `rangeMm` of it. */

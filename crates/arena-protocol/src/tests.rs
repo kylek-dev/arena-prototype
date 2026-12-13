@@ -585,6 +585,25 @@ fn widen(fighter: &mut FighterState) {
         // In combat as long as it lasts (ADR 0112).
         combat: arena_sim::resources::combat_ticks(),
     });
+    // 38: as many ground anchors as a fighter holds, at the floor's far
+    // corner, as long as a kind may last, each flaring as long as an area
+    // may wait (ADR 0117).
+    let collapse = SpellId::named("test_collapse");
+    fighter.anchors = WireAnchors(vec![
+        arena_sim::anchors::Anchor {
+            kind: arena_sim::anchors::AnchorKind(0),
+            centre: Position {
+                x: -corner,
+                z: -corner,
+            },
+            remaining_ticks: arena_sim::data::ticks(arena_sim::anchors::MAX_ANCHOR_LIFETIME_MS),
+            flare: Some(arena_sim::anchors::Flare {
+                spell: collapse,
+                remaining_ticks: arena_sim::data::ticks(arena_sim::data::MAX_DELAY_MS),
+            }),
+        };
+        arena_sim::anchors::MAX_FIGHTER_ANCHORS
+    ]);
 }
 
 /// The largest frame the server can send (ADR 0100): a full hub world of
@@ -612,11 +631,13 @@ fn the_largest_world_snapshot_fits_a_frame() {
     );
     let frame = ServerMessage::Snapshot(snapshot).encode();
     // With more than 127 spells an index takes two bytes: each fighter's
-    // cast, auras, areas, move and attack cooldown gap, both spells of each
-    // event, and the recipient's buffered cast and at most seven cooldown
-    // gaps of 128 or more among its kit's entries.
+    // cast, auras, areas, anchors' flares, move and attack cooldown gap,
+    // both spells of each event, and the recipient's buffered cast and at
+    // most seven cooldown gaps of 128 or more among its kit's entries.
     let wider = MAX_WORLD_FIGHTERS
-        * (3 + arena_sim::auras::MAX_AURAS + arena_sim::zones::MAX_FIGHTER_AREAS)
+        * (3 + arena_sim::auras::MAX_AURAS
+            + arena_sim::zones::MAX_FIGHTER_AREAS
+            + arena_sim::anchors::MAX_FIGHTER_ANCHORS)
         + (1 + 7)
         + 2 * MAX_EVENTS;
     println!(
@@ -657,6 +678,8 @@ fn the_largest_match_with_summons_fits_a_frame() {
     summon.lockouts = WireLockouts(arena_sim::schools::Lockouts::EMPTY);
     summon.active_cast = None;
     summon.areas = WireAreas(Vec::new());
+    // 38: a summon holds no anchors (ADR 0117).
+    summon.anchors = WireAnchors(Vec::new());
     summon.tempo = WireTempo(arena_sim::resources::Tempo::IDLE);
     summon.health = arena_sim::data::MAX_AMOUNT;
     summon.swing_remaining = u32::MAX;
@@ -697,7 +720,9 @@ fn the_largest_match_with_summons_fits_a_frame() {
     };
     let frame = ServerMessage::Snapshot(snapshot).encode();
     let wider = MAX_MATCH_FIGHTERS
-        * (3 + arena_sim::auras::MAX_AURAS + arena_sim::zones::MAX_FIGHTER_AREAS)
+        * (3 + arena_sim::auras::MAX_AURAS
+            + arena_sim::zones::MAX_FIGHTER_AREAS
+            + arena_sim::anchors::MAX_FIGHTER_ANCHORS)
         + (1 + 7)
         + 2 * MAX_EVENTS;
     println!(
@@ -925,15 +950,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 37);
+    assert_eq!(PROTOCOL_VERSION, 38);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 37,
+            protocol: 38,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 37, 2, 0xAB, 0xCD, 0]
+        [0, 38, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -953,13 +978,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 37,
+            protocol: 38,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 37, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 37, ticket, Some
+            0, 38, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 38, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -989,9 +1014,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 31, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 32, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 31, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 32, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -1024,13 +1049,14 @@ fn the_wire_layout_is_pinned() {
     // move (`None` 0) (ADR 0106); 30: the tempo (no holds 0, no beat 0);
     // 32: a summon's own state (`None` 0) before `connected` (ADR 0110);
     // 35: the tempo's ticks in combat (0) last in it, and `hidden` (false
-    // 0) after `connected` (ADR 0112).
+    // 0) after `connected` (ADR 0112); 38: the anchors (an empty list 0)
+    // after the summon's state (ADR 0117).
     let mut fighter = snapshot.fighters[0].clone();
     fighter.swing_remaining = 300;
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(
-        bytes[bytes.len() - 11..],
-        [0xAC, 0x02, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+        bytes[bytes.len() - 12..],
+        [0xAC, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
     );
     fighter.engaged = Some(WireEngaged {
         actor: 1,
@@ -1038,8 +1064,8 @@ fn the_wire_layout_is_pinned() {
     });
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(
-        bytes[bytes.len() - 13..],
-        [0xAC, 0x02, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0]
+        bytes[bytes.len() - 14..],
+        [0xAC, 0x02, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]
     );
     // 28: a move is `Some` 1, its kind, spell index, goal (0 a point and
     // its `[x, z]` as zigzag varints, or 1 a unit and its stop), step and
@@ -1055,8 +1081,8 @@ fn the_wire_layout_is_pinned() {
     });
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(
-        bytes[bytes.len() - 15..],
-        [1, 0, shove, 0, 2, 1, 100, 5, 0, 0, 0, 0, 0, 1, 0]
+        bytes[bytes.len() - 16..],
+        [1, 0, shove, 0, 2, 1, 100, 5, 0, 0, 0, 0, 0, 0, 1, 0]
     );
     fighter.motion = Some(WireMotion {
         kind: WireDisplacement::Charge,
@@ -1072,9 +1098,9 @@ fn the_wire_layout_is_pinned() {
     let rush = u8::try_from(SpellId::named("test_rush").index()).unwrap();
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(
-        bytes[bytes.len() - 17..],
+        bytes[bytes.len() - 18..],
         [
-            1, 3, rush, 1, 1, 0xDC, 0x0B, 0xE8, 0x07, 90, 0, 0, 0, 0, 0, 1, 0
+            1, 3, rush, 1, 1, 0xDC, 0x0B, 0xE8, 0x07, 90, 0, 0, 0, 0, 0, 0, 1, 0
         ]
     );
     // 25: an aura is its spell index, effect, caster, ticks left and what
@@ -1391,12 +1417,14 @@ fn the_wire_layout_is_pinned() {
     // 21: the swing timer and the engagement (0 and none here), and 24: the
     // areas (none), 28: the timed move (none), and 30: the resource
     // timing (no holds, no beat, 35: out of combat), and 32: a summon's
-    // state (none), sit between the DR and `connected`; 35: `hidden` last.
+    // state (none), and 38: the anchors (none), sit between the DR and
+    // `connected`; 35: `hidden` last.
     let tail = [
         &auras[..],
         &bytes[..],
         &[0, 0, 0, 0],
         &[0, 0, 0],
+        &[0],
         &[0],
         &[1],
         &[0],
@@ -1404,7 +1432,7 @@ fn the_wire_layout_is_pinned() {
     .concat();
     assert!(
         encoded.ends_with(&tail),
-        "auras, DR, swing timer, engagement, areas, motion, tempo, unit, connected, hidden"
+        "auras, DR, swing timer, engagement, areas, motion, tempo, unit, anchors, connected, hidden"
     );
     // 32: a summon's state is `Some` 1, its kind, owner, birth and expiry
     // ticks, order (0 free, 1 attack and its target, 2 guard and its ally),
@@ -1492,6 +1520,61 @@ fn the_wire_layout_is_pinned() {
         postcard::to_allocvec(&WireAuraRemoval::Consumed).unwrap(),
         [5]
     );
+    // 38 (ADR 0117): `Anchor` is event variant 27: the actor, the kind, the
+    // point as zigzag varints, then the change (`Opened` 0 and its spell,
+    // `Expired` 1, `Replaced` 2, `Consumed` 3 and its spell, `Dropped` 4);
+    // `NoAnchor` the rejection after `NoBond`.
+    let score = WireSpell::named("test_score");
+    let mut opened = vec![27, 1, 0, 3, 0xD8, 0x04, 0];
+    opened.extend(postcard::to_allocvec(&score).unwrap());
+    assert_eq!(
+        postcard::to_allocvec(&WireEvent::Anchor {
+            actor: 1,
+            kind: 0,
+            at: [-2, 300],
+            change: WireAnchorChange::Opened(score),
+        })
+        .unwrap(),
+        opened
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireAnchorChange::Dropped).unwrap(),
+        [4]
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireRejection::NoAnchor).unwrap(),
+        [26]
+    );
+    // An anchor is its kind, the centre as zigzag varints, its ticks left,
+    // then its flare (`None` 0, or `Some` 1, the spell and its ticks left);
+    // at most `MAX_FIGHTER_ANCHORS` are read.
+    let collapse = WireSpell::named("test_collapse");
+    let tear = arena_sim::anchors::Anchor {
+        kind: arena_sim::anchors::AnchorKind(0),
+        centre: Position { x: -2, z: 300 },
+        remaining_ticks: 400,
+        flare: Some(arena_sim::anchors::Flare {
+            spell: collapse.into(),
+            remaining_ticks: 12,
+        }),
+    };
+    let mut anchor_bytes = vec![1, 0, 3, 0xD8, 0x04, 0x90, 0x03, 1];
+    anchor_bytes.extend(postcard::to_allocvec(&collapse).unwrap());
+    anchor_bytes.push(12);
+    assert_eq!(
+        postcard::to_allocvec(&WireAnchors(vec![tear])).unwrap(),
+        anchor_bytes
+    );
+    assert_eq!(
+        postcard::from_bytes::<WireAnchors>(&anchor_bytes),
+        Ok(WireAnchors(vec![tear]))
+    );
+    let count = u8::try_from(arena_sim::anchors::MAX_FIGHTER_ANCHORS + 1).unwrap();
+    let mut too_many = vec![count];
+    for _ in 0..count {
+        too_many.extend_from_slice(&anchor_bytes[1..]);
+    }
+    assert!(postcard::from_bytes::<WireAnchors>(&too_many).is_err());
     // 29: a fighter's lockouts are a list of (school, ticks left) for each
     // locked school, in school order (600 ticks is 0xD8 0x04), after the
     // GCD and before the cooldowns (ADR 0107).
@@ -3175,6 +3258,11 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                                 assert!(usize::from(to) < count);
                                 assert!(from != to);
                             }
+                            // 38: a ground anchor opened or closed (ADR 0117).
+                            WireEvent::Anchor { actor, kind, .. } => {
+                                assert!(usize::from(actor) < count);
+                                assert!(arena_sim::anchors::AnchorKind::from_index(kind).is_some());
+                            }
                             // 24: a telegraphed spell's area acted.
                             WireEvent::AreaResolved { actor, spell } => {
                                 assert!(usize::from(actor) < count);
@@ -3724,6 +3812,12 @@ fn events_the_rules_could_not_send_are_refused() {
         effect,
         duration_ticks,
     };
+    let anchor = |actor, kind, at, change| WireEvent::Anchor {
+        actor,
+        kind,
+        at,
+        change,
+    };
     let bad = [
         // Actors outside the roster, in every field that names one.
         aura(2, 1, blight, 0, 180),
@@ -3980,6 +4074,29 @@ fn events_the_rules_could_not_send_are_refused() {
             killer: None,
             source: Some(WireSource::Environment),
         },
+        // Ground anchors (ADR 0117): a kind the data lacks, a point off
+        // the floor, an owner outside the roster, opened by a spell that
+        // opens none, consumed by one that only opens it.
+        anchor(
+            0,
+            u8::try_from(arena_sim::anchors::AnchorKind::count()).unwrap(),
+            [0, 0],
+            WireAnchorChange::Expired,
+        ),
+        anchor(
+            0,
+            0,
+            [arena_sim::arena::MAX_GROUND_COORD + 1, 0],
+            WireAnchorChange::Expired,
+        ),
+        anchor(2, 0, [0, 0], WireAnchorChange::Dropped),
+        anchor(0, 0, [0, 0], WireAnchorChange::Opened(pulse)),
+        anchor(
+            0,
+            0,
+            [0, 0],
+            WireAnchorChange::Consumed(WireSpell::named("test_score")),
+        ),
     ];
     for event in bad {
         let snapshot = Snapshot {
@@ -4054,6 +4171,34 @@ fn events_the_rules_could_not_send_are_refused() {
             1,
         ),
         transfer(0, 1, WireTransfer::Overhealed, Some(kinbond), 100),
+        // Anchors (ADR 0117): opened by the spell that opens the kind,
+        // consumed by those that use it, and closed by the rules.
+        anchor(
+            1,
+            0,
+            [-5, 5],
+            WireAnchorChange::Opened(WireSpell::named("test_score")),
+        ),
+        anchor(
+            0,
+            0,
+            [0, 0],
+            WireAnchorChange::Consumed(WireSpell::named("test_collapse")),
+        ),
+        anchor(
+            0,
+            0,
+            [0, 0],
+            WireAnchorChange::Consumed(WireSpell::named("test_step")),
+        ),
+        anchor(
+            0,
+            0,
+            [0, 0],
+            WireAnchorChange::Consumed(WireSpell::named("test_rift")),
+        ),
+        anchor(0, 0, [0, 0], WireAnchorChange::Replaced),
+        anchor(1, 0, [0, 0], WireAnchorChange::Dropped),
         transfer(
             0,
             1,
@@ -5049,7 +5194,7 @@ fn moves_round_trip_and_are_checked() {
         [22]
     );
     // 32: `NoSummons` (ADR 0110); 33: `NoCompanion` (ADR 0111); 36:
-    // `NoBond` (ADR 0113) the last.
+    // `NoBond` (ADR 0113); 38: `NoAnchor` (ADR 0117) the last.
     assert_eq!(
         postcard::to_allocvec(&WireRejection::NoSummons).unwrap(),
         [23]
@@ -5059,7 +5204,11 @@ fn moves_round_trip_and_are_checked() {
         [24]
     );
     assert_eq!(postcard::to_allocvec(&WireRejection::NoBond).unwrap(), [25]);
-    assert!(postcard::from_bytes::<WireRejection>(&[26]).is_err());
+    assert_eq!(
+        postcard::to_allocvec(&WireRejection::NoAnchor).unwrap(),
+        [26]
+    );
+    assert!(postcard::from_bytes::<WireRejection>(&[27]).is_err());
 }
 
 /// 30: a fighter's resource timing (ADR 0108) is its holds with trailing
@@ -5508,4 +5657,125 @@ fn deltas_follow_a_unit_into_and_out_of_hiding() {
         assert_eq!(rebuilt, pair[1]);
         assert_eq!(rebuilt.shared_hash(), rebuilt.hash);
     }
+}
+
+/// 38: ground anchors (ADR 0117) travel whole in snapshots and deltas, to
+/// everyone, a hidden owner's included; only their events that tell where
+/// a hidden owner stands are withheld; a snapshot refuses anchors the
+/// rules could not hold.
+#[test]
+fn anchors_reach_everyone_and_impossible_ones_are_refused() {
+    let (arena, _) = stealth_snapshot();
+    let layout = arena_map::colosseum().layout;
+    let mut fighters = arena.fighters().to_vec();
+    let at = fighters[0].position;
+    let tear = |dx: i32, flare| arena_sim::anchors::Anchor {
+        kind: arena_sim::anchors::AnchorKind(0),
+        centre: Position {
+            x: at.x + dx,
+            z: at.z,
+        },
+        remaining_ticks: 300,
+        flare,
+    };
+    fighters[0].anchors = vec![
+        tear(2_000, None),
+        tear(
+            -2_000,
+            Some(arena_sim::anchors::Flare {
+                spell: SpellId::named("test_collapse"),
+                remaining_ticks: 6,
+            }),
+        ),
+    ];
+    let arena = Arena::restore(layout, arena.tick(), fighters.clone(), None).unwrap();
+    let snapshot = Snapshot::capture(&arena, 0, Vec::new(), &[true; 4]);
+    for viewer in [Some(0), Some(1), Some(2), Some(3), None] {
+        let view = snapshot.clone().view(viewer);
+        // The far enemy sees the owner hidden, its anchors still there.
+        assert_eq!(view.fighters[0].hidden, viewer == Some(1), "{viewer:?}");
+        assert_eq!(
+            view.fighters[0].anchors.0, fighters[0].anchors,
+            "{viewer:?}"
+        );
+        let frame = ServerMessage::Snapshot(view.clone()).encode();
+        assert_eq!(
+            ServerMessage::decode(&frame),
+            Ok(ServerMessage::Snapshot(view)),
+            "{viewer:?}"
+        );
+    }
+    // Their events name no hidden unit's place.
+    let opened = WireEvent::Anchor {
+        actor: 0,
+        kind: 0,
+        at: [at.x, at.z],
+        change: WireAnchorChange::Opened(WireSpell::named("test_score")),
+    };
+    assert!(!opened.reveals(1));
+    // But a hidden owner stepping onto its own anchor tells where it now
+    // stands: kept from those it is hidden from; another's use, an
+    // expiry or a drop is not.
+    let stepped = WireEvent::Anchor {
+        actor: 0,
+        kind: 0,
+        at: [at.x, at.z],
+        change: WireAnchorChange::Consumed(WireSpell::named("test_step")),
+    };
+    assert!(stepped.reveals(1));
+    assert!(!stepped.reveals(1 << 1));
+    for change in [
+        WireAnchorChange::Consumed(WireSpell::named("test_rift")),
+        WireAnchorChange::Consumed(WireSpell::named("test_collapse")),
+        WireAnchorChange::Expired,
+        WireAnchorChange::Dropped,
+    ] {
+        let event = WireEvent::Anchor {
+            actor: 0,
+            kind: 0,
+            at: [at.x, at.z],
+            change,
+        };
+        assert!(!event.reveals(1), "{change:?}");
+    }
+    // A delta sends them only when they differ from countdown.
+    use delta::SnapshotDelta;
+    let mut later = snapshot.clone();
+    later.tick += 2;
+    for anchor in &mut later.fighters[0].anchors.0 {
+        match anchor.flare.as_mut() {
+            Some(flare) => flare.remaining_ticks -= 2,
+            None => anchor.remaining_ticks -= 2,
+        }
+    }
+    let (delta, _) = SnapshotDelta::from_pair(&snapshot, &later).unwrap();
+    assert_eq!(delta.fighters[0].mask & delta::MASK_ANCHORS, 0);
+    later.fighters[0].anchors.0.remove(1);
+    let (delta, _) = SnapshotDelta::from_pair(&snapshot, &later).unwrap();
+    assert_eq!(
+        delta.fighters[0].mask & delta::MASK_ANCHORS,
+        delta::MASK_ANCHORS
+    );
+    // Anchors the rules could not hold: on a summon-free fighter past its
+    // kind's highest cap, a flare longer than its spell's delay, a flare
+    // of a spell that uses another kind or none, none left.
+    let refused = |edit: &dyn Fn(&mut Vec<arena_sim::anchors::Anchor>)| {
+        let mut forged = snapshot.clone();
+        edit(&mut forged.fighters[0].anchors.0);
+        let frame = ServerMessage::Snapshot(forged).encode();
+        assert!(ServerMessage::decode(&frame).is_err());
+    };
+    // Four idle Tears (flaring ones do not count toward the cap).
+    refused(&|anchors| {
+        anchors[1].flare = None;
+        anchors.extend([tear(0, None), tear(1, None)]);
+    });
+    refused(&|anchors| {
+        anchors[1].flare.as_mut().unwrap().remaining_ticks = 13;
+    });
+    refused(&|anchors| {
+        anchors[1].flare.as_mut().unwrap().spell = SpellId::named("test_score");
+    });
+    refused(&|anchors| anchors[0].remaining_ticks = 0);
+    refused(&|anchors| anchors[0].remaining_ticks = 451);
 }

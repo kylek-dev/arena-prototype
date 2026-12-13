@@ -760,6 +760,44 @@ effects = [{ type = "ModifyAbilities", duration_ms = 12_000, abilities = ["toxic
 effects = [{ type = "Damage", amount = 3_600, categories = ["Poison"] }, { type = "ConsumeAura", ability = "toxic_dart", percent = 150 }]
 ```
 
+### 4.14 Ground Anchors
+
+Implemented in slice 1.14 ([ADR 0117](decisions/0117-ground-anchors.md), proposed). A class file lists the anchor kinds its abilities open in `[[anchors]]`; every class's kinds form one registry, in file order (a kind's number on the wire).
+
+```toml
+[[anchors]]
+id = "tear"
+name = "Tear"
+lifetime_ms = 15_000          # 1 ms to 60 s, whole ticks
+cap = 2                       # most one owner holds at once
+cap_raised_by = [{ ability = "seamrend", add = 1 }]   # while the owner bears its aura
+model = "tear"                # a visual id for the client
+```
+
+A fighter holds at most four anchors of all kinds together (`MAX_FIGHTER_ANCHORS`); a kind's cap with every raise stays within it. Anchors are the owner's, lie on open floor, last their lifetime, and everyone sees them, both teams, a stealthed owner's included. A new anchor past its kind's cap (raised by the owner's auras at that moment, or by a raising aura landing on it the same tick) closes the owner's oldest idle anchor of the kind (`Replaced`); flaring anchors neither count toward the cap nor are replaced. Each anchor serves one cast per tick: one a cast used is passed over by later casts that tick. An owner that falls drops its idle anchors at the next tick (`Dropped`); flaring ones still act. The round's end clears them with the rest of the state.
+
+Effects and the ability `anchor` rule:
+
+- `{ type = "OpenAnchor", anchor = "tear", at = "Point" }` opens an anchor once per cast, at the ground point (`Point`, a `Ground` ability), the caster (`Caster`) or the target (`Target`, an ability cast at a unit). Only among the ability's own effects, at most once.
+- `anchor = { kind, pick = "Newest", within_mm = 0, from = "Caster", consume = false, required = true }` on an instant ability: the owner's idle anchors of `kind` within `within_mm` (0: anywhere) of the caster or the target (`from = "Target"`). `Newest` takes the newest of those, `All` every one (only with an `AroundAnchors` area). Without one, a `required` rule refuses the cast (`NoAnchor`); `required = false` lets the ability fall back. `consume` closes what it used (`Consumed`). No line of sight is needed to an anchor.
+- `{ type = "Teleport", to = "Anchor", distance_mm = 10_000 }` (a `Self` ability) lands the caster on the anchor its rule finds; with none, `distance_mm` forward, stopped by walls (0: stays). The anchor closes only if the caster moved.
+- `{ type = "TeleportTarget", to = "Anchor" }` moves the target onto the anchor (no `offset_mm`), under the `Displacement` diminishing returns: halfway on the second step, not at all on the third, which leaves the anchor open (the ability's other effects still land).
+- Area shape `{ type = "AroundAnchors", radius_mm }` (needs a rule): the area acts around each anchor the rule finds; a unit within reach of several counts once, by its nearest anchor (the older on a tie), the nearest units to their anchor first and `max_targets` over all of them, each in sight of its anchor. A `Pull` or `Knockback` with `from = "Centre"` uses that unit's anchor. With `delay_ms` (and `consume = true`) the anchors flare for the delay instead of a telegraph (no warning area), then act together and close.
+
+```toml
+# Score the Air (target_type = "Ground")
+effects = [{ type = "OpenAnchor", anchor = "tear" }]
+# Stepthrough
+anchor = { kind = "tear", within_mm = 30_000, consume = true, required = false }
+effects = [{ type = "Teleport", to = "Anchor", distance_mm = 10_000 }, { type = "RemoveControls", controls = ["Root"] }]
+# Misplace
+anchor = { kind = "tear", within_mm = 20_000, from = "Target", consume = true }
+effects = [{ type = "TeleportTarget", to = "Anchor" }, { type = "ApplyCC", category = "Root", duration_ms = 2_000 }]
+# Seam Collapse
+anchor = { kind = "tear", pick = "All", consume = true }
+area = { shape = { type = "AroundAnchors", radius_mm = 5_000 }, affects = "Enemies", max_targets = 3, delay_ms = 400 }
+```
+
 ## 5. Conditional Casting
 
 Implemented in slice 1.1 ([ADR 0098](decisions/0098-diminishing-returns-conditions-and-passives.md)). A condition is a table with a `type`:
@@ -1074,6 +1112,8 @@ Implemented in slice 1.13a ([ADR 0114](decisions/0114-procs-and-modifiers.md)): 
 Implemented in slice 1.13b ([ADR 0115](decisions/0115-channels-and-casting-while-moving.md)): channels (§4.12: pulses by count through an area, paid at the start, `on_complete` and completion only on a full run, `move_percent`, `follow`, ended by the caster's controls, silence, lockout, death, moving where it may not, or another accepted cast) and `cast_while_moving` as the one moving flag for timed casts and channels; the client replay keeps a slowing channel so walking while channelling predicts without corrections. The cast bar drains a channel in its own colour, marked between pulses. The channel test spells (`test_millwheel`, `test_floodtide`, `test_wake`, `test_draught`) are on the `test_melee` fixture class only. `RULES_VERSION` 30, `PROTOCOL_VERSION` 36 (no wire change).
 
 Implemented in slice 1.13c ([ADR 0116](decisions/0116-spreading-and-consuming-damage-over-time.md)): spreading strains (§4.13: the ability's `spread`, jumps on the match clock to the nearest enemy in reach and sight, copies within their caps, the host cap, immune, untargetable and hidden units passed by), `ModifyAbilities { spread }`, `OnStrainJump` gains, `ConsumeAura` and the effects' `spread_max_ms`. The `Spread` event and the `Consumed` aura removal are sent; jumps show in the copies' auras and a consume's burst as its spell's hit. The spreading test spells (`test_fever`, `test_rupture`, `test_toll`) are on the `test_melee` fixture class only. `RULES_VERSION` 31, `PROTOCOL_VERSION` 37.
+
+Implemented in slice 1.14 ([ADR 0117](decisions/0117-ground-anchors.md)): ground anchors (§4.14: the `[[anchors]]` registry with lifetimes and raised caps, `OpenAnchor`, the ability `anchor` rule finding the newest or every idle anchor in reach of the caster or the target, `NoAnchor`, `Teleport` and `TeleportTarget` to an anchor, `AroundAnchors` areas with flares, consumption, owner death), each fighter's anchors in its state and on the wire, the `Anchor` event, and a placeholder marker in the client. `RULES_VERSION` 32, `PROTOCOL_VERSION` 38.
 
 Not yet: the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 

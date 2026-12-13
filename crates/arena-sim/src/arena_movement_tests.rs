@@ -154,7 +154,7 @@ fn reach(spell: &str) -> i32 {
             SpellEffect::Knockback { distance_mm, .. } | SpellEffect::Pull { distance_mm, .. } => {
                 Some(distance_mm)
             }
-            SpellEffect::TeleportTarget { offset_mm } => Some(offset_mm),
+            SpellEffect::TeleportTarget { offset_mm, .. } => Some(offset_mm),
             SpellEffect::Teleport {
                 distance_mm,
                 offset_mm,

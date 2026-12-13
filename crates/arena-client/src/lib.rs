@@ -1,6 +1,7 @@
 //! Bevy presentation adapter for the shared arena rules. DOM integration is
 //! isolated in `platform`; rules remain usable in native headless tests.
 mod aiming;
+mod anchor_markers;
 mod animation;
 mod appearance;
 mod bond_tether;
@@ -415,6 +416,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                     target_marker::place,
                     ground_reticle::place,
                     ground_areas::place,
+                    anchor_markers::place,
                     relay_thread::place,
                     bond_tether::place,
                     stealth_shimmer::place,
@@ -596,6 +598,7 @@ fn setup(
     target_marker::spawn(&mut commands, &mut meshes, &mut materials);
     ground_reticle::spawn(&mut commands, &mut meshes, &mut materials);
     commands.insert_resource(ground_areas::spawn(&mut meshes, &mut materials));
+    commands.insert_resource(anchor_markers::spawn(&mut meshes, &mut materials));
     commands.insert_resource(relay_thread::spawn(&mut meshes, &mut materials));
     commands.insert_resource(bond_tether::spawn(&mut meshes, &mut materials));
     commands.insert_resource(stealth_shimmer::spawn(&mut meshes, &mut materials));
@@ -1305,6 +1308,8 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
         // A spell relayed through the caster's companion (ADR 0111).
         Err(arena_sim::arena::Rejection::NoCompanion) => "No companion",
         Err(arena_sim::arena::Rejection::NoBond) => "No bond",
+        // A spell that needs one of the caster's ground anchors (ADR 0117).
+        Err(arena_sim::arena::Rejection::NoAnchor) => "None in reach",
         // The player is down while teammates may fight on: not the round's end.
         Err(arena_sim::arena::Rejection::InvalidActor) => "You are defeated",
         Err(_) => "Round complete",
@@ -1414,6 +1419,8 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         // A companion down or out of control (ADR 0111).
         arena_sim::arena::Rejection::NoCompanion => "Your companion can't do that now",
         arena_sim::arena::Rejection::NoBond => "You have no bond",
+        // None of the caster's ground anchors in reach (ADR 0117).
+        arena_sim::arena::Rejection::NoAnchor => "Nothing of yours in reach for that",
         arena_sim::arena::Rejection::MatchOver => "Round complete · reset to play again",
         // The player's own fighter is down; in a team match the round goes on.
         arena_sim::arena::Rejection::InvalidActor => DEFEATED_FEEDBACK,

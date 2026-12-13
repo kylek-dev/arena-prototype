@@ -530,8 +530,8 @@ window where the next one is weak.
   circle zone with ticking damage (Ashfall Breach), ground zone with an
   aura while inside (Bent Haven), around an entity (Seam Collapse around
   each Tear).
-- **Area target caps:** nearest-first caps per use (Seam Collapse 2 across
-  all Tears, Repulse Seam 2, Ashfall Breach 3 per tick) and per zone at a
+- **Area target caps:** nearest-first caps per use (Seam Collapse 3 across
+  all Tears, Repulse Seam 3, Ashfall Breach 3 per tick) and per zone at a
   time (Bent Haven's enemy slow 2).
 - **Delayed effect / telegraph:** effects that land after a visible delay
   (Seam Collapse 0.4 s, Ashfall Breach 1 s).

@@ -1123,6 +1123,8 @@ impl Session {
             | WireEvent::Transferred { .. }
             // Jumps show in the copies' auras (ADR 0116).
             | WireEvent::Spread { .. }
+            // Anchors show in their owners' state (ADR 0117).
+            | WireEvent::Anchor { .. }
             | WireEvent::AreaResolved { .. }
             | WireEvent::Died { .. } => return None,
         })

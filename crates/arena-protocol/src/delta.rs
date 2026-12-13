@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 use crate::cooldowns::{CooldownList, take_cooldown_list};
 use crate::{
     DecodeError, FighterScore, FighterState, MAX_EVENTS, MAX_MATCH_FIGHTERS, MAX_SERVER_FRAME,
-    MAX_WORLD_FIGHTERS, Snapshot, TickEvent, WireAreas, WireAuras, WireBufferedCast, WireCast,
-    WireClass, WireDiminishing, WireLockouts, WireMotion, WireResources, WireResult, WireRoster,
-    WireTempo, valid_snapshot,
+    MAX_WORLD_FIGHTERS, Snapshot, TickEvent, WireAnchors, WireAreas, WireAuras, WireBufferedCast,
+    WireCast, WireClass, WireDiminishing, WireLockouts, WireMotion, WireResources, WireResult,
+    WireRoster, WireTempo, valid_snapshot,
 };
 
 /// Bitmask flags for [`FighterDelta`]. Most frequently changing fields occupy
@@ -69,8 +69,12 @@ pub const MASK_UNIT: u32 = 1 << 22;
 /// stealthed enemy beyond its detection radius, ADR 0112, protocol 35):
 /// the flag flips; its fields change as any field does.
 pub const MASK_HIDDEN_FLIP: u32 = 1 << 23;
+/// The ground anchors differ from the previous snapshot's after plain
+/// countdown (one opened, closed or began to flare; ADR 0117, protocol
+/// 38).
+pub const MASK_ANCHORS: u32 = 1 << 24;
 /// Every bit a mask may set.
-const MASK_ALL: u32 = (MASK_HIDDEN_FLIP << 1) - 1;
+const MASK_ALL: u32 = (MASK_ANCHORS << 1) - 1;
 
 /// Per-field change counters accumulated across consecutive snapshots.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -149,6 +153,7 @@ pub struct FighterDelta {
     pub motion: Option<WireMotion>,
     pub tempo: WireTempo,
     pub unit: Option<crate::WireUnit>,
+    pub anchors: WireAnchors,
 }
 
 /// Lossless delta for one [`Snapshot`] relative to a prior snapshot.
@@ -239,6 +244,32 @@ fn expected_areas(prev: &WireAreas, tick_delta: u64) -> WireAreas {
             .map(|area| arena_sim::zones::GroundArea {
                 remaining_ticks: area.remaining_ticks - dt,
                 ..*area
+            })
+            .collect(),
+    )
+}
+
+/// `prev`'s ground anchors after `tick_delta` ticks of plain countdown
+/// (ADR 0117): an idle anchor's lifetime, a flaring one's flare, each
+/// `tick_delta` shorter, those that would reach 0 gone (what closing them
+/// did is sent).
+fn expected_anchors(prev: &WireAnchors, tick_delta: u64) -> WireAnchors {
+    let dt = u32::try_from(tick_delta).unwrap_or(u32::MAX);
+    WireAnchors(
+        prev.0
+            .iter()
+            .filter_map(|anchor| match anchor.flare {
+                Some(flare) => (flare.remaining_ticks > dt).then_some(arena_sim::anchors::Anchor {
+                    flare: Some(arena_sim::anchors::Flare {
+                        remaining_ticks: flare.remaining_ticks - dt,
+                        ..flare
+                    }),
+                    ..*anchor
+                }),
+                None => (anchor.remaining_ticks > dt).then_some(arena_sim::anchors::Anchor {
+                    remaining_ticks: anchor.remaining_ticks - dt,
+                    ..*anchor
+                }),
             })
             .collect(),
     )
@@ -461,6 +492,10 @@ impl SnapshotDelta {
                 d.mask |= MASK_UNIT;
                 d.unit = c.unit;
             }
+            if c.anchors != expected_anchors(&p.anchors, tick_delta) {
+                d.mask |= MASK_ANCHORS;
+                d.anchors = c.anchors.clone();
+            }
             if c.connected != p.connected {
                 d.mask |= MASK_CONNECTED_FLIP;
                 counts.connected_changed += 1;
@@ -575,6 +610,9 @@ impl SnapshotDelta {
             if f.mask & MASK_UNIT != 0 {
                 out = postcard::to_extend(&f.unit, out).expect("unit encodes");
             }
+            if f.mask & MASK_ANCHORS != 0 {
+                out = postcard::to_extend(&f.anchors, out).expect("anchors encode");
+            }
         }
         postcard::to_extend(&self.events, out).expect("events encode")
     }
@@ -661,6 +699,9 @@ impl SnapshotDelta {
             if f.mask & MASK_AREAS != 0 {
                 total += postcard_len(&f.areas);
             }
+            if f.mask & MASK_ANCHORS != 0 {
+                total += postcard_len(&f.anchors);
+            }
         }
         let events_bytes = postcard_len(&self.events);
         total += events_bytes;
@@ -735,7 +776,7 @@ impl SnapshotDelta {
             let (mask, next) =
                 postcard::take_from_bytes::<u32>(rest).map_err(|_| DecodeError::Malformed)?;
             rest = next;
-            // Every bit up to `MASK_HIDDEN_FLIP` names a field; a higher one is
+            // Every bit up to `MASK_ANCHORS` names a field; a higher one is
             // not a mask this protocol writes.
             if mask & !MASK_ALL != 0 {
                 return Err(DecodeError::Malformed);
@@ -757,6 +798,7 @@ impl SnapshotDelta {
                 areas: expected_areas(&base.areas, tick_delta),
                 motion: expected_motion(base.motion, tick_delta),
                 tempo: expected_tempo(base.tempo, tick_delta),
+                anchors: expected_anchors(&base.anchors, tick_delta),
                 ..base.clone()
             };
             if mask & MASK_CLASS != 0 {
@@ -898,6 +940,12 @@ impl SnapshotDelta {
                     .map_err(|_| DecodeError::Malformed)?;
                 rest = next;
                 f.unit = unit;
+            }
+            if mask & MASK_ANCHORS != 0 {
+                let (anchors, next) = postcard::take_from_bytes::<WireAnchors>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.anchors = anchors;
             }
             if mask & MASK_CONNECTED_FLIP != 0 {
                 f.connected = !f.connected;
@@ -1649,7 +1697,7 @@ mod tests {
 
         // A mask bit no field names.
         let (mut delta, _) = SnapshotDelta::from_pair(&prev, &again).unwrap();
-        delta.fighters[0].mask |= MASK_HIDDEN_FLIP << 1;
+        delta.fighters[0].mask |= MASK_ANCHORS << 1;
         assert_eq!(
             SnapshotDelta::apply(&prev, &delta.encode()),
             Err(DecodeError::Malformed)

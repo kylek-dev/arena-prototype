@@ -33,6 +33,9 @@ pub struct ArenaKit {
     pub classes: Vec<ClassKit>,
     /// The unit registry (ADR 0110), in [`SummonId`] order.
     pub units: Vec<UnitKit>,
+    /// The anchor registry (ADR 0117), in
+    /// [`crate::anchors::AnchorKind`] order.
+    pub anchors: Vec<crate::anchors::AnchorKit>,
 }
 
 /// One class's numbers and kit (ADR 0095), resolved from its class file.
@@ -323,6 +326,7 @@ impl ArenaKit {
                 .expect("the data loader requires the attack spell"),
             classes,
             units: units_from_data(data),
+            anchors: anchors_from_data(data),
         }
     }
 
@@ -690,6 +694,17 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             .iter()
             .map(|effect| effect_from_data(data, effect))
             .collect(),
+        anchor: ability
+            .anchor
+            .as_ref()
+            .map(|rule| crate::anchors::AnchorUse {
+                kind: anchor_of(data, &rule.kind),
+                pick: rule.pick,
+                within_mm: rule.within_mm,
+                from: rule.from,
+                consume: rule.consume,
+                required: rule.required,
+            }),
         spread: ability.spread.map(|spread| Spread {
             every_ticks: data::ticks(spread.every_ms),
             radius_mm: spread.radius_mm,
@@ -734,6 +749,10 @@ fn area_from_data(data: &'static CombatData, area: &AreaData) -> Area {
         },
         ShapeData::AroundCaster { radius_mm } => Shape::Circle {
             centre: Centre::Caster,
+            radius: radius_mm,
+        },
+        ShapeData::AroundAnchors { radius_mm } => Shape::Circle {
+            centre: Centre::Anchors,
             radius: radius_mm,
         },
         ShapeData::AroundTarget { radius_mm } => Shape::Circle {
@@ -841,6 +860,35 @@ fn triggers_from_data(
 /// The unit a validated id names.
 fn summon_of(data: &CombatData, id: &str) -> SummonId {
     SummonId(data.unit_index(id).expect("validated unit id") as u16)
+}
+
+/// The anchor registry from validated data (ADR 0117).
+fn anchors_from_data(data: &'static CombatData) -> Vec<crate::anchors::AnchorKit> {
+    data.anchors()
+        .iter()
+        .map(|anchor| crate::anchors::AnchorKit {
+            id: &anchor.id,
+            name: &anchor.name,
+            lifetime_ticks: data::ticks(anchor.lifetime_ms).max(1),
+            cap: anchor.cap,
+            cap_raised_by: anchor
+                .cap_raised_by
+                .iter()
+                .map(|raise| {
+                    (
+                        data.spell_id(&raise.ability).expect("validated ability id"),
+                        raise.add,
+                    )
+                })
+                .collect(),
+            model: &anchor.model,
+        })
+        .collect()
+}
+
+/// The anchor kind a validated id names.
+fn anchor_of(data: &CombatData, id: &str) -> crate::anchors::AnchorKind {
+    crate::anchors::AnchorKind(data.anchor_index(id).expect("validated anchor id") as u8)
 }
 
 /// The unit registry from validated data (ADR 0110).
@@ -1435,7 +1483,13 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             offset_mm,
             blocked_by_root,
         },
-        EffectData::TeleportTarget { offset_mm } => SpellEffect::TeleportTarget { offset_mm },
+        EffectData::TeleportTarget { offset_mm, to } => {
+            SpellEffect::TeleportTarget { offset_mm, to }
+        }
+        EffectData::OpenAnchor { ref anchor, at } => SpellEffect::OpenAnchor {
+            kind: anchor_of(data, anchor),
+            at,
+        },
         EffectData::Swap {
             blocked_by_root,
             with,
@@ -2245,9 +2299,17 @@ pub enum SpellEffect {
     },
 
     /// Teleports the target at once to `offset_mm` in front of the caster
-    /// (ADR 0106).
+    /// (ADR 0106), or to the anchor its spell finds (ADR 0117).
     TeleportTarget {
         offset_mm: u32,
+        to: crate::forced::TargetTo,
+    },
+
+    /// Opens one of the caster's anchors of `kind` (ADR 0117) at the
+    /// cast's point, the caster or the target, once per cast.
+    OpenAnchor {
+        kind: crate::anchors::AnchorKind,
+        at: crate::anchors::AnchorAt,
     },
 
     /// The caster and its target (or with `companion`, its companion:
@@ -2617,6 +2679,8 @@ pub struct Spell {
     /// How its debuffs spread (ADR 0116); `None` for a spell whose auras
     /// stay where they land.
     pub spread: Option<Spread>,
+    /// What it does with its caster's anchors (ADR 0117), if anything.
+    pub anchor: Option<crate::anchors::AnchorUse>,
     pub effects: Vec<SpellEffect>,
 }
 
@@ -2934,6 +2998,7 @@ impl Spell {
             free_at_aura: None,
             channel: None,
             spread: None,
+            anchor: None,
 
             can_cast_while_moving: false,
             school: None,

@@ -405,6 +405,10 @@ pub struct Combatant {
     /// in the order they landed. They outlive a fallen caster, as its
     /// auras on others do.
     pub areas: Vec<GroundArea>,
+    /// Its ground anchors (ADR 0117), at most
+    /// [`crate::anchors::MAX_FIGHTER_ANCHORS`], oldest first. Everyone sees
+    /// them.
+    pub anchors: Vec<crate::anchors::Anchor>,
     /// A timed move in progress (ADR 0106): a knockback or pull on it, or
     /// its own charge, leap or dash. Its own walking and jumping wait.
     pub motion: Option<ForcedMotion>,
@@ -447,6 +451,7 @@ impl Combatant {
             swing_remaining: 0,
             engaged: None,
             areas: Vec::new(),
+            anchors: Vec::new(),
             motion: None,
             tempo: Tempo::start(class),
             unit: None,
@@ -756,6 +761,7 @@ impl Combatant {
             && self.active_cast.is_none()
             && self.buffered_cast.is_none()
             && self.areas.is_empty()
+            && self.anchors.is_empty()
             && self.swing_remaining <= def.swing_ticks
             && self
                 .engaged
@@ -861,6 +867,8 @@ impl Combatant {
         }
         // Its telegraphs and zones (ADR 0102), of spells it knows.
         crate::zones::valid_areas(&self.areas, roster_len, |spell| self.knows(spell))
+            // Its anchors (ADR 0117), flaring only for spells it knows.
+            && crate::anchors::valid_anchors(&self.anchors, |spell| self.knows(spell))
     }
 }
 
@@ -1049,6 +1057,24 @@ pub enum Rejection {
     /// The spell targets the caster's bond partner, and it has none (ADR
     /// 0113: Threadwalk without a Kinbond).
     NoBond,
+    /// The spell needs one of the caster's anchors, and none is in reach
+    /// (ADR 0117: Misplace with no Tear within 20 m of its target).
+    NoAnchor,
+}
+/// What happened to a ground anchor (ADR 0117).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AnchorChange {
+    /// `spell` opened it.
+    Opened(SpellId),
+    /// Its lifetime ran out.
+    Expired,
+    /// A newer one took its place under the cap.
+    Replaced,
+    /// `spell` used it up: a unit teleported onto it, or its area acted.
+    Consumed(SpellId),
+    /// Its owner fell (an idle anchor, the next tick), or left a hub
+    /// world (every one, at once).
+    Dropped,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InterruptReason {
@@ -1395,6 +1421,14 @@ pub enum ArenaEvent {
         to: usize,
         spell: SpellId,
     },
+    /// One of `actor`'s ground anchors (ADR 0117) of `kind` at `at` opened
+    /// or closed, as `change` says. Everyone sees it.
+    Anchor {
+        actor: usize,
+        kind: crate::anchors::AnchorKind,
+        at: Position,
+        change: AnchorChange,
+    },
     /// `actor` fell this tick. `killer` and `source` name the killing blow:
     /// the hit that took the last of its health, in event order.
     Died {
@@ -1419,6 +1453,7 @@ impl ArenaEvent {
             | Self::Moved { actor }
             | Self::Rejected { actor, .. }
             | Self::Despawned { actor, .. }
+            | Self::Anchor { actor, .. }
             | Self::AreaResolved { actor, .. } => [Some(actor), None, None],
             Self::Summoned { actor, unit, .. } | Self::Regrown { actor, unit } => {
                 [Some(actor), Some(unit), None]
@@ -1661,13 +1696,17 @@ impl Arena {
         fighters: Vec<Combatant>,
         next_id: u32,
     ) -> Option<Self> {
-        if !valid_hub_roster(&slots, &fighters, next_id) {
+        let layout = crate::hub::plaza();
+        // Anchors lie on open floor (ADR 0117).
+        if !valid_hub_roster(&slots, &fighters, next_id)
+            || !crate::anchors::valid_places(&layout, &fighters)
+        {
             return None;
         }
         Some(Self {
             tick,
             max_round_ticks: MAX_ROUND_TICKS,
-            layout: crate::hub::plaza(),
+            layout,
             fighters,
             result: None,
             position_history: PositionHistory::default(),
@@ -1728,7 +1767,8 @@ impl Arena {
     /// vacant, and every cast aimed at them ends as if they fell: the
     /// returned events interrupt casts in progress (reason `TargetDead`) and
     /// held casts are dropped, so nothing aimed at the leaver can land on
-    /// whoever takes the slot next. `None` (and no change) unless `actor`
+    /// whoever takes the slot next. Their ground anchors close (`Dropped`,
+    /// ADR 0117), flaring ones too. `None` (and no change) unless `actor`
     /// holds a player.
     pub fn leave(&mut self, actor: usize) -> Option<Vec<ArenaEvent>> {
         if self.rules != Rules::Hub
@@ -1737,6 +1777,16 @@ impl Arena {
             return None;
         }
         self.slots[actor] = Slot::VACANT;
+        let mut events: Vec<ArenaEvent> = self.fighters[actor]
+            .anchors
+            .iter()
+            .map(|anchor| ArenaEvent::Anchor {
+                actor,
+                kind: anchor.kind,
+                at: anchor.centre,
+                change: AnchorChange::Dropped,
+            })
+            .collect();
         self.fighters[actor] = vacant_fighter();
         // Nothing the leaver cast lingers for whoever takes the slot next,
         // and no zone remembers the leaver (ADR 0102).
@@ -1744,7 +1794,6 @@ impl Arena {
             fighter.auras.remove_where(|aura| aura.caster == actor);
         }
         self.forget_in_zones(actor);
-        let mut events = Vec::new();
         for (caster, fighter) in self.fighters.iter_mut().enumerate() {
             if fighter
                 .buffered_cast
@@ -2408,7 +2457,8 @@ impl Arena {
         fighters: Vec<Combatant>,
         result: Option<RoundResult>,
     ) -> Option<Self> {
-        if !valid_fighters(&fighters) {
+        // Anchors lie on open floor (ADR 0117).
+        if !valid_fighters(&fighters) || !crate::anchors::valid_places(&layout, &fighters) {
             return None;
         }
         Some(Self {
@@ -2450,7 +2500,10 @@ impl Arena {
         fighters: &[Combatant],
         result: Option<RoundResult>,
     ) -> bool {
-        if self.rules != Rules::Match || !valid_fighters(fighters) {
+        if self.rules != Rules::Match
+            || !valid_fighters(fighters)
+            || !crate::anchors::valid_places(&self.layout, fighters)
+        {
             return false;
         }
         self.tick = tick;
@@ -2597,6 +2650,9 @@ impl Arena {
             && area_anchor(&self.fighters, actor, spell, target).is_none()
         {
             return Err(Rejection::NoSummons);
+        }
+        if let Some(reason) = anchor_refusal(&self.fighters, actor, spell, target, &[]) {
+            return Err(reason);
         }
         let unchannelled;
         let fighter = if fighter.breakable_channel().is_some() {
@@ -3514,6 +3570,15 @@ impl Arena {
                 reject(&mut events, actor, Rejection::NoSummons);
                 continue;
             }
+            // A spell that needs one of the caster's ground anchors (ADR
+            // 0117) is refused without one in reach, before anything is
+            // paid.
+            if let Some(reason) =
+                anchor_refusal(pre_combat, actor, spell, target, &queued.taken_anchors)
+            {
+                reject(&mut events, actor, reason);
+                continue;
+            }
             let tried = casting.try_cast(&mut combat, &mut caster, &def, target_ctx.as_ref());
             if breaking
                 && tried.is_ok()
@@ -3818,6 +3883,11 @@ impl Arena {
             };
             zone_step::step(&mut self.fighters, before, &mut out);
             zone_step::place(&mut self.fighters, placed, &mut out);
+            // Ground anchors (ADR 0117): they count down, flares act, and
+            // what this tick's casts did to anchors lands.
+            anchor_step::step(&mut self.fighters, before, &mut out);
+            let changes = std::mem::take(&mut out.queued.anchors);
+            anchor_step::apply(&mut self.fighters, changes, out.applications, out.events);
         }
 
         // 4s. Auto attacks (ADR 0099): every fighter whose class has a weapon
@@ -5498,7 +5568,7 @@ impl Arena {
                     to,
                 });
             }
-            Moving::Teleport { to, face } => {
+            Moving::Teleport { to, face, used } => {
                 let full = distance(from, to);
                 let Some(share) = allowed(full, &mut self.fighters, events) else {
                     return;
@@ -5535,6 +5605,11 @@ impl Arena {
                     from,
                     to,
                 });
+                // The anchor it landed on closes (ADR 0117), only once
+                // the unit has moved.
+                if let Some((owner, anchor)) = used {
+                    anchor_step::consume_moved(&mut self.fighters, owner, spell, anchor, events);
+                }
             }
             Moving::Swap { with } => {
                 let mine = self.fighters[unit].position;
@@ -5724,6 +5799,25 @@ impl Arena {
                 Some(engaged) => {
                     hash.write(&[1, u8::from(engaged.chosen)]);
                     hash.write(&(engaged.actor as u32).to_le_bytes());
+                }
+            }
+            // Ground anchors (ADR 0117), only when there are some, so a
+            // world without them hashes as before.
+            if !fighter.anchors.is_empty() {
+                hash.write(&[0xA7, fighter.anchors.len() as u8]);
+                for anchor in &fighter.anchors {
+                    hash.write(&[anchor.kind.0]);
+                    hash.write(&anchor.centre.x.to_le_bytes());
+                    hash.write(&anchor.centre.z.to_le_bytes());
+                    hash.write(&anchor.remaining_ticks.to_le_bytes());
+                    match anchor.flare {
+                        None => hash.write(&[0]),
+                        Some(flare) => {
+                            hash.write(&[1]);
+                            hash.write_spell(flare.spell);
+                            hash.write(&flare.remaining_ticks.to_le_bytes());
+                        }
+                    }
                 }
             }
             // Telegraphs and zones (ADR 0102).
@@ -6222,6 +6316,70 @@ fn area_anchor(
 }
 
 /// Whether `spell`'s area is centred on a summon (ADR 0111).
+/// The places among `actor`'s anchors that `spell`'s `anchor` rule finds
+/// (ADR 0117) as `fighters` stand: measured from the caster or from
+/// `target`; none without a rule, or measured from a target it lacks.
+fn found_anchors(
+    fighters: &[Combatant],
+    actor: usize,
+    spell: SpellId,
+    target: Option<usize>,
+    taken: &[(usize, crate::anchors::Anchor)],
+) -> Vec<usize> {
+    use crate::anchors::AnchorFrom;
+    let Some(rule) = spell.spell().anchor else {
+        return Vec::new();
+    };
+    let from = match rule.from {
+        AnchorFrom::Caster => fighters[actor].position,
+        AnchorFrom::Target => match target.and_then(|target| fighters.get(target)) {
+            Some(unit) => unit.position,
+            None => return Vec::new(),
+        },
+    };
+    let mine: Vec<crate::anchors::Anchor> = taken
+        .iter()
+        .filter(|(owner, _)| *owner == actor)
+        .map(|(_, anchor)| *anchor)
+        .collect();
+    crate::anchors::find(&fighters[actor].anchors, &rule, from, &mine)
+}
+
+/// `NoAnchor` when `spell` needs one of `actor`'s anchors (a `required`
+/// rule, ADR 0117) and finds none not `taken` by an earlier cast this
+/// tick. A rule measured from a target the cast lacks is left to the
+/// target checks.
+fn anchor_refusal(
+    fighters: &[Combatant],
+    actor: usize,
+    spell: SpellId,
+    target: Option<usize>,
+    taken: &[(usize, crate::anchors::Anchor)],
+) -> Option<Rejection> {
+    let rule = spell.spell().anchor?;
+    if rule.from == crate::anchors::AnchorFrom::Target
+        && target.is_none_or(|target| target >= fighters.len())
+    {
+        return None;
+    }
+    (rule.required && found_anchors(fighters, actor, spell, target, taken).is_empty())
+        .then_some(Rejection::NoAnchor)
+}
+
+/// The newest of the anchors `spell` finds for `actor` (ADR 0117) not
+/// `taken` by an earlier cast this tick, as `(owner, anchor)`.
+fn newest_anchor(
+    fighters: &[Combatant],
+    actor: usize,
+    spell: SpellId,
+    target: Option<usize>,
+    taken: &[(usize, crate::anchors::Anchor)],
+) -> Option<(usize, crate::anchors::Anchor)> {
+    found_anchors(fighters, actor, spell, target, taken)
+        .last()
+        .map(|&index| (actor, fighters[actor].anchors[index]))
+}
+
 fn around_summon(spell: SpellId) -> Option<bool> {
     use crate::area::{Centre, Shape};
     match spell.spell().area.as_ref()?.shape {
@@ -6750,6 +6908,12 @@ struct Queued {
     /// consume takes off the target (ADR 0116), after this tick's auras;
     /// `effects` the bits of the effects it counted.
     consumes: Vec<(usize, usize, SpellId, u64)>,
+    /// Anchors this tick's casts open, flare or use up (ADR 0117), landed
+    /// in 4z after the anchor step.
+    anchors: Vec<anchor_step::Queued>,
+    /// `(owner, anchor as the tick began)` for each anchor a cast this tick
+    /// found and used (ADR 0117): it serves no later cast this tick.
+    taken_anchors: Vec<(usize, crate::anchors::Anchor)>,
 }
 
 /// A `Summon` one tick's effects queued (ADR 0110): `count` of `kind`
@@ -6808,8 +6972,14 @@ enum Moving {
         untargetable: bool,
     },
     /// An instant move to `to` (reached from where it starts or from its
-    /// anchor, so never inside a wall), turning to `face`.
-    Teleport { to: Position, face: Option<u16> },
+    /// anchor, so never inside a wall), turning to `face`. Onto `used`,
+    /// `(owner, anchor as the tick began)`, a ground anchor its spell may
+    /// consume once the unit has moved (ADR 0117).
+    Teleport {
+        to: Position,
+        face: Option<u16>,
+        used: Option<(usize, crate::anchors::Anchor)>,
+    },
     /// The unit and `with` trade places.
     Swap { with: usize },
 }
@@ -6949,6 +7119,87 @@ fn queue_spell_effects(
     // and before a telegraph waits: a leap lands under its marker.
     if let Some(effect) = prepared.spell.caster_move() {
         queue_caster_move(actor, prepared, effect, before, out);
+    }
+    // An anchor it opens (ADR 0117), once per cast, whoever its area
+    // picks.
+    if let Some(&SpellEffect::OpenAnchor { kind, at }) = prepared
+        .spell
+        .effects
+        .iter()
+        .find(|effect| matches!(effect, SpellEffect::OpenAnchor { .. }))
+    {
+        use crate::anchors::AnchorAt;
+        let place = match at {
+            AnchorAt::Point => prepared.point,
+            AnchorAt::Caster => Some(before.pre_combat[actor].position),
+            AnchorAt::Target => prepared
+                .target_id
+                .map(|target| before.pre_combat[target].position),
+        };
+        if let Some(at) = place {
+            out.queued.anchors.push(anchor_step::Queued::Open {
+                owner: actor,
+                spell: prepared.spell.id,
+                kind,
+                at,
+            });
+        }
+    }
+    // An area around the caster's anchors (ADR 0117) acts around each it
+    // finds, or with a delay makes them flare; nothing else of it acts.
+    if let Some(area) = prepared.spell.area.as_ref()
+        && area.around_anchors()
+    {
+        let spell = prepared.spell.id;
+        let mine = &before.pre_combat[actor].anchors;
+        let found: Vec<crate::anchors::Anchor> = found_anchors(
+            before.pre_combat,
+            actor,
+            spell,
+            prepared.target_id,
+            &out.queued.taken_anchors,
+        )
+        .into_iter()
+        .map(|index| mine[index])
+        .collect();
+        // Each serves one cast this tick.
+        out.queued
+            .taken_anchors
+            .extend(found.iter().map(|&anchor| (actor, anchor)));
+        let consume = prepared.spell.anchor.is_some_and(|rule| rule.consume);
+        if area.delay_ticks > 0 {
+            for &anchor in &found {
+                out.queued.anchors.push(anchor_step::Queued::Flare {
+                    owner: actor,
+                    spell,
+                    anchor,
+                });
+            }
+            return;
+        }
+        let centres: Vec<Position> = found.iter().map(|anchor| anchor.centre).collect();
+        anchor_step::act_around(
+            actor,
+            spell,
+            &prepared.spell.effects,
+            &centres,
+            Before {
+                spent: prepared.spent,
+                consumed: prepared.consumed,
+                ..before
+            },
+            out,
+        );
+        if consume {
+            for anchor in found {
+                out.queued.anchors.push(anchor_step::Queued::Consume {
+                    owner: actor,
+                    spell,
+                    anchor,
+                });
+            }
+        }
+        return;
     }
     // The unit its area is centred on, if any (ADR 0111).
     let unit = area_anchor(
@@ -7569,7 +7820,22 @@ fn queue_effects_on(
             | SpellEffect::TeleportTarget { .. }
                 if target != actor =>
             {
-                if let Some(what) = forced_move(actor, effect, target, before) {
+                if let Some(what) = forced_move(
+                    actor,
+                    spell,
+                    effect,
+                    target,
+                    before,
+                    &out.queued.taken_anchors,
+                ) {
+                    // The anchor it lands on serves one cast this tick
+                    // (ADR 0117).
+                    if let Moving::Teleport {
+                        used: Some(used), ..
+                    } = what
+                    {
+                        out.queued.taken_anchors.push(used);
+                    }
                     out.queued.moves.push(QueuedMove {
                         actor,
                         spell,
@@ -7592,9 +7858,11 @@ fn queue_effects_on(
 /// the walls let it reach. `None` when it would not move.
 fn forced_move(
     actor: usize,
+    spell: SpellId,
     effect: &SpellEffect,
     target: usize,
     before: Before,
+    taken: &[(usize, crate::anchors::Anchor)],
 ) -> Option<Moving> {
     use crate::forced::{KnockFrom, MotionGoal, PullTo, along, distance, short_of, toward};
     let caster = &before.pre_combat[actor];
@@ -7643,10 +7911,26 @@ fn forced_move(
             };
             timed(Displacement::Pull, toward(at, end, distance_mm), pace)
         }
-        SpellEffect::TeleportTarget { offset_mm } => {
+        SpellEffect::TeleportTarget {
+            to: crate::forced::TargetTo::Anchor,
+            ..
+        } => {
+            // Onto the newest anchor the spell finds (ADR 0117: Misplace).
+            let used = newest_anchor(before.pre_combat, actor, spell, Some(target), taken)?;
+            (used.1.centre != at).then_some(Moving::Teleport {
+                to: used.1.centre,
+                face: None,
+                used: Some(used),
+            })
+        }
+        SpellEffect::TeleportTarget { offset_mm, .. } => {
             let wanted = along(caster.position, facing, i64::from(offset_mm));
             let to = crate::forced::travel(before.layout, caster.position, wanted);
-            (to != at).then_some(Moving::Teleport { to, face: None })
+            (to != at).then_some(Moving::Teleport {
+                to,
+                face: None,
+                used: None,
+            })
         }
         _ => None,
     }
@@ -7755,12 +8039,41 @@ fn queue_caster_move(
                 Moving::Teleport {
                     to: point,
                     face: None,
+                    used: None,
                 }
             }
             TeleportTo::Forward => Moving::Teleport {
                 to: travel(before.layout, at, along(at, facing, i64::from(distance_mm))),
                 face: None,
+                used: None,
             },
+            // To the newest anchor found (ADR 0117: Stepthrough), else
+            // forward as far as walls let it, if the data says how far.
+            TeleportTo::Anchor => {
+                match newest_anchor(
+                    before.pre_combat,
+                    actor,
+                    prepared.spell.id,
+                    prepared.target_id,
+                    &out.queued.taken_anchors,
+                ) {
+                    Some(used) => {
+                        // It serves one cast this tick.
+                        out.queued.taken_anchors.push(used);
+                        Moving::Teleport {
+                            to: used.1.centre,
+                            face: None,
+                            used: Some(used),
+                        }
+                    }
+                    None if distance_mm > 0 => Moving::Teleport {
+                        to: travel(before.layout, at, along(at, facing, i64::from(distance_mm))),
+                        face: None,
+                        used: None,
+                    },
+                    None => return,
+                }
+            }
             TeleportTo::BehindTarget | TeleportTo::BesideTarget => {
                 let Some(target) = target else {
                     return;
@@ -7777,7 +8090,11 @@ fn queue_caster_move(
                         i64::from(landing.z) - i64::from(unit.position.z),
                     )
                 });
-                Moving::Teleport { to: landing, face }
+                Moving::Teleport {
+                    to: landing,
+                    face,
+                    used: None,
+                }
             }
             // Beside the caster's companion (ADR 0111), as beside an ally.
             TeleportTo::Companion => {
@@ -7793,6 +8110,7 @@ fn queue_caster_move(
                 Moving::Teleport {
                     to: landing,
                     face: None,
+                    used: None,
                 }
             }
         },
@@ -9688,6 +10006,7 @@ mod tests {
                     swing_remaining: 0,
                     engaged: None,
                     areas: Vec::new(),
+                    anchors: Vec::new(),
                     motion: None,
                     tempo: Tempo::IDLE,
                     unit: None,
@@ -9747,6 +10066,7 @@ mod tests {
                     swing_remaining: 0,
                     engaged: None,
                     areas: Vec::new(),
+                    anchors: Vec::new(),
                     // A knockback in flight (ADR 0106).
                     motion: Some(ForcedMotion {
                         kind: Displacement::Knockback,
@@ -9771,7 +10091,7 @@ mod tests {
         assert_eq!(arena.state_hash(), GOLDEN_STATE_HASH);
         assert_eq!(arena.clone().state_hash(), arena.state_hash());
         let mut seen = vec![arena.state_hash()];
-        let mutations: [fn(&mut Arena); 53] = [
+        let mutations: [fn(&mut Arena); 55] = [
             |a| a.fighters[0].class = Class::PlagueDoctor,
             // What the rules remember (ADR 0114): an entry, and a capped
             // gain's second.
@@ -9915,6 +10235,26 @@ mod tests {
             |a| a.fighters[0].areas[0].entered = 2,
             // The unit it follows (ADR 0111).
             |a| a.fighters[0].areas[0].anchor = Some(1),
+            // A ground anchor (ADR 0117), idle and flaring.
+            |a| {
+                a.fighters[0].anchors.push(crate::anchors::Anchor {
+                    kind: crate::anchors::AnchorKind(0),
+                    centre: Position { x: 1_000, z: 0 },
+                    remaining_ticks: 30,
+                    flare: None,
+                })
+            },
+            |a| {
+                a.fighters[0].anchors.push(crate::anchors::Anchor {
+                    kind: crate::anchors::AnchorKind(0),
+                    centre: Position { x: 1_000, z: 0 },
+                    remaining_ticks: 30,
+                    flare: Some(crate::anchors::Flare {
+                        spell: SpellId::named("test_collapse"),
+                        remaining_ticks: 3,
+                    }),
+                })
+            },
             // A timed move (ADR 0106), each of its fields.
             |a| a.fighters[1].motion.as_mut().unwrap().kind = Displacement::Pull,
             |a| a.fighters[1].motion.as_mut().unwrap().spell = SpellId::named("rift_bolt"),
@@ -11424,12 +11764,17 @@ mod tests {
     // 0114); an empty ledger hashes nothing. Slice 1.13b (rules 30): the
     // channel fixtures' cooldowns before Break Free's (ADR 0115). Slice
     // 1.13c (rules 31): the spreading fixtures' cooldowns before Break
-    // Free's (ADR 0116).
-    const GOLDEN_STATE_HASH: u64 = 1_430_114_878_745_032_012;
+    // Free's (ADR 0116). Slice 1.14 (rules 32): the anchor fixtures'
+    // cooldowns before Break Free's; each fighter's ground anchors before
+    // its areas, only when it has some (ADR 0117).
+    const GOLDEN_STATE_HASH: u64 = 15_041_793_898_148_293_516;
 }
 
 #[path = "arena_zones.rs"]
 mod zone_step;
+
+#[path = "arena_anchors.rs"]
+mod anchor_step;
 
 #[path = "arena_procs.rs"]
 mod proc_step;
@@ -11516,3 +11861,7 @@ mod proc_tests;
 #[cfg(test)]
 #[path = "arena_channel_tests.rs"]
 mod channel_tests;
+
+#[cfg(test)]
+#[path = "arena_anchor_tests.rs"]
+mod anchor_tests;

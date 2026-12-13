@@ -110,6 +110,20 @@ pub enum TeleportTo {
     /// `offset_mm` from the caster's companion toward the caster (ADR
     /// 0111): the ability's `relay` unit, which must stand.
     Companion,
+    /// The newest anchor the ability's `anchor` rule finds (ADR 0117:
+    /// Stepthrough); with none, `distance_mm` along its facing, stopped by
+    /// walls (0: it stays).
+    Anchor,
+}
+
+/// Where a `TeleportTarget` puts its target (data `to`, ADR 0117).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize)]
+pub enum TargetTo {
+    /// `offset_mm` in front of the caster, as far as walls let it.
+    #[default]
+    Front,
+    /// The newest anchor the ability's `anchor` rule finds (Misplace).
+    Anchor,
 }
 
 /// How fast a timed move goes: a speed, or a fixed time for the whole

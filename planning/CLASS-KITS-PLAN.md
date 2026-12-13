@@ -527,7 +527,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
     time that jumps to the nearest unaffected enemy (host cap, rate and
     radius modifiers) (M60), strain-jump resource triggers, and consuming
     a damage over time for its remaining damage (M61).
-- [ ] **1.14 Ground anchors.** Persistent owned ground objects (Riftcaller
+- [x] **1.14 Ground anchors.** Done: `[[anchors]]` kinds per class (lifetime, cap, aura-raised cap, model; at most 4 per fighter), `OpenAnchor` at a point, the caster or the target with the oldest idle anchor replaced, newest-in-reach and every-in-reach lookups with `NoAnchor`, teleports consuming the anchor only when the unit moved, `AroundAnchors` flaring areas, anchors visible to all with events that would place a hidden owner withheld, a crossed-diamond marker (pending human review); protocol 38, rules 32, ADR 0117; the kit's stale Seam Collapse cap line fixed to 3. Persistent owned ground objects (Riftcaller
   Tears) with caps, lifetimes and interactions.
 - [ ] **1.15 Aura rules and control behaviour.** An aura on only one target
   per caster (a new cast ends the old one), effects that cure the caster's

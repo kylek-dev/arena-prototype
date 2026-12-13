@@ -13,6 +13,7 @@ pub mod prediction;
 
 pub use cooldowns::WireCooldowns;
 
+use arena_sim::anchors::{Anchor, AnchorKind, Flare, MAX_FIGHTER_ANCHORS};
 use arena_sim::arena::{
     ActiveCastState, ActorInput, Arena, ArenaEvent, AuraRemoval, Axes, BufferedCast, CastAction,
     Combatant, Displacement, Engaged, InterruptReason, Interrupter, MAX_ROSTER, MAX_ROUND_TICKS,
@@ -175,7 +176,17 @@ use serde::{Deserialize, Serialize};
 ///     another; refused naming one unit twice or a spell that does not
 ///     spread, and kept from a recipient that cannot see either unit);
 ///     `AuraRemoved` may be `Consumed` for an aura some spell consumes.
-pub const PROTOCOL_VERSION: u16 = 37;
+/// 38: ground anchors (ADR 0117): each `FighterState` carries `anchors`
+///     after `unit` (at most four `(kind, x, z, remaining_ticks, flare)`,
+///     oldest first, kept in a hidden form), deltas send them behind
+///     `MASK_ANCHORS` when they differ from plain countdown; the `Anchor`
+///     event after `Spread` (opened, expired, replaced, consumed or
+///     dropped; refused for a kind the data does not define or a spell
+///     that does not open or use it; kept from a recipient a hidden owner
+///     is hidden from only when it opened at the owner or closed under its
+///     teleport); the `NoAnchor`
+///     rejection after `NoBond`.
+pub const PROTOCOL_VERSION: u16 = 38;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -347,7 +358,18 @@ pub const PROTOCOL_VERSION: u16 = 37;
 ///    and widen the reach; Strain gains per jump; consumes take a strain
 ///    off a target and deal its pulses left at once at a multiplier; the
 ///    melee fixture's spreading spells.
-pub const RULES_VERSION: u32 = 31;
+/// 32: ground anchors (ADR 0117): abilities open owned anchors (at the
+///    point, the caster or the target) that last their kind's lifetime,
+///    the oldest replaced past the kind's cap (raised by auras); abilities
+///    find the newest idle anchor in reach of the caster or the target, or
+///    all of them, and refuse without one (`NoAnchor`) unless they fall
+///    back; teleports to the newest anchor (forward when none, consumed
+///    only when the unit moved), targets moved to one, and areas that
+///    flare every anchor, then act around each (one unit at most once, by
+///    its nearest anchor, the area's cap over all of them) and close them;
+///    a fallen owner's idle anchors close; the melee fixture's anchor
+///    spells.
+pub const RULES_VERSION: u32 = 32;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -361,7 +383,9 @@ pub const MAX_CLIENT_FRAME: usize = 1024;
 /// `the_largest_world_snapshot_fits_a_frame`); a full 3v3 snapshot is far
 /// smaller. At protocol 33 (ADR 0111: an anchor on every area) they are
 /// 19,485 (21,017) bytes, and the largest match with summons, a companion
-/// on every player among them, 17,715 (19,247). The server never sends a
+/// on every player among them, 17,715 (19,247). At protocol 38 (ADR 0117:
+/// four flaring ground anchors at the far corner on every player) they
+/// are 22,704 (24,412) and 18,381 (20,089). The server never sends a
 /// larger frame.
 pub const MAX_SERVER_FRAME: usize = 32 * 1024;
 /// Largest join ticket accepted in `Hello`.
@@ -1436,6 +1460,80 @@ impl<'de> Deserialize<'de> for WireAreas {
     }
 }
 
+/// A fighter's ground anchors on the wire (ADR 0117, protocol 38): a
+/// sequence of at most [`MAX_FIGHTER_ANCHORS`] `(kind, x, z,
+/// remaining_ticks, flare)`, oldest first, `flare` the `(spell,
+/// remaining_ticks)` of a flaring anchor. Decoding refuses longer lists;
+/// what each anchor may be is checked with the rest of the fighter by
+/// [`Combatant::is_valid`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WireAnchors(pub Vec<Anchor>);
+
+#[derive(Serialize, Deserialize)]
+struct WireAnchor {
+    kind: u8,
+    x: i32,
+    z: i32,
+    remaining_ticks: u32,
+    flare: Option<(WireSpell, u32)>,
+}
+
+impl Serialize for WireAnchors {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeSeq;
+        let mut seq = serializer.serialize_seq(Some(self.0.len()))?;
+        for anchor in &self.0 {
+            seq.serialize_element(&WireAnchor {
+                kind: anchor.kind.0,
+                x: anchor.centre.x,
+                z: anchor.centre.z,
+                remaining_ticks: anchor.remaining_ticks,
+                flare: anchor
+                    .flare
+                    .map(|flare| (flare.spell.into(), flare.remaining_ticks)),
+            })?;
+        }
+        seq.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for WireAnchors {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visit;
+        impl<'de> serde::de::Visitor<'de> for Visit {
+            type Value = WireAnchors;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                write!(f, "at most {MAX_FIGHTER_ANCHORS} anchors")
+            }
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> Result<Self::Value, A::Error> {
+                let mut list = Vec::new();
+                while let Some(anchor) = seq.next_element::<WireAnchor>()? {
+                    if list.len() == MAX_FIGHTER_ANCHORS {
+                        return Err(serde::de::Error::invalid_length(list.len() + 1, &self));
+                    }
+                    list.push(Anchor {
+                        kind: AnchorKind(anchor.kind),
+                        centre: Position {
+                            x: anchor.x,
+                            z: anchor.z,
+                        },
+                        remaining_ticks: anchor.remaining_ticks,
+                        flare: anchor.flare.map(|(spell, remaining_ticks)| Flare {
+                            spell: spell.into(),
+                            remaining_ticks,
+                        }),
+                    });
+                }
+                Ok(WireAnchors(list))
+            }
+        }
+        deserializer.deserialize_seq(Visit)
+    }
+}
+
 /// The enemy a fighter's weapon is engaged with (ADR 0099): its actor and
 /// whether the fighter chose it by casting at it. The roster checks it
 /// (an enemy, a fighter with a weapon, none in a hub world).
@@ -1852,6 +1950,9 @@ pub struct FighterState {
     pub tempo: WireTempo,
     /// A summon's own state (ADR 0110, protocol 32); `None` for a player.
     pub unit: Option<WireUnit>,
+    /// The fighter's ground anchors (ADR 0117, protocol 38), sent to
+    /// everyone, its hidden form included.
+    pub anchors: WireAnchors,
     /// Whether this fighter's player is attached. A disconnected fighter
     /// stands idle (no forfeit) and its player may rejoin with the same
     /// ticket; clients show it as disconnected. Not part of the rules or
@@ -1891,6 +1992,7 @@ impl FighterState {
             swing_remaining: self.swing_remaining,
             engaged: self.engaged.map(WireEngaged::engaged),
             areas: self.areas.0.clone(),
+            anchors: self.anchors.0.clone(),
             motion: self.motion.map(WireMotion::motion),
             tempo: self.tempo.0,
             unit: self.unit.map(WireUnit::unit),
@@ -1922,6 +2024,7 @@ impl FighterState {
             motion: fighter.motion.map(WireMotion::of),
             tempo: WireTempo(fighter.tempo),
             unit: fighter.unit.map(WireUnit::of),
+            anchors: WireAnchors(fighter.anchors.clone()),
             connected,
             hidden: false,
         }
@@ -1961,8 +2064,9 @@ fn is_concealed(cooldowns: &[u32], buffered: bool) -> bool {
 
 /// Reduces `fighter` to its hidden form (ADR 0112): what an enemy beyond
 /// its stealth's detection radius is sent. It keeps its class, health,
-/// resources, diminishing returns, resource timing, summon state and its
-/// own areas (placed where everyone saw them); where it is, where it
+/// resources, diminishing returns, resource timing, summon state, its
+/// own areas (placed where everyone saw them) and its ground anchors
+/// (everyone sees them, ADR 0117); where it is, where it
 /// faces, how it moves, what it casts, its timers, its auras and its
 /// weapon's aim are gone. Idempotent.
 pub fn hide(fighter: &mut Combatant) {
@@ -2682,6 +2786,40 @@ pub enum WireEvent {
         to: u8,
         spell: WireSpell,
     },
+    /// One of `actor`'s ground anchors of `kind` at `at` opened or closed,
+    /// as `change` says (ADR 0117, protocol 38). Everyone sees anchors;
+    /// only an opening at a hidden owner, or a closing under its own
+    /// teleport, is kept from those it is hidden from
+    /// ([`WireEvent::reveals`]).
+    Anchor {
+        actor: u8,
+        kind: u8,
+        at: [i32; 2],
+        change: WireAnchorChange,
+    },
+}
+
+/// How a ground anchor opened or closed (ADR 0117).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WireAnchorChange {
+    Opened(WireSpell),
+    Expired,
+    Replaced,
+    Consumed(WireSpell),
+    Dropped,
+}
+
+impl From<arena_sim::arena::AnchorChange> for WireAnchorChange {
+    fn from(change: arena_sim::arena::AnchorChange) -> Self {
+        use arena_sim::arena::AnchorChange;
+        match change {
+            AnchorChange::Opened(spell) => Self::Opened(spell.into()),
+            AnchorChange::Expired => Self::Expired,
+            AnchorChange::Replaced => Self::Replaced,
+            AnchorChange::Consumed(spell) => Self::Consumed(spell.into()),
+            AnchorChange::Dropped => Self::Dropped,
+        }
+    }
 }
 
 /// What moved a blow or a heal (ADR 0113).
@@ -2984,6 +3122,17 @@ impl WireEvent {
                 from: actor(from)?,
                 to: actor(to)?,
                 spell: spell.into(),
+            }),
+            ArenaEvent::Anchor {
+                actor: index,
+                kind,
+                at,
+                change,
+            } => Some(Self::Anchor {
+                actor: actor(index)?,
+                kind: kind.0,
+                at: [at.x, at.z],
+                change: change.into(),
             }),
             ArenaEvent::Died {
                 actor: index,
@@ -3472,6 +3621,34 @@ impl WireEvent {
                     && from != to
                     && SpellId::from(spell).spell().spread.is_some()
             }
+            // Only a spell that opens a kind opens it; only one that uses
+            // a kind consumes it (ADR 0117).
+            Self::Anchor {
+                actor,
+                kind,
+                at,
+                change,
+            } => {
+                let Some(kind) = AnchorKind::from_index(kind) else {
+                    return false;
+                };
+                valid_actor(actor)
+                    && ground_point_in_bounds(Position { x: at[0], z: at[1] })
+                    && match change {
+                        WireAnchorChange::Opened(spell) => {
+                            SpellId::from(spell).spell().effects.iter().any(|effect| {
+                                matches!(effect, SpellEffect::OpenAnchor { kind: opened, .. } if *opened == kind)
+                            })
+                        }
+                        WireAnchorChange::Consumed(spell) => SpellId::from(spell)
+                            .spell()
+                            .anchor
+                            .is_some_and(|rule| rule.kind == kind && rule.consume),
+                        WireAnchorChange::Expired
+                        | WireAnchorChange::Replaced
+                        | WireAnchorChange::Dropped => true,
+                    }
+            }
             // Only a telegraphed area acts after a delay.
             Self::AreaResolved { actor, spell } => {
                 valid_actor(actor)
@@ -3513,7 +3690,9 @@ impl WireEvent {
     /// or anything an area or ground zone did to it (a hit, heal, shield,
     /// aura, crowd control, dispel or immunity there tells that it stood
     /// inside that area), or a link it cast landing, refreshing or ending
-    /// (ADR 0113). A recipient it is hidden from is not sent these;
+    /// (ADR 0113), or an anchor of its opening at it or closing as it
+    /// teleports there (ADR 0117). A recipient it is hidden from is not
+    /// sent these;
     /// the area still acts on it, and the outcomes of its own blows and
     /// the rest of what reaches it still go to everyone, as its health
     /// does.
@@ -3575,6 +3754,38 @@ impl WireEvent {
             Self::Transferred { from, to, .. } => of(from) || of(to),
             // A jump tells where both units stand (ADR 0116).
             Self::Spread { from, to, .. } => of(from) || of(to),
+            // An anchor a hidden owner opens at itself, or steps onto, is
+            // where it stands (ADR 0117); its other anchor events are not.
+            Self::Anchor { actor, change, .. } => {
+                of(actor)
+                    && match change {
+                        WireAnchorChange::Opened(spell) => {
+                            SpellId::from(spell).spell().effects.iter().any(|effect| {
+                                matches!(
+                                    effect,
+                                    SpellEffect::OpenAnchor {
+                                        at: arena_sim::anchors::AnchorAt::Caster,
+                                        ..
+                                    }
+                                )
+                            })
+                        }
+                        WireAnchorChange::Consumed(spell) => {
+                            SpellId::from(spell).spell().effects.iter().any(|effect| {
+                                matches!(
+                                    effect,
+                                    SpellEffect::Teleport {
+                                        to: arena_sim::forced::TeleportTo::Anchor,
+                                        ..
+                                    }
+                                )
+                            })
+                        }
+                        WireAnchorChange::Expired
+                        | WireAnchorChange::Replaced
+                        | WireAnchorChange::Dropped => false,
+                    }
+            }
             Self::Finished(_)
             | Self::Rejected(_)
             | Self::Summoned { .. }
@@ -3626,6 +3837,9 @@ pub enum WireRejection {
     /// The spell targets the caster's bond partner, and it has none (ADR
     /// 0113, protocol 36).
     NoBond,
+    /// The spell needs one of the caster's ground anchors in reach, and
+    /// none is (ADR 0117, protocol 38).
+    NoAnchor,
 }
 impl From<WireRejection> for Rejection {
     fn from(reason: WireRejection) -> Self {
@@ -3656,6 +3870,7 @@ impl From<WireRejection> for Rejection {
             WireRejection::NoSummons => Self::NoSummons,
             WireRejection::NoCompanion => Self::NoCompanion,
             WireRejection::NoBond => Self::NoBond,
+            WireRejection::NoAnchor => Self::NoAnchor,
         }
     }
 }
@@ -3688,6 +3903,7 @@ impl From<Rejection> for WireRejection {
             Rejection::NoSummons => Self::NoSummons,
             Rejection::NoCompanion => Self::NoCompanion,
             Rejection::NoBond => Self::NoBond,
+            Rejection::NoAnchor => Self::NoAnchor,
         }
     }
 }

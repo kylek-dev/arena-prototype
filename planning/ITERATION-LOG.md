@@ -1630,3 +1630,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): the decoder finds consumes inside branches, an immune target keeps its strain, a consume removes only the auras it counted, burst tests for modifiers, shields and other casters, the Plague Bell example, and Fume Flask's zone-applied aura assigned to 1.15. The user decided the host-cap rule for direct casts mid-slice.
 - **Learnings:** fix carriers at the start of a pulse and mark new hosts at once, so spreading can never chain or overshoot its cap within a tick.
 - **Next Recommended Slice:** 1.14, ground anchors (`auto/mech-anchors`).
+
+## 2026-12-13 — Class kits slice 1.14: ground anchors
+- **Branch / Commit:** `auto/mech-anchors`
+- **Base / PR:** `auto/mech-dot-spread` (#203), stacked
+- **Lane:** A, with a Lane B part (Tear markers; pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.14, matrix row M62 (ADR 0117 proposed).
+- **Changes:** `anchors.rs`, `arena_anchors.rs`; anchor kinds per class; `OpenAnchor`; lookups and `NoAnchor`; teleports to anchors; `AroundAnchors`; per-tick taken marks; snapshots, deltas and the `Anchor` event; crossed-diamond markers; protocol 37→38, rules 31→32; the kit's summary line for Seam Collapse and Repulse Seam caps fixed to 3.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1303 Rust, 60 Python, 75 node, 103 Vitest files / 739 tests; headless winner 0 and anchors scenario; smoke 1138 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): anchor events that would place a hidden owner withheld, found anchors taken for the tick, flaring Tears never replaced, an aura landing that tick raising the cap, stricter restore checks, `Dropped` on hub leave, a Misplace-on-a-rooted-target test, the stale kit cap line.
+- **Learnings:** worst-case frame tests with every cap full keep new snapshot state honest (24,412 B hub).
+- **Next Recommended Slice:** 1.15, aura rules and control behaviour (`auto/mech-control`).

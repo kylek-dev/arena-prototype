@@ -127,7 +127,8 @@ pub const MAX_KIT_ABILITIES: usize = 33;
 /// companion, relay and mirror fixtures (ADR 0111), to 94 by the
 /// stealth fixtures (ADR 0112), to 101 by the link fixtures
 /// (ADR 0113), to 112 by the proc fixtures (ADR 0114), and to 120 by the
-/// channel fixtures (ADR 0115).
+/// channel fixtures (ADR 0115); the spreading (ADR 0116) and anchor
+/// (ADR 0117) fixtures fill it.
 pub const MAX_FIXTURE_KIT_ABILITIES: usize = 120;
 
 /// `combat.toml`: rules every class plays by.
@@ -496,6 +497,59 @@ pub struct ClassData {
     /// every class file's units. Default none.
     #[serde(default)]
     pub units: Vec<UnitData>,
+    /// The ground anchors the class's abilities open (ADR 0117), ids unique
+    /// among every class file's anchors. Default none.
+    #[serde(default)]
+    pub anchors: Vec<AnchorData>,
+}
+
+/// A kind of ground anchor (ADR 0117, `[[anchors]]` in a class file): the
+/// Riftcaller's Tears.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AnchorData {
+    /// Stable id, unique among every class file's anchors.
+    pub id: String,
+    /// Display name.
+    pub name: String,
+    /// How long one lasts, whole ticks, at most
+    /// [`crate::anchors::MAX_ANCHOR_LIFETIME_MS`].
+    pub lifetime_ms: u32,
+    /// Most of the kind one owner holds at once; one more closes the
+    /// oldest.
+    pub cap: u32,
+    /// Raises `cap` while the owner bears an aura of an ability
+    /// (Seamrend). Default none.
+    #[serde(default)]
+    pub cap_raised_by: Vec<CapRaiseData>,
+    /// Its look on the client: a visual id (placeholder until its art).
+    pub model: String,
+}
+
+/// What an ability does with its caster's anchors (ADR 0117, `anchor`):
+/// it finds the caster's idle anchors of `kind` within `within_mm` of the
+/// caster or the target, uses the newest or all of them, and with
+/// `consume` closes those it used.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AnchorUseData {
+    /// An anchor kind's id.
+    pub kind: String,
+    /// The newest found (default) or every one.
+    #[serde(default)]
+    pub pick: crate::anchors::AnchorPick,
+    /// Only anchors within this of `from`; default 0, any distance.
+    #[serde(default)]
+    pub within_mm: u32,
+    /// The caster (default) or the target.
+    #[serde(default)]
+    pub from: crate::anchors::AnchorFrom,
+    /// Closes the anchors used. Default false.
+    #[serde(default)]
+    pub consume: bool,
+    /// Refuses the cast (`NoAnchor`) when none is found. Default true.
+    #[serde(default = "required_by_default")]
+    pub required: bool,
 }
 
 /// A unit an ability summons (ADR 0110, `[[units]]` in a class file).
@@ -802,6 +856,10 @@ pub struct MissingHealthData {
 pub const MAX_SUMMARY_CHARS: usize = 200;
 
 const fn playable_by_default() -> bool {
+    true
+}
+
+const fn required_by_default() -> bool {
     true
 }
 
@@ -1154,6 +1212,11 @@ pub enum ShapeData {
         #[serde(default)]
         consume: bool,
     },
+    /// Units within `radius_mm` of each anchor the ability's `anchor` rule
+    /// finds (ADR 0117: Seam Collapse), a unit near two only by the
+    /// nearest, nearest first across them all. With a `delay_ms` the
+    /// anchors flare, then the area acts.
+    AroundAnchors { radius_mm: u32 },
 }
 
 /// Whether an ability triggers the global cooldown.
@@ -1307,6 +1370,10 @@ pub struct AbilityData {
     /// `max_hosts` enemies bear them. Default none.
     #[serde(default)]
     pub spread: Option<SpreadData>,
+    /// Uses the caster's ground anchors (ADR 0117, M62: Stepthrough,
+    /// Misplace, Seam Collapse). Default none.
+    #[serde(default)]
+    pub anchor: Option<AnchorUseData>,
 }
 
 /// How a strain spreads (ADR 0116, M60). Every `every_ms` of the match
@@ -2041,7 +2108,20 @@ pub enum EffectData {
     /// it counts toward the Displacement diminishing returns (the second
     /// lands halfway) and displacement immunity refuses it.
     TeleportTarget {
+        #[serde(default)]
         offset_mm: u32,
+        /// In front of the caster (default), or to the anchor the
+        /// ability's `anchor` rule finds (ADR 0117: Misplace).
+        #[serde(default)]
+        to: crate::forced::TargetTo,
+    },
+    /// Opens one of the caster's anchors of `anchor` (ADR 0117, M62) at
+    /// the cast's point (default), the caster or the target, once per
+    /// cast whoever the ability's area picks.
+    OpenAnchor {
+        anchor: String,
+        #[serde(default)]
+        at: crate::anchors::AnchorAt,
     },
     /// The caster and its target swap places at once (ADR 0106); an
     /// enemy's swap counts as its displacement.
@@ -2511,9 +2591,12 @@ impl AbilityData {
     /// Whether casting it leaves a marker or a zone on the ground for a
     /// while (ADR 0102): a telegraphed or zone area.
     pub fn lingers(&self) -> bool {
-        self.area
-            .as_ref()
-            .is_some_and(|area| area.delay_ms > 0 || area.zone.is_some())
+        // An area around anchors waits with its anchors, which flare
+        // instead of a marker (ADR 0117).
+        self.area.as_ref().is_some_and(|area| {
+            (area.delay_ms > 0 && !matches!(area.shape, ShapeData::AroundAnchors { .. }))
+                || area.zone.is_some()
+        })
     }
 
     /// Whether it leaves a team zone (TEMPLATE.md, ADR 0102): a zone with
@@ -2597,6 +2680,9 @@ pub struct CombatData {
     /// Every class file's units (ADR 0110), in class file order: a unit's
     /// place is its [`crate::spells::SummonId`].
     units: Vec<UnitData>,
+    /// Every class file's anchor kinds (ADR 0117), in class file order: a
+    /// kind's place is its [`crate::anchors::AnchorKind`].
+    anchors: Vec<AnchorData>,
     /// Where each [`SpellId`] is defined, in index order: (class index, or
     /// `None` for a shared ability of `combat.toml`, and ability index). The
     /// order of the class files, then of the abilities in each, then the
@@ -2682,6 +2768,7 @@ impl CombatData {
         });
         if let Some((spells, keys)) = &spells {
             validate_units(&parsed, (shared, spells, keys), rules.as_ref(), &mut errors);
+            validate_anchors(&parsed, (shared, spells, keys), &mut errors);
         }
         if let (Some((spells, keys)), Some(kits)) = (&spells, &kits) {
             validate_references(
@@ -2700,6 +2787,10 @@ impl CombatData {
                 units: parsed
                     .iter()
                     .flat_map(|(_, class)| class.units.iter().cloned())
+                    .collect(),
+                anchors: parsed
+                    .iter()
+                    .flat_map(|(_, class)| class.anchors.iter().cloned())
                     .collect(),
                 classes: parsed.into_iter().map(|(_, class)| class).collect(),
                 spells,
@@ -2740,6 +2831,17 @@ impl CombatData {
     /// The place of the unit with this id among [`Self::units`].
     pub fn unit_index(&self, id: &str) -> Option<usize> {
         self.units.iter().position(|unit| unit.id == id)
+    }
+
+    /// Every anchor kind of every class file (ADR 0117), in
+    /// [`crate::anchors::AnchorKind`] order.
+    pub fn anchors(&self) -> &[AnchorData] {
+        &self.anchors
+    }
+
+    /// The place of the anchor kind with this id among [`Self::anchors`].
+    pub fn anchor_index(&self, id: &str) -> Option<usize> {
+        self.anchors.iter().position(|anchor| anchor.id == id)
     }
 
     /// The class file with this id.
@@ -4205,6 +4307,9 @@ fn validate_area(
             size(radius_mm, "radius_mm", errors);
             needs_target("`AroundSummon`", errors);
         }
+        // Around the anchors the ability finds (ADR 0117): checked with
+        // the anchors.
+        ShapeData::AroundAnchors { radius_mm } => size(radius_mm, "radius_mm", errors),
         ShapeData::Cone {
             radius_mm,
             angle_degrees,
@@ -4613,6 +4718,217 @@ type SpellSources<'a> = (
     &'a [(Option<usize>, usize)],
     &'a BTreeMap<String, SpellId>,
 );
+
+/// Checks every class file's anchor kinds and what abilities do with them
+/// (ADR 0117): each kind's numbers and the abilities raising its cap, each
+/// `OpenAnchor` (once per ability, among its own effects, a point only for
+/// a `Ground` ability, a target only for one cast at a unit), each
+/// `anchor` rule (a known kind, an instant ability, `Target` only for one
+/// cast at a unit, `All` only for an area around the anchors), and each
+/// teleport to an anchor or area around anchors (only with a rule).
+fn validate_anchors(
+    classes: &[(&str, ClassData)],
+    (shared, spells, keys): SpellSources<'_>,
+    errors: &mut Vec<String>,
+) {
+    use crate::anchors::{
+        AnchorAt, AnchorFrom, AnchorPick, MAX_ANCHOR_LIFETIME_MS, MAX_FIGHTER_ANCHORS,
+    };
+    let ability_of = |id: &str| {
+        keys.get(id).map(|spell| match spells[spell.index()] {
+            (Some(class), ability) => &classes[class].1.abilities[ability],
+            (None, ability) => &shared[ability],
+        })
+    };
+    let most = MAX_FIGHTER_ANCHORS as u32;
+    let mut ids: Vec<&str> = Vec::new();
+    for (path, class) in classes {
+        for anchor in &class.anchors {
+            let at = format!("{path}: class `{}` anchor `{}`", class.id, anchor.id);
+            let named = |text: &str| {
+                !text.is_empty()
+                    && text
+                        .chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+            };
+            if !named(&anchor.id) {
+                errors.push(format!(
+                    "{at}: `id` must be lowercase letters, digits and `_`"
+                ));
+            }
+            if ids.contains(&anchor.id.as_str()) {
+                errors.push(format!("{at}: `id` is used by another anchor"));
+            }
+            ids.push(&anchor.id);
+            if anchor.name.trim().is_empty() {
+                errors.push(format!("{at}: `name` is empty"));
+            }
+            if !named(&anchor.model) {
+                errors.push(format!(
+                    "{at}: `model` must be lowercase letters, digits and `_`"
+                ));
+            }
+            check_time(anchor.lifetime_ms, true, &at, "lifetime_ms", errors);
+            check_range(
+                anchor.lifetime_ms,
+                1,
+                MAX_ANCHOR_LIFETIME_MS,
+                &at,
+                "lifetime_ms",
+                errors,
+            );
+            check_range(anchor.cap, 1, most, &at, "cap", errors);
+            let raised = anchor
+                .cap_raised_by
+                .iter()
+                .fold(anchor.cap, |sum, raise| sum.saturating_add(raise.add));
+            if raised > most {
+                errors.push(format!(
+                    "{at}: `cap` with every `cap_raised_by` is {raised}, more than {most} (`MAX_FIGHTER_ANCHORS`)"
+                ));
+            }
+            for raise in &anchor.cap_raised_by {
+                check_range(raise.add, 1, most, &at, "cap_raised_by.add", errors);
+                match ability_of(&raise.ability) {
+                    None => errors.push(format!(
+                        "{at}: `cap_raised_by` names `{}`, which no class file defines",
+                        raise.ability
+                    )),
+                    Some(ability) if !ability.leaves_aura() => errors.push(format!(
+                        "{at}: `cap_raised_by` names `{}`, which leaves no aura",
+                        raise.ability
+                    )),
+                    Some(_) => {}
+                }
+            }
+        }
+    }
+    let known = |id: &str| {
+        classes
+            .iter()
+            .any(|(_, class)| class.anchors.iter().any(|anchor| anchor.id == id))
+    };
+    let abilities = classes
+        .iter()
+        .flat_map(|(path, class)| {
+            class.abilities.iter().map(move |ability| {
+                (
+                    format!("{path}: class `{}` ability `{}`", class.id, ability.id),
+                    ability,
+                )
+            })
+        })
+        .chain(
+            shared
+                .iter()
+                .map(|ability| (format!("shared ability `{}`", ability.id), ability)),
+        );
+    for (at, ability) in abilities {
+        let leaves = ability.leaves();
+        let opens = |effect: &EffectData| matches!(effect, EffectData::OpenAnchor { .. });
+        let nested = leaves.iter().filter(|effect| opens(effect)).count();
+        let own = ability
+            .effects
+            .iter()
+            .filter(|effect| opens(effect))
+            .count();
+        if nested > own {
+            errors.push(format!(
+                "{at}: an `OpenAnchor` is one of the ability's own `effects` (not in a branch, trigger, zone or channel)"
+            ));
+        }
+        if own > 1 {
+            errors.push(format!("{at}: at most one `OpenAnchor` per ability"));
+        }
+        for effect in &leaves {
+            if let EffectData::OpenAnchor { anchor, at: place } = effect {
+                if !known(anchor) {
+                    errors.push(format!(
+                        "{at}: `OpenAnchor` names `{anchor}`, which no class file's `[[anchors]]` defines"
+                    ));
+                }
+                match place {
+                    AnchorAt::Point if ability.target_type != TargetType::Ground => errors.push(
+                        format!("{at}: an `OpenAnchor` at the `Point` is for a `Ground` ability"),
+                    ),
+                    AnchorAt::Target if !targets_unit(ability.target_type) => errors.push(format!(
+                        "{at}: an `OpenAnchor` at the `Target` is for an ability cast at a unit"
+                    )),
+                    _ => {}
+                }
+            }
+        }
+        let to_anchor = leaves.iter().any(|effect| {
+            matches!(
+                effect,
+                EffectData::Teleport {
+                    to: crate::forced::TeleportTo::Anchor,
+                    ..
+                } | EffectData::TeleportTarget {
+                    to: crate::forced::TargetTo::Anchor,
+                    ..
+                }
+            )
+        });
+        let around = ability
+            .area
+            .as_ref()
+            .is_some_and(|area| matches!(area.shape, ShapeData::AroundAnchors { .. }));
+        let Some(rule) = &ability.anchor else {
+            if to_anchor || around {
+                errors.push(format!(
+                    "{at}: a teleport to an anchor or an area `AroundAnchors` needs an `anchor` rule"
+                ));
+            }
+            continue;
+        };
+        let at = format!("{at} `anchor`");
+        if !known(&rule.kind) {
+            errors.push(format!(
+                "{at}: `kind` `{}` is no class file's `[[anchors]]`",
+                rule.kind
+            ));
+        }
+        check_range(rule.within_mm, 0, MAX_RANGE_MM, &at, "within_mm", errors);
+        if ability.cast_time_ms != 0 || ability.channel.is_some() || ability.passive {
+            errors.push(format!(
+                "{at}: an ability using anchors is an instant cast (it finds them as it is cast)"
+            ));
+        }
+        if rule.from == AnchorFrom::Target && !targets_unit(ability.target_type) {
+            errors.push(format!(
+                "{at}: `from = \"Target\"` is for an ability cast at a unit"
+            ));
+        }
+        if rule.pick == AnchorPick::All && !around {
+            errors.push(format!(
+                "{at}: `pick = \"All\"` is for an area `AroundAnchors` (a teleport lands on one)"
+            ));
+        }
+        if !to_anchor && !around {
+            errors.push(format!(
+                "{at}: the ability uses no anchor: a `Teleport` or `TeleportTarget` `to = \"Anchor\"`, or an area `AroundAnchors`"
+            ));
+        }
+        if let Some(area) = &ability.area
+            && around
+        {
+            if area.delay_ms > 0 && !rule.consume {
+                errors.push(format!(
+                    "{at}: anchors that flare (an area `AroundAnchors` with a `delay_ms`) close as it acts: `consume = true`"
+                ));
+            }
+            if area.zone.is_some() {
+                errors.push(format!("{at}: an area `AroundAnchors` leaves no zone"));
+            }
+            if area.order != Order::Nearest {
+                errors.push(format!(
+                    "{at}: an area `AroundAnchors` takes the units nearest an anchor first: `order` must be `Nearest`"
+                ));
+            }
+        }
+    }
+}
 
 /// Checks every class file's units and what abilities do with them (ADR
 /// 0110): each unit's numbers and the ability ids and school it names, and
@@ -5602,6 +5918,8 @@ fn validate_effect(
     match *effect {
         // Checked with the unit registry (`validate_units`, ADR 0110).
         EffectData::Summon { .. } | EffectData::CommandSummons { .. } => {}
+        // Checked with the anchor registry (`validate_anchors`, ADR 0117).
+        EffectData::OpenAnchor { .. } => {}
         EffectData::Damage {
             amount,
             leech_percent,
@@ -6380,11 +6698,21 @@ fn validate_effect(
                     false,
                     true,
                 ),
+                // To the newest anchor found, or forward without one (ADR
+                // 0117); the rule is checked with the anchors.
+                TeleportTo::Anchor => (
+                    ability.target_type == TargetType::SelfTarget,
+                    "a `Self` ability",
+                    false,
+                    false,
+                ),
             };
             if !target_ok {
                 errors.push(format!("{at}: a `Teleport` to `{to:?}` is {wants}"));
             }
-            if distance {
+            if to == TeleportTo::Anchor {
+                check_range(distance_mm, 0, MAX_RANGE_MM, at, "distance_mm", errors);
+            } else if distance {
                 check_range(distance_mm, 1, MAX_RANGE_MM, at, "distance_mm", errors);
             } else if distance_mm != 0 {
                 errors.push(format!(
@@ -6399,7 +6727,12 @@ fn validate_effect(
                 ));
             }
         }
-        EffectData::TeleportTarget { offset_mm } => {
+        EffectData::TeleportTarget { offset_mm, to } => {
+            if to == crate::forced::TargetTo::Anchor && offset_mm != 0 {
+                errors.push(format!(
+                    "{at}: `offset_mm` is for a `TeleportTarget` in front of the caster"
+                ));
+            }
             if !matches!(
                 ability.target_type,
                 TargetType::Enemy

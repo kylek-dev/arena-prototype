@@ -77,6 +77,11 @@ pub enum Centre {
         kind: crate::spells::SummonId,
         consume: bool,
     },
+    /// Around each anchor the ability's `anchor` rule finds (ADR 0117:
+    /// Seam Collapse), placed by the arena one anchor at a time; a unit
+    /// near two counts once, by the nearest. With a delay the anchors
+    /// flare instead of a marker.
+    Anchors,
 }
 
 /// An area's shape, in millimetres and binary angles.
@@ -121,7 +126,18 @@ pub struct Area {
 impl Area {
     /// Whether it leaves a marker or a zone on the ground (ADR 0102).
     pub const fn lingers(&self) -> bool {
-        self.delay_ticks > 0 || self.zone.is_some()
+        (self.delay_ticks > 0 && !self.around_anchors()) || self.zone.is_some()
+    }
+
+    /// Whether it acts around the caster's anchors (ADR 0117).
+    pub const fn around_anchors(&self) -> bool {
+        matches!(
+            self.shape,
+            Shape::Circle {
+                centre: Centre::Anchors,
+                ..
+            }
+        )
     }
 }
 

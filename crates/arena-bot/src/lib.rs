@@ -248,6 +248,7 @@ impl Shared {
                         | WireEvent::Despawned { .. }
                         | WireEvent::Transferred { .. }
                         | WireEvent::Spread { .. }
+                        | WireEvent::Anchor { .. }
                         | WireEvent::Regrown { .. }
                         | WireEvent::AreaResolved { .. }
                         | WireEvent::Immune { .. }

@@ -192,6 +192,7 @@ mod tests {
     }
 }
 
+pub mod anchors;
 pub mod area;
 pub mod arena;
 pub mod auras;

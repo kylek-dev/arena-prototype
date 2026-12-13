@@ -610,7 +610,11 @@ impl Arena {
                                 actor: bearer,
                                 spell: aura.spell,
                                 unit: bearer,
-                                what: Moving::Teleport { to, face: None },
+                                what: Moving::Teleport {
+                                    to,
+                                    face: None,
+                                    used: None,
+                                },
                             },
                             pre_combat,
                             events,
