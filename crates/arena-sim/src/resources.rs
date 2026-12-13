@@ -50,6 +50,12 @@ pub struct GainRule {
     /// `(spell, max)`: the most it grants in one tick for health lost to
     /// `spell` (ADR 0113, `OnHealthLost`).
     pub caps: Vec<(SpellId, u32)>,
+    /// The most it grants in one second of the match clock (ADR 0114),
+    /// before `ResourceRates`.
+    pub per_second: Option<u32>,
+    /// Only blows from a unit bearing the fighter's aura of this spell
+    /// (ADR 0114: Champion's Challenge).
+    pub from_aura: Option<SpellId>,
 }
 
 /// A `Threshold` passive (ADR 0108): while the resource in `slot` is
@@ -258,6 +264,9 @@ pub struct Earned {
     pub unit: usize,
     pub slot: usize,
     pub amount: u32,
+    /// Its rule's cap per second (ADR 0114), counted in the fighter's
+    /// ledger.
+    pub per_second: Option<u32>,
 }
 
 /// Every gain this tick's `events` earn by the fighters' rules (ADR 0108),
@@ -279,6 +288,7 @@ pub fn earned(events: &[ArenaEvent], facts: &TickFacts<'_>) -> Vec<Earned> {
                     unit,
                     slot: rule.slot,
                     amount,
+                    per_second: rule.per_second,
                 });
             }
         }
@@ -293,6 +303,18 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
         rule.abilities.is_empty() || spell.is_some_and(|spell| rule.abilities.contains(&spell))
     };
     let enemies = |a: usize, b: usize| (facts.friendly)(a, b) == Some(false);
+    // A dealer bearing the fighter's mark, when the rule names one (ADR
+    // 0114).
+    let marked = |dealer: usize| {
+        rule.from_aura.is_none_or(|of| {
+            facts.before.get(dealer).is_some_and(|fighter| {
+                fighter
+                    .auras
+                    .iter()
+                    .any(|aura| aura.spell == of && aura.caster == unit)
+            })
+        })
+    };
     // Counted per cast (one spell's events this tick), each cast capped.
     let mut casts: Vec<(Option<SpellId>, u32)> = Vec::new();
     let mut count = |spell: Option<SpellId>| {
@@ -357,6 +379,7 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
                 } = *event
                     && target == unit
                     && enemies(unit, actor)
+                    && marked(actor)
                     && struck(index)
                 {
                     count(None);
@@ -391,7 +414,11 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
                 } else {
                     (target, actor)
                 };
-                if me == unit && enemies(unit, other) && first(Some(spell), actor, target) {
+                if me == unit
+                    && enemies(unit, other)
+                    && (dealt || marked(other))
+                    && first(Some(spell), actor, target)
+                {
                     count(Some(spell));
                 }
             }
@@ -408,7 +435,7 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
                 else {
                     continue;
                 };
-                if target != unit || !enemies(unit, actor) {
+                if target != unit || !enemies(unit, actor) || !marked(actor) {
                     continue;
                 }
                 if wanted(source.spell()) {
@@ -787,6 +814,8 @@ mod tests {
             while_aura: None,
             unless_aura: None,
             caps: Vec::new(),
+            per_second: None,
+            from_aura: None,
         }
     }
 

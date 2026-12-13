@@ -1481,6 +1481,8 @@ gcd = "Normal"
 range_mm = 40_000
 cast_while_moving = false
 school = "Blood"
+# Test Bell pays its health cost in Mana (ADR 0114).
+tags = ["test_costly"]
 effects = [
   { type = "Heal", amount = 3_000 },
   { type = "GainResource", resource = "Momentum", amount = 20 },
@@ -2154,3 +2156,195 @@ range_mm = 35_000
 cast_while_moving = true
 school = "Blood"
 effects = [{ type = "Teleport", to = "BesideTarget", offset_mm = 1_500 }]
+
+# Slice 1.13a (ADR 0114): procs, ability modifiers, costs and cooldowns.
+# Test values, not a design.
+# Grit's and Champion's Guard's shape for 6 s: each direct enemy blow
+# taken grants 5 Momentum (at most once a second), each parry 10, and each
+# Physical blow dealt shields the caster for 50% of it.
+[[abilities]]
+id = "test_retort"
+name = "Test Retort"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+effects = [
+  { type = "Proc", duration_ms = 6_000, on = "OnHitTaken", direct = true, cooldown_ms = 1_000, effects = [{ type = "GainResource", resource = "Momentum", amount = 5 }] },
+  { type = "Proc", duration_ms = 6_000, on = "OnParry", effects = [{ type = "GainResource", resource = "Momentum", amount = 10 }] },
+  { type = "Proc", duration_ms = 6_000, on = "OnDamageDealt", category = "Physical", effects = [{ type = "Shield", amount = 0, duration_ms = 4_000, scale = { type = "Trigger", percent = 50 }, stack = "Add" }] },
+]
+
+# Cooldown procs for 10 s: each enemy cast the caster interrupts ends Test
+# Lunge's cooldown, and each control it lands takes 2 s off it.
+[[abilities]]
+id = "test_drill"
+name = "Test Drill"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+effects = [
+  { type = "Proc", duration_ms = 10_000, on = "OnInterrupt", effects = [{ type = "ReduceCooldown", abilities = ["test_lunge"], reset = true }] },
+  { type = "Proc", duration_ms = 10_000, on = "OnControlLanded", effects = [{ type = "ReduceCooldown", abilities = ["test_lunge"], by_ms = 2_000 }] },
+]
+
+# Quarantine Shroud's shape: for 8 s each enemy whose direct blow strikes
+# the ally deals 20% less damage for 4 s, once per enemy per shroud.
+[[abilities]]
+id = "test_quarantine"
+name = "Test Quarantine"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = [
+  { type = "Proc", duration_ms = 8_000, on = "OnHitTaken", to = "Other", direct = true, once_per_unit = true, effects = [{ type = "DamageDone", percent = -20, duration_ms = 4_000, dispel = "Magic" }] },
+]
+
+# Roar of the Stands' and Molten Vigil's shape for 10 s: Test Quickdraw
+# casts at once, deals 50% more, splashes 50% of its damage onto up to 2
+# enemies within 3 m of its target, and its extra effect turns on. When
+# the rally runs out (not when it is dispelled), the caster heals 1,000,
+# gains 10 Momentum and rises beside its companion if it stands within
+# 40 m (Sink to the Roots).
+# Casting it takes 2 s off Test Lunge's cooldown.
+[[abilities]]
+id = "test_rally"
+name = "Test Rally"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [
+  { type = "ModifyAbilities", duration_ms = 10_000, abilities = ["test_quickdraw"], instant = true, amount_percent = 50, splash = { radius_mm = 3_000, max_targets = 2, percent = 50 } },
+  { type = "Proc", duration_ms = 10_000, on = "OnExpire", range_mm = 40_000, effects = [{ type = "Heal", amount = 1_000 }, { type = "GainResource", resource = "Momentum", amount = 10 }, { type = "Teleport", to = "Companion", offset_mm = 1_000 }] },
+  { type = "ReduceCooldown", abilities = ["test_lunge"], by_ms = 2_000 },
+]
+
+# Plague Bell's and Ichor Carapace's shape for 10 s: abilities tagged
+# `test_costly` cost half their Mana, cool down in at most 2 s, and pay
+# health costs in Mana (1 per 1% of the reference pool). While it lasts
+# the Test Reflexes procs and the capped Momentum rule act.
+[[abilities]]
+id = "test_bell"
+name = "Test Bell"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = [
+  { type = "ModifyAbilities", duration_ms = 10_000, tags = ["test_costly"], resource = "Mana", cost_percent = -50, cooldown_ms = 2_000, pay_health_in = { resource = "Mana", per_percent = 1 } },
+]
+
+# Charges: two uses, each back 6 s after it was spent; a 1.5 s cast with
+# an extra 500 damage while a modifier names it (`Empowered`).
+[[abilities]]
+id = "test_quickdraw"
+name = "Test Quickdraw"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 1_500
+cooldown_ms = 6_000
+charges = 2
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Martial"
+effects = [
+  { type = "Damage", amount = 1_000, categories = ["Physical"] },
+  { type = "Conditional", condition = { type = "Empowered" }, then = [{ type = "Damage", amount = 500, categories = ["Physical"] }] },
+]
+
+# Score the Air's and Shadeslip's shape: a 10 s cooldown that leaves Test
+# Quickdraw no charge for 3 s (a shared cooldown), its Mana back if
+# its target dies within 1 s, and one cast ignoring the cooldown at an
+# enemy under the caster's Test Challenge.
+[[abilities]]
+id = "test_lunge"
+name = "Test Lunge"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 20
+cast_time_ms = 0
+cooldown_ms = 10_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Martial"
+tags = ["test_costly"]
+shared_cooldown = { abilities = ["test_quickdraw"], ms = 3_000 }
+refund_on_kill = { within_ms = 1_000 }
+free_at_aura = "test_challenge"
+effects = [{ type = "Damage", amount = 1_200, categories = ["Physical"] }]
+
+# Passive procs while Test Bell lasts: Sun Tithe's shape (each Physical
+# blow dealt shields the lowest-health ally within 12 m for 40% of it,
+# adding up to 20% of its health; 60% under Test Rally), Hollow Brand's
+# refresh by the Test Ghoul's claws, Harry's slowing bite (the Test
+# Hound's swings under an Attack order slow by 50% for 2 s), and each
+# control landed takes 2 s off Test Lunge's cooldown.
+[[abilities]]
+id = "test_reflexes"
+name = "Test Reflexes"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "None"
+passive = true
+dispel = "None"
+effects = [
+  { type = "Proc", on = "OnDamageDealt", category = "Physical", to = "LowestHealthAlly", range_mm = 12_000, while_aura = "test_bell", unless_aura = "test_rally", effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "Trigger", percent = 40 }, stack = "Add", max_percent = 20 }] },
+  { type = "Proc", on = "OnDamageDealt", category = "Physical", to = "LowestHealthAlly", range_mm = 12_000, while_aura = "test_rally", effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "Trigger", percent = 60 }, stack = "Add", max_percent = 20 }] },
+  { type = "Proc", on = "OnPetHit", units = ["test_ghoul"], to = "Other", while_aura = "test_bell", effects = [{ type = "RefreshAura", ability = "test_venom" }] },
+  { type = "Proc", on = "OnPetHit", units = ["test_hound"], order = "Attack", to = "Other", while_aura = "test_bell", effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 2_000, dispel = "None" }] },
+]
+
+# The passives of slice 1.13a: Test Reflexes' procs, heals 10% stronger
+# while the companion is down, and Champion's Challenge's shape (while
+# Test Bell lasts, each blow taken from an enemy under the caster's Test
+# Challenge grants 4 Momentum, at most 6 a second).
+[[passives]]
+id = "test_reflexes_passive"
+name = "Test Reflexes"
+effects = [
+  { type = "Proc", ability = "test_reflexes" },
+  { type = "HealingDone", percent = 10, companion_down = true },
+  { type = "ResourceGain", resource = "Momentum", gain = { trigger = "OnDamageTaken", amount = 4, from_aura = "test_challenge", while_aura = "test_bell", per_second = 6 } },
+]

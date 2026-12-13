@@ -127,7 +127,7 @@ pub const MAX_KIT_ABILITIES: usize = 33;
 /// companion, relay and mirror fixtures (ADR 0111), to 94 by the
 /// stealth fixtures (ADR 0112), and to 101 by the link fixtures
 /// (ADR 0113).
-pub const MAX_FIXTURE_KIT_ABILITIES: usize = 101;
+pub const MAX_FIXTURE_KIT_ABILITIES: usize = 112;
 
 /// `combat.toml`: rules every class plays by.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -755,7 +755,16 @@ pub enum PassiveEffectData {
         percent: i32,
         #[serde(default)]
         missing_health: Option<MissingHealthData>,
+        /// Only while the fighter's companion is dead, waiting to regrow
+        /// (ADR 0114: the Wildkeeper's heals while the hound is down).
+        /// Default always.
+        #[serde(default)]
+        companion_down: bool,
     },
+    /// The fighter always bears the `Proc` effects of `ability`, a
+    /// `passive` ability of the class whose procs have no `duration_ms`
+    /// (ADR 0114, M55: Sun Tithe, Hollow Brand's refresh, Harry's bite).
+    Proc { ability: String },
     /// `resource` (of the class) is granted by a gain rule (ADR 0108):
     /// Spectacle, Restless Space, Call and Response.
     ResourceGain { resource: String, gain: GainData },
@@ -905,6 +914,16 @@ pub struct GainData {
     /// at most 30 Blood). Default no cap.
     #[serde(default)]
     pub caps: Vec<GainCapData>,
+    /// The most this rule grants in one second of the match clock, after
+    /// rate modifiers (ADR 0114: the Sunwarden's 5 Zeal a second). At most
+    /// one capped rule per resource. Default no cap.
+    #[serde(default)]
+    pub per_second: Option<u32>,
+    /// `OnDamageTaken`, `OnSwingTaken` and `OnWeaponBlowTaken` only (ADR
+    /// 0114): only blows from a unit bearing the fighter's aura of this
+    /// ability count (Champion's Challenge). Default any dealer.
+    #[serde(default)]
+    pub from_aura: Option<String>,
 }
 
 /// What grants a resource (ADR 0108). "The fighter" is the one whose
@@ -1250,6 +1269,50 @@ pub struct AbilityData {
     /// always.
     #[serde(default)]
     pub combat_cooldown_ms: Option<u32>,
+    /// Labels an ability modifier may name instead of ids (ADR 0114, M56):
+    /// lowercase words, at most [`MAX_TAGS`]. Default none.
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// Charges (ADR 0114, M58): it holds this many uses (2 to
+    /// [`MAX_CHARGES`]), each spent use recharging for `cooldown_ms`, one
+    /// after another. Default none: one use and a plain cooldown.
+    #[serde(default)]
+    pub charges: Option<u32>,
+    /// Casting it starts the cooldown of each of `abilities` (of the same
+    /// kit) for at least `ms` (ADR 0114, M58: a shared cooldown). Default
+    /// none.
+    #[serde(default)]
+    pub shared_cooldown: Option<SharedCooldownData>,
+    /// When its enemy target dies within `within_ms` of the cast landing,
+    /// the resource its cast cost is given back (ADR 0114, M58: Fold
+    /// Shut). Default none.
+    #[serde(default)]
+    pub refund_on_kill: Option<RefundData>,
+    /// One cast at a unit bearing the caster's aura of this ability ignores
+    /// this ability's cooldown, once per such aura (ADR 0114, M58: Shade
+    /// Pact's Shadeslip). An instant ability cast at a unit. Default none.
+    #[serde(default)]
+    pub free_at_aura: Option<String>,
+}
+
+/// Most charges an ability holds (ADR 0114).
+pub const MAX_CHARGES: u32 = 5;
+/// Most tags one ability carries (ADR 0114).
+pub const MAX_TAGS: usize = 4;
+
+/// A cooldown an ability starts on others of its kit (ADR 0114).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SharedCooldownData {
+    pub abilities: Vec<String>,
+    pub ms: u32,
+}
+
+/// What an ability gives back when its target dies soon after (ADR 0114).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RefundData {
+    pub within_ms: u32,
 }
 
 /// A finisher's spend (ADR 0108): all of `resource`, at least `min`.
@@ -1316,6 +1379,11 @@ pub enum ConditionData {
     /// The caster stands behind the target, in its rear half (ADR 0112,
     /// `area::behind`). Not a cast gate.
     CasterBehind,
+    /// The caster bears a `ModifyAbilities` aura that names the ability
+    /// being resolved (ADR 0114, M56: Vaulting Strike's landing damage
+    /// during Roar of the Stands). Only as a `Conditional`'s own
+    /// condition.
+    Empowered,
     /// At least one of `conditions` holds.
     Any { conditions: Vec<ConditionData> },
     /// Every one of `conditions` holds.
@@ -1335,6 +1403,10 @@ pub enum ShieldScaleData {
     /// `percent_per` of the caster's maximum health for each summon the
     /// cast consumes (ADR 0110), `max_percent` at most.
     PerSummon { percent_per: u32, max_percent: u32 },
+    /// `percent` of the amount of the event that fired its proc (ADR
+    /// 0114): the damage dealt or taken. Only in a `Proc` on
+    /// `OnDamageDealt`, `OnHitTaken` or `OnPetHit`.
+    Trigger { percent: u32 },
 }
 
 /// What a caster's new shield does to the same shield it already has on
@@ -1933,6 +2005,96 @@ pub enum EffectData {
         #[serde(default)]
         within_mm: Option<u32>,
     },
+    /// An event trigger (ADR 0114, M55): while its aura lasts on the unit
+    /// the effect reaches (or always, in a passive ability named by a
+    /// `Proc` passive, without `duration_ms`), each event `on` of that
+    /// bearer fires `effects` on `to`, as the aura's caster. Filters:
+    /// `abilities` (the event's spell), `category` (the spell deals it),
+    /// `units` and `order` (`OnPetHit`: the summon's kind and order),
+    /// `direct` (not damage over time), `while_aura`/`unless_aura` (on the
+    /// bearer). `cooldown_ms` is an internal cooldown per bearer;
+    /// `once_per_unit` fires once per other unit for each aura (a recast
+    /// starts over). Effects fire once per event, never from another
+    /// proc's effects; they are auras, `Heal`, `GainResource`,
+    /// `RefreshAura` and `ReduceCooldown` (no damage or moves), except
+    /// `OnExpire`, which fires as its aura runs out and may also hold a
+    /// caster teleport.
+    Proc {
+        #[serde(default)]
+        duration_ms: Option<u32>,
+        on: ProcTrigger,
+        #[serde(default)]
+        to: ProcRecipient,
+        /// `LowestHealthAlly` only: how near the ally stands to the
+        /// bearer.
+        #[serde(default)]
+        range_mm: Option<u32>,
+        #[serde(default)]
+        abilities: Vec<String>,
+        #[serde(default)]
+        category: Option<DamageCategory>,
+        #[serde(default)]
+        units: Vec<String>,
+        #[serde(default)]
+        order: Option<PetOrder>,
+        #[serde(default)]
+        direct: bool,
+        #[serde(default)]
+        while_aura: Option<String>,
+        #[serde(default)]
+        unless_aura: Option<String>,
+        #[serde(default)]
+        cooldown_ms: Option<u32>,
+        #[serde(default)]
+        once_per_unit: bool,
+        #[serde(default)]
+        dispel: Option<crate::dispel::DispelType>,
+        effects: Vec<EffectData>,
+    },
+    /// A buff that changes the bearer's own abilities while it lasts (ADR
+    /// 0114, M56–M58): those named in `abilities` or carrying one of
+    /// `tags` (every ability with neither). `instant` casts them at once;
+    /// `amount_percent` changes their direct damage, healing and shields;
+    /// `cost_percent` their resource costs (only `resource`'s with one;
+    /// −50 halves); `cooldown_ms` replaces their cooldown (and cuts a
+    /// running one to it); `splash` repeats their damage effects on up to
+    /// `max_targets` enemies within `radius_mm` of the target at
+    /// `percent`; `pay_health_in` pays their health costs in a resource
+    /// instead (`per_percent` of it per 1% of the reference pool). Its
+    /// abilities' `Empowered` conditions hold.
+    ModifyAbilities {
+        duration_ms: u32,
+        #[serde(default)]
+        abilities: Vec<String>,
+        #[serde(default)]
+        tags: Vec<String>,
+        #[serde(default)]
+        resource: Option<String>,
+        #[serde(default)]
+        instant: bool,
+        #[serde(default)]
+        amount_percent: i32,
+        #[serde(default)]
+        cost_percent: i32,
+        #[serde(default)]
+        cooldown_ms: Option<u32>,
+        #[serde(default)]
+        splash: Option<SplashData>,
+        #[serde(default)]
+        pay_health_in: Option<PayInData>,
+        #[serde(default)]
+        dispel: Option<crate::dispel::DispelType>,
+    },
+    /// Shortens the cooldowns of `abilities` of the unit it reaches by
+    /// `by_ms`, or with `reset` ends them (every charge back) (ADR 0114,
+    /// M58). On a `Self` ability or in a proc.
+    ReduceCooldown {
+        abilities: Vec<String>,
+        #[serde(default)]
+        by_ms: u32,
+        #[serde(default)]
+        reset: bool,
+    },
     /// The effects of `then` when `condition` holds as the spell resolves,
     /// else those of `else` (ADR 0098). Branches hold plain effects (no
     /// `Conditional` or `Interrupt`).
@@ -1943,6 +2105,73 @@ pub enum EffectData {
         otherwise: Vec<EffectData>,
     },
 }
+/// What fires a `Proc` (ADR 0114, M55). "The bearer" bears the proc;
+/// "the other unit" is the event's other side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum ProcTrigger {
+    /// Each enemy blow that strikes the bearer (a shield taking it or
+    /// not); the other unit is the dealer.
+    OnHitTaken,
+    /// Each blow of the bearer's that strikes an enemy; the other unit is
+    /// the struck enemy.
+    OnDamageDealt,
+    /// Each blow the bearer parries; the other unit is the attacker.
+    OnParry,
+    /// Each crowd control of the bearer's that lands on an enemy; the
+    /// other unit is that enemy.
+    OnControlLanded,
+    /// Each enemy cast the bearer interrupts; the other unit is the
+    /// caster stopped.
+    OnInterrupt,
+    /// Each swing of one of the bearer's summons that strikes an enemy;
+    /// the other unit is the struck enemy.
+    OnPetHit,
+    /// Its own aura running out of time (not dispelled, broken or
+    /// cancelled); the other unit is the bearer.
+    OnExpire,
+}
+
+/// Who a `Proc`'s effects reach (ADR 0114).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+pub enum ProcRecipient {
+    /// The unit bearing the proc (the default).
+    #[default]
+    Bearer,
+    /// The event's other unit.
+    Other,
+    /// The living friend of the bearer (not the bearer) with the lowest
+    /// share of its health within `range_mm` of it, else the bearer (Sun
+    /// Tithe).
+    LowestHealthAlly,
+}
+
+/// A summon's order, for `OnPetHit` procs (ADR 0114).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum PetOrder {
+    Free,
+    Attack,
+    Guard,
+    Hold,
+}
+
+/// A splash an ability modifier adds (ADR 0114: Molten Vigil's Searbrand).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SplashData {
+    pub radius_mm: u32,
+    pub max_targets: u32,
+    pub percent: u32,
+}
+
+/// Health costs paid in a resource instead (ADR 0114: Ichor Carapace).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PayInData {
+    pub resource: String,
+    #[serde(default = "one")]
+    pub per_percent: u32,
+}
+
 impl EffectData {
     /// This effect and, for a `Conditional`, every effect of its branches
     /// in order (`then` before `else`), leaving out the `Conditional`
@@ -1955,7 +2184,7 @@ impl EffectData {
             } => then.iter().chain(otherwise).collect(),
             // A shield's trigger effects follow it (ADR 0103), as a
             // dispel's per-removal effects do (ADR 0105).
-            Self::Shield { .. } | Self::Cleanse { .. } | Self::Purge { .. } => {
+            Self::Shield { .. } | Self::Cleanse { .. } | Self::Purge { .. } | Self::Proc { .. } => {
                 std::iter::once(self)
                     .chain(self.trigger_effects())
                     .collect()
@@ -1980,11 +2209,17 @@ impl EffectData {
             Self::Cleanse { on_each, .. } | Self::Purge { on_each, .. } => on_each,
             _ => &[],
         };
+        // A proc's effects follow it (ADR 0114).
+        let fired: &[EffectData] = match self {
+            Self::Proc { effects, .. } => effects,
+            _ => &[],
+        };
         depleted
             .into_iter()
             .chain(removed)
             .chain(each)
             .flat_map(|trigger| &trigger.effects)
+            .chain(fired)
     }
 
     /// Whether the aura this effect leaves harms its bearer (a debuff, as
@@ -2018,7 +2253,9 @@ impl EffectData {
             | Self::DamageTaken { dispel, .. }
             | Self::HealingDone { dispel, .. }
             | Self::HealingTaken { dispel, .. }
-            | Self::ResourceRates { dispel, .. } => dispel,
+            | Self::ResourceRates { dispel, .. }
+            | Self::Proc { dispel, .. }
+            | Self::ModifyAbilities { dispel, .. } => dispel,
             _ => None,
         }
     }
@@ -2069,6 +2306,11 @@ impl EffectData {
                 | Self::Stealth { .. }
                 | Self::Link { .. }
                 | Self::ResourceRates { .. }
+                | Self::ModifyAbilities { .. }
+                | Self::Proc {
+                    duration_ms: Some(_),
+                    ..
+                }
         )
     }
 
@@ -2922,6 +3164,27 @@ fn validate_gain(
         "abilities",
         errors,
     );
+    // ADR 0114: a per-second cap, and blows from a marked dealer.
+    if let Some(cap) = gain.per_second {
+        check_range(
+            cap,
+            gain.amount.min(resource.max),
+            resource.max,
+            &at,
+            "per_second",
+            errors,
+        );
+    }
+    field(
+        gain.from_aura.is_some(),
+        matches!(
+            gain.trigger,
+            T::OnDamageTaken | T::OnSwingTaken | T::OnWeaponBlowTaken
+        ),
+        false,
+        "from_aura",
+        errors,
+    );
 }
 
 fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
@@ -3468,6 +3731,7 @@ fn validate_ability(
         ));
     }
     validate_resource_rules(class, ability, rules, &at, errors);
+    validate_ability_rules(ability, &at, errors);
     let side = ability.area.as_ref().map(|area| area.affects);
     for (index, effect) in ability.effects.iter().enumerate() {
         let at = format!("{at} effect {}", index + 1);
@@ -3515,6 +3779,38 @@ fn validate_ability(
                 }
             }
         }
+        if let EffectData::Proc { .. } = effect {
+            validate_proc(ability, effect, rules, &at, errors);
+        }
+        // A shield sized by a proc's event sits in a proc (ADR 0114).
+        if !matches!(effect, EffectData::Proc { .. })
+            && effect.leaves().iter().any(|leaf| {
+                matches!(
+                    leaf,
+                    EffectData::Shield {
+                        scale: Some(ShieldScaleData::Trigger { .. }),
+                        ..
+                    }
+                )
+            })
+        {
+            errors.push(format!(
+                "{at}: a shield with `scale.type = \"Trigger\"` belongs in a `Proc`"
+            ));
+        }
+        // A cooldown change reaches its caster's own abilities: on a `Self`
+        // ability (or in a proc).
+        if effect
+            .leaves()
+            .iter()
+            .any(|leaf| matches!(leaf, EffectData::ReduceCooldown { .. }))
+            && !matches!(effect, EffectData::Proc { .. })
+            && (ability.target_type != TargetType::SelfTarget || ability.area.is_some())
+        {
+            errors.push(format!(
+                "{at}: a `ReduceCooldown` is on a `Self` ability without an area, or in a `Proc`"
+            ));
+        }
         if let EffectData::Cleanse { on_each, .. } | EffectData::Purge { on_each, .. } = effect {
             let purge = matches!(effect, EffectData::Purge { .. });
             for (index, trigger) in on_each.iter().enumerate() {
@@ -3533,7 +3829,9 @@ fn validate_ability(
             otherwise,
         } = effect
         {
-            validate_condition(condition, &format!("{at} `condition`"), 1, errors);
+            if *condition != ConditionData::Empowered {
+                validate_condition(condition, &format!("{at} `condition`"), 1, errors);
+            }
             if then.is_empty() {
                 errors.push(format!("{at}: `then` is empty"));
             }
@@ -3560,6 +3858,10 @@ fn validate_ability(
                         EffectData::Cleanse { .. } | EffectData::Purge { .. } => errors.push(
                             format!("{at}: a `Cleanse` or `Purge` cannot be conditional"),
                         ),
+                        EffectData::Proc { .. } | EffectData::ModifyAbilities { .. } => errors
+                            .push(format!(
+                                "{at}: a `Proc` or `ModifyAbilities` cannot be conditional"
+                            )),
                         inner if inner.moves() => errors.push(format!(
                             "{at}: a movement effect (ADR 0106) cannot be conditional"
                         )),
@@ -3713,10 +4015,21 @@ fn validate_resource_rules(
         ));
     }
     if ability.passive {
-        let lasting = ability.leaves().iter().all(|effect| {
-            effect.lasts() && !effect.leaves_debuff()
-                || matches!(effect, EffectData::DamageOverTime { .. })
-        });
+        // A proc's own effects fire elsewhere (ADR 0114).
+        let lasting = ability
+            .effects
+            .iter()
+            .flat_map(|effect| match effect {
+                EffectData::Proc { .. } => vec![effect],
+                other => other.leaves(),
+            })
+            .all(|effect| {
+                effect.lasts() && !effect.leaves_debuff()
+                    || matches!(
+                        effect,
+                        EffectData::DamageOverTime { .. } | EffectData::Proc { .. }
+                    )
+            });
         if ability.target_type != TargetType::SelfTarget
             || ability.cast_time_ms != 0
             || ability.cooldown_ms != 0
@@ -4066,6 +4379,11 @@ fn validate_condition(condition: &ConditionData, at: &str, depth: usize, errors:
         ConditionData::SummonWithin { within_mm, .. } => {
             check_range(*within_mm, 1, MAX_RANGE_MM, at, "within_mm", errors)
         }
+        // Only as a `Conditional`'s own condition, where the ability being
+        // resolved is known (`validate_ability`, ADR 0114).
+        ConditionData::Empowered => errors.push(format!(
+            "{at}: `Empowered` is only a `Conditional`'s own condition"
+        )),
         ConditionData::TargetHasAura { .. }
         | ConditionData::TargetLacksAura { .. }
         | ConditionData::CasterHasAura { .. }
@@ -4112,7 +4430,8 @@ fn reads_target(condition: &ConditionData) -> bool {
         }
         ConditionData::CasterHasAura { .. }
         | ConditionData::CasterSummons { .. }
-        | ConditionData::CasterStealthed => false,
+        | ConditionData::CasterStealthed
+        | ConditionData::Empowered => false,
         ConditionData::SummonWithin { .. }
         | ConditionData::CasterBehind
         | ConditionData::TargetHealthAbove { .. }
@@ -4520,6 +4839,14 @@ fn validate_units(
         for id in named.into_iter().chain(gated) {
             unit_named(id, "unit", errors);
         }
+        // A proc's summon kinds (ADR 0114).
+        for effect in &ability.effects {
+            if let EffectData::Proc { units, .. } = effect {
+                for id in units {
+                    unit_named(id, "units", errors);
+                }
+            }
+        }
         for (index, effect) in ability.leaves().into_iter().enumerate() {
             let at = format!("{at} effect {}", index + 1);
             match effect {
@@ -4698,6 +5025,83 @@ fn validate_references(
             for id in named {
                 aura(id, &at, "ability", errors);
             }
+            // The abilities ADR 0114's rules name: any class's (or a shared
+            // one), and for `while_aura`, `unless_aura` and `free_at_aura`
+            // one that leaves an aura.
+            let exists = |id: &String, field: &str, errors: &mut Vec<String>| {
+                if !keys.contains_key(id.as_str()) {
+                    errors.push(format!(
+                        "{at}: `{field}` names `{id}`, which no class file defines"
+                    ));
+                }
+            };
+            for effect in ability.leaves() {
+                match effect {
+                    EffectData::Proc {
+                        abilities,
+                        while_aura,
+                        unless_aura,
+                        ..
+                    } => {
+                        for id in abilities {
+                            exists(id, "abilities", errors);
+                        }
+                        for id in while_aura.iter().chain(unless_aura) {
+                            aura(id, &at, "while_aura", errors);
+                        }
+                    }
+                    EffectData::ModifyAbilities {
+                        abilities,
+                        tags,
+                        cooldown_ms,
+                        ..
+                    } => {
+                        for id in abilities {
+                            exists(id, "abilities", errors);
+                        }
+                        let mut every = classes
+                            .iter()
+                            .flat_map(|(_, class)| &class.abilities)
+                            .chain(shared);
+                        for tag in tags {
+                            if !every.clone().any(|other| other.tags.contains(tag)) {
+                                errors.push(format!(
+                                    "{at}: `tags` names `{tag}`, which no ability carries"
+                                ));
+                            }
+                        }
+                        // A cooldown change leaves abilities with charges
+                        // alone (their charges recharge by their own
+                        // cooldown): naming one is an error.
+                        if cooldown_ms.is_some()
+                            && let Some(charged) = every.find(|other| {
+                                other.charges.is_some_and(|charges| charges > 0)
+                                    && (abilities.contains(&other.id)
+                                        || other.tags.iter().any(|tag| tags.contains(tag)))
+                            })
+                        {
+                            errors.push(format!(
+                                "{at}: `cooldown_ms` names `{}`, which has charges: a cooldown change leaves charges alone",
+                                charged.id
+                            ));
+                        }
+                    }
+                    EffectData::ReduceCooldown { abilities, .. } => {
+                        for id in abilities {
+                            exists(id, "abilities", errors);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if let Some(shared_cooldown) = &ability.shared_cooldown {
+                for id in &shared_cooldown.abilities {
+                    exists(id, "shared_cooldown.abilities", errors);
+                }
+            }
+            if let Some(id) = &ability.free_at_aura {
+                aura(id, &at, "free_at_aura", errors);
+            }
             for effect in ability.leaves() {
                 let (EffectData::Damage {
                     amount,
@@ -4760,6 +5164,9 @@ fn validate_references(
             }
             if let Some(id) = &gain.while_aura {
                 aura(id, at, "while_aura", errors);
+            }
+            if let Some(id) = &gain.from_aura {
+                aura(id, at, "from_aura", errors);
             }
             if let Some(id) = &gain.unless_aura {
                 aura(id, at, "unless_aura", errors);
@@ -4825,8 +5232,35 @@ fn validate_references(
                     PassiveEffectData::HealingDone {
                         percent,
                         missing_health,
+                        ..
                     } => {
                         validate_healing_done(*percent, missing_health.as_ref(), rules, &at, errors)
+                    }
+                    // A passive ability of the kit whose procs have no
+                    // duration (ADR 0114).
+                    PassiveEffectData::Proc { ability } => {
+                        in_kit(ability, errors);
+                        match ability_of(ability) {
+                            Some(data) if !data.passive => errors.push(format!(
+                                "{at}: `ability` `{ability}` is not a `passive` ability"
+                            )),
+                            Some(data)
+                                if !data.effects.iter().any(|effect| {
+                                    matches!(
+                                        effect,
+                                        EffectData::Proc {
+                                            duration_ms: None,
+                                            ..
+                                        }
+                                    )
+                                }) =>
+                            {
+                                errors.push(format!(
+                                    "{at}: `ability` `{ability}` has no `Proc` without `duration_ms`"
+                                ))
+                            }
+                            _ => {}
+                        }
                     }
                     PassiveEffectData::ResourceGain { resource, gain } => {
                         match class.resources.iter().find(|held| held.id == *resource) {
@@ -4862,6 +5296,35 @@ fn validate_references(
                         }
                     }
                 }
+            }
+        }
+        // One per-second cap per resource (ADR 0114): its window counts
+        // that rule's gains.
+        for resource in &class.resources {
+            let capped = resource
+                .gains
+                .iter()
+                .chain(
+                    class
+                        .passives
+                        .iter()
+                        .flat_map(|passive| &passive.effects)
+                        .filter_map(|effect| match effect {
+                            PassiveEffectData::ResourceGain { resource: of, gain }
+                                if *of == resource.id =>
+                            {
+                                Some(gain)
+                            }
+                            _ => None,
+                        }),
+                )
+                .filter(|gain| gain.per_second.is_some())
+                .count();
+            if capped > 1 {
+                errors.push(format!(
+                    "{at}: resource `{}` has {capped} gain rules with `per_second`; one at most",
+                    resource.id
+                ));
             }
         }
         let gcd_passives = class
@@ -5114,6 +5577,10 @@ fn validate_effect(
                     | ShieldScaleData::TargetMaxHealth { percent: value }
                     | ShieldScaleData::CasterMissingHealth { percent: value },
                 ) => check_range(value, 1, 100, at, "scale.percent", errors),
+                // Only in a proc (`validate_proc`, ADR 0114).
+                Some(ShieldScaleData::Trigger { percent: value }) => {
+                    check_range(value, 1, 100, at, "scale.percent", errors)
+                }
                 Some(ShieldScaleData::PerSummon {
                     percent_per,
                     max_percent,
@@ -5225,6 +5692,122 @@ fn validate_effect(
         }
         // Its ability is checked by `validate_references`.
         EffectData::RefreshAura { .. } => {}
+        // ADR 0114: its nested effects and its fit with the ability are
+        // checked by `validate_proc`.
+        EffectData::Proc {
+            duration_ms,
+            range_mm,
+            cooldown_ms,
+            ..
+        } => {
+            if let Some(ms) = duration_ms {
+                helpful(errors, "Proc");
+                check_time(ms, true, at, "duration_ms", errors);
+            }
+            if let Some(range) = range_mm {
+                check_range(range, 1, MAX_RANGE_MM, at, "range_mm", errors);
+            }
+            if let Some(ms) = cooldown_ms {
+                check_time(ms, true, at, "cooldown_ms", errors);
+            }
+        }
+        EffectData::ModifyAbilities {
+            duration_ms,
+            ref resource,
+            instant,
+            amount_percent,
+            cost_percent,
+            cooldown_ms,
+            splash,
+            ref pay_health_in,
+            ..
+        } => {
+            helpful(errors, "ModifyAbilities");
+            check_time(duration_ms, true, at, "duration_ms", errors);
+            if amount_percent != 0 {
+                percent(amount_percent, damage_range, errors);
+            }
+            if cost_percent != 0 && !(-100..=100).contains(&cost_percent) {
+                errors.push(format!(
+                    "{at}: `cost_percent` is {cost_percent}, must be -100 to 100"
+                ));
+            }
+            if resource.is_some() && cost_percent == 0 {
+                errors.push(format!("{at}: `resource` is only for `cost_percent`"));
+            }
+            if let Some(resource) = resource
+                && Resource::from_name(resource).is_none()
+            {
+                errors.push(format!("{at}: `resource` `{resource}` is not a resource"));
+            }
+            if let Some(ms) = cooldown_ms {
+                check_time(ms, false, at, "cooldown_ms", errors);
+            }
+            if let Some(splash) = splash {
+                check_range(
+                    splash.radius_mm,
+                    1,
+                    MAX_RANGE_MM,
+                    at,
+                    "splash.radius_mm",
+                    errors,
+                );
+                check_range(
+                    splash.max_targets,
+                    1,
+                    MAX_UNIT_CAP,
+                    at,
+                    "splash.max_targets",
+                    errors,
+                );
+                check_range(splash.percent, 1, 100, at, "splash.percent", errors);
+            }
+            if let Some(pay) = pay_health_in {
+                if Resource::from_name(&pay.resource).is_none() {
+                    errors.push(format!(
+                        "{at}: `pay_health_in.resource` `{}` is not a resource",
+                        pay.resource
+                    ));
+                }
+                check_range(
+                    pay.per_percent,
+                    1,
+                    100,
+                    at,
+                    "pay_health_in.per_percent",
+                    errors,
+                );
+            }
+            if !instant
+                && amount_percent == 0
+                && cost_percent == 0
+                && cooldown_ms.is_none()
+                && splash.is_none()
+                && pay_health_in.is_none()
+                && !ability_empowers(ability)
+            {
+                errors.push(format!(
+                    "{at}: a `ModifyAbilities` changes nothing: give `instant`, `amount_percent`, `cost_percent`, `cooldown_ms`, `splash` or `pay_health_in`, or name abilities with an `Empowered` condition"
+                ));
+            }
+        }
+        EffectData::ReduceCooldown {
+            ref abilities,
+            by_ms,
+            reset,
+        } => {
+            if abilities.is_empty() {
+                errors.push(format!("{at}: `abilities` is empty"));
+            }
+            match (by_ms, reset) {
+                (0, false) => errors.push(format!(
+                    "{at}: a `ReduceCooldown` needs `by_ms` or `reset = true`"
+                )),
+                (ms, false) => check_time(ms, true, at, "by_ms", errors),
+                (0, true) => {}
+                (_, true) => errors.push(format!("{at}: give `by_ms` or `reset`, not both")),
+            }
+        }
         EffectData::GainResource { amount, .. } => {
             check_range(amount, 1, MAX_AMOUNT, at, "amount", errors);
         }
@@ -5934,6 +6517,223 @@ fn validate_each(
 /// Checks a shield trigger (ADR 0103): at least one effect, each helpful
 /// (its recipient is the caster or the shield's bearer, both friendly), a
 /// resource gain naming a resource of the class.
+/// Whether one of the ability's `Conditional`s tests `Empowered` (ADR
+/// 0114): a modifier naming the ability then changes it.
+fn ability_empowers(ability: &AbilityData) -> bool {
+    ability.effects.iter().any(|effect| {
+        matches!(
+            effect,
+            EffectData::Conditional {
+                condition: ConditionData::Empowered,
+                ..
+            }
+        )
+    })
+}
+
+/// Checks an ability's tags, charges, shared cooldown, kill refund and
+/// free cast (ADR 0114, M56 and M58).
+fn validate_ability_rules(ability: &AbilityData, at: &str, errors: &mut Vec<String>) {
+    if ability.tags.len() > MAX_TAGS {
+        errors.push(format!("{at}: `tags` lists more than {MAX_TAGS}"));
+    }
+    for (index, tag) in ability.tags.iter().enumerate() {
+        if tag.is_empty() || !tag.chars().all(|c| c.is_ascii_lowercase() || c == '_') {
+            errors.push(format!("{at}: tag `{tag}` is not a lowercase word"));
+        }
+        if ability.tags[..index].contains(tag) {
+            errors.push(format!("{at}: `tags` names `{tag}` twice"));
+        }
+    }
+    let active = !ability.passive;
+    if let Some(charges) = ability.charges {
+        check_range(charges, 2, MAX_CHARGES, at, "charges", errors);
+        if ability.cooldown_ms == 0 || ability.combat_cooldown_ms.is_some() || !active {
+            errors.push(format!(
+                "{at}: `charges` recharge over `cooldown_ms` (above 0, without `combat_cooldown_ms`)"
+            ));
+        }
+    }
+    if let Some(shared) = &ability.shared_cooldown {
+        check_time(shared.ms, true, at, "shared_cooldown.ms", errors);
+        if shared.abilities.is_empty() {
+            errors.push(format!("{at}: `shared_cooldown.abilities` is empty"));
+        }
+        if shared.abilities.contains(&ability.id) {
+            errors.push(format!("{at}: `shared_cooldown` names the ability itself"));
+        }
+    }
+    if let Some(refund) = ability.refund_on_kill {
+        check_range(
+            refund.within_ms,
+            1,
+            MAX_DELAY_MS,
+            at,
+            "refund_on_kill.within_ms",
+            errors,
+        );
+        if ability.target_type != TargetType::Enemy
+            || ability.resource == "None"
+            || ability.resource_cost == 0
+        {
+            errors.push(format!(
+                "{at}: `refund_on_kill` gives back a resource cost of an ability cast at an `Enemy`"
+            ));
+        }
+    }
+    if ability.free_at_aura.is_some()
+        && (ability.cast_time_ms > 0
+            || ability.cooldown_ms == 0
+            || !targets_unit(ability.target_type)
+            || ability.target_type == TargetType::SelfTarget
+            || ability.charges.is_some())
+    {
+        errors.push(format!(
+            "{at}: `free_at_aura` is for an instant ability with a cooldown (no charges) cast at a unit"
+        ));
+    }
+}
+
+/// Checks a `Proc` (ADR 0114, M55) against its ability: what its trigger
+/// allows of `to`, its filters and its effects.
+fn validate_proc(
+    ability: &AbilityData,
+    proc: &EffectData,
+    rules: Option<&CombatRules>,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    let EffectData::Proc {
+        duration_ms,
+        on,
+        to,
+        range_mm,
+        ref abilities,
+        category,
+        ref units,
+        order,
+        direct,
+        ref while_aura,
+        ref unless_aura,
+        once_per_unit,
+        ref effects,
+        ..
+    } = *proc
+    else {
+        return;
+    };
+    use ProcTrigger as T;
+    if ability.passive == duration_ms.is_some() {
+        errors.push(format!(
+            "{at}: a `Proc` has `duration_ms` on an ability that is cast, and none on a `passive` one"
+        ));
+    }
+    if effects.is_empty() {
+        errors.push(format!("{at}: `effects` is empty"));
+    }
+    // How far the lowest-health ally may be, or (Sink to the Roots) how
+    // far the companion an aura's end teleports beside.
+    let companion_teleport = on == T::OnExpire
+        && effects.iter().any(|effect| {
+            matches!(
+                effect,
+                EffectData::Teleport {
+                    to: crate::forced::TeleportTo::Companion,
+                    ..
+                }
+            )
+        });
+    if (to == ProcRecipient::LowestHealthAlly || companion_teleport) != range_mm.is_some() {
+        errors.push(format!(
+            "{at}: `range_mm` goes with `to = \"LowestHealthAlly\"` or an `OnExpire` teleport to the companion (how far it may be), and each needs it"
+        ));
+    }
+    if range_mm == Some(0) {
+        errors.push(format!("{at}: `range_mm` must be above 0"));
+    }
+    if on == T::OnExpire {
+        if duration_ms.is_none() {
+            errors.push(format!("{at}: `OnExpire` needs an aura (`duration_ms`)"));
+        }
+        if to != ProcRecipient::Bearer || once_per_unit {
+            errors.push(format!("{at}: `OnExpire` fires once, on its `Bearer`"));
+        }
+    }
+    if once_per_unit && duration_ms.is_none() {
+        errors.push(format!(
+            "{at}: `once_per_unit` counts per aura: it needs `duration_ms`"
+        ));
+    }
+    if (!units.is_empty() || order.is_some()) && on != T::OnPetHit {
+        errors.push(format!("{at}: `units` and `order` are for `OnPetHit`"));
+    }
+    let blows = matches!(on, T::OnHitTaken | T::OnDamageDealt | T::OnPetHit);
+    if (category.is_some() || direct) && !blows {
+        errors.push(format!(
+            "{at}: `category` and `direct` are for `OnHitTaken`, `OnDamageDealt` and `OnPetHit`"
+        ));
+    }
+    if !abilities.is_empty() && matches!(on, T::OnPetHit | T::OnExpire) {
+        errors.push(format!("{at}: `abilities` does not filter `{on:?}`"));
+    }
+    if while_aura.is_some() && while_aura == unless_aura {
+        errors.push(format!(
+            "{at}: `while_aura` and `unless_aura` name the same ability: it never fires"
+        ));
+    }
+    // Who the effects reach: the bearer is a friend (a proc is a buff),
+    // the other unit an enemy (for `OnExpire` the bearer).
+    let side = match to {
+        ProcRecipient::Other if on != T::OnExpire => Side::Enemies,
+        _ => Side::Allies,
+    };
+    for (index, effect) in effects.iter().enumerate() {
+        let at = format!("{at} proc effect {}", index + 1);
+        let fits = match effect {
+            // An aura's end lands heals, gains, buffs and a teleport only.
+            EffectData::RefreshAura { .. } | EffectData::ReduceCooldown { .. }
+                if on == T::OnExpire =>
+            {
+                false
+            }
+            EffectData::Heal { .. }
+            | EffectData::GainResource { .. }
+            | EffectData::RefreshAura { .. }
+            | EffectData::ReduceCooldown { .. } => true,
+            // No damage, direct or over time.
+            EffectData::DamageOverTime { .. } => false,
+            // An aura's end lands at once, without the shield step.
+            EffectData::Shield { .. } if on == T::OnExpire => false,
+            EffectData::Shield { scale, .. } => {
+                if matches!(scale, Some(ShieldScaleData::Trigger { .. })) && !blows {
+                    errors.push(format!(
+                        "{at}: a `Trigger` shield needs a proc on blows (`OnHitTaken`, `OnDamageDealt` or `OnPetHit`)"
+                    ));
+                }
+                true
+            }
+            EffectData::Teleport { to, .. } => {
+                on == T::OnExpire && *to == crate::forced::TeleportTo::Companion
+            }
+            EffectData::Proc { .. }
+            | EffectData::ModifyAbilities { .. }
+            | EffectData::Link { .. }
+            | EffectData::Stealth { .. } => false,
+            other => other.lasts(),
+        };
+        if !fits {
+            errors.push(format!(
+                "{at}: a proc fires auras, `Heal`, `GainResource`, `RefreshAura` or `ReduceCooldown` (on `OnExpire` heals, gains, buffs and a `Teleport` to the companion only); no damage (direct or over time), moves, procs or ability modifiers"
+            ));
+            continue;
+        }
+        if matches!(effect, EffectData::Teleport { .. }) {
+            continue;
+        }
+        validate_effect(effect, ability, Some(side), rules, &at, errors);
+    }
+}
+
 fn validate_trigger(
     class: Option<&ClassData>,
     ability: &AbilityData,

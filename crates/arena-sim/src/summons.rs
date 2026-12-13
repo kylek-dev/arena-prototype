@@ -51,6 +51,7 @@ pub static UNIT_KIT: ClassKit = ClassKit {
     beat_window: 0,
     companion: None,
     ambush_percent: 0,
+    procs: Vec::new(),
 };
 
 /// What a unit was ordered to do (ADR 0110, M43).

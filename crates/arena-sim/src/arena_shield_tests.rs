@@ -287,7 +287,7 @@ fn shields_stack_to_the_cap_and_one_without_room_does_not_land() {
     else {
         panic!("the hide is scaled");
     };
-    let hide = amount + scale.bonus((max, max), max, 0);
+    let hide = amount + scale.bonus((max, max), max, 0, 0);
     // Two wards (different casters add up), then the hide past the cap.
     cast(&mut arena, 1, "test_ward", 1);
     cast(&mut arena, 3, "test_ward", 1);
@@ -466,7 +466,7 @@ fn a_scaled_shield_reads_its_input() {
     };
     assert!(matches!(scale, ShieldScale::CasterMaxHealth(_)));
     cast(&mut arena, 0, "test_hide", 0);
-    let expected = amount + scale.bonus((max, max), max, 0);
+    let expected = amount + scale.bonus((max, max), max, 0, 0);
     assert!(expected > 0);
     assert_eq!(
         shields(&arena, 0),
@@ -474,15 +474,15 @@ fn a_scaled_shield_reads_its_input() {
     );
     // Each input, by hand.
     assert_eq!(
-        ShieldScale::CasterMaxHealth(15).bonus((10, 30_000), 0, 0),
+        ShieldScale::CasterMaxHealth(15).bonus((10, 30_000), 0, 0, 0),
         4_500
     );
     assert_eq!(
-        ShieldScale::TargetMaxHealth(10).bonus((0, 0), 20_000, 0),
+        ShieldScale::TargetMaxHealth(10).bonus((0, 0), 20_000, 0, 0),
         2_000
     );
     assert_eq!(
-        ShieldScale::CasterMissingHealth(50).bonus((10_000, 30_000), 0, 0),
+        ShieldScale::CasterMissingHealth(50).bonus((10_000, 30_000), 0, 0, 0),
         10_000
     );
     // Ossuary Mantle's rule: 8% of the caster's maximum health per summon
@@ -492,9 +492,9 @@ fn a_scaled_shield_reads_its_input() {
         percent_per: 8,
         max_percent: 24,
     };
-    assert_eq!(per_summon.bonus((0, 30_000), 0, 0), 0);
-    assert_eq!(per_summon.bonus((0, 30_000), 0, 2), 4_800);
-    assert_eq!(per_summon.bonus((0, 30_000), 0, 9), 7_200);
+    assert_eq!(per_summon.bonus((0, 30_000), 0, 0, 0), 0);
+    assert_eq!(per_summon.bonus((0, 30_000), 0, 2, 0), 4_800);
+    assert_eq!(per_summon.bonus((0, 30_000), 0, 9, 0), 7_200);
 }
 
 #[test]
@@ -1060,8 +1060,8 @@ fn classes_with_different_health_pools_share_a_match() {
     else {
         panic!("the hide is scaled");
     };
-    let hide = (amount + scale.bonus((big, big), big, 0)).min(shield_cap(big));
-    assert_ne!(hide, amount + scale.bonus((30_000, 30_000), 30_000, 0));
+    let hide = (amount + scale.bonus((big, big), big, 0, 0)).min(shield_cap(big));
+    assert_ne!(hide, amount + scale.bonus((30_000, 30_000), 30_000, 0, 0));
     cast(&mut arena, 0, "test_hide", 0);
     assert_eq!(shields(&arena, 0), [(SpellId::named("test_hide"), 0, hide)]);
     // Checked against its own pool: the larger pool's health on the

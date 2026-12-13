@@ -44,6 +44,12 @@ export type SpellSnapshot = {
   range: number;
   castTime: number;
   power: number;
+  /** Uses held now and at most (ADR 0114), for a spell with charges. */
+  charges?: number;
+  maxCharges?: number;
+  /** A buff of the player's changes it now (ADR 0114): its cost, cast
+   * time or cooldown above already count it. */
+  modified?: true;
 };
 export type Snapshot = {
   tick: number;
@@ -426,7 +432,13 @@ function validateSpells(value: unknown): Record<SpellKey, SpellSnapshot> {
       !isNonNegativeSafeInt(entry.cost) ||
       !isNonNegativeFinite(entry.range) ||
       !isNonNegativeFinite(entry.castTime) ||
-      !isNonNegativeSafeInt(entry.power)
+      !isNonNegativeSafeInt(entry.power) ||
+      (entry.maxCharges !== undefined &&
+        (!isNonNegativeSafeInt(entry.maxCharges) ||
+          !isNonNegativeSafeInt(entry.charges) ||
+          (entry.charges ?? 0) > entry.maxCharges)) ||
+      (entry.maxCharges === undefined && entry.charges !== undefined) ||
+      (entry.modified !== undefined && entry.modified !== true)
     ) {
       throw new Error("Invalid spell metadata");
     }
@@ -439,6 +451,10 @@ function validateSpells(value: unknown): Record<SpellKey, SpellSnapshot> {
       range: entry.range,
       castTime: entry.castTime,
       power: entry.power,
+      ...(entry.maxCharges !== undefined
+        ? { charges: entry.charges, maxCharges: entry.maxCharges }
+        : {}),
+      ...(entry.modified ? { modified: true as const } : {}),
     };
   }
   return out;
@@ -455,6 +471,8 @@ function spellCooldownEdgesDiffer(
     if (b.cooldown > a.cooldown || (b.cooldown === 0) !== (a.cooldown === 0)) return true;
     // A school locked, locked longer or freed shows at once (ADR 0107).
     if (b.lockout > a.lockout || (b.lockout === 0) !== (a.lockout === 0)) return true;
+    // So do a charge spent or back and a modifier on or off (ADR 0114).
+    if (a.charges !== b.charges || a.modified !== b.modified) return true;
   }
   return false;
 }

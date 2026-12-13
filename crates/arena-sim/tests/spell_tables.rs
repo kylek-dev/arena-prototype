@@ -40,6 +40,12 @@ fn quote(text: &str) -> String {
     out
 }
 
+/// A list of ids as a JavaScript array.
+fn keys(ids: &[String]) -> String {
+    let quoted: Vec<_> = ids.iter().map(|id| quote(id)).collect();
+    format!("[{}]", quoted.join(", "))
+}
+
 fn categories(list: Vec<arena_sim::spells::DamageCategory>) -> String {
     let names: Vec<_> = list.iter().map(|c| quote(&format!("{c:?}"))).collect();
     format!("[{}]", names.join(", "))
@@ -130,6 +136,7 @@ fn condition(condition: &ConditionData) -> String {
         ConditionData::TargetLostControl => "{ type: \"TargetLostControl\" }".to_owned(),
         ConditionData::CasterStealthed => "{ type: \"CasterStealthed\" }".to_owned(),
         ConditionData::CasterBehind => "{ type: \"CasterBehind\" }".to_owned(),
+        ConditionData::Empowered => "{ type: \"Empowered\" }".to_owned(),
         ConditionData::CasterSummons {
             unit,
             at_least,
@@ -365,6 +372,9 @@ fn effect_fields(effect: &EffectData) -> String {
                 } => format!(
                     ", scale: {{ type: \"PerSummon\", percentPer: {percent_per}, maxPercent: {max_percent} }}"
                 ),
+                data::ShieldScaleData::Trigger { percent } => {
+                    format!(", scale: {{ type: \"Trigger\", percent: {percent} }}")
+                }
             });
             let stack = match stack {
                 data::ShieldStack::Replace => String::new(),
@@ -459,6 +469,133 @@ fn effect_fields(effect: &EffectData) -> String {
         }
         EffectData::RefreshAura { ref ability } => {
             format!("{{ type: \"RefreshAura\", ability: {} }}", quote(ability))
+        }
+        // ADR 0114: procs, ability modifiers and cooldown changes.
+        EffectData::Proc {
+            duration_ms,
+            on,
+            to,
+            range_mm,
+            ref abilities,
+            category,
+            ref units,
+            order,
+            direct,
+            ref while_aura,
+            ref unless_aura,
+            cooldown_ms,
+            once_per_unit,
+            ref effects,
+            ..
+        } => {
+            let mut out = format!("{{ type: \"Proc\", on: {}", quote(&format!("{on:?}")));
+            if let Some(ms) = duration_ms {
+                let _ = write!(out, ", durationMs: {ms}");
+            }
+            if to != data::ProcRecipient::Bearer {
+                let _ = write!(out, ", to: {}", quote(&format!("{to:?}")));
+            }
+            if let Some(range) = range_mm {
+                let _ = write!(out, ", rangeMm: {range}");
+            }
+            if !abilities.is_empty() {
+                let _ = write!(out, ", abilities: {}", keys(abilities));
+            }
+            if let Some(category) = category {
+                let _ = write!(out, ", category: {}", quote(&format!("{category:?}")));
+            }
+            if !units.is_empty() {
+                let _ = write!(out, ", units: {}", keys(units));
+            }
+            if let Some(order) = order {
+                let _ = write!(out, ", order: {}", quote(&format!("{order:?}")));
+            }
+            if direct {
+                out.push_str(", direct: true");
+            }
+            if let Some(id) = while_aura {
+                let _ = write!(out, ", whileAura: {}", quote(id));
+            }
+            if let Some(id) = unless_aura {
+                let _ = write!(out, ", unlessAura: {}", quote(id));
+            }
+            if let Some(ms) = cooldown_ms {
+                let _ = write!(out, ", cooldownMs: {ms}");
+            }
+            if once_per_unit {
+                out.push_str(", oncePerUnit: true");
+            }
+            let inner: Vec<_> = effects.iter().map(self::effect).collect();
+            let _ = write!(out, ", effects: [{}] }}", inner.join(", "));
+            out
+        }
+        EffectData::ModifyAbilities {
+            duration_ms,
+            ref abilities,
+            ref tags,
+            ref resource,
+            instant,
+            amount_percent,
+            cost_percent,
+            cooldown_ms,
+            splash,
+            ref pay_health_in,
+            ..
+        } => {
+            let mut out = format!("{{ type: \"ModifyAbilities\", durationMs: {duration_ms}");
+            if !abilities.is_empty() {
+                let _ = write!(out, ", abilities: {}", keys(abilities));
+            }
+            if !tags.is_empty() {
+                let _ = write!(out, ", tags: {}", keys(tags));
+            }
+            if let Some(resource) = resource {
+                let _ = write!(out, ", resource: {}", quote(resource));
+            }
+            if instant {
+                out.push_str(", instant: true");
+            }
+            if amount_percent != 0 {
+                let _ = write!(out, ", amountPercent: {amount_percent}");
+            }
+            if cost_percent != 0 {
+                let _ = write!(out, ", costPercent: {cost_percent}");
+            }
+            if let Some(ms) = cooldown_ms {
+                let _ = write!(out, ", cooldownMs: {ms}");
+            }
+            if let Some(splash) = splash {
+                let _ = write!(
+                    out,
+                    ", splash: {{ radiusMm: {}, maxTargets: {}, percent: {} }}",
+                    splash.radius_mm, splash.max_targets, splash.percent
+                );
+            }
+            if let Some(pay) = pay_health_in {
+                let _ = write!(
+                    out,
+                    ", payHealthIn: {{ resource: {}, perPercent: {} }}",
+                    quote(&pay.resource),
+                    pay.per_percent
+                );
+            }
+            out.push_str(" }");
+            out
+        }
+        EffectData::ReduceCooldown {
+            ref abilities,
+            by_ms,
+            reset,
+        } => {
+            let how = if reset {
+                ", reset: true".to_owned()
+            } else {
+                format!(", byMs: {by_ms}")
+            };
+            format!(
+                "{{ type: \"ReduceCooldown\", abilities: {}{how} }}",
+                keys(abilities)
+            )
         }
         EffectData::GainResource {
             ref resource,
@@ -866,6 +1003,31 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
     if let Some(ms) = ability.combat_cooldown_ms {
         let _ = writeln!(resources, "    combatCooldownMs: {ms},");
     }
+    // Tags, charges and cooldown rules (ADR 0114), written only when set.
+    if !ability.tags.is_empty() {
+        let _ = writeln!(resources, "    tags: {},", keys(&ability.tags));
+    }
+    if let Some(charges) = ability.charges {
+        let _ = writeln!(resources, "    charges: {charges},");
+    }
+    if let Some(shared) = &ability.shared_cooldown {
+        let _ = writeln!(
+            resources,
+            "    sharedCooldown: {{ abilities: {}, ms: {} }},",
+            keys(&shared.abilities),
+            shared.ms
+        );
+    }
+    if let Some(refund) = ability.refund_on_kill {
+        let _ = writeln!(
+            resources,
+            "    refundOnKill: {{ withinMs: {} }},",
+            refund.within_ms
+        );
+    }
+    if let Some(id) = &ability.free_at_aura {
+        let _ = writeln!(resources, "    freeAtAura: {},", quote(id));
+    }
     // Relayed through the caster's companion (ADR 0111).
     if let Some(relay) = &ability.relay {
         let range = if relay.range_mm > 0 {
@@ -1121,6 +1283,9 @@ export type SpellCondition =
   /* Stealth (ADR 0112): the caster is stealthed; the caster stands in the
    * target's rear half (not a cast gate). */
   | {{ readonly type: \"CasterStealthed\" | \"CasterBehind\" }}
+  /* The caster bears a modifier of this ability (ADR 0114); only a
+   * `Conditional`'s own condition. */
+  | {{ readonly type: \"Empowered\" }}
   | {{ readonly type: \"CasterSummons\"; readonly unit: string; readonly atLeast: number; readonly atMost?: number }}
   | {{ readonly type: \"SummonWithin\"; readonly unit: string; readonly withinMm: number }}
   | {{ readonly type: \"Any\" | \"All\"; readonly conditions: readonly SpellCondition[] }};
@@ -1214,7 +1379,9 @@ export type SpellEffectData = (
       readonly durationMs: number;
       readonly scale?:
         | {{ readonly type: \"CasterMaxHealth\" | \"TargetMaxHealth\" | \"CasterMissingHealth\"; readonly percent: number }}
-        | {{ readonly type: \"PerSummon\"; readonly percentPer: number; readonly maxPercent: number }};
+        | {{ readonly type: \"PerSummon\"; readonly percentPer: number; readonly maxPercent: number }}
+        /** Percent of the amount of the event that fired its proc (ADR 0114). */
+        | {{ readonly type: \"Trigger\"; readonly percent: number }};
       /** \"Add\" tops the caster's shield up; absent, a recast starts it over. */
       readonly stack?: \"Add\";
       /** The most it holds, in percent of the bearer's maximum health. */
@@ -1247,6 +1414,58 @@ export type SpellEffectData = (
       readonly onEach?: readonly ShieldTrigger[];
     }}
   | {{ readonly type: \"RefreshAura\"; readonly ability: SpellKey }}
+  | {{
+      /** An event trigger (ADR 0114): an aura for `durationMs`, or without
+       * one a passive ability's always-on proc. */
+      readonly type: \"Proc\";
+      readonly on:
+        | \"OnHitTaken\"
+        | \"OnDamageDealt\"
+        | \"OnParry\"
+        | \"OnControlLanded\"
+        | \"OnInterrupt\"
+        | \"OnPetHit\"
+        | \"OnExpire\";
+      readonly durationMs?: number;
+      /** Who its effects reach (absent: its bearer). */
+      readonly to?: \"Other\" | \"LowestHealthAlly\";
+      readonly rangeMm?: number;
+      readonly abilities?: readonly SpellKey[];
+      readonly category?: DamageCategory;
+      readonly units?: readonly string[];
+      readonly order?: \"Free\" | \"Attack\" | \"Guard\" | \"Hold\";
+      /** Not pulses of damage over time. */
+      readonly direct?: true;
+      readonly whileAura?: SpellKey;
+      readonly unlessAura?: SpellKey;
+      /** Its internal cooldown. */
+      readonly cooldownMs?: number;
+      /** Once per other unit for each aura. */
+      readonly oncePerUnit?: true;
+      readonly effects: readonly SpellEffectData[];
+    }}
+  | {{
+      /** A buff changing its bearer's abilities (ADR 0114): those named or
+       * tagged, or every one when it names neither. */
+      readonly type: \"ModifyAbilities\";
+      readonly durationMs: number;
+      readonly abilities?: readonly SpellKey[];
+      readonly tags?: readonly string[];
+      readonly resource?: string;
+      readonly instant?: true;
+      readonly amountPercent?: number;
+      readonly costPercent?: number;
+      readonly cooldownMs?: number;
+      readonly splash?: {{ readonly radiusMm: number; readonly maxTargets: number; readonly percent: number }};
+      readonly payHealthIn?: {{ readonly resource: string; readonly perPercent: number }};
+    }}
+  | {{
+      /** Shortens or ends cooldowns (ADR 0114). */
+      readonly type: \"ReduceCooldown\";
+      readonly abilities: readonly SpellKey[];
+      readonly byMs?: number;
+      readonly reset?: true;
+    }}
   | {{ readonly type: \"GainResource\"; readonly resource: string; readonly amount: number }}
   | {{
       readonly type: \"ResourceRates\";
@@ -1470,6 +1689,17 @@ export type SpellRow = {{
   readonly instantInStealth?: true;
   /** Its cooldown when cast in combat (ADR 0112). */
   readonly combatCooldownMs?: number;
+  /** Words that ability modifiers name it by (ADR 0114). */
+  readonly tags?: readonly string[];
+  /** Uses held at once, each recharging over `cooldownMs` (ADR 0114). */
+  readonly charges?: number;
+  /** Starts these abilities' cooldowns, at least `ms` (ADR 0114). */
+  readonly sharedCooldown?: {{ readonly abilities: readonly SpellKey[]; readonly ms: number }};
+  /** Its cost comes back if its target dies this soon (ADR 0114). */
+  readonly refundOnKill?: {{ readonly withinMs: number }};
+  /** Once per such aura, ignores its cooldown at a unit bearing the
+   * caster's aura of this ability (ADR 0114). */
+  readonly freeAtAura?: SpellKey;
   /** Resolved through the caster's companion (ADR 0111): always, or as a
    * fallback within `rangeMm` of it. */
   readonly relay?: {{

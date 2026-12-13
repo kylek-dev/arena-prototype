@@ -67,6 +67,9 @@ pub struct ClassKit {
     /// What more damage its ambushes deal, in percent (its `AmbushDamage`
     /// passives summed, ADR 0112); 0 without.
     pub ambush_percent: u32,
+    /// Its always-on procs (its `Proc` passives, ADR 0114): each passive
+    /// ability's durationless `Proc` effects as `(spell, leaf)`.
+    pub procs: Vec<(SpellId, u8)>,
 }
 
 /// A class's passive modifiers (ADR 0098), resolved from its `passives`.
@@ -113,13 +116,19 @@ impl Passives {
     /// `health` of `max_health` (ADR 0103): each `IncreaseHealingDone`'s own
     /// percent and missing-health bonus. In a match it joins the healer's
     /// healing-done auras, the total clamped to `modifier_limits`.
-    pub fn healing_bonus_percent(&self, health: u32, max_health: u32) -> i32 {
+    /// `companion_down`: its companion waits to regrow (ADR 0114).
+    pub fn healing_bonus_percent(&self, health: u32, max_health: u32, companion_down: bool) -> i32 {
         self.effects
             .iter()
             .map(|effect| match effect {
                 SpellEffect::IncreaseHealingDone {
+                    companion_down: true,
+                    ..
+                } if !companion_down => 0,
+                SpellEffect::IncreaseHealingDone {
                     percentage,
                     missing_health,
+                    ..
                 } => i32::from(*percentage).saturating_add(
                     missing_health.map_or(0, |bonus| bonus.percent(health, max_health)),
                 ),
@@ -261,6 +270,30 @@ impl ArenaKit {
                             _ => 0,
                         })
                         .fold(0, u32::saturating_add),
+                    procs: passive_sources(data, file)
+                        .filter_map(|effect| match effect {
+                            PassiveEffectData::Proc { ability } => data.spell_id(ability),
+                            _ => None,
+                        })
+                        .flat_map(|spell| {
+                            let ability = data.ability(spell);
+                            ability
+                                .leaves()
+                                .into_iter()
+                                .enumerate()
+                                .filter(|(_, effect)| {
+                                    matches!(
+                                        effect,
+                                        EffectData::Proc {
+                                            duration_ms: None,
+                                            ..
+                                        }
+                                    )
+                                })
+                                .map(move |(leaf, _)| (spell, leaf as u8))
+                                .collect::<Vec<_>>()
+                        })
+                        .collect(),
                 },
                 None => ClassKit {
                     class,
@@ -275,6 +308,7 @@ impl ArenaKit {
                     beat_window: 0,
                     companion: None,
                     ambush_percent: 0,
+                    procs: Vec::new(),
                 },
             })
             .collect();
@@ -375,6 +409,11 @@ fn gains_from_data(
                 )
             })
             .collect(),
+        per_second: gain.per_second,
+        from_aura: gain
+            .from_aura
+            .as_ref()
+            .map(|id| data.spell_id(id).expect("validated ability id")),
     };
     let own = file
         .resources
@@ -449,16 +488,19 @@ fn passives_from_data(data: &'static CombatData, file: &data::ClassData) -> Pass
             PassiveEffectData::HealingDone {
                 percent,
                 missing_health,
+                companion_down,
             } => Some(SpellEffect::IncreaseHealingDone {
                 percentage: *percent as i16,
                 missing_health: missing_health.map(MissingHealth::from_data),
+                companion_down: *companion_down,
             }),
             // Resource passives are the kit's gain rules and thresholds
             // (ADR 0108).
             PassiveEffectData::ResourceGain { .. }
             | PassiveEffectData::Threshold { .. }
             | PassiveEffectData::Companion { .. }
-            | PassiveEffectData::AmbushDamage { .. } => None,
+            | PassiveEffectData::AmbushDamage { .. }
+            | PassiveEffectData::Proc { .. } => None,
         })
         .collect();
     Passives { effects }
@@ -487,6 +529,7 @@ fn condition_from_data(data: &'static CombatData, condition: &ConditionData) -> 
         ConditionData::TargetLostControl => SpellCondition::TargetLostControl,
         ConditionData::CasterStealthed => SpellCondition::CasterStealthed,
         ConditionData::CasterBehind => SpellCondition::CasterBehind,
+        ConditionData::Empowered => SpellCondition::Empowered,
         ConditionData::CasterSummons {
             unit,
             at_least,
@@ -620,6 +663,27 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
         keeps_stealth: ability.keeps_stealth,
         instant_in_stealth: ability.instant_in_stealth,
         combat_cooldown_ticks: ability.combat_cooldown_ms.map(data::ticks),
+        charges: ability.charges.unwrap_or(0),
+        shared_cooldown: ability
+            .shared_cooldown
+            .as_ref()
+            .map_or((Vec::new(), 0), |shared| {
+                (
+                    shared
+                        .abilities
+                        .iter()
+                        .map(|id| data.spell_id(id).expect("validated ability id"))
+                        .collect(),
+                    data::ticks(shared.ms),
+                )
+            }),
+        refund_ticks: ability
+            .refund_on_kill
+            .map_or(0, |refund| data::ticks(refund.within_ms)),
+        free_at_aura: ability
+            .free_at_aura
+            .as_ref()
+            .map(|id| data.spell_id(id).expect("validated ability id")),
         effects: ability
             .effects
             .iter()
@@ -977,6 +1041,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                         percent_per,
                         max_percent,
                     },
+                    ShieldScaleData::Trigger { percent } => ShieldScale::Trigger(percent),
                 }),
                 stack,
                 max_percent,
@@ -1141,6 +1206,109 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             },
         },
         EffectData::SwapHealth { mode } => SpellEffect::SwapHealth { mode },
+        EffectData::Proc {
+            duration_ms,
+            on,
+            to,
+            range_mm,
+            ref abilities,
+            category,
+            ref units,
+            order,
+            direct,
+            ref while_aura,
+            ref unless_aura,
+            cooldown_ms,
+            once_per_unit,
+            ref effects,
+            ..
+        } => {
+            let spell = |id: &String| data.spell_id(id).expect("validated ability id");
+            SpellEffect::Proc {
+                duration_ticks: duration_ms.map_or(0, ticks),
+                rule: Box::new(crate::procs::ProcRule {
+                    on,
+                    to,
+                    range_mm: range_mm.unwrap_or(0),
+                    abilities: abilities.iter().map(spell).collect(),
+                    category,
+                    units: units.iter().map(|unit| summon_of(data, unit)).collect(),
+                    order,
+                    direct,
+                    while_aura: while_aura.as_ref().map(spell),
+                    unless_aura: unless_aura.as_ref().map(spell),
+                    cooldown_ticks: cooldown_ms.map_or(0, ticks),
+                    once_per_unit,
+                    effects: effects
+                        .iter()
+                        .map(|inner| effect_from_data(data, inner))
+                        .collect(),
+                }),
+            }
+        }
+        EffectData::ModifyAbilities {
+            duration_ms,
+            ref abilities,
+            ref tags,
+            ref resource,
+            instant,
+            amount_percent,
+            cost_percent,
+            cooldown_ms,
+            splash,
+            ref pay_health_in,
+            ..
+        } => {
+            // Tags name every ability carrying one (ADR 0114).
+            let mut named: Vec<SpellId> = abilities
+                .iter()
+                .map(|id| data.spell_id(id).expect("validated ability id"))
+                .collect();
+            for spell in data.spell_ids() {
+                if data
+                    .ability(spell)
+                    .tags
+                    .iter()
+                    .any(|tag| tags.contains(tag))
+                    && !named.contains(&spell)
+                {
+                    named.push(spell);
+                }
+            }
+            SpellEffect::ModifyAbilities {
+                duration_ticks: ticks(duration_ms),
+                modify: crate::procs::Modify {
+                    abilities: named,
+                    all: abilities.is_empty() && tags.is_empty(),
+                    resource: resource.as_deref().and_then(Resource::from_name),
+                    instant,
+                    amount_percent,
+                    cost_percent,
+                    cooldown_ticks: cooldown_ms.map(ticks),
+                    splash: splash.map(|splash| crate::procs::Splash {
+                        radius_mm: splash.radius_mm,
+                        max_targets: splash.max_targets.min(u32::from(u8::MAX)) as u8,
+                        percent: splash.percent,
+                    }),
+                    pay_health_in: pay_health_in.as_ref().and_then(|pay| {
+                        Resource::from_name(&pay.resource)
+                            .map(|resource| (resource, pay.per_percent))
+                    }),
+                },
+            }
+        }
+        EffectData::ReduceCooldown {
+            ref abilities,
+            by_ms,
+            reset,
+        } => SpellEffect::ReduceCooldown {
+            spells: abilities
+                .iter()
+                .map(|id| data.spell_id(id).expect("validated ability id"))
+                .collect(),
+            by_ticks: ticks(by_ms),
+            reset,
+        },
         EffectData::RemoveControls {
             ref controls,
             slows,
@@ -1615,6 +1783,9 @@ pub enum SpellCondition {
     CasterStealthed,
     /// The caster stands in the target's rear half (ADR 0112).
     CasterBehind,
+    /// The caster bears a modifier of the spell being resolved (ADR 0114);
+    /// only a `Conditional`'s own condition.
+    Empowered,
 
     // At least one condition must be true.
     Any(Vec<SpellCondition>),
@@ -2041,34 +2212,6 @@ pub enum SpellEffect {
         percentage: u16,
     },
 
-    RemoveTargetHealthRestriction {
-        spell: SpellId,
-    },
-
-    IncreaseSummonCount {
-        spell: SpellId,
-        amount: u8,
-    },
-
-    ChanceToReplaceSummon {
-        spell: SpellId,
-        original: SummonId,
-        replacement: SummonId,
-        chance_percentage: u8,
-    },
-
-    AddDamageOverTime {
-        spell: SpellId,
-        percentage: u16,
-        duration_ticks: Option<u32>,
-        tick_interval_ticks: u32,
-    },
-
-    BecomeAoE {
-        spell: SpellId,
-        radius: u16,
-    },
-
     AllowCastingWhileMoving {
         spell: SpellId,
     },
@@ -2078,10 +2221,32 @@ pub enum SpellEffect {
         multiplier_percentage: u16,
     },
 
-    /// A passive change to healing done (ADR 0103).
+    /// A passive change to healing done (ADR 0103), with `companion_down`
+    /// only while the fighter's companion waits to regrow (ADR 0114).
     IncreaseHealingDone {
         percentage: i16,
         missing_health: Option<MissingHealth>,
+        companion_down: bool,
+    },
+
+    /// An event trigger (ADR 0114, M55): an aura for `duration_ticks`, or
+    /// with 0 a passive ability's always-on proc. Its effects follow it
+    /// among its spell's leaves.
+    Proc {
+        duration_ticks: u32,
+        rule: Box<crate::procs::ProcRule>,
+    },
+    /// A buff changing its bearer's abilities (ADR 0114, M56–M58).
+    ModifyAbilities {
+        duration_ticks: u32,
+        modify: crate::procs::Modify,
+    },
+    /// Shortens (`by_ticks`) or ends (`reset`) cooldowns of `spells` of the
+    /// unit it reaches (ADR 0114, M58).
+    ReduceCooldown {
+        spells: Vec<SpellId>,
+        by_ticks: u32,
+        reset: bool,
     },
 }
 
@@ -2146,14 +2311,19 @@ pub enum ShieldScale {
     /// cast consumes, `max_percent` at most (summons come with slice 1.10;
     /// the count is 0 until then).
     PerSummon { percent_per: u32, max_percent: u32 },
+    /// Percent of the amount of the event that fired its proc (ADR 0114).
+    Trigger(u32),
 }
 impl ShieldScale {
     /// The amount added for a caster with `caster` (health, max health), a
     /// target with `target_max` max health and `summons` consumed.
-    pub fn bonus(self, caster: (u32, u32), target_max: u32, summons: u32) -> u32 {
+    /// `trigger` is the amount of the event that fired its proc (0
+    /// outside one).
+    pub fn bonus(self, caster: (u32, u32), target_max: u32, summons: u32, trigger: u32) -> u32 {
         let percent_of =
             |value: u32, percent: u32| (u64::from(value) * u64::from(percent) / 100) as u32;
         match self {
+            Self::Trigger(percent) => percent_of(trigger, percent),
             Self::CasterMaxHealth(percent) => percent_of(caster.1, percent),
             Self::TargetMaxHealth(percent) => percent_of(target_max, percent),
             Self::CasterMissingHealth(percent) => {
@@ -2195,7 +2365,10 @@ impl SpellEffect {
             | Self::Parry { duration_ticks, .. }
             | Self::Stealth { duration_ticks, .. }
             | Self::Link { duration_ticks, .. }
-            | Self::ResourceRates { duration_ticks, .. } => Some(*duration_ticks),
+            | Self::ResourceRates { duration_ticks, .. }
+            | Self::ModifyAbilities { duration_ticks, .. } => Some(*duration_ticks),
+            // A passive ability's proc leaves no aura (ADR 0114).
+            Self::Proc { duration_ticks, .. } if *duration_ticks > 0 => Some(*duration_ticks),
             _ => None,
         }
     }
@@ -2229,6 +2402,8 @@ impl SpellEffect {
             Self::Cleanse { on_each, .. } | Self::Purge { on_each, .. } => std::iter::once(self)
                 .chain(on_each.iter().flat_map(|trigger| &trigger.effects))
                 .collect(),
+            // A proc's effects follow it (ADR 0114).
+            Self::Proc { rule, .. } => std::iter::once(self).chain(&rule.effects).collect(),
             other => vec![other],
         }
     }
@@ -2244,7 +2419,9 @@ impl SpellEffect {
             | Self::Parry { .. }
             | Self::Stealth { .. }
             | Self::Link { .. }
-            | Self::ResourceRates { .. } => Polarity::Buff,
+            | Self::ResourceRates { .. }
+            | Self::Proc { .. }
+            | Self::ModifyAbilities { .. } => Polarity::Buff,
             Self::MovementSpeed { percentage, .. }
             | Self::DamageDone { percentage, .. }
             | Self::HealingDone { percentage, .. }
@@ -2281,9 +2458,11 @@ impl SpellEffect {
             | Self::HealingTaken { .. } => EffectKind::Modifier,
             Self::Shield { .. } => EffectKind::Shield,
             Self::Immunity { .. } | Self::Parry { .. } => EffectKind::Immunity,
-            Self::ResourceRates { .. } | Self::Stealth { .. } | Self::Link { .. } => {
-                EffectKind::Modifier
-            }
+            Self::ResourceRates { .. }
+            | Self::Stealth { .. }
+            | Self::Link { .. }
+            | Self::Proc { .. }
+            | Self::ModifyAbilities { .. } => EffectKind::Modifier,
             _ => return None,
         })
     }
@@ -2356,6 +2535,18 @@ pub struct Spell {
     /// Its target is the caster's bond partner, whatever the cast names
     /// (ADR 0113: Threadwalk).
     pub bond_partner: bool,
+    /// Its uses held at once (ADR 0114); 0 for a plain cooldown. Each
+    /// charge recharges over `cooldown_ticks`, one after another.
+    pub charges: u32,
+    /// Abilities whose cooldowns it starts as it is cast, and for how long
+    /// at least (ADR 0114).
+    pub shared_cooldown: (Vec<SpellId>, u32),
+    /// Ticks after it lands within which its target's death refunds its
+    /// resource cost (ADR 0114); 0 for none.
+    pub refund_ticks: u32,
+    /// One cast at a unit bearing the caster's aura of this spell ignores
+    /// the cooldown, once per such aura (ADR 0114).
+    pub free_at_aura: Option<SpellId>,
     pub effects: Vec<SpellEffect>,
 }
 
@@ -2625,6 +2816,10 @@ impl Spell {
             instant_in_stealth: false,
             combat_cooldown_ticks: None,
             bond_partner: false,
+            charges: 0,
+            shared_cooldown: (Vec::new(), 0),
+            refund_ticks: 0,
+            free_at_aura: None,
 
             can_cast_while_moving: false,
             school: None,
@@ -2695,11 +2890,16 @@ mod tests {
             );
             // A passive ability is held by a threshold, never cast
             // (ADR 0108).
+            // So is one holding a class's procs (ADR 0114).
             let passive = def.class.is_some_and(|class| {
                 class_kit(class)
                     .thresholds
                     .iter()
                     .any(|held| held.spell == spell_id)
+                    || class_kit(class)
+                        .procs
+                        .iter()
+                        .any(|&(spell, _)| spell == spell_id)
             });
             assert_eq!(
                 def.spell_type,

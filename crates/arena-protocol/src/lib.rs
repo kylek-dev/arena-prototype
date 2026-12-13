@@ -315,7 +315,18 @@ pub const PROTOCOL_VERSION: u16 = 36;
 ///    blows on their ally; health swaps (clamped, never lethal, counted as
 ///    health lost with a per-source cap); leech; spells at the bond
 ///    partner; the melee fixture's link spells and its units' guard shares.
-pub const RULES_VERSION: u32 = 28;
+/// 29: procs and modifiers (ADR 0114): event triggers on auras and class
+///    passives (hits taken and dealt, parries, controls and interrupts
+///    landed, pet swings, an aura running out) with internal cooldowns,
+///    once per attacker, the lowest-health ally and shields sized by the
+///    blow, one level deep; buffs that make abilities instant, stronger,
+///    empowered or splashing, change their costs and cooldowns or pay
+///    health costs in a resource; charges, shared cooldowns, cooldown
+///    resets and reductions, one free cast per marking aura and refunds on
+///    a kill; a per-second gain cap and gains from marked dealers; heals
+///    stronger while the companion is down; the rules' per-fighter ledger
+///    (hashed, never sent); the melee fixture's proc spells.
+pub const RULES_VERSION: u32 = 29;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -1862,6 +1873,8 @@ impl FighterState {
             motion: self.motion.map(WireMotion::motion),
             tempo: self.tempo.0,
             unit: self.unit.map(WireUnit::unit),
+            // Never sent (ADR 0114): a client remembers nothing.
+            ledger: arena_sim::procs::Ledger::default(),
         }
     }
     pub fn new(fighter: &Combatant, connected: bool) -> Self {
@@ -1902,6 +1915,8 @@ impl FighterState {
 pub fn conceal(fighter: &mut Combatant) {
     conceal_cooldowns(&mut fighter.cooldowns);
     fighter.buffered_cast = None;
+    // What the rules remember is never sent (ADR 0114).
+    fighter.ledger = arena_sim::procs::Ledger::default();
 }
 
 fn conceal_cooldowns(cooldowns: &mut [u32]) {

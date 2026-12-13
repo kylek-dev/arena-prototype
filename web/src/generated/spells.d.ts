@@ -119,6 +119,14 @@ export type SpellKey =
   | "test_hearts"
   | "test_vein_hook"
   | "test_threadwalk"
+  | "test_retort"
+  | "test_drill"
+  | "test_quarantine"
+  | "test_rally"
+  | "test_bell"
+  | "test_quickdraw"
+  | "test_lunge"
+  | "test_reflexes"
   | "break_free";
 
 export type DamageCategory =
@@ -157,6 +165,9 @@ export type SpellCondition =
   /* Stealth (ADR 0112): the caster is stealthed; the caster stands in the
    * target's rear half (not a cast gate). */
   | { readonly type: "CasterStealthed" | "CasterBehind" }
+  /* The caster bears a modifier of this ability (ADR 0114); only a
+   * `Conditional`'s own condition. */
+  | { readonly type: "Empowered" }
   | { readonly type: "CasterSummons"; readonly unit: string; readonly atLeast: number; readonly atMost?: number }
   | { readonly type: "SummonWithin"; readonly unit: string; readonly withinMm: number }
   | { readonly type: "Any" | "All"; readonly conditions: readonly SpellCondition[] };
@@ -250,7 +261,9 @@ export type SpellEffectData = (
       readonly durationMs: number;
       readonly scale?:
         | { readonly type: "CasterMaxHealth" | "TargetMaxHealth" | "CasterMissingHealth"; readonly percent: number }
-        | { readonly type: "PerSummon"; readonly percentPer: number; readonly maxPercent: number };
+        | { readonly type: "PerSummon"; readonly percentPer: number; readonly maxPercent: number }
+        /** Percent of the amount of the event that fired its proc (ADR 0114). */
+        | { readonly type: "Trigger"; readonly percent: number };
       /** "Add" tops the caster's shield up; absent, a recast starts it over. */
       readonly stack?: "Add";
       /** The most it holds, in percent of the bearer's maximum health. */
@@ -283,6 +296,58 @@ export type SpellEffectData = (
       readonly onEach?: readonly ShieldTrigger[];
     }
   | { readonly type: "RefreshAura"; readonly ability: SpellKey }
+  | {
+      /** An event trigger (ADR 0114): an aura for `durationMs`, or without
+       * one a passive ability's always-on proc. */
+      readonly type: "Proc";
+      readonly on:
+        | "OnHitTaken"
+        | "OnDamageDealt"
+        | "OnParry"
+        | "OnControlLanded"
+        | "OnInterrupt"
+        | "OnPetHit"
+        | "OnExpire";
+      readonly durationMs?: number;
+      /** Who its effects reach (absent: its bearer). */
+      readonly to?: "Other" | "LowestHealthAlly";
+      readonly rangeMm?: number;
+      readonly abilities?: readonly SpellKey[];
+      readonly category?: DamageCategory;
+      readonly units?: readonly string[];
+      readonly order?: "Free" | "Attack" | "Guard" | "Hold";
+      /** Not pulses of damage over time. */
+      readonly direct?: true;
+      readonly whileAura?: SpellKey;
+      readonly unlessAura?: SpellKey;
+      /** Its internal cooldown. */
+      readonly cooldownMs?: number;
+      /** Once per other unit for each aura. */
+      readonly oncePerUnit?: true;
+      readonly effects: readonly SpellEffectData[];
+    }
+  | {
+      /** A buff changing its bearer's abilities (ADR 0114): those named or
+       * tagged, or every one when it names neither. */
+      readonly type: "ModifyAbilities";
+      readonly durationMs: number;
+      readonly abilities?: readonly SpellKey[];
+      readonly tags?: readonly string[];
+      readonly resource?: string;
+      readonly instant?: true;
+      readonly amountPercent?: number;
+      readonly costPercent?: number;
+      readonly cooldownMs?: number;
+      readonly splash?: { readonly radiusMm: number; readonly maxTargets: number; readonly percent: number };
+      readonly payHealthIn?: { readonly resource: string; readonly perPercent: number };
+    }
+  | {
+      /** Shortens or ends cooldowns (ADR 0114). */
+      readonly type: "ReduceCooldown";
+      readonly abilities: readonly SpellKey[];
+      readonly byMs?: number;
+      readonly reset?: true;
+    }
   | { readonly type: "GainResource"; readonly resource: string; readonly amount: number }
   | {
       readonly type: "ResourceRates";
@@ -506,6 +571,17 @@ export type SpellRow = {
   readonly instantInStealth?: true;
   /** Its cooldown when cast in combat (ADR 0112). */
   readonly combatCooldownMs?: number;
+  /** Words that ability modifiers name it by (ADR 0114). */
+  readonly tags?: readonly string[];
+  /** Uses held at once, each recharging over `cooldownMs` (ADR 0114). */
+  readonly charges?: number;
+  /** Starts these abilities' cooldowns, at least `ms` (ADR 0114). */
+  readonly sharedCooldown?: { readonly abilities: readonly SpellKey[]; readonly ms: number };
+  /** Its cost comes back if its target dies this soon (ADR 0114). */
+  readonly refundOnKill?: { readonly withinMs: number };
+  /** Once per such aura, ignores its cooldown at a unit bearing the
+   * caster's aura of this ability (ADR 0114). */
+  readonly freeAtAura?: SpellKey;
   /** Resolved through the caster's companion (ADR 0111): always, or as a
    * fallback within `rangeMm` of it. */
   readonly relay?: {

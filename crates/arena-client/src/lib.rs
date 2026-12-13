@@ -2334,7 +2334,12 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, 
         if idx > 0 {
             json.push(',');
         }
-        let def = spell.definition();
+        // As the player casts it now (ADR 0114): its modifiers change its
+        // cost, cast time and cooldown.
+        let def = player.spell(spell);
+        let modified = arena_sim::procs::modifiers_of(&player.auras, spell)
+            .next()
+            .is_some();
         let cost: u32 = def.resource_costs.iter().map(|cost| cost.amount).sum();
         let (effective_cd, max_cd_ticks) = effective_cooldown(
             player,
@@ -2359,6 +2364,20 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, 
             def.cast_ticks as f64 / tps,
             spell_power(&def),
         );
+        // Charges held (ADR 0114), and a modifier at work, only when so.
+        json.pop();
+        if def.charges > 0 {
+            let _ = write!(
+                json,
+                r#","charges":{},"maxCharges":{}"#,
+                player.charges(spell),
+                def.charges
+            );
+        }
+        if modified {
+            json.push_str(r#","modified":true"#);
+        }
+        json.push('}');
     }
 }
 
@@ -2460,7 +2479,11 @@ fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[
             | AuraEffect::HealingDone(..)
             | AuraEffect::HealingTaken(_)
             // Resource rates (ADR 0108) show as the modifiers they are.
-            | AuraEffect::ResourceRates(_) => ("modifier", None),
+            | AuraEffect::ResourceRates(_)
+            // Procs and ability modifiers (ADR 0114) are buffs that change
+            // what happens, shown as modifiers.
+            | AuraEffect::Proc
+            | AuraEffect::Modify => ("modifier", None),
             AuraEffect::Shield => ("shield", None),
             AuraEffect::Immunity(_) => ("immunity", None),
             AuraEffect::Parry { .. } => ("parry", None),

@@ -3363,9 +3363,9 @@ fn shields_and_modifiers_load_into_the_rules() {
     );
     // The passive: 5% plus 1% per 4% missing, at most 20% more.
     let passives = &kit.class(Class::Test).passives;
-    assert_eq!(passives.healing_bonus_percent(100, 100), 5);
-    assert_eq!(passives.healing_bonus_percent(50, 100), 5 + 12);
-    assert_eq!(passives.healing_bonus_percent(1, 100), 5 + 20);
+    assert_eq!(passives.healing_bonus_percent(100, 100, false), 5);
+    assert_eq!(passives.healing_bonus_percent(50, 100, false), 5 + 12);
+    assert_eq!(passives.healing_bonus_percent(1, 100, false), 5 + 20);
 }
 
 #[test]
@@ -5430,5 +5430,143 @@ fn gain_caps_are_checked() {
         "{ trigger = \"OnBeat\", amount = 8, window_ms = 3_000 }",
         "{ trigger = \"OnBeat\", amount = 8, window_ms = 3_000, caps = [{ ability = \"probe_pay\", max = 10 }] }",
         &["caps"],
+    );
+}
+
+/// Procs, ability modifiers and cooldown rules (ADR 0114) read into the
+/// rules; each refuses what makes no sense.
+#[test]
+fn procs_modifiers_and_cooldown_rules_are_checked() {
+    let proc = r#"[{ type = "Proc", duration_ms = 6_000, on = "OnHitTaken", to = "Other", once_per_unit = true, cooldown_ms = 1_000, effects = [{ type = "MovementSpeed", percent = -20, duration_ms = 2_000 }] }]"#;
+    let data: &'static CombatData =
+        Box::leak(Box::new(with_ability(&self_ability(proc, "")).unwrap()));
+    let kit = ArenaKit::from_data(data);
+    let probe = &kit.spells[data.spell_id("immunity_probe").unwrap().index()];
+    let crate::spells::SpellEffect::Proc {
+        duration_ticks,
+        rule,
+    } = &probe.effects[0]
+    else {
+        panic!("a proc: {:?}", probe.effects);
+    };
+    assert_eq!(*duration_ticks, ticks(6_000));
+    assert_eq!(rule.cooldown_ticks, ticks(1_000));
+    assert!(rule.once_per_unit);
+    // Its effect follows it among the leaves, with an aura of its own.
+    assert_eq!(probe.leaves().len(), 2);
+    let refused = |effects: &str, more: &str, parts: &[&str]| {
+        let errors = with_ability(&self_ability(effects, more)).expect_err("refused");
+        assert_error(&errors, parts);
+    };
+    // No damage, moves or nested procs in a proc.
+    refused(
+        r#"[{ type = "Proc", duration_ms = 6_000, on = "OnHitTaken", effects = [{ type = "Damage", amount = 10, categories = ["Shadow"] }] }]"#,
+        "",
+        &["no damage (direct or over time), moves, procs"],
+    );
+    // A `Trigger` shield needs a proc on blows.
+    refused(
+        r#"[{ type = "Proc", duration_ms = 6_000, on = "OnParry", effects = [{ type = "Shield", amount = 0, duration_ms = 2_000, scale = { type = "Trigger", percent = 50 } }] }]"#,
+        "",
+        &["`Trigger` shield needs a proc on blows"],
+    );
+    refused(
+        r#"[{ type = "Shield", amount = 0, duration_ms = 2_000, scale = { type = "Trigger", percent = 50 } }]"#,
+        "",
+        &["belongs in a `Proc`"],
+    );
+    // A cast proc lasts; `OnExpire` fires on its bearer.
+    refused(
+        r#"[{ type = "Proc", on = "OnHitTaken", effects = [{ type = "Heal", amount = 10 }] }]"#,
+        "",
+        &["`duration_ms` on an ability that is cast"],
+    );
+    refused(
+        r#"[{ type = "Proc", duration_ms = 6_000, on = "OnExpire", to = "Other", effects = [{ type = "Heal", amount = 10 }] }]"#,
+        "",
+        &["fires once, on its `Bearer`"],
+    );
+    // Pet filters on pet hits only; `range_mm` with the lowest ally only.
+    refused(
+        r#"[{ type = "Proc", duration_ms = 6_000, on = "OnHitTaken", order = "Attack", effects = [{ type = "Heal", amount = 10 }] }]"#,
+        "",
+        &["`units` and `order` are for `OnPetHit`"],
+    );
+    refused(
+        r#"[{ type = "Proc", duration_ms = 6_000, on = "OnHitTaken", to = "LowestHealthAlly", effects = [{ type = "Heal", amount = 10 }] }]"#,
+        "",
+        &["`range_mm` goes with"],
+    );
+    // A modifier that changes nothing, or costs beyond halving to nothing.
+    refused(
+        r#"[{ type = "ModifyAbilities", duration_ms = 6_000 }]"#,
+        "",
+        &["changes nothing"],
+    );
+    refused(
+        r#"[{ type = "ModifyAbilities", duration_ms = 6_000, cost_percent = -150 }]"#,
+        "",
+        &["`cost_percent` is -150"],
+    );
+    // `Empowered` is a `Conditional`'s own condition only.
+    refused(
+        r#"[{ type = "Heal", amount = 10 }]"#,
+        "conditions = [{ type = \"Empowered\" }]\n",
+        &["`Empowered` is only"],
+    );
+    // A cooldown change needs `by_ms` or `reset`.
+    refused(
+        r#"[{ type = "ReduceCooldown", abilities = ["immunity_probe"] }]"#,
+        "",
+        &["needs `by_ms` or `reset = true`"],
+    );
+    // Charges recharge over a cooldown; a free cast is instant with one.
+    refused(
+        r#"[{ type = "Heal", amount = 10 }]"#,
+        "charges = 2\n",
+        &["`charges` recharge"],
+    );
+    refused(
+        r#"[{ type = "Heal", amount = 10 }]"#,
+        "free_at_aura = \"immunity_probe\"\n",
+        &["`free_at_aura` is for"],
+    );
+    refused(
+        r#"[{ type = "Heal", amount = 10 }]"#,
+        "refund_on_kill = { within_ms = 1_000 }\n",
+        &["`refund_on_kill` gives back"],
+    );
+    refused(
+        r#"[{ type = "Heal", amount = 10 }]"#,
+        "shared_cooldown = { abilities = [\"immunity_probe\"], ms = 1_000 }\n",
+        &["names the ability itself"],
+    );
+    refused(
+        r#"[{ type = "Heal", amount = 10 }]"#,
+        "tags = [\"Bad Tag\"]\n",
+        &["not a lowercase word"],
+    );
+    // An aura's end teleports to the companion only within a range, and
+    // fires no cooldown change or refresh; no proc deals damage over time.
+    refused(
+        r#"[{ type = "Proc", duration_ms = 6_000, on = "OnExpire", effects = [{ type = "Teleport", to = "Companion" }] }]"#,
+        "",
+        &["`OnExpire` teleport to the companion"],
+    );
+    refused(
+        r#"[{ type = "Proc", duration_ms = 6_000, on = "OnExpire", effects = [{ type = "ReduceCooldown", abilities = ["immunity_probe"], reset = true }] }]"#,
+        "",
+        &["on `OnExpire` heals, gains, buffs"],
+    );
+    refused(
+        r#"[{ type = "Proc", duration_ms = 6_000, on = "OnHitTaken", to = "Other", effects = [{ type = "DamageOverTime", amount = 100, duration_ms = 4_000, tick_interval_ms = 1_000, categories = ["Poison"] }] }]"#,
+        "",
+        &["no damage (direct or over time)"],
+    );
+    // A cooldown modifier may not name an ability with charges.
+    refused(
+        r#"[{ type = "ModifyAbilities", duration_ms = 6_000, abilities = ["immunity_probe"], cooldown_ms = 500 }]"#,
+        "charges = 2\n",
+        &["which has charges"],
     );
 }

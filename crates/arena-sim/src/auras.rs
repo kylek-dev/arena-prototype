@@ -113,6 +113,11 @@ pub enum AuraEffect {
     /// A link (ADR 0113): its `amount` is the ticks its leashed ends have
     /// been apart (0 without a leash).
     Link(crate::links::Link),
+    /// An event trigger (ADR 0114): its rules are its spell's leaf.
+    Proc,
+    /// A modifier of its bearer's abilities (ADR 0114): its rules are its
+    /// spell's leaf.
+    Modify,
 }
 
 /// What a unit is immune to and what else holds while it is (ADR 0104):
@@ -310,6 +315,8 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
         SpellEffect::ResourceRates { rates, .. } => AuraEffect::ResourceRates(rates),
         SpellEffect::Stealth { rules, .. } => AuraEffect::Stealth(rules),
         SpellEffect::Link { rules, .. } => AuraEffect::Link(rules),
+        SpellEffect::Proc { .. } => AuraEffect::Proc,
+        SpellEffect::ModifyAbilities { .. } => AuraEffect::Modify,
         _ => return None,
     };
     Some(AuraSpec {

@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { FALLBACK_SYMBOL, SPELL_ART, SPELLS } from "../../web/src/domain/abilities/catalog";
 import {
   fillTooltip,
+  cooldownRulesText,
   groundTargetText,
   sidesText,
 } from "../../web/src/domain/abilities/tooltip-template";
@@ -143,7 +144,10 @@ describe("the generated spell table", () => {
       // A ground spell opens with how it is aimed (ADR 0101).
       const text = art ? fillTooltip(art.tooltip, spell) : "";
       const ground = groundTargetText(spell) ?? sidesText(spell);
-      expect(meta.description).toBe(ground ? `${ground}.${text ? ` ${text}` : ""}` : text);
+      const opened = ground ? `${ground}.${text ? ` ${text}` : ""}` : text;
+      // Charges and cooldown rules close it (ADR 0114).
+      const rules = cooldownRulesText(spell);
+      expect(meta.description).toBe(rules ? (opened ? `${opened} ${rules}` : rules) : opened);
       // Every placeholder was filled.
       expect(meta.description).not.toMatch(/[{}]/);
       // A range the text names is the data's.
@@ -251,6 +255,25 @@ describe("tooltip templates", () => {
     );
     expect(sidesText(fixture())).toBeUndefined();
     expect(SPELLS.test_shadestep.description).toBe("Enemy or friendly target, not yourself.");
+  });
+
+  it("name charges, shared cooldowns, kill refunds and free casts from the data (ADR 0114)", () => {
+    expect(cooldownRulesText(fixture())).toBeUndefined();
+    expect(cooldownRulesText(fixture({ charges: 2 }))).toBe("2 charges.");
+    const lunge = TABLE.find((spell) => spell.id === "test_lunge");
+    expect(lunge?.sharedCooldown).toBeDefined();
+    const shared = lunge?.sharedCooldown;
+    const free = lunge?.freeAtAura;
+    if (!lunge || !shared || !lunge.refundOnKill || !free) throw new Error("test_lunge rules");
+    const partner = TABLE.find((spell) => spell.id === shared.abilities[0]);
+    const challenge = TABLE.find((spell) => spell.id === free);
+    expect(cooldownRulesText(lunge)).toBe(
+      `Leaves ${partner?.name} on cooldown for at least ${shared.ms / 1000} s. ` +
+        `Its cost comes back if its target dies within ${lunge.refundOnKill.withinMs / 1000} s. ` +
+        `Ignores its cooldown once at a target under your ${challenge?.name}.`,
+    );
+    const quickdraw = TABLE.find((spell) => spell.id === "test_quickdraw");
+    expect(SPELLS.test_quickdraw.description).toContain(`${quickdraw?.charges} charges.`);
   });
 
   it("refuse unknown placeholders and values the spell lacks", () => {

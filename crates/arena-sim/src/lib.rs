@@ -211,6 +211,7 @@ pub mod hub_plan;
 pub mod links;
 pub mod map;
 pub mod motion;
+pub mod procs;
 pub mod resources;
 pub mod schools;
 pub mod specs;

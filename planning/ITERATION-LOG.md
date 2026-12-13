@@ -1597,3 +1597,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical. Important (fixed): echoes applied the struck ally's healing-taken twice. Minor (fixed): link events of hidden casters withheld, never-lethal pulses protect receivers and self-damage is not moved, guard range (10 m, proposed), no timer on unbroken bonds, moved hits counted apart in telemetry.
 - **Learnings:** moved damage and healing must never re-enter the pipeline; pushing them as final events keeps bonds loop-free.
 - **Next Recommended Slice:** 1.13, procs, channels and modifiers (`auto/mech-procs`).
+
+## 2026-12-13 — Class kits slice 1.13a: procs and modifiers
+- **Branch / Commit:** `auto/mech-procs`
+- **Base / PR:** `auto/mech-links` (#200), stacked
+- **Lane:** A, with a Lane B part (charge counts, modified-ability rim, tooltip lines; pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.13a, matrix rows M55–M58 and the items earlier slices assigned to 1.13 (ADR 0114 proposed).
+- **Changes:** `procs.rs`, `arena_procs.rs`; `Proc` effects; `ModifyAbilities` and `Empowered`; charges, shared cooldowns, `ReduceCooldown`, free casts, kill refunds; per-second gain cap; aura-end effects; companion-down passives; the unwired `spells.rs` passive modifiers removed; a hashed per-fighter ledger (not sent); bar charge count and gold rim; rules 28→29 (wire unchanged).
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1245 Rust, 60 Python, 75 node, 103 Vitest files / 735 tests; headless winner 0 and procs scenario; smoke 1141 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical; none of the implementer's not-expressible items is needed by a kit. Important (fixed): Sink to the Roots' 40 m rule, proc category filters per hit (Crucible Blow), cooldown modifiers no longer touch charged abilities; the Ghoul refresh tested. Minor (fixed): aura-end effects and damage-over-time procs refused where unsupported, a full ledger refusing free casts, Lifeprice reading the modified cost, rim priority, tooltips for the new fields.
+- **Learnings:** check "not expressible" lists against the kits before building more engine; most were not needed.
+- **Next Recommended Slice:** 1.13b, channels and casting while moving (`auto/mech-channels`).

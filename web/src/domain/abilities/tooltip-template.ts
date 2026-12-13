@@ -1,7 +1,7 @@
 // Tooltip text with its numbers filled in from the combat data (ADR 0093):
 // templates name values with placeholders, so retuning a spell's data changes
 // its tooltip without touching the text. Pure; no DOM or engine.
-import type { SpellRow } from "../casting";
+import { type SpellRow, spellRow } from "../casting";
 import { formatAmount } from "../numbers";
 
 const seconds = (ms: number) => {
@@ -92,6 +92,30 @@ export function sidesText(spell: SpellRow): string | undefined {
   if (spell.target === "EnemyOrFriendly") return "Enemy or friendly target";
   if (spell.target === "EnemyOrFriendlyNotSelf") return "Enemy or friendly target, not yourself";
   return undefined;
+}
+
+/** A spell's charges and cooldown rules from the data (ADR 0114): "2
+ * charges. Leaves Test Quickdraw on cooldown for at least 3 s. Its cost
+ * comes back if its target dies within 1 s. Ignores its cooldown once at a
+ * target under your Test Challenge."; undefined for a spell with none. */
+export function cooldownRulesText(spell: SpellRow): string | undefined {
+  const parts: string[] = [];
+  if (spell.charges !== undefined) parts.push(`${spell.charges} charges`);
+  if (spell.sharedCooldown) {
+    const names = spell.sharedCooldown.abilities.map((key) => spellRow(key).name).join(", ");
+    parts.push(`Leaves ${names} on cooldown for at least ${spell.sharedCooldown.ms / 1000} s`);
+  }
+  if (spell.refundOnKill) {
+    parts.push(
+      `Its cost comes back if its target dies within ${spell.refundOnKill.withinMs / 1000} s`,
+    );
+  }
+  if (spell.freeAtAura) {
+    parts.push(
+      `Ignores its cooldown once at a target under your ${spellRow(spell.freeAtAura).name}`,
+    );
+  }
+  return parts.length ? `${parts.join(". ")}.` : undefined;
 }
 
 function first(spell: SpellRow, read: (effect: Effect) => string | undefined) {

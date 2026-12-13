@@ -10,7 +10,8 @@
 //! (dispels, ADR 0105), slice 1.7 (movement, ADR 0106), slice 1.8
 //! (spell schools, ADR 0107), slice 1.9 (resource systems, ADR 0108),
 //! slices 1.10b and 1.10c (summons and companions, ADR 0110 and 0111) and
-//! slice 1.11 (stealth, ADR 0112) and slice 1.12 (links, ADR 0113), checking each. With `--simulate` or any telemetry flag
+//! slice 1.11 (stealth, ADR 0112), slice 1.12 (links, ADR 0113) and slice
+//! 1.13a (procs and modifiers, ADR 0114), checking each. With `--simulate` or any telemetry flag
 //! (`--matches`, `--team-size`, `--round-seconds`, `--round-ticks`, `--seed`,
 //! `--map`, `--json`, `--per-match`), runs deterministic in-process `Arena`
 //! bot matches and emits human-readable or JSON combat telemetry.
@@ -25,7 +26,7 @@ use arena_sim::{Command, Duel, TICKS_PER_SECOND};
 
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth and links scenarios; classes default to the test class)";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links and procs scenarios; classes default to the test class)";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -106,10 +107,14 @@ fn main() -> ExitCode {
                 eprintln!("arena-headless: stealth scenario: {message}");
                 return ExitCode::FAILURE;
             }
-            match run_links() {
+            if let Err(message) = run_links() {
+                eprintln!("arena-headless: links scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            match run_procs() {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(message) => {
-                    eprintln!("arena-headless: links scenario: {message}");
+                    eprintln!("arena-headless: procs scenario: {message}");
                     ExitCode::FAILURE
                 }
             }
@@ -477,6 +482,34 @@ fn run_links() -> Result<(), String> {
         report.leeched,
         report.walked_gap,
         report.ended
+    );
+    Ok(())
+}
+
+fn run_procs() -> Result<(), String> {
+    use arena_headless::procs;
+    println!("procs scenario (ADR 0114)");
+    let layout = arena_map::colosseum().layout;
+    let report = procs::run(&layout)?;
+    for (tick, event) in &report.log {
+        println!("tick={tick}: {event:?}");
+    }
+    procs::check(&report)?;
+    println!(
+        "Momentum +{}; lunged {} (cost {} Mana), Retort shield {}, tithe {}; Quickdraw instant {} for {}, splash {}, charges {:?} then {:?}; free Lunge {} then {:?}; Rally end healed {}",
+        report.momentum,
+        report.lunged,
+        report.lunge_cost,
+        report.retort_shield,
+        report.tithe,
+        report.instant,
+        report.quickdraw,
+        report.splash,
+        report.charges,
+        report.refused,
+        report.free,
+        report.after_free,
+        report.rally_end
     );
     Ok(())
 }

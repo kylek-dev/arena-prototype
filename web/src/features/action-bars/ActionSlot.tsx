@@ -32,6 +32,8 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
   const cooling = !!ability && spellCooldown(state, ability) > 0;
   // Its school locked by an interrupt (ADR 0107): greyed with the timer.
   const lockout = ability ? spellLockout(state, ability) : 0;
+  // Charges held and a modifier at work (ADR 0114).
+  const live = ability ? state?.spells?.[ability] : undefined;
   const eligibility = useRef({ pointer: false, focus: false });
   const dropTarget = useStore(spellDragPreview, (preview) => preview?.target === slot.id);
   const keyHeld = useStore(heldSlots, (slots) => slots.has(slot.id));
@@ -75,6 +77,7 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
         data-unusable={ability ? actionTint(state, ability) : undefined}
         data-buffered={!!ability && state?.player.buffered === ability ? "true" : undefined}
         data-locked={lockout > 0 ? "true" : undefined}
+        data-modified={live?.modified ? "true" : undefined}
         data-spell-draggable={!locked && !!ability && !mode.quick && !mode.layout}
         aria-label={`Slot ${number} ${meta ? meta.name : "empty"}`}
         aria-disabled={!ability || status !== "Ready"}
@@ -100,6 +103,14 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
           </span>
         )}
         {ability && cooling && lockout === 0 && <Cooldown ability={ability} />}
+        {live?.maxCharges !== undefined && (
+          <span
+            className="spell-charges"
+            aria-label={`${live.charges} of ${live.maxCharges} charges`}
+          >
+            {live.charges}
+          </span>
+        )}
         {ability && lockout > 0 && (
           <span className="school-lockout" aria-hidden="true">
             <span className="school-lockout-school">{spellSchool(ability)}</span>

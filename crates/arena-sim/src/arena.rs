@@ -412,6 +412,10 @@ pub struct Combatant {
     pub tempo: Tempo,
     /// What makes it a summon (ADR 0110); `None` for a player's fighter.
     pub unit: Option<crate::summons::Unit>,
+    /// What the rules remember of it (ADR 0114): procs' internal
+    /// cooldowns and units fired on, free casts spent, refunds waiting on
+    /// a kill, capped gains this second. Hashed, never on the wire.
+    pub ledger: crate::procs::Ledger,
 }
 impl Combatant {
     /// A fresh standing fighter of the default class ([`Class::DEFAULT`])
@@ -445,6 +449,7 @@ impl Combatant {
             motion: None,
             tempo: Tempo::start(class),
             unit: None,
+            ledger: crate::procs::Ledger::default(),
         }
     }
 
@@ -540,8 +545,49 @@ impl Combatant {
         self.momentum = motion.momentum;
     }
 
+    /// Ticks until `spell` may be cast again for its cooldown. A spell
+    /// with charges (ADR 0114) keeps in its slot the time until every
+    /// charge is back; it waits only while none is left.
     pub fn cooldown_remaining(&self, spell: SpellId) -> u32 {
-        self.cooldowns[spell.index()]
+        let debt = self.cooldowns[spell.index()];
+        let def = spell.spell();
+        match def.charges {
+            0 => debt,
+            charges => debt.saturating_sub((charges - 1).saturating_mul(def.cooldown_ticks)),
+        }
+    }
+
+    /// The charges of `spell` this fighter holds now (ADR 0114); 0 for a
+    /// spell without charges.
+    pub fn charges(&self, spell: SpellId) -> u32 {
+        let def = spell.spell();
+        let per = def.cooldown_ticks.max(1);
+        def.charges
+            .saturating_sub(self.cooldowns[spell.index()].div_ceil(per))
+    }
+
+    /// Starts `spell`'s cooldown after a cast whose cooldown came out at
+    /// `fresh` ticks: a spell with charges adds it to what its charges
+    /// still need (ADR 0114).
+    fn store_cooldown(&mut self, spell: SpellId, fresh: u32) {
+        let slot = &mut self.cooldowns[spell.index()];
+        *slot = match spell.spell().charges {
+            0 => fresh,
+            _ => slot.saturating_add(fresh),
+        };
+    }
+
+    /// Makes `spell` wait at least `ticks` (ADR 0114: a shared cooldown);
+    /// a spell with charges then has none left for that long.
+    fn hold_cooldown(&mut self, spell: SpellId, ticks: u32) {
+        let def = spell.spell();
+        let held = def
+            .charges
+            .saturating_sub(1)
+            .saturating_mul(def.cooldown_ticks)
+            .saturating_add(ticks);
+        let slot = &mut self.cooldowns[spell.index()];
+        *slot = (*slot).max(held);
     }
 
     /// This fighter's class's health pool, or a summon's kind's.
@@ -570,6 +616,8 @@ impl Combatant {
         if self.class_kit().passives.casts_while_moving(spell) {
             def.can_cast_while_moving = true;
         }
+        // Its auras that modify the spell (ADR 0114).
+        crate::procs::modified(&mut def, &self.auras);
         def
     }
 
@@ -641,13 +689,20 @@ impl Combatant {
     /// intents, and a GCD or cooldown of `g` reaches zero `g` ticks later.
     /// Off-GCD spells ignore the GCD.
     pub fn ticks_until_free(&self, spell: SpellId) -> u32 {
+        self.ticks_until_free_of_cooldown(spell)
+            .max(self.cooldown_remaining(spell))
+    }
+
+    /// [`Self::ticks_until_free`] without its cooldown (ADR 0114: a free
+    /// cast).
+    fn ticks_until_free_of_cooldown(&self, spell: SpellId) -> u32 {
         let cast = self.active_cast.map_or(0, |cast| cast.remaining_ticks);
         let gcd = if matches!(spell.definition().gcd, GcdType::OffGcd) {
             0
         } else {
             self.gcd_remaining
         };
-        cast.max(gcd).max(self.cooldown_remaining(spell))
+        cast.max(gcd)
     }
 
     /// [`Self::is_valid`] for a summon (ADR 0110): its kind's health, no
@@ -684,6 +739,7 @@ impl Combatant {
             && self
                 .motion
                 .is_none_or(|motion| self.health > 0 && motion.is_valid(roster_len))
+            && self.ledger.is_valid(roster_len)
     }
 
     /// Canonical combatant state invariant check shared by `Arena::restore`
@@ -768,6 +824,10 @@ impl Combatant {
             .motion
             .is_some_and(|motion| self.health == 0 || !motion.is_valid(roster_len))
         {
+            return false;
+        }
+        // What the rules remember of it (ADR 0114).
+        if !self.ledger.is_valid(roster_len) {
             return false;
         }
         // Its telegraphs and zones (ADR 0102), of spells it knows.
@@ -2461,7 +2521,11 @@ impl Arena {
         {
             return Err(Rejection::NoSummons);
         }
-        let (combat, casting) = hydrate_casting(fighter, actor);
+        let (mut combat, casting) = hydrate_casting(fighter, actor);
+        // A free cast at a marked unit (ADR 0114).
+        if free_cast(&self.fighters, actor, spell, target).is_some() {
+            combat.reset_spell_cooldown(spell);
+        }
         let mut health = fighter.health;
         let mut resources = fighter.resource_map();
         let caster = CasterContext {
@@ -2951,8 +3015,16 @@ impl Arena {
                     self.fighters[actor].health = health;
                     self.fighters[actor].store_resource_map(&resources);
                     self.fighters[actor].active_cast = None;
-                    self.fighters[actor].cooldowns[active.spell.index()] =
-                        combat.cooldown_remaining(active.spell);
+                    let at_enemy = prepared
+                        .target_id
+                        .filter(|&target| friendly(&self.slots, actor, target) == Some(false));
+                    after_cast(
+                        &mut self.fighters[actor],
+                        &prepared.spell,
+                        combat.cooldown_remaining(active.spell),
+                        at_enemy,
+                        None,
+                    );
                     events.push(ArenaEvent::CastCompleted {
                         actor,
                         spell: active.spell,
@@ -3014,6 +3086,9 @@ impl Arena {
                 spent: 0,
                 consumed: 0,
                 ambush: false,
+                percent: 0,
+                trigger: 0,
+                fired: false,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -3107,7 +3182,14 @@ impl Arena {
             // wait ends within the sender's buffer. Nothing else is judged yet:
             // range, movement, costs and the rest are checked when it fires,
             // as for a press made on that tick.
-            let wait = self.fighters[actor].ticks_until_free(spell);
+            // A cast that ignores its cooldown at a marked unit (ADR 0114)
+            // waits only for the cast and the GCD.
+            let free = free_cast(&self.fighters, actor, spell, target);
+            let wait = if free.is_some() {
+                self.fighters[actor].ticks_until_free_of_cooldown(spell)
+            } else {
+                self.fighters[actor].ticks_until_free(spell)
+            };
             // Only a well-formed cast is held: a point for a ground spell
             // alone, within the bounds (the wire checks the same).
             if self.fighters[actor].health > 0
@@ -3139,6 +3221,9 @@ impl Arena {
                 def.cooldown_ticks = ticks;
             }
             let (mut combat, mut casting) = hydrate_casting(&self.fighters[actor], actor);
+            if free.is_some() {
+                combat.reset_spell_cooldown(spell);
+            }
             let mut health = self.fighters[actor].health;
             let mut resources = self.fighters[actor].resource_map();
             let caster_auras = self.fighters[actor].auras;
@@ -3323,7 +3408,13 @@ impl Arena {
                     fighter.health = health;
                     fighter.store_resource_map(&resources);
                     fighter.gcd_remaining = combat.gcd_remaining();
-                    fighter.cooldowns[spell.index()] = combat.cooldown_remaining(spell);
+                    after_cast(
+                        fighter,
+                        &def,
+                        combat.cooldown_remaining(spell),
+                        prepared.target_id.filter(|_| at_enemy),
+                        free,
+                    );
                     if def
                         .effects
                         .iter()
@@ -3345,6 +3436,9 @@ impl Arena {
                         spent: 0,
                         consumed: 0,
                         ambush,
+                        percent: 0,
+                        trigger: 0,
+                        fired: false,
                     };
                     let mut out = Outcome {
                         queued: &mut queued,
@@ -3438,6 +3532,7 @@ impl Arena {
                                 zero_hits: false,
                             },
                             &mut events,
+                            &mut queued.hit_categories,
                         );
                     }
                     Some(AuraEffect::HealOverTime {
@@ -3472,6 +3567,9 @@ impl Arena {
                 spent: 0,
                 consumed: 0,
                 ambush: false,
+                percent: 0,
+                trigger: 0,
+                fired: false,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -3503,6 +3601,9 @@ impl Arena {
                 spent: 0,
                 consumed: 0,
                 ambush: false,
+                percent: 0,
+                trigger: 0,
+                fired: false,
             };
             for (actor, before) in pre_combat.iter().enumerate() {
                 // A summon swings by its kind (ADR 0110): its reach, time,
@@ -3612,6 +3713,7 @@ impl Arena {
                                 zero_hits: true,
                             },
                             &mut events,
+                            &mut queued.hit_categories,
                         );
                     }
                 }
@@ -3812,6 +3914,9 @@ impl Arena {
                 spent: 0,
                 consumed: 0,
                 ambush: false,
+                percent: 0,
+                trigger: 0,
+                fired: false,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -3851,6 +3956,9 @@ impl Arena {
                     spent: 0,
                     consumed: 0,
                     ambush: false,
+                    percent: 0,
+                    trigger: 0,
+                    fired: false,
                 };
                 let mut out = Outcome {
                     queued: &mut queued,
@@ -3869,6 +3977,39 @@ impl Arena {
                     &mut out,
                 );
             }
+        }
+        // 4c-p. Procs (ADR 0114) answer the tick's blows, parries,
+        // interrupts and controls; what they fire lands with the rest.
+        {
+            let before = Before {
+                pre_combat,
+                slots: &self.slots,
+                layout: &self.layout,
+                rolls,
+                still_casting: &still_casting_after_4a,
+                anchor: None,
+                spent: 0,
+                consumed: 0,
+                ambush: false,
+                percent: 0,
+                trigger: 0,
+                fired: false,
+            };
+            let landing = applications.len();
+            let mut out = Outcome {
+                queued: &mut queued,
+                heals: &mut heals,
+                interrupts: &mut interrupts,
+                applications: &mut applications,
+                events: &mut events,
+            };
+            proc_step::fire_procs(
+                &mut self.fighters,
+                before,
+                landing,
+                &incoming_damage[..count],
+                &mut out,
+            );
         }
         for (fighter, &damage) in self.fighters.iter_mut().zip(&incoming_damage[..count]) {
             fighter.health = fighter.health.saturating_sub(damage);
@@ -3974,6 +4115,9 @@ impl Arena {
             spent: 0,
             consumed: 0,
             ambush: false,
+            percent: 0,
+            trigger: 0,
+            fired: false,
         };
         let mut entered: Vec<usize> = Vec::new();
         for &(target, mut aura) in &applications {
@@ -4258,6 +4402,8 @@ impl Arena {
             }
         }
         queued.gains.extend(later_gains);
+        // Cooldown changes (ADR 0114), after this tick's auras.
+        self.land_cooldowns(&queued.cooldowns, &applications);
         // Moves (ADR 0106), in the order queued, after this tick's damage
         // and auras, for the living.
         for &queued_move in &queued.moves {
@@ -4303,6 +4449,13 @@ impl Arena {
             (&paid, &completed, &queued.blows, &pet_deaths),
             (&ambushes, &from_behind, &swapped),
         );
+        // Kill refunds (ADR 0114) for those who die this tick.
+        let died: Vec<usize> = (0..count)
+            .filter(|&actor| {
+                pre_combat[actor].health > 0 && self.fighters[actor].health == 0 && !gone[actor]
+            })
+            .collect();
+        self.pay_refunds(&died);
         for (actor, before) in pre_combat.iter().enumerate() {
             if before.health > 0 && self.fighters[actor].health == 0 && !gone[actor] {
                 let blow = killing_blow(&events, actor, before.health);
@@ -4330,6 +4483,8 @@ impl Arena {
             if fighter.health == 0 {
                 fighter.buffered_cast = None;
                 fighter.auras.clear();
+                // The fallen remember nothing (ADR 0114).
+                fighter.ledger = crate::procs::Ledger::default();
                 fighter.diminishing.clear();
                 fighter.engaged = None;
                 fighter.motion = None;
@@ -4446,7 +4601,15 @@ impl Arena {
         // Leashed links (ADR 0113) count the ticks their ends stand apart
         // and break at their break time, or when their caster is down.
         self.hold_leashes(&mut events);
+        // Auras with a proc that ran out (ADR 0114: `OnExpire`).
+        let mut expired: Vec<(usize, Aura)> = Vec::new();
+        // A capped gain's window is a second of the match clock.
+        let new_second = next_tick.is_multiple_of(crate::TICKS_PER_SECOND);
         for (target, fighter) in self.fighters.iter_mut().enumerate() {
+            fighter.ledger.count_down();
+            if new_second {
+                fighter.ledger.window = [0; crate::spells::MAX_RESOURCES];
+            }
             fighter.gcd_remaining = fighter.gcd_remaining.saturating_sub(1);
             fighter.lockouts.decay();
             fighter.swing_remaining = fighter.swing_remaining.saturating_sub(1);
@@ -4467,6 +4630,9 @@ impl Arena {
                     )
             };
             for aura in fighter.auras.decay_except(frozen).iter() {
+                if matches!(aura.spec().map(|spec| spec.effect), Some(AuraEffect::Proc)) {
+                    expired.push((target, *aura));
+                }
                 events.push(ArenaEvent::AuraRemoved {
                     actor: aura.caster,
                     target,
@@ -4495,6 +4661,7 @@ impl Arena {
             }
             fighter.tempo.count_down();
         }
+        self.fire_expiries(&expired, pre_combat, &mut events);
         self.tick = next_tick;
         events
     }
@@ -4531,9 +4698,11 @@ impl Arena {
         if !alive {
             return;
         }
+        // Paid in health as its caster cast it: not one a modifier paid
+        // in a resource (ADR 0114, Ichor Carapace).
         let paid_in_health = source
             .spell()
-            .is_some_and(|spell| spell.spell().health_cost > 0);
+            .is_some_and(|spell| pre_combat[actor].spell(spell).health_cost > 0);
         let reaches = |unit: usize| !(paid_in_health && unit == actor);
         // (receiver, part sent, part landing, link, kind)
         let mut moved: Vec<(usize, u32, u32, SpellId, Transfer)> = Vec::new();
@@ -4708,7 +4877,12 @@ impl Arena {
         let mut gained = [[false; MAX_RESOURCES]; MAX_ROSTER];
         let spell_gains = spell_gains.iter().filter_map(|&(unit, resource, amount)| {
             let slot = self.fighters.get(unit)?.class_kit().slot(resource)?;
-            Some(crate::resources::Earned { unit, slot, amount })
+            Some(crate::resources::Earned {
+                unit,
+                slot,
+                amount,
+                per_second: None,
+            })
         });
         for gain in earned.into_iter().chain(spell_gains.collect::<Vec<_>>()) {
             let fighter = &mut self.fighters[gain.unit];
@@ -4718,7 +4892,17 @@ impl Arena {
             let Some(kit) = fighter.class_kit().resources.get(gain.slot) else {
                 continue;
             };
-            let amount = crate::auras::rated(gain.amount, fighter.auras.gain_percent(kit.resource));
+            // A capped rule grants what is left of its second (ADR 0114).
+            let base = match gain.per_second {
+                Some(cap) => {
+                    let window = &mut fighter.ledger.window[gain.slot];
+                    let room = cap.saturating_sub(*window).min(gain.amount);
+                    *window = window.saturating_add(room);
+                    room
+                }
+                None => gain.amount,
+            };
+            let amount = crate::auras::rated(base, fighter.auras.gain_percent(kit.resource));
             if amount > 0 {
                 effects::gain_resource(
                     &mut fighter.resources.as_mut_slice()[gain.slot],
@@ -5314,6 +5498,8 @@ impl Arena {
             }
             // Its time left in combat (ADR 0112).
             hash.write(&fighter.tempo.combat.to_le_bytes());
+            // What the rules remember (ADR 0114): nothing when empty.
+            fighter.ledger.write_hash(&mut |bytes| hash.write(bytes));
             // A summon's own state (ADR 0110).
             match fighter.unit {
                 None => hash.write(&[0]),
@@ -5410,6 +5596,95 @@ pub fn valid_engagements(fighters: &[Combatant]) -> bool {
             .engaged
             .is_none_or(|engaged| engaged.actor % 2 != actor % 2)
     })
+}
+
+/// Whether `actor`'s cast of `spell` at `target` ignores its cooldown
+/// (ADR 0114, M58): the spell is cooling down, the target bears the
+/// caster's aura of the spell's `free_at_aura`, and no free cast was spent
+/// on that aura yet. `Some((target, the aura's time left))`.
+fn free_cast(
+    fighters: &[Combatant],
+    actor: usize,
+    spell: SpellId,
+    target: Option<usize>,
+) -> Option<(usize, u32)> {
+    let of = spell.spell().free_at_aura?;
+    let target = target?;
+    let fighter = fighters.get(actor)?;
+    // A ledger that cannot remember the free cast spends none.
+    if fighter.cooldown_remaining(spell) == 0
+        || fighter.ledger.entries.len() >= crate::procs::MAX_ENTRIES
+    {
+        return None;
+    }
+    let remaining = fighters
+        .get(target)?
+        .auras
+        .iter()
+        .filter(|aura| aura.spell == of && aura.caster == actor)
+        .map(|aura| aura.remaining_ticks)
+        .max()?;
+    let spent = fighter.ledger.holds(|entry| {
+        entry.mark == crate::procs::Mark::FreeCast
+            && entry.spell == spell
+            && entry.other == target
+            && remaining <= entry.ticks
+    });
+    (!spent).then_some((target, remaining))
+}
+
+/// What a completed cast of `def` leaves on its caster (ADR 0114): its
+/// cooldown at `fresh` ticks (a free cast's stays as it was, and the
+/// aura it used is marked), its shared cooldowns, and a refund waiting on
+/// the death of `enemy`, the enemy it was cast at.
+fn after_cast(
+    fighter: &mut Combatant,
+    def: &Spell,
+    fresh: u32,
+    enemy: Option<usize>,
+    free: Option<(usize, u32)>,
+) {
+    use crate::procs::{Entry, Mark};
+    let spell = def.id;
+    match free {
+        Some((target, remaining)) => {
+            // [`free_cast`] checked there is room; should the mark still
+            // not fit, the cast costs its cooldown.
+            let marked = fighter.ledger.push(Entry {
+                mark: Mark::FreeCast,
+                spell,
+                leaf: 0,
+                caster: target,
+                other: target,
+                ticks: remaining.min(crate::data::ticks(crate::data::MAX_TIME_MS)),
+                amount: 0,
+            });
+            if !marked {
+                fighter.store_cooldown(spell, fresh);
+            }
+        }
+        None => fighter.store_cooldown(spell, fresh),
+    }
+    let (shared, ticks) = &def.shared_cooldown;
+    for &other in shared {
+        fighter.hold_cooldown(other, *ticks);
+    }
+    if def.refund_ticks > 0
+        && let Some(target) = enemy
+        && let Some(cost) = def.resource_costs.first()
+        && cost.amount > 0
+        && let Some(slot) = fighter.class_kit().slot(cost.resource)
+    {
+        fighter.ledger.push(Entry {
+            mark: Mark::Refund,
+            spell,
+            leaf: slot as u8,
+            caster: target,
+            other: target,
+            ticks: def.refund_ticks,
+            amount: cost.amount,
+        });
+    }
 }
 
 fn hydrate_casting(fighter: &Combatant, actor: usize) -> (CombatState, CastingState) {
@@ -6061,6 +6336,15 @@ struct Before<'a> {
     /// Whether the cast being resolved is an ambush (ADR 0112): its damage
     /// gains its caster's `AmbushDamage`.
     ambush: bool,
+    /// A splash's share (ADR 0114): only its damage effects act, at this
+    /// percent of their amounts; 0 for no splash.
+    percent: u32,
+    /// The amount of the event that fired the proc being resolved (ADR
+    /// 0114: what a `Trigger` shield takes its share of); 0 otherwise.
+    trigger: u32,
+    /// Whether a proc fired the effects being resolved (ADR 0114): its
+    /// spell's modifiers do not change them.
+    fired: bool,
 }
 
 /// What one tick's combat queues to apply together in 4c, and its events.
@@ -6120,6 +6404,14 @@ struct Queued {
     /// `(actor, target, spell, mode)`: health swaps (ADR 0113), after this
     /// tick's damage and healing.
     swaps: Vec<(usize, usize, SpellId, crate::data::SwapMode)>,
+    /// `(unit, spell, leaf)`: a `ReduceCooldown` (`spell`'s leaf number
+    /// `leaf`) on the unit's cooldowns (ADR 0114), after this tick's
+    /// auras.
+    cooldowns: Vec<(usize, SpellId, usize)>,
+    /// The damage categories (as bits) of each `Hit` this tick sent, in
+    /// event order (ADR 0114: a proc's category filter reads the blow's
+    /// own leaf).
+    hit_categories: Vec<u16>,
 }
 
 /// A `Summon` one tick's effects queued (ADR 0110): `count` of `kind`
@@ -6374,6 +6666,12 @@ fn queue_spell_effects(
             out,
         );
     }
+    // A splash of a single-target cast at an enemy (ADR 0114).
+    if prepared.spell.area.is_none()
+        && let Some(target) = prepared.target_id
+    {
+        proc_step::queue_splash(actor, spell, &prepared.spell.effects, target, before, out);
+    }
     // An area summon's minimum (ADR 0110: Reaper's Crescent's two), the
     // extras beside the first unit picked.
     let raised = &mut out.queued.summons[first_summon..];
@@ -6422,12 +6720,17 @@ fn queue_effects_on(
                 effects,
                 otherwise,
             } => {
-                let holds = conditions::holds_in(
-                    condition,
-                    view(actor),
-                    Some(view(target)),
-                    Some(pre_combat),
-                );
+                // `Empowered` reads the spell being resolved (ADR 0114).
+                let holds = if matches!(condition, crate::spells::SpellCondition::Empowered) {
+                    crate::procs::empowered(&caster.auras, spell)
+                } else {
+                    conditions::holds_in(
+                        condition,
+                        view(actor),
+                        Some(view(target)),
+                        Some(pre_combat),
+                    )
+                };
                 let first = leaf;
                 let second = leaf + effects.len();
                 let (start, taken) = if holds {
@@ -6454,10 +6757,22 @@ fn queue_effects_on(
         })
     };
     let def = spell.spell();
+    // The caster's modifiers of this spell change its direct amounts (ADR
+    // 0114), and a splash deals its share; neither reaches what a proc
+    // fires (its source is no cast of the spell).
+    let modified = if !before.fired && matches!(source, Source::Spell(of) if of == spell) {
+        crate::procs::amount_percent(&caster.auras, spell)
+    } else {
+        0
+    };
     for (index, effect) in resolved {
         let leaf = def.leaf(index);
         // What a finisher adds for what it spent (ADR 0108).
         let bonus = leaf.per_spent.saturating_mul(before.spent);
+        // A splash copy deals only damage (ADR 0114).
+        if before.percent > 0 && !matches!(effect, SpellEffect::Damage { .. }) {
+            continue;
+        }
         if let Some(duration) = effect.aura_duration() {
             // A shield holds its amount, scaled against the state before
             // this tick's damage (ADR 0103); its cap applies as it lands.
@@ -6473,9 +6788,11 @@ fn queue_effects_on(
                             (caster.health, caster.max_health()),
                             bearer.max_health(),
                             before.consumed,
+                            before.trigger,
                         )
                     });
-                    amount.saturating_add(bonus).min(crate::data::MAX_AMOUNT)
+                    crate::procs::scaled(amount.saturating_add(bonus), modified)
+                        .min(crate::data::MAX_AMOUNT)
                 }
                 SpellEffect::DamageOverTime { .. } if leaf.per_spent > 0 => {
                     let base = crate::auras::aura_spec(spell, index as u8).map_or(0, |spec| {
@@ -6551,7 +6868,16 @@ fn queue_effects_on(
                         spell: Some(spell),
                         extra: ambush,
                         categories,
-                        amount: scaled(*amount, scale).saturating_add(bonus),
+                        amount: {
+                            let amount = crate::procs::scaled(
+                                scaled(*amount, scale).saturating_add(bonus),
+                                modified,
+                            );
+                            match before.percent {
+                                0 => amount,
+                                share => crate::links::percent_of(amount, share),
+                            }
+                        },
                         source,
                         roll: Some((before.rolls, spell, index)),
                         spare: None,
@@ -6559,6 +6885,7 @@ fn queue_effects_on(
                         zero_hits: true,
                     },
                     out.events,
+                    &mut out.queued.hit_categories,
                 );
                 // Leech (ADR 0113, M54): the caster heals for a share of
                 // what the blow dealt after reductions.
@@ -6597,6 +6924,7 @@ fn queue_effects_on(
                                 zero_hits: false,
                             },
                             out.events,
+                            &mut out.queued.hit_categories,
                         );
                     }
                 }
@@ -6609,7 +6937,10 @@ fn queue_effects_on(
                 out.heals.push(QueuedHeal {
                     actor,
                     target,
-                    amount: scaled(*amount, scale).saturating_add(bonus),
+                    amount: crate::procs::scaled(
+                        scaled(*amount, scale).saturating_add(bonus),
+                        modified,
+                    ),
                     done: healing_done(pre_combat, actor),
                     source,
                     echoes: true,
@@ -6758,6 +7089,10 @@ fn queue_effects_on(
                 out.queued
                     .cleanses
                     .push((actor, spell, target, Removal::Periodic(*category)));
+            }
+            // Cooldown changes land in 4c (ADR 0114).
+            SpellEffect::ReduceCooldown { .. } => {
+                out.queued.cooldowns.push((target, spell, index));
             }
             // Moves of another unit (ADR 0106); the caster's own are
             // `queue_caster_move`'s.
@@ -7183,6 +7518,30 @@ fn land_blow(
     tick: u64,
     blow: Landing,
     events: &mut Vec<ArenaEvent>,
+    hits: &mut Vec<u16>,
+) -> (u32, u32) {
+    // The blow's own categories, one set per `Hit` it sends, for the proc
+    // step's category filters (ADR 0114: a spell's hit is its leaf's).
+    let mask = blow
+        .categories
+        .iter()
+        .fold(0u16, |mask, category| mask | category.bit());
+    let start = events.len();
+    let landed = send_blow(pre_combat, tick, blow, events);
+    let sent = events[start..]
+        .iter()
+        .filter(|event| matches!(event, ArenaEvent::Hit { .. }))
+        .count();
+    hits.extend(std::iter::repeat_n(mask, sent));
+    landed
+}
+
+/// [`land_blow`]'s events.
+fn send_blow(
+    pre_combat: &[Combatant],
+    tick: u64,
+    blow: Landing,
+    events: &mut Vec<ArenaEvent>,
 ) -> (u32, u32) {
     use crate::data::RedirectStage;
     use crate::links::{Transfer, percent_of, split};
@@ -7345,8 +7704,25 @@ fn healing(pre_combat: &[Combatant], healer: usize, target: usize, amount: u32) 
 fn healing_done(pre_combat: &[Combatant], healer: usize) -> i32 {
     let from = &pre_combat[healer];
     let (health, max) = (from.health, from.max_health());
-    let passives = from.class_kit().passives.healing_bonus_percent(health, max);
+    let passives = from.class_kit().passives.healing_bonus_percent(
+        health,
+        max,
+        companion_down(pre_combat, healer),
+    );
     from.auras.healing_done_percent(health, max, passives)
+}
+
+/// Whether `owner`'s companion is dead, waiting to regrow (ADR 0111, ADR
+/// 0114); one never raised is not down.
+pub fn companion_down(fighters: &[Combatant], owner: usize) -> bool {
+    fighters.iter().any(|fighter| {
+        fighter.health == 0
+            && fighter.unit.is_some_and(|unit| {
+                unit.owner == owner
+                    && unit.kind.unit().companion.is_some()
+                    && unit.expires > unit.born
+            })
+    })
 }
 
 /// How `shield`'s spell stacks it and the most it holds, in percent of
@@ -8845,6 +9221,7 @@ mod tests {
                     motion: None,
                     tempo: Tempo::IDLE,
                     unit: None,
+                    ledger: crate::procs::Ledger::default(),
                 },
                 Combatant {
                     class: Class::Test,
@@ -8914,6 +9291,7 @@ mod tests {
                     }),
                     tempo: Tempo::IDLE,
                     unit: None,
+                    ledger: crate::procs::Ledger::default(),
                 },
             ],
             result: None,
@@ -8923,8 +9301,22 @@ mod tests {
         assert_eq!(arena.state_hash(), GOLDEN_STATE_HASH);
         assert_eq!(arena.clone().state_hash(), arena.state_hash());
         let mut seen = vec![arena.state_hash()];
-        let mutations: [fn(&mut Arena); 51] = [
+        let mutations: [fn(&mut Arena); 53] = [
             |a| a.fighters[0].class = Class::PlagueDoctor,
+            // What the rules remember (ADR 0114): an entry, and a capped
+            // gain's second.
+            |a| {
+                a.fighters[1].ledger.push(crate::procs::Entry {
+                    mark: crate::procs::Mark::Cooldown,
+                    spell: SpellId::named("pulse"),
+                    leaf: 0,
+                    caster: 1,
+                    other: 1,
+                    ticks: 9,
+                    amount: 0,
+                });
+            },
+            |a| a.fighters[0].ledger.window[0] = 3,
             // Resource timing (ADR 0108): a hold, and a beat.
             |a| a.fighters[1].tempo.holds[1] = 30,
             // Time left in combat (ADR 0112).
@@ -10557,12 +10949,17 @@ mod tests {
     // them (ADR 0110). Slice 1.11 (rules 27): each fighter's time left in
     // combat after its beat, and the stealth fixtures' cooldowns before
     // Break Free's (ADR 0112). Slice 1.12 (rules 28): the link fixtures'
-    // cooldowns before Break Free's (ADR 0113).
-    const GOLDEN_STATE_HASH: u64 = 7_087_082_951_419_670_076;
+    // cooldowns before Break Free's (ADR 0113). Slice 1.13a (rules 29):
+    // the proc and modifier fixtures' cooldowns before Break Free's (ADR
+    // 0114); an empty ledger hashes nothing.
+    const GOLDEN_STATE_HASH: u64 = 6_048_415_222_126_751_420;
 }
 
 #[path = "arena_zones.rs"]
 mod zone_step;
+
+#[path = "arena_procs.rs"]
+mod proc_step;
 
 #[cfg(test)]
 #[path = "arena_effects_tests.rs"]
@@ -10631,3 +11028,7 @@ mod stealth_tests;
 #[cfg(test)]
 #[path = "arena_link_tests.rs"]
 mod link_tests;
+
+#[cfg(test)]
+#[path = "arena_proc_tests.rs"]
+mod proc_tests;

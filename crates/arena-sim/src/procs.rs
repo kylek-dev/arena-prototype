@@ -1,0 +1,311 @@
+//! Procs, ability modifiers and the rules' memory of them (ADR 0114, slice
+//! 1.13a of `planning/CLASS-KITS-PLAN.md`).
+//!
+//! - A **proc** ([`ProcRule`]) is an event trigger on an aura or a class
+//!   passive: each event of its kind fires its effects once. The arena
+//!   reads a tick's events once, after shields drain, and queues what the
+//!   procs fire into the same tick; a proc's own effects never fire
+//!   another proc that tick (they deal no damage and are read by no
+//!   later scan), so a proc cannot trigger itself beyond one level.
+//! - An **ability modifier** ([`Modify`]) is a buff that changes its
+//!   bearer's own abilities while it lasts, applied as each cast is
+//!   judged and resolved: instant casts, amounts, costs, cooldowns, a
+//!   splash, health costs paid in a resource.
+//! - The **ledger** ([`Ledger`]) is what the rules remember per fighter:
+//!   internal cooldowns of procs, units a proc already fired on, free
+//!   casts spent, refunds waiting on a kill, and what capped gain rules
+//!   granted this second. It is hashed and checked, but never sent: no
+//!   client shows it, and a concealed fighter's is empty (ADR 0109).
+
+use crate::classes::Resource;
+use crate::data::{PetOrder, ProcRecipient, ProcTrigger};
+use crate::spells::{DamageCategory, MAX_RESOURCES, SpellEffect, SpellId, SummonId};
+
+/// A proc's rules (ADR 0114), resolved from a `Proc` effect.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProcRule {
+    pub on: ProcTrigger,
+    pub to: ProcRecipient,
+    /// `LowestHealthAlly`'s reach, millimetres.
+    pub range_mm: u32,
+    /// Only events of these spells; empty is any.
+    pub abilities: Vec<SpellId>,
+    /// Only blows of a spell dealing this category (a swing's are its
+    /// weapon's or its kind's).
+    pub category: Option<DamageCategory>,
+    /// `OnPetHit`: only these summon kinds; empty is any.
+    pub units: Vec<SummonId>,
+    /// `OnPetHit`: only summons under this order.
+    pub order: Option<PetOrder>,
+    /// Not pulses of damage over time.
+    pub direct: bool,
+    pub while_aura: Option<SpellId>,
+    pub unless_aura: Option<SpellId>,
+    /// Internal cooldown per bearer, ticks (0: none).
+    pub cooldown_ticks: u32,
+    /// Fires once per other unit for each aura.
+    pub once_per_unit: bool,
+    pub effects: Vec<SpellEffect>,
+}
+
+/// What a `ModifyAbilities` buff changes (ADR 0114).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Modify {
+    /// The abilities it changes (named, or carrying one of its tags);
+    /// `all` when the data named neither.
+    pub abilities: Vec<SpellId>,
+    pub all: bool,
+    /// Only costs in this resource change (`cost_percent`).
+    pub resource: Option<Resource>,
+    pub instant: bool,
+    pub amount_percent: i32,
+    pub cost_percent: i32,
+    pub cooldown_ticks: Option<u32>,
+    pub splash: Option<Splash>,
+    /// Health costs paid in this resource, so much per 1% of the
+    /// reference pool.
+    pub pay_health_in: Option<(Resource, u32)>,
+}
+impl Modify {
+    /// Whether it changes `spell`.
+    pub fn covers(&self, spell: SpellId) -> bool {
+        self.all || self.abilities.contains(&spell)
+    }
+}
+
+/// A splash (ADR 0114): a cast's damage repeated on up to `max_targets`
+/// enemies within `radius_mm` of its target, nearest first, at `percent`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Splash {
+    pub radius_mm: u32,
+    pub max_targets: u8,
+    pub percent: u32,
+}
+
+/// The modifiers of `spell` among `auras` (ADR 0114), in aura order.
+pub fn modifiers_of(
+    auras: &crate::auras::Auras,
+    spell: SpellId,
+) -> impl Iterator<Item = &'static Modify> + '_ {
+    auras.iter().filter_map(move |aura| {
+        let leaves = aura.spell.spell().leaves();
+        match leaves.get(usize::from(aura.effect)).copied() {
+            Some(SpellEffect::ModifyAbilities { modify, .. }) if modify.covers(spell) => {
+                Some(modify)
+            }
+            _ => None,
+        }
+    })
+}
+
+/// `spell` as a fighter bearing `auras` casts it (ADR 0114): its
+/// definition with every modifier of it applied. Costs change by the
+/// summed `cost_percent` of each resource (rounded down, at least 0), the
+/// cooldown is the shortest replacement (not for a spell with charges,
+/// whose charge maths keep its own), a health cost moves to the
+/// first modifier's resource, and an `instant` one casts it at once.
+pub fn modified(def: &mut crate::spells::Spell, auras: &crate::auras::Auras) {
+    let spell = def.id;
+    // A health cost moves to a resource first, so a cost change applies
+    // to it too.
+    if def.health_cost > 0
+        && let Some((resource, per_percent)) =
+            modifiers_of(auras, spell).find_map(|modify| modify.pay_health_in)
+    {
+        let pool = u64::from(
+            crate::data::CombatData::embedded()
+                .rules()
+                .summons
+                .reference_health,
+        )
+        .max(1);
+        // Rounded up: a cost never becomes free.
+        let amount = (u64::from(def.health_cost) * 100 * u64::from(per_percent))
+            .div_ceil(pool)
+            .min(u64::from(crate::data::MAX_AMOUNT)) as u32;
+        def.health_cost = 0;
+        match def
+            .resource_costs
+            .iter_mut()
+            .find(|cost| cost.resource == resource)
+        {
+            Some(cost) => cost.amount = cost.amount.saturating_add(amount),
+            None => def
+                .resource_costs
+                .push(crate::spells::ResourceAmount { resource, amount }),
+        }
+    }
+    let mut percent: Vec<(Resource, i32)> = Vec::new();
+    for modify in modifiers_of(auras, spell) {
+        if modify.instant {
+            def.cast_ticks = 0;
+        }
+        // Not a spell with charges: they recharge by its own cooldown.
+        if let Some(ticks) = modify.cooldown_ticks
+            && def.charges == 0
+        {
+            def.cooldown_ticks = def.cooldown_ticks.min(ticks);
+        }
+        if modify.cost_percent == 0 {
+            continue;
+        }
+        for cost in &def.resource_costs {
+            if modify.resource.is_none_or(|only| only == cost.resource) {
+                match percent
+                    .iter_mut()
+                    .find(|(resource, _)| *resource == cost.resource)
+                {
+                    Some((_, sum)) => *sum = sum.saturating_add(modify.cost_percent),
+                    None => percent.push((cost.resource, modify.cost_percent)),
+                }
+            }
+        }
+    }
+    for cost in &mut def.resource_costs {
+        if let Some((_, change)) = percent
+            .iter()
+            .find(|(resource, _)| *resource == cost.resource)
+        {
+            cost.amount = scaled(cost.amount, (*change).clamp(-100, 100));
+        }
+    }
+}
+
+/// The summed `amount_percent` of `spell`'s modifiers among `auras`.
+pub fn amount_percent(auras: &crate::auras::Auras, spell: SpellId) -> i32 {
+    modifiers_of(auras, spell)
+        .map(|modify| modify.amount_percent)
+        .fold(0, i32::saturating_add)
+}
+
+/// The first splash among `spell`'s modifiers.
+pub fn splash(auras: &crate::auras::Auras, spell: SpellId) -> Option<Splash> {
+    modifiers_of(auras, spell).find_map(|modify| modify.splash)
+}
+
+/// Whether a modifier names `spell` (its `Empowered` condition holds).
+pub fn empowered(auras: &crate::auras::Auras, spell: SpellId) -> bool {
+    modifiers_of(auras, spell).next().is_some()
+}
+
+/// `amount` changed by `percent` (rounded down, at least 0).
+pub fn scaled(amount: u32, percent: i32) -> u32 {
+    if percent == 0 {
+        return amount;
+    }
+    (i64::from(amount) * i64::from(100i32.saturating_add(percent)) / 100)
+        .clamp(0, i64::from(crate::data::MAX_AMOUNT)) as u32
+}
+
+/// Most entries one fighter's ledger holds; a proc that would need
+/// another does not fire.
+pub const MAX_ENTRIES: usize = 32;
+
+/// What one ledger entry remembers (ADR 0114).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mark {
+    /// A proc's internal cooldown: `spell`'s leaf `leaf` on its bearer,
+    /// from the aura of `caster`.
+    Cooldown,
+    /// A `once_per_unit` proc fired on `other`, while its aura (of
+    /// `caster`) has no more than `ticks` left: a refreshed aura has more,
+    /// so it fires again.
+    Unit,
+    /// A free cast of `spell` spent at `other`, which bore the fighter's
+    /// aura of the free cast's ability (`leaf` unused) with no more than
+    /// `ticks` left.
+    FreeCast,
+    /// `amount` of the resource in slot `leaf` comes back if `other` dies
+    /// within `ticks` (a kill refund of `spell`).
+    Refund,
+}
+
+/// One thing the rules remember about a fighter (ADR 0114).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub mark: Mark,
+    pub spell: SpellId,
+    pub leaf: u8,
+    pub caster: usize,
+    pub other: usize,
+    /// Ticks left; the entry goes at 0.
+    pub ticks: u32,
+    pub amount: u32,
+}
+
+/// What the rules remember about a fighter (ADR 0114): hashed, never on
+/// the wire.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Ledger {
+    pub entries: Vec<Entry>,
+    /// Per resource slot, what its capped gain rule granted in this second
+    /// of the match clock.
+    pub window: [u32; MAX_RESOURCES],
+}
+impl Ledger {
+    /// Nothing remembered.
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty() && self.window == [0; MAX_RESOURCES]
+    }
+
+    /// Adds `entry` unless the ledger is full; whether it did.
+    pub fn push(&mut self, entry: Entry) -> bool {
+        if self.entries.len() >= MAX_ENTRIES || entry.ticks == 0 {
+            return false;
+        }
+        self.entries.push(entry);
+        true
+    }
+
+    /// Whether an entry like `pick` is held.
+    pub fn holds(&self, pick: impl Fn(&Entry) -> bool) -> bool {
+        self.entries.iter().any(pick)
+    }
+
+    /// One tick of countdown: entries at 0 go.
+    pub fn count_down(&mut self) {
+        for entry in &mut self.entries {
+            entry.ticks = entry.ticks.saturating_sub(1);
+        }
+        self.entries.retain(|entry| entry.ticks > 0);
+    }
+
+    /// Whether a fighter on a roster of `roster_len` could hold this: at
+    /// most [`MAX_ENTRIES`], each with time left, its units on the roster,
+    /// its spells known, no longer than the data's longest time.
+    pub fn is_valid(&self, roster_len: usize) -> bool {
+        let longest = crate::data::ticks(crate::data::MAX_TIME_MS);
+        self.entries.len() <= MAX_ENTRIES
+            && self.entries.iter().all(|entry| {
+                entry.ticks > 0
+                    && entry.ticks <= longest
+                    && entry.caster < roster_len
+                    && entry.other < roster_len
+                    && entry.spell.index() < SpellId::count()
+            })
+            && self
+                .window
+                .iter()
+                .all(|&granted| granted <= crate::data::MAX_AMOUNT)
+    }
+
+    /// Writes it into a state hash: nothing when empty, so fighters that
+    /// remember nothing hash as before.
+    pub fn write_hash(&self, write: &mut impl FnMut(&[u8])) {
+        if self.is_empty() {
+            return;
+        }
+        write(&[0x4C, self.entries.len() as u8]);
+        for entry in &self.entries {
+            write(&[entry.mark as u8, entry.leaf]);
+            write(&(entry.spell.index() as u16).to_le_bytes());
+            write(&(entry.caster as u32).to_le_bytes());
+            write(&(entry.other as u32).to_le_bytes());
+            write(&entry.ticks.to_le_bytes());
+            write(&entry.amount.to_le_bytes());
+        }
+        for granted in &self.window {
+            write(&granted.to_le_bytes());
+        }
+    }
+}

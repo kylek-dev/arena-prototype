@@ -510,6 +510,23 @@ abilities yet beyond fixtures. Each slice also builds every row that
   (Harry's slowing bite), an effect when an aura ends (Sink to the Roots'
   teleport), and a passive modifier conditional on the companion being
   down (heals 10% stronger while the hound is dead).
+  Split into three stacked slices:
+  - [x] **1.13a Procs and modifiers.** Done: `Proc` effects on seven events with filters by hit, internal cooldowns and once-per-unit limits (one level deep, no damage), `ModifyAbilities` by name or tag (instant, amount, cost, cooldown, splash, cost paid in a resource) with `Empowered`, charges, shared cooldowns, `ReduceCooldown`, free casts, kill refunds, a hashed per-fighter ledger, and the seven carried-over items (per-second gain cap, Hollow Brand refresh, Harry's slow, aura-end effects with a range, companion-down heals, Shadeslip, Champion's Challenge); charge counts and a modified rim on the bar (pending human review); rules 29, ADR 0114. Event triggers (M55: hit taken,
+    parry including Champion's Guard's Momentum, CC landed, interrupt
+    landed, damage turned into a shield, hit-back once per attacker),
+    auras that modify abilities (M56), cost modifiers and substitution
+    (M57), cooldown changes, resets, refunds and charges (M58), the
+    shared cooldown, the per-second gain cap, auras refreshed by a
+    summon's hits, a pet swing applying an aura, effects when an aura
+    ends, and passives conditional on the companion being down.
+  - [ ] **1.13b Channels and casting while moving.** Channels with pulses
+    and an on-completion effect, movement while channelling, start
+    conditions, pulses following the caster (M59), interruptible channels
+    lockable by school, abilities usable while moving (M23, Sap Draught).
+  - [ ] **1.13c Spreading and consuming damage over time.** A damage over
+    time that jumps to the nearest unaffected enemy (host cap, rate and
+    radius modifiers) (M60), strain-jump resource triggers, and consuming
+    a damage over time for its remaining damage (M61).
 - [ ] **1.14 Ground anchors.** Persistent owned ground objects (Riftcaller
   Tears) with caps, lifetimes and interactions.
 - [ ] **1.15 Aura rules and control behaviour.** An aura on only one target

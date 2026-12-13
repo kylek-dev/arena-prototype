@@ -495,7 +495,7 @@ Summons are fighters of their owner's team: they are targeted, take area effects
 
 **Mirrors.** A unit with `mirror = { percent, abilities, categories }` and `untargetable = true` (no one, enemy or ally, can target it or pick it in areas) rises with `at = "Target"` bound to that target (Umbral Double): it neither moves nor swings, and each `Hit` of one of its owner's `abilities` (each dealing direct damage) on that target is followed by its own `Hit` of `percent` of the dealt damage. It fades when the target is down or farther than its `leash_mm` from the owner.
 
-Not yet: damage moved to summons (Grave Wardens, Guard, Stand Over: slice 1.12); auras refreshed by claws (Hollow Brand, slice 1.13); a bite that slows (Harry); an aura-end trigger (Sink to the Roots); passive conditions on the companion's state.
+Since slice 1.13a (§4.11): auras refreshed by claws (Hollow Brand) and a bite that slows (Harry) are `OnPetHit` procs; an aura-end trigger (Sink to the Roots) is an `OnExpire` proc; `HealingDone { companion_down = true }` holds while the companion waits to regrow.
 
 ### 4.5 Shields and Modifiers
 
@@ -678,6 +678,43 @@ effects = [{ type = "SwapHealth" }]
 # Threadwalk
 target_type = "BondPartner"
 effects = [{ type = "Teleport", to = "BesideTarget", offset_mm = 1_500 }]
+```
+
+### 4.11 Procs and Ability Modifiers
+
+Implemented in slice 1.13a ([ADR 0114](decisions/0114-procs-and-modifiers.md), proposed).
+
+A `Proc` effect is an event trigger: an aura for `duration_ms` on the unit the ability reaches, or, without `duration_ms` in a `passive = true` ability named by a class passive `{ type = "Proc", ability }`, always on. Each event of its kind fires its `effects` once:
+
+| `on` | Event | Bearer | Other unit |
+|---|---|---|---|
+| `OnHitTaken` | an enemy blow strikes the bearer (a shield taking it or not) | struck unit | dealer |
+| `OnDamageDealt` | the bearer's blow strikes an enemy | dealer | struck enemy |
+| `OnParry` | the bearer parries a blow | parrier | attacker |
+| `OnControlLanded` | the bearer's crowd control lands on an enemy (not refused or diminished to nothing) | caster | enemy |
+| `OnInterrupt` | the bearer interrupts an enemy cast | interrupter | stopped caster |
+| `OnPetHit` | a swing of one of the bearer's summons strikes an enemy | owner | struck enemy |
+| `OnExpire` | its own aura runs out of time (not a dispel, a break or a cancel) | bearer | bearer |
+
+Filters: `abilities` (the event's spell), `category` (the blow's own damage effect deals it, or the swing's kind), `direct` (no damage over time), `units` and `order` (`OnPetHit`), `while_aura` and `unless_aura` (on the bearer). `cooldown_ms` is an internal cooldown per bearer; `once_per_unit` fires once per other unit for each aura, starting over when the aura is refreshed. `to` is `Bearer` (default), `Other`, or `LowestHealthAlly` (the living friend within `range_mm` of the bearer, not the bearer, with the lowest share of health after the tick's damage; the bearer when none). Effects: auras, `Heal`, `GainResource` (to the proc's caster), `RefreshAura`, `ReduceCooldown`, and shields, which may take `scale = { type = "Trigger", percent }` of the blow that fired them (absorbed part included); an `OnExpire` proc fires only heals, gains and helpful auras, and may hold `Teleport { to = "Companion" }`, which needs the proc's `range_mm` (the companion must stand that close, else the bearer stays). No damage (direct or over time), moves, procs or ability modifiers: what a proc fires never fires a proc, so procs go one level deep. Procs answer the tick's events once, after shields drain and before health falls, and what they fire lands the same tick (an `OnExpire` proc as its aura ends). A bearer the tick's damage fells fires nothing.
+
+A `ModifyAbilities` buff changes its bearer's own abilities while it lasts: those in `abilities` or carrying one of their `tags` (an ability's `tags`, lowercase words; every ability when it names neither). `instant` casts them at once; `amount_percent` changes their direct damage, heals and shields (not what their procs fire); `cost_percent` their resource costs (`resource`: only that one's; summed, rounded down); `cooldown_ms` replaces their cooldown when shorter, and cuts a running one to it as the buff lands (never for an ability with charges, which keeps its own recharge; naming one is an error); `splash = { radius_mm, max_targets, percent }` repeats a single-target cast's damage at `percent` on the nearest other enemies within `radius_mm` of its target; `pay_health_in = { resource, per_percent }` pays a health cost in the resource instead (`per_percent` per 1% of `summons.reference_health`, rounded up), before cost changes. A `Conditional` whose condition is `{ type = "Empowered" }` takes its `then` branch while such a buff names the ability.
+
+Cooldowns: `charges` (2 to 5) holds that many uses, each recharging over `cooldown_ms` one after another; `shared_cooldown = { abilities, ms }` makes those abilities wait at least `ms` as it is cast (one with charges has none for that long); `refund_on_kill = { within_ms }` gives back its resource cost if its enemy target dies that soon; `free_at_aura = "id"` lets one cast at a unit bearing the caster's aura of that ability ignore the cooldown (once per aura; a refreshed aura allows another), leaving the cooldown running. `ReduceCooldown { abilities, by_ms | reset = true }` shortens or ends cooldowns (every charge back) of the unit it reaches, on a `Self` ability or in a proc.
+
+Gain rules (§4.3): `per_second` caps what one rule grants in a second of the match clock (before `ResourceRates`; one such rule a resource); `from_aura = "id"` counts only blows from a dealer bearing the fighter's aura of that ability (`OnDamageTaken`, `OnSwingTaken`, `OnWeaponBlowTaken`).
+
+What the rules remember for these (internal cooldowns, units fired on, free casts spent, refunds waiting, a capped second) is each fighter's ledger: in the state hash, never on the wire.
+
+```toml
+# Sun Tithe (a passive ability named by { type = "Proc", ability = "sun_tithe" })
+effects = [{ type = "Proc", on = "OnDamageDealt", category = "Radiant", to = "LowestHealthAlly", range_mm = 12_000, unless_aura = "molten_vigil", effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "Trigger", percent = 40 }, stack = "Add", max_percent = 20 }] }]
+# Quarantine Shroud
+effects = [{ type = "Proc", duration_ms = 8_000, on = "OnHitTaken", to = "Other", direct = true, once_per_unit = true, effects = [{ type = "DamageDone", percent = -20, duration_ms = 4_000 }] }]
+# Plague Bell
+effects = [{ type = "ModifyAbilities", duration_ms = 8_000, resource = "Mana", cost_percent = -50 }]
+# Shadeslip
+free_at_aura = "shade_pact"
 ```
 
 ## 5. Conditional Casting
@@ -935,14 +972,13 @@ Included in proposed v0.2:
 
 Not yet included:
 
-- Ability charges.
 - Healing over time.
 - Dispels and cleanses.
 - Talent-driven spell modifications.
 - Projectile travel time.
 - Damage and healing scaling formulas.
 - Pet AI and pet commands.
-- Spell proc chances.
+- Spell proc chances (procs, slice 1.13a, fire on every event; no random chance).
 
 These should be introduced as explicit data fields or effect variants when required.
 
@@ -989,6 +1025,8 @@ Changed by the user's rule review (2026-12-12, slice 1.10d): healing-taken modif
 Implemented in slice 1.11 ([ADR 0112](decisions/0112-stealth.md)): the `Stealth` effect (detection radius, grace, out-of-combat and in-combat durations, slow; breaks on hostile use, damage dealt and damage taken after the grace), the ability fields `keeps_stealth`, `instant_in_stealth` and `combat_cooldown_ms`, the conditions `CasterStealthed` (a cast gate too) and `CasterBehind`, the `AmbushDamage` passive and the `OnAmbush` and `OnSpellFromBehind` triggers (§4.9); each player's fighter's time left in combat; per-viewer hiding of stealthed enemies beyond detection on the wire; the stealthed self tint, the shimmer and hidden plates on the page. The stealth test spells are on the `test_melee` fixture class only. `RULES_VERSION` 27, `PROTOCOL_VERSION` 35.
 
 Implemented in slice 1.12 ([ADR 0113](decisions/0113-links-and-bonds.md)): the `Link` and `SwapHealth` effects, `leech_percent`, the `BondPartner` target type, units' `guard` shares, gain-rule `caps`, `[links] max_redirect_percent`, the `Transferred` event and `NoBond` rejection, link auras withheld from viewers their caster is hidden from, the client's placeholder tether (§4.10). The link test spells are on the `test_melee` fixture class only. `RULES_VERSION` 28, `PROTOCOL_VERSION` 36.
+
+Implemented in slice 1.13a ([ADR 0114](decisions/0114-procs-and-modifiers.md)): `Proc` effects on auras and `Proc` passives (seven triggers, filters, internal cooldowns, once per unit, the lowest-health ally, `Trigger` shields, one level deep), `ModifyAbilities` (instant, amounts, costs, cooldowns, splash, health paid in a resource, `Empowered`), ability `tags`, `charges`, `shared_cooldown`, `refund_on_kill` and `free_at_aura`, `ReduceCooldown`, gain-rule `per_second` and `from_aura`, `HealingDone { companion_down }`, and each fighter's ledger (§4.11); the unwired passive variants in `spells.rs` are gone. The action bar shows charges and a modified spell; tooltips name charges, shared cooldowns, kill refunds and free casts from the data. The proc test spells are on the `test_melee` fixture class only. `RULES_VERSION` 29, `PROTOCOL_VERSION` 36 (no wire change).
 
 Not yet: the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 

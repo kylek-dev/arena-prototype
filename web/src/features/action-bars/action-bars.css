@@ -140,6 +140,24 @@
 .action-slot[data-locked="true"] {
   border-color: var(--pal-arcane-3);
 }
+/* A buff changes the spell now (ADR 0114): a rim in the palette accent,
+   unless a lockout or an unusable state already marks the rim. */
+.action-slot[data-modified="true"]:not([data-locked="true"]):not([data-unusable]) {
+  border-color: var(--pal-gold-5);
+}
+/* Charges held (ADR 0114), bottom right over the icon. */
+.spell-charges {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  z-index: 2;
+  font-size: max(11px, calc(var(--action-slot-size, 64px) * 0.2));
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--pal-gold-5);
+  text-shadow: 0 1px 2px var(--pal-obsidian-5);
+}
 .school-lockout {
   position: absolute;
   inset: 0;

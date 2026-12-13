@@ -1,7 +1,7 @@
 import type { Snapshot } from "../../bridge/snapshot";
 import type { AbilityId } from "../action-bars/model";
 import { SPELLS as GENERATED_SPELLS } from "../../generated/spells.js";
-import { fillTooltip, groundTargetText, sidesText } from "./tooltip-template";
+import { cooldownRulesText, fillTooltip, groundTargetText, sidesText } from "./tooltip-template";
 // Prepared by scripts/prepare_icons.py; Vite fingerprints the URLs.
 import pulseIcon1x from "../../../../assets/icons/spells/pulse-128.webp";
 import pulseIcon2x from "../../../../assets/icons/spells/pulse-256.webp";
@@ -156,18 +156,20 @@ export const SPELL_ART: Partial<Record<AbilityId, SpellArt>> = {
 
 /** Every spell of the generated table with its look and filled-in tooltip.
  * A ground spell's tooltip opens with how it is aimed and its radius, from
- * the data (ADR 0101). */
+ * the data (ADR 0101); charges and cooldown rules close it (ADR 0114). */
 export const SPELLS: Record<AbilityId, SpellMeta> = Object.fromEntries(
   GENERATED_SPELLS.map((spell) => {
     const art = SPELL_ART[spell.id];
     // How it is aimed: at the ground, or at either side (ADR 0101, 0106).
     const ground = groundTargetText(spell) ?? sidesText(spell);
     const text = art ? fillTooltip(art.tooltip, spell) : "";
+    const opened = ground ? (text ? `${ground}. ${text}` : `${ground}.`) : text;
+    const rules = cooldownRulesText(spell);
     const meta: SpellMeta = {
       id: spell.id,
       name: spell.name,
       symbol: art?.symbol ?? FALLBACK_SYMBOL,
-      description: ground ? (text ? `${ground}. ${text}` : `${ground}.`) : text,
+      description: rules ? (opened ? `${opened} ${rules}` : rules) : opened,
     };
     if (art?.icon) meta.icon = art.icon;
     if (spell.target !== "Enemy") meta.friendly = true;
