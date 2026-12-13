@@ -779,6 +779,16 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
       const limits = unitLimits((unit as { class?: unknown }).class, fallback, classes);
       if (unit.actor !== actor || unit.tag !== tag || !isHealth(unit.health, limits.maxHealth))
         throw new Error("Invalid practice unit");
+      const hidden = (unit as { hidden?: unknown }).hidden;
+      const stealthed = (unit as { stealthed?: unknown }).stealthed;
+      // Stealth (ADR 0112): a unit is hidden or seen stealthed, never both,
+      // and a player is never hidden from itself. Which other units may be
+      // hidden is the server's to say (its enemies, by the rules' teams).
+      if (
+        (hidden !== undefined && (hidden !== true || (actor === 0 && r.spectating !== true))) ||
+        (stealthed !== undefined && (stealthed !== true || hidden !== undefined))
+      )
+        throw new Error("Invalid practice unit");
       const conn = (unit as { connected?: boolean }).connected;
       const combat = validateCombatFields(unit, limits.maxResource, limits.kinds);
       roster[actor] = {
@@ -807,6 +817,8 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
                   ? `Opponent ${Math.floor(actor / 2) + 1}`
                   : `Enemy Bot${actor === 1 ? "" : ` ${Math.floor(actor / 2) + 1}`}`,
         ...(conn === false ? { disconnected: true } : {}),
+        ...(hidden === true ? { hidden: true } : {}),
+        ...(stealthed === true ? { stealthed: true } : {}),
       };
     }
     // A standing summon may be selected too (ADR 0111).

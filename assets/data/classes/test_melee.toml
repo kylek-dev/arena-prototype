@@ -1920,3 +1920,92 @@ affects = "Enemies"
 max_targets = 3
 delay_ms = 500
 warn_ms = 200
+
+# Slice 1.11 (ADR 0112): stealth. Test values shaped after the
+# Nightblade's Veil, not a design. Test Veil is Draw the Veil's shape:
+# drawn out of combat it lasts until broken, drawn in combat 6 s; enemies
+# beyond 2.5 m cannot see or target the bearer; 15% slower; it breaks on a
+# hostile ability, on damage dealt, and on damage taken after 1 s. No
+# cooldown out of combat, 120 s in combat.
+[[abilities]]
+id = "test_veil"
+name = "Test Veil"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+combat_cooldown_ms = 120_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "Stealth", combat_duration_ms = 6_000, detection_mm = 2_500, grace_ms = 1_000, speed_percent = -15 }]
+
+# Shroud the Eyes' shape: a 1.5 s cast of a 6 s incapacitate in melee
+# reach, instant from stealth, and it keeps stealth.
+[[abilities]]
+id = "test_shroud"
+name = "Test Shroud"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 1_500
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 2_000
+cast_while_moving = false
+school = "Umbral"
+dispel = "Magic"
+keeps_stealth = true
+instant_in_stealth = true
+effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 6_000 }]
+
+# An opener usable only from stealth: a 5% Physical weapon blow in melee
+# reach.
+[[abilities]]
+id = "test_ambush"
+name = "Test Ambush"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 2_000
+cast_while_moving = true
+school = "Blade"
+weapon = true
+conditions = [{ type = "CasterStealthed" }]
+effects = [{ type = "Damage", amount = 1_500, categories = ["Physical"] }]
+
+# Dusk Verdict's shape: 12% Physical, 16% from behind the target or from
+# stealth.
+[[abilities]]
+id = "test_dusk"
+name = "Test Dusk"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = 2_000
+cast_while_moving = true
+school = "Blade"
+weapon = true
+effects = [
+  { type = "Conditional", condition = { type = "Any", conditions = [{ type = "CasterBehind" }, { type = "CasterStealthed" }] }, then = [{ type = "Damage", amount = 4_800, categories = ["Physical"] }], else = [{ type = "Damage", amount = 3_600, categories = ["Physical"] }] },
+]
+
+# From the Dark's shape: an ambush deals 50% more and grants 40 Momentum;
+# Test Ambush and Test Dusk cast from behind their target grant 10.
+[[passives]]
+id = "test_from_the_dark"
+name = "Test From the Dark"
+effects = [
+  { type = "AmbushDamage", percent = 50 },
+  { type = "ResourceGain", resource = "Momentum", gain = { trigger = "OnAmbush", amount = 40 } },
+  { type = "ResourceGain", resource = "Momentum", gain = { trigger = "OnSpellFromBehind", amount = 10, abilities = ["test_ambush", "test_dusk"] } },
+]

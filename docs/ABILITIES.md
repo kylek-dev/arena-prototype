@@ -101,6 +101,7 @@ Each `[[passives]]` entry has an `id` (unique across all classes), a `name` and 
 | `HealingDone` | `percent` (default 0), `missing_health` (optional) | The class heals for `percent` more, plus the missing-health bonus (§4.5); `percent` is 0 only with `missing_health` ([ADR 0103](decisions/0103-shields-and-modifiers.md)) |
 | `ResourceGain` | `resource`, `gain` (a gain rule, below) | A gain rule of the class's `resource`, as in its `gains` ([ADR 0108](decisions/0108-resource-systems.md)): a passive such as Call and Response or Restless Space |
 | `Threshold` | `resource`, `at_least`, `ability` | While the class's `resource` is `at_least` (1 to its `max`) or more, the fighter bears the auras of `ability`, a `passive` ability of its kit (§3); below, they come off (`AuraRemoved`, `Expired`). Brimming, White Heat ([ADR 0108](decisions/0108-resource-systems.md)) |
+| `AmbushDamage` | `percent`, 1 to the largest damage modifier | An **ambush** (the instant hostile ability whose use breaks the fighter's stealth, §4.9) deals `percent` more damage, joining its damage-done modifiers. Summed over the class's passives. From the Dark ([ADR 0112](decisions/0112-stealth.md)) |
 
 Damage bonuses that apply to a hit are summed and join the caster's `DamageDone` auras as one modifier, the total clamped to `modifier_limits`; healing bonuses join its `HealingDone` auras the same way.
 
@@ -134,6 +135,8 @@ A **gain rule** ([ADR 0108](decisions/0108-resource-systems.md)) is `{ trigger, 
 | `OnUnitMoved` | Enemy its spell moved (`Displaced`) |
 | `OnSpellCompleted` | Spell it completed (an instant, or a timed cast's end) |
 | `OnBeat` | Spell it completed **on the beat** (Call and Response): an on-GCD spell with a school, completing within `window_ms` (required, at most 60,000; exactly `window_ms` later counts) of the completion of its last on-GCD spell of another school. Off-GCD spells neither trigger nor reset the beat; an interrupt breaks it |
+| `OnAmbush` | Ambush it made (§4.9): the instant hostile ability whose use broke its stealth ([ADR 0112](decisions/0112-stealth.md)) |
+| `OnSpellFromBehind` | Spell it used at an enemy target from that target's rear half (its facing's back 180°, the side line in front) as the tick began: an instant as it is used, a timed cast as it completes; a finisher's gain lands after its spend, so it refunds ([ADR 0112](decisions/0112-stealth.md)) |
 
 Optional fields: `abilities` (only events of these spells of the kit count; health lost counts only those spells' blows and health costs), `max_per_cast` (the most one spell's events grant in one tick, on `OnHit`, `OnControlLanded`, `OnInterrupt`, `OnUnitMoved`, `OnDispel`, `OnZoneTick`), `while_aura` (only while the fighter bears that ability's aura: Grit, Slagskin), `unless_aura` (only while it bears none; with a `while_aura` rule on the same trigger it expresses an override: Soulwither's every second pulse, every pulse under Gravetide). Counts of health shares lie on a grid of whole shares, so many small losses add up as one large one would. `OnPetHit`, `OnPetDeath` and `OnStrainJump` are reserved for slices 1.10 and 1.13 and refused today.
 
@@ -197,6 +200,9 @@ Implemented (every field required unless marked optional):
 | `range_mm` | integer | Maximum range; 0 for `Self` (except a `Self` ability with an `Always` relay: how far its companion may be), 1–65,535 otherwise |
 | `relay` | `{ unit, mode = "Always" \| "Fallback", range_mm = 0 }`, optional | Resolved through the caster's companion ([ADR 0111](decisions/0111-companion-relays-and-mirror.md), §4.4): `Always` from the companion's place and sight (refused `NoCompanion` without one in control), `Fallback` from it only when the caster does not reach or see the target, within `range_mm` of the companion |
 | `min_range_mm` | integer, default 0 | Minimum range ([ADR 0106](decisions/0106-movement.md)): a target or ground point nearer than this is refused `TooClose`, at the start of the cast and again when a cast time ends (Headlong 8 m, Vaulting Strike 6 m). Below `range_mm`; not on a `Self` ability |
+| `keeps_stealth` | boolean, default `false` | Using it never breaks its caster's stealth, nor does its damage, and it is never an ambush (§4.9; Shroud the Eyes, Shadeslip) |
+| `instant_in_stealth` | boolean, default `false` | Instant while its caster is stealthed (§4.9; Shroud the Eyes). Only on a timed ability |
+| `combat_cooldown_ms` | integer, whole ticks, optional | Its cooldown when cast in combat (§4.9; `resources.out_of_combat_ms`), over `cooldown_ms` out of combat (Draw the Veil: none out of combat, 120 s in). Only on an instant ability |
 | `cast_while_moving` | boolean | Whether moving does not stop the cast |
 | `school` | string | The ability's spell school ([ADR 0107](decisions/0107-spell-schools-and-lockouts.md)): one of `combat.toml`'s `[[schools]]`, or `"None"` for a schoolless ability (Break Free), which no lockout stops. An interrupt locks the school of the cast it stops; spells of other schools stay castable. A physical school makes the ability physical or martial for dispels (§4.7) |
 | `usable_while` | list of `Stun`, `Incapacitate`, `Fear`, `Silence`, `Lockout`, default none | What does not stop the ability ([ADR 0104](decisions/0104-immunity-break-free-and-parry.md)): those crowd controls, and `Lockout`, any interrupt lockout of its school ([ADR 0107](decisions/0107-spell-schools-and-lockouts.md); only on an ability with a school, since no lockout stops a schoolless one). Break Free has the four crowd controls and no school; Sealed Phylactery stun, incapacitate and fear; a hound's command (the fixture `test_command`) `Silence`. Each listed once |
@@ -355,6 +361,7 @@ Implemented effect types (`type` selects one; unknown types and fields are rejec
 | `Interrupt` | `lockout_ms` | Interrupts a timed cast and locks the target out of that spell's school for `lockout_ms` (the interrupter's, [ADR 0107](decisions/0107-spell-schools-and-lockouts.md)); other schools stay castable, a schoolless cast locks nothing, and a second lock on a school keeps the longer time. `Enemy` only |
 | `Immunity` | `duration_ms`, `to`, `category`, `untargetable`, `cannot_cast`, `cannot_move`, `pause_periodic`, `cancel_on_recast`, `ends_on_hostile` (all but `duration_ms` optional) | An immunity aura (§4.6). Not on `Enemy`, not in a `Conditional` or a zone rule |
 | `Parry` | `duration_ms`, `arc_degrees` (1–180) | A parry stance (§4.6): enemy weapon blows from within the arc of the bearer's facing deal nothing. Not on `Enemy`, not in a `Conditional` or a zone rule |
+| `Stealth` | `duration_ms` (optional: until broken), `combat_duration_ms`, `detection_mm` (1 to the longest range), `grace_ms`, `speed_percent` (−90–0, default 0) | Stealth (§4.9): enemies beyond `detection_mm` cannot see or target the bearer. `Self` only, without an area, not in a `Conditional` or a zone rule |
 | `RemoveControls` | `controls` (crowd control kinds), `slows` (default false) | Takes those crowd controls and, with `slows`, every slow off the target (§4.6). Not on `Enemy` |
 | `RemovePeriodicDamage` | `category` (optional) | Takes the target's damage over time off, all or only that category's (§4.6). Not on `Enemy` |
 | `Cleanse` | `types` (dispel types), `categories` (damage categories), `roots_and_slows` (default false), `include_control` (default true), `max` (optional, 1–16), `order` (`Random`, the default, `Newest` or `Oldest`), `transfer_percent` (optional, 1–100), `include_healing_reduction` (default false; only with `transfer_percent`), `on_each` (optional) | Takes the target's debuffs by dispel type, damage over time by category, and roots and slows, at most `max` (§4.7). Crowd control follows its type unless `include_control = false`; never a `None` debuff (a transfer with `include_healing_reduction` excepted: it moves healing reductions), and a bleed only when `types` names `Bleed`. Not on `Enemy`, not in a `Conditional` or a zone rule |
@@ -612,6 +619,33 @@ effects = [{ type = "Teleport", to = "BehindTarget", offset_mm = 1_500 }]
 effects = [{ type = "Charge", stop_mm = 1_500, speed_mm_per_s = 30_000 }]
 ```
 
+### 4.9 Stealth
+
+Implemented in slice 1.11 ([ADR 0112](decisions/0112-stealth.md)).
+
+A `Stealth` aura hides its bearer from every enemy farther than `detection_mm` (centre to centre; the edge sees): such an enemy cannot cast at it (`Untargetable`; a timed cast at it fails as it would complete), its weapon passes it by and drops its engagement, its summons leave it alone, server-side bots ignore it, and the server sends that enemy nothing of where it is or what it does, nor what an area or ground zone does to it (each recipient's own view; [ADR 0112](decisions/0112-stealth.md)). The bearer's own ground zones stay visible to everyone. An enemy within the radius sees it (the client draws a shimmer) and may target it; teammates and spectators always see it. Areas still reach it (a hit after its grace breaks it). Entering stealth drops every enemy's aim at the bearer, near or far: their weapon engagements with it, their summons' focus and attack or hold orders on it, their selection of it (on the clients), and their casts at it then under way, which fail `Untargetable` as they would complete. An enemy within the radius may target it again afterwards. A stealthed weapon does not swing. Movement is `speed_percent` slower, as a slow.
+
+It lasts `duration_ms` (absent: until broken, at most the round) when drawn out of combat and `combat_duration_ms` when drawn in combat. A player's fighter is **in combat** for `resources.out_of_combat_ms` after it dealt damage to an enemy or took damage from one, or put crowd control on an enemy or had an enemy's put on it (summons never are); this timer is hashed and on the wire. It breaks (`AuraRemoved`, `Broken`) when its bearer:
+
+- uses a hostile ability (at an enemy, or whose area reaches enemies), unless the ability `keeps_stealth`: a timed one as it starts;
+- deals damage to an enemy, unless it is damage over time (Hollow Rend works on while the Nightblade resets) or comes from an ability that `keeps_stealth`;
+- takes damage from an enemy, a shield taking it or not, once `grace_ms` has passed since it was put on (its own or a friend's damage never breaks it).
+
+The instant hostile ability whose use breaks stealth is an **ambush**: an `AmbushDamage` passive raises its damage (its percent adds to the blow's other damage-done modifiers, the sum within `modifier_limits`), and `OnAmbush` gain rules fire. A timed cast breaks stealth as it starts and is no ambush; an ability that keeps stealth is never one. Draw the Veil, Shroud the Eyes and Dusk Verdict:
+
+```toml
+# Draw the Veil
+cooldown_ms = 0
+combat_cooldown_ms = 120_000
+effects = [{ type = "Stealth", combat_duration_ms = 6_000, detection_mm = 2_500, grace_ms = 1_000, speed_percent = -15 }]
+# Shroud the Eyes
+cast_time_ms = 1_500
+keeps_stealth = true
+instant_in_stealth = true
+# Dusk Verdict
+effects = [{ type = "Conditional", condition = { type = "Any", conditions = [{ type = "CasterBehind" }, { type = "CasterStealthed" }] }, then = [{ type = "Damage", amount = 4_800, categories = ["Physical"] }], else = [{ type = "Damage", amount = 3_600, categories = ["Physical"] }] }]
+```
+
 ## 5. Conditional Casting
 
 Implemented in slice 1.1 ([ADR 0098](decisions/0098-diminishing-returns-conditions-and-passives.md)). A condition is a table with a `type`:
@@ -625,6 +659,8 @@ Implemented in slice 1.1 ([ADR 0098](decisions/0098-diminishing-returns-conditio
 | `CasterHasAura` | `ability` | The caster bears an aura of the ability |
 | `TargetStunned` | — | The target is stunned |
 | `TargetLostControl` | — | The target is stunned, incapacitated or feared |
+| `CasterStealthed` | — | The caster is stealthed (§4.9): a cast gate for an ability usable only from stealth (refused `InvalidTarget` on the wire otherwise), or a branch |
+| `CasterBehind` | — | The caster stands in the target's rear half (its facing's back 180°, the side line in front) as the tick began. Not a cast gate. Dusk Verdict's bonus |
 | `CasterSummons` | `unit`, `at_least` (default 0), `at_most` (default none; one of them is needed) | The caster has `at_least` to `at_most` living units of that kind (§4.4); `at_most = 0` is "has none". Not a cast gate |
 | `SummonWithin` | `unit`, `within_mm` | One of the caster's living units of that kind stands within `within_mm` of the target, centre to centre (§4.4). Not a cast gate |
 | `Any` | `conditions` | One of the listed conditions holds (not empty) |
@@ -915,6 +951,8 @@ Implemented in slice 1.10b ([ADR 0110](decisions/0110-summons-and-pet-ai.md)): t
 Implemented in slice 1.10c ([ADR 0111](decisions/0111-companion-relays-and-mirror.md)): the persistent companion (`companion`, the `Companion` passive, regrowth, Heel and Harry), `Hold` and `ByTarget` orders with `within_mm` and orders until replaced, the ability `relay` (`Always`, `Fallback`, the `NoCompanion` refusal), companion leaps, teleports and swaps, `AroundSummon` areas (anchored, consuming, never picking their anchor), the untargetable `mirror`, and summons on the page (tags, plates, a pet frame, click and Tab targeting). The companion test spells are on the `test_melee` fixture class only. `RULES_VERSION` 25, `PROTOCOL_VERSION` 33.
 
 Changed by the user's rule review (2026-12-12, slice 1.10d): healing-taken modifiers all stack (§4.5 pipeline); a cleanse, transfer or purge tier that cannot take every match picks at random from the match's seeded rolls (§4.7); roots stop knockbacks and pulls, not teleports or swaps (§4.8); auto-attack swings never hit a unit under a control damage breaks, pausing on a chosen enemy (`[auto_attack]`); class health pools may differ (`health_pool`). `RULES_VERSION` 26, `PROTOCOL_VERSION` 34 (the `Rooted` resist reason).
+
+Implemented in slice 1.11 ([ADR 0112](decisions/0112-stealth.md)): the `Stealth` effect (detection radius, grace, out-of-combat and in-combat durations, slow; breaks on hostile use, damage dealt and damage taken after the grace), the ability fields `keeps_stealth`, `instant_in_stealth` and `combat_cooldown_ms`, the conditions `CasterStealthed` (a cast gate too) and `CasterBehind`, the `AmbushDamage` passive and the `OnAmbush` and `OnSpellFromBehind` triggers (§4.9); each player's fighter's time left in combat; per-viewer hiding of stealthed enemies beyond detection on the wire; the stealthed self tint, the shimmer and hidden plates on the page. The stealth test spells are on the `test_melee` fixture class only. `RULES_VERSION` 27, `PROTOCOL_VERSION` 35.
 
 Not yet: the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 

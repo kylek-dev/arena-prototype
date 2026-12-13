@@ -123,9 +123,10 @@ pub const MAX_KIT_ABILITIES: usize = 33;
 /// players or bots. The frame budget test counts kits this long. Raised
 /// from 48 to 56 by the dispel fixtures (ADR 0105), to 68 by the
 /// movement fixtures (ADR 0106), to 74 by the resource fixtures
-/// (ADR 0108), to 80 by the summon fixtures (ADR 0110), and to 90 by the
-/// companion, relay and mirror fixtures (ADR 0111).
-pub const MAX_FIXTURE_KIT_ABILITIES: usize = 90;
+/// (ADR 0108), to 80 by the summon fixtures (ADR 0110), to 90 by the
+/// companion, relay and mirror fixtures (ADR 0111), and to 94 by the
+/// stealth fixtures (ADR 0112).
+pub const MAX_FIXTURE_KIT_ABILITIES: usize = 94;
 
 /// `combat.toml`: rules every class plays by.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -673,6 +674,10 @@ pub enum PassiveEffectData {
     /// raised at round start, regrowing after it is killed. One per
     /// class.
     Companion { unit: String },
+    /// An ambush (ADR 0112, M48: the instant hostile ability that breaks
+    /// the fighter's stealth) deals `percent` more damage. Its resource
+    /// bonus is a `ResourceGain` with trigger `OnAmbush`.
+    AmbushDamage { percent: u32 },
 }
 
 /// A modifier bonus that grows with the bearer's missing health (ADR 0103):
@@ -860,6 +865,13 @@ pub enum GainTrigger {
     OnPetDeath,
     /// Reserved for spreading (slice 1.13): each jump of a strain.
     OnStrainJump,
+    /// Each ambush of the fighter's (ADR 0112): the instant hostile
+    /// ability that breaks its stealth.
+    OnAmbush,
+    /// Each spell the fighter casts at an enemy from behind it (ADR 0112:
+    /// its rear half, as the cast resolves). With a spend-all finisher it
+    /// lands after the spend, a refund.
+    OnSpellFromBehind,
 }
 /// A class's weapon swings (TEMPLATE.md "Auto attacks"; played since slice
 /// 1.2, ADR 0099).
@@ -1118,6 +1130,19 @@ pub struct AbilityData {
     /// range and sight. Default none.
     #[serde(default)]
     pub relay: Option<RelayData>,
+    /// Using it never breaks the caster's stealth, nor does its damage
+    /// (ADR 0112): Shroud the Eyes, Shadeslip, Moonrun. Default false.
+    #[serde(default)]
+    pub keeps_stealth: bool,
+    /// Instant while its caster is stealthed (ADR 0112: Shroud the Eyes
+    /// from the Veil); a timed ability. Default false.
+    #[serde(default)]
+    pub instant_in_stealth: bool,
+    /// Its cooldown when cast in combat (ADR 0112: Draw the Veil, none out
+    /// of combat, 120 s in it); an instant ability. Default `cooldown_ms`
+    /// always.
+    #[serde(default)]
+    pub combat_cooldown_ms: Option<u32>,
 }
 
 /// A finisher's spend (ADR 0108): all of `resource`, at least `min`.
@@ -1178,6 +1203,12 @@ pub enum ConditionData {
     /// One of the caster's living `unit`s stands within `within_mm` of the
     /// target, centre to centre (ADR 0110). Not a cast gate.
     SummonWithin { unit: String, within_mm: u32 },
+    /// The caster is stealthed (ADR 0112): an ability usable only from
+    /// stealth, or a bonus from it.
+    CasterStealthed,
+    /// The caster stands behind the target, in its rear half (ADR 0112,
+    /// `area::behind`). Not a cast gate.
+    CasterBehind,
     /// At least one of `conditions` holds.
     Any { conditions: Vec<ConditionData> },
     /// Every one of `conditions` holds.
@@ -1549,6 +1580,26 @@ pub enum EffectData {
         #[serde(default)]
         dispel: Option<crate::dispel::DispelType>,
     },
+    /// Stealth (ADR 0112, a buff on the caster of a `Self` ability):
+    /// enemies farther than `detection_mm` cannot see or target the bearer
+    /// (nearer ones see a shimmer and may). Drawn out of combat it lasts
+    /// `duration_ms` (absent: until broken, at most the round), in combat
+    /// `combat_duration_ms`. It breaks when the bearer uses a hostile
+    /// ability (not one with `keeps_stealth`) or deals damage, or takes
+    /// damage once `grace_ms` have passed. The bearer moves at
+    /// `speed_percent` (negative slows) and its weapon does not swing.
+    Stealth {
+        #[serde(default)]
+        duration_ms: Option<u32>,
+        combat_duration_ms: u32,
+        detection_mm: u32,
+        grace_ms: u32,
+        #[serde(default)]
+        speed_percent: i32,
+        /// This effect's own dispel type, over the ability's (ADR 0105).
+        #[serde(default)]
+        dispel: Option<crate::dispel::DispelType>,
+    },
     /// Removes the target's crowd control of these kinds and, with
     /// `slows`, its slows (ADR 0104: Break Free, root and slow removal).
     RemoveControls {
@@ -1798,6 +1849,7 @@ impl EffectData {
             | Self::Shield { dispel, .. }
             | Self::Immunity { dispel, .. }
             | Self::Parry { dispel, .. }
+            | Self::Stealth { dispel, .. }
             | Self::ApplyCC { dispel, .. }
             | Self::MovementSpeed { dispel, .. }
             | Self::DamageDone { dispel, .. }
@@ -1852,6 +1904,7 @@ impl EffectData {
                 | Self::Shield { .. }
                 | Self::Immunity { .. }
                 | Self::Parry { .. }
+                | Self::Stealth { .. }
                 | Self::ResourceRates { .. }
         )
     }
@@ -3084,14 +3137,36 @@ fn validate_ability(
         (_, Some(_)) => errors.push(format!("{at}: `gcd_ms` is only for `gcd = \"Custom\"`")),
         _ => {}
     }
+    // Out of combat an ability with a combat cooldown may be free (ADR
+    // 0112: Draw the Veil).
     if ability.gcd == Gcd::Off
         && ability.cooldown_ms == 0
         && ability.cast_time_ms == 0
         && !ability.passive
+        && ability.combat_cooldown_ms.is_none()
     {
         errors.push(format!(
             "{at}: `cooldown_ms` is 0 on an instant off the global cooldown, so it could fire every tick"
         ));
+    }
+    // Stealth rules of the ability itself (ADR 0112).
+    if let Some(ms) = ability.combat_cooldown_ms {
+        check_time(ms, true, &at, "combat_cooldown_ms", errors);
+        if ability.cast_time_ms > 0 {
+            errors.push(format!(
+                "{at}: `combat_cooldown_ms` is for an instant ability"
+            ));
+        }
+    }
+    if ability.instant_in_stealth && ability.cast_time_ms == 0 {
+        errors.push(format!(
+            "{at}: `instant_in_stealth` is for a timed ability (`cast_time_ms` above 0)"
+        ));
+    }
+    if (ability.keeps_stealth || ability.instant_in_stealth || ability.combat_cooldown_ms.is_some())
+        && ability.passive
+    {
+        errors.push(format!("{at}: a passive ability has no stealth rules"));
     }
     // What does not stop it (ADR 0104), each named once; the type itself
     // admits only what stops casts.
@@ -3278,9 +3353,11 @@ fn validate_ability(
                         EffectData::Shield { .. } => errors.push(format!(
                             "{at}: a `Shield` cannot be conditional"
                         )),
-                        EffectData::Immunity { .. } | EffectData::Parry { .. } => errors.push(
-                            format!("{at}: an `Immunity` or `Parry` cannot be conditional"),
-                        ),
+                        EffectData::Immunity { .. }
+                        | EffectData::Parry { .. }
+                        | EffectData::Stealth { .. } => errors.push(format!(
+                            "{at}: an `Immunity`, `Parry` or `Stealth` cannot be conditional"
+                        )),
                         EffectData::Cleanse { .. } | EffectData::Purge { .. } => errors.push(
                             format!("{at}: a `Cleanse` or `Purge` cannot be conditional"),
                         ),
@@ -3717,6 +3794,7 @@ fn validate_lingering(
                 | EffectData::GainResource { .. }
                 | EffectData::Immunity { .. }
                 | EffectData::Parry { .. }
+                | EffectData::Stealth { .. }
                 | EffectData::Cleanse { .. }
                 | EffectData::Purge { .. }
                 | EffectData::Charge { .. }
@@ -3791,7 +3869,21 @@ fn validate_condition(condition: &ConditionData, at: &str, depth: usize, errors:
         | ConditionData::TargetLacksAura { .. }
         | ConditionData::CasterHasAura { .. }
         | ConditionData::TargetStunned
-        | ConditionData::TargetLostControl => {}
+        | ConditionData::TargetLostControl
+        | ConditionData::CasterStealthed
+        | ConditionData::CasterBehind => {}
+    }
+}
+
+/// Whether a condition reads where units stand and face (ADR 0112:
+/// `CasterBehind`), which a cast gate does not see.
+fn reads_places(condition: &ConditionData) -> bool {
+    match condition {
+        ConditionData::Any { conditions } | ConditionData::All { conditions } => {
+            conditions.iter().any(reads_places)
+        }
+        ConditionData::CasterBehind => true,
+        _ => false,
     }
 }
 
@@ -3817,8 +3909,11 @@ fn reads_target(condition: &ConditionData) -> bool {
         ConditionData::Any { conditions } | ConditionData::All { conditions } => {
             conditions.iter().any(reads_target)
         }
-        ConditionData::CasterHasAura { .. } | ConditionData::CasterSummons { .. } => false,
+        ConditionData::CasterHasAura { .. }
+        | ConditionData::CasterSummons { .. }
+        | ConditionData::CasterStealthed => false,
         ConditionData::SummonWithin { .. }
+        | ConditionData::CasterBehind
         | ConditionData::TargetHealthAbove { .. }
         | ConditionData::TargetHealthBelow { .. }
         | ConditionData::TargetHasAura { .. }
@@ -4190,6 +4285,11 @@ fn validate_units(
                 "{at}: `CasterSummons` and `SummonWithin` are not cast gates: test them in a `Conditional` effect or an area's `filters`"
             ));
         }
+        if ability.conditions.iter().any(reads_places) {
+            errors.push(format!(
+                "{at}: `CasterBehind` is not a cast gate: test it in a `Conditional` effect"
+            ));
+        }
         let mut named = Vec::new();
         for condition in ability.area.iter().flat_map(|area| &area.filters) {
             condition_units(condition, &mut named);
@@ -4478,6 +4578,9 @@ fn validate_references(
                         check_range(*percent, 1, max_damage, &at, "percent", errors);
                     }
                     PassiveEffectData::CategoryDamage { percent, .. } => {
+                        check_range(*percent, 1, max_damage, &at, "percent", errors);
+                    }
+                    PassiveEffectData::AmbushDamage { percent } => {
                         check_range(*percent, 1, max_damage, &at, "percent", errors);
                     }
                     PassiveEffectData::CastWhileMoving { ability } => in_kit(ability, errors),
@@ -4970,6 +5073,38 @@ fn validate_effect(
             helpful(errors, "Parry");
             check_time(duration_ms, true, at, "duration_ms", errors);
             check_range(arc_degrees, 1, 180, at, "arc_degrees", errors);
+        }
+        EffectData::Stealth {
+            duration_ms,
+            combat_duration_ms,
+            detection_mm,
+            grace_ms,
+            speed_percent,
+            ..
+        } => {
+            // Stealth hides its caster (ADR 0112): one `Self` ability
+            // without an area puts it on.
+            if ability.target_type != TargetType::SelfTarget || ability.area.is_some() {
+                errors.push(format!(
+                    "{at}: `Stealth` is for a `Self` ability without an area"
+                ));
+            }
+            if let Some(duration_ms) = duration_ms {
+                check_time(duration_ms, true, at, "duration_ms", errors);
+            }
+            check_time(combat_duration_ms, true, at, "combat_duration_ms", errors);
+            check_range(detection_mm, 1, MAX_RANGE_MM, at, "detection_mm", errors);
+            check_time(grace_ms, false, at, "grace_ms", errors);
+            if combat_duration_ms > duration_ms.unwrap_or(MAX_TIME_MS) {
+                errors.push(format!(
+                    "{at}: `combat_duration_ms` is longer than `duration_ms`"
+                ));
+            }
+            if !(-90..=0).contains(&speed_percent) {
+                errors.push(format!(
+                    "{at}: `speed_percent` {speed_percent} must be from -90 to 0 (stealth slows or keeps the pace)"
+                ));
+            }
         }
         EffectData::RemoveControls {
             ref controls,

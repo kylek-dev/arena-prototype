@@ -8,8 +8,9 @@
 //! zones, ADR 0102), slice 1.4 (shields and modifiers, ADR 0103),
 //! slice 1.5 (immunity, Break Free and parry, ADR 0104), slice 1.6
 //! (dispels, ADR 0105), slice 1.7 (movement, ADR 0106), slice 1.8
-//! (spell schools, ADR 0107) and slice 1.9 (resource systems, ADR 0108),
-//! checking each. With `--simulate` or any telemetry flag
+//! (spell schools, ADR 0107), slice 1.9 (resource systems, ADR 0108),
+//! slices 1.10b and 1.10c (summons and companions, ADR 0110 and 0111) and
+//! slice 1.11 (stealth, ADR 0112), checking each. With `--simulate` or any telemetry flag
 //! (`--matches`, `--team-size`, `--round-seconds`, `--round-ticks`, `--seed`,
 //! `--map`, `--json`, `--per-match`), runs deterministic in-process `Arena`
 //! bot matches and emits human-readable or JSON combat telemetry.
@@ -24,7 +25,7 @@ use arena_sim::{Command, Duel, TICKS_PER_SECOND};
 
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons and companion scenarios; classes default to the test class)";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion and stealth scenarios; classes default to the test class)";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -97,10 +98,14 @@ fn main() -> ExitCode {
                 eprintln!("arena-headless: summons scenario: {message}");
                 return ExitCode::FAILURE;
             }
-            match run_companion() {
+            if let Err(message) = run_companion() {
+                eprintln!("arena-headless: companion scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            match run_stealth() {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(message) => {
-                    eprintln!("arena-headless: companion scenario: {message}");
+                    eprintln!("arena-headless: stealth scenario: {message}");
                     ExitCode::FAILURE
                 }
             }
@@ -422,6 +427,28 @@ fn run_summons() -> Result<(), String> {
         report.consumed,
         report.shield,
         report.rejected
+    );
+    Ok(())
+}
+
+fn run_stealth() -> Result<(), String> {
+    use arena_headless::stealth;
+    println!("stealth scenario (ADR 0112)");
+    let layout = arena_map::colosseum().layout;
+    let report = stealth::run(&layout)?;
+    for (tick, event) in &report.log {
+        println!("tick={tick}: {event:?}");
+    }
+    stealth::check(&report)?;
+    println!(
+        "veiled {}, kept {}; refused {:?}; Test Dusk plain {:?}, ambush {:?}; stealth {:?}; Momentum +{}",
+        report.veiled,
+        report.kept,
+        report.rejected,
+        report.plain,
+        report.ambush,
+        report.ended,
+        report.gained
     );
     Ok(())
 }

@@ -82,6 +82,19 @@ pub fn holds_in(
         SpellCondition::TargetLostControl => {
             target.is_some_and(|target| target.auras.controls().lost_control())
         }
+        SpellCondition::CasterStealthed => crate::stealth::is_stealthed(caster.auras),
+        // Behind the target (ADR 0112): in its rear half, by where both
+        // stand and where it faces as the tick began.
+        SpellCondition::CasterBehind => {
+            let (Some(me), Some(them)) = (
+                roster.and_then(|roster| roster.get(caster.id)),
+                target.and_then(|target| roster?.get(target.id)),
+            ) else {
+                return false;
+            };
+            target.is_some_and(|target| target.id != caster.id)
+                && crate::area::behind(them.position, them.facing, me.position)
+        }
         SpellCondition::Any(conditions) => conditions
             .iter()
             .any(|condition| holds_in(condition, caster, target, roster)),

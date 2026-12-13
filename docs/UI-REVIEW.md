@@ -459,3 +459,12 @@ Automated Rust and domain tests passed locally; no browser was launched and no r
 - **Unchanged.** The party and enemy frames, scoreboard, seat count and spectator view still list players only; no console errors from either seat (team B included).
 
 Automated Rust, DOM and domain tests passed locally; no browser was launched and no rendered pass is claimed.
+
+2026-12-12: **pending human review (Lane B).** Stealth on screen ([ADR 0112](decisions/0112-stealth.md), slice 1.11 of the class kits plan; every look is a placeholder, palette colours only). While you are stealthed the whole screen takes a faint night vignette, even on every edge (no one-edge stripe), under the HUD, and your aura row shows the stealth aura ("Stealthed"). A stealthed unit you can see (yourself, a teammate, an enemy within its 2.5 m detection radius) is wrapped in a faint translucent shell whose opacity pulses (the shimmer placeholder until bodies have a translucent material); its unit frame is a little translucent. An enemy hidden from you is not drawn, has no nameplate, cannot be clicked or Tab-picked (a target that slips into hiding is dropped), and its frame fades with "Unseen" in place of its status; its health still shows. The stealth test spells (`test_veil`, `test_shroud`, `test_ambush`, `test_dusk`) are on the `test_melee` fixture only: seat it with `POST /dev/match?team_size=1&classes=test_melee,test_melee` (or `team_size=2`) on a `--dev` world server and put them on the bars from the spellbook. What to check, in both the WebGPU and WebGL2 builds, from both seats:
+
+- **Self tint.** Test Veil tints your screen at once and the tint goes the moment the stealth breaks (Test Ambush, Test Dusk, or a hit after 1 s); Test Shroud keeps it. The tint never covers or dims the HUD, the action bars or the chat, and reads at 800×600 and 2560×1440.
+- **Hidden enemy.** From the other seat, a stealthed enemy beyond 2.5 m vanishes (body, plate, combat text, target), its frame shows "Unseen"; walking within 2.5 m it reappears shimmering where it stands (never gliding in from the arena's centre) and can be targeted; stepping back out it vanishes again.
+- **Shimmer.** The shell sits on the body (not floating, not sunk), pulses gently, and is not mistaken for a selection ring or a ground decal.
+- **Teammates and spectators.** A teammate in a 2v2 and a spectator always see the stealthed unit, with the shimmer.
+
+Automated Rust, DOM and domain tests passed locally; no browser was launched and no rendered or networked pass is claimed.

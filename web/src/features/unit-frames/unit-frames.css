@@ -171,6 +171,14 @@
   filter: grayscale(1);
   opacity: 0.6;
 }
+/* Stealth (ADR 0112): an enemy hidden from the player fades out of its
+   frame; a stealthed unit it sees is a little translucent. */
+.unit-frame.unseen {
+  opacity: 0.55;
+}
+.unit-frame.stealthed {
+  opacity: 0.8;
+}
 /* The socket glows softly in the unit's side's colour (teal friends,
    ember foes) and shows its status. */
 .unit-socket {
@@ -213,6 +221,9 @@
 }
 .unit-status.locked-out {
   color: var(--pal-ember-5);
+}
+.unit-status.unseen {
+  color: var(--pal-night-11);
 }
 .unit-heading strong {
   font-size: 12px;

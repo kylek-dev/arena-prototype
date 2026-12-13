@@ -31,6 +31,7 @@ pub mod scenery;
 mod sky;
 mod skylight;
 mod startup;
+mod stealth_shimmer;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod still;
 mod target_marker;
@@ -144,6 +145,10 @@ struct Practice {
     remote: Option<Vec<Vec3>>,
     /// In a network match: whether each local actor's player is attached.
     connected: Option<Vec<bool>>,
+    /// In a network match: the stealthed enemies the server hides from this
+    /// player (ADR 0112), in local actor order. Never drawn, picked or
+    /// plated.
+    hidden: Vec<bool>,
     /// In a network match: authoritative per-seat end-of-match totals in local actor order.
     scoreboard: Option<Vec<arena_protocol::FighterScore>>,
     /// Practice time the fixed-step loop lost while the tab was hidden.
@@ -183,9 +188,25 @@ impl Practice {
             cast_ends: default(),
             remote: None,
             connected: None,
+            hidden: Vec::new(),
             scoreboard: None,
             catch_up: CatchUp::default(),
         }
+    }
+
+    /// Whether `actor` is hidden from this player in stealth (ADR 0112).
+    fn hidden(&self, actor: usize) -> bool {
+        self.hidden.get(actor).copied().unwrap_or(false)
+    }
+
+    /// Whether `actor` is drawn and listed: present, and not hidden.
+    fn shows(&self, actor: usize) -> bool {
+        actor_present(&self.arena, actor) && !self.hidden(actor)
+    }
+
+    /// Whether `actor` may be picked: selectable, and not hidden.
+    fn can_pick(&self, actor: usize) -> bool {
+        actor_selectable(&self.arena, actor) && !self.hidden(actor)
     }
 
     fn push_zap(&mut self, zap: lightning::Zap) {
@@ -394,6 +415,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                     ground_reticle::place,
                     ground_areas::place,
                     relay_thread::place,
+                    stealth_shimmer::place,
                 ),
                 animation::animate,
                 character_animation::animate,
@@ -573,6 +595,7 @@ fn setup(
     ground_reticle::spawn(&mut commands, &mut meshes, &mut materials);
     commands.insert_resource(ground_areas::spawn(&mut meshes, &mut materials));
     commands.insert_resource(relay_thread::spawn(&mut meshes, &mut materials));
+    commands.insert_resource(stealth_shimmer::spawn(&mut meshes, &mut materials));
     commands.spawn((
         lighting::ArenaLight::Key,
         DirectionalLight {
@@ -800,7 +823,7 @@ fn read_controls(
         };
         let actor_count = practice.arena.fighters().len();
         let present: Vec<bool> = (0..actor_count)
-            .map(|actor| actor_selectable(&practice.arena, actor))
+            .map(|actor| practice.can_pick(actor))
             .collect();
         let pick = |cursor| {
             cameras.single().ok().and_then(|(camera, view)| {
@@ -942,9 +965,10 @@ fn update_selection(practice: &mut Practice, input: &Input) {
         practice.selected = Some(0);
         practice.feedback = "Player selected";
     }
-    if let Some(actor) = input.select_actor.filter(|actor| {
-        *actor < practice.arena.fighters().len() && actor_selectable(&practice.arena, *actor)
-    }) {
+    if let Some(actor) = input
+        .select_actor
+        .filter(|actor| *actor < practice.arena.fighters().len() && practice.can_pick(*actor))
+    {
         practice.selected = Some(actor);
     }
     if input.clear {
@@ -1527,9 +1551,11 @@ fn network_receive(
                     .and_then(|arena| arena.with_round_limit(session.round_ticks()))
                     .expect("the session only keeps complete rosters and valid round limits");
         }
+        // A target that slips into hiding (ADR 0112) is dropped too.
+        practice.hidden = view.hidden.clone();
         if practice
             .selected
-            .is_some_and(|actor| !actor_selectable(&practice.arena, actor))
+            .is_some_and(|actor| !practice.can_pick(actor))
         {
             practice.selected = None;
         }
@@ -1614,6 +1640,15 @@ fn network_receive(
                             "Time's up · draw · the match closes shortly"
                         }
                     };
+                }
+                // The veil drops every enemy's target on its bearer, near
+                // or far (ADR 0112).
+                network::Shown::Veiled { target } => {
+                    if practice.selected == Some(target)
+                        && arena_sim::arena::enemies(practice.arena.slots(), 0, target)
+                    {
+                        practice.selected = None;
+                    }
                 }
                 network::Shown::Jumped { .. } | network::Shown::CastStarted { .. } => {}
             }
@@ -1765,7 +1800,7 @@ fn present(
     for (fighter, mut transform, mut visibility) in &mut fighters {
         *visibility = if fighter.0 < positions.len()
             && hidden_actor != Some(fighter.0)
-            && actor_present(&practice.arena, fighter.0)
+            && practice.shows(fighter.0)
         {
             Visibility::Inherited
         } else {
@@ -1868,10 +1903,7 @@ fn publish(
         .unwrap_or(Vec2::splat(-1.0));
     let mut visual_positions = [None::<Vec3>; MAX_ACTORS];
     for (unit, transform) in &visuals {
-        if unit.0 < fighters.len()
-            && unit.0 < visual_positions.len()
-            && actor_present(&practice.arena, unit.0)
-        {
+        if unit.0 < fighters.len() && unit.0 < visual_positions.len() && practice.shows(unit.0) {
             visual_positions[unit.0] = Some(transform.translation());
         }
     }
@@ -1974,6 +2006,13 @@ fn publish(
             .and_then(|connected| connected.get(actor))
         {
             let _ = write!(json, r#","connected":{connected}"#);
+        }
+        // Stealth (ADR 0112): a unit hidden from this player (no plate, no
+        // place: its frame shows it unseen), and a stealthed one it sees.
+        if practice.hidden(actor) {
+            json.push_str(r#","hidden":true"#);
+        } else if arena_sim::stealth::is_stealthed(&fighter.auras) {
+            json.push_str(r#","stealthed":true"#);
         }
         json.push('}');
     }
@@ -2415,6 +2454,8 @@ fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[
             AuraEffect::Shield => ("shield", None),
             AuraEffect::Immunity(_) => ("immunity", None),
             AuraEffect::Parry { .. } => ("parry", None),
+            // Stealth (ADR 0112): the HUD tints its bearer's own screen.
+            AuraEffect::Stealth(_) => ("stealth", None),
         };
         if !first {
             json.push(',');
@@ -2437,8 +2478,14 @@ fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[
             r#","debuff":{},"remainingTicks":{},"durationTicks":{},"amount":{},"caster":"#,
             spec.polarity == Polarity::Debuff,
             aura.remaining_ticks,
-            spec.duration_ticks,
-            aura.amount,
+            // A stealth holds the duration it was put on with (ADR 0112):
+            // its own time, not the amount a shield holds.
+            if kind == "stealth" {
+                aura.amount
+            } else {
+                spec.duration_ticks
+            },
+            if kind == "stealth" { 0 } else { aura.amount },
         );
         match tags.get(aura.caster).filter(|tag| !tag.is_empty()) {
             Some(tag) => {

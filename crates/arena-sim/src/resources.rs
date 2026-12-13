@@ -84,14 +84,35 @@ pub struct Tempo {
     pub holds: [u32; MAX_RESOURCES],
     /// The beat, for a class with an `OnBeat` rule; `None` when none runs.
     pub beat: Option<Beat>,
+    /// Ticks before the fighter is out of combat (ADR 0112): restarted at
+    /// `resources.out_of_combat_ms` whenever it deals damage to an enemy or
+    /// takes damage from one; 0 is out of combat. Always 0 for a summon.
+    pub combat: u32,
+}
+
+/// How long a fighter stays in combat after its last blow given or taken
+/// (`resources.out_of_combat_ms`, ADR 0108 and ADR 0112).
+pub fn combat_ticks() -> u32 {
+    crate::data::ticks(
+        crate::data::CombatData::embedded()
+            .rules()
+            .resources
+            .out_of_combat_ms,
+    )
 }
 
 impl Tempo {
-    /// No hold and no beat.
+    /// No hold and no beat, out of combat.
     pub const IDLE: Self = Self {
         holds: [0; MAX_RESOURCES],
         beat: None,
+        combat: 0,
     };
+
+    /// Whether the fighter is in combat (ADR 0112).
+    pub const fn in_combat(&self) -> bool {
+        self.combat > 0
+    }
 
     /// A fighter of `class` as a round starts: every waiting decay waits
     /// its full time from the start (a round starts "in" the wait).
@@ -116,6 +137,7 @@ impl Tempo {
         for hold in &mut next.holds {
             *hold = hold.saturating_sub(ticks);
         }
+        next.combat = self.combat.saturating_sub(ticks);
         next.beat = self.beat.and_then(|beat| {
             let ticks_left = beat.ticks_left.saturating_sub(ticks);
             (ticks_left > 0).then_some(Beat { ticks_left, ..beat })
@@ -148,7 +170,7 @@ impl Tempo {
                 && (1..=kit.beat_window).contains(&beat.ticks_left)
                 && beat.school.index() < School::count()
         });
-        holds && beat
+        holds && beat && self.combat <= combat_ticks()
     }
 }
 
@@ -216,6 +238,12 @@ pub struct TickFacts<'a> {
     /// Summons killed this tick, `(summon, killer)` (ADR 0110): those
     /// that dissolved, were replaced or consumed are not here.
     pub pet_deaths: &'a [PetDeath],
+    /// Ambushes this tick, `(fighter, spell)` (ADR 0112): the instant
+    /// hostile abilities that broke their casters' stealth.
+    pub ambushes: &'a [Completion],
+    /// Spells cast at an enemy from behind it this tick, `(fighter,
+    /// spell)` (ADR 0112).
+    pub from_behind: &'a [Completion],
 }
 
 /// A gain one rule earned (ADR 0108), before rate modifiers.
@@ -547,11 +575,12 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
                 rule.every_percent.unwrap_or(100),
             ));
         }
-        T::OnSpellCompleted | T::OnBeat => {
-            let list = if rule.trigger == T::OnBeat {
-                facts.beats
-            } else {
-                facts.completed
+        T::OnSpellCompleted | T::OnBeat | T::OnAmbush | T::OnSpellFromBehind => {
+            let list = match rule.trigger {
+                T::OnBeat => facts.beats,
+                T::OnAmbush => facts.ambushes,
+                T::OnSpellFromBehind => facts.from_behind,
+                _ => facts.completed,
             };
             for &(actor, spell) in list {
                 if actor == unit {
@@ -700,6 +729,8 @@ mod tests {
             beats,
             blows: &[],
             pet_deaths: &[],
+            ambushes: &[],
+            from_behind: &[],
         };
         rule_amount(rule, 0, events, &facts)
     }
@@ -715,6 +746,8 @@ mod tests {
             beats: &[],
             blows,
             pet_deaths: &[],
+            ambushes: &[],
+            from_behind: &[],
         };
         rule_amount(rule, 0, &[], &facts)
     }
@@ -1078,6 +1111,7 @@ mod tests {
                 school,
                 ticks_left: 2,
             }),
+            combat: 0,
         };
         tempo.count_down();
         assert_eq!(tempo.holds, [2, 0, 0, 0]);

@@ -582,6 +582,8 @@ fn widen(fighter: &mut FighterState) {
             school: last,
             ticks_left: wait,
         }),
+        // In combat as long as it lasts (ADR 0112).
+        combat: arena_sim::resources::combat_ticks(),
     });
 }
 
@@ -923,15 +925,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 34);
+    assert_eq!(PROTOCOL_VERSION, 35);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 34,
+            protocol: 35,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 34, 2, 0xAB, 0xCD, 0]
+        [0, 35, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -951,13 +953,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 34,
+            protocol: 35,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 34, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 34, ticket, Some
+            0, 35, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 35, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -987,9 +989,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 26, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 27, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 26, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 27, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -1020,19 +1022,24 @@ fn the_wire_layout_is_pinned() {
     // `Some` 1, actor, chosen) follow the diminishing returns (ADR 0099);
     // 24: then the areas (an empty list 0) (ADR 0102); 28: then the timed
     // move (`None` 0) (ADR 0106); 30: the tempo (no holds 0, no beat 0);
-    // 32: a summon's own state (`None` 0) before `connected` (ADR 0110).
+    // 32: a summon's own state (`None` 0) before `connected` (ADR 0110);
+    // 35: the tempo's ticks in combat (0) last in it, and `hidden` (false
+    // 0) after `connected` (ADR 0112).
     let mut fighter = snapshot.fighters[0].clone();
     fighter.swing_remaining = 300;
     let bytes = postcard::to_allocvec(&fighter).unwrap();
-    assert_eq!(bytes[bytes.len() - 9..], [0xAC, 0x02, 0, 0, 0, 0, 0, 0, 1]);
+    assert_eq!(
+        bytes[bytes.len() - 11..],
+        [0xAC, 0x02, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+    );
     fighter.engaged = Some(WireEngaged {
         actor: 1,
         chosen: true,
     });
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(
-        bytes[bytes.len() - 11..],
-        [0xAC, 0x02, 1, 1, 1, 0, 0, 0, 0, 0, 1]
+        bytes[bytes.len() - 13..],
+        [0xAC, 0x02, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0]
     );
     // 28: a move is `Some` 1, its kind, spell index, goal (0 a point and
     // its `[x, z]` as zigzag varints, or 1 a unit and its stop), step and
@@ -1048,8 +1055,8 @@ fn the_wire_layout_is_pinned() {
     });
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(
-        bytes[bytes.len() - 13..],
-        [1, 0, shove, 0, 2, 1, 100, 5, 0, 0, 0, 0, 1]
+        bytes[bytes.len() - 15..],
+        [1, 0, shove, 0, 2, 1, 100, 5, 0, 0, 0, 0, 0, 1, 0]
     );
     fighter.motion = Some(WireMotion {
         kind: WireDisplacement::Charge,
@@ -1065,8 +1072,10 @@ fn the_wire_layout_is_pinned() {
     let rush = u8::try_from(SpellId::named("test_rush").index()).unwrap();
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(
-        bytes[bytes.len() - 15..],
-        [1, 3, rush, 1, 1, 0xDC, 0x0B, 0xE8, 0x07, 90, 0, 0, 0, 0, 1]
+        bytes[bytes.len() - 17..],
+        [
+            1, 3, rush, 1, 1, 0xDC, 0x0B, 0xE8, 0x07, 90, 0, 0, 0, 0, 0, 1, 0
+        ]
     );
     // 25: an aura is its spell index, effect, caster, ticks left and what
     // it holds as a varint (a shield's amount, 0 for other auras; ADR 0103).
@@ -1381,12 +1390,21 @@ fn the_wire_layout_is_pinned() {
     let auras = postcard::to_allocvec(&fighter.auras).unwrap();
     // 21: the swing timer and the engagement (0 and none here), and 24: the
     // areas (none), 28: the timed move (none), and 30: the resource
-    // timing (no holds, no beat), and 32: a summon's state (none), sit
-    // between the DR and `connected`.
-    let tail = [&auras[..], &bytes[..], &[0, 0, 0, 0], &[0, 0], &[0], &[1]].concat();
+    // timing (no holds, no beat, 35: out of combat), and 32: a summon's
+    // state (none), sit between the DR and `connected`; 35: `hidden` last.
+    let tail = [
+        &auras[..],
+        &bytes[..],
+        &[0, 0, 0, 0],
+        &[0, 0, 0],
+        &[0],
+        &[1],
+        &[0],
+    ]
+    .concat();
     assert!(
         encoded.ends_with(&tail),
-        "auras, DR, swing timer, engagement, areas, motion, tempo, unit, connected"
+        "auras, DR, swing timer, engagement, areas, motion, tempo, unit, connected, hidden"
     );
     // 32: a summon's state is `Some` 1, its kind, owner, birth and expiry
     // ticks, order (0 free, 1 attack and its target, 2 guard and its ally),
@@ -4826,8 +4844,10 @@ fn tempo_is_pinned_and_checked() {
             school: song,
             ticks_left: 90,
         }),
+        combat: 150,
     };
-    let bytes = [2, 0, 0xB4, 0x01, 1, song.index() as u8, 90];
+    // Its ticks left in combat last (ADR 0112, protocol 35).
+    let bytes = [2, 0, 0xB4, 0x01, 1, song.index() as u8, 90, 0x96, 0x01];
     assert_eq!(postcard::to_allocvec(&WireTempo(tempo)).unwrap(), bytes);
     assert_eq!(
         postcard::from_bytes::<WireTempo>(&bytes),
@@ -4835,7 +4855,7 @@ fn tempo_is_pinned_and_checked() {
     );
     assert_eq!(
         postcard::to_allocvec(&WireTempo::default()).unwrap(),
-        [0, 0]
+        [0, 0, 0]
     );
     let schools = arena_sim::schools::School::count() as u8;
     for bad in [
@@ -4849,9 +4869,18 @@ fn tempo_is_pinned_and_checked() {
     let mut snapshot = Snapshot::capture(&colosseum(1), 1, Vec::new(), &[true; MAX_FIGHTERS]);
     let frame = ServerMessage::Snapshot(snapshot.clone()).encode();
     assert!(ServerMessage::decode(&frame).is_ok());
-    snapshot.fighters[0].tempo = WireTempo(Tempo {
+    let mut held = snapshot.clone();
+    held.fighters[0].tempo = WireTempo(Tempo {
         holds: [5, 0, 0, 0],
         beat: None,
+        combat: 0,
+    });
+    let frame = ServerMessage::Snapshot(held).encode();
+    assert!(ServerMessage::decode(&frame).is_err());
+    // So is one in combat longer than combat lasts (ADR 0112).
+    snapshot.fighters[0].tempo = WireTempo(Tempo {
+        combat: arena_sim::resources::combat_ticks() + 1,
+        ..Tempo::IDLE
     });
     let frame = ServerMessage::Snapshot(snapshot).encode();
     assert!(ServerMessage::decode(&frame).is_err());
@@ -4962,6 +4991,200 @@ fn world_deltas_stay_lossless_when_whose_view_changes() {
         let (delta, _) = delta::SnapshotDelta::from_pair(&prev, &curr).expect("a delta");
         let rebuilt = delta::SnapshotDelta::apply(&prev, &delta.encode()).expect("applies");
         assert_eq!(rebuilt, curr, "{from:?} -> {to:?}");
+        assert_eq!(rebuilt.shared_hash(), rebuilt.hash);
+    }
+}
+
+/// A 2v2 of the melee fixture on the colosseum where fighter 0 has just
+/// stealthed (ADR 0112): enemy 1 and teammate 2 far from it, enemy 3
+/// beside it. The snapshot is the server's capture, every fighter in full,
+/// with the tick's events.
+fn stealth_snapshot() -> (Arena, Snapshot) {
+    let layout = arena_map::colosseum().layout;
+    let arena = Arena::seated(layout.clone(), &[Class::TestMelee; 4]).unwrap();
+    let mut fighters = arena.fighters().to_vec();
+    let at = fighters[0].position;
+    let place = |dx: i32| Position {
+        x: at.x + dx,
+        z: at.z,
+    };
+    fighters[1].position = place(8_000);
+    fighters[2].position = place(-8_000);
+    fighters[3].position = place(1_000);
+    let mut arena = Arena::restore(layout, 0, fighters, None).unwrap();
+    let events: Vec<TickEvent> = arena
+        .step(&[ArenaCommand::Cast {
+            actor: 0,
+            spell: SpellId::named("test_veil"),
+            target: Some(0),
+        }])
+        .iter()
+        .filter_map(WireEvent::for_spectator)
+        .map(|event| TickEvent { tick: 1, event })
+        .collect();
+    assert!(arena_sim::stealth::is_stealthed(&arena.fighters()[0].auras));
+    let snapshot = Snapshot::capture(&arena, 0, events, &[true; 4]);
+    (arena, snapshot)
+}
+
+#[test]
+fn what_areas_do_to_a_hidden_unit_is_not_sent_to_those_it_hides_from() {
+    let (_, mut snapshot) = stealth_snapshot();
+    let nova = WireSpell::named("test_nova");
+    let bolt = WireSpell::named("rift_bolt");
+    assert!(SpellId::named("test_nova").spell().area.is_some());
+    assert!(SpellId::named("rift_bolt").spell().area.is_none());
+    let hit = |actor, target, source| WireEvent::Hit {
+        actor,
+        target,
+        damage: 100,
+        source,
+    };
+    let dropped = [
+        hit(1, 0, WireSource::Spell(nova)),
+        hit(1, 0, WireSource::Periodic(nova)),
+        WireEvent::AuraApplied {
+            actor: 1,
+            target: 0,
+            spell: nova,
+            effect: 0,
+            duration_ticks: 30,
+        },
+        WireEvent::ControlApplied {
+            actor: 1,
+            target: 0,
+            spell: nova,
+            control: WireControl::Root,
+            duration_ticks: 30,
+        },
+        WireEvent::Immune {
+            actor: 1,
+            target: 0,
+            source: WireSource::Spell(nova),
+        },
+    ];
+    let kept = [
+        // Its own area on a unit it can be seen hitting, and blows that
+        // are not an area's.
+        hit(0, 1, WireSource::Spell(nova)),
+        hit(1, 0, WireSource::Spell(bolt)),
+        hit(1, 0, WireSource::Periodic(bolt)),
+        hit(3, 0, WireSource::AutoAttack),
+    ];
+    snapshot.events = dropped
+        .iter()
+        .chain(&kept)
+        .map(|&event| TickEvent { tick: 1, event })
+        .collect();
+    for event in &dropped {
+        assert!(event.reveals(1), "{event:?}");
+    }
+    for event in &kept {
+        assert!(!event.reveals(1), "{event:?}");
+    }
+    let sent = |viewer| -> Vec<WireEvent> {
+        snapshot
+            .clone()
+            .view(viewer)
+            .events
+            .iter()
+            .map(|item| item.event)
+            .collect()
+    };
+    assert_eq!(sent(Some(1)), kept.to_vec());
+    // Its teammate, the enemy within its radius and spectators get all.
+    for viewer in [Some(0), Some(2), Some(3), None] {
+        assert_eq!(sent(viewer).len(), dropped.len() + kept.len(), "{viewer:?}");
+    }
+}
+
+#[test]
+fn a_stealthed_enemy_beyond_detection_is_sent_hidden_and_the_hash_holds() {
+    let (_, snapshot) = stealth_snapshot();
+    assert_eq!(snapshot.hidden_from(1), 1);
+    for viewer in [Some(0), Some(1), Some(2), Some(3), None] {
+        let view = snapshot.clone().view(viewer);
+        let hidden = view.fighters[0].hidden;
+        // Only the far enemy is blind to it; its teammate, the enemy
+        // within its radius and spectators see it.
+        assert_eq!(hidden, viewer == Some(1), "{viewer:?}");
+        if hidden {
+            let fighter = &view.fighters[0];
+            assert!(fighter.is_hidden_form());
+            assert_eq!((fighter.x, fighter.z, fighter.facing), (0, 0, 0));
+            assert!(fighter.auras.0.is_empty());
+            assert_eq!(fighter.health, snapshot.fighters[0].health);
+            assert!(
+                view.events.iter().all(|item| !item.event.reveals(1)),
+                "{:?}",
+                view.events
+            );
+        }
+        // Every recipient checks the same hash from what it was sent.
+        let frame = ServerMessage::Snapshot(view.clone()).encode();
+        let Ok(ServerMessage::Snapshot(decoded)) = ServerMessage::decode(&frame) else {
+            panic!("{viewer:?} decodes");
+        };
+        assert_eq!(decoded, view);
+        assert_eq!(decoded.shared_hash(), snapshot.hash, "{viewer:?}");
+        // The once-a-tick encoding gives each seat the same frame.
+        for shared in [Some(&snapshot.events[..]), None] {
+            let body = EncodedSnapshotBody::new(
+                snapshot.tick,
+                snapshot.hash,
+                snapshot.result,
+                &snapshot.fighters,
+                snapshot.scoreboard.as_deref(),
+                snapshot.roster.as_ref(),
+                shared,
+            );
+            assert_eq!(
+                body.encode_for_seat(viewer, 0, 0, &snapshot.events),
+                frame,
+                "{viewer:?}"
+            );
+        }
+    }
+    // A hidden fighter not in its hidden form is refused.
+    let mut forged = snapshot.clone().view(Some(1));
+    forged.fighters[0].x = 5;
+    let frame = ServerMessage::Snapshot(forged).encode();
+    assert!(ServerMessage::decode(&frame).is_err());
+    let mut forged = snapshot.view(Some(2));
+    forged.fighters[0].hidden = true;
+    let frame = ServerMessage::Snapshot(forged).encode();
+    assert!(ServerMessage::decode(&frame).is_err());
+}
+
+#[test]
+fn deltas_follow_a_unit_into_and_out_of_hiding() {
+    let layout = arena_map::colosseum().layout;
+    let (arena, stealthed) = stealth_snapshot();
+    // Before: nobody stealthed. After: enemy 1 walks within the radius.
+    let mut before = arena.fighters().to_vec();
+    before[0].auras = arena_sim::auras::Auras::EMPTY;
+    let plain = Arena::restore(layout.clone(), arena.tick(), before, None).unwrap();
+    let plain = Snapshot::capture(&plain, 0, Vec::new(), &[true; 4]);
+    let mut after = arena.fighters().to_vec();
+    after[1].position = Position {
+        x: after[0].position.x + 2_000,
+        z: after[0].position.z,
+    };
+    let near = Arena::restore(layout, arena.tick(), after, None).unwrap();
+    let near = Snapshot::capture(&near, 0, Vec::new(), &[true; 4]);
+    let views = [
+        plain.view(Some(1)),
+        stealthed.view(Some(1)),
+        near.view(Some(1)),
+    ];
+    assert!(!views[0].fighters[0].hidden);
+    assert!(views[1].fighters[0].hidden);
+    assert!(!views[2].fighters[0].hidden);
+    for pair in views.windows(2) {
+        let (delta, _) = delta::SnapshotDelta::from_pair(&pair[0], &pair[1]).expect("a delta");
+        assert_ne!(delta.fighters[0].mask & delta::MASK_HIDDEN_FLIP, 0);
+        let rebuilt = delta::SnapshotDelta::apply(&pair[0], &delta.encode()).expect("applies");
+        assert_eq!(rebuilt, pair[1]);
         assert_eq!(rebuilt.shared_hash(), rebuilt.hash);
     }
 }

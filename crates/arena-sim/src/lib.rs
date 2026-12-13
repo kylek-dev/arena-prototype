@@ -215,6 +215,7 @@ pub mod schools;
 pub mod specs;
 pub mod spells;
 pub mod stat_templates;
+pub mod stealth;
 pub mod summons;
 pub mod talents;
 pub mod zones;

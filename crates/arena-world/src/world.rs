@@ -573,6 +573,9 @@ impl World {
                 .collect();
             arena_protocol::fit_events(&mut mine);
             if let Some(mut snapshot) = self.view_for(index, &world, &hidden) {
+                // Nothing of what a unit hidden in stealth does (ADR 0112).
+                let unseen = snapshot.sent_hidden();
+                mine.retain(|item| !item.event.reveals(unseen));
                 snapshot.events = mine;
                 let message = self.framed(index, snapshot);
                 out.push(Out::Send { conn, message });
@@ -643,6 +646,9 @@ impl World {
         snapshot.fighters[player.slot] = world.full.get(player.slot)?.clone();
         snapshot.ack = player.ack;
         snapshot.queued = u8::try_from(player.pending.len()).unwrap_or(u8::MAX);
+        // Stealthed enemies beyond detection in hidden form (ADR 0112);
+        // the shared hash already takes them so.
+        let mut snapshot = snapshot.view(Some(player.slot));
         if hidden.is_empty() {
             return Some(snapshot);
         }

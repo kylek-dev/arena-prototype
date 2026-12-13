@@ -63,7 +63,8 @@ pub struct Memory {
 /// off-GCD `Quell`, face their target, and jump occasionally. A bot that
 /// has lost control presses Break Free [`BREAK_FREE_REACTION_TICKS`] after
 /// it first saw that (`memory`),
-/// and untargetable enemies are passed by (ADR 0104). They play the
+/// and untargetable enemies are passed by (ADR 0104), as are enemies
+/// hidden from it in stealth (ADR 0112). They play the
 /// shared 4-spell kit, and only the parts of it their class's kit holds
 /// (ADR 0095): a spell outside the kit is never tried.
 ///
@@ -118,9 +119,13 @@ pub fn decide(
             ..ActorInput::default()
         };
     }
-    // An untargetable enemy (ADR 0104) is passed by.
+    // An untargetable enemy (ADR 0104), or one hidden from the bot in
+    // stealth (ADR 0112), is passed by.
     let targetable = |index: usize, fighter: &Combatant| {
-        index % 2 != actor % 2 && fighter.health > 0 && !fighter.untargetable()
+        index % 2 != actor % 2
+            && fighter.health > 0
+            && !fighter.untargetable()
+            && !arena_sim::stealth::hidden_from(me, fighter)
     };
     let target = fighters
         .iter()
@@ -413,6 +418,44 @@ mod tests {
             decide(0, 50 + window, &[held, enemy], &mut rng, &mut memory).action,
             break_free
         );
+    }
+
+    #[test]
+    fn enemies_hidden_in_stealth_are_passed_by() {
+        let mut rng = Rng::new(1);
+        let veil = SpellId::named("test_veil");
+        let effect = (0..8)
+            .find(|&effect| arena_sim::auras::aura_spec(veil, effect).is_some())
+            .unwrap();
+        let stealthed = |x: i32| {
+            let mut unit = fighter(x, 0, 100);
+            unit.auras = arena_sim::auras::Auras::from_list(&[arena_sim::auras::Aura {
+                spell: veil,
+                effect,
+                caster: 1,
+                remaining_ticks: 300,
+                amount: 300,
+            }])
+            .unwrap();
+            unit
+        };
+        // Beyond its detection radius: nothing to do.
+        assert_eq!(
+            decide(
+                0,
+                1,
+                &[fighter(0, 0, 100), stealthed(20_000)],
+                &mut rng,
+                &mut Memory::default()
+            ),
+            ActorInput::default()
+        );
+        // Within it, the bot sees and fights it.
+        let near = [fighter(0, 0, 100), stealthed(1_000)];
+        assert!((0..200).any(
+            |tick| decide(0, tick, &near, &mut rng, &mut Memory::default())
+                != ActorInput::default()
+        ));
     }
 
     #[test]

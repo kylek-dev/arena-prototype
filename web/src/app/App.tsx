@@ -38,6 +38,7 @@ import { HubCover } from "../features/hub/HubCover";
 import { Diagnostics } from "../features/diagnostics/Diagnostics";
 import { MapEditor } from "../features/map-editor/MapEditor";
 import { Customizer } from "../features/customizer/Customizer";
+import { StealthTint } from "../features/stealth/StealthTint";
 import { beforeMatch, customizerVisible } from "../state/appearance";
 import { LauncherPage } from "../features/launcher-page/LauncherPage";
 import { Modal } from "../ui/Dialog";
@@ -118,6 +119,7 @@ export function App() {
             </button>
             {/* Without a menu key, Shift+Tab always leaves for the menu button. */}
             <span className="menu-hint">{menuKey ? label(menuKey) : "Shift+Tab"} · Menu</span>
+            <StealthTint />
             <Nameplates />
             <CombatText />
             <PerformanceDisplay />

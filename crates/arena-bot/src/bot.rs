@@ -651,12 +651,20 @@ fn players(fighters: &[FighterState]) -> usize {
 /// Bot combat decision delegated to the canonical `arena_headless::policy::decide`.
 /// The server judges everything; the bot omits LOS checks on purpose. Bots
 /// fight the players and leave summons to the rules (ADR 0110): the policy
-/// sees the players only.
+/// sees the players only, never an enemy hidden in stealth (ADR 0112).
 pub fn decide(actor: usize, snapshot: &Snapshot, rng: &mut Rng, memory: &mut Memory) -> InputFrame {
     let count = players(&snapshot.fighters).min(MAX_FIGHTERS);
     let fighters: Vec<Combatant> = snapshot.fighters[..count]
         .iter()
-        .map(FighterState::combatant)
+        .map(|state| {
+            let mut fighter = state.combatant();
+            // An enemy hidden in stealth (ADR 0112) is nowhere to the bot:
+            // the policy passes it by as it would a fallen one.
+            if state.hidden {
+                fighter.health = 0;
+            }
+            fighter
+        })
         .collect();
     let input =
         arena_headless::policy::decide(actor, snapshot.tick, &fighters[..count], rng, memory);

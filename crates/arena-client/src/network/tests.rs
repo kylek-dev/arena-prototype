@@ -365,6 +365,41 @@ fn events_show_when_the_view_reaches_them_and_rejections_at_once() {
 }
 
 #[test]
+fn a_stealth_landing_shows_as_a_veil_and_other_auras_do_not() {
+    use arena_protocol::WireSpell;
+    let mut server = Arena::practice(layout(), 1).unwrap();
+    let mut session = joined(1, 1);
+    let mut frames = Vec::new();
+    for tick in 0..10u64 {
+        server.step(&[]);
+        let applied = |spell| TickEvent {
+            tick,
+            event: WireEvent::AuraApplied {
+                actor: 0,
+                target: 0,
+                spell: WireSpell::named(spell),
+                effect: 0,
+                duration_ticks: 90,
+            },
+        };
+        let events = if tick == 8 {
+            vec![applied("test_veil"), applied("test_nova")]
+        } else {
+            vec![]
+        };
+        frames.push(snapshot(&server, 0, events, &[true, true]));
+    }
+    session.receive(&feed(1, frames), 0.0, &layout());
+    let mut shown = Vec::new();
+    for frame in 0..=6 {
+        let now = f64::from(frame) / 30.0;
+        shown.extend(session.view(1.0 / 30.0, now).unwrap().shown);
+    }
+    // Server actor 0 is the opponent here (local 1).
+    assert_eq!(shown, vec![Shown::Veiled { target: 1 }]);
+}
+
+#[test]
 fn the_players_own_cast_and_timers_skip_the_interpolation_delay() {
     use arena_protocol::WireSpell;
     use arena_sim::arena::ActiveCastState;

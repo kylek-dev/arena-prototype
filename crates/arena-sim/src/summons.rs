@@ -50,6 +50,7 @@ pub static UNIT_KIT: ClassKit = ClassKit {
     thresholds: Vec::new(),
     beat_window: 0,
     companion: None,
+    ambush_percent: 0,
 };
 
 /// What a unit was ordered to do (ADR 0110, M43).
@@ -222,9 +223,12 @@ pub fn steer(
     let target_ok = |enemy: usize| {
         enemy != unit
             && enemies(unit, enemy)
-            && fighters
-                .get(enemy)
-                .is_some_and(|other| other.health > 0 && !other.untargetable())
+            && fighters.get(enemy).is_some_and(|other| {
+                other.health > 0
+                        && !other.untargetable()
+                        // Unseen in stealth by this unit (ADR 0112).
+                        && !crate::stealth::hidden_from(me, other)
+            })
     };
     let free = |enemy: usize| {
         target_ok(enemy)

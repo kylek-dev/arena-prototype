@@ -29,6 +29,13 @@ export type Entity = {
   auras?: Aura[];
   /** In a network match: the unit's player is not attached (it stands idle). */
   disconnected?: boolean;
+  /** In a network match: a stealthed enemy beyond its detection radius
+   * (ADR 0112). The server sends nothing of where it is or what it does:
+   * no plate, and its frame shows it unseen. */
+  hidden?: boolean;
+  /** A stealthed unit this player sees (itself, a teammate, or an enemy
+   * within its detection radius; ADR 0112). */
+  stealthed?: boolean;
   /** In a network match: the fighter's relayed `Name#number`, which `name`
    * then shows in full; tight spaces show only the name part. */
   handle?: string;

@@ -128,6 +128,8 @@ fn condition(condition: &ConditionData) -> String {
         }
         ConditionData::TargetStunned => "{ type: \"TargetStunned\" }".to_owned(),
         ConditionData::TargetLostControl => "{ type: \"TargetLostControl\" }".to_owned(),
+        ConditionData::CasterStealthed => "{ type: \"CasterStealthed\" }".to_owned(),
+        ConditionData::CasterBehind => "{ type: \"CasterBehind\" }".to_owned(),
         ConditionData::CasterSummons {
             unit,
             at_least,
@@ -510,6 +512,19 @@ fn effect_fields(effect: &EffectData) -> String {
             arc_degrees,
             ..
         } => format!("{{ type: \"Parry\", durationMs: {duration_ms}, arcDegrees: {arc_degrees} }}"),
+        EffectData::Stealth {
+            duration_ms,
+            combat_duration_ms,
+            detection_mm,
+            grace_ms,
+            speed_percent,
+            ..
+        } => {
+            let duration = duration_ms.map_or(String::new(), |ms| format!(", durationMs: {ms}"));
+            format!(
+                "{{ type: \"Stealth\"{duration}, combatDurationMs: {combat_duration_ms}, detectionMm: {detection_mm}, graceMs: {grace_ms}, speedPercent: {speed_percent} }}"
+            )
+        }
         EffectData::RemoveControls {
             ref controls,
             slows,
@@ -777,6 +792,16 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
             uses.at_least
         );
     }
+    // Stealth rules of the ability (ADR 0112), written only when set.
+    if ability.keeps_stealth {
+        resources.push_str("    keepsStealth: true,\n");
+    }
+    if ability.instant_in_stealth {
+        resources.push_str("    instantInStealth: true,\n");
+    }
+    if let Some(ms) = ability.combat_cooldown_ms {
+        let _ = writeln!(resources, "    combatCooldownMs: {ms},");
+    }
     // Relayed through the caster's companion (ADR 0111).
     if let Some(relay) = &ability.relay {
         let range = if relay.range_mm > 0 {
@@ -1022,6 +1047,9 @@ export type SpellCondition =
   | {{ readonly type: \"TargetHasAura\" | \"TargetLacksAura\"; readonly ability: SpellKey; readonly own: boolean }}
   | {{ readonly type: \"CasterHasAura\"; readonly ability: SpellKey }}
   | {{ readonly type: \"TargetStunned\" | \"TargetLostControl\" }}
+  /* Stealth (ADR 0112): the caster is stealthed; the caster stands in the
+   * target's rear half (not a cast gate). */
+  | {{ readonly type: \"CasterStealthed\" | \"CasterBehind\" }}
   | {{ readonly type: \"CasterSummons\"; readonly unit: string; readonly atLeast: number; readonly atMost?: number }}
   | {{ readonly type: \"SummonWithin\"; readonly unit: string; readonly withinMm: number }}
   | {{ readonly type: \"Any\" | \"All\"; readonly conditions: readonly SpellCondition[] }};
@@ -1171,6 +1199,19 @@ export type SpellEffectData = (
       readonly endsOnHostile?: true;
     }}
   | {{ readonly type: \"Parry\"; readonly durationMs: number; readonly arcDegrees: number }}
+  | {{
+      readonly type: \"Stealth\";
+      /** Drawn out of combat; absent: until broken (ADR 0112). */
+      readonly durationMs?: number;
+      /** Drawn in combat. */
+      readonly combatDurationMs: number;
+      /** Enemies within this see and may target the bearer. */
+      readonly detectionMm: number;
+      /** Damage taken this soon does not break it. */
+      readonly graceMs: number;
+      /** Movement change in percent (negative slows). */
+      readonly speedPercent: number;
+    }}
   | {{
       readonly type: \"RemoveControls\";
       readonly controls: readonly ControlKind[];
@@ -1325,6 +1366,12 @@ export type SpellRow = {{
     /** Its effects on the caster land on these units too. */
     readonly share?: true;
   }};
+  /** Using it keeps the caster's stealth (ADR 0112). */
+  readonly keepsStealth?: true;
+  /** Instant while the caster is stealthed (ADR 0112). */
+  readonly instantInStealth?: true;
+  /** Its cooldown when cast in combat (ADR 0112). */
+  readonly combatCooldownMs?: number;
   /** Resolved through the caster's companion (ADR 0111): always, or as a
    * fallback within `rangeMm` of it. */
   readonly relay?: {{

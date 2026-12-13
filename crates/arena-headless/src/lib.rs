@@ -14,6 +14,7 @@ pub mod resources;
 pub mod runner;
 pub mod schools;
 pub mod shields;
+pub mod stealth;
 pub mod summons;
 pub mod telemetry;
 pub mod zones;

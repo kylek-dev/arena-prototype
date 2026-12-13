@@ -77,6 +77,9 @@ export function UnitFrame({
   const control = unit?.disconnected ? null : priorityControl(unit?.auras);
   const status = unit?.disconnected ? (
     <span className="unit-status">Disconnected</span>
+  ) : unit?.hidden ? (
+    // A stealthed enemy beyond its detection radius (ADR 0112).
+    <span className="unit-status unseen">Unseen</span>
   ) : control?.control ? (
     <span className="unit-status crowd-control" data-control={control.control}>
       <SpellIcon spell={SPELLS[control.spell]} />
@@ -93,7 +96,7 @@ export function UnitFrame({
     <section
       ref={frame}
       style={art ? ({ "--frame-art": `url("${art}")` } as CSSProperties) : undefined}
-      className={`unit-frame ${role}${MIRRORED.has(role) ? " mirrored" : ""}${portrait ? "" : " bare"}${unit?.disconnected ? " disconnected" : ""}${low ? " low-health" : ""}${lowResource ? " low-resource" : ""}${heal !== null ? " healing" : ""}${control ? " crowd-controlled" : ""}${text.show === "hover" ? " bar-text-hover" : ""}`}
+      className={`unit-frame ${role}${MIRRORED.has(role) ? " mirrored" : ""}${portrait ? "" : " bare"}${unit?.disconnected ? " disconnected" : ""}${unit?.hidden ? " unseen" : ""}${unit?.stealthed ? " stealthed" : ""}${low ? " low-health" : ""}${lowResource ? " low-resource" : ""}${heal !== null ? " healing" : ""}${control ? " crowd-controlled" : ""}${text.show === "hover" ? " bar-text-hover" : ""}`}
       aria-label={`${role} status`}
     >
       <div className="unit-heading">

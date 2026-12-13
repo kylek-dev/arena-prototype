@@ -9,7 +9,8 @@ import {
 import { isValidSpellKey, type SpellKey } from "../casting";
 
 /** What an aura's effect is. A shield absorbs damage before health
- * (ADR 0103); an immunity or a parry stance keeps blows off (ADR 0104). */
+ * (ADR 0103); an immunity or a parry stance keeps blows off (ADR 0104); a
+ * stealth hides its bearer (ADR 0112). */
 export type AuraKind =
   | "damageOverTime"
   | "healOverTime"
@@ -18,7 +19,9 @@ export type AuraKind =
   | "modifier"
   | "shield"
   | "immunity"
-  | "parry";
+  | "parry"
+  /** Hidden from enemies beyond its detection radius (ADR 0112). */
+  | "stealth";
 /** Crowd control. */
 export type Control = "stun" | "incapacitate" | "fear" | "silence" | "root" | "disarm";
 
@@ -54,6 +57,7 @@ const KINDS = new Set<AuraKind>([
   "shield",
   "immunity",
   "parry",
+  "stealth",
 ]);
 
 /** Crowd control, most severe first: the order portraits and the alert
@@ -311,4 +315,10 @@ export function alertControl(
       (aura) => prefs.scope === "all" || (aura.control !== null && losesControl(aura.control)),
     ),
   );
+}
+
+/** Whether `auras` hold a stealth (ADR 0112): its bearer is hidden from
+ * enemies beyond its detection radius. */
+export function isStealthed(auras: readonly Aura[] | undefined): boolean {
+  return !!auras?.some((aura) => aura.kind === "stealth");
 }

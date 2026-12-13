@@ -5160,3 +5160,69 @@ effects = [{ type = "Leap""#,
         &["`bloom`", "ghost"],
     );
 }
+
+/// Stealth (ADR 0112) reads into the rules as written, the durations in
+/// ticks and the radius, grace and slow kept; the loader refuses what makes
+/// no sense.
+#[test]
+fn stealth_effects_and_their_ability_rules_are_checked() {
+    let stealth = r#"[{ type = "Stealth", combat_duration_ms = 6_000, detection_mm = 2_500, grace_ms = 1_000, speed_percent = -15 }]"#;
+    let data = with_ability(&self_ability(stealth, "combat_cooldown_ms = 120_000\n")).unwrap();
+    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
+    let probe = kit.spells.last().unwrap();
+    assert_eq!(probe.combat_cooldown_ticks, Some(3_600));
+    assert_eq!(
+        probe.effects,
+        [SpellEffect::Stealth {
+            duration_ticks: crate::stealth::UNTIL_BROKEN_TICKS,
+            combat_ticks: 180,
+            rules: crate::stealth::Stealth {
+                detection_mm: 2_500,
+                grace_ticks: 30,
+                speed_percent: -15,
+            },
+        }]
+    );
+    let cases: [(&str, &str, &str); 6] = [
+        (
+            r#"[{ type = "Stealth", duration_ms = 3_000, combat_duration_ms = 6_000, detection_mm = 2_500, grace_ms = 0 }]"#,
+            "",
+            "`combat_duration_ms` is longer than `duration_ms`",
+        ),
+        (
+            r#"[{ type = "Stealth", combat_duration_ms = 6_000, detection_mm = 0, grace_ms = 0 }]"#,
+            "",
+            "detection_mm",
+        ),
+        (
+            r#"[{ type = "Stealth", combat_duration_ms = 6_000, detection_mm = 2_500, grace_ms = 0, speed_percent = 10 }]"#,
+            "",
+            "`speed_percent` 10 must be from -90 to 0",
+        ),
+        (
+            stealth,
+            "keeps_stealth = true\ncombat_cooldown_ms = 0\n",
+            "combat_cooldown_ms",
+        ),
+        (
+            stealth,
+            "instant_in_stealth = true\n",
+            "`instant_in_stealth` is for a timed ability",
+        ),
+        (
+            r#"[{ type = "Heal", amount = 10 }]"#,
+            "conditions = [{ type = \"CasterBehind\" }]\n",
+            "`CasterBehind` is not a cast gate",
+        ),
+    ];
+    for (effects, more, error) in cases {
+        let errors = with_ability(&self_ability(effects, more)).expect_err(error);
+        assert_error(&errors, &["immunity_probe", error]);
+    }
+    // Only on its caster.
+    let enemy = self_ability(stealth, "")
+        .replace("target_type = \"Self\"", "target_type = \"Enemy\"")
+        .replace("range_mm = 0", "range_mm = 20_000");
+    let error = "`Stealth` is for a `Self` ability without an area";
+    assert_error(&with_ability(&enemy).expect_err(error), &[error]);
+}

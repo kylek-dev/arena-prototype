@@ -107,6 +107,9 @@ pub enum AuraEffect {
     /// Resource gain and regeneration modifiers and a decay pause (ADR
     /// 0108).
     ResourceRates(crate::resources::Rates),
+    /// Stealth (ADR 0112): its `amount` is the duration it was put on with,
+    /// so its age is `amount - remaining_ticks`.
+    Stealth(crate::stealth::Stealth),
 }
 
 /// What a unit is immune to and what else holds while it is (ADR 0104):
@@ -302,6 +305,7 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
         SpellEffect::Immunity { immunity, .. } => AuraEffect::Immunity(immunity),
         SpellEffect::Parry { half_angle, .. } => AuraEffect::Parry { half_angle },
         SpellEffect::ResourceRates { rates, .. } => AuraEffect::ResourceRates(rates),
+        SpellEffect::Stealth { rules, .. } => AuraEffect::Stealth(rules),
         _ => return None,
     };
     Some(AuraSpec {
@@ -603,10 +607,14 @@ impl Auras {
     pub fn speed_percent(&self) -> i32 {
         let (mut fastest, mut slowest) = (0i32, 0i32);
         for aura in self.iter() {
-            if let Some(AuraEffect::MovementSpeed(change)) = aura.spec().map(|spec| spec.effect) {
-                fastest = fastest.max(i32::from(change));
-                slowest = slowest.min(i32::from(change));
-            }
+            // Stealth slows like a slow (ADR 0112).
+            let change = match aura.spec().map(|spec| spec.effect) {
+                Some(AuraEffect::MovementSpeed(change)) => change,
+                Some(AuraEffect::Stealth(stealth)) => stealth.speed_percent,
+                _ => continue,
+            };
+            fastest = fastest.max(i32::from(change));
+            slowest = slowest.min(i32::from(change));
         }
         let limits = limits();
         (100 + fastest + slowest).clamp(limits.min_speed_percent, limits.max_speed_percent)
@@ -814,6 +822,13 @@ impl Auras {
                         if aura.spell.spell().leaf(usize::from(aura.effect)).per_spent > 0 =>
                     {
                         aura.amount <= crate::data::MAX_AMOUNT
+                    }
+                    // Stealth holds the duration it was put on with (ADR
+                    // 0112), at least what it has left.
+                    Some(AuraEffect::Stealth(_)) => {
+                        aura.spec()
+                            .is_some_and(|spec| (1..=spec.longest_ticks).contains(&aura.amount))
+                            && aura.remaining_ticks <= aura.amount
                     }
                     _ => aura.amount == 0,
                 }

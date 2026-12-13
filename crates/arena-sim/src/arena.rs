@@ -2663,7 +2663,8 @@ impl Arena {
                     .filter(|target| {
                         target.health > 0
                             && !(friendly(&self.slots, actor, unit) == Some(false)
-                                && target.untargetable())
+                                && (target.untargetable()
+                                    || crate::stealth::hidden_from(fighter, target)))
                     })
                     .map(|target| {
                         crate::forced::short_of(fighter.position, target.position, stop_mm)
@@ -2890,6 +2891,19 @@ impl Arena {
                     )
                 }
             });
+            // A veil put on its enemy target since the cast began dropped
+            // the caster's aim (ADR 0112): it fails as it would complete.
+            let target_ctx = target_ctx.map(|mut ctx| {
+                if !ctx.is_friendly
+                    && crate::stealth::veiled_since(
+                        ctx.auras,
+                        active.total_ticks.saturating_sub(active.remaining_ticks),
+                    )
+                {
+                    ctx.untargetable = true;
+                }
+                ctx
+            });
             let ticked = casting.tick(&mut combat, &mut caster, target_ctx.as_ref());
             // A cast that must go through its companion fails as it would
             // complete when the companion is gone or out of reach (ADR
@@ -2953,6 +2967,16 @@ impl Arena {
         // join their casters' areas after the zone step, so they first act
         // on the next tick.
         let mut placed: Vec<(usize, GroundArea)> = Vec::new();
+        let from_behind_4a: Vec<(usize, SpellId)> = completed_casts
+            .iter()
+            .filter(|(actor, prepared)| {
+                prepared.target_id.is_some_and(|target| {
+                    friendly(&self.slots, *actor, target) == Some(false)
+                        && behind_target(pre_combat, *actor, target)
+                })
+            })
+            .map(|(actor, prepared)| (*actor, prepared.spell.id))
+            .collect();
         for (actor, prepared) in &completed_casts {
             let before = Before {
                 pre_combat,
@@ -2963,6 +2987,7 @@ impl Arena {
                 anchor: None,
                 spent: 0,
                 consumed: 0,
+                ambush: false,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -2978,6 +3003,10 @@ impl Arena {
         // players cast hostile spells at (their summons' focus).
         let mut consumed: Vec<usize> = Vec::new();
         let mut focused: Vec<(usize, usize)> = Vec::new();
+        // Ambushes and casts at an enemy's back (ADR 0112), for the gain
+        // rules.
+        let mut ambushes: Vec<(usize, SpellId)> = Vec::new();
+        let mut from_behind: Vec<(usize, SpellId)> = from_behind_4a;
         // 4b. New spell intents, and buffered spells whose wait is over. A
         // press replaces any buffered spell; a buffered spell fires only on a
         // tick with no press (one combat action per tick). Every fighter is
@@ -3058,7 +3087,18 @@ impl Arena {
                 reject(&mut events, actor, reason);
                 continue;
             }
-            let def = self.fighters[actor].spell(spell);
+            let mut def = self.fighters[actor].spell(spell);
+            // Stealth's own rules of an ability (ADR 0112): instant while
+            // stealthed, and a cooldown of its own in combat.
+            let stealthed = crate::stealth::is_stealthed(&self.fighters[actor].auras);
+            if def.instant_in_stealth && stealthed {
+                def.cast_ticks = 0;
+            }
+            if let Some(ticks) = def.combat_cooldown_ticks
+                && self.fighters[actor].tempo.in_combat()
+            {
+                def.cooldown_ticks = ticks;
+            }
             let (mut combat, mut casting) = hydrate_casting(&self.fighters[actor], actor);
             let mut health = self.fighters[actor].health;
             let mut resources = self.fighters[actor].resource_map();
@@ -3157,6 +3197,11 @@ impl Arena {
                     let fighter = &mut self.fighters[actor];
                     if def.is_hostile_at(at_enemy) {
                         end_on_hostile(fighter, actor, &mut events);
+                        // A hostile cast breaks stealth as it starts (ADR
+                        // 0112); only an instant one is an ambush.
+                        if !def.keeps_stealth {
+                            break_stealth(fighter, actor, &mut events);
+                        }
                     }
                     if let Some(engaged) = engage {
                         fighter.engaged = engaged;
@@ -3212,8 +3257,21 @@ impl Arena {
                         focused.push((actor, target));
                     }
                     let fighter = &mut self.fighters[actor];
+                    // An instant hostile ability that breaks its caster's
+                    // stealth is an ambush (ADR 0112, M48).
+                    let mut ambush = false;
                     if def.is_hostile_at(at_enemy) {
                         end_on_hostile(fighter, actor, &mut events);
+                        if !def.keeps_stealth && break_stealth(fighter, actor, &mut events) {
+                            ambush = true;
+                            ambushes.push((actor, spell));
+                        }
+                    }
+                    if at_enemy
+                        && let Some(target) = prepared.target_id
+                        && behind_target(pre_combat, actor, target)
+                    {
+                        from_behind.push((actor, spell));
                     }
                     if let Some(engaged) = engage {
                         fighter.engaged = engaged;
@@ -3247,6 +3305,7 @@ impl Arena {
                         anchor: None,
                         spent: 0,
                         consumed: 0,
+                        ambush,
                     };
                     let mut out = Outcome {
                         queued: &mut queued,
@@ -3321,7 +3380,7 @@ impl Arena {
                         let mut damage = blow_damage(
                             pre_combat,
                             (aura.caster, target),
-                            Some(aura.spell),
+                            (Some(aura.spell), 0),
                             categories,
                             per_pulse,
                         );
@@ -3368,6 +3427,7 @@ impl Arena {
                 anchor: None,
                 spent: 0,
                 consumed: 0,
+                ambush: false,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -3398,6 +3458,7 @@ impl Arena {
                 anchor: None,
                 spent: 0,
                 consumed: 0,
+                ambush: false,
             };
             for (actor, before) in pre_combat.iter().enumerate() {
                 // A summon swings by its kind (ADR 0110): its reach, time,
@@ -3426,11 +3487,13 @@ impl Arena {
                 let owner = before.unit.map(|unit| unit.owner);
                 // An enemy turning untargetable ends the engagement with
                 // it (ADR 0104).
+                // So does one hiding from it in stealth (ADR 0112).
                 if let Some(engaged) = self.fighters[actor].engaged
                     && friendly(&self.slots, actor, engaged.actor) == Some(false)
-                    && pre_combat
+                    && (pre_combat
                         .get(engaged.actor)
                         .is_some_and(Combatant::untargetable)
+                        || hidden_from(&self.slots, pre_combat, actor, engaged.actor))
                 {
                     self.fighters[actor].engaged = None;
                 }
@@ -3440,6 +3503,8 @@ impl Arena {
                     || self.fighters[actor].active_cast.is_some()
                     || before.auras.controls().blocks_swings()
                     || before.auras.immunity().stops_swings()
+                    // A stealthed weapon waits (ADR 0112).
+                    || crate::stealth::is_stealthed(&before.auras)
                 {
                     continue;
                 }
@@ -3487,7 +3552,7 @@ impl Arena {
                     None => events.push(ArenaEvent::Hit {
                         actor,
                         target,
-                        damage: blow_damage(pre_combat, (actor, target), None, swing, damage),
+                        damage: blow_damage(pre_combat, (actor, target), (None, 0), swing, damage),
                         source: Source::AutoAttack,
                     }),
                 }
@@ -3586,6 +3651,9 @@ impl Arena {
         let mut incoming_damage = [0u32; MAX_ROSTER];
         // The first unit whose blow struck each target, absorbed or not.
         let mut struck = [None::<usize>; MAX_ROSTER];
+        // Whether an enemy's blow struck each target (stealth, ADR 0112:
+        // its own or a friend's damage does not break it).
+        let mut struck_by_enemy = [false; MAX_ROSTER];
         let mut drained = Vec::with_capacity(events.len());
         for event in events.drain(..) {
             let ArenaEvent::Hit {
@@ -3607,6 +3675,9 @@ impl Arena {
             }
             if damage > 0 && struck[target].is_none() {
                 struck[target] = Some(actor);
+            }
+            if damage > 0 && friendly(&self.slots, actor, target) == Some(false) {
+                struck_by_enemy[target] = true;
             }
             let auras = &mut self.fighters[target].auras;
             let mut left = damage;
@@ -3681,6 +3752,7 @@ impl Arena {
                 anchor: None,
                 spent: 0,
                 consumed: 0,
+                ambush: false,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -3719,6 +3791,7 @@ impl Arena {
                     anchor: None,
                     spent: 0,
                     consumed: 0,
+                    ambush: false,
                 };
                 let mut out = Outcome {
                     queued: &mut queued,
@@ -3751,6 +3824,45 @@ impl Arena {
                     amount: restored,
                     source,
                 });
+            }
+        }
+        // Stealth breaks (ADR 0112) on an enemy's blow struck once its
+        // grace is over (a shield taking it or not), and on damage its bearer
+        // deals to an enemy: not its damage over time, nor an ability that
+        // keeps stealth.
+        for unit in 0..count {
+            if self.fighters[unit].health == 0
+                || !crate::stealth::is_stealthed(&self.fighters[unit].auras)
+            {
+                continue;
+            }
+            let struck_late =
+                struck_by_enemy[unit] && !crate::stealth::in_grace(&pre_combat[unit].auras);
+            let dealt = events.iter().any(|event| match *event {
+                ArenaEvent::Hit {
+                    actor,
+                    target,
+                    source,
+                    ..
+                }
+                | ArenaEvent::Absorbed {
+                    actor,
+                    target,
+                    source,
+                    ..
+                } => {
+                    actor == unit
+                        && friendly(&self.slots, actor, target) == Some(false)
+                        && match source {
+                            Source::Spell(spell) => !spell.spell().keeps_stealth,
+                            Source::Periodic(_) => false,
+                            _ => true,
+                        }
+                }
+                _ => false,
+            });
+            if struck_late || dealt {
+                break_stealth(&mut self.fighters[unit], unit, &mut events);
             }
         }
         // Any blow that struck breaks an incapacitate (ADR 0064), a shield
@@ -3803,7 +3915,9 @@ impl Arena {
             anchor: None,
             spent: 0,
             consumed: 0,
+            ambush: false,
         };
+        let mut entered: Vec<usize> = Vec::new();
         for &(target, mut aura) in &applications {
             if self.fighters[target].health == 0 {
                 continue;
@@ -3910,6 +4024,18 @@ impl Arena {
             }
             let landed = self.fighters[target].auras.apply(aura);
             push_landed(&mut events, target, aura, landed);
+            if matches!(
+                aura.spec().map(|spec| spec.effect),
+                Some(AuraEffect::Stealth(_))
+            ) {
+                entered.push(target);
+            }
+        }
+        // Stealth put on (ADR 0112) drops every enemy's aim at its bearer:
+        // their weapons' engagements and their summons' focus and orders.
+        // Casts at it fail as they go on (unseen beyond its radius).
+        for &unit in &entered {
+            drop_enemy_aims(&mut self.fighters, &self.slots, unit);
         }
         // An effect's refresh starts the caster's auras of its spell on the
         // target over at their full duration (ADR 0103), after this tick's
@@ -4099,6 +4225,7 @@ impl Arena {
             &events,
             &queued.gains,
             (&paid, &completed, &queued.blows, &pet_deaths),
+            (&ambushes, &from_behind),
         );
         for (actor, before) in pre_combat.iter().enumerate() {
             if before.health > 0 && self.fighters[actor].health == 0 && !gone[actor] {
@@ -4130,6 +4257,8 @@ impl Arena {
                 fighter.diminishing.clear();
                 fighter.engaged = None;
                 fighter.motion = None;
+                // The fallen are out of combat (ADR 0112).
+                fighter.tempo.combat = 0;
             }
             if fighter.health == 0
                 && let Some(active) = fighter.end_cast_early()
@@ -4309,6 +4438,10 @@ impl Arena {
             &[crate::resources::Blow],
             &[crate::resources::PetDeath],
         ),
+        (ambushes, from_behind): (
+            &[crate::resources::Completion],
+            &[crate::resources::Completion],
+        ),
     ) {
         use crate::data::DecayWhen;
         let mut beats = Vec::new();
@@ -4341,6 +4474,8 @@ impl Arena {
             beats: &beats,
             blows,
             pet_deaths,
+            ambushes,
+            from_behind,
         };
         let earned = crate::resources::earned(events, &facts);
         let mut gained = [[false; MAX_RESOURCES]; MAX_ROSTER];
@@ -4369,15 +4504,35 @@ impl Arena {
         // Who dealt damage to an enemy, and who took damage from one.
         let mut dealt = [false; MAX_ROSTER];
         let mut taken = [false; MAX_ROSTER];
+        // Crowd control given or taken (ADR 0112); not resource decay's.
+        let mut controlled = [false; MAX_ROSTER];
         for event in events {
-            if let ArenaEvent::Hit { actor, target, .. } = *event
-                && friendly(&self.slots, actor, target) == Some(false)
-            {
-                dealt[actor] = true;
-                taken[target] = true;
+            match *event {
+                ArenaEvent::Hit { actor, target, .. }
+                    if friendly(&self.slots, actor, target) == Some(false) =>
+                {
+                    dealt[actor] = true;
+                    taken[target] = true;
+                }
+                ArenaEvent::ControlApplied { actor, target, .. }
+                    if friendly(&self.slots, actor, target) == Some(false) =>
+                {
+                    controlled[actor] = true;
+                    controlled[target] = true;
+                }
+                _ => {}
             }
         }
+        let combat_ticks = crate::resources::combat_ticks();
         for (unit, fighter) in self.fighters.iter_mut().enumerate() {
+            // A player's fighter is in combat a while after a blow or
+            // crowd control given or taken (ADR 0112).
+            if (dealt[unit] || taken[unit] || controlled[unit])
+                && fighter.unit.is_none()
+                && fighter.health > 0
+            {
+                fighter.tempo.combat = combat_ticks;
+            }
             let class = fighter.class;
             for (slot, kit) in fighter.class_kit().resources.iter().enumerate() {
                 let restart = match kit.decay_when {
@@ -4873,6 +5028,8 @@ impl Arena {
                     hash.write(&beat.ticks_left.to_le_bytes());
                 }
             }
+            // Its time left in combat (ADR 0112).
+            hash.write(&fighter.tempo.combat.to_le_bytes());
             // A summon's own state (ADR 0110).
             match fighter.unit {
                 None => hash.write(&[0]),
@@ -5035,8 +5192,11 @@ fn target_context<'a>(
             || layout.line_of_sight(attacker.position, defender.position),
         is_stunned: defender.auras.controls().has(Control::Stun),
         // An enemy's untargetable immunity refuses the cast (ADR 0104);
-        // an untargetable unit refuses its allies' too (ADR 0111).
-        untargetable: (!is_friendly && defender.untargetable()) || defender.untargetable_by_all(),
+        // an untargetable unit refuses its allies' too (ADR 0111); a
+        // stealthed enemy beyond its detection radius is unseen (ADR 0112).
+        untargetable: (!is_friendly
+            && (defender.untargetable() || crate::stealth::hidden_from(attacker, defender)))
+            || defender.untargetable_by_all(),
         auras: &defender.auras,
     })
 }
@@ -5232,6 +5392,13 @@ fn ground_context(layout: &Layout, from: Position, point: Position) -> GroundCon
         has_line_of_sight: from == point || layout.line_of_sight(from, point),
         on_floor: layout.walkable(point),
     }
+}
+
+/// Whether `a` and `b` are enemies: teams by actor parity in a match (no
+/// `slots`), by the slots' teams in a hub world (ADR 0112's per-viewer
+/// hiding reads it).
+pub fn enemies(slots: &[Slot], a: usize, b: usize) -> bool {
+    friendly(slots, a, b) == Some(false)
 }
 
 /// Whether `target` is on `actor`'s team: actor parity in a match (no
@@ -5607,6 +5774,9 @@ struct Before<'a> {
     /// How many summons the cast being resolved consumed (ADR 0110); 0
     /// otherwise.
     consumed: u32,
+    /// Whether the cast being resolved is an ambush (ADR 0112): its damage
+    /// gains its caster's `AmbushDamage`.
+    ambush: bool,
 }
 
 /// What one tick's combat queues to apply together in 4c, and its events.
@@ -6022,6 +6192,14 @@ fn queue_effects_on(
                     );
                     0
                 }
+                // Stealth drawn in combat lasts its combat time (ADR
+                // 0112), and holds the time it was put on with.
+                SpellEffect::Stealth { combat_ticks, .. } => {
+                    if caster.tempo.in_combat() {
+                        duration = (*combat_ticks).min(duration);
+                    }
+                    duration
+                }
                 _ => 0,
             };
             // Lands in 4c, after this tick's damage (ADR 0064).
@@ -6056,10 +6234,16 @@ fn queue_effects_on(
                 // the total clamped to `modifier_limits` (ADR 0098, ADR
                 // 0103); then crits and resilience. 4c drains shields and
                 // caps what reaches health.
+                // An ambush deals its caster's ambush bonus more (ADR 0112).
+                let ambush = if before.ambush {
+                    caster.class_kit().ambush_percent as i32
+                } else {
+                    0
+                };
                 let damage = blow_damage(
                     pre_combat,
                     (actor, target),
-                    Some(spell),
+                    (Some(spell), ambush),
                     categories,
                     scaled(*amount, scale).saturating_add(bonus),
                 );
@@ -6579,7 +6763,7 @@ fn mirrors_of(
 fn blow_damage(
     pre_combat: &[Combatant],
     (dealer, taker): (usize, usize),
-    spell: Option<SpellId>,
+    (spell, extra): (Option<SpellId>, i32),
     categories: &[crate::spells::DamageCategory],
     amount: u32,
 ) -> u32 {
@@ -6589,11 +6773,15 @@ fn blow_damage(
         taker,
     };
     let from = &pre_combat[dealer];
-    let passives = spell.map_or(0, |spell| {
-        from.class_kit()
-            .passives
-            .damage_bonus_percent(spell, categories)
-    });
+    // Passives (and an ambush's bonus, ADR 0112) join the damage-done
+    // auras.
+    let passives = spell
+        .map_or(0, |spell| {
+            from.class_kit()
+                .passives
+                .damage_bonus_percent(spell, categories)
+        })
+        .saturating_add(extra);
     // A summon's own damage taken (ADR 0110) joins its auras'; a
     // companion's is its own against an area's blows (ADR 0111).
     let taker = &pre_combat[taker];
@@ -6853,6 +7041,84 @@ fn end_on_hostile(fighter: &mut Combatant, bearer: usize, events: &mut Vec<Arena
             |aura| ending.contains(&(aura.spell, aura.caster)),
             events,
         );
+    }
+}
+
+/// Ends `bearer`'s stealth (ADR 0112), each stealth aura with an
+/// `AuraRemoved` (`Broken`). Says whether it was stealthed.
+fn break_stealth(fighter: &mut Combatant, bearer: usize, events: &mut Vec<ArenaEvent>) -> bool {
+    let mut broken = Vec::new();
+    fighter.auras.remove_where(|aura| {
+        let stealth = matches!(
+            aura.spec().map(|spec| spec.effect),
+            Some(AuraEffect::Stealth(_))
+        );
+        if stealth {
+            broken.push(*aura);
+        }
+        stealth
+    });
+    for aura in &broken {
+        events.push(ArenaEvent::AuraRemoved {
+            actor: aura.caster,
+            target: bearer,
+            spell: aura.spell,
+            effect: aura.effect,
+            reason: AuraRemoval::Broken,
+        });
+    }
+    !broken.is_empty()
+}
+
+/// Whether `actor` stands behind `target` (ADR 0112): in its rear half by
+/// where both stood and where it faced as the tick began. Never itself.
+fn behind_target(pre_combat: &[Combatant], actor: usize, target: usize) -> bool {
+    actor != target
+        && match (pre_combat.get(actor), pre_combat.get(target)) {
+            (Some(me), Some(them)) => crate::area::behind(them.position, them.facing, me.position),
+            _ => false,
+        }
+}
+
+/// Whether `unit` is hidden from `observer` (ADR 0112): an enemy of it,
+/// stealthed and farther than its detection radius.
+fn hidden_from(slots: &[Slot], fighters: &[Combatant], observer: usize, unit: usize) -> bool {
+    friendly(slots, observer, unit) == Some(false)
+        && match (fighters.get(observer), fighters.get(unit)) {
+            (Some(observer), Some(unit)) => crate::stealth::hidden_from(observer, unit),
+            _ => false,
+        }
+}
+
+/// Drops every enemy's aim at `unit` as it enters stealth (ADR 0112),
+/// near or far: their engagements with it, and their summons' focus on it
+/// and orders to attack or hold it. Their casts at it fail as they would
+/// complete (`stealth::veiled_since`).
+fn drop_enemy_aims(fighters: &mut [Combatant], slots: &[Slot], unit: usize) {
+    for (other, fighter) in fighters.iter_mut().enumerate() {
+        if friendly(slots, other, unit) != Some(false) {
+            continue;
+        }
+        if fighter.engaged.is_some_and(|engaged| engaged.actor == unit) {
+            fighter.engaged = None;
+        }
+        if let Some(state) = &mut fighter.unit {
+            if state.focus == Some(unit) {
+                state.focus = None;
+            }
+            // A mirror keeps the unit it repeats blows on (ADR 0111).
+            if state.kind.unit().mirror.is_none()
+                && matches!(
+                    state.order,
+                    crate::summons::Order::Attack { target } | crate::summons::Order::Hold { target }
+                        if target == unit
+                )
+            {
+                state.order = crate::summons::Order::Free;
+                state.order_until = 0;
+                state.swing_percent = 0;
+            }
+        }
     }
 }
 
@@ -8123,10 +8389,12 @@ mod tests {
         assert_eq!(arena.state_hash(), GOLDEN_STATE_HASH);
         assert_eq!(arena.clone().state_hash(), arena.state_hash());
         let mut seen = vec![arena.state_hash()];
-        let mutations: [fn(&mut Arena); 50] = [
+        let mutations: [fn(&mut Arena); 51] = [
             |a| a.fighters[0].class = Class::PlagueDoctor,
             // Resource timing (ADR 0108): a hold, and a beat.
             |a| a.fighters[1].tempo.holds[1] = 30,
+            // Time left in combat (ADR 0112).
+            |a| a.fighters[1].tempo.combat = 30,
             |a| {
                 a.fighters[1].tempo.beat = Some(crate::resources::Beat {
                     school: crate::schools::School::new(0),
@@ -9752,8 +10020,10 @@ mod tests {
     // move, and the resource fixtures' cooldowns before Break Free's
     // (ADR 0108). Slice 1.10b (rules 24): each fighter's summon state after
     // its beat, and the summon fixtures' cooldowns, Test Clutch's among
-    // them (ADR 0110).
-    const GOLDEN_STATE_HASH: u64 = 5_048_317_320_437_844_188;
+    // them (ADR 0110). Slice 1.11 (rules 27): each fighter's time left in
+    // combat after its beat, and the stealth fixtures' cooldowns before
+    // Break Free's (ADR 0112).
+    const GOLDEN_STATE_HASH: u64 = 7_564_825_051_174_525_676;
 }
 
 #[path = "arena_zones.rs"]
@@ -9818,3 +10088,7 @@ mod summon_tests;
 #[cfg(test)]
 #[path = "arena_companion_tests.rs"]
 mod companion_tests;
+
+#[cfg(test)]
+#[path = "arena_stealth_tests.rs"]
+mod stealth_tests;

@@ -37,6 +37,9 @@ export function auraEffectLabel(aura: Aura): string {
       return "Immune";
     case "parry":
       return "Parrying";
+    // ADR 0112.
+    case "stealth":
+      return "Stealthed";
     default:
       return "Modifier";
   }

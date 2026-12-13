@@ -64,6 +64,9 @@ pub struct ClassKit {
     pub beat_window: u32,
     /// The companion it always has (its `Companion` passive, ADR 0111).
     pub companion: Option<SummonId>,
+    /// What more damage its ambushes deal, in percent (its `AmbushDamage`
+    /// passives summed, ADR 0112); 0 without.
+    pub ambush_percent: u32,
 }
 
 /// A class's passive modifiers (ADR 0098), resolved from its `passives`.
@@ -252,6 +255,12 @@ impl ArenaKit {
                         PassiveEffectData::Companion { unit } => Some(summon_of(data, unit)),
                         _ => None,
                     }),
+                    ambush_percent: passive_sources(data, file)
+                        .map(|effect| match effect {
+                            PassiveEffectData::AmbushDamage { percent } => *percent,
+                            _ => 0,
+                        })
+                        .fold(0, u32::saturating_add),
                 },
                 None => ClassKit {
                     class,
@@ -265,6 +274,7 @@ impl ArenaKit {
                     thresholds: Vec::new(),
                     beat_window: 0,
                     companion: None,
+                    ambush_percent: 0,
                 },
             })
             .collect();
@@ -437,7 +447,8 @@ fn passives_from_data(data: &'static CombatData, file: &data::ClassData) -> Pass
             // (ADR 0108).
             PassiveEffectData::ResourceGain { .. }
             | PassiveEffectData::Threshold { .. }
-            | PassiveEffectData::Companion { .. } => None,
+            | PassiveEffectData::Companion { .. }
+            | PassiveEffectData::AmbushDamage { .. } => None,
         })
         .collect();
     Passives { effects }
@@ -464,6 +475,8 @@ fn condition_from_data(data: &'static CombatData, condition: &ConditionData) -> 
         ConditionData::CasterHasAura { ability } => SpellCondition::CasterHasAura(spell(ability)),
         ConditionData::TargetStunned => SpellCondition::TargetIsStunned,
         ConditionData::TargetLostControl => SpellCondition::TargetLostControl,
+        ConditionData::CasterStealthed => SpellCondition::CasterStealthed,
+        ConditionData::CasterBehind => SpellCondition::CasterBehind,
         ConditionData::CasterSummons {
             unit,
             at_least,
@@ -590,6 +603,9 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             mode: relay.mode,
             range: relay.range_mm,
         }),
+        keeps_stealth: ability.keeps_stealth,
+        instant_in_stealth: ability.instant_in_stealth,
+        combat_cooldown_ticks: ability.combat_cooldown_ms.map(data::ticks),
         effects: ability
             .effects
             .iter()
@@ -1063,6 +1079,22 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             duration_ticks: ticks(duration_ms),
             half_angle: half_angle_from_degrees(arc_degrees),
         },
+        EffectData::Stealth {
+            duration_ms,
+            combat_duration_ms,
+            detection_mm,
+            grace_ms,
+            speed_percent,
+            ..
+        } => SpellEffect::Stealth {
+            duration_ticks: duration_ms.map_or(crate::stealth::UNTIL_BROKEN_TICKS, ticks),
+            combat_ticks: ticks(combat_duration_ms),
+            rules: crate::stealth::Stealth {
+                detection_mm,
+                grace_ticks: ticks(grace_ms),
+                speed_percent: speed_percent as i16,
+            },
+        },
         EffectData::RemoveControls {
             ref controls,
             slows,
@@ -1531,6 +1563,11 @@ pub enum SpellCondition {
         within_mm: u32,
     },
 
+    /// The caster is stealthed (ADR 0112).
+    CasterStealthed,
+    /// The caster stands in the target's rear half (ADR 0112).
+    CasterBehind,
+
     // At least one condition must be true.
     Any(Vec<SpellCondition>),
 
@@ -1854,6 +1891,14 @@ pub enum SpellEffect {
         half_angle: u16,
     },
 
+    /// Stealth (ADR 0112, a buff on the caster): `duration_ticks` drawn out
+    /// of combat, `combat_ticks` in combat, and its rules.
+    Stealth {
+        duration_ticks: u32,
+        combat_ticks: u32,
+        rules: crate::stealth::Stealth,
+    },
+
     /// Removes the target's crowd control of `controls` and, with `slows`,
     /// its slows (ADR 0104).
     RemoveControls {
@@ -2088,6 +2133,7 @@ impl SpellEffect {
             | Self::Shield { duration_ticks, .. }
             | Self::Immunity { duration_ticks, .. }
             | Self::Parry { duration_ticks, .. }
+            | Self::Stealth { duration_ticks, .. }
             | Self::ResourceRates { duration_ticks, .. } => Some(*duration_ticks),
             _ => None,
         }
@@ -2135,6 +2181,7 @@ impl SpellEffect {
             | Self::Shield { .. }
             | Self::Immunity { .. }
             | Self::Parry { .. }
+            | Self::Stealth { .. }
             | Self::ResourceRates { .. } => Polarity::Buff,
             Self::MovementSpeed { percentage, .. }
             | Self::DamageDone { percentage, .. }
@@ -2172,7 +2219,7 @@ impl SpellEffect {
             | Self::HealingTaken { .. } => EffectKind::Modifier,
             Self::Shield { .. } => EffectKind::Shield,
             Self::Immunity { .. } | Self::Parry { .. } => EffectKind::Immunity,
-            Self::ResourceRates { .. } => EffectKind::Modifier,
+            Self::ResourceRates { .. } | Self::Stealth { .. } => EffectKind::Modifier,
             _ => return None,
         })
     }
@@ -2235,6 +2282,13 @@ pub struct Spell {
     pub summons: Option<SummonUse>,
     /// Resolves through the caster's companion (ADR 0111).
     pub relay: Option<Relay>,
+    /// Using it never breaks its caster's stealth, nor does its damage
+    /// (ADR 0112).
+    pub keeps_stealth: bool,
+    /// Instant while its caster is stealthed (ADR 0112).
+    pub instant_in_stealth: bool,
+    /// Its cooldown when cast in combat (ADR 0112), if it differs.
+    pub combat_cooldown_ticks: Option<u32>,
     pub effects: Vec<SpellEffect>,
 }
 
@@ -2498,6 +2552,9 @@ impl Spell {
             conditions: Vec::new(),
             summons: None,
             relay: None,
+            keeps_stealth: false,
+            instant_in_stealth: false,
+            combat_cooldown_ticks: None,
 
             can_cast_while_moving: false,
             school: None,

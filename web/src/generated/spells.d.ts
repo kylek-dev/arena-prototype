@@ -108,6 +108,10 @@ export type SpellKey =
   | "test_gnaw"
   | "test_umbral"
   | "test_bloom"
+  | "test_veil"
+  | "test_shroud"
+  | "test_ambush"
+  | "test_dusk"
   | "break_free";
 
 export type DamageCategory =
@@ -143,6 +147,9 @@ export type SpellCondition =
   | { readonly type: "TargetHasAura" | "TargetLacksAura"; readonly ability: SpellKey; readonly own: boolean }
   | { readonly type: "CasterHasAura"; readonly ability: SpellKey }
   | { readonly type: "TargetStunned" | "TargetLostControl" }
+  /* Stealth (ADR 0112): the caster is stealthed; the caster stands in the
+   * target's rear half (not a cast gate). */
+  | { readonly type: "CasterStealthed" | "CasterBehind" }
   | { readonly type: "CasterSummons"; readonly unit: string; readonly atLeast: number; readonly atMost?: number }
   | { readonly type: "SummonWithin"; readonly unit: string; readonly withinMm: number }
   | { readonly type: "Any" | "All"; readonly conditions: readonly SpellCondition[] };
@@ -292,6 +299,19 @@ export type SpellEffectData = (
       readonly endsOnHostile?: true;
     }
   | { readonly type: "Parry"; readonly durationMs: number; readonly arcDegrees: number }
+  | {
+      readonly type: "Stealth";
+      /** Drawn out of combat; absent: until broken (ADR 0112). */
+      readonly durationMs?: number;
+      /** Drawn in combat. */
+      readonly combatDurationMs: number;
+      /** Enemies within this see and may target the bearer. */
+      readonly detectionMm: number;
+      /** Damage taken this soon does not break it. */
+      readonly graceMs: number;
+      /** Movement change in percent (negative slows). */
+      readonly speedPercent: number;
+    }
   | {
       readonly type: "RemoveControls";
       readonly controls: readonly ControlKind[];
@@ -446,6 +466,12 @@ export type SpellRow = {
     /** Its effects on the caster land on these units too. */
     readonly share?: true;
   };
+  /** Using it keeps the caster's stealth (ADR 0112). */
+  readonly keepsStealth?: true;
+  /** Instant while the caster is stealthed (ADR 0112). */
+  readonly instantInStealth?: true;
+  /** Its cooldown when cast in combat (ADR 0112). */
+  readonly combatCooldownMs?: number;
   /** Resolved through the caster's companion (ADR 0111): always, or as a
    * fallback within `rangeMm` of it. */
   readonly relay?: {

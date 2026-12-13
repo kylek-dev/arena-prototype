@@ -151,7 +151,18 @@ use serde::{Deserialize, Serialize};
 ///     after `Immune`, sent in a `DisplacementResisted` when a root held its
 ///     target against a knockback or a pull (decoding refuses it in a
 ///     `ControlResisted`, and from a spell that only teleports).
-pub const PROTOCOL_VERSION: u16 = 34;
+/// 35: stealth (ADR 0112): each `FighterState` carries `hidden` after
+///     `connected` (a stealthed enemy of the recipient beyond its
+///     detection radius, sent in its hidden form: class, health,
+///     resources, diminishing returns, tempo, summon state and areas,
+///     everything else zero; decoding refuses a hidden fighter not in
+///     that form), and deltas flip it behind `MASK_HIDDEN_FLIP`; a
+///     recipient's areas never hold a unit hidden from it, nor its events a
+///     hidden unit's jumps, casts or displacements; `WireTempo` ends with
+///     the fighter's ticks left in combat; `AuraRemoved` may be `Broken`
+///     for a stealth aura; `Snapshot.hash` takes every stealthed fighter
+///     (and every one sent hidden) in hidden form.
+pub const PROTOCOL_VERSION: u16 = 35;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -275,7 +286,19 @@ pub const PROTOCOL_VERSION: u16 = 34;
 ///    unit under a control damage breaks, pausing on a chosen enemy; the
 ///    damage break, swings and pets read a control's breaks-on-damage
 ///    property.
-pub const RULES_VERSION: u32 = 26;
+/// 27: stealth (ADR 0112): a stealth aura the bearer's enemies beyond its
+///    detection radius cannot see or target (areas still hit), that slows
+///    and lasts until broken or a combat cap; it breaks on a hostile
+///    ability (unless it keeps stealth), on damage dealt (not over time)
+///    and on an enemy's damage taken after a grace; entering it drops
+///    enemies' engagements and summons' aims and fails their casts then
+///    under way, near or far; a stealthed weapon does not swing; each
+///    player's fighter has a time left in combat (hashed) after damage or
+///    crowd control given or taken; abilities
+///    instant in stealth, with a combat cooldown, or needing stealth; an
+///    ambush's bonus damage and gain; casts from behind a target (a
+///    condition and a gain); the melee fixture's stealth spells.
+pub const RULES_VERSION: u32 = 27;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -944,22 +967,92 @@ impl Snapshot {
     /// This snapshot as `viewer`'s player is sent it (ADR 0109): every
     /// other fighter [`FighterState::conceal`]ed. `None` (a spectator)
     /// conceals every fighter. The hash is already the same for everyone.
+    ///
+    /// A player is sent every stealthed enemy beyond its detection radius
+    /// in hidden form ([`FighterState::hide`], ADR 0112), its bits cleared
+    /// from every area, and none of the events that tell where it is or
+    /// what it does ([`WireEvent::reveals`]); teammates and spectators see
+    /// every unit.
     pub fn view(mut self, viewer: Option<usize>) -> Self {
+        let hidden = viewer.map_or(0, |viewer| self.hidden_from(viewer));
+        if hidden != 0 {
+            self.events.retain(|item| !item.event.reveals(hidden));
+        }
         for (index, fighter) in self.fighters.iter_mut().enumerate() {
             if Some(index) != viewer {
                 fighter.conceal();
+            }
+            if index < 64 && hidden & (1 << index) != 0 {
+                fighter.hide();
+            }
+        }
+        if hidden != 0 {
+            for fighter in &mut self.fighters {
+                for area in &mut fighter.areas.0 {
+                    area.holders &= !hidden;
+                    area.entered &= !hidden;
+                }
             }
         }
         self
     }
 
+    /// The fighters hidden from `viewer` (ADR 0112), as a bitset by actor:
+    /// its enemies, stealthed, beyond their detection radius from where
+    /// `viewer` stands (teams as the rules read them).
+    pub fn hidden_from(&self, viewer: usize) -> u64 {
+        let Some(observer) = self.fighters.get(viewer) else {
+            return 0;
+        };
+        let from = Position {
+            x: observer.x,
+            z: observer.z,
+        };
+        let slots = self
+            .roster
+            .as_ref()
+            .map(WireRoster::slots)
+            .unwrap_or_default();
+        let mut hidden = 0u64;
+        for (index, fighter) in self.fighters.iter().enumerate().take(64) {
+            if arena_sim::arena::enemies(&slots, viewer, index)
+                && (fighter.hidden
+                    || arena_sim::stealth::hidden_at(
+                        from,
+                        Position {
+                            x: fighter.x,
+                            z: fighter.z,
+                        },
+                        &fighter.auras.0,
+                    ))
+            {
+                hidden |= 1 << index;
+            }
+        }
+        hidden
+    }
+
+    /// The fighters this snapshot carries hidden (ADR 0112), as a bitset
+    /// by actor.
+    pub fn sent_hidden(&self) -> u64 {
+        self.fighters
+            .iter()
+            .enumerate()
+            .take(64)
+            .filter(|(_, fighter)| fighter.hidden)
+            .fold(0u64, |bits, (index, _)| bits | 1 << index)
+    }
+
     /// [`shared_hash`] of what this snapshot shows: what its `hash` must
-    /// be, whoever received it.
+    /// be, whoever received it (a fighter sent hidden counts as
+    /// stealthed).
     pub fn shared_hash(&self) -> u64 {
         let fighters: Vec<Combatant> = self.fighters.iter().map(FighterState::combatant).collect();
-        shared_hash(
+        let hidden = self.sent_hidden();
+        shared_hash_hiding(
             self.tick,
             &fighters,
+            hidden,
             self.result.map(RoundResult::from),
             self.roster.as_ref(),
         )
@@ -1512,8 +1605,9 @@ impl<'de> Deserialize<'de> for WireLockouts {
 
 /// A fighter's resource timing on the wire (ADR 0108, protocol 30): its
 /// holds (ticks before each waiting decay may run) in resource order with
-/// trailing zeros dropped, then its beat as `(school, ticks_left)` if any.
-/// A fighter with neither is two bytes. Decoding refuses more holds than
+/// trailing zeros dropped, then its beat as `(school, ticks_left)` if any,
+/// then its ticks left in combat (ADR 0112, protocol 35). A fighter with
+/// none of them is three bytes. Decoding refuses more holds than
 /// `MAX_RESOURCES`, a school the data lacks and a beat of 0 ticks;
 /// [`Combatant::is_valid`] checks the rest against the fighter's class.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -1530,7 +1624,7 @@ impl Serialize for WireTempo {
             .0
             .beat
             .map(|beat| (beat.school.index() as u8, beat.ticks_left));
-        (&holds[..used], beat).serialize(serializer)
+        (&holds[..used], beat, self.0.combat).serialize(serializer)
     }
 }
 
@@ -1566,7 +1660,8 @@ impl<'de> Deserialize<'de> for WireTempo {
                 deserializer.deserialize_seq(Visit)
             }
         }
-        let (Holds(holds), beat) = <(Holds, Option<(u8, u32)>)>::deserialize(deserializer)?;
+        let (Holds(holds), beat, combat) =
+            <(Holds, Option<(u8, u32)>, u32)>::deserialize(deserializer)?;
         let beat = match beat {
             None => None,
             Some((school, ticks_left)) => {
@@ -1585,7 +1680,11 @@ impl<'de> Deserialize<'de> for WireTempo {
                 Some(Beat { school, ticks_left })
             }
         };
-        Ok(WireTempo(Tempo { holds, beat }))
+        Ok(WireTempo(Tempo {
+            holds,
+            beat,
+            combat,
+        }))
     }
 }
 
@@ -1706,6 +1805,11 @@ pub struct FighterState {
     /// ticket; clients show it as disconnected. Not part of the rules or
     /// `hash`.
     pub connected: bool,
+    /// A stealthed enemy of the recipient beyond its detection radius
+    /// (ADR 0112, protocol 35), sent in its hidden form
+    /// ([`FighterState::hide`]): nothing of where it is or what it does.
+    /// Clients show it nowhere.
+    pub hidden: bool,
 }
 impl FighterState {
     /// The rule state this describes (without `connected`).
@@ -1765,6 +1869,7 @@ impl FighterState {
             tempo: WireTempo(fighter.tempo),
             unit: fighter.unit.map(WireUnit::of),
             connected,
+            hidden: false,
         }
     }
 }
@@ -1798,12 +1903,79 @@ fn is_concealed(cooldowns: &[u32], buffered: bool) -> bool {
             .all(|(index, &ticks)| ticks == 0 || index == attack)
 }
 
+/// Reduces `fighter` to its hidden form (ADR 0112): what an enemy beyond
+/// its stealth's detection radius is sent. It keeps its class, health,
+/// resources, diminishing returns, resource timing, summon state and its
+/// own areas (placed where everyone saw them); where it is, where it
+/// faces, how it moves, what it casts, its timers, its auras and its
+/// weapon's aim are gone. Idempotent.
+pub fn hide(fighter: &mut Combatant) {
+    fighter.position = Position { x: 0, z: 0 };
+    fighter.height = 0;
+    fighter.vertical_velocity = 0;
+    fighter.momentum = Position { x: 0, z: 0 };
+    fighter.gcd_remaining = 0;
+    fighter.lockouts = Lockouts::EMPTY;
+    fighter.cooldowns.iter_mut().for_each(|ticks| *ticks = 0);
+    fighter.active_cast = None;
+    fighter.buffered_cast = None;
+    fighter.facing = 0;
+    fighter.auras = Auras::EMPTY;
+    fighter.swing_remaining = 0;
+    fighter.engaged = None;
+    fighter.motion = None;
+}
+
+/// Clears `units`' bits in every area's holders and entrants (ADR 0112).
+/// The bits say which units a zone holds and which have entered it this
+/// cast, so a hidden unit's would place it inside that zone's bounds; and
+/// the shared hash takes every stealthed unit so, whoever it is hidden
+/// from, for one hash across seats.
+fn clear_area_bits(fighters: &mut [Combatant], units: u64) {
+    if units == 0 {
+        return;
+    }
+    for fighter in fighters {
+        for area in &mut fighter.areas {
+            area.holders &= !units;
+            area.entered &= !units;
+        }
+    }
+}
+
+/// The units of `fighters` the shared hash takes in hidden form: every
+/// stealthed one (ADR 0112), as a bitset by actor.
+fn stealthed_units(fighters: &[Combatant]) -> u64 {
+    fighters
+        .iter()
+        .enumerate()
+        .filter(|(index, fighter)| *index < 64 && arena_sim::stealth::is_stealthed(&fighter.auras))
+        .fold(0, |bits, (index, _)| bits | 1 << index)
+}
+
 impl FighterState {
     /// This fighter as every recipient but its own player is sent it
     /// ([`conceal`], ADR 0109).
     pub fn conceal(&mut self) {
         conceal_cooldowns(&mut self.cooldowns.0);
         self.buffered_cast = None;
+    }
+
+    /// This fighter in its hidden form ([`hide`], ADR 0112), marked
+    /// `hidden`.
+    pub fn hide(&mut self) {
+        let mut fighter = self.combatant();
+        hide(&mut fighter);
+        let connected = self.connected;
+        *self = Self::new(&fighter, connected);
+        self.hidden = true;
+    }
+
+    /// Whether this is exactly a hidden form ([`hide`]).
+    pub fn is_hidden_form(&self) -> bool {
+        let mut fighter = self.combatant();
+        hide(&mut fighter);
+        fighter == self.combatant()
     }
 
     /// Whether this holds nothing only its own player is sent: what every
@@ -1814,8 +1986,10 @@ impl FighterState {
 }
 
 /// The hash a snapshot carries (ADR 0109): [`Arena::hash_world`] of the
-/// state with every fighter [`conceal`]ed, so it is the same for every
-/// recipient of a tick and each one can check it from what it was sent.
+/// state with every fighter [`conceal`]ed and every stealthed one in its
+/// hidden form, its bits cleared from every area ([`hide`], ADR 0112), so
+/// it is the same for every recipient of a tick and each one can check it
+/// from what it was sent.
 /// `roster` is a hub world's (`None` for a match).
 pub fn shared_hash(
     tick: u64,
@@ -1823,14 +1997,36 @@ pub fn shared_hash(
     result: Option<RoundResult>,
     roster: Option<&WireRoster>,
 ) -> u64 {
-    let shown: Vec<Combatant> = fighters
+    shared_hash_hiding(tick, fighters, stealthed_units(fighters), result, roster)
+}
+
+/// [`shared_hash`] with `hidden` (a bitset by actor) taken in hidden form
+/// besides every stealthed fighter: what a recipient sent some fighters
+/// hidden computes.
+fn shared_hash_hiding(
+    tick: u64,
+    fighters: &[Combatant],
+    hidden: u64,
+    result: Option<RoundResult>,
+    roster: Option<&WireRoster>,
+) -> u64 {
+    // Every stealthed fighter in hidden form (ADR 0112): each recipient
+    // sees some of them in full and the rest hidden, so the hash covers
+    // only what all of them are sent.
+    let hidden = hidden | stealthed_units(fighters);
+    let mut shown: Vec<Combatant> = fighters
         .iter()
-        .map(|fighter| {
+        .enumerate()
+        .map(|(index, fighter)| {
             let mut fighter = fighter.clone();
             conceal(&mut fighter);
+            if index < 64 && hidden & (1 << index) != 0 {
+                hide(&mut fighter);
+            }
             fighter
         })
         .collect();
+    clear_area_bits(&mut shown, hidden);
     let slots = roster.map(WireRoster::slots);
     Arena::hash_world(
         tick,
@@ -2869,13 +3065,16 @@ impl WireEvent {
                     && valid_actor(target)
                     && leaves_aura(spell, effect)
                     && match reason {
+                        // ... or ends a stealth (ADR 0112).
                         WireAuraRemoval::Broken => {
                             shield_aura(spell, effect)
                                 || aura_spec(spell.into(), effect).is_some_and(|spec| {
-                                    spec.effect
-                                        == arena_sim::auras::AuraEffect::Control(
+                                    matches!(
+                                        spec.effect,
+                                        arena_sim::auras::AuraEffect::Control(
                                             Control::Incapacitate,
-                                        )
+                                        ) | arena_sim::auras::AuraEffect::Stealth(_)
+                                    )
                                 })
                         }
                         WireAuraRemoval::Dispelled => true,
@@ -3076,6 +3275,56 @@ impl WireEvent {
     }
 }
 
+impl WireEvent {
+    /// Whether this tells of where a unit of `hidden` (a bitset by actor)
+    /// is or what it does (ADR 0112): a jump, a cast's start, end or
+    /// interruption by it, a displacement of it (which carries positions),
+    /// or anything an area or ground zone did to it (a hit, heal, shield,
+    /// aura, crowd control, dispel or immunity there tells that it stood
+    /// inside that area). A recipient it is hidden from is not sent these;
+    /// the area still acts on it, and the outcomes of its own blows and
+    /// the rest of what reaches it still go to everyone, as its health
+    /// does.
+    pub fn reveals(&self, hidden: u64) -> bool {
+        let of = |actor: u8| actor < 64 && hidden & (1 << actor) != 0;
+        let area = |spell: WireSpell| {
+            SpellId::from_index(usize::from(spell.0))
+                .is_some_and(|spell| spell.spell().area.is_some())
+        };
+        let area_source = |source: WireSource| match source {
+            WireSource::Spell(spell) | WireSource::Periodic(spell) => area(spell),
+            WireSource::AutoAttack | WireSource::Environment => false,
+        };
+        match *self {
+            Self::Jumped { actor }
+            | Self::CastStarted { actor, .. }
+            | Self::CastCompleted { actor, .. }
+            | Self::CastInterrupted { actor, .. } => of(actor),
+            Self::Displaced { actor, target, .. } => of(actor) || of(target),
+            Self::Hit { target, source, .. }
+            | Self::Healed { target, source, .. }
+            | Self::Absorbed { target, source, .. }
+            | Self::Immune { target, source, .. }
+            | Self::Parried { target, source, .. } => of(target) && area_source(source),
+            Self::AuraApplied { target, spell, .. }
+            | Self::AuraRefreshed { target, spell, .. }
+            | Self::AuraRemoved { target, spell, .. }
+            | Self::ControlApplied { target, spell, .. }
+            | Self::ControlBroken { target, spell, .. }
+            | Self::ControlResisted { target, spell, .. }
+            | Self::Dispelled { target, spell, .. }
+            | Self::DisplacementResisted { target, spell, .. } => of(target) && area(spell),
+            Self::Finished(_)
+            | Self::Rejected(_)
+            | Self::Summoned { .. }
+            | Self::Died { .. }
+            | Self::AreaResolved { .. }
+            | Self::Despawned { .. }
+            | Self::Regrown { .. } => false,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WireRejection {
     InvalidActor,
@@ -3271,6 +3520,14 @@ fn valid_snapshot(snapshot: &Snapshot) -> bool {
     {
         return false;
     }
+    // A fighter sent hidden is exactly its hidden form (ADR 0112).
+    if snapshot
+        .fighters
+        .iter()
+        .any(|fighter| fighter.hidden && !fighter.is_hidden_form())
+    {
+        return false;
+    }
     if let Some(roster) = &snapshot.roster {
         // A hub world: no round, no scoreboard, a roster the rules could
         // have produced (the sim's own check).
@@ -3414,6 +3671,10 @@ pub struct EncodedSnapshotBody {
     /// that differs.
     fighters: Vec<(std::ops::Range<usize>, Option<Vec<u8>>)>,
     includes_events: bool,
+    /// The whole snapshot (empty `ack`, `queued` and, unless shared,
+    /// `events`) when a fighter is stealthed (ADR 0112): a seat some enemy
+    /// is hidden from gets its own [`Snapshot::view`], encoded alone.
+    stealth: Option<Box<Snapshot>>,
 }
 
 impl EncodedSnapshotBody {
@@ -3460,11 +3721,28 @@ impl EncodedSnapshotBody {
         } else {
             false
         };
+        let stealth = fighters
+            .iter()
+            .any(|fighter| arena_sim::stealth::is_stealthed(&fighter.auras.0))
+            .then(|| {
+                Box::new(Snapshot {
+                    tick,
+                    ack: 0,
+                    queued: 0,
+                    hash,
+                    result,
+                    fighters: fighters.to_vec(),
+                    scoreboard: scoreboard.map(<[FighterScore]>::to_vec),
+                    roster: roster.cloned(),
+                    events: shared_events.map(<[TickEvent]>::to_vec).unwrap_or_default(),
+                })
+            });
         Self {
             tick,
             tail,
             fighters: ranges,
             includes_events,
+            stealth,
         }
     }
 
@@ -3479,6 +3757,18 @@ impl EncodedSnapshotBody {
         queued: u8,
         events: &[TickEvent],
     ) -> Vec<u8> {
+        // A seat some stealthed enemy hides from (ADR 0112): its own view.
+        if let (Some(snapshot), Some(seat)) = (&self.stealth, viewer)
+            && snapshot.hidden_from(seat) != 0
+        {
+            let mut snapshot = (**snapshot).clone();
+            snapshot.ack = ack;
+            snapshot.queued = queued;
+            if !self.includes_events {
+                snapshot.events = events.to_vec();
+            }
+            return encode(&ServerMessage::Snapshot(snapshot.view(Some(seat))));
+        }
         let extra = if self.includes_events {
             0
         } else {

@@ -130,6 +130,11 @@ pub enum Shown {
     Jumped {
         actor: usize,
     },
+    /// A stealth aura landed on `target` (ADR 0112): its enemies drop
+    /// their selection of it, near or far.
+    Veiled {
+        target: usize,
+    },
     Finished {
         outcome: Outcome,
     },
@@ -149,6 +154,8 @@ struct Received {
     /// Local order.
     fighters: Vec<Combatant>,
     connected: Vec<bool>,
+    /// Local order: stealthed enemies sent hidden (ADR 0112), nowhere.
+    hidden: Vec<bool>,
     result: Option<RoundResult>,
     /// Local order; `Some` only on a finished match's final snapshot.
     scoreboard: Option<Vec<FighterScore>>,
@@ -218,6 +225,10 @@ pub struct View {
     pub tick: u64,
     pub fighters: Vec<Combatant>,
     pub connected: Vec<bool>,
+    /// Stealthed enemies the server hides from this player (ADR 0112):
+    /// hidden in either snapshot the view spans. Never drawn, targeted or
+    /// listed; their `fighters` entry is a hidden form.
+    pub hidden: Vec<bool>,
     pub result: Option<RoundResult>,
     /// Authoritative end-of-match per-seat totals in local actor order.
     pub scoreboard: Option<Vec<FighterScore>>,
@@ -696,6 +707,11 @@ impl Session {
                         .iter()
                         .map(|&actor| actor.is_none_or(|actor| snapshot.fighters[actor].connected))
                         .collect();
+                    let hidden = places
+                        .server_order(&self.order)
+                        .iter()
+                        .map(|&actor| actor.is_some_and(|actor| snapshot.fighters[actor].hidden))
+                        .collect();
                     let scoreboard = snapshot
                         .scoreboard
                         .as_ref()
@@ -755,6 +771,7 @@ impl Session {
                         tick: snapshot.tick,
                         fighters,
                         connected,
+                        hidden,
                         result: local_result,
                         scoreboard,
                         world: None,
@@ -1069,6 +1086,14 @@ impl Session {
             WireEvent::Jumped { actor } => Shown::Jumped {
                 actor: local(actor)?,
             },
+            WireEvent::AuraApplied {
+                target,
+                spell,
+                effect,
+                ..
+            } if arena_sim::stealth::is_stealth_aura(spell.into(), effect) => Shown::Veiled {
+                target: local(target)?,
+            },
             WireEvent::Finished(result) => Shown::Finished {
                 outcome: match RoundResult::from(result) {
                     RoundResult::Won { team } if team == my_team => Outcome::Won,
@@ -1326,7 +1351,10 @@ impl Session {
             .zip(&b.fighters)
             .enumerate()
             .map(|(index, (from, to))| {
-                if same_holder(index) && b.teleported & (1 << index) == 0 {
+                // A unit coming out of hiding (ADR 0112) is drawn where it
+                // is, never glided from nowhere.
+                let same_hiding = a.hidden.get(index) == b.hidden.get(index);
+                if same_holder(index) && same_hiding && b.teleported & (1 << index) == 0 {
                     place(from).lerp(place(to), fraction)
                 } else {
                     place(to)
@@ -1372,6 +1400,12 @@ impl Session {
             tick: a.tick,
             fighters,
             connected: a.connected.clone(),
+            hidden: (0..a.fighters.len())
+                .map(|index| {
+                    a.hidden.get(index).copied().unwrap_or(false)
+                        || b.hidden.get(index).copied().unwrap_or(false)
+                })
+                .collect(),
             result: a.result,
             scoreboard: a.scoreboard.clone(),
             positions,
@@ -1457,6 +1491,11 @@ impl Session {
             .iter()
             .map(|&actor| snapshot.fighters[actor].connected)
             .collect();
+        let hidden = self
+            .order
+            .iter()
+            .map(|&actor| snapshot.fighters[actor].hidden)
+            .collect();
         let mut rejections = Vec::new();
         for event in &snapshot.events {
             match event.event {
@@ -1498,6 +1537,7 @@ impl Session {
             tick: snapshot.tick,
             fighters,
             connected,
+            hidden,
             result: None,
             scoreboard: None,
             world: Some((local_slots, roster.next_id)),

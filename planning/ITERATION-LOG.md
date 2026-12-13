@@ -1575,3 +1575,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical. Important (fixed): ordered pets now pause on a partner's control, so ADR 0110 and the code comment were amended and a test added. Asked the user: friendly rescue pulls on a rooted ally (decided: refused) and the four newest-first kit texts (decided: random). Minor (fixed): ADR 0105 wording, the generated `order` type.
 - **Learnings:** random picks reuse the stateless per-event roll, so they never shift other rolls and need no stored state.
 - **Next Recommended Slice:** 1.11, stealth (`auto/mech-stealth`).
+
+## 2026-12-13 — Class kits slice 1.11: stealth
+- **Branch / Commit:** `auto/mech-stealth`
+- **Base / PR:** `auto/rule-review` (#198), stacked
+- **Lane:** A, with a Lane B part (stealth vignette, shimmer, "Unseen" frame; pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.11, matrix rows M47, M48 and the rear arc (ADR 0112 proposed).
+- **Changes:** `stealth.rs`; the `Stealth` aura and break rules; a hashed in-combat timer per player (damage or crowd control given or taken); `keeps_stealth`, `instant_in_stealth`, `CasterStealthed`, `AmbushDamage`/`OnAmbush`, `CasterBehind`/`OnSpellFromBehind`; per-viewer hidden form (position, casts and auras zeroed; zone bits and revealing events, including area and zone events on the unit, withheld); viewer-independent hash; the Veil fails every enemy cast aimed at the bearer and clears selections; client shimmer and vignette; protocol 34→35, rules 26→27.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1194 Rust, 60 Python, 75 node, 103 Vitest files / 732 tests; headless winner 0 and stealth scenario; smoke 1140 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical. Important (fixed): the Veil now drops every enemy's target and fails their casts at any distance, as the kit says; area and zone events on a hidden unit no longer reveal it. Minor (fixed): ADR notes on own zones and team-shared engagement and additive ambush, crowd control counting as combat, friendly damage not breaking stealth, the bridge accepting any hidden enemy.
+- **Learnings:** a per-viewer hidden state needs every event path audited, not only snapshot fields.
+- **Next Recommended Slice:** 1.12, links and bonds (`auto/mech-links`).

@@ -489,7 +489,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
     damage-breakable control from anyone (a spell can still break it on
     purpose); health per class in class data (values set per class in
     Phase 3a, the reference pool stays 30,000 for percentages).
-- [ ] **1.11 Stealth.** Enter and break rules, detection range, dropping
+- [x] **1.11 Stealth.** Done: a `Stealth` aura with a detection radius, break rules (hostile ability unless `keeps_stealth`, damage dealt except over time, damage taken after a grace), an in-combat cap and combat cooldown, the Veil dropping every enemy's target and failing casts aimed at the bearer, `instant_in_stealth` and `CasterStealthed`, ambush bonus and `OnAmbush`, `CasterBehind` and `OnSpellFromBehind`, enemies outside detection receiving a hidden form with revealing events withheld, a viewer-independent hash, HUD placeholders (pending human review); protocol 35, rules 27, ADR 0112. Enter and break rules, detection range, dropping
   enemy targets, abilities usable only from stealth, ambush bonuses, the
   behind-the-target check.
 - [ ] **1.12 Links and bonds.** Damage share, redirect and transfer,

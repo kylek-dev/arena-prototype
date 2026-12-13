@@ -19,6 +19,26 @@ describe("engine snapshot boundary", () => {
       expect(() => adaptSnapshot(invalid)).toThrow();
   });
 
+  it("takes a hidden or stealthed unit on any actor but the player's own (ADR 0112)", () => {
+    const valid = { ...teamSnapshot(3), maxHealth: 100 };
+    const flag = (actor: number, patch: object) => ({
+      ...valid,
+      roster: valid.roster?.map((unit, index) => (index === actor ? { ...unit, ...patch } : unit)),
+    });
+    for (let actor = 1; actor < 6; actor += 1) {
+      expect(adaptSnapshot(flag(actor, { hidden: true })).roster?.[actor].hidden).toBe(true);
+      expect(adaptSnapshot(flag(actor, { stealthed: true })).roster?.[actor].stealthed).toBe(true);
+    }
+    expect(adaptSnapshot(flag(0, { stealthed: true })).roster?.[0].stealthed).toBe(true);
+    for (const invalid of [
+      flag(0, { hidden: true }),
+      flag(1, { hidden: false }),
+      flag(1, { hidden: true, stealthed: true }),
+      flag(2, { stealthed: 1 }),
+    ])
+      expect(() => adaptSnapshot(invalid)).toThrow();
+  });
+
   it("names each cast ending's unit by entity id and rejects malformed endings", () => {
     const team = { ...teamSnapshot(2), maxHealth: 100 };
     const end = { id: 4, actor: 3, spell: "mend", outcome: "interrupted" };

@@ -65,8 +65,12 @@ pub const MASK_TEMPO: u32 = 1 << 21;
 /// A summon's own state changed, or the fighter became or stopped being one
 /// (ADR 0110, protocol 32).
 pub const MASK_UNIT: u32 = 1 << 22;
+/// The fighter became or stopped being hidden from the recipient (a
+/// stealthed enemy beyond its detection radius, ADR 0112, protocol 35):
+/// the flag flips; its fields change as any field does.
+pub const MASK_HIDDEN_FLIP: u32 = 1 << 23;
 /// Every bit a mask may set.
-const MASK_ALL: u32 = (MASK_UNIT << 1) - 1;
+const MASK_ALL: u32 = (MASK_HIDDEN_FLIP << 1) - 1;
 
 /// Per-field change counters accumulated across consecutive snapshots.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -461,6 +465,9 @@ impl SnapshotDelta {
                 d.mask |= MASK_CONNECTED_FLIP;
                 counts.connected_changed += 1;
             }
+            if c.hidden != p.hidden {
+                d.mask |= MASK_HIDDEN_FLIP;
+            }
             fighters.push(d);
         }
 
@@ -728,7 +735,7 @@ impl SnapshotDelta {
             let (mask, next) =
                 postcard::take_from_bytes::<u32>(rest).map_err(|_| DecodeError::Malformed)?;
             rest = next;
-            // Every bit up to `MASK_UNIT` names a field; a higher one is
+            // Every bit up to `MASK_HIDDEN_FLIP` names a field; a higher one is
             // not a mask this protocol writes.
             if mask & !MASK_ALL != 0 {
                 return Err(DecodeError::Malformed);
@@ -894,6 +901,9 @@ impl SnapshotDelta {
             }
             if mask & MASK_CONNECTED_FLIP != 0 {
                 f.connected = !f.connected;
+            }
+            if mask & MASK_HIDDEN_FLIP != 0 {
+                f.hidden = !f.hidden;
             }
             fighters.push(f);
         }
@@ -1639,7 +1649,7 @@ mod tests {
 
         // A mask bit no field names.
         let (mut delta, _) = SnapshotDelta::from_pair(&prev, &again).unwrap();
-        delta.fighters[0].mask |= MASK_UNIT << 1;
+        delta.fighters[0].mask |= MASK_HIDDEN_FLIP << 1;
         assert_eq!(
             SnapshotDelta::apply(&prev, &delta.encode()),
             Err(DecodeError::Malformed)
