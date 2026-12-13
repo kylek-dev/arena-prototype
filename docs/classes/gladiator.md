@@ -508,7 +508,10 @@ and never give Decapitate a window.
   its auto attack; casters keep a per-class basic spell. Built in step b
   ([ADR 0125](../decisions/0125-attack-input-per-class.md)): the
   Gladiator's `attack = { weapon = true }` engages its target with the
-  greatsword. It stays unplayable (`playable = false`) until step c.
+  greatsword. Playable since step c (2026-12-13), when its bots learned the
+  kit from a priority list in data
+  ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md),
+  `assets/data/bots/gladiator.toml`).
 - Is the 80% opener window too strong at the start of every round, when every
   target is above 80%? A fixed opener of Headlong, Sweeping Cut and
   Decapitate deals about 22% damage in two seconds.

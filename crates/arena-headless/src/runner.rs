@@ -9,9 +9,12 @@ use arena_sim::classes::Class;
 use arena_sim::map::{Edge, Layout, MAX_TEAM};
 
 use crate::policy::{Memory, Rng, decide};
+use arena_sim::arena::{ArenaEvent, CastAction, Combatant};
+use arena_sim::spells::{Attack, SpellId};
+
 use crate::telemetry::{
-    CombatMetrics, DurationSummary, HeadlessReport, MatchOutcome, MatchRecord, OutcomeSummary,
-    TELEMETRY_SCHEMA_VERSION, TickTimings,
+    AbilityUses, CombatMetrics, DurationSummary, HeadlessReport, MatchOutcome, MatchRecord,
+    OutcomeSummary, TELEMETRY_SCHEMA_VERSION, TickTimings,
 };
 
 /// Upper bound on batch size to keep CLI invocations bounded.
@@ -93,6 +96,7 @@ pub fn run_matches(layout: &Layout, config: &HeadlessConfig) -> Result<HeadlessR
         Vec::new()
     };
 
+    let mut ability_uses = AbilityUses::default();
     let mut combined_hash: u64 = 0xcbf2_9ce4_8422_2325;
     let map_hash = layout_digest(layout);
     let actor_count = config.team_size * 2;
@@ -135,10 +139,20 @@ pub fn run_matches(layout: &Layout, config: &HeadlessConfig) -> Result<HeadlessR
                     &mut memories[actor],
                 );
             }
+            let used: Vec<Used> = (0..actor_count)
+                .filter_map(|actor| {
+                    cast_of(&fighters[actor], inputs[actor].action).map(|spell| Used {
+                        actor,
+                        spell,
+                        jumped: inputs[actor].jump,
+                    })
+                })
+                .collect();
             let started = Instant::now();
             let events = arena.advance(&inputs[..actor_count]);
             tick_timings.record(started.elapsed());
             match_combat.record_tick(&events);
+            record_uses(&mut ability_uses, &used, &events);
         }
 
         let round_result = arena.result().expect("loop exited with result");
@@ -188,8 +202,69 @@ pub fn run_matches(layout: &Layout, config: &HeadlessConfig) -> Result<HeadlessR
         duration: DurationSummary::from_ticks(durations, TICKS_PER_SECOND),
         combat: aggregate_combat,
         tick_compute: tick_timings.summary(),
+        ability_uses,
         matches: match_records,
     })
+}
+
+/// The spell `action` casts for `fighter`: a cast's or ground cast's
+/// spell, or a caster's attack input's basic spell (ADR 0125); a weapon's
+/// attack input casts nothing.
+pub fn cast_of(fighter: &Combatant, action: Option<CastAction>) -> Option<SpellId> {
+    match action? {
+        CastAction::Cast { spell, .. } | CastAction::CastAt { spell, .. } => Some(spell),
+        CastAction::Attack { .. } => match fighter.class_kit().attack {
+            Some(Attack::Spell(spell)) => Some(spell),
+            _ => None,
+        },
+        CastAction::Cancel => None,
+    }
+}
+
+/// A cast an actor's input sent this tick, and whether it also jumped.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Used {
+    pub actor: usize,
+    pub spell: SpellId,
+    pub jumped: bool,
+}
+
+/// Counts each of `used` the rules did not refuse in `events`, under the
+/// actor's team (even actors are team 0). A jump refused the same tick (in the air, or unable to
+/// act) is the jump's refusal, not the cast's.
+pub fn record_uses(uses: &mut AbilityUses, used: &[Used], events: &[ArenaEvent]) {
+    use arena_sim::arena::Rejection;
+    for &Used {
+        actor,
+        spell,
+        jumped,
+    } in used
+    {
+        let mut refusals: Vec<Rejection> = events
+            .iter()
+            .filter_map(|event| match event {
+                ArenaEvent::Rejected { actor: who, reason } if *who == actor => Some(*reason),
+                _ => None,
+            })
+            .collect();
+        if jumped
+            && let Some(jump) = refusals.iter().position(|reason| {
+                matches!(
+                    reason,
+                    Rejection::Airborne
+                        | Rejection::Stunned
+                        | Rejection::CannotAct
+                        | Rejection::InvalidActor
+                )
+            })
+        {
+            refusals.remove(jump);
+        }
+        if !refusals.is_empty() {
+            continue;
+        }
+        *uses[actor % 2].entry(spell.key().to_owned()).or_default() += 1;
+    }
 }
 
 fn layout_digest(layout: &Layout) -> u64 {
@@ -535,7 +610,7 @@ mod tests {
         );
         // A class without a kit is refused.
         let bad = HeadlessConfig {
-            classes: [Class::Gladiator, Class::Test],
+            classes: [Class::Nightblade, Class::Test],
             ..base
         };
         assert!(run_matches(&map.layout, &bad).is_err());

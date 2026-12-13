@@ -14,8 +14,8 @@
 //! back into reach when out of it. Through the middle of the script the
 //! opponent mends itself below half health, so it lives to the finish.
 //!
-//! The Gladiator is not playable yet (step c), so the scenario seats it
-//! with [`Arena::trial`]. It runs on the embedded data and the colosseum
+//! The Gladiator is playable since its bots play its kit (step c, ADR
+//! 0126), so the scenario seats it as a match does. It runs on the embedded data and the colosseum
 //! with no other input, deterministically, and the check reads every
 //! number from the data, so retuning keeps it true.
 
@@ -325,7 +325,7 @@ fn scaled(amount: u32, by: i64) -> u32 {
 /// south on the centre line, open floor between).
 pub fn run(layout: &Layout) -> Result<GladiatorReport, String> {
     let mut arena =
-        Arena::trial(layout.clone(), &[GLADIATOR, OPPONENT]).ok_or("no Gladiator trial")?;
+        Arena::seated(layout.clone(), &[GLADIATOR, OPPONENT]).ok_or("no Gladiator match")?;
     let mut report = GladiatorReport::default();
     let mut step = 0;
     // The opponent's two Pulses: under Grit, and before the Draught.

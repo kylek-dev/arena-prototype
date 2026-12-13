@@ -3714,15 +3714,16 @@ fn seat_classes_decode_within_bounds() {
         assert!(ServerMessage::decode(&frame).is_err(), "class {bad}");
     }
     // A class without a kit cannot be seated, even with its own resources.
-    let mut gladiator = snapshot.clone();
-    let kit = arena_sim::spells::class_kit(Class::Gladiator);
-    gladiator.fighters[0].class = WireClass(Class::Gladiator);
-    gladiator.fighters[0].health = kit.max_health;
-    gladiator.fighters[0].resources = WireResources(
+    let mut unbuilt = snapshot.clone();
+    let kit = arena_sim::spells::class_kit(Class::Nightblade);
+    assert!(!kit.playable);
+    unbuilt.fighters[0].class = WireClass(Class::Nightblade);
+    unbuilt.fighters[0].health = kit.max_health;
+    unbuilt.fighters[0].resources = WireResources(
         Resources::from_slice(&kit.resources.iter().map(|r| r.start).collect::<Vec<_>>()).unwrap(),
     );
     assert_eq!(
-        ServerMessage::decode(&ServerMessage::Snapshot(gladiator).encode()),
+        ServerMessage::decode(&ServerMessage::Snapshot(unbuilt).encode()),
         Err(DecodeError::OverLimit)
     );
     // A cast outside the fighter's kit is not a state the rules make.

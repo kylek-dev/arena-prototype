@@ -14,7 +14,7 @@ use arena_sim::spells::SpellId;
 use serde::Serialize;
 
 /// Version of the `HeadlessReport` JSON schema.
-pub const TELEMETRY_SCHEMA_VERSION: u32 = 1;
+pub const TELEMETRY_SCHEMA_VERSION: u32 = 2;
 
 /// Outcome of a single completed arena round.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -492,9 +492,17 @@ pub struct HeadlessReport {
     pub duration: DurationSummary,
     pub combat: CombatMetrics,
     pub tick_compute: TickComputeSummary,
+    /// How often each team's bots used each ability (ADR 0126): team 0's
+    /// and team 1's (their classes are `classes`), by ability id, counting
+    /// every cast the rules accepted (a cast or attack input not refused
+    /// that tick).
+    pub ability_uses: AbilityUses,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub matches: Vec<MatchRecord>,
 }
+
+/// Accepted casts by team, then ability id.
+pub type AbilityUses = [BTreeMap<String, u64>; 2];
 
 impl fmt::Display for HeadlessReport {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -577,6 +585,18 @@ impl fmt::Display for HeadlessReport {
             self.tick_compute.max_us,
             self.tick_compute.ticks_per_second,
         )?;
+        for (team, uses) in self.ability_uses.iter().enumerate() {
+            let list: Vec<String> = uses
+                .iter()
+                .map(|(ability, count)| format!("{ability} {count}"))
+                .collect();
+            writeln!(
+                f,
+                "uses team {team}    {} ({})",
+                list.join(", "),
+                self.classes[team]
+            )?;
+        }
         writeln!(f, "state hash     {:016x}", self.combined_state_hash)?;
         writeln!(f, "combat data    {}", self.combat_data_version)?;
         writeln!(

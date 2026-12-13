@@ -259,14 +259,16 @@ fn expected_anchors(prev: &WireAnchors, tick_delta: u64) -> WireAnchors {
         prev.0
             .iter()
             .filter_map(|anchor| match anchor.flare {
-                Some(flare) => (flare.remaining_ticks > dt).then_some(arena_sim::anchors::Anchor {
+                // `then`, not `then_some`: the subtraction must wait for
+                // the test, or a move or flare ending this tick underflows.
+                Some(flare) => (flare.remaining_ticks > dt).then(|| arena_sim::anchors::Anchor {
                     flare: Some(arena_sim::anchors::Flare {
                         remaining_ticks: flare.remaining_ticks - dt,
                         ..flare
                     }),
                     ..*anchor
                 }),
-                None => (anchor.remaining_ticks > dt).then_some(arena_sim::anchors::Anchor {
+                None => (anchor.remaining_ticks > dt).then(|| arena_sim::anchors::Anchor {
                     remaining_ticks: anchor.remaining_ticks - dt,
                     ..*anchor
                 }),
@@ -281,7 +283,7 @@ fn expected_anchors(prev: &WireAnchors, tick_delta: u64) -> WireAnchors {
 fn expected_motion(prev: Option<WireMotion>, tick_delta: u64) -> Option<WireMotion> {
     let motion = prev?;
     let dt = u32::try_from(tick_delta).unwrap_or(u32::MAX);
-    (motion.remaining_ticks > dt).then_some(WireMotion {
+    (motion.remaining_ticks > dt).then(|| WireMotion {
         remaining_ticks: motion.remaining_ticks - dt,
         ..motion
     })
@@ -996,6 +998,60 @@ mod tests {
     use arena_sim::arena::{ActorInput, Arena, Axes, CastAction};
     use arena_sim::spells::SpellId;
 
+    /// A timed move with fewer ticks left than the delta's step is simply
+    /// expected gone; computing what it would hold must not underflow (a
+    /// Gladiator bot's leap ending between two snapshots once did).
+    /// An anchor, or its flare, with fewer ticks left than the step is
+    /// expected gone (or closed) without underflowing; one that outlives
+    /// the step is expected that much shorter.
+    #[test]
+    fn an_anchor_or_flare_ending_within_the_step_is_expected_gone() {
+        use arena_sim::anchors::{Anchor, AnchorKind, Flare};
+        let anchor = Anchor {
+            kind: AnchorKind::named("test_tear").expect("the fixture anchor"),
+            centre: arena_sim::arena::Position { x: 0, z: 0 },
+            remaining_ticks: 1,
+            flare: None,
+        };
+        let flaring = Anchor {
+            remaining_ticks: 90,
+            flare: Some(Flare {
+                spell: SpellId::named("test_collapse"),
+                remaining_ticks: 1,
+            }),
+            ..anchor
+        };
+        let lasting = Anchor {
+            remaining_ticks: 90,
+            ..anchor
+        };
+        let expected = expected_anchors(&WireAnchors(vec![anchor, flaring, lasting]), 2);
+        assert_eq!(
+            expected.0,
+            [Anchor {
+                remaining_ticks: 88,
+                ..lasting
+            }]
+        );
+    }
+
+    #[test]
+    fn a_move_ending_within_the_step_is_expected_gone() {
+        let motion = WireMotion {
+            kind: crate::WireDisplacement::Leap,
+            spell: crate::WireSpell::named("vaulting_strike"),
+            goal: crate::WireMotionGoal::Point([0, 0]),
+            step_mm: 100,
+            remaining_ticks: 1,
+            untargetable: false,
+        };
+        assert_eq!(expected_motion(Some(motion), 2), None);
+        assert_eq!(
+            expected_motion(Some(motion), 0).map(|motion| motion.remaining_ticks),
+            Some(1)
+        );
+    }
+
     #[test]
     fn lossless_delta_round_trips_full_combat_and_matches_zero_alloc_size() {
         let layout = arena_map::colosseum().layout;
@@ -1371,7 +1427,7 @@ mod tests {
         // data cannot seat (or whose resources differ) fails validation.
         let mut bad = good.clone();
         bad.fighters[0].mask = MASK_CLASS;
-        bad.fighters[0].class = crate::WireClass(arena_sim::classes::Class::Gladiator);
+        bad.fighters[0].class = crate::WireClass(arena_sim::classes::Class::Nightblade);
         let mut frame = bad.encode();
         assert_eq!(
             SnapshotDelta::apply(&s1, &frame),
@@ -1384,7 +1440,7 @@ mod tests {
             .position(|window| window == mask)
             .expect("fighter 0's mask")
             + mask.len();
-        assert_eq!(frame[at], arena_sim::classes::Class::Gladiator.index());
+        assert_eq!(frame[at], arena_sim::classes::Class::Nightblade.index());
         frame[at] = u8::try_from(arena_sim::classes::Class::ALL.len()).unwrap();
         assert_eq!(
             SnapshotDelta::apply(&s1, &frame),

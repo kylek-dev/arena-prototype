@@ -1740,3 +1740,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): hub block filter for attacks, refusal tests for hidden, untargetable and hub targets, held spells no longer delayed a tick, engaging while controlled recorded as proposed, Decapitate thresholds read from data, an icon id for the attack slot, PROTOCOL.md placement, `Arena::trial` marked test-only.
 - **Learnings:** class behaviour tests read the embedded kit like the other arena tests; hard-coded design numbers must still come from the data.
 - **Next Recommended Slice:** Gladiator step c, bot play, and turning the class playable (`auto/gladiator-bots`).
+
+## 2026-12-13 — Class kits Phase 3, Gladiator step c: bot play
+- **Branch / Commit:** `auto/gladiator-bots`
+- **Base / PR:** `auto/gladiator-tests` (#213), stacked
+- **Lane:** A
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 recipe step c for the Gladiator, and turning it playable (ADR 0126 proposed).
+- **Changes:** per-class bot lists in `assets/data/bots/` with a shared condition vocabulary (`docs/BOTS.md`), validated at load; the test classes play the PlagueDoctor list; online bots see summons; the Gladiator's list; a bot-vs-bot proof over seeds 1–4 requiring every active ability; the Gladiator playable; an underflow in the snapshot delta helpers fixed (debug builds only).
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1433 Rust, 69 Python plus 9 under uv, 75 node, 109 Vitest files / 814 tests; headless winner 0, the Gladiator scenario and the bot proof; smoke 1140 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important; bots read only what their seat sees. Minor (fixed): Break Free's draw order restored, uses counted per team, the binary checks finished matches, a seed sweep (lowest count Vaulting Strike 8), anchor and flare regression tests, a test comment.
+- **Learnings:** a proof that every ability is used needs a seed sweep, or one retune drops a rare ability to zero.
+- **Next Recommended Slice:** Gladiator step d, icons (`auto/gladiator-icons`).

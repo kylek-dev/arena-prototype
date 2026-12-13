@@ -1,0 +1,1320 @@
+//! Bot priority lists in data (ADR 0126): for each class, an ordered list of
+//! rules naming an ability of its kit, whom it is used on and when, read
+//! from the TOML files in `assets/data/bots/`. The policy
+//! ([`crate::policy::decide`]) walks the list every tick and uses the first
+//! rule whose ability is ready and whose conditions hold. The files are
+//! embedded at compile time and validated once, on first use, against the
+//! embedded combat data. The format and its vocabulary are in
+//! `docs/BOTS.md`.
+//!
+//! Bot data is not combat data: it never changes the rules or their data
+//! version, and the server never reads it.
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use arena_sim::TICKS_PER_SECOND;
+use arena_sim::arena::{CastAction, Combatant, Position};
+use arena_sim::auras::AuraEffect;
+use arena_sim::classes::{Class, Resource};
+use arena_sim::conditions::{UnitView, holds_in};
+use arena_sim::data::{CombatData, Source};
+use arena_sim::spells::{Control, SpellId, SpellTarget, class_kit};
+use serde::Deserialize;
+
+use crate::policy::Rng;
+
+/// Every bot file, embedded. A class with no file of its own plays the
+/// list of the first class it `includes` (the test classes play the
+/// PlagueDoctor's); every class a seat may play must have one or the other.
+pub const BOT_FILES: [Source<'static>; 2] = [
+    Source {
+        path: "assets/data/bots/gladiator.toml",
+        text: include_str!("../../../assets/data/bots/gladiator.toml"),
+    },
+    Source {
+        path: "assets/data/bots/plaguedoctor.toml",
+        text: include_str!("../../../assets/data/bots/plaguedoctor.toml"),
+    },
+];
+
+/// Most rules one list may hold.
+pub const MAX_RULES: usize = 64;
+/// Most conditions one rule may hold.
+pub const MAX_CONDITIONS: usize = 8;
+/// Longest wait a condition may name (`at_least_ms`).
+pub const MAX_WAIT_MS: u32 = 60_000;
+/// Longest distance a condition may name, in millimetres (a spell's range
+/// is a `u16`).
+pub const MAX_DISTANCE_MM: u32 = u16::MAX as u32;
+/// Most enemies an `EnemiesWithin` may ask for (a full team).
+pub const MAX_ENEMIES: u32 = arena_sim::map::MAX_TEAM as u32;
+
+/// One bot file (`assets/data/bots/<class>.toml`).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BotFile {
+    /// The class it plays (a [`Class::id`]).
+    pub class: String,
+    /// Its rules, highest priority first.
+    pub rules: Vec<RuleData>,
+}
+
+/// One rule of a list, as written.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RuleData {
+    /// The ability it uses: an id in the class's kit.
+    pub ability: String,
+    /// Whom it is used on. Default: `Self` for an ability aimed at oneself
+    /// or a friend, else `Target`.
+    #[serde(default)]
+    pub on: Option<On>,
+    /// Conditions that must all hold, besides the ability being usable.
+    #[serde(default)]
+    pub when: Vec<ConditionData>,
+    /// Once everything else holds, the chance in percent that the rule
+    /// fires this tick (1 to 100; default 100). A failed roll passes to the
+    /// next rule.
+    #[serde(default)]
+    pub chance_percent: Option<u32>,
+}
+
+/// Whom a rule's ability is used on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum On {
+    /// The enemy the bot chases (players first, then summons).
+    Target,
+    /// The bot itself (self and friendly abilities).
+    #[serde(rename = "Self")]
+    Me,
+    /// Each enemy, player or summon, in roster order: the first that
+    /// meets the conditions and is in range.
+    AnyEnemy,
+    /// Each enemy player other than the bot's target, nearest first.
+    OtherEnemy,
+    /// Each enemy summon or companion, nearest first.
+    EnemyUnit,
+}
+
+/// A condition as written (`when = [{ type = "...", ... }]`). "Target"
+/// conditions read the rule's target: the enemy the rule aims at, or for a
+/// rule on oneself the enemy the bot chases (they fail without one).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "type", deny_unknown_fields)]
+pub enum ConditionData {
+    /// The bot holds at least `amount` of `resource`.
+    ResourceAtLeast { resource: String, amount: u32 },
+    /// The bot holds less than `amount` of `resource`.
+    ResourceBelow { resource: String, amount: u32 },
+    /// The bot's health is below `percent` of its pool.
+    HealthBelow { percent: u32 },
+    /// The bot's health is above `percent` of its pool.
+    HealthAbove { percent: u32 },
+    /// The target's health is below `percent` of its pool.
+    TargetHealthBelow { percent: u32 },
+    /// The target's health is above `percent` of its pool.
+    TargetHealthAbove { percent: u32 },
+    /// The target has been casting or channelling for at least
+    /// `at_least_ms` (a reaction time; 0: any cast).
+    TargetCasting {
+        #[serde(default)]
+        at_least_ms: u32,
+    },
+    /// The target is within `mm`, or within the range of the ability
+    /// `range_of` (exactly one of the two).
+    TargetWithin {
+        #[serde(default)]
+        mm: Option<u32>,
+        #[serde(default)]
+        range_of: Option<String>,
+    },
+    /// The target is farther than `mm`, or than the range of `range_of`.
+    TargetBeyond {
+        #[serde(default)]
+        mm: Option<u32>,
+        #[serde(default)]
+        range_of: Option<String>,
+    },
+    /// The bot bears an aura of `ability` (from anyone).
+    HasAura { ability: String },
+    /// The bot bears no aura of `ability`.
+    LacksAura { ability: String },
+    /// The target bears an aura of `ability`; with `own` (the default)
+    /// only one the bot left.
+    TargetHasAura {
+        ability: String,
+        #[serde(default = "own_by_default")]
+        own: bool,
+    },
+    /// The target bears no such aura.
+    TargetLacksAura {
+        ability: String,
+        #[serde(default = "own_by_default")]
+        own: bool,
+    },
+    /// The target is under `control` (`Stun`, `Incapacitate`, `Fear`,
+    /// `Silence`, `Root` or `Disarm`).
+    TargetControlled { control: Control },
+    /// The target is stunned, incapacitated or feared.
+    TargetLostControl,
+    /// The target is neither stunned, incapacitated nor feared.
+    TargetFree,
+    /// The target bears an absorb shield.
+    TargetShielded,
+    /// The bot is rooted or slowed.
+    Snared,
+    /// The bot has been stunned, incapacitated or feared for at least
+    /// `at_least_ms` since it first saw it (Break Free).
+    LostControlFor { at_least_ms: u32 },
+    /// The rule's ability holds at least `count` charges.
+    ChargesAtLeast { count: u32 },
+    /// The ability `ability` of the bot's kit is off cooldown.
+    Ready { ability: String },
+    /// The ability `ability` of the bot's kit is cooling down.
+    Cooling { ability: String },
+    /// At least `at_least` enemies (players or summons) stand within
+    /// `within_mm` of the bot; with `marked_with`, only the rule's target
+    /// and enemies bearing the bot's own aura of one of those abilities
+    /// count.
+    EnemiesWithin {
+        within_mm: u32,
+        at_least: u32,
+        #[serde(default)]
+        marked_with: Vec<String>,
+    },
+    /// An enemy summon or companion stands within `within_mm`.
+    EnemyUnitWithin { within_mm: u32 },
+}
+
+const fn own_by_default() -> bool {
+    true
+}
+
+/// A resolved rule.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Rule {
+    pub ability: SpellId,
+    pub on: On,
+    pub when: Vec<Condition>,
+    /// 1 to 100.
+    pub chance_percent: u32,
+}
+
+/// A resolved condition: ids as [`SpellId`]s, times in ticks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Condition {
+    ResourceAtLeast(Resource, u32),
+    ResourceBelow(Resource, u32),
+    HealthBelow(u32),
+    HealthAbove(u32),
+    TargetHealthBelow(u32),
+    TargetHealthAbove(u32),
+    TargetCasting {
+        ticks: u32,
+    },
+    TargetWithin {
+        mm: u32,
+    },
+    TargetBeyond {
+        mm: u32,
+    },
+    HasAura(SpellId),
+    LacksAura(SpellId),
+    TargetHasAura {
+        spell: SpellId,
+        own: bool,
+    },
+    TargetLacksAura {
+        spell: SpellId,
+        own: bool,
+    },
+    TargetControlled(Control),
+    TargetLostControl,
+    TargetFree,
+    TargetShielded,
+    Snared,
+    LostControlFor {
+        ticks: u64,
+    },
+    ChargesAtLeast(u32),
+    Ready(SpellId),
+    Cooling(SpellId),
+    EnemiesWithin {
+        within_mm: u32,
+        at_least: u32,
+        marked_with: Vec<SpellId>,
+    },
+    EnemyUnitWithin {
+        within_mm: u32,
+    },
+}
+
+/// Every class's resolved list.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BotData {
+    lists: BTreeMap<Class, Vec<Rule>>,
+}
+
+/// Milliseconds to the nearest tick: bot reaction times need not be whole
+/// ticks (667 ms is 20 ticks at 30 Hz).
+pub fn ms_to_ticks(ms: u32) -> u32 {
+    ((u64::from(ms) * TICKS_PER_SECOND + 500) / 1_000) as u32
+}
+
+impl BotData {
+    /// The embedded bot files, validated against the embedded combat data.
+    ///
+    /// # Panics
+    ///
+    /// If they are invalid: `cargo test` checks them.
+    pub fn embedded() -> &'static Self {
+        static DATA: OnceLock<BotData> = OnceLock::new();
+        DATA.get_or_init(|| {
+            Self::from_sources(&BOT_FILES).unwrap_or_else(|errors| {
+                panic!("invalid embedded bot data:\n{}", errors.join("\n"))
+            })
+        })
+    }
+
+    /// Parses and validates bot files against the embedded combat data.
+    /// Every error names its file, rule and field.
+    pub fn from_sources(sources: &[Source<'_>]) -> Result<Self, Vec<String>> {
+        let mut errors = Vec::new();
+        let mut lists = BTreeMap::new();
+        for source in sources {
+            let file = match toml::from_str::<BotFile>(source.text) {
+                Ok(file) => file,
+                Err(error) => {
+                    errors.push(format!("{}: {}", source.path, error.to_string().trim_end()));
+                    continue;
+                }
+            };
+            let Some(class) = Class::from_id(&file.class) else {
+                errors.push(format!("{}: unknown class `{}`", source.path, file.class));
+                continue;
+            };
+            if lists.contains_key(&class) {
+                errors.push(format!(
+                    "{}: class `{}` has a bot list already",
+                    source.path, file.class
+                ));
+                continue;
+            }
+            if !class_kit(class).playable {
+                errors.push(format!(
+                    "{}: class `{}` cannot be played yet (`playable = false`); its bots wait for its kit",
+                    source.path, file.class
+                ));
+                continue;
+            }
+            let rules = resolve_list(class, &file, source.path, &mut errors);
+            lists.insert(class, rules);
+        }
+        let data = Self { lists };
+        // Every class a seat may play has a list, its own or an included
+        // class's.
+        for class in Class::ALL {
+            if class_kit(class).playable && data.rules_for(class).is_empty() {
+                errors.push(format!(
+                    "class `{}` is playable but has no bot list (add assets/data/bots/{}.toml)",
+                    class.id(),
+                    class.id()
+                ));
+            }
+        }
+        if errors.is_empty() {
+            Ok(data)
+        } else {
+            Err(errors)
+        }
+    }
+
+    /// `class`'s rules: its own list, else the first included class's.
+    pub fn rules_for(&self, class: Class) -> &[Rule] {
+        if let Some(rules) = self.lists.get(&class) {
+            return rules;
+        }
+        CombatData::embedded()
+            .class_of(class)
+            .and_then(|file| file.includes.first())
+            .and_then(|id| Class::from_id(id))
+            .and_then(|included| self.lists.get(&included))
+            .map_or(&[], Vec::as_slice)
+    }
+}
+
+fn resolve_list(class: Class, file: &BotFile, path: &str, errors: &mut Vec<String>) -> Vec<Rule> {
+    let kit = class_kit(class);
+    if file.rules.is_empty() {
+        errors.push(format!("{path}: `rules` is empty"));
+    }
+    if file.rules.len() > MAX_RULES {
+        errors.push(format!(
+            "{path}: {} rules, at most {MAX_RULES}",
+            file.rules.len()
+        ));
+    }
+    let in_kit = |id: &str, at: &str, field: &str, errors: &mut Vec<String>| -> Option<SpellId> {
+        match SpellId::from_key(id) {
+            None => {
+                errors.push(format!("{at}: `{field}`: unknown ability `{id}`"));
+                None
+            }
+            Some(spell) if !kit.knows(spell) => {
+                errors.push(format!(
+                    "{at}: `{field}`: `{id}` is not in the `{}` kit",
+                    class.id()
+                ));
+                None
+            }
+            Some(spell) => Some(spell),
+        }
+    };
+    let known = |id: &str, at: &str, field: &str, errors: &mut Vec<String>| -> Option<SpellId> {
+        let spell = SpellId::from_key(id);
+        if spell.is_none() {
+            errors.push(format!("{at}: `{field}`: unknown ability `{id}`"));
+        }
+        spell
+    };
+    let mut rules = Vec::new();
+    for (index, data) in file.rules.iter().enumerate() {
+        let at = format!("{path}: rule {} (`{}`)", index + 1, data.ability);
+        let Some(ability) = in_kit(&data.ability, &at, "ability", errors) else {
+            continue;
+        };
+        let target = ability.spell().target;
+        let aims_at_self = matches!(
+            target,
+            SpellTarget::SelfTarget | SpellTarget::Friendly | SpellTarget::NoTarget
+        );
+        let on = data
+            .on
+            .unwrap_or(if aims_at_self { On::Me } else { On::Target });
+        let fits = match on {
+            On::Me => aims_at_self || target == SpellTarget::EnemyOrFriendly,
+            _ => matches!(
+                target,
+                SpellTarget::Enemy
+                    | SpellTarget::Ground
+                    | SpellTarget::EnemyOrFriendly
+                    | SpellTarget::EnemyOrFriendlyNotSelf
+            ),
+        };
+        if !fits {
+            errors.push(format!(
+                "{at}: `on = {on:?}` does not fit an ability aimed at {target:?}"
+            ));
+        }
+        let chance_percent = data.chance_percent.unwrap_or(100);
+        if !(1..=100).contains(&chance_percent) {
+            errors.push(format!(
+                "{at}: `chance_percent` is {chance_percent}, must be 1 to 100"
+            ));
+        }
+        if data.when.len() > MAX_CONDITIONS {
+            errors.push(format!(
+                "{at}: {} conditions, at most {MAX_CONDITIONS}",
+                data.when.len()
+            ));
+        }
+        let mut when = Vec::new();
+        for (number, condition) in data.when.iter().enumerate() {
+            let at = format!("{at}, condition {}", number + 1);
+            if let Some(condition) =
+                resolve_condition(class, ability, condition, &at, errors, &in_kit, &known)
+            {
+                when.push(condition);
+            }
+        }
+        rules.push(Rule {
+            ability,
+            on,
+            when,
+            chance_percent,
+        });
+    }
+    rules
+}
+
+type Lookup<'a> = dyn Fn(&str, &str, &str, &mut Vec<String>) -> Option<SpellId> + 'a;
+
+fn resolve_condition(
+    class: Class,
+    ability: SpellId,
+    data: &ConditionData,
+    at: &str,
+    errors: &mut Vec<String>,
+    in_kit: &Lookup<'_>,
+    known: &Lookup<'_>,
+) -> Option<Condition> {
+    let percent = |value: u32, low: u32, high: u32, errors: &mut Vec<String>| {
+        if !(low..=high).contains(&value) {
+            errors.push(format!(
+                "{at}: `percent` is {value}, must be {low} to {high}"
+            ));
+        }
+        value
+    };
+    let resource = |id: &str, amount: u32, errors: &mut Vec<String>| -> Option<(Resource, u32)> {
+        let Some(resource) = Resource::from_name(id) else {
+            errors.push(format!("{at}: `resource`: unknown resource `{id}`"));
+            return None;
+        };
+        let Some(kit) = class_kit(class).resource(resource) else {
+            errors.push(format!(
+                "{at}: `resource`: the `{}` class has no {id}",
+                class.id()
+            ));
+            return None;
+        };
+        if amount == 0 || amount > kit.max {
+            errors.push(format!(
+                "{at}: `amount` is {amount}, must be 1 to {id}'s maximum {}",
+                kit.max
+            ));
+        }
+        Some((resource, amount))
+    };
+    let distance =
+        |mm: Option<u32>, range_of: &Option<String>, errors: &mut Vec<String>| match (mm, range_of)
+        {
+            (Some(mm), None) => {
+                if !(1..=MAX_DISTANCE_MM).contains(&mm) {
+                    errors.push(format!(
+                        "{at}: `mm` is {mm}, must be 1 to {MAX_DISTANCE_MM}"
+                    ));
+                }
+                Some(mm)
+            }
+            (None, Some(id)) => {
+                known(id, at, "range_of", errors).map(|spell| u32::from(spell.spell().range))
+            }
+            _ => {
+                errors.push(format!("{at}: exactly one of `mm` and `range_of`"));
+                None
+            }
+        };
+    let wait = |ms: u32, errors: &mut Vec<String>| {
+        if ms > MAX_WAIT_MS {
+            errors.push(format!(
+                "{at}: `at_least_ms` is {ms}, at most {MAX_WAIT_MS}"
+            ));
+        }
+        ms_to_ticks(ms)
+    };
+    let within = |mm: u32, errors: &mut Vec<String>| {
+        if !(1..=MAX_DISTANCE_MM).contains(&mm) {
+            errors.push(format!(
+                "{at}: `within_mm` is {mm}, must be 1 to {MAX_DISTANCE_MM}"
+            ));
+        }
+        mm
+    };
+    Some(match data {
+        ConditionData::ResourceAtLeast {
+            resource: id,
+            amount,
+        } => {
+            let (resource, amount) = resource(id, *amount, errors)?;
+            Condition::ResourceAtLeast(resource, amount)
+        }
+        ConditionData::ResourceBelow {
+            resource: id,
+            amount,
+        } => {
+            let (resource, amount) = resource(id, *amount, errors)?;
+            Condition::ResourceBelow(resource, amount)
+        }
+        ConditionData::HealthBelow { percent: p } => {
+            Condition::HealthBelow(percent(*p, 1, 100, errors))
+        }
+        ConditionData::HealthAbove { percent: p } => {
+            Condition::HealthAbove(percent(*p, 0, 99, errors))
+        }
+        ConditionData::TargetHealthBelow { percent: p } => {
+            Condition::TargetHealthBelow(percent(*p, 1, 100, errors))
+        }
+        ConditionData::TargetHealthAbove { percent: p } => {
+            Condition::TargetHealthAbove(percent(*p, 0, 99, errors))
+        }
+        ConditionData::TargetCasting { at_least_ms } => Condition::TargetCasting {
+            ticks: wait(*at_least_ms, errors),
+        },
+        ConditionData::TargetWithin { mm, range_of } => Condition::TargetWithin {
+            mm: distance(*mm, range_of, errors)?,
+        },
+        ConditionData::TargetBeyond { mm, range_of } => Condition::TargetBeyond {
+            mm: distance(*mm, range_of, errors)?,
+        },
+        ConditionData::HasAura { ability } => {
+            Condition::HasAura(known(ability, at, "ability", errors)?)
+        }
+        ConditionData::LacksAura { ability } => {
+            Condition::LacksAura(known(ability, at, "ability", errors)?)
+        }
+        ConditionData::TargetHasAura { ability, own } => Condition::TargetHasAura {
+            spell: known(ability, at, "ability", errors)?,
+            own: *own,
+        },
+        ConditionData::TargetLacksAura { ability, own } => Condition::TargetLacksAura {
+            spell: known(ability, at, "ability", errors)?,
+            own: *own,
+        },
+        ConditionData::TargetControlled { control } => Condition::TargetControlled(*control),
+        ConditionData::TargetLostControl => Condition::TargetLostControl,
+        ConditionData::TargetFree => Condition::TargetFree,
+        ConditionData::TargetShielded => Condition::TargetShielded,
+        ConditionData::Snared => Condition::Snared,
+        ConditionData::LostControlFor { at_least_ms } => {
+            if *at_least_ms == 0 {
+                errors.push(format!("{at}: `at_least_ms` must be above 0"));
+            }
+            Condition::LostControlFor {
+                ticks: u64::from(wait(*at_least_ms, errors)),
+            }
+        }
+        ConditionData::ChargesAtLeast { count } => {
+            let charges = ability.spell().charges;
+            if *count == 0 || *count > charges {
+                errors.push(format!(
+                    "{at}: `count` is {count}, must be 1 to the ability's {charges} charges"
+                ));
+            }
+            Condition::ChargesAtLeast(*count)
+        }
+        ConditionData::Ready { ability } => {
+            Condition::Ready(in_kit(ability, at, "ability", errors)?)
+        }
+        ConditionData::Cooling { ability } => {
+            Condition::Cooling(in_kit(ability, at, "ability", errors)?)
+        }
+        ConditionData::EnemiesWithin {
+            within_mm,
+            at_least,
+            marked_with,
+        } => {
+            if !(1..=MAX_ENEMIES).contains(at_least) {
+                errors.push(format!(
+                    "{at}: `at_least` is {at_least}, must be 1 to {MAX_ENEMIES}"
+                ));
+            }
+            let marked: Vec<SpellId> = marked_with
+                .iter()
+                .filter_map(|id| known(id, at, "marked_with", errors))
+                .collect();
+            Condition::EnemiesWithin {
+                within_mm: within(*within_mm, errors),
+                at_least: *at_least,
+                marked_with: marked,
+            }
+        }
+        ConditionData::EnemyUnitWithin { within_mm } => Condition::EnemyUnitWithin {
+            within_mm: within(*within_mm, errors),
+        },
+    })
+}
+
+/// What the rules may read when one bot decides: the authoritative state
+/// as the tick began, whom it chases and how long it has lost control.
+#[derive(Clone, Copy, Debug)]
+pub struct View<'a> {
+    pub actor: usize,
+    pub tick: u64,
+    pub fighters: &'a [Combatant],
+    /// The enemy the bot chases, if any.
+    pub target: Option<usize>,
+    /// Ticks since the bot first saw itself lose control, while it has.
+    pub lost_control_ticks: Option<u64>,
+}
+
+impl View<'_> {
+    fn me(&self) -> &Combatant {
+        &self.fighters[self.actor]
+    }
+
+    /// Whether the bot may aim at `index`: a standing enemy it can see
+    /// that enemies may target (ADR 0104, ADR 0112).
+    pub fn targetable(&self, index: usize) -> bool {
+        let me = self.me();
+        self.fighters.get(index).is_some_and(|fighter| {
+            index % 2 != self.actor % 2
+                && fighter.health > 0
+                && !fighter.untargetable()
+                && !arena_sim::stealth::hidden_from(me, fighter)
+        })
+    }
+
+    fn distance_squared(&self, index: usize) -> i64 {
+        self.me()
+            .position
+            .distance_squared(self.fighters[index].position)
+    }
+
+    /// The enemies a rule's `on` names, in the order they are tried.
+    fn candidates(&self, on: On) -> Vec<usize> {
+        let enemies = || (0..self.fighters.len()).filter(|&index| self.targetable(index));
+        let nearest = |mut list: Vec<usize>| {
+            list.sort_by_key(|&index| (self.distance_squared(index), index));
+            list
+        };
+        match on {
+            On::Me => vec![self.actor],
+            On::Target => self.target.into_iter().collect(),
+            On::AnyEnemy => enemies().collect(),
+            On::OtherEnemy => nearest(
+                enemies()
+                    .filter(|&index| {
+                        Some(index) != self.target && self.fighters[index].unit.is_none()
+                    })
+                    .collect(),
+            ),
+            On::EnemyUnit => nearest(
+                enemies()
+                    .filter(|&index| self.fighters[index].unit.is_some())
+                    .collect(),
+            ),
+        }
+    }
+}
+
+/// Whether the bot could use `spell` now, judged from its own state alone:
+/// in its kit, off cooldown, affordable, off the global cooldown unless it
+/// ignores it, not stopped by a control, a lockout or its own motion, and
+/// for a timed cast that must stand still, on the ground.
+pub fn usable(me: &Combatant, spell: SpellId) -> bool {
+    let def = me.spell(spell);
+    me.knows(spell)
+        && me.cooldown_remaining(spell) == 0
+        && def
+            .resource_costs
+            .iter()
+            .all(|cost| me.resource(cost.resource) >= cost.amount)
+        && (def.gcd == arena_sim::spells::GcdType::OffGcd || me.gcd_remaining == 0)
+        && !me.auras.controls().against(spell).blocks(spell)
+        && !me.lockouts.blocks(spell.spell())
+        && me.movement_gate(spell).is_ok()
+        && (def.cast_ticks == 0 || def.can_cast_while_moving || me.height == 0)
+}
+
+fn unit_view(index: usize, fighter: &Combatant) -> UnitView<'_> {
+    UnitView {
+        id: index,
+        health: fighter.health,
+        max_health: fighter.max_health(),
+        auras: &fighter.auras,
+    }
+}
+
+fn below(health: u32, max: u32, percent: u32) -> bool {
+    u64::from(health) * 100 < u64::from(max) * u64::from(percent)
+}
+
+fn above(health: u32, max: u32, percent: u32) -> bool {
+    u64::from(health) * 100 > u64::from(max) * u64::from(percent)
+}
+
+fn own_aura(fighter: &Combatant, spell: SpellId, caster: Option<usize>) -> bool {
+    arena_sim::conditions::has_aura(&fighter.auras, spell, caster)
+}
+
+/// Whether `condition` holds for the bot with the rule's target `subject`.
+pub fn holds(
+    condition: &Condition,
+    view: &View<'_>,
+    ability: SpellId,
+    subject: Option<usize>,
+) -> bool {
+    let me = view.me();
+    let them = subject.and_then(|index| view.fighters.get(index));
+    let target = |test: &dyn Fn(&Combatant) -> bool| them.is_some_and(test);
+    let within = |index: usize, mm: u32| view.distance_squared(index) <= i64::from(mm).pow(2);
+    match condition {
+        Condition::ResourceAtLeast(resource, amount) => me.resource(*resource) >= *amount,
+        Condition::ResourceBelow(resource, amount) => me.resource(*resource) < *amount,
+        Condition::HealthBelow(percent) => below(me.health, me.max_health(), *percent),
+        Condition::HealthAbove(percent) => above(me.health, me.max_health(), *percent),
+        Condition::TargetHealthBelow(percent) => {
+            target(&|them| below(them.health, them.max_health(), *percent))
+        }
+        Condition::TargetHealthAbove(percent) => {
+            target(&|them| above(them.health, them.max_health(), *percent))
+        }
+        Condition::TargetCasting { ticks } => target(&|them| {
+            them.active_cast
+                .is_some_and(|cast| cast.total_ticks.saturating_sub(cast.remaining_ticks) >= *ticks)
+        }),
+        Condition::TargetWithin { mm } => subject.is_some_and(|index| within(index, *mm)),
+        Condition::TargetBeyond { mm } => subject.is_some_and(|index| !within(index, *mm)),
+        Condition::HasAura(spell) => own_aura(me, *spell, None),
+        Condition::LacksAura(spell) => !own_aura(me, *spell, None),
+        Condition::TargetHasAura { spell, own } => {
+            target(&|them| own_aura(them, *spell, own.then_some(view.actor)))
+        }
+        Condition::TargetLacksAura { spell, own } => {
+            target(&|them| !own_aura(them, *spell, own.then_some(view.actor)))
+        }
+        Condition::TargetControlled(control) => target(&|them| them.auras.controls().has(*control)),
+        Condition::TargetLostControl => target(&|them| them.auras.controls().lost_control()),
+        Condition::TargetFree => target(&|them| !them.auras.controls().lost_control()),
+        Condition::TargetShielded => target(&|them| {
+            them.auras.iter().any(|aura| {
+                aura.spec()
+                    .is_some_and(|spec| matches!(spec.effect, AuraEffect::Shield))
+            })
+        }),
+        Condition::Snared => {
+            me.auras.controls().has(Control::Root)
+                || me.auras.iter().any(|aura| {
+                    aura.spec().is_some_and(
+                        |spec| matches!(spec.effect, AuraEffect::MovementSpeed(p) if p < 0),
+                    )
+                })
+        }
+        Condition::LostControlFor { ticks } => {
+            view.lost_control_ticks.is_some_and(|held| held >= *ticks)
+        }
+        Condition::ChargesAtLeast(count) => me.charges(ability) >= *count,
+        Condition::Ready(spell) => me.knows(*spell) && me.cooldown_remaining(*spell) == 0,
+        Condition::Cooling(spell) => me.knows(*spell) && me.cooldown_remaining(*spell) > 0,
+        Condition::EnemiesWithin {
+            within_mm,
+            at_least,
+            marked_with,
+        } => {
+            let counted = (0..view.fighters.len())
+                .filter(|&index| view.targetable(index) && within(index, *within_mm))
+                .filter(|&index| {
+                    marked_with.is_empty()
+                        || Some(index) == subject
+                        || marked_with
+                            .iter()
+                            .any(|&spell| own_aura(&view.fighters[index], spell, Some(view.actor)))
+                })
+                .count();
+            counted >= *at_least as usize
+        }
+        Condition::EnemyUnitWithin { within_mm } => (0..view.fighters.len()).any(|index| {
+            view.targetable(index)
+                && view.fighters[index].unit.is_some()
+                && within(index, *within_mm)
+        }),
+    }
+}
+
+/// Whether `index` stands within `spell`'s range of the bot (and beyond
+/// its minimum).
+fn in_range(view: &View<'_>, spell: SpellId, index: usize) -> bool {
+    let def = spell.spell();
+    let distance = view.distance_squared(index);
+    distance <= i64::from(def.range).pow(2) && distance >= i64::from(def.min_range).pow(2)
+}
+
+/// The action of the first rule of `rules` that fires: its ability usable,
+/// a target in range that passes the ability's own cast conditions, every
+/// rule condition met and its chance rolled. `rng` is drawn only for a
+/// rule with a chance below 100 that got that far.
+pub fn choose(rules: &[Rule], view: &View<'_>, rng: &mut Rng) -> Option<CastAction> {
+    let me = view.me();
+    for rule in rules {
+        if !usable(me, rule.ability) {
+            continue;
+        }
+        let def = rule.ability.spell();
+        for candidate in view.candidates(rule.on) {
+            let at_enemy = rule.on != On::Me;
+            if at_enemy && !in_range(view, rule.ability, candidate) {
+                continue;
+            }
+            let subject = if at_enemy {
+                Some(candidate)
+            } else {
+                view.target
+            };
+            let gate_target = if at_enemy {
+                Some(unit_view(candidate, &view.fighters[candidate]))
+            } else {
+                Some(unit_view(view.actor, me))
+            };
+            if !def.conditions.iter().all(|condition| {
+                holds_in(
+                    condition,
+                    unit_view(view.actor, me),
+                    gate_target,
+                    Some(view.fighters),
+                )
+            }) {
+                continue;
+            }
+            if !rule
+                .when
+                .iter()
+                .all(|condition| holds(condition, view, rule.ability, subject))
+            {
+                continue;
+            }
+            if rule.chance_percent < 100 && rng.unit() >= f64::from(rule.chance_percent) / 100.0 {
+                break;
+            }
+            return Some(action(rule.ability, def.target, candidate, view));
+        }
+    }
+    None
+}
+
+fn action(spell: SpellId, target: SpellTarget, candidate: usize, view: &View<'_>) -> CastAction {
+    match target {
+        SpellTarget::Ground => CastAction::CastAt {
+            spell,
+            point: Position {
+                x: view.fighters[candidate].position.x,
+                z: view.fighters[candidate].position.z,
+            },
+        },
+        _ => CastAction::Cast {
+            spell,
+            target: Some(candidate),
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arena_sim::auras::{Aura, Auras};
+
+    /// The shipped files with one replaced or added.
+    fn with(file: Source<'_>) -> Result<BotData, Vec<String>> {
+        let mut sources: Vec<Source<'_>> = BOT_FILES
+            .iter()
+            .copied()
+            .filter(|shipped| shipped.path != file.path)
+            .collect();
+        sources.push(file);
+        BotData::from_sources(&sources)
+    }
+
+    fn errors_of(text: &str) -> Vec<String> {
+        with(Source {
+            path: "assets/data/bots/gladiator.toml",
+            text,
+        })
+        .expect_err("refused")
+    }
+
+    fn assert_refused(text: &str, needle: &str) {
+        let errors = errors_of(text);
+        assert!(
+            errors.iter().any(|error| error.contains(needle)),
+            "no `{needle}` in {errors:#?}"
+        );
+    }
+
+    #[test]
+    fn the_shipped_bot_files_load() {
+        let data = BotData::embedded();
+        assert!(!data.rules_for(Class::Gladiator).is_empty());
+        assert!(!data.rules_for(Class::PlagueDoctor).is_empty());
+        // The test classes play the class they include.
+        assert_eq!(
+            data.rules_for(Class::Test),
+            data.rules_for(Class::PlagueDoctor)
+        );
+        assert_eq!(
+            data.rules_for(Class::TestMelee),
+            data.rules_for(Class::PlagueDoctor)
+        );
+        // No list for a class nobody may play.
+        assert!(data.rules_for(Class::Nightblade).is_empty());
+    }
+
+    #[test]
+    fn bot_files_are_validated() {
+        let rule = |body: &str| format!("class = \"gladiator\"\n[[rules]]\n{body}\n");
+        assert_refused(
+            &rule("ability = \"no_such_thing\""),
+            "unknown ability `no_such_thing`",
+        );
+        assert_refused(
+            &rule("ability = \"quell\""),
+            "is not in the `gladiator` kit",
+        );
+        assert_refused(
+            &rule("ability = \"sweeping_cut\"\nwhen = [{ type = \"HealthBelow\", percent = 0 }]"),
+            "`percent` is 0, must be 1 to 100",
+        );
+        assert_refused(
+            &rule(
+                "ability = \"sweeping_cut\"\nwhen = [{ type = \"TargetHealthAbove\", percent = 100 }]",
+            ),
+            "`percent` is 100, must be 0 to 99",
+        );
+        assert_refused(
+            &rule("ability = \"sweeping_cut\"\nchance_percent = 0"),
+            "`chance_percent` is 0",
+        );
+        assert_refused(
+            &rule(
+                "ability = \"sweeping_cut\"\nwhen = [{ type = \"ResourceAtLeast\", resource = \"Momentum\", amount = 101 }]",
+            ),
+            "must be 1 to Momentum's maximum 100",
+        );
+        assert_refused(
+            &rule(
+                "ability = \"sweeping_cut\"\nwhen = [{ type = \"ResourceAtLeast\", resource = \"Mana\", amount = 10 }]",
+            ),
+            "the `gladiator` class has no Mana",
+        );
+        assert_refused(
+            &rule(
+                "ability = \"sweeping_cut\"\nwhen = [{ type = \"TargetWithin\", mm = 3000, range_of = \"headlong\" }]",
+            ),
+            "exactly one of `mm` and `range_of`",
+        );
+        assert_refused(
+            &rule(
+                "ability = \"sweeping_cut\"\nwhen = [{ type = \"LostControlFor\", at_least_ms = 0 }]",
+            ),
+            "`at_least_ms` must be above 0",
+        );
+        assert_refused(
+            &rule(
+                "ability = \"sweeping_cut\"\nwhen = [{ type = \"TargetCasting\", at_least_ms = 90000 }]",
+            ),
+            "at most 60000",
+        );
+        assert_refused(
+            &rule("ability = \"sweeping_cut\"\nwhen = [{ type = \"ChargesAtLeast\", count = 1 }]"),
+            "the ability's 0 charges",
+        );
+        assert_refused(
+            &rule(
+                "ability = \"sweeping_cut\"\nwhen = [{ type = \"EnemiesWithin\", within_mm = 4000, at_least = 0 }]",
+            ),
+            "`at_least` is 0",
+        );
+        assert_refused(
+            &rule("ability = \"sweeping_cut\"\nwhen = [{ type = \"Ready\", ability = \"mend\" }]"),
+            "`mend` is not in the `gladiator` kit",
+        );
+        assert_refused(
+            &rule("ability = \"grit\"\non = \"Target\""),
+            "does not fit an ability aimed at SelfTarget",
+        );
+        assert_refused(
+            &rule("ability = \"sweeping_cut\"\non = \"Self\""),
+            "does not fit an ability aimed at Enemy",
+        );
+        assert_refused(
+            &rule("ability = \"sweeping_cut\"\nwhen = [{ type = \"Sometimes\" }]"),
+            "unknown variant `Sometimes`",
+        );
+        assert_refused(
+            &rule("ability = \"sweeping_cut\"\nprority = 3"),
+            "unknown field",
+        );
+        assert_refused("class = \"gladiator\"\nrules = []\n", "`rules` is empty");
+        assert_refused(
+            "class = \"paladin\"\nrules = []\n",
+            "unknown class `paladin`",
+        );
+        // A class nobody may play yet has no bots.
+        let errors = with(Source {
+            path: "assets/data/bots/nightblade.toml",
+            text: "class = \"nightblade\"\n[[rules]]\nability = \"break_free\"\n",
+        })
+        .expect_err("refused");
+        assert!(
+            errors
+                .iter()
+                .any(|error| error.contains("cannot be played yet"))
+        );
+        // Every playable class needs a list.
+        let errors = BotData::from_sources(&BOT_FILES[1..]).expect_err("refused");
+        assert!(
+            errors
+                .iter()
+                .any(|error| error.contains("class `gladiator` is playable but has no bot list")),
+            "{errors:#?}"
+        );
+    }
+
+    #[test]
+    fn reaction_times_round_to_the_nearest_tick() {
+        assert_eq!(ms_to_ticks(667), 20);
+        assert_eq!(ms_to_ticks(467), 14);
+        assert_eq!(ms_to_ticks(0), 0);
+        assert_eq!(ms_to_ticks(1_000), TICKS_PER_SECOND as u32);
+    }
+
+    fn gladiator(x: i32, z: i32) -> Combatant {
+        Combatant::of_class(Class::Gladiator, Position { x, z }, 0)
+    }
+
+    fn list(text: &str) -> Vec<Rule> {
+        let data = with(Source {
+            path: "assets/data/bots/gladiator.toml",
+            text: &format!("class = \"gladiator\"\n{text}"),
+        })
+        .unwrap();
+        data.rules_for(Class::Gladiator).to_vec()
+    }
+
+    fn view(fighters: &[Combatant], target: Option<usize>) -> View<'_> {
+        View {
+            actor: 0,
+            tick: 1,
+            fighters,
+            target,
+            lost_control_ticks: None,
+        }
+    }
+
+    fn cast(spell: &str, target: usize) -> Option<CastAction> {
+        Some(CastAction::Cast {
+            spell: SpellId::named(spell),
+            target: Some(target),
+        })
+    }
+
+    /// Resource, range and order: the first rule that fires wins; a rule
+    /// whose ability is not ready or affordable, or whose target is out of
+    /// its range, passes to the next.
+    #[test]
+    fn the_first_usable_rule_fires() {
+        let rules = list(
+            "[[rules]]\nability = \"crowd_pleaser\"\nwhen = [{ type = \"ResourceAtLeast\", resource = \"Momentum\", amount = 40 }]\n\
+             [[rules]]\nability = \"sweeping_cut\"\n",
+        );
+        let mut rng = Rng::new(1);
+        let mut me = gladiator(0, 0);
+        let enemy = gladiator(0, -1_500);
+        // No Momentum: the builder.
+        let fighters = [me.clone(), enemy.clone()];
+        assert_eq!(
+            choose(&rules, &view(&fighters, Some(1)), &mut rng),
+            cast("sweeping_cut", 1)
+        );
+        // Enough for the spender (whose own cost needs 40 anyway).
+        me.set_resource(Resource::Momentum, 40);
+        let fighters = [me.clone(), enemy.clone()];
+        assert_eq!(
+            choose(&rules, &view(&fighters, Some(1)), &mut rng),
+            cast("crowd_pleaser", 1)
+        );
+        // On its cooldown: the builder again.
+        me.cooldowns[SpellId::named("crowd_pleaser").index()] = 30;
+        let fighters = [me.clone(), enemy.clone()];
+        assert_eq!(
+            choose(&rules, &view(&fighters, Some(1)), &mut rng),
+            cast("sweeping_cut", 1)
+        );
+        // Out of reach: nothing.
+        let fighters = [me.clone(), gladiator(0, -9_000)];
+        assert_eq!(choose(&rules, &view(&fighters, Some(1)), &mut rng), None);
+        // Under the global cooldown: nothing on it.
+        me.gcd_remaining = 5;
+        let fighters = [me, enemy];
+        assert_eq!(choose(&rules, &view(&fighters, Some(1)), &mut rng), None);
+    }
+
+    /// The ability's own cast conditions hold too: Decapitate only above
+    /// 80% or below 20% of the target's health.
+    #[test]
+    fn an_abilitys_own_conditions_gate_its_rule() {
+        let rules = list("[[rules]]\nability = \"decapitate\"\n");
+        let mut rng = Rng::new(1);
+        let mut me = gladiator(0, 0);
+        me.set_resource(Resource::Momentum, 100);
+        let mut enemy = gladiator(0, -1_500);
+        let pool = enemy.max_health();
+        for (percent, fires) in [(100, true), (50, false), (10, true)] {
+            enemy.health = pool * percent / 100;
+            let fighters = [me.clone(), enemy.clone()];
+            assert_eq!(
+                choose(&rules, &view(&fighters, Some(1)), &mut rng).is_some(),
+                fires,
+                "{percent}%"
+            );
+        }
+    }
+
+    /// Health thresholds read the bot or its target; auras, controls and
+    /// casts read the rule's target.
+    #[test]
+    fn conditions_read_health_auras_controls_and_casts() {
+        let me = gladiator(0, 0);
+        let mut enemy = gladiator(0, -1_500);
+        let fighters = [me.clone(), enemy.clone()];
+        let v = view(&fighters, Some(1));
+        let spell = SpellId::named("sweeping_cut");
+        let check = |condition: Condition, v: &View<'_>| holds(&condition, v, spell, Some(1));
+        assert!(check(Condition::HealthAbove(99), &v));
+        assert!(!check(Condition::HealthBelow(100), &v));
+        assert!(check(Condition::TargetHealthAbove(99), &v));
+        assert!(check(Condition::TargetFree, &v));
+        assert!(!check(Condition::TargetLostControl, &v));
+        assert!(!check(Condition::TargetCasting { ticks: 0 }, &v));
+        assert!(check(Condition::TargetWithin { mm: 2_000 }, &v));
+        assert!(check(Condition::TargetBeyond { mm: 1_000 }, &v));
+        assert!(check(Condition::Ready(SpellId::named("headlong")), &v));
+        assert!(!check(Condition::Cooling(SpellId::named("headlong")), &v));
+        // Stunned by the bot's Skull Ringer, slowed by its Heel Cutter.
+        let ringer = SpellId::named("skull_ringer");
+        let cutter = SpellId::named("heel_cutter");
+        let effect_of = |spell: SpellId, wanted: &dyn Fn(AuraEffect) -> bool| {
+            (0..8)
+                .find(|&effect| {
+                    arena_sim::auras::aura_spec(spell, effect)
+                        .is_some_and(|spec| wanted(spec.effect))
+                })
+                .unwrap()
+        };
+        let stun = effect_of(ringer, &|effect| {
+            matches!(effect, AuraEffect::Control(Control::Stun))
+        });
+        let slow = effect_of(cutter, &|effect| {
+            matches!(effect, AuraEffect::MovementSpeed(_))
+        });
+        let aura = |spell, effect| Aura {
+            spell,
+            effect,
+            caster: 0,
+            remaining_ticks: 60,
+            amount: 0,
+        };
+        enemy.auras = Auras::from_list(&[aura(ringer, stun), aura(cutter, slow)]).unwrap();
+        enemy.active_cast = Some(arena_sim::arena::ActiveCastState {
+            spell: SpellId::named("millwheel"),
+            target: Some(0),
+            point: None,
+            remaining_ticks: 60,
+            total_ticks: 90,
+        });
+        let fighters = [me.clone(), enemy.clone()];
+        let v = view(&fighters, Some(1));
+        assert!(check(Condition::TargetLostControl, &v));
+        assert!(check(Condition::TargetControlled(Control::Stun), &v));
+        assert!(!check(Condition::TargetFree, &v));
+        assert!(check(
+            Condition::TargetHasAura {
+                spell: cutter,
+                own: true
+            },
+            &v
+        ));
+        assert!(!check(
+            Condition::TargetLacksAura {
+                spell: cutter,
+                own: false
+            },
+            &v
+        ));
+        assert!(check(Condition::TargetCasting { ticks: 30 }, &v));
+        assert!(!check(Condition::TargetCasting { ticks: 31 }, &v));
+        // The marked enemy counts for Millwheel's reach.
+        assert!(check(
+            Condition::EnemiesWithin {
+                within_mm: 4_000,
+                at_least: 1,
+                marked_with: vec![cutter],
+            },
+            &v
+        ));
+        assert!(!check(
+            Condition::EnemiesWithin {
+                within_mm: 4_000,
+                at_least: 2,
+                marked_with: vec![cutter],
+            },
+            &v
+        ));
+        // The bot slowed itself: snared.
+        let mut slowed = me;
+        slowed.auras = Auras::from_list(&[aura(cutter, slow)]).unwrap();
+        let fighters = [slowed, enemy];
+        assert!(check(Condition::Snared, &view(&fighters, Some(1))));
+        // How long control has held comes from the bot's memory.
+        let mut v = view(&fighters, Some(1));
+        v.lost_control_ticks = Some(19);
+        assert!(!check(Condition::LostControlFor { ticks: 20 }, &v));
+        v.lost_control_ticks = Some(20);
+        assert!(check(Condition::LostControlFor { ticks: 20 }, &v));
+    }
+
+    /// Whom a rule aims at: an interrupt at any casting enemy, a self
+    /// ability at the bot, a ground ability at its target's feet, and a
+    /// summon only when a rule names one.
+    #[test]
+    fn rules_aim_at_their_targets() {
+        let rules = list(
+            "[[rules]]\nability = \"pommel_crack\"\non = \"AnyEnemy\"\nwhen = [{ type = \"TargetCasting\", at_least_ms = 467 }]\n\
+             [[rules]]\nability = \"grit\"\nwhen = [{ type = \"HealthBelow\", percent = 50 }]\n\
+             [[rules]]\nability = \"vaulting_strike\"\nwhen = [{ type = \"TargetBeyond\", range_of = \"sweeping_cut\" }]\n\
+             [[rules]]\nability = \"sweeping_cut\"\non = \"EnemyUnit\"\n",
+        );
+        let mut rng = Rng::new(1);
+        let mut me = gladiator(0, 0);
+        // A casting enemy that is not the target, past the reaction time.
+        let target = gladiator(0, -10_000);
+        let mut caster = gladiator(1_000, 0);
+        caster.active_cast = Some(arena_sim::arena::ActiveCastState {
+            spell: SpellId::named("millwheel"),
+            target: Some(0),
+            point: None,
+            remaining_ticks: 60,
+            total_ticks: 90,
+        });
+        let fighters = [me.clone(), target.clone(), gladiator(0, 0), caster];
+        assert_eq!(
+            choose(&rules, &view(&fighters, Some(1)), &mut rng),
+            cast("pommel_crack", 3)
+        );
+        // Low on health: on itself.
+        me.health = me.max_health() / 3;
+        let fighters = [me.clone(), target.clone()];
+        assert_eq!(
+            choose(&rules, &view(&fighters, Some(1)), &mut rng),
+            cast("grit", 0)
+        );
+        // Healthy, its target 10 m off: a leap to its feet.
+        me.health = me.max_health();
+        let fighters = [me.clone(), target];
+        assert_eq!(
+            choose(&rules, &view(&fighters, Some(1)), &mut rng),
+            Some(CastAction::CastAt {
+                spell: SpellId::named("vaulting_strike"),
+                point: Position { x: 0, z: -10_000 },
+            })
+        );
+        // Without a target, the target rules pass and only self ones may
+        // fire.
+        let fighters = [me.clone(), gladiator(0, -10_000)];
+        assert_eq!(choose(&rules, &view(&fighters, None), &mut rng), None);
+    }
+
+    /// A chance rolls once the rest holds; a failed roll passes on.
+    #[test]
+    fn a_chance_rolls_last() {
+        let rules = list(
+            "[[rules]]\nability = \"sweeping_cut\"\nchance_percent = 50\n\
+             [[rules]]\nability = \"heel_cutter\"\nwhen = [{ type = \"ResourceAtLeast\", resource = \"Momentum\", amount = 10 }]\n",
+        );
+        let mut me = gladiator(0, 0);
+        me.set_resource(Resource::Momentum, 10);
+        let fighters = [me, gladiator(0, -1_500)];
+        let mut rng = Rng::new(3);
+        let picks: Vec<_> = (0..64)
+            .map(|_| choose(&rules, &view(&fighters, Some(1)), &mut rng))
+            .collect();
+        assert!(picks.contains(&cast("sweeping_cut", 1)));
+        assert!(picks.contains(&cast("heel_cutter", 1)));
+        // Out of range, no roll is drawn.
+        let far = [gladiator(0, 0), gladiator(0, -9_000)];
+        let mut a = Rng::new(3);
+        let b = a.clone();
+        assert_eq!(choose(&rules, &view(&far, Some(1)), &mut a), None);
+        assert_eq!(a.next_u64(), b.clone().next_u64());
+    }
+}

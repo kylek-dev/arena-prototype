@@ -11,8 +11,8 @@ use arena_headless::policy::Memory;
 use arena_headless::telemetry::CombatMetrics;
 use arena_protocol::prediction::{InterpDelay, Pacer, Predictor, TickRate};
 use arena_protocol::{
-    ClientMessage, ErrorCode, FighterState, InputFrame, MAX_FIGHTERS, PROTOCOL_VERSION,
-    ServerMessage, Snapshot, Welcome, WireAction, WireEvent,
+    ClientMessage, ErrorCode, FighterState, InputFrame, PROTOCOL_VERSION, ServerMessage, Snapshot,
+    Welcome, WireAction, WireEvent,
 };
 use arena_sim::arena::{ActorInput, CastAction, Combatant, MAX_ROUND_TICKS};
 use arena_sim::map::Layout;
@@ -656,12 +656,14 @@ fn players(fighters: &[FighterState]) -> usize {
 }
 
 /// Bot combat decision delegated to the canonical `arena_headless::policy::decide`.
-/// The server judges everything; the bot omits LOS checks on purpose. Bots
-/// fight the players and leave summons to the rules (ADR 0110): the policy
-/// sees the players only, never an enemy hidden in stealth (ADR 0112).
+/// The server judges everything; the bot omits LOS checks on purpose. The
+/// policy sees every fighter of the snapshot, summons included (ADR 0110),
+/// so a class's priority list may strike an enemy summon or companion
+/// (ADR 0126); it chases players first and never sees an enemy hidden in
+/// stealth (ADR 0112).
 pub fn decide(actor: usize, snapshot: &Snapshot, rng: &mut Rng, memory: &mut Memory) -> InputFrame {
-    let count = players(&snapshot.fighters).min(MAX_FIGHTERS);
-    let fighters: Vec<Combatant> = snapshot.fighters[..count]
+    let fighters: Vec<Combatant> = snapshot
+        .fighters
         .iter()
         .map(|state| {
             let mut fighter = state.combatant();
@@ -673,8 +675,7 @@ pub fn decide(actor: usize, snapshot: &Snapshot, rng: &mut Rng, memory: &mut Mem
             fighter
         })
         .collect();
-    let input =
-        arena_headless::policy::decide(actor, snapshot.tick, &fighters[..count], rng, memory);
+    let input = arena_headless::policy::decide(actor, snapshot.tick, &fighters, rng, memory);
     let movement = input.movement.map_or([0, 0], |axes| [axes.x, axes.z]);
     let facing = input.facing.unwrap_or(0);
     let action = match input.action {

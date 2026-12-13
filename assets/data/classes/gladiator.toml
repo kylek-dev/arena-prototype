@@ -2,10 +2,10 @@
 # The class design is docs/classes/gladiator.md; this file is its kit
 # (Phase 3 step a of planning/CLASS-KITS-PLAN.md): every ability and
 # passive of the kit file, amounts written against the 30,000 reference
-# pool (a kit's 1% is 300, ADR 0094). The class stays `playable = false`
-# until its bots exist (step c); the shared Break Free closes its kit then.
-# Its attack input starts its weapon swings (`attack`, ADR 0125). Format:
-# docs/ABILITIES.md.
+# pool (a kit's 1% is 300, ADR 0094). Playable since its bots play the
+# kit (step c, ADR 0126: assets/data/bots/gladiator.toml); the shared Break
+# Free closes its kit. Its attack input starts its weapon swings (`attack`,
+# ADR 0125). Format: docs/ABILITIES.md.
 #
 # Schools and dispels (ADR 0107, ADR 0105, TEMPLATE.md "Dispels"): every
 # ability is Martial (a physical school that a silence never stops), so
@@ -20,7 +20,6 @@
 id = "gladiator"
 name = "Gladiator"
 role = "melee"
-playable = false
 # Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
 colour = "ember-5"
 # Health (ADR 0094). Proposed (Phase 3a), user to tune: 10% above the

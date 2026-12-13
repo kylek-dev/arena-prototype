@@ -1,0 +1,205 @@
+# The Gladiator's bot priority list (ADR 0126; format: docs/BOTS.md),
+# from its gameplay loop in docs/classes/gladiator.md and the guide in
+# assets/data/classes/gladiator.toml: bank Momentum with weapon blows,
+# Sweeping Cut and Headlong; spend it on Crowd-Pleaser, Skull Ringer and
+# Decapitate's windows; interrupt casts; trade defensives at low health;
+# close the gap when pushed away. The first rule that fires each tick wins;
+# with none, the bot presses its attack input (its greatsword engages the
+# target). Every threshold is proposed, user to tune.
+
+class = "gladiator"
+
+# ---- Loss of control and interrupts ------------------------------------
+
+# Break Free (ADR 0104) once a stun, incapacitate or fear has held a
+# reaction time (667 ms, 20 ticks).
+[[rules]]
+ability = "break_free"
+when = [{ type = "LostControlFor", at_least_ms = 667 }]
+
+# Pommel Crack any enemy in reach whose cast or channel has run a reaction
+# time (467 ms, 14 ticks); it feeds Spectacle.
+[[rules]]
+ability = "pommel_crack"
+on = "AnyEnemy"
+when = [{ type = "TargetCasting", at_least_ms = 467 }]
+
+# With Pommel Crack spent, the sand stops a cast as well.
+[[rules]]
+ability = "fistful_of_sand"
+on = "AnyEnemy"
+when = [
+  { type = "TargetCasting", at_least_ms = 467 },
+  { type = "Cooling", ability = "pommel_crack" },
+]
+
+# ---- Defensive trade ---------------------------------------------------
+
+# Champion's Guard against a blade in its face; not on top of Grit.
+[[rules]]
+ability = "champions_guard"
+when = [
+  { type = "HealthBelow", percent = 50 },
+  { type = "TargetWithin", mm = 3_000 },
+  { type = "LacksAura", ability = "grit" },
+]
+
+# Victor's Draught when hurt and the Momentum is there.
+[[rules]]
+ability = "victors_draught"
+when = [{ type = "HealthBelow", percent = 50 }]
+
+# Grit for the lesser trades; not on top of the Guard.
+[[rules]]
+ability = "grit"
+when = [
+  { type = "HealthBelow", percent = 70 },
+  { type = "LacksAura", ability = "champions_guard" },
+]
+
+# Broadside the enemies in front away when low.
+[[rules]]
+ability = "broadside"
+when = [
+  { type = "HealthBelow", percent = 40 },
+  { type = "EnemiesWithin", within_mm = 3_000, at_least = 1 },
+]
+
+# Blind the target for a breather when low and the Draught is spent.
+[[rules]]
+ability = "fistful_of_sand"
+when = [
+  { type = "HealthBelow", percent = 35 },
+  { type = "TargetFree" },
+  { type = "Cooling", ability = "victors_draught" },
+]
+
+# ---- Closing the gap ---------------------------------------------------
+
+# Unchained out of roots and slows while the target is out of reach.
+[[rules]]
+ability = "unchained"
+when = [
+  { type = "Snared" },
+  { type = "TargetBeyond", range_of = "sweeping_cut" },
+]
+
+# Headlong onto a target out of reach (its own range: 8 to 25 m).
+[[rules]]
+ability = "headlong"
+when = [{ type = "TargetBeyond", range_of = "sweeping_cut" }]
+
+# Vaulting Strike back in (6 to 18 m) once Headlong is spent.
+[[rules]]
+ability = "vaulting_strike"
+when = [
+  { type = "TargetBeyond", range_of = "sweeping_cut" },
+  { type = "Cooling", ability = "headlong" },
+]
+
+# Unchained as a sprint when both gap closers are spent and the target
+# runs far.
+[[rules]]
+ability = "unchained"
+when = [
+  { type = "TargetBeyond", mm = 8_000 },
+  { type = "Cooling", ability = "headlong" },
+  { type = "Cooling", ability = "vaulting_strike" },
+]
+
+# ---- Burst and spenders ------------------------------------------------
+
+# Decapitate whenever its window is open (its own condition: the target
+# above 80% or below 20%).
+[[rules]]
+ability = "decapitate"
+
+# Crowd-Pleaser into a stun.
+[[rules]]
+ability = "crowd_pleaser"
+when = [{ type = "TargetControlled", control = "Stun" }]
+
+# Challenge an enemy other than the target to peel it off a teammate.
+[[rules]]
+ability = "champions_challenge"
+on = "OtherEnemy"
+
+# Roar of the Stands before the burst: Skull Ringer ready and the
+# Momentum banked for it and a Crowd-Pleaser.
+[[rules]]
+ability = "roar_of_the_stands"
+when = [
+  { type = "TargetWithin", mm = 3_000 },
+  { type = "Ready", ability = "skull_ringer" },
+  { type = "ResourceAtLeast", resource = "Momentum", amount = 60 },
+]
+
+# Skull Ringer with a Crowd-Pleaser banked behind it.
+[[rules]]
+ability = "skull_ringer"
+when = [
+  { type = "TargetFree" },
+  { type = "ResourceAtLeast", resource = "Momentum", amount = 60 },
+]
+
+# Millwheel when a second enemy carries a mark it reaches.
+[[rules]]
+ability = "millwheel"
+when = [
+  { type = "EnemiesWithin", within_mm = 4_000, at_least = 2, marked_with = [
+    "heel_cutter",
+    "serrated_draw",
+    "champions_challenge",
+  ] },
+]
+
+# Guardbreaker on an absorb shield.
+[[rules]]
+ability = "guardbreaker"
+when = [{ type = "TargetShielded" }]
+
+# Serrated Draw kept on the target, so heals land weaker.
+[[rules]]
+ability = "serrated_draw"
+when = [
+  { type = "TargetLacksAura", ability = "serrated_draw" },
+  { type = "ResourceAtLeast", resource = "Momentum", amount = 30 },
+]
+
+# The core spender.
+[[rules]]
+ability = "crowd_pleaser"
+
+# Heel Cutter kept on a target that could run.
+[[rules]]
+ability = "heel_cutter"
+when = [
+  { type = "TargetLacksAura", ability = "heel_cutter" },
+  { type = "ResourceAtLeast", resource = "Momentum", amount = 30 },
+]
+
+# Millwheel spikes the target with Momentum to spare.
+[[rules]]
+ability = "millwheel"
+when = [{ type = "ResourceAtLeast", resource = "Momentum", amount = 70 }]
+
+# Guardbreaker as a spender with Momentum to spare.
+[[rules]]
+ability = "guardbreaker"
+when = [{ type = "ResourceAtLeast", resource = "Momentum", amount = 70 }]
+
+# Challenge the target for the Momentum its blows then give.
+[[rules]]
+ability = "champions_challenge"
+when = [{ type = "ResourceBelow", resource = "Momentum", amount = 40 }]
+
+# ---- Builders ----------------------------------------------------------
+
+# Sweeping Cut builds Momentum on the target.
+[[rules]]
+ability = "sweeping_cut"
+
+# With the target out of reach, cut at a summon or companion in reach.
+[[rules]]
+ability = "sweeping_cut"
+on = "EnemyUnit"

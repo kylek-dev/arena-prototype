@@ -8,14 +8,7 @@ use arena_sim::arena::{ActorInput, Axes, CastAction, Combatant, attack_range};
 use arena_sim::auras::AuraEffect;
 use arena_sim::spells::{Attack, Control, SpellId};
 
-/// Human-like reaction delay (ticks, ~0.47 s at 30 Hz) before attempting an
-/// off-GCD `Quell` interrupt on a casting enemy so cast bars remain readable.
-pub const QUELL_REACTION_TICKS: u32 = 14;
-
-/// Reaction delay (ticks, ~0.67 s at 30 Hz) a bot that has lost control
-/// (stunned, incapacitated or feared) waits before pressing Break Free
-/// (ADR 0104), so the control is seen to land first. Proposed, user to tune.
-pub const BREAK_FREE_REACTION_TICKS: u32 = 20;
+use crate::bots::{BotData, View, choose};
 
 /// Small deterministic generator (`xorshift64*`), so headless and bot runs
 /// can be repeated bit-for-bit from the same seed.
@@ -62,16 +55,15 @@ pub struct Memory {
 /// Computes one tick of bot intent for `actor` from authoritative fighter
 /// state. Bots chase the nearest standing enemy, strafe at close range (a
 /// bot whose class has a weapon closes to melee reach first, so its swings
-/// land; ADR 0099), cast
-/// timed `RiftBolt`, press the attack input (ADR 0125: a weapon engages the
-/// target once, a caster casts its basic spell, `Pulse`), interrupt casting enemies with
-/// off-GCD `Quell`, face their target, and jump occasionally. A bot that
-/// has lost control presses Break Free [`BREAK_FREE_REACTION_TICKS`] after
-/// it first saw that (`memory`),
-/// and untargetable enemies are passed by (ADR 0104), as are enemies
-/// hidden from it in stealth (ADR 0112). They play the
-/// shared 4-spell kit, and only the parts of it their class's kit holds
-/// (ADR 0095): a spell outside the kit is never tried.
+/// land; ADR 0099), face their target and jump occasionally. Each tick a
+/// bot walks its class's priority list (ADR 0126, `assets/data/bots/`)
+/// and uses the first rule that fires: Break Free out of a held control
+/// (ADR 0104), interrupts, defensives, gap closers, spenders and builders
+/// as its data says ([`crate::bots`]). With none, it presses the attack
+/// input (ADR 0125: a weapon engages the target once, a caster casts its
+/// basic spell). Untargetable enemies are passed by (ADR 0104), as are
+/// enemies hidden from it in stealth (ADR 0112). Only spells of the
+/// fighter's kit are ever tried (ADR 0095).
 ///
 /// The rules judge every action (range, line of sight, cooldowns, resources);
 /// bots deliberately omit LOS checks so pillar blocks and interrupts occur
@@ -97,11 +89,9 @@ pub fn decide(
         memory.lost_control_since = None;
         return prepare(actor, me);
     }
-    // Break Free (ADR 0104) out of a loss of control that has held a
-    // reaction's time, when the kit has it and it is ready. The time is
-    // counted from when the bot first saw itself lose control, never from
-    // the control's full duration: diminishing returns shorten it.
-    let break_free = SpellId::named("break_free");
+    // How long the bot has lost control (stunned, incapacitated or
+    // feared), counted from when it first saw that, never from the
+    // control's full duration: diminishing returns shorten it.
     let lost_control = me.auras.iter().any(|aura| {
         aura.spec().is_some_and(|spec| {
             matches!(
@@ -115,33 +105,22 @@ pub fn decide(
     } else {
         None
     };
-    let held = memory
-        .lost_control_since
-        .map(|since| tick.saturating_sub(since));
-    if held.is_some_and(|ticks| ticks >= u64::from(BREAK_FREE_REACTION_TICKS))
-        && me.cooldowns[break_free.index()] == 0
-        && can_afford(me, break_free)
-    {
-        return ActorInput {
-            action: Some(CastAction::Cast {
-                spell: break_free,
-                target: Some(actor),
-            }),
-            ..ActorInput::default()
-        };
-    }
+    let mut view = View {
+        actor,
+        tick,
+        fighters,
+        target: None,
+        lost_control_ticks: memory
+            .lost_control_since
+            .map(|since| tick.saturating_sub(since)),
+    };
+    let rules = BotData::embedded().rules_for(me.class);
     // An untargetable enemy (ADR 0104), or one hidden from the bot in
     // stealth (ADR 0112), is passed by.
-    let targetable = |index: usize, fighter: &Combatant| {
-        index % 2 != actor % 2
-            && fighter.health > 0
-            && !fighter.untargetable()
-            && !arena_sim::stealth::hidden_from(me, fighter)
-    };
     let target = fighters
         .iter()
         .enumerate()
-        .filter(|&(index, fighter)| targetable(index, fighter))
+        .filter(|&(index, _)| view.targetable(index))
         // The nearest enemy player, then the nearest summon (ADR 0110).
         .min_by_key(|(_, fighter)| {
             (
@@ -150,8 +129,30 @@ pub fn decide(
             )
         });
     let Some((index, enemy)) = target else {
-        return ActorInput::default();
+        // Nobody to fight: only what the bot does for itself.
+        if me.active_cast.is_some() {
+            return ActorInput::default();
+        }
+        return ActorInput {
+            action: choose(rules, &view, rng),
+            ..ActorInput::default()
+        };
     };
+    view.target = Some(index);
+    // A bot that has lost control acts before it walks (Break Free, ADR
+    // 0104), drawing nothing for a movement it cannot make, as before the
+    // lists moved to data. Its draws count only if a rule fires; otherwise
+    // it plays on as any bot (a weapon may still be engaged, ADR 0125).
+    if view.lost_control_ticks.is_some() {
+        let mut trial = rng.clone();
+        if let Some(action) = choose(rules, &view, &mut trial) {
+            *rng = trial;
+            return ActorInput {
+                action: Some(action),
+                ..ActorInput::default()
+            };
+        }
+    }
 
     let dx = f64::from(enemy.position.x) - f64::from(me.position.x);
     let dz = f64::from(enemy.position.z) - f64::from(me.position.z);
@@ -159,118 +160,41 @@ pub fn decide(
     // Planar heading: 0 faces −Z, counter-clockwise from above.
     let yaw = (-dx).atan2(-dz);
     let facing = ((yaw / std::f64::consts::TAU).rem_euclid(1.0) * 65536.0).round() as u32 as u16;
+    let still = Some(Axes { x: 0, z: 0 });
 
-    // While actively casting, stand still so timed casts complete cleanly.
-    if me.active_cast.is_some() {
+    // While actively casting, stand still so timed casts complete cleanly;
+    // a cast its caster may walk (a channel such as Millwheel, ADR 0115)
+    // keeps after the target.
+    if let Some(cast) = me.active_cast {
+        let walks = me.spell(cast.spell).can_cast_while_moving;
         return ActorInput {
-            movement: Some(Axes { x: 0, z: 0 }),
+            movement: if walks {
+                Some(chase(actor, tick, me, distance, dx, dz, rng))
+            } else {
+                still
+            },
             facing: Some(facing),
-            jump: false,
-            action: None,
-            rewind_ticks: 0,
-            cast_buffer_ticks: 0,
+            ..ActorInput::default()
         };
     }
 
-    let (ux, uz) = (dx / distance, dz / distance);
-    // A fighter with a weapon fights inside melee reach (ADR 0099); others
-    // keep to most of Pulse's range and step back inside 2.5 m.
-    let melee = arena_sim::spells::class_kit(me.class).auto_attack.is_some();
-    let (close_at, back_off) = if melee {
-        let reach = f64::from(
-            arena_sim::data::CombatData::embedded()
-                .rules()
-                .melee_reach_mm,
-        );
-        (reach * 0.8, reach * 0.4)
-    } else {
-        (f64::from(attack_range()) * 0.8, 2_500.0)
-    };
-    let close = distance < close_at;
-    let movement = if close {
-        // Orbit/strafe around the target instead of standing frozen during GCDs or lockouts.
-        let sign = if (actor + (tick / 45) as usize).is_multiple_of(2) {
-            1.0
-        } else {
-            -1.0
-        };
-        let (mut sx, mut sz) = (-uz * sign, ux * sign);
-        if distance < back_off {
-            sx -= ux * 0.35;
-            sz -= uz * 0.35;
-            let len = sx.hypot(sz).max(1e-6);
-            sx /= len;
-            sz /= len;
-        }
-        Axes {
-            x: (sx * 1000.0) as i16,
-            z: (sz * 1000.0) as i16,
-        }
-    } else {
-        // Wander a little so bots round pillars instead of sticking to them.
-        let wobble = (rng.unit() - 0.5) * 0.6;
-        let (sin, cos) = wobble.sin_cos();
-        let (mx, mz) = (ux * cos - uz * sin, ux * sin + uz * cos);
-        Axes {
-            x: (mx * 1000.0) as i16,
-            z: (mz * 1000.0) as i16,
-        }
-    };
+    let movement = chase(actor, tick, me, distance, dx, dz, rng);
 
-    // Interrupt a casting enemy within Quell range after a reaction window.
-    let casting_enemy = fighters
-        .iter()
-        .enumerate()
-        .find(|&(idx, fighter)| {
-            targetable(idx, fighter)
-                && fighter.active_cast.is_some_and(|cast| {
-                    cast.total_ticks.saturating_sub(cast.remaining_ticks) >= QUELL_REACTION_TICKS
-                })
-                && me.position.distance_squared(fighter.position)
-                    <= i64::from(SpellId::named("quell").spell().range).pow(2)
-        })
-        .map(|(idx, _)| idx);
-    if let Some(victim) = casting_enemy
-        && !me.lockouts.blocks(SpellId::named("quell").spell())
-        && me.cooldowns[SpellId::named("quell").index()] == 0
-        && can_afford(me, SpellId::named("quell"))
-    {
-        return ActorInput {
-            movement: Some(movement),
-            facing: Some(facing),
-            jump: false,
-            action: Some(CastAction::Cast {
-                spell: SpellId::named("quell"),
-                target: Some(victim),
-            }),
-            rewind_ticks: 0,
-            cast_buffer_ticks: 0,
+    // The class's priority list (ADR 0126). A timed cast that must stand
+    // still is cast standing.
+    if let Some(action) = choose(rules, &view, rng) {
+        let stands = match action {
+            CastAction::Cast { spell, .. } | CastAction::CastAt { spell, .. } => {
+                let def = me.spell(spell);
+                def.cast_ticks > 0 && !def.can_cast_while_moving
+            }
+            CastAction::Cancel | CastAction::Attack { .. } => false,
         };
-    }
-
-    // Stagger Rift Bolt casts across mid-range and combat so bots weave visible timed casts.
-    let can_bolt = distance <= f64::from(SpellId::named("rift_bolt").spell().range)
-        && me.height == 0
-        && !me.lockouts.blocks(SpellId::named("rift_bolt").spell())
-        && me.gcd_remaining == 0
-        && me.cooldowns[SpellId::named("rift_bolt").index()] == 0
-        && can_afford(me, SpellId::named("rift_bolt"));
-    let bolt_chance = if distance > f64::from(attack_range()) {
-        0.06
-    } else {
-        0.04
-    };
-    if can_bolt && rng.unit() < bolt_chance {
         return ActorInput {
-            movement: Some(Axes { x: 0, z: 0 }),
+            movement: if stands { still } else { Some(movement) },
             facing: Some(facing),
-            jump: false,
-            action: Some(CastAction::Cast {
-                spell: SpellId::named("rift_bolt"),
-                target: Some(index),
-            }),
-            rewind_ticks: 0,
-            cast_buffer_ticks: 0,
+            action: Some(action),
+            ..ActorInput::default()
         };
     }
 
@@ -301,6 +225,63 @@ pub fn decide(
         action,
         rewind_ticks: 0,
         cast_buffer_ticks: 0,
+    }
+}
+
+/// Where a bot walks toward its target `distance` away (`dx`, `dz`): a
+/// fighter with a weapon fights inside melee reach (ADR 0099), others keep
+/// to most of their attack's range and step back inside 2.5 m; close
+/// enough, it orbits its target instead of standing still, and farther it
+/// closes in with a little wander so it rounds pillars.
+fn chase(
+    actor: usize,
+    tick: u64,
+    me: &Combatant,
+    distance: f64,
+    dx: f64,
+    dz: f64,
+    rng: &mut Rng,
+) -> Axes {
+    let (ux, uz) = (dx / distance, dz / distance);
+    let melee = arena_sim::spells::class_kit(me.class).auto_attack.is_some();
+    let (close_at, back_off) = if melee {
+        let reach = f64::from(
+            arena_sim::data::CombatData::embedded()
+                .rules()
+                .melee_reach_mm,
+        );
+        (reach * 0.8, reach * 0.4)
+    } else {
+        (f64::from(attack_range()) * 0.8, 2_500.0)
+    };
+    if distance < close_at {
+        // Orbit/strafe around the target instead of standing frozen during GCDs or lockouts.
+        let sign = if (actor + (tick / 45) as usize).is_multiple_of(2) {
+            1.0
+        } else {
+            -1.0
+        };
+        let (mut sx, mut sz) = (-uz * sign, ux * sign);
+        if distance < back_off {
+            sx -= ux * 0.35;
+            sz -= uz * 0.35;
+            let len = sx.hypot(sz).max(1e-6);
+            sx /= len;
+            sz /= len;
+        }
+        Axes {
+            x: (sx * 1000.0) as i16,
+            z: (sz * 1000.0) as i16,
+        }
+    } else {
+        // Wander a little so bots round pillars instead of sticking to them.
+        let wobble = (rng.unit() - 0.5) * 0.6;
+        let (sin, cos) = wobble.sin_cos();
+        let (mx, mz) = (ux * cos - uz * sin, ux * sin + uz * cos);
+        Axes {
+            x: (mx * 1000.0) as i16,
+            z: (mz * 1000.0) as i16,
+        }
     }
 }
 
@@ -369,6 +350,21 @@ mod tests {
     use super::*;
     use arena_sim::arena::{ActiveCastState, Position, max_health};
 
+    /// The default class's Break Free reaction time from its bot list
+    /// (ADR 0126), in ticks.
+    fn break_free_ticks() -> u32 {
+        BotData::embedded()
+            .rules_for(arena_sim::classes::Class::DEFAULT)
+            .iter()
+            .filter(|rule| rule.ability == SpellId::named("break_free"))
+            .flat_map(|rule| &rule.when)
+            .find_map(|condition| match condition {
+                crate::bots::Condition::LostControlFor { ticks } => Some(*ticks as u32),
+                _ => None,
+            })
+            .expect("the default class's bots break free")
+    }
+
     /// A fighter with `health` percent of the pool.
     fn fighter(x: i32, z: i32, health_percent: u32) -> Combatant {
         let mut c = Combatant::new(Position { x, z }, 0);
@@ -422,8 +418,8 @@ mod tests {
         );
         assert_eq!(memory.lost_control_since, Some(100));
         // Past the reaction window: Break Free.
-        let late = stunned(fighter(0, 0, 100), full - BREAK_FREE_REACTION_TICKS);
-        let window = u64::from(BREAK_FREE_REACTION_TICKS);
+        let late = stunned(fighter(0, 0, 100), full - break_free_ticks());
+        let window = u64::from(break_free_ticks());
         assert_eq!(
             decide(
                 0,
@@ -472,8 +468,8 @@ mod tests {
         // Half duration (one DR step): `full - remaining` is already past
         // the window on the first tick it is seen.
         let half = full / 2;
-        assert!(full - half >= BREAK_FREE_REACTION_TICKS);
-        for step in 0..u64::from(BREAK_FREE_REACTION_TICKS) {
+        assert!(full - half >= break_free_ticks());
+        for step in 0..u64::from(break_free_ticks()) {
             let held = stunned(fighter(0, 0, 100), half - step as u32);
             assert_ne!(
                 decide(0, 50 + step, &[held, enemy.clone()], &mut rng, &mut memory).action,
@@ -481,8 +477,8 @@ mod tests {
                 "pressed after {step} ticks"
             );
         }
-        let window = u64::from(BREAK_FREE_REACTION_TICKS);
-        let held = stunned(fighter(0, 0, 100), half - BREAK_FREE_REACTION_TICKS);
+        let window = u64::from(break_free_ticks());
+        let held = stunned(fighter(0, 0, 100), half - break_free_ticks());
         assert_eq!(
             decide(0, 50 + window, &[held, enemy], &mut rng, &mut memory).action,
             break_free

@@ -3,6 +3,8 @@
 
 pub mod anchors;
 pub mod area;
+pub mod bot_proof;
+pub mod bots;
 pub mod channels;
 pub mod companion;
 pub mod controls;

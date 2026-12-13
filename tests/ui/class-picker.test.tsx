@@ -285,12 +285,21 @@ describe("the player's own kit (ADR 0097)", () => {
           .map((b) => b.getAttribute("aria-label")),
       ),
     ).toEqual(new Set(kit.map((id) => `${name(id)} spell`)));
-    // Slots holding another class's spells show empty.
+    // Slots holding another class's spells show empty: every slot shown is
+    // a spell of the kit, or the attack slot of a class with a weapon
+    // (ADR 0125). A subset suffices: the default bars bind slots by spell
+    // index, not by class, so a kit larger than the bound slots (the
+    // Gladiator's) need not fill every slot; what this test guards is that
+    // nothing outside the kit shows, and the spellbook check above already
+    // proves the whole kit is offered.
     const shown = screen
       .getAllByRole("button", { name: /^Slot \d+ / })
       .map((slot) => slot.getAttribute("aria-label")?.replace(/^Slot \d+ /, ""))
       .filter((label) => label !== "empty");
-    expect(new Set(shown)).toEqual(new Set(kit.map(name)));
+    const allowed = new Set<string | undefined>(kit.map(name));
+    if (smaller.attack && "weapon" in smaller.attack) allowed.add("Attack");
+    expect(shown.length).toBeGreaterThan(0);
+    for (const label of shown) expect(allowed).toContain(label);
     // The default class: every spell again.
     act(() => engine.set(snapshot()));
     expect(within(known).getAllByRole("button")).toHaveLength(kitOf(DEFAULT_CLASS).length);

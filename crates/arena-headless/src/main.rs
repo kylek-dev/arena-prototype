@@ -29,7 +29,7 @@ use arena_sim::{Command, Duel, TICKS_PER_SECOND};
 
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation and Gladiator scenarios; classes default to the test class)";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation and Gladiator scenarios and the bot proof; classes default to the test class)";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -138,10 +138,14 @@ fn main() -> ExitCode {
                 eprintln!("arena-headless: preparation scenario: {message}");
                 return ExitCode::FAILURE;
             }
-            match run_gladiator() {
+            if let Err(message) = run_gladiator() {
+                eprintln!("arena-headless: Gladiator scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            match run_bot_proof() {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(message) => {
-                    eprintln!("arena-headless: Gladiator scenario: {message}");
+                    eprintln!("arena-headless: bot proof: {message}");
                     ExitCode::FAILURE
                 }
             }
@@ -637,6 +641,54 @@ fn run_gladiator() -> Result<(), String> {
     Ok(())
 }
 
+/// Phase 3 step c (ADR 0126): each class with a built kit and its own bot
+/// list plays bot vs bot against itself and the default class over the
+/// proof's seeds, every match must finish, and between them its bots must
+/// use every ability of its kit.
+fn run_bot_proof() -> Result<(), String> {
+    use arena_headless::bot_proof;
+    use arena_sim::classes::Class;
+    println!(
+        "bot proof (ADR 0126): {} matches of {}v{} per opponent and seed, seeds {:?}",
+        bot_proof::PROOF_MATCHES,
+        bot_proof::PROOF_TEAM_SIZE,
+        bot_proof::PROOF_TEAM_SIZE,
+        bot_proof::PROOF_SEEDS
+    );
+    let layout = arena_map::colosseum().layout;
+    for class in [Class::Gladiator] {
+        let proof = bot_proof::run(&layout, class, &[class, Class::DEFAULT])?;
+        for run in &proof.runs {
+            let uses: Vec<String> = run
+                .uses
+                .iter()
+                .map(|(ability, count)| format!("{ability} {count}"))
+                .collect();
+            println!(
+                "{} vs {} seed {}: {}/{} finished, hash {:016x}; {}",
+                class.id(),
+                run.opponent.id(),
+                run.seed,
+                run.finished,
+                bot_proof::PROOF_MATCHES,
+                run.state_hash,
+                uses.join(", ")
+            );
+        }
+        let totals: Vec<String> = proof
+            .totals()
+            .iter()
+            .map(|(ability, count)| format!("{ability} {count}"))
+            .collect();
+        println!("{} totals: {}", class.id(), totals.join(", "));
+        if let Some((ability, count)) = proof.lowest() {
+            println!("{} least used: {ability} {count}", class.id());
+        }
+        proof.check()?;
+    }
+    Ok(())
+}
+
 fn run_preparation() -> Result<(), String> {
     use arena_headless::preparation;
     println!("preparation scenario (ADR 0119)");
@@ -903,7 +955,7 @@ mod tests {
             &["--classes", "test,paladin"][..],
             &["--classes", "test,test,test"][..],
             // Known but not playable yet.
-            &["--classes", "gladiator,test"][..],
+            &["--classes", "nightblade,test"][..],
         ] {
             assert!(parse_args(args(bad)).is_err(), "{bad:?}");
         }

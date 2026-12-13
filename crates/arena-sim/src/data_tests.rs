@@ -1526,7 +1526,11 @@ fn shipped_classes_have_their_kits() {
         // each is its file's own.
         assert!(file.health_pool > 0, "{class:?}");
         assert!(!file.resources.is_empty(), "{class:?}");
-        let playable = matches!(class, Class::PlagueDoctor | Class::Test | Class::TestMelee);
+        // The Gladiator since its bots play its kit (Phase 3c, ADR 0126).
+        let playable = matches!(
+            class,
+            Class::Gladiator | Class::PlagueDoctor | Class::Test | Class::TestMelee
+        );
         assert_eq!(data.is_playable(class), playable, "{class:?}");
         assert_eq!(file.playable, playable, "{class:?}");
         // Only the test fixture is kept from players and bots (ADR 0099).
@@ -6711,9 +6715,10 @@ fn kit_file_names(kit: &str) -> (Vec<&str>, Vec<&str>) {
 
 /// The Gladiator's data holds every ability and passive of its kit file by
 /// name and nothing else: no fixture leaks in, every ability is Martial
-/// with an icon, a look and a tooltip, and its guide still loads unchecked
-/// while the class waits for its tests and bots (`playable = false`). Names
-/// and shapes only, never numbers (the data is tuned).
+/// with an icon, a look and a tooltip, and it is playable (its bots play
+/// the kit since Phase 3 step c, ADR 0126) with the shared Break Free
+/// closing its kit and its guide still unchecked until step f. Names and
+/// shapes only, never numbers (the data is tuned).
 #[test]
 fn the_gladiator_data_holds_its_kit_file() {
     let data = CombatData::embedded();
@@ -6766,9 +6771,16 @@ fn the_gladiator_data_holds_its_kit_file() {
         assert!(ability.vfx_id.is_some(), "{}", ability.id);
         assert!(ability.tooltip.is_some(), "{}", ability.id);
     }
-    // Built ahead of play: its own kit, no Break Free, the guide unchecked.
-    assert!(!file.playable && !data.is_playable(Class::Gladiator));
-    assert_eq!(data.kit_of(Class::Gladiator).len(), file.abilities.len());
+    // Playable and offered: its own kit closed by the shared Break Free,
+    // the guide complete but unchecked (step f).
+    assert!(file.playable && !file.fixture);
+    assert!(data.is_playable(Class::Gladiator) && data.is_offered(Class::Gladiator));
+    let kit = data.kit_of(Class::Gladiator);
+    assert_eq!(kit.len(), file.abilities.len() + 1);
+    assert_eq!(
+        kit.last().map(|&spell| data.ability(spell).id.as_str()),
+        Some("break_free")
+    );
     assert!(!file.guide.checked);
 }
 

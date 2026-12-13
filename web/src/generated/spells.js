@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "d5f13ba736228f78";
+export const DATA_VERSION = "155edc058a77b6ed";
 
 /** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
 export const DEFAULT_CLASS = "test";
@@ -27,14 +27,14 @@ export const CLASSES = [
     role: "melee",
     colour: "ember-5",
     summary: "The Gladiator is the arena's champion: a fighter in scarred plate swinging a two-handed greatsword, playing to the stands.",
-    playable: false,
+    playable: true,
     fixture: false,
     healthPool: 33000,
     resources: [
       { id: "Momentum", max: 100, start: 0 },
     ],
     includes: [],
-    kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+    kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 162],
     attack: { weapon: true },
     guide: {
       role: "Melee champion with a two-handed greatsword: single-target pressure, a parry against other melee and an execute, building Momentum in the thick of the fight.",
