@@ -27,7 +27,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use arena_headless::telemetry::{CombatMetrics, DurationSummary, OutcomeSummary};
-use arena_protocol::{FighterScore, Snapshot, WireEvent};
+use arena_protocol::{FighterScore, Snapshot, WireEvent, WireTransfer};
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::RoundResult;
 use serde::{Deserialize, Serialize};
@@ -177,8 +177,41 @@ impl Shared {
                 snapshot.hash,
                 has_public_events,
             ) {
+                // Parts of blows links moved (ADR 0113): each `Transferred`
+                // precedes its receiver's `Hit` from the same dealer.
+                let mut moving: Vec<(u8, u8)> = Vec::new();
                 for tick_event in &snapshot.events {
                     match tick_event.event {
+                        WireEvent::Transferred {
+                            actor,
+                            to,
+                            kind: WireTransfer::Redirected | WireTransfer::Shared,
+                            ..
+                        } => moving.push((actor, to)),
+                        WireEvent::Hit {
+                            actor,
+                            target,
+                            damage,
+                            ..
+                        } if moving.contains(&(actor, target)) => {
+                            if let Some(at) =
+                                moving.iter().position(|&pair| pair == (actor, target))
+                            {
+                                moving.remove(at);
+                            }
+                            state
+                                .public_combat
+                                .record_moved_hit(usize::from(actor), damage);
+                        }
+                        WireEvent::Immune { actor, target, .. }
+                            if moving.contains(&(actor, target)) =>
+                        {
+                            if let Some(at) =
+                                moving.iter().position(|&pair| pair == (actor, target))
+                            {
+                                moving.remove(at);
+                            }
+                        }
                         WireEvent::Jumped { .. } => state.public_combat.record_jump(),
                         WireEvent::CastStarted { spell, .. } => {
                             state.public_combat.record_cast_started(spell.into());
@@ -213,6 +246,7 @@ impl Shared {
                         | WireEvent::DisplacementResisted { .. }
                         | WireEvent::Summoned { .. }
                         | WireEvent::Despawned { .. }
+                        | WireEvent::Transferred { .. }
                         | WireEvent::Regrown { .. }
                         | WireEvent::AreaResolved { .. }
                         | WireEvent::Immune { .. }

@@ -121,6 +121,11 @@ max_rate_percent = 200
 reference_health = 30_000
 max_per_team = 18
 
+# Links (ADR 0113, proposed): the most of one blow that every redirect and
+# guard on its target together move to other units, in percent.
+[links]
+max_redirect_percent = 80
+
 [[schools]]
 id = "Martial"
 physical = true

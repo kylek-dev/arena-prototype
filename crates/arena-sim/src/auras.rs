@@ -110,6 +110,9 @@ pub enum AuraEffect {
     /// Stealth (ADR 0112): its `amount` is the duration it was put on with,
     /// so its age is `amount - remaining_ticks`.
     Stealth(crate::stealth::Stealth),
+    /// A link (ADR 0113): its `amount` is the ticks its leashed ends have
+    /// been apart (0 without a leash).
+    Link(crate::links::Link),
 }
 
 /// What a unit is immune to and what else holds while it is (ADR 0104):
@@ -306,6 +309,7 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
         SpellEffect::Parry { half_angle, .. } => AuraEffect::Parry { half_angle },
         SpellEffect::ResourceRates { rates, .. } => AuraEffect::ResourceRates(rates),
         SpellEffect::Stealth { rules, .. } => AuraEffect::Stealth(rules),
+        SpellEffect::Link { rules, .. } => AuraEffect::Link(rules),
         _ => return None,
     };
     Some(AuraSpec {
@@ -829,6 +833,11 @@ impl Auras {
                         aura.spec()
                             .is_some_and(|spec| (1..=spec.longest_ticks).contains(&aura.amount))
                             && aura.remaining_ticks <= aura.amount
+                    }
+                    // A leashed link counts the ticks its ends have been
+                    // apart, less than its break time (ADR 0113).
+                    Some(AuraEffect::Link(link)) => {
+                        aura.amount < link.leash.map_or(1, |(_, ticks)| ticks.max(1))
                     }
                     _ => aura.amount == 0,
                 }

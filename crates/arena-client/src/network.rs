@@ -1119,6 +1119,8 @@ impl Session {
             | WireEvent::Summoned { .. }
             | WireEvent::Despawned { .. }
             | WireEvent::Regrown { .. }
+            // Links show in the receivers' own hits and heals (ADR 0113).
+            | WireEvent::Transferred { .. }
             | WireEvent::AreaResolved { .. }
             | WireEvent::Died { .. } => return None,
         })

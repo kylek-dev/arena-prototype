@@ -40,6 +40,9 @@ export function auraEffectLabel(aura: Aura): string {
     // ADR 0112.
     case "stealth":
       return "Stealthed";
+    // ADR 0113.
+    case "link":
+      return "Linked";
     default:
       return "Modifier";
   }
@@ -78,7 +81,11 @@ export function AuraIcon({
   const meta = SPELLS[aura.spell];
   const seconds = auraSeconds(aura, tickRate);
   const effect = auraEffectLabel(aura);
-  const style = { "--aura-spent": `${(1 - auraFraction(aura)) * 100}%` } as CSSProperties;
+  // A link lasting until broken (ADR 0113) shows no clock and no sweep.
+  const untimed = aura.untimed === true;
+  const left = untimed ? "Until broken" : timeLeft(seconds);
+  const spent = untimed ? 0 : (1 - auraFraction(aura)) * 100;
+  const style = { "--aura-spent": `${spent}%` } as CSSProperties;
   const icon = (
     <span
       className="aura-icon"
@@ -89,12 +96,12 @@ export function AuraIcon({
       role="img"
       aria-label={`${meta.name}, ${aura.debuff ? "debuff" : "buff"}: ${effect}, ${
         dispel.label ? `${dispel.label}, ` : ""
-      }${timeLeft(seconds)} left`}
+      }${untimed ? left.toLowerCase() : `${left} left`}`}
     >
       <span className="aura-face">
         <SpellIcon spell={meta} />
       </span>
-      {showTime && <span className="aura-time">{formatAuraTime(seconds)}</span>}
+      {showTime && !untimed && <span className="aura-time">{formatAuraTime(seconds)}</span>}
     </span>
   );
   if (!tooltip) return icon;
@@ -119,7 +126,7 @@ export function AuraIcon({
                   },
                 ]
               : []),
-            { label: "Time left", value: timeLeft(seconds) },
+            { label: "Time left", value: left },
           ]}
         />
       }

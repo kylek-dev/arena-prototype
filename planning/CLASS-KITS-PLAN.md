@@ -492,7 +492,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
 - [x] **1.11 Stealth.** Done: a `Stealth` aura with a detection radius, break rules (hostile ability unless `keeps_stealth`, damage dealt except over time, damage taken after a grace), an in-combat cap and combat cooldown, the Veil dropping every enemy's target and failing casts aimed at the bearer, `instant_in_stealth` and `CasterStealthed`, ambush bonus and `OnAmbush`, `CasterBehind` and `OnSpellFromBehind`, enemies outside detection receiving a hidden form with revealing events withheld, a viewer-independent hash, HUD placeholders (pending human review); protocol 35, rules 27, ADR 0112. Enter and break rules, detection range, dropping
   enemy targets, abilities usable only from stealth, ambush bonuses, the
   behind-the-target check.
-- [ ] **1.12 Links and bonds.** Damage share, redirect and transfer,
+- [x] **1.12 Links and bonds.** Done: link auras (one bond per caster, recast moves it, 40 m leash with a 3 s break), redirects before or after reductions to the caster, companion or summons (guard shares within 10 m, proposed), even sharing, heal echoes and overheal across a bond, health swap, leech, Threadwalk's `BondPartner` (`NoBond`), the per-source Blood cap, a placeholder tether hidden with its ends (pending human review), moved damage never moving again and credited to its dealer, 80% redirect cap; protocol 36, rules 28, ADR 0113. Damage share, redirect and transfer,
   health swap, leech, heal echo, overheal transfer. Movement that targets
   the bond partner (Threadwalk, from 1.7). Exchanged Hearts' per-source cap on
   Blood gained (from 1.9).

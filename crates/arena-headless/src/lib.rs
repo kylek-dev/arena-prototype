@@ -6,6 +6,7 @@ pub mod companion;
 pub mod dispel;
 pub mod ground;
 pub mod immunity;
+pub mod links;
 pub mod mechanics;
 pub mod melee;
 pub mod movement;

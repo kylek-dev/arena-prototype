@@ -618,6 +618,7 @@ fn fixture_spells_keep_their_old_values() {
                         per_spent: 0,
                         steps: [(0, 0); crate::data::MAX_SPENT_STEPS],
                         non_lethal: false,
+                        leech_percent: 0,
                     };
                     spell.leaves().len()
                 ],
@@ -5225,4 +5226,209 @@ fn stealth_effects_and_their_ability_rules_are_checked() {
         .replace("range_mm = 0", "range_mm = 20_000");
     let error = "`Stealth` is for a `Self` ability without an area";
     assert_error(&with_ability(&enemy).expect_err(error), &[error]);
+}
+
+/// Links, swaps, leech, the bond-partner target, per-source gain caps,
+/// guard shares and the redirect cap (ADR 0113) read into the rules as
+/// written; each refuses what makes no sense.
+#[test]
+fn link_swap_and_leech_effects_and_their_rules_are_checked() {
+    use crate::data::RedirectStage;
+    use crate::links::{Link, Redirect};
+    let friend = |effects: &str| {
+        self_ability(effects, "")
+            .replace(
+                "target_type = \"Self\"",
+                "target_type = \"FriendlyNotSelf\"",
+            )
+            .replace("range_mm = 0", "range_mm = 40_000")
+    };
+    let enemy = |effects: &str| {
+        self_ability(effects, "")
+            .replace("target_type = \"Self\"", "target_type = \"Enemy\"")
+            .replace("range_mm = 0", "range_mm = 20_000")
+    };
+    let bond = r#"[{ type = "Link", leash = { range_mm = 40_000, break_ms = 3_000 }, one_per_caster = true, redirect = { percent = 20 }, overheal = true }]"#;
+    let data = with_ability(&friend(bond)).unwrap();
+    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
+    assert_eq!(
+        kit.spells.last().unwrap().effects,
+        [SpellEffect::Link {
+            duration_ticks: crate::links::UNTIL_BROKEN_TICKS,
+            rules: Link {
+                leash: Some((40_000, 90)),
+                one_per_caster: true,
+                redirect: Some(Redirect {
+                    percent: 20,
+                    stage: RedirectStage::BeforeReductions,
+                    to: crate::data::RedirectTo::Caster,
+                }),
+                overheal: true,
+                ..Link::default()
+            },
+        }]
+    );
+    // Leech and the bond-partner target.
+    let hook =
+        enemy(r#"[{ type = "Damage", amount = 10, categories = ["Shadow"], leech_percent = 50 }]"#);
+    let data = with_ability(&hook).unwrap();
+    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
+    assert_eq!(kit.spells.last().unwrap().leaf(0).leech_percent, 50);
+    let walk = self_ability(
+        r#"[{ type = "Teleport", to = "BesideTarget", offset_mm = 1_500 }]"#,
+        "",
+    )
+    .replace("target_type = \"Self\"", "target_type = \"BondPartner\"")
+    .replace("range_mm = 0", "range_mm = 35_000");
+    let data = with_ability(&walk).unwrap();
+    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
+    let walk = kit.spells.last().unwrap();
+    assert!(walk.bond_partner);
+    assert_eq!(walk.target, crate::spells::SpellTarget::FriendlyNotSelf);
+    // What each refuses.
+    let cases: [(String, &str); 11] = [
+        (
+            self_ability(
+                r#"[{ type = "Link", share = true, reach_mm = 10_000 }]"#,
+                "",
+            ),
+            "lasts until broken",
+        ),
+        (
+            self_ability(r#"[{ type = "Link", duration_ms = 6_000 }]"#, ""),
+            "a `Link` does nothing",
+        ),
+        (
+            self_ability(
+                r#"[{ type = "Link", duration_ms = 6_000, share = true }]"#,
+                "",
+            ),
+            "reach_mm",
+        ),
+        (
+            self_ability(
+                r#"[{ type = "Link", duration_ms = 6_000, overheal = true, reach_mm = 5_000 }]"#,
+                "",
+            ),
+            "`reach_mm` is only for",
+        ),
+        (
+            self_ability(
+                r#"[{ type = "Link", duration_ms = 6_000, redirect = { percent = 20 } }]"#,
+                "",
+            ),
+            "a redirect to the `Caster` needs a target other than the caster",
+        ),
+        (
+            friend(r#"[{ type = "Link", duration_ms = 6_000, redirect = { percent = 0 } }]"#),
+            "redirect.percent",
+        ),
+        (
+            self_ability(
+                r#"[{ type = "Link", duration_ms = 6_000, echo_percent = 101, reach_mm = 5_000 }]"#,
+                "",
+            ),
+            "echo_percent",
+        ),
+        (
+            self_ability(
+                r#"[{ type = "Link", one_per_caster = true, overheal = true }]"#,
+                "",
+            ),
+            "a `one_per_caster` link is on one friend",
+        ),
+        (
+            enemy(r#"[{ type = "Link", duration_ms = 6_000, overheal = true }]"#),
+            "Link cannot target an `Enemy`",
+        ),
+        (
+            self_ability(r#"[{ type = "SwapHealth" }]"#, ""),
+            "a `SwapHealth` trades with one friend",
+        ),
+        (
+            enemy(
+                r#"[{ type = "Damage", amount = 10, categories = ["Shadow"], leech_percent = 101 }]"#,
+            ),
+            "leech_percent",
+        ),
+    ];
+    for (ability, error) in cases {
+        let errors = with_ability(&ability).expect_err(error);
+        assert_error(&errors, &["immunity_probe", error]);
+    }
+    let conditional = friend(
+        r#"[{ type = "Conditional", condition = { type = "CasterBehind" }, then = [{ type = "SwapHealth" }] }]"#,
+    );
+    let error = "cannot be conditional";
+    assert_error(&with_ability(&conditional).expect_err(error), &[error]);
+    // The redirect cap.
+    assert_error(
+        &with_rules("max_redirect_percent = 80", "max_redirect_percent = 0"),
+        &["links.max_redirect_percent"],
+    );
+    // A guard share.
+    assert_error(
+        &with_summons(
+            "attack = { reach_mm = 2_000, swing_ms = 1_500, damage = 600, categories = [\"Pet\"] }",
+            "attack = { reach_mm = 2_000, swing_ms = 1_500, damage = 600, categories = [\"Pet\"] }\nguard = { percent = 101, range_mm = 10_000 }",
+        ),
+        &["guard.percent"],
+    );
+    assert_error(
+        &with_summons(
+            "attack = { reach_mm = 2_000, swing_ms = 1_500, damage = 600, categories = [\"Pet\"] }",
+            "attack = { reach_mm = 2_000, swing_ms = 1_500, damage = 600, categories = [\"Pet\"] }\nguard = { percent = 40, range_mm = 0 }",
+        ),
+        &["guard.range_mm"],
+    );
+}
+
+/// A gain's per-source caps (ADR 0113): only on health lost, each of an
+/// ability the rule counts, once, within the resource.
+#[test]
+fn gain_caps_are_checked() {
+    let bad = |from: &str, to: &str, parts: &[&str]| {
+        let errors = load_with_extra(&edit(RESOURCE_PROBE, from, to))
+            .expect_err("the edit must be rejected");
+        assert_error(&errors, parts);
+    };
+    let lost = "{ trigger = \"OnHealthLost\", amount = 1, every_percent = 1 }";
+    let capped = |caps: &str| {
+        format!(
+            "{{ trigger = \"OnHealthLost\", amount = 1, every_percent = 1, abilities = [\"probe_pay\"], caps = [{caps}] }}"
+        )
+    };
+    assert!(
+        load_with_extra(&edit(
+            RESOURCE_PROBE,
+            lost,
+            &capped("{ ability = \"probe_pay\", max = 30 }")
+        ))
+        .is_ok()
+    );
+    bad(
+        lost,
+        &capped("{ ability = \"probe_held\", max = 30 }"),
+        &["`caps` names `probe_held`, which the rule's `abilities` leave out"],
+    );
+    bad(
+        lost,
+        &capped("{ ability = \"probe_pay\", max = 0 }"),
+        &["caps.max"],
+    );
+    bad(
+        lost,
+        &capped("{ ability = \"probe_pay\", max = 10 }, { ability = \"probe_pay\", max = 20 }"),
+        &["`caps` names `probe_pay` twice"],
+    );
+    bad(
+        lost,
+        &capped("{ ability = \"nowhere\", max = 10 }"),
+        &["`caps` names `nowhere`, which no class file defines"],
+    );
+    bad(
+        "{ trigger = \"OnBeat\", amount = 8, window_ms = 3_000 }",
+        "{ trigger = \"OnBeat\", amount = 8, window_ms = 3_000, caps = [{ ability = \"probe_pay\", max = 10 }] }",
+        &["caps"],
+    );
 }

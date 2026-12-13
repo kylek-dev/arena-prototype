@@ -925,15 +925,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 35);
+    assert_eq!(PROTOCOL_VERSION, 36);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 35,
+            protocol: 36,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 35, 2, 0xAB, 0xCD, 0]
+        [0, 36, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -953,13 +953,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 35,
+            protocol: 36,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 35, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 35, ticket, Some
+            0, 36, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 36, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -989,9 +989,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 27, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 28, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 27, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 28, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -1449,6 +1449,29 @@ fn the_wire_layout_is_pinned() {
     assert_eq!(
         postcard::to_allocvec(&WireRejection::NoCompanion).unwrap(),
         [postcard::to_allocvec(&WireRejection::NoSummons).unwrap()[0] + 1]
+    );
+    // 36 (ADR 0113): `Transferred` is event variant 25: the actor, from,
+    // to, the amount as a varint (1 000 is 0xE8 0x07), the kind (`Shared`
+    // is 1) and the link (a `Some` spell); `NoBond` the rejection after
+    // `NoCompanion`.
+    let link = WireSpell::from(SpellId::named("test_communion"));
+    let mut transferred = vec![25, 0, 1, 2, 0xE8, 0x07, 1, 1];
+    transferred.extend(postcard::to_allocvec(&link).unwrap());
+    assert_eq!(
+        postcard::to_allocvec(&WireEvent::Transferred {
+            actor: 0,
+            from: 1,
+            to: 2,
+            amount: 1_000,
+            kind: WireTransfer::Shared,
+            link: Some(link),
+        })
+        .unwrap(),
+        transferred
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireRejection::NoBond).unwrap(),
+        [postcard::to_allocvec(&WireRejection::NoCompanion).unwrap()[0] + 1]
     );
     // 29: a fighter's lockouts are a list of (school, ticks left) for each
     // locked school, in school order (600 ticks is 0xD8 0x04), after the
@@ -3111,6 +3134,19 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                                 assert!(usize::from(actor) < count);
                                 assert!(usize::from(unit) < count);
                             }
+                            // 36: a link moved part of a blow or heal.
+                            WireEvent::Transferred {
+                                actor,
+                                from,
+                                to,
+                                amount,
+                                ..
+                            } => {
+                                assert!(usize::from(actor) < count);
+                                assert!(usize::from(from) < count);
+                                assert!(usize::from(to) < count);
+                                assert!(from != to && amount > 0);
+                            }
                             // 24: a telegraphed spell's area acted.
                             WireEvent::AreaResolved { actor, spell } => {
                                 assert!(usize::from(actor) < count);
@@ -3633,6 +3669,15 @@ fn events_the_rules_could_not_send_are_refused() {
     let blight = WireSpell::named("blight");
     let slumber = WireSpell::named("slumber");
     let wellspring = WireSpell::named("wellspring");
+    let kinbond = WireSpell::named("test_kinbond");
+    let transfer = |from, to, kind, link, amount| WireEvent::Transferred {
+        actor: 1,
+        from,
+        to,
+        amount,
+        kind,
+        link,
+    };
     let aura = |actor, target, spell, effect, duration_ticks| WireEvent::AuraApplied {
         actor,
         target,
@@ -3769,6 +3814,31 @@ fn events_the_rules_could_not_send_are_refused() {
         // Only a player's summon regrows (ADR 0111).
         WireEvent::Regrown { actor: 0, unit: 0 },
         WireEvent::Regrown { actor: 1, unit: 0 },
+        // A move to the same unit, of nothing, by a spell with no link,
+        // a share without one, a swap by a spell that does not swap
+        // (ADR 0113).
+        transfer(1, 1, WireTransfer::Redirected, Some(kinbond), 100),
+        transfer(1, 0, WireTransfer::Redirected, Some(kinbond), 0),
+        transfer(1, 0, WireTransfer::Redirected, Some(pulse), 100),
+        transfer(1, 0, WireTransfer::Shared, None, 100),
+        transfer(1, 0, WireTransfer::Swapped, Some(kinbond), 100),
+        transfer(1, 2, WireTransfer::Echoed, Some(kinbond), 100),
+        // A leashless link does not break, nor a link that is no bond
+        // move.
+        WireEvent::AuraRemoved {
+            actor: 0,
+            target: 1,
+            spell: WireSpell::named("test_communion"),
+            effect: 0,
+            reason: WireAuraRemoval::Broken,
+        },
+        WireEvent::AuraRemoved {
+            actor: 0,
+            target: 1,
+            spell: WireSpell::named("test_shade_pact"),
+            effect: 0,
+            reason: WireAuraRemoval::Cancelled,
+        },
         WireEvent::Died {
             actor: 1,
             killer: Some(2),
@@ -3911,6 +3981,39 @@ fn events_the_rules_could_not_send_are_refused() {
             spell: wellspring,
             effect: 0,
             reason: WireAuraRemoval::Dispelled,
+        },
+        // Links (ADR 0113): each move by a link of its kind, a guard's
+        // share by none; a bond snapping or moving.
+        transfer(1, 0, WireTransfer::Redirected, Some(kinbond), 100),
+        transfer(1, 0, WireTransfer::Redirected, None, 100),
+        transfer(
+            1,
+            0,
+            WireTransfer::Shared,
+            Some(WireSpell::named("test_communion")),
+            1,
+        ),
+        transfer(0, 1, WireTransfer::Overhealed, Some(kinbond), 100),
+        transfer(
+            0,
+            1,
+            WireTransfer::Swapped,
+            Some(WireSpell::named("test_hearts")),
+            100,
+        ),
+        WireEvent::AuraRemoved {
+            actor: 0,
+            target: 1,
+            spell: kinbond,
+            effect: 0,
+            reason: WireAuraRemoval::Broken,
+        },
+        WireEvent::AuraRemoved {
+            actor: 0,
+            target: 1,
+            spell: kinbond,
+            effect: 0,
+            reason: WireAuraRemoval::Cancelled,
         },
     ] {
         assert!(event.is_valid(&[Class::DEFAULT; 2]), "{event:?}");
@@ -4814,7 +4917,8 @@ fn moves_round_trip_and_are_checked() {
         postcard::to_allocvec(&WireRejection::TooClose).unwrap(),
         [22]
     );
-    // 32: `NoSummons` (ADR 0110); 33: `NoCompanion` (ADR 0111) the last.
+    // 32: `NoSummons` (ADR 0110); 33: `NoCompanion` (ADR 0111); 36:
+    // `NoBond` (ADR 0113) the last.
     assert_eq!(
         postcard::to_allocvec(&WireRejection::NoSummons).unwrap(),
         [23]
@@ -4823,7 +4927,8 @@ fn moves_round_trip_and_are_checked() {
         postcard::to_allocvec(&WireRejection::NoCompanion).unwrap(),
         [24]
     );
-    assert!(postcard::from_bytes::<WireRejection>(&[25]).is_err());
+    assert_eq!(postcard::to_allocvec(&WireRejection::NoBond).unwrap(), [25]);
+    assert!(postcard::from_bytes::<WireRejection>(&[26]).is_err());
 }
 
 /// 30: a fighter's resource timing (ADR 0108) is its holds with trailing
@@ -5154,6 +5259,81 @@ fn a_stealthed_enemy_beyond_detection_is_sent_hidden_and_the_hash_holds() {
     forged.fighters[0].hidden = true;
     let frame = ServerMessage::Snapshot(forged).encode();
     assert!(ServerMessage::decode(&frame).is_err());
+}
+
+#[test]
+fn a_tether_to_a_hidden_unit_is_not_sent_to_those_it_hides_from() {
+    // The stealthed fighter 0's bond on its teammate 2, and 2's own link
+    // on 0 (ADR 0113).
+    let layout = arena_map::colosseum().layout;
+    let (arena, _) = stealth_snapshot();
+    let mut fighters = arena.fighters().to_vec();
+    let link = |spell: &str, caster| arena_sim::auras::Aura {
+        spell: SpellId::named(spell),
+        effect: 0,
+        caster,
+        remaining_ticks: 90,
+        amount: 0,
+    };
+    fighters[2].auras.apply(link("test_kinbond", 0));
+    fighters[0].auras.apply(link("test_shade_pact", 2));
+    let arena = Arena::restore(layout, arena.tick(), fighters, None).unwrap();
+    let snapshot = Snapshot::capture(&arena, 0, Vec::new(), &[true; 4]);
+    let links = |view: &Snapshot, unit: usize| {
+        view.fighters[unit]
+            .auras
+            .0
+            .iter()
+            .filter(|aura| arena_sim::links::link_of(aura).is_some())
+            .count()
+    };
+    for viewer in [Some(0), Some(1), Some(2), Some(3), None] {
+        let view = snapshot.clone().view(viewer);
+        // The far enemy sees no tether from the hidden unit; the rest see
+        // both.
+        let blind = viewer == Some(1);
+        assert_eq!(links(&view, 2), usize::from(!blind), "{viewer:?}");
+        assert_eq!(links(&view, 0), usize::from(!blind), "{viewer:?}");
+        let frame = ServerMessage::Snapshot(view.clone()).encode();
+        let Ok(ServerMessage::Snapshot(decoded)) = ServerMessage::decode(&frame) else {
+            panic!("{viewer:?} decodes");
+        };
+        assert_eq!(decoded.shared_hash(), snapshot.hash, "{viewer:?}");
+    }
+    // A move naming the hidden unit is kept from those it hides from.
+    let moved = WireEvent::Transferred {
+        actor: 1,
+        from: 2,
+        to: 0,
+        amount: 100,
+        kind: WireTransfer::Redirected,
+        link: Some(WireSpell::named("test_kinbond")),
+    };
+    assert!(moved.reveals(1));
+    assert!(!moved.reveals(1 << 3));
+    // So is a link the hidden unit cast landing, refreshing or ending; its
+    // other auras' events and another's links are not.
+    let kinbond = WireSpell::named("test_kinbond");
+    let landed = |actor, spell| WireEvent::AuraApplied {
+        actor,
+        target: 2,
+        spell,
+        effect: 0,
+        duration_ticks: 90,
+    };
+    let ended = |actor, reason| WireEvent::AuraRemoved {
+        actor,
+        target: 2,
+        spell: kinbond,
+        effect: 0,
+        reason,
+    };
+    assert!(landed(0, kinbond).reveals(1));
+    assert!(ended(0, WireAuraRemoval::Broken).reveals(1));
+    assert!(ended(0, WireAuraRemoval::Cancelled).reveals(1));
+    assert!(!landed(2, kinbond).reveals(1));
+    assert!(!landed(0, WireSpell::named("test_ward")).reveals(1));
+    assert!(!landed(0, kinbond).reveals(1 << 3));
 }
 
 #[test]

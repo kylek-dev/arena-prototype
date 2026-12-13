@@ -941,6 +941,9 @@ pub enum Rejection {
     /// The spell resolves through the caster's companion, which is down,
     /// has lost control or stands too far (ADR 0111).
     NoCompanion,
+    /// The spell targets the caster's bond partner, and it has none (ADR
+    /// 0113: Threadwalk without a Kinbond).
+    NoBond,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InterruptReason {
@@ -1262,6 +1265,20 @@ pub enum ArenaEvent {
         actor: usize,
         spell: SpellId,
     },
+    /// A link moved part of `actor`'s blow or heal (ADR 0113): `amount`
+    /// went from `from` to `to` as `kind` says, by the link of `link`
+    /// (`None` for a unit's guard share). The damage or healing itself
+    /// follows as the receiver's own `Hit` (credited to `actor`), `Immune`
+    /// or `Healed`. A swap's `actor` is its caster: `from` lost health and
+    /// `to` gained `amount`.
+    Transferred {
+        actor: usize,
+        from: usize,
+        to: usize,
+        amount: u32,
+        kind: crate::links::Transfer,
+        link: Option<SpellId>,
+    },
     /// `actor` fell this tick. `killer` and `source` name the killing blow:
     /// the hit that took the last of its health, in event order.
     Died {
@@ -1321,6 +1338,9 @@ impl ArenaEvent {
                 ..
             } => [Some(actor), Some(target), Some(aura_caster)],
             Self::Died { actor, killer, .. } => [Some(actor), killer, None],
+            Self::Transferred {
+                actor, from, to, ..
+            } => [Some(actor), Some(from), Some(to)],
             Self::Finished(_) => [None, None, None],
         }
     }
@@ -2420,6 +2440,12 @@ impl Arena {
         }
         fighter.movement_gate(spell)?;
         let def = fighter.spell(spell);
+        // The bond partner (ADR 0113), whatever the cast names.
+        let target = if def.bond_partner {
+            Some(crate::links::bond_partner(&self.fighters, actor).ok_or(Rejection::NoBond)?)
+        } else {
+            target
+        };
         if let Some(uses) = def.summons
             && self.owned(actor, uses.summon).count() < uses.at_least as usize
         {
@@ -2811,7 +2837,7 @@ impl Arena {
         let mut queued = Queued::default();
         // Every heal of this tick's casts (an area heal one per ally it
         // reaches, ADR 0100) and every healing-over-time pulse, in order.
-        let mut heals: Vec<(usize, usize, u32, Source)> = Vec::new();
+        let mut heals: Vec<QueuedHeal> = Vec::new();
         let mut applications: Vec<(usize, Aura)> = Vec::new();
         let mut still_casting_after_4a = [false; MAX_ROSTER];
         let mut interrupts = [None::<Interrupter>; MAX_ROSTER];
@@ -3042,6 +3068,19 @@ impl Arena {
                 reject(&mut events, actor, Rejection::NotInKit);
                 continue;
             }
+            // A spell at the bond partner (ADR 0113: Threadwalk) targets the
+            // caster's partner, whatever the cast named.
+            let target = if spell.spell().bond_partner {
+                match crate::links::bond_partner(&self.fighters, actor) {
+                    Some(partner) => Some(partner),
+                    None => {
+                        reject(&mut events, actor, Rejection::NoBond);
+                        continue;
+                    }
+                }
+            } else {
+                target
+            };
             // A recast of an immunity that cancels (ADR 0104) ends the
             // caster's own auras of the spell instead: no cooldown, GCD or
             // cost, and nothing that stops casting stops it.
@@ -3377,37 +3416,42 @@ impl Arena {
                         } else {
                             per_pulse
                         };
-                        let mut damage = blow_damage(
-                            pre_combat,
-                            (aura.caster, target),
-                            (Some(aura.spell), 0),
-                            categories,
-                            per_pulse,
-                        );
                         // A non-lethal pulse spares the last health
-                        // (ADR 0108, Brimming).
-                        if aura.spell.spell().leaf(usize::from(aura.effect)).non_lethal {
-                            damage = damage.min(bearer.health.saturating_sub(1));
-                        }
-                        if damage > 0 {
-                            events.push(ArenaEvent::Hit {
-                                actor: aura.caster,
-                                target,
-                                damage,
+                        // (ADR 0108, Brimming); links move part of it
+                        // (ADR 0113).
+                        let non_lethal =
+                            aura.spell.spell().leaf(usize::from(aura.effect)).non_lethal;
+                        land_blow(
+                            pre_combat,
+                            self.tick,
+                            Landing {
+                                dealer: aura.caster,
+                                taker: target,
+                                spell: Some(aura.spell),
+                                extra: 0,
+                                categories,
+                                amount: per_pulse,
                                 source: Source::Periodic(aura.spell),
-                            });
-                        }
+                                roll: None,
+                                spare: non_lethal.then(|| bearer.health.saturating_sub(1)),
+                                modified: false,
+                                zero_hits: false,
+                            },
+                            &mut events,
+                        );
                     }
                     Some(AuraEffect::HealOverTime {
                         per_pulse,
                         interval,
                     }) if aura.remaining_ticks.is_multiple_of(interval) => {
-                        heals.push((
-                            aura.caster,
+                        heals.push(QueuedHeal {
+                            actor: aura.caster,
                             target,
-                            healing(pre_combat, aura.caster, target, per_pulse),
-                            Source::Periodic(aura.spell),
-                        ));
+                            amount: per_pulse,
+                            done: healing_done(pre_combat, aura.caster),
+                            source: Source::Periodic(aura.spell),
+                            echoes: true,
+                        });
                     }
                     _ => {}
                 }
@@ -3549,12 +3593,27 @@ impl Arena {
                     Source::AutoAttack,
                 ) {
                     Some(event) => events.push(event),
-                    None => events.push(ArenaEvent::Hit {
-                        actor,
-                        target,
-                        damage: blow_damage(pre_combat, (actor, target), (None, 0), swing, damage),
-                        source: Source::AutoAttack,
-                    }),
+                    // Links move part of it (ADR 0113).
+                    None => {
+                        land_blow(
+                            pre_combat,
+                            self.tick,
+                            Landing {
+                                dealer: actor,
+                                taker: target,
+                                spell: None,
+                                extra: 0,
+                                categories: swing,
+                                amount: damage,
+                                source: Source::AutoAttack,
+                                roll: None,
+                                spare: None,
+                                modified: false,
+                                zero_hits: true,
+                            },
+                            &mut events,
+                        );
+                    }
                 }
                 // The timer restarts and the target stays engaged; the
                 // swing's `OnSwing` gains come with the tick's other gains
@@ -3814,17 +3873,16 @@ impl Arena {
         for (fighter, &damage) in self.fighters.iter_mut().zip(&incoming_damage[..count]) {
             fighter.health = fighter.health.saturating_sub(damage);
         }
-        for &(actor, target, amount, source) in &heals {
-            let max = self.fighters[target].max_health();
-            let restored = effects::apply_heal(&mut self.fighters[target].health, max, amount);
-            if restored > 0 {
-                events.push(ArenaEvent::Healed {
-                    actor,
-                    target,
-                    amount: restored,
-                    source,
-                });
-            }
+        // Heals, in the order queued; each one's overflow and echoes
+        // (ADR 0113) land right after it and never move again.
+        for &heal in &heals {
+            self.land_heal(pre_combat, heal, &mut events);
+        }
+        // Health swaps (ADR 0113), after the tick's damage and healing,
+        // between two units still standing.
+        let mut swapped: Vec<crate::resources::Paid> = Vec::new();
+        for &(actor, target, spell, mode) in &queued.swaps {
+            self.swap_health((actor, target, spell), mode, &mut swapped, &mut events);
         }
         // Stealth breaks (ADR 0112) on an enemy's blow struck once its
         // grace is over (a shield taking it or not), and on damage its bearer
@@ -4020,6 +4078,24 @@ impl Arena {
                     fighter.auras.apply(aura);
                     push_landed(&mut events, target, aura, Landed::Refreshed);
                     continue;
+                }
+            }
+            // A bond is on one unit at a time (ADR 0113): landing on
+            // another moves it, ending the caster's bond elsewhere.
+            if crate::links::link_of(&aura).is_some_and(|link| link.one_per_caster) {
+                for (unit, fighter) in self.fighters.iter_mut().enumerate() {
+                    if unit != target {
+                        cancel_auras(
+                            fighter,
+                            unit,
+                            |held| {
+                                held.caster == aura.caster
+                                    && held.spell == aura.spell
+                                    && held.effect == aura.effect
+                            },
+                            &mut events,
+                        );
+                    }
                 }
             }
             let landed = self.fighters[target].auras.apply(aura);
@@ -4225,7 +4301,7 @@ impl Arena {
             &events,
             &queued.gains,
             (&paid, &completed, &queued.blows, &pet_deaths),
-            (&ambushes, &from_behind),
+            (&ambushes, &from_behind, &swapped),
         );
         for (actor, before) in pre_combat.iter().enumerate() {
             if before.health > 0 && self.fighters[actor].health == 0 && !gone[actor] {
@@ -4367,6 +4443,9 @@ impl Arena {
                 self.despawn(actor, Despawn::Expired, &mut events, &mut gone);
             }
         }
+        // Leashed links (ADR 0113) count the ticks their ends stand apart
+        // and break at their break time, or when their caster is down.
+        self.hold_leashes(&mut events);
         for (target, fighter) in self.fighters.iter_mut().enumerate() {
             fighter.gcd_remaining = fighter.gcd_remaining.saturating_sub(1);
             fighter.lockouts.decay();
@@ -4420,6 +4499,152 @@ impl Arena {
         events
     }
 
+    /// Lands `heal` (ADR 0103) and what links make of it (ADR 0113):
+    /// healing past full on its target flows to the other end of the
+    /// target's bond, and with `echoes` the healer's echoing link that the
+    /// target bears copies it to the link's other units in reach, each
+    /// after its receiver's own healing-taken modifiers (each receiver's
+    /// apply once: an echo is of the amount after the healer's modifiers
+    /// only). A heal of a spell
+    /// with a health cost never reaches its own caster this way
+    /// (Lifeprice). Links are read from the state before this tick's
+    /// damage.
+    fn land_heal(
+        &mut self,
+        pre_combat: &[Combatant],
+        heal: QueuedHeal,
+        events: &mut Vec<ArenaEvent>,
+    ) {
+        use crate::links::Transfer;
+        let QueuedHeal {
+            actor,
+            target,
+            amount: base,
+            done,
+            source,
+            echoes,
+        } = heal;
+        let taken = |unit: usize| pre_combat[unit].auras.healing_taken_percent();
+        let amount = crate::auras::modified_amount(base, done, taken(target));
+        let alive = self.fighters[target].health > 0;
+        let restored = self.apply_heal(actor, target, amount, source, events);
+        if !alive {
+            return;
+        }
+        let paid_in_health = source
+            .spell()
+            .is_some_and(|spell| spell.spell().health_cost > 0);
+        let reaches = |unit: usize| !(paid_in_health && unit == actor);
+        // (receiver, part sent, part landing, link, kind)
+        let mut moved: Vec<(usize, u32, u32, SpellId, Transfer)> = Vec::new();
+        let over = amount.saturating_sub(restored);
+        if over > 0
+            && let Some((partner, link)) = crate::links::overheal_partner(pre_combat, target)
+            && reaches(partner)
+        {
+            let lands = crate::auras::modified_amount(over, 0, taken(partner));
+            moved.push((partner, over, lands, link, Transfer::Overhealed));
+        }
+        if echoes
+            && let Some((percent, link, members)) =
+                crate::links::echo_group(pre_combat, actor, target)
+        {
+            // Of the heal after the healer's modifiers, not the target's.
+            let echo = crate::links::percent_of(base, percent);
+            for member in members.into_iter().filter(|&member| reaches(member)) {
+                let sent = crate::auras::modified_amount(echo, done, 0);
+                let lands = crate::auras::modified_amount(echo, done, taken(member));
+                moved.push((member, sent, lands, link, Transfer::Echoed));
+            }
+        }
+        for (to, sent, lands, link, kind) in moved {
+            if sent == 0 || self.fighters[to].health == 0 {
+                continue;
+            }
+            events.push(ArenaEvent::Transferred {
+                actor,
+                from: target,
+                to,
+                amount: sent,
+                kind,
+                link: Some(link),
+            });
+            self.apply_heal(actor, to, lands, source, events);
+        }
+    }
+
+    /// Restores up to `amount` of `target`'s health, sending `Healed` for
+    /// what it restored; returns that.
+    fn apply_heal(
+        &mut self,
+        actor: usize,
+        target: usize,
+        amount: u32,
+        source: Source,
+        events: &mut Vec<ArenaEvent>,
+    ) -> u32 {
+        let max = self.fighters[target].max_health();
+        let restored = effects::apply_heal(&mut self.fighters[target].health, max, amount);
+        if restored > 0 {
+            events.push(ArenaEvent::Healed {
+                actor,
+                target,
+                amount: restored,
+                source,
+            });
+        }
+        restored
+    }
+
+    /// `actor`'s `spell` swaps health with `target` (ADR 0113, M53): their
+    /// values or their shares of maximum health as `mode` says, each
+    /// clamped to its own maximum and never below 1; shields stay. Nothing
+    /// when either is down. What each loses joins `lost` (health lost for
+    /// the gain rules, `(unit, spell, amount)`).
+    fn swap_health(
+        &mut self,
+        (actor, target, spell): (usize, usize, SpellId),
+        mode: crate::data::SwapMode,
+        lost: &mut Vec<crate::resources::Paid>,
+        events: &mut Vec<ArenaEvent>,
+    ) {
+        let (a, b) = (&self.fighters[actor], &self.fighters[target]);
+        if a.health == 0 || b.health == 0 {
+            return;
+        }
+        let (a_max, b_max) = (a.max_health(), b.max_health());
+        let (a_new, b_new) = match mode {
+            crate::data::SwapMode::Values => (b.health, a.health),
+            crate::data::SwapMode::Percent => {
+                let share = |health: u32, from: u32, to: u32| {
+                    (u64::from(health) * u64::from(to) / u64::from(from.max(1))) as u32
+                };
+                (share(b.health, b_max, a_max), share(a.health, a_max, b_max))
+            }
+        };
+        let (a_new, b_new) = (a_new.clamp(1, a_max), b_new.clamp(1, b_max));
+        let (a_old, b_old) = (a.health, b.health);
+        self.fighters[actor].health = a_new;
+        self.fighters[target].health = b_new;
+        for (unit, old, new, other) in
+            [(actor, a_old, a_new, target), (target, b_old, b_new, actor)]
+        {
+            if new < old {
+                lost.push((unit, spell, old - new));
+            }
+            if new > old {
+                events.push(ArenaEvent::Transferred {
+                    actor,
+                    from: other,
+                    to: unit,
+                    amount: new - old,
+                    kind: crate::links::Transfer::Swapped,
+                    link: Some(spell),
+                });
+            }
+        }
+    }
+
     /// The tick's resource step (ADR 0108), after its damage, healing,
     /// auras, removals and moves: each spell completed moves its caster's
     /// beat (on the beat when it answers another school in time), an
@@ -4438,9 +4663,10 @@ impl Arena {
             &[crate::resources::Blow],
             &[crate::resources::PetDeath],
         ),
-        (ambushes, from_behind): (
+        (ambushes, from_behind, swapped): (
             &[crate::resources::Completion],
             &[crate::resources::Completion],
+            &[crate::resources::Paid],
         ),
     ) {
         use crate::data::DecayWhen;
@@ -4476,6 +4702,7 @@ impl Arena {
             pet_deaths,
             ambushes,
             from_behind,
+            swapped,
         };
         let earned = crate::resources::earned(events, &facts);
         let mut gained = [[false; MAX_RESOURCES]; MAX_ROSTER];
@@ -4556,6 +4783,63 @@ impl Arena {
     /// passive ability's auras stay on (one about to run out starts over
     /// without an event); below it they come off (`AuraRemoved`,
     /// `Expired`). Runs before the tick's aura countdown.
+    /// Each leashed link (ADR 0113, M49) on a standing unit: its `amount`
+    /// counts the ticks its bearer has stood farther than the leash from
+    /// its caster (where the tick's moves left them), back to 0 within it;
+    /// at the break time, or with its caster down, it breaks
+    /// (`AuraRemoved`, `Broken`).
+    fn hold_leashes(&mut self, events: &mut Vec<ArenaEvent>) {
+        let places: Vec<Option<Position>> = self
+            .fighters
+            .iter()
+            .map(|fighter| (fighter.health > 0).then_some(fighter.position))
+            .collect();
+        for (bearer, fighter) in self.fighters.iter_mut().enumerate() {
+            if fighter.health == 0 {
+                continue;
+            }
+            let at = fighter.position;
+            for slot in 0..fighter.auras.len() {
+                let Some(aura) = fighter.auras.get_mut(slot) else {
+                    continue;
+                };
+                let Some(crate::links::Link {
+                    leash: Some((range, break_ticks)),
+                    ..
+                }) = crate::links::link_of(aura)
+                else {
+                    continue;
+                };
+                aura.amount = match places.get(aura.caster).copied().flatten() {
+                    None => break_ticks,
+                    Some(caster) if caster.distance_squared(at) > i64::from(range).pow(2) => {
+                        aura.amount.saturating_add(1)
+                    }
+                    Some(_) => 0,
+                };
+            }
+            let mut broken = Vec::new();
+            fighter.auras.remove_where(|aura| {
+                let breaks = crate::links::link_of(aura)
+                    .and_then(|link| link.leash)
+                    .is_some_and(|(_, break_ticks)| aura.amount >= break_ticks);
+                if breaks {
+                    broken.push(*aura);
+                }
+                breaks
+            });
+            for aura in broken {
+                events.push(ArenaEvent::AuraRemoved {
+                    actor: aura.caster,
+                    target: bearer,
+                    spell: aura.spell,
+                    effect: aura.effect,
+                    reason: AuraRemoval::Broken,
+                });
+            }
+        }
+    }
+
     fn hold_thresholds(&mut self, events: &mut Vec<ArenaEvent>) {
         for (unit, fighter) in self.fighters.iter_mut().enumerate() {
             if fighter.health == 0 {
@@ -5784,10 +6068,25 @@ struct Before<'a> {
 /// health (ADR 0103).
 struct Outcome<'a> {
     queued: &'a mut Queued,
-    heals: &'a mut Vec<(usize, usize, u32, Source)>,
+    heals: &'a mut Vec<QueuedHeal>,
     interrupts: &'a mut [Option<Interrupter>; MAX_ROSTER],
     applications: &'a mut Vec<(usize, Aura)>,
     events: &'a mut Vec<ArenaEvent>,
+}
+
+/// A heal one tick's effects queued for 4c (ADR 0103): `actor`'s `amount`
+/// on `target`, its healer's healing-done percent `done` (its receivers'
+/// healing-taken apply as it lands). Healing past full on the target
+/// flows across its bond, and with `echoes` the healer's echoing links copy
+/// it (ADR 0113); a leech's heal does not echo.
+#[derive(Clone, Copy, Debug)]
+struct QueuedHeal {
+    actor: usize,
+    target: usize,
+    amount: u32,
+    done: i32,
+    source: Source,
+    echoes: bool,
 }
 
 /// The rest of what one tick's effects queue for 4c (ADR 0103), each in the
@@ -5818,6 +6117,9 @@ struct Queued {
     /// Summons an area spends as it acts (ADR 0111: the unit a telegraph
     /// around a summon was centred on), with those the casts spent.
     consumed: Vec<usize>,
+    /// `(actor, target, spell, mode)`: health swaps (ADR 0113), after this
+    /// tick's damage and healing.
+    swaps: Vec<(usize, usize, SpellId, crate::data::SwapMode)>,
 }
 
 /// A `Summon` one tick's effects queued (ADR 0110): `count` of `kind`
@@ -6101,7 +6403,6 @@ fn queue_effects_on(
     before: Before,
     out: &mut Outcome,
 ) {
-    let rules = crate::data::CombatData::embedded().rules();
     let pre_combat = before.pre_combat;
     let caster = &pre_combat[actor];
     let view = |unit: usize| UnitView {
@@ -6240,33 +6541,63 @@ fn queue_effects_on(
                 } else {
                     0
                 };
-                let damage = blow_damage(
+                // Links and guards move part of it (ADR 0113).
+                let (dealt, damage) = land_blow(
                     pre_combat,
-                    (actor, target),
-                    (Some(spell), ambush),
-                    categories,
-                    scaled(*amount, scale).saturating_add(bonus),
+                    before.rolls.tick,
+                    Landing {
+                        dealer: actor,
+                        taker: target,
+                        spell: Some(spell),
+                        extra: ambush,
+                        categories,
+                        amount: scaled(*amount, scale).saturating_add(bonus),
+                        source,
+                        roll: Some((before.rolls, spell, index)),
+                        spare: None,
+                        modified: false,
+                        zero_hits: true,
+                    },
+                    out.events,
                 );
-                let damage = before
-                    .rolls
-                    .damage(rules, damage, actor, target, spell, index);
-                out.events.push(ArenaEvent::Hit {
-                    actor,
-                    target,
-                    damage,
-                    source,
-                });
+                // Leech (ADR 0113, M54): the caster heals for a share of
+                // what the blow dealt after reductions.
+                if leaf.leech_percent > 0 {
+                    let leech = crate::links::percent_of(dealt, leaf.leech_percent);
+                    if leech > 0 {
+                        out.heals.push(QueuedHeal {
+                            actor,
+                            target: actor,
+                            amount: leech,
+                            done: healing_done(pre_combat, actor),
+                            source,
+                            echoes: false,
+                        });
+                    }
+                }
                 // The caster's mirrors standing by the target repeat a
                 // mirrored ability's blow at their share (ADR 0111, M42).
                 for (mirror, share) in mirrors_of(pre_combat, actor, target, spell) {
                     let copy = (u64::from(damage) * u64::from(share) / 100) as u32;
                     if copy > 0 {
-                        out.events.push(ArenaEvent::Hit {
-                            actor: mirror,
-                            target,
-                            damage: copy,
-                            source,
-                        });
+                        land_blow(
+                            pre_combat,
+                            before.rolls.tick,
+                            Landing {
+                                dealer: mirror,
+                                taker: target,
+                                spell: Some(spell),
+                                extra: 0,
+                                categories,
+                                amount: copy,
+                                source,
+                                roll: None,
+                                spare: None,
+                                modified: true,
+                                zero_hits: false,
+                            },
+                            out.events,
+                        );
                     }
                 }
                 // A weapon effect that landed is a weapon blow (ADR 0108).
@@ -6275,17 +6606,14 @@ fn queue_effects_on(
                 }
             }
             SpellEffect::Heal { amount, scale } => {
-                out.heals.push((
+                out.heals.push(QueuedHeal {
                     actor,
                     target,
-                    healing(
-                        pre_combat,
-                        actor,
-                        target,
-                        scaled(*amount, scale).saturating_add(bonus),
-                    ),
+                    amount: scaled(*amount, scale).saturating_add(bonus),
+                    done: healing_done(pre_combat, actor),
                     source,
-                ));
+                    echoes: true,
+                });
             }
             // An enemy immune to harmful effects refuses an interrupt of its
             // cast or a strip, and an enemy's refresh does nothing to it
@@ -6340,6 +6668,10 @@ fn queue_effects_on(
             }
             SpellEffect::RefreshAura { spell: of } => {
                 out.queued.refreshes.push((target, actor, *of));
+            }
+            // Health swaps land in 4c (ADR 0113).
+            SpellEffect::SwapHealth { mode } if target != actor => {
+                out.queued.swaps.push((actor, target, spell, *mode));
             }
             // Summons rise and orders land in 4c (ADR 0110).
             SpellEffect::Summon {
@@ -6756,25 +7088,23 @@ fn mirrors_of(
         })
 }
 
-/// `amount` of a blow from `dealer` to `taker` (of `spell`, if a spell's,
-/// and `categories`) after the dealer's damage-done and the taker's
-/// damage-taken modifiers that count it (ADR 0103), against the state
-/// before this tick's damage. A spell's blow adds the dealer's passives.
-fn blow_damage(
+/// The damage-done percent of a blow from `dealer` to `taker` (of
+/// `spell`, if a spell's, and `categories`): the dealer's damage-done
+/// auras that count it, its passives (a spell's blow) and `extra` (an
+/// ambush's, ADR 0112), against the state before this tick's damage
+/// (ADR 0103).
+fn done_percent(
     pre_combat: &[Combatant],
     (dealer, taker): (usize, usize),
     (spell, extra): (Option<SpellId>, i32),
     categories: &[crate::spells::DamageCategory],
-    amount: u32,
-) -> u32 {
+) -> i32 {
     let blow = crate::auras::Blow {
         categories,
         dealer,
         taker,
     };
     let from = &pre_combat[dealer];
-    // Passives (and an ambush's bonus, ADR 0112) join the damage-done
-    // auras.
     let passives = spell
         .map_or(0, |spell| {
             from.class_kit()
@@ -6782,9 +7112,25 @@ fn blow_damage(
                 .damage_bonus_percent(spell, categories)
         })
         .saturating_add(extra);
-    // A summon's own damage taken (ADR 0110) joins its auras'; a
-    // companion's is its own against an area's blows (ADR 0111).
-    let taker = &pre_combat[taker];
+    from.auras.damage_done_percent_for(blow, passives)
+}
+
+/// The damage-taken percent of `unit` against a blow from `dealer` (of
+/// `spell` and `categories`): its damage-taken auras that count it, plus a
+/// summon's own (ADR 0110; a companion's against an area's blows, ADR
+/// 0111), against the state before this tick's damage (ADR 0103).
+fn taken_percent(
+    pre_combat: &[Combatant],
+    (dealer, unit): (usize, usize),
+    spell: Option<SpellId>,
+    categories: &[crate::spells::DamageCategory],
+) -> i32 {
+    let blow = crate::auras::Blow {
+        categories,
+        dealer,
+        taker: unit,
+    };
+    let taker = &pre_combat[unit];
     let from_area = spell.is_some_and(|spell| spell.spell().area.is_some());
     let own = taker.unit.map_or(0, |unit| {
         let def = unit.kind.unit();
@@ -6793,11 +7139,193 @@ fn blow_damage(
             _ => def.damage_taken_percent,
         }
     });
-    modified_damage(
-        amount,
-        from.auras.damage_done_percent_for(blow, passives),
-        taker.auras.damage_taken_percent_for_plus(blow, own),
-    )
+    taker.auras.damage_taken_percent_for_plus(blow, own)
+}
+
+/// One blow for [`land_blow`] to send (ADR 0103, ADR 0113).
+struct Landing<'a> {
+    dealer: usize,
+    taker: usize,
+    /// The spell whose blow it is (its dealer's passives join) and an
+    /// extra damage-done percent (an ambush's).
+    spell: Option<SpellId>,
+    extra: i32,
+    categories: &'a [crate::spells::DamageCategory],
+    /// Before modifiers; with `modified`, after them.
+    amount: u32,
+    source: Source,
+    /// Crits and resilience (`rolls`, its spell, its effect's index): a
+    /// spell's direct blow only.
+    roll: Option<(Rolls, SpellId, usize)>,
+    /// The most it takes from the struck unit (a non-lethal pulse).
+    spare: Option<u32>,
+    /// `amount` already holds its modifiers (a mirror's copy).
+    modified: bool,
+    /// A `Hit` of 0 on the struck unit is still sent (a spell's blow or a
+    /// swing; a pulse of nothing is not).
+    zero_hits: bool,
+}
+
+/// Sends one blow's events (ADR 0113): the struck unit's `Hit` and, where
+/// its links and guards move part of it, a `Transferred` and the
+/// receiver's own `Hit` (or `Immune`) for each part, all credited to the
+/// dealer. In order: redirects taken before reductions come off the
+/// amount before modifiers (the receiver's own modifiers then apply to
+/// its part); then the struck unit's modifiers, crits and resilience;
+/// then redirects taken after reductions and an even share with its
+/// linked group come off what is left (each receiver's own damage-taken
+/// modifiers apply again). Moved parts never move again (one hop); 4c
+/// drains each unit's shields. Returns what the blow deals in all after
+/// reductions (before shields), and what it would have dealt the struck
+/// unit without links (a mirror copies that).
+fn land_blow(
+    pre_combat: &[Combatant],
+    tick: u64,
+    blow: Landing,
+    events: &mut Vec<ArenaEvent>,
+) -> (u32, u32) {
+    use crate::data::RedirectStage;
+    use crate::links::{Transfer, percent_of, split};
+    let rules = crate::data::CombatData::embedded().rules();
+    let (dealer, taker, categories) = (blow.dealer, blow.taker, blow.categories);
+    let roll = |damage: u32| {
+        blow.roll.map_or(damage, |(rolls, spell, effect)| {
+            rolls.damage(rules, damage, dealer, taker, spell, effect)
+        })
+    };
+    let (done, taken) = if blow.modified {
+        (0, 0)
+    } else {
+        (
+            done_percent(
+                pre_combat,
+                (dealer, taker),
+                (blow.spell, blow.extra),
+                categories,
+            ),
+            taken_percent(pre_combat, (dealer, taker), blow.spell, categories),
+        )
+    };
+    let full = roll(modified_damage(blow.amount, done, taken));
+    let spare = |damage: u32| blow.spare.map_or(damage, |most| damage.min(most));
+    // A unit's own blow on itself (Brimming's pulse) stays its own.
+    let selfward = dealer == taker;
+    let moves = if selfward {
+        Vec::new()
+    } else {
+        crate::links::redirects(pre_combat, taker, tick, rules.links.max_redirect_percent)
+    };
+    let share = if selfward {
+        None
+    } else {
+        crate::links::share_group(pre_combat, taker)
+    };
+    let hit = |target: usize, damage: u32| ArenaEvent::Hit {
+        actor: dealer,
+        target,
+        damage,
+        source: blow.source,
+    };
+    if moves.is_empty() && share.is_none() {
+        let damage = spare(full);
+        if damage > 0 || blow.zero_hits {
+            events.push(hit(taker, damage));
+        }
+        return (damage, full);
+    }
+    // (receiver, part, link, kind, before reductions)
+    let mut parts: Vec<(usize, u32, Option<SpellId>, Transfer, bool)> = Vec::new();
+    let mut base = blow.amount;
+    // A copy already holds its modifiers: its redirects come off after.
+    let before = |stage: RedirectStage| stage == RedirectStage::BeforeReductions && !blow.modified;
+    for moving in moves.iter().filter(|moving| before(moving.stage)) {
+        let (each, _) = split(
+            percent_of(blow.amount, moving.percent),
+            moving.receivers.len() as u32,
+        );
+        for &receiver in &moving.receivers {
+            parts.push((receiver, each, moving.link, Transfer::Redirected, true));
+            base = base.saturating_sub(each);
+        }
+    }
+    let mut struck = roll(modified_damage(base, done, taken));
+    let reference = struck;
+    for moving in moves.iter().filter(|moving| !before(moving.stage)) {
+        let (each, _) = split(
+            percent_of(reference, moving.percent),
+            moving.receivers.len() as u32,
+        );
+        for &receiver in &moving.receivers {
+            parts.push((receiver, each, moving.link, Transfer::Redirected, false));
+            struck = struck.saturating_sub(each);
+        }
+    }
+    if let Some((link, members)) = share {
+        // The remainder stays with the struck unit.
+        let (each, _) = split(struck, members.len() as u32 + 1);
+        for receiver in members {
+            parts.push((receiver, each, Some(link), Transfer::Shared, false));
+            struck = struck.saturating_sub(each);
+        }
+    }
+    let struck = spare(struck);
+    let mut total = struck;
+    if struck > 0 || blow.zero_hits {
+        events.push(hit(taker, struck));
+    }
+    // A blow that may not fell its target (a non-lethal pulse) fells no
+    // receiver of its parts either: each keeps at least 1 health.
+    let mut spared: Vec<(usize, u32)> = Vec::new();
+    for (receiver, part, link, kind, before_reductions) in parts {
+        if part == 0 {
+            continue;
+        }
+        events.push(ArenaEvent::Transferred {
+            actor: dealer,
+            from: taker,
+            to: receiver,
+            amount: part,
+            kind,
+            link,
+        });
+        // The receiver's immunity takes its part whole (ADR 0104).
+        if pre_combat[receiver]
+            .auras
+            .immunity()
+            .refuses_damage(categories)
+        {
+            events.push(ArenaEvent::Immune {
+                actor: dealer,
+                target: receiver,
+                source: blow.source,
+            });
+            continue;
+        }
+        let own = taken_percent(pre_combat, (dealer, receiver), blow.spell, categories);
+        let mut damage = if before_reductions {
+            roll(modified_damage(part, done, own))
+        } else {
+            modified_damage(part, 0, own)
+        };
+        if blow.spare.is_some() {
+            let at = match spared.iter().position(|&(unit, _)| unit == receiver) {
+                Some(at) => at,
+                None => {
+                    spared.push((receiver, 0));
+                    spared.len() - 1
+                }
+            };
+            let room = pre_combat[receiver]
+                .health
+                .saturating_sub(1)
+                .saturating_sub(spared[at].1);
+            damage = damage.min(room);
+            spared[at].1 += damage;
+        }
+        total = total.saturating_add(damage);
+        events.push(hit(receiver, damage));
+    }
+    (total, full)
 }
 
 /// `amount` of healing from `healer` to `target` after the healer's
@@ -6805,14 +7333,20 @@ fn blow_damage(
 /// the target's healing-taken auras (ADR 0103), against the state before
 /// this tick's damage.
 fn healing(pre_combat: &[Combatant], healer: usize, target: usize, amount: u32) -> u32 {
+    crate::auras::modified_amount(
+        amount,
+        healing_done(pre_combat, healer),
+        pre_combat[target].auras.healing_taken_percent(),
+    )
+}
+
+/// `healer`'s healing-done percent: its auras and passives with their
+/// missing-health bonuses (ADR 0103), before this tick's damage.
+fn healing_done(pre_combat: &[Combatant], healer: usize) -> i32 {
     let from = &pre_combat[healer];
     let (health, max) = (from.health, from.max_health());
     let passives = from.class_kit().passives.healing_bonus_percent(health, max);
-    crate::auras::modified_amount(
-        amount,
-        from.auras.healing_done_percent(health, max, passives),
-        pre_combat[target].auras.healing_taken_percent(),
-    )
+    from.auras.healing_done_percent(health, max, passives)
 }
 
 /// How `shield`'s spell stacks it and the most it holds, in percent of
@@ -10022,8 +10556,9 @@ mod tests {
     // its beat, and the summon fixtures' cooldowns, Test Clutch's among
     // them (ADR 0110). Slice 1.11 (rules 27): each fighter's time left in
     // combat after its beat, and the stealth fixtures' cooldowns before
-    // Break Free's (ADR 0112).
-    const GOLDEN_STATE_HASH: u64 = 7_564_825_051_174_525_676;
+    // Break Free's (ADR 0112). Slice 1.12 (rules 28): the link fixtures'
+    // cooldowns before Break Free's (ADR 0113).
+    const GOLDEN_STATE_HASH: u64 = 7_087_082_951_419_670_076;
 }
 
 #[path = "arena_zones.rs"]
@@ -10092,3 +10627,7 @@ mod companion_tests;
 #[cfg(test)]
 #[path = "arena_stealth_tests.rs"]
 mod stealth_tests;
+
+#[cfg(test)]
+#[path = "arena_link_tests.rs"]
+mod link_tests;

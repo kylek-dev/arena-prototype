@@ -86,6 +86,9 @@ start = 0
 decay = { amount = 3, every_ms = 1_000, when = "NoGain", after_ms = 8_000 }
 gains = [
   { trigger = "OnHealthLost", amount = 1, every_percent = 1, abilities = ["test_offering"] },
+  # Exchanged Hearts' shape (ADR 0113): health a swap takes, 1 Blood per
+  # 1%, at most 30 from one swap.
+  { trigger = "OnHealthLost", amount = 1, every_percent = 1, abilities = ["test_hearts"], caps = [{ ability = "test_hearts", max = 30 }] },
   { trigger = "OnDotTick", amount = 1, abilities = ["test_venom"], every_pulse = 2, unless_aura = "test_command" },
   { trigger = "OnDotTick", amount = 1, abilities = ["test_venom"], while_aura = "test_command" },
 ]
@@ -1562,6 +1565,10 @@ follow_mm = 3_000
 model = "ghoul"
 school = "Necromancy"
 attack = { reach_mm = 2_000, swing_ms = 1_500, damage = 600, categories = ["Pet"] }
+# Grave Wardens' transfer (ADR 0113): Test Ghouls guarding an ally within
+# 10 m of it (proposed: the kit names no range) take 40% of each blow on
+# it between them, after its reductions.
+guard = { percent = 40, stage = "AfterReductions", range_mm = 10_000 }
 
 # Raise Dead's shape: one Test Ghoul beside the caster.
 [[abilities]]
@@ -1700,6 +1707,10 @@ model = "hound"
 school = "Beast"
 attack = { reach_mm = 2_000, swing_ms = 2_000, damage = 600, categories = ["Pet"] }
 companion = { regrow_ms = 25_000, area_taken_percent = -50 }
+# Send the Hound's Guard (ADR 0113): the hound, within 10 m of the ally it
+# guards (proposed: the kit keeps it within 3 m), takes 15% of each blow
+# on it, after the ally's reductions.
+guard = { percent = 15, stage = "AfterReductions", range_mm = 10_000 }
 
 # Umbral Double's shape: an untargetable shade beside the target for 8 s
 # that repeats the owner's Test Cleave on that target at 40% as Shadow
@@ -2009,3 +2020,137 @@ effects = [
   { type = "ResourceGain", resource = "Momentum", gain = { trigger = "OnAmbush", amount = 40 } },
   { type = "ResourceGain", resource = "Momentum", gain = { trigger = "OnSpellFromBehind", amount = 10, abilities = ["test_ambush", "test_dusk"] } },
 ]
+
+# Slice 1.12 (ADR 0113): links and bonds. Test values, not a design.
+# Kinbond's shape: a bond on another friend, one at a time, breaking after
+# 3 s more than 40 m apart or when the caster falls; 20% of every blow on
+# the ally moves to the caster before the ally's reductions, and healing
+# past full flows across it.
+[[abilities]]
+id = "test_kinbond"
+name = "Test Kinbond"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 40_000
+cast_while_moving = true
+school = "Blood"
+dispel = "None"
+effects = [
+  { type = "Link", leash = { range_mm = 40_000, break_ms = 3_000 }, one_per_caster = true, redirect = { percent = 20, stage = "BeforeReductions", to = "Caster" }, overheal = true },
+]
+
+# Communion's shape: for 8 s the caster and up to 2 allies within 30 m
+# share every blow evenly among those within 40 m of the struck one, and
+# the caster's heals on one of them echo at 40% to the others.
+[[abilities]]
+id = "test_communion"
+name = "Test Communion"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Blood"
+dispel = "None"
+effects = [
+  { type = "Link", duration_ms = 8_000, share = true, echo_percent = 40, reach_mm = 40_000 },
+]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 30_000 }
+affects = "Allies"
+max_targets = 3
+
+# Shade Pact's shape: for 6 s 30% of every blow on the ally moves to the
+# caster after the ally's reductions.
+[[abilities]]
+id = "test_shade_pact"
+name = "Test Shade Pact"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 40_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [
+  { type = "Link", duration_ms = 6_000, redirect = { percent = 30, stage = "AfterReductions", to = "Caster" } },
+]
+
+# Stand Over's shape: for 6 s 40% of every blow on the ally moves to the
+# caster's companion (the Test Hound), whose own reductions apply.
+[[abilities]]
+id = "test_stand_over"
+name = "Test Stand Over"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 40_000
+cast_while_moving = true
+school = "Beast"
+dispel = "None"
+effects = [
+  { type = "Link", duration_ms = 6_000, redirect = { percent = 40, stage = "AfterReductions", to = "Companion" } },
+]
+
+# Exchanged Hearts' shape: the caster and a friend within 20 m swap
+# current health (Blood for the loss: see the Blood rules).
+[[abilities]]
+id = "test_hearts"
+name = "Test Hearts"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+school = "Blood"
+dispel = "None"
+effects = [{ type = "SwapHealth", mode = "Values" }]
+
+# Vein Hook's shape: 8% Physical, healing the caster for half the damage
+# dealt.
+[[abilities]]
+id = "test_vein_hook"
+name = "Test Vein Hook"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Blood"
+effects = [{ type = "Damage", amount = 2_400, categories = ["Physical"], leech_percent = 50 }]
+
+# Threadwalk's shape: the caster teleports beside its bond partner within
+# 35 m, in sight.
+[[abilities]]
+id = "test_threadwalk"
+name = "Test Threadwalk"
+target_type = "BondPartner"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 35_000
+cast_while_moving = true
+school = "Blood"
+effects = [{ type = "Teleport", to = "BesideTarget", offset_mm = 1_500 }]

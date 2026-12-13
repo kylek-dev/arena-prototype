@@ -468,3 +468,12 @@ Automated Rust, DOM and domain tests passed locally; no browser was launched and
 - **Teammates and spectators.** A teammate in a 2v2 and a spectator always see the stealthed unit, with the shimmer.
 
 Automated Rust, DOM and domain tests passed locally; no browser was launched and no rendered or networked pass is claimed.
+
+2026-12-12: **pending human review (Lane B).** Links on screen ([ADR 0113](decisions/0113-links-and-bonds.md), slice 1.12 of the class kits plan; every look is a placeholder, palette colours only). A thin tether runs at waist height from each unit bearing a link to the link's caster: teal for your team's links, ember for the enemy's. The link shows as a buff ("Linked") in its bearer's aura row. The link test spells (`test_kinbond`, `test_communion`, `test_shade_pact`, `test_stand_over`, `test_hearts`, `test_vein_hook`, `test_threadwalk`) are on the `test_melee` fixture only: seat it with `POST /dev/match?team_size=2&classes=test_melee,test_melee` on a `--dev` world server and put them on the bars from the spellbook. What to check, in both the WebGPU and WebGL2 builds, from both seats:
+
+- **Bond tether.** Test Kinbond on your ally draws one tether between you; casting it on another ally moves it; walking more than 40 m apart for 3 s, or the caster falling, removes it. It reads against the floor and the walls without being mistaken for the relay thread or a ground decal.
+- **Group tether.** Test Communion draws a tether from each ally it linked to you, none to yourself, and all go after 8 s.
+- **Stealth.** An enemy's tether to a stealthed unit hidden from you is never drawn (neither end placed); a teammate's stealthed unit keeps its tether.
+- **Frames and combat text.** The "Linked" buff is on the bearer's frame: a timed link (Test Communion, Test Shade Pact) with its time, a bond lasting until broken (Test Kinbond) with no clock or sweep and "Until broken" in its tooltip; moved damage and heals float over the unit that took them.
+
+Automated Rust, DOM and domain tests passed locally; no browser was launched and no rendered or networked pass is claimed.

@@ -10,7 +10,8 @@ import { isValidSpellKey, type SpellKey } from "../casting";
 
 /** What an aura's effect is. A shield absorbs damage before health
  * (ADR 0103); an immunity or a parry stance keeps blows off (ADR 0104); a
- * stealth hides its bearer (ADR 0112). */
+ * stealth hides its bearer (ADR 0112); a link ties its bearer to its
+ * caster (ADR 0113). */
 export type AuraKind =
   | "damageOverTime"
   | "healOverTime"
@@ -21,7 +22,9 @@ export type AuraKind =
   | "immunity"
   | "parry"
   /** Hidden from enemies beyond its detection radius (ADR 0112). */
-  | "stealth";
+  | "stealth"
+  /** Linked to its caster: blows or heals move between them (ADR 0113). */
+  | "link";
 /** Crowd control. */
 export type Control = "stun" | "incapacitate" | "fear" | "silence" | "root" | "disarm";
 
@@ -43,6 +46,8 @@ export type Aura = {
   /** Its dispel type from the data (ADR 0105); `null` or absent when the
    * data names none (older engines). */
   dispel?: DispelType | null;
+  /** It lasts until broken (a bond, ADR 0113): no clock is shown. */
+  untimed?: true;
 };
 
 /** Most auras one unit carries (the rules' `MAX_AURAS`). */
@@ -58,6 +63,7 @@ const KINDS = new Set<AuraKind>([
   "immunity",
   "parry",
   "stealth",
+  "link",
 ]);
 
 /** Crowd control, most severe first: the order portraits and the alert
@@ -183,6 +189,7 @@ export function isValidAura(value: unknown): value is Aura {
       : a.amount === undefined || a.amount === 0) &&
     (a.caster === null || (typeof a.caster === "string" && a.caster.length <= 32)) &&
     (a.dispel === undefined || a.dispel === null || DISPEL_TYPES.has(a.dispel)) &&
+    (a.untimed === undefined || (a.untimed === true && a.kind === "link")) &&
     // A buff is Magic or None (ADR 0105).
     (a.debuff || !a.dispel || a.dispel === "Magic" || a.dispel === "None")
   );

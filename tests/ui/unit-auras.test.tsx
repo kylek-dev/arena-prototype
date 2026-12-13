@@ -84,6 +84,23 @@ it("puts a unit's debuffs, then buffs, under the target and enemy frames, never 
   expect(within(player).queryByRole("group", { name: /debuffs/ })).toBeNull();
 });
 
+it("shows no clock on a bond that lasts until broken (ADR 0113)", () => {
+  const bond: Aura = {
+    ...bulwark,
+    spell: "test_kinbond",
+    kind: "link",
+    remainingTicks: 36_000,
+    durationTicks: 36_000,
+    untimed: true,
+  };
+  show([], [bond]);
+  const target = document.querySelector(".unit-frame.target")?.parentElement as HTMLElement;
+  const buffs = within(target).getByRole("group", { name: "Enemy Bot buffs" });
+  const icon = within(buffs).getAllByRole("img")[0];
+  expect(icon.getAttribute("aria-label")).toBe("Test Kinbond, buff: Linked, until broken");
+  expect(icon.querySelector(".aura-time")).toBeNull();
+});
+
 it("shows the most severe crowd control in each portrait, over a lockout", () => {
   show([root], [blight, stun]);
   const target = document.querySelector(".unit-frame.target") as HTMLElement;

@@ -47,6 +47,9 @@ pub struct GainRule {
     pub while_aura: Option<SpellId>,
     /// Only while the fighter bears no aura of this spell.
     pub unless_aura: Option<SpellId>,
+    /// `(spell, max)`: the most it grants in one tick for health lost to
+    /// `spell` (ADR 0113, `OnHealthLost`).
+    pub caps: Vec<(SpellId, u32)>,
 }
 
 /// A `Threshold` passive (ADR 0108): while the resource in `slot` is
@@ -244,6 +247,9 @@ pub struct TickFacts<'a> {
     /// Spells cast at an enemy from behind it this tick, `(fighter,
     /// spell)` (ADR 0112).
     pub from_behind: &'a [Completion],
+    /// Health health swaps took this tick, `(fighter, spell, amount)`
+    /// (ADR 0113): health lost, though neither a blow nor a cost.
+    pub swapped: &'a [Paid],
 }
 
 /// A gain one rule earned (ADR 0108), before rate modifiers.
@@ -311,6 +317,10 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
     };
     let zone = |spell: SpellId| spell.spell().zone_rules().next().is_some();
     let before = facts.before;
+    // Hits a link moved to another unit (ADR 0113) are no hits of their
+    // dealer's on that unit, nor swings that struck it.
+    let moved = moved_hits(events);
+    let struck = |index: usize| !moved.contains(&index);
     match rule.trigger {
         T::OnSwing => {
             for event in events {
@@ -338,7 +348,7 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
         // An enemy's swing that struck: not one parried or met by an
         // immunity.
         T::OnSwingTaken => {
-            for event in events {
+            for (index, event) in events.iter().enumerate() {
                 if let ArenaEvent::Hit {
                     actor,
                     target,
@@ -347,13 +357,14 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
                 } = *event
                     && target == unit
                     && enemies(unit, actor)
+                    && struck(index)
                 {
                     count(None);
                 }
             }
         }
         T::OnHit => {
-            for event in events {
+            for (index, event) in events.iter().enumerate() {
                 if let ArenaEvent::Hit {
                     actor,
                     target,
@@ -362,6 +373,7 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
                 } = *event
                     && actor == unit
                     && enemies(unit, target)
+                    && struck(index)
                     && first(Some(spell), unit, target)
                 {
                     count(Some(spell));
@@ -554,7 +566,31 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
         T::OnHealthLost => {
             let me = &before[unit];
             let filter = (!rule.abilities.is_empty()).then_some(&rule.abilities[..]);
-            let mut lost = paid_by(facts, unit, filter);
+            let every = rule.every_percent.unwrap_or(100);
+            // Health swaps take health too (ADR 0113).
+            let swapped = |only: Option<&[SpellId]>| {
+                facts
+                    .swapped
+                    .iter()
+                    .filter(|&&(loser, spell, _)| {
+                        loser == unit && only.is_none_or(|only| only.contains(&spell))
+                    })
+                    .fold(0u32, |sum, &(_, _, amount)| sum.saturating_add(amount))
+            };
+            let mut lost = paid_by(facts, unit, filter).saturating_add(swapped(filter));
+            // (spell, lost to it) for each capped source.
+            let mut capped: Vec<(SpellId, u32, u32)> = rule
+                .caps
+                .iter()
+                .map(|&(spell, max)| {
+                    let only = [spell];
+                    (
+                        spell,
+                        max,
+                        paid_by(facts, unit, Some(&only)).saturating_add(swapped(Some(&only))),
+                    )
+                })
+                .collect();
             for event in events {
                 if let ArenaEvent::Hit {
                     target,
@@ -566,14 +602,28 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
                     && wanted(source.spell())
                 {
                     lost = lost.saturating_add(damage);
+                    if let Some((_, _, from)) = capped
+                        .iter_mut()
+                        .find(|(spell, _, _)| source.spell() == Some(*spell))
+                    {
+                        *from = from.saturating_add(damage);
+                    }
                 }
             }
-            return rule.amount.saturating_mul(shares_lost(
-                me.health,
-                lost,
-                me.max_health(),
-                rule.every_percent.unwrap_or(100),
-            ));
+            let gained =
+                rule.amount
+                    .saturating_mul(shares_lost(me.health, lost, me.max_health(), every));
+            // What a capped source would grant alone, past its cap, is
+            // taken off (ADR 0113: Exchanged Hearts' 30 Blood at most).
+            let over = capped
+                .iter()
+                .map(|&(_, max, from)| {
+                    rule.amount
+                        .saturating_mul(shares_lost(me.health, from, me.max_health(), every))
+                        .saturating_sub(max)
+                })
+                .fold(0u32, u32::saturating_add);
+            return gained.saturating_sub(over);
         }
         T::OnSpellCompleted | T::OnBeat | T::OnAmbush | T::OnSpellFromBehind => {
             let list = match rule.trigger {
@@ -591,7 +641,7 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
         // A swing of one of the fighter's summons that struck an enemy
         // (ADR 0110).
         T::OnPetHit => {
-            for event in events {
+            for (index, event) in events.iter().enumerate() {
                 if let ArenaEvent::Hit {
                     actor,
                     target,
@@ -600,6 +650,7 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
                 } = *event
                     && owner_of(before, actor) == Some(unit)
                     && enemies(unit, target)
+                    && struck(index)
                 {
                     count(None);
                 }
@@ -639,6 +690,33 @@ fn applies(rule: &GainRule, fighter: &Combatant) -> bool {
 
 /// Health `unit` paid for its spells this tick (of `only` those spells,
 /// when given).
+/// The indices in `events` of the hits a link moved to another unit (ADR
+/// 0113): each `Transferred` of damage is followed, later in the tick's
+/// events, by its receiver's `Hit` from the same dealer.
+pub fn moved_hits(events: &[ArenaEvent]) -> Vec<usize> {
+    use crate::links::Transfer;
+    let mut pending: Vec<(usize, usize)> = Vec::new();
+    let mut moved = Vec::new();
+    for (index, event) in events.iter().enumerate() {
+        match *event {
+            ArenaEvent::Transferred {
+                actor,
+                to,
+                kind: Transfer::Redirected | Transfer::Shared,
+                ..
+            } => pending.push((actor, to)),
+            ArenaEvent::Hit { actor, target, .. } | ArenaEvent::Immune { actor, target, .. } => {
+                if let Some(at) = pending.iter().position(|&pair| pair == (actor, target)) {
+                    pending.remove(at);
+                    moved.push(index);
+                }
+            }
+            _ => {}
+        }
+    }
+    moved
+}
+
 fn paid_by(facts: &TickFacts<'_>, unit: usize, only: Option<&[SpellId]>) -> u32 {
     facts
         .paid
@@ -708,6 +786,7 @@ mod tests {
             window: 0,
             while_aura: None,
             unless_aura: None,
+            caps: Vec::new(),
         }
     }
 
@@ -731,6 +810,7 @@ mod tests {
             pet_deaths: &[],
             ambushes: &[],
             from_behind: &[],
+            swapped: &[],
         };
         rule_amount(rule, 0, events, &facts)
     }
@@ -748,6 +828,7 @@ mod tests {
             pet_deaths: &[],
             ambushes: &[],
             from_behind: &[],
+            swapped: &[],
         };
         rule_amount(rule, 0, &[], &facts)
     }

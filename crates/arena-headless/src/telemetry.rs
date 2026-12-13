@@ -266,7 +266,10 @@ pub struct CombatMetrics {
     pub los_cast_interrupts: u64,
     /// Total out-of-range failures (cast rejections + completion interrupts).
     pub out_of_range_blocks: u64,
+    /// Blows that struck their target; a part a link moved to another unit
+    /// (ADR 0113) is `moved_hits`, its damage still in the totals.
     pub hits: u64,
+    pub moved_hits: u64,
     pub total_damage: u64,
     pub damage_by_team: [u64; 2],
     pub heals: u64,
@@ -288,6 +291,20 @@ pub struct CombatMetrics {
 }
 
 impl CombatMetrics {
+    /// Records one tick's events, telling the parts links moved (ADR 0113)
+    /// from the blows that struck.
+    pub fn record_tick(&mut self, events: &[ArenaEvent]) {
+        let moved = arena_sim::resources::moved_hits(events);
+        for (index, event) in events.iter().enumerate() {
+            match *event {
+                ArenaEvent::Hit { actor, damage, .. } if moved.contains(&index) => {
+                    self.record_moved_hit(actor, damage);
+                }
+                _ => self.record_arena_event(event),
+            }
+        }
+    }
+
     pub fn record_arena_event(&mut self, event: &ArenaEvent) {
         match *event {
             // Aura, control, death and the reserved events (ADR 0096) are
@@ -307,6 +324,7 @@ impl CombatMetrics {
             | ArenaEvent::Summoned { .. }
             | ArenaEvent::Despawned { .. }
             | ArenaEvent::Regrown { .. }
+            | ArenaEvent::Transferred { .. }
             | ArenaEvent::AreaResolved { .. }
             | ArenaEvent::Immune { .. }
             | ArenaEvent::Parried { .. }
@@ -370,6 +388,15 @@ impl CombatMetrics {
         self.damage_by_team[actor % 2] += amount;
     }
 
+    /// A part of a blow a link moved to another unit (ADR 0113): its damage
+    /// counts, as no extra hit.
+    pub fn record_moved_hit(&mut self, actor: usize, damage: u32) {
+        self.moved_hits += 1;
+        let amount = u64::from(damage);
+        self.total_damage += amount;
+        self.damage_by_team[actor % 2] += amount;
+    }
+
     pub fn record_heal(&mut self, actor: usize, amount: u32) {
         self.heals += 1;
         let value = u64::from(amount);
@@ -401,6 +428,7 @@ impl CombatMetrics {
         self.los_cast_interrupts += other.los_cast_interrupts;
         self.out_of_range_blocks += other.out_of_range_blocks;
         self.hits += other.hits;
+        self.moved_hits += other.moved_hits;
         self.total_damage += other.total_damage;
         self.damage_by_team[0] += other.damage_by_team[0];
         self.damage_by_team[1] += other.damage_by_team[1];
@@ -600,6 +628,7 @@ pub const fn rejection_key(reason: Rejection) -> &'static str {
         Rejection::TooClose => "too_close",
         Rejection::NoSummons => "no_summons",
         Rejection::NoCompanion => "no_companion",
+        Rejection::NoBond => "no_bond",
     }
 }
 
@@ -752,6 +781,36 @@ mod tests {
         assert_eq!(merged.total_healing, 40);
         assert_eq!(merged.interrupts_landed, 2);
         assert_eq!(merged.rejections_by_reason.get("line_of_sight"), Some(&2));
+    }
+
+    #[test]
+    fn a_part_a_link_moved_counts_its_damage_but_no_extra_hit() {
+        use arena_sim::arena::Source;
+        use arena_sim::links::Transfer;
+        let pulse = Source::Spell(SpellId::named("pulse"));
+        let hit = |target, damage| ArenaEvent::Hit {
+            actor: 1,
+            target,
+            damage,
+            source: pulse,
+        };
+        let mut metrics = CombatMetrics::default();
+        metrics.record_tick(&[
+            hit(2, 6_000),
+            ArenaEvent::Transferred {
+                actor: 1,
+                from: 2,
+                to: 0,
+                amount: 1_500,
+                kind: Transfer::Redirected,
+                link: Some(SpellId::named("test_kinbond")),
+            },
+            hit(0, 1_500),
+            hit(0, 700),
+        ]);
+        assert_eq!((metrics.hits, metrics.moved_hits), (2, 1));
+        assert_eq!(metrics.total_damage, 8_200);
+        assert_eq!(metrics.damage_by_team[1], 8_200);
     }
 
     #[test]

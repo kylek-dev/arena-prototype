@@ -162,7 +162,15 @@ use serde::{Deserialize, Serialize};
 ///     the fighter's ticks left in combat; `AuraRemoved` may be `Broken`
 ///     for a stealth aura; `Snapshot.hash` takes every stealthed fighter
 ///     (and every one sent hidden) in hidden form.
-pub const PROTOCOL_VERSION: u16 = 35;
+/// 36: links and bonds (ADR 0113): the `Transferred` event after
+///     `Regrown` (a link moved part of a blow or heal, or a swap gave
+///     health; refused naming one unit twice, nothing, or a spell without
+///     a link or swap, and kept from a recipient that cannot see either
+///     unit), its `WireTransfer` kind, the `NoBond` rejection after
+///     `NoCompanion`; `AuraRemoved` may be `Broken` for a leashed link and
+///     `Cancelled` for a bond that moved; a recipient's fighters, and the
+///     shared hash, carry no link cast by a unit hidden from it.
+pub const PROTOCOL_VERSION: u16 = 36;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -298,7 +306,16 @@ pub const PROTOCOL_VERSION: u16 = 35;
 ///    instant in stealth, with a combat cooldown, or needing stealth; an
 ///    ambush's bonus damage and gain; casts from behind a target (a
 ///    condition and a gain); the melee fixture's stealth spells.
-pub const RULES_VERSION: u32 = 27;
+/// 28: links and bonds (ADR 0113): link auras that redirect a share of
+///    each blow on their bearer (before or after its reductions) to their
+///    caster or its companion, split blows evenly across a group, echo the
+///    caster's heals to the group, and flow overheal across a bond; a bond
+///    is on one unit per caster and breaks past its leash for its break
+///    time or when its caster falls; guarding summons take a share of the
+///    blows on their ally; health swaps (clamped, never lethal, counted as
+///    health lost with a per-source cap); leech; spells at the bond
+///    partner; the melee fixture's link spells and its units' guard shares.
+pub const RULES_VERSION: u32 = 28;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -992,6 +1009,9 @@ impl Snapshot {
                     area.holders &= !hidden;
                     area.entered &= !hidden;
                 }
+                // A link a hidden unit cast tells where its tether runs
+                // (ADR 0113).
+                drop_links_of(&mut fighter.auras.0, hidden);
             }
         }
         self
@@ -1943,6 +1963,20 @@ fn clear_area_bits(fighters: &mut [Combatant], units: u64) {
     }
 }
 
+/// Takes off `auras` every link (ADR 0113) cast by a unit of `casters` (a
+/// bitset by actor): the tether to a hidden unit, and its leash count,
+/// would tell where it is.
+fn drop_links_of(auras: &mut Auras, casters: u64) {
+    if casters == 0 {
+        return;
+    }
+    auras.remove_where(|aura| {
+        aura.caster < 64
+            && casters & (1 << aura.caster) != 0
+            && arena_sim::links::link_of(aura).is_some()
+    });
+}
+
 /// The units of `fighters` the shared hash takes in hidden form: every
 /// stealthed one (ADR 0112), as a bitset by actor.
 fn stealthed_units(fighters: &[Combatant]) -> u64 {
@@ -2027,6 +2061,10 @@ fn shared_hash_hiding(
         })
         .collect();
     clear_area_bits(&mut shown, hidden);
+    // So are the links they cast, wherever they lie (ADR 0113).
+    for fighter in &mut shown {
+        drop_links_of(&mut fighter.auras, hidden);
+    }
     let slots = roster.map(WireRoster::slots);
     Arena::hash_world(
         tick,
@@ -2583,6 +2621,53 @@ pub enum WireEvent {
         actor: u8,
         unit: u8,
     },
+    /// A link moved part of `actor`'s blow or heal from `from` to `to`
+    /// (ADR 0113, protocol 36): `amount` before the receiver's modifiers,
+    /// by `link`'s link (none: a unit's guard share); the receiver's own
+    /// `Hit`, `Immune` or `Healed` follows. A swap's: `to` gained `amount`.
+    Transferred {
+        actor: u8,
+        from: u8,
+        to: u8,
+        amount: u32,
+        kind: WireTransfer,
+        link: Option<WireSpell>,
+    },
+}
+
+/// What moved a blow or a heal (ADR 0113).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WireTransfer {
+    Redirected,
+    Shared,
+    Echoed,
+    Overhealed,
+    Swapped,
+}
+
+impl From<arena_sim::links::Transfer> for WireTransfer {
+    fn from(kind: arena_sim::links::Transfer) -> Self {
+        use arena_sim::links::Transfer;
+        match kind {
+            Transfer::Redirected => Self::Redirected,
+            Transfer::Shared => Self::Shared,
+            Transfer::Echoed => Self::Echoed,
+            Transfer::Overhealed => Self::Overhealed,
+            Transfer::Swapped => Self::Swapped,
+        }
+    }
+}
+
+impl From<WireTransfer> for arena_sim::links::Transfer {
+    fn from(kind: WireTransfer) -> Self {
+        match kind {
+            WireTransfer::Redirected => Self::Redirected,
+            WireTransfer::Shared => Self::Shared,
+            WireTransfer::Echoed => Self::Echoed,
+            WireTransfer::Overhealed => Self::Overhealed,
+            WireTransfer::Swapped => Self::Swapped,
+        }
+    }
 }
 
 /// Why a summon is gone without being killed (ADR 0110).
@@ -2825,6 +2910,21 @@ impl WireEvent {
                 actor: actor(index)?,
                 unit: actor(unit)?,
             }),
+            ArenaEvent::Transferred {
+                actor: index,
+                from,
+                to,
+                amount,
+                kind,
+                link,
+            } => Some(Self::Transferred {
+                actor: actor(index)?,
+                from: actor(from)?,
+                to: actor(to)?,
+                amount,
+                kind: kind.into(),
+                link: link.map(WireSpell::from),
+            }),
             ArenaEvent::Died {
                 actor: index,
                 killer,
@@ -3066,19 +3166,34 @@ impl WireEvent {
                     && leaves_aura(spell, effect)
                     && match reason {
                         // ... or ends a stealth (ADR 0112).
+                        // ... or a leashed link snaps (ADR 0113).
                         WireAuraRemoval::Broken => {
                             shield_aura(spell, effect)
                                 || aura_spec(spell.into(), effect).is_some_and(|spec| {
-                                    matches!(
-                                        spec.effect,
+                                    match spec.effect {
                                         arena_sim::auras::AuraEffect::Control(
                                             Control::Incapacitate,
-                                        ) | arena_sim::auras::AuraEffect::Stealth(_)
-                                    )
+                                        )
+                                        | arena_sim::auras::AuraEffect::Stealth(_) => true,
+                                        arena_sim::auras::AuraEffect::Link(link) => {
+                                            link.leash.is_some()
+                                        }
+                                        _ => false,
+                                    }
                                 })
                         }
                         WireAuraRemoval::Dispelled => true,
-                        WireAuraRemoval::Cancelled => ends_early(spell),
+                        // ... or a bond moves (ADR 0113).
+                        WireAuraRemoval::Cancelled => {
+                            ends_early(spell)
+                                || aura_spec(spell.into(), effect).is_some_and(|spec| {
+                                    matches!(
+                                        spec.effect,
+                                        arena_sim::auras::AuraEffect::Link(link)
+                                            if link.one_per_caster
+                                    )
+                                })
+                        }
                         WireAuraRemoval::Expired | WireAuraRemoval::Replaced => true,
                     }
             }
@@ -3241,6 +3356,41 @@ impl WireEvent {
             Self::Regrown { actor, unit } => {
                 valid_actor(actor) && valid_actor(unit) && !is_unit(actor) && is_unit(unit)
             }
+            // A link's move names a spell with a link, a swap's one that
+            // swaps; only a guard's share names none (ADR 0113).
+            Self::Transferred {
+                actor,
+                from,
+                to,
+                amount,
+                kind,
+                link,
+            } => {
+                let spell = link.map(|link| SpellId::from(link).spell());
+                let links = spell.as_ref().is_some_and(|spell| {
+                    spell
+                        .leaves()
+                        .iter()
+                        .any(|effect| matches!(effect, SpellEffect::Link { .. }))
+                });
+                valid_actor(actor)
+                    && valid_actor(from)
+                    && valid_actor(to)
+                    && from != to
+                    && amount > 0
+                    && match kind {
+                        WireTransfer::Swapped => spell.is_some_and(|spell| {
+                            spell
+                                .leaves()
+                                .iter()
+                                .any(|effect| matches!(effect, SpellEffect::SwapHealth { .. }))
+                        }),
+                        WireTransfer::Redirected => link.is_none() || links,
+                        WireTransfer::Shared | WireTransfer::Echoed | WireTransfer::Overhealed => {
+                            links
+                        }
+                    }
+            }
             // Only a telegraphed area acts after a delay.
             Self::AreaResolved { actor, spell } => {
                 valid_actor(actor)
@@ -3281,7 +3431,8 @@ impl WireEvent {
     /// interruption by it, a displacement of it (which carries positions),
     /// or anything an area or ground zone did to it (a hit, heal, shield,
     /// aura, crowd control, dispel or immunity there tells that it stood
-    /// inside that area). A recipient it is hidden from is not sent these;
+    /// inside that area), or a link it cast landing, refreshing or ending
+    /// (ADR 0113). A recipient it is hidden from is not sent these;
     /// the area still acts on it, and the outcomes of its own blows and
     /// the rest of what reaches it still go to everyone, as its health
     /// does.
@@ -3306,14 +3457,41 @@ impl WireEvent {
             | Self::Absorbed { target, source, .. }
             | Self::Immune { target, source, .. }
             | Self::Parried { target, source, .. } => of(target) && area_source(source),
-            Self::AuraApplied { target, spell, .. }
-            | Self::AuraRefreshed { target, spell, .. }
-            | Self::AuraRemoved { target, spell, .. }
-            | Self::ControlApplied { target, spell, .. }
+            // A link a hidden unit cast tells where its tether runs (ADR
+            // 0113): its landing, refresh and end are withheld too.
+            Self::AuraApplied {
+                actor,
+                target,
+                spell,
+                effect,
+                ..
+            }
+            | Self::AuraRefreshed {
+                actor,
+                target,
+                spell,
+                effect,
+                ..
+            }
+            | Self::AuraRemoved {
+                actor,
+                target,
+                spell,
+                effect,
+                ..
+            } => {
+                (of(target) && area(spell))
+                    || (of(actor)
+                        && SpellId::from_index(usize::from(spell.0))
+                            .is_some_and(|spell| arena_sim::links::is_link_aura(spell, effect)))
+            }
+            Self::ControlApplied { target, spell, .. }
             | Self::ControlBroken { target, spell, .. }
             | Self::ControlResisted { target, spell, .. }
             | Self::Dispelled { target, spell, .. }
             | Self::DisplacementResisted { target, spell, .. } => of(target) && area(spell),
+            // A link to a hidden unit tells nothing of it (ADR 0113).
+            Self::Transferred { from, to, .. } => of(from) || of(to),
             Self::Finished(_)
             | Self::Rejected(_)
             | Self::Summoned { .. }
@@ -3362,6 +3540,9 @@ pub enum WireRejection {
     /// The spell needs the caster's companion standing in control (ADR
     /// 0111, protocol 33).
     NoCompanion,
+    /// The spell targets the caster's bond partner, and it has none (ADR
+    /// 0113, protocol 36).
+    NoBond,
 }
 impl From<WireRejection> for Rejection {
     fn from(reason: WireRejection) -> Self {
@@ -3391,6 +3572,7 @@ impl From<WireRejection> for Rejection {
             WireRejection::TooClose => Self::TooClose,
             WireRejection::NoSummons => Self::NoSummons,
             WireRejection::NoCompanion => Self::NoCompanion,
+            WireRejection::NoBond => Self::NoBond,
         }
     }
 }
@@ -3422,6 +3604,7 @@ impl From<Rejection> for WireRejection {
             Rejection::TooClose => Self::TooClose,
             Rejection::NoSummons => Self::NoSummons,
             Rejection::NoCompanion => Self::NoCompanion,
+            Rejection::NoBond => Self::NoBond,
         }
     }
 }

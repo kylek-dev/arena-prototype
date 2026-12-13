@@ -121,7 +121,7 @@ A **gain rule** ([ADR 0108](decisions/0108-resource-systems.md)) is `{ trigger, 
 | Trigger | Fires for each |
 |---|---|
 | `OnSwing` | Weapon swing of the fighter that lands, is parried or meets an immunity (a class with a weapon; ADR 0099) |
-| `OnHit` | Enemy one of its spells strikes (once per spell and enemy each tick, shields or not): an area's "per enemy hit" |
+| `OnHit` | Enemy one of its spells strikes (once per spell and enemy each tick, shields or not): an area's "per enemy hit". A part a link moved to another unit is no hit of its own (§4.10); so for `OnSwingTaken` and `OnPetHit` |
 | `OnSwingTaken` | Enemy weapon swing that strikes the fighter (not one it parries or an immunity meets) |
 | `OnWeaponBlowDealt`, `OnWeaponBlowTaken` | Weapon blow it deals to, or takes from, an enemy: a `weapon` effect that struck, once per spell and unit a tick. Swings are `OnSwing`'s and `OnSwingTaken`'s, never these; a parried blow is none even when the same spell's hit of another school lands |
 | `OnParry` | Blow it parried |
@@ -129,7 +129,7 @@ A **gain rule** ([ADR 0108](decisions/0108-resource-systems.md)) is `{ trigger, 
 | `OnInterrupt` | Enemy cast it interrupted |
 | `OnDamageTaken` | Blow from an enemy; with `every_percent`, `amount` per full `every_percent` of its maximum health those blows took |
 | `OnAllyDamagedNearby` | Full `every_percent` of an ally's maximum health that enemies took while the ally stood within `range_mm` (required) |
-| `OnHealthLost` | Full `every_percent` (required) of its maximum health it lost for any reason, health costs included (Blood) |
+| `OnHealthLost` | Full `every_percent` (required) of its maximum health it lost for any reason, health costs and health swaps included (Blood); `caps = [{ ability, max }]` (each an ability the rule counts, once, `max` 1 to the resource's maximum) caps what health lost to that ability grants in one tick (Exchanged Hearts' 30, [ADR 0113](decisions/0113-links-and-bonds.md)) |
 | `OnDotTick`, `OnHealTick`, `OnZoneTick` | Pulse of its damage over time on an enemy, of its heal over time that healed, or of its zone that hit; on `OnDotTick` and `OnHealTick`, `every_pulse` (2 or more) keeps every n-th pulse of the aura (an aura extended past its duration has no pulse count and is skipped) |
 | `OnDispel` | Aura its dispel took |
 | `OnUnitMoved` | Enemy its spell moved (`Displaced`) |
@@ -187,7 +187,7 @@ Implemented (every field required unless marked optional):
 |---|---|---|
 | `id` | string | Unique, stable ability identifier across all class files: code, saved action bars and the page name a spell by it. Each id is defined exactly once; the data must define `pulse`, which the attack input casts. Its **spell index**, the number the rules' tables and the wire use, is its position in the data: the class files in order (`arena_sim::data::CLASSES`), then each file's abilities in the order written, from 0 ([ADR 0093](decisions/0093-one-spell-list.md)); at most 1024 abilities in all |
 | `name` | string | Display name |
-| `target_type` | string | `Enemy`, `Friendly` (a friend or oneself), `FriendlyNotSelf` (a friend, never oneself: a cast at oneself is refused as an invalid target), `EnemyOrFriendly` or `EnemyOrFriendlyNotSelf` (a unit of either side, §3.1), `Self` or `Ground` |
+| `target_type` | string | `Enemy`, `Friendly` (a friend or oneself), `FriendlyNotSelf` (a friend, never oneself: a cast at oneself is refused as an invalid target), `EnemyOrFriendly` or `EnemyOrFriendlyNotSelf` (a unit of either side, §3.1), `Self`, `Ground`, or `BondPartner` (the caster's bond partner whatever the cast names, refused `NoBond` without one; a friend for range and sight, §4.10) |
 | `resource` | string | A resource of the class, or `None` |
 | `resource_cost` | integer | Amount consumed: 1 to the resource's `max`, or 0 with `None` |
 | `health_cost` | integer, default 0 | Health paid ([ADR 0108](decisions/0108-resource-systems.md)): checked as the cast starts and as it completes, taken when it completes, straight from health (shields and modifiers never lower it). Never lethal: a cast it would kill is refused (`NotEnoughResource`), or stopped at completion. 1 to the class's pool less 1; class abilities only. Lost health feeds `OnHealthLost` (Blood) |
@@ -343,7 +343,7 @@ Implemented effect types (`type` selects one; unknown types and fields are rejec
 
 | Type | Fields | Description |
 |---|---|---|
-| `Damage` | `amount`, `categories` | Instant damage; `categories` lists one or two of `Physical`, `Shadow`, `Poison`, `Blood`, `Nature`, `Pet`, `Radiant`, `Arcane`, `Water` (the last three from slice 1.8: a closed list in the engine, since immunities, modifiers and cleanses name categories; [ADR 0107](decisions/0107-spell-schools-and-lockouts.md)) (a weapon blow is the ability's `weapon` tag, §3, not its category). `Enemy` only |
+| `Damage` | `amount`, `categories` | Instant damage; `categories` lists one or two of `Physical`, `Shadow`, `Poison`, `Blood`, `Nature`, `Pet`, `Radiant`, `Arcane`, `Water` (the last three from slice 1.8: a closed list in the engine, since immunities, modifiers and cleanses name categories; [ADR 0107](decisions/0107-spell-schools-and-lockouts.md)) (a weapon blow is the ability's `weapon` tag, §3, not its category). `leech_percent` (0–100, default 0) heals the caster for that percent of what the blow dealt after reductions (§4.10). `Enemy` only |
 | `Heal` | `amount` | Instant healing up to maximum health. Not on `Enemy` |
 | `DamageOverTime` | `amount`, `duration_ms`, `tick_interval_ms`, `categories`, `non_lethal` (default false) | `amount` every tick interval; the duration must be a whole number of intervals. `Enemy` only, except on a `passive` ability, whose damage over time is on its bearer and must be `non_lethal`: a pulse never takes the last health point (Brimming) |
 | `HealOverTime` | `amount`, `duration_ms`, `tick_interval_ms` | `amount` every tick interval. Not on `Enemy` |
@@ -362,6 +362,8 @@ Implemented effect types (`type` selects one; unknown types and fields are rejec
 | `Immunity` | `duration_ms`, `to`, `category`, `untargetable`, `cannot_cast`, `cannot_move`, `pause_periodic`, `cancel_on_recast`, `ends_on_hostile` (all but `duration_ms` optional) | An immunity aura (§4.6). Not on `Enemy`, not in a `Conditional` or a zone rule |
 | `Parry` | `duration_ms`, `arc_degrees` (1–180) | A parry stance (§4.6): enemy weapon blows from within the arc of the bearer's facing deal nothing. Not on `Enemy`, not in a `Conditional` or a zone rule |
 | `Stealth` | `duration_ms` (optional: until broken), `combat_duration_ms`, `detection_mm` (1 to the longest range), `grace_ms`, `speed_percent` (−90–0, default 0) | Stealth (§4.9): enemies beyond `detection_mm` cannot see or target the bearer. `Self` only, without an area, not in a `Conditional` or a zone rule |
+| `Link` | `duration_ms` (optional: until broken, which needs a `leash` or `one_per_caster`), `leash = { range_mm, break_ms }`, `one_per_caster`, `redirect = { percent, stage = "BeforeReductions" \| "AfterReductions", to = "Caster" \| "Companion" }`, `share`, `echo_percent` (0–100), `reach_mm` (required exactly with `share` or `echo_percent`), `overheal` (at least one part) | A link aura from the caster (§4.10). Helpful only; `one_per_caster` on a `Friendly` or `FriendlyNotSelf` ability without an area; a redirect to the `Caster` not on a `Self` ability. Not in a `Conditional` or a zone rule |
+| `SwapHealth` | `mode = "Values" \| "Percent"` (default `Values`) | The caster and the target swap health (§4.10). `FriendlyNotSelf` or `BondPartner` without an area; not in a `Conditional` or a zone rule |
 | `RemoveControls` | `controls` (crowd control kinds), `slows` (default false) | Takes those crowd controls and, with `slows`, every slow off the target (§4.6). Not on `Enemy` |
 | `RemovePeriodicDamage` | `category` (optional) | Takes the target's damage over time off, all or only that category's (§4.6). Not on `Enemy` |
 | `Cleanse` | `types` (dispel types), `categories` (damage categories), `roots_and_slows` (default false), `include_control` (default true), `max` (optional, 1–16), `order` (`Random`, the default, `Newest` or `Oldest`), `transfer_percent` (optional, 1–100), `include_healing_reduction` (default false; only with `transfer_percent`), `on_each` (optional) | Takes the target's debuffs by dispel type, damage over time by category, and roots and slows, at most `max` (§4.7). Crowd control follows its type unless `include_control = false`; never a `None` debuff (a transfer with `include_healing_reduction` excepted: it moves healing reductions), and a bleed only when `types` names `Bleed`. Not on `Enemy`, not in a `Conditional` or a zone rule |
@@ -471,7 +473,10 @@ follow_mm = 3_000            # how close it keeps to its owner, idle
 model = "ghoul"              # a visual id for the client
 school = "Necromancy"        # or "None"
 attack = { reach_mm = 2_000, swing_ms = 1_500, damage = 600, categories = ["Pet"] }
+guard = { percent = 40, stage = "AfterReductions", range_mm = 10_000 }   # optional (§4.10)
 ```
+
+`guard` (optional; not on a mirror or an untargetable unit): units of this kind guarding an ally within `range_mm` (1 to the longest range) of it take `percent` (1–100) of each blow on it between them, split evenly among an owner's guards of the kind ([ADR 0113](decisions/0113-links-and-bonds.md)).
 
 `combat.toml` holds `[summons]`: `reference_health` (a unit's `health_percent` is of it) and `max_per_team` (living summons a team may have, 0–19, so the roster stays within 44 places).
 
@@ -644,6 +649,35 @@ keeps_stealth = true
 instant_in_stealth = true
 # Dusk Verdict
 effects = [{ type = "Conditional", condition = { type = "Any", conditions = [{ type = "CasterBehind" }, { type = "CasterStealthed" }] }, then = [{ type = "Damage", amount = 4_800, categories = ["Physical"] }], else = [{ type = "Damage", amount = 3_600, categories = ["Physical"] }] }]
+```
+
+### 4.10 Links and Bonds
+
+Implemented in slice 1.12 ([ADR 0113](decisions/0113-links-and-bonds.md), proposed).
+
+A `Link` effect puts a helpful aura on each unit its ability reaches; the caster is the link's other end. Its parts:
+
+- **Bond**: `one_per_caster` keeps the caster's link of that ability on one unit (a cast on another moves it: `AuraRemoved`, `Cancelled`). With `leash`, it breaks (`Broken`) once its ends have stood farther apart than `range_mm` for `break_ms`, and as its caster falls.
+- **Redirect**: `percent` of each blow on the bearer goes to the caster or its companion, taken before the bearer's modifiers and shields (`BeforeReductions`; the receiver's own damage-taken applies, and the dealer's damage-done) or after them (`AfterReductions`). A summon's `guard` share works the same for the ally it guards. All redirects and guards on one blow together move at most `[links] max_redirect_percent` (combat.toml) of it.
+- **Share**: a blow on a bearer is split evenly across every living bearer of the same caster's link within `reach_mm` of the struck unit, after the struck unit's reductions; the remainder of the division stays on the struck unit.
+- **Echo**: the caster's heals on one bearer (direct or over time) heal each other bearer in reach for `echo_percent` of the amount after the caster's healing-done (the healed bearer's healing-taken does not shrink it), each through its own healing-taken.
+- **Overheal**: healing past full on the bearer flows to the caster, and on the caster to the bearer.
+
+A heal of a spell with a health cost never reaches its caster through a link, and moved damage or healing never moves again. A unit's own blow on itself is never moved, and a never-lethal blow fells none of its receivers. A link lasting until broken shows no clock on its frame. Each moved part is a `Transferred` event before the receiver's own `Hit`, `Immune` or `Healed`, credited to the dealer or healer; shields and immunity on the receiver apply to its part. The order in a blow: before-stage redirects, then modifiers, crits and resilience, then after-stage redirects and guards, then the share, then each unit's shields.
+
+`SwapHealth` swaps the caster's and the target's health (or their shares of maximum health) after the tick's damage and healing, each clamped to its own maximum and never below 1; shields stay, and what either loses counts for `OnHealthLost`. A `Damage` effect's `leech_percent` heals the caster for that share of the blow after reductions, before shields. `BondPartner` abilities go to the caster's bond partner.
+
+```toml
+# Kinbond
+target_type = "FriendlyNotSelf"
+effects = [{ type = "Link", leash = { range_mm = 40_000, break_ms = 3_000 }, one_per_caster = true, redirect = { percent = 20, stage = "BeforeReductions", to = "Caster" }, overheal = true }]
+# Communion of Blood (with an area around the caster, allies)
+effects = [{ type = "Link", duration_ms = 8_000, share = true, echo_percent = 40, reach_mm = 40_000 }]
+# Exchanged Hearts
+effects = [{ type = "SwapHealth" }]
+# Threadwalk
+target_type = "BondPartner"
+effects = [{ type = "Teleport", to = "BesideTarget", offset_mm = 1_500 }]
 ```
 
 ## 5. Conditional Casting
@@ -953,6 +987,8 @@ Implemented in slice 1.10c ([ADR 0111](decisions/0111-companion-relays-and-mirro
 Changed by the user's rule review (2026-12-12, slice 1.10d): healing-taken modifiers all stack (§4.5 pipeline); a cleanse, transfer or purge tier that cannot take every match picks at random from the match's seeded rolls (§4.7); roots stop knockbacks and pulls, not teleports or swaps (§4.8); auto-attack swings never hit a unit under a control damage breaks, pausing on a chosen enemy (`[auto_attack]`); class health pools may differ (`health_pool`). `RULES_VERSION` 26, `PROTOCOL_VERSION` 34 (the `Rooted` resist reason).
 
 Implemented in slice 1.11 ([ADR 0112](decisions/0112-stealth.md)): the `Stealth` effect (detection radius, grace, out-of-combat and in-combat durations, slow; breaks on hostile use, damage dealt and damage taken after the grace), the ability fields `keeps_stealth`, `instant_in_stealth` and `combat_cooldown_ms`, the conditions `CasterStealthed` (a cast gate too) and `CasterBehind`, the `AmbushDamage` passive and the `OnAmbush` and `OnSpellFromBehind` triggers (§4.9); each player's fighter's time left in combat; per-viewer hiding of stealthed enemies beyond detection on the wire; the stealthed self tint, the shimmer and hidden plates on the page. The stealth test spells are on the `test_melee` fixture class only. `RULES_VERSION` 27, `PROTOCOL_VERSION` 35.
+
+Implemented in slice 1.12 ([ADR 0113](decisions/0113-links-and-bonds.md)): the `Link` and `SwapHealth` effects, `leech_percent`, the `BondPartner` target type, units' `guard` shares, gain-rule `caps`, `[links] max_redirect_percent`, the `Transferred` event and `NoBond` rejection, link auras withheld from viewers their caster is hidden from, the client's placeholder tether (§4.10). The link test spells are on the `test_melee` fixture class only. `RULES_VERSION` 28, `PROTOCOL_VERSION` 36.
 
 Not yet: the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 

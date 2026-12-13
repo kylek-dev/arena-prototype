@@ -130,6 +130,11 @@ max_rate_percent = 200
 reference_health = 30_000
 max_per_team = 18
 
+# Links (ADR 0113, proposed): the most of one blow that every redirect and
+# guard on its target together move to other units, in percent.
+[links]
+max_redirect_percent = 80
+
 # Spell schools (ADR 0107): every ability names one, or "None". An
 # interrupt locks the school of the cast it stops, for the interrupting
 # ability's lockout: the fighter's other schools and its schoolless

@@ -1586,3 +1586,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical. Important (fixed): the Veil now drops every enemy's target and fails their casts at any distance, as the kit says; area and zone events on a hidden unit no longer reveal it. Minor (fixed): ADR notes on own zones and team-shared engagement and additive ambush, crowd control counting as combat, friendly damage not breaking stealth, the bridge accepting any hidden enemy.
 - **Learnings:** a per-viewer hidden state needs every event path audited, not only snapshot fields.
 - **Next Recommended Slice:** 1.12, links and bonds (`auto/mech-links`).
+
+## 2026-12-13 — Class kits slice 1.12: links and bonds
+- **Branch / Commit:** `auto/mech-links`
+- **Base / PR:** `auto/mech-stealth` (#199), stacked
+- **Lane:** A, with a Lane B part (bond tether, "Linked" buff; pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.12, matrix rows M49–M54 (ADR 0113 proposed).
+- **Changes:** `links.rs`; link auras and bonds; redirects (before or after reductions) and guard shares; even sharing; heal echo and overheal; health swap; leech; `BondPartner` target and `NoBond`; per-source Blood cap; `Transferred` event; links of hidden casters withheld per viewer; tether placeholder; protocol 35→36, rules 27→28.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1220 Rust, 60 Python, 75 node, 103 Vitest files / 734 tests; headless winner 0 and links scenario; smoke 1142 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical. Important (fixed): echoes applied the struck ally's healing-taken twice. Minor (fixed): link events of hidden casters withheld, never-lethal pulses protect receivers and self-damage is not moved, guard range (10 m, proposed), no timer on unbroken bonds, moved hits counted apart in telemetry.
+- **Learnings:** moved damage and healing must never re-enter the pipeline; pushing them as final events keeps bonds loop-free.
+- **Next Recommended Slice:** 1.13, procs, channels and modifiers (`auto/mech-procs`).

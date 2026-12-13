@@ -365,6 +365,16 @@ fn gains_from_data(
             .unless_aura
             .as_ref()
             .map(|id| data.spell_id(id).expect("validated ability id")),
+        caps: gain
+            .caps
+            .iter()
+            .map(|cap| {
+                (
+                    data.spell_id(&cap.ability).expect("validated ability id"),
+                    cap.max,
+                )
+            })
+            .collect(),
     };
     let own = file
         .resources
@@ -529,7 +539,10 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             TargetType::EnemyOrFriendlyNotSelf => SpellTarget::EnemyOrFriendlyNotSelf,
             TargetType::SelfTarget => SpellTarget::SelfTarget,
             TargetType::Ground => SpellTarget::Ground,
+            // The bond partner is a friend the arena names (ADR 0113).
+            TargetType::BondPartner => SpellTarget::FriendlyNotSelf,
         },
+        bond_partner: ability.target_type == TargetType::BondPartner,
         resource_costs,
         health_cost: ability.health_cost,
         spend_all: ability.spend_all.as_ref().map(|spend| {
@@ -580,6 +593,7 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
                             ..
                         }
                     ),
+                    leech_percent: effect.leech_percent(),
                 }
             })
             .collect(),
@@ -792,6 +806,11 @@ fn units_from_data(data: &'static CombatData) -> Vec<UnitKit> {
                     .map(|id| data.spell_id(id).expect("validated ability id"))
                     .collect(),
                 categories: mirror.categories.to_vec(),
+            }),
+            guard: unit.guard.map(|guard| crate::links::Guard {
+                percent: guard.percent.min(100) as u8,
+                stage: guard.stage,
+                range_mm: guard.range_mm,
             }),
         })
         .collect()
@@ -1095,6 +1114,33 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                 speed_percent: speed_percent as i16,
             },
         },
+        EffectData::Link {
+            duration_ms,
+            leash,
+            one_per_caster,
+            redirect,
+            share,
+            echo_percent,
+            reach_mm,
+            overheal,
+            ..
+        } => SpellEffect::Link {
+            duration_ticks: duration_ms.map_or(crate::links::UNTIL_BROKEN_TICKS, ticks),
+            rules: crate::links::Link {
+                leash: leash.map(|leash| (leash.range_mm, ticks(leash.break_ms).max(1))),
+                one_per_caster,
+                redirect: redirect.map(|redirect| crate::links::Redirect {
+                    percent: redirect.percent.min(100) as u8,
+                    stage: redirect.stage,
+                    to: redirect.to,
+                }),
+                share,
+                echo_percent: echo_percent.min(100) as u8,
+                reach_mm,
+                overheal,
+            },
+        },
+        EffectData::SwapHealth { mode } => SpellEffect::SwapHealth { mode },
         EffectData::RemoveControls {
             ref controls,
             slows,
@@ -1439,6 +1485,8 @@ pub struct UnitKit {
     pub untargetable: bool,
     /// A mirror's rules (ADR 0111, M42).
     pub mirror: Option<MirrorKit>,
+    /// Its share of blows on an ally it guards (ADR 0113, M50).
+    pub guard: Option<crate::links::Guard>,
 }
 
 /// A companion's rules (ADR 0111, M44).
@@ -1899,6 +1947,18 @@ pub enum SpellEffect {
         rules: crate::stealth::Stealth,
     },
 
+    /// A link (ADR 0113): a buff from the caster on the target for
+    /// `duration_ticks` (the longest round when it lasts until broken).
+    Link {
+        duration_ticks: u32,
+        rules: crate::links::Link,
+    },
+
+    /// The caster and its target swap health (ADR 0113).
+    SwapHealth {
+        mode: crate::data::SwapMode,
+    },
+
     /// Removes the target's crowd control of `controls` and, with `slows`,
     /// its slows (ADR 0104).
     RemoveControls {
@@ -2134,6 +2194,7 @@ impl SpellEffect {
             | Self::Immunity { duration_ticks, .. }
             | Self::Parry { duration_ticks, .. }
             | Self::Stealth { duration_ticks, .. }
+            | Self::Link { duration_ticks, .. }
             | Self::ResourceRates { duration_ticks, .. } => Some(*duration_ticks),
             _ => None,
         }
@@ -2182,6 +2243,7 @@ impl SpellEffect {
             | Self::Immunity { .. }
             | Self::Parry { .. }
             | Self::Stealth { .. }
+            | Self::Link { .. }
             | Self::ResourceRates { .. } => Polarity::Buff,
             Self::MovementSpeed { percentage, .. }
             | Self::DamageDone { percentage, .. }
@@ -2219,7 +2281,9 @@ impl SpellEffect {
             | Self::HealingTaken { .. } => EffectKind::Modifier,
             Self::Shield { .. } => EffectKind::Shield,
             Self::Immunity { .. } | Self::Parry { .. } => EffectKind::Immunity,
-            Self::ResourceRates { .. } | Self::Stealth { .. } => EffectKind::Modifier,
+            Self::ResourceRates { .. } | Self::Stealth { .. } | Self::Link { .. } => {
+                EffectKind::Modifier
+            }
             _ => return None,
         })
     }
@@ -2289,6 +2353,9 @@ pub struct Spell {
     pub instant_in_stealth: bool,
     /// Its cooldown when cast in combat (ADR 0112), if it differs.
     pub combat_cooldown_ticks: Option<u32>,
+    /// Its target is the caster's bond partner, whatever the cast names
+    /// (ADR 0113: Threadwalk).
+    pub bond_partner: bool,
     pub effects: Vec<SpellEffect>,
 }
 
@@ -2307,6 +2374,8 @@ pub struct LeafRules {
     /// rising order; unused steps add nothing.
     pub steps: [(u32, u32); crate::data::MAX_SPENT_STEPS],
     pub non_lethal: bool,
+    /// The percent of its damage that heals the caster (ADR 0113).
+    pub leech_percent: u32,
 }
 
 impl LeafRules {
@@ -2555,6 +2624,7 @@ impl Spell {
             keeps_stealth: false,
             instant_in_stealth: false,
             combat_cooldown_ticks: None,
+            bond_partner: false,
 
             can_cast_while_moving: false,
             school: None,

@@ -247,12 +247,21 @@ fn effect_fields(effect: &EffectData) -> String {
             amount,
             categories: c,
             scale: ref scaled,
+            leech_percent,
             ..
-        } => format!(
-            "{{ type: \"Damage\", amount: {amount}, categories: {}{} }}",
-            categories(c.to_vec()),
-            scale(scaled)
-        ),
+        } => {
+            // Leech (ADR 0113), written only when set.
+            let leech = if leech_percent > 0 {
+                format!(", leechPercent: {leech_percent}")
+            } else {
+                String::new()
+            };
+            format!(
+                "{{ type: \"Damage\", amount: {amount}, categories: {}{}{leech} }}",
+                categories(c.to_vec()),
+                scale(scaled)
+            )
+        }
         EffectData::Heal {
             amount,
             scale: ref scaled,
@@ -525,6 +534,60 @@ fn effect_fields(effect: &EffectData) -> String {
                 "{{ type: \"Stealth\"{duration}, combatDurationMs: {combat_duration_ms}, detectionMm: {detection_mm}, graceMs: {grace_ms}, speedPercent: {speed_percent} }}"
             )
         }
+        EffectData::Link {
+            duration_ms,
+            leash,
+            one_per_caster,
+            redirect,
+            share,
+            echo_percent,
+            reach_mm,
+            overheal,
+            ..
+        } => {
+            // A link (ADR 0113): each part written only when set.
+            let mut out = String::from("{ type: \"Link\"");
+            if let Some(ms) = duration_ms {
+                let _ = write!(out, ", durationMs: {ms}");
+            }
+            if let Some(leash) = leash {
+                let _ = write!(
+                    out,
+                    ", leash: {{ rangeMm: {}, breakMs: {} }}",
+                    leash.range_mm, leash.break_ms
+                );
+            }
+            if one_per_caster {
+                out.push_str(", onePerCaster: true");
+            }
+            if let Some(redirect) = redirect {
+                let _ = write!(
+                    out,
+                    ", redirect: {{ percent: {}, stage: {}, to: {} }}",
+                    redirect.percent,
+                    quote(&format!("{:?}", redirect.stage)),
+                    quote(&format!("{:?}", redirect.to))
+                );
+            }
+            if share {
+                out.push_str(", share: true");
+            }
+            if echo_percent > 0 {
+                let _ = write!(out, ", echoPercent: {echo_percent}");
+            }
+            if reach_mm > 0 {
+                let _ = write!(out, ", reachMm: {reach_mm}");
+            }
+            if overheal {
+                out.push_str(", overheal: true");
+            }
+            out.push_str(" }");
+            out
+        }
+        EffectData::SwapHealth { mode } => format!(
+            "{{ type: \"SwapHealth\", mode: {} }}",
+            quote(&format!("{mode:?}"))
+        ),
         EffectData::RemoveControls {
             ref controls,
             slows,
@@ -744,6 +807,7 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
         TargetType::EnemyOrFriendlyNotSelf => "EnemyOrFriendlyNotSelf",
         TargetType::SelfTarget => "Self",
         TargetType::Ground => "Ground",
+        TargetType::BondPartner => "BondPartner",
     };
     // A ground spell's circle at its point (ADR 0101), for its tooltip and
     // the client's reticle.
@@ -973,7 +1037,7 @@ fn table(data: &CombatData) -> String {
         for unit in &class.units {
             let _ = writeln!(
                 out,
-                "  {{ id: {}, index: {index}, name: {}, class: {}, maxHealth: {}, lifetimeMs: {}, cap: {}, model: {}{}{} }},",
+                "  {{ id: {}, index: {index}, name: {}, class: {}, maxHealth: {}, lifetimeMs: {}, cap: {}, model: {}{}{}{} }},",
                 quote(&unit.id),
                 quote(&unit.name),
                 quote(&class.id),
@@ -992,7 +1056,14 @@ fn table(data: &CombatData) -> String {
                     ", untargetable: true"
                 } else {
                     ""
-                }
+                },
+                // ADR 0113: its share of the blows on an ally it guards.
+                unit.guard.map_or_else(String::new, |guard| format!(
+                    ", guard: {{ percent: {}, stage: {}, rangeMm: {} }}",
+                    guard.percent,
+                    quote(&format!("{:?}", guard.stage)),
+                    guard.range_mm
+                ))
             );
             index += 1;
         }
@@ -1072,6 +1143,8 @@ export type SpellEffectData = (
       readonly perSpent?: number;
       /** Its own school, over the ability's (ADR 0107). */
       readonly school?: string;
+      /** Percent of the damage dealt that heals the caster (ADR 0113). */
+      readonly leechPercent?: number;
     }}
   | {{
       readonly type: \"Heal\";
@@ -1213,6 +1286,29 @@ export type SpellEffectData = (
       readonly speedPercent: number;
     }}
   | {{
+      readonly type: \"Link\";
+      /** Absent: until broken (ADR 0113). */
+      readonly durationMs?: number;
+      /** It breaks when its ends stay farther apart than this for this long. */
+      readonly leash?: {{ readonly rangeMm: number; readonly breakMs: number }};
+      /** The caster's link of this ability is on one unit at a time. */
+      readonly onePerCaster?: true;
+      /** A share of every blow on the bearer moved to another unit. */
+      readonly redirect?: {{
+        readonly percent: number;
+        readonly stage: \"BeforeReductions\" | \"AfterReductions\";
+        readonly to: \"Caster\" | \"Companion\";
+      }};
+      /** Blows split evenly across the linked units in reach. */
+      readonly share?: true;
+      /** Percent of the caster's heals that echo to the other linked units. */
+      readonly echoPercent?: number;
+      readonly reachMm?: number;
+      /** Healing past full flows across the bond. */
+      readonly overheal?: true;
+    }}
+  | {{ readonly type: \"SwapHealth\"; readonly mode: \"Values\" | \"Percent\" }}
+  | {{
       readonly type: \"RemoveControls\";
       readonly controls: readonly ControlKind[];
       readonly slows?: true;
@@ -1315,7 +1411,8 @@ export type SpellRow = {{
    * playable class has (ADR 0104). */
   readonly class: string | null;
   /** \"FriendlyNotSelf\": a friend, never the caster (ADR 0100); \"Ground\": a
-   * point on the floor (ADR 0101). */
+   * point on the floor (ADR 0101); \"BondPartner\": the caster's bond
+   * partner, whatever the cast names (ADR 0113). */
   readonly target:
     | \"Enemy\"
     | \"Friendly\"
@@ -1323,7 +1420,8 @@ export type SpellRow = {{
     | \"EnemyOrFriendly\"
     | \"EnemyOrFriendlyNotSelf\"
     | \"Self\"
-    | \"Ground\";
+    | \"Ground\"
+    | \"BondPartner\";
   /** A resource of the class that defines it, or \"None\". */
   readonly resource: string;
   readonly cost: number;
@@ -1400,6 +1498,13 @@ export type UnitRow = {{
   readonly regrowMs?: number;
   /** Enemies cannot target it (ADR 0111). */
   readonly untargetable?: true;
+  /** Its share of each blow on an ally it guards (ADR 0113). */
+  readonly guard?: {{
+    readonly percent: number;
+    readonly stage: \"BeforeReductions\" | \"AfterReductions\";
+    /** Only guards this near the ally take a share. */
+    readonly rangeMm: number;
+  }};
 }};
 
 /** One spell school (ADR 0107); its index in `SCHOOLS` is its number on

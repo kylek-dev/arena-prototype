@@ -124,9 +124,10 @@ pub const MAX_KIT_ABILITIES: usize = 33;
 /// from 48 to 56 by the dispel fixtures (ADR 0105), to 68 by the
 /// movement fixtures (ADR 0106), to 74 by the resource fixtures
 /// (ADR 0108), to 80 by the summon fixtures (ADR 0110), to 90 by the
-/// companion, relay and mirror fixtures (ADR 0111), and to 94 by the
-/// stealth fixtures (ADR 0112).
-pub const MAX_FIXTURE_KIT_ABILITIES: usize = 94;
+/// companion, relay and mirror fixtures (ADR 0111), to 94 by the
+/// stealth fixtures (ADR 0112), and to 101 by the link fixtures
+/// (ADR 0113).
+pub const MAX_FIXTURE_KIT_ABILITIES: usize = 101;
 
 /// `combat.toml`: rules every class plays by.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -150,6 +151,8 @@ pub struct CombatRules {
     /// Summoned units (ADR 0110): their reference health and how many a
     /// team may have at once.
     pub summons: SummonRules,
+    /// Links (ADR 0113): how much of one blow redirects may move.
+    pub links: LinkRules,
     /// The spell schools (ADR 0107): an interrupt locks the school of the
     /// cast it stops. Every ability names one, or `"None"`. At most
     /// [`crate::schools::MAX_SCHOOLS`]; their order gives their indices.
@@ -226,6 +229,96 @@ pub struct ShieldRules {
     pub max_absorb_percent: u32,
     /// Which shield a blow drains first.
     pub consume_order: ConsumeOrder,
+}
+
+/// Links (ADR 0113, `[links]` in `combat.toml`).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LinkRules {
+    /// The most of one blow that every redirect and guard on its target
+    /// together move to other units, in percent (1–100): past it, the
+    /// later ones (links in aura order, then guards) move less.
+    pub max_redirect_percent: u32,
+}
+
+/// A link's leash (ADR 0113): it breaks when its bearer and caster stay
+/// farther apart than `range_mm` for `break_ms` (Kinbond: 40 m, 3 s).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LeashData {
+    pub range_mm: u32,
+    pub break_ms: u32,
+}
+
+/// When a redirect takes its share of a blow (ADR 0113).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize)]
+pub enum RedirectStage {
+    /// From the blow before the struck unit's damage-taken modifiers and
+    /// shields (Kinbond): the receiver's own modifiers apply to its share.
+    #[default]
+    BeforeReductions,
+    /// From what the blow does to the struck unit after its damage-taken
+    /// modifiers, before its shields: the receiver's own modifiers apply
+    /// again to its share.
+    AfterReductions,
+}
+
+/// Who a redirect moves damage to (ADR 0113).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize)]
+pub enum RedirectTo {
+    /// The link's caster (Kinbond, Shade Pact).
+    #[default]
+    Caster,
+    /// The caster's companion, while it stands (Stand Over).
+    Companion,
+}
+
+/// A share of every blow on a link's bearer moved to another unit (ADR
+/// 0113, M50).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RedirectData {
+    /// 1–100.
+    pub percent: u32,
+    #[serde(default)]
+    pub stage: RedirectStage,
+    #[serde(default)]
+    pub to: RedirectTo,
+}
+
+/// A unit guarding an ally takes a share of every blow on it (ADR 0113,
+/// M50: Guard, Grave Wardens): `percent` of each blow, split evenly among
+/// the owner's units of the kind guarding that ally within `range_mm` of
+/// it (one still running to it takes none).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuardData {
+    /// 1–100.
+    pub percent: u32,
+    /// 1 to the longest range.
+    pub range_mm: u32,
+    #[serde(default)]
+    pub stage: RedirectStage,
+}
+
+/// What a `SwapHealth` trades (ADR 0113).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize)]
+pub enum SwapMode {
+    /// Current health values (Exchanged Hearts), each clamped to the
+    /// receiver's maximum.
+    #[default]
+    Values,
+    /// Shares of each one's maximum health.
+    Percent,
+}
+
+/// The most a gain rule grants in one tick for health lost to one ability
+/// (ADR 0113: Exchanged Hearts' "at most 30").
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GainCapData {
+    pub ability: String,
+    pub max: u32,
 }
 
 /// The order a blow drains a unit's shields in (ADR 0103); ties go to the
@@ -460,6 +553,10 @@ pub struct UnitData {
     /// and swings nowhere. Default none.
     #[serde(default)]
     pub mirror: Option<MirrorData>,
+    /// While ordered to guard an ally (ADR 0113, M50), it takes a share of
+    /// every blow on that ally. Default none.
+    #[serde(default)]
+    pub guard: Option<GuardData>,
 }
 
 /// A companion's own rules (ADR 0111, M44).
@@ -803,6 +900,11 @@ pub struct GainData {
     /// every second pulse, outside Gravetide). Default always.
     #[serde(default)]
     pub unless_aura: Option<String>,
+    /// `OnHealthLost` only (ADR 0113): the most this rule grants in one
+    /// tick for health lost to each named ability (Exchanged Hearts' swap,
+    /// at most 30 Blood). Default no cap.
+    #[serde(default)]
+    pub caps: Vec<GainCapData>,
 }
 
 /// What grants a resource (ADR 0108). "The fighter" is the one whose
@@ -915,6 +1017,11 @@ pub enum TargetType {
     /// A point on the floor (ADR 0101): the cast names it, the server
     /// checks it, and the ability's `AtPoint` area reaches the units there.
     Ground,
+    /// The caster's bond partner (ADR 0113: Threadwalk): the unit bearing
+    /// the caster's `one_per_caster` link, whatever the cast names; refused
+    /// `NoBond` without one. Range and sight are checked to it as for a
+    /// friend.
+    BondPartner,
 }
 
 /// An ability's area (ADR 0100): the shape it reaches, whose units, how
@@ -1307,6 +1414,11 @@ pub enum EffectData {
         /// blow). Default the ability's.
         #[serde(default)]
         school: Option<String>,
+        /// Leech (ADR 0113, M54: Vein Hook): the caster is healed for this
+        /// percent of the damage the blow deals after reductions (before
+        /// shields, redirected shares included). Default 0.
+        #[serde(default)]
+        leech_percent: u32,
     },
     Heal {
         /// May be 0 on a finisher whose `per_spent` gives it all.
@@ -1600,6 +1712,55 @@ pub enum EffectData {
         #[serde(default)]
         dispel: Option<crate::dispel::DispelType>,
     },
+    /// A link (ADR 0113, M49–M52): a helpful aura from the caster on its
+    /// target that moves damage and healing. It lasts `duration_ms`
+    /// (absent: until broken, at most the round). With `leash` it breaks
+    /// when its bearer and caster stay farther apart than `range_mm` for
+    /// `break_ms`, or when the caster falls. With `one_per_caster` the
+    /// caster's link of this ability is on one unit at a time: a cast on
+    /// another moves it (Kinbond). What it does:
+    /// - `redirect`: a share of every blow on the bearer goes to the
+    ///   caster or the caster's companion (Kinbond, Shade Pact, Stand
+    ///   Over);
+    /// - `share`: blows on any unit bearing the caster's link of this
+    ///   ability are split evenly across those within `reach_mm` of it
+    ///   (Communion of Blood);
+    /// - `echo_percent`: the caster's heals on one such unit heal each
+    ///   other one within `reach_mm` for this share (Communion of Blood);
+    /// - `overheal`: healing past full on the bearer flows to the caster,
+    ///   and past full on the caster to the bearer (Kinbond).
+    Link {
+        #[serde(default)]
+        duration_ms: Option<u32>,
+        #[serde(default)]
+        leash: Option<LeashData>,
+        #[serde(default)]
+        one_per_caster: bool,
+        #[serde(default)]
+        redirect: Option<RedirectData>,
+        #[serde(default)]
+        share: bool,
+        #[serde(default)]
+        echo_percent: u32,
+        /// How near the other linked units stand for `share` and
+        /// `echo_percent`, from the struck or healed one.
+        #[serde(default)]
+        reach_mm: u32,
+        #[serde(default)]
+        overheal: bool,
+        /// This effect's own dispel type, over the ability's (ADR 0105).
+        #[serde(default)]
+        dispel: Option<crate::dispel::DispelType>,
+    },
+    /// The caster and its target swap health (ADR 0113, M53: Exchanged
+    /// Hearts): their current values (`Values`) or their shares of their
+    /// maximum health (`Percent`), each clamped to its own maximum, never
+    /// below 1. Shields stay where they are. After the tick's damage and
+    /// healing; nothing when either falls this tick.
+    SwapHealth {
+        #[serde(default)]
+        mode: SwapMode,
+    },
     /// Removes the target's crowd control of these kinds and, with
     /// `slows`, its slows (ADR 0104: Break Free, root and slow removal).
     RemoveControls {
@@ -1850,6 +2011,7 @@ impl EffectData {
             | Self::Immunity { dispel, .. }
             | Self::Parry { dispel, .. }
             | Self::Stealth { dispel, .. }
+            | Self::Link { dispel, .. }
             | Self::ApplyCC { dispel, .. }
             | Self::MovementSpeed { dispel, .. }
             | Self::DamageDone { dispel, .. }
@@ -1905,8 +2067,18 @@ impl EffectData {
                 | Self::Immunity { .. }
                 | Self::Parry { .. }
                 | Self::Stealth { .. }
+                | Self::Link { .. }
                 | Self::ResourceRates { .. }
         )
+    }
+
+    /// The percent of its damage that heals the caster (ADR 0113); 0 for
+    /// every effect but a leeching `Damage`.
+    pub const fn leech_percent(&self) -> u32 {
+        match *self {
+            Self::Damage { leech_percent, .. } => leech_percent,
+            _ => 0,
+        }
     }
 
     /// This effect's own spell school, if it names one (ADR 0107).
@@ -2524,6 +2696,14 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
         "shields.max_absorb_percent",
         errors,
     );
+    check_range(
+        rules.links.max_redirect_percent,
+        1,
+        100,
+        path,
+        "links.max_redirect_percent",
+        errors,
+    );
     for (field, cap) in [
         ("area_caps.damage", rules.area_caps.damage),
         ("area_caps.crowd_control", rules.area_caps.crowd_control),
@@ -2707,6 +2887,23 @@ fn validate_gain(
     );
     if let Some(max) = gain.max_per_cast {
         check_range(max, gain.amount, resource.max, &at, "max_per_cast", errors);
+    }
+    // Caps per source (ADR 0113): health lost to one ability.
+    field(
+        !gain.caps.is_empty(),
+        gain.trigger == T::OnHealthLost,
+        false,
+        "caps",
+        errors,
+    );
+    for (index, cap) in gain.caps.iter().enumerate() {
+        check_range(cap.max, 1, resource.max, &at, "caps.max", errors);
+        if gain.caps[..index]
+            .iter()
+            .any(|other| other.ability == cap.ability)
+        {
+            errors.push(format!("{at}: `caps` names `{}` twice", cap.ability));
+        }
     }
     // Swings, hurt allies and the reserved triggers name no spell of
     // their own to filter by.
@@ -3355,8 +3552,10 @@ fn validate_ability(
                         )),
                         EffectData::Immunity { .. }
                         | EffectData::Parry { .. }
-                        | EffectData::Stealth { .. } => errors.push(format!(
-                            "{at}: an `Immunity`, `Parry` or `Stealth` cannot be conditional"
+                        | EffectData::Stealth { .. }
+                        | EffectData::Link { .. }
+                        | EffectData::SwapHealth { .. } => errors.push(format!(
+                            "{at}: an `Immunity`, `Parry`, `Stealth`, `Link` or `SwapHealth` cannot be conditional"
                         )),
                         EffectData::Cleanse { .. } | EffectData::Purge { .. } => errors.push(
                             format!("{at}: a `Cleanse` or `Purge` cannot be conditional"),
@@ -3795,6 +3994,8 @@ fn validate_lingering(
                 | EffectData::Immunity { .. }
                 | EffectData::Parry { .. }
                 | EffectData::Stealth { .. }
+                | EffectData::Link { .. }
+                | EffectData::SwapHealth { .. }
                 | EffectData::Cleanse { .. }
                 | EffectData::Purge { .. }
                 | EffectData::Charge { .. }
@@ -4077,6 +4278,23 @@ fn validate_units(
                         }
                         Some(_) => {}
                     }
+                }
+            }
+            // A guard's share (ADR 0113); a mirror guards nobody.
+            if let Some(guard) = unit.guard {
+                check_range(guard.percent, 1, 100, &at, "guard.percent", errors);
+                check_range(
+                    guard.range_mm,
+                    1,
+                    MAX_RANGE_MM,
+                    &at,
+                    "guard.range_mm",
+                    errors,
+                );
+                if unit.mirror.is_some() || unit.untargetable {
+                    errors.push(format!(
+                        "{at}: an untargetable unit or a mirror takes no `guard` share"
+                    ));
                 }
             }
             check_range(unit.cap, 1, MAX_UNIT_CAP, &at, "cap", errors);
@@ -4526,6 +4744,20 @@ fn validate_references(
                     ));
                 }
             }
+            // A cap names an ability the rule counts (ADR 0113).
+            for cap in &gain.caps {
+                if !keys.contains_key(cap.ability.as_str()) {
+                    errors.push(format!(
+                        "{at}: `caps` names `{}`, which no class file defines",
+                        cap.ability
+                    ));
+                } else if !gain.abilities.is_empty() && !gain.abilities.contains(&cap.ability) {
+                    errors.push(format!(
+                        "{at}: `caps` names `{}`, which the rule's `abilities` leave out",
+                        cap.ability
+                    ));
+                }
+            }
             if let Some(id) = &gain.while_aura {
                 aura(id, at, "while_aura", errors);
             }
@@ -4724,8 +4956,14 @@ fn validate_effect(
     match *effect {
         // Checked with the unit registry (`validate_units`, ADR 0110).
         EffectData::Summon { .. } | EffectData::CommandSummons { .. } => {}
-        EffectData::Damage { amount, .. } => {
+        EffectData::Damage {
+            amount,
+            leech_percent,
+            ..
+        } => {
             harmful(errors, "Damage");
+            // Leech (ADR 0113): a share of the blow heals the caster.
+            check_range(leech_percent, 0, 100, at, "leech_percent", errors);
             check_range(amount, least, MAX_AMOUNT, at, "amount", errors);
         }
         EffectData::Heal { amount, .. } => {
@@ -5074,6 +5312,85 @@ fn validate_effect(
             check_time(duration_ms, true, at, "duration_ms", errors);
             check_range(arc_degrees, 1, 180, at, "arc_degrees", errors);
         }
+        EffectData::Link {
+            duration_ms,
+            leash,
+            one_per_caster,
+            redirect,
+            share,
+            echo_percent,
+            reach_mm,
+            overheal,
+            ..
+        } => {
+            // A link helps (ADR 0113): on a friend, oneself or allies.
+            helpful(errors, "Link");
+            if let Some(duration_ms) = duration_ms {
+                check_time(duration_ms, true, at, "duration_ms", errors);
+            } else if leash.is_none() && !one_per_caster {
+                errors.push(format!(
+                    "{at}: a `Link` without `duration_ms` lasts until broken: give it a `leash` or `one_per_caster`"
+                ));
+            }
+            if let Some(leash) = leash {
+                check_range(
+                    leash.range_mm,
+                    1,
+                    MAX_RANGE_MM,
+                    at,
+                    "leash.range_mm",
+                    errors,
+                );
+                check_time(leash.break_ms, true, at, "leash.break_ms", errors);
+            }
+            if one_per_caster
+                && (ability.area.is_some()
+                    || !matches!(
+                        ability.target_type,
+                        TargetType::Friendly | TargetType::FriendlyNotSelf
+                    ))
+            {
+                errors.push(format!(
+                    "{at}: a `one_per_caster` link is on one friend: `target_type` `Friendly` or `FriendlyNotSelf`, without an area"
+                ));
+            }
+            if let Some(redirect) = redirect {
+                check_range(redirect.percent, 1, 100, at, "redirect.percent", errors);
+                if redirect.to == RedirectTo::Caster
+                    && ability.target_type == TargetType::SelfTarget
+                {
+                    errors.push(format!(
+                        "{at}: a redirect to the `Caster` needs a target other than the caster"
+                    ));
+                }
+            }
+            check_range(echo_percent, 0, 100, at, "echo_percent", errors);
+            if share || echo_percent > 0 {
+                check_range(reach_mm, 1, MAX_RANGE_MM, at, "reach_mm", errors);
+            } else if reach_mm != 0 {
+                errors.push(format!(
+                    "{at}: `reach_mm` is only for a link that shares damage or echoes heals"
+                ));
+            }
+            if redirect.is_none() && !share && echo_percent == 0 && !overheal {
+                errors.push(format!(
+                    "{at}: a `Link` does nothing: give it a `redirect`, `share`, `echo_percent` or `overheal`"
+                ));
+            }
+        }
+        EffectData::SwapHealth { .. } => {
+            // Two units trade health (ADR 0113): the caster and one other.
+            if ability.area.is_some()
+                || !matches!(
+                    ability.target_type,
+                    TargetType::FriendlyNotSelf | TargetType::BondPartner
+                )
+            {
+                errors.push(format!(
+                    "{at}: a `SwapHealth` trades with one friend other than the caster: `target_type` `FriendlyNotSelf` or `BondPartner`, without an area"
+                ));
+            }
+        }
         EffectData::Stealth {
             duration_ms,
             combat_duration_ms,
@@ -5367,6 +5684,7 @@ const fn targets_unit(target: TargetType) -> bool {
             | TargetType::FriendlyNotSelf
             | TargetType::EnemyOrFriendly
             | TargetType::EnemyOrFriendlyNotSelf
+            | TargetType::BondPartner
     )
 }
 

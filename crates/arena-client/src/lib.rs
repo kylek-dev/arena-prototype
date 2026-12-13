@@ -3,6 +3,7 @@
 mod aiming;
 mod animation;
 mod appearance;
+mod bond_tether;
 pub mod builder;
 mod camera;
 mod cast_ends;
@@ -415,6 +416,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                     ground_reticle::place,
                     ground_areas::place,
                     relay_thread::place,
+                    bond_tether::place,
                     stealth_shimmer::place,
                 ),
                 animation::animate,
@@ -595,6 +597,7 @@ fn setup(
     ground_reticle::spawn(&mut commands, &mut meshes, &mut materials);
     commands.insert_resource(ground_areas::spawn(&mut meshes, &mut materials));
     commands.insert_resource(relay_thread::spawn(&mut meshes, &mut materials));
+    commands.insert_resource(bond_tether::spawn(&mut meshes, &mut materials));
     commands.insert_resource(stealth_shimmer::spawn(&mut meshes, &mut materials));
     commands.spawn((
         lighting::ArenaLight::Key,
@@ -988,6 +991,11 @@ fn update_movement(practice: &mut Practice, orbit: &Orbit, input: &Input) {
 }
 
 fn resolve_cast_target(arena: &Arena, spell: SpellId, selected: Option<usize>) -> Option<usize> {
+    // A spell at the bond partner (ADR 0113) goes where the rules aim it,
+    // whoever is selected.
+    if spell.definition().bond_partner {
+        return Some(0);
+    }
     match spell.definition().target {
         // Friendly spells auto-self-cast when targeting an enemy or nobody:
         // friends are the player's team (actor parity in a match, the
@@ -1296,6 +1304,7 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
         Err(arena_sim::arena::Rejection::NoSummons) => "No summons",
         // A spell relayed through the caster's companion (ADR 0111).
         Err(arena_sim::arena::Rejection::NoCompanion) => "No companion",
+        Err(arena_sim::arena::Rejection::NoBond) => "No bond",
         // The player is down while teammates may fight on: not the round's end.
         Err(arena_sim::arena::Rejection::InvalidActor) => "You are defeated",
         Err(_) => "Round complete",
@@ -1404,6 +1413,7 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::NoSummons => "You have no summons for that",
         // A companion down or out of control (ADR 0111).
         arena_sim::arena::Rejection::NoCompanion => "Your companion can't do that now",
+        arena_sim::arena::Rejection::NoBond => "You have no bond",
         arena_sim::arena::Rejection::MatchOver => "Round complete · reset to play again",
         // The player's own fighter is down; in a team match the round goes on.
         arena_sim::arena::Rejection::InvalidActor => DEFEATED_FEEDBACK,
@@ -2456,6 +2466,8 @@ fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[
             AuraEffect::Parry { .. } => ("parry", None),
             // Stealth (ADR 0112): the HUD tints its bearer's own screen.
             AuraEffect::Stealth(_) => ("stealth", None),
+            // A link or bond (ADR 0113): its caster's tether.
+            AuraEffect::Link(_) => ("link", None),
         };
         if !first {
             json.push(',');
@@ -2499,6 +2511,10 @@ fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[
                 let _ = write!(json, r#""{}""#, kind.name());
             }
             None => json.push_str("null"),
+        }
+        // A link lasting until broken (ADR 0113) has no clock worth showing.
+        if kind == "link" && spec.duration_ticks >= arena_sim::links::UNTIL_BROKEN_TICKS {
+            json.push_str(r#","untimed":true"#);
         }
         json.push('}');
     }
@@ -3002,6 +3018,23 @@ mod tests {
         json.clear();
         write_auras_json(&mut json, &Auras::EMPTY, &[]);
         assert_eq!(json, "[]");
+        // A bond lasting until broken is untimed (ADR 0113); a timed link
+        // is not.
+        let link = |spell: &str| Aura {
+            spell: SpellId::named(spell),
+            effect: 0,
+            caster: 0,
+            remaining_ticks: 90,
+            amount: 0,
+        };
+        let auras = Auras::from_list(&[link("test_kinbond"), link("test_shade_pact")]).unwrap();
+        json.clear();
+        write_auras_json(&mut json, &auras, &["Player".into()]);
+        assert_eq!(json.matches(r#""kind":"link""#).count(), 2, "{json}");
+        assert_eq!(json.matches(r#""untimed":true"#).count(), 1, "{json}");
+        assert!(json.contains(r#""spell":"test_kinbond""#), "{json}");
+        let bond_end = json.find("test_shade_pact").unwrap();
+        assert!(json[..bond_end].contains(r#""untimed":true"#), "{json}");
     }
 
     #[test]

@@ -138,9 +138,7 @@ pub fn run_matches(layout: &Layout, config: &HeadlessConfig) -> Result<HeadlessR
             let started = Instant::now();
             let events = arena.advance(&inputs[..actor_count]);
             tick_timings.record(started.elapsed());
-            for event in &events {
-                match_combat.record_arena_event(event);
-            }
+            match_combat.record_tick(&events);
         }
 
         let round_result = arena.result().expect("loop exited with result");

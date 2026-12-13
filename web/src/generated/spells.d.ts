@@ -112,6 +112,13 @@ export type SpellKey =
   | "test_shroud"
   | "test_ambush"
   | "test_dusk"
+  | "test_kinbond"
+  | "test_communion"
+  | "test_shade_pact"
+  | "test_stand_over"
+  | "test_hearts"
+  | "test_vein_hook"
+  | "test_threadwalk"
   | "break_free";
 
 export type DamageCategory =
@@ -172,6 +179,8 @@ export type SpellEffectData = (
       readonly perSpent?: number;
       /** Its own school, over the ability's (ADR 0107). */
       readonly school?: string;
+      /** Percent of the damage dealt that heals the caster (ADR 0113). */
+      readonly leechPercent?: number;
     }
   | {
       readonly type: "Heal";
@@ -313,6 +322,29 @@ export type SpellEffectData = (
       readonly speedPercent: number;
     }
   | {
+      readonly type: "Link";
+      /** Absent: until broken (ADR 0113). */
+      readonly durationMs?: number;
+      /** It breaks when its ends stay farther apart than this for this long. */
+      readonly leash?: { readonly rangeMm: number; readonly breakMs: number };
+      /** The caster's link of this ability is on one unit at a time. */
+      readonly onePerCaster?: true;
+      /** A share of every blow on the bearer moved to another unit. */
+      readonly redirect?: {
+        readonly percent: number;
+        readonly stage: "BeforeReductions" | "AfterReductions";
+        readonly to: "Caster" | "Companion";
+      };
+      /** Blows split evenly across the linked units in reach. */
+      readonly share?: true;
+      /** Percent of the caster's heals that echo to the other linked units. */
+      readonly echoPercent?: number;
+      readonly reachMm?: number;
+      /** Healing past full flows across the bond. */
+      readonly overheal?: true;
+    }
+  | { readonly type: "SwapHealth"; readonly mode: "Values" | "Percent" }
+  | {
       readonly type: "RemoveControls";
       readonly controls: readonly ControlKind[];
       readonly slows?: true;
@@ -415,7 +447,8 @@ export type SpellRow = {
    * playable class has (ADR 0104). */
   readonly class: string | null;
   /** "FriendlyNotSelf": a friend, never the caster (ADR 0100); "Ground": a
-   * point on the floor (ADR 0101). */
+   * point on the floor (ADR 0101); "BondPartner": the caster's bond
+   * partner, whatever the cast names (ADR 0113). */
   readonly target:
     | "Enemy"
     | "Friendly"
@@ -423,7 +456,8 @@ export type SpellRow = {
     | "EnemyOrFriendly"
     | "EnemyOrFriendlyNotSelf"
     | "Self"
-    | "Ground";
+    | "Ground"
+    | "BondPartner";
   /** A resource of the class that defines it, or "None". */
   readonly resource: string;
   readonly cost: number;
@@ -500,6 +534,13 @@ export type UnitRow = {
   readonly regrowMs?: number;
   /** Enemies cannot target it (ADR 0111). */
   readonly untargetable?: true;
+  /** Its share of each blow on an ally it guards (ADR 0113). */
+  readonly guard?: {
+    readonly percent: number;
+    readonly stage: "BeforeReductions" | "AfterReductions";
+    /** Only guards this near the ally take a share. */
+    readonly rangeMm: number;
+  };
 };
 
 /** One spell school (ADR 0107); its index in `SCHOOLS` is its number on
