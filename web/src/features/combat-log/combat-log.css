@@ -1,0 +1,289 @@
+/* The combat log and the death recap (ADR 0123). Palette swatches only;
+   sans-serif from the theme. Both sit in a black stone border all round (an
+   obsidian edge with a worn grey bevel inside it, as the pet frames'), over
+   a light night tint so the arena shows through: no flat frame background,
+   no one-edge stripe, nothing round. */
+.combat-log-panel,
+.death-recap {
+  box-sizing: border-box;
+  color: var(--pal-night-12);
+  border: 2px solid var(--pal-night-1);
+  border-radius: 2px;
+  box-shadow:
+    inset 0 0 0 1px var(--pal-stone-1),
+    inset 0 1px 0 1px color-mix(in srgb, var(--pal-stone-3) 45%, transparent),
+    0 1px 3px color-mix(in srgb, var(--pal-night-1) 80%, transparent);
+  background: color-mix(in srgb, var(--pal-night-1) 55%, transparent);
+  text-shadow: 0 1px 2px var(--pal-night-1);
+  font-size: calc(12px * var(--ui-scale, 1));
+  pointer-events: auto;
+}
+
+/* ---- The log panel ---------------------------------------------------- */
+.combat-log-panel {
+  position: fixed;
+  right: 16px;
+  bottom: calc(190px * var(--ui-scale, 1));
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: calc(420px * var(--ui-scale, 1));
+  max-width: calc(100vw - 32px);
+  padding: 6px;
+}
+.combat-log-panel.short {
+  height: calc(150px * var(--ui-scale, 1));
+}
+.combat-log-panel.medium {
+  height: calc(260px * var(--ui-scale, 1));
+}
+.combat-log-panel.tall {
+  height: min(calc(420px * var(--ui-scale, 1)), calc(100dvh - 240px));
+}
+.combat-log-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.combat-log-title {
+  margin: 0 auto 0 0;
+  font-size: 1em;
+  font-weight: 700;
+  color: var(--pal-stone-7);
+}
+.combat-log-filters {
+  display: flex;
+  gap: 2px;
+}
+.log-chip {
+  padding: 1px 6px;
+  color: var(--pal-night-10);
+  background: transparent;
+  border: 1px solid var(--pal-night-4);
+  border-radius: 2px;
+  font: inherit;
+  font-size: 0.92em;
+  cursor: pointer;
+}
+.log-chip[aria-pressed="true"],
+.log-chip[aria-checked="true"] {
+  color: var(--pal-night-12);
+  border-color: var(--pal-stone-5);
+  background: color-mix(in srgb, var(--pal-stone-2) 55%, transparent);
+}
+.log-chip:focus-visible {
+  outline: 2px solid var(--pal-gold-4);
+  outline-offset: 1px;
+}
+.combat-log-lines,
+.death-recap-lines,
+.death-recap-sources,
+.death-recap-auras {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.combat-log-lines {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.log-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.log-line.out {
+  color: var(--pal-night-12);
+}
+.log-line.in {
+  color: var(--pal-ember-6);
+}
+.log-line.healing.in,
+.log-line.healing.out {
+  color: var(--pal-leaf-6);
+}
+.log-line.control {
+  color: var(--pal-arcane-6);
+}
+.log-line.deaths {
+  color: var(--pal-gold-5);
+  font-weight: 700;
+}
+.log-line.neutral {
+  color: var(--pal-night-10);
+}
+.log-empty {
+  color: var(--pal-night-9);
+}
+.log-time {
+  flex: 0 0 auto;
+  min-width: 3.6em;
+  color: var(--pal-night-9);
+  font-variant-numeric: tabular-nums;
+}
+/* A square icon in a thin stone edge; an empty square for a line without
+   a spell, so the text stays aligned. */
+.log-icon {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  overflow: hidden;
+  border: 1px solid var(--pal-night-1);
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 1px var(--pal-stone-2);
+}
+.log-icon .spell-icon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.log-icon .spell-symbol {
+  font-size: 1em;
+  line-height: 1;
+  color: var(--pal-sky-6);
+}
+
+/* ---- The death recap -------------------------------------------------- */
+.death-recap {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 30;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(calc(480px * var(--ui-scale, 1)), calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--pal-night-1) 72%, transparent);
+  font-size: calc(13px * var(--ui-scale, 1));
+}
+.death-recap-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.death-recap-title {
+  margin: 0;
+  font-size: 1.35em;
+  font-weight: 800;
+  color: var(--pal-ember-5);
+}
+.death-recap-meta,
+.death-recap-hint {
+  margin: 0;
+  color: var(--pal-night-10);
+  font-variant-numeric: tabular-nums;
+}
+.death-recap-blow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 700;
+  color: var(--pal-gold-5);
+}
+.death-recap-totals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+.death-recap-totals div {
+  padding: 4px 6px;
+  border: 1px solid var(--pal-night-4);
+  border-radius: 2px;
+}
+.death-recap-totals dt {
+  color: var(--pal-night-10);
+  font-size: 0.85em;
+}
+.death-recap-totals dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.death-recap-section h3 {
+  margin: 0 0 4px;
+  font-size: 0.92em;
+  font-weight: 700;
+  color: var(--pal-stone-7);
+}
+.death-recap-source {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 2px 8px;
+}
+.source-amount {
+  font-variant-numeric: tabular-nums;
+}
+/* The share of the damage: the frames' textured bar style, a stone track
+   with an ember fill, square ends. */
+.source-bar {
+  grid-column: 2 / 4;
+  height: 5px;
+  border: 1px solid var(--pal-night-1);
+  background: color-mix(in srgb, var(--pal-stone-2) 70%, transparent);
+}
+.source-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(var(--pal-ember-5), var(--pal-ember-3));
+}
+.death-recap-aura {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.death-recap-aura.debuff {
+  color: var(--pal-ember-6);
+}
+.death-recap-aura.buff {
+  color: var(--pal-leaf-6);
+}
+.death-recap-lines.timeline {
+  max-height: calc(220px * var(--ui-scale, 1));
+  overflow-y: auto;
+}
+.death-recap-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+/* ---- The scoreboard's list of deaths ---------------------------------- */
+.death-recaps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.death-recaps-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gray-11);
+}
+.death-recaps-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.death-recaps .log-chip {
+  color: var(--gray-12);
+}

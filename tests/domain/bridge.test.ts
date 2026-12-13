@@ -19,6 +19,24 @@ describe("engine snapshot boundary", () => {
       expect(() => adaptSnapshot(invalid)).toThrow();
   });
 
+  it("carries the combat log's feed, checked, and refuses a corrupt one (ADR 0123)", () => {
+    const valid = { ...teamSnapshot(1), maxHealth: 100 };
+    const hit = {
+      id: 3,
+      tick: 40,
+      kind: "hit",
+      actor: 1,
+      target: 0,
+      amount: 2400,
+      source: "spell",
+      spell: "rift_bolt",
+    };
+    expect(adaptSnapshot({ ...valid, combatLog: [hit] }).combatLog).toEqual([hit]);
+    expect(adaptSnapshot(valid).combatLog).toBeUndefined();
+    for (const combatLog of [[{ ...hit, spell: "nope" }], [hit, hit], {}])
+      expect(() => adaptSnapshot({ ...valid, combatLog })).toThrow();
+  });
+
   it("takes a hidden or stealthed unit on any actor but the player's own (ADR 0112)", () => {
     const valid = { ...teamSnapshot(3), maxHealth: 100 };
     const flag = (actor: number, patch: object) => ({

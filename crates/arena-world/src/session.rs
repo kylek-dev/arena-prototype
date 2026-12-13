@@ -761,10 +761,10 @@ impl Session {
                         let connected = self.seats.get(index).is_some_and(|s| s.conn.is_some());
                         fighters[index] = FighterState::new(fighter, connected);
                     }
-                    let has_rejections = events
-                        .iter()
-                        .any(|event| matches!(event, ArenaEvent::Rejected { .. }));
-                    let mut shared_events: Vec<TickEvent> = if has_rejections && !any_spec {
+                    // Rejections and a stealthed fallen's cleared auras (ADR 0123) go to
+                    // some seats only.
+                    let per_seat = arena_protocol::differs_by_recipient(&events);
+                    let mut shared_events: Vec<TickEvent> = if per_seat && !any_spec {
                         Vec::new()
                     } else {
                         events
@@ -791,7 +791,7 @@ impl Session {
                             &fighters[..count],
                             scoreboard,
                             None,
-                            (!has_rejections).then_some(shared_events.as_slice()),
+                            (!per_seat).then_some(shared_events.as_slice()),
                         );
                         let mut seat_events = Vec::new();
                         for (index, seat) in self.seats.iter().enumerate() {
@@ -799,7 +799,7 @@ impl Session {
                                 continue;
                             };
                             let queued = u8::try_from(seat.pending.len()).unwrap_or(u8::MAX);
-                            if has_rejections {
+                            if per_seat {
                                 seat_events.clear();
                                 seat_events.extend(
                                     events
@@ -1157,10 +1157,10 @@ impl Session {
                 )
             })
             .collect();
-        let has_rejections = events
-            .iter()
-            .any(|event| matches!(event, ArenaEvent::Rejected { .. }));
-        let mut public_events: Vec<TickEvent> = if has_rejections && !any_spec {
+        // Rejections and a stealthed fallen's cleared auras (ADR 0123) go to
+        // some seats only.
+        let per_seat = arena_protocol::differs_by_recipient(events);
+        let mut public_events: Vec<TickEvent> = if per_seat && !any_spec {
             Vec::new()
         } else {
             events
@@ -1193,7 +1193,7 @@ impl Session {
             .enumerate()
             .filter_map(|(index, seat)| {
                 let conn = seat.conn?;
-                let events = if has_rejections {
+                let events = if per_seat {
                     let mut mine: Vec<TickEvent> = events
                         .iter()
                         .filter_map(|event| WireEvent::for_recipient(event, index))

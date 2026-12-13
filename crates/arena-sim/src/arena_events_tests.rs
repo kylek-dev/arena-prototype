@@ -332,6 +332,66 @@ fn a_death_names_the_killer_and_the_killing_spell_once() {
 }
 
 #[test]
+fn a_death_lists_the_auras_it_cleared_after_it() {
+    // The user's decision (2026-12-12, ADR 0123): Blight and Hobble on
+    // the target when a blow kills it are listed, caster, effect and time
+    // left, right after its `Died`.
+    let mut arena = duel(2, 3_000);
+    cast(&mut arena, 2, named("blight"), Some(1));
+    cast(&mut arena, 0, named("hobble"), Some(1));
+    let held: Vec<crate::auras::Aura> = arena.fighters()[1].auras.iter().copied().collect();
+    assert_eq!(held.len(), 2, "{held:?}");
+    arena.fighters[1].health = 1;
+    let events = cast(&mut arena, 0, named("pulse"), Some(1));
+    let died = events
+        .iter()
+        .position(|event| matches!(event, ArenaEvent::Died { actor: 1, .. }))
+        .expect("the blow kills");
+    let cleared: Vec<ArenaEvent> = events[died + 1..]
+        .iter()
+        .take_while(|event| matches!(event, ArenaEvent::AuraCleared { .. }))
+        .copied()
+        .collect();
+    // Each as it stood when the blow landed: auras count down at the
+    // tick's end, which the fallen does not reach with them.
+    let expected: Vec<ArenaEvent> = held
+        .iter()
+        .map(|aura| ArenaEvent::AuraCleared {
+            actor: aura.caster,
+            target: 1,
+            spell: aura.spell,
+            effect: aura.effect,
+            remaining_ticks: aura.remaining_ticks,
+            concealed_from: 0,
+        })
+        .collect();
+    assert_eq!(cleared, expected);
+    assert!(arena.fighters()[1].auras.is_empty());
+    assert_eq!(
+        ArenaEvent::AuraCleared {
+            actor: 2,
+            target: 1,
+            spell: named("blight"),
+            effect: 0,
+            remaining_ticks: 1,
+            concealed_from: 0,
+        }
+        .actors(),
+        [Some(2), Some(1), None]
+    );
+
+    // A fallen with no auras lists none.
+    let mut arena = duel(1, 5_000);
+    arena.fighters[1].health = 1;
+    let events = cast(&mut arena, 0, named("pulse"), Some(1));
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, ArenaEvent::AuraCleared { .. }))
+    );
+}
+
+#[test]
 fn events_name_every_actor_they_involve() {
     let spell = named("pulse");
     let at = Position { x: 0, z: 0 };

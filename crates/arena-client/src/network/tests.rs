@@ -1,6 +1,6 @@
 use super::*;
 use arena_protocol::{PROTOCOL_VERSION, Snapshot, TickEvent, Welcome, WireRejection, WireResult};
-use arena_sim::arena::{ActorInput, Arena, ArenaCommand, Axes};
+use arena_sim::arena::{ActorInput, Arena, ArenaCommand, ArenaEvent, Axes};
 
 fn layout() -> Layout {
     arena_map::colosseum().layout
@@ -2040,4 +2040,83 @@ fn one_sided_companion_rosters_map_both_ways_from_either_seat() {
                 .expect("the local roster restores");
         }
     }
+}
+
+#[test]
+fn the_combat_log_queue_keeps_order_caps_and_clears_on_a_new_match() {
+    // ADR 0123: the log's copy of the events, in the order sent, released
+    // as the view passes their tick, at most 512 held, and nothing of the
+    // last match after a new one greets.
+    let mut server = Arena::practice(layout(), 1).unwrap();
+    let mut session = joined(0, 1);
+    let hit = |tick, damage| TickEvent {
+        tick,
+        event: WireEvent::Hit {
+            actor: 0,
+            target: 1,
+            damage,
+            source: arena_protocol::WireSource::Periodic(arena_protocol::WireSpell::named(
+                "blight",
+            )),
+        },
+    };
+    let mut frames = Vec::new();
+    for _ in 0..300u32 {
+        server.step(&[]);
+        let tick = server.tick();
+        let damage = u32::try_from(tick).unwrap() * 2;
+        frames.push(snapshot(
+            &server,
+            0,
+            vec![hit(tick, damage), hit(tick, damage + 1)],
+            &[true, true],
+        ));
+    }
+    let health = server.fighters()[1].health;
+    server.step(&[]);
+    let died = TickEvent {
+        tick: server.tick(),
+        event: WireEvent::Died {
+            actor: 1,
+            killer: Some(0),
+            source: Some(arena_protocol::WireSource::Spell(
+                arena_protocol::WireSpell::named("pulse"),
+            )),
+        },
+    };
+    frames.push(snapshot(&server, 0, vec![died], &[true, true]));
+    session.receive(&feed(1, frames), 0.0, &layout());
+    let cap = 4 * crate::combat_log::CAPACITY;
+    assert_eq!(session.logged.len(), cap);
+    let amounts: Vec<u32> = session
+        .logged
+        .iter()
+        .filter_map(|(_, logged)| match logged.event {
+            ArenaEvent::Hit { damage, .. } => Some(damage),
+            _ => None,
+        })
+        .collect();
+    // The oldest dropped; the rest in the order sent, two a tick.
+    assert_eq!(amounts.len(), cap - 1);
+    assert!(
+        amounts.windows(2).all(|pair| pair[1] == pair[0] + 1),
+        "{amounts:?}"
+    );
+    assert_eq!(*amounts.last().unwrap(), 601);
+    // The death carries the fallen's health from the tick before.
+    let (_, last) = session.logged.back().unwrap();
+    assert!(matches!(last.event, ArenaEvent::Died { actor: 1, .. }));
+    assert_eq!(last.health, Some(health));
+
+    // The view releases the entries whose tick it passed, oldest first.
+    let view = session.view(0.0, 0.0).unwrap();
+    assert!(!view.logged.is_empty());
+    assert!(view.logged.windows(2).all(|pair| pair[0].0 <= pair[1].0));
+    let held = session.logged.len();
+    assert_eq!(held + view.logged.len(), cap);
+
+    // A new match greeting from tick 0: nothing of the old one is kept.
+    session.receive(&feed(2, vec![welcome(0, 1)]), 1.0, &layout());
+    assert!(session.logged.is_empty());
+    assert!(session.log_health.is_none());
 }

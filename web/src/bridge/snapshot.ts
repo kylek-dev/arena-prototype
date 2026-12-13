@@ -27,6 +27,7 @@ import {
 export type RosterEntry = Entity & { actor: number; tag: UnitTag; x?: number; z?: number };
 import type { NameplateProjection } from "../domain/units/nameplates";
 import { validCombatText, type CombatTextProjection } from "../domain/units/combat-text";
+import { type LogEvent, validateCombatLog } from "../domain/combat-log";
 export type RoundResult = "won" | "lost" | "draw" | "time_limit_draw";
 export type CastOutcome = "completed" | "cancelled" | "interrupted";
 /** How a unit's timed cast just ended (from the authoritative events); each
@@ -84,6 +85,9 @@ export type Snapshot = {
   combatText?: CombatTextProjection[];
   /** Recent cast endings; absent from older clients. */
   castEnds?: CastEnd[];
+  /** The combat log's recent events (ADR 0123), each repeated for about a
+   * second (record each id once); absent from older clients. */
+  combatLog?: LogEvent[];
   /** The engine's entity and asset counts, for the debug overlay. */
   counts?: { entities: number; meshes: number; materials: number; images: number };
   distance: number;
@@ -913,6 +917,7 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
   const spells = r.spells !== undefined ? validateSpells(r.spells) : undefined;
   const opponent = roster?.find((unit) => unit.actor === 1);
   const castEnds = r.castEnds !== undefined ? validateCastEnds(r.castEnds, roster) : undefined;
+  const combatLog = r.combatLog !== undefined ? validateCombatLog(r.combatLog) : undefined;
   const playerClass = classes.find(
     (row) => row.index === (r.player as { class?: unknown }).class,
   )?.id;
@@ -924,6 +929,7 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
     ...(spells !== undefined ? { spells } : {}),
     ...(scoreboard !== undefined ? { scoreboard } : {}),
     ...(castEnds !== undefined ? { castEnds } : {}),
+    ...(combatLog !== undefined ? { combatLog } : {}),
     roster,
     summons,
     networked,

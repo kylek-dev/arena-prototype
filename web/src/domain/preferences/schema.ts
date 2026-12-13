@@ -338,6 +338,8 @@ export function validateConfig(value: unknown): Config {
     "toggleSheath",
     "previousTarget",
     "inventory",
+    "combatLog",
+    "deathRecap",
   ]) {
     if (
       !(action in rawBindings) &&

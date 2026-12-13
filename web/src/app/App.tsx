@@ -9,6 +9,8 @@ import { PlayerAuras } from "../features/auras/PlayerAuras";
 import { PlayerCastBar } from "../features/cast-bar/PlayerCastBar";
 import { Nameplates } from "../features/nameplates/Nameplates";
 import { CombatText } from "../features/combat-text/CombatText";
+import { CombatLogPanel } from "../features/combat-log/CombatLogPanel";
+import { DeathRecap } from "../features/combat-log/DeathRecap";
 import { UnitTooltip } from "../features/unit-frames/UnitTooltip";
 import { ActionBars } from "../features/action-bars/ActionBars";
 import { SpellDragPreview } from "../features/spellbook/SpellDragPreview";
@@ -124,6 +126,7 @@ export function App() {
             <Nameplates />
             <CombatText />
             <PerformanceDisplay />
+            <CombatLogPanel />
             {spectating ? (
               <SpectatorHud />
             ) : (
@@ -158,6 +161,9 @@ export function App() {
         <HubCover />
         <Diagnostics />
         <Scoreboard />
+        {/* Above the scoreboard, which lists every death's recap; never
+            over the close-up or the launcher page. */}
+        {!customizing && !lobby && <DeathRecap />}
         <CustomLobby />
         {/* The queue follows the player from the launcher page into the arena. */}
         <CenterPanel>

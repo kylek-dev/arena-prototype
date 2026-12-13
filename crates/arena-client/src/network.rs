@@ -256,6 +256,9 @@ pub struct View {
     pub facings: Vec<f32>,
     /// Events whose tick the view has just passed, oldest first.
     pub shown: Vec<Shown>,
+    /// The combat log's events (ADR 0123) whose tick the view has just
+    /// passed, oldest first, with that tick.
+    pub logged: Vec<(u64, crate::combat_log::Logged)>,
     /// A hub world's slots in local order and next fighter id (`None` in a
     /// match): who stands where, their teams, and which slots are vacant.
     pub world: Option<(Vec<Slot>, u32)>,
@@ -279,6 +282,12 @@ pub struct Session {
     newest_at: f64,
     view_tick: Option<f64>,
     events: VecDeque<(u64, Shown)>,
+    /// The combat log's events (ADR 0123), local order, by tick.
+    logged: VecDeque<(u64, crate::combat_log::Logged)>,
+    /// The last snapshot's tick and each fighter's health in it, local
+    /// order: the next tick's health as it began, for a death's killing
+    /// blow.
+    log_health: Option<(u64, Vec<u32>)>,
     seq: u32,
     unacked: VecDeque<(u32, f64)>,
     nonce: u32,
@@ -556,6 +565,8 @@ impl Session {
                     {
                         self.snapshots.clear();
                         self.events.clear();
+                        self.logged.clear();
+                        self.log_health = None;
                         self.view_tick = None;
                         self.last_view_tick = 0;
                         self.heading_taken = false;
@@ -587,6 +598,8 @@ impl Session {
                     if was_hub {
                         self.snapshots.clear();
                         self.events.clear();
+                        self.logged.clear();
+                        self.log_health = None;
                         self.view_tick = None;
                         self.last_view_tick = 0;
                         self.heading_taken = false;
@@ -618,6 +631,8 @@ impl Session {
                         // A different role, seat, match, finished round, or tick rewind: nothing buffered applies.
                         self.snapshots.clear();
                         self.events.clear();
+                        self.logged.clear();
+                        self.log_health = None;
                         self.view_tick = None;
                         self.last_view_tick = 0;
                         self.heading_taken = false;
@@ -766,6 +781,7 @@ impl Session {
                             }
                         }
                     }
+                    self.log_events(snapshot.tick, &snapshot.events, &fighters);
                     self.stats.snapshots += 1;
                     self.phase = if result.is_some() {
                         Phase::Finished
@@ -1013,6 +1029,34 @@ impl Session {
             .server(&self.order, local)
     }
 
+    /// Queues the combat log's copy of a snapshot's events (ADR 0123):
+    /// only what the server sent this player, in local order, each control's
+    /// diminishing step read from `fighters` (this snapshot's, local order).
+    fn log_events(&mut self, tick: u64, events: &[TickEvent], fighters: &[Combatant]) {
+        let places = SummonPlaces::new(&self.order, usize::MAX);
+        let local = |actor: u8| places.local(&self.order, usize::from(actor));
+        // Each fighter's health as this tick began: the last snapshot's,
+        // if it was the tick before.
+        let before = match &self.log_health {
+            Some((last, health)) if last.checked_add(1) == Some(tick) => health.as_slice(),
+            _ => &[],
+        };
+        let logged: Vec<(u64, crate::combat_log::Logged)> = events
+            .iter()
+            .filter_map(|item| {
+                crate::combat_log::from_wire(item.event, local, fighters, before)
+                    .map(|logged| (item.tick, logged))
+            })
+            .collect();
+        self.log_health = Some((tick, crate::combat_log::healths(fighters)));
+        for item in logged {
+            if self.logged.len() == 4 * crate::combat_log::CAPACITY {
+                self.logged.pop_front();
+            }
+            self.logged.push_back(item);
+        }
+    }
+
     fn local_event(&self, event: WireEvent, my_team: usize) -> Option<Shown> {
         // A summon's place keeps its number, or swaps with its pair's when
         // the local teams swap parity (ADR 0110).
@@ -1189,7 +1233,10 @@ impl Session {
             // Anchors show in their owners' state (ADR 0117).
             | WireEvent::Anchor { .. }
             | WireEvent::AreaResolved { .. }
-            | WireEvent::Died { .. } => return None,
+            // Deaths and the auras they clear go to the combat log
+            // (ADR 0123).
+            | WireEvent::Died { .. }
+            | WireEvent::AuraCleared { .. } => return None,
         })
     }
 
@@ -1465,6 +1512,10 @@ impl Session {
             }
             !due
         });
+        let mut logged = Vec::new();
+        while self.logged.front().is_some_and(|&(at, _)| at < passed) {
+            logged.extend(self.logged.pop_front());
+        }
         Some(View {
             tick: a.tick,
             fighters,
@@ -1480,6 +1531,7 @@ impl Session {
             positions,
             facings,
             shown,
+            logged,
             world: a.world.clone(),
         })
     }
@@ -1579,6 +1631,7 @@ impl Session {
                 }
             }
         }
+        self.log_events(snapshot.tick, &snapshot.events, &fighters);
         self.stats.snapshots += 1;
         self.phase = if snapshot.tick > 0 {
             // Started: the countdown is over.

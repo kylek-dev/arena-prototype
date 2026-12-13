@@ -15,6 +15,7 @@ import {
 } from "../state/appearance";
 import { observeCastResult } from "./cast-feedback";
 import { observeCastEnds } from "./cast-endings";
+import { clearCombatLog, observeCombatLog } from "./combat-log";
 import {
   customLobbyVisible,
   engine,
@@ -67,6 +68,8 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   const queue = browserQueue(
     (ticket) => {
       clearPostMatchScoreboard();
+      // A new match or world: the last one's log and recaps go (ADR 0123).
+      clearCombatLog();
       customLobbyVisible.set(false);
       interaction.set({ panel: null, quick: false, layout: false, hovered: null, capture: null });
       if (beforeMatch.get() || customizerVisible.get()) enterArena(() => {});
@@ -136,6 +139,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
         recordState(next.frames);
         observeCastResult(next);
         observeCastEnds(next);
+        observeCombatLog(next);
         nameplateScene.set(next);
         const currentFocus = focus.get();
         if (currentFocus !== null) {
@@ -196,6 +200,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     remoteHandles.set(null);
     remoteTags.set(null);
     clearPostMatchScoreboard();
+    clearCombatLog();
     customLobbyVisible.set(false);
     stopFrameTiming();
     router.dispose();

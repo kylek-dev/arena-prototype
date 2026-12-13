@@ -8,6 +8,7 @@ import { resolveUnit, type UnitTag, type UnitRoster } from "../domain/units/tags
 import type { Snapshot } from "../bridge/snapshot";
 import { config } from "../state/config";
 import { inventoryWindowVisible } from "../state/windows";
+import { clearCombatLog, toggleCombatLog, toggleRecap } from "./combat-log";
 import { tabTarget } from "./tab-targeting";
 import { drawWeapon, toggleSheath } from "../state/weapons";
 import {
@@ -143,6 +144,8 @@ export function dispatch(action: string) {
     "settings",
     "spellbook",
     "inventory",
+    "combatLog",
+    "deathRecap",
     "quickBind",
     "layout",
   ].includes(action);
@@ -181,6 +184,12 @@ export function dispatch(action: string) {
         break;
       case "inventory":
         inventoryWindowVisible.set(!inventoryWindowVisible.get());
+        break;
+      case "combatLog":
+        toggleCombatLog();
+        break;
+      case "deathRecap":
+        toggleRecap(null);
         break;
     }
     return;
@@ -229,6 +238,8 @@ export function dispatch(action: string) {
       break;
     case "reset":
       inputReset.set(inputReset.get() + 1);
+      // A practice restart starts a new log (ADR 0123).
+      clearCombatLog();
       nameplateNotice.set(null);
       clearCastFeedback();
       focus.set(null);
@@ -242,6 +253,12 @@ export function dispatch(action: string) {
       break;
     case "inventory":
       inventoryWindowVisible.set(!inventoryWindowVisible.get());
+      break;
+    case "combatLog":
+      toggleCombatLog();
+      break;
+    case "deathRecap":
+      toggleRecap(0);
       break;
     case "quickBind":
       setMode("quick");

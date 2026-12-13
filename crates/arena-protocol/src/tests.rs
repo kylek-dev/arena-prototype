@@ -954,15 +954,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 40);
+    assert_eq!(PROTOCOL_VERSION, 41);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 40,
+            protocol: 41,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 40, 2, 0xAB, 0xCD, 0]
+        [0, 41, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -1552,6 +1552,19 @@ fn the_wire_layout_is_pinned() {
     assert_eq!(
         postcard::to_allocvec(&WireRejection::NoAnchor).unwrap(),
         [26]
+    );
+    // 41 (ADR 0123): `AuraCleared` is event variant 28: the caster, the
+    // fallen, the spell, the effect, then the ticks left as a varint.
+    assert_eq!(
+        postcard::to_allocvec(&WireEvent::AuraCleared {
+            actor: 0,
+            target: 1,
+            spell: WireSpell::named("blight"),
+            effect: 0,
+            remaining_ticks: 150,
+        })
+        .unwrap(),
+        [28, 0, 1, blight, 0, 0x96, 0x01]
     );
     // An anchor is its kind, the centre as zigzag varints, its ticks left,
     // then its flare (`None` 0, or `Some` 1, the spell and its ticks left);
@@ -3194,6 +3207,13 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                                 assert!(duration_ticks > 0);
                             }
                             WireEvent::AuraRemoved {
+                                actor,
+                                target,
+                                spell,
+                                effect,
+                                ..
+                            }
+                            | WireEvent::AuraCleared {
                                 actor,
                                 target,
                                 spell,
@@ -5676,6 +5696,119 @@ fn a_tether_to_a_hidden_unit_is_not_sent_to_those_it_hides_from() {
     assert!(!landed(2, kinbond).reveals(1));
     assert!(!landed(0, WireSpell::named("test_ward")).reveals(1));
     assert!(!landed(0, kinbond).reveals(1 << 3));
+}
+
+#[test]
+fn a_death_never_lists_an_aura_its_recipient_could_not_see() {
+    // ADR 0123: the stealthed fighter 0's bond on its teammate 2 when 2
+    // falls (2 itself in plain sight) is a tether to a hidden unit; the far enemy 1 is not sent it,
+    // as it was never sent the bond itself. Its other auras and every
+    // other recipient's list stay whole.
+    let (_, mut snapshot) = stealth_snapshot();
+    assert_eq!(snapshot.hidden_from(1), 1);
+    let cleared = |actor, spell| WireEvent::AuraCleared {
+        actor,
+        target: 2,
+        spell: WireSpell::named(spell),
+        effect: 0,
+        remaining_ticks: 60,
+    };
+    let bond = cleared(0, "test_kinbond");
+    let others = [cleared(0, "test_ward"), cleared(3, "blight")];
+    assert!(bond.is_valid(&[Class::DEFAULT; 4]));
+    assert!(bond.reveals(1));
+    assert!(!bond.reveals(1 << 3));
+    snapshot.events = std::iter::once(WireEvent::Died {
+        actor: 2,
+        killer: Some(3),
+        source: Some(WireSource::Spell(WireSpell::named("pulse"))),
+    })
+    .chain([bond])
+    .chain(others)
+    .map(|event| TickEvent { tick: 1, event })
+    .collect();
+    for viewer in [Some(0), Some(1), Some(2), Some(3), None] {
+        let view = snapshot.clone().view(viewer);
+        let sent: Vec<WireEvent> = view.events.iter().map(|item| item.event).collect();
+        assert_eq!(sent.contains(&bond), viewer != Some(1), "{viewer:?}");
+        assert!(
+            others.iter().all(|event| sent.contains(event)),
+            "{viewer:?}"
+        );
+        // What the seat is encoded is what it decodes.
+        let body = EncodedSnapshotBody::new(
+            snapshot.tick,
+            snapshot.hash,
+            snapshot.result,
+            &snapshot.fighters,
+            snapshot.scoreboard.as_deref(),
+            snapshot.roster.as_ref(),
+            Some(&snapshot.events[..]),
+        );
+        let Ok(ServerMessage::Snapshot(decoded)) =
+            ServerMessage::decode(&body.encode_for_seat(viewer, 0, 0, &snapshot.events))
+        else {
+            panic!("{viewer:?} decodes");
+        };
+        assert_eq!(decoded.events, view.events, "{viewer:?}");
+    }
+    // An aura effect its spell does not leave is refused.
+    let forged = WireEvent::AuraCleared {
+        actor: 0,
+        target: 1,
+        spell: WireSpell::named("pulse"),
+        effect: 0,
+        remaining_ticks: 1,
+    };
+    assert!(!forged.is_valid(&[Class::DEFAULT; 2]));
+    let past = WireEvent::AuraCleared {
+        actor: 0,
+        target: 2,
+        spell: WireSpell::named("blight"),
+        effect: 0,
+        remaining_ticks: 1,
+    };
+    assert!(!past.is_valid(&[Class::DEFAULT; 2]));
+}
+
+#[test]
+fn a_stealthed_fallen_lists_its_cleared_auras_only_to_those_who_saw_it() {
+    // ADR 0123: the sim marks each cleared aura with the enemies the fallen
+    // was hidden from; they are not sent it, its teammates, the fallen,
+    // a near enemy and spectators are.
+    let cleared = |concealed_from| ArenaEvent::AuraCleared {
+        actor: 2,
+        target: 0,
+        spell: SpellId::named("blight"),
+        effect: 0,
+        remaining_ticks: 60,
+        concealed_from,
+    };
+    let wire = WireEvent::AuraCleared {
+        actor: 2,
+        target: 0,
+        spell: WireSpell::named("blight"),
+        effect: 0,
+        remaining_ticks: 60,
+    };
+    let hidden = cleared(0b1010);
+    for recipient in 0..4 {
+        let sent = WireEvent::for_recipient(&hidden, recipient);
+        assert_eq!(
+            sent,
+            (recipient % 2 == 0).then_some(wire),
+            "recipient {recipient}"
+        );
+        assert_eq!(WireEvent::for_recipient(&cleared(0), recipient), Some(wire));
+    }
+    assert_eq!(WireEvent::for_spectator(&hidden), Some(wire));
+    // The world server then encodes per seat rather than one shared list.
+    assert!(differs_by_recipient(&[hidden]));
+    assert!(!differs_by_recipient(&[cleared(0)]));
+    assert!(differs_by_recipient(&[ArenaEvent::Rejected {
+        actor: 0,
+        reason: arena_sim::arena::Rejection::InvalidTarget,
+    }]));
 }
 
 #[test]

@@ -330,7 +330,8 @@ impl CombatMetrics {
             | ArenaEvent::AreaResolved { .. }
             | ArenaEvent::Immune { .. }
             | ArenaEvent::Parried { .. }
-            | ArenaEvent::Died { .. } => {}
+            | ArenaEvent::Died { .. }
+            | ArenaEvent::AuraCleared { .. } => {}
             ArenaEvent::Jumped { .. } => self.record_jump(),
             ArenaEvent::CastStarted { spell, .. } => self.record_cast_started(spell),
             ArenaEvent::CastCompleted { spell, .. } => self.record_cast_completed(spell),

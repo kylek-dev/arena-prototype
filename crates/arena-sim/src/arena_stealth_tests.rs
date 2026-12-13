@@ -512,6 +512,73 @@ fn areas_still_reach_a_hidden_unit() {
 }
 
 #[test]
+fn a_unit_that_falls_in_stealth_marks_its_cleared_auras_concealed_from_far_enemies() {
+    // The enemies beyond the radius never saw its auras (ADR 0123): each
+    // cleared aura names them, so the server keeps it from them alone; its
+    // teammate (2), itself and the near enemy see the list.
+    let (rules, _) = rules();
+    let mut arena = fixture_match(2, false);
+    cast(&mut arena, 0, "test_veil", 0);
+    // The enemy blasts the stealthed unit's visible teammate beside it.
+    shift(&mut arena, 1, rules.detection_mm as i32 + 2_000);
+    shift(&mut arena, 3, rules.detection_mm as i32 + 2_000);
+    assert!(stealthed(&arena, 0));
+    assert!(crate::stealth::hidden_from(
+        &arena.fighters[1],
+        &arena.fighters[0]
+    ));
+    let held = arena.fighters[0].auras.iter().count();
+    assert!(held > 0);
+    arena.fighters[0].health = 1;
+    let events = cast(&mut arena, 1, "test_burst", 2);
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, ArenaEvent::Died { actor: 0, .. })),
+        "{events:?}"
+    );
+    let marks: Vec<u64> = events
+        .iter()
+        .filter_map(|event| match *event {
+            ArenaEvent::AuraCleared {
+                target: 0,
+                concealed_from,
+                ..
+            } => Some(concealed_from),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(marks, vec![0b1010; held], "{events:?}");
+
+    // An enemy within the radius saw them: they are not kept from it.
+    let mut arena = fixture_match(2, false);
+    cast(&mut arena, 0, "test_veil", 0);
+    assert!(!crate::stealth::hidden_from(
+        &arena.fighters[1],
+        &arena.fighters[0]
+    ));
+    let far = if crate::stealth::hidden_from(&arena.fighters[3], &arena.fighters[0]) {
+        0b1000
+    } else {
+        0
+    };
+    arena.fighters[0].health = 1;
+    let events = cast(&mut arena, 1, "test_burst", 2);
+    let marks: Vec<u64> = events
+        .iter()
+        .filter_map(|event| match *event {
+            ArenaEvent::AuraCleared {
+                target: 0,
+                concealed_from,
+                ..
+            } => Some(concealed_from),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(marks, vec![far; held], "{events:?}");
+}
+
+#[test]
 fn a_stealthed_weapon_waits() {
     let mut arena = fixture_match(1, true);
     arena.step(&[ArenaCommand::Attack {

@@ -10,6 +10,7 @@ mod camera;
 mod cast_ends;
 mod character;
 mod character_animation;
+mod combat_log;
 mod combat_text;
 mod fire;
 mod graphics;
@@ -145,6 +146,8 @@ struct Practice {
     combat_text: combat_text::CombatText,
     /// How each unit's timed cast just ended, for the frames' cast bars.
     cast_ends: cast_ends::CastEnds,
+    /// The combat log's feed (ADR 0123).
+    combat_log: combat_log::CombatLog,
     /// In a network match: interpolated authoritative positions to draw,
     /// replacing the local fixed-step interpolation.
     remote: Option<Vec<Vec3>>,
@@ -192,6 +195,7 @@ impl Practice {
             frames: 0,
             combat_text: default(),
             cast_ends: default(),
+            combat_log: default(),
             remote: None,
             connected: None,
             hidden: Vec::new(),
@@ -1205,7 +1209,12 @@ fn fighter_positions(arena: &Arena) -> Vec<Vec3> {
 
 /// Turns one practice tick's events into combat text, bolts and feedback.
 fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
+    // The events happened on the tick before the one the arena is at now.
+    let tick = practice.arena.tick().saturating_sub(1);
     for event in events {
+        practice
+            .combat_log
+            .record_event(tick, event, practice.arena.fighters());
         match event {
             ArenaEvent::Hit {
                 actor,
@@ -1319,6 +1328,10 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
             _ => (),
         }
     }
+    // Each fighter's health as the next tick begins, for its deaths.
+    practice
+        .combat_log
+        .end_tick(tick, practice.arena.fighters());
 }
 /// The action bar's status for the local player (actor 0) casting `spell`.
 fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'static str {
@@ -1643,6 +1656,9 @@ fn network_receive(
         practice.remote = Some(view.positions);
         practice.connected = Some(view.connected);
         practice.scoreboard = view.scoreboard;
+        for (tick, logged) in view.logged {
+            practice.combat_log.record(tick, logged);
+        }
         for shown in view.shown {
             match shown {
                 network::Shown::Hit {
@@ -1817,6 +1833,7 @@ fn present(
     }
     practice.combat_text.advance(time.delta_secs());
     practice.cast_ends.advance(time.delta_secs());
+    practice.combat_log.advance(time.delta_secs());
     let mut hidden_actor: Option<usize> = None;
     if let Ok(mut camera) = cameras.single_mut()
         && preview.open
@@ -2261,6 +2278,8 @@ fn publish(
     }
     json.push_str(r#"],"castEnds":["#);
     write_cast_ends_json(&mut json, &practice.cast_ends, &tags);
+    json.push_str(r#"],"combatLog":["#);
+    combat_log::write_json(&mut json, &practice.combat_log);
     // What the engine holds, for the debug overlay: a count that keeps
     // growing over a session shows what is piling up.
     let _ = write!(
@@ -2539,8 +2558,7 @@ fn write_active_cast_json(json: &mut String, cast: Option<ActiveCastState>) {
 /// unit tag, `null` when nobody holds that slot now), and its dispel type
 /// from the data (ADR 0105; `null` if the data names none).
 fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[String]) {
-    use arena_sim::auras::AuraEffect;
-    use arena_sim::spells::{Control, Polarity};
+    use arena_sim::spells::Polarity;
     use std::fmt::Write;
     json.push('[');
     let mut first = true;
@@ -2548,39 +2566,7 @@ fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[
         let Some(spec) = aura.spec() else {
             continue;
         };
-        let (kind, control) = match spec.effect {
-            AuraEffect::DamageOverTime { .. } => ("damageOverTime", None),
-            AuraEffect::HealOverTime { .. } => ("healOverTime", None),
-            AuraEffect::Control(control) => (
-                "control",
-                Some(match control {
-                    Control::Stun => "stun",
-                    Control::Incapacitate => "incapacitate",
-                    Control::Fear => "fear",
-                    Control::Silence => "silence",
-                    Control::Root => "root",
-                    Control::Disarm => "disarm",
-                }),
-            ),
-            AuraEffect::MovementSpeed(_) => ("movement", None),
-            AuraEffect::DamageDone(..)
-            | AuraEffect::DamageTaken(..)
-            | AuraEffect::HealingDone(..)
-            | AuraEffect::HealingTaken(_)
-            // Resource rates (ADR 0108) show as the modifiers they are.
-            | AuraEffect::ResourceRates(_)
-            // Procs and ability modifiers (ADR 0114) are buffs that change
-            // what happens, shown as modifiers.
-            | AuraEffect::Proc
-            | AuraEffect::Modify => ("modifier", None),
-            AuraEffect::Shield => ("shield", None),
-            AuraEffect::Immunity(_) => ("immunity", None),
-            AuraEffect::Parry { .. } => ("parry", None),
-            // Stealth (ADR 0112): the HUD tints its bearer's own screen.
-            AuraEffect::Stealth(_) => ("stealth", None),
-            // A link or bond (ADR 0113): its caster's tether.
-            AuraEffect::Link(_) => ("link", None),
-        };
+        let (kind, control) = combat_log::aura_kind(spec.effect);
         if !first {
             json.push(',');
         }

@@ -571,7 +571,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
   telegraph markers on the ground, displacement trails. Uses the new
   events (0.6). Build from a small set of reusable parts tinted per school;
   each class gets its own look in Phase 3.
-- [ ] **2.4 Combat log and death recap.** A readable log of the new events
+- [x] **2.4 Combat log and death recap.** Done: an `AuraCleared` event per aura a death clears (withheld only from enemies the fallen unit was hidden from), a pure log model with readable lines, filters and a 1,000-event buffer, a log panel on L drawing the newest 200 lines, a death recap on K (last 10 s, killing blow as the sim credits it, top sources, controls, auras cleared, timeline), deaths listed on the scoreboard, pending human review; protocol 41, ADR 0123. A readable log of the new events
   and a recap of the last seconds before a death; helps players learn the
   kits (GAME.md question 5).
   A death lists the auras it cleared (the user's decision, 2026-12-12).

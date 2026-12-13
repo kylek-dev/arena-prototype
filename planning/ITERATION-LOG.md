@@ -1696,3 +1696,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical. Important (fixed): controls, buffs and interrupts drew almost nothing; they now fly and burst, and instant casts flash. Minor (fixed): lightning on screen stops when an end hides, glyphs gated like rings, arrivals sized from the projectile cap, two brown school glows replaced, the number-before-burst gap noted for review.
 - **Learnings:** drive visuals from every landing event, not only blows, or most of a kit looks inert.
 - **Next Recommended Slice:** 2.4, combat log and death recap (`auto/combat-log`).
+
+## 2026-12-13 — Class kits slice 2.4: combat log and death recap
+- **Branch / Commit:** `auto/combat-log`
+- **Base / PR:** `auto/spell-visuals` (#209), stacked
+- **Lane:** A for the log model, recap maths and wire (unit and protocol tests), B for the panels (pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 2.4 and the user's death-auras decision (ADR 0123 proposed, ADR 0096 noted).
+- **Changes:** `AuraCleared` after `Died` with per-seat withholding; the death carries the fallen's health at tick start; the session's `logged` queue; `combat-log.ts` model and runtime; log and recap panels with keys L and K; scoreboard deaths; protocol 40→41 (`network.ts` and the golden test updated).
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1380 Rust, 69 Python plus 9 under uv, 75 node, 108 Vitest files / 790 tests; headless winner 0; smoke 1138 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical; the log only shows the server's per-viewer events. Important (fixed): the log re-rendered up to 1,000 lines per event. Minor (fixed): cleared auras hidden only from enemies who could not see the fallen unit, the killing blow walked forward as the sim credits it, summon names with owners, preparation excluded from death times, log cleared on restart and session change, panels hidden in exclusive modes, a queue test, the recap window noted.
+- **Learnings:** a UI that consumes every event must memoize and bound what it draws; the WASM game shares the main thread.
+- **Next Recommended Slice:** 2.5, class guide screen (`auto/class-guide`).

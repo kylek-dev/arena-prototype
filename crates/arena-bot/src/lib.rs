@@ -253,7 +253,8 @@ impl Shared {
                         | WireEvent::AreaResolved { .. }
                         | WireEvent::Immune { .. }
                         | WireEvent::Parried { .. }
-                        | WireEvent::Died { .. } => {}
+                        | WireEvent::Died { .. }
+                        | WireEvent::AuraCleared { .. } => {}
                     }
                 }
             }

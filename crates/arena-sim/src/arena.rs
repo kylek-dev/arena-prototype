@@ -1157,7 +1157,8 @@ pub struct Interrupter {
     pub lockout_ticks: u32,
 }
 /// Why an aura left its bearer (ADR 0096). A death clears every aura of the
-/// fallen without an `AuraRemoved` each: [`ArenaEvent::Died`] says it.
+/// fallen without an `AuraRemoved` each: [`ArenaEvent::Died`] says it, and
+/// an [`ArenaEvent::AuraCleared`] after it lists each (ADR 0123).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AuraRemoval {
     /// Its time ran out.
@@ -1450,6 +1451,21 @@ pub enum ArenaEvent {
         killer: Option<usize>,
         source: Option<Source>,
     },
+    /// `actor`'s aura from `spell`'s effect number `effect` was on `target`
+    /// when it fell this tick, with `remaining_ticks` left (ADR 0123): one
+    /// after `target`'s `Died` for each aura the death cleared, in the
+    /// order they landed. `concealed_from` holds a bit for each enemy the
+    /// fallen was hidden from (stealthed beyond its detection radius, ADR
+    /// 0112) as the tick began or as it fell: those never saw its auras and
+    /// are not told of them; teammates, spectators and the fallen are.
+    AuraCleared {
+        actor: usize,
+        target: usize,
+        spell: SpellId,
+        effect: u8,
+        remaining_ticks: u32,
+        concealed_from: u64,
+    },
     Finished(RoundResult),
     /// `actor` is the slot (or the actor a scripted command named) whose
     /// intent was refused, so a server can route it to that player only.
@@ -1486,7 +1502,8 @@ impl ArenaEvent {
             | Self::Displaced { actor, target, .. }
             | Self::DisplacementResisted { actor, target, .. }
             | Self::Immune { actor, target, .. }
-            | Self::Parried { actor, target, .. } => [Some(actor), Some(target), None],
+            | Self::Parried { actor, target, .. }
+            | Self::AuraCleared { actor, target, .. } => [Some(actor), Some(target), None],
             Self::ControlBroken {
                 actor, target, by, ..
             } => [Some(actor), Some(target), by],
@@ -5005,6 +5022,26 @@ impl Arena {
                     killer: blow.map(|(killer, _)| killer),
                     source: blow.map(|(_, source)| source),
                 });
+                // The auras the death clears (ADR 0123), for the combat
+                // log and the death recap, each marked with the enemies the
+                // fallen was hidden from as the tick began or as it fell
+                // (ADR 0112): they never saw its auras.
+                let concealed_from = (0..count.min(64))
+                    .filter(|&observer| {
+                        hidden_from(&self.slots, pre_combat, observer, actor)
+                            || hidden_from(&self.slots, &self.fighters, observer, actor)
+                    })
+                    .fold(0u64, |mask, observer| mask | 1 << observer);
+                events.extend(self.fighters[actor].auras.iter().map(|aura| {
+                    ArenaEvent::AuraCleared {
+                        actor: aura.caster,
+                        target: actor,
+                        spell: aura.spell,
+                        effect: aura.effect,
+                        remaining_ticks: aura.remaining_ticks,
+                        concealed_from,
+                    }
+                }));
             }
             let fighter = &mut self.fighters[actor];
             // A companion killed this tick regrows once its time is up

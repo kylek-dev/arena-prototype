@@ -196,7 +196,13 @@ use serde::{Deserialize, Serialize};
 /// 40: the preparation phase (ADR 0119): `Welcome.preparation_ticks`
 ///     after `round_ticks` (at most `MAX_PREPARATION_TICKS`, 0 for a hub
 ///     world) and the `Preparation` rejection after `NoAnchor`.
-pub const PROTOCOL_VERSION: u16 = 40;
+/// 41: death recap (ADR 0123): the `AuraCleared` event after `Anchor`,
+///     one after a `Died` for each aura the death cleared (caster, the
+///     fallen, spell, effect and ticks left; refused for an effect its
+///     spell does not leave as an aura; not sent to an enemy the fallen
+///     was hidden from in stealth, and a link cast by a unit hidden from
+///     the recipient is withheld like its `AuraRemoved`).
+pub const PROTOCOL_VERSION: u16 = 41;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -2577,6 +2583,18 @@ pub struct TickEvent {
     pub event: WireEvent,
 }
 
+/// Whether some recipients are sent other events of `events` than the rest
+/// ([`WireEvent::for_recipient`]): a rejection goes to its player only, and
+/// a death's cleared auras not to the enemies the fallen was hidden from
+/// (ADR 0123). Otherwise every seat may share one encoding.
+pub fn differs_by_recipient(events: &[ArenaEvent]) -> bool {
+    events.iter().any(|event| match event {
+        ArenaEvent::Rejected { .. } => true,
+        ArenaEvent::AuraCleared { concealed_from, .. } => *concealed_from != 0,
+        _ => false,
+    })
+}
+
 /// Fits one snapshot's events within [`MAX_EVENTS`], so a tick busier than a
 /// snapshot may carry never makes every recipient refuse it (ADR 0096).
 /// Aura bookkeeping goes first, latest first (every fighter's auras are in
@@ -2832,6 +2850,18 @@ pub enum WireEvent {
         kind: u8,
         at: [i32; 2],
         change: WireAnchorChange,
+    },
+    /// `actor`'s aura from `spell`'s effect `effect` was on `target` when
+    /// it fell, `remaining_ticks` left (ADR 0123, protocol 41): one after
+    /// `target`'s `Died` for each aura the death cleared. A link a unit
+    /// hidden from the recipient cast is withheld, as its `AuraRemoved`
+    /// would be ([`WireEvent::reveals`]).
+    AuraCleared {
+        actor: u8,
+        target: u8,
+        spell: WireSpell,
+        effect: u8,
+        remaining_ticks: u32,
     },
 }
 
@@ -3178,6 +3208,26 @@ impl WireEvent {
                 actor: actor(index)?,
                 killer: opt_actor(killer)?,
                 source: source.map(WireSource::from),
+            }),
+            // Not to an enemy the fallen was hidden from (ADR 0123).
+            ArenaEvent::AuraCleared { concealed_from, .. }
+                if recipient < 64 && concealed_from & (1 << recipient) != 0 =>
+            {
+                None
+            }
+            ArenaEvent::AuraCleared {
+                actor: index,
+                target,
+                spell,
+                effect,
+                remaining_ticks,
+                ..
+            } => Some(Self::AuraCleared {
+                actor: actor(index)?,
+                target: actor(target)?,
+                spell: spell.into(),
+                effect,
+                remaining_ticks,
             }),
             ArenaEvent::AreaResolved {
                 actor: index,
@@ -3708,6 +3758,14 @@ impl WireEvent {
                     && killer.is_none_or(valid_actor)
                     && source.is_none_or(|source| source.is_valid(false, killer.is_some_and(armed)))
             }
+            // An aura a death cleared (ADR 0123): one its spell leaves.
+            Self::AuraCleared {
+                actor,
+                target,
+                spell,
+                effect,
+                ..
+            } => valid_actor(actor) && valid_actor(target) && leaves_aura(spell, effect),
             Self::Finished(result) => valid_result(result),
             Self::Rejected(_) => true,
         }
@@ -3716,8 +3774,27 @@ impl WireEvent {
     /// Translates public arena events for a spectator connection.
     /// Private per-seat rejections (`ArenaEvent::Rejected`) are never sent.
     pub fn for_spectator(event: &ArenaEvent) -> Option<Self> {
-        match event {
+        match *event {
             ArenaEvent::Rejected { .. } => None,
+            // A spectator sees every unit (ADR 0112), the fallen's auras too.
+            ArenaEvent::AuraCleared {
+                actor,
+                target,
+                spell,
+                effect,
+                remaining_ticks,
+                concealed_from: _,
+            } => Self::for_recipient(
+                &ArenaEvent::AuraCleared {
+                    actor,
+                    target,
+                    spell,
+                    effect,
+                    remaining_ticks,
+                    concealed_from: 0,
+                },
+                0,
+            ),
             _ => Self::for_recipient(event, 0),
         }
     }
@@ -3774,6 +3851,14 @@ impl WireEvent {
                 ..
             }
             | Self::AuraRemoved {
+                actor,
+                target,
+                spell,
+                effect,
+                ..
+            }
+            // An aura a death cleared (ADR 0123) as its removal would be.
+            | Self::AuraCleared {
                 actor,
                 target,
                 spell,

@@ -11,6 +11,7 @@ import {
 import { ratingChangeText } from "../../domain/ranked";
 import { formatAmount } from "../../domain/numbers";
 import { Rewards } from "./Rewards";
+import { DeathRecaps } from "../combat-log/DeathRecaps";
 import { useQueueBarVisible } from "../queue/QueueBar";
 import type { LinkState } from "../../domain/network";
 import {
@@ -219,6 +220,7 @@ function ScoreboardModal({
           </table>
         </div>
 
+        <DeathRecaps />
         {rewarded && <Rewards reward={rewarded} />}
 
         <footer className="scoreboard-footer">
