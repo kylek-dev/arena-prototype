@@ -65,6 +65,10 @@ pub struct Modify {
     /// Health costs paid in this resource, so much per 1% of the
     /// reference pool.
     pub pay_health_in: Option<(Resource, u32)>,
+    /// A shorter spreading pulse and a longer reach for its abilities'
+    /// strains (ADR 0116).
+    pub spread_every_ticks: Option<u32>,
+    pub spread_radius_mm: Option<u32>,
 }
 impl Modify {
     /// Whether it changes `spell`.
@@ -180,6 +184,22 @@ pub fn amount_percent(auras: &crate::auras::Auras, spell: SpellId) -> i32 {
         .fold(0, i32::saturating_add)
 }
 
+/// `spell`'s spreading (ADR 0116) as a caster bearing `auras` spreads it:
+/// the shortest pulse and the longest reach of its own rule and its
+/// modifiers. The host cap never changes.
+pub fn spread(auras: &crate::auras::Auras, spell: SpellId) -> Option<crate::spells::Spread> {
+    let mut spread = spell.spell().spread?;
+    for modify in modifiers_of(auras, spell) {
+        if let Some(ticks) = modify.spread_every_ticks {
+            spread.every_ticks = spread.every_ticks.min(ticks);
+        }
+        if let Some(radius) = modify.spread_radius_mm {
+            spread.radius_mm = spread.radius_mm.max(radius);
+        }
+    }
+    Some(spread)
+}
+
 /// The first splash among `spell`'s modifiers.
 pub fn splash(auras: &crate::auras::Auras, spell: SpellId) -> Option<Splash> {
     modifiers_of(auras, spell).find_map(|modify| modify.splash)
@@ -220,6 +240,10 @@ pub enum Mark {
     /// `amount` of the resource in slot `leaf` comes back if `other` dies
     /// within `ticks` (a kill refund of `spell`).
     Refund,
+    /// `other` is the unit the fighter last cast its spreading `spell` at
+    /// (ADR 0116), for as long as that aura could last: a direct cast at
+    /// the host cap takes the strain off it.
+    LastDirect,
 }
 
 /// One thing the rules remember about a fighter (ADR 0114).

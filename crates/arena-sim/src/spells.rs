@@ -690,6 +690,12 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             .iter()
             .map(|effect| effect_from_data(data, effect))
             .collect(),
+        spread: ability.spread.map(|spread| Spread {
+            every_ticks: data::ticks(spread.every_ms),
+            radius_mm: spread.radius_mm,
+            max_hosts: spread.max_hosts,
+            copy_max_ticks: spread.copy_max_ms.map(data::ticks),
+        }),
         channel: ability.channel.as_ref().map(|channel| Channel {
             pulses: channel.pulses,
             move_percent: channel.move_percent.unwrap_or(100),
@@ -1112,6 +1118,13 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
         EffectData::RefreshAura { ref ability } => SpellEffect::RefreshAura {
             spell: data.spell_id(ability).expect("validated ability id"),
         },
+        EffectData::ConsumeAura {
+            ref ability,
+            percent,
+        } => SpellEffect::ConsumeAura {
+            spell: data.spell_id(ability).expect("validated ability id"),
+            percent,
+        },
         EffectData::GainResource {
             ref resource,
             amount,
@@ -1268,6 +1281,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             cooldown_ms,
             splash,
             ref pay_health_in,
+            spread,
             ..
         } => {
             // Tags name every ability carrying one (ADR 0114).
@@ -1305,6 +1319,8 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                         Resource::from_name(&pay.resource)
                             .map(|resource| (resource, pay.per_percent))
                     }),
+                    spread_every_ticks: spread.and_then(|spread| spread.every_ms).map(ticks),
+                    spread_radius_mm: spread.and_then(|spread| spread.radius_mm),
                 },
             }
         }
@@ -2090,6 +2106,14 @@ pub enum SpellEffect {
         spell: SpellId,
     },
 
+    /// Takes the caster's auras of `spell` off the target and deals the
+    /// damage their pulses had left at once, at `percent` of it (ADR 0116,
+    /// M61); nothing without them.
+    ConsumeAura {
+        spell: SpellId,
+        percent: u32,
+    },
+
     /// Raises `count` of `summon` (ADR 0110) where `at` says, each paid
     /// for with `cost` (one not paid for does not rise); with an area, at
     /// least `min_total` in all when it picks anyone.
@@ -2590,7 +2614,23 @@ pub struct Spell {
     /// A channel (ADR 0115): pulses over its cast time and an effect on
     /// completion; `None` for a plain cast.
     pub channel: Option<Channel>,
+    /// How its debuffs spread (ADR 0116); `None` for a spell whose auras
+    /// stay where they land.
+    pub spread: Option<Spread>,
     pub effects: Vec<SpellEffect>,
+}
+
+/// A strain's spreading (ADR 0116, M60), from data `spread`: every
+/// `every_ticks` of the match clock each carrier of the caster's debuffs
+/// of the spell copies them to the nearest enemy within `radius_mm` and in
+/// its sight that bears none, while fewer than `max_hosts` enemies bear
+/// them; a copy keeps the carrier's time left, at most `copy_max_ticks`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spread {
+    pub every_ticks: u32,
+    pub radius_mm: u32,
+    pub max_hosts: u32,
+    pub copy_max_ticks: Option<u32>,
 }
 
 /// What one leaf of a spell carries beside its effect (ADR 0107, ADR
@@ -2893,6 +2933,7 @@ impl Spell {
             refund_ticks: 0,
             free_at_aura: None,
             channel: None,
+            spread: None,
 
             can_cast_while_moving: false,
             school: None,

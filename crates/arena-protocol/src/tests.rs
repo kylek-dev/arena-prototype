@@ -925,15 +925,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 36);
+    assert_eq!(PROTOCOL_VERSION, 37);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 36,
+            protocol: 37,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 36, 2, 0xAB, 0xCD, 0]
+        [0, 37, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -953,13 +953,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 36,
+            protocol: 37,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 36, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 36, ticket, Some
+            0, 37, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 37, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -989,9 +989,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 30, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 31, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 30, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 31, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -1472,6 +1472,25 @@ fn the_wire_layout_is_pinned() {
     assert_eq!(
         postcard::to_allocvec(&WireRejection::NoBond).unwrap(),
         [postcard::to_allocvec(&WireRejection::NoCompanion).unwrap()[0] + 1]
+    );
+    // 37 (ADR 0116): `Spread` is event variant 26: the actor, from, to and
+    // the spell; `Consumed` the aura removal after `Cancelled`.
+    let fever = WireSpell::named("test_fever");
+    let mut spread = vec![26, 0, 1, 2];
+    spread.extend(postcard::to_allocvec(&fever).unwrap());
+    assert_eq!(
+        postcard::to_allocvec(&WireEvent::Spread {
+            actor: 0,
+            from: 1,
+            to: 2,
+            spell: fever,
+        })
+        .unwrap(),
+        spread
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireAuraRemoval::Consumed).unwrap(),
+        [5]
     );
     // 29: a fighter's lockouts are a list of (school, ticks left) for each
     // locked school, in school order (600 ticks is 0xD8 0x04), after the
@@ -3147,6 +3166,15 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                                 assert!(usize::from(to) < count);
                                 assert!(from != to && amount > 0);
                             }
+                            // 37: a strain jumped (ADR 0116).
+                            WireEvent::Spread {
+                                actor, from, to, ..
+                            } => {
+                                assert!(usize::from(actor) < count);
+                                assert!(usize::from(from) < count);
+                                assert!(usize::from(to) < count);
+                                assert!(from != to);
+                            }
                             // 24: a telegraphed spell's area acted.
                             WireEvent::AreaResolved { actor, spell } => {
                                 assert!(usize::from(actor) < count);
@@ -3566,8 +3594,8 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
     let at: [(usize, Option<(usize, u8)>); 11] = [
         (3, None),
         (3, None),
-        // 26: `Cancelled` is reason 4, so 5 is past the last.
-        (3, Some((5, 5))),
+        // 37: `Consumed` is reason 5, so 6 is past the last.
+        (3, Some((5, 6))),
         (3, Some((4, 6))),
         (3, Some((4, 6))),
         (7, Some((6, 4))),
@@ -3834,6 +3862,27 @@ fn events_the_rules_could_not_send_are_refused() {
         transfer(1, 0, WireTransfer::Shared, None, 100),
         transfer(1, 0, WireTransfer::Swapped, Some(kinbond), 100),
         transfer(1, 2, WireTransfer::Echoed, Some(kinbond), 100),
+        // A jump from a unit to itself, or of a spell that does not spread;
+        // a consume of an aura no spell consumes (ADR 0116).
+        WireEvent::Spread {
+            actor: 0,
+            from: 1,
+            to: 1,
+            spell: WireSpell::named("test_fever"),
+        },
+        WireEvent::Spread {
+            actor: 0,
+            from: 1,
+            to: 0,
+            spell: blight,
+        },
+        WireEvent::AuraRemoved {
+            actor: 0,
+            target: 1,
+            spell: blight,
+            effect: 0,
+            reason: WireAuraRemoval::Consumed,
+        },
         // A leashless link does not break, nor a link that is no bond
         // move.
         WireEvent::AuraRemoved {
@@ -4026,9 +4075,32 @@ fn events_the_rules_could_not_send_are_refused() {
             effect: 0,
             reason: WireAuraRemoval::Cancelled,
         },
+        // A strain's jump and its consume (ADR 0116), the fixture's
+        // consume in a branch.
+        WireEvent::Spread {
+            actor: 0,
+            from: 1,
+            to: 0,
+            spell: WireSpell::named("test_fever"),
+        },
+        WireEvent::AuraRemoved {
+            actor: 0,
+            target: 1,
+            spell: WireSpell::named("test_fever"),
+            effect: 1,
+            reason: WireAuraRemoval::Consumed,
+        },
     ] {
         assert!(event.is_valid(&[Class::DEFAULT; 2]), "{event:?}");
     }
+    assert!(
+        SpellId::named("test_rupture")
+            .spell()
+            .effects
+            .iter()
+            .all(|effect| !matches!(effect, SpellEffect::ConsumeAura { .. })),
+        "Test Rupture consumes only in its branch"
+    );
 }
 
 #[test]
@@ -5370,6 +5442,16 @@ fn a_tether_to_a_hidden_unit_is_not_sent_to_those_it_hides_from() {
     };
     assert!(moved.reveals(1));
     assert!(!moved.reveals(1 << 3));
+    // So is a jump to or from it (ADR 0116).
+    let jumped = WireEvent::Spread {
+        actor: 1,
+        from: 2,
+        to: 0,
+        spell: WireSpell::named("test_fever"),
+    };
+    assert!(jumped.reveals(1));
+    assert!(jumped.reveals(1 << 2));
+    assert!(!jumped.reveals(1 << 3));
     // So is a link the hidden unit cast landing, refreshing or ending; its
     // other auras' events and another's links are not.
     let kinbond = WireSpell::named("test_kinbond");

@@ -67,6 +67,38 @@ impl Aura {
     pub fn spec(&self) -> Option<AuraSpec> {
         aura_spec(self.spell, self.effect)
     }
+
+    /// The pulses a damage over time has left after this tick (ADR 0116):
+    /// it pulses on each later tick whose `remaining_ticks` is a multiple
+    /// of its interval, down to 0; this tick's pulse (phase 4p) is past.
+    /// 0 for any other aura.
+    pub fn remaining_pulses(&self) -> u32 {
+        match spec_effect(self) {
+            Some(AuraEffect::DamageOverTime { interval, .. })
+                if interval > 0 && self.remaining_ticks > 0 =>
+            {
+                (self.remaining_ticks - 1) / interval + 1
+            }
+            _ => 0,
+        }
+    }
+
+    /// The damage a damage over time has left after this tick, before
+    /// modifiers (ADR 0116): its pulses left times its pulse (a finisher's
+    /// own amount, ADR 0108). 0 for any other aura.
+    pub fn remaining_damage(&self) -> u32 {
+        let per_pulse = match spec_effect(self) {
+            Some(AuraEffect::DamageOverTime { per_pulse, .. }) => {
+                if self.amount > 0 {
+                    self.amount
+                } else {
+                    per_pulse
+                }
+            }
+            _ => return 0,
+        };
+        per_pulse.saturating_mul(self.remaining_pulses())
+    }
 }
 
 /// What an aura does each tick, resolved from its spell's definition.

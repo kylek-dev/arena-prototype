@@ -1121,6 +1121,8 @@ impl Session {
             | WireEvent::Regrown { .. }
             // Links show in the receivers' own hits and heals (ADR 0113).
             | WireEvent::Transferred { .. }
+            // Jumps show in the copies' auras (ADR 0116).
+            | WireEvent::Spread { .. }
             | WireEvent::AreaResolved { .. }
             | WireEvent::Died { .. } => return None,
         })

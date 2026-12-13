@@ -72,7 +72,7 @@ Matrix rows M34–M40 had no rules. Resources only regenerated and decayed at fi
 ## Not expressible yet (no kit changes made)
 
 - Per-second and per-source caps: the Sunwarden's "at most 5 Zeal a second" from hurt allies (slice 1.13) and Exchanged Hearts' per-source cap (slice 1.12).
-- Champion's Challenge (gains from hits by a debuffed enemy) and strain jumps (1.13); pet hits and deaths (1.10).
+- Champion's Challenge (gains from hits by a debuffed enemy) and ~~strain jumps (1.13)~~ (done in 1.13c, [ADR 0116](0116-spreading-and-consuming-damage-over-time.md): `OnStrainJump`); pet hits and deaths (1.10).
 
 ## Open items (for the user)
 

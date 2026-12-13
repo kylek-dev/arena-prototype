@@ -496,7 +496,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
   health swap, leech, heal echo, overheal transfer. Movement that targets
   the bond partner (Threadwalk, from 1.7). Exchanged Hearts' per-source cap on
   Blood gained (from 1.9).
-- [ ] **1.13 Procs, channels and modifiers.** Auras that modify other
+- [x] **1.13 Procs, channels and modifiers.** Auras that modify other
   abilities, cooldown resets and refunds, charges, channels (including
   while moving), casting while moving, spreading damage over time, consuming
   a damage over time for its remaining damage. Interruptible channels must
@@ -523,7 +523,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
     and an on-completion effect, movement while channelling, start
     conditions, pulses following the caster (M59), interruptible channels
     lockable by school, abilities usable while moving (M23, Sap Draught).
-  - [ ] **1.13c Spreading and consuming damage over time.** A damage over
+  - [x] **1.13c Spreading and consuming damage over time.** Done: a strain's `spread` (pulse, reach, host cap, copy limit) jumping one copy per carrier per pulse to the nearest unaffected enemy in reach and sight, modifiers for a faster pulse and longer reach, `OnStrainJump` gains, `ConsumeAura` for the remaining pulses × a percent through the normal blow path, and the user's host-cap rule (a direct cast at the cap moves the strain off the last direct target, else off the copy with least time left); protocol 37, rules 31, ADR 0116. A damage over
     time that jumps to the nearest unaffected enemy (host cap, rate and
     radius modifiers) (M60), strain-jump resource triggers, and consuming
     a damage over time for its remaining damage (M61).
@@ -532,7 +532,9 @@ abilities yet beyond fixtures. Each slice also builds every row that
 - [ ] **1.15 Aura rules and control behaviour.** An aura on only one target
   per caster (a new cast ends the old one), effects that cure the caster's
   own auras on landing, spreading that skips units under the caster's
-  incapacitate. **Control behaviour is separate from its DR category (the
+  incapacitate, and a zone applying another ability's aura (Fume Flask
+  landing Toxic Dart's Sallow Fever; events about hidden units inside it
+  are withheld as for area spells). **Control behaviour is separate from its DR category (the
   user's decision, 2026-12-12):** each control effect names its DR
   category and, separately, how it behaves: breaks on damage (never, any
   damage, or after a damage threshold with a grace time), what the unit

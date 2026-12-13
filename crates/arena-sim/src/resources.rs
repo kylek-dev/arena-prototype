@@ -691,8 +691,16 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
                 }
             }
         }
-        // Reserved for spreading (1.13).
-        T::OnStrainJump => {}
+        // Each jump of one of the fighter's strains (ADR 0116).
+        T::OnStrainJump => {
+            for event in events {
+                if let ArenaEvent::Spread { actor, spell, .. } = *event
+                    && actor == unit
+                {
+                    count(Some(spell));
+                }
+            }
+        }
     }
     casts
         .into_iter()

@@ -1619,3 +1619,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical. Important (fixed): Millwheel's "current target plus marked enemies" filter built here (`IsCastTarget`, target ranked first). Minor (fixed): presses refused by the lag-compensated path no longer end a channel, channel endings start drained with a teal flash, off-GCD presses recorded as a proposed default, tests for a target dying or stealthing mid-channel, ADR 0105's deferral struck.
 - **Learnings:** the spell count passed 127, so tests must not assume one-byte varint spell indices.
 - **Next Recommended Slice:** 1.13c, spreading and consuming damage over time (`auto/mech-dot-spread`).
+
+## 2026-12-13 — Class kits slice 1.13c: spreading and consuming damage over time
+- **Branch / Commit:** `auto/mech-dot-spread`
+- **Base / PR:** `auto/mech-channels` (#202), stacked
+- **Lane:** A (no visual change)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.13c, matrix rows M60, M61 and Strain's jump gains (ADR 0116 proposed).
+- **Changes:** `arena_spread.rs`; `spread` on a strain; jumps on match-clock pulses; host cap; modifier pulse and reach; `OnStrainJump`; `ConsumeAura`; the user's host-cap rule with the last direct target in the caster's ledger (hashed, not sent); `Spread` event and `Consumed`/`Replaced` removals; protocol 36→37, rules 30→31.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1281 Rust, 60 Python, 75 node, 103 Vitest files / 739 tests; headless winner 0 and spread scenario; smoke 1139 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): the decoder finds consumes inside branches, an immune target keeps its strain, a consume removes only the auras it counted, burst tests for modifiers, shields and other casters, the Plague Bell example, and Fume Flask's zone-applied aura assigned to 1.15. The user decided the host-cap rule for direct casts mid-slice.
+- **Learnings:** fix carriers at the start of a pulse and mark new hosts at once, so spreading can never chain or overshoot its cap within a tick.
+- **Next Recommended Slice:** 1.14, ground anchors (`auto/mech-anchors`).

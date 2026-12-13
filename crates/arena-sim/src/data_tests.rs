@@ -4494,7 +4494,7 @@ fn resource_systems_load_and_are_checked() {
     bad(
         "trigger = \"OnBeat\"",
         "trigger = \"OnStrainJump\"",
-        &["arrives with spreading"],
+        &["gain `OnStrainJump`", "`window_ms` does not apply"],
     );
     bad(
         "trigger = \"OnBeat\", amount = 8",
@@ -5700,5 +5700,134 @@ fn is_cast_target_is_only_an_area_filter_at_a_unit() {
     refused(
         at_enemy("", filter, "delay_ms = 1_000\nwarn_ms = 500\n"),
         &["`IsCastTarget` is not for a telegraph or zone"],
+    );
+}
+
+/// A spreading strain, a consume and a modifier's spread change (ADR 0116)
+/// read into the rules as written; each refuses what makes no sense.
+#[test]
+fn spreading_and_consumes_read_and_are_checked() {
+    let dot = r#"{ type = "DamageOverTime", amount = 10, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Poison"] }"#;
+    let consume = r#"{ type = "ConsumeAura", ability = "immunity_probe", percent = 150 }"#;
+    let at_enemy = |effects: &str, more: &str| {
+        self_ability(effects, more)
+            .replace("target_type = \"Self\"", "target_type = \"Enemy\"")
+            .replace("range_mm = 0", "range_mm = 30_000")
+            .replace("dispel = \"Magic\"", "dispel = \"Poison\"")
+    };
+    let spread = |rule: &str| format!("spread = {{ {rule} }}\n");
+    let full = "every_ms = 3_000, radius_mm = 5_000, max_hosts = 3, copy_max_ms = 4_000";
+    let data: &'static CombatData = Box::leak(Box::new(
+        with_ability(&at_enemy(&format!("[{dot}, {consume}]"), &spread(full))).unwrap(),
+    ));
+    let kit = ArenaKit::from_data(data);
+    let id = data.spell_id("immunity_probe").unwrap();
+    let probe = &kit.spells[id.index()];
+    assert_eq!(
+        probe.spread,
+        Some(crate::spells::Spread {
+            every_ticks: ticks(3_000),
+            radius_mm: 5_000,
+            max_hosts: 3,
+            copy_max_ticks: Some(ticks(4_000)),
+        })
+    );
+    assert_eq!(
+        probe.effects[1],
+        SpellEffect::ConsumeAura {
+            spell: id,
+            percent: 150
+        }
+    );
+    let refused = |ability: String, parts: &[&str]| {
+        let errors = with_ability(&ability).expect_err("refused");
+        assert_error(&errors, parts);
+    };
+    let strain = |rule: &str| at_enemy(&format!("[{dot}]"), &spread(rule));
+    refused(
+        strain("every_ms = 3_000, radius_mm = 5_000, max_hosts = 1"),
+        &["`spread.max_hosts` is 1, must be 2 to 3"],
+    );
+    refused(
+        strain("every_ms = 3_000, radius_mm = 5_000, max_hosts = 4"),
+        &["`spread.max_hosts` is 4, must be 2 to 3"],
+    );
+    refused(
+        strain("every_ms = 50, radius_mm = 5_000, max_hosts = 3"),
+        &["`spread.every_ms` 50 ms is not a whole number of ticks"],
+    );
+    refused(
+        strain("every_ms = 3_000, radius_mm = 0, max_hosts = 3"),
+        &["`spread.radius_mm` is 0"],
+    );
+    refused(
+        self_ability(
+            r#"[{ type = "Heal", amount = 10 }]"#,
+            &spread("every_ms = 3_000, radius_mm = 5_000, max_hosts = 3"),
+        ),
+        &["`spread` is for a cast ability that leaves debuffs on enemies"],
+    );
+    refused(
+        at_enemy(
+            &format!(r#"[{dot}, {{ type = "ApplyCC", category = "Root", duration_ms = 2_000 }}]"#),
+            &spread("every_ms = 3_000, radius_mm = 5_000, max_hosts = 3"),
+        ),
+        &["a spreading ability leaves no crowd control"],
+    );
+    // Consumes.
+    refused(
+        at_enemy(&format!("[{dot}, {}]", consume.replace("150", "0")), ""),
+        &["`percent` is 0, must be 1 to 500"],
+    );
+    refused(
+        self_ability(&format!("[{consume}]"), ""),
+        &["ConsumeAura needs `target_type = \"Enemy\"`"],
+    );
+    refused(
+        at_enemy(
+            &format!("[{}]", consume.replace("immunity_probe", "nothing")),
+            "",
+        ),
+        &["`ability` names `nothing`, which no class file defines"],
+    );
+    refused(
+        at_enemy(
+            &format!(r#"[{{ type = "Damage", amount = 10, categories = ["Poison"] }}, {consume}]"#),
+            "",
+        ),
+        &["`ConsumeAura` names `immunity_probe`, which deals no damage over time"],
+    );
+    // A modifier's spread change names a spreading ability.
+    let toll = |change: &str, names: &str| {
+        self_ability(
+            &format!(
+                r#"[{{ type = "ModifyAbilities", duration_ms = 10_000, abilities = ["NAMES"], spread = {{ {change} }} }}]"#
+            ),
+            "",
+        )
+        .replace("immunity_probe", "toll_probe")
+        .replace("Immunity Probe", "Toll Probe")
+        .replace("NAMES", names)
+            + &strain("every_ms = 3_000, radius_mm = 5_000, max_hosts = 3")
+    };
+    let data: &'static CombatData = Box::leak(Box::new(
+        with_ability(&toll(
+            "every_ms = 1_000, radius_mm = 8_000",
+            "immunity_probe",
+        ))
+        .unwrap(),
+    ));
+    let kit = ArenaKit::from_data(data);
+    let toll_spell = &kit.spells[data.spell_id("toll_probe").unwrap().index()];
+    assert!(matches!(
+        &toll_spell.effects[..],
+        [SpellEffect::ModifyAbilities { modify, .. }]
+            if modify.spread_every_ticks == Some(ticks(1_000))
+                && modify.spread_radius_mm == Some(8_000)
+    ));
+    refused(toll("", "immunity_probe"), &["`spread` changes nothing"]);
+    refused(
+        toll("every_ms = 1_000", "toll_probe"),
+        &["`spread` changes abilities that spread"],
     );
 }

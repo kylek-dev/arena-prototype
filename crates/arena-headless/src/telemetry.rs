@@ -325,6 +325,7 @@ impl CombatMetrics {
             | ArenaEvent::Despawned { .. }
             | ArenaEvent::Regrown { .. }
             | ArenaEvent::Transferred { .. }
+            | ArenaEvent::Spread { .. }
             | ArenaEvent::AreaResolved { .. }
             | ArenaEvent::Immune { .. }
             | ArenaEvent::Parried { .. }

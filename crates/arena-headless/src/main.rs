@@ -11,8 +11,8 @@
 //! (spell schools, ADR 0107), slice 1.9 (resource systems, ADR 0108),
 //! slices 1.10b and 1.10c (summons and companions, ADR 0110 and 0111) and
 //! slice 1.11 (stealth, ADR 0112), slice 1.12 (links, ADR 0113) and slice
-//! 1.13a (procs and modifiers, ADR 0114) and slice 1.13b (channels, ADR 0115),
-//! checking each. With `--simulate` or any telemetry flag
+//! 1.13a (procs and modifiers, ADR 0114), slice 1.13b (channels, ADR 0115)
+//! and slice 1.13c (spreading damage over time, ADR 0116), checking each. With `--simulate` or any telemetry flag
 //! (`--matches`, `--team-size`, `--round-seconds`, `--round-ticks`, `--seed`,
 //! `--map`, `--json`, `--per-match`), runs deterministic in-process `Arena`
 //! bot matches and emits human-readable or JSON combat telemetry.
@@ -27,7 +27,7 @@ use arena_sim::{Command, Duel, TICKS_PER_SECOND};
 
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs and channels scenarios; classes default to the test class)";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels and spread scenarios; classes default to the test class)";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -116,10 +116,14 @@ fn main() -> ExitCode {
                 eprintln!("arena-headless: procs scenario: {message}");
                 return ExitCode::FAILURE;
             }
-            match run_channels() {
+            if let Err(message) = run_channels() {
+                eprintln!("arena-headless: channels scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            match run_spread() {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(message) => {
-                    eprintln!("arena-headless: channels scenario: {message}");
+                    eprintln!("arena-headless: spread scenario: {message}");
                     ExitCode::FAILURE
                 }
             }
@@ -515,6 +519,27 @@ fn run_procs() -> Result<(), String> {
         report.free,
         report.after_free,
         report.rally_end
+    );
+    Ok(())
+}
+
+fn run_spread() -> Result<(), String> {
+    use arena_headless::spread;
+    println!("spread scenario (ADR 0116)");
+    let layout = arena_map::colosseum().layout;
+    let report = spread::run(&layout)?;
+    for (tick, event) in &report.log {
+        println!("tick={tick}: {event:?}");
+    }
+    spread::check(&report)?;
+    println!(
+        "jumps {:?}, Energy +{}; Rupture burst {:?} (expected {}), {} auras consumed, others keep theirs {}",
+        report.jumps,
+        report.energy,
+        report.burst,
+        report.expected_burst,
+        report.consumed,
+        report.others_keep
     );
     Ok(())
 }

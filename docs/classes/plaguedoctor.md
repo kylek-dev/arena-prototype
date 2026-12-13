@@ -442,8 +442,13 @@ Everything else is single target, including Caustic Rupture.
   carrier per strain per pulse. The copy has the carrier's remaining
   duration and the same tick damage (Wasting Ague copies last at most
   5 s). A strain can be on at most 3 enemies at once from one
-  PlagueDoctor (the area damage cap); no ability or buff raises it. Each
-  jump generates 5 Toxicity. Enemy summons count as carriers and hosts
+  PlagueDoctor (the area damage cap); no ability or buff raises it. When
+  a strain is already on 3 enemies and the PlagueDoctor casts it directly
+  on a fourth, the strain leaves the enemy it last cast it on directly
+  (not one it reached by a jump) and lands on the new target; if that
+  enemy no longer carries it, the copy with the least time left goes
+  instead. Recasting a strain on an enemy that already carries it only
+  refreshes it. Each jump generates 5 Toxicity. Enemy summons count as carriers and hosts
   and take up a place in the cap. Cleansing a carrier cures only that
   carrier.
 - **Readability:** infected enemies wear a sickly green mist and show a

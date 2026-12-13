@@ -32,7 +32,7 @@ One order for every blow and heal, written down so kits can reason about it:
 
 ### Healing reduction (M15) and refresh
 
-- `HealingTaken { percent, duration_ms, spread_max_ms }`: a negative percent cuts healing received (a debuff), a positive one raises it. `spread_max_ms` (at most `duration_ms`) is the cap a spread copy will have; spreading arrives with slice 1.13.
+- `HealingTaken { percent, duration_ms, spread_max_ms }`: a negative percent cuts healing received (a debuff), a positive one raises it. `spread_max_ms` (at most `duration_ms`) is the cap a spread copy will have; spreading arrives with slice 1.13 (done in 1.13c, [ADR 0116](0116-spreading-and-consuming-damage-over-time.md)).
 - `RefreshAura { ability }` starts the caster's own auras of `ability` on the target over at their full time (`AuraRefreshed`). The named ability must leave an aura. Crowd control is never refreshed this way (diminishing returns stay the only way a control's time is set).
 
 ### Healing done (M16)

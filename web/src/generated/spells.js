@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "7aef28b3a178aec3";
+export const DATA_VERSION = "d1be414cb21f1278";
 
 /** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
 export const DEFAULT_CLASS = "test";
@@ -101,7 +101,7 @@ export const CLASSES = [
       { id: "Toxicity", max: 100, start: 0 },
     ],
     includes: [],
-    kit: [0, 1, 2, 3, 129],
+    kit: [0, 1, 2, 3, 132],
   },
   {
     id: "riftcaller",
@@ -182,7 +182,7 @@ export const CLASSES = [
       { id: "Toxicity", max: 100, start: 0 },
     ],
     includes: ["plaguedoctor"],
-    kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 129],
+    kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 132],
   },
   {
     id: "test_melee",
@@ -201,7 +201,7 @@ export const CLASSES = [
       { id: "Blood", max: 100, start: 0 },
     ],
     includes: ["plaguedoctor"],
-    kit: [0, 1, 2, 3, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129],
+    kit: [0, 1, 2, 3, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132],
   },
 ];
 
@@ -3516,8 +3516,86 @@ export const SPELLS = [
     ],
   },
   {
-    id: "break_free",
+    id: "test_fever",
     index: 129,
+    name: "Test Fever",
+    class: "test_melee",
+    target: "Enemy",
+    resource: "None",
+    cost: 0,
+    spread: { everyMs: 3000, radiusMm: 5000, maxHosts: 3, copyMaxMs: 4000 },
+    castMs: 0,
+    cooldownMs: 0,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 30000,
+    minRangeMm: 0,
+    groundRadiusMm: null,
+    castWhileMoving: true,
+    school: "Alchemy",
+    weapon: false,
+    dispel: "Poison",
+    usableWhile: [],
+    conditions: [],
+    effects: [
+      { type: "DamageOverTime", amount: 300, durationMs: 12000, tickIntervalMs: 1000, categories: ["Poison"] },
+      { type: "HealingTaken", percent: -30, durationMs: 12000, spreadMaxMs: 2000, dispel: "None" },
+    ],
+  },
+  {
+    id: "test_rupture",
+    index: 130,
+    name: "Test Rupture",
+    class: "test_melee",
+    target: "Enemy",
+    resource: "None",
+    cost: 0,
+    castMs: 0,
+    cooldownMs: 0,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 30000,
+    minRangeMm: 0,
+    groundRadiusMm: null,
+    castWhileMoving: true,
+    school: "Alchemy",
+    weapon: false,
+    dispel: null,
+    usableWhile: [],
+    conditions: [],
+    effects: [
+      { type: "Damage", amount: 1000, categories: ["Poison"] },
+      { type: "Conditional", condition: { type: "TargetHasAura", ability: "test_fever", own: true }, then: [{ type: "ConsumeAura", ability: "test_fever", percent: 150 }], else: [] },
+    ],
+  },
+  {
+    id: "test_toll",
+    index: 131,
+    name: "Test Toll",
+    class: "test_melee",
+    target: "Self",
+    resource: "None",
+    cost: 0,
+    castMs: 0,
+    cooldownMs: 500,
+    gcd: "Off",
+    gcdMs: null,
+    rangeMm: 0,
+    minRangeMm: 0,
+    groundRadiusMm: null,
+    castWhileMoving: true,
+    school: "Alchemy",
+    weapon: false,
+    dispel: "Magic",
+    usableWhile: [],
+    conditions: [],
+    effects: [
+      { type: "ModifyAbilities", durationMs: 10000, abilities: ["test_fever"], spread: { everyMs: 1000, radiusMm: 8000 } },
+    ],
+  },
+  {
+    id: "break_free",
+    index: 132,
     name: "Break Free",
     class: null,
     target: "Self",

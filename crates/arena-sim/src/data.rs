@@ -985,7 +985,8 @@ pub enum GainTrigger {
     /// Each of the fighter's summons an enemy kills (ADR 0110); one that
     /// dissolves, is replaced or consumed counts nothing.
     OnPetDeath,
-    /// Reserved for spreading (slice 1.13): each jump of a strain.
+    /// Each jump of one of the fighter's strains to a new host (ADR 0116):
+    /// `abilities` names the strains that count.
     OnStrainJump,
     /// Each ambush of the fighter's (ADR 0112): the instant hostile
     /// ability that breaks its stealth.
@@ -1299,6 +1300,48 @@ pub struct AbilityData {
     /// length, its `on_complete` effects once. Default none: a plain cast.
     #[serde(default)]
     pub channel: Option<ChannelData>,
+    /// A spreading strain (ADR 0116, M60: Catching Fever): the debuffs
+    /// this ability leaves on an enemy copy themselves, every `every_ms`,
+    /// to the nearest other enemy within `radius_mm` of a carrier, in its
+    /// line of sight, with the carrier's time left, while fewer than
+    /// `max_hosts` enemies bear them. Default none.
+    #[serde(default)]
+    pub spread: Option<SpreadData>,
+}
+
+/// How a strain spreads (ADR 0116, M60). Every `every_ms` of the match
+/// clock each enemy bearing the caster's debuffs of the ability (a
+/// carrier) passes a copy of them, with its time left, to the nearest
+/// enemy within `radius_mm` of it and in its sight that bears none of them,
+/// while fewer than `max_hosts` enemies bear them. Copies spread in turn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpreadData {
+    /// The pulse, whole ticks.
+    pub every_ms: u32,
+    /// How far from a carrier a jump reaches.
+    pub radius_mm: u32,
+    /// The most enemies bearing the strain from one caster after a jump
+    /// (2 to `area_caps.damage`): jumps stop at it; no modifier raises it.
+    pub max_hosts: u32,
+    /// The most time a copy keeps (Wasting Ague's 5 s), on top of each
+    /// aura's own `spread_max_ms`. Default the carrier's time left.
+    #[serde(default)]
+    pub copy_max_ms: Option<u32>,
+}
+
+/// A modifier's change to the spreading of the abilities it names
+/// (ADR 0116: Plague Bell's faster, wider Catching Fever).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpreadModifyData {
+    /// A shorter pulse; the shortest of the rule's and its modifiers'
+    /// holds. Default unchanged.
+    #[serde(default)]
+    pub every_ms: Option<u32>,
+    /// A longer reach; the longest holds. Default unchanged.
+    #[serde(default)]
+    pub radius_mm: Option<u32>,
 }
 
 /// A channelled ability's rules (ADR 0115, M59). Its costs, cooldown and
@@ -1329,6 +1372,10 @@ pub struct ChannelData {
 
 /// Most pulses a channel has (ADR 0115): one a tick for a second.
 pub const MAX_CHANNEL_PULSES: u32 = 30;
+
+/// Most a `ConsumeAura` multiplies what it consumes, in percent (ADR
+/// 0116): five times.
+pub const MAX_CONSUME_PERCENT: u32 = 500;
 
 /// Most charges an ability holds (ADR 0114).
 pub const MAX_CHARGES: u32 = 5;
@@ -2123,8 +2170,18 @@ pub enum EffectData {
         splash: Option<SplashData>,
         #[serde(default)]
         pay_health_in: Option<PayInData>,
+        /// Spreads its abilities' strains faster or farther (ADR 0116).
+        #[serde(default)]
+        spread: Option<SpreadModifyData>,
         #[serde(default)]
         dispel: Option<crate::dispel::DispelType>,
+    },
+    /// Takes the caster's auras of `ability` off the unit it reaches and
+    /// deals the damage their pulses had left at once, at `percent` of it
+    /// (ADR 0116, M61: Caustic Rupture's 150). Nothing without them.
+    ConsumeAura {
+        ability: String,
+        percent: u32,
     },
     /// Shortens the cooldowns of `abilities` of the unit it reaches by
     /// `by_ms`, or with `reset` ends them (every charge back) (ADR 0114,
@@ -3109,12 +3166,6 @@ fn validate_gain(
     use GainTrigger as T;
     let at = format!("{at} gain `{:?}`", gain.trigger);
     check_range(gain.amount, 1, resource.max, &at, "amount", errors);
-    // Reserved: nothing raises it until its slice lands.
-    if gain.trigger == T::OnStrainJump {
-        errors.push(format!(
-            "{at}: this trigger arrives with spreading (slice 1.13)"
-        ));
-    }
     if gain.trigger == T::OnSwing && class.auto_attack.weapon == Weapon::None {
         errors.push(format!(
             "{at}: `OnSwing` needs a weapon: class `{}` has no auto attacks",
@@ -3195,18 +3246,13 @@ fn validate_gain(
             errors.push(format!("{at}: `caps` names `{}` twice", cap.ability));
         }
     }
-    // Swings, hurt allies and the reserved triggers name no spell of
-    // their own to filter by.
+    // Swings, hurt allies and pets name no spell of their own to filter
+    // by.
     field(
         !gain.abilities.is_empty(),
         !matches!(
             gain.trigger,
-            T::OnSwing
-                | T::OnSwingTaken
-                | T::OnAllyDamagedNearby
-                | T::OnPetHit
-                | T::OnPetDeath
-                | T::OnStrainJump
+            T::OnSwing | T::OnSwingTaken | T::OnAllyDamagedNearby | T::OnPetHit | T::OnPetDeath
         ),
         false,
         "abilities",
@@ -3781,6 +3827,7 @@ fn validate_ability(
     validate_resource_rules(class, ability, rules, &at, errors);
     validate_ability_rules(ability, &at, errors);
     validate_channel(class, ability, rules, &at, errors);
+    validate_spread(ability, rules, &at, errors);
     let side = ability.area.as_ref().map(|area| area.affects);
     for (index, effect) in ability.effects.iter().enumerate() {
         let at = format!("{at} effect {}", index + 1);
@@ -4384,9 +4431,10 @@ fn validate_lingering(
                 | EffectData::Dash { .. }
                 | EffectData::Teleport { .. }
                 | EffectData::TeleportTarget { .. }
-                | EffectData::Swap { .. } => {
+                | EffectData::Swap { .. }
+                | EffectData::ConsumeAura { .. } => {
                     errors.push(format!(
-                        "{at}: a zone rule holds plain effects (no `Conditional`, `Interrupt`, `Shield`, `GainResource`, `Immunity`, `Parry`, `Cleanse`, `Purge`, or a move of the caster or teleport; `Knockback` and `Pull` are allowed)"
+                        "{at}: a zone rule holds plain effects (no `Conditional`, `Interrupt`, `Shield`, `GainResource`, `Immunity`, `Parry`, `Cleanse`, `Purge`, `ConsumeAura`, or a move of the caster or teleport; `Knockback` and `Pull` are allowed)"
                     ));
                     continue;
                 }
@@ -5125,6 +5173,27 @@ fn validate_references(
             for id in named {
                 aura(id, &at, "ability", errors);
             }
+            // What a consume takes deals damage over time (ADR 0116).
+            for effect in ability.leaves() {
+                if let EffectData::ConsumeAura { ability: id, .. } = effect {
+                    match ability_of(id) {
+                        None => errors.push(format!(
+                            "{at}: `ability` names `{id}`, which no class file defines"
+                        )),
+                        Some(other)
+                            if !other
+                                .leaves()
+                                .iter()
+                                .any(|leaf| matches!(leaf, EffectData::DamageOverTime { .. })) =>
+                        {
+                            errors.push(format!(
+                                "{at}: `ConsumeAura` names `{id}`, which deals no damage over time"
+                            ));
+                        }
+                        Some(_) => {}
+                    }
+                }
+            }
             // The abilities ADR 0114's rules name: any class's (or a shared
             // one), and for `while_aura`, `unless_aura` and `free_at_aura`
             // one that leaves an aura.
@@ -5154,6 +5223,7 @@ fn validate_references(
                         abilities,
                         tags,
                         cooldown_ms,
+                        spread,
                         ..
                     } => {
                         for id in abilities {
@@ -5163,6 +5233,19 @@ fn validate_references(
                             .iter()
                             .flat_map(|(_, class)| &class.abilities)
                             .chain(shared);
+                        // A spread change names a spreading ability (ADR
+                        // 0116).
+                        if spread.is_some()
+                            && !every.clone().any(|other| {
+                                other.spread.is_some()
+                                    && (abilities.contains(&other.id)
+                                        || other.tags.iter().any(|tag| tags.contains(tag)))
+                            })
+                        {
+                            errors.push(format!(
+                                "{at}: `spread` changes abilities that spread: name one with `spread`"
+                            ));
+                        }
                         for tag in tags {
                             if !every.clone().any(|other| other.tags.contains(tag)) {
                                 errors.push(format!(
@@ -5792,6 +5875,12 @@ fn validate_effect(
         }
         // Its ability is checked by `validate_references`.
         EffectData::RefreshAura { .. } => {}
+        // ADR 0116: the remaining damage of an enemy's aura, at once; its
+        // ability is checked by `validate_references`.
+        EffectData::ConsumeAura { percent, .. } => {
+            harmful(errors, "ConsumeAura");
+            check_range(percent, 1, MAX_CONSUME_PERCENT, at, "percent", errors);
+        }
         // ADR 0114: its nested effects and its fit with the ability are
         // checked by `validate_proc`.
         EffectData::Proc {
@@ -5820,9 +5909,24 @@ fn validate_effect(
             cooldown_ms,
             splash,
             ref pay_health_in,
+            spread,
             ..
         } => {
             helpful(errors, "ModifyAbilities");
+            // ADR 0116: a faster or wider spread.
+            if let Some(spread) = spread {
+                if spread.every_ms.is_none() && spread.radius_mm.is_none() {
+                    errors.push(format!(
+                        "{at}: `spread` changes nothing: give `every_ms` or `radius_mm`"
+                    ));
+                }
+                if let Some(ms) = spread.every_ms {
+                    check_time(ms, true, at, "spread.every_ms", errors);
+                }
+                if let Some(radius) = spread.radius_mm {
+                    check_range(radius, 1, MAX_RANGE_MM, at, "spread.radius_mm", errors);
+                }
+            }
             check_time(duration_ms, true, at, "duration_ms", errors);
             if amount_percent != 0 {
                 percent(amount_percent, damage_range, errors);
@@ -5884,10 +5988,11 @@ fn validate_effect(
                 && cooldown_ms.is_none()
                 && splash.is_none()
                 && pay_health_in.is_none()
+                && spread.is_none()
                 && !ability_empowers(ability)
             {
                 errors.push(format!(
-                    "{at}: a `ModifyAbilities` changes nothing: give `instant`, `amount_percent`, `cost_percent`, `cooldown_ms`, `splash` or `pay_health_in`, or name abilities with an `Empowered` condition"
+                    "{at}: a `ModifyAbilities` changes nothing: give `instant`, `amount_percent`, `cost_percent`, `cooldown_ms`, `splash`, `pay_health_in` or `spread`, or name abilities with an `Empowered` condition"
                 ));
             }
         }
@@ -6690,6 +6795,62 @@ fn validate_ability_rules(ability: &AbilityData, at: &str, errors: &mut Vec<Stri
     {
         errors.push(format!(
             "{at}: `free_at_aura` is for an instant ability with a cooldown (no charges) cast at a unit"
+        ));
+    }
+}
+
+/// Checks a spreading strain (ADR 0116, M60): whole-tick pulse and copy
+/// cap, a reach, a host cap from 2 to `area_caps.damage` (spreading is area
+/// damage), and an ability that leaves debuffs on enemies, none of them
+/// crowd control (each jump would count toward diminishing returns).
+fn validate_spread(
+    ability: &AbilityData,
+    rules: Option<&CombatRules>,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    let Some(spread) = &ability.spread else {
+        return;
+    };
+    check_time(spread.every_ms, true, at, "spread.every_ms", errors);
+    check_range(
+        spread.radius_mm,
+        1,
+        MAX_RANGE_MM,
+        at,
+        "spread.radius_mm",
+        errors,
+    );
+    let cap = rules.map_or(crate::arena::MAX_ROSTER as u32, |rules| {
+        u32::from(rules.area_caps.damage)
+    });
+    check_range(
+        spread.max_hosts,
+        2,
+        cap.max(2),
+        at,
+        "spread.max_hosts",
+        errors,
+    );
+    if let Some(ms) = spread.copy_max_ms {
+        check_time(ms, true, at, "spread.copy_max_ms", errors);
+    }
+    let leaves = ability.leaves();
+    let on_enemies = match &ability.area {
+        Some(area) => area.affects == Side::Enemies,
+        None => ability.target_type == TargetType::Enemy,
+    };
+    if ability.passive || !on_enemies || !leaves.iter().any(|effect| effect.leaves_debuff()) {
+        errors.push(format!(
+            "{at}: `spread` is for a cast ability that leaves debuffs on enemies (`target_type = \"Enemy\"` or an area on `Enemies`)"
+        ));
+    }
+    if leaves
+        .iter()
+        .any(|effect| matches!(effect, EffectData::ApplyCC { .. }))
+    {
+        errors.push(format!(
+            "{at}: a spreading ability leaves no crowd control (each jump would count toward diminishing returns)"
         ));
     }
 }

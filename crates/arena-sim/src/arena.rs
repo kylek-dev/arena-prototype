@@ -1134,6 +1134,9 @@ pub enum AuraRemoval {
     /// (`cancel_on_recast`), or its bearer acted with hostility
     /// (`ends_on_hostile`).
     Cancelled,
+    /// Its caster's `ConsumeAura` took it, dealing what it had left at
+    /// once (ADR 0116).
+    Consumed,
 }
 /// Why crowd control did not land (ADR 0098).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1384,6 +1387,14 @@ pub enum ArenaEvent {
         kind: crate::links::Transfer,
         link: Option<SpellId>,
     },
+    /// `actor`'s strain of `spell` jumped from `from` to `to` (ADR 0116):
+    /// copies of its auras there follow as `AuraApplied`.
+    Spread {
+        actor: usize,
+        from: usize,
+        to: usize,
+        spell: SpellId,
+    },
     /// `actor` fell this tick. `killer` and `source` name the killing blow:
     /// the hit that took the last of its health, in event order.
     Died {
@@ -1443,6 +1454,9 @@ impl ArenaEvent {
                 ..
             } => [Some(actor), Some(target), Some(aura_caster)],
             Self::Died { actor, killer, .. } => [Some(actor), killer, None],
+            Self::Spread {
+                actor, from, to, ..
+            } => [Some(actor), Some(from), Some(to)],
             Self::Transferred {
                 actor, from, to, ..
             } => [Some(actor), Some(from), Some(to)],
@@ -4328,6 +4342,18 @@ impl Arena {
         // the fixed order the applications were queued (completed casts,
         // then new casts, each by actor): a later one of the same kind on
         // the same target this tick counts the earlier ones.
+        // Direct casts of strains at their host cap move them (ADR 0116);
+        // an aura an immunity refuses (as below) does not count.
+        let refused: Vec<bool> = applications
+            .iter()
+            .map(|&(target, aura)| {
+                aura.spec().is_some_and(|spec| {
+                    friendly(&self.slots, aura.caster, target) == Some(false)
+                        && pre_combat[target].auras.immunity().refuses(spec)
+                })
+            })
+            .collect();
+        self.cap_direct_casts(&applications, &refused, &mut events);
         let combat_rules = crate::data::CombatData::embedded().rules();
         let state = Before {
             pre_combat,
@@ -4626,8 +4652,40 @@ impl Arena {
             }
         }
         queued.gains.extend(later_gains);
+        // Consumes (ADR 0116) take the caster's auras whose remaining
+        // damage their casts dealt (by effect: not one first landing this
+        // tick), after this tick's auras land.
+        for &(actor, target, of, counted) in &queued.consumes {
+            if self.fighters[target].health == 0 {
+                continue;
+            }
+            let mut taken = Vec::new();
+            self.fighters[target].auras.remove_where(|aura| {
+                let take = aura.caster == actor
+                    && aura.spell == of
+                    && counted & (1u64 << (aura.effect % 64)) != 0;
+                if take {
+                    taken.push(*aura);
+                }
+                take
+            });
+            for aura in taken {
+                events.push(ArenaEvent::AuraRemoved {
+                    actor,
+                    target,
+                    spell: aura.spell,
+                    effect: aura.effect,
+                    reason: AuraRemoval::Consumed,
+                });
+            }
+        }
         // Cooldown changes (ADR 0114), after this tick's auras.
         self.land_cooldowns(&queued.cooldowns, &applications);
+        // Strains spread (ADR 0116) once this tick's auras are in place; a
+        // client replaying its own movement leaves that to the server.
+        if !self.replaying {
+            self.spread_strains(&mut events);
+        }
         // Moves (ADR 0106), in the order queued, after this tick's damage
         // and auras, for the living.
         for &queued_move in &queued.moves {
@@ -6688,6 +6746,10 @@ struct Queued {
     /// event order (ADR 0114: a proc's category filter reads the blow's
     /// own leaf).
     hit_categories: Vec<u16>,
+    /// `(actor, target, spell, effects)`: the actor's auras of `spell` a
+    /// consume takes off the target (ADR 0116), after this tick's auras;
+    /// `effects` the bits of the effects it counted.
+    consumes: Vec<(usize, usize, SpellId, u64)>,
 }
 
 /// A `Summon` one tick's effects queued (ADR 0110): `count` of `kind`
@@ -7430,6 +7492,71 @@ fn queue_effects_on(
                 out.queued
                     .cleanses
                     .push((actor, spell, target, Removal::Periodic(*category)));
+            }
+            // A consume (ADR 0116, M61): the caster's auras of `of` on the
+            // target go in 4c, and what their pulses had left lands now as
+            // one blow of this spell, at `percent`, its categories the
+            // first damage over time's of `of`; the blow takes the
+            // caster's and the target's modifiers as it lands, as a pulse
+            // would. Nothing without them; an immune target keeps them.
+            SpellEffect::ConsumeAura { spell: of, percent } => {
+                let mut counted = 0u64;
+                let mut left = 0u64;
+                for aura in bearer
+                    .auras
+                    .iter()
+                    .filter(|aura| aura.caster == actor && aura.spell == *of)
+                {
+                    counted |= 1u64 << (aura.effect % 64);
+                    left += u64::from(aura.remaining_damage());
+                }
+                if counted == 0 {
+                    continue;
+                }
+                let categories = of
+                    .spell()
+                    .leaves()
+                    .into_iter()
+                    .find_map(|leaf| match leaf {
+                        SpellEffect::DamageOverTime { categories, .. } => Some(&categories[..]),
+                        _ => None,
+                    })
+                    .unwrap_or(&[]);
+                let amount = crate::procs::scaled(
+                    (left * u64::from(*percent) / 100).min(u64::from(crate::data::MAX_AMOUNT))
+                        as u32,
+                    modified,
+                );
+                if amount > 0
+                    && let Some(event) = blow_outcome(before, (actor, target), categories, false)
+                        .event(actor, target, source)
+                {
+                    out.events.push(event);
+                    continue;
+                }
+                out.queued.consumes.push((actor, target, *of, counted));
+                if amount == 0 {
+                    continue;
+                }
+                land_blow(
+                    pre_combat,
+                    before.rolls.tick,
+                    Landing {
+                        dealer: actor,
+                        taker: target,
+                        spell: Some(spell),
+                        extra: 0,
+                        categories,
+                        amount,
+                        source,
+                        roll: Some((before.rolls, spell, index)),
+                        spare: None,
+                        modified: false,
+                        zero_hits: true,
+                    },
+                    out.events,
+                    &mut out.queued.hit_categories,
+                );
             }
             // Cooldown changes land in 4c (ADR 0114).
             SpellEffect::ReduceCooldown { .. } => {
@@ -11295,8 +11422,10 @@ mod tests {
     // cooldowns before Break Free's (ADR 0113). Slice 1.13a (rules 29):
     // the proc and modifier fixtures' cooldowns before Break Free's (ADR
     // 0114); an empty ledger hashes nothing. Slice 1.13b (rules 30): the
-    // channel fixtures' cooldowns before Break Free's (ADR 0115).
-    const GOLDEN_STATE_HASH: u64 = 5_056_747_494_309_712_636;
+    // channel fixtures' cooldowns before Break Free's (ADR 0115). Slice
+    // 1.13c (rules 31): the spreading fixtures' cooldowns before Break
+    // Free's (ADR 0116).
+    const GOLDEN_STATE_HASH: u64 = 1_430_114_878_745_032_012;
 }
 
 #[path = "arena_zones.rs"]
@@ -11305,9 +11434,16 @@ mod zone_step;
 #[path = "arena_procs.rs"]
 mod proc_step;
 
+#[path = "arena_spread.rs"]
+mod spread_step;
+
 #[cfg(test)]
 #[path = "arena_effects_tests.rs"]
 mod effects_tests;
+
+#[cfg(test)]
+#[path = "arena_spread_tests.rs"]
+mod spread_tests;
 
 #[cfg(test)]
 #[path = "arena_events_tests.rs"]

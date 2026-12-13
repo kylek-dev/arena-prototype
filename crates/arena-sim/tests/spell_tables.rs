@@ -471,6 +471,14 @@ fn effect_fields(effect: &EffectData) -> String {
         EffectData::RefreshAura { ref ability } => {
             format!("{{ type: \"RefreshAura\", ability: {} }}", quote(ability))
         }
+        // ADR 0116: a consume of the caster's auras of an ability.
+        EffectData::ConsumeAura {
+            ref ability,
+            percent,
+        } => format!(
+            "{{ type: \"ConsumeAura\", ability: {}, percent: {percent} }}",
+            quote(ability)
+        ),
         // ADR 0114: procs, ability modifiers and cooldown changes.
         EffectData::Proc {
             duration_ms,
@@ -541,6 +549,7 @@ fn effect_fields(effect: &EffectData) -> String {
             cooldown_ms,
             splash,
             ref pay_health_in,
+            spread,
             ..
         } => {
             let mut out = format!("{{ type: \"ModifyAbilities\", durationMs: {duration_ms}");
@@ -579,6 +588,17 @@ fn effect_fields(effect: &EffectData) -> String {
                     quote(&pay.resource),
                     pay.per_percent
                 );
+            }
+            // ADR 0116: a faster or wider spread.
+            if let Some(spread) = spread {
+                let mut parts = Vec::new();
+                if let Some(ms) = spread.every_ms {
+                    parts.push(format!("everyMs: {ms}"));
+                }
+                if let Some(mm) = spread.radius_mm {
+                    parts.push(format!("radiusMm: {mm}"));
+                }
+                let _ = write!(out, ", spread: {{ {} }}", parts.join(", "));
             }
             out.push_str(" }");
             out
@@ -1042,6 +1062,18 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
             on_complete.join(", ")
         );
     }
+    // A spreading strain (ADR 0116): its pulse, reach, host cap and the
+    // most time a copy keeps.
+    if let Some(spread) = &ability.spread {
+        let copy = spread
+            .copy_max_ms
+            .map_or_else(String::new, |ms| format!(", copyMaxMs: {ms}"));
+        let _ = writeln!(
+            resources,
+            "    spread: {{ everyMs: {}, radiusMm: {}, maxHosts: {}{copy} }},",
+            spread.every_ms, spread.radius_mm, spread.max_hosts
+        );
+    }
     // Relayed through the caster's companion (ADR 0111).
     if let Some(relay) = &ability.relay {
         let range = if relay.range_mm > 0 {
@@ -1429,6 +1461,14 @@ export type SpellEffectData = (
     }}
   | {{ readonly type: \"RefreshAura\"; readonly ability: SpellKey }}
   | {{
+      /** Takes the caster's auras of `ability` off the target and deals the
+       * damage their pulses had left at once, at `percent` of it (ADR
+       * 0116). */
+      readonly type: \"ConsumeAura\";
+      readonly ability: SpellKey;
+      readonly percent: number;
+    }}
+  | {{
       /** An event trigger (ADR 0114): an aura for `durationMs`, or without
        * one a passive ability's always-on proc. */
       readonly type: \"Proc\";
@@ -1472,6 +1512,9 @@ export type SpellEffectData = (
       readonly cooldownMs?: number;
       readonly splash?: {{ readonly radiusMm: number; readonly maxTargets: number; readonly percent: number }};
       readonly payHealthIn?: {{ readonly resource: string; readonly perPercent: number }};
+      /** A faster pulse or a longer reach for its abilities' spreading
+       * (ADR 0116). */
+      readonly spread?: {{ readonly everyMs?: number; readonly radiusMm?: number }};
     }}
   | {{
       /** Shortens or ends cooldowns (ADR 0114). */
@@ -1723,6 +1766,16 @@ export type SpellRow = {{
     readonly movePercent: number;
     readonly follow: boolean;
     readonly onComplete: readonly SpellEffectData[];
+  }};
+  /** A spreading strain (ADR 0116): every `everyMs` its debuffs copy
+   * themselves from each enemy bearing them to the nearest other enemy
+   * within `radiusMm` in sight, while fewer than `maxHosts` bear them; a
+   * copy keeps at most `copyMaxMs`. */
+  readonly spread?: {{
+    readonly everyMs: number;
+    readonly radiusMm: number;
+    readonly maxHosts: number;
+    readonly copyMaxMs?: number;
   }};
   /** Resolved through the caster's companion (ADR 0111): always, or as a
    * fallback within `rangeMm` of it. */

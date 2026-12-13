@@ -131,6 +131,9 @@ export type SpellKey =
   | "test_floodtide"
   | "test_wake"
   | "test_draught"
+  | "test_fever"
+  | "test_rupture"
+  | "test_toll"
   | "break_free";
 
 export type DamageCategory =
@@ -301,6 +304,14 @@ export type SpellEffectData = (
     }
   | { readonly type: "RefreshAura"; readonly ability: SpellKey }
   | {
+      /** Takes the caster's auras of `ability` off the target and deals the
+       * damage their pulses had left at once, at `percent` of it (ADR
+       * 0116). */
+      readonly type: "ConsumeAura";
+      readonly ability: SpellKey;
+      readonly percent: number;
+    }
+  | {
       /** An event trigger (ADR 0114): an aura for `durationMs`, or without
        * one a passive ability's always-on proc. */
       readonly type: "Proc";
@@ -344,6 +355,9 @@ export type SpellEffectData = (
       readonly cooldownMs?: number;
       readonly splash?: { readonly radiusMm: number; readonly maxTargets: number; readonly percent: number };
       readonly payHealthIn?: { readonly resource: string; readonly perPercent: number };
+      /** A faster pulse or a longer reach for its abilities' spreading
+       * (ADR 0116). */
+      readonly spread?: { readonly everyMs?: number; readonly radiusMm?: number };
     }
   | {
       /** Shortens or ends cooldowns (ADR 0114). */
@@ -595,6 +609,16 @@ export type SpellRow = {
     readonly movePercent: number;
     readonly follow: boolean;
     readonly onComplete: readonly SpellEffectData[];
+  };
+  /** A spreading strain (ADR 0116): every `everyMs` its debuffs copy
+   * themselves from each enemy bearing them to the nearest other enemy
+   * within `radiusMm` in sight, while fewer than `maxHosts` bear them; a
+   * copy keeps at most `copyMaxMs`. */
+  readonly spread?: {
+    readonly everyMs: number;
+    readonly radiusMm: number;
+    readonly maxHosts: number;
+    readonly copyMaxMs?: number;
   };
   /** Resolved through the caster's companion (ADR 0111): always, or as a
    * fallback within `rangeMm` of it. */

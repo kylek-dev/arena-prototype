@@ -10,8 +10,9 @@
 # shield and modifier fixtures (ADR 0103), since slice 1.5 the
 # immunity, removal and parry fixtures (ADR 0104), since slice 1.6 the
 # dispel fixtures (ADR 0105), since slice 1.7 the movement fixtures
-# (ADR 0106), since slice 1.8 the school fixtures (ADR 0107), and since
-# slice 1.9 the resource fixtures (ADR 0108). Every
+# (ADR 0106), since slice 1.8 the school fixtures (ADR 0107), since
+# slice 1.9 the resource fixtures (ADR 0108), and the later slices' (up
+# to 1.13c's spreading fixtures, ADR 0116). Every
 # ability names its school (`school`; the choices are test values: weapon
 # blows and physical damage Martial, other harm Alchemy, help Nature, a few
 # shaped after a kit ability its kit's school, and `test_ground_mend` none,
@@ -45,9 +46,10 @@ start = 100
 regen = { amount = 1, every_ms = 100 }
 gains = []
 
-# Built by swings, so the resource gained per swing shows, and by Test
+# Built by swings, so the resource gained per swing shows, by Test
 # Floodtide when its channel runs its full length (ADR 0115: Floodtide
-# Canticle's "generates 20 Cadence when the channel completes").
+# Canticle's "generates 20 Cadence when the channel completes"), and by
+# each jump of Test Fever (ADR 0116).
 [[resources]]
 id = "Energy"
 max = 100
@@ -55,6 +57,8 @@ start = 0
 gains = [
   { trigger = "OnSwing", amount = 4 },
   { trigger = "OnSpellCompleted", amount = 20, abilities = ["test_floodtide"] },
+  # Catching Fever's Toxicity per jump (ADR 0116).
+  { trigger = "OnStrainJump", amount = 5, abilities = ["test_fever"] },
 ]
 
 # Slice 1.9 (ADR 0108): resource systems. Momentum is the finishers' and
@@ -2462,3 +2466,69 @@ range_mm = 0
 cast_while_moving = true
 school = "Nature"
 effects = [{ type = "Heal", amount = 3_600 }]
+
+# Slice 1.13c (ADR 0116): spreading and consuming damage over time. Test
+# values, not a design. Test Fever is Catching Fever's shape on one strain:
+# a poison and a healing reduction that every 3 s jump from each enemy
+# bearing them to the nearest enemy within 5 m in sight, while fewer than
+# 3 enemies bear them; a copy keeps its carrier's time left, at most 4 s
+# (and the healing reduction at most 2 s, its own `spread_max_ms`). Each
+# jump grants its caster 5 Energy.
+[[abilities]]
+id = "test_fever"
+name = "Test Fever"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Poison"
+spread = { every_ms = 3_000, radius_mm = 5_000, max_hosts = 3, copy_max_ms = 4_000 }
+effects = [
+  { type = "DamageOverTime", amount = 300, duration_ms = 12_000, tick_interval_ms = 1_000, categories = ["Poison"] },
+  { type = "HealingTaken", percent = -30, duration_ms = 12_000, spread_max_ms = 2_000, dispel = "None" },
+]
+
+# Caustic Rupture's shape: a blow, then if the target carries the
+# caster's Test Fever it is consumed and what its pulses had left is dealt
+# at once, at 150% (in a branch, as the kit words it: a consume of nothing
+# does nothing either way).
+[[abilities]]
+id = "test_rupture"
+name = "Test Rupture"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [
+  { type = "Damage", amount = 1_000, categories = ["Poison"] },
+  { type = "Conditional", condition = { type = "TargetHasAura", ability = "test_fever", own = true }, then = [{ type = "ConsumeAura", ability = "test_fever", percent = 150 }] },
+]
+
+# Plague Bell's shape on spreading: for 10 s the caster's Test Fever
+# jumps every 1 s and reaches 8 m (its host cap stays 3).
+[[abilities]]
+id = "test_toll"
+name = "Test Toll"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = [
+  { type = "ModifyAbilities", duration_ms = 10_000, abilities = ["test_fever"], spread = { every_ms = 1_000, radius_mm = 8_000 } },
+]

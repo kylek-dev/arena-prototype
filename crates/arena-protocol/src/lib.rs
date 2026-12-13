@@ -170,7 +170,12 @@ use serde::{Deserialize, Serialize};
 ///     `NoCompanion`; `AuraRemoved` may be `Broken` for a leashed link and
 ///     `Cancelled` for a bond that moved; a recipient's fighters, and the
 ///     shared hash, carry no link cast by a unit hidden from it.
-pub const PROTOCOL_VERSION: u16 = 36;
+/// 37: spreading and consuming damage over time (ADR 0116): the `Spread`
+///     event after `Transferred` (a strain jumped from one unit to
+///     another; refused naming one unit twice or a spell that does not
+///     spread, and kept from a recipient that cannot see either unit);
+///     `AuraRemoved` may be `Consumed` for an aura some spell consumes.
+pub const PROTOCOL_VERSION: u16 = 37;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -333,7 +338,16 @@ pub const PROTOCOL_VERSION: u16 = 36;
 ///    start position or following the caster, ended by the caster's own
 ///    loss of control, silence, lockout, death, moving where it may not,
 ///    or another accepted cast; the melee fixture's channel spells.
-pub const RULES_VERSION: u32 = 30;
+/// 31: spreading and consuming damage over time (ADR 0116): a strain's
+///    debuffs copy themselves on its pulse (on the match clock) from each
+///    carrier to the nearest enemy in reach and sight without them, ties
+///    to the lower actor, the copy keeping its time left within its caps,
+///    while fewer than its cap of living enemies bear it; immune,
+///    untargetable and hidden units passed by; modifiers quicken the pulse
+///    and widen the reach; Strain gains per jump; consumes take a strain
+///    off a target and deal its pulses left at once at a multiplier; the
+///    melee fixture's spreading spells.
+pub const RULES_VERSION: u32 = 31;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -2286,6 +2300,9 @@ pub enum WireAuraRemoval {
     Replaced,
     /// Ended early by a recast or a hostile action (ADR 0104).
     Cancelled,
+    /// Taken off by a consume, which dealt what it had left (ADR 0116,
+    /// protocol 37).
+    Consumed,
 }
 impl From<AuraRemoval> for WireAuraRemoval {
     fn from(reason: AuraRemoval) -> Self {
@@ -2295,6 +2312,7 @@ impl From<AuraRemoval> for WireAuraRemoval {
             AuraRemoval::Broken => Self::Broken,
             AuraRemoval::Replaced => Self::Replaced,
             AuraRemoval::Cancelled => Self::Cancelled,
+            AuraRemoval::Consumed => Self::Consumed,
         }
     }
 }
@@ -2306,6 +2324,7 @@ impl From<WireAuraRemoval> for AuraRemoval {
             WireAuraRemoval::Broken => Self::Broken,
             WireAuraRemoval::Replaced => Self::Replaced,
             WireAuraRemoval::Cancelled => Self::Cancelled,
+            WireAuraRemoval::Consumed => Self::Consumed,
         }
     }
 }
@@ -2655,6 +2674,14 @@ pub enum WireEvent {
         kind: WireTransfer,
         link: Option<WireSpell>,
     },
+    /// `actor`'s spreading `spell` jumped from `from`, a unit bearing it, to
+    /// `to` (ADR 0116, protocol 37); the copies' `AuraApplied` follow.
+    Spread {
+        actor: u8,
+        from: u8,
+        to: u8,
+        spell: WireSpell,
+    },
 }
 
 /// What moved a blow or a heal (ADR 0113).
@@ -2947,6 +2974,17 @@ impl WireEvent {
                 kind: kind.into(),
                 link: link.map(WireSpell::from),
             }),
+            ArenaEvent::Spread {
+                actor: index,
+                from,
+                to,
+                spell,
+            } => Some(Self::Spread {
+                actor: actor(index)?,
+                from: actor(from)?,
+                to: actor(to)?,
+                spell: spell.into(),
+            }),
             ArenaEvent::Died {
                 actor: index,
                 killer,
@@ -3216,6 +3254,14 @@ impl WireEvent {
                                     )
                                 })
                         }
+                        // ... or a consume takes it (ADR 0116), in a
+                        // branch or a channel's completion too.
+                        WireAuraRemoval::Consumed => SpellId::all().iter().any(|other| {
+                            other.spell().leaves().into_iter().any(|effect| {
+                                matches!(effect, SpellEffect::ConsumeAura { spell: of, .. }
+                                    if WireSpell::from(*of) == spell)
+                            })
+                        }),
                         WireAuraRemoval::Expired | WireAuraRemoval::Replaced => true,
                     }
             }
@@ -3413,6 +3459,19 @@ impl WireEvent {
                         }
                     }
             }
+            // Only a spell that spreads jumps (ADR 0116).
+            Self::Spread {
+                actor,
+                from,
+                to,
+                spell,
+            } => {
+                valid_actor(actor)
+                    && valid_actor(from)
+                    && valid_actor(to)
+                    && from != to
+                    && SpellId::from(spell).spell().spread.is_some()
+            }
             // Only a telegraphed area acts after a delay.
             Self::AreaResolved { actor, spell } => {
                 valid_actor(actor)
@@ -3514,6 +3573,8 @@ impl WireEvent {
             | Self::DisplacementResisted { target, spell, .. } => of(target) && area(spell),
             // A link to a hidden unit tells nothing of it (ADR 0113).
             Self::Transferred { from, to, .. } => of(from) || of(to),
+            // A jump tells where both units stand (ADR 0116).
+            Self::Spread { from, to, .. } => of(from) || of(to),
             Self::Finished(_)
             | Self::Rejected(_)
             | Self::Summoned { .. }
