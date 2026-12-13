@@ -15,6 +15,8 @@ import {
   spellFacts,
 } from "../../web/src/domain/abilities/tooltip-template";
 import type { SpellRow } from "../../web/src/domain/casting";
+import { resourceLabel } from "../../web/src/domain/classes";
+import { formatAmount } from "../../web/src/domain/numbers";
 import {
   CLASSES,
   DEFAULT_HEALTH,
@@ -136,6 +138,15 @@ describe("the template filler", () => {
         "lockout",
         "distance",
         "dispel",
+        "above",
+        "below",
+        "move",
+        "aura_gain",
+        "gain",
+        "rate",
+        "purge",
+        "then",
+        "else",
       ].sort(),
     );
   });
@@ -143,7 +154,7 @@ describe("the template filler", () => {
   it("fills the ability's own numbers", () => {
     const row = spell({ charges: 2, cooldownMs: 120_000 });
     expect(fillTooltip("{range}, {cast} cast, {cost}, {cooldown}, {school}, {charges}.", row)).toBe(
-      "7.5 m, 2.5 s cast, 7 Mana, 2 minutes, Alchemy, 2 charges.",
+      "7.5 m, 2.5 seconds cast, 7 Mana, 2 minutes, Alchemy, 2 charges.",
     );
     expect(fillTooltip("{range}", spell({ minRangeMm: 8000, rangeMm: 25_000 }))).toBe("8–25 m");
     // A cost names its resource from the data, spaced as players read it.
@@ -160,6 +171,14 @@ describe("the template filler", () => {
         spell({ channel: { pulses: 1, movePercent: 100, follow: true, onComplete: [] } }),
       ),
     ).toBe("1 pulse");
+    // A channel's walking speed, only on one cast while moving.
+    const walked = spell({
+      castWhileMoving: true,
+      channel: { pulses: 4, movePercent: 70, follow: true, onComplete: [] },
+    });
+    expect(fillTooltip("{move}", walked)).toBe("70%");
+    expect(() => fillTooltip("{move}", channel)).toThrow(/no value for \{move\}/);
+    expect(() => fillTooltip("{move}", spell({ castWhileMoving: true }))).toThrow(/no value/);
   });
 
   it("sums bare amounts and reads one effect by number", () => {
@@ -294,6 +313,132 @@ describe("the template filler", () => {
     expect(() =>
       fillTooltip("{radius}", spell({ area: area({ type: "Chain", jumpRadiusMm: 6000 }) })),
     ).toThrow(/no value for \{radius\}/);
+  });
+
+  it("reads resource gains, gain rates and purges (Gladiator step f)", () => {
+    const row = spell({
+      effects: [
+        { type: "GainResource", resource: "LifeEssence", amount: 1500 },
+        {
+          type: "Proc",
+          on: "OnParry",
+          durationMs: 2000,
+          effects: [{ type: "GainResource", resource: "Mana", amount: 3 }],
+        },
+        {
+          type: "ResourceRates",
+          resource: "Mana",
+          durationMs: 2000,
+          gainPercent: -50,
+          regenPercent: 0,
+          pauseDecay: false,
+        },
+        {
+          type: "ResourceRates",
+          resource: "Mana",
+          durationMs: 2000,
+          gainPercent: 0,
+          regenPercent: 50,
+          pauseDecay: false,
+        },
+        { type: "Purge", types: ["Magic"], priority: ["Buffs"], max: 2, order: "Newest" },
+        { type: "Purge", types: ["Magic"], priority: ["Shields"] },
+      ],
+    });
+    // A gain names its resource from the data; a proc's gain is read too.
+    expect(fillTooltip("{gain}; {gain.2}", row)).toBe("1,500 Life Essence; 3 Mana");
+    expect(fillTooltip("{rate}", row)).toBe("50%");
+    // A regeneration change is not a gain rate.
+    expect(() => fillTooltip("{rate.4}", row)).toThrow(/no value for \{rate\.4\}/);
+    // What a purge takes (its priority tiers) and its order, from the data.
+    expect(fillTooltip("{purge}; {purge.6}", row)).toBe(
+      "2 Magic buffs newest first; every Magic shield at random",
+    );
+    expect(
+      fillTooltip(
+        "{purge}",
+        spell({ effects: [{ type: "Purge", types: ["Magic"], priority: ["Buffs"], max: 1 }] }),
+      ),
+    ).toBe("1 Magic buff at random");
+    expect(
+      fillTooltip(
+        "{purge}",
+        spell({
+          effects: [
+            {
+              type: "Purge",
+              types: ["Magic"],
+              priority: ["Shields", "HealsOverTime", "Buffs"],
+              max: 1,
+            },
+          ],
+        }),
+      ),
+    ).toBe("1 Magic shield, heal over time or buff, in that order, at random");
+  });
+
+  it("reads a conditional's amounts and categories and a cast gate's thresholds", () => {
+    const row = spell({
+      conditions: [
+        {
+          type: "Any",
+          conditions: [
+            { type: "TargetHealthAbove", percent: 85 },
+            { type: "TargetHealthBelow", percent: 15 },
+          ],
+        },
+      ],
+      effects: [
+        {
+          type: "Conditional",
+          condition: { type: "TargetStunned" },
+          then: [
+            { type: "Damage", amount: 4000, categories: ["Shadow"] },
+            { type: "Damage", amount: 500, categories: ["Physical"] },
+          ],
+          else: [{ type: "Heal", amount: 1200 }],
+        },
+        {
+          type: "Conditional",
+          condition: { type: "Empowered" },
+          then: [{ type: "Damage", amount: 700, categories: ["Arcane"] }],
+          else: [],
+        },
+      ],
+    });
+    expect(
+      fillTooltip("above {above} or below {below}: {then} {category.1}, else {else}", row),
+    ).toBe("above 85% or below 15%: 4,500 Shadow and Physical, else 1,200");
+    expect(fillTooltip("{then.2} {category.2}; all {category}", row)).toBe(
+      "700 Arcane; all Shadow, Physical and Arcane",
+    );
+    expect(() => fillTooltip("{else.2}", row)).toThrow(/no value for \{else\.2\}/);
+    expect(() => fillTooltip("{above}", spell())).toThrow(/no value for \{above\}/);
+    expect(() => fillTooltip("{below}", spell())).toThrow(/no value for \{below\}/);
+  });
+
+  it("reads a class gain an ability's aura turns on, from the class table", () => {
+    // Synthetic ids, so no shipped class's rule matches (a fixture class
+    // with such a rule is read below from the table itself).
+    expect(() => fillTooltip("{aura_gain}", spell({ class: "test" }))).toThrow(
+      /no value for \{aura_gain\}/,
+    );
+    expect(() => fillTooltip("{aura_gain}", spell({ class: null }))).toThrow(/no value/);
+    // Every rule the table carries fills its ability's placeholder.
+    let read = 0;
+    for (const row of CLASSES) {
+      for (const resource of row.resources) {
+        for (const gain of resource.auraGains ?? []) {
+          const owner = TABLE.find((entry) => entry.id === gain.ability);
+          if (!owner || owner.class !== row.id) continue;
+          expect(fillTooltip("{aura_gain}", owner), gain.ability).toBe(
+            `${formatAmount(gain.amount)} ${resourceLabel(resource.id)}`,
+          );
+          read += 1;
+        }
+      }
+    }
+    expect(read).toBeGreaterThan(0);
   });
 
   it("refuses unknown placeholders, missing values and effects the spell lacks", () => {

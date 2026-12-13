@@ -1,7 +1,8 @@
 //! Tooltip templates (ADR 0121): checks of an ability's `tooltip` text.
 //!
 //! A template is plain words with placeholders the page fills from the
-//! ability's own numbers (`web/src/domain/abilities/tooltip-template.ts`),
+//! ability's own numbers (`web/src/domain/abilities/tooltip-template.ts`)
+//! and, for `{aura_gain}`, its class's resource rules,
 //! so retuning a number never leaves a tooltip stale. A placeholder is
 //! `{name}`, or `{name.N}` for the ability's `N`th effect (counted from 1 in
 //! its `effects` list). A bare effect placeholder reads the first effect
@@ -14,7 +15,7 @@
 //! it. The page's filler throws on the same, and its tests fill every
 //! shipped template, so the two lists stay one.
 
-use crate::data::{AbilityData, EffectData, ShapeData};
+use crate::data::{AbilityData, ClassData, ConditionData, EffectData, ShapeData};
 
 /// The longest template, in bytes.
 pub const MAX_TOOLTIP_CHARS: usize = 600;
@@ -39,9 +40,18 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     ("school", Scope::Ability),
     ("charges", Scope::Ability),
     ("pulses", Scope::Ability),
+    // A channel's walking speed (`move_percent`, 100 by default), only on
+    // one cast while moving: `70%`.
+    ("move", Scope::Ability),
     ("radius", Scope::Ability),
     ("cap", Scope::Ability),
     ("area", Scope::Ability),
+    // A cast gate's target health thresholds (ADR 0098): `80%`.
+    ("above", Scope::Ability),
+    ("below", Scope::Ability),
+    // A class resource gain its aura turns on (`while_aura` or
+    // `from_aura` naming the ability, ADR 0108): `5 Momentum`.
+    ("aura_gain", Scope::Ability),
     // An effect's numbers.
     ("damage", Scope::Effect),
     ("category", Scope::Effect),
@@ -58,6 +68,18 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     ("lockout", Scope::Effect),
     ("distance", Scope::Effect),
     ("dispel", Scope::Effect),
+    // A resource gain (`GainResource`, or the one a `Proc` grants):
+    // `15 Momentum`.
+    ("gain", Scope::Effect),
+    // A resource gain rate change (`ResourceRates`' `gain_percent`): `100%`.
+    ("rate", Scope::Effect),
+    // A purge's count, types, what it takes (its priority) and order:
+    // `1 Magic buff at random`.
+    ("purge", Scope::Effect),
+    // A `Conditional`'s amount when its condition holds, and otherwise:
+    // its branch's damage, else its healing.
+    ("then", Scope::Effect),
+    ("else", Scope::Effect),
 ];
 
 /// How long an effect lasts, if it has a time above 0: an aura's duration,
@@ -99,11 +121,9 @@ pub const fn duration_ms(effect: &EffectData) -> Option<u32> {
 fn carries(name: &str, ability: &AbilityData, effect: &EffectData) -> bool {
     match name {
         "damage" => matches!(effect, EffectData::Damage { .. }),
-        // A blow's damage categories, instant or over time.
-        "category" => matches!(
-            effect,
-            EffectData::Damage { .. } | EffectData::DamageOverTime { .. }
-        ),
+        // A blow's damage categories, instant or over time, a conditional
+        // branch's included.
+        "category" => has_blow(effect),
         "heal" => matches!(effect, EffectData::Heal { .. }),
         "absorb" => matches!(effect, EffectData::Shield { .. }),
         "total" | "per_tick" | "each" => matches!(
@@ -137,8 +157,70 @@ fn carries(name: &str, ability: &AbilityData, effect: &EffectData) -> bool {
         },
         // An aura's type (ADR 0105): its own, else the ability's.
         "dispel" => effect.own_dispel().is_some() || (ability.dispel.is_some() && effect.lasts()),
+        "gain" => match effect {
+            EffectData::GainResource { .. } => true,
+            EffectData::Proc { effects, .. } => effects
+                .iter()
+                .any(|e| matches!(e, EffectData::GainResource { .. })),
+            _ => false,
+        },
+        "rate" => {
+            matches!(effect, EffectData::ResourceRates { gain_percent, .. } if *gain_percent != 0)
+        }
+        "purge" => matches!(effect, EffectData::Purge { .. }),
+        "then" => matches!(effect, EffectData::Conditional { then, .. } if has_amount(then)),
+        "else" => {
+            matches!(effect, EffectData::Conditional { otherwise, .. } if has_amount(otherwise))
+        }
         _ => false,
     }
+}
+
+/// Whether an effect is a blow with damage categories, instant or over
+/// time, or a `Conditional` holding one in a branch (at any depth, as the
+/// page's `categoriesOf` reads them).
+fn has_blow(effect: &EffectData) -> bool {
+    match effect {
+        EffectData::Damage { .. } | EffectData::DamageOverTime { .. } => true,
+        EffectData::Conditional {
+            then, otherwise, ..
+        } => then.iter().chain(otherwise).any(has_blow),
+        _ => false,
+    }
+}
+
+/// Whether a conditional branch deals damage or heals: what `{then}` and
+/// `{else}` read.
+fn has_amount(branch: &[EffectData]) -> bool {
+    branch
+        .iter()
+        .any(|e| matches!(e, EffectData::Damage { .. } | EffectData::Heal { .. }))
+}
+
+/// Whether `conditions` (cast gates, through `Any` and `All`) test the
+/// target's health above (`above`) or below a share.
+fn has_threshold(conditions: &[ConditionData], above: bool) -> bool {
+    conditions.iter().any(|condition| match condition {
+        ConditionData::TargetHealthAbove { .. } => above,
+        ConditionData::TargetHealthBelow { .. } => !above,
+        ConditionData::Any { conditions } | ConditionData::All { conditions } => {
+            has_threshold(conditions, above)
+        }
+        _ => false,
+    })
+}
+
+/// Whether `class` has a resource gain rule that the ability's aura turns
+/// on: `while_aura` or `from_aura` naming it.
+fn has_aura_gain(ability: &AbilityData, class: Option<&ClassData>) -> bool {
+    class.is_some_and(|class| {
+        class.resources.iter().any(|resource| {
+            resource.gains.iter().any(|gain| {
+                gain.while_aura.as_deref() == Some(ability.id.as_str())
+                    || gain.from_aura.as_deref() == Some(ability.id.as_str())
+            })
+        })
+    })
 }
 
 /// The radius of an area's shape, if it has one.
@@ -154,8 +236,9 @@ pub const fn radius_mm(shape: &ShapeData) -> Option<u32> {
     }
 }
 
-/// Whether the ability has the value ability placeholder `name` reads.
-fn ability_has(name: &str, ability: &AbilityData) -> bool {
+/// Whether the ability (of `class`, if a class file defines it) has the
+/// value ability placeholder `name` reads.
+fn ability_has(name: &str, ability: &AbilityData, class: Option<&ClassData>) -> bool {
     match name {
         "range" => ability.range_mm > 0,
         "cast" => ability.cast_time_ms > 0,
@@ -164,18 +247,23 @@ fn ability_has(name: &str, ability: &AbilityData) -> bool {
         "school" => ability.school != crate::data::NO_SCHOOL,
         "charges" => ability.charges.is_some(),
         "pulses" => ability.channel.is_some(),
+        "move" => ability.channel.is_some() && ability.cast_while_moving,
         "radius" => ability
             .area
             .as_ref()
             .is_some_and(|area| radius_mm(&area.shape).is_some()),
         "cap" | "area" => ability.area.is_some(),
+        "above" => has_threshold(&ability.conditions, true),
+        "below" => has_threshold(&ability.conditions, false),
+        "aura_gain" => has_aura_gain(ability, class),
         _ => false,
     }
 }
 
-/// What is wrong with `template` for `ability`, one message per fault;
-/// empty when the page can fill it.
-pub fn check(template: &str, ability: &AbilityData) -> Vec<String> {
+/// What is wrong with `template` for `ability` of `class` (`None` for a
+/// shared ability), one message per fault; empty when the page can fill
+/// it.
+pub fn check(template: &str, ability: &AbilityData, class: Option<&ClassData>) -> Vec<String> {
     let mut errors = Vec::new();
     if template.trim().is_empty() {
         errors.push("is empty".to_owned());
@@ -207,7 +295,7 @@ pub fn check(template: &str, ability: &AbilityData) -> Vec<String> {
                     errors.push("has a `{` without its `}`".to_owned());
                     break;
                 }
-                if let Some(error) = check_placeholder(token, ability) {
+                if let Some(error) = check_placeholder(token, ability, class) {
                     errors.push(error);
                 }
                 rest = &rest[close + 1..];
@@ -219,7 +307,11 @@ pub fn check(template: &str, ability: &AbilityData) -> Vec<String> {
 
 /// What is wrong with one placeholder (the text between its braces), if
 /// anything.
-fn check_placeholder(token: &str, ability: &AbilityData) -> Option<String> {
+fn check_placeholder(
+    token: &str,
+    ability: &AbilityData,
+    class: Option<&ClassData>,
+) -> Option<String> {
     let (name, index) = match token.split_once('.') {
         None => (token, None),
         Some((name, digits)) => {
@@ -244,7 +336,7 @@ fn check_placeholder(token: &str, ability: &AbilityData) -> Option<String> {
         (Scope::Ability, Some(_)) => Some(format!(
             "`{{{token}}}`: `{name}` is the ability's, not an effect's; write `{{{name}}}`"
         )),
-        (Scope::Ability, None) => (!ability_has(name, ability))
+        (Scope::Ability, None) => (!ability_has(name, ability, class))
             .then(|| format!("`{{{token}}}`: the ability has no {name}")),
         (Scope::Effect, Some(index)) => match ability.effects.get(index - 1) {
             None => Some(format!(

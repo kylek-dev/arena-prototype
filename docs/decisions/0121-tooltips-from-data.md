@@ -34,6 +34,20 @@ Spell tooltip texts were typed into `web/src/domain/abilities/catalog.ts` (`SPEL
 - `crates/arena-sim/src/tooltip.rs` and `web/src/domain/abilities/tooltip-template.ts` keep the same placeholder list; adding a placeholder means both, plus ABILITIES.md §3.3.
 - **Deferred:** finisher growth and count scalings as placeholders (`{damage}` shows the base; the description from effects names them); placeholders inside `Conditional` branches, proc effects and zone rules (only top-level effects are read); class passives (`[[passives]]`) have no text field yet (with their icons, before Phase 3 step d); the class guide (slice 2.5) reuses these tooltips.
 
+## Amendment: placeholders for the Gladiator's numbers (2026-12-13)
+
+Proposed, Phase 3 Gladiator step f (`auto/gladiator-docs`). The Gladiator's templates had to leave numbers out (Crowd-Pleaser's two amounts, Decapitate's windows, the Momentum each builder, parry or hit grants, Roar's gain rate, Guardbreaker's purge), so nine placeholders join the list, on both sides (`tooltip.rs` and `tooltip-template.ts`) and in [ABILITIES.md](../ABILITIES.md) §3.3:
+
+- `{gain}` (effect): a `GainResource`'s amount, or the one a `Proc` grants, with the resource's name (`15 Momentum`).
+- `{rate}` (effect): a `ResourceRates`' `gain_percent`, without its sign (`100%`); refused on one changing only regeneration.
+- `{purge}` (effect): a `Purge`'s count, types, what it takes (its `priority` tiers, in order) and its `order` (`1 Magic buff at random`, `2 Magic shields or buffs, in that order, newest first`).
+- `{move}` (ability): a channel's walking speed (`move_percent`, 100 when unset), only on a channel cast while moving (`70%`). `{cast}` now reads in words like the text's other times (`3 seconds`, was `3 s`).
+- `{then}` and `{else}` (effect): a `Conditional`'s amount when its condition holds and otherwise, its branch's damage, else its healing. This answers the deferred "placeholders inside `Conditional` branches" for amounts; `{category}` now reads a branch's blows too.
+- `{above}` and `{below}` (ability): a cast gate's `TargetHealthAbove` / `TargetHealthBelow` share, inside `Any` and `All` too (`80%`).
+- `{aura_gain}` (ability): a gain rule of the ability's class that its aura turns on (`while_aura` or `from_aura` naming it: Grit's and Champion's Challenge's 5 Momentum a hit). The loader checks it against the defining class (`tooltip::check` now takes the class); the generated table carries those rules on each resource (`ResourceRow.auraGains`, one entry per aura a rule names). `{category}` reads blows in branches at any depth on both sides.
+
+Still deferred: finisher growth and count scalings, proc effects other than a gain, zone rules, and passive texts. `tests/domain/gladiator-tooltips.test.ts` snapshots every Gladiator tooltip as filled, so a retune shows as a diff of the words players read, and `the_gladiator_guide_matches_its_data` checks the guide's typed numbers against the data.
+
 ## Alternatives considered
 
 - **Numbers typed into the text, checked by a test.** Every retune would edit text in two places; the point of ADR 0091 is one number in one place.

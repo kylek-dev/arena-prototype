@@ -379,17 +379,20 @@ A placeholder is `{name}` or `{name.N}`: `N` counts the ability's `effects` from
 | Placeholder | Reads | Shows |
 |---|---|---|
 | `{range}` | `range_mm`, from `min_range_mm` when set | `6 m`, `8–25 m` |
-| `{cast}` | `cast_time_ms` (a channel's length) | `1.5 s` |
+| `{cast}` | `cast_time_ms` (a channel's length), in words like the text's other times | `1.5 seconds` |
 | `{cooldown}` | `cooldown_ms` | `6 seconds`, `2 minutes` |
 | `{cost}` | `resource_cost` with the resource's name from the data | `10 Mana`, `1,500 Life Essence` |
 | `{school}` | `school` | `Alchemy` |
 | `{charges}` | `charges` | `2 charges` |
 | `{pulses}` | a channel's `pulses` | `5 pulses` |
+| `{move}` | a channel's `move_percent` (100 when unset), only on one with `cast_while_moving = true` | `70%` |
 | `{radius}` | the area's radius (not a line or chain) | `5 m` |
 | `{cap}` | the area's `max_targets` | `3` |
 | `{area}` | the area's shape, side and cap | `up to 3 enemies within 5 m of the point` |
+| `{above}`, `{below}` | a cast gate's `TargetHealthAbove` or `TargetHealthBelow` share (inside `Any` and `All` too) | `80%`, `20%` |
+| `{aura_gain}` | a gain rule of the ability's class that its aura turns on (`while_aura` or `from_aura` naming it), with the resource's name | `5 Momentum` |
 | `{damage}` | a `Damage` effect's amount | `7,500` |
-| `{category}` | a damage effect's categories (direct or over time) | `Shadow`, `Physical and Shadow` |
+| `{category}` | a damage effect's categories (direct or over time, a `Conditional`'s branches included) | `Shadow`, `Physical and Shadow` |
 | `{heal}` | a `Heal` effect's amount | `9,000` |
 | `{absorb}` | a `Shield`'s amount: a share of the caster's maximum health at the reader's class's pool, a share of the target's as a percentage | `9,000`, `10% of the target's maximum health` |
 | `{total}`, `{per_tick}`, `{each}` | an over-time effect's total (a bare `{total}` is refused when the ability has both damage and healing over time), each pulse and its pace | `9,000`, `1,500`, `each second` |
@@ -401,6 +404,10 @@ A placeholder is `{name}` or `{name.N}`: `N` counts the ability's `effects` from
 | `{lockout}` | an `Interrupt`'s lockout | `2 seconds` |
 | `{distance}` | a knockback's, pull's, leap's, dash's or teleport's distance | `8 m` |
 | `{dispel}` | an aura's dispel type: its effect's own, else the ability's (§4.7) | `Magic`, `undispellable` |
+| `{gain}` | a `GainResource`'s amount, or the one a `Proc` grants, with the resource's name | `15 Momentum` |
+| `{rate}` | a `ResourceRates`' `gain_percent` (not one changing only regeneration), without its sign | `100%` |
+| `{purge}` | a `Purge`'s count, types, what it takes (its `priority` tiers, in order) and its `order` | `1 Magic buff at random`, `2 Magic shields or buffs, in that order, newest first` |
+| `{then}`, `{else}` | a `Conditional`'s amount when its condition holds, and otherwise: its branch's damage, else its healing | `5,400`, `4,200` |
 
 Times show at most two decimals and whole minutes as minutes; distances one decimal; amounts with a comma between thousands; counts take a plural noun unless 1. Amounts in the data are absolute, written against the reference pool (ADR 0094), and show as written.
 

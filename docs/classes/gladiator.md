@@ -1,6 +1,7 @@
 # Gladiator
 
-**Role:** Melee · **Status:** Proposal, 2026-12-12 (revised: area limits)
+**Role:** Melee · **Status:** Built and playable, 2026-12-13 (Phase 3 pilot,
+steps a–g; see [Status](#status)); proposed 2026-12-12 (revised: area limits)
 **Resource:** Momentum (0–100, starts at 0). Gained by landing weapon blows
 (+8), by builder abilities and its gap closer Headlong (Vaulting Strike
 builds none), by being struck by enemy weapon blows or melee abilities (+3
@@ -13,6 +14,45 @@ who disengages loses the charge built up in the fight.
 gap closers reach 25 m.
 **Damage categories / schools:** all damage is Physical. All abilities belong
 to the **Martial** school for interrupt lockouts (see Open questions).
+
+## Status
+
+Built in Phase 3 of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)
+as the pilot (2026-12-13). What is implemented:
+
+- **Data** (step a): [`assets/data/classes/gladiator.toml`](../../assets/data/classes/gladiator.toml)
+  holds all 19 class abilities, the passive Spectacle, Two-Handed Arc as
+  its `[auto_attack]`, the Momentum rules and its health pool (33,000,
+  proposed); the shared Break Free closes the kit. Every lasting effect is
+  undispellable (Martial); Guardbreaker uses `BreakShields`.
+- **Rules and tests** (step b): the attack input swings the greatsword for a
+  class with a weapon ([ADR 0125](../decisions/0125-attack-input-per-class.md));
+  24 behaviour tests cover every ability and the kit's signature rules, and
+  `cargo run -p arena-headless` plays a scripted Gladiator scenario.
+- **Bots and playability** (step c): bots play the kit from
+  [`assets/data/bots/gladiator.toml`](../../assets/data/bots/gladiator.toml)
+  ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)); a seed-swept
+  proof sees every ability used. The class is **playable**: the class picker
+  offers it and bots pick it.
+- **Icons** (step d, partial): 8 of 22 painted (Two-Handed Arc, Sweeping
+  Cut, Crowd-Pleaser, Roar of the Stands, Millwheel, Decapitate, Pommel
+  Crack, Fistful of Sand); the other 14 (12 abilities, Spectacle and the
+  class emblem) wait for the image quota and show symbols until then.
+  Pending human review.
+- **Looks** (step e): every ability and the swings have a look of their own
+  in `assets/data/visuals.toml`, and the Gladiator alone holds its
+  greatsword ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
+  The clips are placeholders: strikes and swings play the kits' unarmed
+  Attack at 1.3×, shouts and stances the Cast gesture. Pending human review.
+- **Tooltips and guide** (step f): every ability's tooltip is a template
+  filled from the data, its numbers included (placeholders added for gains,
+  conditional amounts, health windows, the purge and a channel's speed, [ADR 0121](../decisions/0121-tooltips-from-data.md)'s
+  amendment); a page test snapshots every filled tooltip. The in-game guide
+  ([ADR 0124](../decisions/0124-class-guide.md)) was checked against the
+  data (`checked = true`). Pending human review.
+
+Not built: two-handed animation clips, Vaulting Strike's colour-changing
+landing marker, tooltip text for passives (see Open questions).
 
 ## Identity
 
@@ -83,6 +123,15 @@ opponents can see the 80% and 20% windows coming.
 No spammable area damage: the filler and the weapon blows hit one target.
 
 ## Abilities
+
+**Numbers:** the amounts below are the design intent, written as
+percentages of the 30,000 reference pool. The source of every number in
+play is [`assets/data/classes/gladiator.toml`](../../assets/data/classes/gladiator.toml)
+(shared rules such as the global cooldown, diminishing returns and the
+6 s out-of-combat wait in [`combat.toml`](../../assets/data/combat.toml)):
+tune there, not here. The data matches this file as of 2026-12-13, with the
+additions listed under Open questions; where they ever differ, the data is
+what plays.
 
 ### Damage & Burst
 
@@ -512,6 +561,61 @@ and never give Decapitate a window.
   kit from a priority list in data
   ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md),
   `assets/data/bots/gladiator.toml`).
+- ~~How do Guardbreaker's shield break and purge work?~~ Decided
+  2026-12-13: it breaks every absorb shield whatever its dispel type (a
+  shield break, not a dispel) and purges one Magic buff drawn at random.
+- ~~How many enemies does Broadside move?~~ Decided 2026-12-13: at most 3.
+- ~~Does Vaulting Strike build Momentum like Headlong?~~ Decided
+  2026-12-13: no; only Headlong does.
+- ~~What do classes without a weapon hold, and which clip comes first?~~
+  Decided 2026-12-13: they hold nothing; the two-handed swing is the first
+  clip to make ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
+
+Found while building (2026-12-13), open for the user:
+
+- **Health pool:** 33,000, 10% above the 30,000 reference, proposed in
+  step a because the Gladiator stands and trades blows in melee with no
+  full immunity (Champion's Guard turns only melee from the front).
+- **Balance against the test class:** in the bot proof, Gladiator bots
+  lose a 2v2 to the default test class in about 14 s, because the test
+  kit's Pulse hits hard. Retune the test kit, the Gladiator, or accept?
+- **Bot thresholds:** every threshold in `assets/data/bots/gladiator.toml`
+  (when to interrupt, how much Momentum to bank before Roar of the Stands,
+  to keep debuffs up and to spend, the health at which each defensive is
+  pressed) is proposed ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)).
+- **Engaging while controlled:** a stunned or controlled Gladiator may
+  still switch its weapon's target with the attack input; the swings wait
+  for the control to end (proposed default,
+  [ADR 0125](../decisions/0125-attack-input-per-class.md)).
+- **Numbers the kit does not give**, proposed in the data: Headlong's pace
+  (30 m/s) and where it stops (1.5 m short of the target), and Broadside's
+  0.3 s flight.
+- **Missing clips:** strikes and swings play the unarmed Attack (a punch)
+  at 1.3× and shouts and stances the Cast gesture until clips exist: a
+  two-handed swing (first), an overhead chop, a spin for Millwheel, a leap
+  with height for Vaulting Strike, a charge for Headlong, a roar, a guard
+  pose and a drink ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
+  The looks' numbers and tints are proposed there too.
+- **Vaulting Strike's marker and height:** the kit's landing marker "gold
+  when it will deal damage" is not built: the landing glyph of its look is
+  gold on every leap, empowered or not. A leap also has no height in the
+  rules: it follows the ground path and walls stop it (there are no low
+  obstacles to clear yet, [ADR 0106](../decisions/0106-movement.md)), and
+  it plays the run clip with no arc.
+- **Icons:** 14 of 22 wait for the image quota (Skull Ringer, Heel Cutter,
+  Broadside, Champion's Guard, Grit, Victor's Draught, Headlong, Vaulting
+  Strike, Unchained, Serrated Draw, Guardbreaker, Champion's Challenge,
+  Spectacle and the class emblem).
+- **Passive text:** Two-Handed Arc and Spectacle have no tooltip (passives
+  have no text field yet, ADR 0121); the guide lists Spectacle by icon and
+  name only, and Two-Handed Arc is the attack slot's icon.
+- **Guide numbers are typed:** the guide has no placeholders, so retuning
+  Momentum, Decapitate's windows or Crowd-Pleaser's cost means editing the
+  guide too; a test (`the_gladiator_guide_matches_its_data`) fails until
+  it is.
+
+Design questions from the proposal, for playtests:
+
 - Is the 80% opener window too strong at the start of every round, when every
   target is above 80%? A fixed opener of Headlong, Sweeping Cut and
   Decapitate deals about 22% damage in two seconds.

@@ -4484,7 +4484,7 @@ fn validate_ability(
     // Its tooltip template (ADR 0121): every placeholder known and filled
     // by this ability's data.
     if let Some(template) = &ability.tooltip {
-        for error in crate::tooltip::check(template, ability) {
+        for error in crate::tooltip::check(template, ability, class) {
             errors.push(format!("{at}: `tooltip`: {error}"));
         }
     }

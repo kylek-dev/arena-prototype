@@ -619,9 +619,9 @@ Recipe per class (each step a slice or a short stack):
 - [ ] **e. Visuals and animation.** (Gladiator done 2026-12-13: 20 looks with a `swing` part, per-look tints and clips, the greatsword from data with other classes empty-handed, placeholder clips; the two-handed swing clip is the first to make; ADR 0127.) The class's spell looks in the
   registry, its weapon in hand where it has one, cast and attack clips
   mapped. Pending human review.
-- [ ] **f. Tooltips and guide.** The class's tooltip templates and guide
+- [ ] **f. Tooltips and guide.** (Gladiator done 2026-12-13: 9 new placeholders including `{move}`, `{purge}` and thresholds, every tooltip's numbers from data with a snapshot test, the guide checked with a guide-vs-data test.) The class's tooltip templates and guide
   text checked against its data. Pending human review.
-- [ ] **g. Docs.** The class file's Status says what is implemented; its
+- [ ] **g. Docs.** (Gladiator done 2026-12-13: Status section, numbers pointing at the data file, Open questions updated.) The class file's Status says what is implemented; its
   numbers point at the data file as the source; differences found while
   building are listed under Open questions for the user.
 

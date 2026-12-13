@@ -1773,3 +1773,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important; hiding holds for every new part. Minor (fixed): turning arcs counted against the swing cap, a held weapon swaps when its class's model differs, clip requests cleared with the world. The user decided empty hands for weaponless classes and the two-handed swing as the first clip.
 - **Learnings:** presentation fields (tints, clips, held models) belong in the client-only visuals file so balance data and its hash stay untouched.
 - **Next Recommended Slice:** Gladiator steps f and g, tooltips, guide and docs (`auto/gladiator-docs`).
+
+## 2026-12-13 — Class kits Phase 3, Gladiator steps f and g: tooltips, guide and docs
+- **Branch / Commit:** `auto/gladiator-docs`
+- **Base / PR:** `auto/gladiator-visuals` (#216), stacked
+- **Lane:** A for placeholders and checks, B for the tooltip and guide text (pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 recipe steps f and g for the Gladiator (ADR 0121 amended).
+- **Changes:** placeholders `{gain}`, `{rate}`, `{purge}`, `{then}`, `{else}`, `{above}`, `{below}`, `{aura_gain}`, `{move}` on both the loader and the page; `ResourceRow.auraGains`; Gladiator tooltips stating their numbers from data; a snapshot of every Gladiator tooltip; the guide's Resource line completed and `checked = true`, with a guide-vs-data test; `gladiator.md` Status, a numbers pointer and Open questions.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1449 Rust, 70 Python plus 10 under uv, 75 node, 111 Vitest files / 825 tests; headless winner 0; smoke 1140 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important; every snapshot number matches the data and the kit. Minor (fixed): `{category}` recursion on both sides, both aura-gain fields carried, `{purge}` wording from data, `{move}` for Millwheel, the guide's missing gains with a consistency test, a test shape the loader refuses.
+- **Learnings:** typed numbers in guide text need a test against the data or a retune silently leaves them wrong.
+- **Next Recommended Slice:** the 14 remaining Gladiator icons once agy's image quota resets; then the Gladiator box and the recipe review, then the Nightblade (`auto/nightblade-data`).

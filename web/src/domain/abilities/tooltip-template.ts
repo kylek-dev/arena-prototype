@@ -14,6 +14,7 @@ import {
   CLASSES,
   DEFAULT_HEALTH,
   type SpellArea,
+  type SpellCondition,
   type SpellEffectData,
   UNITS,
 } from "../../generated/spells.js";
@@ -215,6 +216,83 @@ export function areaText(area: SpellArea): string {
   }
 }
 
+/** A cast gate's target health threshold (through `Any` and `All`):
+ * `TargetHealthAbove` or `TargetHealthBelow`'s percent, the first found. */
+function thresholdOf(
+  conditions: readonly SpellCondition[],
+  type: "TargetHealthAbove" | "TargetHealthBelow",
+): number | undefined {
+  for (const condition of conditions) {
+    if (condition.type === type) return condition.percent;
+    if (condition.type === "Any" || condition.type === "All") {
+      const inner = thresholdOf(condition.conditions, type);
+      if (inner !== undefined) return inner;
+    }
+  }
+  return undefined;
+}
+
+/** A class resource gain the spell's aura turns on (ADR 0108: a rule's
+ * `while_aura` or `from_aura` naming it): `5 Momentum`. */
+function auraGainOf(spell: SpellRow): string | undefined {
+  const row = CLASSES.find((entry) => entry.id === spell.class);
+  for (const resource of row?.resources ?? []) {
+    const gain = resource.auraGains?.find((entry) => entry.ability === spell.id);
+    if (gain) return `${formatAmount(gain.amount)} ${resourceLabel(resource.id)}`;
+  }
+  return undefined;
+}
+
+/** A conditional branch's amount: its damage, else its healing. */
+function branchAmount(branch: readonly SpellEffectData[]): string | undefined {
+  for (const type of ["Damage", "Heal"] as const) {
+    const amounts = branch.flatMap((e) => (e.type === type ? [e.amount] : []));
+    if (amounts.length) return formatAmount(amounts.reduce((a, b) => a + b, 0));
+  }
+  return undefined;
+}
+
+/** What a purge's priority tier takes, one and many (ADR 0105). */
+const PURGE_TIERS: Record<Of<"Purge">["priority"][number], readonly [string, string]> = {
+  Shields: ["shield", "shields"],
+  HealsOverTime: ["heal over time", "heals over time"],
+  Buffs: ["buff", "buffs"],
+};
+
+/** The order a purge takes them in (ADR 0105; random by default). */
+const PURGE_ORDER: Record<NonNullable<Of<"Purge">["order"]>, string> = {
+  Random: "at random",
+  Newest: "newest first",
+  Oldest: "oldest first",
+};
+
+/** Words joined as alternatives: `a`, `a or b`, `a, b or c`. */
+function listedOr(words: readonly string[]) {
+  return words.length < 2
+    ? words.join("")
+    : `${words.slice(0, -1).join(", ")} or ${words[words.length - 1]}`;
+}
+
+/** A purge's count, types, what it takes (its priority tiers, in order)
+ * and its order: `1 Magic buff at random`, `2 Magic shields or buffs, in
+ * that order, newest first`, `every Magic shield at random`. */
+function purgeText(effect: Of<"Purge">): string {
+  const many = effect.max !== undefined && effect.max !== 1;
+  const what = listedOr(effect.priority.map((tier) => PURGE_TIERS[tier][many ? 1 : 0]));
+  const types = effect.types.map(dispelWord).join(" or ");
+  const count = effect.max === undefined ? "every" : String(effect.max);
+  const ranked = effect.priority.length > 1 ? ", in that order," : "";
+  return `${count} ${types} ${what}${ranked} ${PURGE_ORDER[effect.order ?? "Random"]}`;
+}
+
+/** The damage categories of a blow, a conditional's branches included. */
+function categoriesOf(effect: Effect): readonly string[] {
+  if (effect.type === "Damage" || effect.type === "DamageOverTime") return effect.categories;
+  if (effect.type === "Conditional")
+    return distinct([...effect.then, ...effect.else].flatMap(categoriesOf));
+  return [];
+}
+
 /** The radius of an area's shape, if it has one. */
 function radiusOf(spell: SpellRow): number | undefined {
   const shape = spell.area?.shape;
@@ -240,8 +318,8 @@ const ABILITY: Record<string, Reader> = {
       : spell.minRangeMm > 0
         ? `${formatDistance(spell.minRangeMm).slice(0, -2)}–${formatDistance(spell.rangeMm)}`
         : formatDistance(spell.rangeMm),
-  /** Cast or channel time: `1.5 s`. */
-  cast: (spell) => (spell.castMs > 0 ? formatTime(spell.castMs, "short") : undefined),
+  /** Cast or channel time, in words as the text's other times: `1.5 seconds`. */
+  cast: (spell) => (spell.castMs > 0 ? formatTime(spell.castMs) : undefined),
   /** Cooldown: `6 seconds`, `2 minutes`. */
   cooldown: (spell) => (spell.cooldownMs > 0 ? formatTime(spell.cooldownMs) : undefined),
   /** Resource cost with the resource's name from the data: `10 Mana`. */
@@ -255,6 +333,10 @@ const ABILITY: Record<string, Reader> = {
   charges: (spell) => (spell.charges !== undefined ? counted(spell.charges, "charge") : undefined),
   /** A channel's pulses (ADR 0115): `5 pulses`. */
   pulses: (spell) => (spell.channel ? counted(spell.channel.pulses, "pulse") : undefined),
+  /** A channel's walking speed (ADR 0115), only on one cast while moving:
+   * `70%`. */
+  move: (spell) =>
+    spell.channel && spell.castWhileMoving ? `${spell.channel.movePercent}%` : undefined,
   /** The area's radius: `5 m`. */
   radius: (spell) => {
     const radius = radiusOf(spell);
@@ -264,6 +346,17 @@ const ABILITY: Record<string, Reader> = {
   cap: (spell) => (spell.area ? String(spell.area.maxTargets) : undefined),
   /** The area as a phrase: `up to 3 enemies within 5 m of the point`. */
   area: (spell) => (spell.area ? areaText(spell.area) : undefined),
+  /** A cast gate's target health thresholds (ADR 0098): `80%`. */
+  above: (spell) => {
+    const percent = thresholdOf(spell.conditions, "TargetHealthAbove");
+    return percent !== undefined ? `${percent}%` : undefined;
+  },
+  below: (spell) => {
+    const percent = thresholdOf(spell.conditions, "TargetHealthBelow");
+    return percent !== undefined ? `${percent}%` : undefined;
+  },
+  /** A class resource gain its aura turns on: `5 Momentum`. */
+  aura_gain: (spell) => auraGainOf(spell),
 };
 
 /** An effect's numbers: `{name.N}` reads effect N; bare `{name}` the first
@@ -273,9 +366,12 @@ const EFFECT: Record<string, EffectReader> = {
   heal: (e) => (e.type === "Heal" ? formatAmount(e.amount) : undefined),
   /** A shield's absorb at the reader's pool (ADR 0103). */
   absorb: (e, _spell, context) => (e.type === "Shield" ? absorbText(e, context) : undefined),
-  /** Damage categories: `Shadow`, `Physical and Shadow`. */
-  category: (e) =>
-    e.type === "Damage" || e.type === "DamageOverTime" ? listed(e.categories) : undefined,
+  /** Damage categories: `Shadow`, `Physical and Shadow`; a conditional's
+   * blows' too. */
+  category: (e) => {
+    const categories = categoriesOf(e);
+    return categories.length ? listed(categories) : undefined;
+  },
   /** Damage or healing over time, in all. */
   total: (e) =>
     e.type === "DamageOverTime" || e.type === "HealOverTime"
@@ -324,6 +420,26 @@ const EFFECT: Record<string, EffectReader> = {
     const type = e.dispel ?? spell.dispel;
     return type ? dispelWord(type) : undefined;
   },
+  /** A resource gain, or the one a proc grants: `15 Momentum`. */
+  gain: (e) => {
+    const gain =
+      e.type === "GainResource"
+        ? e
+        : e.type === "Proc"
+          ? e.effects.find((inner) => inner.type === "GainResource")
+          : undefined;
+    return gain?.type === "GainResource"
+      ? `${formatAmount(gain.amount)} ${resourceLabel(gain.resource)}`
+      : undefined;
+  },
+  /** A change to resource gains (`ResourceRates`), without its sign: `100%`. */
+  rate: (e) =>
+    e.type === "ResourceRates" && e.gainPercent !== 0 ? `${Math.abs(e.gainPercent)}%` : undefined,
+  /** A purge's count, types, tiers and order: `1 Magic buff at random`. */
+  purge: (e) => (e.type === "Purge" ? purgeText(e) : undefined),
+  /** A conditional's amount when its condition holds, and otherwise. */
+  then: (e) => (e.type === "Conditional" ? branchAmount(e.then) : undefined),
+  else: (e) => (e.type === "Conditional" ? branchAmount(e.else) : undefined),
 };
 
 /** Bare amounts that add up over every effect with one. */
@@ -357,11 +473,7 @@ function bare(name: string, spell: SpellRow, context: TooltipContext): string | 
     return amounts.length ? formatAmount(amounts.reduce((a, b) => a + b, 0)) : undefined;
   }
   if (name === "category") {
-    const all = distinct(
-      spell.effects.flatMap((e) =>
-        e.type === "Damage" || e.type === "DamageOverTime" ? e.categories : [],
-      ),
-    );
+    const all = distinct(spell.effects.flatMap(categoriesOf));
     return all.length ? listed(all) : undefined;
   }
   if (name === "dispel" && spell.dispel) return dispelWord(spell.dispel);

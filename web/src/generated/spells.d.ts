@@ -770,6 +770,10 @@ export type ResourceRow = {
   readonly id: string;
   readonly max: number;
   readonly start: number;
+  /** Gains an ability's aura turns on (`while_aura` or `from_aura`, ADR
+   * 0108): each hit taken under Grit, for example. Tooltips name them
+   * (`{aura_gain}`, ADR 0121). */
+  readonly auraGains?: readonly { readonly ability: SpellKey; readonly amount: number }[];
 };
 
 /** One class (docs/ABILITIES.md, ADR 0095); `index` is its number on the wire. */

@@ -6632,14 +6632,132 @@ fn tooltip_templates_are_checked() {
         "  { type = \"HealOverTime\", amount = 5, duration_ms = 2_000, tick_interval_ms = 1_000 },\n]\n",
     ))
     .expect("an ability");
-    let errors = crate::tooltip::check("{total}", &mixed);
+    let errors = crate::tooltip::check("{total}", &mixed, None);
     assert!(
         errors
             .iter()
             .any(|e| e.contains("damage and healing over time")),
         "{errors:?}"
     );
-    assert!(crate::tooltip::check("{total.1}, {total.2}", &mixed).is_empty());
+    assert!(crate::tooltip::check("{total.1}, {total.2}", &mixed, None).is_empty());
+}
+
+/// The placeholders Phase 3 Gladiator step f added (ADR 0121, amended):
+/// resource gains, a gain rate, a purge, a conditional's two amounts, a
+/// cast gate's thresholds and a class gain its aura turns on. Checked on
+/// synthetic abilities; the page's filler has the same tests.
+#[test]
+fn tooltip_templates_read_gains_branches_and_thresholds() {
+    let ability = |effects: &str, extra: &str| -> AbilityData {
+        toml::from_str(&format!(
+            "id = \"probe\"\nname = \"Probe\"\ntarget_type = \"Enemy\"\nresource = \"None\"\n\
+             resource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 0\ngcd = \"Normal\"\n\
+             range_mm = 5_000\ncast_while_moving = true\nschool = \"Alchemy\"\n{extra}effects = [\n{effects}]\n"
+        ))
+        .expect("an ability")
+    };
+    let ok = |template: &str, probe: &AbilityData, class: Option<&ClassData>| {
+        let errors = crate::tooltip::check(template, probe, class);
+        assert!(errors.is_empty(), "{template}: {errors:?}");
+    };
+    let refused =
+        |template: &str, probe: &AbilityData, class: Option<&ClassData>, expected: &str| {
+            let errors = crate::tooltip::check(template, probe, class);
+            assert!(
+                errors.iter().any(|e| e.contains(expected)),
+                "{template}: {errors:?}"
+            );
+        };
+    // A gain: its own, or a proc's.
+    let gains = ability(
+        concat!(
+            "  { type = \"GainResource\", resource = \"Mana\", amount = 5 },\n",
+            "  { type = \"Proc\", duration_ms = 2_000, on = \"OnParry\", effects = [{ type = \"GainResource\", resource = \"Mana\", amount = 3 }] },\n",
+            "  { type = \"ResourceRates\", resource = \"Mana\", duration_ms = 2_000, gain_percent = 50 },\n",
+            "  { type = \"ResourceRates\", resource = \"Mana\", duration_ms = 2_000, regen_percent = 50 },\n",
+            "  { type = \"Purge\", types = [\"Magic\"], priority = [\"Buffs\"], max = 1 },\n",
+        ),
+        "",
+    );
+    ok(
+        "{gain} {gain.1} {gain.2} {rate} {rate.3} {purge} {purge.5}",
+        &gains,
+        None,
+    );
+    refused("{gain.3}", &gains, None, "effect 3 has no gain");
+    // A regeneration change is not a gain rate.
+    refused("{rate.4}", &gains, None, "effect 4 has no rate");
+    refused(
+        "{then}",
+        &gains,
+        None,
+        "no effect of the ability has a then",
+    );
+    // A conditional's two amounts and its blows' categories; a branch
+    // without an amount has none.
+    let branches = ability(
+        concat!(
+            "  { type = \"Conditional\", condition = { type = \"TargetStunned\" }, then = [{ type = \"Damage\", amount = 9, categories = [\"Physical\"] }], else = [{ type = \"Heal\", amount = 4 }] },\n",
+            "  { type = \"Conditional\", condition = { type = \"Empowered\" }, then = [{ type = \"Damage\", amount = 2, categories = [\"Shadow\"] }] },\n",
+        ),
+        "conditions = [{ type = \"Any\", conditions = [{ type = \"TargetHealthAbove\", percent = 80 }, { type = \"TargetHealthBelow\", percent = 20 }] }]\n",
+    );
+    ok(
+        "{then} {else} {then.2} {category} {category.2} above {above}, below {below}",
+        &branches,
+        None,
+    );
+    refused("{else.2}", &branches, None, "effect 2 has no else");
+    refused("{above}", &gains, None, "the ability has no above");
+    refused("{below}", &gains, None, "the ability has no below");
+    // A class gain its aura turns on: only with the class, and only a rule
+    // naming this ability.
+    refused("{aura_gain}", &gains, None, "the ability has no aura_gain");
+    let mut class = fixture().classes()[TEST].clone();
+    refused(
+        "{aura_gain}",
+        &gains,
+        Some(&class),
+        "the ability has no aura_gain",
+    );
+    let rule = |field: &str| -> GainData {
+        toml::from_str(&format!(
+            "trigger = \"OnDamageTaken\"\namount = 5\n{field} = \"probe\"\n"
+        ))
+        .expect("a gain")
+    };
+    for field in ["while_aura", "from_aura"] {
+        class.resources[0].gains = vec![rule(field)];
+        ok("{aura_gain}", &gains, Some(&class));
+    }
+    refused(
+        "{aura_gain.1}",
+        &gains,
+        Some(&class),
+        "is the ability's, not an effect's",
+    );
+    // A channel's walking speed: only on a channel cast while moving.
+    let spin = ability(
+        "  { type = \"Damage\", amount = 9, categories = [\"Physical\"] },\n",
+        "",
+    );
+    refused("{move}", &spin, None, "the ability has no move");
+    let mut walked = spin.clone();
+    walked.channel = Some(toml::from_str("pulses = 4\nmove_percent = 70\n").expect("a channel"));
+    ok("{move} {pulses}", &walked, None);
+    walked.cast_while_moving = false;
+    refused("{move}", &walked, None, "the ability has no move");
+    // `{category}` reads a branch's blows; a branch without one has none.
+    let healing = ability(
+        "  { type = \"Conditional\", condition = { type = \"TargetStunned\" }, then = [{ type = \"Heal\", amount = 4 }] },\n",
+        "",
+    );
+    refused(
+        "{category}",
+        &healing,
+        None,
+        "no effect of the ability has a category",
+    );
 }
 
 /// Every shipped template fills from its own ability (the embedded data
@@ -6656,7 +6774,7 @@ fn shipped_tooltips_are_valid() {
         let ability = data.ability(spell);
         if let Some(template) = &ability.tooltip {
             assert!(
-                crate::tooltip::check(template, ability).is_empty(),
+                crate::tooltip::check(template, ability, data.owner(spell)).is_empty(),
                 "{}",
                 ability.id
             );
@@ -6760,7 +6878,8 @@ fn an_unbuilt_class_guide_may_wait_but_is_never_checked() {
 
 /// Every shipped roster class has its guide written from its class file
 /// (ADR 0124: authored ahead of the kits, so Phase 3 checks rather than
-/// writes it), and only the test classes say it was checked.
+/// writes it), and only the test classes and the kits whose step f checked
+/// their guide (the Gladiator, 2026-12-13) say it was checked.
 #[test]
 fn every_shipped_class_has_a_complete_guide() {
     let data = CombatData::embedded();
@@ -6772,8 +6891,124 @@ fn every_shipped_class_has_a_complete_guide() {
         for (name, points) in guide.lists() {
             assert!(!points.is_empty(), "{}: guide.{name}", class.id);
         }
-        let test_class = class.id == "test" || class.fixture;
-        assert_eq!(guide.checked, test_class, "{}: guide.checked", class.id);
+        let checked = class.id == "test" || class.fixture || class.id == "gladiator";
+        assert_eq!(guide.checked, checked, "{}: guide.checked", class.id);
+    }
+}
+
+/// The Gladiator's guide (Phase 3 step f, ADR 0124) states the kit's
+/// numbers as the data has them: the guide has no placeholders, so this
+/// fails when a retune leaves its typed numbers stale (edit the guide).
+#[test]
+fn the_gladiator_guide_matches_its_data() {
+    let data = CombatData::embedded();
+    let class = data.class_of(Class::Gladiator).unwrap();
+    let guide = &class.guide;
+    assert!(guide.checked);
+    let ability = |id: &str| class.abilities.iter().find(|a| a.id == id).unwrap();
+    let momentum = class.resources.iter().find(|r| r.id == "Momentum").unwrap();
+    let rule =
+        |pick: &dyn Fn(&GainData) -> bool| momentum.gains.iter().find(|g| pick(g)).unwrap().amount;
+    let own_gain = |id: &str| {
+        ability(id)
+            .effects
+            .iter()
+            .find_map(|e| match e {
+                EffectData::GainResource { amount, .. } => Some(*amount),
+                EffectData::Proc { effects, .. } => effects.iter().find_map(|inner| match inner {
+                    EffectData::GainResource { amount, .. } => Some(*amount),
+                    _ => None,
+                }),
+                _ => None,
+            })
+            .unwrap()
+    };
+    let control_landed = class
+        .passives
+        .iter()
+        .flat_map(|p| &p.effects)
+        .find_map(|e| match e {
+            PassiveEffectData::ResourceGain { gain, .. }
+                if gain.trigger == GainTrigger::OnControlLanded =>
+            {
+                Some(gain.amount)
+            }
+            _ => None,
+        })
+        .unwrap();
+    let grit = rule(&|g| g.while_aura.as_deref() == Some("grit"));
+    let challenge = rule(&|g| g.from_aura.as_deref() == Some("champions_challenge"));
+    assert_eq!(grit, challenge, "the guide gives one number for both");
+    let roar_rate = ability("roar_of_the_stands")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::ResourceRates { gain_percent, .. } => Some(*gain_percent),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(roar_rate, 100, "the guide says Roar doubles gains");
+    let decay = momentum.decay.unwrap();
+    assert_eq!(decay.every_ms, 1_000, "the guide says a second");
+    assert_eq!(decay.when, DecayWhen::OutOfCombat);
+    let idle_s = data.rules().resources.out_of_combat_ms / 1_000;
+    for phrase in [
+        format!("swings +{}", rule(&|g| g.trigger == GainTrigger::OnSwing)),
+        format!("Sweeping Cut +{}", own_gain("sweeping_cut")),
+        format!("Headlong +{}", own_gain("headlong")),
+        format!(
+            "weapon blows taken +{}",
+            rule(&|g| g.trigger == GainTrigger::OnWeaponBlowTaken)
+        ),
+        format!("control landed +{control_landed}"),
+        format!("parries +{}", own_gain("champions_guard")),
+        format!("hits under Grit or Challenge +{grit}"),
+        format!("Decays {} a second after {idle_s} s", decay.amount),
+    ] {
+        assert!(
+            guide.resource.contains(&phrase),
+            "{phrase:?} in {:?}",
+            guide.resource
+        );
+    }
+    // Decapitate's windows, from its cast gate.
+    let gate = |above: bool| {
+        fn find(conditions: &[ConditionData], above: bool) -> Option<u32> {
+            conditions.iter().find_map(|c| match c {
+                ConditionData::TargetHealthAbove { percent } if above => Some(*percent),
+                ConditionData::TargetHealthBelow { percent } if !above => Some(*percent),
+                ConditionData::Any { conditions } | ConditionData::All { conditions } => {
+                    find(conditions, above)
+                }
+                _ => None,
+            })
+        }
+        find(&ability("decapitate").conditions, above).unwrap()
+    };
+    assert!(guide.opener.contains(&format!("above {}%", gate(true))));
+    assert!(guide.burst.contains(&format!("below {}%", gate(false))));
+    let duration = |id: &str| {
+        ability(id)
+            .effects
+            .iter()
+            .find_map(crate::tooltip::duration_ms)
+            .unwrap()
+            / 1_000
+    };
+    let counterplay = guide.counterplay.join(" | ");
+    for phrase in [
+        format!(
+            "At {} Momentum a Crowd-Pleaser",
+            ability("crowd_pleaser").resource_cost
+        ),
+        format!("for {} s", duration("roar_of_the_stands")),
+        format!("wait {} s", duration("champions_guard")),
+        format!("above {}%", gate(false)),
+    ] {
+        assert!(
+            counterplay.contains(&phrase),
+            "{phrase:?} in {counterplay:?}"
+        );
     }
 }
 
@@ -6872,7 +7107,7 @@ fn the_gladiator_data_holds_its_kit_file() {
     assert!(file.attack.as_ref().is_some_and(|a| a.icon_id.is_some()));
     assert!(file.emblem.is_some());
     // Playable and offered: its own kit closed by the shared Break Free,
-    // the guide complete but unchecked (step f).
+    // the guide complete and checked against the kit (step f).
     assert!(file.playable && !file.fixture);
     assert!(data.is_playable(Class::Gladiator) && data.is_offered(Class::Gladiator));
     let kit = data.kit_of(Class::Gladiator);
@@ -6881,7 +7116,7 @@ fn the_gladiator_data_holds_its_kit_file() {
         kit.last().map(|&spell| data.ability(spell).id.as_str()),
         Some("break_free")
     );
-    assert!(!file.guide.checked);
+    assert!(file.guide.checked);
 }
 
 /// The attack input of a class (ADR 0125, the user's decision 2026-12-13):

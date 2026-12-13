@@ -1271,9 +1271,30 @@ fn guide_row(guide: &data::GuideData) -> String {
     out
 }
 
+/// A resource: its id, maximum and start, and the gains an ability's aura
+/// turns on (`while_aura` or `from_aura`, for `{aura_gain}`, ADR 0121), if
+/// any.
 fn resource_row(indent: &str, resource: &data::ResourceData) -> String {
+    let aura_gains: Vec<String> = resource
+        .gains
+        .iter()
+        .flat_map(|gain| {
+            // A rule may name both: each is a gain its aura turns on.
+            let mut abilities: Vec<&String> =
+                gain.while_aura.iter().chain(&gain.from_aura).collect();
+            abilities.dedup();
+            abilities.into_iter().map(move |ability| {
+                format!("{{ ability: {}, amount: {} }}", quote(ability), gain.amount)
+            })
+        })
+        .collect();
+    let aura_gains = if aura_gains.is_empty() {
+        String::new()
+    } else {
+        format!(", auraGains: [{}]", aura_gains.join(", "))
+    };
     format!(
-        "{indent}{{ id: {}, max: {}, start: {} }},\n",
+        "{indent}{{ id: {}, max: {}, start: {}{aura_gains} }},\n",
         quote(&resource.id),
         resource.max,
         resource.start
@@ -2050,6 +2071,10 @@ export type ResourceRow = {{
   readonly id: string;
   readonly max: number;
   readonly start: number;
+  /** Gains an ability's aura turns on (`while_aura` or `from_aura`, ADR
+   * 0108): each hit taken under Grit, for example. Tooltips name them
+   * (`{{aura_gain}}`, ADR 0121). */
+  readonly auraGains?: readonly {{ readonly ability: SpellKey; readonly amount: number }}[];
 }};
 
 /** One class (docs/ABILITIES.md, ADR 0095); `index` is its number on the wire. */

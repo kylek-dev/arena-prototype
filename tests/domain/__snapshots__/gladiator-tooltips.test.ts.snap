@@ -1,0 +1,222 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Gladiator's tooltips > fill every ability of its kit from the data 1`] = `
+{
+  "Break Free": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 2 min",
+      "Range: Self",
+      "School: None",
+    ],
+    "text": "Break out of a stun, incapacitate or fear. Usable while controlled and off the global cooldown; roots, slows and silences stay.",
+  },
+  "Broadside": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 30 s",
+      "Range: Self",
+      "School: Martial",
+      "Area: Up to 3 enemies in a 120° cone 4 m long in front of you",
+      "Diminishing returns: Displacement",
+    ],
+    "text": "Swat the enemies in front of you with the flat of the blade, knocking them 5 m straight back: up to 3 enemies in a 120° cone 4 m long in front of you. No damage.",
+  },
+  "Champion's Challenge": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 45 s",
+      "Range: 20 m",
+      "School: Martial",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Challenge an enemy for 6 seconds: it deals 30% less damage to everyone but you, and each of its hits on you builds 5 Momentum.",
+  },
+  "Champion's Guard": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 150 s",
+      "Range: Self",
+      "School: Martial",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Hold the blade crosswise for 6 seconds: enemy weapon blows from in front are parried and deal nothing, and other damage taken is lowered by 30%. Each parry builds 10 Momentum. Off the global cooldown.",
+  },
+  "Crowd-Pleaser": {
+    "facts": [
+      "Cost: 40 Momentum",
+      "Cast: Instant",
+      "Cooldown: 6 s",
+      "Range: 2 m",
+      "School: Martial",
+    ],
+    "text": "A two-handed overhead blow for 4,200 Physical damage, or 5,400 against a stunned target.",
+  },
+  "Decapitate": {
+    "facts": [
+      "Cost: 30 Momentum",
+      "Cast: Instant",
+      "Cooldown: 15 s",
+      "Range: 2 m",
+      "School: Martial",
+    ],
+    "text": "Only against a target above 80% or below 20% health: a heavy blow for 4,800 Physical damage above, 6,600 below.",
+  },
+  "Fistful of Sand": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 30 s",
+      "Range: 5 m",
+      "School: Martial",
+      "Dispel: Cannot be dispelled",
+      "Diminishing returns: Incapacitate",
+    ],
+    "text": "Fling sand in an enemy's eyes to incapacitate it for 3 seconds; any damage breaks it.",
+  },
+  "Grit": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 1 min",
+      "Range: Self",
+      "School: Martial",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Grit your teeth for 6 seconds: damage taken lowered by 30%, and each hit taken builds an extra 5 Momentum. Off the global cooldown.",
+  },
+  "Guardbreaker": {
+    "facts": [
+      "Cost: 20 Momentum",
+      "Cast: Instant",
+      "Cooldown: 30 s",
+      "Range: 2 m",
+      "School: Martial",
+    ],
+    "text": "Shatter every absorb shield on your target and strip 1 Magic buff at random, then strike for 1,800 Physical damage.",
+  },
+  "Headlong": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 20 s",
+      "Range: 8–25 m",
+      "School: Martial",
+    ],
+    "text": "Rush along the ground to an enemy 8–25 m away, building 20 Momentum. Blockers and roots stop it, and it cannot be used while rooted.",
+  },
+  "Heel Cutter": {
+    "facts": [
+      "Cost: 10 Momentum",
+      "Cast: Instant",
+      "Cooldown: None",
+      "Range: 2 m",
+      "School: Martial",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Slash at your target's heels for 900 Physical damage and slow its movement by 50% for 8 seconds.",
+  },
+  "Millwheel": {
+    "facts": [
+      "Cost: 30 Momentum",
+      "Cast: Channel 3 s, 4 pulses",
+      "Cooldown: 35 s",
+      "Range: 4 m",
+      "School: Martial",
+      "Area: Up to 3 enemies within 4 m of you",
+    ],
+    "text": "Spin the greatsword for 3 seconds, walking at 70% speed: 4 pulses, each dealing 900 Physical damage to your target and to enemies carrying your Heel Cutter, Serrated Draw or Champion's Challenge, up to 3 enemies within 4 m of you. Your target must be within 4 m to start.",
+  },
+  "Pommel Crack": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 15 s",
+      "Range: 2 m",
+      "School: Martial",
+    ],
+    "text": "Crack the pommel into your target for 600 Physical damage, interrupting its cast and locking out that spell's school for 3 seconds. Off the global cooldown.",
+  },
+  "Roar of the Stands": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 2 min",
+      "Range: Self",
+      "School: Martial",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Play to the crowd for 12 seconds: damage dealt raised by 20%, Momentum gains raised by 100%, and Vaulting Strike deals damage where it lands. A gold dust aura marks it. Off the global cooldown.",
+  },
+  "Serrated Draw": {
+    "facts": [
+      "Cost: 10 Momentum",
+      "Cast: Instant",
+      "Cooldown: None",
+      "Range: 2 m",
+      "School: Martial",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Drag the serrated edge across your target for 1,200 Physical damage; the healing it receives is lowered by 35% for 10 seconds.",
+  },
+  "Skull Ringer": {
+    "facts": [
+      "Cost: 20 Momentum",
+      "Cast: Instant",
+      "Cooldown: 45 s",
+      "Range: 2 m",
+      "School: Martial",
+      "Dispel: Cannot be dispelled",
+      "Diminishing returns: Stun",
+    ],
+    "text": "Ring your target's helm with the hilt for 900 Physical damage and stun it for 4 seconds; damage does not break it.",
+  },
+  "Sweeping Cut": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 4.5 s",
+      "Range: 2 m",
+      "School: Martial",
+    ],
+    "text": "A broad greatsword swing at your target for 1,800 Physical damage. Builds 15 Momentum.",
+  },
+  "Unchained": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 90 s",
+      "Range: Self",
+      "School: Martial",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Break your roots and slows and ignore new ones for 5 seconds, moving 30% faster. Off the global cooldown.",
+  },
+  "Vaulting Strike": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 45 s",
+      "Range: 6–18 m",
+      "School: Martial",
+      "Area: Up to 3 enemies within 3 m of the point",
+    ],
+    "text": "Ground target, radius 3 m. Leap to a point 6–18 m away, landing after 0.6 seconds. During Roar of the Stands the landing deals 1,200 Physical damage to up to 3 enemies within 3 m of the point.",
+  },
+  "Victor's Draught": {
+    "facts": [
+      "Cost: 40 Momentum",
+      "Cast: Instant",
+      "Cooldown: 45 s",
+      "Range: Self",
+      "School: Martial",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Drink to victory: heal for 3,000 at once and 3,000 more over 8 seconds.",
+  },
+}
+`;
