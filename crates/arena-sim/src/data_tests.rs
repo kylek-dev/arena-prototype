@@ -6463,6 +6463,99 @@ fn icon_ids_are_checked() {
     }
 }
 
+/// Passive and emblem icons (ADR 0120, amended in Phase 3 step d): a
+/// passive of a playable roster class names its icon, a test class's may;
+/// a class's emblem is optional; both are well formed, and every icon of
+/// the data (abilities', passives', weapon attacks' and emblems') is one
+/// thing's alone.
+#[test]
+fn passive_and_emblem_icons_are_checked() {
+    let at = "[auto_attack]";
+    let passive = |icon: &str| {
+        edit(
+            FIXTURE_CLASSES[PD],
+            at,
+            &format!(
+                "[[passives]]\nid = \"steady_hands\"\nname = \"Steady Hands\"\n{icon}effects = [{{ type = \"CategoryDamage\", category = \"Arcane\", percent = 5 }}]\n\n{at}"
+            ),
+        )
+    };
+    let named = passive("icon_id = \"steady-hands\"\n");
+    let data = load(FIXTURE_COMBAT, [&named, FIXTURE_CLASSES[TEST]]).unwrap();
+    let file = data.class_of(Class::PlagueDoctor).unwrap();
+    assert_eq!(file.passives[0].icon_id.as_deref(), Some("steady-hands"));
+    assert_eq!(file.emblem, None, "an emblem is optional");
+    // A playable roster class's passive must name one.
+    let errors = load(FIXTURE_COMBAT, [&passive(""), FIXTURE_CLASSES[TEST]]).unwrap_err();
+    assert_error(&errors, &["passive `steady_hands`", "`icon_id` is missing"]);
+    // Well formed, and not another thing's icon.
+    let errors = load(
+        FIXTURE_COMBAT,
+        [
+            &passive("icon_id = \"Steady_Hands\"\n"),
+            FIXTURE_CLASSES[TEST],
+        ],
+    )
+    .unwrap_err();
+    assert_error(
+        &errors,
+        &["passive `steady_hands`", "lowercase letters and digits"],
+    );
+    let errors = load(
+        FIXTURE_COMBAT,
+        [&passive("icon_id = \"mend\"\n"), FIXTURE_CLASSES[TEST]],
+    )
+    .unwrap_err();
+    assert_error(
+        &errors,
+        &[
+            "passive `steady_hands`",
+            "`icon_id` `mend` is already the icon of",
+            "ability `mend`",
+        ],
+    );
+    // An emblem: read as written, checked like any icon.
+    let colour = "colour = \"ochre-1\"\n";
+    let emblem = |id: &str| edit(&named, colour, &format!("{colour}emblem = \"{id}\"\n"));
+    let data = load(
+        FIXTURE_COMBAT,
+        [&emblem("plague-mask"), FIXTURE_CLASSES[TEST]],
+    )
+    .unwrap();
+    assert_eq!(
+        data.class_of(Class::PlagueDoctor)
+            .unwrap()
+            .emblem
+            .as_deref(),
+        Some("plague-mask")
+    );
+    let errors = load(
+        FIXTURE_COMBAT,
+        [&emblem("Plague Mask"), FIXTURE_CLASSES[TEST]],
+    )
+    .unwrap_err();
+    assert_error(
+        &errors,
+        &[
+            "class `plaguedoctor` emblem",
+            "`emblem` `Plague Mask` must be",
+        ],
+    );
+    let errors = load(
+        FIXTURE_COMBAT,
+        [&emblem("steady-hands"), FIXTURE_CLASSES[TEST]],
+    )
+    .unwrap_err();
+    assert_error(
+        &errors,
+        &[
+            "class `plaguedoctor` emblem",
+            "`emblem` `steady-hands` is already the icon of",
+            "passive `steady_hands`",
+        ],
+    );
+}
+
 /// Tooltip templates (ADR 0121): read as written, and refused when the page
 /// could not fill them from the ability's own data.
 #[test]
@@ -6771,6 +6864,13 @@ fn the_gladiator_data_holds_its_kit_file() {
         assert!(ability.vfx_id.is_some(), "{}", ability.id);
         assert!(ability.tooltip.is_some(), "{}", ability.id);
     }
+    // Its icons (step d): every passive, the weapon attack (Two-Handed
+    // Arc) and the class emblem name one.
+    for passive in &file.passives {
+        assert!(passive.icon_id.is_some(), "{}", passive.id);
+    }
+    assert!(file.attack.as_ref().is_some_and(|a| a.icon_id.is_some()));
+    assert!(file.emblem.is_some());
     // Playable and offered: its own kit closed by the shared Break Free,
     // the guide complete but unchecked (step f).
     assert!(file.playable && !file.fixture);

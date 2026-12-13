@@ -1751,3 +1751,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important; bots read only what their seat sees. Minor (fixed): Break Free's draw order restored, uses counted per team, the binary checks finished matches, a seed sweep (lowest count Vaulting Strike 8), anchor and flare regression tests, a test comment.
 - **Learnings:** a proof that every ability is used needs a seed sweep, or one retune drops a rare ability to zero.
 - **Next Recommended Slice:** Gladiator step d, icons (`auto/gladiator-icons`).
+
+## 2026-12-13 — Class kits Phase 3, Gladiator step d: icons (partial)
+- **Branch / Commit:** `auto/gladiator-icons`
+- **Base / PR:** `auto/gladiator-bots` (#214), stacked
+- **Lane:** B (icons pending human review), with Lane A for the data and pipeline changes
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 recipe step d for the Gladiator (ADR 0120 amended, ADR 0124 noted).
+- **Changes:** passive `icon_id` and class `emblem`, one icon-id namespace across kinds, manifest entries with `kind`; passive icons in the guide and the emblem in the picker and guide header with fallbacks; 8 Gladiator icons painted with `gen-image.sh` (Two-Handed Arc, Sweeping Cut, Crowd-Pleaser, Roar of the Stands, Millwheel, Decapitate, Pommel Crack, Fistful of Sand); `scripts/icon_contact_sheet.py`. The log noted the batch; the user was asked not to use Antigravity during it.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1434 Rust, 70 Python plus 10 under uv, 75 node, 110 Vitest files / 821 tests; headless winner 0; smoke 1137 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical. Important (fixed): provenance updated for the rerun's icon and counts. Minor (fixed): masters prepared before checks, Two-Handed Arc's place stated, a temporary path removed, passives in the spellbook deferred, sword proportions flagged for review.
+- **Learnings:** Gemini's image quota ran out after about eight icons; split a class's icons across quota windows and keep the batch resumable (it skips existing masters).
+- **Next Recommended Slice:** Gladiator step e, visuals and animation (`auto/gladiator-visuals`); the 14 remaining icons once the quota resets.

@@ -436,6 +436,7 @@ describe("engine snapshot boundary", () => {
       name: `Class ${index}`,
       role: "caster" as const,
       colour: "arcane-5",
+      emblem: null,
       summary: "A synthetic class.",
       playable: true,
       fixture: false,
@@ -444,6 +445,7 @@ describe("engine snapshot boundary", () => {
       includes: [],
       kit: [0],
       attack: null,
+      passives: [],
       guide: CLASSES[0].guide,
     });
     const classes = [

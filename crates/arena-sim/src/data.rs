@@ -669,6 +669,14 @@ pub struct ClassData {
     pub includes: Vec<String>,
     /// Class colour: a swatch id in `docs/palette.json`.
     pub colour: String,
+    /// The class emblem's painted icon (ADR 0120, amended for emblems): an
+    /// icon id, prepared like an ability's, that the class picker and the
+    /// class guide show beside the class's name (the name alone until it is
+    /// prepared). Optional: a class gets its emblem with its icons (step d
+    /// of its kit in the class kits plan). Unique among every icon of the
+    /// data.
+    #[serde(default)]
+    pub emblem: Option<String>,
     /// Health of a fighter of this class: each class has its own pool, a
     /// balance lever (the user's decision, 2026-12-12; values set in Phase
     /// 3a), 1 to `MAX_AMOUNT`.
@@ -981,6 +989,12 @@ pub struct PassiveData {
     pub id: String,
     /// Display name.
     pub name: String,
+    /// Its painted icon (ADR 0120, amended for passives), in the icon id's
+    /// form (`data::is_icon_id`) and unique among every icon of the data:
+    /// shown beside the passive in the class guide. Required on every
+    /// passive of a playable roster class, optional on the test classes'.
+    #[serde(default)]
+    pub icon_id: Option<String>,
     /// One to four modifiers.
     pub effects: Vec<PassiveEffectData>,
 }
@@ -4354,51 +4368,99 @@ pub fn is_vfx_id(id: &str) -> bool {
     id.len() <= MAX_VFX_ID_CHARS && is_icon_id(id)
 }
 
-/// Checks the abilities' icon ids (ADR 0120): each well formed and one
-/// ability's alone, and present on every ability of a playable roster
-/// class and every shared ability, which players see on their bars. The
-/// test classes' abilities may go without (a text symbol stands in).
+/// Checks the icon ids of the data (ADR 0120): an ability's, a passive's,
+/// a weapon attack's and a class emblem's, each well formed and one
+/// thing's alone, and present on every ability and passive of a playable
+/// roster class and every shared ability, which players see on their bars
+/// and in the class guide. The test classes' abilities and passives may go
+/// without (a text symbol stands in); an emblem is optional.
 fn validate_icons(
     classes: &[(&str, ClassData)],
     (combat_path, shared): (&str, &[AbilityData]),
     errors: &mut Vec<String>,
 ) {
-    let owned = classes.iter().flat_map(|(path, class)| {
+    // Every icon the data names (ADR 0120): where it is, the field that
+    // names it, its id and whether it is required. Abilities, passives and
+    // emblems are checked here; a weapon attack's icon is checked for its
+    // form with the attack (`check_attack`) and only joins the uniqueness
+    // check here.
+    struct Named<'a> {
+        at: String,
+        field: &'static str,
+        icon: Option<&'a str>,
+        required: bool,
+    }
+    let mut named: Vec<Named<'_>> = Vec::new();
+    for (path, class) in classes {
         let required = class.playable && Class::from_id(&class.id).is_some_and(Class::on_roster);
-        class.abilities.iter().map(move |ability| {
-            (
-                format!("{path}: class `{}` ability `{}`", class.id, ability.id),
-                ability,
+        for ability in &class.abilities {
+            named.push(Named {
+                at: format!("{path}: class `{}` ability `{}`", class.id, ability.id),
+                field: "icon_id",
+                icon: ability.icon_id.as_deref(),
                 required,
-            )
-        })
-    });
-    let common = shared.iter().map(|ability| {
-        (
-            format!("{combat_path}: shared ability `{}`", ability.id),
-            ability,
-            true,
-        )
-    });
+            });
+        }
+        for passive in &class.passives {
+            named.push(Named {
+                at: format!("{path}: class `{}` passive `{}`", class.id, passive.id),
+                field: "icon_id",
+                icon: passive.icon_id.as_deref(),
+                required,
+            });
+        }
+        if let Some(attack) = &class.attack
+            && attack.weapon
+            && let Some(icon) = attack.icon_id.as_deref()
+            && is_icon_id(icon)
+        {
+            named.push(Named {
+                at: format!("{path}: class `{}` weapon attack", class.id),
+                field: "attack.icon_id",
+                icon: Some(icon),
+                required: false,
+            });
+        }
+        named.push(Named {
+            at: format!("{path}: class `{}` emblem", class.id),
+            field: "emblem",
+            icon: class.emblem.as_deref(),
+            required: false,
+        });
+    }
+    for ability in shared {
+        named.push(Named {
+            at: format!("{combat_path}: shared ability `{}`", ability.id),
+            field: "icon_id",
+            icon: ability.icon_id.as_deref(),
+            required: true,
+        });
+    }
     let mut seen: BTreeMap<&str, String> = BTreeMap::new();
-    for (at, ability, required) in owned.chain(common) {
-        let Some(icon) = ability.icon_id.as_deref() else {
+    for Named {
+        at,
+        field,
+        icon,
+        required,
+    } in named
+    {
+        let Some(icon) = icon else {
             if required {
                 errors.push(format!(
-                    "{at}: `icon_id` is missing (every ability of a playable roster class, and every shared ability, names its painted icon)"
+                    "{at}: `{field}` is missing (every ability and passive of a playable roster class, and every shared ability, names its painted icon)"
                 ));
             }
             continue;
         };
         if !is_icon_id(icon) {
             errors.push(format!(
-                "{at}: `icon_id` `{icon}` must be lowercase letters and digits in words joined by single hyphens, starting with a letter, at most {MAX_ICON_ID_CHARS} characters"
+                "{at}: `{field}` `{icon}` must be lowercase letters and digits in words joined by single hyphens, starting with a letter, at most {MAX_ICON_ID_CHARS} characters"
             ));
             continue;
         }
         if let Some(other) = seen.get(icon) {
             errors.push(format!(
-                "{at}: `icon_id` `{icon}` is already the icon of {other}"
+                "{at}: `{field}` `{icon}` is already the icon of {other}"
             ));
             continue;
         }

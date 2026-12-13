@@ -39,6 +39,7 @@ function row(
     name: id.toUpperCase(),
     role,
     colour: "arcane-5",
+    emblem: null,
     summary: `Who ${id} is.`,
     playable,
     fixture: false,
@@ -47,6 +48,7 @@ function row(
     includes: [],
     kit,
     attack: null,
+    passives: [],
     guide: guideOf(id, playable),
   };
 }
@@ -354,7 +356,8 @@ describe("the attack input (ADR 0125)", () => {
 
   it("matches the shipped data: the default class casts Pulse, the Gladiator swings", () => {
     expect(attackOf(DEFAULT_CLASS)).toEqual({ spell: "pulse" });
-    expect(attackOf("gladiator")).toEqual({ weapon: true });
+    // Its painted icon is Two-Handed Arc's (Phase 3 step d).
+    expect(attackOf("gladiator")).toEqual({ weapon: true, icon: "two-handed-arc" });
     expect(attackOf("plaguedoctor")).toEqual({ spell: "pulse" });
   });
 });

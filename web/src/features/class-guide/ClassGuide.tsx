@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { SPELLS } from "../../domain/abilities/catalog";
 import { contextFor } from "../../domain/abilities/tooltip-template";
 import { spellRow } from "../../domain/casting";
+import { classEmblem, passivesOf } from "../../domain/class-icons";
 import {
   classById,
   classGroups,
@@ -21,6 +22,7 @@ import { classGuide, closeClassGuide, openClassGuide } from "../../state/windows
 import { DockWindow } from "../../ui/DockWindow";
 import { SpellTooltip } from "../abilities/SpellDetails";
 import { SpellIcon } from "../abilities/SpellIcon";
+import { ClassEmblem } from "./ClassEmblem";
 import "./class-guide.css";
 
 /** The class colour (a palette swatch) as the variable the guide's name and
@@ -29,12 +31,13 @@ function colourStyle(row: Pick<ClassRow, "colour">) {
   return { "--class-colour": `var(--pal-${row.colour})` } as CSSProperties;
 }
 
-/** One class's guide (ADR 0124), from the class table alone: its name in
- * the class colour, who it is, its role and resource, how to play,
- * strengths, weaknesses and how to beat it, then every ability of its kit
- * with its icon and its tooltip filled at the class's own pool. Parts a
- * class in development has not written yet are left out. Pure, so tests
- * render it with any row. */
+/** One class's guide (ADR 0124), from the class table alone: its emblem
+ * (once prepared) and its name in the class colour, who it is, its role
+ * and resource, how to play, strengths, weaknesses and how to beat it,
+ * then every ability of its kit with its icon and its tooltip filled at the
+ * class's own pool, and its passives with their icons. Parts a class in
+ * development has not written yet are left out. Pure, so tests render it
+ * with any row. */
 export function ClassGuide({ row }: { row: ClassRow }) {
   const guide = row.guide;
   const notice = guideNotice(row);
@@ -42,9 +45,12 @@ export function ClassGuide({ row }: { row: ClassRow }) {
   const kit = kitOf(row.id);
   const context = contextFor(row.id);
   const headingId = `class-guide-${row.id}`;
+  const passives = passivesOf(row);
+  const emblem = classEmblem(row) !== undefined;
   return (
     <article className="class-guide" aria-labelledby={headingId} style={colourStyle(row)}>
-      <header className="class-guide-header">
+      <header className={`class-guide-header${emblem ? " has-emblem" : ""}`}>
+        <ClassEmblem row={row} className="class-guide-emblem" />
         <h3 className="class-guide-name" id={headingId}>
           {classLabel(row)}
         </h3>
@@ -108,6 +114,21 @@ export function ClassGuide({ row }: { row: ClassRow }) {
           </ol>
         )}
       </section>
+      {passives.length > 0 && (
+        <section className="class-guide-section" aria-label="Passives">
+          <h4>Passives</h4>
+          <ul className="class-guide-passives">
+            {passives.map((passive) => (
+              <li key={passive.id} className="class-guide-passive" data-passive={passive.id}>
+                <span className="class-guide-icon" aria-hidden="true">
+                  <SpellIcon spell={passive} />
+                </span>
+                <span className="class-guide-passive-name">{passive.name}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </article>
   );
 }

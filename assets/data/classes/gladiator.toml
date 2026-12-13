@@ -22,13 +22,16 @@ name = "Gladiator"
 role = "melee"
 # Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
 colour = "ember-5"
+# Its emblem (ADR 0120): the painted icon the class picker and guide show.
+emblem = "gladiator-emblem"
 # Health (ADR 0094). Proposed (Phase 3a), user to tune: 10% above the
 # 30,000 reference, since it must stand and trade blows in melee and has
 # no full immunity (Champion's Guard turns only melee from the front).
 health_pool = 33_000
 # The attack input (ADR 0125): it has a weapon, so the input engages the
-# target and the weapon swings at it (ADR 0099).
-attack = { weapon = true }
+# target and the weapon swings at it (ADR 0099). Its icon is the passive
+# Two-Handed Arc of the class file: the greatsword's swings.
+attack = { weapon = true, icon_id = "two-handed-arc" }
 # The first sentence of the Identity section of docs/classes/gladiator.md.
 summary = "The Gladiator is the arena's champion: a fighter in scarred plate swinging a two-handed greatsword, playing to the stands."
 # The in-game class guide (ADR 0124), shortened for the screen from
@@ -94,6 +97,7 @@ gains = [
 [[passives]]
 id = "spectacle"
 name = "Spectacle"
+icon_id = "spectacle"
 effects = [
   { type = "ResourceGain", resource = "Momentum", gain = { trigger = "OnInterrupt", amount = 10, abilities = ["pommel_crack"] } },
   { type = "ResourceGain", resource = "Momentum", gain = { trigger = "OnControlLanded", amount = 10, abilities = ["skull_ringer", "fistful_of_sand"] } },

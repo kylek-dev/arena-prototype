@@ -614,7 +614,7 @@ Recipe per class (each step a slice or a short stack):
   health, Break Free on long control, attacking enemy summons and
   companions when sensible, from 1.10c). Proof: a bot-vs-bot headless run per
   class finishes with every active ability used at least once.
-- [ ] **d. Icons.** One per ability and passive, plus a class emblem, from
+- [ ] **d. Icons.** (Gladiator partly done 2026-12-13: passive and emblem icon ids and their display; 8 of 22 icons painted; the other 14 wait for the Gemini quota to reset and are listed in `assets/README.md` and BACKLOG.) One per ability and passive, plus a class emblem, from
   the style brief; pending human review.
 - [ ] **e. Visuals and animation.** The class's spell looks in the
   registry, its weapon in hand where it has one, cast and attack clips

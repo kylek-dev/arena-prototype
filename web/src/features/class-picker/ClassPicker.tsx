@@ -1,9 +1,11 @@
 import { useId, useRef, type CSSProperties, type KeyboardEvent } from "react";
 import type { ClassRow } from "../../generated/spells.js";
+import { classEmblem } from "../../domain/class-icons";
 import { classById, classGroups, classLabel, isSelectable, roleLine } from "../../domain/classes";
 import { chooseClass, classChoice, classSaveError } from "../../state/class-choice";
 import { useStore } from "../../state/store";
 import { ClassGuideButton } from "../class-guide/ClassGuide";
+import { ClassEmblem } from "../class-guide/ClassEmblem";
 import "./class-picker.css";
 
 /** The class colour (a palette swatch, docs/classes/TEMPLATE.md) as a CSS
@@ -14,7 +16,7 @@ function colourStyle(row: Pick<ClassRow, "colour">) {
 
 /** The class picker (ADR 0097): the nine roster classes by role, then the
  * test kit, each name in its class colour with its role, resources and one
- * line on who it is. A class whose kit is not built yet is listed but "In
+ * line on who it is, beside its emblem once prepared (ADR 0120). A class whose kit is not built yet is listed but "In
  * development" and cannot be chosen.
  *
  * One radio group (the ARIA radio pattern): Tab reaches the chosen class;
@@ -78,7 +80,7 @@ export function ClassPicker({ label = "Class", id }: { label?: string; id?: stri
                     }}
                     type="button"
                     role="radio"
-                    className="class-picker-entry"
+                    className={`class-picker-entry${classEmblem(row) ? " has-emblem" : ""}`}
                     data-class={row.id}
                     aria-checked={row.id === chosen}
                     aria-disabled={selectable ? undefined : true}
@@ -90,6 +92,7 @@ export function ClassPicker({ label = "Class", id }: { label?: string; id?: stri
                       if (selectable) chooseClass(row.id);
                     }}
                   >
+                    <ClassEmblem row={row} className="class-picker-emblem" />
                     <span className="class-picker-title">
                       <span className="class-picker-name">{classLabel(row)}</span>
                       {!selectable && <span className="class-picker-status">In development</span>}

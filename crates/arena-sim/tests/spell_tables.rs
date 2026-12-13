@@ -1340,11 +1340,14 @@ fn table(data: &CombatData) -> String {
         };
         let _ = writeln!(
             out,
-            "  {{\n    id: {},\n    index: {},\n    name: {},\n    role: \"{role}\",\n    colour: {},\n    summary: {},\n    playable: {},\n    fixture: {},\n    healthPool: {},\n    resources: [",
+            "  {{\n    id: {},\n    index: {},\n    name: {},\n    role: \"{role}\",\n    colour: {},\n    emblem: {},\n    summary: {},\n    playable: {},\n    fixture: {},\n    healthPool: {},\n    resources: [",
             quote(&file.id),
             class.index(),
             quote(&file.name),
             quote(&file.colour),
+            file.emblem
+                .as_deref()
+                .map_or_else(|| "null".to_owned(), quote),
             quote(&file.summary),
             file.playable,
             file.fixture,
@@ -1355,10 +1358,11 @@ fn table(data: &CombatData) -> String {
         }
         let _ = writeln!(
             out,
-            "    ],\n    includes: [{}],\n    kit: [{}],\n    attack: {},",
+            "    ],\n    includes: [{}],\n    kit: [{}],\n    attack: {},\n    passives: [{}],",
             includes.join(", "),
             kit.join(", "),
             attack_row(file.attack.as_ref()),
+            passive_rows(data, file),
         );
         out.push_str(&guide_row(&file.guide));
         out.push_str("  },\n");
@@ -2056,6 +2060,9 @@ export type ClassRow = {{
   readonly role: \"melee\" | \"caster\" | \"healer\";
   /** A swatch id in docs/palette.json. */
   readonly colour: string;
+  /** Its emblem's painted icon (ADR 0120): `assets/icons/spells/<emblem>-{{128,256}}.webp`;
+   * null for a class without one, shown by its name alone. */
+  readonly emblem: string | null;
   /** One sentence on who the class is, for the class picker (ADR 0097). */
   readonly summary: string;
   /** Whether a seat may play it. */
@@ -2072,8 +2079,19 @@ export type ClassRow = {{
   /** What its attack input does (ADR 0125): its weapon swings, or its
    * basic spell is cast; `null` for a class whose data does not say yet. */
   readonly attack: AttackRow | null;
+  /** Its passives (ADR 0098), those of the classes it includes first. */
+  readonly passives: readonly PassiveRow[];
   /** Its in-game guide (ADR 0124). */
   readonly guide: ClassGuide;
+}};
+
+/** A passive of a class (ADR 0098): always on, never cast. */
+export type PassiveRow = {{
+  readonly id: string;
+  readonly name: string;
+  /** Its painted icon (ADR 0120): `assets/icons/spells/<icon>-{{128,256}}.webp`;
+   * null for a test passive without one, which shows a text symbol. */
+  readonly icon: string | null;
 }};
 
 /** A class's attack input (ADR 0125). */
@@ -2127,13 +2145,22 @@ fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// The icon manifest (ADR 0120): every ability with a painted icon, in
-/// spell index order, with the class folder its master lives in
-/// (`assets/icons/source/<class>/<icon>.png` or `.jpg`; `shared` for a
-/// shared ability). `scripts/prepare_icons.py` reads it.
-fn manifest(data: &CombatData) -> String {
-    let mut out = format!("{{\n  \"generated\": {},\n  \"icons\": [", quote(BANNER));
-    let mut first = true;
+/// One painted icon of the data (ADR 0120): its id, the class folder its
+/// master lives in, what it is (`ability`, `attack`, `passive` or
+/// `emblem`), the id of what it paints and its name.
+struct IconEntry<'a> {
+    icon: &'a str,
+    class: &'a str,
+    kind: &'static str,
+    id: &'a str,
+    name: String,
+}
+
+/// Every icon the data names, in manifest order: the abilities in spell
+/// index order, then each class in data order with its weapon attack's
+/// icon, its passives' and its emblem.
+fn icon_entries(data: &CombatData) -> Vec<IconEntry<'_>> {
+    let mut entries = Vec::new();
     for spell in data.spell_ids() {
         let ability = data.ability(spell);
         let Some(icon) = &ability.icon_id else {
@@ -2142,16 +2169,65 @@ fn manifest(data: &CombatData) -> String {
         let class = data
             .owner(spell)
             .map_or(data::SHARED_ICON_FOLDER, |class| class.id.as_str());
+        entries.push(IconEntry {
+            icon,
+            class,
+            kind: "ability",
+            id: &ability.id,
+            name: ability.name.clone(),
+        });
+    }
+    for class in data.classes() {
+        if let Some(icon) = class.attack.as_ref().and_then(|a| a.icon_id.as_deref()) {
+            entries.push(IconEntry {
+                icon,
+                class: &class.id,
+                kind: "attack",
+                id: "attack",
+                name: format!("{} weapon attack", class.name),
+            });
+        }
+        for passive in &class.passives {
+            if let Some(icon) = &passive.icon_id {
+                entries.push(IconEntry {
+                    icon,
+                    class: &class.id,
+                    kind: "passive",
+                    id: &passive.id,
+                    name: passive.name.clone(),
+                });
+            }
+        }
+        if let Some(icon) = &class.emblem {
+            entries.push(IconEntry {
+                icon,
+                class: &class.id,
+                kind: "emblem",
+                id: &class.id,
+                name: format!("{} emblem", class.name),
+            });
+        }
+    }
+    entries
+}
+
+/// The icon manifest (ADR 0120): every painted icon of the data
+/// ([`icon_entries`]) with the class folder its master lives in
+/// (`assets/icons/source/<class>/<icon>.png` or `.jpg`; `shared` for a
+/// shared ability). `scripts/prepare_icons.py` reads it.
+fn manifest(data: &CombatData) -> String {
+    let mut out = format!("{{\n  \"generated\": {},\n  \"icons\": [", quote(BANNER));
+    for (n, entry) in icon_entries(data).iter().enumerate() {
         let _ = write!(
             out,
-            "{}\n    {{ \"icon\": {}, \"class\": {}, \"ability\": {}, \"name\": {} }}",
-            if first { "" } else { "," },
-            quote(icon),
-            quote(class),
-            quote(&ability.id),
-            quote(&ability.name),
+            "{}\n    {{ \"icon\": {}, \"class\": {}, \"kind\": {}, \"id\": {}, \"name\": {} }}",
+            if n == 0 { "" } else { "," },
+            quote(entry.icon),
+            quote(entry.class),
+            quote(entry.kind),
+            quote(entry.id),
+            quote(&entry.name),
         );
-        first = false;
     }
     out.push_str("\n  ]\n}\n");
     out
@@ -2188,17 +2264,23 @@ fn generated_spell_tables_match_the_data() {
     }
 }
 
-/// The manifest names every icon id of the data once, in spell order, and
-/// only those.
+/// The manifest names every icon id of the data once (abilities in spell
+/// order, then weapon attacks, passives and emblems), and only those.
 #[test]
 fn the_icon_manifest_lists_every_icon() {
     let data = CombatData::embedded();
     let manifest = manifest(data);
-    let icons: Vec<_> = data
+    let mut icons: Vec<String> = data
         .spell_ids()
         .filter_map(|spell| data.ability(spell).icon_id.clone())
         .collect();
-    assert!(!icons.is_empty());
+    let abilities = icons.len();
+    assert!(abilities > 0);
+    for class in data.classes() {
+        icons.extend(class.attack.iter().filter_map(|a| a.icon_id.clone()));
+        icons.extend(class.passives.iter().filter_map(|p| p.icon_id.clone()));
+        icons.extend(class.emblem.clone());
+    }
     assert_eq!(manifest.matches("\"icon\": ").count(), icons.len());
     let mut from = 0;
     for icon in &icons {
@@ -2207,10 +2289,31 @@ fn the_icon_manifest_lists_every_icon() {
             .find(&entry)
             .unwrap_or_else(|| panic!("{entry} in order"));
     }
+    let mut unique = icons.clone();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), icons.len(), "every icon once");
     assert!(manifest.contains(&format!(
-        "\"class\": {}, \"ability\": \"break_free\"",
+        "\"class\": {}, \"kind\": \"ability\", \"id\": \"break_free\"",
         quote(data::SHARED_ICON_FOLDER)
     )));
+    // The Gladiator's weapon attack, its passives and its emblem are listed
+    // in its folder (Phase 3 step d), each passive of a playable roster
+    // class with an icon.
+    let gladiator = data.class("gladiator").expect("the Gladiator");
+    assert!(
+        manifest.contains("\"class\": \"gladiator\", \"kind\": \"attack\", \"id\": \"attack\"")
+    );
+    assert!(
+        manifest.contains("\"class\": \"gladiator\", \"kind\": \"emblem\", \"id\": \"gladiator\"")
+    );
+    assert!(!gladiator.passives.is_empty());
+    for passive in &gladiator.passives {
+        assert!(manifest.contains(&format!(
+            "\"class\": \"gladiator\", \"kind\": \"passive\", \"id\": {}",
+            quote(&passive.id)
+        )));
+    }
 }
 
 /// The table holds every spell once, in index order, as the rules see it.
@@ -2235,6 +2338,31 @@ fn quoting_escapes_what_javascript_needs() {
     assert_eq!(quote("Mark of Ruin"), "\"Mark of Ruin\"");
     assert_eq!(quote("a\"b\\c\nd"), "\"a\\\"b\\\\c\\nd\"");
     assert_eq!(quote("\u{1}"), "\"\\u0001\"");
+}
+
+/// A class's passives as the page reads them (ADR 0098): those of the
+/// classes it includes first, as the rules apply them, each with its id,
+/// name and painted icon (ADR 0120) or null.
+fn passive_rows(data: &CombatData, file: &data::ClassData) -> String {
+    let rows: Vec<String> = file
+        .includes
+        .iter()
+        .filter_map(|id| data.class(id))
+        .chain(std::iter::once(file))
+        .flat_map(|class| &class.passives)
+        .map(|passive| {
+            format!(
+                "{{ id: {}, name: {}, icon: {} }}",
+                quote(&passive.id),
+                quote(&passive.name),
+                passive
+                    .icon_id
+                    .as_deref()
+                    .map_or_else(|| "null".to_owned(), quote),
+            )
+        })
+        .collect();
+    rows.join(", ")
 }
 
 /// A class's attack input as the page reads it (ADR 0125).
@@ -2274,12 +2402,33 @@ fn the_table_lists_every_class_and_its_kit() {
         // Its attack input (ADR 0125), as the rules resolve it.
         let attack = match arena_sim::spells::class_kit(class).attack {
             None => "attack: null,".to_owned(),
-            Some(arena_sim::spells::Attack::Weapon) => "attack: { weapon: true },".to_owned(),
+            // A weapon's painted icon, when it names one, follows.
+            Some(arena_sim::spells::Attack::Weapon) => "attack: { weapon: true".to_owned(),
             Some(arena_sim::spells::Attack::Spell(spell)) => {
                 format!("attack: {{ spell: {} }},", quote(spell.key()))
             }
         };
         assert!(row.contains(&attack), "{attack} in {row}");
+        // Its emblem and its passives' icons (ADR 0120), as the data names
+        // them.
+        let file = data.class_of(class).expect("every class has a file");
+        let emblem = match &file.emblem {
+            Some(icon) => format!("emblem: {},", quote(icon)),
+            None => "emblem: null,".to_owned(),
+        };
+        assert!(row.contains(&emblem), "{emblem} in {row}");
+        for passive in &file.passives {
+            let icon = passive
+                .icon_id
+                .as_deref()
+                .map_or_else(|| "null".to_owned(), quote);
+            let entry = format!(
+                "{{ id: {}, name: {}, icon: {icon} }}",
+                quote(&passive.id),
+                quote(&passive.name)
+            );
+            assert!(row.contains(&entry), "{entry} in {row}");
+        }
     }
 }
 

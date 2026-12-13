@@ -57,6 +57,30 @@
 .class-picker-entry[aria-disabled="true"] > * {
   opacity: 0.55;
 }
+/* With an emblem (ADR 0120, amended): a square tile, edged in dark night
+   stone, left of the text and spanning its lines; nothing round. */
+.class-picker-entry.has-emblem {
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: 10px;
+}
+.class-picker-entry.has-emblem > :not(.class-picker-emblem) {
+  grid-column: 2;
+}
+.class-picker-emblem {
+  grid-row: 1 / span 3;
+  align-self: start;
+  display: block;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border: 1px solid var(--pal-night-1);
+  border-radius: 1px;
+}
+.class-picker-emblem .class-emblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .class-picker-title {
   display: flex;
   align-items: baseline;

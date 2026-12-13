@@ -349,6 +349,83 @@ plaque, socket and bar troughs sit.
 - **Status:** in use for review; the user has not yet accepted it in the
   browser ([ADR 0052](../docs/decisions/0052-art-scope-and-quality-bar.md)).
 
+## Gladiator icons, part 1 (2026-12-13)
+
+`assets/icons/spells/{two-handed-arc,sweeping-cut,crowd-pleaser,roar-of-the-stands,millwheel,decapitate,pommel-crack,fistful-of-sand}-{128,256}.webp`:
+the first 8 of the Gladiator's 22 icons (Phase 3 Gladiator step d of the class
+kits plan; [ADR 0120](../docs/decisions/0120-icon-ids-and-the-icon-pipeline.md)
+as amended), painted to the brief in
+[ART-PRODUCTION.md](../docs/ART-PRODUCTION.md) "Spell icons". `two-handed-arc`
+is the weapon attack's icon (the class file's passive Two-Handed Arc).
+
+- **Generated** by Claude (the step d implementer) on 2026-12-13 with
+  `scripts/gen-image.sh`: Google Gemini image generation (Nano Banana) through
+  the Antigravity CLI (`agy` 1.5.30, its image-generator subagent, default
+  orchestrating model) on the user's Gemini subscription, authorised for this
+  plan. One image per call, 1:1, with three reference images for style only
+  (the sample masters `test/clout.jpg`, `test/blight.jpg`, `shared/break-free.jpg`,
+  all from the same tool), the prompt ending "Match only the painting style,
+  brushwork, lighting and full-bleed framing of the reference icons; paint the
+  new subject above, not theirs." Every prompt is the brief's template with
+  (subject; light; ground):
+  - Two-Handed Arc: a heavy greatsword swung diagonally down with one long
+    curved slash trail; pale white-gold trail; deep crimson (damage).
+  - Sweeping Cut: a greatsword slashing sideways in a wide low sweep, trailing
+    a fan of glittering pale gold sand; gold glitter and a white edge glint;
+    deep crimson.
+  - Crowd-Pleaser: a greatsword raised straight up for an overhead blow, seen
+    from below, dark against a blazing burst; gold and white sunburst; deep
+    crimson.
+  - Roar of the Stands: a greatsword held point-up in triumph, wrapped in a
+    rising swirl of gold dust; gold dust; deep crimson.
+  - Millwheel: a greatsword spinning flat seen from above, sweeping a spiral
+    whirlwind of flung pale sand; pale gold sand and white streaks; deep
+    crimson.
+  - Decapitate: an empty dented steel helmet from the side, a greatsword edge
+    cutting level across its neckline with one thin scarlet line of light;
+    deep crimson.
+  - Pommel Crack: a greatsword's pommel smashing a small wisp of blue-white
+    magic into sparks; blue-white sparks and a white flash; deep violet
+    (control).
+  - Fistful of Sand (made later the same day, 2026-12-13, when the
+    orchestrator reran the implementer's batch script unchanged, before the
+    quota ran out again): a spray of glittering golden sand flung at the
+    viewer from a steel gauntlet at the lower edge, bursting into a blinding
+    cloud; golden sand and a hazy glare; deep violet. Painted as an open
+    steel gauntlet with the sand bursting from the palm; a thin strip of
+    leather shows at the wrist (accepted: small, not brown-dominant).
+  Each master was looked at against the rejection checklist (none rejected)
+  and on a contact sheet at 128 and 40 px. Gemini output carries Google's
+  invisible SynthID watermark. AI assistance does not establish exclusive
+  rights.
+- **Masters** (1024² JPEG, gitignored), SHA-256, under
+  `assets/icons/source/gladiator/`:
+  `two-handed-arc.jpg` `214127ff7acd5efb7cb8429951c87944e5a1f82ec4b2f7aca3cb8408770dcdd7`,
+  `sweeping-cut.jpg` `f70df229009be5e844151422fa1764e30edd73196a6c0d1093e8d26866f06651`,
+  `crowd-pleaser.jpg` `180031998d8977f4d05173024b76947451729a594f5b10c64857a54bb8b4fd9c`,
+  `roar-of-the-stands.jpg` `934e6215697bf93705909c4b512b19ac609d465eba75c7867c28d6993f2b7211`,
+  `millwheel.jpg` `310274685bf12f1ceb132081f15ab891ec4df8175ff2e79ccc1f842dbe7a4cad`,
+  `decapitate.jpg` `e464240e4b6de388f445536c563a264e0e6d9b0b059da4ecdd8e6454b526d768`,
+  `pommel-crack.jpg` `4bf7d292ffaedaf31470c8b7c71786f476f1bb2ca48c0127d59566fc97a32940`,
+  `fistful-of-sand.jpg` `8c3abb8bd56aca64542c93d2a35c84ffd004a43cbf7914ece52e32137eeb654c`.
+- **Prepared** by `scripts/prepare_icons.py`: the whole square, darkest tones
+  lifted to palette `night-1`, Lanczos downscale in linear light to 128 px and
+  256 px, WebP quality 90.
+- **Not generated (failures):** Skull Ringer failed twice (first call and one
+  retry): the subscription's image quota was exhausted (HTTP 429
+  `RESOURCE_EXHAUSTED`, reset in about 4 h 50 min). The rerun made Fistful of
+  Sand, then hit the quota again (Skull Ringer's third attempt failed with
+  it). 14 remain pending (quota) and show their text symbols until painted:
+  Skull Ringer, Heel Cutter, Broadside (deep violet); Champion's Guard,
+  Grit, Victor's Draught (dark slate); Headlong, Vaulting Strike, Unchained
+  (deep teal); Serrated Draw, Guardbreaker, Champion's Challenge (deep blue);
+  the passive Spectacle (deep blue); the emblem `gladiator-emblem` (near-black
+  night ground, coral light). Their planned subjects follow the kit file's
+  icon briefs (docs/classes/gladiator.md) rewritten to the brief (no figures
+  or faces, no brown; Unchained snaps thorny roots rather than a shackle, so
+  it does not repeat Break Free).
+- **Status:** pending human review ([UI-REVIEW.md](../docs/UI-REVIEW.md)).
+
 ## Spell icons: Break Free, Blight and Clout (2026-12-13)
 
 `assets/icons/spells/{break-free,blight,clout}-{128,256}.webp`: the first

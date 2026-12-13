@@ -23,8 +23,9 @@ except ImportError:  # check.sh's python3 has neither; the image test runs under
     Image = None
 
 
-def entry(icon, klass='plaguedoctor'):
-    return {'icon': icon, 'class': klass, 'ability': icon.replace('-', '_'), 'name': icon.title()}
+def entry(icon, klass='plaguedoctor', kind='ability'):
+    return {'icon': icon, 'class': klass, 'kind': kind, 'id': icon.replace('-', '_'),
+            'name': icon.title()}
 
 
 class IconPipelineTests(unittest.TestCase):
@@ -56,8 +57,15 @@ class IconPipelineTests(unittest.TestCase):
         self.assertTrue(listed)
         for item in listed:
             self.assertRegex(item['icon'], r'^[a-z][a-z0-9]*(-[a-z0-9]+)*$')
-            self.assertTrue(item['class'] and item['ability'] and item['name'])
+            self.assertTrue(item['class'] and item['id'] and item['name'])
+            self.assertIn(item['kind'], ('ability', 'attack', 'passive', 'emblem'))
         self.assertIn('break-free', [item['icon'] for item in listed])
+        # Passives, weapon attacks and emblems are listed beside abilities
+        # (ADR 0120, amended): the Gladiator's, in its class folder.
+        gladiator = {item['kind']: item['icon'] for item in listed if item['class'] == 'gladiator'}
+        self.assertEqual(gladiator.get('emblem'), 'gladiator-emblem')
+        self.assertEqual(gladiator.get('attack'), 'two-handed-arc')
+        self.assertEqual(gladiator.get('passive'), 'spectacle')
         # Every hand framing names an icon of the data.
         self.assertLessEqual(set(icons.FRAMING), {item['icon'] for item in listed})
 
@@ -95,6 +103,18 @@ class IconPipelineTests(unittest.TestCase):
         code, out, _ = self.run_main('--check')
         self.assertEqual(code, 0)
         self.assertIn('all 2 icon masters are present', out)
+
+    def test_passive_and_emblem_masters_are_found_like_abilities(self):
+        self.write_manifest(entry('spectacle', 'gladiator', 'passive'),
+                            entry('gladiator-emblem', 'gladiator', 'emblem'))
+        self.master('gladiator', 'spectacle.jpg')
+        code, _, err = self.run_main('--check')
+        self.assertEqual(code, 1)
+        # The missing one is named with what it paints.
+        self.assertIn('emblem `gladiator_emblem`', err)
+        self.assertIn(str(self.source / 'gladiator' / 'gladiator-emblem') + '.png or .jpg', err)
+        self.master('gladiator', 'gladiator-emblem.png')
+        self.assertEqual(self.run_main('--check')[0], 0)
 
     def test_icons_can_be_picked_by_id_and_unknown_ids_are_refused(self):
         self.write_manifest(entry('pulse'), entry('mend'))

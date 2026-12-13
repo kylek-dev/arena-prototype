@@ -7,6 +7,7 @@ import { InvitePrompt } from "../../web/src/features/friends/InvitePrompt";
 import { Spellbook } from "../../web/src/features/spellbook/Spellbook";
 import { ActionBars } from "../../web/src/features/action-bars/ActionBars";
 import { CLASS_KEY, classGroups, classLabel, kitOf } from "../../web/src/domain/classes";
+import { classEmblem } from "../../web/src/domain/class-icons";
 import { CLASSES, DEFAULT_CLASS, SPELLS } from "../../web/src/generated/spells.js";
 import { classChoice } from "../../web/src/state/class-choice";
 import { matchQueue } from "../../web/src/state/network";
@@ -67,6 +68,22 @@ describe("the class picker", () => {
     const chosen = screen.getByRole("radio", { name: "Test kit" });
     expect(chosen.getAttribute("aria-checked")).toBe("true");
     expect(radios.filter((radio) => radio.tabIndex === 0)).toEqual([chosen]);
+  });
+
+  it("shows a class's emblem beside its name once prepared, else the name alone", () => {
+    render(<ClassPicker />);
+    const radios = within(screen.getByRole("radiogroup", { name: "Class" })).getAllByRole("radio");
+    for (const [index, entry] of ORDER.entries()) {
+      const emblem = classEmblem(entry);
+      const tile = radios[index].querySelector(".class-picker-emblem img");
+      expect(tile?.getAttribute("src") ?? null, entry.id).toBe(emblem?.x1 ?? null);
+      expect(radios[index].classList.contains("has-emblem")).toBe(emblem !== undefined);
+      // Decorative: the radio's name stays the class's.
+      expect(radios[index].getAttribute("aria-label")).toContain(classLabel(entry));
+    }
+    // A class without an emblem (the test kit) shows only its text.
+    const test = radios.find((radio) => radio.getAttribute("data-class") === "test");
+    expect(test?.querySelector(".class-picker-emblem")).toBeNull();
   });
 
   it("shows classes in development, readable but disabled", async () => {

@@ -224,12 +224,28 @@ proposed, pending the user's review of the first sample in
   rather than painting grey on grey.
 - **Original.** No likeness to another game's icons.
 - **Passives and class emblems** (Phase 3) follow the same brief; a passive
-  takes its role's ground.
+  takes its role's ground. A **class emblem** has no role: its ground is a
+  near-black night wash (`night-1` to `night-2`) and its light is the class
+  colour, so it never reads as an ability. Make it the class's one object
+  (its weapon, its tool), different from every ability's subject, since the
+  picker and the guide show it beside the name at 40 to 48 px.
+- **One class, many weapons.** A class whose abilities share one weapon
+  (the Gladiator's greatsword) must vary the composition from icon to icon,
+  not only the light: an angle, a close-up of part of the weapon, the thing
+  it strikes, or an effect without the weapon, so a bar of them does not
+  read as one icon repeated.
 
 ### Prompt template
 
 `scripts/gen-image.sh --aspect 1:1 "<prompt>" assets/icons/source/<class>/<icon_id>.jpg`
-(`<class>` is the class file's id, `shared` for a shared ability). The prompt:
+(`<class>` is the class file's id, `shared` for a shared ability; a passive's,
+a weapon attack's and an emblem's master go in the class's folder too). To
+keep a class's icons one family with the first sample, pass the sample masters
+as style references (`--ref assets/icons/source/test/clout.jpg --ref
+assets/icons/source/test/blight.jpg --ref assets/icons/source/shared/break-free.jpg`)
+and end the prompt with "Match only the painting style, brushwork, lighting and
+full-bleed framing of the reference icons; paint the new subject above, not
+theirs." The prompt:
 
 > Square game ability icon, a hand-painted stylized fantasy digital painting
 > with visible painterly brushwork, like a painted action-bar icon. One clear
@@ -255,7 +271,9 @@ once, then logged and skipped (the class kits plan, "Icons").
 ### Rejection checklist
 
 Look at the master and at the 128 px file shrunk to 40 px beside the other
-icons (a contact sheet). Regenerate when any holds:
+icons (a contact sheet: `uv run --no-project --with pillow python
+scripts/icon_contact_sheet.py OUT.png --class <class>`, OUT outside the
+repository). Regenerate when any holds:
 
 - text, letters, numbers or rune-like writing anywhere;
 - a border, frame, ring, circular halo or badge, or a ground that is not
@@ -272,7 +290,9 @@ icons (a contact sheet). Regenerate when any holds:
 
 1. The ability names its icon in data: `icon_id` (lowercase words joined by
    hyphens; [ABILITIES.md](ABILITIES.md) §3), required on every ability of a
-   playable roster class and every shared ability.
+   playable roster class and every shared ability; a passive's `icon_id`
+   (required on a playable roster class's), a weapon's `attack.icon_id` and
+   a class's `emblem` (§2.2) are icons too.
 2. Regenerate the manifest: `ARENA_WRITE_GENERATED=1 cargo test -p arena-sim
    --test spell_tables` writes `assets/icons/manifest.json` with the spell
    tables.

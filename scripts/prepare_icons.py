@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Prepare HUD spell icons from generated masters (ADR 0120).
 
-The list of icons comes from the combat data: every ability's ``icon_id``,
-gathered into ``assets/icons/manifest.json`` by the spell table generator
-(``ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables``).
-Each icon's master lives in the gitignored ``assets/icons/source/<class>/``
-as ``<icon_id>.png`` or ``<icon_id>.jpg`` (``shared/`` for an ability every
-class has); ``scripts/gen-image.sh`` writes them there, following the style
-brief in docs/ART-PRODUCTION.md. The prepared WebP files in
+The list of icons comes from the combat data: every ability's and
+passive's ``icon_id``, a weapon attack's ``attack.icon_id`` and a class's
+``emblem``, gathered into ``assets/icons/manifest.json`` by the spell table
+generator (``ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test
+spell_tables``). Each icon's master lives in the gitignored
+``assets/icons/source/<class>/`` as ``<icon_id>.png`` or ``<icon_id>.jpg``
+(``shared/`` for an ability every class has); ``scripts/gen-image.sh``
+writes them there, following the style brief in docs/ART-PRODUCTION.md. The prepared WebP files in
 ``assets/icons/spells/<icon_id>-{128,256}.webp`` are tracked and imported by
 the web UI, so the build never runs this script. Rerun it after adding or
 replacing a master:
@@ -61,7 +62,8 @@ class IconError(Exception):
 
 
 def load_manifest(path=MANIFEST):
-    """The manifest's icons: dicts with ``icon``, ``class``, ``ability`` and ``name``."""
+    """The manifest's icons: dicts with ``icon``, ``class``, ``kind`` (``ability``,
+    ``attack``, ``passive`` or ``emblem``), ``id`` (what it paints) and ``name``."""
     try:
         icons = json.loads(Path(path).read_text())["icons"]
     except (OSError, ValueError, KeyError) as error:
@@ -86,7 +88,8 @@ def select(icons, wanted):
     if unknown:
         raise IconError(
             "not an icon of the manifest: " + ", ".join(unknown)
-            + " (an ability names its icon with `icon_id` in assets/data)"
+            + " (an ability or passive names its icon with `icon_id` in assets/data,"
+            " a weapon attack with `attack.icon_id`, a class with `emblem`)"
         )
     return [entry for entry in icons if entry["icon"] in wanted]
 
@@ -105,7 +108,7 @@ def master_path(entry, source=SOURCE):
         raise IconError(f"icon `{entry['icon']}` has several masters ({names}): keep one")
     if not found:
         raise IconError(
-            f"icon `{entry['icon']}` ({entry['name']}, ability `{entry['ability']}`) "
+            f"icon `{entry['icon']}` ({entry['name']}, {entry['kind']} `{entry['id']}`) "
             f"has no master: make {folder / entry['icon']}.png or .jpg "
             "(scripts/gen-image.sh, style brief in docs/ART-PRODUCTION.md)"
         )

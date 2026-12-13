@@ -45,10 +45,36 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+/* With an emblem (ADR 0120, amended): a square tile, edged in dark night
+   stone like the ability icons, left of the name and role line; nothing
+   round. */
+.class-guide-header.has-emblem {
+  grid-template-columns: 48px 1fr auto;
+  column-gap: 10px;
+}
+.class-guide-emblem {
+  grid-row: 1 / span 2;
+  align-self: center;
+  display: block;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border: 1px solid var(--pal-night-1);
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 1px var(--pal-stone-2);
+}
+.class-guide-emblem .class-emblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .class-guide-role-line {
   grid-column: 1 / -1;
   color: var(--gray-11);
   font-size: 12px;
+}
+.class-guide-header.has-emblem .class-guide-role-line {
+  grid-column: 2 / -1;
 }
 .class-guide-summary {
   color: var(--gray-12);
@@ -143,6 +169,29 @@
   font-size: 22px;
   line-height: 1;
   color: var(--pal-sky-6);
+}
+/* Passives: the icon and the name, in the abilities' rows. */
+.class-guide-passives {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.class-guide-passive {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--pal-night-4);
+}
+.class-guide-passive:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+.class-guide-passive-name {
+  color: var(--gray-12);
+  font-weight: 700;
 }
 .class-guide-ability .spell-tooltip {
   width: auto;

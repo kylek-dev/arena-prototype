@@ -27,7 +27,19 @@ The four painted icons (Pulse, Rift Bolt, Quell, Mend) were wired by hand: a dic
 - An ability of a kit going playable without an `icon_id` fails validation; one with an id but no prepared files shows its symbol and `prepare_icons.py` fails until the master exists.
 - The frozen loader fixture's PlagueDoctor names its four icons (it is a playable roster class).
 - **Tests:** the page test checks that every prepared pair the data names is picked up and that an unprepared or missing icon shows the symbol. The script's tests run in `check.sh` without Pillow; its image tests run there too under `uv` (pinned Pillow and NumPy) where `uv` is installed, and the check that the tracked WebPs are what their masters make runs only on a machine holding the masters (they are not in Git), skipping elsewhere.
-- **Follow-up (before Phase 3 step d):** passives (`[[passives]]`) and class emblems have no `icon_id` and are not in the manifest yet; the plan's step d paints both, so both need an id (a passive's `icon_id`, a class's `emblem_icon_id` or similar) and manifest entries first.
+- **Follow-up (before Phase 3 step d):** passives (`[[passives]]`) and class emblems have no `icon_id` and are not in the manifest yet; the plan's step d paints both, so both need an id (a passive's `icon_id`, a class's `emblem_icon_id` or similar) and manifest entries first. Done in the amendment below.
+
+## Amendment: passives and class emblems (2026-12-13, Phase 3 Gladiator step d)
+
+**Status: proposed (implemented on `auto/gladiator-icons`); the Gladiator's icons are pending the user's review ([UI-REVIEW.md](../UI-REVIEW.md)).**
+
+- **A passive's `icon_id`** (`[[passives]]`), in the ability form: **required** on every passive of a playable roster class, optional on the test classes' (the `test` class's Keen Verdict has none). The class guide lists a class's passives (those of its includes first, as the rules apply them) after its abilities, each with its icon or, until prepared, the text symbol ◈.
+- **A class's `emblem`**, an icon id in the same form, **optional**: a class gets one with its icons (step d of its kit), so the PlagueDoctor, whose kit is still the shared four spells, has none yet. The class picker shows it as a 40 px square tile left of the entry's text and the class guide as a 48 px tile left of the name, each in the thin black stone edge of the guide's ability icons; without a prepared emblem both show the name alone, as before.
+- **One namespace:** every icon id of the data (abilities', passives', a weapon's `attack.icon_id`, emblems') is one thing's alone (`validate_icons`), since each names one file in one folder. The weapon attack's id was only checked for its form before.
+- **Manifest:** after the abilities (spell order), each class in data order adds its weapon attack's icon, its passives' and its emblem's, all in the class's folder. Every entry says its `kind` (`ability`, `attack`, `passive`, `emblem`) and the `id` of what it paints (an ability or passive id, `attack`, or the class id), replacing the `ability` field; `prepare_icons.py` names both in its messages and prepares every kind the same way into `assets/icons/spells/` (one folder, so the page's one glob finds them all).
+- **Class table:** each class row carries `emblem` (the id or null) and `passives` (`{ id, name, icon }`). The page finds both with `iconImage`, as abilities (`domain/class-icons.ts`).
+- **Brief:** passives take their role's ground; an emblem has no role, so its ground is near-black night (`night-1` to `night-2`) and the class colour is its light ([ART-PRODUCTION.md](../ART-PRODUCTION.md) "Spell icons").
+- **The Gladiator** names `two-handed-arc` (its weapon attack, the class file's passive Two-Handed Arc), `spectacle` and `gladiator-emblem`; with its 19 abilities that is 22 icons (Break Free is shared and already painted). Eight were painted in this step; the other 14 wait for the image quota (HTTP 429 on 2026-12-13, [assets/README.md](../../assets/README.md)) and show their symbols, and `prepare_icons.py` names each missing master until then.
 
 ## Alternatives considered
 

@@ -12,6 +12,7 @@ import { DeathRecap } from "../../web/src/features/combat-log/DeathRecap";
 import { shownRecap } from "../../web/src/runtime/combat-log";
 import { contextFor, spellDescription } from "../../web/src/domain/abilities/tooltip-template";
 import { spellRow } from "../../web/src/domain/casting";
+import { classEmblem, PASSIVE_SYMBOL, passivesOf } from "../../web/src/domain/class-icons";
 import {
   classById,
   classLabel,
@@ -128,6 +129,52 @@ describe("one class's guide", () => {
     }
     // Shared abilities are part of the kit too (Break Free).
     expect(kit).toContain(SPELLS.find((spell) => spell.class === null)?.id);
+  });
+
+  it("lists its passives with their icons, and heads it with its emblem once prepared", () => {
+    for (const row of LISTED) {
+      const { container, unmount } = render(<ClassGuide row={row} />);
+      const header = container.querySelector(".class-guide-header") as HTMLElement;
+      const emblem = classEmblem(row);
+      // The emblem's prepared tile, or the name alone.
+      expect(header.querySelector(".class-guide-emblem img")?.getAttribute("src") ?? null).toBe(
+        emblem?.x1 ?? null,
+      );
+      expect(header.classList.contains("has-emblem")).toBe(emblem !== undefined);
+      const passives = passivesOf(row);
+      const section = screen.queryByRole("region", { name: "Passives" });
+      expect(Boolean(section), row.id).toBe(passives.length > 0);
+      const items = container.querySelectorAll(".class-guide-passive");
+      expect([...items].map((item) => item.getAttribute("data-passive"))).toEqual(
+        passives.map((passive) => passive.id),
+      );
+      for (const [index, passive] of passives.entries()) {
+        const item = items[index] as HTMLElement;
+        expect(item.textContent).toContain(passive.name);
+        if (passive.icon)
+          expect(item.querySelector(".spell-icon")?.getAttribute("src")).toBe(passive.icon.x1);
+        else expect(item.querySelector(".spell-symbol")?.textContent).toBe(passive.symbol);
+      }
+      unmount();
+    }
+  });
+
+  it("falls back to a symbol and the bare name while icons are not prepared", () => {
+    const base = classById(DEFAULT_CLASS) as ClassRow;
+    const row: ClassRow = {
+      ...base,
+      emblem: "not-prepared-emblem",
+      passives: [{ id: "unpainted", name: "Unpainted", icon: "not-prepared-passive" }],
+    };
+    const { container } = render(<ClassGuide row={row} />);
+    expect(container.querySelector(".class-guide-emblem")).toBeNull();
+    expect(container.querySelector(".class-guide-header.has-emblem")).toBeNull();
+    const passives = within(screen.getByRole("region", { name: "Passives" }));
+    expect(passives.getByText("Unpainted")).toBeTruthy();
+    expect(container.querySelector(".class-guide-passive .spell-symbol")?.textContent).toBe(
+      PASSIVE_SYMBOL,
+    );
+    expect(container.querySelector(".class-guide-passive .spell-icon")).toBeNull();
   });
 
   it("says when its text describes the planned kit", () => {

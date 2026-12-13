@@ -780,6 +780,9 @@ export type ClassRow = {
   readonly role: "melee" | "caster" | "healer";
   /** A swatch id in docs/palette.json. */
   readonly colour: string;
+  /** Its emblem's painted icon (ADR 0120): `assets/icons/spells/<emblem>-{128,256}.webp`;
+   * null for a class without one, shown by its name alone. */
+  readonly emblem: string | null;
   /** One sentence on who the class is, for the class picker (ADR 0097). */
   readonly summary: string;
   /** Whether a seat may play it. */
@@ -796,8 +799,19 @@ export type ClassRow = {
   /** What its attack input does (ADR 0125): its weapon swings, or its
    * basic spell is cast; `null` for a class whose data does not say yet. */
   readonly attack: AttackRow | null;
+  /** Its passives (ADR 0098), those of the classes it includes first. */
+  readonly passives: readonly PassiveRow[];
   /** Its in-game guide (ADR 0124). */
   readonly guide: ClassGuide;
+};
+
+/** A passive of a class (ADR 0098): always on, never cast. */
+export type PassiveRow = {
+  readonly id: string;
+  readonly name: string;
+  /** Its painted icon (ADR 0120): `assets/icons/spells/<icon>-{128,256}.webp`;
+   * null for a test passive without one, which shows a text symbol. */
+  readonly icon: string | null;
 };
 
 /** A class's attack input (ADR 0125). */
