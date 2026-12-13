@@ -1784,3 +1784,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important; every snapshot number matches the data and the kit. Minor (fixed): `{category}` recursion on both sides, both aura-gain fields carried, `{purge}` wording from data, `{move}` for Millwheel, the guide's missing gains with a consistency test, a test shape the loader refuses.
 - **Learnings:** typed numbers in guide text need a test against the data or a retune silently leaves them wrong.
 - **Next Recommended Slice:** the 14 remaining Gladiator icons once agy's image quota resets; then the Gladiator box and the recipe review, then the Nightblade (`auto/nightblade-data`).
+
+## 2026-12-13 — Class kits Phase 3: recipe changes from the Gladiator pilot
+- **Branch / Commit:** `auto/class-recipe`
+- **Base / PR:** `auto/gladiator-docs` (#217), stacked
+- **Lane:** A (plan text only)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3, "fix the per-class recipe from what it teaches".
+- **Changes:** a "Recipe changes from the Gladiator pilot" block: ask the kit's open rules before step a, write tooltips with placeholders and icon/emblem/attack ids in step a, file locations for tests and bot lists, icon batches split across agy quota windows and run in parallel, held models only for weapon classes, steps f and g merged with snapshot and guide-vs-data tests.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1449 Rust, 70 Python plus 10 under uv, 75 node, 825 Vitest; headless winner 0); smoke, web build and WASM skipped by `--auto` for a plan-only change.
+- **Fresh-Eyes Review:** plan text only; the orchestrator checked each line against the Gladiator slices' logs and ADRs 0120–0127.
+- **Learnings:** recorded in the block itself.
+- **Next Recommended Slice:** Nightblade step a (`auto/nightblade-data`), after one round of kit questions to the user; the Gladiator's 14 icons when the quota resets (about 16:05 local).

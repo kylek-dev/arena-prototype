@@ -625,6 +625,33 @@ Recipe per class (each step a slice or a short stack):
   numbers point at the data file as the source; differences found while
   building are listed under Open questions for the user.
 
+Recipe changes from the Gladiator pilot (2026-12-13), for every later class:
+
+- **Before a:** read the kit file against the engine and put every unclear
+  rule to the user in one round of questions first (the Gladiator needed
+  five decisions in step a). Proposed numbers go to BACKLOG as usual.
+- **a:** write tooltips with the placeholders from the start (ADR 0121 and
+  its amendment, ABILITIES §3.3); give passives an `icon_id` and the class
+  an `emblem` id; set `attack` (`{ weapon = true }` or a basic spell, ADR
+  0125); random draws key on stable spell ids.
+- **b:** behaviour tests in `crates/arena-sim/src/arena_<class>_tests.rs`
+  and a headless scenario module, as for the Gladiator.
+- **c:** the bot list in `assets/data/bots/<class>.toml` (ADR 0126), a
+  seed-swept proof that every active ability is used; the class turns
+  playable here.
+- **d:** agy's image quota is about 8 images per window, separate from the
+  Gemini web app. Run a class's icons as resumable batches (skip existing
+  masters) across windows, and let them run in parallel with the next
+  steps; a class's box waits for its last icon. `scripts/icon_contact_sheet.py`
+  makes the review sheet.
+- **e:** looks, tints and clips in `assets/data/visuals.toml`, a held model
+  under `[held]`/`[classes]` only where the class has a weapon (others are
+  empty-handed, the user's decision); list missing clips (the two-handed
+  swing is first in the queue).
+- **f and g:** one slice. A Vitest snapshot of every filled tooltip (as
+  `tests/domain/gladiator-tooltips.test.ts`), a guide-vs-data test, then
+  `checked = true` and the class file's Status and Open questions.
+
 Per-class boxes (check when a–g are done):
 
 - [ ] Gladiator (pilot)
