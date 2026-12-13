@@ -6382,3 +6382,111 @@ fn icon_ids_are_checked() {
         assert!(is_icon_id(good), "{good:?}");
     }
 }
+
+/// Tooltip templates (ADR 0121): read as written, and refused when the page
+/// could not fill them from the ability's own data.
+#[test]
+fn tooltip_templates_are_checked() {
+    let at = "icon_id = \"pulse\"\n";
+    let with_tooltip = |template: &str| {
+        edit(
+            FIXTURE_CLASSES[PD],
+            at,
+            &format!("{at}tooltip = \"{template}\"\n"),
+        )
+    };
+    // Every kind of placeholder the fixture's Pulse has: bare, by effect,
+    // and the ability's own numbers.
+    let good = "Deals {damage} ({damage.1}) {category} damage within {range}, {cost}, {cooldown}, {school}.";
+    let text = with_tooltip(good);
+    let data = load(FIXTURE_COMBAT, [&text, FIXTURE_CLASSES[TEST]]).expect("a good template");
+    let pulse = data.ability(data.spell_id("pulse").unwrap());
+    assert_eq!(pulse.tooltip.as_deref(), Some(good));
+    // None by default: the page describes it from its effects.
+    let mend = data.ability(data.spell_id("mend").unwrap());
+    assert_eq!(mend.tooltip, None);
+    for (template, expected) in [
+        ("{nonsense}", "unknown placeholder `{nonsense}`"),
+        ("{Damage}", "unknown placeholder `{Damage}`"),
+        (
+            "{damage.2}",
+            "`{damage.2}`: the ability has 1 effect(s), not 2",
+        ),
+        ("{duration.1}", "`{duration.1}`: effect 1 has no duration"),
+        ("{damage.0}", "an effect number counts from 1"),
+        ("{damage.x}", "an effect number counts from 1"),
+        ("{heal}", "`{heal}`: no effect of the ability has a heal"),
+        ("{control}", "no effect of the ability has a control"),
+        ("{cast}", "`{cast}`: the ability has no cast"),
+        ("{area}", "the ability has no area"),
+        ("{range.1}", "`range` is the ability's, not an effect's"),
+        ("Deals {damage", "has a `{` without its `}`"),
+        ("Deals damage}", "has a `}` without its `{`"),
+        ("{da{mage}", "has a `{` without its `}`"),
+        (" ", "is empty"),
+    ] {
+        let errors = load(
+            FIXTURE_COMBAT,
+            [&with_tooltip(template), FIXTURE_CLASSES[TEST]],
+        )
+        .expect_err(template);
+        assert_error(&errors, &["ability `pulse`", "`tooltip`", expected]);
+    }
+    let long = "a".repeat(crate::tooltip::MAX_TOOLTIP_CHARS + 1);
+    assert_error(
+        &load(
+            FIXTURE_COMBAT,
+            [&with_tooltip(&long), FIXTURE_CLASSES[TEST]],
+        )
+        .expect_err("too long"),
+        &["`tooltip`", "is longer than"],
+    );
+    // A control's placeholders on the test class's Clout: its kind, its
+    // diminishing returns, when damage breaks it and its own dispel type.
+    let clout = edit(
+        FIXTURE_CLASSES[TEST],
+        "id = \"clout\"\nname = \"Clout\"\n",
+        "id = \"clout\"\nname = \"Clout\"\ntooltip = \"{control.1} for {duration}, {dr}; {breaks}; {dispel}.\"\n",
+    );
+    load(FIXTURE_COMBAT, [FIXTURE_CLASSES[PD], &clout]).expect("a control's template");
+    // A bare total never adds damage and healing over time; a number names
+    // one. (No valid ability mixes them today: checked on the ability alone.)
+    let mixed: AbilityData = toml::from_str(concat!(
+        "id = \"mixed\"\nname = \"Mixed\"\ntarget_type = \"Enemy\"\nresource = \"None\"\n",
+        "resource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 0\ngcd = \"Normal\"\n",
+        "range_mm = 5_000\ncast_while_moving = true\nschool = \"Alchemy\"\neffects = [\n",
+        "  { type = \"DamageOverTime\", amount = 5, duration_ms = 2_000, tick_interval_ms = 1_000, categories = [\"Poison\"] },\n",
+        "  { type = \"HealOverTime\", amount = 5, duration_ms = 2_000, tick_interval_ms = 1_000 },\n]\n",
+    ))
+    .expect("an ability");
+    let errors = crate::tooltip::check("{total}", &mixed);
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.contains("damage and healing over time")),
+        "{errors:?}"
+    );
+    assert!(crate::tooltip::check("{total.1}, {total.2}", &mixed).is_empty());
+}
+
+/// Every shipped template fills from its own ability (the embedded data
+/// loads, so the loader passed each one).
+#[test]
+fn shipped_tooltips_are_valid() {
+    let data = CombatData::embedded();
+    let templates = SpellId::all()
+        .iter()
+        .filter_map(|&spell| data.ability(spell).tooltip.as_ref())
+        .count();
+    assert!(templates > 0);
+    for &spell in SpellId::all() {
+        let ability = data.ability(spell);
+        if let Some(template) = &ability.tooltip {
+            assert!(
+                crate::tooltip::check(template, ability).is_empty(),
+                "{}",
+                ability.id
+            );
+        }
+    }
+}

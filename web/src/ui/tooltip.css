@@ -70,3 +70,25 @@
 .tooltip-footer {
   font-size: 11px;
 }
+.spell-tooltip {
+  width: min(300px, calc(100vw - 48px));
+}
+/* A spell's facts (ADR 0121): one row per fact, its label muted beside its
+ * value, the same rows in the same order on every spell. */
+.spell-tooltip .tooltip-facts {
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 14px;
+}
+.spell-tooltip .tooltip-facts > div {
+  display: contents;
+}
+.spell-tooltip .tooltip-facts dt {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  align-self: baseline;
+}
+.spell-tooltip .tooltip-facts dd {
+  margin: 0;
+  align-self: baseline;
+}

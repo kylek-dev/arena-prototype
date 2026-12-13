@@ -382,6 +382,7 @@ effects = [{ type = "Heal", amount = 1_500 }]
 [[abilities]]
 id = "test_ground_blast"
 name = "Test Ground Blast"
+tooltip = "Test spell · ground area. Blast {area} for {damage} {category} damage."
 target_type = "Ground"
 resource = "None"
 resource_cost = 0
@@ -403,6 +404,7 @@ max_targets = 3
 [[abilities]]
 id = "test_ground_mend"
 name = "Test Ground Mend"
+tooltip = "Test spell · ground area. Heal {area} for {heal}. Stand still while casting."
 target_type = "Ground"
 resource = "None"
 resource_cost = 0
@@ -424,6 +426,7 @@ max_targets = 3
 [[abilities]]
 id = "test_ground_snare"
 name = "Test Ground Snare"
+tooltip = "Test spell · ground area. Slow {area} that bear your brand by {percent} for {duration}."
 target_type = "Ground"
 resource = "None"
 resource_cost = 0

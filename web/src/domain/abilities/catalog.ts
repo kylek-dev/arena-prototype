@@ -1,7 +1,7 @@
 import type { Snapshot } from "../../bridge/snapshot";
 import type { AbilityId } from "../action-bars/model";
 import { SPELLS as GENERATED_SPELLS } from "../../generated/spells.js";
-import { cooldownRulesText, fillTooltip, groundTargetText, sidesText } from "./tooltip-template";
+import { contextFor, spellDescription } from "./tooltip-template";
 
 /** A painted icon at 1x and 2x for the 64 px slot. Spells without one fall back to `symbol`
  * (the test spells' symbols end in U+FE0E so they draw as text, never colour emoji). */
@@ -39,147 +39,54 @@ export type SpellMeta = {
   friendly?: boolean;
 };
 
-/** How a spell reads without a painted icon, and its tooltip template,
- * whose `{placeholders}` are filled from the combat data (`fillTooltip`).
- * Names, targets, icons (ADR 0120) and every number come from the
- * generated spell table (ADR 0093); templates move into the data with
- * slice 2.2. A spell without an entry shows `FALLBACK_SYMBOL` and no text. */
-type SpellArt = { symbol: string; tooltip: string };
-
 /** Shown for a spell without its own symbol or icon. */
 export const FALLBACK_SYMBOL = "✧\uFE0E";
 
-export const SPELL_ART: Partial<Record<AbilityId, SpellArt>> = {
-  pulse: {
-    symbol: "ϟ",
-    tooltip:
-      "Release a focused burst at your selected opponent. Instant, usable while moving, requires range and line of sight.",
-  },
-  rift_bolt: {
-    symbol: "✦",
-    tooltip:
-      "Channel a heavy arcane bolt at your selected opponent. Stand still while casting; moving cancels the cast.",
-  },
-  quell: {
-    symbol: "⊘",
-    tooltip:
-      "Off-GCD interrupt against a casting opponent. Cancels their cast and locks out that spell's school for {lockout}.",
-  },
-  mend: {
-    symbol: "✚",
-    tooltip:
-      "Channel a restorative heal on your friendly target, or yourself when no ally is targeted. Stand still while casting.",
-  },
-  // Shared by every playable class (ADR 0104). Proposed text and symbol,
-  // pending human review (docs/UI-REVIEW.md).
-  break_free: {
-    symbol: "⛓\uFE0E",
-    tooltip:
-      "Break out of a stun, incapacitate or fear. Instant, off the global cooldown, usable while controlled; roots, slows and silences stay. {cooldown} cooldown.",
-  },
-  haft_strike: {
-    symbol: "⚔\uFE0E",
-    tooltip:
-      "Test spell · weapon blow. Strike an opponent within {range} for {damage} Physical damage. Instant. A disarm stops it; a silence does not.",
-  },
-  blight: {
-    symbol: "☣\uFE0E",
-    tooltip:
-      "Test spell · damage over time (debuff). Poison an opponent for {total} damage over {duration}, {per_tick} {each}. Instant.",
-  },
-  wellspring: {
-    symbol: "❀\uFE0E",
-    tooltip:
-      "Test spell · healing over time (buff). Heal your friendly target, or yourself, for {total} over {duration}, {per_tick} {each}. Instant.",
-  },
-  hobble: {
-    symbol: "⇊\uFE0E",
-    tooltip:
-      "Test spell · movement (debuff). Slow an opponent's movement by {percent} for {duration}. Instant.",
-  },
-  quicken: {
-    symbol: "⇈\uFE0E",
-    tooltip:
-      "Test spell · movement (buff). Quicken your own movement by {percent} for {duration}. Instant.",
-  },
-  fervor: {
-    symbol: "✪\uFE0E",
-    tooltip:
-      "Test spell · modifier (buff). Raise the damage you deal by {percent} for {duration}. Instant.",
-  },
-  mark_of_ruin: {
-    symbol: "◎\uFE0E",
-    tooltip:
-      "Test spell · modifier (debuff). An opponent takes {percent} more damage for {duration}. Instant.",
-  },
-  bulwark: {
-    symbol: "▣\uFE0E",
-    tooltip:
-      "Test spell · modifier (buff). Your friendly target, or you, take {percent} less damage for {duration}. Instant.",
-  },
-  clout: {
-    symbol: "✹\uFE0E",
-    tooltip:
-      "Test spell · stun (debuff). Stun an opponent within {range} for {duration}: no moving, turning, jumping or casting; {breaks}. Instant.",
-  },
-  slumber: {
-    symbol: "☾\uFE0E",
-    tooltip:
-      "Test spell · incapacitate (debuff). Put an opponent to sleep for {duration}; {breaks}. {cast} cast.",
-  },
-  dread: {
-    symbol: "☠\uFE0E",
-    tooltip:
-      "Test spell · fear (debuff). An opponent flees from you for {duration}, unable to act; {breaks}. {cast} cast.",
-  },
-  hush: {
-    symbol: "∅\uFE0E",
-    tooltip:
-      "Test spell · silence (debuff). An opponent cannot cast spells for {duration}; weapon blows still work. Instant.",
-  },
-  thornbind: {
-    symbol: "♣\uFE0E",
-    tooltip:
-      "Test spell · root (debuff). Root an opponent in place for {duration}. They can still turn and cast; {breaks}. Instant.",
-  },
-  wrench: {
-    symbol: "⚒\uFE0E",
-    tooltip:
-      "Test spell · disarm (debuff). Disarm an opponent within {range} for {duration}: no weapon blows. Instant.",
-  },
-  test_ground_blast: {
-    symbol: "✺\uFE0E",
-    tooltip:
-      "Test spell · ground area. Blast the ground up to {range} away: up to 3 opponents within {radius} of the point take {damage} Shadow damage. Instant.",
-  },
-  test_ground_mend: {
-    symbol: "❉\uFE0E",
-    tooltip:
-      "Test spell · ground area. Heal up to 3 allies within {radius} of a point up to {range} away for {heal}. {cast} cast; stand still.",
-  },
-  test_ground_snare: {
-    symbol: "⌗\uFE0E",
-    tooltip:
-      "Test spell · ground area. Slow opponents you have branded within {radius} of a point up to {range} away by {percent} for {duration}. Instant.",
-  },
+/** How a spell reads without a painted icon (ADR 0120): a text symbol.
+ * Names, targets, icons, tooltip text (ADR 0121) and every number come
+ * from the generated spell table (ADR 0093); a spell without an entry
+ * shows `FALLBACK_SYMBOL`. The test spells' symbols end in U+FE0E so they
+ * draw as text, never colour emoji. */
+export const SPELL_SYMBOLS: Partial<Record<AbilityId, string>> = {
+  pulse: "ϟ",
+  rift_bolt: "✦",
+  quell: "⊘",
+  mend: "✚",
+  // Shared by every playable class (ADR 0104).
+  break_free: "⛓\uFE0E",
+  haft_strike: "⚔\uFE0E",
+  blight: "☣\uFE0E",
+  wellspring: "❀\uFE0E",
+  hobble: "⇊\uFE0E",
+  quicken: "⇈\uFE0E",
+  fervor: "✪\uFE0E",
+  mark_of_ruin: "◎\uFE0E",
+  bulwark: "▣\uFE0E",
+  clout: "✹\uFE0E",
+  slumber: "☾\uFE0E",
+  dread: "☠\uFE0E",
+  hush: "∅\uFE0E",
+  thornbind: "♣\uFE0E",
+  wrench: "⚒\uFE0E",
+  test_ground_blast: "✺\uFE0E",
+  test_ground_mend: "❉\uFE0E",
+  test_ground_snare: "⌗\uFE0E",
 };
 
-/** Every spell of the generated table with its look and filled-in tooltip.
- * A ground spell's tooltip opens with how it is aimed and its radius, from
- * the data (ADR 0101); charges and cooldown rules close it (ADR 0114). */
+/** Every spell of the generated table with its look and its description
+ * from the data, read at its own class's pool (ADR 0121): the caster's, as
+ * where an aura's tooltip shows another unit's spell. The player's own
+ * spell tooltips (`SpellDetails`) fill it again at the player's class's
+ * pool. Its template
+ * filled in, or a description from its effects, opened by how it is aimed
+ * (ADR 0101) and closed by its cooldown rules (ADR 0114). */
 export const SPELLS: Record<AbilityId, SpellMeta> = Object.fromEntries(
   GENERATED_SPELLS.map((spell) => {
-    const art = SPELL_ART[spell.id];
-    // How it is aimed: at the ground, or at either side (ADR 0101, 0106).
-    const ground = groundTargetText(spell) ?? sidesText(spell);
-    const text = art ? fillTooltip(art.tooltip, spell) : "";
-    const opened = ground ? (text ? `${ground}. ${text}` : `${ground}.`) : text;
-    const rules = cooldownRulesText(spell);
     const meta: SpellMeta = {
       id: spell.id,
       name: spell.name,
-      symbol: art?.symbol ?? FALLBACK_SYMBOL,
-      description: rules ? (opened ? `${opened} ${rules}` : rules) : opened,
+      symbol: SPELL_SYMBOLS[spell.id] ?? FALLBACK_SYMBOL,
+      description: spellDescription(spell, contextFor(spell.class)),
     };
     const icon = iconImage(spell.icon);
     if (icon) meta.icon = icon;

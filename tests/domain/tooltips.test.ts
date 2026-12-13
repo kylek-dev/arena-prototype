@@ -1,0 +1,523 @@
+// Spell tooltips from the data (ADR 0121): the template filler, the
+// description from effects and the facts block. Every number comes from a
+// synthetic spell here, never a shipped one, so retuning never breaks them.
+import { describe, expect, it } from "vitest";
+import {
+  areaText,
+  contextFor,
+  costText,
+  describeSpell,
+  fillTooltip,
+  formatDistance,
+  formatTime,
+  PLACEHOLDER_NAMES,
+  spellDescription,
+  spellFacts,
+} from "../../web/src/domain/abilities/tooltip-template";
+import type { SpellRow } from "../../web/src/domain/casting";
+import {
+  CLASSES,
+  DEFAULT_HEALTH,
+  SPELLS as TABLE,
+  type SpellArea,
+} from "../../web/src/generated/spells.js";
+
+type Effect = SpellRow["effects"][number];
+
+/** A synthetic spell, so the filler's tests never read shipped numbers. */
+function spell(overrides: Partial<SpellRow> = {}): SpellRow {
+  return {
+    id: "pulse",
+    index: 0,
+    name: "Fixture",
+    icon: null,
+    class: "test",
+    target: "Enemy",
+    resource: "Mana",
+    cost: 7,
+    castMs: 2500,
+    cooldownMs: 1000,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 7500,
+    minRangeMm: 0,
+    castWhileMoving: false,
+    school: "Alchemy",
+    weapon: false,
+    usableWhile: [],
+    effects: [],
+    conditions: [],
+    groundRadiusMm: null,
+    dispel: null,
+    ...overrides,
+  };
+}
+
+const at = (pool: number) => ({ pool });
+const stun: Effect = {
+  type: "ApplyCC",
+  category: "Stun",
+  durationMs: 1500,
+  breaks: { type: "Never" },
+  dr: "Stun",
+};
+const fear: Effect = {
+  type: "ApplyCC",
+  category: "Fear",
+  durationMs: 4000,
+  breaks: { type: "Threshold", percent: 15, graceMs: 500 },
+  dr: "Incapacitate",
+};
+const area = (shape: SpellArea["shape"], patch: Partial<SpellArea> = {}): SpellArea => ({
+  shape,
+  affects: "Enemies",
+  maxTargets: 3,
+  ...patch,
+});
+
+describe("units", () => {
+  it("format times in seconds or whole minutes, with plural units", () => {
+    expect(formatTime(1000)).toBe("1 second");
+    expect(formatTime(1500)).toBe("1.5 seconds");
+    expect(formatTime(500)).toBe("0.5 seconds");
+    expect(formatTime(250)).toBe("0.25 seconds");
+    // At most two decimals.
+    expect(formatTime(1234)).toBe("1.23 seconds");
+    expect(formatTime(60_000)).toBe("1 minute");
+    expect(formatTime(120_000)).toBe("2 minutes");
+    // Not a whole minute: seconds.
+    expect(formatTime(90_000)).toBe("90 seconds");
+    expect(formatTime(1500, "short")).toBe("1.5 s");
+    expect(formatTime(120_000, "short")).toBe("2 min");
+    expect(formatTime(90_000, "short")).toBe("90 s");
+  });
+
+  it("format distances in metres with one decimal", () => {
+    expect(formatDistance(7500)).toBe("7.5 m");
+    expect(formatDistance(6000)).toBe("6 m");
+    expect(formatDistance(1234)).toBe("1.2 m");
+  });
+
+  it("read a class's pool from the class table", () => {
+    const row = CLASSES.find((entry) => entry.playable);
+    expect(contextFor(row?.id).pool).toBe(row?.healthPool);
+    // A shared ability (no class) or an unknown one: the default pool.
+    expect(contextFor(null).pool).toBe(DEFAULT_HEALTH);
+    expect(contextFor("no_such_class").pool).toBe(DEFAULT_HEALTH);
+  });
+});
+
+describe("the template filler", () => {
+  it("knows the placeholders the loader allows", () => {
+    expect([...PLACEHOLDER_NAMES].sort()).toEqual(
+      [
+        "range",
+        "cast",
+        "cooldown",
+        "cost",
+        "school",
+        "charges",
+        "pulses",
+        "radius",
+        "cap",
+        "area",
+        "damage",
+        "category",
+        "heal",
+        "absorb",
+        "total",
+        "per_tick",
+        "each",
+        "duration",
+        "percent",
+        "control",
+        "dr",
+        "breaks",
+        "lockout",
+        "distance",
+        "dispel",
+      ].sort(),
+    );
+  });
+
+  it("fills the ability's own numbers", () => {
+    const row = spell({ charges: 2, cooldownMs: 120_000 });
+    expect(fillTooltip("{range}, {cast} cast, {cost}, {cooldown}, {school}, {charges}.", row)).toBe(
+      "7.5 m, 2.5 s cast, 7 Mana, 2 minutes, Alchemy, 2 charges.",
+    );
+    expect(fillTooltip("{range}", spell({ minRangeMm: 8000, rangeMm: 25_000 }))).toBe("8–25 m");
+    // A cost names its resource from the data, spaced as players read it.
+    expect(fillTooltip("{cost}", spell({ resource: "LifeEssence", cost: 1500 }))).toBe(
+      "1,500 Life Essence",
+    );
+    const channel = spell({
+      channel: { pulses: 5, movePercent: 100, follow: true, onComplete: [] },
+    });
+    expect(fillTooltip("{pulses}", channel)).toBe("5 pulses");
+    expect(
+      fillTooltip(
+        "{pulses}",
+        spell({ channel: { pulses: 1, movePercent: 100, follow: true, onComplete: [] } }),
+      ),
+    ).toBe("1 pulse");
+  });
+
+  it("sums bare amounts and reads one effect by number", () => {
+    const row = spell({
+      effects: [
+        { type: "Damage", amount: 12_000, categories: ["Physical"] },
+        { type: "Damage", amount: 3500, categories: ["Shadow", "Physical"] },
+        { type: "Heal", amount: 9 },
+      ],
+    });
+    expect(fillTooltip("{damage} {category}", row)).toBe("15,500 Physical and Shadow");
+    expect(fillTooltip("{damage.1} {category.1}, {damage.2} {category.2}", row)).toBe(
+      "12,000 Physical, 3,500 Shadow and Physical",
+    );
+    expect(fillTooltip("{heal} or {heal.3}", row)).toBe("9 or 9");
+  });
+
+  it("reads over-time effects, durations and percentages", () => {
+    const dot: Effect = {
+      type: "DamageOverTime",
+      amount: 1500,
+      durationMs: 6000,
+      tickIntervalMs: 2000,
+      categories: ["Poison"],
+    };
+    expect(
+      fillTooltip("{total} over {duration}, {per_tick} {each}.", spell({ effects: [dot] })),
+    ).toBe("4,500 over 6 seconds, 1,500 every 2 seconds.");
+    const hot = spell({
+      effects: [{ type: "HealOverTime", amount: 5, durationMs: 3000, tickIntervalMs: 1000 }],
+    });
+    expect(fillTooltip("{total}, {per_tick} {each}", hot)).toBe("15, 5 each second");
+    const slow = spell({ effects: [{ type: "MovementSpeed", percent: -35, durationMs: 4000 }] });
+    expect(fillTooltip("by {percent} for {duration}", slow)).toBe("by 35% for 4 seconds");
+  });
+
+  it("times a root after a move, not the move (ADR 0106), and reads distances", () => {
+    const haul = spell({
+      effects: [
+        { type: "Pull", to: "CasterFront", distanceMm: 25_000, durationMs: 300 },
+        { ...fear, category: "Root", durationMs: 1000, dr: "Root" },
+      ],
+    });
+    expect(fillTooltip("Rooted for {duration}; pulled {distance}.", haul)).toBe(
+      "Rooted for 1 second; pulled 25 m.",
+    );
+    expect(fillTooltip("{duration.1}", haul)).toBe("0.3 seconds");
+    expect(fillTooltip("{dr.1} then {dr.2}", haul)).toBe("Displacement then Root");
+    // A move alone still has its time.
+    expect(
+      fillTooltip(
+        "{duration}",
+        spell({ effects: [{ type: "Leap", to: "Point", durationMs: 600 }] }),
+      ),
+    ).toBe("0.6 seconds");
+  });
+
+  it("names a control's kind, diminishing returns and break rule (ADR 0098, 0118)", () => {
+    const row = spell({ effects: [stun, fear] });
+    expect(fillTooltip("{control}: {dr}; {breaks}.", row)).toBe(
+      "stun: Stun; damage does not break it.",
+    );
+    // A control's DR kind is the rules', not its category's.
+    expect(fillTooltip("{control.2}: {dr.2}; {breaks.2}.", row)).toBe(
+      "fear: Incapacitate; it breaks after 0.5 s once damage reaches 15% of their maximum health.",
+    );
+    const any = spell({ effects: [{ ...stun, breaks: { type: "AnyDamage" } }] });
+    expect(fillTooltip("{breaks}", any)).toBe("any damage breaks it");
+    const sharp = spell({
+      effects: [{ ...stun, breaks: { type: "Threshold", percent: 20, graceMs: 0 } }],
+    });
+    expect(fillTooltip("{breaks}", sharp)).toBe(
+      "it breaks once damage reaches 20% of their maximum health",
+    );
+    expect(
+      fillTooltip("{lockout}", spell({ effects: [{ type: "Interrupt", lockoutMs: 2000 }] })),
+    ).toBe("2 seconds");
+  });
+
+  it("always names a dispel type: an effect's own, else the ability's (ADR 0105)", () => {
+    const row = spell({
+      dispel: "Magic",
+      effects: [stun, { ...fear, dispel: "Curse" }],
+    });
+    expect(fillTooltip("{dispel} {dispel.1} {dispel.2}", row)).toBe("Magic Magic Curse");
+    expect(fillTooltip("{dispel}", spell({ dispel: "None", effects: [stun] }))).toBe(
+      "undispellable",
+    );
+  });
+
+  it("shows a shield sized by the caster's health at the reader's pool, the target's as a share", () => {
+    const shield = (scale?: Extract<Effect, { type: "Shield" }>["scale"], amount = 0) =>
+      spell({
+        effects: [{ type: "Shield", amount, durationMs: 6000, ...(scale ? { scale } : {}) }],
+      });
+    expect(fillTooltip("{absorb}", shield(undefined, 9000))).toBe("9,000");
+    const caster = shield({ type: "CasterMaxHealth", percent: 30 });
+    expect(fillTooltip("{absorb}", caster, at(30_000))).toBe("9,000");
+    expect(fillTooltip("{absorb}", caster, at(40_000))).toBe("12,000");
+    // Rounded down, as the rules do.
+    expect(
+      fillTooltip("{absorb}", shield({ type: "CasterMaxHealth", percent: 33 }), at(30_001)),
+    ).toBe("9,900");
+    expect(fillTooltip("{absorb}", shield({ type: "TargetMaxHealth", percent: 10 }, 1000))).toBe(
+      "1,000 plus 10% of the target's maximum health",
+    );
+  });
+
+  it("describes an area's shape and cap (ADR 0100)", () => {
+    const blast = spell({ area: area({ type: "AtPoint", radiusMm: 5000 }), groundRadiusMm: 5000 });
+    expect(fillTooltip("{area}; {cap} at most within {radius}.", blast)).toBe(
+      "up to 3 enemies within 5 m of the point; 3 at most within 5 m.",
+    );
+    expect(
+      areaText(
+        area({ type: "AroundCaster", radiusMm: 8000 }, { affects: "Allies", maxTargets: 5 }),
+      ),
+    ).toBe("up to 5 allies within 8 m of you");
+    expect(areaText(area({ type: "AroundTarget", radiusMm: 4000 }, { maxTargets: 1 }))).toBe(
+      "1 enemy within 4 m of the target",
+    );
+    expect(areaText(area({ type: "Cone", radiusMm: 8000, angleDegrees: 90, aim: "Facing" }))).toBe(
+      "up to 3 enemies in a 90° cone 8 m long in front of you",
+    );
+    expect(areaText(area({ type: "Line", lengthMm: 10_000, widthMm: 2000, aim: "Target" }))).toBe(
+      "up to 3 enemies in a line 10 m long and 2 m wide toward the target",
+    );
+    expect(areaText(area({ type: "Chain", jumpRadiusMm: 6000 }))).toBe(
+      "up to 3 enemies, jumping up to 6 m from one to the next",
+    );
+    // A chain has no radius.
+    expect(() =>
+      fillTooltip("{radius}", spell({ area: area({ type: "Chain", jumpRadiusMm: 6000 }) })),
+    ).toThrow(/no value for \{radius\}/);
+  });
+
+  it("refuses unknown placeholders, missing values and effects the spell lacks", () => {
+    expect(() => fillTooltip("{nonsense}", spell())).toThrow(/unknown tooltip placeholder/);
+    expect(() => fillTooltip("{damage}", spell())).toThrow(/no value for \{damage\}/);
+    expect(() => fillTooltip("{duration}", spell())).toThrow(/no value/);
+    expect(() => fillTooltip("{area}", spell())).toThrow(/no value for \{area\}/);
+    expect(() => fillTooltip("{cast}", spell({ castMs: 0 }))).toThrow(/no value for \{cast\}/);
+    expect(() => fillTooltip("{cost}", spell({ resource: "None", cost: 0 }))).toThrow(/no value/);
+    const row = spell({ effects: [{ type: "Heal", amount: 9 }] });
+    expect(() => fillTooltip("{heal.2}", row)).toThrow(/names no effect/);
+    expect(() => fillTooltip("{heal.0}", row)).toThrow(/names no effect/);
+    expect(() => fillTooltip("{damage.1}", row)).toThrow(/no value for \{damage\.1\}/);
+    expect(() => fillTooltip("{range.1}", row)).toThrow(/the ability's/);
+    // Braces pair only around a placeholder, as the loader checks.
+    expect(() => fillTooltip("Heals}", row)).toThrow(/brace without its pair/);
+    expect(() => fillTooltip("Heals {heal", row)).toThrow(/brace without its pair/);
+    // A percentage only from the kinds the loader allows.
+    expect(() =>
+      fillTooltip(
+        "{percent}",
+        spell({ effects: [{ type: "Cleanse", types: ["Magic"], transferPercent: 50 }] }),
+      ),
+    ).toThrow(/no value for \{percent\}/);
+    // A total never adds damage and healing over time; a number names one.
+    const both = spell({
+      effects: [
+        {
+          type: "DamageOverTime",
+          amount: 10,
+          durationMs: 2000,
+          tickIntervalMs: 1000,
+          categories: ["Poison"],
+        },
+        { type: "HealOverTime", amount: 5, durationMs: 2000, tickIntervalMs: 1000 },
+      ],
+    });
+    expect(() => fillTooltip("{total}", both)).toThrow(/mixes damage and healing/);
+    expect(fillTooltip("{total.1} and {total.2}", both)).toBe("20 and 10");
+    expect(fillTooltip("No placeholders.", row)).toBe("No placeholders.");
+  });
+});
+
+describe("descriptions and facts", () => {
+  it("describe a spell without a template from its effects", () => {
+    const row = spell({
+      effects: [
+        { type: "Damage", amount: 7500, categories: ["Shadow"] },
+        stun,
+        { type: "MovementSpeed", percent: -50, durationMs: 4000 },
+      ],
+      area: area({ type: "AroundCaster", radiusMm: 8000 }),
+    });
+    expect(describeSpell(row)).toBe(
+      "Deals 7,500 Shadow damage. Stuns for 1.5 seconds; damage does not break it. " +
+        "Movement speed lowered by 50% for 4 seconds. Reaches up to 3 enemies within 8 m of you.",
+    );
+    // A template wins over the description.
+    expect(spellDescription(spell({ ...row, tooltip: "Slam for {damage}." }))).toBe(
+      "Slam for 7,500.",
+    );
+    // A ground spell opens with its aim, charges close it.
+    expect(
+      spellDescription(
+        spell({ target: "Ground", groundRadiusMm: 4500, charges: 2, tooltip: "Boom." }),
+      ),
+    ).toBe("Ground target, radius 4.5 m. Boom. 2 charges.");
+  });
+
+  it("describe finishers, scalings, branches, telegraphs and zones from the data", () => {
+    const finisher = spell({
+      spendAll: { resource: "Momentum", min: 3 },
+      effects: [{ type: "Damage", amount: 0, categories: ["Physical"], perSpent: 600 }],
+    });
+    expect(describeSpell(finisher)).toBe("Deals 600 per Momentum spent Physical damage.");
+    const branch = spell({
+      effects: [
+        {
+          type: "Conditional",
+          condition: { type: "TargetStunned" },
+          then: [{ type: "Heal", amount: 1200 }],
+          else: [],
+        },
+      ],
+    });
+    expect(describeSpell(branch)).toBe("When its condition holds: Heals for 1,200.");
+    const telegraph = spell({
+      effects: [{ type: "Damage", amount: 1500, categories: ["Shadow"] }],
+      area: area({ type: "AtPoint", radiusMm: 5000 }, { delayMs: 1000, zoneMs: 6000 }),
+    });
+    expect(describeSpell(telegraph)).toBe(
+      "Deals 1,500 Shadow damage. Reaches up to 3 enemies within 5 m of the point after 1 second. " +
+        "Leaves a zone for 6 seconds.",
+    );
+    // Abilities a template must explain say nothing rather than guess.
+    expect(describeSpell(spell({ effects: [{ type: "RefreshAura", ability: "pulse" }] }))).toBe("");
+  });
+
+  it("give every spell the same facts in the same order", () => {
+    const row = spell({
+      dispel: "Poison",
+      effects: [stun, { type: "Knockback", from: "Caster", distanceMm: 8000, durationMs: 300 }],
+      area: area({ type: "AroundCaster", radiusMm: 8000 }),
+    });
+    expect(spellFacts(row)).toEqual([
+      { label: "Cost", value: "7 Mana" },
+      { label: "Cast", value: "2.5 s" },
+      { label: "Cooldown", value: "1 s" },
+      { label: "Range", value: "7.5 m" },
+      { label: "School", value: "Alchemy" },
+      { label: "Area", value: "Up to 3 enemies within 8 m of you" },
+      { label: "Dispel", value: "Poison" },
+      { label: "Diminishing returns", value: "Stun, Displacement" },
+    ]);
+    const free = spell({
+      target: "Self",
+      resource: "None",
+      cost: 0,
+      castMs: 0,
+      cooldownMs: 120_000,
+      rangeMm: 0,
+      school: null,
+      charges: 2,
+    });
+    expect(spellFacts(free)).toEqual([
+      { label: "Cost", value: "None" },
+      { label: "Cast", value: "Instant" },
+      { label: "Cooldown", value: "2 min · 2 charges" },
+      { label: "Range", value: "Self" },
+      { label: "School", value: "None" },
+    ]);
+    const channel = spell({
+      channel: { pulses: 4, movePercent: 70, follow: true, onComplete: [] },
+      castMs: 3000,
+    });
+    expect(spellFacts(channel)[1]).toEqual({ label: "Cast", value: "Channel 3 s, 4 pulses" });
+    // An aura nothing dispels says so.
+    expect(spellFacts(spell({ dispel: "None", effects: [stun] }))).toContainEqual({
+      label: "Dispel",
+      value: "Cannot be dispelled",
+    });
+    for (const shipped of TABLE) {
+      expect(
+        spellFacts(shipped)
+          .slice(0, 5)
+          .map((fact) => fact.label),
+      ).toEqual(["Cost", "Cast", "Cooldown", "Range", "School"]);
+    }
+  });
+
+  it("read auras and diminishing returns inside conditional branches", () => {
+    const branch = spell({
+      dispel: "Magic",
+      effects: [
+        {
+          type: "Conditional",
+          condition: { type: "TargetStunned" },
+          then: [stun],
+          else: [{ type: "Knockback", from: "Caster", distanceMm: 4000, durationMs: 300 }],
+        },
+      ],
+    });
+    const facts = spellFacts(branch);
+    expect(facts).toContainEqual({ label: "Dispel", value: "Magic" });
+    expect(facts).toContainEqual({ label: "Diminishing returns", value: "Stun, Displacement" });
+    // A shipped ability whose stun sits in a branch names it too.
+    for (const shipped of TABLE) {
+      const branched = shipped.effects.some(
+        (e) => e.type === "Conditional" && [...e.then, ...e.else].some((x) => x.type === "ApplyCC"),
+      );
+      if (branched)
+        expect(
+          spellFacts(shipped).map((fact) => fact.label),
+          shipped.id,
+        ).toContain("Diminishing returns");
+    }
+  });
+
+  it("name every cost's resource from the data, never assuming Mana", () => {
+    const energy = spell({ resource: "Energy", cost: 30, tooltip: "Costs {cost}." });
+    expect(costText(energy)).toBe("30 Energy");
+    expect(spellDescription(energy)).toBe("Costs 30 Energy.");
+    expect(spellFacts(energy)[0]).toEqual({ label: "Cost", value: "30 Energy" });
+    expect(costText(spell({ healthCost: 3000, resource: "None", cost: 0 }))).toBe("3,000 health");
+    expect(costText(spell({ spendAll: { resource: "Momentum", min: 3 } }))).toBe(
+      "7 Mana + all Momentum (at least 3)",
+    );
+    // No shipped spell's cost names Mana unless the data says it costs Mana.
+    for (const shipped of TABLE) {
+      const cost = spellFacts(shipped)[0].value;
+      if (shipped.resource !== "Mana" && shipped.spendAll?.resource !== "Mana")
+        expect(cost, shipped.id).not.toMatch(/\bmana\b/i);
+    }
+  });
+
+  it("fill every shipped template at every playable class's pool", () => {
+    const templated = TABLE.filter((row) => row.tooltip);
+    expect(templated.length).toBeGreaterThan(0);
+    for (const row of TABLE) {
+      for (const playable of CLASSES.filter((entry) => entry.playable)) {
+        const text = spellDescription(row, contextFor(playable.id));
+        expect(text, row.id).not.toMatch(/[{}]/);
+      }
+    }
+  });
+});
+
+describe("the no-Mana regression (ADR 0121)", () => {
+  it("leaves no resource named in the page's code", () => {
+    // The page reads resource names from the data; a typed-in "Mana" was
+    // the assumption slice 2.2 removed.
+    const sources = import.meta.glob(
+      ["../../web/src/**/*.{ts,tsx}", "!../../web/src/generated/**"],
+      {
+        eager: true,
+        query: "?raw",
+        import: "default",
+      },
+    ) as Record<string, string>;
+    expect(Object.keys(sources).length).toBeGreaterThan(10);
+    for (const [path, text] of Object.entries(sources)) {
+      // Code, not its comments.
+      const code = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+      expect(code, path).not.toMatch(/["'`]Mana["'`]/);
+    }
+  });
+});

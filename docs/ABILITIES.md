@@ -219,6 +219,7 @@ Implemented (every field required unless marked optional):
 | `conditions` | array of tables, optional | Conditions that must all hold for the cast to start and complete (§5); a failed one refuses the cast |
 | `vfx` | string, optional | The visual each direct hit of the ability draws in the client; presentation only, the rules never read it. Known keys: `lightning` (forking lightning from the caster's hand to the target; Pulse's). Any other value is rejected. Combat events name the spell, so the client picks the visual by spell, never by amount ([ADR 0096](decisions/0096-spell-aware-combat-events.md)); slice 2.3 replaces this key with the full visual registry |
 | `icon_id` | string; required on a playable roster class's abilities and shared abilities, optional on the test classes' | Its painted icon ([ADR 0120](decisions/0120-icon-ids-and-the-icon-pipeline.md)); presentation only, the rules never read it. Lowercase ASCII letters and digits in words joined by single hyphens, starting with a letter, at most 40 characters (`rift-bolt`), one ability's alone. The generated `assets/icons/manifest.json` lists every one; `scripts/prepare_icons.py` turns the master `assets/icons/source/<class>/<icon_id>.png` or `.jpg` (`shared/` for a shared ability) into `assets/icons/spells/<icon_id>-{128,256}.webp`, and the page shows it by the table's `icon`, or the spell's text symbol while it is not prepared. Style brief: [ART-PRODUCTION.md](ART-PRODUCTION.md) "Spell icons" |
+| `tooltip` | string, optional | Its tooltip text ([ADR 0121](decisions/0121-tooltips-from-data.md)); presentation only, the rules never read it. Plain words with `{placeholders}` the page fills from the ability's own numbers (§3.3), so retuning a number never leaves the text stale; at most 600 bytes. Without one the page describes the ability from its effects. Either way the tooltip closes with a facts block built from the data |
 
 Proposed, not accepted by the loader yet (unknown fields are rejected): `class` (the file says it), `spec`, `needs_los` (every ability needs line of sight today), `animation_clip`, `vfx_id` (slice 2.3, replacing `vfx`). The draft's `condition` table is implemented as `conditions` (§5), its `Cone` target type and `cone_angle` as an `area` with a `Cone` shape (§3.2), its `Ally` as `Friendly` and `FriendlyNotSelf`, and its `Ground` target is implemented with an `AtPoint` area (§3.1, §3.2).
 
@@ -339,6 +340,46 @@ effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 1_000 }]
 | `effects` | list | `Inside` rules hold only `MovementSpeed`, `DamageDone` and `DamageTaken`; no rule holds `Conditional` or `Interrupt` |
 
 An ability with a zone may have no `effects` of its own. The zone's effects count as the ability's for the caps (a zone's slow is area crowd control), the area damage cooldown and the effect limit (8 per ability, its own first). A kit holds at most 4 telegraphed or zone abilities (counting `includes`), and at most one team zone: a zone with a rule giving allies a negative `DamageTaken`. The area is fixed where it lands; a new cast of the same spell replaces it (without its `End` rules); it outlives its caster. `Tick` hits and heals are periodic (as damage over time); everything else is the spell's. Crowd control in a zone diminishes per unit (§8).
+
+### 3.3 Tooltip Templates
+
+An ability's `tooltip` ([ADR 0121](decisions/0121-tooltips-from-data.md)) names its numbers with placeholders instead of typing them, and the page (`web/src/domain/abilities/tooltip-template.ts`) fills them from the generated spell table:
+
+```toml
+tooltip = "Test spell · {control}. Stun an opponent for {duration}; {breaks}."
+```
+
+A placeholder is `{name}` or `{name.N}`: `N` counts the ability's `effects` from 1 and reads that effect alone (`{damage.2}`: the second effect's damage). A bare effect placeholder reads the first effect with the value, or for `damage`, `heal` and `total` the sum of every such effect. The ability's own placeholders take no number.
+
+| Placeholder | Reads | Shows |
+|---|---|---|
+| `{range}` | `range_mm`, from `min_range_mm` when set | `6 m`, `8–25 m` |
+| `{cast}` | `cast_time_ms` (a channel's length) | `1.5 s` |
+| `{cooldown}` | `cooldown_ms` | `6 seconds`, `2 minutes` |
+| `{cost}` | `resource_cost` with the resource's name from the data | `10 Mana`, `1,500 Life Essence` |
+| `{school}` | `school` | `Alchemy` |
+| `{charges}` | `charges` | `2 charges` |
+| `{pulses}` | a channel's `pulses` | `5 pulses` |
+| `{radius}` | the area's radius (not a line or chain) | `5 m` |
+| `{cap}` | the area's `max_targets` | `3` |
+| `{area}` | the area's shape, side and cap | `up to 3 enemies within 5 m of the point` |
+| `{damage}` | a `Damage` effect's amount | `7,500` |
+| `{category}` | a damage effect's categories (direct or over time) | `Shadow`, `Physical and Shadow` |
+| `{heal}` | a `Heal` effect's amount | `9,000` |
+| `{absorb}` | a `Shield`'s amount: a share of the caster's maximum health at the reader's class's pool, a share of the target's as a percentage | `9,000`, `10% of the target's maximum health` |
+| `{total}`, `{per_tick}`, `{each}` | an over-time effect's total (a bare `{total}` is refused when the ability has both damage and healing over time), each pulse and its pace | `9,000`, `1,500`, `each second` |
+| `{duration}` | an effect's time (a lasting effect's before a move's) | `4 seconds` |
+| `{percent}` | a modifier's or a consume's percentage, without its sign | `50%` |
+| `{control}` | an `ApplyCC`'s kind | `stun` |
+| `{dr}` | its diminishing returns kind from `combat.toml` (`Displacement` for a knockback or pull) | `Incapacitate` |
+| `{breaks}` | when damage breaks the control (§8.2) | `it breaks after 0.5 s once damage reaches 15% of their maximum health` |
+| `{lockout}` | an `Interrupt`'s lockout | `2 seconds` |
+| `{distance}` | a knockback's, pull's, leap's, dash's or teleport's distance | `8 m` |
+| `{dispel}` | an aura's dispel type: its effect's own, else the ability's (§4.7) | `Magic`, `undispellable` |
+
+Times show at most two decimals and whole minutes as minutes; distances one decimal; amounts with a comma between thousands; counts take a plural noun unless 1. Amounts in the data are absolute, written against the reference pool (ADR 0094), and show as written.
+
+The loader refuses a template it cannot fill (§9): an unknown placeholder, a stray brace, a number on an ability placeholder, an effect number past the ability's effects or on an effect without the value, and a bare placeholder no effect (or the ability) has.
 
 ## 4. Effect Types
 
@@ -996,6 +1037,7 @@ Implemented checks:
 - Dispels (§4.7): every aura has a dispel type (the effect's `dispel`, else the ability's), a buff's `Magic` or `None`; a physical or martial ability (`weapon`, `Physical` damage direct or over time, or a physical school) names only `None` or `Bleed`; a healing reduction is `None`; `Cleanse` helpful and `Purge` harmful, neither conditional nor in a zone rule; a `Cleanse` with `types`, `categories` or `roots_and_slows`, `types` without `None`, each list without repeats; a `Purge` with `types` (only `Magic`, once) and `priority` (not empty, each tier once); `max` 1–16; `transfer_percent` 1–100 on a `FriendlyNotSelf` ability without an area; `include_healing_reduction` only with `transfer_percent`; `on_each` holds a `Heal` without `scale` or a `GainResource` (to the `Caster`), and a purge's goes to its `Caster`.
 - Movement (§4.8): a `Knockback` harmful; a `Knockback` or `Pull` with an area or a unit target, never moving its caster, and one at the `Centre` with an area; exactly one of `speed_mm_per_s` (1,000–120,000) and `duration_ms` (whole ticks, at most 3,000), the longest path (the `distance_mm`, or the range for a charge or a leap to a point) within 3 s and 120 m/s; distances 1 mm to the range limit; a `Charge` on a unit-target ability, a `Leap` to a `Point` on a `Ground` ability, a `Leap` in the `Movement` direction and a `Dash` on a `Self` ability, a `Teleport` `Point` on `Ground`, `Forward` on `Self` (with `distance_mm`) and behind or beside on a unit-target ability (with only `offset_mm`), a `TeleportTarget` or `Swap` on an `Enemy`, `FriendlyNotSelf` or `EnemyOrFriendlyNotSelf` ability without an area; `after_move` only on an `ApplyCC` of an ability with a `Knockback` or `Pull`; `min_range_mm` below `range_mm` and never on `Self`; a two-sided ability without an area and with no effect only harmful or only helpful; at most one move of the caster or `TeleportTarget` per ability; none in a `Conditional`; in a zone rule only a `Knockback` or `Pull`, and not in `Inside`.
 - Icons ([ADR 0120](decisions/0120-icon-ids-and-the-icon-pipeline.md)): `icon_id` well formed (lowercase words joined by hyphens, at most 40 characters) and unique across all abilities; present on every ability of a playable roster class (not `test` or `test_melee`) and on every shared ability.
+- Tooltips ([ADR 0121](decisions/0121-tooltips-from-data.md), §3.3): not empty, at most 600 bytes, braces paired, every placeholder known and filled by the ability's data (an effect number counts from 1 and names an effect with the value; an ability placeholder takes none).
 - Passives (§2.2): ids unique, a name, one to four effects, abilities in the class's kit, damage percent 1 to `max_damage_percent`, global cooldown 50–200 % and not 100, at most one global cooldown passive per kit (includes counted).
 
 Schools (slice 1.8): `[[schools]]` 1–16, each a capitalised word other than `None`, unique; every ability's `school` names one or `None`; `Lockout` in `usable_while` needs a school.
@@ -1151,6 +1193,8 @@ Implemented in slice 1.14 ([ADR 0117](decisions/0117-ground-anchors.md)): ground
 Implemented in slice 1.16 ([ADR 0119](decisions/0119-preparation-phase.md), proposed; the phase decided by the user 2026-12-12): the preparation phase before each match round (`[round] preparation_ms` in `combat.toml`, 15 s, at most 60 s, 0 for none; §2.1). Through it every unit stays in its start room behind the closed gate; only friendly spells may be cast (`Spell::friendly_only`: no enemy target, no area or zone reaching enemies, no spread, and no effect it resolves that harms anyone, a heal's rider included; a debuff only on a caster that alone can bear it), a two-sided spell only at a friend and a ground spell only inside the caster's room, else the `Preparation` refusal; auto attacks do not swing. As the round starts every unit's cooldowns (charges full), GCD, lockouts, diminishing returns and swing timer reset and every player's health, resources and resource timing return to their start; long buffs carry on (untimed auras such as Kinbond's bond and stealth, and any lasting at least `round.preparation_carry_min_ms`) while shields, heals over time and shorter auras end (`Expired`); summons, areas, anchors and casts in progress are kept. A match with a phase has no frozen countdown (ADR 0061 amended). `Welcome.preparation_ticks`, the HUD's preparation countdown, bots that only buff in the phase. `RULES_VERSION` 34, `PROTOCOL_VERSION` 40.
 
 Implemented in slice 2.1 ([ADR 0120](decisions/0120-icon-ids-and-the-icon-pipeline.md), proposed): the ability `icon_id` (§3), required on playable roster kits and shared abilities, checked for form and uniqueness (§9); the spell table carries it as `icon` and the generator writes `assets/icons/manifest.json`, which `scripts/prepare_icons.py` prepares from (failing on a missing master). The PlagueDoctor's four spells and Break Free name icons, and two test spells (Blight, Clout) carry the first icons painted to the style brief. No rules or protocol version change (the data version changes, as with any data edit).
+
+Implemented in slice 2.2 ([ADR 0121](decisions/0121-tooltips-from-data.md), proposed): the ability `tooltip` (§3, §3.3), checked by the loader (§9); the spell table carries it with each ability's `area` and each control's diminishing returns kind (`dr`); the page fills it at the reading class's pool, describes an ability without one from its effects, and closes every spell tooltip with one facts block (cost with the resource's name, cast or channel, cooldown and charges, range, school, then area, dispel types and diminishing returns). The PlagueDoctor's spells, Break Free and the test spells that had typed-in texts carry templates; numbers typed into `catalog.ts` and the unit frame's Mana assumption are gone (a unit's bar shows its class's first resource). No rules or protocol version change (the data version changes, as with any data edit).
 
 Not yet: the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 

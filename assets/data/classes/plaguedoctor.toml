@@ -53,6 +53,8 @@ weapon = "none"
 [[abilities]]
 id = "pulse"
 name = "Pulse"
+# Its tooltip (ADR 0121): placeholders are filled from the data.
+tooltip = "Release a focused burst at your opponent for {damage} {category} damage. Usable while moving; needs line of sight."
 # Its painted icon, assets/icons/spells/<icon_id>-{128,256}.webp (ADR 0120).
 icon_id = "pulse"
 target_type = "Enemy"
@@ -73,6 +75,7 @@ vfx = "lightning"
 [[abilities]]
 id = "rift_bolt"
 name = "Rift Bolt"
+tooltip = "Hurl a heavy bolt at your opponent for {damage} {category} damage. Stand still while casting; moving cancels the cast."
 icon_id = "rift-bolt"
 target_type = "Enemy"
 resource = "Mana"
@@ -89,6 +92,7 @@ effects = [{ type = "Damage", amount = 12_000, categories = ["Shadow"] }]
 [[abilities]]
 id = "quell"
 name = "Quell"
+tooltip = "Interrupt an opponent's cast and lock out that spell's school for {lockout}. Off the global cooldown."
 icon_id = "quell"
 target_type = "Enemy"
 resource = "Mana"
@@ -104,6 +108,7 @@ effects = [{ type = "Interrupt", lockout_ms = 2_000 }]
 [[abilities]]
 id = "mend"
 name = "Mend"
+tooltip = "Heal your friendly target, or yourself when no ally is targeted, for {heal}. Stand still while casting."
 icon_id = "mend"
 target_type = "Friendly"
 resource = "Mana"

@@ -560,7 +560,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
   `assets/icons/source/<class>/`, then 128/256 WebP; provenance in
   `assets/README.md`. Proof: the script fails on a missing icon; a sample of
   three icons pending human review.
-- [ ] **2.2 Tooltips from data.** Tooltip text templates in data with
+- [x] **2.2 Tooltips from data.** Done: an optional ability `tooltip` template with `{name}`/`{name.N}` placeholders (25 kinds, ABILITIES.md §3.3) checked at load; the spell table carries it with each ability's `area` and each control's `dr`; the page fills it at the reading class's pool (absolute amounts as written, caster-sized amounts at the viewer's pool, target-sized ones as percentages), describes an ability without one from its effects and closes every tooltip with one facts block (cost with the resource's name, cast, cooldown and charges, range, school, area, dispel, diminishing returns); `catalog.ts` keeps only symbols, the Mana assumption is gone (a unit's bar shows its class's first resource); the PlagueDoctor's spells, Break Free and the old typed-in test spells carry templates; ADR 0121; the look pending human review. Tooltip text templates in data with
   placeholders filled from the ability's numbers (damage shown as real
   amounts at the class's pool, cooldowns, costs with the right resource
   name, area shape and cap, CC kind and DR); remove numbers typed into

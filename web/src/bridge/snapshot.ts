@@ -142,8 +142,9 @@ type UnitLimits = {
 };
 
 /** The limits of a unit of class index `raw` (ADR 0095), from the generated
- * class table: its pool, resources and the maximum of the resource spells
- * cost (Mana, else its first). A unit that names no class (older engines)
+ * class table: its pool, resources and the maximum of its primary resource,
+ * the first its class file lists (ADR 0121: no resource is assumed by
+ * name). A unit that names no class (older engines)
  * keeps `fallback`, the player's class. A class the table does not have or
  * no seat may play is corrupt. */
 function unitLimits(raw: unknown, fallback: UnitLimits, classes: readonly ClassRow[]): UnitLimits {
@@ -154,7 +155,7 @@ function unitLimits(raw: unknown, fallback: UnitLimits, classes: readonly ClassR
   const kinds = row.resources.map(({ id, max }) => ({ id, max }));
   return {
     maxHealth: row.healthPool,
-    maxResource: (kinds.find((kind) => kind.id === "Mana") ?? kinds[0]).max,
+    maxResource: kinds[0].max,
     kinds,
   };
 }

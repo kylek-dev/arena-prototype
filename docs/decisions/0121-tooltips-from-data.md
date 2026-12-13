@@ -1,0 +1,42 @@
+# ADR 0121: Tooltips from data
+
+Date: 2026-12-13. **Status: proposed (implemented on `auto/tooltips`, slice 2.2 of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)); the tooltip's look is pending the user's review ([UI-REVIEW.md](../UI-REVIEW.md)).** Builds on [ADR 0092](0092-combat-data-files.md) (combat data files), [ADR 0093](0093-one-spell-list.md) (generated spell tables), [ADR 0094](0094-health-at-scale.md) (health at scale), [ADR 0098](0098-diminishing-returns-conditions-and-passives.md) (DR kinds), [ADR 0100](0100-area-shapes-caps-and-friendly-rules.md) (areas), [ADR 0105](0105-dispels.md) (dispel types), [ADR 0108](0108-resource-systems.md) (resources) and [ADR 0118](0118-control-behaviour-and-aura-rules.md) (control break rules).
+
+## Context
+
+Spell tooltip texts were typed into `web/src/domain/abilities/catalog.ts` (`SPELL_ART`), keyed by ability id, with a few numbers filled from the spell table and others typed in ("up to 3 opponents"). The tooltip's facts came from the engine's live spell state, with a Damage or Heal fact picked by a hard-coded list of healing spells, and a unit's resource bar was sized by its Mana by name. Phase 3 brings nine kits of about 20 abilities each: their text must live beside their numbers, never go stale when a number is retuned, and name each class's own resources.
+
+## Decision
+
+- **`tooltip` on an ability** (class files and `[[shared_abilities]]`), optional, presentation only: plain words with placeholders the page fills from the ability's own numbers. `{name}` reads the ability or, for an effect placeholder, the first effect with the value (`damage`, `heal` and `total` add up every such effect); `{name.N}` reads the ability's `N`th effect (counted from 1 in `effects`). The placeholders (`arena_sim::tooltip::PLACEHOLDERS`, listed in [ABILITIES.md](../ABILITIES.md) §3.3): the ability's `range`, `cast`, `cooldown`, `cost`, `school`, `charges`, `pulses`, `radius`, `cap` and `area`; an effect's `damage`, `category`, `heal`, `absorb`, `total`, `per_tick`, `each`, `duration`, `percent`, `control`, `dr`, `breaks`, `lockout`, `distance` and `dispel`.
+- **Checked at load** (`tooltip::check`): not empty, at most 600 bytes, braces paired, every name known, no number on an ability placeholder, an effect number within the effects and naming one with the value, and a bare placeholder some effect (or the ability) has; a bare `{total}` is refused when the ability has both damage and healing over time. The Dispel and Diminishing returns facts read conditional branches too. The page's filler throws on the same faults, and a page test fills every shipped template at every playable class's pool, so the Rust and TypeScript lists cannot drift silently.
+- **The spell table carries** each ability's `tooltip`, its `area` (shape and sizes, side, cap, a telegraph's delay, a zone's time) and each control's diminishing returns kind (`dr`, from `combat.toml`'s mapping), so the filler needs nothing but the row and the class table.
+- **Whose pool.** Amounts in the data are absolute, written against the 30,000 reference pool (ADR 0094, amended 2026-12-12), and every fighter deals them as written whatever its own pool, so tooltips show them as written. An amount the rules size by the **caster's** health at run time (a shield of a share of the caster's maximum health, a per-summon shield) shows as a real amount at the **viewing class's** pool: the reader is the caster (the class's own pool in the catalog, the player's class in game). One sized by the **target's** health (a shield of the target's maximum health, the break threshold of a control) stays a percentage, since the target is not known.
+- **Formatting:** amounts with a comma between thousands (`formatAmount`); times in seconds with at most two decimals, whole minutes as minutes, words in the text (`6 seconds`, `2 minutes`) and short units in the facts (`6 s`, `2 min`); distances in metres with one decimal; counts with a plural noun unless 1 (`1 pulse`, `2 charges`); resource names from the data, spaced (`Life Essence`); a dispel type always named (ADR 0105).
+- **Without a template** the page describes the ability from its effects, one sentence per effect it knows (damage, heals, controls with their break rule, modifiers, shields, moves, dispels, summons, branches) and its area, telegraph and zone; procs and other rare rules say nothing until a template explains them. Fixture abilities may stay without one; kit abilities should have one.
+- **One facts block** on every spell tooltip, built from the data in one order: Cost (resource with its name, health, a finisher's spend; "None"), Cast (Instant, a time, "Channel 3 s, 4 pulses", Passive), Cooldown (with charges and an in-combat cooldown), Range ("Self", "8–25 m"), School, then Area, Dispel (each type of the auras it leaves, or "Cannot be dispelled") and Diminishing returns when the spell has them. While a buff of the player changes the spell (ADR 0114), Cost, Cast and Cooldown show the engine's live values.
+- **No resource by name in page code:** the unit frame's single resource bar (ADR 0094) shows the class's first resource (`arena-client` reports it as `resource`, `maxResource` its maximum; the page sizes units by it). Every class today lists Mana first where it has Mana, so nothing changes in play. A page test fails on a quoted "Mana" in `web/src` code.
+- **Removed:** `SPELL_ART`'s typed-in texts (the symbols stay as `SPELL_SYMBOLS`, a fallback until icons exist), the Damage/Heal fact and its hard-coded list of healing spells, the Lockout fact (in Quell's text now) and the legacy `pulse` facts.
+- **Wire:** none. Tooltip data stays in the page's generated table; rules and protocol versions are unchanged (the data version changes, as with any data edit).
+
+## Proposed (user to confirm)
+
+- The placeholder names and the `{name.N}` effect numbering.
+- The facts block's contents and order, and that damage and healing live in the text, not the facts.
+- The unit frame's bar showing a class's first resource.
+- The test spells' texts (moved from `catalog.ts`, numbers replaced by placeholders).
+
+## Consequences
+
+- Retuning any number changes its tooltip with no text edit; a template that no longer fits its ability (an effect removed or reordered) fails the loader with the ability and placeholder named.
+- Reordering an ability's effects changes what `{name.N}` reads; the loader catches a number that no longer names an effect with the value, but not one that now names a different effect of the same kind.
+- The table grows by the templates, areas and DR kinds (about 6 KB, to 97 KB, today); nothing is sent per frame.
+- `crates/arena-sim/src/tooltip.rs` and `web/src/domain/abilities/tooltip-template.ts` keep the same placeholder list; adding a placeholder means both, plus ABILITIES.md §3.3.
+- **Deferred:** finisher growth and count scalings as placeholders (`{damage}` shows the base; the description from effects names them); placeholders inside `Conditional` branches, proc effects and zone rules (only top-level effects are read); class passives (`[[passives]]`) have no text field yet (with their icons, before Phase 3 step d); the class guide (slice 2.5) reuses these tooltips.
+
+## Alternatives considered
+
+- **Numbers typed into the text, checked by a test.** Every retune would edit text in two places; the point of ADR 0091 is one number in one place.
+- **Effect labels (`{damage.burst}`) instead of numbers.** Needs a label field on every effect for a rare case; the effect's position is already its identity elsewhere (`ApplyAura`'s `effect`).
+- **Templates in a separate localisation file.** Cleaner for translation, but splits an ability across files before the game has a second language; the field can move later with a generator change.
+- **Percent-of-pool amounts in the data with real amounts computed per class.** ADR 0094 chose absolute amounts at the reference pool; tooltips follow the rules, not the other way round.

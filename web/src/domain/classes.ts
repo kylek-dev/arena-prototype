@@ -54,8 +54,8 @@ export function classLabel(row: Pick<ClassRow, "id" | "name">) {
   return row.id === TEST_CLASS ? "Test kit" : row.name;
 }
 
-/** `LifeEssence` → `Life Essence`. */
-function resourceLabel(id: string) {
+/** A resource's name as players read it: `LifeEssence` → `Life Essence`. */
+export function resourceLabel(id: string) {
   return id.replace(/([a-z])([A-Z])/g, "$1 $2");
 }
 

@@ -7,14 +7,17 @@ import { describe, expect, it } from "vitest";
 import {
   FALLBACK_SYMBOL,
   iconImage,
-  SPELL_ART,
+  SPELL_SYMBOLS,
   SPELLS,
 } from "../../web/src/domain/abilities/catalog";
 import {
-  fillTooltip,
+  contextFor,
   cooldownRulesText,
+  describeSpell,
+  fillTooltip,
   groundTargetText,
   sidesText,
+  spellDescription,
 } from "../../web/src/domain/abilities/tooltip-template";
 import {
   ABILITY_IDS,
@@ -145,22 +148,35 @@ describe("the generated spell table", () => {
       expect(meta.id).toBe(spell.id);
       expect(meta.name).toBe(spell.name);
       expect(Boolean(meta.friendly)).toBe(spell.target !== "Enemy");
-      const art = SPELL_ART[spell.id];
-      expect(meta.symbol).toBe(art?.symbol ?? FALLBACK_SYMBOL);
+      expect(meta.symbol).toBe(SPELL_SYMBOLS[spell.id] ?? FALLBACK_SYMBOL);
+      // Its template filled at its own class's pool, or a description
+      // from its effects (ADR 0121).
+      expect(meta.description).toBe(spellDescription(spell, contextFor(spell.class)));
+      const body = spell.tooltip
+        ? fillTooltip(spell.tooltip, spell)
+        : describeSpell(spell, contextFor(spell.class));
+      expect(meta.description).toContain(body);
       // A ground spell opens with how it is aimed (ADR 0101).
-      const text = art ? fillTooltip(art.tooltip, spell) : "";
       const ground = groundTargetText(spell) ?? sidesText(spell);
-      const opened = ground ? `${ground}.${text ? ` ${text}` : ""}` : text;
+      if (ground) expect(meta.description.startsWith(`${ground}.`)).toBe(true);
       // Charges and cooldown rules close it (ADR 0114).
       const rules = cooldownRulesText(spell);
-      expect(meta.description).toBe(rules ? (opened ? `${opened} ${rules}` : rules) : opened);
+      if (rules) expect(meta.description.endsWith(rules)).toBe(true);
       // Every placeholder was filled.
       expect(meta.description).not.toMatch(/[{}]/);
       // A range the text names is the data's.
-      if (art?.tooltip.includes("{range}")) {
+      if (spell.tooltip?.includes("{range}")) {
         expect(meta.description).toContain(`${spell.rangeMm / 1000} m`);
         if (spell.minRangeMm > 0) expect(meta.description).toContain(`${spell.minRangeMm / 1000}–`);
       }
+    }
+  });
+
+  it("gives the shared kit and the test spells their templates from the data (ADR 0121)", () => {
+    // Every ability with a symbol had a typed-in template before slice 2.2;
+    // each now has its template in the data.
+    for (const id of Object.keys(SPELL_SYMBOLS) as (keyof typeof SPELL_SYMBOLS)[]) {
+      expect(spellRow(id).tooltip, id).toBeTruthy();
     }
   });
 });
@@ -234,96 +250,16 @@ describe("ground spells (ADR 0101)", () => {
   });
 });
 
-describe("tooltip templates", () => {
-  it("say when damage breaks a control, from its data (ADR 0118)", () => {
-    const control = (breaks: Extract<SpellRow["effects"][number], { type: "ApplyCC" }>["breaks"]) =>
-      fixture({ effects: [{ type: "ApplyCC", category: "Fear", durationMs: 4000, breaks }] });
-    expect(fillTooltip("{breaks}", control({ type: "Never" }))).toBe("damage does not break it");
-    expect(fillTooltip("{breaks}", control({ type: "AnyDamage" }))).toBe("any damage breaks it");
-    expect(fillTooltip("{breaks}", control({ type: "Threshold", percent: 15, graceMs: 500 }))).toBe(
-      "it breaks after 0.5 s once damage reaches 15% of their maximum health",
-    );
-    expect(fillTooltip("{breaks}", control({ type: "Threshold", percent: 20, graceMs: 0 }))).toBe(
-      "it breaks once damage reaches 20% of their maximum health",
-    );
-    expect(() => fillTooltip("{breaks}", fixture())).toThrow(/no value for \{breaks\}/);
-  });
-
-  it("fill each placeholder from the spell's data", () => {
-    const spell = fixture({
-      effects: [
-        { type: "Damage", amount: 12, categories: ["Physical"] },
-        { type: "Damage", amount: 3, categories: ["Shadow"] },
-        { type: "Heal", amount: 9 },
-        { type: "Interrupt", lockoutMs: 1000 },
-      ],
-    });
-    expect(
-      fillTooltip(
-        "{damage} and {heal} within {range}, {cast} cast, {cost} cost, {cooldown}.",
-        spell,
-      ),
-    ).toBe("15 and 9 within 7.5 m, 2.5 s cast, 7 cost, 1 second.");
-    expect(fillTooltip("Locked for {lockout}.", spell)).toBe("Locked for 1 second.");
-  });
-
-  it("read over-time effects, durations and percentages", () => {
-    const dot = fixture({
-      effects: [
-        {
-          type: "DamageOverTime",
-          amount: 4,
-          durationMs: 6000,
-          tickIntervalMs: 2000,
-          categories: ["Poison"],
-        },
-      ],
-    });
-    expect(fillTooltip("{total} over {duration}, {per_tick} {each}.", dot)).toBe(
-      "12 over 6 seconds, 4 every 2 seconds.",
-    );
-    const hot = fixture({
-      effects: [{ type: "HealOverTime", amount: 5, durationMs: 3000, tickIntervalMs: 1000 }],
-    });
-    expect(fillTooltip("{total}, {per_tick} {each}", hot)).toBe("15, 5 each second");
-    const slow = fixture({ effects: [{ type: "MovementSpeed", percent: -35, durationMs: 4000 }] });
-    expect(fillTooltip("by {percent} for {duration}", slow)).toBe("by 35% for 4 seconds");
-    const stun = fixture({
-      effects: [{ type: "ApplyCC", category: "Stun", durationMs: 1500, breaks: { type: "Never" } }],
-    });
-    expect(fillTooltip("{duration}", stun)).toBe("1.5 seconds");
-  });
-
-  it("time a root after a move, not the move, and range from a minimum (ADR 0106)", () => {
-    const haul = fixture({
-      minRangeMm: 8000,
-      rangeMm: 25000,
-      effects: [
-        { type: "Pull", to: "CasterFront", distanceMm: 25000, durationMs: 300 },
-        {
-          type: "ApplyCC",
-          category: "Root",
-          durationMs: 1000,
-          breaks: { type: "Threshold", percent: 15, graceMs: 500 },
-        },
-      ],
-    });
-    expect(fillTooltip("Rooted for {duration}, {range}.", haul)).toBe(
-      "Rooted for 1 second, 8–25 m.",
-    );
-    // A move alone still has its time.
-    const vault = fixture({ effects: [{ type: "Leap", to: "Point", durationMs: 600 }] });
-    expect(fillTooltip("{duration}", vault)).toBe("0.6 seconds");
-    expect(fillTooltip("{range}", vault)).toBe("7.5 m");
-  });
-
+describe("spell rules in tooltips", () => {
   it("say a two-sided spell takes an enemy or a friend (ADR 0106)", () => {
     expect(sidesText(fixture({ target: "EnemyOrFriendly" }))).toBe("Enemy or friendly target");
     expect(sidesText(fixture({ target: "EnemyOrFriendlyNotSelf" }))).toBe(
       "Enemy or friendly target, not yourself",
     );
     expect(sidesText(fixture())).toBeUndefined();
-    expect(SPELLS.test_shadestep.description).toBe("Enemy or friendly target, not yourself.");
+    expect(
+      SPELLS.test_shadestep.description.startsWith("Enemy or friendly target, not yourself."),
+    ).toBe(true);
   });
 
   it("name charges, shared cooldowns, kill refunds and free casts from the data (ADR 0114)", () => {
@@ -343,12 +279,5 @@ describe("tooltip templates", () => {
     );
     const quickdraw = TABLE.find((spell) => spell.id === "test_quickdraw");
     expect(SPELLS.test_quickdraw.description).toContain(`${quickdraw?.charges} charges.`);
-  });
-
-  it("refuse unknown placeholders and values the spell lacks", () => {
-    expect(() => fillTooltip("{nonsense}", fixture())).toThrow(/unknown tooltip placeholder/);
-    expect(() => fillTooltip("{damage}", fixture())).toThrow(/no value for \{damage\}/);
-    expect(() => fillTooltip("{duration}", fixture())).toThrow(/no value/);
-    expect(fillTooltip("No placeholders.", fixture())).toBe("No placeholders.");
   });
 });

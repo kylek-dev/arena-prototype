@@ -1,105 +1,586 @@
-// Tooltip text with its numbers filled in from the combat data (ADR 0093):
-// templates name values with placeholders, so retuning a spell's data changes
-// its tooltip without touching the text. Pure; no DOM or engine.
+// Spell tooltips from the combat data (ADR 0121): a template in the data
+// (`tooltip`, its `{placeholders}` filled from the ability's own numbers),
+// or a description built from the effects when the data gives none, and one
+// facts block for every spell. Retuning a number changes its tooltip
+// without touching the text. Pure; no DOM or engine.
+//
+// Whose numbers: amounts in the data are absolute, written against the
+// reference pool (ADR 0094), so damage and healing show as written. An
+// amount sized at run time by the caster's own health (a shield of 30% of
+// the caster's maximum health) shows as a real amount at the viewing
+// class's pool: the reader is the one who casts it. One sized by the
+// target's health stays a percentage, since the target is not known.
+import {
+  CLASSES,
+  DEFAULT_HEALTH,
+  type SpellArea,
+  type SpellEffectData,
+  UNITS,
+} from "../../generated/spells.js";
 import { type SpellRow, spellRow } from "../casting";
+import { resourceLabel } from "../classes";
 import { formatAmount } from "../numbers";
-
-const seconds = (ms: number) => {
-  const s = ms / 1000;
-  return `${s} ${s === 1 ? "second" : "seconds"}`;
-};
-
-/** Every placeholder a template may use, and how it reads from the spell. */
-const PLACEHOLDERS: Record<string, (spell: SpellRow) => string | undefined> = {
-  /** Range in metres, with its unit ("5 m"); from the minimum range with
-   * one ("8–25 m", ADR 0106). */
-  range: (spell) =>
-    spell.minRangeMm > 0
-      ? `${spell.minRangeMm / 1000}–${spell.rangeMm / 1000} m`
-      : `${spell.rangeMm / 1000} m`,
-  /** Cast time in seconds, with its unit ("1.5 s"). */
-  cast: (spell) => `${spell.castMs / 1000} s`,
-  /** Cooldown ("6 seconds"). */
-  cooldown: (spell) => seconds(spell.cooldownMs),
-  /** Resource cost. */
-  cost: (spell) => formatAmount(spell.cost),
-  /** Instant damage. */
-  damage: (spell) => sum(spell, (e) => (e.type === "Damage" ? e.amount : undefined)),
-  /** Instant healing. */
-  heal: (spell) => sum(spell, (e) => (e.type === "Heal" ? e.amount : undefined)),
-  /** Damage or healing over time, in all. */
-  total: (spell) =>
-    sum(spell, (e) =>
-      e.type === "DamageOverTime" || e.type === "HealOverTime"
-        ? e.amount * Math.floor(e.durationMs / e.tickIntervalMs)
-        : undefined,
-    ),
-  /** Damage or healing per pulse of an over-time effect. */
-  per_tick: (spell) =>
-    first(spell, (e) =>
-      e.type === "DamageOverTime" || e.type === "HealOverTime" ? formatAmount(e.amount) : undefined,
-    ),
-  /** How often an over-time effect pulses ("each second", "every 2 seconds"). */
-  each: (spell) =>
-    first(spell, (e) =>
-      e.type === "DamageOverTime" || e.type === "HealOverTime"
-        ? e.tickIntervalMs === 1000
-          ? "each second"
-          : `every ${seconds(e.tickIntervalMs)}`
-        : undefined,
-    ),
-  /** How long the first lasting effect lasts ("6 seconds"); with none, a
-   * move paced by a duration (ADR 0106), whose fraction of a second is
-   * not what a root after it lasts. */
-  duration: (spell) =>
-    first(spell, (e) =>
-      !isMove(e) && "durationMs" in e && e.durationMs !== undefined
-        ? seconds(e.durationMs)
-        : undefined,
-    ) ??
-    first(spell, (e) =>
-      isMove(e) && "durationMs" in e && e.durationMs !== undefined
-        ? seconds(e.durationMs)
-        : undefined,
-    ),
-  /** The first percentage modifier, without its sign ("50%"). */
-  percent: (spell) => first(spell, (e) => ("percent" in e ? `${Math.abs(e.percent)}%` : undefined)),
-  /** A ground spell's area radius in metres, with its unit ("5 m"). */
-  radius: (spell) =>
-    spell.groundRadiusMm !== null ? `${spell.groundRadiusMm / 1000} m` : undefined,
-  /** When damage breaks the first control, from its data (ADR 0118):
-   * "damage does not break it", "any damage breaks it", or "it breaks after
-   * 0.5 s once damage reaches 15% of their maximum health". */
-  breaks: (spell) =>
-    first(spell, (e) => {
-      if (e.type !== "ApplyCC") return undefined;
-      switch (e.breaks.type) {
-        case "Never":
-          return "damage does not break it";
-        case "AnyDamage":
-          return "any damage breaks it";
-        case "Threshold":
-          return e.breaks.graceMs > 0
-            ? `it breaks after ${e.breaks.graceMs / 1000} s once damage reaches ${e.breaks.percent}% of their maximum health`
-            : `it breaks once damage reaches ${e.breaks.percent}% of their maximum health`;
-      }
-    }),
-  /** An interrupt's lockout ("2 seconds"). */
-  lockout: (spell) =>
-    first(spell, (e) => (e.type === "Interrupt" ? seconds(e.lockoutMs) : undefined)),
-};
+import { dispelLabel, leaves } from "../units/auras";
 
 type Effect = SpellRow["effects"][number];
+type Of<T extends Effect["type"]> = Extract<SpellEffectData, { type: T }>;
+
+/** Who reads the tooltip: the health pool of the class casting the spell. */
+export type TooltipContext = { readonly pool: number };
+
+/** The context of a class by id: its pool from the class table; the
+ * default class's for a shared ability or a class the table lacks. */
+export function contextFor(classId: string | null | undefined): TooltipContext {
+  return { pool: CLASSES.find((row) => row.id === classId)?.healthPool ?? DEFAULT_HEALTH };
+}
+
+// ---- Units -----------------------------------------------------------
+
+/** `n` with its noun, plural unless exactly 1: `1 second`, `0.5 seconds`. */
+function counted(n: number, one: string, many = `${one}s`) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** At most two decimals, without trailing zeros: 1.25, 1.5, 2. */
+function decimals(value: number) {
+  return String(Math.round(value * 100) / 100);
+}
+
+/** A time from milliseconds: whole minutes as minutes, anything else in
+ * seconds (at most two decimals). `long` spells the unit out for prose
+ * (`6 seconds`, `2 minutes`); `short` is for the facts (`6 s`, `2 min`). */
+export function formatTime(ms: number, style: "long" | "short" = "long"): string {
+  if (ms >= 60_000 && ms % 60_000 === 0) {
+    const minutes = ms / 60_000;
+    return style === "short" ? `${minutes} min` : counted(minutes, "minute");
+  }
+  const seconds = Number(decimals(ms / 1000));
+  return style === "short" ? `${seconds} s` : counted(seconds, "second");
+}
+
+/** A distance from millimetres, in metres with at most one decimal: `7.5 m`. */
+export function formatDistance(mm: number): string {
+  return `${Math.round(mm / 100) / 10} m`;
+}
+
+/** `text` with its first letter in capitals. */
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Words joined as a list: `a`, `a and b`, `a, b and c`. */
+function listed(words: readonly string[]) {
+  return words.length < 2
+    ? words.join("")
+    : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+}
+
+const distinct = <T>(values: readonly T[]) => [...new Set(values)];
+
+// ---- Effects ---------------------------------------------------------
 
 /** A knockback, pull, charge, leap or dash (ADR 0106): timed, not lasting. */
 const isMove = (effect: Effect) =>
   ["Knockback", "Pull", "Charge", "Leap", "Dash"].includes(effect.type);
 
+/** Whether an effect leaves an aura on the unit it reaches (the loader's
+ * `EffectData::lasts`). */
+function lasts(effect: Effect): boolean {
+  switch (effect.type) {
+    case "DamageOverTime":
+    case "HealOverTime":
+    case "ApplyCC":
+    case "MovementSpeed":
+    case "DamageDone":
+    case "DamageTaken":
+    case "HealingDone":
+    case "HealingTaken":
+    case "Shield":
+    case "Immunity":
+    case "Parry":
+    case "Stealth":
+    case "Link":
+    case "ResourceRates":
+    case "ModifyAbilities":
+      return true;
+    case "Proc":
+      return effect.durationMs !== undefined;
+    default:
+      return false;
+  }
+}
+
+/** How long an effect lasts, if it has a time above 0. */
+function durationOf(effect: Effect): number | undefined {
+  const ms = "durationMs" in effect ? effect.durationMs : undefined;
+  return typeof ms === "number" && ms > 0 ? ms : undefined;
+}
+
+/** Pulses an over-time effect deals: one per whole interval. */
+const pulsesOf = (effect: Of<"DamageOverTime"> | Of<"HealOverTime">) =>
+  Math.floor(effect.durationMs / effect.tickIntervalMs);
+
+/** A shield's amount (ADR 0103) at the reader's pool: its flat amount plus
+ * a share of the caster's maximum health; shares of what is not known
+ * (the target's health, missing health, summons, a proc's event) stay
+ * percentages. */
+function absorbText(effect: Of<"Shield">, context: TooltipContext): string {
+  const scale = effect.scale;
+  if (!scale) return formatAmount(effect.amount);
+  if (scale.type === "CasterMaxHealth") {
+    return formatAmount(effect.amount + Math.floor((context.pool * scale.percent) / 100));
+  }
+  const share =
+    scale.type === "TargetMaxHealth"
+      ? `${scale.percent}% of the target's maximum health`
+      : scale.type === "CasterMissingHealth"
+        ? `${scale.percent}% of your missing health`
+        : scale.type === "PerSummon"
+          ? `${formatAmount(Math.floor((context.pool * scale.percentPer) / 100))} per summon consumed, at most ${formatAmount(Math.floor((context.pool * scale.maxPercent) / 100))}`
+          : `${scale.percent}% of the amount that triggered it`;
+  return effect.amount > 0 ? `${formatAmount(effect.amount)} plus ${share}` : share;
+}
+
+/** When damage breaks a control, from its data (ADR 0118). */
+function breaksText(breaks: Of<"ApplyCC">["breaks"]): string {
+  switch (breaks.type) {
+    case "Never":
+      return "damage does not break it";
+    case "AnyDamage":
+      return "any damage breaks it";
+    case "Threshold":
+      return breaks.graceMs > 0
+        ? `it breaks after ${formatTime(breaks.graceMs, "short")} once damage reaches ${breaks.percent}% of their maximum health`
+        : `it breaks once damage reaches ${breaks.percent}% of their maximum health`;
+  }
+}
+
+/** The diminishing returns kind of a control or a displacement (ADR 0098). */
+function drOf(effect: Effect): string | undefined {
+  if (effect.type === "ApplyCC") return effect.dr;
+  if (effect.type === "Knockback" || effect.type === "Pull") return "Displacement";
+  return undefined;
+}
+
+/** A move's distance, when it has one. */
+function distanceOf(effect: Effect): number | undefined {
+  switch (effect.type) {
+    case "Knockback":
+    case "Pull":
+    case "Leap":
+    case "Dash":
+    case "Teleport":
+      return effect.distanceMm !== undefined && effect.distanceMm > 0
+        ? effect.distanceMm
+        : undefined;
+    default:
+      return undefined;
+  }
+}
+
+/** A dispel type as prose names it (ADR 0105): the type, or that nothing
+ * dispels it. */
+const dispelWord = (type: string) => (type === "None" ? "undispellable" : type);
+
+/** A unit's name from the registry (ADR 0110), or its id. */
+const unitName = (id: string) => UNITS.find((unit) => unit.id === id)?.name ?? id;
+
+/** An area as a phrase (ADR 0100): how many of whom, and where. */
+export function areaText(area: SpellArea): string {
+  const noun =
+    area.affects === "Enemies"
+      ? counted(area.maxTargets, "enemy", "enemies")
+      : area.affects === "Allies"
+        ? counted(area.maxTargets, "ally", "allies")
+        : counted(area.maxTargets, "unit");
+  const who = area.maxTargets === 1 ? noun : `up to ${noun}`;
+  const shape = area.shape;
+  const aim = (to: "Facing" | "Target") =>
+    to === "Facing" ? "in front of you" : "toward the target";
+  switch (shape.type) {
+    case "AroundCaster":
+      return `${who} within ${formatDistance(shape.radiusMm)} of you`;
+    case "AroundTarget":
+      return `${who} within ${formatDistance(shape.radiusMm)} of the target`;
+    case "AtPoint":
+      return `${who} within ${formatDistance(shape.radiusMm)} of the point`;
+    case "AroundAnchors":
+      return `${who} within ${formatDistance(shape.radiusMm)} of your anchors`;
+    case "AroundSummon":
+      return `${who} within ${formatDistance(shape.radiusMm)} of your ${unitName(shape.unit)}`;
+    case "Cone":
+      return `${who} in a ${shape.angleDegrees}° cone ${formatDistance(shape.radiusMm)} long ${aim(shape.aim)}`;
+    case "Line":
+      return `${who} in a line ${formatDistance(shape.lengthMm)} long and ${formatDistance(shape.widthMm)} wide ${aim(shape.aim)}`;
+    case "Chain":
+      return `${who}, jumping up to ${formatDistance(shape.jumpRadiusMm)} from one to the next`;
+  }
+}
+
+/** The radius of an area's shape, if it has one. */
+function radiusOf(spell: SpellRow): number | undefined {
+  const shape = spell.area?.shape;
+  if (shape && "radiusMm" in shape) return shape.radiusMm;
+  return spell.groundRadiusMm ?? undefined;
+}
+
+// ---- Placeholders ----------------------------------------------------
+
+type Reader = (spell: SpellRow, context: TooltipContext) => string | undefined;
+type EffectReader = (
+  effect: Effect,
+  spell: SpellRow,
+  context: TooltipContext,
+) => string | undefined;
+
+/** The ability's own numbers (never indexed). */
+const ABILITY: Record<string, Reader> = {
+  /** Range in metres: `6 m`; from a minimum range, `8–25 m` (ADR 0106). */
+  range: (spell) =>
+    spell.rangeMm <= 0
+      ? undefined
+      : spell.minRangeMm > 0
+        ? `${formatDistance(spell.minRangeMm).slice(0, -2)}–${formatDistance(spell.rangeMm)}`
+        : formatDistance(spell.rangeMm),
+  /** Cast or channel time: `1.5 s`. */
+  cast: (spell) => (spell.castMs > 0 ? formatTime(spell.castMs, "short") : undefined),
+  /** Cooldown: `6 seconds`, `2 minutes`. */
+  cooldown: (spell) => (spell.cooldownMs > 0 ? formatTime(spell.cooldownMs) : undefined),
+  /** Resource cost with the resource's name from the data: `10 Mana`. */
+  cost: (spell) =>
+    spell.cost > 0 && spell.resource !== "None"
+      ? `${formatAmount(spell.cost)} ${resourceLabel(spell.resource)}`
+      : undefined,
+  /** Spell school (ADR 0107). */
+  school: (spell) => spell.school ?? undefined,
+  /** Charges held (ADR 0114): `2 charges`. */
+  charges: (spell) => (spell.charges !== undefined ? counted(spell.charges, "charge") : undefined),
+  /** A channel's pulses (ADR 0115): `5 pulses`. */
+  pulses: (spell) => (spell.channel ? counted(spell.channel.pulses, "pulse") : undefined),
+  /** The area's radius: `5 m`. */
+  radius: (spell) => {
+    const radius = radiusOf(spell);
+    return radius !== undefined ? formatDistance(radius) : undefined;
+  },
+  /** The area's cap: `3`. */
+  cap: (spell) => (spell.area ? String(spell.area.maxTargets) : undefined),
+  /** The area as a phrase: `up to 3 enemies within 5 m of the point`. */
+  area: (spell) => (spell.area ? areaText(spell.area) : undefined),
+};
+
+/** An effect's numbers: `{name.N}` reads effect N; bare `{name}` the first
+ * effect with the value, or for amounts (`SUMMED`) the sum of them all. */
+const EFFECT: Record<string, EffectReader> = {
+  damage: (e) => (e.type === "Damage" ? formatAmount(e.amount) : undefined),
+  heal: (e) => (e.type === "Heal" ? formatAmount(e.amount) : undefined),
+  /** A shield's absorb at the reader's pool (ADR 0103). */
+  absorb: (e, _spell, context) => (e.type === "Shield" ? absorbText(e, context) : undefined),
+  /** Damage categories: `Shadow`, `Physical and Shadow`. */
+  category: (e) =>
+    e.type === "Damage" || e.type === "DamageOverTime" ? listed(e.categories) : undefined,
+  /** Damage or healing over time, in all. */
+  total: (e) =>
+    e.type === "DamageOverTime" || e.type === "HealOverTime"
+      ? formatAmount(e.amount * pulsesOf(e))
+      : undefined,
+  /** Damage or healing per pulse of an over-time effect. */
+  per_tick: (e) =>
+    e.type === "DamageOverTime" || e.type === "HealOverTime" ? formatAmount(e.amount) : undefined,
+  /** How often it pulses: `each second`, `every 2 seconds`. */
+  each: (e) =>
+    e.type === "DamageOverTime" || e.type === "HealOverTime"
+      ? e.tickIntervalMs === 1000
+        ? "each second"
+        : `every ${formatTime(e.tickIntervalMs)}`
+      : undefined,
+  duration: (e) => {
+    const ms = durationOf(e);
+    return ms !== undefined ? formatTime(ms) : undefined;
+  },
+  /** A percentage, without its sign: `50%`. */
+  percent: (e) =>
+    e.type === "MovementSpeed" ||
+    e.type === "DamageDone" ||
+    e.type === "DamageTaken" ||
+    e.type === "HealingDone" ||
+    e.type === "HealingTaken" ||
+    e.type === "ConsumeAura"
+      ? `${Math.abs(e.percent)}%`
+      : undefined,
+  /** A control's kind: `stun`. */
+  control: (e) => (e.type === "ApplyCC" ? e.category.toLowerCase() : undefined),
+  /** Its diminishing returns kind (ADR 0098): `Stun`, `Displacement`. */
+  dr: (e) => drOf(e),
+  /** When damage breaks a control (ADR 0118). */
+  breaks: (e) => (e.type === "ApplyCC" ? breaksText(e.breaks) : undefined),
+  /** An interrupt's lockout: `2 seconds`. */
+  lockout: (e) => (e.type === "Interrupt" ? formatTime(e.lockoutMs) : undefined),
+  /** A move's distance: `8 m`. */
+  distance: (e) => {
+    const mm = distanceOf(e);
+    return mm !== undefined ? formatDistance(mm) : undefined;
+  },
+  /** An aura's dispel type (ADR 0105): its own, else the ability's (the
+   * loader allows it only on an effect that leaves an aura). */
+  dispel: (e, spell) => {
+    const type = e.dispel ?? spell.dispel;
+    return type ? dispelWord(type) : undefined;
+  },
+};
+
+/** Bare amounts that add up over every effect with one. */
+const SUMMED: Record<string, (e: Effect) => number | undefined> = {
+  damage: (e) => (e.type === "Damage" ? e.amount : undefined),
+  heal: (e) => (e.type === "Heal" ? e.amount : undefined),
+  total: (e) =>
+    e.type === "DamageOverTime" || e.type === "HealOverTime" ? e.amount * pulsesOf(e) : undefined,
+};
+
+/** Every placeholder name a template may use (ADR 0121; the loader's list
+ * in `crates/arena-sim/src/tooltip.rs`). */
+export const PLACEHOLDER_NAMES: readonly string[] = [
+  ...Object.keys(ABILITY),
+  ...Object.keys(EFFECT),
+];
+
+/** A bare effect placeholder's value: a sum, the categories of every
+ * blow, the first lasting effect's time (else a move's), or the first. */
+function bare(name: string, spell: SpellRow, context: TooltipContext): string | undefined {
+  // Damage and healing over time never add up (the loader refuses it too).
+  if (
+    name === "total" &&
+    spell.effects.some((e) => e.type === "DamageOverTime") &&
+    spell.effects.some((e) => e.type === "HealOverTime")
+  )
+    throw new Error(`${spell.id}: {total} mixes damage and healing over time; name one`);
+  const sum = SUMMED[name];
+  if (sum) {
+    const amounts = spell.effects.map(sum).filter((n): n is number => n !== undefined);
+    return amounts.length ? formatAmount(amounts.reduce((a, b) => a + b, 0)) : undefined;
+  }
+  if (name === "category") {
+    const all = distinct(
+      spell.effects.flatMap((e) =>
+        e.type === "Damage" || e.type === "DamageOverTime" ? e.categories : [],
+      ),
+    );
+    return all.length ? listed(all) : undefined;
+  }
+  if (name === "dispel" && spell.dispel) return dispelWord(spell.dispel);
+  const ordered =
+    name === "duration"
+      ? [...spell.effects.filter((e) => !isMove(e)), ...spell.effects.filter(isMove)]
+      : spell.effects;
+  for (const effect of ordered) {
+    const value = EFFECT[name](effect, spell, context);
+    if (value !== undefined) return value;
+  }
+  return undefined;
+}
+
+/** One placeholder's value: `name` or `name.N` (effect N, from 1). Throws
+ * on an unknown name, an index on an ability placeholder, or an index past
+ * the effects; undefined when the spell lacks the value. */
+function placeholder(token: string, spell: SpellRow, context: TooltipContext) {
+  const [name, digits] = token.split(".");
+  if (ABILITY[name]) {
+    if (digits !== undefined)
+      throw new Error(`${spell.id}: {${token}}: ${name} is the ability's, not an effect's`);
+    return ABILITY[name](spell, context);
+  }
+  if (!EFFECT[name]) throw new Error(`${spell.id}: unknown tooltip placeholder {${token}}`);
+  if (digits === undefined) return bare(name, spell, context);
+  const effect = spell.effects[Number(digits) - 1];
+  if (!/^[1-9][0-9]*$/.test(digits) || !effect)
+    throw new Error(`${spell.id}: {${token}} names no effect of the spell`);
+  return EFFECT[name](effect, spell, context);
+}
+
+/** `template` with each `{name}` or `{name.N}` replaced by the spell's
+ * value. Throws on an unknown placeholder or one the spell has no value
+ * for, as the loader refuses them, so a template that no longer fits its
+ * data fails the tests rather than showing a blank. */
+export function fillTooltip(
+  template: string,
+  spell: SpellRow,
+  context: TooltipContext = contextFor(spell.class),
+): string {
+  // Braces only pair around a placeholder, as the loader checks.
+  if (/[{}]/.test(template.replace(/\{[^{}]*\}/g, "")))
+    throw new Error(`${spell.id}: a tooltip brace without its pair`);
+  return template.replace(/\{([^{}]*)\}/g, (_, token: string) => {
+    const value = placeholder(token, spell, context);
+    if (value === undefined) throw new Error(`${spell.id}: no value for {${token}}`);
+    return value;
+  });
+}
+
+// ---- A description from the effects ---------------------------------
+
+/** A control's verb: `Stuns`. */
+const CONTROL_VERBS: Record<Of<"ApplyCC">["category"], string> = {
+  Stun: "Stuns",
+  Incapacitate: "Incapacitates",
+  Fear: "Fears",
+  Silence: "Silences",
+  Root: "Roots",
+  Disarm: "Disarms",
+};
+
+/** A percentage change: `raised by 20%` or `lowered by 30%`. */
+const change = (percent: number) =>
+  `${percent < 0 ? "lowered" : "raised"} by ${Math.abs(percent)}%`;
+
+/** One sentence for an effect, or none for those a template must explain. */
+/** An amount with a finisher's growth (ADR 0108) and a count scaling
+ * (ADR 0098): `4,200, plus 900 for each of your Blight and Hobble on the
+ * target, at most 5,700`. */
+function grown(
+  amount: number,
+  spell: SpellRow,
+  extra: { perSpent?: number; scale?: Of<"Damage">["scale"] },
+): string {
+  const parts: string[] = [];
+  if (extra.perSpent && spell.spendAll) {
+    const per = `${formatAmount(extra.perSpent)} per ${resourceLabel(spell.spendAll.resource)} spent`;
+    parts.push(amount > 0 ? `${formatAmount(amount)} plus ${per}` : per);
+  } else {
+    parts.push(formatAmount(amount));
+  }
+  if (extra.scale) {
+    const names = listed(extra.scale.auras.map((key) => spellRow(key).name));
+    parts.push(
+      `plus ${formatAmount(extra.scale.perAura)} for each of your ${names} on the target, at most ${formatAmount(extra.scale.max)}`,
+    );
+  }
+  return parts.join(", ");
+}
+
+/** What an immunity keeps off (ADR 0104). */
+const IMMUNE_TO: Record<Of<"Immunity">["to"][number], string> = {
+  Damage: "damage",
+  Harmful: "harmful effects",
+  Control: "crowd control",
+  RootsAndSlows: "roots and slows",
+  Displacement: "displacement",
+};
+
+/** One sentence for an effect, or none for those a template must explain. */
+function sentence(effect: Effect, spell: SpellRow, context: TooltipContext): string | undefined {
+  const lasting = (ms: number) => ` for ${formatTime(ms)}`;
+  switch (effect.type) {
+    case "Damage":
+      return `Deals ${grown(effect.amount, spell, effect)} ${listed(effect.categories)} damage.`;
+    case "Heal":
+      return `Heals for ${grown(effect.amount, spell, effect)}.`;
+    case "DamageOverTime":
+      return `Deals ${formatAmount(effect.amount * pulsesOf(effect))} ${listed(effect.categories)} damage over ${formatTime(effect.durationMs)}${effect.perSpent && spell.spendAll ? `, plus ${formatAmount(effect.perSpent)} a pulse per ${resourceLabel(spell.spendAll.resource)} spent` : ""}.`;
+    case "HealOverTime":
+      return `Heals for ${formatAmount(effect.amount * pulsesOf(effect))} over ${formatTime(effect.durationMs)}.`;
+    case "ApplyCC":
+      return `${CONTROL_VERBS[effect.category]}${lasting(effect.durationMs)}; ${breaksText(effect.breaks)}.`;
+    case "MovementSpeed":
+      return `Movement speed ${change(effect.percent)}${lasting(effect.durationMs)}.`;
+    case "DamageDone":
+      return `Damage dealt ${change(effect.percent)}${lasting(effect.durationMs)}.`;
+    case "DamageTaken":
+      return `Damage taken ${change(effect.percent)}${lasting(effect.durationMs)}.`;
+    case "HealingDone":
+      return `Healing done ${change(effect.percent)}${lasting(effect.durationMs)}.`;
+    case "HealingTaken":
+      return `Healing taken ${change(effect.percent)}${lasting(effect.durationMs)}.`;
+    case "Shield":
+      return `Absorbs ${absorbText(effect, context)} damage${lasting(effect.durationMs)}.`;
+    case "Interrupt":
+      return `Interrupts a cast and locks out its school for ${formatTime(effect.lockoutMs)}.`;
+    case "Immunity": {
+      const what = [
+        ...effect.to.map((to) => IMMUNE_TO[to]),
+        ...(effect.category ? [`${effect.category} damage`] : []),
+      ];
+      return `Immune to ${what.length ? listed(what) : "nothing"}${lasting(effect.durationMs)}.`;
+    }
+    case "Parry":
+      return `Parries weapon blows from the front${lasting(effect.durationMs)}.`;
+    case "Stealth":
+      return "Enters stealth.";
+    case "Link":
+      return `Links you to the target${effect.durationMs ? lasting(effect.durationMs) : ""}.`;
+    case "GainResource":
+      return `Gains ${formatAmount(effect.amount)} ${resourceLabel(effect.resource)}.`;
+    case "Cleanse": {
+      const what = [
+        ...effect.types.map(dispelWord),
+        ...(effect.categories ?? []).map((category) => `${category} damage over time`),
+        ...(effect.rootsAndSlows ? ["roots and slows"] : []),
+      ];
+      return what.length ? `Removes ${listed(what)} effects.` : "Removes harmful effects.";
+    }
+    case "Purge":
+      return `Purges ${listed(effect.types.map(dispelWord))} buffs.`;
+    case "Knockback":
+      return `Knocks back ${formatDistance(effect.distanceMm)}.`;
+    case "Pull":
+      return `Pulls up to ${formatDistance(effect.distanceMm)}.`;
+    case "Charge":
+      return "Charges to the target.";
+    case "Leap":
+    case "Dash": {
+      const mm = distanceOf(effect);
+      return `${effect.type === "Leap" ? "Leaps" : "Dashes"}${mm !== undefined ? ` ${formatDistance(mm)}` : ""}.`;
+    }
+    case "Teleport":
+      return "Teleports.";
+    case "Summon":
+      return `Summons ${effect.count} × ${unitName(effect.unit)}.`;
+    case "CommandSummons":
+      return `Commands your ${unitName(effect.unit)}.`;
+    case "RemoveControls":
+      return `Breaks ${listed(effect.controls.map((control) => control.toLowerCase()))} effects.`;
+    case "ModifyAbilities":
+      return `Changes your abilities${lasting(effect.durationMs)}.`;
+    case "ReduceCooldown":
+      return `${effect.reset ? "Resets" : "Shortens"} the cooldown of ${listed(effect.abilities.map((key) => spellRow(key).name))}.`;
+    case "Conditional": {
+      const then = effect.then.map((e) => sentence(e, spell, context)).filter(Boolean);
+      const otherwise = effect.else.map((e) => sentence(e, spell, context)).filter(Boolean);
+      if (!then.length && !otherwise.length) return undefined;
+      return [
+        then.length ? `When its condition holds: ${then.join(" ")}` : "",
+        otherwise.length ? `Otherwise: ${otherwise.join(" ")}` : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+    }
+    default:
+      // Procs and the rarer rules need words a template gives.
+      return undefined;
+  }
+}
+
+/** A spell described from its data alone, for one without a template: a
+ * sentence per effect the filler knows, then its area, a telegraph's delay
+ * and a zone it leaves (ADR 0102). */
+export function describeSpell(
+  spell: SpellRow,
+  context: TooltipContext = contextFor(spell.class),
+): string {
+  const parts = spell.effects
+    .map((effect) => sentence(effect, spell, context))
+    .filter((text): text is string => text !== undefined);
+  if (spell.area) {
+    const delay = spell.area.delayMs ? ` after ${formatTime(spell.area.delayMs)}` : "";
+    parts.push(`Reaches ${areaText(spell.area)}${delay}.`);
+    if (spell.area.zoneMs) parts.push(`Leaves a zone for ${formatTime(spell.area.zoneMs)}.`);
+  }
+  return parts.join(" ");
+}
+
+// ---- Openers, rules and facts -----------------------------------------
+
 /** How a ground spell is aimed, from the data (ADR 0101): "Ground target,
  * radius 5 m"; undefined for a spell cast at a unit or itself. */
 export function groundTargetText(spell: SpellRow): string | undefined {
   return spell.target === "Ground" && spell.groundRadiusMm !== null
-    ? `Ground target, radius ${spell.groundRadiusMm / 1000} m`
+    ? `Ground target, radius ${formatDistance(spell.groundRadiusMm)}`
     : undefined;
 }
 
@@ -117,14 +598,16 @@ export function sidesText(spell: SpellRow): string | undefined {
  * target under your Test Challenge."; undefined for a spell with none. */
 export function cooldownRulesText(spell: SpellRow): string | undefined {
   const parts: string[] = [];
-  if (spell.charges !== undefined) parts.push(`${spell.charges} charges`);
+  if (spell.charges !== undefined) parts.push(counted(spell.charges, "charge"));
   if (spell.sharedCooldown) {
     const names = spell.sharedCooldown.abilities.map((key) => spellRow(key).name).join(", ");
-    parts.push(`Leaves ${names} on cooldown for at least ${spell.sharedCooldown.ms / 1000} s`);
+    parts.push(
+      `Leaves ${names} on cooldown for at least ${formatTime(spell.sharedCooldown.ms, "short")}`,
+    );
   }
   if (spell.refundOnKill) {
     parts.push(
-      `Its cost comes back if its target dies within ${spell.refundOnKill.withinMs / 1000} s`,
+      `Its cost comes back if its target dies within ${formatTime(spell.refundOnKill.withinMs, "short")}`,
     );
   }
   if (spell.freeAtAura) {
@@ -135,28 +618,76 @@ export function cooldownRulesText(spell: SpellRow): string | undefined {
   return parts.length ? `${parts.join(". ")}.` : undefined;
 }
 
-function first(spell: SpellRow, read: (effect: Effect) => string | undefined) {
-  for (const effect of spell.effects) {
-    const value = read(effect);
-    if (value !== undefined) return value;
-  }
-  return undefined;
+/** A spell's whole description: how it is aimed, its filled template (or a
+ * description from its effects), then its cooldown rules. */
+export function spellDescription(
+  spell: SpellRow,
+  context: TooltipContext = contextFor(spell.class),
+): string {
+  const opener = groundTargetText(spell) ?? sidesText(spell);
+  const body = spell.tooltip
+    ? fillTooltip(spell.tooltip, spell, context)
+    : describeSpell(spell, context);
+  const rules = cooldownRulesText(spell);
+  return [opener ? `${opener}.` : "", body, rules ?? ""].filter(Boolean).join(" ");
 }
 
-function sum(spell: SpellRow, read: (effect: Effect) => number | undefined) {
-  const amounts = spell.effects.map(read).filter((n): n is number => n !== undefined);
-  return amounts.length ? formatAmount(amounts.reduce((a, b) => a + b, 0)) : undefined;
+export type SpellFact = { readonly label: string; readonly value: string };
+
+/** What a cast costs (ADR 0108): resource, health and a finisher's spend,
+ * each with its name from the data; `None` when free. */
+export function costText(spell: SpellRow): string {
+  const parts: string[] = [];
+  if (spell.cost > 0 && spell.resource !== "None")
+    parts.push(`${formatAmount(spell.cost)} ${resourceLabel(spell.resource)}`);
+  if (spell.healthCost) parts.push(`${formatAmount(spell.healthCost)} health`);
+  if (spell.spendAll)
+    parts.push(
+      `all ${resourceLabel(spell.spendAll.resource)} (at least ${formatAmount(spell.spendAll.min)})`,
+    );
+  return parts.length ? capital(parts.join(" + ")) : "None";
 }
 
-/** `template` with each `{name}` replaced by the spell's value. Throws on an
- * unknown placeholder or one the spell has no value for, so a template that
- * no longer fits its data fails the tests rather than showing a blank. */
-export function fillTooltip(template: string, spell: SpellRow): string {
-  return template.replace(/\{([a-z_]+)\}/g, (_, name: string) => {
-    const read = PLACEHOLDERS[name];
-    if (!read) throw new Error(`${spell.id}: unknown tooltip placeholder {${name}}`);
-    const value = read(spell);
-    if (value === undefined) throw new Error(`${spell.id}: no value for {${name}}`);
-    return value;
-  });
+/** The facts block every spell tooltip shows, in one order: cost, cast,
+ * cooldown, range and school, then for those that have them its area, the
+ * dispel types of the auras it leaves and its diminishing returns. */
+export function spellFacts(spell: SpellRow): SpellFact[] {
+  const cast = spell.passive
+    ? "Passive"
+    : spell.channel
+      ? `Channel ${formatTime(spell.castMs, "short")}, ${counted(spell.channel.pulses, "pulse")}`
+      : spell.castMs > 0
+        ? formatTime(spell.castMs, "short")
+        : "Instant";
+  let cooldown = spell.cooldownMs > 0 ? formatTime(spell.cooldownMs, "short") : "None";
+  if (spell.charges !== undefined) cooldown += ` · ${counted(spell.charges, "charge")}`;
+  if (spell.combatCooldownMs !== undefined)
+    cooldown += `, ${formatTime(spell.combatCooldownMs, "short")} in combat`;
+  const range =
+    spell.target === "Self" || spell.rangeMm <= 0
+      ? "Self"
+      : (ABILITY.range(spell, { pool: 0 }) ?? "Self");
+  const facts: SpellFact[] = [
+    { label: "Cost", value: costText(spell) },
+    { label: "Cast", value: cast },
+    { label: "Cooldown", value: cooldown },
+    { label: "Range", value: range },
+    { label: "School", value: spell.school ?? "None" },
+  ];
+  if (spell.area) facts.push({ label: "Area", value: capital(areaText(spell.area)) });
+  // Every aura names its type (ADR 0105): the effects' own, else the
+  // ability's.
+  // Every effect, a conditional branch's included.
+  const effects = leaves(spell.effects);
+  const auras = effects.filter(lasts);
+  const dispels = distinct(
+    [
+      ...auras.map((e) => e.dispel),
+      ...(auras.some((e) => e.dispel === undefined) ? [spell.dispel] : []),
+    ].filter((type): type is NonNullable<typeof type> => !!type),
+  );
+  if (dispels.length) facts.push({ label: "Dispel", value: dispels.map(dispelLabel).join(", ") });
+  const kinds = distinct(effects.map(drOf).filter((kind): kind is string => kind !== undefined));
+  if (kinds.length) facts.push({ label: "Diminishing returns", value: kinds.join(", ") });
+  return facts;
 }

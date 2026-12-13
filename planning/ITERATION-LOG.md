@@ -1674,3 +1674,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical. Important (fixed): a web test required every named icon to be painted, which would block Phase 3 step a. Minor (fixed): master extensions aligned, passives and emblems noted as a follow-up, the icon pixel test run under uv.
 - **Learnings:** gates must allow named-but-unpainted icons so data can lead art.
 - **Next Recommended Slice:** 2.2, tooltips from data (`auto/tooltips`).
+
+## 2026-12-13 — Class kits slice 2.2: tooltips from data
+- **Branch / Commit:** `auto/tooltips`
+- **Base / PR:** `auto/icon-pipeline` (#207), stacked
+- **Lane:** A for the template filler and loader checks (unit tests), B for the look (pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 2.2 (ADR 0121 proposed).
+- **Changes:** `tooltip.rs` template checks; the spell table's `tooltip`, `area` and control `dr`; the page's filler and facts block; descriptions built from effects when no template; `catalog.ts` reduced to symbols; the Mana assumption removed (frame bars show a class's first resource); templates for the PlagueDoctor, Break Free and test spells.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1345 Rust, 69 Python plus 9 under uv, 75 node, 106 Vitest files / 766 tests; headless winner 0; smoke 1139 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical. Important: the implementer ticked the plan box itself (kept, as the text matched the orchestrator's form; briefs now forbid it again); the facts block missed auras inside branches (fixed with `leaves()`). Minor (fixed): `{total}` refused when damage and healing mix, page and loader aligned on `{percent}` and stray braces, client doc comments, catalog pool documented.
+- **Learnings:** amounts in data are absolute and applied as written; only shields scale by health, so only they need the viewer's pool.
+- **Next Recommended Slice:** 2.3, spell visuals registry (`auto/spell-visuals`).

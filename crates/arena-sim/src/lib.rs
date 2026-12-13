@@ -221,4 +221,5 @@ pub mod stat_templates;
 pub mod stealth;
 pub mod summons;
 pub mod talents;
+pub mod tooltip;
 pub mod zones;

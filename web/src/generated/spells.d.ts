@@ -162,6 +162,9 @@ export type ControlBreaks =
   | { readonly type: "AnyDamage" }
   | { readonly type: "Threshold"; readonly percent: number; readonly graceMs: number };
 export type ControlKind = "Stun" | "Incapacitate" | "Fear" | "Silence" | "Root" | "Disarm";
+/** A diminishing returns kind (ADR 0098): controls of one kind share a
+ * counter; "Displacement" is knockbacks, pulls and enemy teleports. */
+export type DrKind = ControlKind | "Displacement";
 /** What an ability is still usable through (ADR 0104): a control that
  * stops casts, or "Lockout": an interrupt's lock on any school, its own
  * included (ADR 0107). */
@@ -249,6 +252,8 @@ export type SpellEffectData = (
       readonly perSpentSteps?: readonly { readonly atLeast: number; readonly addMs: number }[];
       /** When damage breaks it: its category's default or its own (ADR 0118). */
       readonly breaks: ControlBreaks;
+      /** The diminishing returns kind it counts towards (ADR 0098). */
+      readonly dr: DrKind;
     }
   | {
       /** Another ability's aura, as that ability lands it (ADR 0118). */
@@ -675,7 +680,28 @@ export type SpellRow = {
     readonly mode: "Always" | "Fallback";
     readonly rangeMm?: number;
   };
+  /** The units its effects reach instead of the target alone (ADR 0100). */
+  readonly area?: SpellArea;
+  /** Its tooltip text with `{placeholders}` (ADR 0121), filled by
+   * `fillTooltip`; absent: the page describes it from its effects. */
+  readonly tooltip?: string;
   readonly effects: readonly SpellEffectData[];
+};
+
+/** An ability's area (ADR 0100): its shape, whose units ("Allies" has the
+ * caster), the most it affects, a telegraph's delay and a lasting zone's
+ * time (ADR 0102); distances in mm. */
+export type SpellArea = {
+  readonly shape:
+    | { readonly type: "AroundCaster" | "AroundTarget" | "AtPoint" | "AroundAnchors"; readonly radiusMm: number }
+    | { readonly type: "Cone"; readonly radiusMm: number; readonly angleDegrees: number; readonly aim: "Facing" | "Target" }
+    | { readonly type: "Line"; readonly lengthMm: number; readonly widthMm: number; readonly aim: "Facing" | "Target" }
+    | { readonly type: "Chain"; readonly jumpRadiusMm: number }
+    | { readonly type: "AroundSummon"; readonly unit: string; readonly radiusMm: number };
+  readonly affects: "Enemies" | "Allies" | "Both";
+  readonly maxTargets: number;
+  readonly delayMs?: number;
+  readonly zoneMs?: number;
 };
 
 /** One unit of the registry (ADR 0110); its index in `UNITS` is its number

@@ -522,6 +522,28 @@ describe("engine snapshot boundary", () => {
       })),
     };
     expect(adaptSnapshot(classless, classes).roster?.[1].maxHealth).toBe(30_000);
+    // The bar's resource is a class's first, never Mana by name (ADR 0121):
+    // a class listing Mana second sizes its bar by its first resource.
+    const manaSecond = [
+      ...classes,
+      row(3, 30_000, [
+        { id: "Energy", max: 120 },
+        { id: "Mana", max: 50 },
+      ]),
+    ];
+    const energy = adaptSnapshot(
+      {
+        ...base,
+        target: { ...base.target, class: 3, health: 30_000, resource: 120, resources: [120, 50] },
+        roster: [
+          base.roster[0],
+          { ...base.roster[1], class: 3, health: 30_000, resources: [120, 50] },
+        ],
+      },
+      manaSecond,
+    );
+    expect(energy.target.maxResource).toBe(120);
+    expect(energy.target.resource).toBe(120);
   });
 
   it.each([

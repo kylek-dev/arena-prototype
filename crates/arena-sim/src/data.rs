@@ -1515,6 +1515,15 @@ pub struct AbilityData {
     /// optional on the test classes', which show a text symbol without one.
     #[serde(default)]
     pub icon_id: Option<String>,
+    /// Its tooltip text (ADR 0121; presentation only, the rules never read
+    /// it): plain words with `{placeholders}` the page fills from this
+    /// ability's numbers (`{damage}`, `{duration.2}`, `{area}`, the list in
+    /// [`crate::tooltip::PLACEHOLDERS`]). The loader refuses an unknown
+    /// placeholder, one naming an effect the ability lacks, or a value the
+    /// ability does not have. Default none: the page describes the ability
+    /// from its effects.
+    #[serde(default)]
+    pub tooltip: Option<String>,
     /// Needs, or spends, the caster's own summons (ADR 0110). Default
     /// none.
     #[serde(default)]
@@ -4190,6 +4199,13 @@ fn validate_ability(
     let at = at.to_owned();
     if ability.name.trim().is_empty() {
         errors.push(format!("{at}: `name` is empty"));
+    }
+    // Its tooltip template (ADR 0121): every placeholder known and filled
+    // by this ability's data.
+    if let Some(template) = &ability.tooltip {
+        for error in crate::tooltip::check(template, ability) {
+            errors.push(format!("{at}: `tooltip`: {error}"));
+        }
     }
     check_cost(class, ability, &at, errors);
     check_time(ability.cast_time_ms, false, &at, "cast_time_ms", errors);

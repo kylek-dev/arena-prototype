@@ -62,7 +62,10 @@ export function TooltipCard({
   facts,
   status,
   footer,
+  variant,
 }: {
+  /** "spell": facts as label and value rows (ADR 0121). */
+  variant?: "spell";
   title: ReactNode;
   shortcut?: ReactNode;
   description?: ReactNode;
@@ -71,7 +74,7 @@ export function TooltipCard({
   footer?: ReactNode;
 }) {
   return (
-    <div className="tooltip-card">
+    <div className={variant ? `tooltip-card ${variant}-tooltip` : "tooltip-card"}>
       <div className="tooltip-heading">
         <strong>{title}</strong>
         {shortcut && <span className="tooltip-shortcut">{shortcut}</span>}

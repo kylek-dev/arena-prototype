@@ -47,7 +47,7 @@ use arena_sim::arena::{
     ARENA_HASTE_PERCENTAGE, ActiveCastState, ActorInput, Arena, ArenaEvent, Axes, BufferedCast,
     CastAction, Combatant, Position, Source, attack_cooldown, attack_damage, attack_range,
 };
-use arena_sim::spells::{GcdType, SpellId, SpellTarget, calculate_gcd_ticks, max_resource};
+use arena_sim::spells::{GcdType, SpellId, SpellTarget, calculate_gcd_ticks};
 use bevy::{asset::AssetMetaCheck, core_pipeline::tonemapping::Tonemapping, prelude::*};
 
 /// Fighters the client can draw at once: a hub world's roster (ADR 0057),
@@ -2012,7 +2012,7 @@ fn publish(
             fighter.position.x,
             fighter.position.z,
             fighter.health,
-            fighter.resource(arena_sim::classes::Resource::Mana),
+            primary_resource(fighter),
             fighter.gcd_remaining,
             fighter.lockouts.longest(),
             lockout_school_json(fighter),
@@ -2052,7 +2052,7 @@ fn publish(
         player.position.x,
         player.position.z,
         player.health,
-        player.resource(arena_sim::classes::Resource::Mana),
+        primary_resource(player),
         player.gcd_remaining,
         player.lockouts.longest(),
         lockout_school_json(player),
@@ -2072,7 +2072,7 @@ fn publish(
         target.position.x,
         target.position.z,
         target.health,
-        target.resource(arena_sim::classes::Resource::Mana),
+        primary_resource(target),
         target.gcd_remaining,
         target.lockouts.longest(),
         lockout_school_json(target),
@@ -2121,7 +2121,7 @@ fn publish(
         character.meshes,
         // The page's bars are sized for the player's own class (ADR 0095).
         player.max_health(),
-        max_resource(player.class, arena_sim::classes::Resource::Mana),
+        primary_resource_max(player.class),
         resource_kinds_json(player.class),
         attack_damage(),
         attack_range() / 1000,
@@ -2423,6 +2423,21 @@ fn write_resources_json(json: &mut String, fighter: &arena_sim::arena::Combatant
         let _ = write!(json, "{value}");
     }
     json.push(']');
+}
+
+/// A fighter's primary resource, the one its unit frame's bar shows: the
+/// first its class file lists (ADR 0121; none is assumed by name). 0 for a
+/// class without resources.
+fn primary_resource(fighter: &arena_sim::arena::Combatant) -> u32 {
+    fighter.resources.as_slice().first().copied().unwrap_or(0)
+}
+
+/// The maximum of a class's primary resource (see [`primary_resource`]).
+fn primary_resource_max(class: arena_sim::classes::Class) -> u32 {
+    arena_sim::spells::class_kit(class)
+        .resources
+        .first()
+        .map_or(0, |kit| kit.max)
 }
 
 /// `class`'s resources for the page, in a fighter's order: each resource's
@@ -3312,7 +3327,7 @@ mod tests {
             .and_then(|kit| kit.regen)
             .unwrap();
         let ten_seconds = (u64::from(regen.amount) * TICKS_PER_SECOND * 10 / regen.every_ticks)
-            .min(u64::from(max_resource(
+            .min(u64::from(arena_sim::spells::max_resource(
                 arena_sim::classes::Class::DEFAULT,
                 arena_sim::classes::Resource::Mana,
             )));

@@ -317,7 +317,7 @@ fn effect_fields(effect: &EffectData) -> String {
             after_move,
             ..
         } => format!(
-            "{{ type: \"ApplyCC\", category: \"{category:?}\", durationMs: {duration_ms}{}, breaks: {} }}",
+            "{{ type: \"ApplyCC\", category: \"{category:?}\", durationMs: {duration_ms}{}, breaks: {}, dr: \"{:?}\" }}",
             if after_move { ", afterMove: true" } else { "" },
             breaks(
                 CombatData::embedded()
@@ -325,7 +325,13 @@ fn effect_fields(effect: &EffectData) -> String {
                     .controls
                     .resolve(effect)
                     .breaks
-            )
+            ),
+            // Its diminishing returns kind, from the rules (ADR 0098).
+            CombatData::embedded()
+                .rules()
+                .diminishing_returns
+                .kinds
+                .of(category)
         ),
         EffectData::ApplyAura {
             ref ability,
@@ -1144,6 +1150,15 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
             quote(&format!("{:?}", relay.mode))
         );
     }
+    // Its area (ADR 0100, 0102): shape, side, cap, telegraph and zone, for
+    // the tooltip (ADR 0121).
+    if let Some(area) = &ability.area {
+        let _ = writeln!(resources, "    area: {},", area_row(area));
+    }
+    // Its tooltip template (ADR 0121), filled by the page.
+    if let Some(template) = &ability.tooltip {
+        let _ = writeln!(resources, "    tooltip: {},", quote(template));
+    }
     format!(
         "  {{\n    id: {},\n    index: {index},\n    name: {},\n    icon: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n{resources}    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    minRangeMm: {},\n    groundRadiusMm: {ground_radius},\n    castWhileMoving: {},\n    school: {},\n    weapon: {},\n    dispel: {},\n    usableWhile: [{}],\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
         quote(&ability.id),
@@ -1182,6 +1197,61 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
             .map(|e| format!("      {e},"))
             .collect::<Vec<_>>()
             .join("\n"),
+    )
+}
+
+/// An area (ADR 0100): its shape's type and sizes, whose units, its cap,
+/// a telegraph's delay and a zone's time, as the tooltip reads them.
+fn area_row(area: &data::AreaData) -> String {
+    use data::ShapeData;
+    let shape = match &area.shape {
+        ShapeData::AroundCaster { radius_mm } => {
+            format!("{{ type: \"AroundCaster\", radiusMm: {radius_mm} }}")
+        }
+        ShapeData::AroundTarget { radius_mm } => {
+            format!("{{ type: \"AroundTarget\", radiusMm: {radius_mm} }}")
+        }
+        ShapeData::AtPoint { radius_mm } => {
+            format!("{{ type: \"AtPoint\", radiusMm: {radius_mm} }}")
+        }
+        ShapeData::Cone {
+            radius_mm,
+            angle_degrees,
+            aim,
+        } => format!(
+            "{{ type: \"Cone\", radiusMm: {radius_mm}, angleDegrees: {angle_degrees}, aim: \"{aim:?}\" }}"
+        ),
+        ShapeData::Line {
+            length_mm,
+            width_mm,
+            aim,
+        } => format!(
+            "{{ type: \"Line\", lengthMm: {length_mm}, widthMm: {width_mm}, aim: \"{aim:?}\" }}"
+        ),
+        ShapeData::Chain { jump_radius_mm } => {
+            format!("{{ type: \"Chain\", jumpRadiusMm: {jump_radius_mm} }}")
+        }
+        ShapeData::AroundSummon {
+            unit, radius_mm, ..
+        } => format!(
+            "{{ type: \"AroundSummon\", unit: {}, radiusMm: {radius_mm} }}",
+            quote(unit)
+        ),
+        ShapeData::AroundAnchors { radius_mm } => {
+            format!("{{ type: \"AroundAnchors\", radiusMm: {radius_mm} }}")
+        }
+    };
+    let delay = if area.delay_ms > 0 {
+        format!(", delayMs: {}", area.delay_ms)
+    } else {
+        String::new()
+    };
+    let zone = area.zone.as_ref().map_or_else(String::new, |zone| {
+        format!(", zoneMs: {}", zone.duration_ms)
+    });
+    format!(
+        "{{ shape: {shape}, affects: \"{:?}\", maxTargets: {}{delay}{zone} }}",
+        area.affects, area.max_targets
     )
 }
 
@@ -1370,6 +1440,9 @@ export type ControlBreaks =
   | {{ readonly type: \"AnyDamage\" }}
   | {{ readonly type: \"Threshold\"; readonly percent: number; readonly graceMs: number }};
 export type ControlKind = \"Stun\" | \"Incapacitate\" | \"Fear\" | \"Silence\" | \"Root\" | \"Disarm\";
+/** A diminishing returns kind (ADR 0098): controls of one kind share a
+ * counter; \"Displacement\" is knockbacks, pulls and enemy teleports. */
+export type DrKind = ControlKind | \"Displacement\";
 /** What an ability is still usable through (ADR 0104): a control that
  * stops casts, or \"Lockout\": an interrupt's lock on any school, its own
  * included (ADR 0107). */
@@ -1457,6 +1530,8 @@ export type SpellEffectData = (
       readonly perSpentSteps?: readonly {{ readonly atLeast: number; readonly addMs: number }}[];
       /** When damage breaks it: its category's default or its own (ADR 0118). */
       readonly breaks: ControlBreaks;
+      /** The diminishing returns kind it counts towards (ADR 0098). */
+      readonly dr: DrKind;
     }}
   | {{
       /** Another ability's aura, as that ability lands it (ADR 0118). */
@@ -1883,7 +1958,28 @@ export type SpellRow = {{
     readonly mode: \"Always\" | \"Fallback\";
     readonly rangeMm?: number;
   }};
+  /** The units its effects reach instead of the target alone (ADR 0100). */
+  readonly area?: SpellArea;
+  /** Its tooltip text with `{{placeholders}}` (ADR 0121), filled by
+   * `fillTooltip`; absent: the page describes it from its effects. */
+  readonly tooltip?: string;
   readonly effects: readonly SpellEffectData[];
+}};
+
+/** An ability's area (ADR 0100): its shape, whose units (\"Allies\" has the
+ * caster), the most it affects, a telegraph's delay and a lasting zone's
+ * time (ADR 0102); distances in mm. */
+export type SpellArea = {{
+  readonly shape:
+    | {{ readonly type: \"AroundCaster\" | \"AroundTarget\" | \"AtPoint\" | \"AroundAnchors\"; readonly radiusMm: number }}
+    | {{ readonly type: \"Cone\"; readonly radiusMm: number; readonly angleDegrees: number; readonly aim: \"Facing\" | \"Target\" }}
+    | {{ readonly type: \"Line\"; readonly lengthMm: number; readonly widthMm: number; readonly aim: \"Facing\" | \"Target\" }}
+    | {{ readonly type: \"Chain\"; readonly jumpRadiusMm: number }}
+    | {{ readonly type: \"AroundSummon\"; readonly unit: string; readonly radiusMm: number }};
+  readonly affects: \"Enemies\" | \"Allies\" | \"Both\";
+  readonly maxTargets: number;
+  readonly delayMs?: number;
+  readonly zoneMs?: number;
 }};
 
 /** One unit of the registry (ADR 0110); its index in `UNITS` is its number

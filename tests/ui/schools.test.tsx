@@ -3,7 +3,8 @@ import { afterEach, expect, it } from "vitest";
 import type { SpellSnapshot } from "../../web/src/bridge/snapshot";
 import { SpellDetails } from "../../web/src/features/abilities/SpellDetails";
 import { ActionSlot } from "../../web/src/features/action-bars/ActionSlot";
-import { SPELL_KEY_LIST } from "../../web/src/domain/casting";
+import { SPELL_KEY_LIST, spellRow } from "../../web/src/domain/casting";
+import { formatTime } from "../../web/src/domain/abilities/tooltip-template";
 import { initial } from "../../web/src/domain/preferences/schema";
 import { preferences } from "../../web/src/state/config";
 import { engine, interaction } from "../../web/src/state/session";
@@ -64,8 +65,11 @@ it("names the school in the tooltip and Quell's lockout from the data", () => {
       instruction="Drag to place."
     />,
   );
+  const quell = spellRow("quell");
+  const interrupt = quell.effects.find((effect) => effect.type === "Interrupt");
+  if (interrupt?.type !== "Interrupt" || !quell.school) throw new Error("quell's data");
   expect(screen.getByText("School")).toBeTruthy();
-  expect(screen.getByText("Alchemy")).toBeTruthy();
-  expect(screen.getByText("Lockout")).toBeTruthy();
-  expect(screen.getByText("2 s")).toBeTruthy();
+  expect(screen.getByText(quell.school)).toBeTruthy();
+  // The lockout is in its text, from the data (ADR 0121).
+  expect(document.body.textContent).toContain(`for ${formatTime(interrupt.lockoutMs)}`);
 });

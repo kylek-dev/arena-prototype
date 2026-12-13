@@ -100,7 +100,7 @@ export function dispelLabel(type: DispelType): string {
 }
 
 /** Every effect of a spell's data, its conditional branches included. */
-function leaves(effects: readonly SpellEffectData[]): SpellEffectData[] {
+export function leaves(effects: readonly SpellEffectData[]): SpellEffectData[] {
   return effects.flatMap((effect) =>
     effect.type === "Conditional" ? [...leaves(effect.then), ...leaves(effect.else)] : [effect],
   );
