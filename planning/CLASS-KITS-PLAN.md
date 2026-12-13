@@ -595,7 +595,7 @@ slices one class at a time.
 
 Recipe per class (each step a slice or a short stack):
 
-- [ ] **a. Data.** The class file in `assets/data/classes/`: every ability
+- [ ] **a. Data.** (Gladiator done 2026-12-13: 19 abilities plus Break Free, Spectacle and the weapon; health 33,000 proposed; Momentum rules; every lasting effect undispellable; Guardbreaker's `BreakShields`; random draws keyed on stable spell ids; still not playable.) The class file in `assets/data/classes/`: every ability
   and passive from the kit file, amounts converted from percentages at the
   reference pool (30,000), the class's own health pool (classes differ:
   health is a balance lever, the user's decision 2026-12-12; proposed per
@@ -605,7 +605,7 @@ Recipe per class (each step a slice or a short stack):
   dispellable, healing reduction never; add a **Dispel:** line to each
   harmful ability in the kit file), icon and vfx ids, guide text.
   Validation passes.
-- [ ] **b. Behaviour tests.** At least one test per ability proving its
+- [ ] **b. Behaviour tests.** (Gladiator pilot, first: the attack input starts auto-attack for a class with a weapon and casters keep a per-class basic spell, replacing the fixed `pulse` (the user's decision 2026-12-13); then the class can turn playable in step c.) At least one test per ability proving its
   main effect, plus the kit's signature interaction (for example Catching
   Fever spreading, Tears collapsing, bonds sharing damage). A headless
   scenario per class vs a fixed opponent.

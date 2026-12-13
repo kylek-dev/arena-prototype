@@ -269,8 +269,10 @@ fn flash(practice: &mut Practice, actor: usize, spell: SpellId) {
     if Registry::embedded().look(spell).parts.cast.is_none() {
         return;
     }
+    // Keyed apart from the blows (no unit has this index), so an instant
+    // spell striking its own caster still draws its impact.
     let tick = practice.arena.tick();
-    if !practice.vfx.first((tick, actor, actor, spell)) {
+    if !practice.vfx.first((tick, actor, usize::MAX, spell)) {
         return;
     }
     let limit = practice.vfx.limits.flashes;

@@ -2,9 +2,9 @@
 
 **Role:** Melee · **Status:** Proposal, 2026-12-12 (revised: area limits)
 **Resource:** Momentum (0–100, starts at 0). Gained by landing weapon blows
-(+8), by builder and gap-closer abilities, by being struck by enemy weapon
-blows or melee abilities (+3 per hit) and by landing control in front of the
-crowd (passive Spectacle). Spent on hard hits, control and self-heal. Decays
+(+8), by builder abilities and its gap closer Headlong (Vaulting Strike
+builds none), by being struck by enemy weapon blows or melee abilities (+3
+per hit) and by landing control in front of the crowd (passive Spectacle). Spent on hard hits, control and self-heal. Decays
 by 10 per second after 6 s without dealing or taking damage, so a Gladiator
 who disengages loses the charge built up in the fight.
 **Auto attacks:** two-handed greatsword: every 3 s for 3% Physical damage,
@@ -77,7 +77,7 @@ opponents can see the 80% and 20% windows coming.
   35 s), Vaulting Strike (landing circle 3 m; only during Roar of the Stands;
   cap 3; 45 s).
 - **Area crowd control (1, melee limit 0–1):** Broadside (cone knockback, cap
-  2, Displacement diminishing returns).
+  3, Displacement diminishing returns).
 - **Team zone:** none.
 
 No spammable area damage: the filler and the weapon blows hit one target.
@@ -93,6 +93,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
 - **Effects:** 6% Physical damage.
+- **Dispel:** None (physical: a weapon blow, nothing lasts).
 - **Use:** the bread-and-butter swing that fills the bar between spenders.
 - **Icon brief:** a greatsword blade trailing a pale arc of sand, warm ochre
   on dark stone, motion-blurred and confident.
@@ -105,6 +106,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Area:** single target
 - **Effects:** 14% Physical damage. If the target is stunned, 18% instead
   (Conditional: target stunned).
+- **Dispel:** None (physical: a weapon blow, nothing lasts).
 - **Use:** the main spender; save it for Skull Ringer to force a defensive.
 - **Icon brief:** a two-handed overhead blow seen from below, blade
   silhouetted against a bright arena sky, gold highlights.
@@ -138,6 +140,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
   to each qualifying enemy within 4 m (12% per enemy in total). Unmarked
   enemies other than the current target are not hit. Interrupting or
   stunning the Gladiator ends the channel.
+- **Dispel:** None (physical: weapon blows, nothing lasts).
 - **Use:** pressure between Roar windows on the kill target; it reaches a
   second enemy only if the Gladiator set it up first, for example the
   challenged attacker drawn onto it by Champion's Challenge or a slowed
@@ -153,6 +156,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Area:** single target
 - **Effects:** usable only when the target is above 80% or below 20%
   health. Above 80%: 16% Physical damage. Below 20%: 22% Physical damage.
+- **Dispel:** None (physical: a weapon blow, nothing lasts).
 - **Use:** the bookend: open a fight on a fresh target with Headlong,
   Sweeping Cut, Decapitate; finish a beaten one through healing.
 - **Icon brief:** a greatsword edge level with a helmet's neckline, a
@@ -168,6 +172,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Area:** single target
 - **Effects:** 2% Physical damage; interrupts the current cast and locks
   out that spell's school for 3 s.
+- **Dispel:** None (physical: a weapon blow; the lockout is not an effect).
 - **Use:** stop a big heal or a crowd-control cast; it is on a short
   cooldown, so press it often.
 - **Icon brief:** a heavy round pommel striking a gauntleted wrist, sparks,
@@ -180,6 +185,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
 - **Effects:** 3% Physical damage and a 4 s Stun.
+- **Dispel:** None (a martial stun is never dispellable).
 - **Use:** lock the kill target during Roar of the Stands so it cannot press
   defensives; follow with Crowd-Pleaser.
 - **Icon brief:** a hilt cracking against a dented helm, concentric ringing
@@ -192,6 +198,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Range / target:** 5 m, Enemy
 - **Area:** single target
 - **Effects:** Incapacitate (blinded) for 3 s; any damage breaks it.
+- **Dispel:** None (a martial blind is never dispellable).
 - **Use:** peel an attacker off a teammate, or blind the healer before a
   Roar window. Millwheel can break it if the blinded enemy carries one of
   the Gladiator's debuffs, so blind an unmarked enemy.
@@ -205,6 +212,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
 - **Effects:** 3% Physical damage; 50% movement slow for 8 s.
+- **Dispel:** None (a physical slow is never dispellable).
 - **Use:** keep a kiting caster in reach; refresh it before it expires. A
   slowed second enemy also qualifies for Millwheel.
 - **Icon brief:** a low greatsword swipe at an armoured heel, a smear of
@@ -221,6 +229,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
   Knockbacks share the Displacement diminishing returns kind: each enemy
   hit gets its own diminishing returns, so a second displacement within the
   window moves it 2.5 m and a third does not move it.
+- **Dispel:** None (a physical knockback; nothing lasts).
 - **Use:** swat melee attackers off a healer, push enemies out of a
   team's zone or across a line-of-sight blocker.
 - **Icon brief:** the flat of a broad blade striking like a door slamming,
@@ -305,6 +314,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Effects:** leaps to the chosen point over low obstacles. Outside Roar
   of the Stands it deals no damage. During Roar of the Stands, on landing,
   4% Physical damage to up to 3 enemies within 3 m.
+- **Dispel:** None (physical landing damage; nothing lasts).
 - **Use:** escape a melee or a zone at any time; during Roar, land on the
   enemy group around their healer to open the window. Enemies who read the
   gold marker can step out.
@@ -333,6 +343,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Area:** single target
 - **Effects:** 4% Physical damage; debuff for 10 s: healing received
   reduced by 35%.
+- **Dispel:** None (physical, and healing reduction is never dispellable).
 - **Use:** keep it on the kill target before and during every burst
   window.
 - **Icon brief:** the serrated back edge of a greatsword dragged across
@@ -344,8 +355,10 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Cost:** 20 Momentum
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
-- **Effects:** removes every absorb shield and the most recently applied
-  buff from the target, then deals 6% Physical damage.
+- **Effects:** breaks every absorb shield on the target, whatever its
+  dispel type (a shield break, not a dispel), and purges one Magic buff
+  drawn at random from its purgeable buffs, then deals 6% Physical damage.
+- **Dispel:** None (physical: a weapon blow, nothing lasts).
 - **Use:** tear off a healer's shield or an external save before the
   Crowd-Pleaser lands.
 - **Icon brief:** a greatsword point shattering a translucent shield into
@@ -361,6 +374,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
   marker: the target deals 30% less damage to everyone except the
   Gladiator. Each of its hits on the Gladiator grants 5 Momentum. The
   challenged enemy qualifies for Millwheel.
+- **Dispel:** None (a martial debuff is never dispellable).
 - **Use:** call out the enemy bursting a teammate: it must fight you or do
   much less damage.
 - **Icon brief:** a greatsword pointed straight at the viewer, a thrown
@@ -450,7 +464,7 @@ and never give Decapitate a window.
 
 ## New mechanics
 
-- **Area resolution:** cone with a 2-enemy cap (Broadside); around caster
+- **Area resolution:** cone with a 3-enemy cap (Broadside); around caster
   with a per-enemy filter "carries one of the caster's listed debuffs" plus
   the current target and a 3-enemy cap (Millwheel); ground circle at a
   landing point gated by a caster aura, 3-enemy cap (Vaulting Strike);
@@ -473,7 +487,8 @@ and never give Decapitate a window.
   diminishing returns kind (Broadside).
 - **Frontal parry:** facing check that negates melee damage from the front
   (Champion's Guard).
-- **Absorb shields and their removal, plus purging one buff** (Guardbreaker).
+- **Absorb shields and breaking every one whatever its dispel type, plus
+  purging one random buff** (Guardbreaker).
 - **Healing reduction** debuff (Serrated Draw).
 - **Target-conditional damage modifier:** less damage to everyone except
   the caster of the debuff (Champion's Challenge).
@@ -488,6 +503,10 @@ and never give Decapitate a window.
 
 - ~~Should Silence stop Martial abilities?~~ Decided 2026-12-12: no.
   Silence allows weapon blows and Martial abilities.
+- ~~What does the attack input do for a class without a basic spell?~~
+  Decided 2026-12-13: for a class with a weapon, the attack input starts
+  its auto attack; casters keep a per-class basic spell. Not built yet: the
+  Gladiator stays unplayable (`playable = false`) until it is.
 - Is the 80% opener window too strong at the start of every round, when every
   target is above 80%? A fixed opener of Headlong, Sweeping Cut and
   Decapitate deals about 22% damage in two seconds.

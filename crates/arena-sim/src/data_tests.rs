@@ -1522,10 +1522,9 @@ fn shipped_classes_have_their_kits() {
     let data = CombatData::embedded();
     for class in Class::ALL {
         let file = data.class_of(class).expect("every class has a file");
-        assert_eq!(
-            file.health_pool,
-            data.class_of(Class::DEFAULT).unwrap().health_pool
-        );
+        // Pools differ by class, a balance lever (decided 2026-12-12):
+        // each is its file's own.
+        assert!(file.health_pool > 0, "{class:?}");
         assert!(!file.resources.is_empty(), "{class:?}");
         let playable = matches!(class, Class::PlagueDoctor | Class::Test | Class::TestMelee);
         assert_eq!(data.is_playable(class), playable, "{class:?}");
@@ -1538,7 +1537,9 @@ fn shipped_classes_have_their_kits() {
             "{class:?}"
         );
         if !playable {
-            assert!(data.kit_of(class).is_empty(), "{class:?}");
+            // A kit built ahead of play (Phase 3a) is its own abilities,
+            // without the shared ones; the others' are empty.
+            assert_eq!(data.kit_of(class).len(), file.abilities.len(), "{class:?}");
         }
     }
     // Every playable kit closes with the shared Break Free (ADR 0104), the
@@ -1572,18 +1573,27 @@ fn shipped_classes_have_their_kits() {
         own.last().map(|spell| spell.index()),
         Some(data.spell_count() - 2)
     );
+    // Every spell but the melee fixture's own and the roster kits built
+    // in Phase 3 (their own classes' alone).
     let every: Vec<_> = data
         .spell_ids()
         .filter(|spell| !own.contains(spell))
+        .filter(|&spell| {
+            data.owner(spell)
+                .is_none_or(|class| class.id == "plaguedoctor" || class.id == "test")
+        })
         .collect();
     assert_eq!(data.kit_of(Class::Test), every);
-    // Every area fixture is on the melee fixture only (ADR 0100).
+    // No area ability reaches the default test class (ADR 0100): the
+    // area fixtures are the melee fixture's, the rest a roster kit's.
     for spell in data.spell_ids() {
         let ability = data.ability(spell);
         if ability.area.is_some() {
-            let class = data.owner(spell).expect("an area fixture has a class");
-            assert_eq!(class.id, "test_melee", "{}", ability.id);
-            assert!(ability.id.starts_with("test_"), "{}", ability.id);
+            let class = data.owner(spell).expect("an area ability has a class");
+            assert!(!every.contains(&spell), "{}", ability.id);
+            if class.id == "test_melee" {
+                assert!(ability.id.starts_with("test_"), "{}", ability.id);
+            }
         }
     }
     assert_eq!(data.kit("test"), Some(every.as_slice()));
@@ -3837,7 +3847,7 @@ fn dispels_read_and_are_checked() {
         kit.spells.last().unwrap().effects[0],
         SpellEffect::Cleanse { rule, .. } if rule.include_healing_reduction
     ));
-    let cases: [(&str, &str); 12] = [
+    let cases: [(&str, &str); 14] = [
         (
             r#"[{ type = "Cleanse", types = ["Magic", "Poison", "Curse", "Bleed"], include_healing_reduction = true }]"#,
             "`include_healing_reduction` is only for a transfer (`transfer_percent`): a healing reduction is never dispelled",
@@ -3884,7 +3894,15 @@ fn dispels_read_and_are_checked() {
         ),
         (
             r#"[{ type = "Conditional", condition = { type = "TargetStunned" }, then = [{ type = "Cleanse", types = ["Magic"] }] }]"#,
-            "a `Cleanse` or `Purge` cannot be conditional",
+            "a `Cleanse`, `Purge` or `BreakShields` cannot be conditional",
+        ),
+        (
+            r#"[{ type = "BreakShields" }]"#,
+            "BreakShields needs `target_type = \"Enemy\"`",
+        ),
+        (
+            r#"[{ type = "Conditional", condition = { type = "TargetStunned" }, then = [{ type = "BreakShields" }] }]"#,
+            "a `Cleanse`, `Purge` or `BreakShields` cannot be conditional",
         ),
     ];
     for (effects, error) in cases {
@@ -3981,6 +3999,11 @@ fn dispels_read_and_are_checked() {
     let zone = r#"{ shape = { type = "AtPoint", radius_mm = 5_000 }, affects = "Allies", max_targets = 3, zone = { duration_ms = 2_000, interval_ms = 1_000, rules = [{ when = "Tick", effects = [{ type = "Cleanse", types = ["Magic"] }] }] } }"#;
     let errors =
         with_ability(&area_ability("Ground", 0, "[]", zone)).expect_err("no dispel in a zone rule");
+    assert_error(&errors, &["area_probe", "a zone rule holds plain effects"]);
+    // Nor a shield break.
+    let zone = r#"{ shape = { type = "AtPoint", radius_mm = 5_000 }, affects = "Enemies", max_targets = 3, zone = { duration_ms = 2_000, interval_ms = 1_000, rules = [{ when = "Tick", effects = [{ type = "BreakShields" }] }] } }"#;
+    let errors = with_ability(&area_ability("Ground", 0, "[]", zone))
+        .expect_err("no shield break in a zone rule");
     assert_error(&errors, &["area_probe", "a zone rule holds plain effects"]);
 }
 
@@ -5547,6 +5570,13 @@ fn procs_modifiers_and_cooldown_rules_are_checked() {
         "",
         &["changes nothing"],
     );
+    // Naming abilities is a change only when one has an `Empowered`
+    // branch (Roar of the Stands' Vaulting Strike loads with the data).
+    refused(
+        r#"[{ type = "ModifyAbilities", duration_ms = 6_000, abilities = ["pulse"] }]"#,
+        "",
+        &["changes nothing"],
+    );
     refused(
         r#"[{ type = "ModifyAbilities", duration_ms = 6_000, cost_percent = -150 }]"#,
         "",
@@ -6643,4 +6673,96 @@ fn every_shipped_class_has_a_complete_guide() {
         let test_class = class.id == "test" || class.fixture;
         assert_eq!(guide.checked, test_class, "{}: guide.checked", class.id);
     }
+}
+
+/// The Gladiator's kit file (Phase 3a): the abilities and passives named
+/// under `## Abilities` and `## Passives` in docs/classes/gladiator.md
+/// (each a `###` heading followed by its `**Category:**`).
+const GLADIATOR_KIT: &str = include_str!("../../../docs/classes/gladiator.md");
+
+/// The names of a kit file's abilities (`## Abilities`) and passives
+/// (`## Passives`), in order.
+fn kit_file_names(kit: &str) -> (Vec<&str>, Vec<&str>) {
+    let (mut abilities, mut passives) = (Vec::new(), Vec::new());
+    let mut section = "";
+    let mut lines = kit.lines().peekable();
+    while let Some(line) = lines.next() {
+        if let Some(title) = line.strip_prefix("## ") {
+            section = title.trim();
+        } else if let Some(name) = line.strip_prefix("### ")
+            && lines
+                .peek()
+                .is_some_and(|next| next.starts_with("- **Category:**"))
+        {
+            match section {
+                "Abilities" => abilities.push(name.trim()),
+                "Passives" => passives.push(name.trim()),
+                _ => {}
+            }
+        }
+    }
+    (abilities, passives)
+}
+
+/// The Gladiator's data holds every ability and passive of its kit file by
+/// name and nothing else: no fixture leaks in, every ability is Martial
+/// with an icon, a look and a tooltip, and its guide still loads unchecked
+/// while the class waits for its tests and bots (`playable = false`). Names
+/// and shapes only, never numbers (the data is tuned).
+#[test]
+fn the_gladiator_data_holds_its_kit_file() {
+    let data = CombatData::embedded();
+    let file = data.class_of(Class::Gladiator).unwrap();
+    let (abilities, passives) = kit_file_names(GLADIATOR_KIT);
+    assert_eq!(abilities.len(), 20, "{abilities:?}");
+    assert_eq!(passives, ["Two-Handed Arc", "Spectacle"]);
+    // Every kit ability but the shared Break Free (combat.toml) is the
+    // class's own, in the kit file's order.
+    let own: Vec<&str> = file.abilities.iter().map(|a| a.name.as_str()).collect();
+    let expected: Vec<&str> = abilities
+        .iter()
+        .copied()
+        .filter(|name| *name != "Break Free (shared)")
+        .collect();
+    assert_eq!(own, expected);
+    assert!(abilities.contains(&"Break Free (shared)"));
+    assert_eq!(
+        data.shared()
+            .map(|spell| data.ability(spell).name.as_str())
+            .collect::<Vec<_>>(),
+        ["Break Free"]
+    );
+    // Spectacle is a passive of the class; Two-Handed Arc is its weapon
+    // and the Momentum each swing grants.
+    let names: Vec<&str> = file.passives.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, ["Spectacle"]);
+    assert_eq!(file.auto_attack.weapon, Weapon::TwoHanded);
+    assert!(
+        file.resources
+            .iter()
+            .flat_map(|resource| &resource.gains)
+            .any(|gain| gain.trigger == GainTrigger::OnSwing && gain.amount > 0)
+    );
+    // No fixture leaks in, and every ability carries its presentation.
+    let fixture_ids: Vec<&str> = [Class::Test, Class::TestMelee]
+        .into_iter()
+        .flat_map(|class| &data.class_of(class).unwrap().abilities)
+        .map(|ability| ability.id.as_str())
+        .collect();
+    for ability in &file.abilities {
+        assert!(!ability.id.starts_with("test_"), "{}", ability.id);
+        assert!(
+            !fixture_ids.contains(&ability.id.as_str()),
+            "{}",
+            ability.id
+        );
+        assert_eq!(ability.school, "Martial", "{}", ability.id);
+        assert!(ability.icon_id.is_some(), "{}", ability.id);
+        assert!(ability.vfx_id.is_some(), "{}", ability.id);
+        assert!(ability.tooltip.is_some(), "{}", ability.id);
+    }
+    // Built ahead of play: its own kit, no Break Free, the guide unchecked.
+    assert!(!file.playable && !data.is_playable(Class::Gladiator));
+    assert_eq!(data.kit_of(Class::Gladiator).len(), file.abilities.len());
+    assert!(!file.guide.checked);
 }

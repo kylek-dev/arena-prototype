@@ -516,6 +516,8 @@ function sentence(effect: Effect, spell: SpellRow, context: TooltipContext): str
     }
     case "Purge":
       return `Purges ${listed(effect.types.map(dispelWord))} buffs.`;
+    case "BreakShields":
+      return "Breaks every absorb shield.";
     case "Knockback":
       return `Knocks back ${formatDistance(effect.distanceMm)}.`;
     case "Pull":

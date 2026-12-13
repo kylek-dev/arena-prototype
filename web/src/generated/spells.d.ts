@@ -2,6 +2,25 @@
 
 /** Every spell's stable id, in spell index order. */
 export type SpellKey =
+  | "sweeping_cut"
+  | "crowd_pleaser"
+  | "roar_of_the_stands"
+  | "millwheel"
+  | "decapitate"
+  | "pommel_crack"
+  | "skull_ringer"
+  | "fistful_of_sand"
+  | "heel_cutter"
+  | "broadside"
+  | "champions_guard"
+  | "grit"
+  | "victors_draught"
+  | "headlong"
+  | "vaulting_strike"
+  | "unchained"
+  | "serrated_draw"
+  | "guardbreaker"
+  | "champions_challenge"
   | "pulse"
   | "rift_bolt"
   | "quell"
@@ -143,6 +162,8 @@ export type SpellKey =
   | "test_swoon"
   | "test_howl"
   | "test_flask"
+  | "test_iron_ward"
+  | "test_shatter"
   | "break_free";
 
 export type DamageCategory =
@@ -329,6 +350,11 @@ export type SpellEffectData = (
       readonly max?: number;
       readonly order?: "Random" | "Newest" | "Oldest";
       readonly onEach?: readonly ShieldTrigger[];
+    }
+  | {
+      /** Breaks every absorb shield on the target, whatever its dispel
+       * type: not a dispel (ADR 0105). */
+      readonly type: "BreakShields";
     }
   | { readonly type: "RefreshAura"; readonly ability: SpellKey }
   | {

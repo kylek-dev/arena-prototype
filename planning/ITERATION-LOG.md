@@ -1718,3 +1718,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical; three guides checked line by line against their docs, all faithful. Important (fixed): the guide opened behind the custom lobby; the enemy path was hidden and gone after death (now Shift+right-click and the death recap's killing blow). Minor (fixed): a shorter in-development notice, dark class colours flagged for a readability check.
 - **Learnings:** a new window opened from inside a modal must draw above it and close with it.
 - **Next Recommended Slice:** Phase 3, the nine kits, starting with the Gladiator (3a).
+
+## 2026-12-13 — Class kits Phase 3, Gladiator step a: data
+- **Branch / Commit:** `auto/gladiator-data`
+- **Base / PR:** `auto/class-guide` (#211), stacked
+- **Lane:** A
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 recipe step a for the Gladiator pilot.
+- **Changes:** `gladiator.toml` complete (19 abilities, Break Free, Spectacle, the weapon, Momentum rules, health 33,000 proposed, icon and vfx ids, tooltips); **Dispel:** lines in the kit file; the user's decisions applied to the kit text; `BreakShields` effect; empower-only modifier validation fixed; seeded draws keyed on stable spell ids; an instant self-strike keeps its impact; rules 34→36.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1388 Rust, 69 Python plus 9 under uv, 75 node, 109 Vitest files / 808 tests; headless winner 0; smoke 1138 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical; every ability checked against the kit. Important (fixed): purges had gone back to "newest first" against the user's random rule. Minor (fixed): a doc comment, a self-strike visual test, tooltip wording. The user decided Guardbreaker, Broadside, Vaulting Strike and the attack input mid-slice.
+- **Learnings:** loading kits before fixtures shifted every spell index and seeded draw; stable ids keep seeded tests still as kits arrive.
+- **Next Recommended Slice:** Gladiator step b: the attack input (auto-attack for weapon classes), then behaviour tests (`auto/gladiator-tests`).

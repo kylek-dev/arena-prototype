@@ -129,8 +129,9 @@ pub const MAX_KIT_ABILITIES: usize = 33;
 /// (ADR 0113), to 112 by the proc fixtures (ADR 0114), and to 120 by the
 /// channel fixtures (ADR 0115); the spreading (ADR 0116) and anchor
 /// (ADR 0117) fixtures fill it; raised to 125 by the control behaviour
-/// and aura rule fixtures (ADR 0118).
-pub const MAX_FIXTURE_KIT_ABILITIES: usize = 125;
+/// and aura rule fixtures (ADR 0118), and to 128 by the shield-break
+/// fixtures (ADR 0105, 2026-12-13).
+pub const MAX_FIXTURE_KIT_ABILITIES: usize = 128;
 
 /// `combat.toml`: rules every class plays by.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -2163,6 +2164,11 @@ pub enum EffectData {
         #[serde(default)]
         on_each: Vec<ShieldTriggerData>,
     },
+    /// Breaks every absorb shield on an enemy, whatever its dispel type
+    /// (ADR 0105, the user's decision 2026-12-13): not a dispel, so dispel
+    /// types do not limit it, but harmful immunity refuses it (ADR 0104).
+    /// A broken shield fires its `on_removed`.
+    BreakShields,
     /// Starts the caster's auras of `ability` on the target over at their
     /// full duration, if it bears them (ADR 0103).
     RefreshAura {
@@ -4620,9 +4626,11 @@ fn validate_ability(
                         | EffectData::SwapHealth { .. } => errors.push(format!(
                             "{at}: an `Immunity`, `Parry`, `Stealth`, `Link` or `SwapHealth` cannot be conditional"
                         )),
-                        EffectData::Cleanse { .. } | EffectData::Purge { .. } => errors.push(
-                            format!("{at}: a `Cleanse` or `Purge` cannot be conditional"),
-                        ),
+                        EffectData::Cleanse { .. }
+                        | EffectData::Purge { .. }
+                        | EffectData::BreakShields => errors.push(format!(
+                            "{at}: a `Cleanse`, `Purge` or `BreakShields` cannot be conditional"
+                        )),
                         EffectData::Proc { .. } | EffectData::ModifyAbilities { .. } => errors
                             .push(format!(
                                 "{at}: a `Proc` or `ModifyAbilities` cannot be conditional"
@@ -5098,6 +5106,7 @@ fn validate_lingering(
                 | EffectData::SwapHealth { .. }
                 | EffectData::Cleanse { .. }
                 | EffectData::Purge { .. }
+                | EffectData::BreakShields
                 | EffectData::Charge { .. }
                 | EffectData::Leap { .. }
                 | EffectData::Dash { .. }
@@ -5106,7 +5115,7 @@ fn validate_lingering(
                 | EffectData::Swap { .. }
                 | EffectData::ConsumeAura { .. } => {
                     errors.push(format!(
-                        "{at}: a zone rule holds plain effects (no `Conditional`, `Interrupt`, `Shield`, `GainResource`, `Immunity`, `Parry`, `Cleanse`, `Purge`, `ConsumeAura`, or a move of the caster or teleport; `Knockback` and `Pull` are allowed)"
+                        "{at}: a zone rule holds plain effects (no `Conditional`, `Interrupt`, `Shield`, `GainResource`, `Immunity`, `Parry`, `Cleanse`, `Purge`, `BreakShields`, `ConsumeAura`, or a move of the caster or teleport; `Knockback` and `Pull` are allowed)"
                     ));
                     continue;
                 }
@@ -6182,6 +6191,22 @@ fn validate_references(
                             .iter()
                             .flat_map(|(_, class)| &class.abilities)
                             .chain(shared);
+                        // One that only turns on `Empowered` branches
+                        // names an ability with one (ADR 0114, M56:
+                        // Roar of the Stands and Vaulting Strike).
+                        if (!abilities.is_empty() || !tags.is_empty())
+                            && !modifies_directly(effect)
+                            && !ability_empowers(ability)
+                            && !every.clone().any(|other| {
+                                ability_empowers(other)
+                                    && (abilities.contains(&other.id)
+                                        || other.tags.iter().any(|tag| tags.contains(tag)))
+                            })
+                        {
+                            errors.push(format!(
+                                "{at}: a `ModifyAbilities` changes nothing: give `instant`, `amount_percent`, `cost_percent`, `cooldown_ms`, `splash`, `pay_health_in` or `spread`, or name abilities with an `Empowered` condition"
+                            ));
+                        }
                         // A spread change names a spreading ability (ADR
                         // 0116).
                         if spread.is_some()
@@ -6831,6 +6856,7 @@ fn validate_effect(
                 }
             }
         }
+        EffectData::BreakShields => harmful(errors, "BreakShields"),
         EffectData::Purge {
             ref types,
             ref priority,
@@ -6897,8 +6923,9 @@ fn validate_effect(
         }
         EffectData::ModifyAbilities {
             duration_ms,
+            ref abilities,
+            ref tags,
             ref resource,
-            instant,
             amount_percent,
             cost_percent,
             cooldown_ms,
@@ -6977,14 +7004,12 @@ fn validate_effect(
                     errors,
                 );
             }
-            if !instant
-                && amount_percent == 0
-                && cost_percent == 0
-                && cooldown_ms.is_none()
-                && splash.is_none()
-                && pay_health_in.is_none()
-                && spread.is_none()
+            // One naming abilities or tags may only turn on their
+            // `Empowered` branches; the cross-file check sees them.
+            if !modifies_directly(effect)
                 && !ability_empowers(ability)
+                && abilities.is_empty()
+                && tags.is_empty()
             {
                 errors.push(format!(
                     "{at}: a `ModifyAbilities` changes nothing: give `instant`, `amount_percent`, `cost_percent`, `cooldown_ms`, `splash`, `pay_health_in` or `spread`, or name abilities with an `Empowered` condition"
@@ -7729,9 +7754,30 @@ fn validate_each(
     }
 }
 
-/// Checks a shield trigger (ADR 0103): at least one effect, each helpful
-/// (its recipient is the caster or the shield's bearer, both friendly), a
-/// resource gain naming a resource of the class.
+/// Whether a `ModifyAbilities` changes its abilities by itself (ADR 0114),
+/// beyond turning on their `Empowered` branches.
+fn modifies_directly(effect: &EffectData) -> bool {
+    matches!(
+        *effect,
+        EffectData::ModifyAbilities {
+            instant,
+            amount_percent,
+            cost_percent,
+            cooldown_ms,
+            ref splash,
+            ref pay_health_in,
+            ref spread,
+            ..
+        } if instant
+            || amount_percent != 0
+            || cost_percent != 0
+            || cooldown_ms.is_some()
+            || splash.is_some()
+            || pay_health_in.is_some()
+            || spread.is_some()
+    )
+}
+
 /// Whether one of the ability's `Conditional`s tests `Empowered` (ADR
 /// 0114): a modifier naming the ability then changes it.
 fn ability_empowers(ability: &AbilityData) -> bool {
@@ -8129,6 +8175,9 @@ fn validate_proc(
     }
 }
 
+/// Checks a shield trigger (ADR 0103): at least one effect, each helpful
+/// (its recipient is the caster or the shield's bearer, both friendly), a
+/// resource gain naming a resource of the class.
 fn validate_trigger(
     class: Option<&ClassData>,
     ability: &AbilityData,

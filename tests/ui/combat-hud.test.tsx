@@ -12,6 +12,7 @@ import { PlayerCastBar } from "../../web/src/features/cast-bar/PlayerCastBar";
 import { engine, error, focus, interaction, selectedLayout } from "../../web/src/state/session";
 import { LayoutSettings } from "../../web/src/features/layout-editor/LayoutSettings";
 import { snapshot } from "./fixtures";
+import { SPELLS } from "../../web/src/generated/spells.js";
 import { activateSlot, dispatch, input } from "../../web/src/runtime/commands";
 import {
   beginCast,
@@ -268,16 +269,18 @@ it("shares attempted-cast errors for clicks and keys, excluding empty slots and 
 });
 
 it("activates all four default action-bar spells and allows Mend without an enemy target", () => {
+  // A cast code is the spell's index + 1 (ADR 0093).
+  const code = (id: string) => (SPELLS.find((spell) => spell.id === id)?.index ?? -2) + 1;
   engine.set(snapshot());
   activateSlot("bar-1-s1");
-  expect(input.readInput()[19]).toBe(1);
+  expect(input.readInput()[19]).toBe(code("pulse"));
   activateSlot("bar-1-s2");
-  expect(input.readInput()[19]).toBe(2);
+  expect(input.readInput()[19]).toBe(code("rift_bolt"));
   activateSlot("bar-1-s3");
-  expect(input.readInput()[19]).toBe(3);
+  expect(input.readInput()[19]).toBe(code("quell"));
   engine.set(snapshot({ selected: false }));
   activateSlot("bar-1-s4");
-  expect(input.readInput()[19]).toBe(4);
+  expect(input.readInput()[19]).toBe(code("mend"));
 });
 
 it("moves the player's cast bar into the player frame when attached, leaving other bars alone", () => {

@@ -2,9 +2,9 @@
 //! category and of roots and slows, newest first and up to their count,
 //! never loss of control or a silence, nor an effect whose ability says
 //! `None`; a trigger per aura taken; the debuff transfer at half time with
-//! its original caster kept; enemy purges by priority, newest first, and
-//! all shields plus one buff; refusals by immunity; events; and restores
-//! and hashes. The melee fixture's dispel spells are the subjects; amounts
+//! its original caster kept; enemy purges by priority, and all shields
+//! plus one buff; a shield break of every shield whatever its type (not a
+//! dispel); refusals by immunity; events; and restores and hashes. The melee fixture's dispel spells are the subjects; amounts
 //! and times come from the data, so retuning keeps the tests true.
 
 use super::*;
@@ -243,25 +243,36 @@ fn crowd_control_follows_its_dispel_type_and_physical_control_stays() {
 /// 2026-12-12).
 #[test]
 fn a_bleed_goes_only_to_a_cleanse_naming_it_and_healing_reduction_only_to_a_transfer() {
-    let mut arena = fixture_match(2);
-    // A bleed with its healing reduction, and a healing reduction alone.
-    cast(&mut arena, 1, "test_gash", 0);
-    cast(&mut arena, 1, "test_sear", 0);
-    // Neither a Magic cleanse nor a category cleanse takes the bleed.
-    for cleanse in ["test_rinse", "test_salts"] {
-        let events = cast(&mut arena, 2, cleanse, 0);
-        assert!(dispelled(&events).is_empty(), "{cleanse}: {events:?}");
-    }
-    // The transfer takes the two newest: both healing reductions.
     let shoulder = SpellId::named("test_shoulder");
-    let events = cast(&mut arena, 2, "test_shoulder", 0);
-    assert_eq!(
-        dispelled(&events),
-        [
-            (2, 0, shoulder, SpellId::named("test_sear")),
-            (2, 0, shoulder, SpellId::named("test_gash"))
-        ]
-    );
+    let both_reductions = [
+        (2, 0, shoulder, SpellId::named("test_sear")),
+        (2, 0, shoulder, SpellId::named("test_gash")),
+    ];
+    // The transfer draws two of the three from the match's seed (keyed by
+    // spell index, so the data's order changes which seed): the first seed
+    // whose draw takes both healing reductions, leaving the bleed.
+    let mut arena = (0..64)
+        .find_map(|seed| {
+            let mut arena = fixture_match(2).with_seed(seed);
+            // A bleed with its healing reduction, and a healing reduction
+            // alone.
+            cast(&mut arena, 1, "test_gash", 0);
+            cast(&mut arena, 1, "test_sear", 0);
+            // Neither a Magic cleanse nor a category cleanse takes the
+            // bleed.
+            for cleanse in ["test_rinse", "test_salts"] {
+                let events = cast(&mut arena, 2, cleanse, 0);
+                assert!(dispelled(&events).is_empty(), "{cleanse}: {events:?}");
+            }
+            let events = cast(&mut arena, 2, "test_shoulder", 0);
+            let bleed_left = arena.fighters[0]
+                .auras
+                .iter()
+                .map(|aura| (aura.spell, aura.effect))
+                .eq([(SpellId::named("test_gash"), 0)]);
+            (dispelled(&events) == both_reductions && bleed_left).then_some(arena)
+        })
+        .expect("a seed draws both healing reductions");
     let left = |arena: &Arena, unit: usize| -> Vec<(SpellId, u8)> {
         arena.fighters[unit]
             .auras
@@ -505,60 +516,189 @@ fn a_purge_takes_shields_then_heals_over_time_then_other_buffs() {
     assert!(dispelled(&cast(&mut arena, 0, "test_lye", 1)).is_empty());
 }
 
+/// A purge of one takes a shield first, older or not; among the other
+/// buffs it cannot take in full it draws from the match's seed (the user's
+/// rule, 2026-12-12): each seed always the same, and over seeds each buff.
 #[test]
-fn a_newest_first_purge_takes_a_shield_if_there_is_one_else_the_newest_buff() {
-    let mut arena = fixture_match(2);
-    cast(&mut arena, 1, "test_ward", 1);
-    cast(&mut arena, 3, "test_renew", 1);
-    cast(&mut arena, 1, "test_bled_thin", 1);
+fn a_purge_of_one_takes_a_shield_first_then_a_buff_drawn_from_the_seed() {
     let pare = SpellId::named("test_pare");
-    let events = cast(&mut arena, 0, "test_pare", 1);
-    assert_eq!(
-        dispelled(&events),
-        [(0, 1, pare, SpellId::named("test_ward"))],
-        "the shield, though older"
-    );
-    let events = cast(&mut arena, 0, "test_pare", 1);
-    assert_eq!(
-        dispelled(&events),
-        [(0, 1, pare, SpellId::named("test_bled_thin"))],
-        "then the newest buff"
-    );
-    // Debuffs on the enemy are never purged.
-    cast(&mut arena, 0, "test_brand", 1);
-    let events = cast(&mut arena, 0, "test_pare", 1);
-    assert_eq!(
-        dispelled(&events),
-        [(0, 1, pare, SpellId::named("test_renew"))]
-    );
-    assert!(holds(&arena, 1, "test_brand"));
+    let buffs = ids(&["test_renew", "test_bled_thin"]);
+    let picks = |seed: u64| -> Vec<SpellId> {
+        let mut arena = fixture_match(2).with_seed(seed);
+        cast(&mut arena, 1, "test_ward", 1);
+        cast(&mut arena, 3, "test_renew", 1);
+        cast(&mut arena, 1, "test_bled_thin", 1);
+        // Debuffs on the enemy are never purged.
+        cast(&mut arena, 0, "test_brand", 1);
+        let mut taken = Vec::new();
+        for _ in 0..3 {
+            let list = dispelled(&cast(&mut arena, 0, "test_pare", 1));
+            assert_eq!(list.len(), 1, "one buff a cast");
+            assert_eq!((list[0].0, list[0].1, list[0].2), (0, 1, pare));
+            taken.push(list[0].3);
+        }
+        assert!(dispelled(&cast(&mut arena, 0, "test_pare", 1)).is_empty());
+        assert!(holds(&arena, 1, "test_brand"));
+        taken
+    };
+    let mut drawn = std::collections::BTreeSet::new();
+    for seed in 0..16 {
+        let taken = picks(seed);
+        assert_eq!(taken, picks(seed), "seed {seed}");
+        assert_eq!(
+            taken[0],
+            SpellId::named("test_ward"),
+            "the shield, though older"
+        );
+        let mut rest = taken[1..].to_vec();
+        rest.sort_by_key(|spell| spell.index());
+        let mut both = buffs.clone();
+        both.sort_by_key(|spell| spell.index());
+        assert_eq!(rest, both, "then each buff, one a cast");
+        drawn.insert(taken[1]);
+    }
+    assert_eq!(drawn.len(), 2, "over seeds either buff goes first");
+}
+
+/// Two purges in priority: every Magic shield (all of them, newest first),
+/// then one other buff drawn from the match's seed; the clot ward's removal
+/// trigger fires.
+#[test]
+fn two_purges_take_every_magic_shield_then_one_other_buff_drawn_from_the_seed() {
+    let gb = SpellId::named("test_guardbreak");
+    let buffs = ids(&["test_renew", "test_bled_thin"]);
+    let mut drawn = std::collections::BTreeSet::new();
+    for seed in 0..16 {
+        let mut arena = fixture_match(2).with_seed(seed);
+        cast(&mut arena, 3, "test_renew", 1);
+        cast(&mut arena, 1, "test_ward", 1);
+        cast(&mut arena, 1, "test_bled_thin", 1);
+        cast(&mut arena, 3, "test_clot_ward", 1);
+        cast(&mut arena, 3, "test_tithe_ward", 1);
+        let list = dispelled(&cast(&mut arena, 0, "test_guardbreak", 1));
+        assert_eq!(list.len(), 4, "seed {seed}: {list:?}");
+        assert_eq!(
+            list[..3],
+            [
+                (0, 1, gb, SpellId::named("test_tithe_ward")),
+                (0, 1, gb, SpellId::named("test_clot_ward")),
+                (0, 1, gb, SpellId::named("test_ward")),
+            ]
+        );
+        let buff = list[3].3;
+        assert!(
+            list[3].2 == gb && buffs.contains(&buff),
+            "seed {seed}: {list:?}"
+        );
+        // The other buff stays; the clot ward's removal trigger fired.
+        let other = buffs.iter().find(|&&spell| spell != buff).unwrap();
+        assert!(held(&arena, 1).contains(other), "seed {seed}");
+        assert!(
+            holds(&arena, 1, "test_clot_ward"),
+            "its trigger's quickening"
+        );
+        drawn.insert(buff);
+    }
+    assert_eq!(drawn.len(), 2, "over seeds either buff goes");
+}
+
+/// `(target, aura)` of each shield break (`AuraRemoved` as `Broken`).
+fn broken(events: &[ArenaEvent]) -> Vec<(usize, SpellId)> {
+    events
+        .iter()
+        .filter_map(|event| match *event {
+            ArenaEvent::AuraRemoved {
+                target,
+                spell,
+                reason: AuraRemoval::Broken,
+                ..
+            } => Some((target, spell)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn shields_on(arena: &Arena, unit: usize) -> usize {
+    arena.fighters[unit]
+        .auras
+        .iter()
+        .filter(|aura| aura.is_shield())
+        .count()
+}
+
+/// Guardbreaker's rule (the user's decision 2026-12-13): a shield break
+/// takes every absorb shield, a `None` one too, as broken and not
+/// dispelled (a shield's removal trigger fires); its purge then takes one
+/// Magic buff drawn from the seed. A purge never takes the `None` shield.
+#[test]
+fn a_shield_break_takes_every_shield_whatever_its_type_then_a_purge_draws_one_buff() {
+    let shatter = SpellId::named("test_shatter");
+    let buffs = ids(&["test_renew", "test_bled_thin"]);
+    let mut drawn = std::collections::BTreeSet::new();
+    for seed in 0..16 {
+        let mut arena = fixture_match(2).with_seed(seed);
+        cast(&mut arena, 3, "test_renew", 1);
+        cast(&mut arena, 3, "test_iron_ward", 1);
+        cast(&mut arena, 1, "test_bled_thin", 1);
+        cast(&mut arena, 3, "test_clot_ward", 1);
+        cast(&mut arena, 1, "test_ward", 1);
+        assert_eq!(shields_on(&arena, 1), 3);
+        let events = cast(&mut arena, 0, "test_shatter", 1);
+        let mut shields = broken(&events);
+        shields.sort_by_key(|&(_, spell)| spell.index());
+        let mut every = ids(&["test_iron_ward", "test_clot_ward", "test_ward"])
+            .into_iter()
+            .map(|spell| (1, spell))
+            .collect::<Vec<_>>();
+        every.sort_by_key(|&(_, spell)| spell.index());
+        assert_eq!(shields, every, "seed {seed}: every shield, broken");
+        assert_eq!(shields_on(&arena, 1), 0, "seed {seed}");
+        // Not a dispel: the only `Dispelled` is the purge's one buff.
+        let list = dispelled(&events);
+        assert_eq!(list.len(), 1, "seed {seed}: {list:?}");
+        let (actor, target, spell, buff) = list[0];
+        assert!(
+            (actor, target, spell) == (0, 1, shatter) && buffs.contains(&buff),
+            "seed {seed}: {list:?}"
+        );
+        let other = buffs.iter().find(|&&spell| spell != buff).unwrap();
+        assert!(held(&arena, 1).contains(other), "seed {seed}");
+        assert!(
+            holds(&arena, 1, "test_clot_ward"),
+            "the clot ward's removal trigger fired: its quickening"
+        );
+        drawn.insert(buff);
+    }
+    assert_eq!(drawn.len(), 2, "over seeds either buff goes");
+    // A purge's shield tier never takes the `None` shield.
+    let mut arena = fixture_match(2);
+    cast(&mut arena, 3, "test_iron_ward", 1);
+    let events = cast(&mut arena, 0, "test_guardbreak", 1);
+    assert!(dispelled(&events).is_empty() && broken(&events).is_empty());
+    assert!(holds(&arena, 1, "test_iron_ward"));
 }
 
 #[test]
-fn guardbreak_takes_every_shield_and_the_newest_other_buff() {
+fn harmful_immunity_refuses_a_shield_break() {
     let mut arena = fixture_match(2);
-    cast(&mut arena, 3, "test_renew", 1);
+    cast(&mut arena, 1, "test_vanish", 1);
+    cast(&mut arena, 3, "test_iron_ward", 1);
     cast(&mut arena, 1, "test_ward", 1);
-    cast(&mut arena, 1, "test_bled_thin", 1);
-    cast(&mut arena, 3, "test_clot_ward", 1);
-    cast(&mut arena, 3, "test_tithe_ward", 1);
-    let events = cast(&mut arena, 0, "test_guardbreak", 1);
-    let gb = SpellId::named("test_guardbreak");
-    assert_eq!(
-        dispelled(&events),
-        [
-            (0, 1, gb, SpellId::named("test_tithe_ward")),
-            (0, 1, gb, SpellId::named("test_clot_ward")),
-            (0, 1, gb, SpellId::named("test_ward")),
-            (0, 1, gb, SpellId::named("test_bled_thin")),
-        ]
-    );
-    // The heal over time stays; the clot ward's removal trigger fired.
-    assert!(holds(&arena, 1, "test_renew"));
-    assert!(
-        holds(&arena, 1, "test_clot_ward"),
-        "its trigger's quickening"
-    );
+    let events = cast(&mut arena, 0, "test_shatter", 1);
+    let refused = events
+        .iter()
+        .filter(|event| {
+            matches!(
+                **event,
+                ArenaEvent::Immune { actor: 0, target: 1, source }
+                    if source == Source::Spell(SpellId::named("test_shatter"))
+            )
+        })
+        .count();
+    // Its break, its purge and its blow.
+    assert_eq!(refused, 3, "{events:?}");
+    assert!(broken(&events).is_empty() && dispelled(&events).is_empty());
+    assert_eq!(shields_on(&arena, 1), 2);
 }
 
 #[test]

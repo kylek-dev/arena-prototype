@@ -252,6 +252,26 @@ fn a_heal_draws_its_look_too_and_weapon_swings_draw_nothing() {
     assert!(practice.vfx.is_empty() && practice.zaps.is_empty());
 }
 
+/// An instant spell striking its own caster flashes on the hand and still
+/// bursts on the caster: the flash is keyed apart from the blow.
+#[test]
+fn an_instant_spell_striking_its_own_caster_draws_its_impact() {
+    let s = SpellId::all()
+        .iter()
+        .copied()
+        .find(|&s| {
+            let look = registry().look(s);
+            s.spell().cast_ticks == 0 && look.parts.cast.is_some() && look.parts.impact.is_some()
+        })
+        .expect("the data has such a spell");
+    let mut practice = Practice::new(&arena_map::colosseum(), 1);
+    apply(&mut practice, vec![hit(0, 0, Source::Spell(s))]);
+    assert_eq!(practice.vfx.flashes.len(), 1);
+    assert_eq!(practice.vfx.impacts.len(), 1);
+    assert_eq!(practice.vfx.impacts[0].unit, 0);
+    assert!(practice.vfx.projectiles.is_empty());
+}
+
 #[test]
 fn a_self_blow_or_an_area_blow_bursts_without_a_flight() {
     let s = single_target(|look| look.parts.projectile.is_some() && look.parts.impact.is_some());
@@ -371,7 +391,18 @@ fn a_teleport_streaks_and_a_timed_move_leaves_it_to_the_trail() {
 
 #[test]
 fn nothing_is_drawn_for_a_unit_hidden_from_this_player() {
-    let s = single_target(|look| look.parts.projectile.is_some() && look.parts.impact.is_some());
+    // A timed cast, so no hand flash on the shown caster outlives the blow.
+    let s = SpellId::all()
+        .iter()
+        .copied()
+        .find(|&s| {
+            let look = registry().look(s);
+            s.spell().area.is_none()
+                && s.spell().cast_ticks > 0
+                && look.parts.projectile.is_some()
+                && look.parts.impact.is_some()
+        })
+        .expect("the data has such a spell");
     let mut practice = Practice::new(&arena_map::colosseum(), 1);
     practice.hidden = vec![false, true];
     // A hidden caster's blow: no flight, no lightning that would show

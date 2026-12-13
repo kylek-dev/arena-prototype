@@ -405,7 +405,13 @@ pub const PROTOCOL_VERSION: u16 = 41;
 ///    full health and their class's starting resources, auras and summons
 ///    kept; links and stealth "until broken" outlast the longest phase and
 ///    round together.
-pub const RULES_VERSION: u32 = 34;
+/// 35: seeded rolls (crits, resilience and the random picks of removals
+///    that cannot take everything) are keyed on the spell's stable data
+///    id instead of its index, so abilities added to the data ahead of a
+///    spell no longer change its rolls.
+/// 36: `BreakShields` breaks every absorb shield on an enemy whatever its
+///    dispel type (not a dispel; harmful immunity refuses it).
+pub const RULES_VERSION: u32 = 36;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -3368,13 +3374,15 @@ impl WireEvent {
             })
         };
         // A spell with an effect an immunity refuses: a debuff, an
-        // interrupt or a strip.
+        // interrupt, a strip or a shield break.
         let harms = |spell: WireSpell| {
             SpellId::from(spell).spell().leaves().iter().any(|effect| {
                 effect.polarity() == Some(arena_sim::spells::Polarity::Debuff)
                     || matches!(
                         effect,
-                        SpellEffect::Interrupt { .. } | SpellEffect::Purge { .. }
+                        SpellEffect::Interrupt { .. }
+                            | SpellEffect::Purge { .. }
+                            | SpellEffect::BreakShields
                     )
             })
         };

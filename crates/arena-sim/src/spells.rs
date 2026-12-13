@@ -1172,6 +1172,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                 on_each: triggers_from_data(data, on_each),
             }
         }
+        EffectData::BreakShields => SpellEffect::BreakShields,
         EffectData::RefreshAura { ref ability } => SpellEffect::RefreshAura {
             spell: data.spell_id(ability).expect("validated ability id"),
         },
@@ -2248,6 +2249,11 @@ pub enum SpellEffect {
         on_each: Vec<ShieldTrigger>,
     },
 
+    /// Breaks every absorb shield on an enemy, whatever its dispel type
+    /// (not a dispel; harmful immunity refuses it, ADR 0104/0105). A broken
+    /// shield fires its `on_removed`.
+    BreakShields,
+
     /// Starts the caster's auras of `spell` on the target over at their
     /// full duration (ADR 0103).
     RefreshAura {
@@ -2708,9 +2714,9 @@ fn judged_effects<'a>(effects: &'a [SpellEffect], out: &mut Vec<&'a SpellEffect>
 }
 
 /// Whether `effect` harms the unit it lands on (ADR 0119): damage, damage
-/// over time, crowd control, an interrupt, a purge, a resource drain, a
-/// knockback or a pull, or a debuff (not counted when `self_only`: it
-/// lands on the caster alone).
+/// over time, crowd control, an interrupt, a purge or a shield break, a
+/// resource drain, a knockback or a pull, or a debuff (not counted when
+/// `self_only`: it lands on the caster alone).
 const fn harms(effect: &SpellEffect, self_only: bool) -> bool {
     match effect {
         SpellEffect::Damage { .. }
@@ -2718,6 +2724,7 @@ const fn harms(effect: &SpellEffect, self_only: bool) -> bool {
         | SpellEffect::CrowdControl { .. }
         | SpellEffect::Interrupt { .. }
         | SpellEffect::Purge { .. }
+        | SpellEffect::BreakShields
         | SpellEffect::ReduceResource { .. }
         | SpellEffect::Knockback { .. }
         | SpellEffect::Pull { .. } => true,

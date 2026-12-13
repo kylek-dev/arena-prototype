@@ -1,7 +1,21 @@
 # Gladiator: arena champion with a two-handed greatsword.
-# The class design is docs/classes/gladiator.md; its kit is built in Phase 3
-# of planning/CLASS-KITS-PLAN.md. Until then the class has no abilities and
-# cannot be chosen for a seat (`playable = false`). Format: docs/ABILITIES.md.
+# The class design is docs/classes/gladiator.md; this file is its kit
+# (Phase 3 step a of planning/CLASS-KITS-PLAN.md): every ability and
+# passive of the kit file, amounts written against the 30,000 reference
+# pool (a kit's 1% is 300, ADR 0094). The class stays `playable = false`
+# until its behaviour tests and bots exist (steps b and c): a playable kit
+# must also hold `pulse`, the attack input's spell, and the shared Break
+# Free closes it then. Format: docs/ABILITIES.md.
+#
+# Schools and dispels (ADR 0107, ADR 0105, TEMPLATE.md "Dispels"): every
+# ability is Martial (a physical school that a silence never stops), so
+# every aura it leaves, debuff or buff, has dispel type None. Weapon blows
+# (`weapon = true`, ADR 0099: a disarm stops them, a parry turns them) are
+# the greatsword's strikes; the shout, the stances, the draught, the sand
+# and the moves are not.
+#
+# Visuals (ADR 0122): `vfx_id` names a shared look of
+# assets/data/visuals.toml until step e gives the class its own.
 
 id = "gladiator"
 name = "Gladiator"
@@ -9,11 +23,10 @@ role = "melee"
 playable = false
 # Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
 colour = "ember-5"
-# Health (ADR 0094): the reference pool for the kits.
-# proposed default (ADR 0091), user to tune
-health_pool = 30_000
-# The kit (Phase 3) fills this in.
-abilities = []
+# Health (ADR 0094). Proposed (Phase 3a), user to tune: 10% above the
+# 30,000 reference, since it must stand and trade blows in melee and has
+# no full immunity (Champion's Guard turns only melee from the front).
+health_pool = 33_000
 # The first sentence of the Identity section of docs/classes/gladiator.md.
 summary = "The Gladiator is the arena's champion: a fighter in scarred plate swinging a two-handed greatsword, playing to the stands."
 # The in-game class guide (ADR 0124), shortened for the screen from
@@ -46,27 +59,520 @@ counterplay = [
   "Keep the target above 20% to close the execute window",
 ]
 
-# Momentum, 0–100, starts at 0 (docs/classes/gladiator.md). Gained by landing
-# weapon blows (+8 a swing, passive Two-Handed Arc), by builder and
-# gap-closer abilities, by being struck by enemy weapon blows or melee
-# abilities (+3 a hit) and by landing control (passive Spectacle); the
-# abilities and Spectacle arrive with the kit (Phase 3). Decays by 10 a
-# second, but only out of combat: 6 s without dealing or taking damage
-# (ADR 0108).
+# Momentum, 0–100, starts at 0 (docs/classes/gladiator.md). Gained by
+# landing weapon blows (+8 a swing, passive Two-Handed Arc), by Sweeping
+# Cut (15) and Headlong (20) (`GainResource` in their effects), by being
+# struck by enemy weapon blows (+3 a hit: swings and weapon-tagged
+# abilities), by each hit taken under Grit (+5) or from the enemy under
+# its Champion's Challenge (+5), by each parry under Champion's Guard (+10,
+# its proc) and by landing control (passive Spectacle, below). Roar of the
+# Stands doubles every gain. Decays by 10 a second, but only out of
+# combat: 6 s without dealing or taking damage (ADR 0108).
 [[resources]]
 id = "Momentum"
 max = 100
 start = 0
 decay = { amount = 10, every_ms = 1_000, when = "OutOfCombat" }
 gains = [
+  # Two-Handed Arc: each swing.
   { trigger = "OnSwing", amount = 8 },
+  # Struck by an enemy's weapon-tagged ability, or by its swing.
   { trigger = "OnWeaponBlowTaken", amount = 3 },
   { trigger = "OnSwingTaken", amount = 3 },
+  # Grit: each hit taken while it lasts.
+  { trigger = "OnDamageTaken", amount = 5, while_aura = "grit" },
+  # Champion's Challenge: each hit from the challenged enemy (ADR 0114).
+  { trigger = "OnDamageTaken", amount = 5, from_aura = "champions_challenge" },
 ]
 
-# Two-handed greatsword: a swing every 3 s for 3% of the reference pool
-# (TEMPLATE.md "Auto attacks"). Swings arrive in slice 1.2.
+# Spectacle: an interrupt that stops a cast (Pommel Crack), a Skull
+# Ringer stun or a Fistful of Sand blind that lands (not one diminishing
+# returns refuse), or a Broadside that moves at least one enemy grants 10
+# Momentum, once per use.
+[[passives]]
+id = "spectacle"
+name = "Spectacle"
+effects = [
+  { type = "ResourceGain", resource = "Momentum", gain = { trigger = "OnInterrupt", amount = 10, abilities = ["pommel_crack"] } },
+  { type = "ResourceGain", resource = "Momentum", gain = { trigger = "OnControlLanded", amount = 10, abilities = ["skull_ringer", "fistful_of_sand"] } },
+  { type = "ResourceGain", resource = "Momentum", gain = { trigger = "OnUnitMoved", amount = 10, abilities = ["broadside"], max_per_cast = 10 } },
+]
+
+# Two-Handed Arc (passive): a swing every 3 s for 3% of the reference pool
+# (TEMPLATE.md "Auto attacks"), one target, no cleave; its 8 Momentum a
+# swing is the `OnSwing` gain above.
 [auto_attack]
 weapon = "two_handed"
 swing_ms = 3_000
 damage = 900
+
+# ---- Damage & Burst ----------------------------------------------------
+
+# Filler / Builder: 6%, generates 15 Momentum.
+[[abilities]]
+id = "sweeping_cut"
+name = "Sweeping Cut"
+icon_id = "sweeping-cut"
+vfx_id = "strike"
+tooltip = "A broad greatsword swing at your target for {damage} {category} damage. Builds Momentum."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 4_500
+gcd = "Normal"
+range_mm = 2_000
+cast_while_moving = true
+school = "Martial"
+weapon = true
+effects = [
+  { type = "Damage", amount = 1_800, categories = ["Physical"] },
+  { type = "GainResource", resource = "Momentum", amount = 15 },
+]
+
+# Core Spender: 14%, or 18% against a stunned target.
+[[abilities]]
+id = "crowd_pleaser"
+name = "Crowd-Pleaser"
+icon_id = "crowd-pleaser"
+vfx_id = "heavy-bolt"
+tooltip = "A two-handed overhead blow for heavy Physical damage, heavier still against a stunned target."
+target_type = "Enemy"
+resource = "Momentum"
+resource_cost = 40
+cast_time_ms = 0
+cooldown_ms = 6_000
+gcd = "Normal"
+range_mm = 2_000
+cast_while_moving = true
+school = "Martial"
+weapon = true
+effects = [
+  { type = "Conditional", condition = { type = "TargetStunned" }, then = [{ type = "Damage", amount = 5_400, categories = ["Physical"] }], else = [{ type = "Damage", amount = 4_200, categories = ["Physical"] }] },
+]
+
+# Major Burst Cooldown: 12 s of +20% damage done, Momentum gains doubled,
+# and Vaulting Strike's landing damage turned on (its `Empowered` branch).
+[[abilities]]
+id = "roar_of_the_stands"
+name = "Roar of the Stands"
+icon_id = "roar-of-the-stands"
+vfx_id = "ward"
+tooltip = "Play to the crowd for {duration}: damage dealt raised by {percent}, Momentum gains raised, and Vaulting Strike deals damage where it lands. A gold dust aura marks it. Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 120_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+effects = [
+  { type = "DamageDone", percent = 20, duration_ms = 12_000 },
+  { type = "ResourceRates", resource = "Momentum", duration_ms = 12_000, gain_percent = 100 },
+  { type = "ModifyAbilities", duration_ms = 12_000, abilities = ["vaulting_strike"] },
+]
+
+# Mini-Burst: a 3 s channel walked at 70% speed, started at an enemy within
+# 4 m (ADR 0115); 4 pulses of 3% each to the current target and up to 2
+# other enemies within 4 m carrying the Gladiator's Heel Cutter slow,
+# Serrated Draw or Champion's Challenge, the target first, then nearest.
+[[abilities]]
+id = "millwheel"
+name = "Millwheel"
+icon_id = "millwheel"
+vfx_id = "nova"
+tooltip = "Spin the greatsword for {cast}, walking slowly: {pulses}, each dealing {damage} {category} damage to your target and to enemies carrying your Heel Cutter, Serrated Draw or Champion's Challenge, {area}. Your target must be within {range} to start."
+target_type = "Enemy"
+resource = "Momentum"
+resource_cost = 30
+cast_time_ms = 3_000
+cooldown_ms = 35_000
+gcd = "Normal"
+range_mm = 4_000
+cast_while_moving = true
+school = "Martial"
+weapon = true
+effects = [{ type = "Damage", amount = 900, categories = ["Physical"] }]
+
+[abilities.channel]
+pulses = 4
+move_percent = 70
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 4_000 }
+affects = "Enemies"
+max_targets = 3
+filters = [
+  { type = "Any", conditions = [
+    { type = "IsCastTarget" },
+    { type = "TargetHasAura", ability = "heel_cutter", own = true },
+    { type = "TargetHasAura", ability = "serrated_draw", own = true },
+    { type = "TargetHasAura", ability = "champions_challenge", own = true },
+  ] },
+]
+
+# Execute / Finisher: only above 80% or below 20% health; 16% above, 22%
+# below (ADR 0098).
+[[abilities]]
+id = "decapitate"
+name = "Decapitate"
+icon_id = "decapitate"
+vfx_id = "heavy-bolt"
+tooltip = "Only against a target near full health or nearly beaten: a heavy Physical blow, heavier on the beaten."
+target_type = "Enemy"
+resource = "Momentum"
+resource_cost = 30
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 2_000
+cast_while_moving = true
+school = "Martial"
+weapon = true
+conditions = [{ type = "Any", conditions = [{ type = "TargetHealthAbove", percent = 80 }, { type = "TargetHealthBelow", percent = 20 }] }]
+effects = [
+  { type = "Conditional", condition = { type = "TargetHealthAbove", percent = 80 }, then = [{ type = "Damage", amount = 4_800, categories = ["Physical"] }], else = [{ type = "Damage", amount = 6_600, categories = ["Physical"] }] },
+]
+
+# ---- Crowd Control & Disruption ----------------------------------------
+
+# Interrupt: 2%, interrupts and locks out the stopped spell's school for 3 s.
+[[abilities]]
+id = "pommel_crack"
+name = "Pommel Crack"
+icon_id = "pommel-crack"
+vfx_id = "strike"
+tooltip = "Crack the pommel into your target for {damage} {category} damage, interrupting its cast and locking out that spell's school for {lockout}. Off the global cooldown."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Off"
+range_mm = 2_000
+cast_while_moving = true
+school = "Martial"
+weapon = true
+effects = [
+  { type = "Damage", amount = 600, categories = ["Physical"] },
+  { type = "Interrupt", lockout_ms = 3_000 },
+]
+
+# Hard Stun: 3% and a 4 s stun (never broken by damage, the stun default).
+[[abilities]]
+id = "skull_ringer"
+name = "Skull Ringer"
+icon_id = "skull-ringer"
+vfx_id = "bind"
+tooltip = "Ring your target's helm with the hilt for {damage} {category} damage and {control} it for {duration}; {breaks}."
+target_type = "Enemy"
+resource = "Momentum"
+resource_cost = 20
+cast_time_ms = 0
+cooldown_ms = 45_000
+gcd = "Normal"
+range_mm = 2_000
+cast_while_moving = true
+school = "Martial"
+weapon = true
+dispel = "None"
+effects = [
+  { type = "Damage", amount = 900, categories = ["Physical"] },
+  { type = "ApplyCC", category = "Stun", duration_ms = 4_000 },
+]
+
+# Instant / Micro-CC: a 3 s blind (an incapacitate; any damage breaks it,
+# the incapacitate default).
+[[abilities]]
+id = "fistful_of_sand"
+name = "Fistful of Sand"
+icon_id = "fistful-of-sand"
+vfx_id = "bind"
+tooltip = "Fling sand in an enemy's eyes to {control} it for {duration}; {breaks}."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = 5_000
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 3_000 }]
+
+# Snare: 3% and a 50% slow for 8 s; no cooldown.
+[[abilities]]
+id = "heel_cutter"
+name = "Heel Cutter"
+icon_id = "heel-cutter"
+vfx_id = "hex"
+tooltip = "Slash at your target's heels for {damage} {category} damage and slow its movement by {percent} for {duration}."
+target_type = "Enemy"
+resource = "Momentum"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 2_000
+cast_while_moving = true
+school = "Martial"
+weapon = true
+dispel = "None"
+effects = [
+  { type = "Damage", amount = 900, categories = ["Physical"] },
+  { type = "MovementSpeed", percent = -50, duration_ms = 8_000 },
+]
+
+# Knockback (area crowd control): a 4 m, 120° cone along the facing,
+# enemies nearest the caster first, each knocked 5 m straight away from it
+# (Displacement diminishing returns, per enemy); no damage; at most 3
+# enemies (the user's decision 2026-12-13). The 0.3 s flight is proposed
+# (the kit gives none; ABILITIES.md's example).
+[[abilities]]
+id = "broadside"
+name = "Broadside"
+icon_id = "broadside"
+vfx_id = "nova"
+tooltip = "Swat the enemies in front of you with the flat of the blade, knocking them {distance} straight back: {area}. No damage."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Martial"
+weapon = true
+effects = [{ type = "Knockback", from = "Caster", distance_mm = 5_000, duration_ms = 300 }]
+
+[abilities.area]
+shape = { type = "Cone", radius_mm = 4_000, angle_degrees = 120, aim = "Facing" }
+affects = "Enemies"
+max_targets = 3
+
+# ---- Defensives & Anti-CC (Break Free is shared, combat.toml) ----------
+
+# Major Defensive: 6 s parrying enemy weapon blows from the front 180°,
+# all other damage taken 30% lower, and 10 Momentum a parry.
+[[abilities]]
+id = "champions_guard"
+name = "Champion's Guard"
+icon_id = "champions-guard"
+vfx_id = "ward"
+tooltip = "Hold the blade crosswise for {duration}: enemy weapon blows from in front are parried and deal nothing, and other damage taken is lowered by {percent}. Each parry builds Momentum. Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 150_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+effects = [
+  { type = "Parry", duration_ms = 6_000, arc_degrees = 180 },
+  { type = "DamageTaken", percent = -30, duration_ms = 6_000 },
+  { type = "Proc", duration_ms = 6_000, on = "OnParry", effects = [{ type = "GainResource", resource = "Momentum", amount = 10 }] },
+]
+
+# Minor Defensive: 30% less damage taken for 6 s; its 5 Momentum a hit is
+# the Momentum gain rule `while_aura = "grit"`.
+[[abilities]]
+id = "grit"
+name = "Grit"
+icon_id = "grit"
+vfx_id = "ward"
+tooltip = "Grit your teeth for {duration}: damage taken lowered by {percent}, and each hit taken builds extra Momentum. Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 60_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+effects = [{ type = "DamageTaken", percent = -30, duration_ms = 6_000 }]
+
+# Self-Sustain: heals 10% at once and 10% more over 8 s (375 a second).
+[[abilities]]
+id = "victors_draught"
+name = "Victor's Draught"
+icon_id = "victors-draught"
+vfx_id = "mend"
+tooltip = "Drink to victory: heal for {heal} at once and {total} more over {duration}."
+target_type = "Self"
+resource = "Momentum"
+resource_cost = 40
+cast_time_ms = 0
+cooldown_ms = 45_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+effects = [
+  { type = "Heal", amount = 3_000 },
+  { type = "HealOverTime", amount = 375, duration_ms = 8_000, tick_interval_ms = 1_000 },
+]
+
+# ---- Mobility & Positioning --------------------------------------------
+
+# Gap Closer: a rush along the ground to an enemy 8 to 25 m away, stopped
+# by blockers and roots, refused while rooted (ADR 0106); generates 20
+# Momentum. The pace (30 m/s) and the 1.5 m stop are proposed (the kit
+# gives none; ABILITIES.md's example).
+[[abilities]]
+id = "headlong"
+name = "Headlong"
+icon_id = "headlong"
+vfx_id = "rush"
+tooltip = "Rush along the ground to an enemy {range} away, building Momentum. Blockers and roots stop it, and it cannot be used while rooted."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 20_000
+gcd = "Normal"
+range_mm = 25_000
+min_range_mm = 8_000
+cast_while_moving = true
+school = "Martial"
+effects = [
+  { type = "Charge", stop_mm = 1_500, speed_mm_per_s = 30_000 },
+  { type = "GainResource", resource = "Momentum", amount = 20 },
+]
+
+# Gap Closer (secondary: situational area damage): a 0.6 s leap to a point
+# 6 to 18 m away; its 3 m landing circle is a telegraph acting as the
+# flight ends (ADR 0106), dealing 4% to up to 3 enemies, nearest the
+# centre first, only while Roar of the Stands empowers it.
+[[abilities]]
+id = "vaulting_strike"
+name = "Vaulting Strike"
+icon_id = "vaulting-strike"
+vfx_id = "rush"
+tooltip = "Leap to a point {range} away, landing after {duration}. During Roar of the Stands the landing deals Physical damage to {area}."
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 45_000
+gcd = "Normal"
+range_mm = 18_000
+min_range_mm = 6_000
+cast_while_moving = true
+school = "Martial"
+effects = [
+  { type = "Leap", to = "Point", duration_ms = 600 },
+  { type = "Conditional", condition = { type = "Empowered" }, then = [{ type = "Damage", amount = 1_200, categories = ["Physical"] }] },
+]
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 3_000 }
+affects = "Enemies"
+max_targets = 3
+delay_ms = 600
+
+# Sprint / Snare Immunity: removes roots and slows, immune to them for
+# 5 s, 30% faster for 5 s.
+[[abilities]]
+id = "unchained"
+name = "Unchained"
+icon_id = "unchained"
+vfx_id = "rush"
+tooltip = "Break your roots and slows and ignore new ones for {duration}, moving {percent} faster. Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 90_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+effects = [
+  { type = "RemoveControls", controls = ["Root"], slows = true },
+  { type = "Immunity", duration_ms = 5_000, to = ["RootsAndSlows"] },
+  { type = "MovementSpeed", percent = 30, duration_ms = 5_000 },
+]
+
+# ---- Buffs, Debuffs & Team Utility -------------------------------------
+
+# Healing Reduction: 4% and healing received 35% lower for 10 s; no
+# cooldown.
+[[abilities]]
+id = "serrated_draw"
+name = "Serrated Draw"
+icon_id = "serrated-draw"
+vfx_id = "hex"
+tooltip = "Drag the serrated edge across your target for {damage} {category} damage; the healing it receives is lowered by {percent} for {duration}."
+target_type = "Enemy"
+resource = "Momentum"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 2_000
+cast_while_moving = true
+school = "Martial"
+weapon = true
+dispel = "None"
+effects = [
+  { type = "Damage", amount = 1_200, categories = ["Physical"] },
+  { type = "HealingTaken", percent = -35, duration_ms = 10_000 },
+]
+
+# Offensive Purge: breaks every absorb shield whatever its dispel type (a
+# shield break, not a dispel), then purges one Magic buff drawn at random,
+# then 6% (the user's decisions 2026-12-13, ADR 0105).
+[[abilities]]
+id = "guardbreaker"
+name = "Guardbreaker"
+icon_id = "guardbreaker"
+vfx_id = "heavy-bolt"
+tooltip = "Shatter every absorb shield on your target and strip one of its buffs, then strike for {damage} {category} damage."
+target_type = "Enemy"
+resource = "Momentum"
+resource_cost = 20
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = 2_000
+cast_while_moving = true
+school = "Martial"
+weapon = true
+effects = [
+  { type = "BreakShields" },
+  { type = "Purge", types = ["Magic"], priority = ["Buffs"], max = 1 },
+  { type = "Damage", amount = 1_800, categories = ["Physical"] },
+]
+
+# Teammate Peel: for 6 s the target deals 30% less damage to everyone but
+# the Gladiator (ADR 0103); its 5 Momentum a hit on the Gladiator is the
+# Momentum gain rule `from_aura = "champions_challenge"`.
+[[abilities]]
+id = "champions_challenge"
+name = "Champion's Challenge"
+icon_id = "champions-challenge"
+vfx_id = "bind"
+tooltip = "Challenge an enemy for {duration}: it deals {percent} less damage to everyone but you, and each of its hits on you builds Momentum."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 45_000
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+effects = [{ type = "DamageDone", percent = -30, duration_ms = 6_000, except_caster = true }]

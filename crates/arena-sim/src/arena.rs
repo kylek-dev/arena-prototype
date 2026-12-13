@@ -4213,8 +4213,33 @@ impl Arena {
             if fighter.health == 0 {
                 continue;
             }
-            let Some(SpellEffect::Purge { rule, .. }) = spell.spell().leaves().get(leaf).copied()
-            else {
+            let leaves = spell.spell().leaves();
+            // A shield break (ADR 0105, the user's decision 2026-12-13):
+            // every absorb shield, whatever its dispel type; not a dispel.
+            if let Some(SpellEffect::BreakShields) = leaves.get(leaf).copied() {
+                let broken: Vec<Aura> = fighter
+                    .auras
+                    .iter()
+                    .copied()
+                    .filter(|aura| aura.is_shield())
+                    .collect();
+                fighter.auras.remove_where(|aura| aura.is_shield());
+                for aura in broken {
+                    strips.push((
+                        target,
+                        ArenaEvent::AuraRemoved {
+                            actor: aura.caster,
+                            target,
+                            spell: aura.spell,
+                            effect: aura.effect,
+                            reason: AuraRemoval::Broken,
+                        },
+                    ));
+                    fired.push((aura, target, Fired::Removed));
+                }
+                continue;
+            }
+            let Some(SpellEffect::Purge { rule, .. }) = leaves.get(leaf).copied() else {
                 continue;
             };
             let taken = rule.pick(&fighter.auras, |index| {
@@ -7096,11 +7121,13 @@ impl Rolls {
         hash.0
     }
 
+    /// Keyed on the spell's stable data id, not its index (rules 35), so
+    /// abilities added to the data before it never change its rolls.
     fn hash(self, actor: usize, target: usize, spell: SpellId, effect: usize, salt: u8) -> u64 {
         let mut hash = Fnv(self.seed ^ 0x9e37_79b9_7f4a_7c15);
         hash.write(&self.tick.to_le_bytes());
         hash.write(&[actor as u8, target as u8, effect as u8, salt]);
-        hash.write_spell(spell);
+        hash.write(spell.key().as_bytes());
         hash.0
     }
 
@@ -7191,8 +7218,10 @@ struct QueuedHeal {
 /// order queued.
 #[derive(Default)]
 struct Queued {
-    /// `(actor, spell, leaf, target)`: a `Purge` (`spell`'s leaf number
-    /// `leaf`) to land on the target (ADR 0105).
+    /// `(actor, spell, leaf, target)`: a `Purge` or a `BreakShields`
+    /// (`spell`'s leaf number `leaf`) to land on the target (ADR 0105), in
+    /// the order queued: a break before a purge of the same spell leaves
+    /// the purge no shield to take.
     purges: Vec<(usize, SpellId, usize, usize)>,
     /// `(target, caster, spell)`: the caster's auras of `spell` on the
     /// target to start over.
@@ -7934,7 +7963,9 @@ fn queue_effects_on(
                     source,
                 });
             }
-            SpellEffect::Purge { .. } if refuses_harm(before, actor, target) => {
+            SpellEffect::Purge { .. } | SpellEffect::BreakShields
+                if refuses_harm(before, actor, target) =>
+            {
                 out.events.push(ArenaEvent::Immune {
                     actor,
                     target,
@@ -7959,7 +7990,7 @@ fn queue_effects_on(
                     }
                 }
             }
-            SpellEffect::Purge { .. } => {
+            SpellEffect::Purge { .. } | SpellEffect::BreakShields => {
                 out.queued.purges.push((actor, spell, index, target));
             }
             SpellEffect::Cleanse { rule, .. } => {
@@ -12122,8 +12153,10 @@ mod tests {
     // cooldowns before Break Free's; each fighter's ground anchors before
     // its areas, only when it has some (ADR 0117). Slice 1.15 (rules 33):
     // the control behaviour fixtures' cooldowns before Break Free's (ADR
-    // 0118).
-    const GOLDEN_STATE_HASH: u64 = 11_961_195_951_306_010_556;
+    // 0118). Phase 3a (data only, rules 34 unchanged): the Gladiator's kit
+    // comes first in the spell list, so every spell index it hashes moved.
+    // Rules 36: the shield-break fixtures' cooldowns before Break Free's.
+    const GOLDEN_STATE_HASH: u64 = 13_305_699_729_411_087_644;
 }
 
 #[path = "arena_zones.rs"]

@@ -506,6 +506,7 @@ fn effect_fields(effect: &EffectData) -> String {
             out.push_str(" }");
             out
         }
+        EffectData::BreakShields => "{ type: \"BreakShields\" }".to_owned(),
         EffectData::RefreshAura { ref ability } => {
             format!("{{ type: \"RefreshAura\", ability: {} }}", quote(ability))
         }
@@ -1624,6 +1625,11 @@ export type SpellEffectData = (
       readonly max?: number;
       readonly order?: \"Random\" | \"Newest\" | \"Oldest\";
       readonly onEach?: readonly ShieldTrigger[];
+    }}
+  | {{
+      /** Breaks every absorb shield on the target, whatever its dispel
+       * type: not a dispel (ADR 0105). */
+      readonly type: \"BreakShields\";
     }}
   | {{ readonly type: \"RefreshAura\"; readonly ability: SpellKey }}
   | {{

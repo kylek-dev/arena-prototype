@@ -758,8 +758,9 @@ effects = [
   { type = "DamageTaken", percent = 20, duration_ms = 6_000, category = "Shadow" },
 ]
 
-# Guardbreaker's rules (ADR 0105, all absorbs plus one buff): strips every
-# absorb shield from the target, then its newest other buff, then hits it.
+# Two purges in priority (ADR 0105): every Magic absorb shield on the
+# target, then one other Magic buff drawn at random, then a hit. (The
+# Gladiator's Guardbreaker breaks shields instead: Test Shatter.)
 [[abilities]]
 id = "test_guardbreak"
 name = "Test Guardbreak"
@@ -2826,4 +2827,43 @@ interval_ms = 1_000
 rules = [
   { when = "Enter", effects = [{ type = "ApplyAura", ability = "test_fever", effect = 0 }] },
   { when = "Tick", effects = [{ type = "Damage", amount = 450, categories = ["Poison"] }, { type = "ApplyAura", ability = "test_fever", effect = 0 }] },
+]
+
+# A shield its ability makes undispellable by type (`None`): a purge never
+# takes it; only a shield break does (ADR 0105).
+[[abilities]]
+id = "test_iron_ward"
+name = "Test Iron Ward"
+vfx_id = "ward"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+effects = [{ type = "Shield", amount = 3_000, duration_ms = 8_000 }]
+
+# Guardbreaker's rules (the user's decision 2026-12-13): breaks every absorb
+# shield on the target whatever its dispel type (not a dispel), then purges
+# one Magic buff at random, then hits it.
+[[abilities]]
+id = "test_shatter"
+name = "Test Shatter"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Martial"
+effects = [
+  { type = "BreakShields" },
+  { type = "Purge", types = ["Magic"], priority = ["Buffs"], max = 1 },
+  { type = "Damage", amount = 1_800, categories = ["Physical"] },
 ]

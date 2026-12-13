@@ -108,12 +108,15 @@ describe("the generated spell table", () => {
       expect(row.kit).toEqual([...included, ...own, ...(row.playable ? COMMON : [])]);
     }
     // The default class knows every spell, as every fighter did before
-    // classes, but a test fixture's own (ADR 0099).
+    // classes, but a test fixture's own (ADR 0099) and a roster kit built
+    // ahead of play (Phase 3a, not playable yet).
     const fixtures = new Set(CLASSES.filter((row) => row.fixture).map((row) => row.id));
     expect(fallback?.kit).toEqual(
-      TABLE.filter((spell) => spell.class === null || !fixtures.has(spell.class)).map(
-        (spell) => spell.index,
-      ),
+      TABLE.filter(
+        (spell) =>
+          spell.class === null ||
+          (!fixtures.has(spell.class) && byId.get(spell.class)?.playable === true),
+      ).map((spell) => spell.index),
     );
   });
 
@@ -236,8 +239,9 @@ describe("ground spells (ADR 0101)", () => {
       expect(SPELLS[spell.id].description.startsWith(`Ground target, radius ${radius}.`)).toBe(
         true,
       );
-      // Not on the default kit: test fixtures only.
-      expect(CLASSES.find((row) => row.id === spell.class)?.fixture).toBe(true);
+      // Not on the default kit: test fixtures and roster kits only.
+      const fallback = CLASSES.find((row) => row.id === DEFAULT_CLASS);
+      expect(fallback?.kit.includes(spell.index)).toBe(false);
     }
   });
 

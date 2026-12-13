@@ -8,7 +8,7 @@
 //! (crowd control, which the transfer leaves). A removal that cannot take
 //! every match draws at random from the match's seeded rolls (the user's
 //! decision, 2026-12-12), so the names below are the draws of this
-//! scenario's seed (0), the same on every run. On the other side, unit 0
+//! scenario's seed (`SEED`), the same on every run. On the other side, unit 0
 //! purges unit 1's Magic buffs: the shield first, then a buff, then every
 //! shield and one other buff at once; a purge on unit 1 under harmful
 //! immunity is refused.
@@ -50,6 +50,11 @@ const SCRIPT: [(usize, &str, usize); 18] = [
     (0, "test_lye", 1),
 ];
 
+/// The match seed whose draws the check names (see the module comment).
+/// Rolls are keyed on spells' data ids (rules 35), so adding abilities to
+/// the data leaves them; 13 is a seed whose draws are the ones named.
+const SEED: u64 = 13;
+
 /// Ticks run after the last cast, so the moved bleed pulses on its new
 /// bearer.
 const TAIL_TICKS: u64 = 2 * arena_sim::TICKS_PER_SECOND;
@@ -79,14 +84,20 @@ pub struct DispelReport {
 
 /// Runs the scenario on `layout` (the middle of the floor must be open).
 pub fn run(layout: &Layout) -> Result<DispelReport, String> {
+    run_seeded(layout, SEED)
+}
+
+/// Runs the scenario with the match seed `seed`.
+fn run_seeded(layout: &Layout, seed: u64) -> Result<DispelReport, String> {
     let arena = Arena::seated(layout.clone(), &[CLASS; 4]).ok_or("no 2v2 of the fixture")?;
     let mut fighters = arena.fighters().to_vec();
     for (actor, fighter) in fighters.iter_mut().enumerate() {
         let (x, z) = PLACES[actor];
         fighter.position = Position { x, z };
     }
-    let mut arena =
-        Arena::restore(layout.clone(), 0, fighters, None).ok_or("the placed fighters are valid")?;
+    let mut arena = Arena::restore(layout.clone(), 0, fighters, None)
+        .ok_or("the placed fighters are valid")?
+        .with_seed(seed);
     // Swings would muddy the hits.
     arena.set_auto_attacks(false);
     let dispels = [
@@ -179,7 +190,7 @@ pub fn check(report: &DispelReport) -> Result<(), String> {
         // Every Poison damage over time, then one of root and slow.
         (2, spell("test_salts"), spell("test_venom")),
         (2, spell("test_salts"), spell("test_pin")),
-        // The bleed's healing reduction (newest) and the bleed, not the
+        // The bleed's healing reduction and the bleed, as drawn, not the
         // root.
         (2, spell("test_shoulder"), spell("test_gash")),
         (2, spell("test_shoulder"), spell("test_gash")),
