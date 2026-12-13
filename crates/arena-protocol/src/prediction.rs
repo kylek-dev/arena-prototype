@@ -395,6 +395,9 @@ pub struct Predictor {
     arena: Option<Arena>,
     actor: usize,
     round_ticks: Option<u64>,
+    /// The match's preparation phase (ADR 0119), from `Welcome`: closed
+    /// gates hold a replayed walk as the server's do.
+    preparation_ticks: u64,
     pending: VecDeque<(u32, ActorInput)>,
     corrections: u64,
 }
@@ -407,6 +410,16 @@ impl Predictor {
             self.round_ticks = Some(round_ticks);
             if let Some(arena) = self.arena.as_mut() {
                 arena.set_round_limit(round_ticks);
+            }
+        }
+    }
+    /// Configures the match's preparation phase announced by `Welcome`
+    /// (ADR 0119). Ignores values past `MAX_PREPARATION_TICKS`.
+    pub fn set_preparation(&mut self, ticks: u64) {
+        if ticks <= arena_sim::arena::MAX_PREPARATION_TICKS {
+            self.preparation_ticks = ticks;
+            if let Some(arena) = self.arena.as_mut() {
+                arena.set_preparation(ticks);
             }
         }
     }
@@ -502,13 +515,15 @@ impl Predictor {
             Some(mut existing) if existing.layout() == layout => {
                 if !existing.restore_in_place(tick, &fighters, result)
                     || !existing.set_round_limit(round_ticks)
+                    || !existing.set_preparation(self.preparation_ticks)
                 {
                     return None;
                 }
                 existing
             }
             _ => Arena::restore(layout.clone(), tick, fighters, result)?
-                .with_round_limit(round_ticks)?,
+                .with_round_limit(round_ticks)?
+                .with_preparation(self.preparation_ticks)?,
         };
         // Nor swings (ADR 0099): their damage and kills are the server's.
         arena.set_auto_attacks(false);
@@ -949,6 +964,62 @@ mod tests {
             None
         );
         assert_eq!(lost.predicted(), None);
+    }
+
+    #[test]
+    fn prediction_holds_the_walk_behind_a_closed_gate() {
+        // ADR 0119: the server's preparation phase holds actor 0 behind
+        // its start room's gate; a predictor told the phase's length
+        // predicts the same stop, and the walk through the opening once
+        // the gates open, with no corrections.
+        let preparation = 40;
+        let mut server = Arena::practice(layout(), 1)
+            .unwrap()
+            .with_preparation(preparation)
+            .unwrap();
+        let mut predictor = Predictor::default();
+        predictor.set_preparation(preparation);
+        predictor.reconcile(&layout(), 0, server.fighters().to_vec(), None, 0, 0);
+        let room = layout()
+            .room_holding(server.fighters()[0].position)
+            .cloned()
+            .expect("actor 0 starts in a room");
+        let gate = layout().gated_region(&room);
+        let mut held = false;
+        for seq in 1..=80 {
+            let (_, input) = walk(seq);
+            let input = ActorInput {
+                action: None,
+                ..input
+            };
+            predictor.apply(seq, input);
+            server.advance(&[input]);
+            if server.preparing() {
+                assert!(gate.contains(server.fighters()[0].position));
+                held |= server.fighters()[0].position.z == gate.min.z;
+            }
+            let moved = predictor.reconcile(
+                &layout(),
+                server.tick(),
+                server.fighters().to_vec(),
+                server.result(),
+                0,
+                seq,
+            );
+            assert_eq!(moved, Some(0), "seq {seq}");
+            assert_eq!(predictor.predicted().as_ref(), server.fighters().first());
+        }
+        assert!(held, "the walk met the gate");
+        assert!(!gate.contains(server.fighters()[0].position));
+        assert_eq!(predictor.corrections(), 0);
+        // A predictor never told of the phase would walk through the gate.
+        let mut unaware = Predictor::default();
+        let fresh = Arena::practice(layout(), 1).unwrap();
+        unaware.reconcile(&layout(), 0, fresh.fighters().to_vec(), None, 0, 0);
+        for seq in 1..=40 {
+            unaware.apply(seq, walk(seq).1);
+        }
+        assert!(!gate.contains(unaware.predicted().unwrap().position));
     }
 
     #[test]

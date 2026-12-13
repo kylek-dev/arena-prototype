@@ -159,6 +159,9 @@ pub struct CombatRules {
     pub summons: SummonRules,
     /// Links (ADR 0113): how much of one blow redirects may move.
     pub links: LinkRules,
+    /// The round's preparation phase (ADR 0119, the user's decision
+    /// 2026-12-12).
+    pub round: RoundRules,
     /// The spell schools (ADR 0107): an interrupt locks the school of the
     /// cast it stops. Every ability names one, or `"None"`. At most
     /// [`crate::schools::MAX_SCHOOLS`]; their order gives their indices.
@@ -246,6 +249,40 @@ pub struct LinkRules {
     /// later ones (links in aura order, then guards) move less.
     pub max_redirect_percent: u32,
 }
+
+/// The round's preparation phase (ADR 0119, `[round]` in `combat.toml`,
+/// the user's decision 2026-12-12): before each round the teams wait
+/// behind their start rooms' closed gates, casting only friendly spells,
+/// and cooldowns and resources reset as the gates open.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RoundRules {
+    /// How long the phase lasts, at most [`MAX_PREPARATION_MS`]; 0 has
+    /// none. A world server plays it unless told otherwise.
+    pub preparation_ms: u32,
+    /// The shortest full duration with which an aura cast in the phase
+    /// carries into the round (the user's decision 2026-12-13: long buffs
+    /// only), at most [`MAX_CARRY_MIN_MS`]. Untimed auras (bonds, stealth)
+    /// carry; shields and heals over time never do.
+    pub preparation_carry_min_ms: u32,
+}
+impl RoundRules {
+    /// The phase's length in ticks.
+    pub const fn preparation_ticks(&self) -> u64 {
+        ticks(self.preparation_ms) as u64
+    }
+
+    /// [`Self::preparation_carry_min_ms`] in ticks.
+    pub const fn carry_min_ticks(&self) -> u32 {
+        ticks(self.preparation_carry_min_ms)
+    }
+}
+
+/// Longest preparation phase the data may ask for (ADR 0119): a minute,
+/// the wire's bound ([`crate::arena::MAX_PREPARATION_TICKS`]).
+pub const MAX_PREPARATION_MS: u32 = 60_000;
+/// Longest `round.preparation_carry_min_ms` (ADR 0119): ten minutes.
+pub const MAX_CARRY_MIN_MS: u32 = 600_000;
 
 /// A link's leash (ADR 0113): it breaks when its bearer and caster stay
 /// farther apart than `range_mm` for `break_ms` (Kinbond: 40 m, 3 s).
@@ -3418,6 +3455,37 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
         100,
         path,
         "links.max_redirect_percent",
+        errors,
+    );
+    // The preparation phase (ADR 0119): whole ticks, at most a minute.
+    check_time(
+        rules.round.preparation_ms,
+        false,
+        path,
+        "round.preparation_ms",
+        errors,
+    );
+    check_range(
+        rules.round.preparation_ms,
+        0,
+        MAX_PREPARATION_MS,
+        path,
+        "round.preparation_ms",
+        errors,
+    );
+    check_time(
+        rules.round.preparation_carry_min_ms,
+        false,
+        path,
+        "round.preparation_carry_min_ms",
+        errors,
+    );
+    check_range(
+        rules.round.preparation_carry_min_ms,
+        0,
+        MAX_CARRY_MIN_MS,
+        path,
+        "round.preparation_carry_min_ms",
         errors,
     );
     for (field, cap) in [

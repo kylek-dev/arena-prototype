@@ -174,6 +174,7 @@ fn hub_welcome() -> Welcome {
         tick: 9,
         tick_rate: 30,
         round_ticks: MAX_ROUND_TICKS,
+        preparation_ticks: 0,
         rules: RULES_VERSION,
         data: arena_protocol::data_version(),
         map: 1,
@@ -206,6 +207,7 @@ fn hub_welcomes_are_checked() {
     }));
     assert!(!ok(Welcome {
         round_ticks: 600,
+        preparation_ticks: 0,
         ..hub_welcome()
     }));
     assert!(!ok(Welcome {

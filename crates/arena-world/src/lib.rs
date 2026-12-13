@@ -80,6 +80,11 @@ pub struct Config {
     pub limits: Limits,
     /// Total ticks in a round before a time-limit draw (`1..=MAX_ROUND_TICKS`).
     pub round_ticks: u64,
+    /// The preparation phase before each match's round (ADR 0119), in
+    /// ticks (`0..=MAX_PREPARATION_TICKS`). `0` here, so tests and tools
+    /// start at once unless they ask; the `arena-world` binary plays the
+    /// combat data's (`round.preparation_ms`) unless told otherwise.
+    pub preparation_ticks: u64,
     /// Hub world limits (ADR 0057).
     pub world_limits: world::WorldLimits,
     pub key: TicketKey,
@@ -100,6 +105,7 @@ impl Config {
             connections_per_address: 12,
             limits: Limits::default(),
             round_ticks: MAX_ROUND_TICKS,
+            preparation_ticks: 0,
             world_limits: world::WorldLimits::default(),
             key,
         }
@@ -342,6 +348,7 @@ impl App {
         let classes = claims.seat_classes().ok_or(ErrorCode::BadTicket)?;
         let arena = Arena::seated(layout, &classes)
             .and_then(|arena| arena.with_round_limit(round_ticks))
+            .and_then(|arena| arena.with_preparation(self.config.preparation_ticks))
             .ok_or(ErrorCode::BadTicket)?;
         let (sender, receiver) = mpsc::channel(COMMAND_QUEUE);
         matches.live.insert(claims.match_id, sender.clone());
@@ -1422,6 +1429,15 @@ pub async fn start(config: Config) -> io::Result<Running> {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             format!("round_ticks must be between 1 and {MAX_ROUND_TICKS}"),
+        ));
+    }
+    if config.preparation_ticks > arena_sim::arena::MAX_PREPARATION_TICKS {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!(
+                "preparation_ticks must be at most {}",
+                arena_sim::arena::MAX_PREPARATION_TICKS
+            ),
         ));
     }
     let listener = tokio::net::TcpListener::bind(config.bind).await?;

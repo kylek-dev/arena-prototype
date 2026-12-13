@@ -544,7 +544,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
   root after a threshold, stun never) that an ability can override, so a
   fear-category effect may hold a unit still, make it immune and never
   break. Matrix rows M63, M64.
-- [ ] **1.16 Preparation phase (decided 2026-12-12).** A 15 s phase before
+- [x] **1.16 Preparation phase (decided 2026-12-12).** Done: `[round] preparation_ms` (15 s) derived from the tick, start-room gates holding every kind of movement, friendly-only casting refused with `Preparation`, resets at round start (cooldowns, charges, GCD, lockouts, DR, swing timers, full health, starting resources), only buffs of 60 s or more and untimed ones (Kinbond, stealth) carrying over, the 5 s countdown dropped where a phase runs, a HUD countdown (pending human review); protocol 40, rules 34, ADR 0119. A 15 s phase before
   each round: teams stay in their start areas behind closed gates, only
   friendly spells (on yourself and allies) can be cast, and cooldowns and
   resources reset when the round starts. A countdown in the HUD (Lane B).

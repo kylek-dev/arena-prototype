@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatRoundClock,
+  preparationSecondsLeft,
   isRoundClockWarning,
   remainingRoundSeconds,
   roundClockFromSeconds,
@@ -161,5 +162,25 @@ describe("round clock domain", () => {
       detail: "Round time limit reached · match closing shortly",
       tone: "time-limit",
     });
+  });
+
+  it("waits out the preparation phase before the round clock runs (ADR 0119)", () => {
+    const base = { maxRoundTicks: 900, tickRate: 30, preparationTicks: 450, won: false };
+    // The whole limit shows through the phase, then counts down.
+    expect(snapshotRemainingSeconds({ ...base, tick: 0 })).toBe(30);
+    expect(snapshotRemainingSeconds({ ...base, tick: 449 })).toBe(30);
+    expect(snapshotRemainingSeconds({ ...base, tick: 480 })).toBe(29);
+    expect(snapshotRemainingSeconds({ ...base, tick: 1350 })).toBe(0);
+    // Seconds until the gates open, rounded up; none once they are open.
+    expect(preparationSecondsLeft({ ...base, tick: 0 })).toBe(15);
+    expect(preparationSecondsLeft({ ...base, tick: 421 })).toBe(1);
+    expect(preparationSecondsLeft({ ...base, tick: 449 })).toBe(1);
+    expect(preparationSecondsLeft({ ...base, tick: 450 })).toBeNull();
+    // No phase, an older client, a finished round or a bad rate: none.
+    expect(preparationSecondsLeft({ ...base, preparationTicks: 0, tick: 0 })).toBeNull();
+    expect(preparationSecondsLeft({ tick: 0, tickRate: 30, won: false })).toBeNull();
+    expect(preparationSecondsLeft({ ...base, won: true, tick: 0 })).toBeNull();
+    expect(preparationSecondsLeft({ ...base, tickRate: 0, tick: 0 })).toBeNull();
+    expect(preparationSecondsLeft(null)).toBeNull();
   });
 });

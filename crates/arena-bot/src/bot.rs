@@ -359,6 +359,10 @@ async fn session(
                             welcomed = true;
                             round_ticks = welcome.round_ticks;
                             predictor.set_round_limit(round_ticks);
+                            // Behind the gates the bot only buffs, and
+                            // its prediction stops at them (ADR 0119).
+                            predictor.set_preparation(welcome.preparation_ticks);
+                            memory.preparation_ticks = welcome.preparation_ticks;
                             pacer.reset();
                             measured_rate.reset();
                             interp_delay.reset();
@@ -407,6 +411,7 @@ async fn session(
                                     &snapshot.fighters,
                                     snapshot.tick,
                                     round_ticks,
+                                    memory.preparation_ticks,
                                 ) || snapshot
                                     .scoreboard
                                     .as_ref()
@@ -612,12 +617,14 @@ fn welcome_refusal(welcome: &Welcome) -> Option<ErrorCode> {
 /// Whether a round result agrees with the fighters' health and authoritative
 /// round clock: a win needs the whole losing team down, a mutual-elimination
 /// draw needs every fighter down, and a time-limit draw needs both teams
-/// standing at or past `round_ticks`.
+/// standing with `round_ticks` of round played: the round clock runs from
+/// the end of the match's `preparation_ticks` (ADR 0119).
 pub fn result_matches(
     result: arena_protocol::WireResult,
     fighters: &[FighterState],
     tick: u64,
     round_ticks: u64,
+    preparation_ticks: u64,
 ) -> bool {
     // Players decide a round; summons never do (ADR 0110).
     let standing = |team: usize| {
@@ -635,7 +642,7 @@ pub fn result_matches(
         }
         arena_protocol::WireResult::Draw => !standing(0) && !standing(1),
         arena_protocol::WireResult::TimeLimitDraw => {
-            standing(0) && standing(1) && tick >= round_ticks
+            standing(0) && standing(1) && tick.saturating_sub(preparation_ticks) >= round_ticks
         }
     }
 }
@@ -871,54 +878,78 @@ mod tests {
             WireResult::Won { team: 0 },
             &team0_only,
             5,
-            100
+            100,
+            0
         ));
         assert!(!result_matches(
             WireResult::Won { team: 1 },
             &team0_only,
             5,
-            100
+            100,
+            0
         ));
         assert!(!result_matches(
             WireResult::Won { team: 2 },
             &team0_only,
             5,
-            100
+            100,
+            0
         ));
         assert!(!result_matches(
             WireResult::Won { team: 0 },
             &both_alive,
             5,
-            100
+            100,
+            0
         ));
 
-        assert!(result_matches(WireResult::Draw, &both_down, 5, 100));
-        assert!(!result_matches(WireResult::Draw, &both_alive, 100, 100));
-        assert!(!result_matches(WireResult::Draw, &team0_only, 5, 100));
+        assert!(result_matches(WireResult::Draw, &both_down, 5, 100, 0));
+        assert!(!result_matches(WireResult::Draw, &both_alive, 100, 100, 0));
+        assert!(!result_matches(WireResult::Draw, &team0_only, 5, 100, 0));
 
         assert!(result_matches(
             WireResult::TimeLimitDraw,
             &both_alive,
             100,
-            100
+            100,
+            0
         ));
         assert!(!result_matches(
             WireResult::TimeLimitDraw,
             &both_alive,
             99,
-            100
+            100,
+            0
         ));
         assert!(!result_matches(
             WireResult::TimeLimitDraw,
             &both_down,
             100,
-            100
+            100,
+            0
         ));
         assert!(!result_matches(
             WireResult::TimeLimitDraw,
             &team0_only,
             100,
-            100
+            100,
+            0
+        ));
+        // The round clock waits for the preparation phase (ADR 0119): a
+        // time-limit draw needs the round's ticks after it.
+        assert!(!result_matches(
+            WireResult::TimeLimitDraw,
+            &both_alive,
+            100,
+            100,
+            450
+        ));
+        assert!(result_matches(
+            WireResult::TimeLimitDraw,
+            &both_alive,
+            550,
+            100,
+            450
         ));
     }
 
@@ -931,6 +962,7 @@ mod tests {
             tick: 0,
             tick_rate: 30,
             round_ticks: MAX_ROUND_TICKS,
+            preparation_ticks: 0,
             rules: arena_protocol::RULES_VERSION,
             data: arena_protocol::data_version(),
             map: 0,

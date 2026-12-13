@@ -1310,6 +1310,8 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
         Err(arena_sim::arena::Rejection::NoBond) => "No bond",
         // A spell that needs one of the caster's ground anchors (ADR 0117).
         Err(arena_sim::arena::Rejection::NoAnchor) => "None in reach",
+        // Before the round only friendly spells (ADR 0119).
+        Err(arena_sim::arena::Rejection::Preparation) => "After the gates open",
         // The player is down while teammates may fight on: not the round's end.
         Err(arena_sim::arena::Rejection::InvalidActor) => "You are defeated",
         Err(_) => "Round complete",
@@ -1421,6 +1423,8 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::NoBond => "You have no bond",
         // None of the caster's ground anchors in reach (ADR 0117).
         arena_sim::arena::Rejection::NoAnchor => "Nothing of yours in reach for that",
+        // Before the round only friendly spells (ADR 0119).
+        arena_sim::arena::Rejection::Preparation => "Only friendly spells until the gates open",
         arena_sim::arena::Rejection::MatchOver => "Round complete · reset to play again",
         // The player's own fighter is down; in a team match the round goes on.
         arena_sim::arena::Rejection::InvalidActor => DEFEATED_FEEDBACK,
@@ -1560,12 +1564,14 @@ fn network_receive(
         } else if practice.arena.tick() != view.tick
             || practice.arena.rules() != arena_sim::arena::Rules::Match
             || practice.arena.max_round_ticks() != session.round_ticks()
+            || practice.arena.preparation_ticks() != session.preparation_ticks()
             || practice.arena.fighters() != view.fighters.as_slice()
             || practice.arena.result() != view.result
         {
             practice.arena =
                 Arena::restore(map.0.layout.clone(), view.tick, view.fighters, view.result)
                     .and_then(|arena| arena.with_round_limit(session.round_ticks()))
+                    .and_then(|arena| arena.with_preparation(session.preparation_ticks()))
                     .expect("the session only keeps complete rosters and valid round limits");
         }
         // A target that slips into hiding (ADR 0112) is dropped too.
@@ -2104,8 +2110,9 @@ fn publish(
     write_scoreboard_json(&mut json, practice.scoreboard.as_deref());
     let _ = write!(
         json,
-        r#","maxRoundTicks":{},"tickRate":{},"camera":{{"yaw":{},"pitch":{},"distance":{}}},"character":{{"status":"{}","meshes":{},"animated":true}},"maxHealth":{},"maxResource":{},"resourceKinds":{},"pulse":{{"damage":{},"range":{},"cooldown":{}}},"spells":{{"#,
+        r#","maxRoundTicks":{},"preparationTicks":{},"tickRate":{},"camera":{{"yaw":{},"pitch":{},"distance":{}}},"character":{{"status":"{}","meshes":{},"animated":true}},"maxHealth":{},"maxResource":{},"resourceKinds":{},"pulse":{{"damage":{},"range":{},"cooldown":{}}},"spells":{{"#,
         practice.arena.max_round_ticks(),
+        practice.arena.preparation_ticks(),
         rate,
         orbit.yaw,
         orbit.pitch,
@@ -3673,6 +3680,7 @@ mod tests {
                 tick: 0,
                 tick_rate: 30,
                 round_ticks: arena_sim::arena::MAX_ROUND_TICKS,
+                preparation_ticks: 0,
                 rules: arena_protocol::RULES_VERSION,
                 data: arena_protocol::data_version(),
                 map: network::fnv1a(arena_map::COLOSSEUM_JSON.as_bytes()),

@@ -22,6 +22,7 @@ import { CombatErrors } from "../features/combat-errors/CombatErrors";
 import { MatchStatus } from "../features/match-status/MatchStatus";
 import { RoundClock } from "../features/round-clock/RoundClock";
 import { MatchCountdown } from "../features/round-clock/MatchCountdown";
+import { PreparationCountdown } from "../features/round-clock/PreparationCountdown";
 import { Scoreboard } from "../features/scoreboard/Scoreboard";
 import { CustomLobby } from "../features/custom-lobby/CustomLobby";
 import { SpectatorHud } from "../features/spectator/SpectatorHud";
@@ -144,6 +145,7 @@ export function App() {
             {!inHub && (
               <>
                 <RoundClock />
+                <PreparationCountdown />
                 <MatchCountdown />
                 <MatchStatus />
               </>

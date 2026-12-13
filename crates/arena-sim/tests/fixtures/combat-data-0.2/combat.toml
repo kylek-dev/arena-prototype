@@ -162,6 +162,20 @@ max_per_team = 18
 [links]
 max_redirect_percent = 80
 
+# The preparation phase before each round (ADR 0119, the user's decision
+# 2026-12-12): the teams wait behind their start rooms' closed gates, only
+# friendly spells (on the caster and its allies) may be cast, and as the
+# gates open every cooldown and resource resets. At most 60_000 (a minute);
+# 0 has none.
+[round]
+preparation_ms = 15_000
+# Which auras cast in the phase carry into the round (the user's decision
+# 2026-12-13): long buffs only. One whose full duration is at least this
+# long carries, as does an untimed one (a bond such as Kinbond, stealth);
+# shields, heals over time and every shorter aura end as the gates open.
+# Whole ticks, at most 600_000 (proposed: a minute).
+preparation_carry_min_ms = 60_000
+
 [[schools]]
 id = "Martial"
 physical = true

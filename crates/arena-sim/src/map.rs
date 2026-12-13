@@ -235,7 +235,7 @@ impl Rect {
     }
 
     /// The point of the rectangle (or its inside) nearest `p`.
-    fn nearest(self, p: Position) -> Position {
+    pub fn nearest(self, p: Position) -> Position {
         Position {
             x: p.x.clamp(self.min.x, self.max.x),
             z: p.z.clamp(self.min.z, self.max.z),
@@ -408,6 +408,28 @@ impl Layout {
             (room.offset - half + r, room.offset + half - r),
             (-ROOM_OVERLAP, room.depth - r),
         )
+    }
+
+    /// Where a body's centre may stand in `room` while its gate is closed
+    /// (ADR 0119, a round's preparation phase): the room's walkable region
+    /// cut at the floor edge, so the body keeps `BODY_RADIUS` from the gate
+    /// as from the room's walls.
+    pub fn gated_region(&self, room: &Room) -> Rect {
+        let r = BODY_RADIUS;
+        let half = room.width / 2;
+        self.edge_rect(
+            room.edge,
+            (room.offset - half + r, room.offset + half - r),
+            (r, room.depth - r),
+        )
+    }
+
+    /// The room whose walkable region (reaching a step into the floor)
+    /// holds a body centred at `p`, if any; rooms never overlap.
+    pub fn room_holding(&self, p: Position) -> Option<&Room> {
+        self.rooms
+            .iter()
+            .find(|room| self.room_region(room).contains(p))
     }
 
     fn regions_iter(&self) -> impl Iterator<Item = Rect> + '_ {
@@ -959,6 +981,34 @@ pub(crate) fn fixture() -> Layout {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A closed gate (ADR 0119) keeps a body a radius inside its room's
+    /// opening: every spawn stands in its room's gated region, the region
+    /// lies within the room, and a point just out on the floor is held by
+    /// the room's walkable region but not its gated one.
+    #[test]
+    fn gated_regions_hold_the_spawns_behind_the_opening() {
+        let layout = fixture();
+        for room in &layout.rooms {
+            let gated = layout.gated_region(room);
+            let inside = layout.room_rect(room);
+            assert!(inside.contains(gated.min) && inside.contains(gated.max));
+            for spawn in &room.spawns {
+                let at = layout.spawn_position(room, *spawn);
+                assert!(gated.contains(at), "{at:?}");
+                assert_eq!(layout.room_holding(at), Some(room));
+            }
+            let doorway = layout.edge_point(room.edge, room.offset, BODY_RADIUS - 1);
+            assert!(!gated.contains(doorway));
+            assert_eq!(
+                gated.nearest(doorway),
+                layout.edge_point(room.edge, room.offset, BODY_RADIUS)
+            );
+            let floor = layout.edge_point(room.edge, room.offset, -ROOM_OVERLAP / 2);
+            assert_eq!(layout.room_holding(floor), Some(room));
+        }
+        assert_eq!(layout.room_holding(Position { x: 0, z: 0 }), None);
+    }
 
     #[test]
     fn fixture_is_valid_and_rooms_have_no_corners() {

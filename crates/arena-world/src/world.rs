@@ -341,6 +341,7 @@ impl World {
                 tick: self.arena.tick(),
                 tick_rate: TICKS_PER_SECOND as u8,
                 round_ticks: self.arena.max_round_ticks(),
+                preparation_ticks: self.arena.preparation_ticks(),
                 rules: RULES_VERSION,
                 data: arena_protocol::data_version(),
                 map: self.map,

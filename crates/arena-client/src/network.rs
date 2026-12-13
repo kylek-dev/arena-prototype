@@ -253,6 +253,8 @@ pub struct Session {
     order: Vec<usize>,
     map: Option<u64>,
     round_ticks: Option<u64>,
+    /// The match's preparation phase (ADR 0119), from `Welcome`.
+    preparation_ticks: u64,
     /// When a counting-down match starts, on the `receive` clock (ADR 0061).
     countdown_ends: Option<f64>,
     snapshots: VecDeque<Received>,
@@ -382,6 +384,10 @@ impl Session {
     /// Total ticks in the round announced by the server (`MAX_ROUND_TICKS` before welcome).
     pub fn round_ticks(&self) -> u64 {
         self.round_ticks.unwrap_or(MAX_ROUND_TICKS)
+    }
+    /// The match's preparation phase in ticks (ADR 0119); 0 for none.
+    pub fn preparation_ticks(&self) -> u64 {
+        self.preparation_ticks
     }
     /// Monotonic counter bumped whenever the relayed per-seat appearances change.
     pub fn appearances_version(&self) -> u64 {
@@ -552,6 +558,8 @@ impl Session {
                     self.map = Some(welcome.map);
                     self.round_ticks = Some(welcome.round_ticks);
                     self.predictor.set_round_limit(welcome.round_ticks);
+                    self.preparation_ticks = welcome.preparation_ticks;
+                    self.predictor.set_preparation(welcome.preparation_ticks);
                     self.countdown_ends = None;
                     self.phase = Phase::Waiting;
                 }
@@ -611,6 +619,8 @@ impl Session {
                     self.map = Some(welcome.map);
                     self.round_ticks = Some(welcome.round_ticks);
                     self.predictor.set_round_limit(welcome.round_ticks);
+                    self.preparation_ticks = welcome.preparation_ticks;
+                    self.predictor.set_preparation(welcome.preparation_ticks);
                     self.countdown_ends = None;
                     self.phase = Phase::Waiting;
                 }

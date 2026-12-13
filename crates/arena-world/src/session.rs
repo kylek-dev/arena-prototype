@@ -256,7 +256,11 @@ impl Session {
         Some(crate::results::MatchReport {
             match_id,
             outcome: crate::results::Outcome::of(result),
-            ticks: self.arena.tick(),
+            // The round's ticks, after its preparation phase (ADR 0119).
+            ticks: self
+                .arena
+                .tick()
+                .saturating_sub(self.arena.preparation_ticks()),
             seats: self
                 .seats
                 .iter()
@@ -436,6 +440,7 @@ impl Session {
                 tick: self.arena.tick(),
                 tick_rate: TICKS_PER_SECOND as u8,
                 round_ticks: self.arena.max_round_ticks(),
+                preparation_ticks: self.arena.preparation_ticks(),
                 rules: RULES_VERSION,
                 data: arena_protocol::data_version(),
                 map: self.map,
@@ -531,6 +536,7 @@ impl Session {
                 tick: welcome_tick,
                 tick_rate: TICKS_PER_SECOND as u8,
                 round_ticks: self.arena.max_round_ticks(),
+                preparation_ticks: self.arena.preparation_ticks(),
                 rules: RULES_VERSION,
                 data: arena_protocol::data_version(),
                 map: self.map,
@@ -898,7 +904,14 @@ impl Session {
                 }
                 if self.seats.iter().all(|seat| seat.joined) {
                     // Everyone is in: count down, then start (ADR 0061).
-                    let countdown = self.limits.countdown.min(u64::from(MAX_COUNTDOWN_TICKS));
+                    // A match with a preparation phase starts at once: the
+                    // phase replaces the countdown (the user's decision
+                    // 2026-12-13, ADR 0119).
+                    let countdown = if self.arena.preparation_ticks() > 0 {
+                        0
+                    } else {
+                        self.limits.countdown.min(u64::from(MAX_COUNTDOWN_TICKS))
+                    };
                     match self.starts_at {
                         _ if countdown == 0 => self.phase = Phase::Running,
                         None => {

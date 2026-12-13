@@ -5,7 +5,7 @@ import {
   type ActiveCast,
   type SpellKey,
 } from "../domain/casting";
-import { snapshotRemainingSeconds } from "../domain/round-clock";
+import { preparationSecondsLeft, snapshotRemainingSeconds } from "../domain/round-clock";
 import { aurasDiffer, type Aura, validateAuras } from "../domain/units/auras";
 import {
   expectedActorTag,
@@ -98,6 +98,10 @@ export type Snapshot = {
   scoreboard?: ScoreboardEntry[] | null;
   /** Total authoritative ticks in the round before a time-limit draw. */
   maxRoundTicks?: number;
+  /** The match's preparation phase (ADR 0119): its first ticks, behind
+   * closed gates with friendly spells only, before the round clock runs;
+   * 0 for none. Absent from older clients. */
+  preparationTicks?: number;
   /** Server ticks per real second, to a tenth: the rules rate, or in a
    * network session the rate measured on this clock (a drifting server
    * clock hands out fewer), so every timer shows real seconds. */
@@ -520,8 +524,10 @@ export function needsImmediateDelivery(previous: Snapshot | null, next: Snapshot
     next.roundResult !== previous.roundResult ||
     Boolean(next.scoreboard) !== Boolean(previous.scoreboard) ||
     next.maxRoundTicks !== previous.maxRoundTicks ||
+    next.preparationTicks !== previous.preparationTicks ||
     next.tickRate !== previous.tickRate ||
     snapshotRemainingSeconds(next) !== snapshotRemainingSeconds(previous) ||
+    preparationSecondsLeft(next) !== preparationSecondsLeft(previous) ||
     next.startup?.ready !== previous.startup?.ready ||
     next.startup?.hub?.ready !== previous.startup?.hub?.ready ||
     next.startup?.hub?.loaded !== previous.startup?.hub?.loaded ||
@@ -689,6 +695,8 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
     (r.roundResult !== undefined && r.won !== (r.roundResult !== null)) ||
     (r.maxRoundTicks !== undefined &&
       (!Number.isSafeInteger(r.maxRoundTicks) || r.maxRoundTicks < 1)) ||
+    (r.preparationTicks !== undefined &&
+      (!Number.isSafeInteger(r.preparationTicks) || r.preparationTicks < 0)) ||
     (r.tickRate !== undefined &&
       (typeof r.tickRate !== "number" ||
         !Number.isFinite(r.tickRate) ||

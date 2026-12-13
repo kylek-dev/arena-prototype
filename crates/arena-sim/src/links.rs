@@ -37,8 +37,11 @@ use crate::auras::{Aura, AuraEffect};
 use crate::data::{RedirectStage, RedirectTo};
 use crate::spells::SpellId;
 
-/// "Until broken": a link without a duration lasts the longest round.
-pub const UNTIL_BROKEN_TICKS: u32 = crate::arena::MAX_ROUND_TICKS as u32;
+/// "Until broken": a link without a duration lasts the longest round,
+/// cast at the start of the longest preparation phase (ADR 0119:
+/// Kinbond before the round).
+pub const UNTIL_BROKEN_TICKS: u32 =
+    (crate::arena::MAX_ROUND_TICKS + crate::arena::MAX_PREPARATION_TICKS) as u32;
 
 /// A link aura's rules (from its `Link` effect).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

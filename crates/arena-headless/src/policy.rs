@@ -53,6 +53,10 @@ pub struct Memory {
     /// The tick the bot first saw itself lose control (stunned,
     /// incapacitated or feared), while it still has.
     pub lost_control_since: Option<u64>,
+    /// The match's preparation phase in ticks (ADR 0119), set by whoever
+    /// drives the bot (from `Welcome` or the arena); 0 for none. Before it
+    /// ends the bot only buffs itself ([`prepare`]).
+    pub preparation_ticks: u64,
 }
 
 /// Computes one tick of bot intent for `actor` from authoritative fighter
@@ -79,12 +83,18 @@ pub fn decide(
     memory: &mut Memory,
 ) -> ActorInput {
     let Some(me) = fighters.get(actor) else {
-        *memory = Memory::default();
+        memory.lost_control_since = None;
         return ActorInput::default();
     };
     if me.health == 0 {
-        *memory = Memory::default();
+        memory.lost_control_since = None;
         return ActorInput::default();
+    }
+    // Behind the closed gates (ADR 0119) only friendly spells may be cast:
+    // buff, and try nothing harmful.
+    if tick < memory.preparation_ticks {
+        memory.lost_control_since = None;
+        return prepare(actor, me);
     }
     // Break Free (ADR 0104) out of a loss of control that has held a
     // reaction's time, when the kit has it and it is ready. The time is
@@ -280,6 +290,54 @@ pub fn decide(
         },
         rewind_ticks: 0,
         cast_buffer_ticks: 0,
+    }
+}
+
+/// One tick of a bot in the preparation phase (ADR 0119): it stands in its
+/// start room and casts the first spell of its kit that the phase allows
+/// ([`arena_sim::spells::Spell::friendly_only`]) on itself, leaves a buff
+/// it does not bear yet from itself, needs no ground point, summons, bond
+/// or companion, and is ready and affordable. Nothing harmful is tried.
+pub fn prepare(actor: usize, me: &Combatant) -> ActorInput {
+    let still = ActorInput {
+        movement: Some(Axes { x: 0, z: 0 }),
+        ..ActorInput::default()
+    };
+    if me.active_cast.is_some() || me.gcd_remaining > 0 {
+        return still;
+    }
+    let buff = me.kit().iter().copied().find(|&id| {
+        let spell = id.spell();
+        use arena_sim::spells::{Polarity, SpellTarget};
+        spell.friendly_only()
+            && matches!(
+                spell.target,
+                SpellTarget::SelfTarget | SpellTarget::Friendly
+            )
+            && spell.area.is_none()
+            && spell.summons.is_none()
+            && spell.relay.is_none()
+            && spell.anchor.is_none()
+            && !spell.bond_partner
+            && spell.conditions.is_empty()
+            && spell
+                .leaves()
+                .iter()
+                .any(|effect| effect.polarity() == Some(Polarity::Buff))
+            && !me
+                .auras
+                .iter()
+                .any(|aura| aura.spell == id && aura.caster == actor)
+            && !me.lockouts.blocks(spell)
+            && me.cooldowns[id.index()] == 0
+            && can_afford(me, id)
+    });
+    ActorInput {
+        action: buff.map(|spell| CastAction::Cast {
+            spell,
+            target: Some(actor),
+        }),
+        ..still
     }
 }
 
@@ -643,5 +701,53 @@ mod tests {
             &mut Memory::default(),
         );
         assert!(input.movement.is_some_and(|m| m.x.abs() > 700), "{input:?}");
+    }
+
+    /// Before the gates open (ADR 0119) a bot stands still and buffs
+    /// itself with spells the phase allows, each once, then fights as
+    /// ever once the round runs.
+    #[test]
+    fn a_bot_buffs_itself_behind_the_gates_and_tries_nothing_harmful() {
+        let mut rng = Rng::new(3);
+        let mut memory = Memory {
+            preparation_ticks: 100,
+            ..Memory::default()
+        };
+        let mut me = fighter(0, 0, 100);
+        let enemy = fighter(0, -3_000, 100);
+        let first = decide(0, 0, &[me.clone(), enemy.clone()], &mut rng, &mut memory);
+        assert_eq!(first.movement, Some(Axes { x: 0, z: 0 }));
+        let Some(CastAction::Cast {
+            spell,
+            target: Some(0),
+        }) = first.action
+        else {
+            panic!("no buff: {first:?}");
+        };
+        assert!(spell.spell().friendly_only(), "{spell:?}");
+        // Bearing that buff from itself, it picks another or none, never
+        // the same one again and never a harmful one.
+        me.auras = arena_sim::auras::Auras::from_list(&[arena_sim::auras::Aura {
+            spell,
+            effect: 0,
+            caster: 0,
+            remaining_ticks: 90,
+            amount: 0,
+        }])
+        .unwrap();
+        for tick in 1..100 {
+            let input = decide(0, tick, &[me.clone(), enemy.clone()], &mut rng, &mut memory);
+            if let Some(CastAction::Cast { spell: next, .. }) = input.action {
+                assert_ne!(next, spell);
+                assert!(next.spell().friendly_only(), "{next:?}");
+            }
+            assert!(!matches!(input.action, Some(CastAction::CastAt { .. })));
+        }
+        // The round runs: the bot plays as one told of no phase.
+        let mut same = rng.clone();
+        let fight = decide(0, 100, &[me.clone(), enemy.clone()], &mut rng, &mut memory);
+        let plain = decide(0, 100, &[me, enemy], &mut same, &mut Memory::default());
+        assert_eq!(fight, plain);
+        assert_eq!(memory.preparation_ticks, 100, "the phase is remembered");
     }
 }

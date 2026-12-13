@@ -141,7 +141,8 @@ pub struct SeatReport {
 pub struct MatchReport {
     pub match_id: u64,
     pub outcome: Outcome,
-    /// Rule ticks the round ran.
+    /// Rule ticks the round ran, its preparation phase not counted
+    /// (ADR 0119).
     pub ticks: u64,
     pub seats: Vec<SeatReport>,
 }

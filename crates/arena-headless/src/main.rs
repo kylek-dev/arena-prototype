@@ -29,7 +29,7 @@ use arena_sim::{Command, Duel, TICKS_PER_SECOND};
 
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors and controls scenarios; classes default to the test class)";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls and preparation scenarios; classes default to the test class)";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -130,10 +130,14 @@ fn main() -> ExitCode {
                 eprintln!("arena-headless: anchors scenario: {message}");
                 return ExitCode::FAILURE;
             }
-            match run_controls() {
+            if let Err(message) = run_controls() {
+                eprintln!("arena-headless: controls scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            match run_preparation() {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(message) => {
-                    eprintln!("arena-headless: controls scenario: {message}");
+                    eprintln!("arena-headless: preparation scenario: {message}");
                     ExitCode::FAILURE
                 }
             }
@@ -594,6 +598,35 @@ fn run_controls() -> Result<(), String> {
         report.swoon_moved,
         report.startle_broken,
         report.flask_landings
+    );
+    Ok(())
+}
+
+fn run_preparation() -> Result<(), String> {
+    use arena_headless::preparation;
+    println!("preparation scenario (ADR 0119)");
+    let layout = arena_map::colosseum().layout;
+    let report = preparation::run(&layout)?;
+    for (tick, event) in &report.log {
+        if *tick < report.preparation_ticks {
+            println!("tick={tick}: {event:?}");
+        }
+    }
+    preparation::check(&report)?;
+    println!(
+        "{} ticks behind the gates: {} friendly cast(s) {:?}, refusals {:?}, Pulse at an enemy {:?}, {} escaped, {} hit(s); reset at the round {}, {} buff(s) kept ({} short), {} ended as the gates opened, {} left their rooms",
+        report.preparation_ticks,
+        report.cast.len(),
+        report.cast,
+        report.refused,
+        report.pulse_refused,
+        report.escaped.len(),
+        report.hits,
+        report.reset,
+        report.kept,
+        report.short_kept,
+        report.ended_at_round,
+        report.left_rooms
     );
     Ok(())
 }

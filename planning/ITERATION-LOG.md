@@ -1652,3 +1652,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical. Important: the swing pause departed from the user's earlier wording for roots; asked, and the user chose to keep swinging at roots. Minor (fixed): stale docs, stricter restore checks, grace shorter than the control, threshold credit noted, five tests (absorbed blows, separate counts, refresh, Break Free, swings at rooted and feared units), ApplyAura limited to zones, tooltip wording.
 - **Learnings:** a reviewer quoting the user's exact decision text catches quiet narrowings early.
 - **Next Recommended Slice:** 1.16, preparation phase (`auto/mech-prep`).
+
+## 2026-12-13 — Class kits slice 1.16: preparation phase
+- **Branch / Commit:** `auto/mech-prep`
+- **Base / PR:** `auto/mech-control` (#205), stacked
+- **Lane:** A, with a Lane B part (preparation countdown; pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.16, matrix row M65 (ADR 0119 proposed, ADR 0061 amended).
+- **Changes:** a tick-derived preparation phase; start-room gates (walking, jumps, teleports, pets, prediction); `Spell::friendly_only` and the `Preparation` rejection; round-start resets and carry-over by duration; `Welcome.preparation_ticks`; durations exclude the phase; countdown dropped where a phase runs; HUD countdown; bots self-buff; protocol 39→40, rules 33→34.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1341 Rust, 60 Python, 75 node, 104 Vitest files / 745 tests; headless winner 0 and preparation scenario; smoke 1139 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important; no way found to harm an enemy during the phase. Minor (fixed): teleports held at the gate after expiry procs, tests independent of shipped phase length, durations exclude the phase, countdown hidden while reconnecting and scaled, doc comments, five tests. The user decided four questions mid-slice (carry-over, health, stealth, countdown).
+- **Learnings:** clamp confinement after every movement source, procs included, or a late teleport escapes.
+- **Next Recommended Slice:** Phase 2, shared presentation (icons, tooltips, visuals, combat log, class guide).

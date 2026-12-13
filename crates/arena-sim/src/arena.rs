@@ -136,6 +136,12 @@ pub(crate) mod test_pools {
 /// at its last tick ends in a draw, so passive play cannot hold a match (and
 /// the server hosting it) open indefinitely.
 pub const MAX_ROUND_TICKS: u64 = 20 * 60 * TICKS_PER_SECOND;
+/// Longest preparation phase before a round (ADR 0119): a minute of
+/// ticks, the data's bound ([`crate::data::MAX_PREPARATION_MS`]) and the
+/// wire's (`Welcome.preparation_ticks`).
+pub const MAX_PREPARATION_TICKS: u64 = 60 * TICKS_PER_SECOND;
+const _: () =
+    assert!(MAX_PREPARATION_TICKS == crate::data::ticks(crate::data::MAX_PREPARATION_MS) as u64);
 /// Movement axes are quantized to this magnitude on each axis.
 pub const AXIS_LIMIT: i16 = 1000;
 /// Binary angle of team 1's spawn heading: half a turn from team 0.
@@ -1064,6 +1070,9 @@ pub enum Rejection {
     /// The spell needs one of the caster's anchors, and none is in reach
     /// (ADR 0117: Misplace with no Tear within 20 m of its target).
     NoAnchor,
+    /// The round has not started: only friendly spells may be cast in its
+    /// preparation phase, and no attack (ADR 0119).
+    Preparation,
 }
 /// What happened to a ground anchor (ADR 0117).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1566,6 +1575,11 @@ impl PositionHistory {
 pub struct Arena {
     tick: u64,
     max_round_ticks: u64,
+    /// The round's preparation phase (ADR 0119): a match's first ticks,
+    /// `0..preparation_ticks`, before the round clock runs. 0 (none)
+    /// unless set; a world server sets it from the data. Fixed per match
+    /// like the round limit, so not part of the state hash.
+    preparation_ticks: u64,
     layout: Layout,
     fighters: Vec<Combatant>,
     result: Option<RoundResult>,
@@ -1595,6 +1609,7 @@ impl PartialEq for Arena {
     fn eq(&self, other: &Self) -> bool {
         self.tick == other.tick
             && self.max_round_ticks == other.max_round_ticks
+            && self.preparation_ticks == other.preparation_ticks
             && self.layout == other.layout
             && self.fighters == other.fighters
             && self.result == other.result
@@ -1649,6 +1664,7 @@ impl Arena {
         let mut arena = Self {
             tick: 0,
             max_round_ticks: MAX_ROUND_TICKS,
+            preparation_ticks: 0,
             layout,
             fighters,
             result: None,
@@ -1673,6 +1689,7 @@ impl Arena {
         let mut arena = Self {
             tick: 0,
             max_round_ticks: MAX_ROUND_TICKS,
+            preparation_ticks: 0,
             layout: crate::hub::plaza(),
             fighters: Vec::with_capacity(MAX_ROSTER),
             result: None,
@@ -1711,6 +1728,7 @@ impl Arena {
         Some(Self {
             tick,
             max_round_ticks: MAX_ROUND_TICKS,
+            preparation_ticks: 0,
             layout,
             fighters,
             result: None,
@@ -2469,6 +2487,7 @@ impl Arena {
         Some(Self {
             tick,
             max_round_ticks: MAX_ROUND_TICKS,
+            preparation_ticks: 0,
             layout,
             fighters,
             result,
@@ -2494,6 +2513,39 @@ impl Arena {
         }
         self.max_round_ticks = max_round_ticks;
         true
+    }
+    /// Gives this match a preparation phase of `ticks` before its round
+    /// (`0..=MAX_PREPARATION_TICKS`, ADR 0119), returning `None` if out of
+    /// bounds or for a hub world (which has no rounds).
+    pub fn with_preparation(mut self, ticks: u64) -> Option<Self> {
+        self.set_preparation(ticks).then_some(self)
+    }
+    /// Updates this match's preparation phase in place (ADR 0119).
+    /// Returns `false` and leaves the arena unchanged if out of bounds, or
+    /// for a hub world unless `ticks` is 0.
+    pub fn set_preparation(&mut self, ticks: u64) -> bool {
+        if ticks > MAX_PREPARATION_TICKS || (self.rules == Rules::Hub && ticks > 0) {
+            return false;
+        }
+        self.preparation_ticks = ticks;
+        true
+    }
+    /// The length of this match's preparation phase in ticks (ADR 0119);
+    /// 0 for none.
+    pub fn preparation_ticks(&self) -> u64 {
+        self.preparation_ticks
+    }
+    /// Whether the round has yet to start (ADR 0119): the next tick is
+    /// one of the preparation phase's.
+    pub fn preparing(&self) -> bool {
+        self.rules == Rules::Match && self.tick < self.preparation_ticks
+    }
+    /// Ticks left before the gates open (ADR 0119); 0 once the round runs.
+    pub fn preparation_left(&self) -> u64 {
+        match self.rules {
+            Rules::Match => self.preparation_ticks.saturating_sub(self.tick),
+            Rules::Hub => 0,
+        }
     }
     /// Updates a match's state without reallocating its layout or fighter
     /// buffer. Returns `false` and leaves the arena unchanged unless this is
@@ -2554,10 +2606,13 @@ impl Arena {
         self.max_round_ticks
     }
     /// Authoritative ticks remaining before the round clock expires. A hub
-    /// world has no clock: always the whole limit.
+    /// world has no clock: always the whole limit. The clock runs once the
+    /// preparation phase is over (ADR 0119): the whole limit until then.
     pub fn remaining_ticks(&self) -> u64 {
         match self.rules {
-            Rules::Match => self.max_round_ticks.saturating_sub(self.tick),
+            Rules::Match => self
+                .max_round_ticks
+                .saturating_sub(self.tick.saturating_sub(self.preparation_ticks)),
             Rules::Hub => self.max_round_ticks,
         }
     }
@@ -2641,6 +2696,9 @@ impl Arena {
         } else {
             target
         };
+        if self.preparing() {
+            self.preparation_gate(actor, spell, target, point)?;
+        }
         if let Some(uses) = def.summons
             && self.owned(actor, uses.summon).count() < uses.at_least as usize
         {
@@ -2701,6 +2759,34 @@ impl Arena {
             .can_cast(&combat, &caster, &def, target_ctx.as_ref())
             .map(|_| ())
             .map_err(rejection_from)
+    }
+    /// Whether `actor` may cast `spell` at `target` or `point` in the
+    /// preparation phase (ADR 0119): a friendly spell
+    /// ([`Spell::friendly_only`]), not at an enemy (a spell that takes
+    /// either side), and a ground point only inside the start room the
+    /// caster stands in (no anchor or zone out on the floor before the
+    /// gates open).
+    fn preparation_gate(
+        &self,
+        actor: usize,
+        spell: SpellId,
+        target: Option<usize>,
+        point: Option<Position>,
+    ) -> Result<(), Rejection> {
+        let at_enemy =
+            target.is_some_and(|target| friendly(&self.slots, actor, target) == Some(false));
+        let outside = point.is_some_and(|point| {
+            let room = self
+                .fighters
+                .get(actor)
+                .and_then(|fighter| self.layout.room_holding(fighter.position));
+            room.is_none_or(|room| !self.layout.room_rect(room).contains(point))
+        });
+        if spell.spell().friendly_only() && !at_enemy && !outside {
+            Ok(())
+        } else {
+            Err(Rejection::Preparation)
+        }
     }
     pub fn can_attack(&self, actor: usize, target: usize) -> Result<(), Rejection> {
         self.can_cast(actor, SpellId::attack(), Some(target))
@@ -2857,6 +2943,20 @@ impl Arena {
             inputs
         };
 
+        // Closed gates (ADR 0119): in a round's preparation phase each unit
+        // standing in a start room as the tick begins stays behind its
+        // gate, in the room's gated region, through every move of the tick.
+        let preparing = self.preparing();
+        let mut gates = [None::<crate::map::Rect>; MAX_ROSTER];
+        if preparing {
+            for (gate, fighter) in gates.iter_mut().zip(&self.fighters) {
+                *gate = self
+                    .layout
+                    .room_holding(fighter.position)
+                    .map(|room| self.layout.gated_region(room));
+            }
+        }
+
         let mut moving = [false; MAX_ROSTER];
         // Where everyone stands once airborne bodies have carried: a feared
         // fighter runs from where its fearer stood then, so phase 2 stays
@@ -2941,7 +3041,8 @@ impl Arena {
                 continue;
             }
             let mut motion = fighter.motion();
-            if motion.carry(|at, by| layout.slide(at, by)) {
+            let gate = gates[actor];
+            if motion.carry(|at, by| behind(gate, layout.slide(at, by))) {
                 moving[actor] = true;
             }
             fighter.set_motion(motion);
@@ -2978,7 +3079,7 @@ impl Arena {
                     && !held
                     && !forced[actor]
                 {
-                    if self.walk(actor, Axes { x, z }) {
+                    if self.walk(actor, Axes { x, z }, gates[actor]) {
                         *moved = true;
                     }
                     events.push(ArenaEvent::Moved { actor });
@@ -3001,7 +3102,7 @@ impl Arena {
                     .filter(|_| from < count)
                     .unwrap_or(at);
                 if let Some((axes, facing)) = flee(away, at) {
-                    if self.walk(actor, axes) {
+                    if self.walk(actor, axes, gates[actor]) {
                         *moved = true;
                     }
                     self.fighters[actor].facing = facing;
@@ -3413,6 +3514,12 @@ impl Arena {
             } else {
                 target
             };
+            // Before the round only friendly spells, at friends (ADR 0119);
+            // nothing else is held for the round either.
+            if preparing && let Err(reason) = self.preparation_gate(actor, spell, target, point) {
+                reject(&mut events, actor, reason);
+                continue;
+            }
             // A recast of an immunity that cancels (ADR 0104) ends the
             // caster's own auras of the spell instead: no cooldown, GCD or
             // cost, and nothing that stops casting stops it.
@@ -3906,8 +4013,9 @@ impl Arena {
         // swing would break, against the same pre-damage state, unless it is
         // casting after this tick's casts, disarmed or out of control. A
         // chosen enemy under such a control (anyone's) pauses the swings,
-        // still engaged (the user's decision, 2026-12-12).
-        if self.auto_attacks {
+        // still engaged (the user's decision, 2026-12-12). Nobody swings
+        // before the round starts (ADR 0119).
+        if self.auto_attacks && !preparing {
             let reach = crate::data::CombatData::embedded().rules().melee_reach_mm;
             let state = Before {
                 pre_combat,
@@ -4971,6 +5079,9 @@ impl Arena {
         }
         // Whatever moved a training enemy this tick, it ends it on its post.
         self.pin_training_enemies();
+        // Whatever moved a unit this tick (a teleport, a charge, a leap), a
+        // closed gate holds it in its start room (ADR 0119).
+        self.hold_behind_gates(&gates, &mut events);
 
         // 6. End-of-tick timer decay and passive resource regeneration and
         // decay, each resource by its own rates (ADR 0094).
@@ -5095,8 +5206,73 @@ impl Arena {
             fighter.tempo.count_down();
         }
         self.fire_expiries(&expired, pre_combat, &mut events);
+        // An expiring proc's teleport (to the companion) is held too.
+        self.hold_behind_gates(&gates, &mut events);
+        // The gates open with the next tick (ADR 0119): the round starts.
+        if preparing && next_tick == self.preparation_ticks {
+            self.start_round(&mut events);
+        }
         self.tick = next_tick;
         events
+    }
+
+    /// Holds every unit behind its closed gate (ADR 0119; `gates` by actor,
+    /// `None` for a unit no gate holds) wherever the tick moved it, and
+    /// makes the tick's `Displaced` events say where each was held, not
+    /// where its move aimed.
+    fn hold_behind_gates(&mut self, gates: &[Option<crate::map::Rect>], events: &mut [ArenaEvent]) {
+        for (fighter, &gate) in self.fighters.iter_mut().zip(gates) {
+            fighter.position = behind(gate, fighter.position);
+        }
+        for event in events {
+            if let ArenaEvent::Displaced { target, to, .. } = event
+                && let Some(&gate) = gates.get(*target)
+            {
+                *to = behind(gate, *to);
+            }
+        }
+    }
+
+    /// The round starts as the preparation phase ends (ADR 0119): every
+    /// unit's cooldowns (charges full), global cooldown, school lockouts,
+    /// diminishing returns and swing timer reset, and each player's
+    /// health, resources and resource timing return to its class's start.
+    /// Only long buffs carry on (the user's decision 2026-12-13,
+    /// [`carries_into_the_round`]): every other aura ends (`AuraRemoved`
+    /// reason `Expired`, its `OnExpire` procs not fired: the phase took it,
+    /// not its time). Summons, ground areas, anchors, casts in progress
+    /// and the proc ledger carry on.
+    fn start_round(&mut self, events: &mut Vec<ArenaEvent>) {
+        let carry_min = crate::data::CombatData::embedded()
+            .rules()
+            .round
+            .carry_min_ticks();
+        for (target, fighter) in self.fighters.iter_mut().enumerate() {
+            fighter.cooldowns.fill(0);
+            fighter.gcd_remaining = 0;
+            fighter.lockouts = Lockouts::EMPTY;
+            fighter.diminishing = Diminishing::EMPTY;
+            fighter.swing_remaining = 0;
+            if fighter.unit.is_none() {
+                fighter.health = fighter.max_health();
+                fighter.resources = Resources::start(fighter.class);
+                fighter.tempo = Tempo::start(fighter.class);
+            }
+            for aura in fighter.auras.iter() {
+                if !carries_into_the_round(aura, carry_min) {
+                    events.push(ArenaEvent::AuraRemoved {
+                        actor: aura.caster,
+                        target,
+                        spell: aura.spell,
+                        effect: aura.effect,
+                        reason: AuraRemoval::Expired,
+                    });
+                }
+            }
+            fighter
+                .auras
+                .remove_where(|aura| !carries_into_the_round(aura, carry_min));
+        }
     }
 
     /// Lands `heal` (ADR 0103) and what links make of it (ADR 0113):
@@ -5716,12 +5892,15 @@ impl Arena {
     }
 
     /// One tick of `actor` walking along `axes` at their aura-adjusted speed
-    /// (ADR 0064). `true` when they walked or were asked to.
-    fn walk(&mut self, actor: usize, axes: Axes) -> bool {
+    /// (ADR 0064), kept within `gate` while its start room's gate is closed
+    /// (ADR 0119). `true` when they walked or were asked to.
+    fn walk(&mut self, actor: usize, axes: Axes, gate: Option<crate::map::Rect>) -> bool {
         let layout = &self.layout;
         let fighter = &mut self.fighters[actor];
         let mut motion = fighter.motion();
-        let walked = motion.walk_at(axes, fighter.speed_percent(), |at, by| layout.slide(at, by));
+        let walked = motion.walk_at(axes, fighter.speed_percent(), |at, by| {
+            behind(gate, layout.slide(at, by))
+        });
         fighter.set_motion(motion);
         walked
     }
@@ -5736,8 +5915,15 @@ impl Arena {
             })
         };
         self.result = match (standing(0), standing(1)) {
-            // Time is up after this tick: nobody won.
-            (true, true) if self.tick.saturating_add(1) >= self.max_round_ticks => {
+            // Time is up after this tick: nobody won. The round clock
+            // starts once the preparation phase is over (ADR 0119).
+            (true, true)
+                if self
+                    .tick
+                    .saturating_add(1)
+                    .saturating_sub(self.preparation_ticks)
+                    >= self.max_round_ticks =>
+            {
                 Some(RoundResult::TimeLimitDraw)
             }
             (true, true) => None,
@@ -6490,6 +6676,24 @@ fn ground_context(layout: &Layout, from: Position, point: Position) -> GroundCon
 /// hiding reads it).
 pub fn enemies(slots: &[Slot], a: usize, b: usize) -> bool {
     friendly(slots, a, b) == Some(false)
+}
+
+/// Whether an aura cast in the preparation phase carries into the round
+/// (ADR 0119, the user's decision 2026-12-13: long buffs only): one whose
+/// full duration is at least `carry_min` ticks, untimed ones (bonds,
+/// stealth) included; never a shield or a heal over time.
+pub fn carries_into_the_round(aura: &Aura, carry_min: u32) -> bool {
+    aura.spec().is_some_and(|spec| {
+        !matches!(
+            spec.effect,
+            AuraEffect::Shield | AuraEffect::HealOverTime { .. }
+        ) && spec.duration_ticks >= carry_min
+    })
+}
+
+/// `at` kept within a closed gate's region (ADR 0119), if there is one.
+fn behind(gate: Option<crate::map::Rect>, at: Position) -> Position {
+    gate.map_or(at, |region| region.nearest(at))
 }
 
 /// Whether `target` is on `actor`'s team: actor parity in a match (no
@@ -10085,6 +10289,7 @@ mod tests {
         let mut arena = Arena {
             tick: 7,
             max_round_ticks: MAX_ROUND_TICKS,
+            preparation_ticks: 0,
             layout: fixture(),
             position_history: PositionHistory::default(),
             rules: Rules::Match,
@@ -11983,3 +12188,7 @@ mod anchor_tests;
 #[cfg(test)]
 #[path = "arena_control_tests.rs"]
 mod control_tests;
+
+#[cfg(test)]
+#[path = "arena_preparation_tests.rs"]
+mod preparation_tests;

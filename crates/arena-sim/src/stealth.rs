@@ -22,8 +22,10 @@ use crate::auras::{Aura, AuraEffect, Auras};
 use crate::spells::SpellId;
 
 /// "Until broken": a stealth drawn out of combat without a `duration_ms`
-/// lasts the longest round.
-pub const UNTIL_BROKEN_TICKS: u32 = crate::arena::MAX_ROUND_TICKS as u32;
+/// lasts the longest round, drawn at the start of the longest preparation
+/// phase (ADR 0119).
+pub const UNTIL_BROKEN_TICKS: u32 =
+    (crate::arena::MAX_ROUND_TICKS + crate::arena::MAX_PREPARATION_TICKS) as u32;
 
 /// A stealth aura's rules (from its `Stealth` effect).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

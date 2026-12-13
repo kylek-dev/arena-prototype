@@ -73,6 +73,16 @@ describe("scoreboard domain", () => {
     expect(board?.result).toBe("won");
     expect(board?.resultLabel).toBe("Victory");
     expect(board?.durationTicks).toBe(3675);
+    // The preparation phase (ADR 0119) is not part of the round's duration.
+    const prepared = buildMatchScoreboard({
+      tick: 3675,
+      preparationTicks: 450,
+      tickRate: 30,
+      roundResult: "won",
+      roster,
+      scoreboard: sample2v2Entries(),
+    });
+    expect(prepared?.durationTicks).toBe(3225);
     expect(board?.tickRate).toBe(30);
     expect(board?.allies.map((r) => [r.actor, r.name, r.isLocalPlayer, r.disconnected])).toEqual([
       [0, "Player", true, false],

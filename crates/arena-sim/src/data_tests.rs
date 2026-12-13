@@ -6271,3 +6271,54 @@ fn flask_area(effect: &str) -> String {
         r#"{{ shape = {{ type = "AtPoint", radius_mm = 6_000 }}, affects = "Enemies", max_targets = 3, zone = {{ duration_ms = 6_000, interval_ms = 1_000, rules = [{{ when = "Tick", effects = [{effect}] }}] }} }}"#
     )
 }
+
+/// The preparation phase (ADR 0119): the fixture's 15 s in ticks, and a
+/// length past a minute or not in whole ticks refused.
+#[test]
+fn the_preparation_phase_reads_and_validates() {
+    let data = fixture();
+    assert_eq!(data.rules().round.preparation_ms, 15_000);
+    assert_eq!(
+        data.rules().round.preparation_ticks(),
+        15 * crate::TICKS_PER_SECOND
+    );
+    assert_error(
+        &with_rules("preparation_ms = 15_000", "preparation_ms = 60_100"),
+        &["round.preparation_ms"],
+    );
+    assert_error(
+        &with_rules("preparation_ms = 15_000", "preparation_ms = 15_050"),
+        &["round.preparation_ms", "whole number of ticks"],
+    );
+    let none = load(
+        &edit(
+            FIXTURE_COMBAT,
+            "preparation_ms = 15_000",
+            "preparation_ms = 0",
+        ),
+        FIXTURE_CLASSES,
+    )
+    .expect("no phase is valid");
+    assert_eq!(none.rules().round.preparation_ticks(), 0);
+    // Long buffs only carry into the round (the user's decision
+    // 2026-12-13): a minute, in whole ticks, at most ten.
+    assert_eq!(data.rules().round.preparation_carry_min_ms, 60_000);
+    assert_eq!(
+        data.rules().round.carry_min_ticks(),
+        60 * crate::TICKS_PER_SECOND as u32
+    );
+    assert_error(
+        &with_rules(
+            "preparation_carry_min_ms = 60_000",
+            "preparation_carry_min_ms = 600_100",
+        ),
+        &["round.preparation_carry_min_ms"],
+    );
+    assert_error(
+        &with_rules(
+            "preparation_carry_min_ms = 60_000",
+            "preparation_carry_min_ms = 60_010",
+        ),
+        &["round.preparation_carry_min_ms", "whole number of ticks"],
+    );
+}

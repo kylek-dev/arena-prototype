@@ -189,6 +189,8 @@ export function formatMatchDuration(durationTicks: number, tickRate = 30): strin
 
 export type ScoreboardSource = {
   tick: number;
+  /** The match's preparation phase in ticks (ADR 0119), not part of the round's duration. */
+  preparationTicks?: number;
   tickRate?: number;
   spectating?: boolean;
   roundResult?: RoundResult | null;
@@ -235,9 +237,16 @@ export function buildMatchScoreboard(source: ScoreboardSource): MatchScoreboard 
     source.tickRate > 0
       ? source.tickRate
       : 30;
+  const preparationTicks =
+    typeof source.preparationTicks === "number" &&
+    Number.isSafeInteger(source.preparationTicks) &&
+    source.preparationTicks > 0
+      ? source.preparationTicks
+      : 0;
+  // The round's duration: the preparation phase before it does not count.
   const durationTicks =
     typeof source.tick === "number" && Number.isFinite(source.tick) && source.tick >= 0
-      ? Math.floor(source.tick)
+      ? Math.max(0, Math.floor(source.tick) - preparationTicks)
       : 0;
 
   return {

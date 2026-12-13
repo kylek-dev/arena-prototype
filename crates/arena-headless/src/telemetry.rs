@@ -632,6 +632,7 @@ pub const fn rejection_key(reason: Rejection) -> &'static str {
         Rejection::NoCompanion => "no_companion",
         Rejection::NoBond => "no_bond",
         Rejection::NoAnchor => "no_anchor",
+        Rejection::Preparation => "preparation",
     }
 }
 

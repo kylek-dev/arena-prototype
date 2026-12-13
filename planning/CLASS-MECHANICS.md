@@ -90,7 +90,7 @@ Class abbreviations: **GL** Gladiator, **NB** Nightblade, **SW** Sunwarden,
 | M62 | Tears (ground anchors) | Owned ground objects visible to all, lasting 15 s. Capped (oldest replaced), looked up newest first, and consumed by abilities. | RC Score the Air, Seam Collapse, Stepthrough, Misplace | done in 1.14 (ADR 0117, proposed): the `[[anchors]]` registry (lifetime, cap raised by auras, oldest `Replaced`, at most 4 per fighter), `OpenAnchor` at a point, the caster or the target, the ability `anchor` rule (newest or all idle anchors within reach of the caster or the target, `NoAnchor`, `required = false` fallbacks, `consume`), `Teleport`/`TeleportTarget { to = "Anchor" }` (consumed only when the unit moved), `AroundAnchors` areas flaring for their delay (one hit per unit by its nearest anchor, cap over all), visible to both teams (a hidden owner's too), an owner's idle anchors dropped at its death; the `Anchor` event; fixtures `test_tear`, `test_score`, `test_collapse`, `test_rift`, `test_rend`, `test_step`. Not yet: enemies closing Tears (a kit question) | 1.14 |
 | M63 | Aura uniqueness and interactions | An aura that can be on only one target at a time per caster. Landing an effect cures the caster's own auras on that target. Spreading skips units under the caster's incapacitate. | BB Bloodless Swoon; PD Slumber Phial, Catching Fever | done in 1.15 (ADR 0118, proposed): ability `one_target` (landing ends the caster's auras of it on any other unit, `Cancelled`), `ApplyCC` `cure_own_periodic` (landing takes the caster's own strains off the target, `Dispelled`), a strain passes by units under its caster's control that any damage breaks; fixtures `test_swoon`, `test_flask` | 1.15 (new) |
 | M64 | Fear variants | A fear that breaks after a damage threshold (15% after 0.5 s), and a fear that runs from a unit other than the caster. | NE Dread Visitation; WK Bristling Howl (from the hound) | done in 1.15 (ADR 0118, proposed; the user's rule of 2026-12-12: behaviour apart from the DR category): `[controls.<category>]` defaults in `combat.toml` (`motion`, `breaks` `Never`/`AnyDamage`/`Threshold { percent, grace_ms }`, `immune`), per-`ApplyCC` overrides, `flee_from = "Companion"`, threshold damage counted per aura (hashed); fixtures `test_hold`, `test_startle`, `test_howl`. Kits still to set overrides when built: Pinned Shadows and Resin Bloom `breaks = Never` | 1.15 (new) |
-| M65 | Pre-round casting | Casting before the round starts, if the game adds a preparation phase. | BB Kinbond | none | none: user decision pending (BACKLOG); default is cast during the round |
+| M65 | Pre-round casting | Casting before the round starts, if the game adds a preparation phase. | BB Kinbond | 1.16 | done in 1.16 (ADR 0119, proposed; the phase decided by the user 2026-12-12): a 15 s preparation phase from data (`[round] preparation_ms`), units held in their start rooms behind closed gates, only friendly spells (`Spell::friendly_only`, the `Preparation` refusal), no auto attacks; at the round start cooldowns, resources and health reset and only long buffs carry (Kinbond and other untimed auras, or 60 s and longer; the user's decision 2026-12-13); the phase replaces the frozen countdown |
 
 ## Slices added to the plan
 
@@ -104,11 +104,10 @@ For Phase 1 of [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md):
   companion). Rows M63 and M64.
 ### Deferred
 
-- **Pre-round preparation phase (M65).** A short phase before each round in
-  which chosen abilities (Bloodbinder Kinbond) can be cast. The kit says "if
-  the game adds a preparation phase", so it waits for the user's decision
-  (question in `planning/BACKLOG.md`); until then Kinbond is cast during the
-  round. Not a slice.
+- **Pre-round preparation phase (M65).** Decided by the user on 2026-12-12
+  (15 s, closed gates, friendly spells only, cooldowns and resources reset
+  at the round start) and built in slice 1.16 (ADR 0119, proposed). Nothing
+  left deferred here; visible gate models are presentation work.
 
 ### Scope notes for existing slices
 

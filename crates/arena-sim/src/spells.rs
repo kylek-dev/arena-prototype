@@ -2688,6 +2688,43 @@ impl SpellEffect {
     }
 }
 
+/// The effects [`Spell::friendly_only`] judges among `effects`: each in
+/// order, a conditional's branches in its place, a dispel's per-removal
+/// triggers after it; a shield or a proc itself but not its triggers,
+/// which answer blows and events of the round.
+fn judged_effects<'a>(effects: &'a [SpellEffect], out: &mut Vec<&'a SpellEffect>) {
+    for effect in effects {
+        match effect {
+            SpellEffect::Conditional {
+                effects, otherwise, ..
+            } => {
+                judged_effects(effects, out);
+                judged_effects(otherwise, out);
+            }
+            SpellEffect::Proc { .. } | SpellEffect::Shield { .. } => out.push(effect),
+            other => out.extend(other.with_triggers()),
+        }
+    }
+}
+
+/// Whether `effect` harms the unit it lands on (ADR 0119): damage, damage
+/// over time, crowd control, an interrupt, a purge, a resource drain, a
+/// knockback or a pull, or a debuff (not counted when `self_only`: it
+/// lands on the caster alone).
+const fn harms(effect: &SpellEffect, self_only: bool) -> bool {
+    match effect {
+        SpellEffect::Damage { .. }
+        | SpellEffect::DamageOverTime { .. }
+        | SpellEffect::CrowdControl { .. }
+        | SpellEffect::Interrupt { .. }
+        | SpellEffect::Purge { .. }
+        | SpellEffect::ReduceResource { .. }
+        | SpellEffect::Knockback { .. }
+        | SpellEffect::Pull { .. } => true,
+        other => !self_only && matches!(other.polarity(), Some(Polarity::Debuff)),
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spell {
     pub id: SpellId,
@@ -2952,6 +2989,52 @@ impl Spell {
                 .area
                 .as_ref()
                 .is_some_and(|area| area.affects == crate::area::Side::Enemies)
+    }
+
+    /// Whether it may be cast in a round's preparation phase (ADR 0119,
+    /// the user's decision 2026-12-12: only friendly spells, on the caster
+    /// and its allies). It may not when it targets an enemy, when its area
+    /// or a zone it leaves reaches enemies (a `Both` area included), when
+    /// its debuffs spread, or when any effect it resolves (a conditional's
+    /// branches, its zone's, a dispel's triggers and a channel's
+    /// completion included) harms a unit: damage, damage over
+    /// time, crowd control, an interrupt, a purge, a resource drain, a
+    /// knockback or a pull, or an aura that is a debuff, unless the spell
+    /// lands on its caster alone (a self-only spell's own slow, say). A
+    /// proc's or a shield's triggers are not judged: they answer blows
+    /// and events of the round.
+    /// A spell that takes either side is judged at its target as it is
+    /// cast ([`crate::arena::Rejection::Preparation`]).
+    pub fn friendly_only(&self) -> bool {
+        let reaches_enemies = |side: crate::area::Side| side != crate::area::Side::Allies;
+        if self.is_hostile_by_type()
+            || self.spread.is_some()
+            || self
+                .area
+                .as_ref()
+                .is_some_and(|area| reaches_enemies(area.affects))
+            || self.zone_rules().any(|rule| reaches_enemies(rule.affects))
+        {
+            return false;
+        }
+        let self_only = self.target == SpellTarget::SelfTarget && self.area.is_none();
+        let mut effects = Vec::new();
+        judged_effects(&self.effects, &mut effects);
+        for rule in self.zone_rules() {
+            judged_effects(&rule.effects, &mut effects);
+        }
+        if let Some(channel) = &self.channel {
+            judged_effects(&channel.on_complete, &mut effects);
+        }
+        !effects.into_iter().any(|effect| match effect {
+            // Another ability's aura (ADR 0102) is judged as that one.
+            SpellEffect::ApplyAura { spell, effect } => spell
+                .spell()
+                .leaves()
+                .get(usize::from(*effect))
+                .is_some_and(|aura| harms(aura, self_only)),
+            other => harms(other, self_only),
+        })
     }
 
     /// The effect that moves its caster (a charge, leap, dash, teleport or

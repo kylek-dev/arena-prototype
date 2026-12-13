@@ -2805,3 +2805,104 @@ fn summons_score_for_their_owner_and_their_deaths_score_nobody() {
     assert_eq!(board[1].killing_blows, 0);
     assert_eq!(board[0].damage_taken, 0);
 }
+
+/// The preparation phase (ADR 0119) on the server: every `Welcome` names
+/// its length, a seat rejoining mid-phase is welcomed with it and the tick,
+/// so its client knows the gates are still closed; an attack in the phase
+/// is refused to its sender alone as `Preparation`; the round clock waits.
+#[test]
+fn a_seat_rejoining_mid_preparation_is_told_the_phase() {
+    let preparation = 12;
+    let prepared = arena(1)
+        .with_round_limit(30)
+        .unwrap()
+        .with_preparation(preparation)
+        .unwrap();
+    let mut session = session_with(prepared);
+    let welcome = |out: &[Out], to: ConnId| {
+        out.iter()
+            .find_map(|out| match out {
+                Out::Send {
+                    conn,
+                    message: ServerMessage::Welcome(welcome),
+                } if *conn == to => Some(*welcome),
+                _ => None,
+            })
+            .expect("a welcome")
+    };
+    let first = welcome(&session.attach(0, conn(0)), conn(0));
+    assert_eq!(first.preparation_ticks, preparation);
+    assert_eq!(first.tick, 0);
+    session.attach(1, conn(1));
+    session.tick();
+    assert_eq!(session.phase(), Phase::Running);
+    session.receive(
+        1,
+        conn(1),
+        InputFrame {
+            seq: 1,
+            action: InputFrame::pulse(0),
+            ..InputFrame::default()
+        },
+    );
+    let out = session.tick();
+    let refused = |to| {
+        snapshot(&out, to)
+            .unwrap()
+            .events
+            .iter()
+            .any(|event| event.event == WireEvent::Rejected(WireRejection::Preparation))
+    };
+    assert!(refused(conn(1)));
+    assert!(!refused(conn(0)));
+    for _ in 0..4 {
+        session.tick();
+    }
+    assert!(session.arena().preparing());
+    session.detach(0, conn(0));
+    let out = session.attach(0, 200);
+    let again = welcome(&out, 200);
+    assert_eq!(again.preparation_ticks, preparation);
+    assert_eq!(again.tick, session.arena().tick());
+    assert!(again.tick < preparation);
+    assert_eq!(snapshot(&out, 200).unwrap().tick, again.tick);
+    assert_eq!(session.arena().remaining_ticks(), 30);
+    while session.arena().preparing() {
+        session.tick();
+    }
+    assert_eq!(session.arena().remaining_ticks(), 30);
+    session.tick();
+    assert_eq!(session.arena().remaining_ticks(), 29);
+    // The report counts the round's ticks, not the phase before it.
+    while session.arena().result().is_none() {
+        session.tick();
+    }
+    let report = session.report(5).expect("a result");
+    assert_eq!(report.ticks, 30);
+    assert_eq!(session.arena().tick(), preparation + 30);
+}
+
+/// The preparation phase replaces the frozen countdown (the user's
+/// decision 2026-12-13, ADR 0119): a match with one starts its rules as
+/// soon as everyone is in, the phase's first tick next.
+#[test]
+fn a_match_with_a_preparation_phase_skips_the_countdown() {
+    let prepared = arena(1).with_preparation(12).unwrap();
+    let mut session = Session::new(
+        prepared,
+        42,
+        Limits {
+            countdown: 4,
+            ..LIMITS
+        },
+        Arc::default(),
+    );
+    session.attach(0, conn(0));
+    session.attach(1, conn(1));
+    let out = session.tick();
+    assert!(countdowns(&out).is_empty());
+    assert_eq!(session.phase(), Phase::Running);
+    session.tick();
+    assert_eq!(session.arena().tick(), 1);
+    assert!(session.arena().preparing());
+}

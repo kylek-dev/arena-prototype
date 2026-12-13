@@ -138,9 +138,27 @@ describe("engine snapshot boundary", () => {
       { ...snapshot(), maxHealth: 100, roundResult: "forfeit" },
       { ...snapshot({ won: false }), maxHealth: 100, roundResult: "time_limit_draw" },
       { ...snapshot({ won: true }), maxHealth: 100, roundResult: null },
+      { ...snapshot(), maxHealth: 100, preparationTicks: -1 },
+      { ...snapshot(), maxHealth: 100, preparationTicks: 1.5 },
     ]) {
       expect(() => adaptSnapshot(invalid)).toThrow();
     }
+  });
+
+  it("delivers each second of the preparation phase at once (ADR 0119)", () => {
+    const preparing = adaptSnapshot({
+      ...snapshot({ tick: 29 }),
+      maxHealth: 100,
+      maxRoundTicks: 900,
+      tickRate: 30,
+      preparationTicks: 450,
+    });
+    expect(preparing.preparationTicks).toBe(450);
+    expect(needsImmediateDelivery(preparing, { ...preparing, tick: 30 })).toBe(true);
+    expect(needsImmediateDelivery({ ...preparing, tick: 30 }, { ...preparing, tick: 31 })).toBe(
+      false,
+    );
+    expect(needsImmediateDelivery(preparing, { ...preparing, preparationTicks: 0 })).toBe(true);
   });
 
   it("validates authoritative end-of-match scoreboard entries and immediate delivery", () => {

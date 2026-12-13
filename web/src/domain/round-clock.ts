@@ -69,9 +69,11 @@ export function roundResultLabel(
   }
 }
 
-/** Remaining whole seconds from an engine snapshot, or `null` when clock metadata is absent. */
+/** Remaining whole seconds from an engine snapshot, or `null` when clock metadata is absent.
+ * The round clock runs once the preparation phase (ADR 0119) is over: the
+ * whole limit shows until then. */
 export function snapshotRemainingSeconds(
-  snapshot: Pick<Snapshot, "tick" | "maxRoundTicks" | "tickRate"> | null,
+  snapshot: Pick<Snapshot, "tick" | "maxRoundTicks" | "tickRate" | "preparationTicks"> | null,
 ): number | null {
   if (
     !snapshot ||
@@ -84,7 +86,36 @@ export function snapshotRemainingSeconds(
   ) {
     return null;
   }
-  return remainingRoundSeconds(snapshot.tick, snapshot.maxRoundTicks, snapshot.tickRate);
+  return remainingRoundSeconds(
+    snapshot.tick - preparationTicks(snapshot),
+    snapshot.maxRoundTicks,
+    snapshot.tickRate,
+  );
+}
+
+/** The snapshot's preparation phase length in ticks, 0 when absent or invalid. */
+function preparationTicks(snapshot: Pick<Snapshot, "preparationTicks">): number {
+  const ticks = snapshot.preparationTicks;
+  return ticks !== undefined && Number.isSafeInteger(ticks) && ticks > 0 ? ticks : 0;
+}
+
+/** Whole seconds until the gates open (ADR 0119), rounded up so the last
+ * second shows 1, or `null` when there is no phase or it is over. */
+export function preparationSecondsLeft(
+  snapshot: Pick<Snapshot, "tick" | "tickRate" | "preparationTicks" | "won"> | null,
+): number | null {
+  if (
+    !snapshot ||
+    snapshot.won ||
+    snapshot.tickRate === undefined ||
+    !Number.isFinite(snapshot.tickRate) ||
+    snapshot.tickRate <= 0 ||
+    !Number.isFinite(snapshot.tick)
+  ) {
+    return null;
+  }
+  const left = preparationTicks(snapshot) - Math.max(0, snapshot.tick);
+  return left > 0 ? Math.ceil(left / snapshot.tickRate) : null;
 }
 
 /** Derives HUD clock presentation from pre-computed remaining seconds and round outcome. */
@@ -106,7 +137,10 @@ export function roundClockFromSeconds(
 /** Derives the HUD round clock presentation from authoritative snapshot fields.
  * Returns `null` when snapshot metadata is absent (older client builds). */
 export function roundClockView(
-  snapshot: Pick<Snapshot, "tick" | "maxRoundTicks" | "tickRate" | "won" | "roundResult"> | null,
+  snapshot: Pick<
+    Snapshot,
+    "tick" | "maxRoundTicks" | "tickRate" | "won" | "roundResult" | "preparationTicks"
+  > | null,
 ): RoundClockView | null {
   const seconds = snapshotRemainingSeconds(snapshot);
   if (seconds === null || !snapshot) return null;

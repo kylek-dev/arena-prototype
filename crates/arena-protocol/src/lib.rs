@@ -16,9 +16,9 @@ pub use cooldowns::WireCooldowns;
 use arena_sim::anchors::{Anchor, AnchorKind, Flare, MAX_FIGHTER_ANCHORS};
 use arena_sim::arena::{
     ActiveCastState, ActorInput, Arena, ArenaEvent, AuraRemoval, Axes, BufferedCast, CastAction,
-    Combatant, Displacement, Engaged, InterruptReason, Interrupter, MAX_ROSTER, MAX_ROUND_TICKS,
-    Occupant, Position, Rejection, Resisted, Resources, RoundResult, Rules, Slot, Source,
-    ground_point_in_bounds, max_cast_buffer_ticks,
+    Combatant, Displacement, Engaged, InterruptReason, Interrupter, MAX_PREPARATION_TICKS,
+    MAX_ROSTER, MAX_ROUND_TICKS, Occupant, Position, Rejection, Resisted, Resources, RoundResult,
+    Rules, Slot, Source, ground_point_in_bounds, max_cast_buffer_ticks,
 };
 use arena_sim::auras::{Aura, Auras, MAX_AURAS, MAX_SPELL_EFFECTS, aura_spec};
 use arena_sim::classes::Class;
@@ -193,7 +193,10 @@ use serde::{Deserialize, Serialize};
 ///     aura on one unit at a time per caster; an aura another spell's area
 ///     lands is withheld on a hidden unit as an area spell's. The byte
 ///     layout is unchanged.
-pub const PROTOCOL_VERSION: u16 = 39;
+/// 40: the preparation phase (ADR 0119): `Welcome.preparation_ticks`
+///     after `round_ticks` (at most `MAX_PREPARATION_TICKS`, 0 for a hub
+///     world) and the `Preparation` rejection after `NoAnchor`.
+pub const PROTOCOL_VERSION: u16 = 40;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -386,7 +389,17 @@ pub const PROTOCOL_VERSION: u16 = 39;
 ///    damage over time; strains passing by the caster's incapacitate;
 ///    zones landing another ability's aura; the melee fixture's control
 ///    spells.
-pub const RULES_VERSION: u32 = 33;
+/// 34: the preparation phase before a round (ADR 0119, the user's
+///    decision 2026-12-12): a match may open with `preparation_ticks`
+///    (15 s in the data) in which every unit standing in a start room
+///    stays behind its closed gate, only friendly spells may be cast (the
+///    `Preparation` rejection) and no weapon swings; the round clock runs
+///    after it; as the gates open every cooldown, the GCD, lockouts,
+///    diminishing returns and swing timers reset and players return to
+///    full health and their class's starting resources, auras and summons
+///    kept; links and stealth "until broken" outlast the longest phase and
+///    round together.
+pub const RULES_VERSION: u32 = 34;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -877,6 +890,12 @@ pub struct Welcome {
     pub tick_rate: u8,
     /// Total ticks in the round before a time-limit draw (`1..=MAX_ROUND_TICKS`).
     pub round_ticks: u64,
+    /// The round's preparation phase (ADR 0119, protocol 40): the match's
+    /// first `preparation_ticks` ticks (`0..=MAX_PREPARATION_TICKS`), behind
+    /// closed gates and with friendly spells only, before the round clock
+    /// runs. `0` for none, and always for a hub world. Every snapshot's
+    /// `tick` tells where the phase stands.
+    pub preparation_ticks: u64,
     pub rules: u32,
     /// The combat data version the server plays by
     /// (`CombatData::version`, ADR 0092). Spell indices and every number
@@ -3861,6 +3880,9 @@ pub enum WireRejection {
     /// The spell needs one of the caster's ground anchors in reach, and
     /// none is (ADR 0117, protocol 38).
     NoAnchor,
+    /// The round has not started: only friendly spells may be cast in its
+    /// preparation phase, and no attack (ADR 0119, protocol 40).
+    Preparation,
 }
 impl From<WireRejection> for Rejection {
     fn from(reason: WireRejection) -> Self {
@@ -3892,6 +3914,7 @@ impl From<WireRejection> for Rejection {
             WireRejection::NoCompanion => Self::NoCompanion,
             WireRejection::NoBond => Self::NoBond,
             WireRejection::NoAnchor => Self::NoAnchor,
+            WireRejection::Preparation => Self::Preparation,
         }
     }
 }
@@ -3925,6 +3948,7 @@ impl From<Rejection> for WireRejection {
             Rejection::NoCompanion => Self::NoCompanion,
             Rejection::NoBond => Self::NoBond,
             Rejection::NoAnchor => Self::NoAnchor,
+            Rejection::Preparation => Self::Preparation,
         }
     }
 }
@@ -3983,7 +4007,8 @@ fn valid_welcome(welcome: &Welcome) -> bool {
             && welcome.team_size == 0
             && usize::from(welcome.actor) < MAX_WORLD_FIGHTERS
             && welcome.tick_rate > 0
-            && welcome.round_ticks == MAX_ROUND_TICKS;
+            && welcome.round_ticks == MAX_ROUND_TICKS
+            && welcome.preparation_ticks == 0;
     }
     let team_size = usize::from(welcome.team_size);
     let actor_valid = if welcome.spectator {
@@ -3996,6 +4021,7 @@ fn valid_welcome(welcome: &Welcome) -> bool {
         && welcome.tick_rate > 0
         && welcome.round_ticks > 0
         && welcome.round_ticks <= MAX_ROUND_TICKS
+        && welcome.preparation_ticks <= MAX_PREPARATION_TICKS
 }
 
 fn valid_result(result: WireResult) -> bool {

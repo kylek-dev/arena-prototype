@@ -424,6 +424,7 @@ fn hub_welcome() -> Welcome {
         tick: u64::MAX,
         tick_rate: 30,
         round_ticks: MAX_ROUND_TICKS,
+        preparation_ticks: 0,
         rules: RULES_VERSION,
         data: data_version(),
         map: u64::MAX,
@@ -450,6 +451,7 @@ fn server_samples() -> Vec<ServerMessage> {
             tick: 1_234_567,
             tick_rate: 30,
             round_ticks: MAX_ROUND_TICKS,
+            preparation_ticks: arena_sim::arena::MAX_PREPARATION_TICKS,
             rules: RULES_VERSION,
             data: data_version(),
             map: u64::MAX,
@@ -463,6 +465,7 @@ fn server_samples() -> Vec<ServerMessage> {
             tick: 42,
             tick_rate: 30,
             round_ticks: MAX_ROUND_TICKS,
+            preparation_ticks: 0,
             rules: RULES_VERSION,
             data: data_version(),
             map: 1,
@@ -951,15 +954,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 39);
+    assert_eq!(PROTOCOL_VERSION, 40);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 39,
+            protocol: 40,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 39, 2, 0xAB, 0xCD, 0]
+        [0, 40, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -1007,6 +1010,7 @@ fn the_wire_layout_is_pinned() {
             tick: 10,
             tick_rate: 30,
             round_ticks: 600,
+            preparation_ticks: 450,
             rules: RULES_VERSION,
             data: 300,
             map: 1,
@@ -1015,9 +1019,12 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 33, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), preparation_ticks 450 (0xC2 0x03,
+        // protocol 40, ADR 0119), rules 34, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 33, 0xAC, 0x02, 1, 1, 0]
+        [
+            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 34, 0xAC, 0x02, 1, 1, 0
+        ]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -2016,6 +2023,7 @@ fn malformed_frames_are_rejected_not_trusted() {
             tick: 0,
             tick_rate: 30,
             round_ticks: invalid_round_ticks,
+            preparation_ticks: 0,
             rules: RULES_VERSION,
             data: data_version(),
             map: 1,
@@ -2601,6 +2609,7 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
         tick: 0,
         tick_rate: 30,
         round_ticks: MAX_ROUND_TICKS,
+        preparation_ticks: 0,
         rules: RULES_VERSION,
         data: data_version(),
         map: 1,
@@ -2637,13 +2646,40 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
         },
         Welcome {
             round_ticks: 0,
+            preparation_ticks: 0,
             ..base_welcome
         },
         Welcome {
             round_ticks: MAX_ROUND_TICKS + 1,
+            preparation_ticks: 0,
+            ..base_welcome
+        },
+        // A preparation phase past a minute (ADR 0119).
+        Welcome {
+            preparation_ticks: arena_sim::arena::MAX_PREPARATION_TICKS + 1,
             ..base_welcome
         },
     ];
+    // A hub world has no rounds, so no phase.
+    assert_eq!(
+        ServerMessage::decode(
+            &ServerMessage::Welcome(Welcome {
+                preparation_ticks: 1,
+                ..hub_welcome()
+            })
+            .encode()
+        ),
+        Err(DecodeError::OverLimit)
+    );
+    // The longest phase is accepted.
+    let longest = Welcome {
+        preparation_ticks: arena_sim::arena::MAX_PREPARATION_TICKS,
+        ..base_welcome
+    };
+    assert_eq!(
+        ServerMessage::decode(&ServerMessage::Welcome(longest).encode()),
+        Ok(ServerMessage::Welcome(longest))
+    );
     for welcome in bad_welcomes {
         assert_eq!(
             ServerMessage::decode(&ServerMessage::Welcome(welcome).encode()),
@@ -5196,7 +5232,8 @@ fn moves_round_trip_and_are_checked() {
         [22]
     );
     // 32: `NoSummons` (ADR 0110); 33: `NoCompanion` (ADR 0111); 36:
-    // `NoBond` (ADR 0113); 38: `NoAnchor` (ADR 0117) the last.
+    // `NoBond` (ADR 0113); 38: `NoAnchor` (ADR 0117); 40: `Preparation`
+    // (ADR 0119) the last.
     assert_eq!(
         postcard::to_allocvec(&WireRejection::NoSummons).unwrap(),
         [23]
@@ -5210,7 +5247,20 @@ fn moves_round_trip_and_are_checked() {
         postcard::to_allocvec(&WireRejection::NoAnchor).unwrap(),
         [26]
     );
-    assert!(postcard::from_bytes::<WireRejection>(&[27]).is_err());
+    // 40: `Preparation` (ADR 0119) the last.
+    assert_eq!(
+        postcard::to_allocvec(&WireRejection::Preparation).unwrap(),
+        [27]
+    );
+    assert_eq!(
+        Rejection::from(WireRejection::Preparation),
+        Rejection::Preparation
+    );
+    assert_eq!(
+        WireRejection::from(Rejection::Preparation),
+        WireRejection::Preparation
+    );
+    assert!(postcard::from_bytes::<WireRejection>(&[28]).is_err());
 }
 
 /// 30: a fighter's resource timing (ADR 0108) is its holds with trailing

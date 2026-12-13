@@ -14,6 +14,7 @@ pub mod mechanics;
 pub mod melee;
 pub mod movement;
 pub mod policy;
+pub mod preparation;
 pub mod procs;
 pub mod resources;
 pub mod runner;
