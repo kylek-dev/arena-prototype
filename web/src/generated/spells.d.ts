@@ -767,6 +767,30 @@ export type ClassRow = {
   readonly includes: readonly string[];
   /** The spell indices a fighter of the class may cast, in kit order. */
   readonly kit: readonly number[];
+  /** Its in-game guide (ADR 0124). */
+  readonly guide: ClassGuide;
+};
+
+/** A class's guide (ADR 0124), shortened from its class file: empty parts
+ * only on a class whose kit is not built yet. */
+export type ClassGuide = {
+  /** Its role: where it fights and what it is best at. */
+  readonly role: string;
+  /** How its resources are gained and spent. */
+  readonly resource: string;
+  /** How to play: the opener, the burst window, the defensive trade and
+   * the reset. */
+  readonly opener: string;
+  readonly burst: string;
+  readonly defensive: string;
+  readonly reset: string;
+  readonly strengths: readonly string[];
+  readonly weaknesses: readonly string[];
+  /** How to beat it. */
+  readonly counterplay: readonly string[];
+  /** Checked against the kit in the data; until then it describes the kit
+   * planned in the class file. */
+  readonly checked: boolean;
 };
 
 export declare const DATA_VERSION: string;

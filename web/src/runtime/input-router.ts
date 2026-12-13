@@ -29,7 +29,7 @@ import {
 import { installFocusPolicy, isTextEntry } from "./focus";
 import { holdTab, stopTabHold } from "./tab-targeting";
 import { chatShown, requestChat } from "../state/chat";
-import { closeLauncherWindows } from "../state/windows";
+import { classGuide, closeClassGuide, closeLauncherWindows } from "../state/windows";
 import { popupMenu } from "../state/popup-menu";
 // Precedence: conflict > capture > quick bind > text entry > Escape stops a cast >
 // modal/typing > layout > gameplay (see domain/bindings/escape.ts).
@@ -177,6 +177,19 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
     if (e.code === "Escape" && menu && !isTextEntry(document.activeElement)) {
       e.preventDefault();
       if (!e.repeat) menu();
+      return;
+    }
+    // The class guide drawn over the custom lobby or the scoreboard (ADR
+    // 0124) closes before them.
+    if (
+      e.code === "Escape" &&
+      classGuide.get() !== null &&
+      (customLobbyVisible.get() || scoreboardVisible.get()) &&
+      !mode.panel &&
+      !isTextEntry(document.activeElement)
+    ) {
+      e.preventDefault();
+      closeClassGuide();
       return;
     }
     if (

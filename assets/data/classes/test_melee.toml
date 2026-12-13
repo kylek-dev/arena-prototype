@@ -40,7 +40,25 @@ health_pool = 30_000
 # The kit starts with every ability of these classes, in their order.
 includes = ["plaguedoctor"]
 summary = "A test fixture: the PlagueDoctor's 4-spell kit, a sap, and the area, ground, zone, shield, modifier, immunity, parry, dispel, movement, school and resource test spells, with a one-handed weapon."
-guide = "A test fixture for auto attacks: stand within melee reach of an enemy and the weapon swings on its own."
+# The in-game class guide (ADR 0124): a minimal one for this test class,
+# checked against its kit (`checked`).
+[guide]
+role = "A test fixture for auto attacks and the mechanics of each slice; never offered in the class picker."
+resource = "Mana pays for the included spells; its other resources are there for the resource fixtures."
+opener = "Stand within melee reach of an enemy: the weapon swings on its own."
+burst = "Each fixture shows one mechanic; cast it and read the combat log."
+defensive = "Break Free ends a stun, incapacitate or fear."
+reset = "Step back and let Mana refill."
+strengths = [
+  "Every mechanic fixture in one kit",
+]
+weaknesses = [
+  "Not a designed class: no plan and no balance",
+]
+counterplay = [
+  "Disarm stops its swings",
+]
+checked = true
 
 # The PlagueDoctor's Mana, unchanged, so the included kit costs what it
 # costs the test class.

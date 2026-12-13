@@ -19,6 +19,11 @@
   max-width: calc(100vw - 32px);
   pointer-events: none;
 }
+/* The class guide opened over the custom lobby (23) or the scoreboard
+   (25) is drawn above them (ADR 0124), below the death recap (30). */
+.window-dock.raised {
+  z-index: 26;
+}
 .dock-window {
   display: flex;
   /* Sized by the interface scale (their Radix contents follow --scaling). */

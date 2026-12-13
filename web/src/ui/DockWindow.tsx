@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import "./dock.css";
 
 /** One window in the dock: the same size as every other, a title bar with a
@@ -10,6 +10,7 @@ export function DockWindow({
   footer,
   className = "",
   keyboardOwner = true,
+  style,
 }: {
   title: string;
   close: () => void;
@@ -20,6 +21,8 @@ export function DockWindow({
    * windows do not: their buttons and tabs leave the keys with the game,
    * and text fields take them by themselves (`isTextEntry`). */
   keyboardOwner?: boolean;
+  /** Custom properties its look reads (the class guide's class colour). */
+  style?: CSSProperties;
 }) {
   return (
     <section
@@ -28,6 +31,7 @@ export function DockWindow({
       aria-modal="false"
       aria-label={title}
       data-keyboard-owner={keyboardOwner ? "true" : undefined}
+      style={style}
     >
       <header className="dock-window-title">
         <h2>{title}</h2>

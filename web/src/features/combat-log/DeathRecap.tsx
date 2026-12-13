@@ -7,6 +7,8 @@ import { closeRecap, shownRecap } from "../../runtime/combat-log";
 import { useConfigSelector } from "../../state/config";
 import { engine } from "../../state/session";
 import { useStore } from "../../state/store";
+import { actorGuideClass } from "../../domain/classes";
+import { openClassGuide } from "../../state/windows";
 import { LineIcon, LogLineItem } from "./CombatLogPanel";
 import "./combat-log.css";
 
@@ -18,6 +20,10 @@ export function DeathRecap() {
   const recap = useStore(shownRecap, (r) => r);
   const spectating = useStore(engine, (s) => Boolean(s?.spectating));
   const key = useConfigSelector((c) => c.bindings.deathRecap)?.find(Boolean) ?? null;
+  // The killer's class guide (ADR 0124): what beat you and how to beat it.
+  const killerClass = useStore(engine, (s) =>
+    recap?.killingBlow ? actorGuideClass(s, recap.killingBlow.actor) : null,
+  );
   if (!recap) return null;
   const you = !spectating && recap.fallen === 0;
   return (
@@ -42,6 +48,17 @@ export function DeathRecap() {
             Killing blow: {recap.killingBlow.label} ({recap.killingBlow.by})
             {recap.killingBlow.amount !== null && ` for ${formatAmount(recap.killingBlow.amount)}`}
           </span>
+          {killerClass && (
+            <Button
+              size="1"
+              variant="soft"
+              color="gray"
+              className="death-recap-guide"
+              onClick={() => openClassGuide(killerClass)}
+            >
+              Class guide
+            </Button>
+          )}
         </p>
       ) : (
         <p className="death-recap-blow">No killing blow was seen.</p>

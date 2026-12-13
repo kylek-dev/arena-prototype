@@ -148,3 +148,75 @@ export function ownKit(state: { playerClass?: string } | null | undefined): Read
   }
   return kit;
 }
+
+// ---- The class guide (ADR 0124) ------------------------------------------
+
+/** The classes the guide lists, in the picker's order: the classes the
+ * picker shows (the roster, in development or not, and the test kit),
+ * never a test fixture (ADR 0099). */
+export function guideClasses(classes: readonly ClassRow[] = CLASSES): readonly ClassRow[] {
+  return classGroups(classes).flatMap((group) => group.classes);
+}
+
+/** Whether the guide lists the class with data id `id`. */
+export function hasGuide(id: string | null | undefined, classes: readonly ClassRow[] = CLASSES) {
+  return !!id && guideClasses(classes).some((row) => row.id === id);
+}
+
+/** The class `step` places from `id` in the guide's order, wrapping round;
+ * the first listed when `id` is not listed. */
+export function stepGuideClass(
+  id: string,
+  step: 1 | -1,
+  classes: readonly ClassRow[] = CLASSES,
+): string | undefined {
+  const listed = guideClasses(classes);
+  if (listed.length === 0) return undefined;
+  const at = listed.findIndex((row) => row.id === id);
+  if (at < 0) return listed[0].id;
+  return listed[(at + step + listed.length) % listed.length].id;
+}
+
+/** One part of how to play, with its heading, in the guide's order. */
+export const GUIDE_STEPS = [
+  { key: "opener", label: "Opener" },
+  { key: "burst", label: "Burst window" },
+  { key: "defensive", label: "Defensive trade" },
+  { key: "reset", label: "Reset" },
+] as const;
+
+/** The lists of points, with their headings, in the guide's order. */
+export const GUIDE_LISTS = [
+  { key: "strengths", label: "Strengths" },
+  { key: "weaknesses", label: "Weaknesses" },
+  { key: "counterplay", label: "How to beat it" },
+] as const;
+
+/** What the guide says above its text about the kit it describes: a class
+ * in development, or a playable class whose guide is not yet checked
+ * against its kit, reads from the plan in its class file; null once
+ * checked. */
+export function guideNotice(row: Pick<ClassRow, "playable" | "guide">): string | null {
+  if (!row.playable) return "This guide describes the planned kit.";
+  if (!row.guide.checked)
+    return "This guide describes the planned kit; the abilities below are what the class plays today.";
+  return null;
+}
+
+/** The class whose guide tells about engine actor `actor` (ADR 0124): its
+ * class from the roster, or its owner's for a summon; none for a unit
+ * hidden from the reader (ADR 0112), one the roster does not have, or a
+ * class the guide does not list (a test fixture). */
+export function actorGuideClass(
+  view: {
+    roster?: readonly { actor: number; classId?: string; hidden?: boolean }[];
+    summons?: readonly { actor: number; owner: number }[];
+  } | null,
+  actor: number,
+  classes: readonly ClassRow[] = CLASSES,
+): string | null {
+  const owner = view?.summons?.find((unit) => unit.actor === actor)?.owner ?? actor;
+  const unit = view?.roster?.find((entry) => entry.actor === owner);
+  if (!unit || unit.hidden || !hasGuide(unit.classId, classes)) return null;
+  return unit.classId ?? null;
+}

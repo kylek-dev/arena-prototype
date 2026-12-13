@@ -143,6 +143,9 @@ type UnitLimits = {
   maxHealth: number;
   maxResource: number | undefined;
   kinds: ResourceKind[] | undefined;
+  /** The unit's class data id, when the engine names it (ADR 0124: the
+   * class guide opens on it). */
+  classId?: string;
 };
 
 /** The limits of a unit of class index `raw` (ADR 0095), from the generated
@@ -161,6 +164,7 @@ function unitLimits(raw: unknown, fallback: UnitLimits, classes: readonly ClassR
     maxHealth: row.healthPool,
     maxResource: kinds[0].max,
     kinds,
+    classId: row.id,
   };
 }
 
@@ -576,7 +580,7 @@ function worldRoster(
   for (const unit of raw as Record<string, unknown>[]) {
     const actor = unit?.actor;
     const tag = unit?.tag;
-    const { maxHealth, maxResource, kinds } = unitLimits(unit?.class, fallback, classes);
+    const { maxHealth, maxResource, kinds, classId } = unitLimits(unit?.class, fallback, classes);
     if (
       !Number.isInteger(actor) ||
       (actor as number) <= previous ||
@@ -599,6 +603,7 @@ function worldRoster(
       maxHealth,
       ...validateCombatFields(unit, maxResource, kinds),
       ...validatePosition(unit),
+      ...(classId ? { classId } : {}),
       id: actor === 0 ? "practice-player" : `world-actor-${actor}`,
       // Players are named by the relayed handles (`withHandles`).
       name:
@@ -829,6 +834,7 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
         maxHealth: limits.maxHealth,
         ...combat,
         ...validatePosition(unit as { x?: unknown; z?: unknown }),
+        ...(limits.classId ? { classId: limits.classId } : {}),
         id:
           actor === 0
             ? "practice-player"
@@ -937,6 +943,7 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
       ...r.player,
       ...playerCombat,
       maxHealth,
+      ...(playerLimits.classId ? { classId: playerLimits.classId } : {}),
       id: "practice-player",
       name: roster?.[0]?.name ?? "Player",
     },
@@ -944,6 +951,7 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
       ...r.target,
       ...targetCombat,
       maxHealth: targetLimits.maxHealth,
+      ...(targetLimits.classId ? { classId: targetLimits.classId } : {}),
       id: "practice-opponent",
       name: opponent?.name ?? "Enemy Bot",
       ...(opponent?.disconnected ? { disconnected: true } : {}),

@@ -575,7 +575,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
   and a recap of the last seconds before a death; helps players learn the
   kits (GAME.md question 5).
   A death lists the auras it cleared (the user's decision, 2026-12-12).
-- [ ] **2.5 Class guide screen.** An in-game guide for each class, from
+- [x] **2.5 Class guide screen.** Done: a `[guide]` table per class (role, resource, opener, burst, defensive, reset, strengths, weaknesses, counterplay, `checked`) validated at load and carried to the page, text for all nine roster classes shortened from their docs (Phase 3 checks it and sets `checked`), a dock window with every ability's icon and tooltip at the class's pool, opened from the class picker (lobby included), the spellbook, a unit's menu (Shift+right-click on enemy frames and nameplates) and the death recap's killing blow, pending human review; ADR 0124. An in-game guide for each class, from
   data: role, resource and how it is gained and spent, how to play (opener,
   burst window, defensive trade, reset), strengths, weaknesses and how to
   beat it, every ability with its tooltip and icon. Headed in the class colour.

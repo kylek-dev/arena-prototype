@@ -12,7 +12,17 @@ colour = "ochre-1"
 # pool for the kits is 30,000).
 health_pool = 100
 summary = "A synthetic class summary."
-guide = "TODO(Phase 3): how the PlagueDoctor plays, from docs/classes/plaguedoctor.md."
+# The class guide (ADR 0124, added in slice 2.5).
+[guide]
+role = "A synthetic role."
+resource = "A synthetic resource."
+opener = "A synthetic opener."
+burst = "A synthetic burst window."
+defensive = "A synthetic defensive trade."
+reset = "A synthetic reset."
+strengths = ["A synthetic strength"]
+weaknesses = ["A synthetic weakness"]
+counterplay = ["A synthetic counter"]
 
 [[resources]]
 id = "Mana"

@@ -14,7 +14,33 @@ colour = "ochre-1"
 health_pool = 30_000
 # The first sentence of the Identity section of docs/classes/plaguedoctor.md.
 summary = "A masked physician who carries the sickness instead of curing it."
-guide = "TODO(Phase 3): how the PlagueDoctor plays, from docs/classes/plaguedoctor.md."
+# The in-game class guide (ADR 0124), shortened for the screen from
+# docs/classes/plaguedoctor.md (Identity, Resource, Gameplay loop, and Strengths,
+# weaknesses and counterplay). It describes the planned kit until Phase 3
+# step f checks it against this file's abilities and sets `checked`.
+[guide]
+role = "Long-range pressure caster: seeds two strains that spread across the enemy team, keeps healing reduction up and collapses the damage into one locked-down target."
+resource = "Mana (0–100) starts full and pays for builders, control and defensives. Toxicity pays for the damage spenders: builders, strain ticks and Catching Fever jumps fill it, and it drains after 6 s without your damage."
+opener = "From 30 m, Toxic Dart the nearest enemy and Wasting Ague the kill target. If they stand close, Catching Fever carries both strains across; Bile Needle fills the rest."
+burst = "Slumber Phial the healer, Rigor Dart the kill target, ring Plague Bell, then two half-cost Caustic Ruptures on the kill target. Mercy Dose finishes anyone under 30%."
+defensive = "Mithridate (cleans damage over time, halves damage) against a major burst, Waxed Coat against a mini-burst. Quarantine Shroud the teammate being trained."
+reset = "Kite behind a pillar with Numbroot Dart and Quicksilver Tonic, Theriac to stabilise, and keep Toxic Dart and Wasting Ague rolling so Toxicity is full for the next Plague Bell."
+strengths = [
+  "Teams that stack, where strains jump freely",
+  "Long fights: healing reduction on up to three enemies",
+  "Heavy-heal teams: Lye Wash strips shields and heals over time",
+]
+weaknesses = [
+  "Spread-out teams with a fast cleanser",
+  "Interrupts: its damage and self-heal are casts",
+  "Sustained melee once Censer Vault and Resin Bloom are spent",
+]
+counterplay = [
+  "Stay out of each other's 5 m rings and cleanse the first carrier",
+  "Plague Bell (bell toll, green halo): defend or break sight for 12 s",
+  "Interrupt Caustic Rupture; an Alchemy lockout stops its damage and self-heal",
+  "A sleeping healer means the burst window is starting",
+]
 
 # The kit file gives Mana 2 a second; this is today's shared kit's rate,
 # which its costs are tuned for. Phase 3 sets the kit's own numbers with

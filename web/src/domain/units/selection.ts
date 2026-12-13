@@ -41,6 +41,9 @@ export type Entity = {
   handle?: string;
   /** In a network match: the server's admin tag for this fighter's player. */
   admin?: boolean;
+  /** The data id of the unit's class (ADR 0095), when the engine names it;
+   * the class guide opens on it from the unit's menu (ADR 0124). */
+  classId?: string;
 };
 /** A unit's name for tight spaces (nameplates): a handle without its number. */
 export function shortName(unit: Pick<Entity, "name" | "handle">) {

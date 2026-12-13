@@ -16,7 +16,35 @@ health_pool = 30_000
 abilities = []
 # The first sentence of the Identity section of docs/classes/wildkeeper.md.
 summary = "The Wildkeeper is a warden of the deep woods who fights beside the Rootbound Hound, a long-legged hound of black bark and moss with lichen-green eyes."
-guide = "TODO(Phase 3): how the Wildkeeper plays, from docs/classes/wildkeeper.md."
+# The in-game class guide (ADR 0124), shortened for the screen from
+# docs/classes/wildkeeper.md (Identity, Resource, Gameplay loop, and Strengths,
+# weaknesses and counterplay). It describes the planned kit until Phase 3
+# step f checks it against this file's abilities and sets `checked`.
+[guide]
+role = "Healer with a hound companion: heals around line of sight through the hound, peels hard, and gives commands even while silenced."
+resource = "Life Essence (0–100) starts at 60 and regenerates 1 a second. Healing that lands, Briarcut hits and the hound's bites add more. Heals, most control and the bramble attack spend it: pre-healing full allies builds nothing."
+opener = "Send the hound to Guard the ally likely to be opened on and stay near a pillar. Seedbloom damaged allies, Briarcut the enemy healer, Gnawing Brambles while moving; Drowsing Pollen the healer for your partner's push."
+burst = "Your push: Bowl Over the kill target, Sharp Bark the healer's answer, Gnaw Away their shield. Their push: Lichen Mantle, Heartwood Mend through the hound, Pack Oath near it, Stand Over below 30%."
+defensive = "Mossguard meets a mini-burst; Sink to the Roots meets a major burst and lifts you out beside the hound. Bristling Howl and Heaving Roots each peel two melee; Send the Hound to Harry snares one."
+reset = "Trade Ground or Loping Stride back behind cover; Seedbloom and Briarcut refill essence while cooldowns return. Move the hound to a pillar's edge so the next heals can relay."
+strengths = [
+  "Heals around line of sight through the hound",
+  "Strong peel: Guard, Harry, Howl, Roots, Stand Over",
+  "Hound commands work through silence and Nature lockout",
+  "Steady heal over time and a group heal for three",
+]
+weaknesses = [
+  "Main heals have casts and can be interrupted",
+  "Little mobility without the hound, and no magic cleanse",
+  "Essence runs dry on big heals alone",
+  "No area damage",
+]
+counterplay = [
+  "Stun, fear or kill the hound before a burst",
+  "A green thread is a relayed heal: break the hound's sight or control it",
+  "Interrupt Heartwood Mend's 2 s cast",
+  "Spread out: Pack Oath heals three inside the hound's 8 m ring",
+]
 
 # LifeEssence, 0–100, a round starts at 60 (docs/classes/wildkeeper.md).
 # Regenerates 1 a second at all times and never decays. Also gained by

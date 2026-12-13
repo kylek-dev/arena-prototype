@@ -761,7 +761,15 @@ export type DeathRecap = {
   tick: number;
   /** The window covered, in seconds (shorter when the log starts later). */
   seconds: number;
-  killingBlow: { by: string; label: string; spell: SpellKey | null; amount: number | null } | null;
+  /** `actor`: the dealer's engine actor (its class guide opens from the
+   * recap, ADR 0124). */
+  killingBlow: {
+    actor: number;
+    by: string;
+    label: string;
+    spell: SpellKey | null;
+    amount: number | null;
+  } | null;
   damageTaken: number;
   absorbed: number;
   healingTaken: number;
@@ -883,6 +891,7 @@ export function deathRecap(
   if (death.killer !== null && death.source !== null) {
     const blow = killingHit(window, death);
     killingBlow = {
+      actor: death.killer,
       by: nameOf(death.killer, units),
       label:
         death.source === "auto"

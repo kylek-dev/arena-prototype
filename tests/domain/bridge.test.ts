@@ -3,6 +3,7 @@ import { adaptSnapshot, needsImmediateDelivery } from "../../web/src/bridge/snap
 import { availability, canActivate } from "../../web/src/domain/abilities/catalog";
 import { snapshot, teamSnapshot } from "../ui/fixtures";
 import { defaultConfig, validateConfig } from "../../web/src/domain/preferences/schema";
+import { CLASSES } from "../../web/src/generated/spells.js";
 
 describe("engine snapshot boundary", () => {
   it("validates roster identity, counts, selection and health", () => {
@@ -442,6 +443,7 @@ describe("engine snapshot boundary", () => {
       resources: resources.map((kind) => ({ ...kind, start: 0 })),
       includes: [],
       kit: [0],
+      guide: CLASSES[0].guide,
     });
     const classes = [
       row(0, 30_000, [
@@ -502,6 +504,10 @@ describe("engine snapshot boundary", () => {
     ]);
     expect(adapted.roster?.[0].maxHealth).toBe(30_000);
     expect(adapted.roster?.[1].maxHealth).toBe(40_000);
+    // Each unit names its class (ADR 0124: its menu opens that class's guide).
+    expect(adapted.player.classId).toBe(classes[0].id);
+    expect(adapted.target.classId).toBe(classes[1].id);
+    expect(adapted.roster?.map((unit) => unit.classId)).toEqual([classes[0].id, classes[1].id]);
     expect(adapted.roster?.[1].resources?.[2]).toEqual({
       id: "Souls",
       value: 5,

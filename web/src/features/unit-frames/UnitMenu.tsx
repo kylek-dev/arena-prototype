@@ -10,6 +10,8 @@ import { matchQueue } from "../../state/network";
 import { engine, focus, interaction, selectedLayout, setMode } from "../../state/session";
 import { createStore, useStore } from "../../state/store";
 import { holdPopupMenu } from "../../state/popup-menu";
+import { openClassGuide } from "../../state/windows";
+import { hasGuide } from "../../domain/classes";
 import { closeUnitMenu, unitMenu } from "../../state/unit-menu";
 import { IDLE_QUEUE } from "../../domain/matchmaking";
 import { OUT_OF_HUB } from "../../domain/hub";
@@ -28,10 +30,12 @@ type Item = { label: string; run?: () => void; why?: string };
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** The menu a right-click on a unit opens (target, focus, party and player
- * frames, friendly nameplates): whisper, invite, add as a friend, inspect
- * (not yet available), challenge to a 1v1 (in the hub), focus, and editing
- * the frame's place directly.
- * Arena (enemy) frames keep right-click to focus. */
+ * frames, friendly nameplates; Shift+right-click on arena frames and enemy
+ * nameplates): whisper, invite, add as a friend, inspect
+ * (not yet available), challenge to a 1v1 (in the hub), the unit's class
+ * guide (ADR 0124), focus, and editing the frame's place directly.
+ * Arena (enemy) frames and enemy nameplates keep a plain right-click to
+ * focus. */
 export function UnitMenu() {
   const request = useStore(unitMenu, (m) => m);
   const state = useStore(engine, (s) => s);
@@ -193,6 +197,10 @@ export function UnitMenu() {
       return { why: "Your challenge to this player is waiting for an answer." };
     return { run: () => queue.challenge(handle) };
   };
+  // The unit's class guide (ADR 0124): what an enemy plays and how to beat
+  // it. Not for a unit hidden from this player (ADR 0112), nor a test
+  // fixture the guide does not list.
+  const guideClass = unit?.classId && !unit.hidden && hasGuide(unit.classId) ? unit.classId : null;
   const items: Item[] = [
     ...(self
       ? []
@@ -203,6 +211,7 @@ export function UnitMenu() {
           { label: "Inspect", why: "Inspecting players is not available yet." },
           { label: "Challenge to a 1v1", ...challenge() },
         ]),
+    ...(guideClass ? [{ label: "Class guide", run: () => openClassGuide(guideClass) }] : []),
     slot
       ? { label: "Focus", run: () => interactUnit(slot.tag, "focus") }
       : { label: "Focus", why: "This party member is not in this match." },

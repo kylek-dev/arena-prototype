@@ -16,7 +16,34 @@ health_pool = 30_000
 abilities = []
 # The first sentence of the Identity section of docs/classes/tidesinger.md.
 summary = "The Tidesinger is a sea-chanter who sings the water into motion."
-guide = "TODO(Phase 3): how the Tidesinger plays, from docs/classes/tidesinger.md."
+# The in-game class guide (ADR 0124), shortened for the screen from
+# docs/classes/tidesinger.md (Identity, Resource, Gameplay loop, and Strengths,
+# weaknesses and counterplay). It describes the planned kit until Phase 3
+# step f checks it against this file's abilities and sets `checked`.
+[guide]
+role = "Healer of water and song: the best single-target cleanser, with two spell schools so one interrupt never stops her healing, and small area peels."
+resource = "Cadence (0–100) starts at 30. Song spells and alternating schools on the beat build it; Tide spells spend it. When no spell completes for 4 s it drops 10 a second, so stuns, fears and kiting drain it."
+opener = "Lilting Rill your partner, Saltlash the enemy healer on the beat, Rill yourself. When your partner commits, Dragging Eddy under their melee and hold Sunken Bell, or Shoalsleep Air the enemy healer."
+burst = "Under attack: keep rills rolling, weave Mounting Swell on the beat, Breakwater Veil the target, and channel Floodtide Canticle for their major burst. Spindrift Ring or Rolling Breaker pushes melee off."
+defensive = "Nacre Mantle against a mini-burst, Sink Beneath against a major one, Freshet on top; Wavecrest Glide and Flowing Stride reach pillars. Clearwater Rinse every 8 s keeps your partner free of damage over time and roots."
+reset = "Rebuild Cadence with Rill and Saltlash on the beat and never let it decay: keep pressing cheap spells. Wait for Floodtide Canticle and Sink Beneath before the next fight."
+strengths = [
+  "Best single-target cleanser against damage over time and roots",
+  "Two schools: one interrupt does not stop her healing",
+  "Three small area peels against double melee",
+]
+weaknesses = [
+  "Lower single-target healing than other healers",
+  "Cadence decays under crowd control",
+  "Her group heal is a 4 s channel standing still",
+  "No area damage; her peels share one Displacement DR",
+]
+counterplay = [
+  "Interrupt Tide at high Cadence, Song when Floodtide Canticle starts",
+  "Stun or fear her early to start the Cadence decay",
+  "Bait Clearwater Rinse with a cheap debuff first",
+  "Lean on stuns and fears: her cleanses never lift them",
+]
 
 # Cadence, 0–100, a round starts at 30 (docs/classes/tidesinger.md). Gained
 # by Song-school spells (the kit, Phase 3) and by alternating schools:

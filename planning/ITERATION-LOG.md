@@ -1707,3 +1707,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical; the log only shows the server's per-viewer events. Important (fixed): the log re-rendered up to 1,000 lines per event. Minor (fixed): cleared auras hidden only from enemies who could not see the fallen unit, the killing blow walked forward as the sim credits it, summon names with owners, preparation excluded from death times, log cleared on restart and session change, panels hidden in exclusive modes, a queue test, the recap window noted.
 - **Learnings:** a UI that consumes every event must memoize and bound what it draws; the WASM game shares the main thread.
 - **Next Recommended Slice:** 2.5, class guide screen (`auto/class-guide`).
+
+## 2026-12-13 — Class kits slice 2.5: class guide screen
+- **Branch / Commit:** `auto/class-guide`
+- **Base / PR:** `auto/combat-log` (#210), stacked
+- **Lane:** A for the guide data and its checks, B for the screen (pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 2.5 (ADR 0124 proposed).
+- **Changes:** `[guide]` tables replacing the old guide string; guide text for the nine roster classes and the test classes; `ClassRow.guide`; the Class guide dock window; entry points in the class picker, spellbook, unit menu, Shift+right-click on enemy frames and nameplates, and the death recap.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1384 Rust, 69 Python plus 9 under uv, 75 node, 109 Vitest files / 808 tests; headless winner 0; smoke 1138 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical; three guides checked line by line against their docs, all faithful. Important (fixed): the guide opened behind the custom lobby; the enemy path was hidden and gone after death (now Shift+right-click and the death recap's killing blow). Minor (fixed): a shorter in-development notice, dark class colours flagged for a readability check.
+- **Learnings:** a new window opened from inside a modal must draw above it and close with it.
+- **Next Recommended Slice:** Phase 3, the nine kits, starting with the Gladiator (3a).

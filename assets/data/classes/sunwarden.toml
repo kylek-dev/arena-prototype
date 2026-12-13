@@ -16,7 +16,34 @@ health_pool = 30_000
 abilities = []
 # The first sentence of the Identity section of docs/classes/sunwarden.md.
 summary = "The Sunwarden is a zealot of the kiln: someone who believes the sun is a furnace and that a fighter is metal to be tempered in it."
-guide = "TODO(Phase 3): how the Sunwarden plays, from docs/classes/sunwarden.md."
+# The in-game class guide (ADR 0124), shortened for the screen from
+# docs/classes/sunwarden.md (Identity, Resource, Gameplay loop, and Strengths,
+# weaknesses and counterplay). It describes the planned kit until Phase 3
+# step f checks it against this file's abilities and sets `checked`.
+[guide]
+role = "Melee radiant zealot with hammer and chain: guards a healer or caster partner against dives and keeps steady single-target pressure with healing reduction and a purge."
+resource = "Zeal (0–100) comes from hammer and chain blows and from allies getting hurt nearby. It pays for Radiant strikes, the off-heal and the purge. After 5 s with no Zeal gained it falls 10 a second."
+opener = "Chainvault in (onto an enemy, or an ally near the target), Anvil Blow and Hobbling Chain to reach 35 Zeal, and Slagburn the kill target early. Hold Chain Haul for a caster or healer in cover."
+burst = "Anvilfall the target, Molten Vigil, Crucible Blow, then Searbrand as often as Zeal allows, above 60 for White Heat. Scour a shield first; Sundown below 30%. Sun Tithe shields the lowest ally nearby."
+defensive = "On yourself, Slagskin or Tempered Hide. On the team, Hearthring over the target, Rescue Chain to pull them in, Kiln Flash on up to two attackers, Shackle Wrap on a diver, Chainbite on a key cast."
+reset = "Keep Zeal alive with Anvil Blow and Chainsweep. Ember Mend behind cover if your healer is controlled, Burn Clean a dangerous damage over time, and keep Slagburn up."
+strengths = [
+  "Guarding a partner from melee dives: pulls, disarm, incapacitate, a zone and shields",
+  "Steady pressure with healing reduction and a purge",
+  "Reach for a melee class: 5–10 m lashes, 20 m hauls and vault",
+]
+weaknesses = [
+  "Lower burst than the Gladiator, and slower to start",
+  "Little area damage outside Molten Vigil",
+  "A Radiant lockout or a silence strips most of its kit",
+  "Zeal decays while it is kited or controlled",
+]
+counterplay = [
+  "A white-glowing hammer is 60+ Zeal: expect Searbrand",
+  "Molten arm glow: trade a defensive or leave the 3 m splash",
+  "Interrupt Kiln Flash's 0.4 s cast or step out of 6 m",
+  "Kite it away from its allies; purge the tithe shields",
+]
 
 # Zeal, 0–100, starts at 0 (docs/classes/sunwarden.md). Gained by landing
 # hammer and chain blows (+3 a swing) and by witnessing allies get hurt

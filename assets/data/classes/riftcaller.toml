@@ -16,7 +16,34 @@ health_pool = 30_000
 abilities = []
 # The first sentence of the Identity section of docs/classes/riftcaller.md.
 summary = "The Riftcaller cuts the air open."
-guide = "TODO(Phase 3): how the Riftcaller plays, from docs/classes/riftcaller.md."
+# The in-game class guide (ADR 0124), shortened for the screen from
+# docs/classes/riftcaller.md (Identity, Resource, Gameplay loop, and Strengths,
+# weaknesses and counterplay). It describes the planned kit until Phase 3
+# step f checks it against this file's abilities and sets `checked`.
+[guide]
+role = "Long-range caster of spatial rifts: places Tears, moves enemies out of their positions and bursts the kill target with Arcane fire."
+resource = "Flux (0–100) comes from Rift Bolt, Score the Air and moving enemies with rifts; spenders, the execute, Pare Away and Reknit spend it. It drains after 6 s without gain. Above 80 you are Brimming: stronger spenders, small self-damage."
+opener = "Before contact, Score the Air twice: a Tear behind a pillar to escape to and one where the enemy healer will stand. Rift Bolt from 30 m to build Flux; Stretched Mile the incoming melee."
+burst = "With 2 Tears and about 60 Flux: Misplace the healer onto a Tear, Elsewhere them, Pocket Fold the kill target, Seamrend, Sundering Lance, Seam Collapse, Ashfall Breach. Fold Shut below 30%."
+defensive = "Repulse Seam when melee commit, Stepthrough to the escape Tear, Frictionless if they follow. Warp Mantle against a mini-burst, Interstice against a major one; Crossing Seam takes an ally out."
+reset = "Tears and escapes are spent: play behind cover, rebuild Flux with Rift Bolt and place new Tears before the next Ashfall Breach."
+strengths = [
+  "Teams that hold position: pillar play, healers in cover, melee locked on one target",
+  "Casters without a gap closer cannot escape its range",
+  "One interrupt locks only half its kit (Arcane or Rift)",
+]
+weaknesses = [
+  "Sustained melee once Stepthrough and Frictionless are down",
+  "Long casts: interrupts and line of sight hurt it",
+  "Spread-out teams take almost no area damage",
+  "Chained moves run into Displacement DR",
+]
+counterplay = [
+  "Tears are visible to both teams: stand away from them",
+  "Seam Collapse flares for 0.4 s: step out of 5 m",
+  "Brimming crackles at 80+ Flux: interrupt Arcane or defend",
+  "After one move the next is half as far: stand your ground",
+]
 
 # Flux, 0–100, starts at 0 (docs/classes/riftcaller.md). Gained by builders
 # and by moving enemies with rifts (passive Restless Space): both arrive

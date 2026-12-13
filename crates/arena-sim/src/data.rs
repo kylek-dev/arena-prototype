@@ -677,8 +677,9 @@ pub struct ClassData {
     /// One sentence on who the class is, for the class picker (ADR 0097):
     /// the first sentence of the class file's Identity section.
     pub summary: String,
-    /// Short class guide for the game (Phase 3 writes it).
-    pub guide: String,
+    /// The in-game class guide (ADR 0124): short text shortened from the
+    /// class file's sections, complete on every playable class.
+    pub guide: GuideData,
     pub resources: Vec<ResourceData>,
     pub auto_attack: AutoAttackData,
     /// Passive modifiers every fighter of the class has (ADR 0098), with
@@ -1047,6 +1048,82 @@ pub struct MissingHealthData {
 
 /// Longest class `summary`: one sentence for the class picker.
 pub const MAX_SUMMARY_CHARS: usize = 200;
+
+/// A class's in-game guide (ADR 0124, `[guide]` in a class file): who it
+/// is, its resource and how it plays, shortened for the screen from the
+/// class file in `docs/classes/` (its Identity, Resource, Gameplay loop and
+/// Strengths, weaknesses and counterplay sections), never new design. A
+/// playable class fills every part; a class whose kit is not built yet may
+/// leave parts empty until its Phase 3 data slice fills them.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuideData {
+    /// The class's role in one or two sentences: where it fights and what
+    /// it is best at.
+    #[serde(default)]
+    pub role: String,
+    /// Its resources: how each is gained and spent, and whether it decays.
+    #[serde(default)]
+    pub resource: String,
+    /// How to play: the opener.
+    #[serde(default)]
+    pub opener: String,
+    /// How to play: the burst window.
+    #[serde(default)]
+    pub burst: String,
+    /// How to play: the defensive trade.
+    #[serde(default)]
+    pub defensive: String,
+    /// How to play: the reset between windows.
+    #[serde(default)]
+    pub reset: String,
+    /// What it is strong against, one short point each.
+    #[serde(default)]
+    pub strengths: Vec<String>,
+    /// What it is weak against.
+    #[serde(default)]
+    pub weaknesses: Vec<String>,
+    /// How to beat it: what an opponent reads and answers.
+    #[serde(default)]
+    pub counterplay: Vec<String>,
+    /// The text was checked against the abilities this file gives the class
+    /// (Phase 3 step f). Until then it describes the kit planned in the
+    /// class file, and the screen says so. Only a playable class may say
+    /// `true`. Default `false`.
+    #[serde(default)]
+    pub checked: bool,
+}
+
+impl GuideData {
+    /// The text parts by their data names, in the screen's order.
+    pub fn texts(&self) -> [(&'static str, &str); 6] {
+        [
+            ("role", &self.role),
+            ("resource", &self.resource),
+            ("opener", &self.opener),
+            ("burst", &self.burst),
+            ("defensive", &self.defensive),
+            ("reset", &self.reset),
+        ]
+    }
+
+    /// The lists of points by their data names, in the screen's order.
+    pub fn lists(&self) -> [(&'static str, &[String]); 3] {
+        [
+            ("strengths", &self.strengths),
+            ("weaknesses", &self.weaknesses),
+            ("counterplay", &self.counterplay),
+        ]
+    }
+}
+
+/// Longest text part of a class guide (role, resource and each step of how
+/// to play): a few lines in the guide window (ADR 0124).
+pub const MAX_GUIDE_TEXT_CHARS: usize = 240;
+/// Longest point of a guide's strengths, weaknesses and counterplay.
+pub const MAX_GUIDE_POINT_CHARS: usize = 100;
+/// Most points in each of a guide's lists.
+pub const MAX_GUIDE_POINTS: usize = 4;
 
 const fn playable_by_default() -> bool {
     true
@@ -3740,6 +3817,53 @@ fn validate_gain(
     );
 }
 
+/// A class's guide (ADR 0124): every part within its length, no blank
+/// points, and every part filled on a playable class. Only a playable
+/// class may say its text was checked against its kit.
+fn validate_guide(class: &ClassData, at: &str, errors: &mut Vec<String>) {
+    let guide = &class.guide;
+    for (name, text) in guide.texts() {
+        if text.trim().is_empty() {
+            if class.playable {
+                errors.push(format!(
+                    "{at}: `guide.{name}` is empty (a playable class's guide is complete)"
+                ));
+            }
+        } else if text.chars().count() > MAX_GUIDE_TEXT_CHARS {
+            errors.push(format!(
+                "{at}: `guide.{name}` is longer than {MAX_GUIDE_TEXT_CHARS} characters"
+            ));
+        }
+    }
+    for (name, points) in guide.lists() {
+        if points.is_empty() && class.playable {
+            errors.push(format!(
+                "{at}: `guide.{name}` is empty (a playable class's guide is complete)"
+            ));
+        }
+        if points.len() > MAX_GUIDE_POINTS {
+            errors.push(format!(
+                "{at}: `guide.{name}` lists {}, at most {MAX_GUIDE_POINTS} are allowed",
+                points.len()
+            ));
+        }
+        for point in points {
+            if point.trim().is_empty() {
+                errors.push(format!("{at}: `guide.{name}` has an empty point"));
+            } else if point.chars().count() > MAX_GUIDE_POINT_CHARS {
+                errors.push(format!(
+                    "{at}: `guide.{name}` has a point longer than {MAX_GUIDE_POINT_CHARS} characters"
+                ));
+            }
+        }
+    }
+    if guide.checked && !class.playable {
+        errors.push(format!(
+            "{at}: `guide.checked`: a class without a built kit (`playable = false`) cannot have its guide checked against it"
+        ));
+    }
+}
+
 fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
     let at = format!("{path}: class `{}`", class.id);
     if Class::from_id(&class.id).is_none() {
@@ -3759,9 +3883,7 @@ fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
             "{at}: `summary` is longer than {MAX_SUMMARY_CHARS} characters"
         ));
     }
-    if class.guide.trim().is_empty() {
-        errors.push(format!("{at}: `guide` is empty"));
-    }
+    validate_guide(class, &at, errors);
     if arena_palette::by_id(&class.colour).is_none() {
         errors.push(format!(
             "{at}: `colour` `{}` is not a swatch in docs/palette.json",

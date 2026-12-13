@@ -23,7 +23,25 @@ health_pool = 30_000
 includes = ["plaguedoctor"]
 # From the header above: the class has no design file.
 summary = "The PlagueDoctor's 4-spell kit plus one test spell per kind of effect."
-guide = "TODO(Phase 3): the effect test spells, one per kind of effect."
+# The in-game class guide (ADR 0124): a minimal one for this test class,
+# checked against its kit (`checked`).
+[guide]
+role = "The test kit: the PlagueDoctor's four spells plus one test spell per kind of effect, for custom matches and practice."
+resource = "Mana (0–100) starts full, regenerates and pays for the spells. Toxicity is carried but nothing spends it yet."
+opener = "Open with Pulse and Rift Bolt; the combat log names every hit."
+burst = "There is no burst plan: each test spell shows one kind of effect. Read its tooltip, then cast it."
+defensive = "Mend heals you; Break Free ends a stun, incapacitate or fear."
+reset = "Step back, let Mana refill and try the next spell."
+strengths = [
+  "Every kind of effect in one kit",
+]
+weaknesses = [
+  "Not a designed class: no plan and no balance",
+]
+counterplay = [
+  "Interrupt Rift Bolt's cast",
+]
+checked = true
 
 # The PlagueDoctor's resources, unchanged, so a default fighter holds and
 # pays exactly what it did before classes (slice 0.5).

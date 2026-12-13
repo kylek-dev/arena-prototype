@@ -3,6 +3,7 @@ import type { ClassRow } from "../../generated/spells.js";
 import { classById, classGroups, classLabel, isSelectable, roleLine } from "../../domain/classes";
 import { chooseClass, classChoice, classSaveError } from "../../state/class-choice";
 import { useStore } from "../../state/store";
+import { ClassGuideButton } from "../class-guide/ClassGuide";
 import "./class-picker.css";
 
 /** The class colour (a palette swatch, docs/classes/TEMPLATE.md) as a CSS
@@ -105,6 +106,11 @@ export function ClassPicker({ label = "Class", id }: { label?: string; id?: stri
             </div>
           </div>
         ))}
+      </div>
+      {/* The chosen class's guide (ADR 0124); the guide moves on to any
+          other class, those in development included. */}
+      <div className="class-picker-guide">
+        <ClassGuideButton id={chosen} />
       </div>
       {saveError && (
         <p className="class-picker-error" role="status">

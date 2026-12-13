@@ -16,7 +16,35 @@ health_pool = 30_000
 abilities = []
 # The first sentence of the Identity section of docs/classes/bloodbinder.md.
 summary = "The Bloodbinder heals with its own life."
-guide = "TODO(Phase 3): how the Bloodbinder plays, from docs/classes/bloodbinder.md."
+# The in-game class guide (ADR 0124), shortened for the screen from
+# docs/classes/bloodbinder.md (Identity, Resource, Gameplay loop, and Strengths,
+# weaknesses and counterplay). It describes the planned kit until Phase 3
+# step f checks it against this file's abilities and sets `checked`.
+[guide]
+role = "Healer of blood magic: pays for heals with its own life and binds allies to share and move damage. Strong against single-target burst."
+resource = "Blood (0–100) starts at 20 and comes from health lost for any reason (1 per 1%), Vein Hook and used-up Clotting Wards. It pays for the big heals, hard control and the self-heal, and decays after 8 s without gain. Cheap spells cost health."
+opener = "Before the round, Kinbond the partner most likely to be focused. Vein Hook and Thinned Blood the kill target, Crimson Font under the partner as hits land; settle at 70–80% health with 30–50 Blood."
+burst = "Their push: Clotting Ward, Vital Offering, Red Wellspring at 40 Blood, Communion of Blood for a major burst, Opened Artery or Exchanged Hearts below 30%. Your push: Bloodless Swoon the healer, Heartseize, Bursting Vessels."
+defensive = "Damage taken becomes Blood: Reclaim the Spilled and a self Red Wellspring turn it back into health. Coagulant Skin for a mini-burst, Ichor Carapace for a major one; Quickened Pulse and Threadwalk reach cover."
+reset = "Blood decays after 8 s, so spend it: Red Wellspring on whoever is lowest, Reclaim the Spilled on yourself. Kinbond's overheal flow tops you up."
+strengths = [
+  "Single-target burst: Kinbond, Communion and Exchanged Hearts spread or move damage",
+  "Strong throughput when it plays low (Bled Thin)",
+  "Two area peels for melee",
+  "A cleanse that also works on healing reduction",
+]
+weaknesses = [
+  "Steady pressure on it drains its health and its healing",
+  "Cheap heals cannot heal itself",
+  "Communion does nothing against spread area damage",
+  "No area damage; its offence costs Blood",
+]
+counterplay = [
+  "Pull the Kinbond pair over 40 m apart, or kill the partner",
+  "Switch to it while it plays low",
+  "Under 25 Blood it has no stun and no instant self-heal",
+  "Interrupt Red Wellspring or Bloodless Swoon: it locks all Blood spells",
+]
 
 # Blood, 0–100, a round starts at 20 (docs/classes/bloodbinder.md). Gained
 # 1 for every 1% health the Bloodbinder loses for any reason, health paid

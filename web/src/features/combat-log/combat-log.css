@@ -196,6 +196,11 @@
   font-weight: 700;
   color: var(--pal-gold-5);
 }
+/* The killer's class guide (ADR 0124), at the end of the killing-blow line. */
+.death-recap-guide {
+  margin-left: auto;
+  font-weight: 600;
+}
 .death-recap-totals {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

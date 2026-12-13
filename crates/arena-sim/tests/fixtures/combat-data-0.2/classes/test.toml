@@ -13,7 +13,17 @@ health_pool = 100
 # shared 4-spell kit, as it does in assets/data.
 includes = ["plaguedoctor"]
 summary = "A synthetic class summary."
-guide = "TODO(Phase 3): the effect test spells, one per kind of effect."
+# The class guide (ADR 0124, added in slice 2.5).
+[guide]
+role = "A synthetic role."
+resource = "A synthetic resource."
+opener = "A synthetic opener."
+burst = "A synthetic burst window."
+defensive = "A synthetic defensive trade."
+reset = "A synthetic reset."
+strengths = ["A synthetic strength"]
+weaknesses = ["A synthetic weakness"]
+counterplay = ["A synthetic counter"]
 
 [[resources]]
 id = "Mana"

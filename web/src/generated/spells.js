@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "165fe97d645276d2";
+export const DATA_VERSION = "b999d0a3329ed57f";
 
 /** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
 export const DEFAULT_CLASS = "test";
@@ -35,6 +35,18 @@ export const CLASSES = [
     ],
     includes: [],
     kit: [],
+    guide: {
+      role: "Melee champion with a two-handed greatsword: single-target pressure, a parry against other melee and an execute, building Momentum in the thick of the fight.",
+      resource: "Momentum (0–100) comes from weapon blows (+8 a swing), builders, gap closers, enemy blows taken and control landed. Spent on hard hits, control and the self-heal. It decays 10 a second after 6 s without dealing or taking damage.",
+      opener: "Headlong onto a fresh target, Sweeping Cut, then Decapitate while it is still above 80%. Serrated Draw follows so the healer's answer is weaker.",
+      burst: "Fistful of Sand the healer, Roar of the Stands, Vaulting Strike onto the kill target's group. Skull Ringer the kill target, Crowd-Pleaser into the stun, Decapitate below 20%.",
+      defensive: "Champion's Guard against a melee burst; Grit and Victor's Draught against casters. Broadside or Champion's Challenge saves a teammate.",
+      reset: "Pushed away, Momentum decays after 6 s: Unchained or Vaulting Strike gets you back in before it bleeds out, or start the next push from Headlong.",
+      strengths: ["Shield and absorb healers (Guardbreaker)", "Other melee: Champion's Guard parries them from the front", "Casters who rely on long casts (Pommel Crack)", "Fights near a low target: Decapitate executes"],
+      weaknesses: ["Sustained kiting with roots and slows once Unchained is spent", "Casters fighting from range behind blockers", "Teams that swap targets often", "Kill targets kept between 20% and 80%"],
+      counterplay: ["At 40 Momentum a Crowd-Pleaser is ready", "Roar of the Stands (gold dust): defend or break sight for 12 s, and spread out", "Champion's Guard (blade held crosswise): attack from behind, use spells or wait 6 s", "Keep the target above 20% to close the execute window"],
+      checked: false,
+    },
   },
   {
     id: "nightblade",
@@ -52,6 +64,18 @@ export const CLASSES = [
     ],
     includes: [],
     kit: [],
+    guide: {
+      role: "Melee shadow skirmisher with paired blades: chooses when fights begin from the Veil, opens with a long stun scaled by Dread and can reset a fight that goes badly.",
+      resource: "Energy (0–100) regenerates 10 a second and pays for builders, control and utility: pool it before an opener. Dread comes from builders, ambushes and area hits; finishers need 40 and spend it all. Dread decays after 6 s without damage.",
+      opener: "Draw the Veil before the gates. Shroud the Eyes the healer, Shadeslip behind the damage dealer and ambush with Twinfang Cut for 70 Dread, then Hiltfall stuns for 4 s.",
+      burst: "Inside the stun: Moonless Hour, Umbral Double, Gloomscar, Twinfang Cut, then Quiet Severance. A second finisher as the stun ends; Dusk Verdict below 30%. Severed Word stops the healer's first heal.",
+      defensive: "Crossed Blades against a mini-burst, Become the Dark against a major burst. Shade Pact covers a teammate and Pall of Night protects both; Feast of Fear turns spare Dread into health.",
+      reset: "Nightburst scatters the two nearest enemies. Break line of sight, draw the Veil in combat, heal with Feast of Fear and wait for Energy and Moonrun or Shadeslip before opening again.",
+      strengths: ["Chooses when fights begin, with a strong single-target opener", "A long stun scaled by Dread", "Peel from a short area fear and a ranged root", "Can reset a fight that is going badly"],
+      weaknesses: ["Short reach and only one ranged attack", "Little to do once Veil, Shadeslip and defensives are spent", "Energy starves when kept out of melee", "Almost no area damage"],
+      counterplay: ["Damage over time keeps it out of the Veil; guard the healer closely to catch the opener", "At 70+ Dread expect Hiltfall or Quiet Severance", "A dark halo or a shade behind its target: defensive now", "Silence stops its Umbral half, Disarm its Blade half"],
+      checked: false,
+    },
   },
   {
     id: "sunwarden",
@@ -68,6 +92,18 @@ export const CLASSES = [
     ],
     includes: [],
     kit: [],
+    guide: {
+      role: "Melee radiant zealot with hammer and chain: guards a healer or caster partner against dives and keeps steady single-target pressure with healing reduction and a purge.",
+      resource: "Zeal (0–100) comes from hammer and chain blows and from allies getting hurt nearby. It pays for Radiant strikes, the off-heal and the purge. After 5 s with no Zeal gained it falls 10 a second.",
+      opener: "Chainvault in (onto an enemy, or an ally near the target), Anvil Blow and Hobbling Chain to reach 35 Zeal, and Slagburn the kill target early. Hold Chain Haul for a caster or healer in cover.",
+      burst: "Anvilfall the target, Molten Vigil, Crucible Blow, then Searbrand as often as Zeal allows, above 60 for White Heat. Scour a shield first; Sundown below 30%. Sun Tithe shields the lowest ally nearby.",
+      defensive: "On yourself, Slagskin or Tempered Hide. On the team, Hearthring over the target, Rescue Chain to pull them in, Kiln Flash on up to two attackers, Shackle Wrap on a diver, Chainbite on a key cast.",
+      reset: "Keep Zeal alive with Anvil Blow and Chainsweep. Ember Mend behind cover if your healer is controlled, Burn Clean a dangerous damage over time, and keep Slagburn up.",
+      strengths: ["Guarding a partner from melee dives: pulls, disarm, incapacitate, a zone and shields", "Steady pressure with healing reduction and a purge", "Reach for a melee class: 5–10 m lashes, 20 m hauls and vault"],
+      weaknesses: ["Lower burst than the Gladiator, and slower to start", "Little area damage outside Molten Vigil", "A Radiant lockout or a silence strips most of its kit", "Zeal decays while it is kited or controlled"],
+      counterplay: ["A white-glowing hammer is 60+ Zeal: expect Searbrand", "Molten arm glow: trade a defensive or leave the 3 m splash", "Interrupt Kiln Flash's 0.4 s cast or step out of 6 m", "Kite it away from its allies; purge the tithe shields"],
+      checked: false,
+    },
   },
   {
     id: "necromancer",
@@ -85,6 +121,18 @@ export const CLASSES = [
     ],
     includes: [],
     kit: [],
+    guide: {
+      role: "Long-range caster of death magic: its curses and its Ghouls are two sources of pressure that keep healing reduced and split the enemy's attention.",
+      resource: "Suffering (0–100) comes from Pallid Bolt, Soulwither, Ghoul claws and Ghouls the enemy kills; Requiem Spike, Reaper's Crescent and the curses spend it. Souls (0–5) come from Soulwither and Rend the Ward and raise Ghouls and heal.",
+      opener: "Soulwither the healer and the kill target, Pallid Bolt the kill target. At the first Soul tick, Ashen Flight in, Reaper's Crescent both enemies for two or three Ghouls, step back out and Hollow Brand the kill target.",
+      burst: "Every 2 minutes: Dread Visitation the healer, Crescent, Gravetide, Soulwither, a second Crescent to fill six Ghouls, Unleash the Starved and Requiem Spike. Between: Gravemire, Clutching Dead, Requiem Spike.",
+      defensive: "Ossuary Mantle eats Ghouls for an absorb against a mini-burst; Sealed Phylactery against a major burst. Grave Wardens sends Ghouls to soak for a partner; Choir of the Unburied fears two melee.",
+      reset: "Behind a pillar, Stitch the Vessel with two Souls, Funeral March across the floor and reapply Soulwither on the way back to rebuild Souls.",
+      strengths: ["Healers and single-target classes: Hollow Brand keeps healing reduced", "Two sources of pressure; Ghouls walk around pillars", "Long fights, where the Soul economy builds"],
+      weaknesses: ["Area damage that wipes Ghouls", "Fast melee once Choir of the Unburied is spent", "Spread teams, and interrupts on Stitch the Vessel", "No execute and a slow opener"],
+      counterplay: ["At 0–1 Souls (violet flames) it is weak", "Gravetide's ash crown: defend or break sight for 15 s", "Punish it in the 15 s after Reaper's Crescent", "Interrupt Stitch the Vessel to lock out Necromancy"],
+      checked: false,
+    },
   },
   {
     id: "plaguedoctor",
@@ -102,6 +150,18 @@ export const CLASSES = [
     ],
     includes: [],
     kit: [0, 1, 2, 3, 141],
+    guide: {
+      role: "Long-range pressure caster: seeds two strains that spread across the enemy team, keeps healing reduction up and collapses the damage into one locked-down target.",
+      resource: "Mana (0–100) starts full and pays for builders, control and defensives. Toxicity pays for the damage spenders: builders, strain ticks and Catching Fever jumps fill it, and it drains after 6 s without your damage.",
+      opener: "From 30 m, Toxic Dart the nearest enemy and Wasting Ague the kill target. If they stand close, Catching Fever carries both strains across; Bile Needle fills the rest.",
+      burst: "Slumber Phial the healer, Rigor Dart the kill target, ring Plague Bell, then two half-cost Caustic Ruptures on the kill target. Mercy Dose finishes anyone under 30%.",
+      defensive: "Mithridate (cleans damage over time, halves damage) against a major burst, Waxed Coat against a mini-burst. Quarantine Shroud the teammate being trained.",
+      reset: "Kite behind a pillar with Numbroot Dart and Quicksilver Tonic, Theriac to stabilise, and keep Toxic Dart and Wasting Ague rolling so Toxicity is full for the next Plague Bell.",
+      strengths: ["Teams that stack, where strains jump freely", "Long fights: healing reduction on up to three enemies", "Heavy-heal teams: Lye Wash strips shields and heals over time"],
+      weaknesses: ["Spread-out teams with a fast cleanser", "Interrupts: its damage and self-heal are casts", "Sustained melee once Censer Vault and Resin Bloom are spent"],
+      counterplay: ["Stay out of each other's 5 m rings and cleanse the first carrier", "Plague Bell (bell toll, green halo): defend or break sight for 12 s", "Interrupt Caustic Rupture; an Alchemy lockout stops its damage and self-heal", "A sleeping healer means the burst window is starting"],
+      checked: false,
+    },
   },
   {
     id: "riftcaller",
@@ -118,6 +178,18 @@ export const CLASSES = [
     ],
     includes: [],
     kit: [],
+    guide: {
+      role: "Long-range caster of spatial rifts: places Tears, moves enemies out of their positions and bursts the kill target with Arcane fire.",
+      resource: "Flux (0–100) comes from Rift Bolt, Score the Air and moving enemies with rifts; spenders, the execute, Pare Away and Reknit spend it. It drains after 6 s without gain. Above 80 you are Brimming: stronger spenders, small self-damage.",
+      opener: "Before contact, Score the Air twice: a Tear behind a pillar to escape to and one where the enemy healer will stand. Rift Bolt from 30 m to build Flux; Stretched Mile the incoming melee.",
+      burst: "With 2 Tears and about 60 Flux: Misplace the healer onto a Tear, Elsewhere them, Pocket Fold the kill target, Seamrend, Sundering Lance, Seam Collapse, Ashfall Breach. Fold Shut below 30%.",
+      defensive: "Repulse Seam when melee commit, Stepthrough to the escape Tear, Frictionless if they follow. Warp Mantle against a mini-burst, Interstice against a major one; Crossing Seam takes an ally out.",
+      reset: "Tears and escapes are spent: play behind cover, rebuild Flux with Rift Bolt and place new Tears before the next Ashfall Breach.",
+      strengths: ["Teams that hold position: pillar play, healers in cover, melee locked on one target", "Casters without a gap closer cannot escape its range", "One interrupt locks only half its kit (Arcane or Rift)"],
+      weaknesses: ["Sustained melee once Stepthrough and Frictionless are down", "Long casts: interrupts and line of sight hurt it", "Spread-out teams take almost no area damage", "Chained moves run into Displacement DR"],
+      counterplay: ["Tears are visible to both teams: stand away from them", "Seam Collapse flares for 0.4 s: step out of 5 m", "Brimming crackles at 80+ Flux: interrupt Arcane or defend", "After one move the next is half as far: stand your ground"],
+      checked: false,
+    },
   },
   {
     id: "wildkeeper",
@@ -134,6 +206,18 @@ export const CLASSES = [
     ],
     includes: [],
     kit: [],
+    guide: {
+      role: "Healer with a hound companion: heals around line of sight through the hound, peels hard, and gives commands even while silenced.",
+      resource: "Life Essence (0–100) starts at 60 and regenerates 1 a second. Healing that lands, Briarcut hits and the hound's bites add more. Heals, most control and the bramble attack spend it: pre-healing full allies builds nothing.",
+      opener: "Send the hound to Guard the ally likely to be opened on and stay near a pillar. Seedbloom damaged allies, Briarcut the enemy healer, Gnawing Brambles while moving; Drowsing Pollen the healer for your partner's push.",
+      burst: "Your push: Bowl Over the kill target, Sharp Bark the healer's answer, Gnaw Away their shield. Their push: Lichen Mantle, Heartwood Mend through the hound, Pack Oath near it, Stand Over below 30%.",
+      defensive: "Mossguard meets a mini-burst; Sink to the Roots meets a major burst and lifts you out beside the hound. Bristling Howl and Heaving Roots each peel two melee; Send the Hound to Harry snares one.",
+      reset: "Trade Ground or Loping Stride back behind cover; Seedbloom and Briarcut refill essence while cooldowns return. Move the hound to a pillar's edge so the next heals can relay.",
+      strengths: ["Heals around line of sight through the hound", "Strong peel: Guard, Harry, Howl, Roots, Stand Over", "Hound commands work through silence and Nature lockout", "Steady heal over time and a group heal for three"],
+      weaknesses: ["Main heals have casts and can be interrupted", "Little mobility without the hound, and no magic cleanse", "Essence runs dry on big heals alone", "No area damage"],
+      counterplay: ["Stun, fear or kill the hound before a burst", "A green thread is a relayed heal: break the hound's sight or control it", "Interrupt Heartwood Mend's 2 s cast", "Spread out: Pack Oath heals three inside the hound's 8 m ring"],
+      checked: false,
+    },
   },
   {
     id: "bloodbinder",
@@ -150,6 +234,18 @@ export const CLASSES = [
     ],
     includes: [],
     kit: [],
+    guide: {
+      role: "Healer of blood magic: pays for heals with its own life and binds allies to share and move damage. Strong against single-target burst.",
+      resource: "Blood (0–100) starts at 20 and comes from health lost for any reason (1 per 1%), Vein Hook and used-up Clotting Wards. It pays for the big heals, hard control and the self-heal, and decays after 8 s without gain. Cheap spells cost health.",
+      opener: "Before the round, Kinbond the partner most likely to be focused. Vein Hook and Thinned Blood the kill target, Crimson Font under the partner as hits land; settle at 70–80% health with 30–50 Blood.",
+      burst: "Their push: Clotting Ward, Vital Offering, Red Wellspring at 40 Blood, Communion of Blood for a major burst, Opened Artery or Exchanged Hearts below 30%. Your push: Bloodless Swoon the healer, Heartseize, Bursting Vessels.",
+      defensive: "Damage taken becomes Blood: Reclaim the Spilled and a self Red Wellspring turn it back into health. Coagulant Skin for a mini-burst, Ichor Carapace for a major one; Quickened Pulse and Threadwalk reach cover.",
+      reset: "Blood decays after 8 s, so spend it: Red Wellspring on whoever is lowest, Reclaim the Spilled on yourself. Kinbond's overheal flow tops you up.",
+      strengths: ["Single-target burst: Kinbond, Communion and Exchanged Hearts spread or move damage", "Strong throughput when it plays low (Bled Thin)", "Two area peels for melee", "A cleanse that also works on healing reduction"],
+      weaknesses: ["Steady pressure on it drains its health and its healing", "Cheap heals cannot heal itself", "Communion does nothing against spread area damage", "No area damage; its offence costs Blood"],
+      counterplay: ["Pull the Kinbond pair over 40 m apart, or kill the partner", "Switch to it while it plays low", "Under 25 Blood it has no stun and no instant self-heal", "Interrupt Red Wellspring or Bloodless Swoon: it locks all Blood spells"],
+      checked: false,
+    },
   },
   {
     id: "tidesinger",
@@ -166,6 +262,18 @@ export const CLASSES = [
     ],
     includes: [],
     kit: [],
+    guide: {
+      role: "Healer of water and song: the best single-target cleanser, with two spell schools so one interrupt never stops her healing, and small area peels.",
+      resource: "Cadence (0–100) starts at 30. Song spells and alternating schools on the beat build it; Tide spells spend it. When no spell completes for 4 s it drops 10 a second, so stuns, fears and kiting drain it.",
+      opener: "Lilting Rill your partner, Saltlash the enemy healer on the beat, Rill yourself. When your partner commits, Dragging Eddy under their melee and hold Sunken Bell, or Shoalsleep Air the enemy healer.",
+      burst: "Under attack: keep rills rolling, weave Mounting Swell on the beat, Breakwater Veil the target, and channel Floodtide Canticle for their major burst. Spindrift Ring or Rolling Breaker pushes melee off.",
+      defensive: "Nacre Mantle against a mini-burst, Sink Beneath against a major one, Freshet on top; Wavecrest Glide and Flowing Stride reach pillars. Clearwater Rinse every 8 s keeps your partner free of damage over time and roots.",
+      reset: "Rebuild Cadence with Rill and Saltlash on the beat and never let it decay: keep pressing cheap spells. Wait for Floodtide Canticle and Sink Beneath before the next fight.",
+      strengths: ["Best single-target cleanser against damage over time and roots", "Two schools: one interrupt does not stop her healing", "Three small area peels against double melee"],
+      weaknesses: ["Lower single-target healing than other healers", "Cadence decays under crowd control", "Her group heal is a 4 s channel standing still", "No area damage; her peels share one Displacement DR"],
+      counterplay: ["Interrupt Tide at high Cadence, Song when Floodtide Canticle starts", "Stun or fear her early to start the Cadence decay", "Bait Clearwater Rinse with a cheap debuff first", "Lean on stuns and fears: her cleanses never lift them"],
+      checked: false,
+    },
   },
   {
     id: "test",
@@ -183,6 +291,18 @@ export const CLASSES = [
     ],
     includes: ["plaguedoctor"],
     kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 141],
+    guide: {
+      role: "The test kit: the PlagueDoctor's four spells plus one test spell per kind of effect, for custom matches and practice.",
+      resource: "Mana (0–100) starts full, regenerates and pays for the spells. Toxicity is carried but nothing spends it yet.",
+      opener: "Open with Pulse and Rift Bolt; the combat log names every hit.",
+      burst: "There is no burst plan: each test spell shows one kind of effect. Read its tooltip, then cast it.",
+      defensive: "Mend heals you; Break Free ends a stun, incapacitate or fear.",
+      reset: "Step back, let Mana refill and try the next spell.",
+      strengths: ["Every kind of effect in one kit"],
+      weaknesses: ["Not a designed class: no plan and no balance"],
+      counterplay: ["Interrupt Rift Bolt's cast"],
+      checked: true,
+    },
   },
   {
     id: "test_melee",
@@ -202,6 +322,18 @@ export const CLASSES = [
     ],
     includes: ["plaguedoctor"],
     kit: [0, 1, 2, 3, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141],
+    guide: {
+      role: "A test fixture for auto attacks and the mechanics of each slice; never offered in the class picker.",
+      resource: "Mana pays for the included spells; its other resources are there for the resource fixtures.",
+      opener: "Stand within melee reach of an enemy: the weapon swings on its own.",
+      burst: "Each fixture shows one mechanic; cast it and read the combat log.",
+      defensive: "Break Free ends a stun, incapacitate or fear.",
+      reset: "Step back and let Mana refill.",
+      strengths: ["Every mechanic fixture in one kit"],
+      weaknesses: ["Not a designed class: no plan and no balance"],
+      counterplay: ["Disarm stops its swings"],
+      checked: true,
+    },
   },
 ];
 

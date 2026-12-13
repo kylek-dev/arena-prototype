@@ -84,7 +84,7 @@ Diminishing returns apply in matches from slice 1.1; crit and resilience only wh
 | `colour` | string | Class colour: a swatch id in `docs/palette.json` (the roster in `docs/classes/TEMPLATE.md`) |
 | `health_pool` | integer, 1–4,000,000 | Health of a fighter of this class, its own pool (pools may differ between classes, a balance lever decided 2026-12-12; the values are set in Phase 3a, 30,000 for now). Kit percentages are written against the 30,000 reference pool (`summons.reference_health`); effects sized by a unit's health read its own pool ([ADR 0094](decisions/0094-health-at-scale.md)) |
 | `summary` | string, at most 200 characters | One sentence for the class picker: the first sentence of the Identity section of `docs/classes/<class>.md` ([ADR 0097](decisions/0097-class-choice.md)) |
-| `guide` | string | Short in-game class guide (written in Phase 3) |
+| `[guide]` | table | The in-game class guide, below ([ADR 0124](decisions/0124-class-guide.md)) |
 | `[[resources]]` | array of tables | The class's resources, below: at most 4, each fighter carries all of them in this order |
 | `[auto_attack]` | table | Weapon swings, below |
 | `playable` | boolean, default `true` | Whether a seat may play the class. `false` for a class whose kit is not built yet: it needs no abilities, and the server, headless runner and wire all refuse it ([ADR 0095](decisions/0095-classes-and-per-player-kits.md)) |
@@ -145,6 +145,18 @@ Optional fields: `abilities` (only events of these spells of the kit count; heal
 
 `[auto_attack]`: `weapon = "none"` for casters and healers; melee classes use `"one_handed"` or `"two_handed"` with `swing_ms` and `damage`. Played from slice 1.2 ([ADR 0099](decisions/0099-melee-auto-attacks.md)): a fighter with a weapon swings on its own at the enemy it is engaged with (the last it cast a spell at or swung at) while that enemy is alive, within `melee_reach_mm` and in sight; otherwise at the nearest such enemy (ties to the lowest actor) under no control that takes control away and that damage may break (an incapacitate or a fear by default; not a stun or a root, decided 2026-12-13, ADR 0118), which it then engages. A swing never hits a unit under such a control, whoever cast it (the user's decision, 2026-12-12): an enemy the fighter cast at that is under one pauses its swings, still engaged, until the control ends; a spell may break it on purpose, and a cast that applies such a control engages nobody. No swings in a hub world. A swing comes once every `swing_ms` (in whole ticks) and deals `damage` changed by the attacker's damage-done and the target's damage-taken auras (no crit, no passives, never missing, no cleave), each swing granting the class's `OnSwing` resources. The timer starts ready (the first swing lands the tick an enemy is in reach), restarts on each swing and counts down every tick, in reach or not. Swings stop while the fighter casts a timed spell, is disarmed or has lost control (stunned, incapacitated or feared); a silence, root, interrupt lockout or moving does not stop them. They are a `Hit` with source `AutoAttack`, never land on a unit under such a control (they keep hitting rooted and stunned units), and can kill.
 
+`[guide]`: the in-game class guide ([ADR 0124](decisions/0124-class-guide.md)), shortened for the screen from the class file in `docs/classes/` (its Identity, Resource, Gameplay loop and Strengths, weaknesses and counterplay sections), never new design. The guide window shows it under the class's name in its class colour, then every ability of the kit with its icon and tooltip (§3.3) filled at the class's pool.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `role` | string, at most 240 characters | Its role: where it fights and what it is best at |
+| `resource` | string, at most 240 characters | Its resources: how each is gained and spent, and whether it decays |
+| `opener`, `burst`, `defensive`, `reset` | strings, at most 240 characters each | How to play (the class file's Gameplay loop): the opener, the burst window, the defensive trade and the reset |
+| `strengths`, `weaknesses`, `counterplay` | lists of at most 4 strings of at most 100 characters | What it is strong against, weak against, and how to beat it |
+| `checked` | boolean, default `false` | The text was checked against the abilities in this file (Phase 3 step f); until then the window says it describes the planned kit. Only a playable class may say `true` |
+
+Every part is required on a playable class (empty parts are allowed on a class with `playable = false`, which Phase 3a fills; the nine roster classes have theirs already). Test classes carry a short guide of their own, `checked = true`.
+
 Example:
 
 ```toml
@@ -154,7 +166,17 @@ role = "caster"
 colour = "ochre-1"
 health_pool = 100
 summary = "A masked physician who carries the sickness instead of curing it."
-guide = "TODO(Phase 3): ..."
+
+[guide]
+role = "Long-range pressure caster: ..."
+resource = "Mana (0–100) starts full and pays for ..."
+opener = "From 30 m, Toxic Dart the nearest enemy ..."
+burst = "Slumber Phial the healer, ..."
+defensive = "Mithridate against a major burst, ..."
+reset = "Kite behind a pillar ..."
+strengths = ["Teams that stack, where strains jump freely"]
+weaknesses = ["Spread-out teams with a fast cleanser"]
+counterplay = ["Interrupt Caustic Rupture"]
 
 [[resources]]
 id = "Mana"
@@ -1028,7 +1050,8 @@ Implemented checks:
 - Kits: at most 33 abilities in a class's kit, included classes' and shared abilities counted (`MAX_KIT_ABILITIES`, TEMPLATE.md's category maxima, ADR 0100), 68 for a test fixture (`MAX_FIXTURE_KIT_ABILITIES`, ADR 0104, raised by ADR 0105 and ADR 0106); a playable class's kit is not empty and contains `pulse` (the attack input); a class with no abilities and no includes says `playable = false`; `includes` follow the rules in §2.2.
 - Auto attacks: only melee classes have a weapon; a weapon needs `swing_ms` and `damage`, no weapon takes neither. An `OnSwing` gain needs a weapon.
 - Test fixtures: a `fixture` class cannot say `playable = false`, and the default class is not a fixture.
-- The class id is on the roster and used by one file only, the name, summary (at most 200 characters) and guide are not empty, and the class colour is a swatch in `docs/palette.json`.
+- The class id is on the roster and used by one file only, the name and summary (at most 200 characters) are not empty, and the class colour is a swatch in `docs/palette.json`.
+- The guide (§2.2 `[guide]`): no unknown keys; each text part at most 240 characters (`MAX_GUIDE_TEXT_CHARS`), each list at most 4 points (`MAX_GUIDE_POINTS`) of at most 100 characters (`MAX_GUIDE_POINT_CHARS`), no blank point; every part filled on a playable class; `checked` only on a playable class.
 - The default class (`test`, played by a seat given no class) has a file and is playable.
 - Global rules: GCD 1–10,000 ms, haste step 1–100 % and at most the GCD, modifier limits in range, melee reach above 0, cast buffer at most 255 ticks, crit damage 100–1000 % and chance 0–100 %, resilience 0–100 %, diminishing-returns steps 0–100 %, never rising, ending at 0 and at most 255 of them, reset window above 0, no control mapped to `Displacement`, area caps 1 to the roster size, the area damage cooldown whole ticks.
 - Conditions (§5): percentages 1–99, `Any` and `All` not empty, at most three levels of them, named abilities exist and leave an aura. `Conditional` effects: `then` not empty, no `Conditional` or `Interrupt` in a branch, at most four effects counting both branches.

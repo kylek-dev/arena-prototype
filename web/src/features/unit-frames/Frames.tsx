@@ -87,15 +87,16 @@ function TaggedFrame({
       onClick={() => interactUnit(tag, "target")}
       onContextMenu={(e) => {
         e.preventDefault();
-        // Arena (enemy) frames focus; the others open the unit menu.
-        if (role === "opponent") interactUnit(tag, "focus");
+        // Arena (enemy) frames focus, Shift opening their menu (with their
+        // class guide, ADR 0124); the others open the unit menu.
+        if (role === "opponent" && !e.shiftKey) interactUnit(tag, "focus");
         else
           openUnitMenu({
             tag,
             unitId: unit?.id ?? "",
             x: e.clientX,
             y: e.clientY,
-            frame: role === "teammate" ? "team" : role,
+            frame: role === "teammate" ? "team" : role === "opponent" ? "opponents" : role,
           });
       }}
     >

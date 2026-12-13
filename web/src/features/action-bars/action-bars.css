@@ -192,6 +192,11 @@
   gap: 16px;
   align-content: start;
 }
+/* The player's class guide (ADR 0124), under the spells. */
+.spellbook-guide {
+  display: flex;
+  justify-content: flex-end;
+}
 .spellbook-icon {
   width: min(var(--action-slot-size, 64px), 100%);
   height: auto;

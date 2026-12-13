@@ -4,6 +4,8 @@ import { useStore } from "../../state/store";
 import { beginSpellPress } from "../../runtime/spell-drag";
 import { ABILITY_IDS } from "../../domain/action-bars/model";
 import { ownKit } from "../../domain/classes";
+import { DEFAULT_CLASS } from "../../generated/spells.js";
+import { ClassGuideButton } from "../class-guide/ClassGuide";
 import { SPELLS } from "../../domain/abilities/catalog";
 import { Hint } from "../../ui/Tooltip";
 import { SpellDetails } from "../abilities/SpellDetails";
@@ -57,6 +59,10 @@ export function Spellbook() {
             </Hint>
           );
         })}
+      </div>
+      {/* The player's own class guide (ADR 0124), after the spells. */}
+      <div className="spellbook-guide">
+        <ClassGuideButton id={state?.playerClass ?? DEFAULT_CLASS} label="Class guide" />
       </div>
     </div>
   );

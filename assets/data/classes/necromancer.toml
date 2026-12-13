@@ -16,7 +16,34 @@ health_pool = 30_000
 abilities = []
 # The first sentence of the Identity section of docs/classes/necromancer.md.
 summary = "The Necromancer is a pale grave-scholar who keeps an account of every wound."
-guide = "TODO(Phase 3): how the Necromancer plays, from docs/classes/necromancer.md."
+# The in-game class guide (ADR 0124), shortened for the screen from
+# docs/classes/necromancer.md (Identity, Resource, Gameplay loop, and Strengths,
+# weaknesses and counterplay). It describes the planned kit until Phase 3
+# step f checks it against this file's abilities and sets `checked`.
+[guide]
+role = "Long-range caster of death magic: its curses and its Ghouls are two sources of pressure that keep healing reduced and split the enemy's attention."
+resource = "Suffering (0–100) comes from Pallid Bolt, Soulwither, Ghoul claws and Ghouls the enemy kills; Requiem Spike, Reaper's Crescent and the curses spend it. Souls (0–5) come from Soulwither and Rend the Ward and raise Ghouls and heal."
+opener = "Soulwither the healer and the kill target, Pallid Bolt the kill target. At the first Soul tick, Ashen Flight in, Reaper's Crescent both enemies for two or three Ghouls, step back out and Hollow Brand the kill target."
+burst = "Every 2 minutes: Dread Visitation the healer, Crescent, Gravetide, Soulwither, a second Crescent to fill six Ghouls, Unleash the Starved and Requiem Spike. Between: Gravemire, Clutching Dead, Requiem Spike."
+defensive = "Ossuary Mantle eats Ghouls for an absorb against a mini-burst; Sealed Phylactery against a major burst. Grave Wardens sends Ghouls to soak for a partner; Choir of the Unburied fears two melee."
+reset = "Behind a pillar, Stitch the Vessel with two Souls, Funeral March across the floor and reapply Soulwither on the way back to rebuild Souls."
+strengths = [
+  "Healers and single-target classes: Hollow Brand keeps healing reduced",
+  "Two sources of pressure; Ghouls walk around pillars",
+  "Long fights, where the Soul economy builds",
+]
+weaknesses = [
+  "Area damage that wipes Ghouls",
+  "Fast melee once Choir of the Unburied is spent",
+  "Spread teams, and interrupts on Stitch the Vessel",
+  "No execute and a slow opener",
+]
+counterplay = [
+  "At 0–1 Souls (violet flames) it is weak",
+  "Gravetide's ash crown: defend or break sight for 15 s",
+  "Punish it in the 15 s after Reaper's Crescent",
+  "Interrupt Stitch the Vessel to lock out Necromancy",
+]
 
 # Suffering, 0–100, starts at 0 (docs/classes/necromancer.md). Gained from
 # bolts, Soulwither and ghoul claws, and from each ghoul the enemy kills

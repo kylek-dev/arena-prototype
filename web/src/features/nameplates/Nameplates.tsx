@@ -193,8 +193,9 @@ function Nameplate({
       onContextMenu={(e) => {
         e.preventDefault();
         if (spectating) return;
-        // Enemies focus, as arena frames do; friends open the unit menu.
-        if (friendly)
+        // Enemies focus, as arena frames do (Shift opens their menu, with
+        // their class guide, ADR 0124); friends open the unit menu.
+        if (friendly || e.shiftKey)
           openUnitMenu({ tag, unitId: unit.id, x: e.clientX, y: e.clientY, frame: null });
         else interactUnit(tag, "focus");
       }}

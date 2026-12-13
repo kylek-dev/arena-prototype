@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   CLASS_KEY,
   classGroups,
+  guideClasses,
+  guideNotice,
+  hasGuide,
+  stepGuideClass,
+  actorGuideClass,
   classIdOfIndex,
   classLabel,
   initialClass,
@@ -36,6 +41,24 @@ function row(
     resources: [{ id: "LifeEssence", max: 100, start: 0 }],
     includes: [],
     kit,
+    guide: guideOf(id, playable),
+  };
+}
+
+/** A synthetic guide: complete on a playable class, its role alone on one
+ * in development (ADR 0124). */
+function guideOf(id: string, playable: boolean): ClassRow["guide"] {
+  return {
+    role: `${id} fights here.`,
+    resource: playable ? `${id} spends this.` : "",
+    opener: playable ? "Open." : "",
+    burst: playable ? "Burst." : "",
+    defensive: playable ? "Defend." : "",
+    reset: playable ? "Reset." : "",
+    strengths: playable ? ["Strong"] : [],
+    weaknesses: playable ? ["Weak"] : [],
+    counterplay: playable ? ["Beat it"] : [],
+    checked: false,
   };
 }
 
@@ -201,5 +224,88 @@ describe("the class picker (ADR 0097)", () => {
       class: "test",
     });
     expect(JSON.parse(requests.setClass("test"))).toEqual({ type: "set_class", class: "test" });
+  });
+});
+
+describe("the class guide (ADR 0124)", () => {
+  /** The synthetic roster plus a test fixture, which the guide never lists. */
+  const WITH_FIXTURE: readonly ClassRow[] = [
+    ...SYNTHETIC,
+    { ...row("test_fixture", "melee", true, 5, [0]), fixture: true },
+  ];
+
+  it("lists the classes the picker shows, in its order, never a test fixture", () => {
+    const listed = guideClasses(WITH_FIXTURE).map((entry) => entry.id);
+    expect(listed).toEqual(
+      classGroups(WITH_FIXTURE).flatMap((group) => group.classes.map((entry) => entry.id)),
+    );
+    expect(listed).toEqual(["melee_a", "melee_b", "caster_a", "healer_a", "test"]);
+    expect(hasGuide("test_fixture", WITH_FIXTURE)).toBe(false);
+    expect(hasGuide("melee_a", WITH_FIXTURE)).toBe(true);
+    expect(hasGuide(null, WITH_FIXTURE)).toBe(false);
+    // The shipped table: every class but the fixtures.
+    expect(guideClasses().map((entry) => entry.id)).toEqual(
+      classGroups().flatMap((group) => group.classes.map((entry) => entry.id)),
+    );
+    expect(guideClasses().some((entry) => entry.fixture)).toBe(false);
+    for (const entry of CLASSES.filter((c) => c.fixture)) expect(hasGuide(entry.id)).toBe(false);
+  });
+
+  it("steps to the next and previous class, wrapping round", () => {
+    expect(stepGuideClass("melee_a", 1, WITH_FIXTURE)).toBe("melee_b");
+    expect(stepGuideClass("melee_a", -1, WITH_FIXTURE)).toBe("test");
+    expect(stepGuideClass("test", 1, WITH_FIXTURE)).toBe("melee_a");
+    // From a class it does not list (a fixture), the first it lists.
+    expect(stepGuideClass("test_fixture", 1, WITH_FIXTURE)).toBe("melee_a");
+  });
+
+  it("says when the text describes the planned kit, not the one in the data", () => {
+    const [healer, , caster] = SYNTHETIC;
+    expect(guideNotice(healer)).toBe("This guide describes the planned kit.");
+    expect(guideNotice(caster)).toMatch(/planned kit; the abilities below/);
+    expect(guideNotice({ ...caster, guide: { ...caster.guide, checked: true } })).toBeNull();
+  });
+
+  it("carries a complete guide for every class the picker can choose", () => {
+    for (const entry of guideClasses().filter((c) => c.playable)) {
+      const { guide } = entry;
+      for (const text of [
+        guide.role,
+        guide.resource,
+        guide.opener,
+        guide.burst,
+        guide.defensive,
+        guide.reset,
+      ])
+        expect(text.trim(), entry.id).not.toBe("");
+      for (const list of [guide.strengths, guide.weaknesses, guide.counterplay])
+        expect(list.length, entry.id).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("the class guide of a unit (ADR 0124)", () => {
+  const view = {
+    roster: [
+      { actor: 0, classId: "caster_a" },
+      { actor: 1, classId: "melee_b" },
+      { actor: 2, classId: "melee_b", hidden: true },
+      { actor: 3, classId: "test_fixture" },
+      { actor: 4 },
+    ],
+    summons: [{ actor: 6, owner: 1 }],
+  };
+  const classes: readonly ClassRow[] = [
+    ...SYNTHETIC,
+    { ...row("test_fixture", "melee", true, 5, [0]), fixture: true },
+  ];
+  it("names a unit's class, a summon's owner's, and none when hidden, a fixture or unknown", () => {
+    expect(actorGuideClass(view, 1, classes)).toBe("melee_b");
+    expect(actorGuideClass(view, 6, classes)).toBe("melee_b");
+    expect(actorGuideClass(view, 2, classes)).toBeNull();
+    expect(actorGuideClass(view, 3, classes)).toBeNull();
+    expect(actorGuideClass(view, 4, classes)).toBeNull();
+    expect(actorGuideClass(view, 9, classes)).toBeNull();
+    expect(actorGuideClass(null, 1, classes)).toBeNull();
   });
 });

@@ -16,7 +16,35 @@ health_pool = 30_000
 abilities = []
 # The first sentence of the Identity section of docs/classes/nightblade.md.
 summary = "The Nightblade is a shadow skirmisher who fights with a pair of short curved blades and the dark itself."
-guide = "TODO(Phase 3): how the Nightblade plays, from docs/classes/nightblade.md."
+# The in-game class guide (ADR 0124), shortened for the screen from
+# docs/classes/nightblade.md (Identity, Resource, Gameplay loop, and Strengths,
+# weaknesses and counterplay). It describes the planned kit until Phase 3
+# step f checks it against this file's abilities and sets `checked`.
+[guide]
+role = "Melee shadow skirmisher with paired blades: chooses when fights begin from the Veil, opens with a long stun scaled by Dread and can reset a fight that goes badly."
+resource = "Energy (0–100) regenerates 10 a second and pays for builders, control and utility: pool it before an opener. Dread comes from builders, ambushes and area hits; finishers need 40 and spend it all. Dread decays after 6 s without damage."
+opener = "Draw the Veil before the gates. Shroud the Eyes the healer, Shadeslip behind the damage dealer and ambush with Twinfang Cut for 70 Dread, then Hiltfall stuns for 4 s."
+burst = "Inside the stun: Moonless Hour, Umbral Double, Gloomscar, Twinfang Cut, then Quiet Severance. A second finisher as the stun ends; Dusk Verdict below 30%. Severed Word stops the healer's first heal."
+defensive = "Crossed Blades against a mini-burst, Become the Dark against a major burst. Shade Pact covers a teammate and Pall of Night protects both; Feast of Fear turns spare Dread into health."
+reset = "Nightburst scatters the two nearest enemies. Break line of sight, draw the Veil in combat, heal with Feast of Fear and wait for Energy and Moonrun or Shadeslip before opening again."
+strengths = [
+  "Chooses when fights begin, with a strong single-target opener",
+  "A long stun scaled by Dread",
+  "Peel from a short area fear and a ranged root",
+  "Can reset a fight that is going badly",
+]
+weaknesses = [
+  "Short reach and only one ranged attack",
+  "Little to do once Veil, Shadeslip and defensives are spent",
+  "Energy starves when kept out of melee",
+  "Almost no area damage",
+]
+counterplay = [
+  "Damage over time keeps it out of the Veil; guard the healer closely to catch the opener",
+  "At 70+ Dread expect Hiltfall or Quiet Severance",
+  "A dark halo or a shade behind its target: defensive now",
+  "Silence stops its Umbral half, Disarm its Blade half",
+]
 
 # Energy, 0–100 (docs/classes/nightblade.md): regenerates 10 a second at all
 # times and never decays; +4 a swing (passive Paired Blades, slice 1.9). The

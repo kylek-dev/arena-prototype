@@ -132,3 +132,8 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+/* The chosen class's guide (ADR 0124), under the picker. */
+.class-picker-guide {
+  display: flex;
+  justify-content: flex-end;
+}

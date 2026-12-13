@@ -529,6 +529,7 @@ describe("the death recap", () => {
       [name("blight"), "Riven", 400, 1, 6],
     ]);
     expect(recap.killingBlow).toEqual({
+      actor: 1,
       by: "Riven",
       label: name("rift_bolt"),
       spell: "rift_bolt",

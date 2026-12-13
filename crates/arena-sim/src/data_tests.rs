@@ -168,7 +168,7 @@ fn spell_indices_follow_the_order_of_the_files() {
 fn class_with_abilities(count: usize) -> String {
     let mut text = String::from(
         "id = \"riftcaller\"\nname = \"Riftcaller\"\nrole = \"caster\"\nplayable = false\ncolour = \"sky-5\"\n\
-         health_pool = 100\nsummary = \"synthetic\"\nguide = \"synthetic\"\n\n[[resources]]\nid = \"Mana\"\nmax = 100\n\
+         health_pool = 100\nsummary = \"synthetic\"\n\n[guide]\nrole = \"synthetic\"\n\n[[resources]]\nid = \"Mana\"\nmax = 100\n\
          start = 100\ngains = []\n\n[auto_attack]\nweapon = \"none\"\n",
     );
     for n in 0..count {
@@ -1220,9 +1220,9 @@ fn every_rule_rejects_its_bad_value() {
         ),
         (
             PD,
-            "guide = \"TODO(Phase 3): how the PlagueDoctor plays, from docs/classes/plaguedoctor.md.\"",
-            "guide = \"\"",
-            &["class `plaguedoctor`", "`guide` is empty"],
+            "opener = \"A synthetic opener.\"",
+            "opener = \" \"",
+            &["class `plaguedoctor`", "`guide.opener` is empty"],
         ),
         (
             PD,
@@ -1306,7 +1306,8 @@ fn every_rule_rejects_its_bad_value() {
 #[test]
 fn empty_lists_are_rejected() {
     let pd = FIXTURE_CLASSES[PD];
-    let first_table = pd.find("[[resources]]").unwrap();
+    // The first table: the guide (ADR 0124), then the resources.
+    let first_table = pd.find("[guide]").unwrap();
     let (top, tables) = pd.split_at(first_table);
     // No abilities: keep the resources and auto attack, drop every ability.
     let no_abilities = format!(
@@ -1324,7 +1325,8 @@ fn empty_lists_are_rejected() {
     );
     // No resources.
     let no_resources = format!(
-        "{top}resources = []\n\n{}",
+        "{top}resources = []\n\n{}{}",
+        &tables[..tables.find("[[resources]]").unwrap()],
         &tables[tables.find("[auto_attack]").unwrap()..]
     );
     let errors = load(FIXTURE_COMBAT, [&no_resources, FIXTURE_CLASSES[TEST]]).unwrap_err();
@@ -1690,7 +1692,8 @@ fn playable_rules_are_checked() {
     assert_error(&errors, &["no class file defines class `test`"]);
     // A non-playable class may have no abilities.
     let pd = FIXTURE_CLASSES[PD];
-    let first_table = pd.find("[[resources]]").unwrap();
+    // The first table: the guide (ADR 0124), then the resources.
+    let first_table = pd.find("[guide]").unwrap();
     let (top, tables) = pd.split_at(first_table);
     let tables = &tables[..tables.find("[[abilities]]").unwrap()];
     let bare = format!("{top}playable = false\nabilities = []\n\n{tables}")
@@ -4361,7 +4364,9 @@ playable = false
 colour = "sky-5"
 health_pool = 30_000
 summary = "synthetic"
-guide = "synthetic"
+
+[guide]
+role = "synthetic"
 
 [[resources]]
 id = "Flux"
@@ -6524,5 +6529,118 @@ fn shipped_tooltips_are_valid() {
                 ability.id
             );
         }
+    }
+}
+
+/// The class guide (ADR 0124): a playable class's guide is complete, every
+/// part within its length, and the fixture's guide reaches the data whole.
+#[test]
+fn a_class_guide_is_complete_and_short() {
+    let data = fixture();
+    let guide = &data.classes()[PD].guide;
+    assert_eq!(guide.role, "A synthetic role.");
+    assert_eq!(guide.burst, "A synthetic burst window.");
+    assert_eq!(guide.counterplay, ["A synthetic counter"]);
+    assert!(!guide.checked);
+    let long_text = format!("opener = \"{}\"", "a".repeat(MAX_GUIDE_TEXT_CHARS + 1));
+    let at_most = format!("opener = \"{}\"", "a".repeat(MAX_GUIDE_TEXT_CHARS));
+    let long_point = format!(
+        "strengths = [\"{}\"]",
+        "a".repeat(MAX_GUIDE_POINT_CHARS + 1)
+    );
+    let too_many = format!(
+        "weaknesses = [{}]",
+        ["\"a\""; MAX_GUIDE_POINTS + 1].join(", ")
+    );
+    let cases: [(&str, &str, &[&str]); 9] = [
+        // Every part of a playable class's guide is there.
+        (
+            "role = \"A synthetic role.\"\n",
+            "",
+            &["class `plaguedoctor`", "`guide.role` is empty"],
+        ),
+        (
+            "reset = \"A synthetic reset.\"",
+            "reset = \"\"",
+            &["`guide.reset` is empty"],
+        ),
+        (
+            "counterplay = [\"A synthetic counter\"]",
+            "counterplay = []",
+            &["`guide.counterplay` is empty"],
+        ),
+        // Short enough for the screen.
+        (
+            "opener = \"A synthetic opener.\"",
+            &long_text,
+            &["`guide.opener` is longer than 240 characters"],
+        ),
+        (
+            "strengths = [\"A synthetic strength\"]",
+            &long_point,
+            &["`guide.strengths` has a point longer than 100 characters"],
+        ),
+        (
+            "weaknesses = [\"A synthetic weakness\"]",
+            &too_many,
+            &["`guide.weaknesses` lists 5, at most 4 are allowed"],
+        ),
+        (
+            "strengths = [\"A synthetic strength\"]",
+            "strengths = [\"A synthetic strength\", \" \"]",
+            &["`guide.strengths` has an empty point"],
+        ),
+        // No stray parts or tables.
+        (
+            "reset = \"A synthetic reset.\"",
+            "reset = \"A synthetic reset.\"\nmidgame = \"x\"",
+            &["unknown field `midgame`"],
+        ),
+        ("[guide]\n", "[notes]\n", &["unknown field `notes`"]),
+    ];
+    for (from, to, parts) in cases {
+        assert_error(&with_class(PD, from, to), parts);
+    }
+    // The longest text loads.
+    let mut texts = FIXTURE_CLASSES.map(str::to_owned);
+    texts[PD] = edit(&texts[PD], "opener = \"A synthetic opener.\"", &at_most);
+    load(FIXTURE_COMBAT, [&texts[PD], &texts[TEST]]).expect("240 characters are allowed");
+}
+
+/// A class whose kit is not built yet (`playable = false`) may leave its
+/// guide for Phase 3 to fill, but cannot say it was checked against a kit.
+#[test]
+fn an_unbuilt_class_guide_may_wait_but_is_never_checked() {
+    let data = load_with_extra(&class_with_abilities(1)).expect("a partial guide loads");
+    let riftcaller = data.classes().last().expect("the extra class");
+    assert_eq!(riftcaller.guide.role, "synthetic");
+    assert!(riftcaller.guide.opener.is_empty());
+    let checked = class_with_abilities(1).replacen(
+        "[guide]\nrole = \"synthetic\"\n",
+        "[guide]\nrole = \"synthetic\"\nchecked = true\n",
+        1,
+    );
+    assert_error(
+        &load_with_extra(&checked).expect_err("checked without a kit"),
+        &["class `riftcaller`", "`guide.checked`"],
+    );
+}
+
+/// Every shipped roster class has its guide written from its class file
+/// (ADR 0124: authored ahead of the kits, so Phase 3 checks rather than
+/// writes it), and only the test classes say it was checked.
+#[test]
+fn every_shipped_class_has_a_complete_guide() {
+    let data = CombatData::embedded();
+    for class in data.classes() {
+        let guide = &class.guide;
+        for (name, text) in guide.texts() {
+            assert!(!text.trim().is_empty(), "{}: guide.{name}", class.id);
+        }
+        for (name, points) in guide.lists() {
+            assert!(!points.is_empty(), "{}: guide.{name}", class.id);
+        }
+        let test_class = class.id == "test" || class.fixture;
+        assert_eq!(guide.checked, test_class, "{}: guide.checked", class.id);
     }
 }

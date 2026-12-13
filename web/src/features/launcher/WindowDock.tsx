@@ -1,6 +1,16 @@
-import { draggingSpell, engine, interaction, setPanel } from "../../state/session";
-import { useStore } from "../../state/store";
 import {
+  customLobbyVisible,
+  draggingSpell,
+  engine,
+  interaction,
+  scoreboardVisible,
+  setPanel,
+} from "../../state/session";
+import { useStore } from "../../state/store";
+import { useEffect, useRef } from "react";
+import {
+  classGuide,
+  closeClassGuide,
   friendsWindowVisible,
   hubWindowVisible,
   inventoryWindowVisible,
@@ -10,13 +20,15 @@ import { InventoryWindow } from "../rewards/InventoryWindow";
 import { HubWindow } from "../hub/HubWindow";
 import { DockWindow } from "../../ui/DockWindow";
 import { Spellbook } from "../spellbook/Spellbook";
+import { ClassGuideWindow } from "../class-guide/ClassGuide";
 import { FriendsWindow } from "./FriendsWindow";
 import { PlayWindow } from "./PlayWindow";
 import "../../ui/dock.css";
 
-/** The window dock (playtest inbox): Spells, Friends, Play, Hub and Inventory open
- * here, at the left middle of the screen, each the same size, side by side
- * in that order when several are open. */
+/** The window dock (playtest inbox): Spells, Friends, Play, Hub, Inventory
+ * and the class guide (ADR 0124) open here, at the left middle of the
+ * screen, each the same size, side by side in that order when several are
+ * open. */
 export function WindowDock() {
   const spells = useStore(interaction, (s) => s.panel === "spellbook");
   const spectating = useStore(engine, (s) => Boolean(s?.spectating));
@@ -25,10 +37,23 @@ export function WindowDock() {
   const play = useStore(playWindowVisible, (v) => v);
   const hub = useStore(hubWindowVisible, (v) => v);
   const inventory = useStore(inventoryWindowVisible, (v) => v);
+  const guide = useStore(classGuide, (g) => g !== null);
+  // The class guide opened from the custom lobby's picker or the
+  // scoreboard's death recap (ADR 0124) is drawn above them, and closes
+  // with them rather than staying behind (they close the other windows as
+  // they open, App).
+  const lobbyOpen = useStore(customLobbyVisible, (v) => v);
+  const boardOpen = useStore(scoreboardVisible, (v) => v);
+  const overlay = lobbyOpen || boardOpen;
+  const hadOverlay = useRef(overlay);
+  useEffect(() => {
+    if (hadOverlay.current && !overlay) closeClassGuide();
+    hadOverlay.current = overlay;
+  }, [overlay]);
   const showSpells = spells && !spectating;
-  if (!showSpells && !friends && !play && !hub && !inventory) return null;
+  if (!showSpells && !friends && !play && !hub && !inventory && !guide) return null;
   return (
-    <div className="window-dock">
+    <div className={guide && overlay ? "window-dock raised" : "window-dock"}>
       {showSpells && (
         <DockWindow
           title="Spells"
@@ -44,6 +69,7 @@ export function WindowDock() {
       {play && <PlayWindow />}
       {hub && <HubWindow />}
       {inventory && <InventoryWindow />}
+      {guide && <ClassGuideWindow />}
     </div>
   );
 }

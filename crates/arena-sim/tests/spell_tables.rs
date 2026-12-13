@@ -1255,6 +1255,21 @@ fn area_row(area: &data::AreaData) -> String {
     )
 }
 
+/// A class's guide (ADR 0124): its text parts, its lists of points and
+/// whether it was checked against the kit.
+fn guide_row(guide: &data::GuideData) -> String {
+    let mut out = String::from("    guide: {\n");
+    for (name, text) in guide.texts() {
+        let _ = writeln!(out, "      {name}: {},", quote(text));
+    }
+    for (name, points) in guide.lists() {
+        let points: Vec<_> = points.iter().map(|point| quote(point)).collect();
+        let _ = writeln!(out, "      {name}: [{}],", points.join(", "));
+    }
+    let _ = writeln!(out, "      checked: {},\n    }},", guide.checked);
+    out
+}
+
 fn resource_row(indent: &str, resource: &data::ResourceData) -> String {
     format!(
         "{indent}{{ id: {}, max: {}, start: {} }},\n",
@@ -1339,10 +1354,12 @@ fn table(data: &CombatData) -> String {
         }
         let _ = writeln!(
             out,
-            "    ],\n    includes: [{}],\n    kit: [{}],\n  }},",
+            "    ],\n    includes: [{}],\n    kit: [{}],",
             includes.join(", "),
             kit.join(", ")
         );
+        out.push_str(&guide_row(&file.guide));
+        out.push_str("  },\n");
     }
     out.push_str("];\n\n");
     out.push_str(
@@ -2045,6 +2062,30 @@ export type ClassRow = {{
   readonly includes: readonly string[];
   /** The spell indices a fighter of the class may cast, in kit order. */
   readonly kit: readonly number[];
+  /** Its in-game guide (ADR 0124). */
+  readonly guide: ClassGuide;
+}};
+
+/** A class's guide (ADR 0124), shortened from its class file: empty parts
+ * only on a class whose kit is not built yet. */
+export type ClassGuide = {{
+  /** Its role: where it fights and what it is best at. */
+  readonly role: string;
+  /** How its resources are gained and spent. */
+  readonly resource: string;
+  /** How to play: the opener, the burst window, the defensive trade and
+   * the reset. */
+  readonly opener: string;
+  readonly burst: string;
+  readonly defensive: string;
+  readonly reset: string;
+  readonly strengths: readonly string[];
+  readonly weaknesses: readonly string[];
+  /** How to beat it. */
+  readonly counterplay: readonly string[];
+  /** Checked against the kit in the data; until then it describes the kit
+   * planned in the class file. */
+  readonly checked: boolean;
 }};
 
 export declare const DATA_VERSION: string;
@@ -2196,5 +2237,27 @@ fn the_table_lists_every_class_and_its_kit() {
         let row = &table[from..from + table[from..].find("\n  },").expect("row end")];
         let kit = format!("kit: [{}],", kit.join(", "));
         assert!(row.contains(&kit), "{kit} in {row}");
+    }
+}
+
+/// Every class row carries its guide (ADR 0124), whole and in order.
+#[test]
+fn the_table_carries_every_class_guide() {
+    let data = CombatData::embedded();
+    let table = table(data);
+    for class in data.classes() {
+        let id = format!("id: {},\n", quote(&class.id));
+        let from = table.find(&id).expect("the class row");
+        let row = &table[from..from + table[from..].find("\n  },").expect("row end")];
+        let guide = guide_row(&class.guide);
+        assert!(row.contains(guide.trim_end()), "{} guide", class.id);
+        for (_, text) in class.guide.texts() {
+            assert!(row.contains(&quote(text)));
+        }
+        for (_, points) in class.guide.lists() {
+            for point in points {
+                assert!(row.contains(&quote(point)));
+            }
+        }
     }
 }
