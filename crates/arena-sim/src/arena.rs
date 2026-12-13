@@ -273,7 +273,8 @@ pub struct BufferedCast {
 pub struct ActiveCastState {
     pub spell: SpellId,
     pub target: Option<usize>,
-    /// The point of a ground spell (ADR 0101), `None` for every other.
+    /// The point of a ground spell (ADR 0101), or where a channel whose
+    /// pulses stay put began (ADR 0115); `None` for every other.
     pub point: Option<Position>,
     pub remaining_ticks: u32,
     pub total_ticks: u32,
@@ -486,10 +487,32 @@ impl Combatant {
     /// speed (ADR 0110).
     pub fn speed_percent(&self) -> i32 {
         let auras = self.auras.speed_percent();
-        match self.unit {
+        let speed = match self.unit {
             Some(unit) => auras * unit.kind.unit().speed_percent / 100,
             None => auras,
+        };
+        // A channel cast while moving may slow its caster (ADR 0115).
+        match self.channel().map(|channel| channel.move_percent) {
+            Some(percent) if percent < 100 => speed * percent as i32 / 100,
+            _ => speed,
         }
+    }
+
+    /// The channel it is casting, if any (ADR 0115).
+    pub fn channel(&self) -> Option<&'static crate::spells::Channel> {
+        self.active_cast
+            .and_then(|cast| cast.spell.spell().channel.as_ref())
+    }
+
+    /// Its channel while casting another spell would end it (ADR 0115):
+    /// one with more than the cast buffer left. In its last
+    /// `cast_buffer_ms` a channel blocks like a cast, so a press then is
+    /// held until it completes.
+    pub fn breakable_channel(&self) -> Option<ActiveCastState> {
+        self.active_cast.filter(|cast| {
+            cast.spell.spell().channel.is_some()
+                && cast.remaining_ticks > u32::from(max_cast_buffer_ticks())
+        })
     }
 
     /// Whether enemies cannot target it (ADR 0104): an untargetable
@@ -674,10 +697,12 @@ impl Combatant {
     /// amendment). Casting blocks every other spell, so the whole running GCD
     /// is the cast's; an off-GCD cast leaves an earlier spell's GCD alone.
     /// A buffered spell is dropped with it.
+    /// A channel keeps its GCD (ADR 0115): it acted before it ended.
     pub fn end_cast_early(&mut self) -> Option<ActiveCastState> {
         let cast = self.active_cast.take()?;
         self.buffered_cast = None;
-        if !matches!(cast.spell.definition().gcd, GcdType::OffGcd) {
+        let def = cast.spell.spell();
+        if !matches!(def.gcd, GcdType::OffGcd) && def.channel.is_none() {
             self.gcd_remaining = 0;
         }
         Some(cast)
@@ -696,7 +721,11 @@ impl Combatant {
     /// [`Self::ticks_until_free`] without its cooldown (ADR 0114: a free
     /// cast).
     fn ticks_until_free_of_cooldown(&self, spell: SpellId) -> u32 {
-        let cast = self.active_cast.map_or(0, |cast| cast.remaining_ticks);
+        // A channel another cast may end does not hold a spell (ADR 0115).
+        let cast = match self.breakable_channel() {
+            Some(_) => 0,
+            None => self.active_cast.map_or(0, |cast| cast.remaining_ticks),
+        };
         let gcd = if matches!(spell.definition().gcd, GcdType::OffGcd) {
             0
         } else {
@@ -806,7 +835,7 @@ impl Combatant {
                 || cast.remaining_ticks == 0
                 || cast.remaining_ticks > cast.total_ticks
                 || cast.target.is_some_and(|t| t >= roster_len)
-                || !valid_point(cast.spell, cast.target, cast.point)
+                || !valid_cast_point(cast.spell, cast.target, cast.point)
             {
                 return false;
             }
@@ -842,6 +871,22 @@ pub fn valid_point(spell: SpellId, target: Option<usize>, point: Option<Position
     match point {
         Some(point) => spell.targets_ground() && target.is_none() && ground_point_in_bounds(point),
         None => !spell.targets_ground(),
+    }
+}
+
+/// [`valid_point`] for a cast in progress: a channel whose pulses stay
+/// where it began (ADR 0115) holds that place as its point, its target
+/// as any cast does.
+pub fn valid_cast_point(spell: SpellId, target: Option<usize>, point: Option<Position>) -> bool {
+    let fixed = spell
+        .spell()
+        .channel
+        .as_ref()
+        .is_some_and(|channel| !channel.follow);
+    if fixed && !spell.targets_ground() {
+        point.is_some_and(ground_point_in_bounds)
+    } else {
+        valid_point(spell, target, point)
     }
 }
 
@@ -1487,6 +1532,10 @@ pub struct Arena {
     /// so a replay never predicts swing damage or a kill. Not part of the
     /// state hash.
     auto_attacks: bool,
+    /// Whether this is a client replaying its own movement (ADR 0044):
+    /// a channel kept to slow its walk (ADR 0115) only counts down, never
+    /// pulses or completes. Off on the server. Not part of the state hash.
+    replaying: bool,
 }
 impl PartialEq for Arena {
     fn eq(&self, other: &Self) -> bool {
@@ -1500,6 +1549,7 @@ impl PartialEq for Arena {
             && self.next_id == other.next_id
             && self.seed == other.seed
             && self.auto_attacks == other.auto_attacks
+            && self.replaying == other.replaying
     }
 }
 impl Eq for Arena {}
@@ -1554,6 +1604,7 @@ impl Arena {
             next_id: 1,
             seed: 0,
             auto_attacks: true,
+            replaying: false,
         };
         // Companions stand beside their owners from the start (ADR 0111).
         arena.raise_companions();
@@ -1578,6 +1629,7 @@ impl Arena {
             seed: 0,
             // No swings in the hub (ADR 0099): it has no fights to start.
             auto_attacks: false,
+            replaying: false,
         };
         for (home, facing) in crate::hub::TRAINING_POSTS {
             arena.occupy(Occupant::TrainingEnemy, home, facing);
@@ -1610,6 +1662,7 @@ impl Arena {
             next_id,
             seed: 0,
             auto_attacks: false,
+            replaying: false,
         })
     }
 
@@ -2356,6 +2409,7 @@ impl Arena {
             next_id: 1,
             seed: 0,
             auto_attacks: true,
+            replaying: false,
         })
     }
     /// Sets this round's tick limit (`1..=MAX_ROUND_TICKS`), returning `None`
@@ -2416,6 +2470,12 @@ impl Arena {
     /// turns them off so it never predicts swing damage (ADR 0099).
     pub fn set_auto_attacks(&mut self, on: bool) {
         self.auto_attacks = on;
+    }
+    /// Marks a client's replay of its own movement (ADR 0044, ADR 0115): a
+    /// channel kept in it only counts down, so it slows the replayed walk
+    /// as on the server and never acts.
+    pub fn set_replaying(&mut self, on: bool) {
+        self.replaying = on;
     }
     /// Total ticks allowed in this round before a [`RoundResult::TimeLimitDraw`].
     pub fn max_round_ticks(&self) -> u64 {
@@ -2482,6 +2542,9 @@ impl Arena {
         self.check_cast(actor, spell, None, Some(point))
     }
 
+    /// The read-only check behind [`Self::can_cast`], with `moving` this
+    /// tick's movement (`None`: only a jump or a timed move counts). A
+    /// channel another cast would end (ADR 0115) is judged gone.
     fn check_cast(
         &self,
         actor: usize,
@@ -2521,6 +2584,16 @@ impl Arena {
         {
             return Err(Rejection::NoSummons);
         }
+        let unchannelled;
+        let fighter = if fighter.breakable_channel().is_some() {
+            unchannelled = Combatant {
+                active_cast: None,
+                ..fighter.clone()
+            };
+            &unchannelled
+        } else {
+            fighter
+        };
         let (mut combat, casting) = hydrate_casting(fighter, actor);
         // A free cast at a marked unit (ADR 0114).
         if free_cast(&self.fighters, actor, spell, target).is_some() {
@@ -2916,6 +2989,9 @@ impl Arena {
         // Collect completed casts first so `still_casting_after_4a` is finalized
         // across every actor before any completion effects are queued.
         let mut completed_casts: Vec<(usize, PreparedCast)> = Vec::new();
+        // Channels acting this tick (ADR 0115): `(actor, cast, pulse,
+        // complete)`, queued after the completed casts.
+        let mut channel_acts: Vec<(usize, PreparedCast, bool, bool)> = Vec::new();
         for actor in 0..count {
             if inputs
                 .get(actor)
@@ -2941,6 +3017,83 @@ impl Arena {
             let Some(active) = self.fighters[actor].active_cast else {
                 continue;
             };
+            // A channel (ADR 0115) pulses as it runs and ends early only
+            // for what stops its caster: its target, range and costs were
+            // judged as it began.
+            if let Some(channel) = active.spell.spell().channel.as_ref() {
+                let remaining = active.remaining_ticks.saturating_sub(1);
+                // A client replaying its own movement only counts it down.
+                if self.replaying {
+                    self.fighters[actor].active_cast = (remaining > 0).then_some(ActiveCastState {
+                        remaining_ticks: remaining,
+                        ..active
+                    });
+                    continue;
+                }
+                let def = self.fighters[actor].spell(active.spell);
+                let mut health = self.fighters[actor].health;
+                let mut resources = self.fighters[actor].resource_map();
+                let caster_auras = self.fighters[actor].auras;
+                let caster = CasterContext {
+                    id: actor,
+                    health: &mut health,
+                    max_health: self.fighters[actor].max_health(),
+                    resources: &mut resources,
+                    known_spells: self.fighters[actor].kit(),
+                    auras: &caster_auras,
+                    is_stunned: self.fighters[actor]
+                        .auras
+                        .controls()
+                        .against(active.spell)
+                        .lost_control(),
+                    cannot_cast: self.fighters[actor].auras.immunity().cannot_cast,
+                    silence_blocks_spell: silence_blocks(&self.fighters[actor], active.spell),
+                    disarm_blocks_spell: disarm_blocks(&self.fighters[actor], active.spell),
+                    is_moving: moving[actor],
+                    ground: None,
+                };
+                if let Err(error) = crate::casting::check_channel(&def, &caster) {
+                    self.fighters[actor].end_cast_early();
+                    events.push(ArenaEvent::CastInterrupted {
+                        actor,
+                        spell: active.spell,
+                        reason: interrupt_reason_from(error),
+                        by: None,
+                    });
+                    continue;
+                }
+                let pulse = channel.pulses_at(remaining, active.total_ticks);
+                let prepared = PreparedCast {
+                    spell: def,
+                    caster_id: actor,
+                    target_id: active.target,
+                    point: active.point,
+                    spent: 0,
+                    consumed: 0,
+                };
+                if remaining == 0 {
+                    // Run its full length: it completes (the beat, gains
+                    // on completed spells) and its `on_complete` acts.
+                    completed.push((actor, active.spell));
+                    self.fighters[actor].active_cast = None;
+                    events.push(ArenaEvent::CastCompleted {
+                        actor,
+                        spell: active.spell,
+                        target: active.target,
+                    });
+                    channel_acts.push((actor, prepared, pulse, true));
+                } else {
+                    self.fighters[actor].active_cast = Some(ActiveCastState {
+                        remaining_ticks: remaining,
+                        ..active
+                    });
+                    still_casting_after_4a[actor] = true;
+                    if pulse {
+                        channel_acts.push((actor, prepared, true, false));
+                    }
+                }
+                continue;
+            }
             let (mut combat, mut casting) = hydrate_casting(&self.fighters[actor], actor);
             let mut health = self.fighters[actor].health;
             let mut resources = self.fighters[actor].resource_map();
@@ -3099,6 +3252,30 @@ impl Arena {
             };
             queue_spell_effects(*actor, prepared, before, &mut out, &mut placed);
         }
+        for (actor, prepared, pulse, complete) in &channel_acts {
+            let before = Before {
+                pre_combat,
+                slots: &self.slots,
+                layout: &self.layout,
+                rolls,
+                still_casting: &still_casting_after_4a,
+                anchor: None,
+                spent: 0,
+                consumed: 0,
+                ambush: false,
+                percent: 0,
+                trigger: 0,
+                fired: false,
+            };
+            let mut out = Outcome {
+                queued: &mut queued,
+                heals: &mut heals,
+                interrupts: &mut interrupts,
+                applications: &mut applications,
+                events: &mut events,
+            };
+            queue_channel_effects(*actor, prepared, (*pulse, *complete), before, &mut out);
+        }
 
         // Summons this tick's casts spend (ADR 0110), and the enemies
         // players cast hostile spells at (their summons' focus).
@@ -3220,7 +3397,22 @@ impl Arena {
             {
                 def.cooldown_ticks = ticks;
             }
-            let (mut combat, mut casting) = hydrate_casting(&self.fighters[actor], actor);
+            // A press the rules accept, judged as if its caster's channel
+            // were not running, ends that channel (ADR 0115); one they
+            // refuse leaves it running. In its last cast buffer a channel
+            // blocks like a cast instead (held above, or refused below).
+            let breaking = self.fighters[actor].breakable_channel().is_some();
+            let (mut combat, mut casting) = if breaking {
+                hydrate_casting(
+                    &Combatant {
+                        active_cast: None,
+                        ..self.fighters[actor].clone()
+                    },
+                    actor,
+                )
+            } else {
+                hydrate_casting(&self.fighters[actor], actor)
+            };
             if free.is_some() {
                 combat.reset_spell_cooldown(spell);
             }
@@ -3308,7 +3500,19 @@ impl Arena {
                 reject(&mut events, actor, Rejection::NoSummons);
                 continue;
             }
-            match casting.try_cast(&mut combat, &mut caster, &def, target_ctx.as_ref()) {
+            let tried = casting.try_cast(&mut combat, &mut caster, &def, target_ctx.as_ref());
+            if breaking
+                && tried.is_ok()
+                && let Some(active) = self.fighters[actor].end_cast_early()
+            {
+                events.push(ArenaEvent::CastInterrupted {
+                    actor,
+                    spell: active.spell,
+                    reason: InterruptReason::Cancelled,
+                    by: None,
+                });
+            }
+            match tried {
                 Err(error) => {
                     reject(&mut events, actor, rejection_from(error));
                 }
@@ -3329,6 +3533,26 @@ impl Arena {
                     }
                     if let Some(engaged) = engage {
                         fighter.engaged = engaged;
+                    }
+                    // A channel (ADR 0115) pays, and starts its cooldown,
+                    // as it starts; one whose pulses stay keeps where its
+                    // caster stood as its point.
+                    let mut point = point;
+                    if let Some(channel) = def.channel.as_ref() {
+                        let cost = fighter.health.saturating_sub(health);
+                        if cost > 0 {
+                            paid.push((actor, spell, cost));
+                        }
+                        after_cast(
+                            fighter,
+                            &def,
+                            combat.cooldown_remaining(spell),
+                            pending_target.filter(|_| at_enemy),
+                            None,
+                        );
+                        if !channel.follow && point.is_none() {
+                            point = Some(fighter.position);
+                        }
                     }
                     fighter.health = health;
                     fighter.store_resource_map(&resources);
@@ -5688,6 +5912,14 @@ fn after_cast(
 }
 
 fn hydrate_casting(fighter: &Combatant, actor: usize) -> (CombatState, CastingState) {
+    // A channel's cooldown already runs (ADR 0115).
+    let channelled = |cast: ActiveCast, def: &Spell| {
+        if def.channel.is_some() {
+            cast.channelled()
+        } else {
+            cast
+        }
+    };
     let mut cooldowns = BTreeMap::new();
     for &spell in SpellId::all() {
         let remaining = fighter.cooldown_remaining(spell);
@@ -5699,12 +5931,15 @@ fn hydrate_casting(fighter: &Combatant, actor: usize) -> (CombatState, CastingSt
         Some(cast) => {
             let def = fighter.spell(cast.spell);
             (
-                Some(ActiveCast::new(
-                    cast.spell,
-                    cast.remaining_ticks,
-                    cast.total_ticks,
-                    def.cooldown_ticks,
-                    !matches!(def.gcd, GcdType::OffGcd),
+                Some(channelled(
+                    ActiveCast::new(
+                        cast.spell,
+                        cast.remaining_ticks,
+                        cast.total_ticks,
+                        def.cooldown_ticks,
+                        !matches!(def.gcd, GcdType::OffGcd),
+                    ),
+                    &def,
                 )),
                 Some(PreparedCast {
                     spell: def,
@@ -5972,17 +6207,53 @@ fn friendly(slots: &[Slot], actor: usize, target: usize) -> Option<bool> {
     }
 }
 
+/// Whether an area's `filter` holds for `unit`, `IsCastTarget` meaning
+/// `cast_target` (ADR 0115) in any part of an `Any` or `All`.
+fn filter_holds(
+    filter: &crate::spells::SpellCondition,
+    caster: UnitView<'_>,
+    unit: UnitView<'_>,
+    roster: &[Combatant],
+    cast_target: Option<usize>,
+) -> bool {
+    use crate::spells::SpellCondition;
+    match filter {
+        SpellCondition::IsCastTarget => cast_target == Some(unit.id),
+        SpellCondition::Any(inner) => inner
+            .iter()
+            .any(|filter| filter_holds(filter, caster, unit, roster, cast_target)),
+        SpellCondition::All(inner) => inner
+            .iter()
+            .all(|filter| filter_holds(filter, caster, unit, roster, cast_target)),
+        other => conditions::holds_in(other, caster, Some(unit), Some(roster)),
+    }
+}
+
+/// Whether an area's filters name the cast's target (ADR 0115).
+fn names_cast_target(area: &crate::area::Area) -> bool {
+    use crate::spells::SpellCondition;
+    fn names(filter: &SpellCondition) -> bool {
+        match filter {
+            SpellCondition::IsCastTarget => true,
+            SpellCondition::Any(inner) | SpellCondition::All(inner) => inner.iter().any(names),
+            _ => false,
+        }
+    }
+    area.filters.iter().any(names)
+}
+
 /// The units of `area` (cast by `actor`) that may be picked: living, on
 /// its side, not an untargetable enemy unless `untargetable` (ADR 0104: it
 /// takes no cap place; an immune unit does, and takes nothing; a zone keeps
 /// an untargetable unit's presence and slot), and passing its filters,
-/// against the pre-damage state.
+/// against the pre-damage state, `cast_target` being the unit its
+/// `IsCastTarget` filters name (ADR 0115).
 fn area_candidates(
     actor: usize,
     area: &crate::area::Area,
     pre_combat: &[Combatant],
     slots: &[Slot],
-    untargetable: bool,
+    (untargetable, cast_target): (bool, Option<usize>),
 ) -> Vec<crate::area::Candidate> {
     use crate::area::Candidate;
     let view = |unit: usize| UnitView {
@@ -5998,7 +6269,7 @@ fn area_candidates(
                 && (untargetable || !untargetable_enemy(slots, pre_combat, actor, unit))
                 && !pre_combat[unit].untargetable_by_all()
                 && area.filters.iter().all(|filter| {
-                    conditions::holds_in(filter, view(actor), Some(view(unit)), Some(pre_combat))
+                    filter_holds(filter, view(actor), view(unit), pre_combat, cast_target)
                 })
         })
         .map(|unit| Candidate {
@@ -6058,7 +6329,9 @@ fn area_presence(
     (slots, layout): (&[Slot], &Layout),
     untargetable: bool,
 ) -> Vec<usize> {
-    let candidates = area_candidates(actor, area, pre_combat, slots, untargetable);
+    // The unit placed first is the cast's target where its filters name it
+    // (ADR 0115, `cast_placement`).
+    let candidates = area_candidates(actor, area, pre_combat, slots, (untargetable, at.first));
     crate::area::select_up_to(
         area,
         at,
@@ -6104,6 +6377,9 @@ fn cast_placement(
         ),
         _ => (caster.position, None),
     };
+    // An area whose filters name the cast's target puts it first, so the
+    // cap never leaves it out for nearer units (ADR 0115: Millwheel).
+    let first = first.or(prepared.target_id.filter(|_| names_cast_target(area)));
     let direction = match area.shape {
         Shape::Cone {
             aim: Aim::Target, ..
@@ -6683,6 +6959,71 @@ fn queue_spell_effects(
             .sum();
         let missing = first.min_total.saturating_sub(total);
         raised[0].count += missing;
+    }
+}
+
+/// Queues one tick of `actor`'s channel (ADR 0115): its effects for a
+/// pulse, then when `complete` its `on_complete` effects, on the units its
+/// area picks now (placed around the caster where it stands, or where it
+/// stood as the channel began, the cast's point, when its pulses do not
+/// follow) or on its target alone without an area, against the same
+/// pre-damage state as every effect of the tick.
+fn queue_channel_effects(
+    actor: usize,
+    prepared: &PreparedCast,
+    (pulse, complete): (bool, bool),
+    before: Before,
+    out: &mut Outcome,
+) {
+    use crate::area::{Centre, Shape};
+    let Some(channel) = prepared.spell.id.spell().channel.as_ref() else {
+        return;
+    };
+    let mut placed = prepared.clone();
+    if !channel.follow
+        && let Some(area) = placed.spell.area.as_mut()
+        && let Shape::Circle { centre, .. } = &mut area.shape
+    {
+        *centre = Centre::Point;
+    }
+    let before = Before {
+        anchor: cast_placement(actor, &placed, before.pre_combat, None).map(|at| at.centre),
+        ..before
+    };
+    let spell = placed.spell.id;
+    let reached = spell_targets(
+        actor,
+        &placed,
+        before.pre_combat,
+        (before.slots, before.layout),
+        None,
+    );
+    if pulse {
+        for &target in &reached {
+            queue_effects_on(
+                actor,
+                spell,
+                (&placed.spell.effects, 0),
+                target,
+                Source::Spell(spell),
+                before,
+                out,
+            );
+        }
+    }
+    if complete {
+        let first = placed.spell.completion_leaf();
+        for &target in &reached {
+            queue_effects_on(
+                actor,
+                spell,
+                (&channel.on_complete, first),
+                target,
+                Source::Spell(spell),
+                before,
+                out,
+            );
+        }
     }
 }
 
@@ -8100,8 +8441,9 @@ fn hold_through_move(auras: &mut crate::auras::Auras, spell: SpellId, caster: us
 }
 
 /// Whether an interrupt can lock `school` on a fighter with `kit`: a timed
-/// spell of the kit (the only kind that can be interrupted) is of that
-/// school (ADR 0107).
+/// spell of the kit (the only kind that can be interrupted: a cast, or a
+/// channel, whose `cast_ticks` are its length, ADR 0115) is of that school
+/// (ADR 0107).
 pub fn lockable(kit: &[SpellId], school: crate::schools::School) -> bool {
     school.lockable()
         && kit.iter().any(|spell| {
@@ -9193,6 +9535,7 @@ mod tests {
             next_id: 1,
             seed: 0,
             auto_attacks: true,
+            replaying: false,
             fighters: vec![
                 Combatant {
                     class: Class::Test,
@@ -10951,8 +11294,9 @@ mod tests {
     // Break Free's (ADR 0112). Slice 1.12 (rules 28): the link fixtures'
     // cooldowns before Break Free's (ADR 0113). Slice 1.13a (rules 29):
     // the proc and modifier fixtures' cooldowns before Break Free's (ADR
-    // 0114); an empty ledger hashes nothing.
-    const GOLDEN_STATE_HASH: u64 = 6_048_415_222_126_751_420;
+    // 0114); an empty ledger hashes nothing. Slice 1.13b (rules 30): the
+    // channel fixtures' cooldowns before Break Free's (ADR 0115).
+    const GOLDEN_STATE_HASH: u64 = 5_056_747_494_309_712_636;
 }
 
 #[path = "arena_zones.rs"]
@@ -11032,3 +11376,7 @@ mod link_tests;
 #[cfg(test)]
 #[path = "arena_proc_tests.rs"]
 mod proc_tests;
+
+#[cfg(test)]
+#[path = "arena_channel_tests.rs"]
+mod channel_tests;

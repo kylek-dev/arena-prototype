@@ -137,6 +137,7 @@ fn condition(condition: &ConditionData) -> String {
         ConditionData::CasterStealthed => "{ type: \"CasterStealthed\" }".to_owned(),
         ConditionData::CasterBehind => "{ type: \"CasterBehind\" }".to_owned(),
         ConditionData::Empowered => "{ type: \"Empowered\" }".to_owned(),
+        ConditionData::IsCastTarget => "{ type: \"IsCastTarget\" }".to_owned(),
         ConditionData::CasterSummons {
             unit,
             at_least,
@@ -1028,6 +1029,19 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
     if let Some(id) = &ability.free_at_aura {
         let _ = writeln!(resources, "    freeAtAura: {},", quote(id));
     }
+    // A channel (ADR 0115): its pulses, its walking speed, whether its
+    // pulses follow the caster, and its effects on completion.
+    if let Some(channel) = &ability.channel {
+        let on_complete: Vec<_> = channel.on_complete.iter().map(effect).collect();
+        let _ = writeln!(
+            resources,
+            "    channel: {{ pulses: {}, movePercent: {}, follow: {}, onComplete: [{}] }},",
+            channel.pulses,
+            channel.move_percent.unwrap_or(100),
+            channel.follow,
+            on_complete.join(", ")
+        );
+    }
     // Relayed through the caster's companion (ADR 0111).
     if let Some(relay) = &ability.relay {
         let range = if relay.range_mm > 0 {
@@ -1282,7 +1296,7 @@ export type SpellCondition =
   | {{ readonly type: \"TargetStunned\" | \"TargetLostControl\" }}
   /* Stealth (ADR 0112): the caster is stealthed; the caster stands in the
    * target's rear half (not a cast gate). */
-  | {{ readonly type: \"CasterStealthed\" | \"CasterBehind\" }}
+  | {{ readonly type: \"CasterStealthed\" | \"CasterBehind\" | \"IsCastTarget\" }}
   /* The caster bears a modifier of this ability (ADR 0114); only a
    * `Conditional`'s own condition. */
   | {{ readonly type: \"Empowered\" }}
@@ -1700,6 +1714,16 @@ export type SpellRow = {{
   /** Once per such aura, ignores its cooldown at a unit bearing the
    * caster's aura of this ability (ADR 0114). */
   readonly freeAtAura?: SpellKey;
+  /** A channel (ADR 0115): `castMs` long, its effects acting `pulses`
+   * times evenly over it, the caster walking at `movePercent` of its speed
+   * (when it may walk), its area following the caster or staying where it
+   * began, and `onComplete` once only after a full run. */
+  readonly channel?: {{
+    readonly pulses: number;
+    readonly movePercent: number;
+    readonly follow: boolean;
+    readonly onComplete: readonly SpellEffectData[];
+  }};
   /** Resolved through the caster's companion (ADR 0111): always, or as a
    * fallback within `rangeMm` of it. */
   readonly relay?: {{

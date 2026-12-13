@@ -989,9 +989,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 29, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 30, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 29, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 30, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -1745,8 +1745,8 @@ fn malformed_frames_are_rejected_not_trusted() {
     );
     let mut bad_action = ClientMessage::Input(input(1)).encode();
     let action_tag = bad_action.len() - 5;
-    // Past every spell the data holds (one varint byte).
-    bad_action[action_tag] = 127;
+    // Past every spell the data holds (a varint of one or more bytes).
+    bad_action.splice(action_tag..=action_tag, past_every_spell());
     assert_eq!(
         ClientMessage::decode(&bad_action),
         Err(DecodeError::Malformed)
@@ -3534,6 +3534,20 @@ fn seat_classes_decode_within_bounds() {
 /// A 1v1 snapshot frame carrying exactly the event encoded as `event`
 /// (bytes), at tick 1: the frame of a snapshot without events, with its
 /// empty event list replaced.
+/// The varint of the first spell index the data does not define: one byte
+/// below 128 spells, two from there (ADR 0093's varint `WireSpell`).
+fn past_every_spell() -> Vec<u8> {
+    postcard::to_allocvec(&u32::try_from(SpellId::count()).unwrap()).unwrap()
+}
+
+/// `bytes` with the one-byte spell index at `at` replaced by
+/// [`past_every_spell`].
+fn with_spell_past(bytes: &[u8], at: usize) -> Vec<u8> {
+    let mut bytes = bytes.to_vec();
+    bytes.splice(at..=at, past_every_spell());
+    bytes
+}
+
 fn frame_with_event_bytes(event: &[u8]) -> Vec<u8> {
     let base = Snapshot::capture(&colosseum(1), 0, Vec::new(), &[true, true]);
     let mut frame = ServerMessage::Snapshot(base).encode();
@@ -3546,8 +3560,7 @@ fn frame_with_event_bytes(event: &[u8]) -> Vec<u8> {
 #[test]
 fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
     let base = Snapshot::capture(&colosseum(1), 0, Vec::new(), &[true, true]);
-    let past = u8::try_from(SpellId::count()).unwrap();
-    assert!(past < 0x80, "a one-byte spell index");
+    let count = SpellId::count();
     // Per event: the byte of a spell index, and the byte of an enum with its
     // first value out of range.
     let at: [(usize, Option<(usize, u8)>); 11] = [
@@ -3593,12 +3606,10 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
         unknown[0] = 24;
         malformed(&unknown);
         assert!(
-            bytes[spell_at] < past,
+            bytes[spell_at] < 0x80 && usize::from(bytes[spell_at]) < count,
             "{event:?}: byte {spell_at} is a spell"
         );
-        let mut spell = bytes.clone();
-        spell[spell_at] = past;
-        malformed(&spell);
+        malformed(&with_spell_past(&bytes, spell_at));
         if let Some((at, value)) = enum_at {
             let mut out_of_range = bytes.clone();
             out_of_range[at] = value;
@@ -3633,8 +3644,8 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
         Ok(ServerMessage::Snapshot(snapshot))
     );
     let bytes = postcard::to_allocvec(&resolved).unwrap();
+    assert!(ServerMessage::decode(&frame_with_event_bytes(&with_spell_past(&bytes, 2))).is_err());
     for bad in [
-        past,
         u8::try_from(WireSpell::named("test_ground_font").index()).unwrap(),
         u8::try_from(WireSpell::named("pulse").index()).unwrap(),
     ] {
@@ -4601,6 +4612,54 @@ fn ground_points_decode_only_for_ground_spells_and_in_bounds() {
     );
     assert_eq!(
         broken(|cast| cast.target = Some(1)),
+        Err(DecodeError::OverLimit)
+    );
+}
+
+/// Channels on the wire (ADR 0115): a channel rides the existing cast
+/// fields, one whose pulses stay where it began carrying that place as its
+/// point. Its snapshot round-trips; without the point, or with a point on
+/// a channel that follows its caster, it is refused.
+#[test]
+fn channels_decode_with_their_fixed_point_only() {
+    let mut arena = Arena::seated(
+        arena_map::colosseum().layout,
+        &[
+            arena_sim::classes::Class::TestMelee,
+            arena_sim::classes::Class::Test,
+        ],
+    )
+    .unwrap();
+    let at = arena.fighters()[0].position;
+    let events = arena.step(&[ArenaCommand::Cast {
+        actor: 0,
+        spell: SpellId::named("test_wake"),
+        target: Some(0),
+    }]);
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, ArenaEvent::Rejected { .. })),
+        "{events:?}"
+    );
+    let snapshot = Snapshot::capture(&arena, 0, Vec::new(), &[true, true]);
+    assert_eq!(
+        snapshot.fighters[0].active_cast.and_then(|cast| cast.point),
+        Some(at.into())
+    );
+    let message = ServerMessage::Snapshot(snapshot.clone());
+    assert_eq!(ServerMessage::decode(&message.encode()), Ok(message));
+    let mut lost = snapshot.clone();
+    lost.fighters[0].active_cast.as_mut().unwrap().point = None;
+    assert_eq!(
+        ServerMessage::decode(&ServerMessage::Snapshot(lost).encode()),
+        Err(DecodeError::OverLimit)
+    );
+    let mut following = snapshot;
+    let cast = following.fighters[0].active_cast.as_mut().unwrap();
+    cast.spell = WireSpell::named("test_floodtide");
+    assert_eq!(
+        ServerMessage::decode(&ServerMessage::Snapshot(following).encode()),
         Err(DecodeError::OverLimit)
     );
 }

@@ -59,6 +59,36 @@ export function castProgress(cast: ActiveCast): number {
   return Math.min(1, Math.max(0, elapsed / cast.totalTicks));
 }
 
+/** A channel's rules (ADR 0115), or null for a plain cast. */
+export function channelOf(spell: SpellKey): SpellRow["channel"] | null {
+  return spellRow(spell).channel ?? null;
+}
+
+/** How full a cast bar is at `progress` (`0`–`1` of the cast): a cast
+ * fills up, a channel (ADR 0115) drains down from full. */
+export function castFill(spell: SpellKey, progress: number): number {
+  const clamped = Math.min(1, Math.max(0, progress));
+  return channelOf(spell) ? 1 - clamped : clamped;
+}
+
+/** Where an ending cast bar's fill starts, as a fraction of the bar, from
+ * `progress`, the fill it stood at as the cast ended: a cancelled cast
+ * drains back from there, a completed or interrupted one shows full; a
+ * channel (ADR 0115) always starts from its drained fill, never jumping
+ * back to full. */
+export function endingFill(spell: SpellKey, outcome: string, progress: number): number {
+  const clamped = Math.min(1, Math.max(0, progress));
+  return channelOf(spell) || outcome === "cancelled" ? clamped : 1;
+}
+
+/** Where a channel's bar is marked for its pulses, as fractions of the bar
+ * from its left end: one mark between each pair of pulses (the pulses
+ * act evenly, the last as the bar empties). None for a plain cast. */
+export function pulseMarks(spell: SpellKey): number[] {
+  const pulses = channelOf(spell)?.pulses ?? 0;
+  return Array.from({ length: Math.max(0, pulses - 1) }, (_, index) => (index + 1) / pulses);
+}
+
 /** Resource fill percentage in `[0, 100]` for a unit frame meter. */
 export function resourcePercent(resource: number, maxResource: number): number {
   if (!Number.isFinite(resource) || !Number.isFinite(maxResource) || maxResource <= 0) return 0;

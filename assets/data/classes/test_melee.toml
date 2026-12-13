@@ -45,12 +45,17 @@ start = 100
 regen = { amount = 1, every_ms = 100 }
 gains = []
 
-# Built only by swings, so the resource gained per swing shows.
+# Built by swings, so the resource gained per swing shows, and by Test
+# Floodtide when its channel runs its full length (ADR 0115: Floodtide
+# Canticle's "generates 20 Cadence when the channel completes").
 [[resources]]
 id = "Energy"
 max = 100
 start = 0
-gains = [{ trigger = "OnSwing", amount = 4 }]
+gains = [
+  { trigger = "OnSwing", amount = 4 },
+  { trigger = "OnSpellCompleted", amount = 20, abilities = ["test_floodtide"] },
+]
 
 # Slice 1.9 (ADR 0108): resource systems. Momentum is the finishers' and
 # rate modifiers' resource: built by Test Offering, by Test Burst's hits (5
@@ -2348,3 +2353,112 @@ effects = [
   { type = "HealingDone", percent = 10, companion_down = true },
   { type = "ResourceGain", resource = "Momentum", gain = { trigger = "OnDamageTaken", amount = 4, from_aura = "test_challenge", while_aura = "test_bell", per_second = 6 } },
 ]
+
+# Slice 1.13b (ADR 0115): channels and casting while moving. Test values,
+# not a design.
+#
+# Millwheel's shape: a 3 s channel at an enemy within 4 m (its start
+# condition), walked at 70% speed, paid and cooling down as it starts,
+# whose four pulses strike, within 4 m of the caster wherever it stands
+# then, its target and up to 2 other enemies bearing the caster's Test Pin
+# or Test Venom (the Gladiator's debuffs' stand-ins), the target first.
+[[abilities]]
+id = "test_millwheel"
+name = "Test Millwheel"
+target_type = "Enemy"
+resource = "Momentum"
+resource_cost = 30
+cast_time_ms = 3_000
+cooldown_ms = 35_000
+gcd = "Normal"
+range_mm = 4_000
+cast_while_moving = true
+school = "Martial"
+effects = [{ type = "Damage", amount = 900, categories = ["Physical"] }]
+
+[abilities.channel]
+pulses = 4
+move_percent = 70
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 4_000 }
+affects = "Enemies"
+max_targets = 3
+filters = [
+  { type = "Any", conditions = [
+    { type = "IsCastTarget" },
+    { type = "TargetHasAura", ability = "test_pin", own = true },
+    { type = "TargetHasAura", ability = "test_venom", own = true },
+  ] },
+]
+
+# Floodtide Canticle's shape: a 4 s channel that must stand still, eight
+# pulses healing the caster and its two nearest allies within 12 m, and
+# only if it runs its full length one harmful effect off each of them
+# (any dispel type, no crowd control) and 20 Energy (the class's gain
+# rule above).
+[[abilities]]
+id = "test_floodtide"
+name = "Test Floodtide"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 4_000
+cooldown_ms = 120_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = false
+school = "Song"
+effects = [{ type = "Heal", amount = 1_200 }]
+
+[abilities.channel]
+pulses = 8
+on_complete = [{ type = "Cleanse", types = ["Magic", "Poison", "Curse", "Bleed"], include_control = false, max = 1 }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 12_000 }
+affects = "Allies"
+max_targets = 3
+
+# A channel whose pulses stay where it began: 2 s, walked at full speed,
+# two pulses on up to 3 enemies within 3 m of where the caster stood as
+# it started.
+[[abilities]]
+id = "test_wake"
+name = "Test Wake"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 2_000
+cooldown_ms = 20_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "Damage", amount = 600, categories = ["Shadow"] }]
+
+[abilities.channel]
+pulses = 2
+follow = false
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 3_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Sap Draught's "usable while moving" on a timed cast: a 1 s self-heal
+# that walking does not stop (Sap Draught itself is instant, and an
+# instant is always usable while moving).
+[[abilities]]
+id = "test_draught"
+name = "Test Draught"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 1_000
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+effects = [{ type = "Heal", amount = 3_600 }]

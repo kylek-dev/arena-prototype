@@ -512,6 +512,8 @@ impl Predictor {
         };
         // Nor swings (ADR 0099): their damage and kills are the server's.
         arena.set_auto_attacks(false);
+        // A channel kept to slow the walk only counts down (ADR 0115).
+        arena.set_replaying(true);
         for (_, input) in &self.pending {
             step(&mut arena, actor, *input);
         }
@@ -530,10 +532,18 @@ impl Predictor {
 /// in progress or held spell, and of its auras only crowd control and
 /// movement speed, which change how it moves. Damage and healing over time
 /// and damage modifiers are left to the server, so a replay never pulses
-/// damage or predicts a kill.
+/// damage or predicts a kill. A channel that slows its caster's walk
+/// (ADR 0115) stays, and the replay only counts it down
+/// (`Arena::set_replaying`), so walking while channelling predicts the
+/// server's pace.
 fn strip_unpredicted(fighter: &mut Combatant) {
     use arena_sim::auras::AuraEffect;
-    fighter.active_cast = None;
+    if !fighter
+        .channel()
+        .is_some_and(|channel| channel.move_percent < 100)
+    {
+        fighter.active_cast = None;
+    }
     fighter.buffered_cast = None;
     // Telegraphs and zones act on others (ADR 0102): never replayed.
     fighter.areas.clear();
@@ -568,7 +578,7 @@ impl Predictor {
         for fighter in &mut stripped.fighters {
             let mut combatant = fighter.combatant();
             strip_unpredicted(&mut combatant);
-            fighter.active_cast = None;
+            fighter.active_cast = combatant.active_cast.map(Into::into);
             fighter.buffered_cast = None;
             fighter.auras = crate::WireAuras(combatant.auras);
             fighter.areas = crate::WireAreas::default();
@@ -578,6 +588,7 @@ impl Predictor {
             return None;
         };
         arena.set_auto_attacks(false);
+        arena.set_replaying(true);
         if arena.slots().get(actor).map(|slot| slot.occupant)
             != Some(arena_sim::arena::Occupant::Player)
         {
@@ -805,6 +816,64 @@ mod tests {
             }
         }
         assert!(moved_by_shove);
+    }
+
+    /// ADR 0115: walking while channelling a channel that slows its
+    /// caster is replayed at the channel's pace, so once the server's
+    /// channel is known the prediction never rubber-bands, through to the
+    /// channel's end and the full speed after it.
+    #[test]
+    fn walking_while_channelling_is_replayed_at_the_channels_pace() {
+        use arena_sim::arena::{CastAction, Position};
+        use arena_sim::classes::{Class, Resource};
+        use arena_sim::spells::SpellId;
+        let millwheel = SpellId::named("test_millwheel");
+        let server = Arena::seated(layout(), &[Class::TestMelee, Class::TestMelee]).unwrap();
+        let at = server.fighters()[0].position;
+        let mut fighters = server.fighters().to_vec();
+        fighters[1].position = Position {
+            x: at.x,
+            z: at.z + 2_000,
+        };
+        fighters[0].set_resource(Resource::Momentum, 100);
+        let mut server = Arena::restore(layout(), 0, fighters, None).unwrap();
+        server.set_auto_attacks(false);
+        let walk = |seq: u32| ActorInput {
+            movement: Some(Axes { x: 1000, z: 0 }),
+            facing: Some(0),
+            action: (seq == 1).then_some(CastAction::Cast {
+                spell: millwheel,
+                target: Some(1),
+            }),
+            ..ActorInput::default()
+        };
+        let mut predictor = Predictor::default();
+        predictor.reconcile(&layout(), 0, server.fighters().to_vec(), None, 0, 0);
+        let mut sent = Vec::new();
+        let mut known = None;
+        let total = millwheel.spell().cast_ticks;
+        for seq in 1..=total + 20 {
+            let input = walk(seq);
+            predictor.apply(seq, input).unwrap();
+            sent.push(input);
+            if seq > 2 {
+                server_tick(&mut server, Some(sent[(seq - 3) as usize]));
+                predictor.reconcile(
+                    &layout(),
+                    server.tick(),
+                    server.fighters().to_vec(),
+                    None,
+                    0,
+                    seq - 2,
+                );
+                if server.fighters()[0].active_cast.is_some() && known.is_none() {
+                    known = Some(predictor.corrections());
+                }
+            }
+        }
+        let known = known.expect("the server started the channel");
+        assert!(server.fighters()[0].active_cast.is_none(), "it ended");
+        assert_eq!(predictor.corrections(), known);
     }
 
     #[test]

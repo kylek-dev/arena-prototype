@@ -587,6 +587,60 @@
   --bar-color: var(--pal-ochre-1);
   --spark: var(--pal-gold-6);
 }
+/* A channel (ADR 0115) drains from full instead of filling, in deep to
+   bright teal rather than the cast's gold, so the two never read alike;
+   the frame bar is marked between its pulses. */
+:is(.cast-track, .nameplate-cast).channel :is(.cast-fill, .nameplate-cast-fill) {
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--pal-night-12) 24%, transparent) 0%,
+      transparent 42%,
+      color-mix(in srgb, var(--pal-night-1) 45%, transparent) 100%
+    ),
+    linear-gradient(
+      90deg,
+      var(--pal-teal-2) 0%,
+      var(--pal-teal-3) 55%,
+      var(--pal-teal-4) 88%,
+      var(--pal-teal-5) 100%
+    );
+}
+.cast-track.channel .cast-fill {
+  --spark: var(--pal-teal-5);
+}
+/* A completed channel flashes and bursts in teal, not the cast's gold. */
+.cast-ending.completed.channel .cast-tint {
+  background: var(--pal-teal-5);
+}
+.cast-ending.channel .cast-burst {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--pal-teal-5) 30%,
+    var(--pal-night-12) 50%,
+    var(--pal-teal-5) 70%,
+    transparent
+  );
+  filter: drop-shadow(0 0 4px var(--pal-teal-4));
+}
+.cast-pulses {
+  position: absolute;
+  inset: calc(var(--cast-s) * var(--cast-trough-top)) calc(var(--cast-s) * var(--cast-trough-right))
+    calc(var(--cast-s) * var(--cast-trough-bottom)) calc(var(--cast-s) * var(--cast-trough-left));
+  z-index: 2;
+  pointer-events: none;
+}
+/* A notch between pulses: a dark hairline with a faint lit edge. */
+.cast-pulse {
+  position: absolute;
+  top: 12%;
+  bottom: 12%;
+  width: 1px;
+  translate: -50% 0;
+  background: color-mix(in srgb, var(--pal-night-1) 75%, transparent);
+  box-shadow: 1px 0 0 color-mix(in srgb, var(--pal-night-12) 16%, transparent);
+}
 /* The cast's name and time sit over the fill itself, not the whole trough
    (the fill is inset more at the top than the bottom), in type sized to the
    fill: about a third of the bar's height, never below 8 px. */

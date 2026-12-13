@@ -530,6 +530,7 @@ fn condition_from_data(data: &'static CombatData, condition: &ConditionData) -> 
         ConditionData::CasterStealthed => SpellCondition::CasterStealthed,
         ConditionData::CasterBehind => SpellCondition::CasterBehind,
         ConditionData::Empowered => SpellCondition::Empowered,
+        ConditionData::IsCastTarget => SpellCondition::IsCastTarget,
         ConditionData::CasterSummons {
             unit,
             at_least,
@@ -689,6 +690,16 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             .iter()
             .map(|effect| effect_from_data(data, effect))
             .collect(),
+        channel: ability.channel.as_ref().map(|channel| Channel {
+            pulses: channel.pulses,
+            move_percent: channel.move_percent.unwrap_or(100),
+            follow: channel.follow,
+            on_complete: channel
+                .on_complete
+                .iter()
+                .map(|effect| effect_from_data(data, effect))
+                .collect(),
+        }),
         area: ability.area.as_ref().map(|area| Area {
             zone: area.zone.as_ref().map(|zone| {
                 let first_leaf = ability.effects.iter().flat_map(EffectData::leaves).count();
@@ -1683,6 +1694,32 @@ impl UnitKit {
     }
 }
 
+/// A channel's rules (ADR 0115, M59): its effects act `pulses` times,
+/// evenly over its cast time, the last as it ends; `on_complete` once
+/// after them, only if it ran its full length.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Channel {
+    pub pulses: u32,
+    /// Its caster's walking speed while it lasts, in percent (100 without
+    /// a slow); it walks at all only with `can_cast_while_moving`.
+    pub move_percent: u32,
+    /// Each pulse's area is centred on the caster where it stands then;
+    /// `false`: where it stood as the channel began (the cast's point).
+    pub follow: bool,
+    pub on_complete: Vec<SpellEffect>,
+}
+
+impl Channel {
+    /// Whether a pulse acts as `remaining` of `total` ticks are left: the
+    /// tick where the count of pulses done grows (the last at 0 left).
+    pub fn pulses_at(&self, remaining: u32, total: u32) -> bool {
+        let total = u64::from(total.max(1));
+        let elapsed = total.saturating_sub(u64::from(remaining));
+        let pulses = u64::from(self.pulses);
+        elapsed > 0 && elapsed * pulses / total > (elapsed - 1) * pulses / total
+    }
+}
+
 /// An ability relayed through the caster's companion (ADR 0111, M45):
 /// `summon` (a companion), always from it or as a fallback within `range`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1786,6 +1823,9 @@ pub enum SpellCondition {
     /// The caster bears a modifier of the spell being resolved (ADR 0114);
     /// only a `Conditional`'s own condition.
     Empowered,
+    /// The unit an area weighs is the cast's target (ADR 0115); only in an
+    /// area's filters, which the arena decides.
+    IsCastTarget,
 
     // At least one condition must be true.
     Any(Vec<SpellCondition>),
@@ -2547,6 +2587,9 @@ pub struct Spell {
     /// One cast at a unit bearing the caster's aura of this spell ignores
     /// the cooldown, once per such aura (ADR 0114).
     pub free_at_aura: Option<SpellId>,
+    /// A channel (ADR 0115): pulses over its cast time and an effect on
+    /// completion; `None` for a plain cast.
+    pub channel: Option<Channel>,
     pub effects: Vec<SpellEffect>,
 }
 
@@ -2630,7 +2673,36 @@ impl Spell {
                 other => other.with_triggers(),
             })
             .chain(self.zone_rules().flat_map(|rule| &rule.effects))
+            .chain(
+                self.channel
+                    .iter()
+                    .flat_map(|channel| &channel.on_complete)
+                    .flat_map(|effect| match effect {
+                        SpellEffect::Conditional {
+                            effects, otherwise, ..
+                        } => effects.iter().chain(otherwise).collect::<Vec<_>>(),
+                        other => other.with_triggers(),
+                    }),
+            )
             .collect()
+    }
+
+    /// The leaf number of a channel's first `on_complete` effect (ADR
+    /// 0115): after its own effects' leaves and its zone's.
+    pub fn completion_leaf(&self) -> usize {
+        let on_complete = self.channel.as_ref().map_or(0, |channel| {
+            channel
+                .on_complete
+                .iter()
+                .map(|effect| match effect {
+                    SpellEffect::Conditional {
+                        effects, otherwise, ..
+                    } => effects.len() + otherwise.len(),
+                    other => other.with_triggers().len(),
+                })
+                .sum()
+        });
+        self.leaves().len() - on_complete
     }
 
     /// The rules of the zone its area leaves, in order (ADR 0102; none
@@ -2820,6 +2892,7 @@ impl Spell {
             shared_cooldown: (Vec::new(), 0),
             refund_ticks: 0,
             free_at_aura: None,
+            channel: None,
 
             can_cast_while_moving: false,
             school: None,

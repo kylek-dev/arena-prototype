@@ -125,9 +125,10 @@ pub const MAX_KIT_ABILITIES: usize = 33;
 /// movement fixtures (ADR 0106), to 74 by the resource fixtures
 /// (ADR 0108), to 80 by the summon fixtures (ADR 0110), to 90 by the
 /// companion, relay and mirror fixtures (ADR 0111), to 94 by the
-/// stealth fixtures (ADR 0112), and to 101 by the link fixtures
-/// (ADR 0113).
-pub const MAX_FIXTURE_KIT_ABILITIES: usize = 112;
+/// stealth fixtures (ADR 0112), to 101 by the link fixtures
+/// (ADR 0113), to 112 by the proc fixtures (ADR 0114), and to 120 by the
+/// channel fixtures (ADR 0115).
+pub const MAX_FIXTURE_KIT_ABILITIES: usize = 120;
 
 /// `combat.toml`: rules every class plays by.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -1293,7 +1294,41 @@ pub struct AbilityData {
     /// Pact's Shadeslip). An instant ability cast at a unit. Default none.
     #[serde(default)]
     pub free_at_aura: Option<String>,
+    /// A channel (ADR 0115, M59): `cast_time_ms` is its length, over which
+    /// its `effects` act in even pulses and, only if it runs its full
+    /// length, its `on_complete` effects once. Default none: a plain cast.
+    #[serde(default)]
+    pub channel: Option<ChannelData>,
 }
+
+/// A channelled ability's rules (ADR 0115, M59). Its costs, cooldown and
+/// global cooldown are paid as it starts; its `effects` (with its `area`,
+/// placed anew each pulse) act `pulses` times, evenly over `cast_time_ms`,
+/// the last as it ends; `on_complete` acts after the last pulse, through
+/// the same area, only when nothing ended it early.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChannelData {
+    /// How many times its effects act, 1 to [`MAX_CHANNEL_PULSES`].
+    pub pulses: u32,
+    /// With `cast_while_moving = true`, its caster walks at this percent
+    /// of its speed while it lasts (Millwheel's 70), 1 to 100. Default
+    /// 100; only with `cast_while_moving = true`.
+    #[serde(default)]
+    pub move_percent: Option<u32>,
+    /// Each pulse's area is centred where the caster stands then (`true`,
+    /// the default: Millwheel's pulses follow it) or where it stood as the
+    /// channel began (`false`). Only for an area around the caster.
+    #[serde(default = "yes")]
+    pub follow: bool,
+    /// Effects that act once, after the last pulse, only if the channel
+    /// ran its full length (Floodtide Canticle's cleanse). Default none.
+    #[serde(default)]
+    pub on_complete: Vec<EffectData>,
+}
+
+/// Most pulses a channel has (ADR 0115): one a tick for a second.
+pub const MAX_CHANNEL_PULSES: u32 = 30;
 
 /// Most charges an ability holds (ADR 0114).
 pub const MAX_CHARGES: u32 = 5;
@@ -1384,6 +1419,12 @@ pub enum ConditionData {
     /// during Roar of the Stands). Only as a `Conditional`'s own
     /// condition.
     Empowered,
+    /// The unit an area weighs is the cast's own target (ADR 0115,
+    /// Millwheel: "the current target plus enemies carrying the
+    /// Gladiator's debuffs"). Only in an area's `filters`, on an ability
+    /// cast at a unit, and never in a telegraph or zone; the target, when
+    /// it qualifies, takes the area's first place.
+    IsCastTarget,
     /// At least one of `conditions` holds.
     Any { conditions: Vec<ConditionData> },
     /// Every one of `conditions` holds.
@@ -2391,7 +2432,14 @@ impl AbilityData {
             .iter()
             .flat_map(EffectData::leaves)
             .chain(self.zone_effects())
+            .chain(self.completion_effects().flat_map(EffectData::leaves))
             .collect()
+    }
+
+    /// A channel's `on_complete` effects (ADR 0115; none for another
+    /// ability). Their leaves follow the zone's in [`Self::leaves`].
+    pub fn completion_effects(&self) -> impl Iterator<Item = &EffectData> {
+        self.channel.iter().flat_map(|channel| &channel.on_complete)
     }
 
     /// Every effect of the zone's rules, in order (none without a zone).
@@ -3732,6 +3780,7 @@ fn validate_ability(
     }
     validate_resource_rules(class, ability, rules, &at, errors);
     validate_ability_rules(ability, &at, errors);
+    validate_channel(class, ability, rules, &at, errors);
     let side = ability.area.as_ref().map(|area| area.affects);
     for (index, effect) in ability.effects.iter().enumerate() {
         let at = format!("{at} effect {}", index + 1);
@@ -4202,7 +4251,26 @@ fn validate_area(
         ));
     }
     for (index, filter) in area.filters.iter().enumerate() {
-        validate_condition(filter, &format!("{at} filter {}", index + 1), 1, errors);
+        let at = format!("{at} filter {}", index + 1);
+        validate_filter(filter, &at, 1, errors);
+        // The cast's target (ADR 0115): an ability cast at a unit, its
+        // area acting as it lands.
+        if names_cast_target(filter) {
+            if matches!(
+                ability.target_type,
+                TargetType::SelfTarget | TargetType::Ground
+            ) {
+                errors.push(format!(
+                    "{at}: `IsCastTarget` needs an ability cast at a unit, not `{:?}`",
+                    ability.target_type
+                ));
+            }
+            if ability.lingers() {
+                errors.push(format!(
+                    "{at}: `IsCastTarget` is not for a telegraph or zone"
+                ));
+            }
+        }
     }
     validate_lingering(ability, area, rules, &at, errors);
 }
@@ -4343,6 +4411,34 @@ const MAX_CONDITION_DEPTH: usize = 4;
 
 /// Checks one condition's own values (its ability ids are checked in
 /// [`validate_references`]).
+/// [`validate_condition`] for an area's filter, where `IsCastTarget` may
+/// stand (ADR 0115).
+fn validate_filter(condition: &ConditionData, at: &str, depth: usize, errors: &mut Vec<String>) {
+    match condition {
+        ConditionData::IsCastTarget => {}
+        ConditionData::Any { conditions } | ConditionData::All { conditions }
+            if depth < MAX_CONDITION_DEPTH && !conditions.is_empty() =>
+        {
+            for (index, inner) in conditions.iter().enumerate() {
+                validate_filter(inner, &format!("{at}.{}", index + 1), depth + 1, errors);
+            }
+        }
+        _ => validate_condition(condition, at, depth, errors),
+    }
+}
+
+/// Whether a condition names the cast's target (ADR 0115), in any part of
+/// an `Any` or `All`.
+pub(crate) fn names_cast_target(condition: &ConditionData) -> bool {
+    match condition {
+        ConditionData::Any { conditions } | ConditionData::All { conditions } => {
+            conditions.iter().any(names_cast_target)
+        }
+        ConditionData::IsCastTarget => true,
+        _ => false,
+    }
+}
+
 fn validate_condition(condition: &ConditionData, at: &str, depth: usize, errors: &mut Vec<String>) {
     match condition {
         ConditionData::TargetHealthAbove { percent }
@@ -4383,6 +4479,9 @@ fn validate_condition(condition: &ConditionData, at: &str, depth: usize, errors:
         // resolved is known (`validate_ability`, ADR 0114).
         ConditionData::Empowered => errors.push(format!(
             "{at}: `Empowered` is only a `Conditional`'s own condition"
+        )),
+        ConditionData::IsCastTarget => errors.push(format!(
+            "{at}: `IsCastTarget` is only in an area's `filters`"
         )),
         ConditionData::TargetHasAura { .. }
         | ConditionData::TargetLacksAura { .. }
@@ -4439,7 +4538,8 @@ fn reads_target(condition: &ConditionData) -> bool {
         | ConditionData::TargetHasAura { .. }
         | ConditionData::TargetLacksAura { .. }
         | ConditionData::TargetStunned
-        | ConditionData::TargetLostControl => true,
+        | ConditionData::TargetLostControl
+        | ConditionData::IsCastTarget => true,
     }
 }
 
@@ -6591,6 +6691,130 @@ fn validate_ability_rules(ability: &AbilityData, at: &str, errors: &mut Vec<Stri
         errors.push(format!(
             "{at}: `free_at_aura` is for an instant ability with a cooldown (no charges) cast at a unit"
         ));
+    }
+}
+
+/// Checks a channel (ADR 0115, M59): its pulses and moving, what a
+/// channel cannot be, and its `on_complete` effects as its others.
+fn validate_channel(
+    class: Option<&ClassData>,
+    ability: &AbilityData,
+    rules: Option<&CombatRules>,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    let Some(channel) = &ability.channel else {
+        return;
+    };
+    check_range(
+        channel.pulses,
+        1,
+        MAX_CHANNEL_PULSES,
+        at,
+        "channel.pulses",
+        errors,
+    );
+    if ability.cast_time_ms == 0 || ability.passive {
+        errors.push(format!(
+            "{at}: a `channel` lasts its `cast_time_ms`, which must be above 0 (and it is cast, not passive)"
+        ));
+    } else if channel.pulses > ticks(ability.cast_time_ms) {
+        errors.push(format!(
+            "{at}: `channel.pulses` {} is more than one a tick over `cast_time_ms`",
+            channel.pulses
+        ));
+    }
+    if let Some(percent) = channel.move_percent {
+        check_range(percent, 1, 100, at, "channel.move_percent", errors);
+        if !ability.cast_while_moving {
+            errors.push(format!(
+                "{at}: `channel.move_percent` is for a channel with `cast_while_moving = true`"
+            ));
+        }
+    }
+    if !channel.follow
+        && !ability
+            .area
+            .as_ref()
+            .is_some_and(|area| matches!(area.shape, ShapeData::AroundCaster { .. }))
+    {
+        errors.push(format!(
+            "{at}: `channel.follow = false` is for an area around the caster"
+        ));
+    }
+    if ability.spend_all.is_some()
+        || ability.summons.is_some()
+        || ability.relay.is_some()
+        || ability.instant_in_stealth
+    {
+        errors.push(format!(
+            "{at}: a channel is not a finisher (`spend_all`), needs or spends no `summons`, is not relayed and is never `instant_in_stealth`"
+        ));
+    }
+    match &ability.area {
+        Some(area)
+            if area.delay_ms > 0
+                || area.zone.is_some()
+                || matches!(area.shape, ShapeData::AroundSummon { .. }) =>
+        {
+            errors.push(format!(
+                "{at}: a channel's area acts at each pulse: no telegraph, zone or area around a summon"
+            ));
+        }
+        None if ability.target_type != TargetType::SelfTarget => errors.push(format!(
+            "{at}: a channel at a unit or a point needs an `area` (its pulses reach the units the area picks)"
+        )),
+        _ => {}
+    }
+    if ability
+        .effects
+        .iter()
+        .chain(&channel.on_complete)
+        .flat_map(EffectData::leaves)
+        .any(|leaf| {
+            leaf.moves_caster()
+                || matches!(
+                    leaf,
+                    EffectData::TeleportTarget { .. } | EffectData::Summon { .. }
+                )
+        })
+    {
+        errors.push(format!(
+            "{at}: a channel holds no move of the caster, `TeleportTarget`, `Swap` or `Summon`"
+        ));
+    }
+    let side = ability.area.as_ref().map(|area| area.affects);
+    for (index, effect) in channel.on_complete.iter().enumerate() {
+        let at = format!("{at} `on_complete` {}", index + 1);
+        validate_effect(effect, ability, side, rules, &at, errors);
+        match effect {
+            EffectData::Proc { .. } => validate_proc(ability, effect, rules, &at, errors),
+            EffectData::Shield {
+                on_depleted,
+                on_removed,
+                ..
+            } => {
+                for trigger in [on_depleted, on_removed].into_iter().flatten() {
+                    validate_trigger(class, ability, trigger, rules, &at, errors);
+                }
+            }
+            EffectData::Cleanse { on_each, .. } | EffectData::Purge { on_each, .. } => {
+                for trigger in on_each {
+                    validate_each(class, ability, trigger, rules, &at, errors);
+                }
+            }
+            _ => {}
+        }
+        for leaf in effect.leaves() {
+            if let EffectData::GainResource { resource, .. } = leaf
+                && !class
+                    .is_some_and(|class| class.resources.iter().any(|held| held.id == *resource))
+            {
+                errors.push(format!(
+                    "{at}: `GainResource` `resource` `{resource}` is not a resource of the ability's class"
+                ));
+            }
+        }
     }
 }
 

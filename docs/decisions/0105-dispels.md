@@ -66,7 +66,7 @@ On `test_melee` only (a fixture may hold 56 abilities): `test_hex` (Magic Shadow
 ## Consequences
 
 - Kits write cleanses, purges and transfers as data; ABILITIES §4.7 describes the fields. Every aura must say how it is dispelled.
-- **Not yet expressible, deferred:** Rend the Ward's Soul and Clearwater Rinse's Cadence (resources of slice 1.9; `GainResource` works for existing class resources); Gnaw Away (a hound's command, 1.10); Floodtide Canticle's cleanse on channel completion (1.13); Clearing Refrain's one effect per ally works as `Cleanse { max = 1 }` with the ability's area. Pets in cleanses (1.10). ~~The martial school in the physical test (1.8).~~ Done in 1.8 (ADR 0107): physical schools.
+- **Not yet expressible, deferred:** Rend the Ward's Soul and Clearwater Rinse's Cadence (resources of slice 1.9; `GainResource` works for existing class resources); Gnaw Away (a hound's command, 1.10); ~~Floodtide Canticle's cleanse on channel completion (1.13).~~ Done in 1.13b ([ADR 0115](0115-channels-and-casting-while-moving.md)): a channel's `on_complete`; Clearing Refrain's one effect per ally works as `Cleanse { max = 1 }` with the ability's area. Pets in cleanses (1.10). ~~The martial school in the physical test (1.8).~~ Done in 1.8 (ADR 0107): physical schools.
 - **Kit text in conflict with the decided rules (for the user):** ~~Draw the Taint lists "healing reduction" among what it moves; healing reduction is never dispellable, so the transfer leaves it.~~ **Decided by the user (2026-12-12):** renamed Shoulder the Wound; the transfer may move healing reduction (`include_healing_reduction`, above). Draw Out the Venom's "Blood damage over time" takes no bleed unless the kit names Bleed.
 
 ## Open items

@@ -203,7 +203,8 @@ Implemented (every field required unless marked optional):
 | `keeps_stealth` | boolean, default `false` | Using it never breaks its caster's stealth, nor does its damage, and it is never an ambush (§4.9; Shroud the Eyes, Shadeslip) |
 | `instant_in_stealth` | boolean, default `false` | Instant while its caster is stealthed (§4.9; Shroud the Eyes). Only on a timed ability |
 | `combat_cooldown_ms` | integer, whole ticks, optional | Its cooldown when cast in combat (§4.9; `resources.out_of_combat_ms`), over `cooldown_ms` out of combat (Draw the Veil: none out of combat, 120 s in). Only on an instant ability |
-| `cast_while_moving` | boolean | Whether moving does not stop the cast |
+| `cast_while_moving` | boolean | Whether moving does not stop a timed cast or channel (forced moves included); instants ignore it, being usable on the move already. The one flag for M23's "usable while moving" ([ADR 0115](decisions/0115-channels-and-casting-while-moving.md)) |
+| `channel` | `{ pulses, move_percent?, follow = true, on_complete = [] }`, optional | Makes the timed cast a channel (§4.12, [ADR 0115](decisions/0115-channels-and-casting-while-moving.md)): its effects act `pulses` times (1–30) evenly over `cast_time_ms`, its caster walks at `move_percent` of its speed (only with `cast_while_moving`), its area follows the caster or (`follow = false`, around the caster only) stays where it began, and `on_complete` acts once after a full run |
 | `school` | string | The ability's spell school ([ADR 0107](decisions/0107-spell-schools-and-lockouts.md)): one of `combat.toml`'s `[[schools]]`, or `"None"` for a schoolless ability (Break Free), which no lockout stops. An interrupt locks the school of the cast it stops; spells of other schools stay castable. A physical school makes the ability physical or martial for dispels (§4.7) |
 | `usable_while` | list of `Stun`, `Incapacitate`, `Fear`, `Silence`, `Lockout`, default none | What does not stop the ability ([ADR 0104](decisions/0104-immunity-break-free-and-parry.md)): those crowd controls, and `Lockout`, any interrupt lockout of its school ([ADR 0107](decisions/0107-spell-schools-and-lockouts.md); only on an ability with a school, since no lockout stops a schoolless one). Break Free has the four crowd controls and no school; Sealed Phylactery stun, incapacitate and fear; a hound's command (the fixture `test_command`) `Silence`. Each listed once |
 | `dispel` | `Magic`, `Poison`, `Curse`, `Bleed` or `None`; required unless each aura's effect names its own | The dispel type of every aura the ability leaves ([ADR 0105](decisions/0105-dispels.md), §4.7); an effect that leaves an aura may name its own `dispel`, over the ability's. Every aura has one: a debuff any of the five, a buff `Magic` or `None`. Physical and martial abilities (a `weapon`, `Physical` damage or a physical school) are `None` or `Bleed`; a healing reduction is `None` |
@@ -276,7 +277,7 @@ max_targets = 3
 | `affects` | `Enemies`, `Allies` or `Both` | The caster's enemies; its allies, the caster included; or everyone. Harmful effects (damage, damage over time, crowd control, interrupts, slows, negative `DamageDone`, positive `DamageTaken`) need `Enemies` and heals need `Allies`, whatever the target type; `Both` is only for buffs |
 | `max_targets` | integer | Most units the area affects, at least 1 and at most the `area_caps` (§2.1) of what it does: `damage` with `Damage` or `DamageOverTime`, `crowd_control` with `ApplyCC`, `Interrupt` or a slow (negative `MovementSpeed`), `heal` with `Heal` or `HealOverTime`; an area doing none of these is capped by the roster size (44), allies and enemies together for `Both`. A cap of 1 hits only the first unit (a line that stops at the first enemy) |
 | `order` | `Nearest` (default) or `LowestHealth` | Which units come first when more are inside than `max_targets`: nearest to the centre, or the lowest health fraction (then nearest). `LowestHealth` with `max_targets = 1` and `Allies` is "the lowest-health ally within the radius" |
-| `filters` | list of conditions, default none | §5 conditions each unit must meet, read with the unit as the target: `{ type = "TargetHasAura", ability = "x", own = true }` keeps only units carrying the caster's own aura of `x` |
+| `filters` | list of conditions, default none | §5 conditions each unit must meet, read with the unit as the target: `{ type = "TargetHasAura", ability = "x", own = true }` keeps only units carrying the caster's own aura of `x`; `{ type = "IsCastTarget" }` (only here, on an ability cast at a unit, not in a telegraph or zone) holds for the unit the cast names, which then comes first (§4.12, [ADR 0115](decisions/0115-channels-and-casting-while-moving.md)) |
 
 | Shape `type` | Fields | Reaches |
 |---|---|---|
@@ -717,6 +718,27 @@ effects = [{ type = "ModifyAbilities", duration_ms = 8_000, resource = "Mana", c
 free_at_aura = "shade_pact"
 ```
 
+### 4.12 Channels
+
+Implemented in slice 1.13b ([ADR 0115](decisions/0115-channels-and-casting-while-moving.md), proposed).
+
+A `channel` turns a timed cast into a channel lasting its `cast_time_ms`. Its costs (health included), its cooldown and the GCD are paid as it starts, and nothing is refunded if it ends early. Its `effects` act `pulses` times, evenly, the last as it ends; each pulse picks its units again through the ability's `area`, so line of sight, range and caps are judged per pulse (a channel without an area must be `Self`). After a full run, and only then, `on_complete` acts once through the same area and the cast counts as completed (`CastCompleted`, `OnSpellCompleted` gains, beats). Gains on blows and heals, procs and stealth breaks follow each pulse's own events.
+
+Each tick only its caster is checked: alive, not stunned, incapacitated, feared, silenced, locked out of its school, disarmed (a weapon blow) or unable to act, and still unless `cast_while_moving`. Target, range and conditions hold at the start only (Millwheel's "target within 4 m to start" is an `Enemy` ability with `range_mm = 4_000`). Interrupts end it and lock its school. Another accepted cast ends it (`Cancelled`) and goes off at once; a refused press leaves it running; within its last cast-buffer window a press is held as for any cast. `move_percent` slows its caster's walk while it lasts; `follow = false` keeps an area around the caster where the channel began. Validation refuses channels without a cast time, passive ones, and channels with `spend_all`, summons, a relay, `instant_in_stealth`, moves, a delayed or zone area, or an area around a summon; `ModifyAbilities { instant }` never makes one instant.
+
+```toml
+# Millwheel
+cast_time_ms = 3_000
+cast_while_moving = true
+channel = { pulses = 4, move_percent = 70 }
+area = { shape = { type = "AroundCaster", radius_mm = 4_000 }, affects = "Enemies", max_targets = 3 }
+# Floodtide Canticle (its 20 Cadence: a gain rule { trigger = "OnSpellCompleted", abilities = ["floodtide_canticle"] })
+cast_time_ms = 4_000
+channel = { pulses = 8, on_complete = [{ type = "Cleanse", types = ["Magic", "Poison", "Curse", "Bleed"], include_control = false, max = 1 }] }
+```
+
+An area filter `{ type = "IsCastTarget" }` holds for the unit the cast names; where an area's filters name it the target takes the first place, so the cap never leaves it out. Only in an area's `filters` (in an `Any` or `All` too) of an ability cast at a unit, never in a telegraph or zone. Millwheel's area: `filters = [{ type = "Any", conditions = [{ type = "IsCastTarget" }, { type = "TargetHasAura", ability = "heel_cutter", own = true }, …] }]`. A channel runs on when its target dies or slips into stealth: its pulses pick their units through the area. Any press the cast path accepts ends it, an off-GCD one too (a proposed default).
+
 ## 5. Conditional Casting
 
 Implemented in slice 1.1 ([ADR 0098](decisions/0098-diminishing-returns-conditions-and-passives.md)). A condition is a table with a `type`:
@@ -1027,6 +1049,8 @@ Implemented in slice 1.11 ([ADR 0112](decisions/0112-stealth.md)): the `Stealth`
 Implemented in slice 1.12 ([ADR 0113](decisions/0113-links-and-bonds.md)): the `Link` and `SwapHealth` effects, `leech_percent`, the `BondPartner` target type, units' `guard` shares, gain-rule `caps`, `[links] max_redirect_percent`, the `Transferred` event and `NoBond` rejection, link auras withheld from viewers their caster is hidden from, the client's placeholder tether (§4.10). The link test spells are on the `test_melee` fixture class only. `RULES_VERSION` 28, `PROTOCOL_VERSION` 36.
 
 Implemented in slice 1.13a ([ADR 0114](decisions/0114-procs-and-modifiers.md)): `Proc` effects on auras and `Proc` passives (seven triggers, filters, internal cooldowns, once per unit, the lowest-health ally, `Trigger` shields, one level deep), `ModifyAbilities` (instant, amounts, costs, cooldowns, splash, health paid in a resource, `Empowered`), ability `tags`, `charges`, `shared_cooldown`, `refund_on_kill` and `free_at_aura`, `ReduceCooldown`, gain-rule `per_second` and `from_aura`, `HealingDone { companion_down }`, and each fighter's ledger (§4.11); the unwired passive variants in `spells.rs` are gone. The action bar shows charges and a modified spell; tooltips name charges, shared cooldowns, kill refunds and free casts from the data. The proc test spells are on the `test_melee` fixture class only. `RULES_VERSION` 29, `PROTOCOL_VERSION` 36 (no wire change).
+
+Implemented in slice 1.13b ([ADR 0115](decisions/0115-channels-and-casting-while-moving.md)): channels (§4.12: pulses by count through an area, paid at the start, `on_complete` and completion only on a full run, `move_percent`, `follow`, ended by the caster's controls, silence, lockout, death, moving where it may not, or another accepted cast) and `cast_while_moving` as the one moving flag for timed casts and channels; the client replay keeps a slowing channel so walking while channelling predicts without corrections. The cast bar drains a channel in its own colour, marked between pulses. The channel test spells (`test_millwheel`, `test_floodtide`, `test_wake`, `test_draught`) are on the `test_melee` fixture class only. `RULES_VERSION` 30, `PROTOCOL_VERSION` 36 (no wire change).
 
 Not yet: the proposed fields and effects this draft lists but the loader rejects. Data is embedded at build time; a development reload between matches is future work.
 

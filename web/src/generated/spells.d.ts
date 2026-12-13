@@ -127,6 +127,10 @@ export type SpellKey =
   | "test_quickdraw"
   | "test_lunge"
   | "test_reflexes"
+  | "test_millwheel"
+  | "test_floodtide"
+  | "test_wake"
+  | "test_draught"
   | "break_free";
 
 export type DamageCategory =
@@ -164,7 +168,7 @@ export type SpellCondition =
   | { readonly type: "TargetStunned" | "TargetLostControl" }
   /* Stealth (ADR 0112): the caster is stealthed; the caster stands in the
    * target's rear half (not a cast gate). */
-  | { readonly type: "CasterStealthed" | "CasterBehind" }
+  | { readonly type: "CasterStealthed" | "CasterBehind" | "IsCastTarget" }
   /* The caster bears a modifier of this ability (ADR 0114); only a
    * `Conditional`'s own condition. */
   | { readonly type: "Empowered" }
@@ -582,6 +586,16 @@ export type SpellRow = {
   /** Once per such aura, ignores its cooldown at a unit bearing the
    * caster's aura of this ability (ADR 0114). */
   readonly freeAtAura?: SpellKey;
+  /** A channel (ADR 0115): `castMs` long, its effects acting `pulses`
+   * times evenly over it, the caster walking at `movePercent` of its speed
+   * (when it may walk), its area following the caster or staying where it
+   * began, and `onComplete` once only after a full run. */
+  readonly channel?: {
+    readonly pulses: number;
+    readonly movePercent: number;
+    readonly follow: boolean;
+    readonly onComplete: readonly SpellEffectData[];
+  };
   /** Resolved through the caster's companion (ADR 0111): always, or as a
    * fallback within `rangeMm` of it. */
   readonly relay?: {

@@ -65,6 +65,40 @@ it("shows how a cast ended on the frame's cast bar, then clears it", () => {
   expect(completed.querySelector(".cast-burst")).toBeTruthy();
 });
 
+it("drains a channel's bar and ends it from where it stood, in its own colour (ADR 0115)", () => {
+  const channel = (remainingTicks: number) =>
+    ({ spell: "test_millwheel", remainingTicks, totalTicks: 90 }) as const;
+  const endChannel = (id: number, outcome: CastEnd["outcome"]) =>
+    act(() =>
+      observeCastEnds(
+        snapshot({
+          castEnds: [{ id, unit: "practice-opponent", spell: "test_millwheel", outcome }],
+        }),
+      ),
+    );
+  const { rerender } = render(<UnitFrame role="target" unit={unit({ cast: channel(72) })} />);
+  const live = screen.getByRole("progressbar", { name: "target casting Test Millwheel" });
+  expect(live.classList).toContain("channel");
+  // 18 of 90 ticks gone: the fill has drained to 80%, notched between pulses.
+  expect(live.getAttribute("aria-valuenow")).toBe("80");
+  expect(live.querySelectorAll(".cast-pulse").length).toBeGreaterThan(0);
+  for (const [id, outcome] of [
+    [1, "interrupted"],
+    [2, "completed"],
+  ] as const) {
+    rerender(<UnitFrame role="target" unit={unit({ cast: channel(72) })} />);
+    rerender(<UnitFrame role="target" unit={unit({ cast: null })} />);
+    endChannel(id, outcome);
+    const bar = screen.getByRole("status", {
+      name: `target cast Test Millwheel ${outcome}`,
+    });
+    expect(bar.classList).toContain("channel");
+    // From the drained fill, never back to full.
+    expect(bar.querySelector<HTMLElement>(".cast-fill")?.style.width).toBe("80%");
+    act(() => vi.advanceTimersByTime(ENDING_MS[outcome]));
+  }
+});
+
 it("prefers a new cast over the last one's ending, and ignores other units' endings", () => {
   const { rerender } = render(<UnitFrame role="target" unit={unit({ cast: null })} />);
   ended(1, "completed", "practice-actor-3");

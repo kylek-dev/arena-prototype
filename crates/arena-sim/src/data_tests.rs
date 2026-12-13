@@ -5570,3 +5570,135 @@ fn procs_modifiers_and_cooldown_rules_are_checked() {
         &["which has charges"],
     );
 }
+
+/// A channel (ADR 0115) reads into the rules' `Channel`, its `on_complete`
+/// leaves after its own effects'; each rule refuses what makes no sense.
+#[test]
+fn channels_read_and_are_checked() {
+    let channel = |effects: &str, more: &str, rules: &str| {
+        self_ability(effects, more).replace("cast_time_ms = 0", "cast_time_ms = 3_000")
+            + &format!("\n[abilities.channel]\n{rules}\n")
+    };
+    let heal = r#"[{ type = "Heal", amount = 10 }]"#;
+    let around = "\n[abilities.area]\nshape = { type = \"AroundCaster\", radius_mm = 6_000 }\naffects = \"Allies\"\nmax_targets = 3\n";
+    let cleanse = r#"on_complete = [{ type = "Cleanse", types = ["Magic"], max = 1 }]"#;
+    let data: &'static CombatData = Box::leak(Box::new(
+        with_ability(
+            &(channel(
+                heal,
+                "",
+                &format!("pulses = 4\nmove_percent = 70\nfollow = false\n{cleanse}"),
+            ) + around),
+        )
+        .unwrap(),
+    ));
+    let kit = ArenaKit::from_data(data);
+    let probe = &kit.spells[data.spell_id("immunity_probe").unwrap().index()];
+    let rules = probe.channel.as_ref().expect("a channel");
+    assert_eq!(
+        (rules.pulses, rules.move_percent, rules.follow),
+        (4, 70, false)
+    );
+    assert!(matches!(
+        rules.on_complete.as_slice(),
+        [SpellEffect::Cleanse { .. }]
+    ));
+    assert_eq!(probe.cast_ticks, ticks(3_000));
+    // Its completion's leaf follows the heal's.
+    assert_eq!(probe.leaves().len(), 2);
+    assert_eq!(probe.completion_leaf(), 1);
+    // Without `move_percent` it walks at full speed and follows.
+    let plain: &'static CombatData = Box::leak(Box::new(
+        with_ability(&channel(heal, "", "pulses = 2")).unwrap(),
+    ));
+    let plain_kit = ArenaKit::from_data(plain);
+    let plain_rules = plain_kit.spells[plain.spell_id("immunity_probe").unwrap().index()]
+        .channel
+        .clone()
+        .expect("a channel");
+    assert_eq!((plain_rules.move_percent, plain_rules.follow), (100, true));
+    let refused = |ability: String, parts: &[&str]| {
+        let errors = with_ability(&ability).expect_err("refused");
+        assert_error(&errors, parts);
+    };
+    refused(channel(heal, "", "pulses = 0"), &["`channel.pulses` is 0"]);
+    refused(
+        self_ability(heal, "") + "\n[abilities.channel]\npulses = 2\n",
+        &["lasts its `cast_time_ms`"],
+    );
+    refused(
+        channel(heal, "", "pulses = 20").replace("cast_time_ms = 3_000", "cast_time_ms = 500"),
+        &["more than one a tick"],
+    );
+    refused(
+        channel(heal, "", "pulses = 2\nmove_percent = 70")
+            .replace("cast_while_moving = true", "cast_while_moving = false"),
+        &["`channel.move_percent` is for a channel with `cast_while_moving = true`"],
+    );
+    refused(
+        channel(heal, "", "pulses = 2\nmove_percent = 0"),
+        &["`channel.move_percent` is 0"],
+    );
+    refused(
+        channel(heal, "", "pulses = 2\nfollow = false"),
+        &["`channel.follow = false` is for an area around the caster"],
+    );
+    refused(
+        channel(heal, "instant_in_stealth = true\n", "pulses = 2"),
+        &["never `instant_in_stealth`"],
+    );
+    refused(
+        channel(heal, "", "pulses = 2")
+            .replace("target_type = \"Self\"", "target_type = \"Friendly\"")
+            .replace("range_mm = 0", "range_mm = 30_000"),
+        &["a channel at a unit or a point needs an `area`"],
+    );
+}
+
+/// `IsCastTarget` (ADR 0115) reads as an area filter of an ability cast at
+/// a unit, in an `Any` too, and is refused anywhere else: a cast gate, a
+/// `Self` ability's area, a telegraph.
+#[test]
+fn is_cast_target_is_only_an_area_filter_at_a_unit() {
+    let area = |filters: &str, more: &str| {
+        format!(
+            "\n[abilities.area]\nshape = {{ type = \"AroundCaster\", radius_mm = 4_000 }}\naffects = \"Enemies\"\nmax_targets = 3\n{more}filters = [{filters}]\n"
+        )
+    };
+    let damage = r#"[{ type = "Damage", amount = 10, categories = ["Shadow"] }]"#;
+    let at_enemy = |more: &str, filters: &str, area_more: &str| {
+        self_ability(damage, more)
+            .replace("target_type = \"Self\"", "target_type = \"Enemy\"")
+            .replace("range_mm = 0", "range_mm = 4_000")
+            .replace("cooldown_ms = 0", "cooldown_ms = 20_000")
+            + &area(filters, area_more)
+    };
+    let filter =
+        r#"{ type = "Any", conditions = [{ type = "IsCastTarget" }, { type = "TargetStunned" }] }"#;
+    let data: &'static CombatData =
+        Box::leak(Box::new(with_ability(&at_enemy("", filter, "")).unwrap()));
+    let kit = ArenaKit::from_data(data);
+    let probe = &kit.spells[data.spell_id("immunity_probe").unwrap().index()];
+    assert!(matches!(
+        probe.area.as_ref().unwrap().filters.as_slice(),
+        [crate::spells::SpellCondition::Any(inner)]
+            if inner[0] == crate::spells::SpellCondition::IsCastTarget
+    ));
+    let refused = |ability: String, parts: &[&str]| {
+        let errors = with_ability(&ability).expect_err("refused");
+        assert_error(&errors, parts);
+    };
+    refused(
+        at_enemy("conditions = [{ type = \"IsCastTarget\" }]\n", filter, ""),
+        &["`IsCastTarget` is only in an area's `filters`"],
+    );
+    refused(
+        self_ability(damage, "cooldown_ms = 20_000\n").replace("cooldown_ms = 0\n", "")
+            + &area(filter, ""),
+        &["`IsCastTarget` needs an ability cast at a unit"],
+    );
+    refused(
+        at_enemy("", filter, "delay_ms = 1_000\nwarn_ms = 500\n"),
+        &["`IsCastTarget` is not for a telegraph or zone"],
+    );
+}

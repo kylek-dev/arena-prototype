@@ -52,6 +52,8 @@ pub fn holds_in(
     match condition {
         // The arena decides it with the spell being resolved (ADR 0114).
         SpellCondition::Empowered => false,
+        // The arena decides it with the cast's target (ADR 0115).
+        SpellCondition::IsCastTarget => false,
         SpellCondition::CasterSummons {
             summon,
             at_least,

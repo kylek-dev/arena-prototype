@@ -326,7 +326,14 @@ pub const PROTOCOL_VERSION: u16 = 36;
 ///    a kill; a per-second gain cap and gains from marked dealers; heals
 ///    stronger while the companion is down; the rules' per-fighter ledger
 ///    (hashed, never sent); the melee fixture's proc spells.
-pub const RULES_VERSION: u32 = 29;
+/// 30: channels and casting while moving (ADR 0115): timed casts whose
+///    effects act in even pulses through an area, costs, cooldown and GCD
+///    paid as they start, effects on completion only after a full run,
+///    the caster's walk slowed while a moving channel lasts, pulses at the
+///    start position or following the caster, ended by the caster's own
+///    loss of control, silence, lockout, death, moving where it may not,
+///    or another accepted cast; the melee fixture's channel spells.
+pub const RULES_VERSION: u32 = 30;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub

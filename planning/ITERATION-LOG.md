@@ -1608,3 +1608,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical; none of the implementer's not-expressible items is needed by a kit. Important (fixed): Sink to the Roots' 40 m rule, proc category filters per hit (Crucible Blow), cooldown modifiers no longer touch charged abilities; the Ghoul refresh tested. Minor (fixed): aura-end effects and damage-over-time procs refused where unsupported, a full ledger refusing free casts, Lifeprice reading the modified cost, rim priority, tooltips for the new fields.
 - **Learnings:** check "not expressible" lists against the kits before building more engine; most were not needed.
 - **Next Recommended Slice:** 1.13b, channels and casting while moving (`auto/mech-channels`).
+
+## 2026-12-13 — Class kits slice 1.13b: channels and casting while moving
+- **Branch / Commit:** `auto/mech-channels`
+- **Base / PR:** `auto/mech-procs` (#201), stacked
+- **Lane:** A, with a Lane B part (channel bar and pulse notches; pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.13b, matrix rows M59 and M23's moving part (ADR 0115 proposed).
+- **Changes:** channels with counted pulses and completion effects; per-tick caster checks; interrupts lock the channel's school; slowed movement while channelling with client prediction; fixed or following areas; `IsCastTarget` area filter; `cast_while_moving` unified; channel bar; protocol tests made independent of one-byte spell indices; rules 29→30 (wire unchanged).
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1263 Rust, 60 Python, 75 node, 103 Vitest files / 739 tests; headless winner 0 and channels scenario; smoke 1142 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical. Important (fixed): Millwheel's "current target plus marked enemies" filter built here (`IsCastTarget`, target ranked first). Minor (fixed): presses refused by the lag-compensated path no longer end a channel, channel endings start drained with a teal flash, off-GCD presses recorded as a proposed default, tests for a target dying or stealthing mid-channel, ADR 0105's deferral struck.
+- **Learnings:** the spell count passed 127, so tests must not assume one-byte varint spell indices.
+- **Next Recommended Slice:** 1.13c, spreading and consuming damage over time (`auto/mech-dot-spread`).

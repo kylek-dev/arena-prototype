@@ -519,7 +519,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
     shared cooldown, the per-second gain cap, auras refreshed by a
     summon's hits, a pet swing applying an aura, effects when an aura
     ends, and passives conditional on the companion being down.
-  - [ ] **1.13b Channels and casting while moving.** Channels with pulses
+  - [x] **1.13b Channels and casting while moving.** Done: `channel = { pulses, move_percent, follow, on_complete }` with counted pulses, costs paid at the start, completion effects and gains only on a full run, interrupts locking the channel's school, slowed movement with prediction, fixed or following areas, the `IsCastTarget` area filter ranked first in the cap (Millwheel), one `cast_while_moving` flag, Floodtide's completion cleanse; a draining channel bar with pulse notches (pending human review); rules 30, ADR 0115. Channels with pulses
     and an on-completion effect, movement while channelling, start
     conditions, pulses following the caster (M59), interruptible channels
     lockable by school, abilities usable while moving (M23, Sap Draught).

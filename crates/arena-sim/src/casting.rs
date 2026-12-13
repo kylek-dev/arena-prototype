@@ -187,6 +187,14 @@ impl CastingState {
                 Ok(Some(PreparedCast { spent, ..prepared }))
             }
 
+            // A channel (ADR 0115) pays as it starts: its pulses act
+            // before it ends, so ending it early refunds nothing.
+            CastStart::Casting if spell.channel.is_some() => {
+                let spent = pay_costs(caster, spell, &costs);
+                self.pending = Some(PreparedCast { spent, ..prepared });
+                Ok(None)
+            }
+
             CastStart::Casting => {
                 self.pending = Some(prepared);
                 Ok(None)
@@ -422,6 +430,15 @@ fn pay_costs(
             .get_mut(&resource)
             .map_or(0, std::mem::take)
     })
+}
+
+/// What may end a channel each tick (ADR 0115): what stops a timed cast
+/// in its caster (death, crowd control, a silence or lockout of its
+/// school, a disarm of a weapon blow, an immunity that keeps it from
+/// acting, moving unless it is cast while moving). Its target, range,
+/// conditions and costs are judged only as it starts.
+pub fn check_channel(spell: &Spell, caster: &CasterContext<'_>) -> Result<(), CastError> {
+    check_caster(spell, caster)
 }
 
 fn check_caster(spell: &Spell, caster: &CasterContext<'_>) -> Result<(), CastError> {

@@ -137,7 +137,9 @@ pub fn modified(def: &mut crate::spells::Spell, auras: &crate::auras::Auras) {
     }
     let mut percent: Vec<(Resource, i32)> = Vec::new();
     for modify in modifiers_of(auras, spell) {
-        if modify.instant {
+        // A channel (ADR 0115) is never made instant: its length is its
+        // pulses' time.
+        if modify.instant && def.channel.is_none() {
             def.cast_ticks = 0;
         }
         // Not a spell with charges: they recharge by its own cooldown.

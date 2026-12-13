@@ -23,6 +23,9 @@ pub struct ActiveCast {
     cooldown_ticks: u32,
     // Whether starting this cast started the GCD (anything but OffGcd).
     started_gcd: bool,
+    // A channel (ADR 0115): its cooldown started with it, and ending it
+    // early refunds no GCD.
+    channel: bool,
 }
 
 impl ActiveCast {
@@ -39,7 +42,22 @@ impl ActiveCast {
             total_ticks,
             cooldown_ticks,
             started_gcd,
+            channel: false,
         }
+    }
+
+    /// This cast as a channel (ADR 0115): its cooldown already runs, and
+    /// ending it early keeps its GCD.
+    pub const fn channelled(self) -> Self {
+        Self {
+            channel: true,
+            cooldown_ticks: 0,
+            ..self
+        }
+    }
+
+    pub const fn is_channel(&self) -> bool {
+        self.channel
     }
 
     pub const fn cooldown_ticks(&self) -> u32 {
@@ -196,12 +214,19 @@ impl CombatState {
             return Ok(CastStart::Instant(spell.id));
         }
 
+        // A channel (ADR 0115) starts its cooldown as it starts: its
+        // pulses act before it ends, so ending it early must not free it.
+        let channel = spell.channel.is_some();
+        if channel {
+            self.start_personal_cooldown(spell.id, spell.cooldown_ticks);
+        }
         self.active_cast = Some(ActiveCast {
             spell_id: spell.id,
             remaining_ticks: spell.cast_ticks,
             total_ticks: spell.cast_ticks,
-            cooldown_ticks: spell.cooldown_ticks,
+            cooldown_ticks: if channel { 0 } else { spell.cooldown_ticks },
             started_gcd: starts_gcd,
+            channel,
         });
 
         Ok(CastStart::Casting)
@@ -231,7 +256,9 @@ impl CombatState {
 
         if let Some(cast) = finished {
             self.active_cast = None;
-            self.start_personal_cooldown(cast.spell_id, cast.cooldown_ticks);
+            if !cast.channel {
+                self.start_personal_cooldown(cast.spell_id, cast.cooldown_ticks);
+            }
             return Some(cast.spell_id);
         }
 
@@ -242,9 +269,10 @@ impl CombatState {
     // A cast that started the GCD refunds it: casting blocks every other spell,
     // so the whole running GCD is this cast's. An OffGcd cast leaves a GCD
     // from an earlier spell running. Personal cooldowns keep running.
+    // A channel (ADR 0115) keeps its GCD: it acted before it ended.
     pub fn interrupt_cast(&mut self) -> Option<SpellId> {
         let cast = self.active_cast.take()?;
-        if cast.started_gcd {
+        if cast.started_gcd && !cast.channel {
             self.gcd_remaining = 0;
         }
         Some(cast.spell_id)
