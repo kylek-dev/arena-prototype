@@ -1629,10 +1629,10 @@ impl SpellId {
         &CombatData::embedded().ability(self).id
     }
 
-    /// The visual the data gives its hits (`vfx`), if any. Presentation
-    /// only: the rules never read it.
-    pub fn vfx(self) -> Option<crate::data::Vfx> {
-        CombatData::embedded().ability(self).vfx
+    /// Its spell visual's registry key (`vfx_id`, ADR 0122), if the data
+    /// names one. Presentation only: the rules never read it.
+    pub fn vfx_id(self) -> Option<&'static str> {
+        CombatData::embedded().ability(self).vfx_id.as_deref()
     }
 
     /// This spell's rules, from the combat data.

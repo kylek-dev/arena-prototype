@@ -32,3 +32,4 @@ Until slice 0.5, `Hit` and `Healed` said who hit whom and for how much, but not 
 - The feedback line no longer shows an amount (the floating number does): the old amount was the data's, not the hit's.
 - Clients drop aura, control and death events for now (the HUD reads auras from the fighter state); the combat log and death recap (Phase 2) will consume them.
 - Decided by the user (2026-12-12): a death lists the auras it cleared, for the combat log (built with slice 2.4).
+- Slice 2.3 ([ADR 0122](0122-spell-visuals-registry.md)) replaced the `vfx` key with `vfx_id`, a key of the client's visuals registry (`assets/data/visuals.toml`, outside the hashed data); the lightning is its `beam` part, drawn only when the viewer sees both ends.

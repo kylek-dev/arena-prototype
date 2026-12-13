@@ -5,6 +5,10 @@
 # plaguedoctor.toml) followed by the test spells below, so a default fighter
 # knows every spell it knew before classes. Format: docs/ABILITIES.md.
 
+# Spell visuals (ADR 0122): many of these spells name a shared look of
+# assets/data/visuals.toml with `vfx_id`; the rest draw their school's
+# default, so both paths stay exercised.
+
 id = "test"
 name = "Test"
 role = "caster"
@@ -46,6 +50,7 @@ weapon = "none"
 [[abilities]]
 id = "haft_strike"
 name = "Haft Strike"
+vfx_id = "strike"
 # Its tooltip (ADR 0121): placeholders are filled from the data.
 tooltip = "Test spell · weapon blow. Strike an opponent for {damage} {category} damage. A disarm stops it; a silence does not."
 target_type = "Enemy"
@@ -65,6 +70,7 @@ effects = [{ type = "Damage", amount = 3_600, categories = ["Physical"] }]
 [[abilities]]
 id = "blight"
 name = "Blight"
+vfx_id = "hex"
 tooltip = "Test spell · damage over time. Poison an opponent for {total} {category} damage over {duration}, {per_tick} {each}."
 # A painted icon (ADR 0120): optional on the test class, the sample of slice 2.1.
 icon_id = "blight"
@@ -84,6 +90,7 @@ effects = [{ type = "DamageOverTime", amount = 1_500, duration_ms = 6_000, tick_
 [[abilities]]
 id = "wellspring"
 name = "Wellspring"
+vfx_id = "mend"
 tooltip = "Test spell · healing over time. Heal your friendly target, or yourself, for {total} over {duration}, {per_tick} {each}."
 target_type = "Friendly"
 resource = "Mana"
@@ -101,6 +108,7 @@ effects = [{ type = "HealOverTime", amount = 1_500, duration_ms = 6_000, tick_in
 [[abilities]]
 id = "clout"
 name = "Clout"
+vfx_id = "bind"
 tooltip = "Test spell · {control}. Stun an opponent for {duration}: no moving, turning, jumping or casting; {breaks}."
 # A painted icon (ADR 0120), the sample of slice 2.1.
 icon_id = "clout"
@@ -119,6 +127,7 @@ effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 2_000 }]
 [[abilities]]
 id = "slumber"
 name = "Slumber"
+vfx_id = "bind"
 tooltip = "Test spell · {control}. Put an opponent to sleep for {duration}; {breaks}."
 target_type = "Enemy"
 resource = "Mana"
@@ -135,6 +144,7 @@ effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 6_000 }]
 [[abilities]]
 id = "dread"
 name = "Dread"
+vfx_id = "bind"
 tooltip = "Test spell · {control}. An opponent flees from you for {duration}, unable to act; {breaks}."
 target_type = "Enemy"
 resource = "Mana"
@@ -151,6 +161,7 @@ effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 4_000 }]
 [[abilities]]
 id = "hush"
 name = "Hush"
+vfx_id = "bind"
 tooltip = "Test spell · {control}. An opponent cannot cast spells for {duration}; weapon blows still work."
 target_type = "Enemy"
 resource = "Mana"
@@ -167,6 +178,7 @@ effects = [{ type = "ApplyCC", category = "Silence", duration_ms = 3_000 }]
 [[abilities]]
 id = "thornbind"
 name = "Thornbind"
+vfx_id = "bind"
 tooltip = "Test spell · {control}. Root an opponent in place for {duration}. They can still turn and cast; {breaks}."
 target_type = "Enemy"
 resource = "Mana"
@@ -183,6 +195,7 @@ effects = [{ type = "ApplyCC", category = "Root", duration_ms = 4_000 }]
 [[abilities]]
 id = "wrench"
 name = "Wrench"
+vfx_id = "bind"
 tooltip = "Test spell · {control}. Disarm an opponent for {duration}: no weapon blows."
 target_type = "Enemy"
 resource = "Mana"
@@ -199,6 +212,7 @@ effects = [{ type = "ApplyCC", category = "Disarm", duration_ms = 5_000 }]
 [[abilities]]
 id = "hobble"
 name = "Hobble"
+vfx_id = "hex"
 tooltip = "Test spell · movement. Slow an opponent's movement by {percent} for {duration}."
 target_type = "Enemy"
 resource = "Mana"
@@ -231,6 +245,7 @@ effects = [{ type = "MovementSpeed", percent = 40, duration_ms = 6_000 }]
 [[abilities]]
 id = "fervor"
 name = "Fervor"
+vfx_id = "ward"
 tooltip = "Test spell · modifier. Raise the damage you deal by {percent} for {duration}."
 target_type = "Self"
 resource = "Mana"
@@ -247,6 +262,7 @@ effects = [{ type = "DamageDone", percent = 25, duration_ms = 10_000 }]
 [[abilities]]
 id = "mark_of_ruin"
 name = "Mark of Ruin"
+vfx_id = "hex"
 tooltip = "Test spell · modifier. An opponent takes {percent} more damage for {duration}."
 target_type = "Enemy"
 resource = "Mana"
@@ -263,6 +279,7 @@ effects = [{ type = "DamageTaken", percent = 20, duration_ms = 8_000 }]
 [[abilities]]
 id = "bulwark"
 name = "Bulwark"
+vfx_id = "ward"
 tooltip = "Test spell · modifier. Your friendly target, or you, take {percent} less damage for {duration}."
 target_type = "Friendly"
 resource = "Mana"
@@ -284,6 +301,7 @@ effects = [{ type = "DamageTaken", percent = -30, duration_ms = 6_000 }]
 [[abilities]]
 id = "test_verdict"
 name = "Test Verdict"
+vfx_id = "heavy-bolt"
 target_type = "Enemy"
 resource = "Mana"
 resource_cost = 10
@@ -321,6 +339,7 @@ effects = [{ type = "Damage", amount = 4_200, categories = ["Poison"], scale = {
 [[abilities]]
 id = "test_tend"
 name = "Test Tend"
+vfx_id = "mend"
 target_type = "Friendly"
 resource = "Mana"
 resource_cost = 10

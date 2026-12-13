@@ -1,0 +1,972 @@
+//! Spell visuals (ADR 0122): every spell's look comes from the registry
+//! (`assets/data/visuals.toml`, [`registry`]) by its data `vfx_id`, or its
+//! school's default. Presentation only: the rules have already resolved
+//! everything drawn here, and nothing feeds back into the simulation.
+//!
+//! Two sources drive it. Events start short effects kept in [`Effects`]:
+//! a spell landing on a unit (a hit or heal, an aura or control it lays,
+//! an interrupt; drawn once a tick however many of these it sends) flies a
+//! projectile or bursts, a hit may draw the lightning beam
+//! ([`crate::lightning`]), an instant cast flashes on the caster's hand and
+//! a teleport leaves a streak. The server's state
+//! drives the lasting parts each frame: a cast glow while a unit casts or
+//! channels, motes while it bears an aura, a glyph in each ground area and
+//! a trail while a unit is moved. Every effect list has a fixed capacity
+//! from the registry's limits (the oldest goes first), and all of it is
+//! written into one additive, unlit mesh rebuilt in reused buffers: no
+//! entity or allocation churn, no lights (WebGL2 keeps one), one draw.
+//!
+//! Hiding (ADR 0109, 0112): nothing is drawn for a unit this player must
+//! not see. The server already drops events naming a hidden unit; here a
+//! projectile and a beam also need their caster shown, an impact its unit,
+//! a cast glow, aura or trail its unit, and a ground glyph its owner.
+mod geometry;
+pub(crate) mod registry;
+#[cfg(test)]
+mod tests;
+
+use arena_sim::{
+    arena::{Interrupter, Position, Source},
+    spells::{SpellId, SpellType},
+    zones::Phase,
+};
+use bevy::{
+    asset::RenderAssetUsages,
+    camera::visibility::NoFrustumCulling,
+    light::{NotShadowCaster, NotShadowReceiver},
+    mesh::PrimitiveTopology,
+    prelude::*,
+};
+
+use crate::{FighterVisual, Practice, lightning, world};
+use geometry::Geometry;
+use registry::{Limits, Look, Registry};
+
+/// Points a movement trail keeps (one sampled per few centimetres moved).
+const TRAIL_POINTS: usize = 16;
+/// A trail samples a new point once its unit has moved this far (m).
+const TRAIL_STEP: f32 = 0.12;
+/// Shortest projectile flight (s), so a point-blank one still shows.
+const MIN_FLIGHT: f32 = 0.04;
+/// How far ground glyphs sit above the floor: over the ground areas'
+/// decals (ADR 0102), under the reticle.
+const GLYPH_LIFT: f32 = 0.018;
+/// A diamond's width against its length.
+const DIAMOND_ASPECT: f32 = 0.38;
+
+/// A projectile in flight from `actor` to `target`; its impact waits for it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Projectile {
+    pub actor: usize,
+    pub target: usize,
+    pub spell: SpellId,
+    seed: u32,
+    age: f32,
+    /// Seconds to arrive, measured on the first frame it is drawn.
+    flight: Option<f32>,
+}
+
+/// A burst on `unit`, following it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Impact {
+    pub unit: usize,
+    pub spell: SpellId,
+    /// Of the part's size: 1 for a direct blow, less for a pulse.
+    pub scale: f32,
+    seed: u32,
+    age: f32,
+}
+
+/// A teleport's or swap's streak from where `unit` left to where it landed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Streak {
+    pub unit: usize,
+    pub spell: SpellId,
+    pub from: Vec3,
+    pub to: Vec3,
+    age: f32,
+}
+
+/// The ribbon behind a unit a spell moves (a knockback, pull, charge, leap
+/// or dash), sampled from where it is drawn.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Trail {
+    pub unit: usize,
+    pub spell: SpellId,
+    points: [Vec3; TRAIL_POINTS],
+    len: usize,
+    /// Seconds since the move ended; `None` while it lasts.
+    ended: Option<f32>,
+}
+
+/// A brief glow on the hand of a unit that just cast an instant spell.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Flash {
+    pub unit: usize,
+    pub spell: SpellId,
+    age: f32,
+}
+
+/// One blow drawn this tick, so the several events of one spell landing
+/// (a hit, its aura, its control) draw it once.
+type Struck = (u64, usize, usize, SpellId);
+
+/// The short effects events started, each list capped by the registry.
+#[derive(Clone, Debug)]
+pub(crate) struct Effects {
+    limits: Limits,
+    pub(crate) projectiles: Vec<Projectile>,
+    pub(crate) impacts: Vec<Impact>,
+    pub(crate) streaks: Vec<Streak>,
+    pub(crate) trails: Vec<Trail>,
+    pub(crate) flashes: Vec<Flash>,
+    /// The blows (caster, target, spell) and flashes (caster, caster,
+    /// spell) already drawn, by tick.
+    struck: Vec<Struck>,
+    /// Projectiles that arrived this frame, their impacts still to start.
+    arrived: Vec<Impact>,
+}
+
+impl Default for Effects {
+    fn default() -> Self {
+        Self::new(Registry::embedded().limits)
+    }
+}
+
+/// Pushes `item`, dropping the oldest when `list` is at `cap`; the list
+/// never grows past the capacity reserved for it.
+fn push_capped<T>(list: &mut Vec<T>, cap: usize, item: T) {
+    if list.len() >= cap {
+        list.remove(0);
+    }
+    list.push(item);
+}
+
+impl Effects {
+    pub(crate) fn new(limits: Limits) -> Self {
+        Self {
+            limits,
+            projectiles: Vec::with_capacity(limits.projectiles),
+            impacts: Vec::with_capacity(limits.impacts),
+            streaks: Vec::with_capacity(limits.trails),
+            trails: Vec::with_capacity(limits.trails),
+            flashes: Vec::with_capacity(limits.flashes),
+            struck: Vec::with_capacity(limits.projectiles + limits.flashes),
+            arrived: Vec::with_capacity(limits.projectiles),
+        }
+    }
+
+    /// Whether `key` is new this tick, remembering it; older ticks' keys
+    /// are forgotten.
+    fn first(&mut self, key: Struck) -> bool {
+        self.struck.retain(|seen| seen.0 == key.0);
+        if self.struck.contains(&key) {
+            return false;
+        }
+        let cap = self.limits.projectiles + self.limits.flashes;
+        push_capped(&mut self.struck, cap, key);
+        true
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.projectiles.is_empty()
+            && self.impacts.is_empty()
+            && self.streaks.is_empty()
+            && self.trails.is_empty()
+            && self.flashes.is_empty()
+    }
+
+    fn impact(&mut self, unit: usize, spell: SpellId, scale: f32, seed: u32) {
+        push_capped(
+            &mut self.impacts,
+            self.limits.impacts,
+            Impact {
+                unit,
+                spell,
+                scale,
+                seed,
+                age: 0.0,
+            },
+        );
+    }
+}
+
+/// What a hit or heal from `source` on `target` draws (ADR 0122): the
+/// caster's flash for an instant spell, the lightning beam, then the blow
+/// ([`strike`]); a pulse over time only its smaller impact, when the look
+/// asks. Weapon swings and the world draw nothing here.
+pub(crate) fn on_blow(practice: &mut Practice, actor: usize, target: usize, source: Source) {
+    let Some(spell) = source.spell() else {
+        return;
+    };
+    let look = Registry::embedded().look(spell);
+    if matches!(source, Source::Periodic(_)) {
+        if let Some(impact) = look.parts.impact
+            && impact.periodic > 0.0
+            && practice.shows(target)
+        {
+            let seed = seed(practice.arena.tick(), actor, target, spell);
+            practice.vfx.impact(target, spell, impact.periodic, seed);
+        }
+        return;
+    }
+    flash(practice, actor, spell);
+    if look.parts.beam.is_some()
+        && actor != target
+        && practice.shows(actor)
+        && practice.shows(target)
+    {
+        let tick = practice.arena.tick();
+        practice.push_zap(lightning::Zap::new(actor, target, tick));
+    }
+    strike(practice, actor, target, spell);
+}
+
+/// What an aura or a control `actor`'s `spell` laid on `target` draws
+/// (`AuraApplied`, `AuraRefreshed`, `ControlApplied`): so a spell that
+/// neither damages nor heals (a control, a buff, a curse) still shows. The
+/// caster's flash for an instant spell, then the blow on another unit; a
+/// passive ability's aura draws nothing.
+pub(crate) fn on_applied(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) {
+    if spell.spell().spell_type == SpellType::Passive {
+        return;
+    }
+    flash(practice, actor, spell);
+    if actor != target {
+        strike(practice, actor, target, spell);
+    }
+}
+
+/// What an interrupt draws: the interrupter's flash and its blow on the
+/// unit whose cast it stopped.
+pub(crate) fn on_interrupt(practice: &mut Practice, by: Interrupter, target: usize) {
+    flash(practice, by.actor, by.spell);
+    if by.actor != target {
+        strike(practice, by.actor, target, by.spell);
+    }
+}
+
+/// What a completed cast draws: the flash of an instant one (a whiffed
+/// interrupt included); a timed cast's glow has just ended.
+pub(crate) fn on_completed(practice: &mut Practice, actor: usize, spell: SpellId) {
+    flash(practice, actor, spell);
+}
+
+fn seed(tick: u64, actor: usize, target: usize, spell: SpellId) -> u32 {
+    hash(
+        tick as u32,
+        (actor as u32) ^ ((target as u32) << 8) ^ ((spell.index() as u32) << 16),
+    )
+}
+
+/// The brief hand glow of `actor`'s instant `spell`, once a tick, when the
+/// look has a cast part and the viewer sees the caster.
+fn flash(practice: &mut Practice, actor: usize, spell: SpellId) {
+    if spell.spell().cast_ticks > 0 || !practice.shows(actor) {
+        return;
+    }
+    if Registry::embedded().look(spell).parts.cast.is_none() {
+        return;
+    }
+    let tick = practice.arena.tick();
+    if !practice.vfx.first((tick, actor, actor, spell)) {
+        return;
+    }
+    let limit = practice.vfx.limits.flashes;
+    push_capped(
+        &mut practice.vfx.flashes,
+        limit,
+        Flash {
+            unit: actor,
+            spell,
+            age: 0.0,
+        },
+    );
+}
+
+/// `actor`'s `spell` landing on `target`, once a tick however many events
+/// say so: a projectile from a shown caster for a single-target spell
+/// (its impact waits for it; an area's blows burst where they land, and
+/// nothing flies at oneself), else the impact. Nothing on a unit hidden
+/// from the viewer.
+fn strike(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) {
+    if !practice.shows(target) {
+        return;
+    }
+    let look = Registry::embedded().look(spell);
+    if look.parts.projectile.is_none() && look.parts.impact.is_none() {
+        return;
+    }
+    let tick = practice.arena.tick();
+    if !practice.vfx.first((tick, actor, target, spell)) {
+        return;
+    }
+    let seed = seed(tick, actor, target, spell);
+    let flies = actor != target && practice.shows(actor) && spell.spell().area.is_none();
+    if look.parts.projectile.is_some() && flies {
+        let limit = practice.vfx.limits.projectiles;
+        push_capped(
+            &mut practice.vfx.projectiles,
+            limit,
+            Projectile {
+                actor,
+                target,
+                spell,
+                seed,
+                age: 0.0,
+                flight: None,
+            },
+        );
+        return;
+    }
+    if look.parts.impact.is_some() {
+        practice.vfx.impact(target, spell, 1.0, seed);
+    }
+}
+
+/// What a displacement draws: a teleport's or swap's streak from where
+/// `target` left to where it landed. Timed moves draw their trail from the
+/// state instead.
+pub(crate) fn on_displaced(
+    practice: &mut Practice,
+    target: usize,
+    spell: SpellId,
+    teleport: bool,
+    (from, to): (Position, Position),
+) {
+    if !teleport || !practice.shows(target) {
+        return;
+    }
+    if Registry::embedded().look(spell).parts.trail.is_none() {
+        return;
+    }
+    let limit = practice.vfx.limits.trails;
+    push_capped(
+        &mut practice.vfx.streaks,
+        limit,
+        Streak {
+            unit: target,
+            spell,
+            from: world(from),
+            to: world(to),
+            age: 0.0,
+        },
+    );
+}
+
+/// Pushes a lightning bolt, dropping the oldest past the registry's cap.
+pub(crate) fn push_zap(zaps: &mut Vec<lightning::Zap>, zap: lightning::Zap) {
+    push_capped(zaps, Registry::embedded().limits.lightning, zap);
+}
+
+/// The one mesh every spell visual is drawn into.
+#[derive(Component)]
+pub(crate) struct Batch(Handle<Mesh>);
+
+pub(crate) fn spawn(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+) {
+    // Start from a real star so the mesh is never empty and its vertex
+    // layout matches every later frame.
+    let mut sample = Geometry::default();
+    sample.star(
+        Vec3::Y,
+        (Vec3::X, Vec3::Y),
+        0.1,
+        Vec3::ONE,
+        Vec3::ONE,
+        1.0,
+        0.0,
+    );
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
+    sample.write(&mut mesh);
+    let mesh = meshes.add(mesh);
+    commands.spawn((
+        Name::new("Spell visuals"),
+        Batch(mesh.clone()),
+        Mesh3d(mesh),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            // Vertex colours carry the school's HDR tint; additive blending
+            // scales them by their alpha. Unlit: no light is involved.
+            base_color: Color::WHITE,
+            alpha_mode: AlphaMode::Add,
+            unlit: true,
+            double_sided: true,
+            cull_mode: None,
+            fog_enabled: false,
+            ..default()
+        })),
+        // Vertices are written in world space every frame.
+        Transform::default(),
+        NoFrustumCulling,
+        NotShadowCaster,
+        NotShadowReceiver,
+        Visibility::Hidden,
+    ));
+}
+
+/// Where each unit is drawn this frame, by actor.
+#[derive(Default)]
+pub(crate) struct Drawn(Vec<Option<GlobalTransform>>);
+
+impl Drawn {
+    fn at(&self, actor: usize) -> Option<&GlobalTransform> {
+        self.0.get(actor).and_then(Option::as_ref)
+    }
+}
+
+/// The camera's eye and its right and up directions, for billboards.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct View {
+    pub eye: Vec3,
+    pub right: Vec3,
+    pub up: Vec3,
+}
+
+impl View {
+    fn axes(&self) -> (Vec3, Vec3) {
+        (self.right, self.up)
+    }
+}
+
+/// Builds this frame's spell visuals into one mesh. Runs after transform
+/// propagation so effects follow this frame's drawn units.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw(
+    mut practice: ResMut<Practice>,
+    startup: Res<crate::startup::State>,
+    time: Res<Time>,
+    mut batches: Query<(&Batch, &mut Visibility)>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    cameras: Query<&GlobalTransform, With<Camera3d>>,
+    fighters: Query<(&FighterVisual, &GlobalTransform)>,
+    mut geometry: Local<Geometry>,
+    mut drawn: Local<Drawn>,
+) {
+    let Ok((batch, mut visibility)) = batches.single_mut() else {
+        return;
+    };
+    let Ok(camera) = cameras.single() else {
+        return;
+    };
+    let view = View {
+        eye: camera.translation(),
+        right: camera.right().into(),
+        up: camera.up().into(),
+    };
+    drawn.0.clear();
+    for (visual, transform) in &fighters {
+        if drawn.0.len() <= visual.0 {
+            drawn.0.resize(visual.0 + 1, None);
+        }
+        drawn.0[visual.0] = Some(*transform);
+    }
+    geometry.clear();
+    build(
+        &mut practice,
+        Registry::embedded(),
+        &mut drawn,
+        view,
+        (time.delta_secs(), time.elapsed_secs()),
+        &mut geometry,
+    );
+    // Behind the loading overlay a sample star is drawn so the pipeline is
+    // compiled before the first real spell.
+    if geometry.is_empty() && startup.sweep().is_some() {
+        geometry.star(
+            view.eye + Vec3::from(camera.forward()) * 4.0,
+            view.axes(),
+            0.05,
+            Vec3::ONE,
+            Vec3::ONE,
+            0.01,
+            0.0,
+        );
+    }
+    let next = if geometry.is_empty() {
+        Visibility::Hidden
+    } else {
+        if let Some(mut mesh) = meshes.get_mut(&batch.0) {
+            geometry.write(&mut mesh);
+        }
+        Visibility::Visible
+    };
+    if *visibility != next {
+        *visibility = next;
+    }
+}
+
+/// The hand a unit's cast glows in and its projectiles leave from.
+fn hand(registry: &Registry, unit: &GlobalTransform) -> Vec3 {
+    let [right, up, forward] = registry.body.hand;
+    // Models face their local −Z.
+    unit.translation() + unit.rotation() * Vec3::new(right, up, -forward)
+}
+
+/// The point a blow strikes on a unit: its chest.
+fn chest(registry: &Registry, unit: &GlobalTransform) -> Vec3 {
+    unit.translation() + Vec3::Y * registry.body.chest
+}
+
+/// One frame of every spell visual into `out`, aging the effects by
+/// `clock.0` seconds; `clock.1` (elapsed seconds) drives pulses and spins.
+pub(crate) fn build(
+    practice: &mut Practice,
+    registry: &Registry,
+    drawn: &mut Drawn,
+    view: View,
+    (dt, now): (f32, f32),
+    out: &mut Geometry,
+) {
+    let limits = registry.limits;
+    // A unit this player must not see is not drawn at all (ADR 0112).
+    for (actor, slot) in drawn.0.iter_mut().enumerate() {
+        if !practice.shows(actor) {
+            *slot = None;
+        }
+    }
+    let drawn = &*drawn;
+    let shows = |actor: usize| drawn.at(actor).is_some();
+    let fighters = practice.arena.fighters();
+
+    // Cast glows: on the hand of each shown unit casting or channelling.
+    let mut casts = 0;
+    for (actor, fighter) in fighters.iter().enumerate() {
+        let (Some(cast), Some(unit)) = (fighter.active_cast, drawn.at(actor)) else {
+            continue;
+        };
+        if !shows(actor) || casts >= limits.casts {
+            continue;
+        }
+        let look = registry.look(cast.spell);
+        let Some(part) = look.parts.cast else {
+            continue;
+        };
+        let progress = if cast.total_ticks == 0 {
+            1.0
+        } else {
+            1.0 - cast.remaining_ticks as f32 / cast.total_ticks as f32
+        };
+        let pulse = 1.0 + 0.15 * (now * part.pulse_hz * std::f32::consts::TAU).sin();
+        out.star(
+            hand(registry, unit),
+            view.axes(),
+            part.size * (0.45 + 0.55 * progress) * pulse,
+            look.core * part.brightness,
+            look.glow * part.brightness,
+            0.6 + 0.4 * progress,
+            now * 0.8,
+        );
+        casts += 1;
+    }
+
+    // Flashes: an instant cast's brief glow on the hand, fading.
+    practice.vfx.flashes.retain_mut(|flash| {
+        let look = registry.look(flash.spell);
+        let (Some(part), Some(unit)) = (look.parts.cast, drawn.at(flash.unit)) else {
+            return false;
+        };
+        flash.age += dt;
+        let life = part.flash_ms as f32 / 1000.0;
+        if flash.age >= life {
+            return false;
+        }
+        let fade = 1.0 - flash.age / life;
+        out.star(
+            hand(registry, unit),
+            view.axes(),
+            part.size * (0.6 + 0.4 * fade),
+            look.core * part.brightness,
+            look.glow * part.brightness,
+            fade,
+            now * 0.8,
+        );
+        true
+    });
+
+    // Auras: motes circling each shown, standing unit, a few spells each.
+    let mut auras = 0;
+    for (actor, fighter) in fighters.iter().enumerate() {
+        let Some(unit) = drawn.at(actor) else {
+            continue;
+        };
+        if !shows(actor) || fighter.health == 0 {
+            continue;
+        }
+        let mut seen: [Option<SpellId>; 8] = [None; 8];
+        let mut slot = 0;
+        for aura in fighter.auras.iter() {
+            if slot >= limits.auras_per_unit.min(seen.len()) || auras >= limits.auras {
+                break;
+            }
+            let spell = aura.spell;
+            if seen[..slot].contains(&Some(spell)) || spell.spell().spell_type == SpellType::Passive
+            {
+                continue;
+            }
+            let look = registry.look(spell);
+            let Some(part) = look.parts.aura else {
+                continue;
+            };
+            seen[slot] = Some(spell);
+            motes(out, look, &part, unit.translation(), slot, view, now);
+            slot += 1;
+            auras += 1;
+        }
+    }
+
+    // Ground glyphs: inside each circle area, gated as the ground areas'
+    // rings are (ADR 0102): every area the state holds. The server sends no
+    // area of a unit hidden from this player.
+    let mut glyphs = 0;
+    'owners: for fighter in fighters {
+        for area in &fighter.areas {
+            if glyphs >= limits.ground {
+                break 'owners;
+            }
+            let look = registry.look(area.spell);
+            let (Some(part), Some(radius_mm)) =
+                (look.parts.ground, crate::ground_areas::radius(area))
+            else {
+                continue;
+            };
+            let phase = match area.phase() {
+                Phase::Telegraph => part.phases[0],
+                Phase::Warning => part.phases[1],
+                Phase::Zone => part.phases[2],
+            };
+            out.glyph(
+                world(area.centre) + Vec3::Y * GLYPH_LIFT,
+                radius_mm as f32 / 1000.0 * part.size,
+                part.points,
+                part.width,
+                now * part.spin * std::f32::consts::TAU,
+                (look.core * part.brightness, look.glow * part.brightness),
+                phase.min(1.0),
+            );
+            glyphs += 1;
+        }
+    }
+
+    // Movement trails: sampled while a spell moves a shown unit, fading
+    // once the move ends.
+    let effects = &mut practice.vfx;
+    for trail in &mut effects.trails {
+        let moving = fighters
+            .get(trail.unit)
+            .and_then(|fighter| fighter.motion)
+            .is_some_and(|motion| motion.spell == trail.spell);
+        if !moving && trail.ended.is_none() {
+            trail.ended = Some(0.0);
+        }
+    }
+    for (actor, fighter) in fighters.iter().enumerate() {
+        let (Some(motion), Some(unit)) = (fighter.motion, drawn.at(actor)) else {
+            continue;
+        };
+        let look = registry.look(motion.spell);
+        let Some(part) = look.parts.trail else {
+            continue;
+        };
+        if !shows(actor) {
+            continue;
+        }
+        let point = unit.translation() + Vec3::Y * part.height;
+        let live = effects
+            .trails
+            .iter_mut()
+            .find(|trail| trail.unit == actor && trail.ended.is_none());
+        match live {
+            Some(trail) => trail.sample(point),
+            None => {
+                let mut trail = Trail {
+                    unit: actor,
+                    spell: motion.spell,
+                    points: [point; TRAIL_POINTS],
+                    len: 1,
+                    ended: None,
+                };
+                trail.sample(point);
+                push_capped(&mut effects.trails, limits.trails, trail);
+            }
+        }
+    }
+    effects.trails.retain_mut(|trail| {
+        let look = registry.look(trail.spell);
+        let Some(part) = look.parts.trail else {
+            return false;
+        };
+        if !shows(trail.unit) {
+            return false;
+        }
+        let fade = match &mut trail.ended {
+            Some(age) => {
+                *age += dt;
+                1.0 - *age / (part.duration_ms as f32 / 1000.0)
+            }
+            None => 1.0,
+        };
+        if fade <= 0.0 {
+            return false;
+        }
+        out.ribbon(
+            &trail.points[..trail.len],
+            view.eye,
+            part.width,
+            (look.core * part.brightness, look.glow * part.brightness),
+            (0.0, fade),
+        );
+        true
+    });
+
+    // Teleport streaks: a fading line from the start to the landing, a
+    // flash at each end.
+    effects.streaks.retain_mut(|streak| {
+        let look = registry.look(streak.spell);
+        let Some(part) = look.parts.trail else {
+            return false;
+        };
+        streak.age += dt;
+        let life = part.duration_ms as f32 / 1000.0;
+        if streak.age >= life || !shows(streak.unit) {
+            return false;
+        }
+        let fade = 1.0 - streak.age / life;
+        let lift = Vec3::Y * part.height;
+        let colors = (look.core * part.brightness, look.glow * part.brightness);
+        out.ribbon(
+            &[streak.from + lift, streak.to + lift],
+            view.eye,
+            part.width,
+            colors,
+            (0.2 * fade, fade),
+        );
+        for (end, size) in [(streak.from, 0.6), (streak.to, 1.0)] {
+            out.star(
+                end + lift,
+                view.axes(),
+                part.width * 2.5 * size,
+                colors.0,
+                colors.1,
+                fade,
+                now,
+            );
+        }
+        true
+    });
+
+    // Projectiles: from the caster's hand to the target's chest, arcing;
+    // on arrival their impact starts.
+    let mut arrived = std::mem::take(&mut effects.arrived);
+    arrived.clear();
+    effects.projectiles.retain_mut(|shot| {
+        let look = registry.look(shot.spell);
+        let Some(part) = look.parts.projectile else {
+            return false;
+        };
+        let (Some(caster), Some(target)) = (drawn.at(shot.actor), drawn.at(shot.target)) else {
+            return false;
+        };
+        if !shows(shot.actor) || !shows(shot.target) {
+            return false;
+        }
+        let (from, to) = (hand(registry, caster), chest(registry, target));
+        let flight = *shot.flight.get_or_insert_with(|| {
+            (from.distance(to) / part.speed).clamp(MIN_FLIGHT, part.max_flight_ms as f32 / 1000.0)
+        });
+        shot.age += dt;
+        if shot.age >= flight {
+            if look.parts.impact.is_some() {
+                arrived.push(Impact {
+                    unit: shot.target,
+                    spell: shot.spell,
+                    scale: 1.0,
+                    seed: shot.seed,
+                    age: 0.0,
+                });
+            }
+            return false;
+        }
+        let along =
+            |t: f32| from.lerp(to, t) + Vec3::Y * part.arc * (t * std::f32::consts::PI).sin();
+        let t = shot.age / flight;
+        let head = along(t);
+        let colors = (look.core * part.brightness, look.glow * part.brightness);
+        // The tail: back along the path, at most `tail` metres.
+        let span = from.distance(to).max(0.01);
+        let back = (part.tail / span).min(t);
+        if back > 0.0 {
+            let points: [Vec3; 6] =
+                std::array::from_fn(|k| along(t - back + back * k as f32 / 5.0));
+            out.ribbon(&points, view.eye, part.size * 1.2, colors, (0.0, 0.8));
+        }
+        let heading =
+            (along((t + 0.02).min(1.0)) - along((t - 0.02).max(0.0))).normalize_or(to - from);
+        match part.shape {
+            registry::ProjectileShape::Orb => out.star(
+                head,
+                view.axes(),
+                part.size * 2.0,
+                colors.0,
+                colors.1,
+                1.0,
+                now * 6.0,
+            ),
+            registry::ProjectileShape::Shard => out.diamond(
+                head,
+                heading,
+                view.eye,
+                part.size * 2.0,
+                part.size * 2.0 * DIAMOND_ASPECT,
+                colors.0,
+                colors.1,
+                1.0,
+            ),
+        }
+        true
+    });
+
+    // Impacts: a flash and shards flying out from the struck unit's chest.
+    effects.impacts.retain_mut(|impact| {
+        let look = registry.look(impact.spell);
+        let Some(part) = look.parts.impact else {
+            return false;
+        };
+        let Some(unit) = drawn.at(impact.unit) else {
+            return false;
+        };
+        impact.age += dt;
+        let life = part.duration_ms as f32 / 1000.0;
+        if impact.age >= life || !shows(impact.unit) {
+            return false;
+        }
+        let t = impact.age / life;
+        let fade = 1.0 - t;
+        let size = part.size * impact.scale;
+        let centre = chest(registry, unit);
+        let colors = (look.core * part.brightness, look.glow * part.brightness);
+        out.star(
+            centre,
+            view.axes(),
+            size * (0.5 + 0.5 * t),
+            colors.0,
+            colors.1,
+            fade * fade,
+            (impact.seed % 628) as f32 / 100.0,
+        );
+        let mut rng = Rng::new(impact.seed);
+        let travel = 1.0 - fade * fade;
+        for _ in 0..part.shards {
+            let direction =
+                Vec3::new(rng.signed(), rng.signed() * 0.8, rng.signed()).normalize_or(Vec3::Y);
+            let reach = size * (0.6 + 0.4 * rng.unit());
+            out.diamond(
+                centre + direction * reach * travel,
+                direction,
+                view.eye,
+                size * 0.5 * fade,
+                size * 0.5 * fade * DIAMOND_ASPECT,
+                colors.0,
+                colors.1,
+                fade,
+            );
+        }
+        true
+    });
+    // Arrivals start their bursts now, to age from the next frame.
+    for impact in arrived.drain(..) {
+        push_capped(&mut effects.impacts, limits.impacts, impact);
+    }
+    effects.arrived = arrived;
+}
+
+/// An aura's motes around a unit standing at `feet`: `slot` lifts and
+/// turns each further aura so two never overlap.
+fn motes(
+    out: &mut Geometry,
+    look: &Look,
+    part: &registry::AuraPart,
+    feet: Vec3,
+    slot: usize,
+    view: View,
+    now: f32,
+) {
+    let colors = (look.core * part.brightness, look.glow * part.brightness);
+    let count = part.motes.max(1);
+    for mote in 0..count {
+        let share = mote as f32 / count as f32;
+        let angle = (now * part.spin + share + slot as f32 * 0.17) * std::f32::consts::TAU;
+        let bob = part.bob * (now * 1.7 + share * std::f32::consts::TAU).sin();
+        let at = feet
+            + Vec3::new(
+                angle.cos() * part.radius,
+                part.height + slot as f32 * 0.25 + bob,
+                angle.sin() * part.radius,
+            );
+        out.diamond(
+            at,
+            Vec3::Y,
+            view.eye,
+            part.size * 2.0,
+            part.size * 2.0 * DIAMOND_ASPECT * 1.4,
+            colors.0,
+            colors.1,
+            0.9,
+        );
+    }
+}
+
+impl Trail {
+    /// Moves the head to `point`, keeping a new point once the head is far
+    /// enough from the one before; the oldest point goes when full.
+    fn sample(&mut self, point: Vec3) {
+        if self.len >= 2 && self.points[self.len - 2].distance(point) < TRAIL_STEP {
+            self.points[self.len - 1] = point;
+            return;
+        }
+        if self.len == TRAIL_POINTS {
+            self.points.copy_within(1.., 0);
+            self.len -= 1;
+        }
+        self.points[self.len] = point;
+        self.len += 1;
+    }
+}
+
+/// A small xorshift generator: decoration only.
+struct Rng(u32);
+
+impl Rng {
+    fn new(seed: u32) -> Self {
+        Self(hash(seed, 0x9e37_79b9) | 1)
+    }
+    fn next(&mut self) -> u32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 17;
+        self.0 ^= self.0 << 5;
+        self.0
+    }
+    /// In [0, 1).
+    fn unit(&mut self) -> f32 {
+        (self.next() >> 8) as f32 / (1u32 << 24) as f32
+    }
+    /// In [-1, 1).
+    fn signed(&mut self) -> f32 {
+        self.unit() * 2.0 - 1.0
+    }
+}
+
+fn hash(a: u32, b: u32) -> u32 {
+    let mut x = a.wrapping_mul(0x85eb_ca6b) ^ b.wrapping_mul(0xc2b2_ae35).rotate_left(16);
+    x ^= x >> 16;
+    x = x.wrapping_mul(0x7feb_352d);
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x846c_a68b);
+    x ^ (x >> 16)
+}

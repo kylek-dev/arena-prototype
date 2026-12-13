@@ -69,12 +69,14 @@ school = "Alchemy"
 # 25% of the pool. Amounts scaled ×300 with health: proposed (ADR 0094),
 # user to tune.
 effects = [{ type = "Damage", amount = 7_500, categories = ["Shadow"] }]
-# Each hit draws the lightning bolt (docs/ABILITIES.md, `vfx`).
-vfx = "lightning"
+# Its spell visual (ADR 0122): a key of assets/data/visuals.toml; this one
+# draws the forking lightning from the caster's hand on each direct hit.
+vfx_id = "lightning"
 
 [[abilities]]
 id = "rift_bolt"
 name = "Rift Bolt"
+vfx_id = "heavy-bolt"
 tooltip = "Hurl a heavy bolt at your opponent for {damage} {category} damage. Stand still while casting; moving cancels the cast."
 icon_id = "rift-bolt"
 target_type = "Enemy"
@@ -92,6 +94,7 @@ effects = [{ type = "Damage", amount = 12_000, categories = ["Shadow"] }]
 [[abilities]]
 id = "quell"
 name = "Quell"
+vfx_id = "bind"
 tooltip = "Interrupt an opponent's cast and lock out that spell's school for {lockout}. Off the global cooldown."
 icon_id = "quell"
 target_type = "Enemy"
@@ -108,6 +111,7 @@ effects = [{ type = "Interrupt", lockout_ms = 2_000 }]
 [[abilities]]
 id = "mend"
 name = "Mend"
+vfx_id = "mend"
 tooltip = "Heal your friendly target, or yourself when no ally is targeted, for {heal}. Stand still while casting."
 icon_id = "mend"
 target_type = "Friendly"

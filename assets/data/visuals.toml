@@ -1,0 +1,168 @@
+# Spell visuals registry (ADR 0122, slice 2.3 of the class kits plan).
+#
+# Presentation only: the client reads this file, the rules never do, and it
+# is not part of the hashed combat data, so retuning a look never changes
+# the data version. An ability names its look with `vfx_id` in its class
+# file (docs/ABILITIES.md); one without draws its school's `fallback`.
+#
+# A look is built from a few reusable parts, each optional, all tinted by
+# the casting ability's school (the `[schools]` table: two palette swatches
+# from docs/palette.json, a bright `core` and a softer `glow`). Every part is
+# drawn additive and unlit into one shared mesh: no lights, no shadows, the
+# same on WebGPU and WebGL2. Sizes are metres, times milliseconds,
+# `brightness` multiplies the swatch so values above 1 feed the bloom.
+#
+#   cast        a glow on the caster's hand while a timed cast or channel
+#               runs; grows with the cast's progress and pulses. An instant
+#               cast flashes it for `flash_ms` instead.
+#   projectile  a short flight from the caster to the target of a
+#               single-target spell when it lands on another unit: a hit, a
+#               heal, an aura or control it lays, an interrupt (once however
+#               many of these one landing sends). The rules have no
+#               travel time: the hit has landed, so the flight is quick and
+#               the impact waits for it. `shape` is "orb" (a soft star) or
+#               "shard" (a diamond along its path).
+#   beam        instead of a projectile, an instant link from the caster's
+#               hand to the target on each direct hit: `shape = "lightning"`
+#               is the forking bolt (crates/arena-client/src/lightning.rs),
+#               which keeps its own colours and timing.
+#   impact      a burst on the unit a spell lands on: a flash and `shards`
+#               flying outward. `periodic` (0 to 1, default 0: none) also
+#               bursts, at that scale, on each pulse of a damage or heal
+#               over time.
+#   aura        `motes` diamonds circling a unit while it bears the
+#               ability's aura (passive abilities' auras never draw).
+#   ground      a star glyph of `points` tips inside the ground area's ring
+#               (ADR 0102; the ring and its fill stay the side's colour),
+#               turning slowly, its brightness by phase: `phases` is
+#               [telegraph, warning, zone].
+#   trail       a ribbon behind a unit moved by the ability (knockback,
+#               pull, charge, leap, dash), or a streak from where a teleport
+#               or swap left to where it landed.
+#
+# Never drawn for what the viewer must not see (ADR 0109, 0112): a unit
+# hidden in stealth has no cast glow, auras or trail, a projectile needs
+# both ends shown, and an impact its unit.
+
+# Caps on effects drawn at once; past them the oldest goes.
+[limits]
+projectiles = 24
+impacts = 32
+trails = 12
+lightning = 12
+flashes = 16
+# Per frame: units casting, auras drawn (and per unit), ground glyphs.
+casts = 16
+auras = 48
+auras_per_unit = 3
+ground = 16
+
+# Where effects sit on a body, in metres from a unit's feet: the struck
+# point (the chest), and the hand a cast glows in and a projectile leaves
+# from (right, up, forward of the unit's facing).
+[body]
+chest = 1.2
+hand = [-0.18, 1.3, 0.4]
+
+# Every school of assets/data/combat.toml, and "None" for schoolless
+# abilities: its two swatches and the look an ability without `vfx_id`
+# draws. Proposed, user to review: each class gets its own looks in
+# Phase 3. No brown swatches (wood, ochre, the darker sands).
+[schools]
+None = { core = "stone-7", glow = "stone-5", fallback = "bolt" }
+Martial = { core = "sand-7", glow = "gold-3", fallback = "strike" }
+Blade = { core = "night-12", glow = "night-10", fallback = "strike" }
+Umbral = { core = "arcane-5", glow = "arcane-2", fallback = "bolt" }
+Radiant = { core = "gold-6", glow = "gold-4", fallback = "bolt" }
+Weapon = { core = "sand-8", glow = "gold-4", fallback = "strike" }
+Shadow = { core = "arcane-6", glow = "arcane-3", fallback = "bolt" }
+Necromancy = { core = "teal-5", glow = "teal-2", fallback = "bolt" }
+Alchemy = { core = "leaf-6", glow = "gold-4", fallback = "bolt" }
+Nature = { core = "leaf-5", glow = "leaf-3", fallback = "bolt" }
+Arcane = { core = "arcane-5", glow = "arcane-4", fallback = "bolt" }
+Rift = { core = "sky-6", glow = "arcane-4", fallback = "bolt" }
+Beast = { core = "gold-6", glow = "leaf-4", fallback = "strike" }
+Blood = { core = "ember-5", glow = "ember-2", fallback = "bolt" }
+Tide = { core = "teal-5", glow = "cerulean-1", fallback = "bolt" }
+Song = { core = "sky-7", glow = "sky-4", fallback = "bolt" }
+
+# The shared looks. Phase 3 adds each class's own.
+
+# A spell's default: hand glow, a soft star flying to the target, a burst,
+# a faint aura and a ground glyph.
+[vfx.bolt]
+cast = { size = 0.16, pulse_hz = 2.5, flash_ms = 220, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.14, speed = 30.0, max_flight_ms = 380, arc = 0.25, tail = 0.9, brightness = 2.4 }
+impact = { shards = 6, size = 0.55, duration_ms = 300, brightness = 2.0 }
+aura = { motes = 2, radius = 0.5, height = 1.1, size = 0.07, spin = 0.35, bob = 0.08, brightness = 1.3 }
+ground = { points = 6, size = 0.7, width = 0.05, spin = 0.05, phases = [0.5, 1.0, 0.7], brightness = 1.2 }
+trail = { width = 0.22, duration_ms = 320, height = 0.9, brightness = 1.5 }
+
+# A weapon school's default: a burst on the struck unit, no flight.
+[vfx.strike]
+cast = { size = 0.14, pulse_hz = 0.0, flash_ms = 160, brightness = 1.6 }
+impact = { shards = 5, size = 0.45, duration_ms = 220, brightness = 1.8 }
+trail = { width = 0.3, duration_ms = 260, height = 0.6, brightness = 1.2 }
+
+# Pulse's forking lightning (ADR 0096); it carries its own flares.
+[vfx.lightning]
+cast = { size = 0.12, pulse_hz = 0.0, flash_ms = 160, brightness = 1.8 }
+beam = { shape = "lightning" }
+
+# A heavy cast bolt: a bright diamond in flight, a large burst.
+[vfx.heavy-bolt]
+cast = { size = 0.24, pulse_hz = 3.0, flash_ms = 220, brightness = 2.4 }
+projectile = { shape = "shard", size = 0.34, speed = 24.0, max_flight_ms = 450, arc = 0.4, tail = 1.4, brightness = 2.8 }
+impact = { shards = 9, size = 0.8, duration_ms = 380, brightness = 2.4 }
+
+# A heal: hand glow, rising motes on the healed unit.
+[vfx.mend]
+cast = { size = 0.2, pulse_hz = 1.5, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "orb", size = 0.12, speed = 18.0, max_flight_ms = 420, arc = 0.6, tail = 0.7, brightness = 1.8 }
+impact = { shards = 6, size = 0.6, duration_ms = 420, periodic = 0.6, brightness = 1.6 }
+aura = { motes = 3, radius = 0.45, height = 1.0, size = 0.06, spin = 0.25, bob = 0.2, brightness = 1.4 }
+
+# A curse or damage over time: dim motes while it lasts, a small burst on
+# each pulse.
+[vfx.hex]
+cast = { size = 0.14, pulse_hz = 2.0, flash_ms = 220, brightness = 1.6 }
+projectile = { shape = "orb", size = 0.1, speed = 22.0, max_flight_ms = 380, arc = 0.2, tail = 0.6, brightness = 1.8 }
+impact = { shards = 4, size = 0.35, duration_ms = 260, periodic = 0.6, brightness = 1.4 }
+aura = { motes = 4, radius = 0.4, height = 0.7, size = 0.06, spin = -0.4, bob = 0.05, brightness = 1.2 }
+
+# A shield or protective buff: a soft burst as it lands, larger, slower
+# motes while it lasts.
+[vfx.ward]
+impact = { shards = 5, size = 0.5, duration_ms = 320, brightness = 1.4 }
+cast = { size = 0.18, pulse_hz = 1.0, flash_ms = 220, brightness = 1.6 }
+aura = { motes = 5, radius = 0.65, height = 1.0, size = 0.09, spin = 0.2, bob = 0.12, brightness = 1.5 }
+
+# Crowd control: a quick dart and a tight burst, motes at head height.
+[vfx.bind]
+cast = { size = 0.16, pulse_hz = 4.0, flash_ms = 220, brightness = 2.0 }
+projectile = { shape = "shard", size = 0.2, speed = 34.0, max_flight_ms = 320, arc = 0.15, tail = 0.8, brightness = 2.2 }
+impact = { shards = 7, size = 0.5, duration_ms = 260, brightness = 2.0 }
+aura = { motes = 3, radius = 0.35, height = 1.9, size = 0.07, spin = 0.6, bob = 0.04, brightness = 1.5 }
+
+# An area burst: no flight, a wide burst on each unit, a bold glyph, and a
+# trail behind each unit it throws.
+[vfx.nova]
+cast = { size = 0.22, pulse_hz = 2.0, flash_ms = 260, brightness = 2.0 }
+impact = { shards = 8, size = 0.7, duration_ms = 340, brightness = 2.0 }
+ground = { points = 8, size = 0.85, width = 0.07, spin = 0.12, phases = [0.6, 1.2, 0.8], brightness = 1.4 }
+trail = { width = 0.3, duration_ms = 300, height = 0.9, brightness = 1.4 }
+
+# Movement: a wide trail behind a charge, leap or dash.
+[vfx.rush]
+cast = { size = 0.14, pulse_hz = 0.0, flash_ms = 180, brightness = 1.6 }
+trail = { width = 0.5, duration_ms = 420, height = 0.8, brightness = 1.8 }
+impact = { shards = 5, size = 0.5, duration_ms = 240, brightness = 1.6 }
+
+# A teleport or swap: a bright streak from the start to the landing.
+[vfx.blink]
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 200, brightness = 2.0 }
+trail = { width = 0.35, duration_ms = 360, height = 1.0, brightness = 2.2 }
+
+# Stealth: the stealth shimmer (ADR 0112) is the look; nothing more.
+[vfx.veil]
+cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }

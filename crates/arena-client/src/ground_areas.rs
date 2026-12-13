@@ -40,8 +40,9 @@ pub(crate) struct Decal {
     pub(crate) phase: Phase,
 }
 
-/// The circle of an area, if it is one.
-fn radius(area: &GroundArea) -> Option<u32> {
+/// The circle of an area, if it is one (also the spell visuals' glyph
+/// size, ADR 0122).
+pub(crate) fn radius(area: &GroundArea) -> Option<u32> {
     match area.spell.spell().area.as_ref()?.shape {
         Shape::Circle { radius, .. } => Some(radius),
         _ => None,

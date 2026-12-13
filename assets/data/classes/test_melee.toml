@@ -24,6 +24,10 @@
 # `fixture = true` keeps it out of the class picker and away from bots.
 # Format: docs/ABILITIES.md.
 
+# Spell visuals (ADR 0122): many of these spells name a shared look of
+# assets/data/visuals.toml with `vfx_id`; the rest draw their school's
+# default, so both paths stay exercised.
+
 id = "test_melee"
 name = "Test Melee"
 role = "melee"
@@ -141,6 +145,7 @@ effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 6_000 }]
 [[abilities]]
 id = "test_nova"
 name = "Test Nova"
+vfx_id = "nova"
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -162,6 +167,7 @@ max_targets = 3
 [[abilities]]
 id = "test_burst"
 name = "Test Burst"
+vfx_id = "nova"
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -301,6 +307,7 @@ effects = [{ type = "DamageTaken", percent = 10, duration_ms = 10_000 }]
 [[abilities]]
 id = "test_reap"
 name = "Test Reap"
+vfx_id = "nova"
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -322,6 +329,7 @@ filters = [{ type = "TargetHasAura", ability = "test_brand", own = true }]
 [[abilities]]
 id = "test_mend_ring"
 name = "Test Mend Ring"
+vfx_id = "mend"
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -382,6 +390,7 @@ effects = [{ type = "Heal", amount = 1_500 }]
 [[abilities]]
 id = "test_ground_blast"
 name = "Test Ground Blast"
+vfx_id = "nova"
 tooltip = "Test spell · ground area. Blast {area} for {damage} {category} damage."
 target_type = "Ground"
 resource = "None"
@@ -455,6 +464,7 @@ filters = [{ type = "TargetHasAura", ability = "test_brand", own = true }]
 [[abilities]]
 id = "test_ground_flare"
 name = "Test Ground Flare"
+vfx_id = "nova"
 target_type = "Ground"
 resource = "None"
 resource_cost = 0
@@ -604,6 +614,7 @@ effects = [
 [[abilities]]
 id = "test_ward"
 name = "Test Ward"
+vfx_id = "ward"
 target_type = "Friendly"
 resource = "None"
 resource_cost = 0
@@ -621,6 +632,7 @@ effects = [{ type = "Shield", amount = 6_000, duration_ms = 8_000 }]
 [[abilities]]
 id = "test_clot_ward"
 name = "Test Clot Ward"
+vfx_id = "ward"
 target_type = "Friendly"
 resource = "None"
 resource_cost = 0
@@ -643,6 +655,7 @@ on_removed = { to = "Bearer", effects = [{ type = "MovementSpeed", percent = 30,
 [[abilities]]
 id = "test_hide"
 name = "Test Hide"
+vfx_id = "ward"
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -753,6 +766,7 @@ effects = [
 [[abilities]]
 id = "test_tithe_ward"
 name = "Test Tithe Ward"
+vfx_id = "ward"
 target_type = "Friendly"
 resource = "None"
 resource_cost = 0
@@ -774,6 +788,7 @@ effects = [{ type = "Shield", amount = 2_500, duration_ms = 8_000, stack = "Add"
 [[abilities]]
 id = "test_venom"
 name = "Test Venom"
+vfx_id = "hex"
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -974,6 +989,7 @@ effects = [
 [[abilities]]
 id = "test_hex"
 name = "Test Hex"
+vfx_id = "hex"
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -991,6 +1007,7 @@ effects = [{ type = "DamageOverTime", amount = 300, duration_ms = 8_000, tick_in
 [[abilities]]
 id = "test_gash"
 name = "Test Gash"
+vfx_id = "hex"
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -1010,6 +1027,7 @@ effects = [
 [[abilities]]
 id = "test_renew"
 name = "Test Renew"
+vfx_id = "mend"
 target_type = "Friendly"
 resource = "None"
 resource_cost = 0
@@ -1126,6 +1144,7 @@ effects = [{ type = "Cleanse", types = ["Magic", "Poison", "Curse", "Bleed"], in
 [[abilities]]
 id = "test_shove"
 name = "Test Shove"
+vfx_id = "nova"
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -1148,6 +1167,7 @@ max_targets = 3
 [[abilities]]
 id = "test_haul"
 name = "Test Haul"
+vfx_id = "bind"
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -1206,6 +1226,7 @@ max_targets = 3
 [[abilities]]
 id = "test_rush"
 name = "Test Rush"
+vfx_id = "rush"
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -1225,6 +1246,7 @@ effects = [{ type = "Charge", stop_mm = 1_500, speed_mm_per_s = 30_000 }]
 [[abilities]]
 id = "test_vault"
 name = "Test Vault"
+vfx_id = "rush"
 target_type = "Ground"
 resource = "None"
 resource_cost = 0
@@ -1247,6 +1269,7 @@ max_targets = 1
 [[abilities]]
 id = "test_ashen"
 name = "Test Ashen"
+vfx_id = "rush"
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -1265,6 +1288,7 @@ effects = [
 [[abilities]]
 id = "test_blink"
 name = "Test Blink"
+vfx_id = "blink"
 target_type = "Ground"
 resource = "None"
 resource_cost = 0
@@ -1287,6 +1311,7 @@ max_targets = 1
 [[abilities]]
 id = "test_step"
 name = "Test Step"
+vfx_id = "blink"
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -1312,6 +1337,7 @@ required = false
 [[abilities]]
 id = "test_shadestep"
 name = "Test Shadestep"
+vfx_id = "blink"
 target_type = "EnemyOrFriendlyNotSelf"
 resource = "None"
 resource_cost = 0
@@ -1329,6 +1355,7 @@ effects = [{ type = "Teleport", to = "BehindTarget", offset_mm = 1_500 }]
 [[abilities]]
 id = "test_misplace"
 name = "Test Misplace"
+vfx_id = "blink"
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -1344,6 +1371,7 @@ effects = [{ type = "TeleportTarget", offset_mm = 3_000 }]
 [[abilities]]
 id = "test_crossing"
 name = "Test Crossing"
+vfx_id = "blink"
 target_type = "FriendlyNotSelf"
 resource = "None"
 resource_cost = 0
@@ -1381,6 +1409,7 @@ effects = [
 [[abilities]]
 id = "test_chainvault"
 name = "Test Chainvault"
+vfx_id = "rush"
 target_type = "EnemyOrFriendly"
 resource = "None"
 resource_cost = 0
@@ -1401,6 +1430,7 @@ effects = [{ type = "Charge", stop_mm = 1_500, duration_ms = 400 }]
 [[abilities]]
 id = "test_kick"
 name = "Test Kick"
+vfx_id = "strike"
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -1491,6 +1521,7 @@ effects = [
 [[abilities]]
 id = "test_offering"
 name = "Test Offering"
+vfx_id = "mend"
 target_type = "FriendlyNotSelf"
 resource = "None"
 resource_cost = 0
@@ -1555,6 +1586,7 @@ effects = [
 [[abilities]]
 id = "test_crucible"
 name = "Test Crucible"
+vfx_id = "heavy-bolt"
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -1674,6 +1706,7 @@ effects = [
 [[abilities]]
 id = "test_ossuary"
 name = "Test Ossuary"
+vfx_id = "ward"
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -1811,6 +1844,7 @@ effects = [{ type = "Heal", amount = 3_000 }]
 [[abilities]]
 id = "test_bowl"
 name = "Test Bowl"
+vfx_id = "rush"
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -1863,6 +1897,7 @@ rules = [{ when = "Tick", effects = [{ type = "Heal", amount = 500 }] }]
 [[abilities]]
 id = "test_trade"
 name = "Test Trade"
+vfx_id = "blink"
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -1881,6 +1916,7 @@ effects = [{ type = "Swap", with = "Companion" }]
 [[abilities]]
 id = "test_rise"
 name = "Test Rise"
+vfx_id = "blink"
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -1963,6 +1999,7 @@ warn_ms = 200
 [[abilities]]
 id = "test_veil"
 name = "Test Veil"
+vfx_id = "veil"
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -2166,6 +2203,7 @@ effects = [{ type = "Damage", amount = 2_400, categories = ["Physical"], leech_p
 [[abilities]]
 id = "test_threadwalk"
 name = "Test Threadwalk"
+vfx_id = "blink"
 target_type = "BondPartner"
 resource = "None"
 resource_cost = 0
@@ -2380,6 +2418,7 @@ effects = [
 [[abilities]]
 id = "test_millwheel"
 name = "Test Millwheel"
+vfx_id = "nova"
 target_type = "Enemy"
 resource = "Momentum"
 resource_cost = 30
@@ -2415,6 +2454,7 @@ filters = [
 [[abilities]]
 id = "test_floodtide"
 name = "Test Floodtide"
+vfx_id = "mend"
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -2488,6 +2528,7 @@ effects = [{ type = "Heal", amount = 3_600 }]
 [[abilities]]
 id = "test_fever"
 name = "Test Fever"
+vfx_id = "hex"
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -2614,6 +2655,7 @@ warn_ms = 400
 [[abilities]]
 id = "test_rift"
 name = "Test Rift"
+vfx_id = "blink"
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0

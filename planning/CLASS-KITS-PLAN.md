@@ -566,7 +566,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
   name, area shape and cap, CC kind and DR); remove numbers typed into
   `catalog.ts` and the "mana" assumption. Lane A for the template filler
   (unit tests), Lane B for the look.
-- [ ] **2.3 Spell visuals registry.** Per-spell visuals keyed by data
+- [x] **2.3 Spell visuals registry.** Done: `vfx_id` in ability data, a client-only `assets/data/visuals.toml` (caps, school swatches and default looks, looks), parts for cast glow and instant flash, orb, shard or beam flights timed to the landing, impact bursts, aura motes, ground glyphs and movement trails, driven by hits, heals, controls, auras, interrupts and displacements, one unlit capped mesh with no lights, hidden units never drawn (lightning included), pending human review; ADR 0122. Per-spell visuals keyed by data
   `vfx_id`: cast glow, projectile, impact, aura on the unit, zone and
   telegraph markers on the ground, displacement trails. Uses the new
   events (0.6). Build from a small set of reusable parts tinted per school;

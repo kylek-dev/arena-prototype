@@ -1,8 +1,11 @@
-//! The lightning visual (`vfx = "lightning"` in a spell's data; Pulse's
-//! today): several thin, forking blue lightning strands from the caster's
-//! casting hand to the target, drawn for each direct hit of such a spell
-//! (ADR 0096). Presentation only. The rules have already resolved the hit,
-//! and nothing here feeds back into the simulation.
+//! The lightning visual: the spell visuals registry's `beam` part with
+//! `shape = "lightning"` (ADR 0122; Pulse's `vfx_id = "lightning"` today):
+//! several thin, forking blue lightning strands from the caster's casting
+//! hand to the target, drawn for each direct hit of such a spell (ADR 0096)
+//! when the viewer sees both. It keeps its own colours and timing. The
+//! registry decides when ([`crate::spell_vfx::on_blow`]) and caps how many
+//! at once. Presentation only. The rules have already resolved the hit, and
+//! nothing here feeds back into the simulation.
 //!
 //! One additive, unlit mesh is rebuilt every frame while a bolt lives. Each
 //! main strand bows away from the others and is roughened by midpoint
@@ -22,8 +25,6 @@ use crate::{FighterVisual, Practice, appearance::PlayerBody};
 
 /// How long one Pulse's lightning lasts, in seconds.
 pub(crate) const LIFETIME: f32 = 0.42;
-/// Maximum simultaneous lightning bolts rendered in one frame.
-pub(crate) const MAX_ZAPS: usize = 12;
 /// The bolt holds full strength until this fraction of its life, then fades.
 const FADE_FROM: f32 = 0.5;
 /// Re-rolls per second. Each roll re-forks every strand, which makes the crackle.
@@ -176,6 +177,9 @@ pub(crate) fn draw(
     let Ok((bolt, mut visibility)) = bolts.single_mut() else {
         return;
     };
+    // A bolt never shows where a unit hidden from this player stands, even
+    // one already on screen when it slipped into hiding (ADR 0112).
+    practice.drop_hidden_zaps();
     // Behind the loading overlay a sample bolt is drawn so its pipeline is
     // compiled before the first real Pulse.
     let warmup = (practice.zaps.is_empty() && startup.sweep().is_some()).then(|| Zap {
@@ -809,6 +813,13 @@ mod tests {
             .unwrap()
             .count_vertices();
         assert!(double_vertices > single_vertices);
+
+        // Both bolts touch unit 1: hidden from the player mid-bolt, it
+        // takes them off screen at once (ADR 0112).
+        app.world_mut().resource_mut::<Practice>().hidden = vec![false, true];
+        app.update();
+        assert_eq!(shown(&mut app), Visibility::Hidden);
+        assert!(app.world().resource::<Practice>().zaps.is_empty());
 
         for _ in 0..(LIFETIME / 0.05).ceil() as usize + 2 {
             app.update();

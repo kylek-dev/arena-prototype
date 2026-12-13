@@ -32,6 +32,7 @@ mod relay_thread;
 pub mod scenery;
 mod sky;
 mod skylight;
+mod spell_vfx;
 mod startup;
 mod stealth_shimmer;
 #[cfg(not(target_arch = "wasm32"))]
@@ -138,6 +139,8 @@ struct Practice {
     feedback: &'static str,
     /// Active spell lightning bolts currently on screen.
     zaps: Vec<lightning::Zap>,
+    /// The spell visuals events started (ADR 0122).
+    vfx: spell_vfx::Effects,
     frames: u32,
     combat_text: combat_text::CombatText,
     /// How each unit's timed cast just ended, for the frames' cast bars.
@@ -185,6 +188,7 @@ impl Practice {
             jump: false,
             feedback: "Select the opponent to begin",
             zaps: Vec::new(),
+            vfx: spell_vfx::Effects::default(),
             frames: 0,
             combat_text: default(),
             cast_ends: default(),
@@ -212,10 +216,15 @@ impl Practice {
     }
 
     fn push_zap(&mut self, zap: lightning::Zap) {
-        if self.zaps.len() >= lightning::MAX_ZAPS {
-            self.zaps.remove(0);
-        }
-        self.zaps.push(zap);
+        spell_vfx::push_zap(&mut self.zaps, zap);
+    }
+
+    /// Drops the bolts on screen whose caster or target slipped into
+    /// hiding from this player (ADR 0112).
+    fn drop_hidden_zaps(&mut self) {
+        let mut zaps = std::mem::take(&mut self.zaps);
+        zaps.retain(|zap| self.shows(zap.actor) && self.shows(zap.target));
+        self.zaps = zaps;
     }
 }
 
@@ -441,6 +450,11 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 lightning::draw
                     .after(bevy::transform::TransformSystems::Propagate)
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
+                // Effects follow this frame's drawn units (ADR 0122).
+                spell_vfx::draw
+                    .after(bevy::transform::TransformSystems::Propagate)
+                    .after(bevy::camera::CameraUpdateSystems)
+                    .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
                 // The hub's fires face this frame's camera.
                 fire::draw
                     .after(bevy::transform::TransformSystems::Propagate)
@@ -595,6 +609,7 @@ fn setup(
     commands.insert_resource(character_meshes);
     commands.insert_resource(painted);
     lightning::spawn(&mut commands, &mut meshes, &mut materials);
+    spell_vfx::spawn(&mut commands, &mut meshes, &mut materials);
     target_marker::spawn(&mut commands, &mut meshes, &mut materials);
     ground_reticle::spawn(&mut commands, &mut meshes, &mut materials);
     commands.insert_resource(ground_areas::spawn(&mut meshes, &mut materials));
@@ -1229,18 +1244,55 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 practice
                     .cast_ends
                     .record(actor, spell, cast_ends::Outcome::Completed);
+                spell_vfx::on_completed(practice, actor, spell);
             }
+            // An aura or control landing draws its spell (ADR 0122).
+            ArenaEvent::AuraApplied {
+                actor,
+                target,
+                spell,
+                ..
+            }
+            | ArenaEvent::AuraRefreshed {
+                actor,
+                target,
+                spell,
+                ..
+            }
+            | ArenaEvent::ControlApplied {
+                actor,
+                target,
+                spell,
+                ..
+            } => spell_vfx::on_applied(practice, actor, target, spell),
+            ArenaEvent::Displaced {
+                target,
+                spell,
+                kind,
+                from,
+                to,
+                ..
+            } => spell_vfx::on_displaced(
+                practice,
+                target,
+                spell,
+                kind == arena_sim::arena::Displacement::Teleport,
+                (from, to),
+            ),
             ArenaEvent::CastInterrupted {
                 actor,
                 spell,
                 reason,
-                ..
+                by,
             } => {
                 practice
                     .cast_ends
                     .record(actor, spell, cast_ends::Outcome::interrupted(reason));
                 if actor == 0 {
                     practice.feedback = interrupt_feedback(reason);
+                }
+                if let Some(by) = by {
+                    spell_vfx::on_interrupt(practice, by, actor);
                 }
             }
             ArenaEvent::Finished(arena_sim::arena::RoundResult::TimeLimitDraw) => {
@@ -1334,21 +1386,18 @@ const INVALID_POINT_FEEDBACK: &str = "Can't target that location";
 const NO_POINT_FEEDBACK: &str = "Aim at the ground";
 
 /// A hit as the player sees it (ADR 0096): a floating number naming its
-/// spell, the player's own feedback line, and the spell's visual (`vfx` in
-/// the data; only direct hits draw it, never a pulse over time).
+/// spell, the player's own feedback line, and the spell's visual (its
+/// `vfx_id` look, ADR 0122).
 fn show_hit(practice: &mut Practice, actor: usize, target: usize, damage: u32, source: Source) {
     practice.combat_text.hit(actor, target, damage, source);
     if actor == 0 {
         practice.feedback = source_feedback(source, false);
     }
-    if draws_lightning(source) {
-        let tick = practice.arena.tick();
-        practice.push_zap(lightning::Zap::new(actor, target, tick));
-    }
+    spell_vfx::on_blow(practice, actor, target, source);
 }
 
-/// A heal as the player sees it: a floating number naming its spell and
-/// the player's own feedback line.
+/// A heal as the player sees it: a floating number naming its spell, the
+/// player's own feedback line, and the spell's visual (ADR 0122).
 fn show_heal(practice: &mut Practice, actor: usize, target: usize, amount: u32, source: Source) {
     practice
         .combat_text
@@ -1356,12 +1405,7 @@ fn show_heal(practice: &mut Practice, actor: usize, target: usize, amount: u32, 
     if actor == 0 {
         practice.feedback = source_feedback(source, true);
     }
-}
-
-/// Whether a hit from `source` draws the lightning bolt: a direct hit of a
-/// spell whose data says `vfx = "lightning"`.
-fn draws_lightning(source: Source) -> bool {
-    matches!(source, Source::Spell(spell) if spell.vfx() == Some(arena_sim::data::Vfx::Lightning))
+    spell_vfx::on_blow(practice, actor, target, source);
 }
 
 /// The player's feedback line for a hit or heal from `source`, named from
@@ -1638,12 +1682,13 @@ fn network_receive(
                     practice
                         .cast_ends
                         .record(actor, spell, cast_ends::Outcome::Completed);
+                    spell_vfx::on_completed(&mut practice, actor, spell);
                 }
                 network::Shown::CastInterrupted {
                     actor,
                     spell,
                     reason,
-                    ..
+                    by,
                 } => {
                     practice.cast_ends.record(
                         actor,
@@ -1653,7 +1698,15 @@ fn network_receive(
                     if actor == 0 {
                         practice.feedback = interrupt_feedback(reason);
                     }
+                    if let Some(by) = by {
+                        spell_vfx::on_interrupt(&mut practice, by, actor);
+                    }
                 }
+                network::Shown::Applied {
+                    actor,
+                    target,
+                    spell,
+                } => spell_vfx::on_applied(&mut practice, actor, target, spell),
                 network::Shown::Finished { outcome } => {
                     practice.feedback = match outcome {
                         network::Outcome::Won => "Victory · the match closes shortly",
@@ -1673,6 +1726,13 @@ fn network_receive(
                         practice.selected = None;
                     }
                 }
+                network::Shown::Displaced {
+                    target,
+                    spell,
+                    teleport,
+                    from,
+                    to,
+                } => spell_vfx::on_displaced(&mut practice, target, spell, teleport, (from, to)),
                 network::Shown::Jumped { .. } | network::Shown::CastStarted { .. } => {}
             }
         }
@@ -3833,11 +3893,17 @@ mod tests {
     }
 
     #[test]
-    fn lightning_fires_only_for_direct_hits_of_spells_whose_data_asks_for_it() {
-        use arena_sim::data::Vfx;
+    fn lightning_fires_only_for_direct_hits_of_spells_whose_look_asks_for_it() {
+        let lightning = |spell: SpellId| {
+            spell_vfx::registry::Registry::embedded()
+                .look(spell)
+                .parts
+                .beam
+                .is_some()
+        };
         let all = SpellId::all();
         assert!(
-            all.iter().any(|spell| spell.vfx() == Some(Vfx::Lightning)),
+            all.iter().any(|&spell| lightning(spell)),
             "some spell draws the lightning"
         );
         for &spell in all {
@@ -3852,7 +3918,7 @@ mod tests {
                         source,
                     }],
                 );
-                let drawn = source == Source::Spell(spell) && spell.vfx() == Some(Vfx::Lightning);
+                let drawn = source == Source::Spell(spell) && lightning(spell);
                 assert_eq!(practice.zaps.len(), usize::from(drawn), "{source:?}");
                 // The line and the number name the spell, whatever the amount.
                 assert_eq!(practice.feedback, format!("{} hit", spell.spell().name));

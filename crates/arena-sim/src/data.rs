@@ -1502,10 +1502,14 @@ pub struct AbilityData {
     /// Default none.
     #[serde(default)]
     pub area: Option<AreaData>,
-    /// The visual its hits show, if any (presentation only; the full
-    /// registry comes with slice 2.3).
+    /// Its spell visual (ADR 0122; presentation only, the rules never read
+    /// it): a key of the client's visuals registry
+    /// (`assets/data/visuals.toml`), in the icon id's form (lowercase words
+    /// joined by hyphens, at most [`MAX_VFX_ID_CHARS`]). Several abilities
+    /// may share one. Default none: the client draws its school's default
+    /// look.
     #[serde(default)]
-    pub vfx: Option<Vfx>,
+    pub vfx_id: Option<String>,
     /// Its painted icon (ADR 0120; presentation only, the rules never read
     /// it): lowercase words joined by hyphens, at most [`MAX_ICON_ID_CHARS`],
     /// one ability's alone. The icon pipeline paints
@@ -1666,6 +1670,8 @@ pub const MAX_CHARGES: u32 = 5;
 pub const MAX_TAGS: usize = 4;
 /// Longest icon id (ADR 0120): it names files, so a short slug.
 pub const MAX_ICON_ID_CHARS: usize = 40;
+/// Longest spell visual id (ADR 0122), as an icon id's.
+pub const MAX_VFX_ID_CHARS: usize = MAX_ICON_ID_CHARS;
 /// The class folder of a shared ability's icon master (ADR 0120), which
 /// has no class of its own.
 pub const SHARED_ICON_FOLDER: &str = "shared";
@@ -1691,14 +1697,6 @@ pub struct RefundData {
 pub struct SpendAllData {
     pub resource: String,
     pub min: u32,
-}
-
-/// A spell visual the client knows how to draw (ADR 0096).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Vfx {
-    /// Forking lightning from the caster's hand to the target, on each hit.
-    Lightning,
 }
 
 /// A condition on the caster or the target (ADR 0098, ABILITIES.md §5).
@@ -4135,6 +4133,12 @@ pub fn is_icon_id(id: &str) -> bool {
         })
 }
 
+/// Whether `id` is a valid spell visual id (ADR 0122): an icon id's form
+/// ([`is_icon_id`]), at most [`MAX_VFX_ID_CHARS`].
+pub fn is_vfx_id(id: &str) -> bool {
+    id.len() <= MAX_VFX_ID_CHARS && is_icon_id(id)
+}
+
 /// Checks the abilities' icon ids (ADR 0120): each well formed and one
 /// ability's alone, and present on every ability of a playable roster
 /// class and every shared ability, which players see on their bars. The
@@ -4206,6 +4210,15 @@ fn validate_ability(
         for error in crate::tooltip::check(template, ability) {
             errors.push(format!("{at}: `tooltip`: {error}"));
         }
+    }
+    // Its spell visual (ADR 0122): a registry key in the icon id's form;
+    // the client checks that its registry has it.
+    if let Some(vfx) = ability.vfx_id.as_deref()
+        && !is_vfx_id(vfx)
+    {
+        errors.push(format!(
+            "{at}: `vfx_id` `{vfx}` must be lowercase letters and digits in words joined by single hyphens, starting with a letter, at most {MAX_VFX_ID_CHARS} characters"
+        ));
     }
     check_cost(class, ability, &at, errors);
     check_time(ability.cast_time_ms, false, &at, "cast_time_ms", errors);

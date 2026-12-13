@@ -288,6 +288,45 @@ icons (a contact sheet). Regenerate when any holds:
    [UI-REVIEW.md](UI-REVIEW.md). The page shows the icon wherever the spell
    appears; a spell whose icon is not prepared shows its text symbol.
 
+## Spell visuals
+
+Every spell's look in the arena comes from one registry,
+[`assets/data/visuals.toml`](../assets/data/visuals.toml)
+([ADR 0122](decisions/0122-spell-visuals-registry.md); status: proposed,
+pending the user's review in [UI-REVIEW.md](UI-REVIEW.md)). An ability names
+its look with `vfx_id` in its class file
+([ABILITIES.md](ABILITIES.md) §3); one without draws its school's default.
+
+- **Parts.** A look is built from a few reusable parts, each optional: a
+  `cast` glow on the caster's hand while a timed cast or channel runs (a
+  brief flash for an instant cast); a `projectile` (a soft star `orb` or a
+  `shard` diamond) flying from the hand to the target when a single-target
+  spell lands on another unit (a hit, a heal, an aura or control, an
+  interrupt), or instead a `beam` on hits (the forking `lightning`); an
+  `impact` burst of shards on the unit it lands on (optionally smaller on each pulse over time); `aura` motes
+  circling a unit while it bears the spell's aura; a `ground` star glyph
+  inside a ground area's ring; and a movement `trail` (or a teleport's
+  streak). Every number (sizes, speeds, durations, counts, brightness, the
+  caps on effects at once) is in the file.
+- **Colour.** Parts are tinted by the ability's school: two palette swatches
+  per school (`core`, `glow`) in the registry's `[schools]` table, from
+  [docs/palette.json](palette.json) only; `brightness` above 1 feeds the
+  bloom. Only the lightning keeps its own blue. The ground areas' rings
+  keep the side colours (teal yours, ember the enemy's): the glyph adds the
+  school inside them, never replaces them.
+- **Shapes.** Stars, diamonds, ribbons and star glyphs: no plain circles or
+  rings beyond the ground areas' own (a gameplay outline). No new lights:
+  everything is additive and unlit in one mesh, the same in the WebGPU and
+  WebGL2 builds.
+- **Per class (Phase 3, step e).** Each class adds its own looks (for
+  example `vfx.rift-tear`) and names them from its abilities; a look shared
+  by several abilities is fine. A new kind of part (a new mesh or shader) is
+  a code change: add it to the registry's parts, keep it data-driven and
+  palette-tinted, and record it in the ADR.
+- **Review.** Each new look gets a pending entry in
+  [UI-REVIEW.md](UI-REVIEW.md) saying how to trigger it (practice spells,
+  `/dev/match?classes=`), to be judged in both browser builds.
+
 ## Definition of done (per asset)
 
 - It meets the quality bar at combat distance and in the customizer close-up.

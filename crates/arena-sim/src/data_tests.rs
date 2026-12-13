@@ -1810,25 +1810,61 @@ fn costs_name_a_resource_of_their_class() {
 }
 
 #[test]
-fn a_spell_visual_is_a_known_vfx_key() {
+fn a_spell_visual_id_is_a_short_slug_any_ability_may_share() {
     let mut texts = FIXTURE_CLASSES.map(str::to_owned);
     texts[PD] = edit(
         &texts[PD],
         "id = \"rift_bolt\"\nname = \"Rift Bolt\"\n",
-        "id = \"rift_bolt\"\nname = \"Rift Bolt\"\nvfx = \"lightning\"\n",
+        "id = \"rift_bolt\"\nname = \"Rift Bolt\"\nvfx_id = \"rift-bolt\"\n",
     );
-    let data = load(FIXTURE_COMBAT, [&texts[PD], &texts[TEST]]).expect("a known visual loads");
+    texts[PD] = edit(
+        &texts[PD],
+        "id = \"quell\"\nname = \"Quell\"\n",
+        "id = \"quell\"\nname = \"Quell\"\nvfx_id = \"rift-bolt\"\n",
+    );
+    let data = load(FIXTURE_COMBAT, [&texts[PD], &texts[TEST]]).expect("shared visual ids load");
     let rift_bolt = data.spell_id("rift_bolt").unwrap();
-    assert_eq!(data.ability(rift_bolt).vfx, Some(Vfx::Lightning));
-    let quell = data.spell_id("quell").unwrap();
-    assert_eq!(data.ability(quell).vfx, None, "no key, no visual");
+    assert_eq!(data.ability(rift_bolt).vfx_id.as_deref(), Some("rift-bolt"));
+    let mend = data.spell_id("mend").unwrap();
+    assert_eq!(
+        data.ability(mend).vfx_id,
+        None,
+        "no key: the school's default"
+    );
+    for bad in [
+        "Fireworks",
+        "rift_bolt",
+        "-bolt",
+        "bolt-",
+        "two--hyphens",
+        "9lives",
+    ] {
+        assert_error(
+            &with_class(
+                PD,
+                "id = \"rift_bolt\"\nname = \"Rift Bolt\"\n",
+                &format!("id = \"rift_bolt\"\nname = \"Rift Bolt\"\nvfx_id = \"{bad}\"\n"),
+            ),
+            &[FIXTURE_PATHS[PD], "vfx_id", bad],
+        );
+    }
+    let long = "a".repeat(MAX_VFX_ID_CHARS + 1);
     assert_error(
         &with_class(
             PD,
             "id = \"rift_bolt\"\nname = \"Rift Bolt\"\n",
-            "id = \"rift_bolt\"\nname = \"Rift Bolt\"\nvfx = \"fireworks\"\n",
+            &format!("id = \"rift_bolt\"\nname = \"Rift Bolt\"\nvfx_id = \"{long}\"\n"),
         ),
-        &[FIXTURE_PATHS[PD], "fireworks"],
+        &[FIXTURE_PATHS[PD], "vfx_id"],
+    );
+    // The old single key is gone (slice 2.3 replaced it).
+    assert_error(
+        &with_class(
+            PD,
+            "id = \"rift_bolt\"\nname = \"Rift Bolt\"\n",
+            "id = \"rift_bolt\"\nname = \"Rift Bolt\"\nvfx = \"lightning\"\n",
+        ),
+        &[FIXTURE_PATHS[PD], "vfx"],
     );
 }
 

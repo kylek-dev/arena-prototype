@@ -1685,3 +1685,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical. Important: the implementer ticked the plan box itself (kept, as the text matched the orchestrator's form; briefs now forbid it again); the facts block missed auras inside branches (fixed with `leaves()`). Minor (fixed): `{total}` refused when damage and healing mix, page and loader aligned on `{percent}` and stray braces, client doc comments, catalog pool documented.
 - **Learnings:** amounts in data are absolute and applied as written; only shields scale by health, so only they need the viewer's pool.
 - **Next Recommended Slice:** 2.3, spell visuals registry (`auto/spell-visuals`).
+
+## 2026-12-13 — Class kits slice 2.3: spell visuals registry
+- **Branch / Commit:** `auto/spell-visuals`
+- **Base / PR:** `auto/tooltips` (#208), stacked
+- **Lane:** B (all looks pending human review), with Lane A for data checks and client systems tests
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 2.3 (ADR 0122 proposed).
+- **Changes:** `vfx_id` (old `vfx` key refused); `assets/data/visuals.toml` embedded in the client, outside the combat hash; `spell_vfx` registry and geometry; `Shown::Displaced` and `Shown::Applied`; lightning folded in; one additive unlit mesh with capped, reused buffers.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1368 Rust, 69 Python plus 9 under uv, 75 node, 106 Vitest files / 766 tests; headless winner 0; smoke 1138 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical. Important (fixed): controls, buffs and interrupts drew almost nothing; they now fly and burst, and instant casts flash. Minor (fixed): lightning on screen stops when an end hides, glyphs gated like rings, arrivals sized from the projectile cap, two brown school glows replaced, the number-before-burst gap noted for review.
+- **Learnings:** drive visuals from every landing event, not only blows, or most of a kit looks inert.
+- **Next Recommended Slice:** 2.4, combat log and death recap (`auto/combat-log`).

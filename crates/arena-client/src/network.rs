@@ -35,7 +35,7 @@ use arena_protocol::{
 };
 use arena_sim::arena::{
     ActorInput, Axes, CastAction, Combatant, InterruptReason, Interrupter, MAX_ROUND_TICKS,
-    Occupant, Rejection, RoundResult, Slot, Source,
+    Occupant, Position, Rejection, RoundResult, Slot, Source,
 };
 use arena_sim::map::Layout;
 use arena_sim::spells::SpellId;
@@ -129,6 +129,24 @@ pub enum Shown {
     },
     Jumped {
         actor: usize,
+    },
+    /// `actor`'s `spell` laid an aura or a control on `target` (or
+    /// refreshed one), for its visual (ADR 0122); a stealth aura shows as
+    /// [`Shown::Veiled`] instead.
+    Applied {
+        actor: usize,
+        target: usize,
+        spell: SpellId,
+    },
+    /// `spell` moved `target` from `from` to `to` (ADR 0106): a
+    /// `teleport` (or swap) draws its streak (ADR 0122); a timed move's
+    /// trail comes from the state.
+    Displaced {
+        target: usize,
+        spell: SpellId,
+        teleport: bool,
+        from: Position,
+        to: Position,
     },
     /// A stealth aura landed on `target` (ADR 0112): its enemies drop
     /// their selection of it, near or far.
@@ -1104,6 +1122,45 @@ impl Session {
             } if arena_sim::stealth::is_stealth_aura(spell.into(), effect) => Shown::Veiled {
                 target: local(target)?,
             },
+            WireEvent::AuraApplied {
+                actor,
+                target,
+                spell,
+                ..
+            }
+            | WireEvent::AuraRefreshed {
+                actor,
+                target,
+                spell,
+                ..
+            }
+            | WireEvent::ControlApplied {
+                actor,
+                target,
+                spell,
+                ..
+            } => Shown::Applied {
+                actor: local(actor)?,
+                target: local(target)?,
+                spell: spell.into(),
+            },
+            WireEvent::Displaced {
+                target,
+                spell,
+                kind,
+                from,
+                to,
+                ..
+            } => Shown::Displaced {
+                target: local(target)?,
+                spell: spell.into(),
+                teleport: kind == WireDisplacement::Teleport,
+                from: Position {
+                    x: from[0],
+                    z: from[1],
+                },
+                to: Position { x: to[0], z: to[1] },
+            },
             WireEvent::Finished(result) => Shown::Finished {
                 outcome: match RoundResult::from(result) {
                     RoundResult::Won { team } if team == my_team => Outcome::Won,
@@ -1115,15 +1172,11 @@ impl Session {
             // Auras show in the fighters' state; the HUD has no use for
             // these events yet (ADR 0096).
             WireEvent::Rejected(_)
-            | WireEvent::AuraApplied { .. }
-            | WireEvent::AuraRefreshed { .. }
             | WireEvent::AuraRemoved { .. }
-            | WireEvent::ControlApplied { .. }
             | WireEvent::ControlBroken { .. }
             | WireEvent::ControlResisted { .. }
             | WireEvent::Dispelled { .. }
             // Moves show in the fighters' positions (ADR 0106).
-            | WireEvent::Displaced { .. }
             | WireEvent::DisplacementResisted { .. }
             // Summons show in the roster (ADR 0110).
             | WireEvent::Summoned { .. }

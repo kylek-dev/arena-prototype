@@ -366,7 +366,7 @@ fn events_show_when_the_view_reaches_them_and_rejections_at_once() {
 }
 
 #[test]
-fn a_stealth_landing_shows_as_a_veil_and_other_auras_do_not() {
+fn a_stealth_landing_shows_as_a_veil_and_other_auras_as_applied() {
     use arena_protocol::WireSpell;
     let mut server = Arena::practice(layout(), 1).unwrap();
     let mut session = joined(1, 1);
@@ -396,8 +396,72 @@ fn a_stealth_landing_shows_as_a_veil_and_other_auras_do_not() {
         let now = f64::from(frame) / 30.0;
         shown.extend(session.view(1.0 / 30.0, now).unwrap().shown);
     }
-    // Server actor 0 is the opponent here (local 1).
-    assert_eq!(shown, vec![Shown::Veiled { target: 1 }]);
+    // Server actor 0 is the opponent here (local 1): the veil, and the
+    // other aura for its visual (ADR 0122).
+    assert_eq!(
+        shown,
+        vec![
+            Shown::Veiled { target: 1 },
+            Shown::Applied {
+                actor: 1,
+                target: 1,
+                spell: SpellId::named("test_nova"),
+            },
+        ]
+    );
+}
+
+#[test]
+fn a_displacement_shows_with_its_spell_and_ends_for_the_spell_visuals() {
+    // ADR 0122: a teleport's streak needs where it left and landed.
+    use arena_protocol::{WireDisplacement, WireSpell};
+    let mut server = Arena::practice(layout(), 1).unwrap();
+    let mut session = joined(1, 1);
+    let mut frames = Vec::new();
+    for tick in 0..10u64 {
+        server.step(&[]);
+        let moved = |spell, kind| TickEvent {
+            tick,
+            event: WireEvent::Displaced {
+                actor: 0,
+                target: 0,
+                spell: WireSpell::named(spell),
+                kind,
+                from: [1_000, -2_000],
+                to: [3_000, 4_000],
+            },
+        };
+        let events = if tick == 8 {
+            vec![
+                moved("test_blink", WireDisplacement::Teleport),
+                moved("test_shove", WireDisplacement::Knockback),
+            ]
+        } else {
+            vec![]
+        };
+        frames.push(snapshot(&server, 0, events, &[true, true]));
+    }
+    session.receive(&feed(1, frames), 0.0, &layout());
+    let mut shown = Vec::new();
+    for frame in 0..=6 {
+        let now = f64::from(frame) / 30.0;
+        shown.extend(session.view(1.0 / 30.0, now).unwrap().shown);
+    }
+    let landed = |spell, teleport| Shown::Displaced {
+        // Server actor 0 is the opponent here (local 1).
+        target: 1,
+        spell: SpellId::named(spell),
+        teleport,
+        from: arena_sim::arena::Position {
+            x: 1_000,
+            z: -2_000,
+        },
+        to: arena_sim::arena::Position { x: 3_000, z: 4_000 },
+    };
+    assert_eq!(
+        shown,
+        vec![landed("test_blink", true), landed("test_shove", false)]
+    );
 }
 
 #[test]

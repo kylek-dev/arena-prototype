@@ -280,7 +280,9 @@ dependencies = [
  "arena-sim",
  "bevy",
  "js-sys",
+ "serde",
  "serde_json",
+ "toml",
  "wasm-bindgen",
 ]
 
