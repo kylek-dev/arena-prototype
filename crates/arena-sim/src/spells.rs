@@ -666,6 +666,7 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             range: relay.range_mm,
         }),
         keeps_stealth: ability.keeps_stealth,
+        one_target: ability.one_target,
         instant_in_stealth: ability.instant_in_stealth,
         combat_cooldown_ticks: ability.combat_cooldown_ms.map(data::ticks),
         charges: ability.charges.unwrap_or(0),
@@ -1009,6 +1010,14 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             control: category,
             duration_ticks: ticks(duration_ms),
             after_move,
+            rules: data.rules().controls.resolve(effect),
+        },
+        EffectData::ApplyAura {
+            ref ability,
+            effect,
+        } => SpellEffect::ApplyAura {
+            spell: data.spell_id(ability).expect("validated ability id"),
+            effect,
         },
         EffectData::MovementSpeed {
             percent,
@@ -1643,6 +1652,33 @@ impl SpellId {
         self.spell().is_weapon_blow()
     }
 
+    /// Whether this spell's effects or auras may land from an area (ADR
+    /// 0118): it has an area, or some area spell lands its aura
+    /// (`ApplyAura`, Fume Flask's Sallow Fever). Its events on a hidden
+    /// unit are withheld as an area spell's are (ADR 0112).
+    pub fn lands_from_areas(self) -> bool {
+        static TABLE: OnceLock<Vec<bool>> = OnceLock::new();
+        let table = TABLE.get_or_init(|| {
+            let mut table: Vec<bool> = SpellId::all()
+                .iter()
+                .map(|spell| spell.spell().area.is_some())
+                .collect();
+            for spell in SpellId::all() {
+                let def = spell.spell();
+                if def.area.is_none() {
+                    continue;
+                }
+                for effect in def.leaves() {
+                    if let SpellEffect::ApplyAura { spell: of, .. } = effect {
+                        table[of.index()] = true;
+                    }
+                }
+            }
+            table
+        });
+        table.get(self.index()).copied().unwrap_or(false)
+    }
+
     /// Whether this spell is cast at a point on the floor (`Ground`,
     /// ADR 0101): a cast of it names a point and no unit.
     pub fn targets_ground(self) -> bool {
@@ -1986,13 +2022,61 @@ impl Control {
     pub const fn loses_control(self) -> bool {
         matches!(self, Self::Stun | Self::Incapacitate | Self::Fear)
     }
+}
 
-    /// Whether any damage breaks this control: the category's default (an
-    /// incapacitate, ADR 0064). Swings, pets and the damage break all ask
-    /// this, never the kind, so per-effect break rules (slice 1.15:
-    /// thresholds, overrides) plug in here.
-    pub const fn breaks_on_damage(self) -> bool {
-        matches!(self, Self::Incapacitate)
+/// What a unit under a control does with its feet (ADR 0118): stands
+/// still, runs from someone, or walks as it likes. Stun, incapacitate and
+/// fear take control away and either hold the unit still or make it flee; a
+/// root holds it still; silence and disarm leave it free.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+pub enum Motion {
+    Still,
+    Flee,
+    Free,
+}
+
+/// Whom a fleeing unit runs from (ADR 0118): the control's caster, or the
+/// companion its ability is relayed through (Bristling Howl's hound),
+/// falling back to the caster while that companion is down.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize)]
+pub enum FleeFrom {
+    #[default]
+    Caster,
+    Companion,
+}
+
+/// When damage breaks a control (ADR 0118, the user's decision
+/// 2026-12-12): never, on any blow, or once its bearer has taken `percent`
+/// of its maximum health in blows struck after the first `grace_ticks`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Breaks {
+    Never,
+    AnyDamage,
+    Threshold { percent: u8, grace_ticks: u32 },
+}
+
+/// How one control effect behaves (ADR 0118): its category's defaults
+/// from `[controls]` in `combat.toml`, with the ability's overrides. The
+/// category (the [`Control`]) still decides its diminishing returns and
+/// what it stops (acting, spells, walking, weapon blows).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ControlRules {
+    pub motion: Motion,
+    /// Whom a `Flee` runs from.
+    pub flee_from: FleeFrom,
+    pub breaks: Breaks,
+    /// What the held unit is immune to while it is held (nothing by
+    /// default).
+    pub immunity: crate::auras::Immunity,
+    /// Landing takes the caster's own strains off the unit (each damage
+    /// over time of the caster's there, with the rest of its spell's
+    /// auras), so they do not break the control (Slumber Phial).
+    pub cure_own_periodic: bool,
+}
+impl ControlRules {
+    /// Whether damage can break it (on any blow or past a threshold).
+    pub const fn damage_breaks(&self) -> bool {
+        !matches!(self.breaks, Breaks::Never)
     }
 }
 
@@ -2080,6 +2164,16 @@ pub enum SpellEffect {
         /// bearer (data `after_move`, ADR 0106): the move's ticks are added
         /// when it starts.
         after_move: bool,
+        /// How it behaves (ADR 0118).
+        rules: ControlRules,
+    },
+
+    /// Lands the aura `spell`'s effect number `effect` leaves, as if
+    /// `spell` had put it on (ADR 0118: Fume Flask's zone giving Toxic
+    /// Dart's Sallow Fever): the same aura, refreshed by either.
+    ApplyAura {
+        spell: SpellId,
+        effect: u8,
     },
 
     /// Movement speed changed by `percentage` (negative slows: a debuff;
@@ -2654,6 +2748,9 @@ pub struct Spell {
     /// Using it never breaks its caster's stealth, nor does its damage
     /// (ADR 0112).
     pub keeps_stealth: bool,
+    /// Its auras are on one unit at a time per caster (ADR 0118, M63:
+    /// Bloodless Swoon): one landing ends the caster's others elsewhere.
+    pub one_target: bool,
     /// Instant while its caster is stealthed (ADR 0112).
     pub instant_in_stealth: bool,
     /// Its cooldown when cast in combat (ADR 0112), if it differs.
@@ -2826,11 +2923,13 @@ impl Spell {
         )
     }
 
-    /// Whether any of its effects applies a control damage breaks
-    /// ([`Control::breaks_on_damage`]).
+    /// Whether any of its effects applies a control that takes control
+    /// away and that damage can break (ADR 0118,
+    /// [`crate::auras::AuraSpec::pauses_attacks`]).
     pub fn applies_breakable_control(&self) -> bool {
         self.leaves().into_iter().any(|effect| {
-            matches!(effect, SpellEffect::CrowdControl { control, .. } if control.breaks_on_damage())
+            matches!(effect, SpellEffect::CrowdControl { control, rules, .. }
+                if control.loses_control() && rules.damage_breaks())
         })
     }
 
@@ -2989,6 +3088,7 @@ impl Spell {
             summons: None,
             relay: None,
             keeps_stealth: false,
+            one_target: false,
             instant_in_stealth: false,
             combat_cooldown_ticks: None,
             bond_partner: false,

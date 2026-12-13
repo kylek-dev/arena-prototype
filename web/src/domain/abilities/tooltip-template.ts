@@ -67,6 +67,23 @@ const PLACEHOLDERS: Record<string, (spell: SpellRow) => string | undefined> = {
   /** A ground spell's area radius in metres, with its unit ("5 m"). */
   radius: (spell) =>
     spell.groundRadiusMm !== null ? `${spell.groundRadiusMm / 1000} m` : undefined,
+  /** When damage breaks the first control, from its data (ADR 0118):
+   * "damage does not break it", "any damage breaks it", or "it breaks after
+   * 0.5 s once damage reaches 15% of their maximum health". */
+  breaks: (spell) =>
+    first(spell, (e) => {
+      if (e.type !== "ApplyCC") return undefined;
+      switch (e.breaks.type) {
+        case "Never":
+          return "damage does not break it";
+        case "AnyDamage":
+          return "any damage breaks it";
+        case "Threshold":
+          return e.breaks.graceMs > 0
+            ? `it breaks after ${e.breaks.graceMs / 1000} s once damage reaches ${e.breaks.percent}% of their maximum health`
+            : `it breaks once damage reaches ${e.breaks.percent}% of their maximum health`;
+      }
+    }),
   /** An interrupt's lockout ("2 seconds"). */
   lockout: (spell) =>
     first(spell, (e) => (e.type === "Interrupt" ? seconds(e.lockoutMs) : undefined)),

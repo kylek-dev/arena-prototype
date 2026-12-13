@@ -23,7 +23,8 @@ use std::sync::OnceLock;
 
 use crate::data::ConsumeOrder;
 use crate::spells::{
-    Control, DamageCategory, DamageFilter, MissingHealth, Polarity, SpellEffect, SpellId,
+    Breaks, Control, ControlRules, DamageCategory, DamageFilter, MissingHealth, Motion, Polarity,
+    SpellEffect, SpellId,
 };
 
 /// Most auras one fighter carries at once.
@@ -254,13 +255,80 @@ pub struct AuraSpec {
     /// longest move for crowd control timed from a landing (ADR 0106).
     pub longest_ticks: u32,
     pub polarity: Polarity,
+    /// A control's behaviour (ADR 0118); `None` for any other aura.
+    pub hold: Option<ControlRules>,
 }
 impl AuraSpec {
-    /// Whether any damage breaks this aura: a control that breaks on
-    /// damage ([`Control::breaks_on_damage`]).
-    pub const fn breaks_on_damage(&self) -> bool {
-        matches!(self.effect, AuraEffect::Control(control) if control.breaks_on_damage())
+    /// Whether damage can break this aura: a control that breaks on any
+    /// blow or past a threshold ([`ControlRules::damage_breaks`]).
+    pub const fn damage_breaks(&self) -> bool {
+        match self.hold {
+            Some(rules) => rules.damage_breaks(),
+            None => false,
+        }
     }
+
+    /// Whether swings pause on its bearer and pets leave it alone (ADR
+    /// 0099 as changed by the user 2026-12-12, ADR 0110, ADR 0118): a
+    /// control that takes control away and that damage may break. A root
+    /// that breaks past a threshold leaves its bearer able to fight back,
+    /// so blows on it go on.
+    pub const fn pauses_attacks(&self) -> bool {
+        matches!(self.effect, AuraEffect::Control(control) if control.loses_control())
+            && self.damage_breaks()
+    }
+}
+
+/// The mark on a threshold control's `amount` while its grace lasts (ADR
+/// 0118): the rest of the amount is the `remaining_ticks` at which the
+/// grace ends. Past it the amount is the damage counted so far.
+pub const GRACE_MARK: u32 = 1 << 31;
+
+/// The `amount` a control with `rules` lands with when it lasts
+/// `remaining_ticks` (ADR 0118): a threshold with a grace marks when the
+/// grace ends; every other control holds 0.
+pub const fn landing_amount(rules: ControlRules, remaining_ticks: u32) -> u32 {
+    match rules.breaks {
+        Breaks::Threshold { grace_ticks, .. } if grace_ticks > 0 => {
+            GRACE_MARK | remaining_ticks.saturating_sub(grace_ticks)
+        }
+        _ => 0,
+    }
+}
+
+/// What `damage` struck on its bearer does to a control `aura` with
+/// `rules` (ADR 0118), for a bearer of `max_health`: `None` when it
+/// breaks, else the aura's new `amount` (a threshold's count, unchanged
+/// in its grace).
+pub fn struck_control(
+    aura: &Aura,
+    rules: ControlRules,
+    damage: u32,
+    max_health: u32,
+) -> Option<u32> {
+    match rules.breaks {
+        Breaks::Never => Some(aura.amount),
+        Breaks::AnyDamage => None,
+        Breaks::Threshold { percent, .. } => {
+            let counted = if aura.amount & GRACE_MARK != 0 {
+                if aura.remaining_ticks > aura.amount & !GRACE_MARK {
+                    return Some(aura.amount);
+                }
+                0
+            } else {
+                aura.amount
+            };
+            let threshold = threshold(percent, max_health);
+            let counted = counted.saturating_add(damage);
+            (counted < threshold).then_some(counted.min(crate::data::MAX_AMOUNT))
+        }
+    }
+}
+
+/// The damage that breaks a threshold control of `percent` on a unit of
+/// `max_health`: at least 1 (ADR 0118).
+fn threshold(percent: u8, max_health: u32) -> u32 {
+    ((u64::from(max_health) * u64::from(percent) / 100).max(1)) as u32
 }
 
 type SpecTable = Vec<[Option<AuraSpec>; MAX_SPELL_EFFECTS]>;
@@ -305,6 +373,10 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
             after_move: true, ..
         } => duration_ticks + crate::forced::MAX_MOTION_TICKS,
         _ => duration_ticks,
+    };
+    let hold = match *effect {
+        SpellEffect::CrowdControl { rules, .. } => Some(rules),
+        _ => None,
     };
     let pulse = |total: u32, interval: u32| {
         (interval > 0 && duration_ticks.is_multiple_of(interval))
@@ -356,6 +428,7 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
         duration_ticks,
         longest_ticks,
         polarity,
+        hold,
     })
 }
 
@@ -607,9 +680,14 @@ impl Auras {
     /// without one.
     pub fn immunity(&self) -> Immunity {
         self.iter()
-            .filter_map(|aura| match aura.spec()?.effect {
-                AuraEffect::Immunity(immunity) => Some(immunity),
-                _ => None,
+            .filter_map(|aura| {
+                let spec = aura.spec()?;
+                match spec.effect {
+                    AuraEffect::Immunity(immunity) => Some(immunity),
+                    // A control may make its held unit immune (ADR 0118).
+                    AuraEffect::Control(_) => spec.hold.map(|rules| rules.immunity),
+                    _ => None,
+                }
             })
             .fold(Immunity::default(), Immunity::union)
     }
@@ -635,14 +713,31 @@ impl Auras {
             .fold(Controls::NONE, Controls::with)
     }
 
-    /// Who frightened this fighter (the first fear still on it), if anyone.
+    /// Who frightened this fighter (the caster of the first control still
+    /// on it that makes it flee), if anyone.
     pub fn fear_source(&self) -> Option<usize> {
-        self.iter()
-            .find(|aura| {
-                aura.spec()
-                    .is_some_and(|spec| spec.effect == AuraEffect::Control(Control::Fear))
-            })
-            .map(|aura| aura.caster)
+        self.flight().map(|aura| aura.caster)
+    }
+
+    /// The first control on this fighter that makes it flee (ADR 0118),
+    /// if any: its caster, and its rules say from whom.
+    pub fn flight(&self) -> Option<&Aura> {
+        self.iter().find(|aura| {
+            aura.spec()
+                .and_then(|spec| spec.hold)
+                .is_some_and(|rules| rules.motion == Motion::Flee)
+        })
+    }
+
+    /// Whether a control holds this fighter still (ADR 0118): a stun, a
+    /// root, or any control whose motion is `Still`. A held unit does not
+    /// flee.
+    pub fn held_still(&self) -> bool {
+        self.iter().any(|aura| {
+            aura.spec()
+                .and_then(|spec| spec.hold)
+                .is_some_and(|rules| rules.motion == Motion::Still)
+        })
     }
 
     /// Walking speed in percent of normal: the strongest quickening plus the
@@ -753,7 +848,7 @@ impl Auras {
     /// (ADR 0099, changed by the user 2026-12-12; ADR 0110).
     pub fn under_breakable_control(&self) -> bool {
         self.iter()
-            .any(|aura| aura.spec().is_some_and(|spec| spec.breaks_on_damage()))
+            .any(|aura| aura.spec().is_some_and(|spec| spec.pauses_attacks()))
     }
 
     /// The `ResourceRates` auras on `resource` (ADR 0108).
@@ -844,6 +939,24 @@ impl Auras {
         self.slots.get_mut(slot)?.as_mut()
     }
 
+    /// Whether each threshold control's count (ADR 0118) stays below what
+    /// breaks it on a bearer of `max_health`: the rules break it as the
+    /// count reaches its threshold, so none at or past it is ever held.
+    pub fn thresholds_hold(&self, max_health: u32) -> bool {
+        self.iter().all(|aura| {
+            match aura
+                .spec()
+                .and_then(|spec| spec.hold)
+                .map(|hold| hold.breaks)
+            {
+                Some(Breaks::Threshold { percent, .. }) if aura.amount & GRACE_MARK == 0 => {
+                    aura.amount < threshold(percent, max_health)
+                }
+                _ => true,
+            }
+        })
+    }
+
     /// Whether these auras are ones the rules could hold: packed, each a real
     /// aura effect with time no longer than its duration, cast by an actor
     /// on the roster, with no two from one caster's same spell effect.
@@ -878,6 +991,27 @@ impl Auras {
                     Some(AuraEffect::Link(link)) => {
                         aura.amount < link.leash.map_or(1, |(_, ticks)| ticks.max(1))
                     }
+                    // A threshold control marks its grace's end or counts
+                    // the damage it has taken (ADR 0118).
+                    // Only a control with a grace marks one. (The count
+                    // stays below the bearer's threshold:
+                    // `thresholds_hold`.)
+                    Some(AuraEffect::Control(_)) => match aura.spec().and_then(|spec| spec.hold) {
+                        Some(ControlRules {
+                            breaks: Breaks::Threshold { grace_ticks, .. },
+                            ..
+                        }) => {
+                            if aura.amount & GRACE_MARK != 0 {
+                                grace_ticks > 0
+                                    && aura.spec().is_some_and(|spec| {
+                                        aura.amount & !GRACE_MARK <= spec.longest_ticks
+                                    })
+                            } else {
+                                aura.amount <= crate::data::MAX_AMOUNT
+                            }
+                        }
+                        _ => aura.amount == 0,
+                    },
                     _ => aura.amount == 0,
                 }
                 && aura.caster < roster_len
@@ -1092,12 +1226,19 @@ mod tests {
         assert!(feared.controls().blocks_swings());
         let slumbering = Auras::from_list(&[aura(SpellId::named("slumber"), 1, 10)]).unwrap();
         assert!(slumbering.controls().blocks_swings());
-        // Only an incapacitate breaks on damage, so only its bearer is never
-        // swung at (ADR 0099).
+        // An incapacitate breaks on any damage and a fear past a threshold
+        // (ADR 0118), so their bearers are never swung at (ADR 0099); a
+        // stun never breaks, and a disarm takes no control away.
         assert!(slumbering.under_breakable_control());
-        for other in [&disarmed, &stunned, &feared] {
+        assert!(feared.under_breakable_control());
+        for other in [&disarmed, &stunned] {
             assert!(!other.under_breakable_control());
         }
+        // A root may break past a threshold but leaves its bearer able to
+        // fight back: blows on it go on.
+        let rooted = Auras::from_list(&[aura(SpellId::named("thornbind"), 1, 10)]).unwrap();
+        assert!(rooted.controls().has(Control::Root));
+        assert!(!rooted.under_breakable_control());
         assert_eq!(stunned.fear_source(), None);
         assert_eq!(modified_damage(100, 25, 20), 150);
         assert_eq!(modified_damage(100, 0, -30), 70);

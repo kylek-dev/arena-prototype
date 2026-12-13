@@ -110,17 +110,17 @@ export const SPELL_ART: Partial<Record<AbilityId, SpellArt>> = {
   clout: {
     symbol: "✹\uFE0E",
     tooltip:
-      "Test spell · stun (debuff). Stun an opponent within {range} for {duration}: no moving, turning, jumping or casting. Instant.",
+      "Test spell · stun (debuff). Stun an opponent within {range} for {duration}: no moving, turning, jumping or casting; {breaks}. Instant.",
   },
   slumber: {
     symbol: "☾\uFE0E",
     tooltip:
-      "Test spell · incapacitate (debuff). Put an opponent to sleep for {duration}; any damage wakes them. {cast} cast.",
+      "Test spell · incapacitate (debuff). Put an opponent to sleep for {duration}; {breaks}. {cast} cast.",
   },
   dread: {
     symbol: "☠\uFE0E",
     tooltip:
-      "Test spell · fear (debuff). An opponent flees from you for {duration}, unable to act. {cast} cast.",
+      "Test spell · fear (debuff). An opponent flees from you for {duration}, unable to act; {breaks}. {cast} cast.",
   },
   hush: {
     symbol: "∅\uFE0E",
@@ -130,7 +130,7 @@ export const SPELL_ART: Partial<Record<AbilityId, SpellArt>> = {
   thornbind: {
     symbol: "♣\uFE0E",
     tooltip:
-      "Test spell · root (debuff). Root an opponent in place for {duration}; they can still turn and cast. Instant.",
+      "Test spell · root (debuff). Root an opponent in place for {duration}. They can still turn and cast; {breaks}. Instant.",
   },
   wrench: {
     symbol: "⚒\uFE0E",

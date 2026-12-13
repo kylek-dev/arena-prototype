@@ -2449,8 +2449,8 @@ fn a_seat_cannot_cast_outside_its_class_kit() {
 
 /// A 3v3 where every fighter, at half health, carries a full set of auras
 /// that all act on the same tick: Blight and Wellspring from every fighter
-/// pulse and expire, an incapacitate breaks, and the rest expire. The
-/// busiest tick auras can make.
+/// pulse and expire, an incapacitate and a root break, and the rest
+/// expire. The busiest tick auras can make.
 fn every_aura_acts_at_once() -> Arena {
     use arena_sim::auras::{Aura, Auras, MAX_AURAS};
     use arena_sim::spells::SpellId;
@@ -2488,11 +2488,12 @@ fn every_aura_acts_at_once() -> Arena {
 #[test]
 fn a_tick_of_many_pulsing_and_expiring_auras_stays_decodable_for_everyone() {
     // The rules alone: every aura makes its events in one tick (per fighter
-    // 6 hits, 6 heals, 15 expiries, and the incapacitate's break and its
-    // control event).
+    // 6 hits, 6 heals, 14 expiries, and the incapacitate's and the root's
+    // breaks, each with its control event: the six pulses pass the root's
+    // threshold, ADR 0118).
     let mut rules = every_aura_acts_at_once();
     let expected = rules.step(&[]).len();
-    assert_eq!(expected, 6 * (6 + 6 + 15 + 2));
+    assert_eq!(expected, 6 * (6 + 6 + 14 + 2 + 2));
 
     let mut session = session_with(every_aura_acts_at_once());
     let mut encoded = session_with(every_aura_acts_at_once());

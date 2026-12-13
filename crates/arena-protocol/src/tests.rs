@@ -524,16 +524,17 @@ fn every_message_round_trips_within_its_frame_limit() {
 /// data allows, a move to the far corner and the longest tempo.
 fn widen(fighter: &mut FighterState) {
     let longest = arena_sim::data::ticks(arena_sim::data::MAX_TIME_MS);
-    // Every aura a shield holding the most one may (ADR 0103): an
-    // amount takes at most four bytes. (Their cap together would refuse
-    // this on decode; the frame only bounds the encoding.)
+    // Every aura holding the widest amount (ADR 0103): five bytes, as a
+    // threshold control's grace mark takes (ADR 0118; a shield's takes at
+    // most four). (No rule holds this on a shield, and their cap together
+    // would refuse it on decode; the frame only bounds the encoding.)
     let shields: Vec<_> = fighter
         .auras
         .0
         .iter()
         .map(|aura| arena_sim::auras::Aura {
             spell: SpellId::named("test_ward"),
-            amount: arena_sim::data::MAX_AMOUNT,
+            amount: arena_sim::auras::GRACE_MARK | arena_sim::data::MAX_AMOUNT,
             ..*aura
         })
         .collect();
@@ -950,15 +951,15 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 38);
+    assert_eq!(PROTOCOL_VERSION, 39);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 38,
+            protocol: 39,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
         }
         .encode(),
-        [0, 38, 2, 0xAB, 0xCD, 0]
+        [0, 39, 2, 0xAB, 0xCD, 0]
     );
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
@@ -978,13 +979,13 @@ fn the_wire_layout_is_pinned() {
     };
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 38,
+            protocol: 39,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
         }
         .encode(),
         [
-            0, 38, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 38, ticket, Some
+            0, 39, 2, 0xAB, 0xCD, 1, // Hello variant 0, protocol 39, ticket, Some
             3, b'e', b'l', b'f', // ancestry
             4, b'm', b'a', b'l', b'e', // body
             4, b'f', b'a', b'i', b'r', // skin_tone
@@ -1014,9 +1015,9 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
-        // round_ticks 600 (0xD8 0x04), rules 32, data 300 (0xAC 0x02), map 1,
+        // round_ticks 600 (0xD8 0x04), rules 33, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
-        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 32, 0xAC, 0x02, 1, 1, 0]
+        [0, 7, 0, 2, 10, 30, 0xD8, 0x04, 33, 0xAC, 0x02, 1, 1, 0]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
     // index past the last class is refused (ADR 0095).
@@ -4433,7 +4434,8 @@ fn emitted_events_must_match_what_their_spells_do() {
         interrupted(WireInterruptReason::Moved, "quell", 60),
         interrupted(WireInterruptReason::Interrupted, "pulse", 60),
         interrupted(WireInterruptReason::Interrupted, "quell", 0),
-        // Damage breaks only an incapacitate.
+        // Damage breaks only a control it may break (ADR 0118): never a
+        // stun.
         removed("clout", WireAuraRemoval::Broken),
         removed("blight", WireAuraRemoval::Broken),
         // A direct hit from a spell that deals no direct damage, a direct
@@ -5778,4 +5780,94 @@ fn anchors_reach_everyone_and_impossible_ones_are_refused() {
     });
     refused(&|anchors| anchors[0].remaining_ticks = 0);
     refused(&|anchors| anchors[0].remaining_ticks = 451);
+}
+
+/// 39: control behaviour (ADR 0118): a control damage may break may be
+/// `Broken` (a fear or a root past their thresholds), an aura on one unit
+/// at a time per caster `Cancelled`; a control aura's amount is its
+/// threshold's state, refused on a control without one; and an aura a
+/// zone lands for another spell is withheld on a hidden unit as an area
+/// spell's.
+#[test]
+fn control_behaviour_events_and_auras_decode_as_the_rules_make_them() {
+    let spell = WireSpell::named;
+    let removed = |aura: &str, reason| WireEvent::AuraRemoved {
+        actor: 0,
+        target: 1,
+        spell: spell(aura),
+        effect: 0,
+        reason,
+    };
+    for good in [
+        removed("dread", WireAuraRemoval::Broken),
+        removed("thornbind", WireAuraRemoval::Broken),
+        removed("test_startle", WireAuraRemoval::Broken),
+        removed("test_swoon", WireAuraRemoval::Cancelled),
+    ] {
+        assert!(good.is_valid(&[Class::DEFAULT; 2]), "{good:?}");
+    }
+    for bad in [
+        removed("test_hold", WireAuraRemoval::Broken),
+        removed("hush", WireAuraRemoval::Broken),
+        removed("slumber", WireAuraRemoval::Cancelled),
+    ] {
+        assert!(!bad.is_valid(&[Class::DEFAULT; 2]), "{bad:?}");
+    }
+
+    // A fear's count, or its grace's end, decodes; an amount on a stun
+    // does not.
+    let aura = |key: &str, amount| arena_sim::auras::Aura {
+        spell: SpellId::named(key),
+        effect: 0,
+        caster: 0,
+        remaining_ticks: 30,
+        amount,
+    };
+    let with = |held: arena_sim::auras::Aura| {
+        let mut snapshot = Snapshot::capture(&colosseum(1), 0, Vec::new(), &[true, true]);
+        snapshot.fighters[1].auras =
+            WireAuras(arena_sim::auras::Auras::from_list(&[held]).unwrap());
+        ServerMessage::decode(&ServerMessage::Snapshot(snapshot.clone()).encode())
+            .map(|_| ())
+            .map_err(|_| held)
+    };
+    assert_eq!(with(aura("dread", 2_000)), Ok(()));
+    assert_eq!(
+        with(aura("dread", arena_sim::auras::GRACE_MARK | 15)),
+        Ok(())
+    );
+    assert!(with(aura("dread", arena_sim::auras::GRACE_MARK | 9_999)).is_err());
+    assert!(with(aura("clout", 1)).is_err());
+
+    // Test Flask's zone lands Test Fever's strain: its landing and pulses
+    // on a hidden unit are withheld as an area spell's.
+    let fever = spell("test_fever");
+    assert!(SpellId::named("test_fever").spell().area.is_none());
+    for event in [
+        WireEvent::AuraApplied {
+            actor: 1,
+            target: 0,
+            spell: fever,
+            effect: 0,
+            duration_ticks: 30,
+        },
+        WireEvent::Hit {
+            actor: 1,
+            target: 0,
+            damage: 100,
+            source: WireSource::Periodic(fever),
+        },
+    ] {
+        assert!(event.reveals(1), "{event:?}");
+        assert!(!event.reveals(1 << 3), "{event:?}");
+    }
+    assert!(
+        !WireEvent::Hit {
+            actor: 1,
+            target: 0,
+            damage: 100,
+            source: WireSource::Periodic(spell("blight")),
+        }
+        .reveals(1)
+    );
 }

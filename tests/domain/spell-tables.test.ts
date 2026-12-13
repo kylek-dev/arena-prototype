@@ -187,6 +187,20 @@ describe("ground spells (ADR 0101)", () => {
 });
 
 describe("tooltip templates", () => {
+  it("say when damage breaks a control, from its data (ADR 0118)", () => {
+    const control = (breaks: Extract<SpellRow["effects"][number], { type: "ApplyCC" }>["breaks"]) =>
+      fixture({ effects: [{ type: "ApplyCC", category: "Fear", durationMs: 4000, breaks }] });
+    expect(fillTooltip("{breaks}", control({ type: "Never" }))).toBe("damage does not break it");
+    expect(fillTooltip("{breaks}", control({ type: "AnyDamage" }))).toBe("any damage breaks it");
+    expect(fillTooltip("{breaks}", control({ type: "Threshold", percent: 15, graceMs: 500 }))).toBe(
+      "it breaks after 0.5 s once damage reaches 15% of their maximum health",
+    );
+    expect(fillTooltip("{breaks}", control({ type: "Threshold", percent: 20, graceMs: 0 }))).toBe(
+      "it breaks once damage reaches 20% of their maximum health",
+    );
+    expect(() => fillTooltip("{breaks}", fixture())).toThrow(/no value for \{breaks\}/);
+  });
+
   it("fill each placeholder from the spell's data", () => {
     const spell = fixture({
       effects: [
@@ -226,7 +240,9 @@ describe("tooltip templates", () => {
     expect(fillTooltip("{total}, {per_tick} {each}", hot)).toBe("15, 5 each second");
     const slow = fixture({ effects: [{ type: "MovementSpeed", percent: -35, durationMs: 4000 }] });
     expect(fillTooltip("by {percent} for {duration}", slow)).toBe("by 35% for 4 seconds");
-    const stun = fixture({ effects: [{ type: "ApplyCC", category: "Stun", durationMs: 1500 }] });
+    const stun = fixture({
+      effects: [{ type: "ApplyCC", category: "Stun", durationMs: 1500, breaks: { type: "Never" } }],
+    });
     expect(fillTooltip("{duration}", stun)).toBe("1.5 seconds");
   });
 
@@ -236,7 +252,12 @@ describe("tooltip templates", () => {
       rangeMm: 25000,
       effects: [
         { type: "Pull", to: "CasterFront", distanceMm: 25000, durationMs: 300 },
-        { type: "ApplyCC", category: "Root", durationMs: 1000 },
+        {
+          type: "ApplyCC",
+          category: "Root",
+          durationMs: 1000,
+          breaks: { type: "Threshold", percent: 15, graceMs: 500 },
+        },
       ],
     });
     expect(fillTooltip("Rooted for {duration}, {range}.", haul)).toBe(

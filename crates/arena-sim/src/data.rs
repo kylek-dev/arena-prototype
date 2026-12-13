@@ -128,8 +128,9 @@ pub const MAX_KIT_ABILITIES: usize = 33;
 /// stealth fixtures (ADR 0112), to 101 by the link fixtures
 /// (ADR 0113), to 112 by the proc fixtures (ADR 0114), and to 120 by the
 /// channel fixtures (ADR 0115); the spreading (ADR 0116) and anchor
-/// (ADR 0117) fixtures fill it.
-pub const MAX_FIXTURE_KIT_ABILITIES: usize = 120;
+/// (ADR 0117) fixtures fill it; raised to 125 by the control behaviour
+/// and aura rule fixtures (ADR 0118).
+pub const MAX_FIXTURE_KIT_ABILITIES: usize = 125;
 
 /// `combat.toml`: rules every class plays by.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -146,6 +147,9 @@ pub struct CombatRules {
     pub crit: CritRules,
     pub resilience: ResilienceRules,
     pub diminishing_returns: DiminishingReturns,
+    /// How each crowd control category behaves unless an ability says
+    /// otherwise (ADR 0118, the user's decision 2026-12-12).
+    pub controls: ControlDefaults,
     pub area_caps: AreaCaps,
     pub shields: ShieldRules,
     /// Resource timing and modifier limits (ADR 0108).
@@ -423,6 +427,158 @@ impl ControlKinds {
             Control::Silence => self.silence,
             Control::Root => self.root,
             Control::Disarm => self.disarm,
+        }
+    }
+}
+
+/// How each crowd control category behaves by default (ADR 0118):
+/// `[controls.<category>]` in `combat.toml`. An `ApplyCC` may override any
+/// part; its category still decides its diminishing returns and what it
+/// stops.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ControlDefaults {
+    pub stun: ControlBehaviourData,
+    pub incapacitate: ControlBehaviourData,
+    pub fear: ControlBehaviourData,
+    pub silence: ControlBehaviourData,
+    pub root: ControlBehaviourData,
+    pub disarm: ControlBehaviourData,
+}
+impl ControlDefaults {
+    /// The defaults of `control`'s category.
+    pub const fn of(&self, control: Control) -> &ControlBehaviourData {
+        match control {
+            Control::Stun => &self.stun,
+            Control::Incapacitate => &self.incapacitate,
+            Control::Fear => &self.fear,
+            Control::Silence => &self.silence,
+            Control::Root => &self.root,
+            Control::Disarm => &self.disarm,
+        }
+    }
+
+    /// How a `control` with no overrides behaves: its category's defaults.
+    pub fn default_rules(&self, control: Control) -> crate::spells::ControlRules {
+        self.of(control).rules(None, None, None, false)
+    }
+
+    /// How `effect` (an `ApplyCC`) behaves: its category's defaults with
+    /// its own overrides. Default rules for any other effect.
+    pub fn resolve(&self, effect: &EffectData) -> crate::spells::ControlRules {
+        let EffectData::ApplyCC {
+            category,
+            motion,
+            flee_from,
+            breaks,
+            ref immune,
+            cure_own_periodic,
+            ..
+        } = *effect
+        else {
+            return self.default_rules(Control::Stun);
+        };
+        self.of(category)
+            .rules(motion, breaks, immune.as_ref(), cure_own_periodic)
+            .with_flee(flee_from)
+    }
+}
+
+/// One category's control behaviour (ADR 0118), or an ability's override
+/// of part of it.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ControlBehaviourData {
+    /// `Still`, `Flee` (from the caster) or `Free`.
+    pub motion: crate::spells::Motion,
+    pub breaks: BreaksData,
+    /// What the held unit is immune to while held. Default nothing.
+    #[serde(default)]
+    pub immune: Option<HeldImmunityData>,
+}
+impl ControlBehaviourData {
+    fn rules(
+        &self,
+        motion: Option<crate::spells::Motion>,
+        breaks: Option<BreaksData>,
+        immune: Option<&HeldImmunityData>,
+        cure_own_periodic: bool,
+    ) -> crate::spells::ControlRules {
+        crate::spells::ControlRules {
+            motion: motion.unwrap_or(self.motion),
+            flee_from: crate::spells::FleeFrom::Caster,
+            breaks: breaks.unwrap_or(self.breaks).rules(),
+            immunity: immune
+                .or(self.immune.as_ref())
+                .map_or_else(crate::auras::Immunity::default, HeldImmunityData::immunity),
+            cure_own_periodic,
+        }
+    }
+}
+impl crate::spells::ControlRules {
+    fn with_flee(mut self, from: Option<crate::spells::FleeFrom>) -> Self {
+        self.flee_from = from.unwrap_or_default();
+        self
+    }
+}
+
+/// When damage breaks a control (ADR 0118): `{ type = "Never" }`,
+/// `{ type = "AnyDamage" }`, or `{ type = "Threshold", percent, grace_ms }`
+/// (once its bearer has taken `percent` of its maximum health in blows
+/// struck after the first `grace_ms`, damage over time included, a shield
+/// taking them or not).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "type", deny_unknown_fields)]
+pub enum BreaksData {
+    Never,
+    AnyDamage,
+    Threshold { percent: u32, grace_ms: u32 },
+}
+impl BreaksData {
+    /// In ticks (`percent` validated to 1–100).
+    pub const fn rules(self) -> crate::spells::Breaks {
+        match self {
+            Self::Never => crate::spells::Breaks::Never,
+            Self::AnyDamage => crate::spells::Breaks::AnyDamage,
+            Self::Threshold { percent, grace_ms } => crate::spells::Breaks::Threshold {
+                percent: if percent > 100 { 100 } else { percent as u8 },
+                grace_ticks: ticks(grace_ms),
+            },
+        }
+    }
+}
+
+/// What a held unit is immune to while a control holds it (ADR 0118):
+/// the parts of an `Immunity` that make sense on a held unit.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HeldImmunityData {
+    /// `Damage`, `Harmful`, `Control`, `RootsAndSlows`, `Displacement`.
+    #[serde(default)]
+    pub to: Vec<ImmuneTo>,
+    /// Immune to damage of this one category (not with `Damage`).
+    #[serde(default)]
+    pub category: Option<DamageCategory>,
+    /// Enemies (the control's caster included) cannot target it, and
+    /// their areas pass it by.
+    #[serde(default)]
+    pub untargetable: bool,
+    /// Damage over time on it neither pulses nor runs down.
+    #[serde(default)]
+    pub pause_periodic: bool,
+}
+impl HeldImmunityData {
+    pub fn immunity(&self) -> crate::auras::Immunity {
+        crate::auras::Immunity {
+            damage: self.to.contains(&ImmuneTo::Damage),
+            categories: self.category.map_or(0, DamageCategory::bit),
+            harmful: self.to.contains(&ImmuneTo::Harmful),
+            control: self.to.contains(&ImmuneTo::Control),
+            roots_and_slows: self.to.contains(&ImmuneTo::RootsAndSlows),
+            displacement: self.to.contains(&ImmuneTo::Displacement),
+            untargetable: self.untargetable,
+            pause_periodic: self.pause_periodic,
+            ..crate::auras::Immunity::default()
         }
     }
 }
@@ -1325,6 +1481,11 @@ pub struct AbilityData {
     /// (ADR 0112): Shroud the Eyes, Shadeslip, Moonrun. Default false.
     #[serde(default)]
     pub keeps_stealth: bool,
+    /// Its auras are on one unit at a time per caster (ADR 0118, M63:
+    /// Bloodless Swoon): one landing ends the caster's others elsewhere.
+    /// Default false.
+    #[serde(default)]
+    pub one_target: bool,
     /// Instant while its caster is stealthed (ADR 0112: Shroud the Eyes
     /// from the Veil); a timed ability. Default false.
     #[serde(default)]
@@ -1703,6 +1864,35 @@ pub enum EffectData {
         /// on the same unit, not from the cast (ADR 0106). Default `false`.
         #[serde(default)]
         after_move: bool,
+        /// Overrides of the category's behaviour (ADR 0118): `Still` or
+        /// `Flee` for a stun, incapacitate or fear. Default the category's.
+        #[serde(default)]
+        motion: Option<crate::spells::Motion>,
+        /// Whom a `Flee` runs from: `Caster` (default) or `Companion` (the
+        /// one a relayed ability resolves through; the caster while it is
+        /// down).
+        #[serde(default)]
+        flee_from: Option<crate::spells::FleeFrom>,
+        /// When damage breaks it. Default the category's.
+        #[serde(default)]
+        breaks: Option<BreaksData>,
+        /// What the held unit is immune to while held. Default the
+        /// category's (none in the shipped data).
+        #[serde(default)]
+        immune: Option<HeldImmunityData>,
+        /// Landing takes the caster's own strains off the unit (its damage
+        /// over time there, with the rest of those spells' auras), so they
+        /// do not break the control (M63: Slumber Phial). Default `false`.
+        #[serde(default)]
+        cure_own_periodic: bool,
+    },
+    /// Lands the aura that `ability`'s effect number `effect` (counted
+    /// from 0 among its effects, a `Conditional`'s branches in its place)
+    /// leaves, as if `ability` had put it on (ADR 0118: Fume Flask giving
+    /// Toxic Dart's Sallow Fever): the same aura, refreshing either's.
+    ApplyAura {
+        ability: String,
+        effect: u8,
     },
     /// Negative slows, positive quickens.
     MovementSpeed {
@@ -2964,6 +3154,67 @@ fn version(combat: Source<'_>, classes: &[Source<'_>]) -> u64 {
     hash
 }
 
+/// An `ApplyCC`'s overrides of its category's behaviour (ADR 0118), or a
+/// category's defaults.
+#[derive(Clone, Copy)]
+struct ControlOverrides<'a> {
+    motion: Option<crate::spells::Motion>,
+    flee_from: Option<crate::spells::FleeFrom>,
+    breaks: Option<BreaksData>,
+    immune: Option<&'a HeldImmunityData>,
+}
+
+/// Checks one control behaviour (ADR 0118): stun, incapacitate and fear
+/// hold still or flee, a root holds still, silence and disarm leave the
+/// unit free; whom it flees from only for a flight; a threshold of 1–100
+/// percent; a held immunity that is immune to something. `motion` is the
+/// behaviour's motion once the category's default is applied.
+fn check_control_behaviour(
+    control: Control,
+    overrides: ControlOverrides<'_>,
+    motion: crate::spells::Motion,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    use crate::spells::Motion;
+    let allowed: &[Motion] = match control {
+        Control::Stun | Control::Incapacitate | Control::Fear => &[Motion::Still, Motion::Flee],
+        Control::Root => &[Motion::Still],
+        Control::Silence | Control::Disarm => &[Motion::Free],
+    };
+    if let Some(motion) = overrides.motion
+        && !allowed.contains(&motion)
+    {
+        errors.push(format!(
+            "{at}: `motion` `{motion:?}` is not for a {control:?} (it may be {allowed:?})"
+        ));
+    }
+    if overrides.flee_from.is_some() && motion != Motion::Flee {
+        errors.push(format!("{at}: `flee_from` is only for `motion = \"Flee\"`"));
+    }
+    if let Some(BreaksData::Threshold { percent, grace_ms }) = overrides.breaks {
+        check_range(percent, 1, 100, at, "breaks.percent", errors);
+        check_time(grace_ms, false, at, "breaks.grace_ms", errors);
+    }
+    if let Some(immune) = overrides.immune {
+        for (index, kind) in immune.to.iter().enumerate() {
+            if immune.to[..index].contains(kind) {
+                errors.push(format!("{at}: `immune.to` names `{kind:?}` twice"));
+            }
+        }
+        if immune.category.is_some() && immune.to.contains(&ImmuneTo::Damage) {
+            errors.push(format!(
+                "{at}: `immune.category` narrows damage immunity; with `Damage` in `to` it is immune to all damage already"
+            ));
+        }
+        if immune.to.is_empty() && immune.category.is_none() && !immune.untargetable {
+            errors.push(format!(
+                "{at}: `immune` needs `to`, a `category` or `untargetable`"
+            ));
+        }
+    }
+}
+
 /// Checks a time: in range, whole ticks, and above zero when `positive`.
 fn check_time(ms: u32, positive: bool, at: &str, field: &str, errors: &mut Vec<String>) {
     if positive && ms == 0 {
@@ -3129,6 +3380,22 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
                 "{path}: `diminishing_returns.kinds`: {control:?} cannot count as Displacement (knockbacks, pulls and teleports only)"
             ));
         }
+        let defaults = rules.controls.of(control);
+        check_control_behaviour(
+            control,
+            ControlOverrides {
+                motion: Some(defaults.motion),
+                flee_from: None,
+                breaks: Some(defaults.breaks),
+                immune: defaults.immune.as_ref(),
+            },
+            defaults.motion,
+            &format!(
+                "{path}: `controls.{}`",
+                format!("{control:?}").to_lowercase()
+            ),
+            errors,
+        );
     }
     check_time(
         rules.area_caps.min_damage_cooldown_ms,
@@ -5510,6 +5777,72 @@ fn validate_references(
                     }
                 }
             }
+            // Another ability's aura (ADR 0118): only in a zone rule (Fume
+            // Flask), a plain lasting effect of it (damage or healing over
+            // time, a slow or a modifier; not a finisher's), harmful only
+            // toward enemies and helpful only toward friends.
+            if ability
+                .effects
+                .iter()
+                .chain(ability.completion_effects())
+                .flat_map(EffectData::leaves)
+                .any(|effect| matches!(effect, EffectData::ApplyAura { .. }))
+            {
+                errors.push(format!(
+                    "{at}: `ApplyAura` lands only from a ground zone's rule"
+                ));
+            }
+            let given = ability
+                .area
+                .iter()
+                .flat_map(|area| area.zone.iter().map(move |zone| (area, zone)))
+                .flat_map(|(area, zone)| {
+                    zone.rules.iter().flat_map(move |rule| {
+                        let enemies = rule.affects.unwrap_or(area.affects) == Side::Enemies;
+                        rule.effects.iter().map(move |effect| (effect, enemies))
+                    })
+                });
+            for (effect, at_enemies) in given {
+                let EffectData::ApplyAura {
+                    ability: ref id,
+                    effect: index,
+                } = *effect
+                else {
+                    continue;
+                };
+                let Some(other) = ability_of(id) else {
+                    errors.push(format!(
+                        "{at}: `ApplyAura` names `{id}`, which no class file defines"
+                    ));
+                    continue;
+                };
+                let leaves = other.leaves();
+                match leaves.get(usize::from(index)).copied() {
+                    Some(
+                        leaf @ (EffectData::DamageOverTime { .. }
+                        | EffectData::HealOverTime { .. }
+                        | EffectData::MovementSpeed { .. }
+                        | EffectData::DamageDone { .. }
+                        | EffectData::DamageTaken { .. }
+                        | EffectData::HealingDone { .. }
+                        | EffectData::HealingTaken { .. }),
+                    ) if leaf.per_spent() == 0 => {
+                        if leaf.leaves_debuff() != at_enemies {
+                            errors.push(format!(
+                                "{at}: `ApplyAura` gives `{id}` effect {index}, which {}",
+                                if leaf.leaves_debuff() {
+                                    "harms: it reaches enemies only"
+                                } else {
+                                    "helps: it reaches friends only"
+                                }
+                            ));
+                        }
+                    }
+                    _ => errors.push(format!(
+                        "{at}: `ApplyAura` names `{id}` effect {index}, which is no damage or healing over time, slow or modifier of it (counted from 0 among its effects)"
+                    )),
+                }
+            }
             // The abilities ADR 0114's rules name: any class's (or a shared
             // one), and for `while_aura`, `unless_aura` and `free_at_aura`
             // one that leaves an aura.
@@ -5920,6 +6253,8 @@ fn validate_effect(
         EffectData::Summon { .. } | EffectData::CommandSummons { .. } => {}
         // Checked with the anchor registry (`validate_anchors`, ADR 0117).
         EffectData::OpenAnchor { .. } => {}
+        // Checked with every ability (`validate_references`, ADR 0118).
+        EffectData::ApplyAura { .. } => {}
         EffectData::Damage {
             amount,
             leech_percent,
@@ -5964,12 +6299,54 @@ fn validate_effect(
             over_time(amount, duration_ms, tick_interval_ms, errors);
         }
         EffectData::ApplyCC {
+            category,
             duration_ms,
             after_move,
+            motion,
+            flee_from,
+            breaks,
+            ref immune,
             ..
         } => {
             harmful(errors, "ApplyCC");
             check_time(duration_ms, true, at, "duration_ms", errors);
+            // Its behaviour (ADR 0118), with the category's default motion
+            // where the rules are known.
+            let resolved = motion
+                .or_else(|| rules.map(|rules| rules.controls.of(category).motion))
+                .unwrap_or(crate::spells::Motion::Flee);
+            check_control_behaviour(
+                category,
+                ControlOverrides {
+                    motion,
+                    flee_from,
+                    breaks,
+                    immune: immune.as_ref(),
+                },
+                resolved,
+                at,
+                errors,
+            );
+            // A grace shorter than the control: one as long would never
+            // count a blow.
+            let grace =
+                match breaks.or_else(|| rules.map(|rules| rules.controls.of(category).breaks)) {
+                    Some(BreaksData::Threshold { grace_ms, .. }) => Some(grace_ms),
+                    _ => None,
+                };
+            if let Some(grace_ms) = grace
+                && grace_ms >= duration_ms
+            {
+                errors.push(format!(
+                    "{at}: its threshold's grace ({grace_ms} ms{}) must be shorter than `duration_ms` {duration_ms}",
+                    if breaks.is_some() { "" } else { ", the category's default" }
+                ));
+            }
+            if flee_from == Some(crate::spells::FleeFrom::Companion) && ability.relay.is_none() {
+                errors.push(format!(
+                    "{at}: `flee_from = \"Companion\"` needs a `relay` (the companion it resolves through)"
+                ));
+            }
             // Timed from a landing (ADR 0106): the ability moves the unit.
             let moves_target = ability.effects.iter().any(|effect| {
                 matches!(

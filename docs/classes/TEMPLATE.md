@@ -277,7 +277,9 @@ Kits use these so they can be built from data later. Source:
 - **Auto attacks:** played from slice 1.2 ([ADR 0099](../decisions/0099-melee-auto-attacks.md)):
   a class with a weapon swings on its own at the enemy it is engaged
   with (the last it cast at or swung at), else the nearest enemy in melee
-  reach and sight under no incapacitate (the server's stand-in for the
+  reach and sight under no incapacitate or fear (no control that takes the
+  target out of the fight and that damage may break; rooted and stunned
+  units are still swung at, decided 2026-12-13; the server's stand-in for the
   selected enemy until targets travel), each weapon at its data swing time
   and damage. No swings in the hub.
   Swings continue while moving; casting, Disarm, stun, incapacitate and
@@ -318,7 +320,13 @@ Kits use these so they can be built from data later. Source:
 - **Crowd control kinds:** Stun, Incapacitate (any damage breaks it), Fear
   (runs from the caster), Silence (no spells; weapon blows and Martial
   abilities allowed), Root (no walking), Disarm (no weapon blows). Stun, incapacitate and fear take
-  control away.
+  control away. These are the categories' defaults; a control's behaviour
+  is separate from its category (decided 2026-12-12, ADR 0118): an
+  ability may say whether damage breaks it (never, any damage, or past a
+  share of health after a grace; fear and root default to 15% after
+  0.5 s, proposed), whether the unit stands still or flees (from the
+  caster or another unit), and whether it is immune while held, and it
+  still counts toward its category's diminishing returns.
 - **Diminishing returns (current formula):** per target and kind, the
   second application lasts half as long, the third does nothing. The reset
   window is not decided. Knockbacks and pulls share a Displacement kind.

@@ -5,6 +5,7 @@ pub mod anchors;
 pub mod area;
 pub mod channels;
 pub mod companion;
+pub mod controls;
 pub mod dispel;
 pub mod ground;
 pub mod immunity;

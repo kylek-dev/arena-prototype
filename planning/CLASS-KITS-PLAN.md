@@ -529,7 +529,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
     a damage over time for its remaining damage (M61).
 - [x] **1.14 Ground anchors.** Done: `[[anchors]]` kinds per class (lifetime, cap, aura-raised cap, model; at most 4 per fighter), `OpenAnchor` at a point, the caster or the target with the oldest idle anchor replaced, newest-in-reach and every-in-reach lookups with `NoAnchor`, teleports consuming the anchor only when the unit moved, `AroundAnchors` flaring areas, anchors visible to all with events that would place a hidden owner withheld, a crossed-diamond marker (pending human review); protocol 38, rules 32, ADR 0117; the kit's stale Seam Collapse cap line fixed to 3. Persistent owned ground objects (Riftcaller
   Tears) with caps, lifetimes and interactions.
-- [ ] **1.15 Aura rules and control behaviour.** An aura on only one target
+- [x] **1.15 Aura rules and control behaviour.** Done: each control's behaviour (hold, flee from the caster or another unit, free; breaks never, on any damage, or past a threshold after a grace; immune while held) set apart from its DR category, category defaults in `combat.toml` with per-ability overrides, threshold progress hashed on the aura, swings and pets pausing only on breakable controls that take the target out of the fight (the user's call 2026-12-13), one-target auras, cures on landing, spreading skipping the caster's incapacitates, Fume Flask's zone landing Toxic Dart's aura; protocol 39, rules 33, ADR 0118. An aura on only one target
   per caster (a new cast ends the old one), effects that cure the caster's
   own auras on landing, spreading that skips units under the caster's
   incapacitate, and a zone applying another ability's aura (Fume Flask

@@ -404,6 +404,7 @@ fn a_root_after_a_pull_lasts_its_full_time_from_the_landing() {
                 control: Control::Root,
                 duration_ticks,
                 after_move: true,
+                ..
             },
         ] => (ticks, duration_ticks),
         _ => panic!("a timed pull, then a root from its landing"),

@@ -1641,3 +1641,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important. Minor (fixed): anchor events that would place a hidden owner withheld, found anchors taken for the tick, flaring Tears never replaced, an aura landing that tick raising the cap, stricter restore checks, `Dropped` on hub leave, a Misplace-on-a-rooted-target test, the stale kit cap line.
 - **Learnings:** worst-case frame tests with every cap full keep new snapshot state honest (24,412 B hub).
 - **Next Recommended Slice:** 1.15, aura rules and control behaviour (`auto/mech-control`).
+
+## 2026-12-13 — Class kits slice 1.15: aura rules and control behaviour
+- **Branch / Commit:** `auto/mech-control`
+- **Base / PR:** `auto/mech-anchors` (#204), stacked
+- **Lane:** A (tooltip wording only)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 1.15, matrix rows M63, M64, the user's control-behaviour rule and Fume Flask (ADR 0118 proposed, ADRs 0098 and 0099 amended).
+- **Changes:** control behaviour apart from DR category; category defaults with overrides; threshold breaks with grace; immune holds; fear from another unit; one-target auras; cures on landing; spreading skips incapacitated units; zone-applied auras; swing pause narrowed; protocol 38→39 (layout unchanged, control auras now carry progress), rules 32→33.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1319 Rust, 60 Python, 75 node, 103 Vitest files / 740 tests; headless winner 0 and controls scenario; smoke 1140 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical. Important: the swing pause departed from the user's earlier wording for roots; asked, and the user chose to keep swinging at roots. Minor (fixed): stale docs, stricter restore checks, grace shorter than the control, threshold credit noted, five tests (absorbed blows, separate counts, refresh, Break Free, swings at rooted and feared units), ApplyAura limited to zones, tooltip wording.
+- **Learnings:** a reviewer quoting the user's exact decision text catches quiet narrowings early.
+- **Next Recommended Slice:** 1.16, preparation phase (`auto/mech-prep`).

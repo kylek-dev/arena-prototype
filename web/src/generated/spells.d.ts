@@ -138,6 +138,11 @@ export type SpellKey =
   | "test_collapse"
   | "test_rift"
   | "test_rend"
+  | "test_hold"
+  | "test_startle"
+  | "test_swoon"
+  | "test_howl"
+  | "test_flask"
   | "break_free";
 
 export type DamageCategory =
@@ -150,6 +155,12 @@ export type DamageCategory =
   | "Radiant"
   | "Arcane"
   | "Water";
+/** When damage breaks a control (ADR 0118): never, on any blow, or once the
+ * unit has taken `percent` of its health after the first `graceMs`. */
+export type ControlBreaks =
+  | { readonly type: "Never" }
+  | { readonly type: "AnyDamage" }
+  | { readonly type: "Threshold"; readonly percent: number; readonly graceMs: number };
 export type ControlKind = "Stun" | "Incapacitate" | "Fear" | "Silence" | "Root" | "Disarm";
 /** What an ability is still usable through (ADR 0104): a control that
  * stops casts, or "Lockout": an interrupt's lock on any school, its own
@@ -236,6 +247,14 @@ export type SpellEffectData = (
       readonly afterMove?: true;
       /** A finisher's steps: spending at least `atLeast` adds `addMs`, the highest step reached (ADR 0108). */
       readonly perSpentSteps?: readonly { readonly atLeast: number; readonly addMs: number }[];
+      /** When damage breaks it: its category's default or its own (ADR 0118). */
+      readonly breaks: ControlBreaks;
+    }
+  | {
+      /** Another ability's aura, as that ability lands it (ADR 0118). */
+      readonly type: "ApplyAura";
+      readonly ability: SpellKey;
+      readonly effect: number;
     }
   | { readonly type: "MovementSpeed"; readonly percent: number; readonly durationMs: number }
   | {

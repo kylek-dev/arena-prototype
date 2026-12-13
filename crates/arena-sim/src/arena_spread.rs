@@ -26,6 +26,9 @@
 //!   time left (the carrier keeps its own), at most the rule's
 //!   `copy_max_ticks` and the aura's own `spread_max_ticks`, and its pulse
 //!   amount. An aura the new host's immunity refuses is left off.
+//! - **The caster's own incapacitate** (ADR 0118, M63: Catching Fever and
+//!   Slumber Phial): a candidate under a control of the caster that any
+//!   damage breaks does not catch a strain, so the jump never breaks it.
 //! - **Hidden units**: a carrier, or a candidate, that no living fighter
 //!   of the caster's team sees (ADR 0112) neither passes nor catches a
 //!   strain, so a jump never tells where a hidden unit stands.
@@ -275,6 +278,7 @@ impl Arena {
                         && (from == fighter.position
                             || self.layout.line_of_sight(from, fighter.position))
                         && !self.hidden_from_team(caster, unit)
+                        && !slumbers_under(fighter, caster)
                         && copies.iter().any(|aura| !refuses(fighter, aura))
                 })
                 .min_by_key(|&unit| {
@@ -323,4 +327,16 @@ impl Arena {
 fn refuses(fighter: &Combatant, aura: &Aura) -> bool {
     aura.spec()
         .is_some_and(|spec| fighter.auras.immunity().refuses(spec))
+}
+
+/// Whether `caster` holds `unit` under a control any damage breaks (ADR
+/// 0118: an incapacitate by default), which a strain passes by.
+fn slumbers_under(unit: &Combatant, caster: usize) -> bool {
+    unit.auras.iter().any(|aura| {
+        aura.caster == caster
+            && aura
+                .spec()
+                .and_then(|spec| spec.hold)
+                .is_some_and(|rules| rules.breaks == crate::spells::Breaks::AnyDamage)
+    })
 }

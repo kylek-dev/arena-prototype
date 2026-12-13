@@ -249,6 +249,22 @@ fn standing_field(standing: arena_sim::forced::Standing) -> &'static str {
     }
 }
 
+/// When damage breaks a control (ADR 0118), as the tooltip reads it.
+fn breaks(breaks: arena_sim::spells::Breaks) -> String {
+    use arena_sim::spells::Breaks;
+    match breaks {
+        Breaks::Never => "{ type: \"Never\" }".to_owned(),
+        Breaks::AnyDamage => "{ type: \"AnyDamage\" }".to_owned(),
+        Breaks::Threshold {
+            percent,
+            grace_ticks,
+        } => format!(
+            "{{ type: \"Threshold\", percent: {percent}, graceMs: {} }}",
+            u64::from(grace_ticks) * 1_000 / arena_sim::TICKS_PER_SECOND
+        ),
+    }
+}
+
 fn effect_fields(effect: &EffectData) -> String {
     match *effect {
         EffectData::Damage {
@@ -299,8 +315,22 @@ fn effect_fields(effect: &EffectData) -> String {
             after_move,
             ..
         } => format!(
-            "{{ type: \"ApplyCC\", category: \"{category:?}\", durationMs: {duration_ms}{} }}",
-            if after_move { ", afterMove: true" } else { "" }
+            "{{ type: \"ApplyCC\", category: \"{category:?}\", durationMs: {duration_ms}{}, breaks: {} }}",
+            if after_move { ", afterMove: true" } else { "" },
+            breaks(
+                CombatData::embedded()
+                    .rules()
+                    .controls
+                    .resolve(effect)
+                    .breaks
+            )
+        ),
+        EffectData::ApplyAura {
+            ref ability,
+            effect,
+        } => format!(
+            "{{ type: \"ApplyAura\", ability: {}, effect: {effect} }}",
+            quote(ability)
         ),
         EffectData::MovementSpeed {
             percent,
@@ -1327,6 +1357,12 @@ export type DamageCategory =
   | \"Radiant\"
   | \"Arcane\"
   | \"Water\";
+/** When damage breaks a control (ADR 0118): never, on any blow, or once the
+ * unit has taken `percent` of its health after the first `graceMs`. */
+export type ControlBreaks =
+  | {{ readonly type: \"Never\" }}
+  | {{ readonly type: \"AnyDamage\" }}
+  | {{ readonly type: \"Threshold\"; readonly percent: number; readonly graceMs: number }};
 export type ControlKind = \"Stun\" | \"Incapacitate\" | \"Fear\" | \"Silence\" | \"Root\" | \"Disarm\";
 /** What an ability is still usable through (ADR 0104): a control that
  * stops casts, or \"Lockout\": an interrupt's lock on any school, its own
@@ -1413,6 +1449,14 @@ export type SpellEffectData = (
       readonly afterMove?: true;
       /** A finisher's steps: spending at least `atLeast` adds `addMs`, the highest step reached (ADR 0108). */
       readonly perSpentSteps?: readonly {{ readonly atLeast: number; readonly addMs: number }}[];
+      /** When damage breaks it: its category's default or its own (ADR 0118). */
+      readonly breaks: ControlBreaks;
+    }}
+  | {{
+      /** Another ability's aura, as that ability lands it (ADR 0118). */
+      readonly type: \"ApplyAura\";
+      readonly ability: SpellKey;
+      readonly effect: number;
     }}
   | {{ readonly type: \"MovementSpeed\"; readonly percent: number; readonly durationMs: number }}
   | {{

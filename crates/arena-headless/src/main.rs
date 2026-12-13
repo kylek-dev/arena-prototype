@@ -13,7 +13,8 @@
 //! slice 1.11 (stealth, ADR 0112), slice 1.12 (links, ADR 0113) and slice
 //! 1.13a (procs and modifiers, ADR 0114), slice 1.13b (channels, ADR 0115)
 //! and slice 1.13c (spreading damage over time, ADR 0116) and slice 1.14
-//! (ground anchors, ADR 0117), checking each. With `--simulate` or any telemetry flag
+//! (ground anchors, ADR 0117) and slice 1.15 (control behaviour, ADR
+//! 0118), checking each. With `--simulate` or any telemetry flag
 //! (`--matches`, `--team-size`, `--round-seconds`, `--round-ticks`, `--seed`,
 //! `--map`, `--json`, `--per-match`), runs deterministic in-process `Arena`
 //! bot matches and emits human-readable or JSON combat telemetry.
@@ -28,7 +29,7 @@ use arena_sim::{Command, Duel, TICKS_PER_SECOND};
 
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread and anchors scenarios; classes default to the test class)";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors and controls scenarios; classes default to the test class)";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -125,10 +126,14 @@ fn main() -> ExitCode {
                 eprintln!("arena-headless: spread scenario: {message}");
                 return ExitCode::FAILURE;
             }
-            match run_anchors() {
+            if let Err(message) = run_anchors() {
+                eprintln!("arena-headless: anchors scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            match run_controls() {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(message) => {
-                    eprintln!("arena-headless: anchors scenario: {message}");
+                    eprintln!("arena-headless: controls scenario: {message}");
                     ExitCode::FAILURE
                 }
             }
@@ -568,6 +573,27 @@ fn run_anchors() -> Result<(), String> {
         report.flare_ticks,
         report.collapse_hits,
         report.pulled_to
+    );
+    Ok(())
+}
+
+fn run_controls() -> Result<(), String> {
+    use arena_headless::controls;
+    println!("controls scenario (ADR 0118)");
+    let layout = arena_map::colosseum().layout;
+    let report = controls::run(&layout)?;
+    for (tick, event) in &report.log {
+        println!("tick={tick}: {event:?}");
+    }
+    controls::check(&report)?;
+    println!(
+        "held at {:?}, Pulse at the held {:?}; Swoon cured {} strain aura(s), moved {}; Startle broken by {:?}; Flask landed Test Fever {} time(s)",
+        report.held_at,
+        report.pulse_refused,
+        report.cured,
+        report.swoon_moved,
+        report.startle_broken,
+        report.flask_landings
     );
     Ok(())
 }

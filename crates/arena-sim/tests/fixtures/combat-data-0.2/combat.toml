@@ -85,6 +85,42 @@ silence = "Silence"
 root = "Root"
 disarm = "Disarm"
 
+# How each crowd control category behaves unless an ability overrides it
+# (ADR 0118, the user's decision 2026-12-12: behaviour is separate from the
+# DR category). `motion`: `Still`, `Flee` (from the caster) or `Free`;
+# `breaks`: `Never`, `AnyDamage`, or `Threshold` (once the unit has taken
+# `percent` of its maximum health in blows struck after the first
+# `grace_ms`, damage over time included, absorbed or not); `immune`: what
+# the held unit is immune to (none by default). The category still decides
+# diminishing returns and what the control stops.
+[controls.stun]
+motion = "Still"
+breaks = { type = "Never" }
+
+[controls.incapacitate]
+motion = "Still"
+breaks = { type = "AnyDamage" }
+
+# The threshold numbers are Dread Visitation's (necromancer.md: 15% after
+# the first 0.5 s). proposed default (ADR 0118), user to tune
+[controls.fear]
+motion = "Flee"
+breaks = { type = "Threshold", percent = 15, grace_ms = 500 }
+
+[controls.silence]
+motion = "Free"
+breaks = { type = "Never" }
+
+# A root breaks past the fear's threshold. proposed default (ADR 0118), user
+# to tune
+[controls.root]
+motion = "Still"
+breaks = { type = "Threshold", percent = 15, grace_ms = 500 }
+
+[controls.disarm]
+motion = "Free"
+breaks = { type = "Never" }
+
 # Area target caps (TEMPLATE.md "Area effects", ADR 0100): validation
 # refuses an ability whose `area.max_targets` is above the cap for what it
 # does; the nearest units to the area's centre come first.

@@ -29,10 +29,9 @@
 //!   slide, like players, and crowd control stops them as it stops players.
 
 use crate::arena::{AXIS_LIMIT, Axes, Combatant, MOVE_PER_TICK, Position};
-use crate::auras::AuraEffect;
 use crate::auto_attacks::Engaged;
 use crate::classes::Class;
-use crate::spells::{ClassKit, Control, Passives, SummonId};
+use crate::spells::{ClassKit, Passives, SummonId};
 
 /// The class kit a summon plays by: no spells, resources, passives, gain
 /// rules or weapon (its swing is its registry entry's).
@@ -165,16 +164,14 @@ impl Unit {
     }
 }
 
-/// Whether `owner` holds `enemy` under a fear or an incapacitate its pets
-/// must not break (ADR 0110: M43, the Hollow Host).
+/// Whether `owner` holds `enemy` under a control its pets must not break
+/// (ADR 0110: M43, the Hollow Host): one that takes control away and that
+/// damage may break (ADR 0118), a fear or an incapacitate by default.
 pub fn held_by(enemy: &Combatant, owner: usize) -> bool {
-    enemy.auras.iter().any(|aura| {
-        aura.caster == owner
-            && matches!(
-                aura.spec().map(|spec| spec.effect),
-                Some(AuraEffect::Control(Control::Fear | Control::Incapacitate))
-            )
-    })
+    enemy
+        .auras
+        .iter()
+        .any(|aura| aura.caster == owner && aura.spec().is_some_and(|spec| spec.pauses_attacks()))
 }
 
 /// What a unit does this tick (ADR 0110): where it walks and faces, and

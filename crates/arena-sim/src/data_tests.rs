@@ -391,10 +391,12 @@ fn fixture_spells_keep_their_old_values() {
         categories: vec![category],
         scale: None,
     };
+    let fixture = fixture();
     let control = |control, duration_ticks| SpellEffect::CrowdControl {
         control,
         duration_ticks,
         after_move: false,
+        rules: fixture.rules().controls.default_rules(control),
     };
     let expected = [
         spell(
@@ -1946,6 +1948,7 @@ fn conditions_scales_and_passives_load_into_the_rules() {
                     control: Control::Root,
                     duration_ticks: 30,
                     after_move: false,
+                    rules: data.rules().controls.default_rules(Control::Root),
                 }
             ],
         }]
@@ -6103,4 +6106,168 @@ anchor = { kind = "rift", from = "Target", within_mm = 30_000"#,
         ),
         &["`misplace`", "offset_mm"],
     );
+}
+
+#[test]
+fn control_behaviours_and_borrowed_auras_load_and_bad_ones_are_rejected() {
+    use crate::spells::{Breaks, Control, FleeFrom, Motion};
+    let fear = r#"{ type = "ApplyCC", category = "Fear", duration_ms = 4_000 }"#;
+    let fear_with = |extra: &str| {
+        format!(r#"{{ type = "ApplyCC", category = "Fear", duration_ms = 4_000, {extra} }}"#)
+    };
+    // An override loads into the rules beside the category's defaults.
+    let mut texts = FIXTURE_CLASSES.map(str::to_owned);
+    texts[TEST] = edit(
+        &texts[TEST],
+        fear,
+        &fear_with(
+            r#"motion = "Still", breaks = { type = "Threshold", percent = 20, grace_ms = 1_000 }, immune = { to = ["Damage"], untargetable = true }, cure_own_periodic = true"#,
+        ),
+    );
+    texts[TEST].push_str(&area_ability(
+        "Ground",
+        15_000,
+        "[]",
+        &flask_area(r#"{ type = "ApplyAura", ability = "blight", effect = 0 }"#),
+    ));
+    let data: &'static CombatData = Box::leak(Box::new(
+        load(FIXTURE_COMBAT, [&texts[PD], &texts[TEST]]).expect("the overrides load"),
+    ));
+    let kit = ArenaKit::from_data(data);
+    let id = |key: &str| data.spell_id(key).unwrap();
+    let SpellEffect::CrowdControl { rules, .. } = kit.spells[id("dread").index()].effects[0] else {
+        panic!("dread fears");
+    };
+    assert_eq!(rules.motion, Motion::Still);
+    assert_eq!(
+        rules.breaks,
+        Breaks::Threshold {
+            percent: 20,
+            grace_ticks: crate::data::ticks(1_000)
+        }
+    );
+    assert!(rules.immunity.damage && rules.immunity.untargetable && !rules.immunity.harmful);
+    assert!(rules.cure_own_periodic);
+    assert_eq!(rules.flee_from, FleeFrom::Caster);
+    let SpellEffect::CrowdControl { rules, .. } = kit.spells[id("clout").index()].effects[0] else {
+        panic!("clout stuns");
+    };
+    assert_eq!(rules, data.rules().controls.default_rules(Control::Stun));
+    assert_eq!(
+        *kit.spells[id("area_probe").index()].leaves()[0],
+        SpellEffect::ApplyAura {
+            spell: id("blight"),
+            effect: 0
+        }
+    );
+
+    // Motions a category cannot have, a flight's source without a flight,
+    // a companion without a relay, thresholds out of range, an empty
+    // immunity.
+    let bad = |extra: &str| with_class(TEST, fear, &fear_with(extra));
+    assert_error(&bad(r#"motion = "Free""#), &["`dread`", "motion", "Free"]);
+    assert_error(
+        &with_class(
+            TEST,
+            r#"category = "Root", duration_ms = 4_000 }"#,
+            r#"category = "Root", duration_ms = 4_000, motion = "Flee" }"#,
+        ),
+        &["`thornbind`", "motion", "Root"],
+    );
+    assert_error(
+        &with_class(
+            TEST,
+            r#"category = "Silence", duration_ms = 3_000 }"#,
+            r#"category = "Silence", duration_ms = 3_000, motion = "Still" }"#,
+        ),
+        &["`hush`", "motion", "Silence"],
+    );
+    assert_error(
+        &bad(r#"motion = "Still", flee_from = "Caster""#),
+        &["`dread`", "flee_from"],
+    );
+    assert_error(
+        &bad(r#"flee_from = "Companion""#),
+        &["`dread`", "Companion", "relay"],
+    );
+    assert_error(
+        &bad(r#"breaks = { type = "Threshold", percent = 0, grace_ms = 500 }"#),
+        &["`dread`", "breaks.percent"],
+    );
+    assert_error(
+        &bad(r#"breaks = { type = "Threshold", percent = 101, grace_ms = 500 }"#),
+        &["`dread`", "breaks.percent"],
+    );
+    // A grace shorter than the control, its own or the category's.
+    assert_error(
+        &bad(r#"breaks = { type = "Threshold", percent = 15, grace_ms = 4_000 }"#),
+        &["`dread`", "grace", "shorter than `duration_ms` 4000"],
+    );
+    assert_error(
+        &with_class(
+            TEST,
+            fear,
+            r#"{ type = "ApplyCC", category = "Fear", duration_ms = 500 }"#,
+        ),
+        &["`dread`", "grace", "category's default"],
+    );
+    assert_error(
+        &bad(r#"immune = { pause_periodic = true }"#),
+        &["`dread`", "immune"],
+    );
+    assert_error(
+        &bad(r#"immune = { to = ["Damage"], category = "Shadow" }"#),
+        &["`dread`", "immune.category"],
+    );
+    // The category defaults are checked as well.
+    assert_error(
+        &with_rules(
+            "[controls.root]\nmotion = \"Still\"",
+            "[controls.root]\nmotion = \"Flee\"",
+        ),
+        &["controls.root", "motion"],
+    );
+    assert_error(
+        &with_rules(
+            "[controls.fear]\nmotion = \"Flee\"\nbreaks = { type = \"Threshold\", percent = 15",
+            "[controls.fear]\nmotion = \"Flee\"\nbreaks = { type = \"Threshold\", percent = 0",
+        ),
+        &["controls.fear", "breaks.percent"],
+    );
+
+    // A borrowed aura lands from a zone's rule only, names an ability that
+    // exists, an effect of it that is a plain lasting one, harmful toward
+    // enemies only.
+    let slow = r#"effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 6_000 }]"#;
+    assert_error(
+        &with_class(
+            TEST,
+            slow,
+            r#"effects = [{ type = "ApplyAura", ability = "blight", effect = 0 }]"#,
+        ),
+        &["`hobble`", "ApplyAura", "zone"],
+    );
+    let borrow = |ability: &str, effect: u8| {
+        with_ability(&area_ability(
+            "Ground",
+            15_000,
+            "[]",
+            &flask_area(&format!(
+                r#"{{ type = "ApplyAura", ability = "{ability}", effect = {effect} }}"#
+            )),
+        ))
+        .unwrap_err()
+    };
+    let probe = ["`area_probe`", "ApplyAura"];
+    assert_error(&borrow("nothing", 0), &[probe[0], probe[1], "nothing"]);
+    assert_error(&borrow("blight", 1), &[probe[0], probe[1], "effect 1"]);
+    assert_error(&borrow("clout", 0), &[probe[0], probe[1], "clout"]);
+    assert_error(&borrow("wellspring", 0), &[probe[0], "wellspring", "helps"]);
+}
+
+/// A ground zone on enemies whose `Tick` rule holds `effect`.
+fn flask_area(effect: &str) -> String {
+    format!(
+        r#"{{ shape = {{ type = "AtPoint", radius_mm = 6_000 }}, affects = "Enemies", max_targets = 3, zone = {{ duration_ms = 6_000, interval_ms = 1_000, rules = [{{ when = "Tick", effects = [{effect}] }}] }} }}"#
+    )
 }

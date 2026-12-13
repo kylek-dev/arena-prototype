@@ -186,7 +186,14 @@ use serde::{Deserialize, Serialize};
 ///     is hidden from only when it opened at the owner or closed under its
 ///     teleport); the `NoAnchor`
 ///     rejection after `NoBond`.
-pub const PROTOCOL_VERSION: u16 = 38;
+/// 39: control behaviour (ADR 0118): a control aura's `amount` is its
+///     damage threshold's state (the grace's end, marked with the top bit,
+///     or the damage counted), 0 for other controls; `AuraRemoved` may be
+///     `Broken` for any control damage may break and `Cancelled` for an
+///     aura on one unit at a time per caster; an aura another spell's area
+///     lands is withheld on a hidden unit as an area spell's. The byte
+///     layout is unchanged.
+pub const PROTOCOL_VERSION: u16 = 39;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -369,7 +376,17 @@ pub const PROTOCOL_VERSION: u16 = 38;
 ///    its nearest anchor, the area's cap over all of them) and close them;
 ///    a fallen owner's idle anchors close; the melee fixture's anchor
 ///    spells.
-pub const RULES_VERSION: u32 = 32;
+/// 33: control behaviour apart from the DR category (ADR 0118, the
+///    user's decision 2026-12-12): category defaults in data (fear and
+///    root now break past 15% of health after 0.5 s, proposed) with
+///    per-ability overrides of motion, breaking and immunity while held;
+///    flight from the caster's companion; swings and pets hold off
+///    controls that take control away and that damage may break; auras
+///    on one unit at a time per caster; landing curing the caster's own
+///    damage over time; strains passing by the caster's incapacitate;
+///    zones landing another ability's aura; the melee fixture's control
+///    spells.
+pub const RULES_VERSION: u32 = 33;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -3360,7 +3377,7 @@ impl WireEvent {
                     && leaves_aura(spell, effect)
                     && duration_ticks > 0
             }
-            // Damage breaks only an incapacitate or drains a shield; an
+            // Damage breaks a control it may break (ADR 0118) or drains a shield; an
             // effect may take any aura (a purge a buff, a cleanse a debuff,
             // ADR 0105).
             Self::AuraRemoved {
@@ -3380,10 +3397,11 @@ impl WireEvent {
                             shield_aura(spell, effect)
                                 || aura_spec(spell.into(), effect).is_some_and(|spec| {
                                     match spec.effect {
-                                        arena_sim::auras::AuraEffect::Control(
-                                            Control::Incapacitate,
-                                        )
-                                        | arena_sim::auras::AuraEffect::Stealth(_) => true,
+                                        // ... a control damage may break (ADR 0118).
+                                        arena_sim::auras::AuraEffect::Control(_) => {
+                                            spec.damage_breaks()
+                                        }
+                                        arena_sim::auras::AuraEffect::Stealth(_) => true,
                                         arena_sim::auras::AuraEffect::Link(link) => {
                                             link.leash.is_some()
                                         }
@@ -3393,8 +3411,11 @@ impl WireEvent {
                         }
                         WireAuraRemoval::Dispelled => true,
                         // ... or a bond moves (ADR 0113).
+                        // ... or an aura on one unit at a time moves (ADR
+                        // 0118).
                         WireAuraRemoval::Cancelled => {
                             ends_early(spell)
+                                || SpellId::from(spell).spell().one_target
                                 || aura_spec(spell.into(), effect).is_some_and(|spec| {
                                     matches!(
                                         spec.effect,
@@ -3698,9 +3719,9 @@ impl WireEvent {
     /// does.
     pub fn reveals(&self, hidden: u64) -> bool {
         let of = |actor: u8| actor < 64 && hidden & (1 << actor) != 0;
+        // A spell an area lands, its own or another's aura (ADR 0118).
         let area = |spell: WireSpell| {
-            SpellId::from_index(usize::from(spell.0))
-                .is_some_and(|spell| spell.spell().area.is_some())
+            SpellId::from_index(usize::from(spell.0)).is_some_and(SpellId::lands_from_areas)
         };
         let area_source = |source: WireSource| match source {
             WireSource::Spell(spell) | WireSource::Periodic(spell) => area(spell),

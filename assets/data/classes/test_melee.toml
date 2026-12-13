@@ -2650,3 +2650,117 @@ dispel = "Magic"
 effects = [
   { type = "ModifyAbilities", duration_ms = 12_000, abilities = ["test_score"], cooldown_ms = 4_000 },
 ]
+
+# Slice 1.15 (ADR 0118): control behaviour apart from the DR category, and
+# aura rules (M63, M64). Test values, not a design; they cost nothing.
+
+# A fear-category hold: the target stands still, immune to damage and to
+# harmful effects and untargetable by enemies, and damage never breaks it.
+# It counts toward Fear diminishing returns.
+[[abilities]]
+id = "test_hold"
+name = "Test Hold"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Magic"
+effects = [
+  { type = "ApplyCC", category = "Fear", duration_ms = 4_000, motion = "Still", breaks = { type = "Never" }, immune = { to = ["Damage", "Harmful"], untargetable = true } },
+]
+
+# A fear any damage breaks.
+[[abilities]]
+id = "test_startle"
+name = "Test Startle"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 4_000, breaks = { type = "AnyDamage" } }]
+
+# Bloodless Swoon's and Slumber Phial's rules on one incapacitate: on one
+# unit at a time per caster (a new cast ends the old one), and landing
+# cures the caster's own damage over time on the unit.
+[[abilities]]
+id = "test_swoon"
+name = "Test Swoon"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+one_target = true
+effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 7_000, cure_own_periodic = true }]
+
+# Bristling Howl's shape: up to 3 enemies within 8 m of the hound (of the
+# caster while it is down) flee for 3 s from the hound (from the caster
+# while it is down).
+[[abilities]]
+id = "test_howl"
+name = "Test Howl"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Beast"
+dispel = "Magic"
+usable_while = ["Silence"]
+relay = { unit = "test_hound", mode = "Fallback" }
+effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 3_000, flee_from = "Companion" }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 8_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Fume Flask's shape: a 6 s zone of 6 m at a point; up to 3 enemies inside
+# take 450 Poison a second and catch Test Fever's poison (its effect 0, the
+# same strain, spreading as it does) on entering and each second.
+[[abilities]]
+id = "test_flask"
+name = "Test Flask"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Poison"
+effects = []
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 6_000 }
+affects = "Enemies"
+max_targets = 3
+
+[abilities.area.zone]
+duration_ms = 6_000
+interval_ms = 1_000
+rules = [
+  { when = "Enter", effects = [{ type = "ApplyAura", ability = "test_fever", effect = 0 }] },
+  { when = "Tick", effects = [{ type = "Damage", amount = 450, categories = ["Poison"] }, { type = "ApplyAura", ability = "test_fever", effect = 0 }] },
+]

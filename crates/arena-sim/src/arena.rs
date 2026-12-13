@@ -767,6 +767,7 @@ impl Combatant {
                 .engaged
                 .is_none_or(|engaged| self.health > 0 && engaged.actor < roster_len)
             && self.auras.is_valid(roster_len)
+            && self.auras.thresholds_hold(def.max_health)
             && (self.health > 0 || self.auras.is_empty())
             && self.auras.absorb_total() <= shield_cap(def.max_health)
             && self.diminishing.is_valid(dr)
@@ -810,7 +811,10 @@ impl Combatant {
             return false;
         }
         // The fallen carry no auras and no diminishing returns.
-        if !self.auras.is_valid(roster_len) || (self.health == 0 && !self.auras.is_empty()) {
+        if !self.auras.is_valid(roster_len)
+            || !self.auras.thresholds_hold(self.max_health())
+            || (self.health == 0 && !self.auras.is_empty())
+        {
             return false;
         }
         // Its shields hold at most their cap together (ADR 0103).
@@ -1152,7 +1156,8 @@ pub enum AuraRemoval {
     /// An effect took it: a shield strip (ADR 0103), or removing controls,
     /// slows or damage over time (ADR 0104). Dispels come with slice 1.6.
     Dispelled,
-    /// Damage broke it (an incapacitate).
+    /// Damage broke it (a control damage may break, ADR 0118), a shield
+    /// drained, a stealth or a leashed link broke.
     Broken,
     /// A new aura took its slot on a bearer with every slot full.
     Replaced,
@@ -2951,7 +2956,14 @@ impl Arena {
             let input = inputs.get(actor).copied().unwrap_or_default();
             let alive = self.fighters[actor].health > 0;
             let controls = self.fighters[actor].auras.controls();
-            let fear = self.fighters[actor].auras.fear_source();
+            // Whom a control makes it run from (ADR 0118), unless another
+            // holds it still.
+            let fear = self.fighters[actor]
+                .auras
+                .flight()
+                .copied()
+                .filter(|_| !self.fighters[actor].auras.held_still())
+                .map(|flight| flees_from(&self.fighters, &flight));
             // An immunity may hold its bearer in place (ADR 0104).
             let held = self.fighters[actor].auras.immunity().cannot_move;
             if let Some(Axes { x, z }) = input.movement {
@@ -2972,15 +2984,13 @@ impl Arena {
                     events.push(ArenaEvent::Moved { actor });
                 }
             }
-            // A stun, incapacitate or root holds a feared fighter in place,
-            // and a training enemy never runs (ADR 0075).
+            // A control holding it still (a stun, incapacitate or root by
+            // default) keeps a feared fighter in place (above), and a
+            // training enemy never runs (ADR 0075).
             if let Some(from) = fear
                 && alive
                 && !self.is_training_enemy(actor)
                 && self.fighters[actor].height == 0
-                && !controls.has(Control::Stun)
-                && !controls.has(Control::Incapacitate)
-                && !controls.has(Control::Root)
                 && !held
                 && !forced[actor]
             {
@@ -4123,6 +4133,9 @@ impl Arena {
         // Whether an enemy's blow struck each target (stealth, ADR 0112:
         // its own or a friend's damage does not break it).
         let mut struck_by_enemy = [false; MAX_ROSTER];
+        // What every blow on each target struck, absorbed or not: a
+        // threshold control counts it (ADR 0118).
+        let mut struck_damage = [0u32; MAX_ROSTER];
         let mut drained = Vec::with_capacity(events.len());
         for event in events.drain(..) {
             let ArenaEvent::Hit {
@@ -4145,6 +4158,7 @@ impl Arena {
             if damage > 0 && struck[target].is_none() {
                 struck[target] = Some(actor);
             }
+            struck_damage[target] = struck_damage[target].saturating_add(damage);
             if damage > 0 && friendly(&self.slots, actor, target) == Some(false) {
                 struck_by_enemy[target] = true;
             }
@@ -4372,25 +4386,34 @@ impl Arena {
                 break_stealth(&mut self.fighters[unit], unit, &mut events);
             }
         }
-        // Any blow that struck breaks an incapacitate (ADR 0064), a shield
-        // taking it or not (ADR 0103); then this tick's auras land,
-        // refreshing or adding. The fallen lose every aura below, so nothing
-        // breaks or lands on them.
+        // Blows that struck, a shield taking them or not (ADR 0103), break
+        // the controls they may break (ADR 0118): one breaking on any blow
+        // goes; a threshold counts what struck once its grace is over and
+        // goes when the count reaches its share of the bearer's health.
+        // Then this tick's auras land, refreshing or adding. The fallen
+        // lose every aura below, so nothing breaks or lands on them.
         for (target, &by) in struck[..count].iter().enumerate() {
             if by.is_none() || self.fighters[target].health == 0 {
                 continue;
             }
+            let max_health = self.fighters[target].max_health();
+            let damage = struck_damage[target];
+            let auras = &mut self.fighters[target].auras;
             let mut broken = Vec::new();
-            self.fighters[target].auras.remove_where(|aura| {
-                let control = aura.spec().and_then(|spec| match spec.effect {
-                    AuraEffect::Control(control) if spec.breaks_on_damage() => Some(control),
-                    _ => None,
-                });
-                if let Some(control) = control {
-                    broken.push((*aura, control));
+            for slot in 0..auras.len() {
+                let aura = auras.get_mut(slot).expect("a held slot");
+                let Some(spec) = aura.spec() else {
+                    continue;
+                };
+                let (AuraEffect::Control(control), Some(rules)) = (spec.effect, spec.hold) else {
+                    continue;
+                };
+                match crate::auras::struck_control(aura, rules, damage, max_health) {
+                    Some(amount) => aura.amount = amount,
+                    None => broken.push((*aura, control)),
                 }
-                control.is_some()
-            });
+            }
+            auras.remove_where(|aura| broken.iter().any(|(gone, _)| gone == aura));
             for (aura, control) in broken {
                 events.push(ArenaEvent::AuraRemoved {
                     actor: aura.caster,
@@ -4499,6 +4522,10 @@ impl Arena {
                         continue;
                     }
                 }
+                // A threshold's grace runs from the landing (ADR 0118).
+                if let Some(rules) = aura.spec().and_then(|spec| spec.hold) {
+                    aura.amount = crate::auras::landing_amount(rules, aura.remaining_ticks);
+                }
             }
             if aura.is_shield() {
                 // A recast of the caster's shield adds to what is left
@@ -4562,8 +4589,62 @@ impl Arena {
                     }
                 }
             }
+            // An aura on one unit at a time per caster (ADR 0118, M63:
+            // Bloodless Swoon): landing ends the caster's auras of its spell
+            // elsewhere.
+            if aura.spell.spell().one_target {
+                for (unit, fighter) in self.fighters.iter_mut().enumerate() {
+                    if unit != target {
+                        cancel_auras(
+                            fighter,
+                            unit,
+                            |held| held.caster == aura.caster && held.spell == aura.spell,
+                            &mut events,
+                        );
+                    }
+                }
+            }
             let landed = self.fighters[target].auras.apply(aura);
             push_landed(&mut events, target, aura, landed);
+            // A control that cures its caster's own strains on landing
+            // (ADR 0118, M63: Slumber Phial), so they do not break it: each
+            // of the caster's damage over time on the unit, with the rest
+            // of its spell's auras there.
+            if aura
+                .spec()
+                .and_then(|spec| spec.hold)
+                .is_some_and(|rules| rules.cure_own_periodic)
+            {
+                let strains: Vec<SpellId> = self.fighters[target]
+                    .auras
+                    .iter()
+                    .filter(|held| {
+                        held.caster == aura.caster
+                            && matches!(
+                                held.spec().map(|spec| spec.effect),
+                                Some(AuraEffect::DamageOverTime { .. })
+                            )
+                    })
+                    .map(|held| held.spell)
+                    .collect();
+                let mut cured = Vec::new();
+                self.fighters[target].auras.remove_where(|held| {
+                    let cures = held.caster == aura.caster && strains.contains(&held.spell);
+                    if cures {
+                        cured.push(*held);
+                    }
+                    cures
+                });
+                for held in cured {
+                    events.push(ArenaEvent::AuraRemoved {
+                        actor: held.caster,
+                        target,
+                        spell: held.spell,
+                        effect: held.effect,
+                        reason: AuraRemoval::Dispelled,
+                    });
+                }
+            }
             if matches!(
                 aura.spec().map(|spec| spec.effect),
                 Some(AuraEffect::Stealth(_))
@@ -7654,6 +7735,21 @@ fn queue_effects_on(
             SpellEffect::RefreshAura { spell: of } => {
                 out.queued.refreshes.push((target, actor, *of));
             }
+            // Another spell's aura, as that spell lands it (ADR 0118).
+            SpellEffect::ApplyAura { spell: of, effect } => {
+                if let Some(spec) = crate::auras::aura_spec(*of, *effect) {
+                    out.applications.push((
+                        target,
+                        Aura {
+                            spell: *of,
+                            effect: *effect,
+                            caster: actor,
+                            remaining_ticks: spec.duration_ticks,
+                            amount: 0,
+                        },
+                    ));
+                }
+            }
             // Health swaps land in 4c (ADR 0113).
             SpellEffect::SwapHealth { mode } if target != actor => {
                 out.queued.swaps.push((actor, target, spell, *mode));
@@ -8921,6 +9017,22 @@ fn silence_blocks(fighter: &Combatant, spell: SpellId) -> bool {
 /// `weapon` tag (ADR 0064, ADR 0099).
 fn disarm_blocks(fighter: &Combatant, spell: SpellId) -> bool {
     fighter.auras.controls().has(Control::Disarm) && spell.is_weapon_blow()
+}
+
+/// Whom a fleeing unit under `flight` runs from (ADR 0118): its caster, or
+/// for `Companion` the companion its ability is relayed through while
+/// that one stands (the caster while it is down).
+fn flees_from(fighters: &[Combatant], flight: &Aura) -> usize {
+    let rules = flight.spec().and_then(|spec| spec.hold);
+    match rules.map(|rules| rules.flee_from) {
+        Some(crate::spells::FleeFrom::Companion) => flight
+            .spell
+            .spell()
+            .relay
+            .and_then(|relay| companion_of(fighters, flight.caster, relay.summon))
+            .unwrap_or(flight.caster),
+        _ => flight.caster,
+    }
 }
 
 /// A feared fighter at `at` runs straight away from `from` at full stick,
@@ -11766,8 +11878,10 @@ mod tests {
     // 1.13c (rules 31): the spreading fixtures' cooldowns before Break
     // Free's (ADR 0116). Slice 1.14 (rules 32): the anchor fixtures'
     // cooldowns before Break Free's; each fighter's ground anchors before
-    // its areas, only when it has some (ADR 0117).
-    const GOLDEN_STATE_HASH: u64 = 15_041_793_898_148_293_516;
+    // its areas, only when it has some (ADR 0117). Slice 1.15 (rules 33):
+    // the control behaviour fixtures' cooldowns before Break Free's (ADR
+    // 0118).
+    const GOLDEN_STATE_HASH: u64 = 11_961_195_951_306_010_556;
 }
 
 #[path = "arena_zones.rs"]
@@ -11865,3 +11979,7 @@ mod channel_tests;
 #[cfg(test)]
 #[path = "arena_anchor_tests.rs"]
 mod anchor_tests;
+
+#[cfg(test)]
+#[path = "arena_control_tests.rs"]
+mod control_tests;
