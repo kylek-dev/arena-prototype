@@ -94,13 +94,13 @@ when = [
 ability = "headlong"
 when = [{ type = "TargetBeyond", range_of = "sweeping_cut" }]
 
-# Vaulting Strike back in (6 to 18 m) once Headlong is spent.
+# Vaulting Strike back in (6 to 18 m) when Headlong cannot: spent, or the
+# target inside its 8 m minimum. (Was only once Headlong was spent; widened
+# with the balance slice of 2026-12-13, after which the 1v1 proof runs never
+# left the target 6 m or more away with Headlong cooling. Proposed.)
 [[rules]]
 ability = "vaulting_strike"
-when = [
-  { type = "TargetBeyond", range_of = "sweeping_cut" },
-  { type = "Cooling", ability = "headlong" },
-]
+when = [{ type = "TargetBeyond", range_of = "sweeping_cut" }]
 
 # Unchained as a sprint when both gap closers are spent and the target
 # runs far.

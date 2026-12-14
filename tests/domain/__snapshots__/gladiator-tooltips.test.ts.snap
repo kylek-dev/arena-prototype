@@ -64,7 +64,7 @@ exports[`the Gladiator's tooltips > fill every ability of its kit from the data 
       "Range: 2 m",
       "School: Martial",
     ],
-    "text": "Only against a target above 80% or below 20% health: a heavy blow for 4,800 Physical damage above, 6,600 below.",
+    "text": "Only against a target above 80% or below 20% health: a heavy blow for 4,800 Physical damage above, 5,000 below.",
   },
   "Fistful of Sand": {
     "facts": [

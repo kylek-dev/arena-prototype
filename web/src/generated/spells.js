@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "6572f5398012e8b1";
+export const DATA_VERSION = "7a3e7646cf294891";
 
 /** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
 export const DEFAULT_CLASS = "test";
@@ -35,7 +35,7 @@ export const CLASSES = [
       { id: "Momentum", max: 100, start: 0, auraGains: [{ ability: "grit", amount: 5 }, { ability: "champions_challenge", amount: 5 }] },
     ],
     includes: [],
-    kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 187],
+    kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 188],
     attack: { weapon: true, icon: "two-handed-arc" },
     passives: [{ id: "spectacle", name: "Spectacle", icon: "spectacle" }],
     guide: {
@@ -61,18 +61,18 @@ export const CLASSES = [
     summary: "The Nightblade is a shadow skirmisher who fights with a pair of short curved blades and the dark itself.",
     playable: true,
     fixture: false,
-    healthPool: 27000,
+    healthPool: 30000,
     resources: [
       { id: "Energy", max: 100, start: 100 },
       { id: "Dread", max: 100, start: 0 },
     ],
     includes: [],
-    kit: [19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 187],
+    kit: [19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 188],
     attack: { weapon: true, icon: "paired-blades" },
     passives: [{ id: "from_the_dark", name: "From the Dark", icon: "from-the-dark" }],
     guide: {
       role: "Melee shadow skirmisher with paired blades: chooses when fights begin from the Veil, opens with a long stun scaled by Dread and can reset a fight that goes badly.",
-      resource: "Energy +10 a second, +4 a swing. Dread: Twinfang Cut +20, Crescent Toss +10 (doubled in Moonless Hour), area hits +10 each, builder ambush +40, from behind +10. Finishers need 40, spend all. Decays 10 a second after 6 s dealing no damage.",
+      resource: "Energy +14 a second, +4 a swing. Dread: Twinfang Cut +20, Crescent Toss +10 (doubled in Moonless Hour), area hits +10 each, builder ambush +40, from behind +10. Finishers need 40, spend all. Decays 10 a second after 6 s dealing no damage.",
       opener: "Draw the Veil before the gates. Shroud the Eyes the healer, Shadeslip behind the damage dealer and ambush with Twinfang Cut for 70 Dread, then Hiltfall stuns for 4 s.",
       burst: "Inside the stun: Moonless Hour, Umbral Double, Gloomscar, Twinfang Cut, then Quiet Severance. A second finisher as the stun ends; Dusk Verdict below 30%. Severed Word stops the healer's first heal.",
       defensive: "Crossed Blades against a mini-burst, Become the Dark against a major burst. Shade Pact covers a teammate and Pall of Night protects both; Feast of Fear turns spare Dread into health.",
@@ -162,7 +162,7 @@ export const CLASSES = [
       { id: "Toxicity", max: 100, start: 0 },
     ],
     includes: [],
-    kit: [41, 42, 43, 44, 187],
+    kit: [41, 42, 43, 44, 188],
     attack: { spell: "pulse" },
     passives: [],
     guide: {
@@ -318,7 +318,7 @@ export const CLASSES = [
       { id: "Toxicity", max: 100, start: 0 },
     ],
     includes: ["plaguedoctor"],
-    kit: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 187],
+    kit: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 188],
     attack: { spell: "pulse" },
     passives: [{ id: "test_keen_verdict", name: "Keen Verdict", icon: null }],
     guide: {
@@ -352,7 +352,7 @@ export const CLASSES = [
       { id: "Blood", max: 100, start: 0, auraGains: [{ ability: "test_command", amount: 1 }] },
     ],
     includes: ["plaguedoctor"],
-    kit: [41, 42, 43, 44, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187],
+    kit: [41, 42, 43, 44, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188],
     attack: { weapon: true },
     passives: [{ id: "test_brimming_passive", name: "Test Brimming", icon: null }, { id: "test_from_the_dark", name: "Test From the Dark", icon: null }, { id: "test_reflexes_passive", name: "Test Reflexes", icon: null }],
     guide: {
@@ -528,7 +528,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [{ type: "Any", conditions: [{ type: "TargetHealthAbove", percent: 80 }, { type: "TargetHealthBelow", percent: 20 }] }],
     effects: [
-      { type: "Conditional", condition: { type: "TargetHealthAbove", percent: 80 }, then: [{ type: "Damage", amount: 4800, categories: ["Physical"] }], else: [{ type: "Damage", amount: 6600, categories: ["Physical"] }] },
+      { type: "Conditional", condition: { type: "TargetHealthAbove", percent: 80 }, then: [{ type: "Damage", amount: 4800, categories: ["Physical"] }], else: [{ type: "Damage", amount: 5000, categories: ["Physical"] }] },
     ],
   },
   {
@@ -1566,7 +1566,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "Damage", amount: 7500, categories: ["Shadow"] },
+      { type: "Damage", amount: 1500, categories: ["Shadow"] },
     ],
   },
   {
@@ -5469,8 +5469,34 @@ export const SPELLS = [
     ],
   },
   {
-    id: "break_free",
+    id: "test_strike",
     index: 187,
+    name: "Test Strike",
+    icon: null,
+    class: "test_melee",
+    target: "Enemy",
+    resource: "None",
+    cost: 0,
+    castMs: 0,
+    cooldownMs: 0,
+    gcd: "Normal",
+    gcdMs: null,
+    rangeMm: 30000,
+    minRangeMm: 0,
+    groundRadiusMm: null,
+    castWhileMoving: true,
+    school: "Umbral",
+    weapon: false,
+    dispel: null,
+    usableWhile: [],
+    conditions: [],
+    effects: [
+      { type: "Damage", amount: 7500, categories: ["Shadow"] },
+    ],
+  },
+  {
+    id: "break_free",
+    index: 188,
     name: "Break Free",
     icon: "break-free",
     class: null,

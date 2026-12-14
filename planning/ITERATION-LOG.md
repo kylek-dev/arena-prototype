@@ -1883,3 +1883,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important; all 23 snapshot entries match the data. Minor: the bot search distance added to Open questions (fixed); left for the human review: "builder ambush +40" leaves out Dusk Verdict, a comma in Draw the Veil's tooltip, the guide 2 characters under its limit, three placeholders used by one ability only.
 - **Learnings:** the guide-vs-data test pins the guide to the numbers, so the approved balance slice must edit the guide with the Energy change.
 - **Next Recommended Slice:** the balance slice the user approved (`auto/balance-pass-1`); the Sunwarden's slice 1 is running in its own worktree.
+
+## 2026-12-13 — Balance slice: the user's approved changes and the balance tool
+- **Branch / Commit:** `auto/balance-pass-1`
+- **Base / PR:** `auto/nightblade-docs` (#226), stacked
+- **Lane:** A (the numbers are the user's decision)
+- **Task:** the user's balance decision after the Nightblade measurement (BACKLOG), and the start of [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 4.2.
+- **Changes:** Pulse 7,500 → 1,500; Nightblade Energy 14 a second and health 30,000; Decapitate's execute 5,000; the Nightblade bot spends Dread from 50 and uses its burst cooldowns in reach; the Gladiator bot's Vaulting Strike closes a 6–8 m gap (proposed); a fixture-only `test_strike` keeps the shield tests' 7,500 blow; every text with a changed number; `arena-headless balance` (per-class wins, time to kill, DPS by ability, healing, mitigation, control, starvation) with docs/BALANCE.md; `.dockerignore` now admits `assets/data/` (container builds had been broken since slice 0.2's data files).
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1514 Rust, 70 Python plus 10 under uv, 75 node, 112 Vitest files / 829 tests; headless winner 0; smoke 1138 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources); the local container build of world and door succeeded after the `.dockerignore` fix.
+- **Fresh-Eyes Review:** no Critical; only the approved numbers changed in combat data, and no test was weakened. Important (fixed): a stale Decapitate number in UI-REVIEW, and the tool's default sweep included the fixture class (now only offered classes). Minor (fixed): BACKLOG and the plan's 4.2 note.
+- **Learnings:** measure before tuning: the guess (Haft Strike) was wrong, the measurement found Pulse. Container builds are not in the gates, so a missing data path went unnoticed for weeks.
+- **Next Recommended Slice:** the Sunwarden's slice 1 (running in its own worktree), then its slice 3 and icons.

@@ -6,10 +6,11 @@
 //! the greatsword engages), Sweeping Cut and Decapitate's opener (its upper window); Grit
 //! takes the opponent's Pulse; Serrated Draw; Pommel Crack stops the
 //! opponent's Rift Bolt; Skull Ringer into a stunned Crowd-Pleaser;
-//! Victor's Draught heals the opponent's second Pulse; Broadside knocks it
+//! Victor's Draught heals once the opponent's Pulses have taken at least a
+//! Draught's worth of health; Broadside knocks it
 //! back; Roar of the Stands, then Vaulting Strike lands on it with damage;
 //! Heel Cutter, Millwheel, and Sweeping Cuts until Decapitate finishes it
-//! in its lower window. While a step waits for Momentum the Gladiator presses
+//! in its lower window (once its lower blow kills). While a step waits for Momentum the Gladiator presses
 //! Sweeping Cut, its builder; its weapon swings throughout, and it walks
 //! back into reach when out of it. Through the middle of the script the
 //! opponent mends itself below half health, so it lives to the finish.
@@ -194,9 +195,9 @@ fn press(arena: &Arena, step: Step) -> Option<(ArenaCommand, bool)> {
                 filler()
             }
         }
-        // After the opponent's second Pulse.
+        // Once the opponent's Pulses took a whole Draught's worth.
         Step::Cast("victors_draught") => {
-            if me.health < me.max_health() && ready(arena, "victors_draught", 0) {
+            if me.max_health() - me.health >= draught_heal() && ready(arena, "victors_draught", 0) {
                 Some((cast("victors_draught", 0), true))
             } else {
                 filler()
@@ -230,8 +231,13 @@ fn press(arena: &Arena, step: Step) -> Option<(ArenaCommand, bool)> {
             ))
         }
         Step::Finish => {
+            // Decapitate once the opponent is in its lower window and its
+            // lower blow kills; the swings take it there.
             let finish = pool_percent(arena, 1, lower_window());
-            if opponent.health < finish && ready(arena, "decapitate", 1) {
+            if opponent.health < finish
+                && opponent.health <= branch("decapitate", false)
+                && ready(arena, "decapitate", 1)
+            {
                 Some((cast("decapitate", 1), true))
             } else if opponent.health > finish + damage_of("sweeping_cut").unwrap_or(0) {
                 filler()
@@ -328,7 +334,7 @@ pub fn run(layout: &Layout) -> Result<GladiatorReport, String> {
         Arena::seated(layout.clone(), &[GLADIATOR, OPPONENT]).ok_or("no Gladiator match")?;
     let mut report = GladiatorReport::default();
     let mut step = 0;
-    // The opponent's two Pulses: under Grit, and before the Draught.
+    // The opponent's Pulses: once under Grit, and before the Draught.
     let mut pulses = [false; 2];
     let mut bolted = false;
     let mut rushing = false;
@@ -370,11 +376,14 @@ pub fn run(layout: &Layout) -> Result<GladiatorReport, String> {
             });
         }
         let current = SCRIPT.get(step).copied();
-        // The opponent: Pulse (its attack input) under Grit and before the
-        // Draught; Rift Bolt when Pommel Crack waits for a cast.
+        // The opponent: Pulse (its attack input) once under Grit, and before
+        // the Draught until the Gladiator misses a Draught's worth; Rift Bolt
+        // when Pommel Crack waits for a cast.
         let wants_pulse = match current {
             Some(Step::Cast("serrated_draw")) if !pulses[0] => Some(0),
-            Some(Step::Cast("victors_draught")) if !pulses[1] => Some(1),
+            Some(Step::Cast("victors_draught")) if me.max_health() - me.health < draught_heal() => {
+                Some(1)
+            }
             _ => None,
         };
         if let Some(which) = wants_pulse
@@ -648,15 +657,7 @@ pub fn check(report: &GladiatorReport) -> Result<(), String> {
             report.crowd_pleaser
         ));
     }
-    let heal = spell("victors_draught")
-        .spell()
-        .effects
-        .iter()
-        .find_map(|effect| match effect {
-            SpellEffect::Heal { amount, .. } => Some(*amount),
-            _ => None,
-        })
-        .unwrap_or(0);
+    let heal = draught_heal();
     if report.draught != heal {
         return Err(format!(
             "Victor's Draught healed {} at once",
@@ -691,6 +692,19 @@ pub fn check(report: &GladiatorReport) -> Result<(), String> {
             "the opponent's end: {other:?}, not Decapitate in its lower window"
         )),
     }
+}
+
+/// Victor's Draught's heal at once, from the data.
+fn draught_heal() -> u32 {
+    spell("victors_draught")
+        .spell()
+        .effects
+        .iter()
+        .find_map(|effect| match effect {
+            SpellEffect::Heal { amount, .. } => Some(*amount),
+            _ => None,
+        })
+        .unwrap_or(0)
 }
 
 #[cfg(test)]

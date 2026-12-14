@@ -207,7 +207,9 @@ what plays.
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
 - **Effects:** usable only when the target is above 80% or below 20%
-  health. Above 80%: 16% Physical damage. Below 20%: 22% Physical damage.
+  health. Above 80%: 16% Physical damage. Below 20%: about 17% Physical
+  damage (5,000; the user's decision after the Nightblade measurement,
+  2026-12-13; was 22%, 6,600).
 - **Dispel:** None (physical: a weapon blow, nothing lasts).
 - **Use:** the bookend: open a fight on a fresh target with Headlong,
   Sweeping Cut, Decapitate; finish a beaten one through healing.
@@ -572,6 +574,16 @@ and never give Decapitate a window.
   2026-12-13: it breaks every absorb shield whatever its dispel type (a
   shield break, not a dispel) and purges one Magic buff drawn at random.
 - ~~How many enemies does Broadside move?~~ Decided 2026-12-13: at most 3.
+- ~~Balance against the test class (its bots lost every match to the test
+  class's Pulse)?~~ Decided by the user after the Nightblade measurement
+  (2026-12-13): the shared Pulse 7,500 to 1,500, and Decapitate's execute
+  6,600 to 5,000. Re-measured with `cargo run -p arena-headless --
+  balance` ([BALANCE.md](../BALANCE.md)), seeds 1 to 4, not judged: the
+  Gladiator now wins every 1v1 and 2v2 against the test class (was none)
+  and 11 of 16 in each format against the Nightblade (was all); 1v1
+  mirrors still end in mutual draws. So the proof still sees Vaulting
+  Strike in 1v1, its bot rule also closes a 6–8 m gap Headlong cannot
+  (proposed, `assets/data/bots/gladiator.toml`).
 - ~~Does Vaulting Strike build Momentum like Headlong?~~ Decided
   2026-12-13: no; only Headlong does.
 - ~~What do classes without a weapon hold, and which clip comes first?~~
@@ -583,9 +595,6 @@ Found while building (2026-12-13), open for the user:
 - **Health pool:** 33,000, 10% above the 30,000 reference, proposed in
   step a because the Gladiator stands and trades blows in melee with no
   full immunity (Champion's Guard turns only melee from the front).
-- **Balance against the test class:** in the bot proof, Gladiator bots
-  lose a 2v2 to the default test class in about 14 s, because the test
-  kit's Pulse hits hard. Retune the test kit, the Gladiator, or accept?
 - **Bot thresholds:** every threshold in `assets/data/bots/gladiator.toml`
   (when to interrupt, how much Momentum to bank before Roar of the Stands,
   to keep debuffs up and to spend, the health at which each defensive is

@@ -85,6 +85,29 @@ impl HeadlessConfig {
 /// The simulation itself stays pure and clock-free; only wall-clock time
 /// around `Arena::advance` is measured for `tick_compute`.
 pub fn run_matches(layout: &Layout, config: &HeadlessConfig) -> Result<HeadlessReport, String> {
+    run_matches_observed(layout, config, &mut ())
+}
+
+/// Watches a batch tick by tick (the balance batch, [`crate::balance`]):
+/// each match's arena as it starts, the arena and every actor's cast
+/// intent before each tick, the tick's events and the arena after it, and
+/// the arena once the match is over. It sees, never steers.
+pub trait MatchObserver {
+    fn start(&mut self, _arena: &Arena) {}
+    fn before(&mut self, _arena: &Arena, _used: &[Used]) {}
+    fn after(&mut self, _arena: &Arena, _used: &[Used], _events: &[ArenaEvent]) {}
+    fn finish(&mut self, _arena: &Arena) {}
+}
+
+/// Watches nothing.
+impl MatchObserver for () {}
+
+/// [`run_matches`], with `observer` watching every match.
+pub fn run_matches_observed(
+    layout: &Layout,
+    config: &HeadlessConfig,
+    observer: &mut impl MatchObserver,
+) -> Result<HeadlessReport, String> {
     config.validate()?;
     let mut results: Vec<RoundResult> = Vec::with_capacity(config.matches);
     let mut durations: Vec<u64> = Vec::with_capacity(config.matches);
@@ -126,6 +149,7 @@ pub fn run_matches(layout: &Layout, config: &HeadlessConfig) -> Result<HeadlessR
         let mut match_combat = CombatMetrics::default();
         let mut inputs = [ActorInput::default(); MAX_TEAM * 2];
         let mut memories = [Memory::on(layout); MAX_TEAM * 2];
+        observer.start(&arena);
 
         while arena.result().is_none() {
             let tick = arena.tick();
@@ -148,12 +172,15 @@ pub fn run_matches(layout: &Layout, config: &HeadlessConfig) -> Result<HeadlessR
                     })
                 })
                 .collect();
+            observer.before(&arena, &used);
             let started = Instant::now();
             let events = arena.advance(&inputs[..actor_count]);
             tick_timings.record(started.elapsed());
             match_combat.record_tick(&events);
             record_uses(&mut ability_uses, &used, &events);
+            observer.after(&arena, &used, &events);
         }
+        observer.finish(&arena);
 
         let round_result = arena.result().expect("loop exited with result");
         let outcome = MatchOutcome::from(round_result);
@@ -229,42 +256,44 @@ pub struct Used {
     pub jumped: bool,
 }
 
-/// Counts each of `used` the rules did not refuse in `events`, under the
-/// actor's team (even actors are team 0). A jump refused the same tick (in the air, or unable to
-/// act) is the jump's refusal, not the cast's.
+/// Counts each of `used` the rules did not refuse in `events` (see
+/// [`refusals`]), under the actor's team (even actors are team 0).
 pub fn record_uses(uses: &mut AbilityUses, used: &[Used], events: &[ArenaEvent]) {
-    use arena_sim::arena::Rejection;
-    for &Used {
-        actor,
-        spell,
-        jumped,
-    } in used
-    {
-        let mut refusals: Vec<Rejection> = events
-            .iter()
-            .filter_map(|event| match event {
-                ArenaEvent::Rejected { actor: who, reason } if *who == actor => Some(*reason),
-                _ => None,
-            })
-            .collect();
-        if jumped
-            && let Some(jump) = refusals.iter().position(|reason| {
-                matches!(
-                    reason,
-                    Rejection::Airborne
-                        | Rejection::Stunned
-                        | Rejection::CannotAct
-                        | Rejection::InvalidActor
-                )
-            })
-        {
-            refusals.remove(jump);
+    for one in used {
+        if refusals(one, events).is_empty() {
+            *uses[one.actor % 2]
+                .entry(one.spell.key().to_owned())
+                .or_default() += 1;
         }
-        if !refusals.is_empty() {
-            continue;
-        }
-        *uses[actor % 2].entry(spell.key().to_owned()).or_default() += 1;
     }
+}
+
+/// What the rules refused of `used` in its tick's `events`: empty when the
+/// cast was accepted. A jump refused the same tick (in the air, or unable
+/// to act) is the jump's refusal, not the cast's.
+pub fn refusals(used: &Used, events: &[ArenaEvent]) -> Vec<arena_sim::arena::Rejection> {
+    use arena_sim::arena::Rejection;
+    let mut refusals: Vec<Rejection> = events
+        .iter()
+        .filter_map(|event| match event {
+            ArenaEvent::Rejected { actor: who, reason } if *who == used.actor => Some(*reason),
+            _ => None,
+        })
+        .collect();
+    if used.jumped
+        && let Some(jump) = refusals.iter().position(|reason| {
+            matches!(
+                reason,
+                Rejection::Airborne
+                    | Rejection::Stunned
+                    | Rejection::CannotAct
+                    | Rejection::InvalidActor
+            )
+        })
+    {
+        refusals.remove(jump);
+    }
+    refusals
 }
 
 fn layout_digest(layout: &Layout) -> u64 {

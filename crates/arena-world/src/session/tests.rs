@@ -66,7 +66,7 @@ fn one_hit_from_victory() -> Arena {
         }]);
         assert!(arena.tick() < 1_000, "actor 0 should reach range");
     }
-    for _ in 0..3 {
+    while arena.fighters()[1].health > attack_damage() {
         arena.step(&[ArenaCommand::Attack {
             actor: 0,
             target: 1,
@@ -1482,7 +1482,7 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
         }
     };
 
-    // Seat 0 hits seat 1 with Pulse (a quarter of the pool).
+    // Seat 0 hits seat 1 with Pulse (a share of the pool read from the data).
     seq[0] += 1;
     session.receive(
         0,
@@ -1576,10 +1576,11 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
     );
     seq[0] = 0;
 
-    // Seat 1 hits seat 0 once and seat 0 finishes seat 1 with 4 Pulses (the
-    // whole pool).
+    // Seat 1 hits seat 0 once and seat 0 finishes seat 1 with as many
+    // Pulses as its whole pool takes.
+    let pulses = max_health(arena_sim::classes::Class::DEFAULT) / attack_damage();
     assert_eq!(
-        4 * attack_damage(),
+        pulses * attack_damage(),
         max_health(arena_sim::classes::Class::DEFAULT)
     );
     seq[1] += 1;
@@ -1593,7 +1594,7 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
         },
     );
     let mut final_out = Vec::new();
-    for round in 0..4 {
+    for round in 0..pulses {
         seq[0] += 1;
         session.receive(
             0,
@@ -1612,7 +1613,7 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
             &mut observed_healing_done,
             &mut observed_healing_received,
         );
-        if round == 3 {
+        if round == pulses - 1 {
             final_out = out;
             break;
         }
@@ -1642,7 +1643,7 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
         board,
         &vec![
             FighterScore {
-                damage_done: 5 * attack_damage(),
+                damage_done: (pulses + 1) * attack_damage(),
                 damage_taken: attack_damage(),
                 healing_done: 0,
                 healing_received: 0,
@@ -1650,7 +1651,7 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
             },
             FighterScore {
                 damage_done: attack_damage(),
-                damage_taken: 5 * attack_damage(),
+                damage_taken: (pulses + 1) * attack_damage(),
                 healing_done: attack_damage(),
                 healing_received: attack_damage(),
                 killing_blows: 0,

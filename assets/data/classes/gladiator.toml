@@ -223,8 +223,9 @@ filters = [
   ] },
 ]
 
-# Execute / Finisher: only above 80% or below 20% health; 16% above, 22%
-# below (ADR 0098).
+# Execute / Finisher: only above 80% or below 20% health; 16% above, about
+# 17% below (5,000: the user's decision after the Nightblade measurement,
+# 2026-12-13, was 6,600, 22%) (ADR 0098).
 [[abilities]]
 id = "decapitate"
 name = "Decapitate"
@@ -243,7 +244,7 @@ school = "Martial"
 weapon = true
 conditions = [{ type = "Any", conditions = [{ type = "TargetHealthAbove", percent = 80 }, { type = "TargetHealthBelow", percent = 20 }] }]
 effects = [
-  { type = "Conditional", condition = { type = "TargetHealthAbove", percent = 80 }, then = [{ type = "Damage", amount = 4_800, categories = ["Physical"] }], else = [{ type = "Damage", amount = 6_600, categories = ["Physical"] }] },
+  { type = "Conditional", condition = { type = "TargetHealthAbove", percent = 80 }, then = [{ type = "Damage", amount = 4_800, categories = ["Physical"] }], else = [{ type = "Damage", amount = 5_000, categories = ["Physical"] }] },
 ]
 
 # ---- Crowd Control & Disruption ----------------------------------------

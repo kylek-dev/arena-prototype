@@ -94,9 +94,10 @@ gcd = "Normal"
 range_mm = 6_000
 cast_while_moving = true
 school = "Alchemy"
-# 25% of the pool. Amounts scaled ×300 with health: proposed (ADR 0094),
-# user to tune.
-effects = [{ type = "Damage", amount = 7_500, categories = ["Shadow"] }]
+# 5% of the pool: the user's decision after the Nightblade measurement
+# (2026-12-13), down from 7,500 (25%, the old ×300 scale of ADR 0094),
+# which outdamaged every built kit as the shared basic spell.
+effects = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }]
 # Its spell visual (ADR 0122): a key of assets/data/visuals.toml; this one
 # draws the forking lightning from the caster's hand on each direct hit.
 vfx_id = "lightning"

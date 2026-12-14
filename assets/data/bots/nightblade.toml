@@ -4,12 +4,16 @@
 # open with an ambush (Shadeslip behind the target, Twinfang Cut for the
 # Dread From the Dark gives); build Dread with Twinfang Cut, Crescent Toss,
 # Twilight Reel and Nightburst; spend it at thresholds on Hiltfall, Hollow
-# Rend and Quiet Severance, with Moonless Hour and Umbral Double inside the
-# stun; Severed Word on casts; trade defensives at low health and reset
+# Rend and Quiet Severance from 50 Dread, with Moonless Hour and Umbral
+# Double as soon as the target is in reach; Severed Word on casts; trade defensives at low health and reset
 # through Become the Dark or Shroud the Eyes into the Veil. The first rule
 # that fires each tick wins; with none, the bot presses its attack input
 # (its paired blades engage the target). Every threshold is proposed, user
-# to tune.
+# to tune, except the user's balance decision after the Nightblade
+# measurement (2026-12-13): spend Dread from 50 (was 70, 90 into a
+# control), and never hold the burst for a stun the enemy will break
+# (Moonless Hour and Umbral Double waited for Hiltfall's stun, which Break
+# Free ended).
 
 class = "nightblade"
 
@@ -184,17 +188,15 @@ when = [{ type = "HasAura", ability = "draw_the_veil" }]
 
 # ---- Burst and finishers -----------------------------------------------
 
-# Moonless Hour and Umbral Double inside a stun.
+# Moonless Hour and Umbral Double as soon as the target is in reach, not
+# held for a stun the enemy will break (the user's decision, 2026-12-13).
 [[rules]]
 ability = "moonless_hour"
-when = [
-  { type = "TargetControlled", control = "Stun" },
-  { type = "TargetWithin", range_of = "twinfang_cut" },
-]
+when = [{ type = "TargetWithin", range_of = "twinfang_cut" }]
 
 [[rules]]
 ability = "umbral_double"
-when = [{ type = "TargetControlled", control = "Stun" }]
+when = [{ type = "TargetWithin", range_of = "twinfang_cut" }]
 
 # Dusk Verdict whenever its window is open (its own condition: the target
 # below 30%).
@@ -210,11 +212,12 @@ when = [
   { type = "ResourceBelow", resource = "Energy", amount = 40 },
 ]
 
-# Hiltfall at 70 Dread or more: a 4 s stun, 5 s at 100.
+# Dread is spent from 50 (the user's decision, 2026-12-13).
+# Hiltfall at 50 Dread or more: a 3 s stun, 4 s from 70, 5 s at 100.
 [[rules]]
 ability = "hiltfall"
 when = [
-  { type = "ResourceAtLeast", resource = "Dread", amount = 70 },
+  { type = "ResourceAtLeast", resource = "Dread", amount = 50 },
   { type = "TargetFree" },
 ]
 
@@ -222,32 +225,27 @@ when = [
 [[rules]]
 ability = "hollow_rend"
 when = [
-  { type = "ResourceAtLeast", resource = "Dread", amount = 70 },
+  { type = "ResourceAtLeast", resource = "Dread", amount = 50 },
   { type = "TargetLacksAura", ability = "hollow_rend" },
   { type = "TargetHealthAbove", percent = 30 },
   { type = "Cooling", ability = "hiltfall" },
 ]
 
-# Quiet Severance as the core spender while Hiltfall cools, or inside a
-# stun near the cap.
+# Quiet Severance as the core spender while Hiltfall cools, or into a
+# control (when Hiltfall must wait for a free target).
 [[rules]]
 ability = "quiet_severance"
 when = [
-  { type = "ResourceAtLeast", resource = "Dread", amount = 70 },
+  { type = "ResourceAtLeast", resource = "Dread", amount = 50 },
   { type = "Cooling", ability = "hiltfall" },
 ]
 
 [[rules]]
 ability = "quiet_severance"
 when = [
-  { type = "ResourceAtLeast", resource = "Dread", amount = 90 },
+  { type = "ResourceAtLeast", resource = "Dread", amount = 50 },
   { type = "TargetLostControl" },
 ]
-
-# Umbral Double on a target worth finishing.
-[[rules]]
-ability = "umbral_double"
-when = [{ type = "TargetHealthBelow", percent = 50 }]
 
 # ---- Control and peel --------------------------------------------------
 

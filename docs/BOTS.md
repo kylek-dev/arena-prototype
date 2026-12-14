@@ -158,6 +158,11 @@ the uses per format; `cargo test` runs it too and replays
 each seed to check it is deterministic. `--simulate` reports each team's
 uses per ability (`ability_uses` in the JSON).
 
+The balance batch (`cargo run -p arena-headless -- balance`,
+[BALANCE.md](BALANCE.md)) plays the same matches for any class pairs and
+reports, per side, wins, time to kill, damage, healing, mitigation, control,
+the Veil and starvation: what to read before retuning a class or its list.
+
 ## The Nightblade
 
 `assets/data/bots/nightblade.toml`, from its gameplay loop and guide:
@@ -173,12 +178,13 @@ Dark lasts (every rule above it still fires, Severed Word included). Out
 of combat it draws the Veil; from the Veil, Shroud the
 Eyes on the other enemy in reach, Shadeslip behind a target beyond 3 m,
 then the ambush (Dusk Verdict in its window, else Twinfang Cut), holding
-the Veil otherwise. Inside a stun, Moonless Hour and Umbral Double; Dusk
-Verdict in its window, holding to pool 40 Energy for it while it is
-ready; Hiltfall at 70 Dread on a free target; Hollow Rend
-at 70 while Hiltfall cools and the target lacks its wound and is above
-30%; Quiet Severance at 70 while Hiltfall cools, or at 90 into a control;
-Umbral Double below 50% target health. Nightburst below 50% with an enemy
+the Veil otherwise. Moonless Hour and Umbral Double as soon as the target
+is in Twinfang Cut's reach, never held for a stun the enemy will break;
+Dusk Verdict in its window, holding to pool 40 Energy for it while it is
+ready; Dread spent from 50 (the user's balance decision, 2026-12-13; was
+70, and 90 into a control): Hiltfall on a free target; Hollow Rend while
+Hiltfall cools and the target lacks its wound and is above 30%; Quiet
+Severance while Hiltfall cools, or into a control. Nightburst below 50% with an enemy
 within 5 m, or with two enemies near and under 70 Dread; Shroud the Eyes
 and Pinned Shadows on a second enemy closing in below 60%; Pinned Shadows on a target
 beyond 5 m; Shadeslip onto a target beyond 8 m, Moonrun beyond 10 m with

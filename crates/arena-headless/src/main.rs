@@ -17,7 +17,9 @@
 //! 0118), checking each. With `--simulate` or any telemetry flag
 //! (`--matches`, `--team-size`, `--round-seconds`, `--round-ticks`, `--seed`,
 //! `--map`, `--json`, `--per-match`), runs deterministic in-process `Arena`
-//! bot matches and emits human-readable or JSON combat telemetry.
+//! bot matches and emits human-readable or JSON combat telemetry. With
+//! `balance` first, plays the balance batch (class pairs bot vs bot, 1v1
+//! and 2v2, over seeds; [`arena_headless::balance`], docs/BALANCE.md).
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -29,12 +31,19 @@ use arena_sim::{Command, Duel, TICKS_PER_SECOND};
 
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation, Gladiator and Nightblade scenarios and the bot proof; classes default to the test class)";
+const BALANCE_USAGE: &str = "usage: arena-headless balance [--classes A,B,...] [--pair A,B]... [--sizes 1,2] [--seeds 1-4] [--matches N] [--brief]\n       (bot vs bot matches of every pair of the classes, mirrors included, or of each --pair (team 0's class, team 1's); default every playable class, 1v1 and 2v2, seeds 1 to 4, 4 matches a seed; prints a summary table, then each side's detail unless --brief; docs/BALANCE.md)";
+
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation, Gladiator and Nightblade scenarios and the bot proof; classes default to the test class)\n       arena-headless balance --help";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
     ScriptedDuel,
     Help,
+    BalanceHelp,
+    Balance {
+        config: arena_headless::balance::BalanceConfig,
+        brief: bool,
+    },
     Simulate {
         config: HeadlessConfig,
         map_path: Option<PathBuf>,
@@ -52,6 +61,11 @@ fn main() -> ExitCode {
             println!("{USAGE}");
             ExitCode::SUCCESS
         }
+        Ok(Mode::BalanceHelp) => {
+            println!("{BALANCE_USAGE}");
+            ExitCode::SUCCESS
+        }
+        Ok(Mode::Balance { config, brief }) => run_balance(&config, brief),
         Ok(Mode::ScriptedDuel) => {
             run_scripted_duel();
             if let Err(message) = run_mechanics() {
@@ -186,6 +200,99 @@ fn main() -> ExitCode {
             }
         }
     }
+}
+
+fn run_balance(config: &arena_headless::balance::BalanceConfig, brief: bool) -> ExitCode {
+    use arena_headless::balance;
+    println!(
+        "balance batch: combat data {}, seeds {:?}, {} matches a seed, round limit {} s",
+        arena_sim::data::CombatData::embedded().version_hex(),
+        config.seeds,
+        config.matches,
+        config.round_ticks / TICKS_PER_SECOND
+    );
+    match balance::run(&arena_map::colosseum().layout, config) {
+        Ok(matchups) => {
+            print!("{}", balance::summary(&matchups));
+            if !brief {
+                for matchup in &matchups {
+                    println!();
+                    print!("{}", balance::Detail(matchup));
+                }
+            }
+            ExitCode::SUCCESS
+        }
+        Err(message) => {
+            eprintln!("arena-headless: balance: {message}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn parse_balance(args: impl Iterator<Item = String>) -> Result<Mode, String> {
+    use arena_headless::balance::{BalanceConfig, every_pair, parse_seeds};
+    use arena_sim::classes::Class;
+    let mut config = BalanceConfig::default();
+    let mut classes: Option<Vec<Class>> = None;
+    let mut pairs: Vec<[Class; 2]> = Vec::new();
+    let mut brief = false;
+    let mut iter = args;
+    let class = |id: &str| -> Result<Class, String> {
+        Class::from_id(id)
+            .filter(|&class| arena_sim::spells::class_kit(class).playable)
+            .ok_or_else(|| format!("unknown or unplayable class {id}\n{BALANCE_USAGE}"))
+    };
+    while let Some(arg) = iter.next() {
+        let mut value = |name: &str| -> Result<String, String> {
+            iter.next()
+                .ok_or_else(|| format!("{name} needs a value\n{BALANCE_USAGE}"))
+        };
+        match arg.as_str() {
+            "-h" | "--help" => return Ok(Mode::BalanceHelp),
+            "--classes" => {
+                let list = value("--classes")?
+                    .split(',')
+                    .map(class)
+                    .collect::<Result<Vec<_>, _>>()?;
+                classes = Some(list);
+            }
+            "--pair" => {
+                let raw = value("--pair")?;
+                let ids: Vec<&str> = raw.split(',').collect();
+                let [team0, team1] = ids[..] else {
+                    return Err(format!(
+                        "--pair takes two class ids, got {raw}\n{BALANCE_USAGE}"
+                    ));
+                };
+                pairs.push([class(team0)?, class(team1)?]);
+            }
+            "--sizes" => {
+                config.team_sizes = value("--sizes")?
+                    .split(',')
+                    .map(|size| match size.parse::<usize>() {
+                        Ok(size) if (1..=MAX_TEAM).contains(&size) => Ok(size),
+                        _ => Err(format!("invalid team size {size}\n{BALANCE_USAGE}")),
+                    })
+                    .collect::<Result<_, _>>()?;
+            }
+            "--seeds" => config.seeds = parse_seeds(&value("--seeds")?)?,
+            "--matches" => {
+                config.matches = match value("--matches")?.parse::<usize>() {
+                    Ok(matches) if (1..=1_000).contains(&matches) => matches,
+                    _ => return Err(format!("--matches must be 1 to 1000\n{BALANCE_USAGE}")),
+                };
+            }
+            "--brief" => brief = true,
+            other => return Err(format!("unknown argument {other}\n{BALANCE_USAGE}")),
+        }
+    }
+    if let Some(classes) = classes {
+        pairs.extend(every_pair(&classes));
+    }
+    if !pairs.is_empty() {
+        config.pairs = pairs;
+    }
+    Ok(Mode::Balance { config, brief })
 }
 
 fn load_map(map_path: Option<&Path>) -> Result<arena_map::MapFile, String> {
@@ -827,6 +934,10 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Mode, String> {
     if iter.peek().is_none() {
         return Ok(Mode::ScriptedDuel);
     }
+    if iter.peek().is_some_and(|first| first == "balance") {
+        iter.next();
+        return parse_balance(iter);
+    }
 
     let mut config = HeadlessConfig::default();
     let mut map_path = None;
@@ -1014,6 +1125,62 @@ mod tests {
             &["--classes", "test,test,test"][..],
             // Known but not playable yet.
             &["--classes", "sunwarden,test"][..],
+        ] {
+            assert!(parse_args(args(bad)).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn balance_arguments_parse() {
+        use arena_headless::balance::BalanceConfig;
+        use arena_sim::classes::Class;
+        assert_eq!(
+            parse_args(args(&["balance"])),
+            Ok(Mode::Balance {
+                config: BalanceConfig::default(),
+                brief: false
+            })
+        );
+        assert_eq!(parse_args(args(&["balance", "-h"])), Ok(Mode::BalanceHelp));
+        match parse_args(args(&[
+            "balance",
+            "--pair",
+            "nightblade,gladiator",
+            "--classes",
+            "test",
+            "--sizes",
+            "2",
+            "--seeds",
+            "3-4",
+            "--matches",
+            "2",
+            "--brief",
+        ]))
+        .unwrap()
+        {
+            Mode::Balance { config, brief } => {
+                assert!(brief);
+                assert_eq!(
+                    config.pairs,
+                    [
+                        [Class::Nightblade, Class::Gladiator],
+                        [Class::Test, Class::Test]
+                    ]
+                );
+                assert_eq!(config.team_sizes, [2]);
+                assert_eq!(config.seeds, [3, 4]);
+                assert_eq!(config.matches, 2);
+            }
+            other => panic!("expected Balance, got {other:?}"),
+        }
+        for bad in [
+            &["balance", "--pair", "test"][..],
+            &["balance", "--classes", "paladin"][..],
+            &["balance", "--classes", "sunwarden"][..],
+            &["balance", "--sizes", "4"][..],
+            &["balance", "--seeds", "x"][..],
+            &["balance", "--matches", "0"][..],
+            &["balance", "--json"][..],
         ] {
             assert!(parse_args(args(bad)).is_err(), "{bad:?}");
         }

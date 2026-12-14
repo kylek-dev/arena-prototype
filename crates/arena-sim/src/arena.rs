@@ -9607,7 +9607,7 @@ mod tests {
                 replay = arena.clone();
             }
             for target in (1..size * 2).step_by(2) {
-                for _ in 0..4 {
+                for _ in 0..pulses_to_kill() {
                     while arena.fighters[0].cooldown_remaining(SpellId::named("pulse")) > 0 {
                         commands.push(Vec::new());
                         arena.step(&[]);
@@ -9820,6 +9820,11 @@ mod tests {
             }
         }
     }
+    /// How many Pulses fell a fighter of the default class, from the data.
+    fn pulses_to_kill() -> u32 {
+        max_health(crate::classes::Class::DEFAULT).div_ceil(attack_damage())
+    }
+
     #[test]
     fn attack_checks_range_cooldown_and_match_end() {
         let mut arena = default_arena();
@@ -9846,7 +9851,8 @@ mod tests {
                 vec![rejected(0, Rejection::Cooldown)]
             );
         }
-        for _ in 0..3 {
+        // The rest of the Pulses it takes to fell the opponent.
+        for _ in 1..pulses_to_kill() {
             while arena.fighters()[0].cooldown_remaining(SpellId::named("pulse")) > 0 {
                 arena.step(&[]);
             }
@@ -12319,7 +12325,9 @@ mod tests {
     // comes first in the spell list, so every spell index it hashes moved.
     // Rules 36: the shield-break fixtures' cooldowns before Break Free's.
     // Rules 38: the Nightblade's fixtures' cooldowns before Break Free's.
-    const GOLDEN_STATE_HASH: u64 = 12_175_560_726_952_351_328;
+    // The balance slice after the Nightblade measurement (data only): the
+    // shield fixtures' blow (`test_strike`) cooldown before Break Free's.
+    const GOLDEN_STATE_HASH: u64 = 3_370_457_628_852_037_648;
 }
 
 #[path = "arena_zones.rs"]

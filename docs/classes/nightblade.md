@@ -3,7 +3,8 @@
 **Role:** Melee · **Status:** Built and playable, 2026-12-13 (Phase 3,
 steps a–g; see [Status](#status)); proposed 2026-12-12 (revised: area limits)
 **Resource:** Energy and Dread.
-- **Energy** (0–100) regenerates 10 per second at all times and never
+- **Energy** (0–100) regenerates 14 per second (the user's decision after
+  the Nightblade measurement, 2026-12-13; was 10) at all times and never
   decays. Builders, crowd control and utility cost Energy. It is the class's
   pace limiter: a Nightblade can spend faster than it regenerates, so it
   pools Energy before an opener or a burst window.
@@ -34,7 +35,8 @@ after the Gladiator pilot (2026-12-13). What is implemented:
 
 - **Data** (step a): [`assets/data/classes/nightblade.toml`](../../assets/data/classes/nightblade.toml)
   holds all 22 class abilities, the passive From the Dark, Paired Blades as
-  its weapon attack and its health pool (27,000, proposed); the shared
+  its weapon attack and its health pool (30,000, the user's decision
+  after the Nightblade measurement; step a proposed 27,000); the shared
   Break Free closes the kit.
 - **Rules and tests** (step b): 35 behaviour tests cover every ability, and
   `cargo run -p arena-headless` plays a scripted Nightblade scenario.
@@ -682,25 +684,26 @@ Decided by the user (2026-12-13), built in the data
   all of them (Moonrun and Crossed Blades too) and Silence none; a frontal
   parry blocks Crescent Toss.
 - ~~Are the icons good enough?~~ Accepted for now.
-- **Balance changes approved but not applied yet:** after the Nightblade
-  measurement the user approved one balance slice (Energy regeneration 10
-  to 14 a second, health 27,000 to 30,000, the bot spending Dread from 50
-  and not holding burst for a stun the enemy will break, the shared Pulse
-  7,500 to 1,500, Decapitate's execute 6,600 to 5,000), then a re-measure
-  of every matchup. Until it lands this file and the data keep the old
-  numbers; the guide's test then fails on Energy's regeneration until the
-  guide says 14.
+- ~~Which balance fixes follow the Nightblade measurement?~~ Decided by
+  the user (2026-12-13) and applied in the balance slice: Energy
+  regeneration 10 to 14 a second (Twinfang Cut stays 30), health 27,000 to
+  30,000, the bot spending Dread from 50 (was 70, 90 into a control) and
+  using Moonless Hour and Umbral Double as soon as the target is in reach
+  instead of holding them for Hiltfall's stun, which Break Free ended; the
+  shared Pulse 7,500 to 1,500 and the Gladiator's Decapitate execute 6,600
+  to 5,000. Re-measured with `cargo run -p arena-headless -- balance`
+  ([BALANCE.md](../BALANCE.md)), seeds 1 to 4, not judged: against the
+  Gladiator the Nightblade now wins 5 of 16 1v1 and 5 of 16 2v2 (was
+  none); it wins every match against the test class (was none); its
+  bots are short of Twinfang Cut's 30 Energy in 15% of combat (was 69%).
 
 Found while building (2026-12-13), open for the user:
 
-- **Health pool:** 27,000, 10% below the 30,000 reference, proposed in
-  step a for its little armour (the user has since approved 30,000, not
-  applied yet).
 - **Bot thresholds:** every threshold in `assets/data/bots/nightblade.toml`
   (and the bots' search stop distance) is proposed ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)):
   Break Free after 667 ms of control, Severed Word on casts with 467 ms
   left, Become the Dark under 30%, Feast of Fear under 50%, Crossed Blades
-  under 70%, finishers at 70 Dread (90 in control), Gloomscar at 50
+  under 70%, finishers from 50 Dread (the user's decision), Gloomscar at 50
   Energy, Shade Pact on an ally under 50%, Pall of Night under 40%,
   Shadeslip beyond 3 m in the Veil and 8 m out of it, Moonrun beyond 10 m,
   Pinned Shadows beyond 5 m.
@@ -709,7 +712,8 @@ Found while building (2026-12-13), open for the user:
   of 16, about 25 s; 2v2 16 of 16, about 30 s) and against the test
   class's (1v1 16 of 16, about 12 s; 2v2 16 of 16, about 16 s; the
   Gladiator loses those too); 1v1 mirrors end in mutual draws, 2v2 mirrors
-  went 9 to 6. The approved balance slice above answers it.
+  went 9 to 6. The balance slice above answered it (its re-measure is
+  there).
 - **Missing blades and clips:** no paired-blade model exists, so the
   Nightblade goes empty-handed (a new model, Meshy credits, ask first;
   holding two needs a `weapon_left` key). Its strikes and throws play the

@@ -189,6 +189,7 @@ export type SpellKey =
   | "test_wound"
   | "test_reel"
   | "test_shadow_ward"
+  | "test_strike"
   | "break_free";
 
 export type DamageCategory =

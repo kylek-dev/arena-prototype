@@ -4920,7 +4920,9 @@ mod tests {
     #[test]
     fn pulse_presentation_metadata_matches_the_practice_rules() {
         let health = arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT);
-        assert_eq!(health.div_ceil(attack_damage()), 4);
+        // 20 Pulses fell a fighter since the user cut Pulse to 1,500
+        // (2026-12-13; 4 at 7,500).
+        assert_eq!(health.div_ceil(attack_damage()), 20);
         assert_eq!(attack_range() / 1000, 6);
         assert_eq!(attack_cooldown() as f64 / TICKS_PER_SECOND as f64, 1.0);
     }

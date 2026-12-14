@@ -154,7 +154,7 @@ fn energy(arena: &Arena, unit: usize) -> u32 {
 fn a_shield_takes_a_blow_before_health_and_says_so() {
     let mut arena = fixture_match(1);
     let (ward, _) = shield_of("test_ward");
-    let pulse = SpellId::named("pulse").spell().damage();
+    let strike = SpellId::named("test_strike").spell().damage();
     let max = arena.fighters[1].max_health();
     let events = cast(&mut arena, 1, "test_ward", 1);
     assert_eq!(shields(&arena, 1), [(SpellId::named("test_ward"), 1, ward)]);
@@ -168,14 +168,14 @@ fn a_shield_takes_a_blow_before_health_and_says_so() {
 
     // A blow larger than the shield: the shield takes what it holds, health
     // the rest, and the drained shield is gone (broken by damage).
-    assert!(pulse > ward, "the fixture's blow outweighs the ward");
-    let events = cast(&mut arena, 0, "pulse", 1);
+    assert!(strike > ward, "the fixture's blow outweighs the ward");
+    let events = cast(&mut arena, 0, "test_strike", 1);
     assert_eq!(
         absorbed(&events),
         [(1, ward, SpellId::named("test_ward"), 1)]
     );
-    assert_eq!(hits(&events), [(0, 1, pulse - ward)]);
-    assert_eq!(arena.fighters[1].health, max - (pulse - ward));
+    assert_eq!(hits(&events), [(0, 1, strike - ward)]);
+    assert_eq!(arena.fighters[1].health, max - (strike - ward));
     assert_eq!(removed(&events, "test_ward"), [(1, AuraRemoval::Broken)]);
     assert!(shields(&arena, 1).is_empty());
     // `Absorbed` comes before its hit, naming the same blow.
@@ -190,7 +190,7 @@ fn a_shield_takes_a_blow_before_health_and_says_so() {
             target: 1,
             source: Source::Spell(spell),
             ..
-        } if spell == SpellId::named("pulse")
+        } if spell == SpellId::named("test_strike")
     ));
     assert!(matches!(events[first + 2], ArenaEvent::Hit { .. }));
 }
@@ -230,20 +230,20 @@ fn shields_drain_oldest_first_and_each_absorb_names_its_shield() {
     // Ward from 3 first, then a clot ward from 1, both on 1.
     cast(&mut arena, 3, "test_ward", 1);
     cast(&mut arena, 1, "test_clot_ward", 1);
-    let pulse = SpellId::named("pulse").spell().damage();
-    assert!(pulse > ward && pulse < ward + clot);
-    let events = cast(&mut arena, 0, "pulse", 1);
+    let strike = SpellId::named("test_strike").spell().damage();
+    assert!(strike > ward && strike < ward + clot);
+    let events = cast(&mut arena, 0, "test_strike", 1);
     assert_eq!(
         absorbed(&events),
         [
             (1, ward, SpellId::named("test_ward"), 3),
-            (1, pulse - ward, SpellId::named("test_clot_ward"), 1),
+            (1, strike - ward, SpellId::named("test_clot_ward"), 1),
         ]
     );
     assert_eq!(hits(&events), [(0, 1, 0)]);
     assert_eq!(
         shields(&arena, 1),
-        [(SpellId::named("test_clot_ward"), 1, ward + clot - pulse)]
+        [(SpellId::named("test_clot_ward"), 1, ward + clot - strike)]
     );
 }
 
@@ -383,7 +383,7 @@ fn expiry_fires_nothing_depletion_and_removal_fire_their_own_triggers() {
     // gains the refund.
     let mut arena = fixture_match(2);
     cast(&mut arena, 2, "test_clot_ward", 0);
-    let events = cast(&mut arena, 1, "pulse", 0);
+    let events = cast(&mut arena, 1, "test_strike", 0);
     assert_eq!(
         removed(&events, "test_clot_ward"),
         [(0, AuraRemoval::Broken)]
@@ -612,9 +612,9 @@ fn a_bearer_felled_through_its_shield_fires_no_trigger() {
     let mut arena = fixture_match(2);
     cast(&mut arena, 2, "test_clot_ward", 0);
     let (clot, _) = shield_of("test_clot_ward");
-    let pulse = SpellId::named("pulse").spell().damage();
-    arena.fighters[0].health = pulse - clot;
-    let events = cast(&mut arena, 1, "pulse", 0);
+    let strike = SpellId::named("test_strike").spell().damage();
+    arena.fighters[0].health = strike - clot;
+    let events = cast(&mut arena, 1, "test_strike", 0);
     assert_eq!(arena.fighters[0].health, 0);
     assert!(
         events
@@ -842,12 +842,12 @@ fn the_pipeline_runs_done_then_taken_then_shields_then_health() {
     };
     let done = percent("fervor", 0);
     let taken = percent("mark_of_ruin", 0) + percent("test_challenge", 1);
-    let pulse = SpellId::named("pulse").spell().damage();
+    let strike = SpellId::named("test_strike").spell().damage();
     // base → caster's damage done → target's damage taken (one product,
     // whole numbers rounded down) → shields → health.
-    let blow = pulse * (100 + done as u32) / 100 * (100 + taken as u32) / 100;
-    assert_eq!(modified_damage(pulse, done, taken), blow);
-    let events = cast(&mut arena, 0, "pulse", 1);
+    let blow = strike * (100 + done as u32) / 100 * (100 + taken as u32) / 100;
+    assert_eq!(modified_damage(strike, done, taken), blow);
+    let events = cast(&mut arena, 0, "test_strike", 1);
     assert_eq!(
         absorbed(&events),
         [(1, ward, SpellId::named("test_ward"), 1)]

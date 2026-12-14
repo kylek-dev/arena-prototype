@@ -1447,11 +1447,13 @@ async fn live_ws_finished_match_delivers_identical_authoritative_scoreboard_matc
         .as_ref()
         .expect("final snapshot carries scoreboard");
     assert_eq!(board.len(), 2);
-    assert_eq!(board[0].damage_done, 5 * attack_damage());
+    // One Pulse before the Mend healed it back, then a whole pool of them.
+    let pulses = max_health(arena_sim::classes::Class::DEFAULT) / attack_damage() + 1;
+    assert_eq!(board[0].damage_done, pulses * attack_damage());
     assert_eq!(board[0].damage_taken, attack_damage());
     assert_eq!(board[0].killing_blows, 1);
     assert_eq!(board[1].damage_done, attack_damage());
-    assert_eq!(board[1].damage_taken, 5 * attack_damage());
+    assert_eq!(board[1].damage_taken, pulses * attack_damage());
     assert_eq!(board[1].healing_done, attack_damage());
     assert_eq!(board[1].healing_received, attack_damage());
     assert_eq!(board[1].killing_blows, 0);

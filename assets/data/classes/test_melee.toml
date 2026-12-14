@@ -2935,3 +2935,20 @@ cast_while_moving = true
 school = "Umbral"
 dispel = "None"
 effects = [{ type = "Immunity", duration_ms = 4_000, category = "Shadow" }]
+
+# The shield fixtures' blow (ADR 0103): more than the ward, less than the
+# ward and the clot ward together. Pulse was that blow until the user cut
+# it to 1,500 (2026-12-13); this keeps its old 7,500.
+[[abilities]]
+id = "test_strike"
+name = "Test Strike"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+effects = [{ type = "Damage", amount = 7_500, categories = ["Shadow"] }]

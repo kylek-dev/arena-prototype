@@ -27,7 +27,7 @@ const PLACES: [(i32, i32); 4] = [(0, 0), (0, 3_000), (2_000, -1_000), (-2_000, 3
 const SCRIPT: [(usize, &str, usize); 6] = [
     (2, "test_clot_ward", 0),
     (0, "test_ward", 0),
-    (1, "pulse", 0),
+    (1, "test_strike", 0),
     (3, "test_guardbreak", 0),
     (1, "test_sear", 0),
     (2, "test_succor", 0),
@@ -102,7 +102,7 @@ pub fn run(layout: &Layout) -> Result<ShieldReport, String> {
         };
         let before = (energy(&arena, 2), energy(&arena, 3));
         let events = arena.step(&commands);
-        if free && spell == SpellId::named("pulse") {
+        if free && spell == SpellId::named("test_strike") {
             report.refund = (before.0, energy(&arena, 2));
         }
         if free && spell == SpellId::named("test_guardbreak") {
@@ -186,10 +186,10 @@ fn damage(spell: SpellId) -> Result<u32, String> {
 pub fn check(report: &ShieldReport) -> Result<(), String> {
     let clot = SpellId::named("test_clot_ward");
     let ward = SpellId::named("test_ward");
-    let pulse = SpellId::named("pulse");
+    let strike = SpellId::named("test_strike");
     let breaker = SpellId::named("test_guardbreak");
     let (clot_amount, ward_amount) = (shield_amount(clot)?, shield_amount(ward)?);
-    let blow = damage(pulse)?;
+    let blow = damage(strike)?;
     if blow <= clot_amount || blow >= clot_amount + ward_amount {
         return Err("the fixture's blow must drain the clot ward and not the ward".into());
     }
@@ -202,7 +202,7 @@ pub fn check(report: &ShieldReport) -> Result<(), String> {
         ));
     }
     // Shields took the blow whole; the strip's blow reached health whole.
-    let expected = [(1, pulse, 0), (3, breaker, damage(breaker)?)];
+    let expected = [(1, strike, 0), (3, breaker, damage(breaker)?)];
     if report.hits != expected {
         return Err(format!("hits {:?}, expected {expected:?}", report.hits));
     }
