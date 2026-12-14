@@ -34,13 +34,14 @@ as the pilot (2026-12-13). What is implemented:
   ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)); a seed-swept
   proof sees every ability used. The class is **playable**: the class picker
   offers it and bots pick it.
-- **Icons** (step d, partial): 15 of 22 painted (Two-Handed Arc, Sweeping
-  Cut, Crowd-Pleaser, Roar of the Stands, Millwheel, Decapitate, Pommel
-  Crack, Fistful of Sand, Skull Ringer, Heel Cutter, Broadside, Grit,
-  Victor's Draught, Headlong, Unchained); 7 show symbols until painted:
-  Champion's Guard (first master rejected) and 6 waiting for the image
-  quota (Vaulting Strike, Serrated Draw, Guardbreaker, Champion's Challenge,
-  Spectacle and the class emblem). Pending human review.
+- **Icons** (step d): 22 of 22 painted, none pending: the 19 abilities,
+  the weapon attack (Two-Handed Arc), the passive Spectacle and the class
+  emblem, which the class picker and the guide header now show. The last
+  7 (Vaulting Strike, Serrated Draw, Guardbreaker, Champion's Challenge,
+  Spectacle, the emblem and a reworked Champion's Guard) were made by the
+  user in the Gemini web app from the same prompts and references
+  ([assets/README.md](../../assets/README.md), part 3). Pending human
+  review.
 - **Looks** (step e): every ability and the swings have a look of their own
   in `assets/data/visuals.toml`, and the Gladiator alone holds its
   greatsword ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
@@ -604,10 +605,11 @@ Found while building (2026-12-13), open for the user:
   rules: it follows the ground path and walls stop it (there are no low
   obstacles to clear yet, [ADR 0106](../decisions/0106-movement.md)), and
   it plays the run clip with no arc.
-- **Icons:** 7 of 22 are not painted yet: Champion's Guard (its first
-  master, a diagonal sword, was rejected for not reading as a crosswise
-  guard) and 6 waiting for the image quota (Vaulting Strike, Serrated Draw,
-  Guardbreaker, Champion's Challenge, Spectacle and the class emblem).
+- **Icons:** all 22 are painted; the open points are for review
+  ([UI-REVIEW.md](../UI-REVIEW.md)): Two-Handed Arc and Sweeping Cut look
+  alike at 40 px, the greatsword is painted short in most icons, and
+  Vaulting Strike, Champion's Challenge and the emblem share an upright
+  planted sword.
 - **Passive text:** Two-Handed Arc and Spectacle have no tooltip (passives
   have no text field yet, ADR 0121); the guide lists Spectacle by icon and
   name only, and Two-Handed Arc is the attack slot's icon.

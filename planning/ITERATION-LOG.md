@@ -1806,3 +1806,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical. Important (fixed): BACKLOG and the plan still gave the old counts. Minor (fixed): provenance cross-references, the UI-REVIEW title and sword count. Headlong and Broadside, and Heel Cutter's blade, are flagged for the human review.
 - **Learnings:** the quota allowed 8 images again; the user offered to make the last 7 in the Gemini web app, where the subscription has more room.
 - **Next Recommended Slice:** Nightblade step a (`auto/nightblade-data`) with the user's seven kit decisions; the last 7 Gladiator icons when the user saves them.
+
+## 2026-12-13 — Class kits Phase 3, Gladiator step d finished: the last seven icons
+- **Branch / Commit:** `auto/gladiator-icons-web` (built in a separate worktree while Nightblade step a ran in the main one)
+- **Base / PR:** `auto/gladiator-icons-more` (#219), stacked
+- **Lane:** B (icons pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 recipe step d for the Gladiator, finished; the Gladiator's per-class box is ticked (steps a–g done).
+- **Changes:** the user made Vaulting Strike, Serrated Draw, Guardbreaker, Champion's Challenge, Spectacle, the emblem and a reworked Champion's Guard in the Gemini web app from prompts the orchestrator wrote; three mislabelled files were renamed by content; WebPs prepared (2048 px masters crop the same way); provenance part 3; counts 22 of 22; `prepare_icons.py --check` passes.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1449 Rust, 70 Python plus 10 under uv, 75 node, 825 Vitest; headless winner 0; WASM clippy); `./scripts/build-web.sh` pass (315 resources); smoke skipped by `--auto` (no server change).
+- **Fresh-Eyes Review:** no Critical. Important (fixed): the plan's step d note still said 15 of 22. Minor (fixed): this log entry, Champion's Guard width note. Hashes match the user's originals under the renames.
+- **Learnings:** the Gemini web app has more image room than agy on the same account; writing prompts for the user to run is a quick fallback. Name-check web-made files by content: three of seven came back under swapped names.
+- **Next Recommended Slice:** Nightblade step a (`auto/nightblade-data`), already running, restacked on this branch.

@@ -349,6 +349,85 @@ plaque, socket and bar troughs sit.
 - **Status:** in use for review; the user has not yet accepted it in the
   browser ([ADR 0052](../docs/decisions/0052-art-scope-and-quality-bar.md)).
 
+## Gladiator icons, part 3 (2026-12-13)
+
+`assets/icons/spells/{vaulting-strike,serrated-draw,guardbreaker,champions-challenge,spectacle,gladiator-emblem,champions-guard}-{128,256}.webp`:
+the last 7 of the Gladiator's 22 icons, so **22 of 22 are painted and none
+are pending**. These were not made with `agy` or `scripts/gen-image.sh`.
+
+- **Generated** by the user, by hand, in the Gemini web app (Google Gemini
+  image generation on the user's consumer Gemini subscription) on 2026-12-13
+  at about 19:46 local. Each prompt asked for a square (1:1) image and came
+  with the same three style references as parts 1 and 2 (`test/clout.jpg`,
+  `test/blight.jpg`, `shared/break-free.jpg`). Claude wrote the prompts: the
+  brief's template from parts 1 and 2 ("Square game ability icon, a
+  hand-painted stylized fantasy digital painting with visible painterly
+  brushwork, ... No text, no letters, no numbers, no runes, ... no border, no
+  frame, no ring, no circle, no circular halo, no badge, no UI elements, no
+  watermark, no characters or faces, no brown, no wood, no leather. ...
+  Background: ... filling the whole square edge to edge, darkest toward the
+  corners, soft mottled brush texture, no shapes or objects in it. Match only
+  the painting style, brushwork, lighting and full-bleed framing of the
+  reference icons; paint the new subject above, not theirs."), with
+  (subject; light; ground):
+  - Vaulting Strike: a greatsword plunging point-down from above, seen from
+    a low angle, cracked ground and sand bursting up beneath its tip;
+    gold-white impact burst; deep teal (mobility).
+  - Serrated Draw: the serrated saw-toothed back edge of a greatsword
+    dragged across a piece of chain mail, leaving a ragged glowing red line;
+    ragged crimson line; deep royal blue (team utility).
+  - Guardbreaker: a greatsword point shattering a curved translucent pane of
+    magic shield into glass-like shards; cool cyan light in the shards; deep
+    royal blue.
+  - Champion's Challenge: a steel gauntlet thrown down on the ground with a
+    greatsword planted upright behind it, a fierce glow of defiance; fierce
+    red and gold glow; deep royal blue.
+  - Spectacle (passive): a single blazing iron torch raised high, showered by
+    a burst of golden sparks and tossed red rose petals, like the tribute of
+    a cheering arena crowd; golden sparks, firelight and red petals; deep
+    royal blue.
+  - The emblem `gladiator-emblem`: a greatsword planted point-down, a long
+    coral-red crest plume streaming from its crossguard like a banner, as a
+    proud class emblem; warm coral-red glow on the plume and a white glint on
+    the blade; near-black cool blue-black night (the emblem ground).
+  - Champion's Guard (reworked subject after part 2's rejection): a long
+    two-handed greatsword held perfectly level and horizontal across the
+    square like a barrier, seen face-on, with two other blades striking its
+    edge from above and glancing off in bursts of sparks, the level blade
+    spanning nearly the full width; white-gold glints and sparks; dark slate
+    blue-grey (defensive).
+
+  Three files were saved under each other's names; the orchestrator renamed
+  them by what they show (the user's `champions-challenge.jpeg` is
+  `guardbreaker.jpg`, `guardbreaker.jpeg` is `spectacle.jpg`, and
+  `spectacle.jpeg` is `champions-challenge.jpg`), otherwise the files are
+  byte for byte as saved (the hashes below match the user's files). Claude
+  looked at each master against the rejection checklist (none rejected) and
+  on a 128/40 px contact sheet. Gemini output carries Google's invisible
+  SynthID watermark. AI assistance does not establish exclusive rights.
+- **Masters** (2048² JPEG, gitignored), SHA-256, under
+  `assets/icons/source/gladiator/`:
+  `vaulting-strike.jpg` `13191df55961d0b4f9c8919f29f8fddecff4bc6bb5b952376338c2e1653dc53b`,
+  `serrated-draw.jpg` `65ff18a187a3e10eb47dcd1175cac5dc65be0c425a0574f26fcaeaee16db5e41`,
+  `guardbreaker.jpg` `bb751ab971d01626014bca795cca0f452f354d772a231341b64335018ff8b52f`,
+  `champions-challenge.jpg` `2373860c1793b8fa4c4dfc249e0895887c85050ca3a12930b909cc123b749071`,
+  `spectacle.jpg` `c653eb434216bdaa9ca469b666fb2630c89272ce0afdc5defe80d27f799f1a62`,
+  `gladiator-emblem.jpg` `963a1f9f6c96ee084293395fd70e08c6b65ff8e1709a18f6eedf775b43fb4b12`,
+  `champions-guard.jpg` `ead6979aea1ff4376d59ba5a5d11f562417db5266167fa6e601912c93875b4fa`.
+- **Prepared** by `scripts/prepare_icons.py` as in part 1 (the script takes
+  the whole square at any size, so the 2048 px masters go straight to the
+  linear-light downscale, with no resize step).
+- **Notes from the review:** Vaulting Strike's sword stands upright rather
+  than plunging from a low angle, and with Champion's Challenge and the
+  emblem it is a third vertical planted sword (their grounds and lights
+  differ: teal and gold burst, blue and flames, night and the red plume).
+  Champion's Challenge paints its glow as flames. Serrated Draw and
+  Guardbreaker are cropped close (the blade runs off the frame) rather than
+  centred at three quarters; both still read at 40 px. Champion's Guard's
+  level blade spans about 85–90% of the width, and its three blades
+  are busier at 40 px than the rest.
+- **Status:** pending human review ([UI-REVIEW.md](../docs/UI-REVIEW.md)).
+
 ## Gladiator icons, part 2 (2026-12-13)
 
 `assets/icons/spells/{skull-ringer,heel-cutter,broadside,grit,victors-draught,headlong,unchained}-{128,256}.webp`:
@@ -406,7 +485,8 @@ does not establish exclusive rights.
   failed with HTTP 429 again (reset about 4 h 50 min after 19:35 EST). With
   Champion's Guard, 7 of 22 are pending and show their text symbols. Their
   planned subjects follow the kit file's icon briefs (docs/classes/gladiator.md)
-  rewritten to the brief (no figures or faces, no brown).
+  rewritten to the brief (no figures or faces, no brown). Part 3, above,
+  painted all seven.
 - **Status:** pending human review ([UI-REVIEW.md](../docs/UI-REVIEW.md)).
 
 ## Gladiator icons, part 1 (2026-12-13)

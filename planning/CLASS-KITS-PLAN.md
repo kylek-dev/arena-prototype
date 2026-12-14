@@ -614,7 +614,7 @@ Recipe per class (each step a slice or a short stack):
   health, Break Free on long control, attacking enemy summons and
   companions when sensible, from 1.10c). Proof: a bot-vs-bot headless run per
   class finishes with every active ability used at least once.
-- [ ] **d. Icons.** (Gladiator partly done 2026-12-13: passive and emblem icon ids and their display; 15 of 22 icons painted (one rejected); the other 7 are being made in the Gemini web app and are listed in `assets/README.md` and BACKLOG.) One per ability and passive, plus a class emblem, from
+- [ ] **d. Icons.** (Gladiator done 2026-12-13: passive and emblem icon ids and their display; all 22 icons painted, 15 with agy and the last 7 by the user in the Gemini web app.) One per ability and passive, plus a class emblem, from
   the style brief; pending human review.
 - [ ] **e. Visuals and animation.** (Gladiator done 2026-12-13: 20 looks with a `swing` part, per-look tints and clips, the greatsword from data with other classes empty-handed, placeholder clips; the two-handed swing clip is the first to make; ADR 0127.) The class's spell looks in the
   registry, its weapon in hand where it has one, cast and attack clips
@@ -654,7 +654,7 @@ Recipe changes from the Gladiator pilot (2026-12-13), for every later class:
 
 Per-class boxes (check when a–g are done):
 
-- [ ] Gladiator (pilot)
+- [x] Gladiator (pilot) (done 2026-12-13: steps a–g, PRs #212–#217, #219 and this one; every look, icon, clip and text pending human review)
 - [ ] Nightblade
 - [ ] Sunwarden
 - [ ] Necromancer
