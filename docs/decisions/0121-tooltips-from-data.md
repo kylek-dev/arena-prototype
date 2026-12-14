@@ -54,3 +54,13 @@ Still deferred: finisher growth and count scalings, proc effects other than a ga
 - **Effect labels (`{damage.burst}`) instead of numbers.** Needs a label field on every effect for a rare case; the effect's position is already its identity elsewhere (`ApplyAura`'s `effect`).
 - **Templates in a separate localisation file.** Cleaner for translation, but splits an ability across files before the game has a second language; the field can move later with a generator change.
 - **Percent-of-pool amounts in the data with real amounts computed per class.** ADR 0094 chose absolute amounts at the reference pool; tooltips follow the rules, not the other way round.
+
+## Amendment (2026-12-13, Phase 3a Nightblade)
+
+Finisher growth is no longer deferred:
+
+- `{per_spent}` (effect): a finisher's (`spend_all`) growth per point spent on a `Damage`, `Heal` or `DamageOverTime` (its whole growth, every pulse), with the resource's name (`60 per Dread spent`).
+- `{steps}` (effect): a finisher's `ApplyCC` `per_spent_steps`, each step's whole duration and the points it needs (`4 seconds at 70 Dread and 5 seconds at 100 Dread`).
+- `{then}` and `{else}` read a branch's `GainResource` when it has no damage or healing (`40 Dread`, Moonless Hour doubling a builder's Dread).
+
+Still deferred: count scalings, proc effects other than a gain, zone rules, passive texts, a unit's numbers (a mirror's share and lifetime), a `Stealth`'s numbers and a `Link`'s share; the Nightblade's tooltips leave those numbers out until step f.

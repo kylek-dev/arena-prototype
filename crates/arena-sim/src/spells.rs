@@ -2197,7 +2197,8 @@ pub enum SpellEffect {
 
     /// Lands the aura `spell`'s effect number `effect` leaves, as if
     /// `spell` had put it on (ADR 0118: Fume Flask's zone giving Toxic
-    /// Dart's Sallow Fever): the same aura, refreshed by either.
+    /// Dart's Sallow Fever; amended, Hollow Rend's own Gloomscar): the
+    /// same aura, refreshed by either.
     ApplyAura {
         spell: SpellId,
         effect: u8,

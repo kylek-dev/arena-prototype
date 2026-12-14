@@ -595,7 +595,7 @@ slices one class at a time.
 
 Recipe per class (each step a slice or a short stack):
 
-- [ ] **a. Data.** (Gladiator done 2026-12-13: 19 abilities plus Break Free, Spectacle and the weapon; health 33,000 proposed; Momentum rules; every lasting effect undispellable; Guardbreaker's `BreakShields`; random draws keyed on stable spell ids; still not playable.) The class file in `assets/data/classes/`: every ability
+- [ ] **a. Data.** (Nightblade done 2026-12-13: 22 abilities plus Break Free and From the Dark, health 27,000 proposed, the user's seven decisions, abilities applying another ability's aura, a main-target condition in areas, Shadow shade copies; rules 38.) (Gladiator done 2026-12-13: 19 abilities plus Break Free, Spectacle and the weapon; health 33,000 proposed; Momentum rules; every lasting effect undispellable; Guardbreaker's `BreakShields`; random draws keyed on stable spell ids; still not playable.) The class file in `assets/data/classes/`: every ability
   and passive from the kit file, amounts converted from percentages at the
   reference pool (30,000), the class's own health pool (classes differ:
   health is a balance lever, the user's decision 2026-12-12; proposed per

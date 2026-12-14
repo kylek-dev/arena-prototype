@@ -986,7 +986,9 @@ fn restores_and_hashes_cover_what_shields_hold() {
     drained[1].auras.get_mut(0).unwrap().amount -= 1;
     let other = Arena::restore(fixture(), arena.tick(), drained, None).unwrap();
     assert_ne!(other.state_hash(), restored.state_hash());
-    // Over the cap, empty, or an amount on an aura that is no shield: refused.
+    // Over the cap, empty, or an amount on an aura that holds none (a slow;
+    // damage over time may hold an ambush's or a finisher's pulse):
+    // refused.
     let cap = shield_cap(fighters[1].max_health());
     for amount in [cap + 1, 0] {
         let mut bad = fighters.clone();
@@ -998,7 +1000,7 @@ fn restores_and_hashes_cover_what_shields_hold() {
     }
     let mut bad = fighters.clone();
     bad[1].auras = Auras::from_list(&[Aura {
-        spell: SpellId::named("blight"),
+        spell: SpellId::named("hobble"),
         effect: 0,
         caster: 0,
         remaining_ticks: 30,

@@ -127,9 +127,11 @@ pub const MAX_KIT_ABILITIES: usize = 33;
 /// (ADR 0113), to 112 by the proc fixtures (ADR 0114), and to 120 by the
 /// channel fixtures (ADR 0115); the spreading (ADR 0116) and anchor
 /// (ADR 0117) fixtures fill it; raised to 125 by the control behaviour
-/// and aura rule fixtures (ADR 0118), and to 128 by the shield-break
-/// fixtures (ADR 0105, 2026-12-13).
-pub const MAX_FIXTURE_KIT_ABILITIES: usize = 128;
+/// and aura rule fixtures (ADR 0118), to 128 by the shield-break
+/// fixtures (ADR 0105, 2026-12-13), and to 131 by the Nightblade's
+/// aura-giving, main-target and shadow-ward fixtures (ADR 0118, 0115 and
+/// 0111, amended).
+pub const MAX_FIXTURE_KIT_ABILITIES: usize = 131;
 
 /// `combat.toml`: rules every class plays by.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -2062,7 +2064,9 @@ pub enum EffectData {
     /// Lands the aura that `ability`'s effect number `effect` (counted
     /// from 0 among its effects, a `Conditional`'s branches in its place)
     /// leaves, as if `ability` had put it on (ADR 0118: Fume Flask giving
-    /// Toxic Dart's Sallow Fever): the same aura, refreshing either's.
+    /// Toxic Dart's Sallow Fever): the same aura, refreshing either's. In a
+    /// ground zone's rule or the ability's own effects (amended: Hollow
+    /// Rend putting on Gloomscar), never a proc's or trigger's.
     ApplyAura {
         ability: String,
         effect: u8,
@@ -4749,8 +4753,24 @@ fn validate_ability(
             otherwise,
         } = effect
         {
-            if *condition != ConditionData::Empowered {
-                validate_condition(condition, &format!("{at} `condition`"), 1, errors);
+            match condition {
+                ConditionData::Empowered => {}
+                // The unit the cast names (ADR 0115, amended for Twilight
+                // Reel): an area's main target, on an ability cast at a
+                // unit whose effects act as it lands.
+                ConditionData::IsCastTarget => {
+                    if matches!(
+                        ability.target_type,
+                        TargetType::SelfTarget | TargetType::Ground
+                    ) || ability.lingers()
+                        || ability.channel.is_some()
+                    {
+                        errors.push(format!(
+                            "{at} `condition`: `IsCastTarget` needs an ability cast at a unit, acting as it lands (no telegraph, zone or channel)"
+                        ));
+                    }
+                }
+                _ => validate_condition(condition, &format!("{at} `condition`"), 1, errors),
             }
             if then.is_empty() {
                 errors.push(format!("{at}: `then` is empty"));
@@ -6235,21 +6255,47 @@ fn validate_references(
                     }
                 }
             }
-            // Another ability's aura (ADR 0118): only in a zone rule (Fume
-            // Flask), a plain lasting effect of it (damage or healing over
-            // time, a slow or a modifier; not a finisher's), harmful only
-            // toward enemies and helpful only toward friends.
+            // Another ability's aura (ADR 0118): in a zone rule (Fume
+            // Flask) or among the ability's own effects, a `Conditional`'s
+            // branches included (amended for Hollow Rend giving Gloomscar),
+            // never in a channel's completion, a proc or a trigger; a plain
+            // lasting effect of it (damage or healing over time, a slow or
+            // a modifier; not a finisher's), harmful only toward enemies
+            // and helpful only toward friends.
+            let is_apply = |effect: &&EffectData| matches!(effect, EffectData::ApplyAura { .. });
+            let own: Vec<&EffectData> = ability
+                .effects
+                .iter()
+                .flat_map(|effect| match effect {
+                    EffectData::Conditional {
+                        then, otherwise, ..
+                    } => then.iter().chain(otherwise).collect::<Vec<_>>(),
+                    other => vec![other],
+                })
+                .filter(is_apply)
+                .collect();
             if ability
                 .effects
                 .iter()
                 .chain(ability.completion_effects())
                 .flat_map(EffectData::leaves)
-                .any(|effect| matches!(effect, EffectData::ApplyAura { .. }))
+                .filter(is_apply)
+                .count()
+                > own.len()
             {
                 errors.push(format!(
-                    "{at}: `ApplyAura` lands only from a ground zone's rule"
+                    "{at}: `ApplyAura` lands only from the ability's own effects or a ground zone's rule"
                 ));
             }
+            if !own.is_empty() && ability.area.is_none() && either_side(ability.target_type) {
+                errors.push(format!(
+                    "{at}: `ApplyAura` is not for an ability that targets an enemy or a friend"
+                ));
+            }
+            let own_enemies = match &ability.area {
+                Some(area) => area.affects == Side::Enemies,
+                None => ability.target_type == TargetType::Enemy,
+            };
             let given = ability
                 .area
                 .iter()
@@ -6259,7 +6305,8 @@ fn validate_references(
                         let enemies = rule.affects.unwrap_or(area.affects) == Side::Enemies;
                         rule.effects.iter().map(move |effect| (effect, enemies))
                     })
-                });
+                })
+                .chain(own.iter().map(|effect| (*effect, own_enemies)));
             for (effect, at_enemies) in given {
                 let EffectData::ApplyAura {
                     ability: ref id,

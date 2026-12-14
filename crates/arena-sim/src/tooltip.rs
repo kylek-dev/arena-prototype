@@ -77,9 +77,17 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     // `1 Magic buff at random`.
     ("purge", Scope::Effect),
     // A `Conditional`'s amount when its condition holds, and otherwise:
-    // its branch's damage, else its healing.
+    // its branch's damage, else its healing, else its resource gain with
+    // the resource's name (`40 Dread`).
     ("then", Scope::Effect),
     ("else", Scope::Effect),
+    // A finisher's growth (ADR 0108): what a `Damage`, `Heal` or over-time
+    // effect adds per point spent, over-time effects in all, with the
+    // resource's name: `60 per Dread spent`.
+    ("per_spent", Scope::Effect),
+    // A finisher's crowd control steps: each longer time with the points
+    // it takes, `4 seconds at 70 Dread and 5 seconds at 100 Dread`.
+    ("steps", Scope::Effect),
 ];
 
 /// How long an effect lasts, if it has a time above 0: an aura's duration,
@@ -168,6 +176,8 @@ fn carries(name: &str, ability: &AbilityData, effect: &EffectData) -> bool {
             matches!(effect, EffectData::ResourceRates { gain_percent, .. } if *gain_percent != 0)
         }
         "purge" => matches!(effect, EffectData::Purge { .. }),
+        "per_spent" => effect.per_spent() > 0 && ability.spend_all.is_some(),
+        "steps" => !effect.spent_steps().is_empty() && ability.spend_all.is_some(),
         "then" => matches!(effect, EffectData::Conditional { then, .. } if has_amount(then)),
         "else" => {
             matches!(effect, EffectData::Conditional { otherwise, .. } if has_amount(otherwise))
@@ -189,12 +199,15 @@ fn has_blow(effect: &EffectData) -> bool {
     }
 }
 
-/// Whether a conditional branch deals damage or heals: what `{then}` and
-/// `{else}` read.
+/// Whether a conditional branch deals damage, heals or gains a resource:
+/// what `{then}` and `{else}` read.
 fn has_amount(branch: &[EffectData]) -> bool {
-    branch
-        .iter()
-        .any(|e| matches!(e, EffectData::Damage { .. } | EffectData::Heal { .. }))
+    branch.iter().any(|e| {
+        matches!(
+            e,
+            EffectData::Damage { .. } | EffectData::Heal { .. } | EffectData::GainResource { .. }
+        )
+    })
 }
 
 /// Whether `conditions` (cast gates, through `Any` and `All`) test the

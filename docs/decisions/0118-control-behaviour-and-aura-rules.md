@@ -62,3 +62,7 @@ A held unit is immune as the control's `immune` says, through the existing immun
 
 - For the user: the 15% / 0.5 s numbers for every fear and root, and roots defaulting to a threshold at all.
 - The HUD does not show a threshold's progress.
+
+## Amendment (2026-12-13, Phase 3a Nightblade)
+
+`ApplyAura` may also be one of an ability's own effects (a `Conditional`'s branches included), not only a ground zone's rule: Hollow Rend puts on the Nightblade's real Gloomscar, so a Gloomscar cast, a Hollow Rend and Twinfang Cut's refresh all start the one aura over and two never stack (the user's decision 3). The same checks hold (an ability and an effect that exist, a plain lasting effect, harmful toward enemies only), plus: never in a proc's or trigger's effects, and not on an ability at either side (`EnemyOrFriendly`) without an area. Harmful immunity refuses it as it refuses the named ability's aura. `RULES_VERSION` 38.

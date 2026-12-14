@@ -9,8 +9,10 @@
 - **Dread** (0–100) starts at 0 each round. Builders, ambushes and
   area hits generate it (Twinfang Cut +20, Twilight Reel +10 per enemy hit
   up to 30, Crescent Toss +10, Nightburst +10 per enemy hit up to 30, ambush
-  and rear-strike
-  bonuses from From the Dark). Finishers need at least 40 Dread and consume
+  and rear-strike bonuses from From the Dark). The **builders** are
+  Twinfang Cut and Crescent Toss; Twilight Reel and Nightburst are the
+  **area hits**; the **finishers** are Quiet Severance, Hollow Rend,
+  Hiltfall and Feast of Fear. Finishers need at least 40 Dread and consume
   all of it; their effect scales with the amount spent. After 6 s without
   dealing damage, Dread decays by 10 per second.
 
@@ -20,6 +22,9 @@ damage, alternating hands, +4 Energy per swing (passive Paired Blades).
 **Damage categories / schools:** Physical and Shadow damage. Two lockout
 schools: **Blade** (weapon techniques; Disarm stops them, Silence does not)
 and **Umbral** (shadow techniques; Silence stops them, Disarm does not).
+Every Blade ability is a weapon blow (the user's decision 2026-12-13): a
+disarm stops Moonrun and Crossed Blades too, and a frontal parry blocks
+Crescent Toss.
 
 ## Identity
 
@@ -93,6 +98,7 @@ other kit has: hide, strike, vanish, strike again.
 - **Area:** single target
 - **Effects:** two quick cuts dealing 5% Physical damage in total. Refreshes
   Gloomscar on the target if it is already there. School: Blade.
+- **Dispel:** None (physical: a weapon blow; Gloomscar is None too).
 - **Use:** the bread-and-butter press between setups; two casts plus an
   ambush or rear strike fill Dread for a finisher.
 - **Icon brief:** two crossed curved daggers leaving pale silver slash trails
@@ -106,6 +112,7 @@ other kit has: hide, strike, vanish, strike again.
 - **Area:** single target
 - **Effects:** a single deep cut dealing 0.2% Physical damage per Dread
   spent (8% at 40 Dread, 20% at 100). School: Blade.
+- **Dispel:** None (physical: a weapon blow, nothing lasts).
 - **Use:** the main kill button once the target is stunned or out of
   defensives; spend at full Dread for the biggest hit.
 - **Icon brief:** one blade drawn in a thin straight line across a dark
@@ -121,6 +128,7 @@ other kit has: hide, strike, vanish, strike again.
   totalling 0.24% Shadow damage per Dread spent (9.6% at 40, 24% at 100)
   over 12 s, ticking every 2 s. Applies or refreshes Gloomscar. School:
   Umbral.
+- **Dispel:** Magic (the shadow wound is Umbral magic; Gloomscar stays None).
 - **Use:** pressure that keeps working while the Nightblade peels, kites or
   resets into the Veil; stronger than Quiet Severance in total but slower
   and cleansable.
@@ -133,9 +141,12 @@ other kit has: hide, strike, vanish, strike again.
 - **Cost:** none
 - **Range / target:** Self
 - **Area:** single target
-- **Effects:** for 15 s: +20% damage done, builders generate double Dread,
-  Energy regenerates 50% faster. A visible dark halo hides the moon over
-  the Nightblade. School: Umbral.
+- **Effects:** for 15 s: +20% damage done, the builders' own Dread is
+  doubled (Twinfang Cut 40, Crescent Toss 20; not ambush, rear or area-hit
+  Dread, the user's decision 2026-12-13), Energy regenerates 50% faster.
+  A visible dark halo hides the moon over the Nightblade. School: Umbral.
+- **Dispel:** None (no Nightblade buff can be purged, the user's
+  decision 2026-12-13).
 - **Use:** the team's main attack window; open it with a stun so two full
   finishers land before the target's major defensive runs out.
 - **Icon brief:** a black disc eclipsing a pale moon, a thin silver corona
@@ -148,11 +159,14 @@ other kit has: hide, strike, vanish, strike again.
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
 - **Effects:** summons a shade of the Nightblade behind the target for 8 s.
-  The shade cannot be targeted or damaged. Each builder or finisher the
-  Nightblade lands on that target is repeated by the shade at 40% of its
-  damage as Shadow damage (finisher copies use the Dread the Nightblade
-  spent). The shade fades early if the target leaves 25 m of the
-  Nightblade. School: Umbral.
+  The shade cannot be targeted or damaged. Each direct hit the Nightblade
+  lands on that target with Twinfang Cut, Crescent Toss, Twilight Reel (its
+  main target) or Quiet Severance is repeated by the shade at 40% of its
+  damage as Shadow damage (Quiet Severance's copy uses the Dread the
+  Nightblade spent). Hollow Rend's damage over time is not repeated (the
+  user's decision 2026-12-13). The shade fades early if the target leaves
+  25 m of the Nightblade. School: Umbral.
+- **Dispel:** None (the shade is a summon, not an aura).
 - **Use:** the spike between Moonless Hours, timed with a short stun or an
   enemy's spent defensive.
 - **Icon brief:** a hooded figure and its translucent violet mirror image
@@ -170,6 +184,7 @@ other kit has: hide, strike, vanish, strike again.
   Nightblade spins through the target's space, both blades trailing shadow:
   8% Shadow damage to the main target and 4% Shadow damage to each other
   enemy hit. School: Umbral.
+- **Dispel:** None (direct damage, nothing lasts).
 - **Use:** a spike between Moonless Hours when a healer or a teammate stands
   next to the kill target, or a quick Dread refill before Hiltfall. It
   breaks incapacitates, including the Nightblade's own Shroud the Eyes, so
@@ -186,6 +201,7 @@ other kit has: hide, strike, vanish, strike again.
 - **Effects:** usable only when the target is below 30% health. Deals 12%
   Physical damage, or 16% if the Nightblade is behind the target or in the
   Veil. Does not need or spend Dread. School: Blade.
+- **Dispel:** None (physical: a weapon blow, nothing lasts).
 - **Use:** secures a kill through healing without waiting for Dread to
   refill; rewards being behind a low target.
 - **Icon brief:** a falling blade silhouetted against a deep orange-to-black
@@ -201,6 +217,7 @@ other kit has: hide, strike, vanish, strike again.
 - **Area:** single target
 - **Effects:** a pommel jab to the throat; interrupts the target's cast and
   locks out that spell's school for 4 s. School: Blade.
+- **Dispel:** None (physical: a weapon blow; the lockout is not an effect).
 - **Use:** stop a healer's big heal or a caster's crowd control; short
   cooldown, but only in melee reach.
 - **Icon brief:** a dagger pommel striking a stylised throat line, a
@@ -215,6 +232,7 @@ other kit has: hide, strike, vanish, strike again.
 - **Effects:** both hilts brought down on the target: Stun for 3 s at 40–69
   Dread, 4 s at 70–99, 5 s at 100. Stun diminishing returns apply. School:
   Blade.
+- **Dispel:** None (physical: a weapon blow).
 - **Use:** the setup for a burst window: spending Dread on the stun instead
   of damage is the class's key choice.
 - **Icon brief:** two dagger hilts slamming together over a skull-shaped
@@ -227,8 +245,11 @@ other kit has: hide, strike, vanish, strike again.
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
 - **Effects:** wraps the target's head in living shadow: Incapacitate for
-  6 s; any damage breaks it. Cast from the Veil it is instant and does not
-  break the Veil. Incapacitate diminishing returns apply. School: Umbral.
+  6 s; any damage breaks it. On one target at a time: a new Shroud ends the
+  old one (the user's decision 2026-12-13). Cast from the Veil it is
+  instant and does not break the Veil. Incapacitate diminishing returns
+  apply. School: Umbral.
+- **Dispel:** Magic (Umbral crowd control).
 - **Use:** take the enemy healer out of the opener, or out of a burst
   window by walking to them and casting; the cast in melee reach is easy to
   step away from, so it is strongest from the Veil.
@@ -246,6 +267,7 @@ other kit has: hide, strike, vanish, strike again.
   Feared for 2 s (run from the Nightblade). Each unit hit gets its own fear
   diminishing returns. The Nightblade's only area crowd control. School:
   Umbral.
+- **Dispel:** Magic (Umbral crowd control).
 - **Use:** peel two melee off a healer, or scatter enemies just before
   Draw the Veil so nobody is watching where the Nightblade goes.
 - **Icon brief:** a black starburst exploding outward from a crouched
@@ -259,6 +281,7 @@ other kit has: hide, strike, vanish, strike again.
 - **Area:** single target
 - **Effects:** throws a spinning blade that returns to the hand: 3%
   Physical damage and a 50% movement slow for 6 s. School: Blade.
+- **Dispel:** None (physical: a weapon blow; its slow is physical too).
 - **Use:** keeps a kiting caster in reach, and is the only way to build
   Dread from range.
 - **Icon brief:** a crescent-shaped blade mid-spin with a silver arc trail,
@@ -273,6 +296,7 @@ other kit has: hide, strike, vanish, strike again.
 - **Effects:** a thrown blade stakes the target's shadow to the ground:
   Root for 3 s. Damage does not break it. Root diminishing returns apply.
   School: Umbral.
+- **Dispel:** Magic (Umbral crowd control).
 - **Use:** pin a melee away from the Nightblade's healer, or hold a kiting
   caster on the wrong side of a pillar.
 - **Icon brief:** a dagger stuck point-down into a pool of shadow, black
@@ -301,6 +325,7 @@ other kit has: hide, strike, vanish, strike again.
   damage and to new harmful effects, and moves 30% faster. It cannot attack
   or use hostile abilities; doing so ends the effect early. Effects already
   on it keep running. School: Umbral.
+- **Dispel:** None (no Nightblade buff can be purged).
 - **Use:** traded against the enemy's major burst, or used to run to a
   pillar and set up Draw the Veil.
 - **Icon brief:** a human outline dissolving into black smoke from the
@@ -314,6 +339,7 @@ other kit has: hide, strike, vanish, strike again.
 - **Area:** single target
 - **Effects:** for 6 s the Nightblade fights with blades crossed in guard:
   takes 30% less damage. School: Blade.
+- **Dispel:** None (no Nightblade buff can be purged).
 - **Use:** traded against the enemy's mini-burst; usable while attacking.
 - **Icon brief:** two daggers crossed in an X in front of a chest, sparks
   where an incoming blow glances off; steel grey and amber.
@@ -326,6 +352,7 @@ other kit has: hide, strike, vanish, strike again.
 - **Area:** single target
 - **Effects:** the Nightblade drinks the dread it has sown: heals itself for
   0.12% per Dread spent (4.8% at 40, 12% at 100). School: Umbral.
+- **Dispel:** None (an instant heal, nothing lasts).
 - **Use:** stabilise while the healer is controlled; every heal is a
   finisher or a stun not used.
 - **Icon brief:** a cupped hand drawing wisps of pale violet fear out of
@@ -341,6 +368,7 @@ other kit has: hide, strike, vanish, strike again.
 - **Area:** single target
 - **Effects:** steps through the dark and reappears 1.5 m behind the target,
   facing it. Needs line of sight. Does not break the Veil. School: Umbral.
+- **Dispel:** None (a teleport, nothing lasts).
 - **Use:** close on a caster, get behind a target for From the Dark, or
   slip to an ally to escape or to peel.
 - **Icon brief:** a figure half-stepped into a vertical slit of darkness,
@@ -360,6 +388,7 @@ other kit has: hide, strike, vanish, strike again.
   combat it lasts up to 6 s. It breaks when the Nightblade deals damage or
   uses a hostile ability (except Shroud the Eyes), or when it takes damage
   after the first 1 s. School: Umbral.
+- **Dispel:** None (no Nightblade buff can be purged).
 - **Use:** the opener before every round, and the reset button: drop out
   of a losing fight, heal, and re-open with an ambush.
 - **Icon brief:** a hood being drawn down over a face, the figure fading
@@ -373,6 +402,7 @@ other kit has: hide, strike, vanish, strike again.
 - **Area:** single target
 - **Effects:** removes roots and slows; for 4 s moves 60% faster and is
   immune to roots and slows. Does not break the Veil. School: Blade.
+- **Dispel:** None (no Nightblade buff can be purged).
 - **Use:** break a root to chase, or cross the arena to a pillar.
 - **Icon brief:** a running silhouette under a pale crescent moon, long
   stretched shadow streaking behind; cool blues.
@@ -386,9 +416,12 @@ other kit has: hide, strike, vanish, strike again.
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
 - **Effects:** marks the target with a shadow scar for 12 s: healing
-  received is reduced by 30%. Twinfang Cut and Hollow Rend refresh it.
+  received is reduced by 30%. Twinfang Cut refreshes it if it is there;
+  Hollow Rend applies or refreshes it (the same Gloomscar, never a second
+  one, the user's decision 2026-12-13).
   A healing reduction, so it cannot be dispelled (template "Dispels").
   School: Umbral.
+- **Dispel:** None (a healing reduction, template "Dispels").
 - **Use:** keep it on the kill target; refresh it for free with the
   builder.
 - **Icon brief:** a dark violet scar across a pale hand, a green healing
@@ -403,6 +436,7 @@ other kit has: hide, strike, vanish, strike again.
 - **Effects:** binds the Nightblade's shadow to an ally for 6 s: 30% of the
   damage the ally takes is redirected to the Nightblade. While it lasts,
   one Shadeslip to that ally ignores Shadeslip's cooldown. School: Umbral.
+- **Dispel:** None (no Nightblade buff can be purged).
 - **Use:** save a teammate who has spent their defensives, then slip to
   them to peel with Nightburst or Pinned Shadows.
 - **Icon brief:** two silhouettes whose shadows join into one on the
@@ -418,6 +452,7 @@ other kit has: hide, strike, vanish, strike again.
 - **Effects:** a pall of night settles: allies inside take 25% less damage.
   It does not affect enemies (no slow), so it is the kit's one team zone and
   not crowd control. School: Umbral.
+- **Dispel:** None (no Nightblade buff can be purged).
 - **Use:** drop it on a healer under melee pressure, or on the team during
   the enemy's burst; it is also where a Nightblade goes to draw the Veil.
   Enemies can still walk in, so pair it with Nightburst or Pinned Shadows to
@@ -429,10 +464,13 @@ other kit has: hide, strike, vanish, strike again.
 
 ### From the Dark
 - **Category:** passive (signature)
-- **Effects:** the first ability used from the Veil is an **ambush**: it
-  deals 50% more damage and generates 40 extra Dread. Builders, finishers
-  and Dusk Verdict used from behind the target (its rear 180°) generate
-  10 extra Dread (finishers refund it after spending).
+- **Effects:** the ability whose use breaks the Veil is an **ambush**
+  (abilities that keep the Veil, such as Shroud the Eyes and Shadeslip, are
+  not): any ambush deals 50% more damage; an ambush with a builder or Dusk
+  Verdict also generates 40 extra Dread (not a finisher, the user's
+  decision 2026-12-13). Builders, finishers and Dusk Verdict used from
+  behind the target (its rear 180°) generate 10 extra Dread (finishers
+  refund it after spending).
 - **Use:** rewards openers and positioning; Shadeslip and Umbral Double are
   built to put the Nightblade behind its target.
 - **Icon brief:** a blade emerging from a wall of pure black, only its edge
@@ -584,3 +622,11 @@ mini-burst.
 - With only one cast-time ability, does the Nightblade's interrupt lockout
   vulnerability matter at all, and should Umbral lockouts stop Draw the
   Veil?
+- Phase 3a (data), proposed defaults for the user: the shade rises beside
+  the target, not behind it (a summon places itself at the caster, the
+  target or a point; no offset behind a unit yet).
+- Step f, tooltip numbers the placeholders cannot read yet, so the
+  tooltips leave them out: Umbral Double's 40% share and 8 s; Draw the
+  Veil's 2.5 m, 15% slow, 6 s in combat and 1 s grace; Shade Pact's 30%;
+  Pall of Night's 25% and 6 s zone; Moonless Hour's 50% faster Energy;
+  From the Dark's and Paired Blades' numbers (passive texts).

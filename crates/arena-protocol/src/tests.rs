@@ -964,7 +964,7 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
             actor: 1,
             unit: 0,
             spell: WireSpell::named("test_raise"),
-            kind: 0,
+            kind: ghoul_kind(),
         },
         WireEvent::Died {
             actor: 1,
@@ -1050,10 +1050,10 @@ fn the_wire_layout_is_pinned() {
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
         // round_ticks 600 (0xD8 0x04), preparation_ticks 450 (0xC2 0x03,
-        // protocol 40, ADR 0119), rules 37, data 300 (0xAC 0x02), map 1,
+        // protocol 40, ADR 0119), rules 38, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
         [
-            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 37, 0xAC, 0x02, 1, 1, 0
+            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 38, 0xAC, 0x02, 1, 1, 0
         ]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
@@ -3767,6 +3767,14 @@ fn frame_with_event_bytes(event: &[u8]) -> Vec<u8> {
     frame
 }
 
+/// The kind Test Raise raises (its unit's place in the data's units, which
+/// a class's units ahead of the fixture's move).
+fn ghoul_kind() -> u16 {
+    arena_sim::spells::SummonId::named("test_ghoul")
+        .expect("the fixture's ghoul")
+        .index() as u16
+}
+
 #[test]
 fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
     let base = Snapshot::capture(&colosseum(1), 0, Vec::new(), &[true, true]);
@@ -3815,14 +3823,24 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
         let mut unknown = bytes.clone();
         unknown[0] = 24;
         malformed(&unknown);
+        // The spell index is a varint: one byte below 128, else two (the
+        // data's spells past 127), which moves what follows it by one.
+        let wide = usize::from(bytes[spell_at] >= 0x80);
+        let index = if wide == 1 {
+            usize::from(bytes[spell_at] & 0x7F) | usize::from(bytes[spell_at + 1]) << 7
+        } else {
+            usize::from(bytes[spell_at])
+        };
         assert!(
-            bytes[spell_at] < 0x80 && usize::from(bytes[spell_at]) < count,
+            index < count && (wide == 0 || bytes[spell_at + 1] < 0x80),
             "{event:?}: byte {spell_at} is a spell"
         );
-        malformed(&with_spell_past(&bytes, spell_at));
+        let mut past = bytes.clone();
+        past.splice(spell_at..=spell_at + wide, past_every_spell());
+        malformed(&past);
         if let Some((at, value)) = enum_at {
             let mut out_of_range = bytes.clone();
-            out_of_range[at] = value;
+            out_of_range[if at > spell_at { at + wide } else { at }] = value;
             malformed(&out_of_range);
         }
     }
@@ -4011,7 +4029,7 @@ fn events_the_rules_could_not_send_are_refused() {
             actor: 2,
             unit: 0,
             spell: WireSpell::named("test_raise"),
-            kind: 0,
+            kind: ghoul_kind(),
         },
         // A spell that raises nothing, a kind the data lacks, a summon
         // raising itself (ADR 0110).
@@ -4031,7 +4049,7 @@ fn events_the_rules_could_not_send_are_refused() {
             actor: 1,
             unit: 1,
             spell: WireSpell::named("test_raise"),
-            kind: 0,
+            kind: ghoul_kind(),
         },
         // Only a summon despawns.
         WireEvent::Despawned {

@@ -420,7 +420,15 @@ pub const PROTOCOL_VERSION: u16 = 42;
 ///    so its swings go to it; a caster casts its class's basic spell
 ///    (`attack` in its class file) instead of the fixed `pulse`. The melee
 ///    fixture's attack input no longer casts Pulse.
-pub const RULES_VERSION: u32 = 37;
+/// 38: the Nightblade's mechanics (Phase 3a): an ability's own effects may
+///    put on another ability's aura (`ApplyAura`, ADR 0118 amended); a
+///    `Conditional` on `IsCastTarget` gives the unit a cast names its own
+///    branch of an area (ADR 0115 amended); a mirror's copies are its own
+///    damage categories, refused by an immunity to them, and an area's
+///    only on its cast's target (ADR 0111 amended); an ambush's damage
+///    over time holds its pulse raised by the ambush bonus (ADR 0112
+///    amended).
+pub const RULES_VERSION: u32 = 38;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub

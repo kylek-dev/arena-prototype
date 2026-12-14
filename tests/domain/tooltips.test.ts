@@ -147,6 +147,8 @@ describe("the template filler", () => {
         "purge",
         "then",
         "else",
+        "per_spent",
+        "steps",
       ].sort(),
     );
   });
@@ -415,6 +417,60 @@ describe("the template filler", () => {
     expect(() => fillTooltip("{else.2}", row)).toThrow(/no value for \{else\.2\}/);
     expect(() => fillTooltip("{above}", spell())).toThrow(/no value for \{above\}/);
     expect(() => fillTooltip("{below}", spell())).toThrow(/no value for \{below\}/);
+  });
+
+  it("reads a branch's resource gain and a finisher's growth and steps (Nightblade step a)", () => {
+    const gains = spell({
+      effects: [
+        {
+          type: "Conditional",
+          condition: { type: "CasterHasAura", ability: "mend" },
+          then: [{ type: "GainResource", resource: "Dread", amount: 40 }],
+          else: [{ type: "GainResource", resource: "Dread", amount: 20 }],
+        },
+      ],
+    });
+    expect(fillTooltip("{else}, or {then} under it", gains)).toBe(
+      `20 ${resourceLabel("Dread")}, or 40 ${resourceLabel("Dread")} under it`,
+    );
+    const finisher = spell({
+      spendAll: { resource: "Dread", min: 40 },
+      effects: [
+        { type: "Damage", amount: 0, perSpent: 60, categories: ["Physical"] },
+        {
+          type: "DamageOverTime",
+          amount: 0,
+          perSpent: 12,
+          durationMs: 12_000,
+          tickIntervalMs: 2_000,
+          categories: ["Shadow"],
+        },
+        {
+          type: "ApplyCC",
+          category: "Stun",
+          durationMs: 3_000,
+          perSpentSteps: [
+            { atLeast: 70, addMs: 1_000 },
+            { atLeast: 100, addMs: 2_000 },
+          ],
+          breaks: { type: "Never" },
+          dr: "Stun",
+        },
+      ],
+    });
+    const dread = resourceLabel("Dread");
+    expect(fillTooltip("{per_spent}; {per_spent.2}", finisher)).toBe(
+      `60 per ${dread} spent; 72 per ${dread} spent`,
+    );
+    expect(fillTooltip("{duration.3}, rising to {steps}", finisher)).toBe(
+      `3 seconds, rising to 4 seconds at 70 ${dread} and 5 seconds at 100 ${dread}`,
+    );
+    // Not a finisher: no growth or steps to read.
+    const plain = spell({
+      effects: [{ type: "Damage", amount: 0, perSpent: 60, categories: ["Physical"] }],
+    });
+    expect(() => fillTooltip("{per_spent}", plain)).toThrow(/no value for \{per_spent\}/);
+    expect(() => fillTooltip("{steps}", plain)).toThrow(/no value for \{steps\}/);
   });
 
   it("reads a class gain an ability's aura turns on, from the class table", () => {

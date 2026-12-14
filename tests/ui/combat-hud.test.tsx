@@ -249,7 +249,16 @@ it("shares attempted-cast errors for clicks and keys, excluding empty slots and 
     </Tooltip.Provider>,
   );
   const area = screen.getByRole("status", { name: "Combat errors" });
-  act(() => activateSlot("bar-crowd-control-s12"));
+  // An empty slot (emptied here: the offered abilities may fill every
+  // default slot as kits grow).
+  updateConfig((c) => ({
+    ...c,
+    bars: c.bars.map((bar) => ({
+      ...bar,
+      slots: bar.slots.map((slot) => (slot.id === "bar-1-s12" ? { ...slot, ability: null } : slot)),
+    })),
+  }));
+  act(() => activateSlot("bar-1-s12"));
   expect(area.textContent).toBe("");
   fireEvent.click(screen.getByRole("button", { name: "Slot 1 Pulse" }));
   expect(area.textContent).toBe("Line of sight blocked");

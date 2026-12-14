@@ -249,7 +249,11 @@ function branchAmount(branch: readonly SpellEffectData[]): string | undefined {
     const amounts = branch.flatMap((e) => (e.type === type ? [e.amount] : []));
     if (amounts.length) return formatAmount(amounts.reduce((a, b) => a + b, 0));
   }
-  return undefined;
+  // Else its resource gain, named (a builder's Dread, Moonless Hour's).
+  const gain = branch.find((e) => e.type === "GainResource");
+  return gain?.type === "GainResource"
+    ? `${formatAmount(gain.amount)} ${resourceLabel(gain.resource)}`
+    : undefined;
 }
 
 /** What a purge's priority tier takes, one and many (ADR 0105). */
@@ -440,6 +444,33 @@ const EFFECT: Record<string, EffectReader> = {
   /** A conditional's amount when its condition holds, and otherwise. */
   then: (e) => (e.type === "Conditional" ? branchAmount(e.then) : undefined),
   else: (e) => (e.type === "Conditional" ? branchAmount(e.else) : undefined),
+  /** A finisher's growth per point spent (ADR 0108), an over-time
+   * effect's in all: `60 per Dread spent`. */
+  per_spent: (e, spell) => {
+    if (!spell.spendAll) return undefined;
+    const per =
+      e.type === "Damage" || e.type === "Heal"
+        ? e.perSpent
+        : e.type === "DamageOverTime"
+          ? (e.perSpent ?? 0) * pulsesOf(e)
+          : undefined;
+    return per
+      ? `${formatAmount(per)} per ${resourceLabel(spell.spendAll.resource)} spent`
+      : undefined;
+  },
+  /** A finisher's control steps (ADR 0108): `4 seconds at 70 Dread and 5
+   * seconds at 100 Dread`. */
+  steps: (e, spell) => {
+    const spend = spell.spendAll;
+    return e.type === "ApplyCC" && e.perSpentSteps?.length && spend
+      ? listed(
+          e.perSpentSteps.map(
+            (step) =>
+              `${formatTime(e.durationMs + step.addMs)} at ${formatAmount(step.atLeast)} ${resourceLabel(spend.resource)}`,
+          ),
+        )
+      : undefined;
+  },
 };
 
 /** Bare amounts that add up over every effect with one. */

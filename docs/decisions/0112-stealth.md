@@ -53,3 +53,7 @@ The stealthed player's screen takes a faint night vignette even on every edge (p
 - **Leaving stealth to the client** (send everything, hide in the renderer): a modified client sees everyone. Rejected.
 - **A per-seat hash**: each seat checks a hash of its own view. Costs a hash per seat per tick and changes the hash's meaning on the wire; the shared hash with stealthed units reduced keeps one hash.
 - **Areas skipping stealthed units**: the kit does not say so, and it would make stealth an area immunity.
+
+## Amendment (2026-12-13, Phase 3a Nightblade)
+
+The user's decision 1 for the Nightblade: every ability that breaks the Veil is an ambush and deals the bonus, so an ambush's damage over time holds each pulse raised by the class's `AmbushDamage` percent as it lands (Hollow Rend's wound; with a finisher's growth, after it). The aura carries that pulse as its amount, as a finisher's does (ADR 0108); a refresh by a later, plain cast takes the plain pulse. The 40 Dread of From the Dark's `OnAmbush` rule goes only to the abilities it names (builders and Dusk Verdict). `RULES_VERSION` 38.

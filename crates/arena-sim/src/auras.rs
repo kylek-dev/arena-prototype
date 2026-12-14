@@ -971,12 +971,11 @@ impl Auras {
                 .is_some_and(|spec| aura.remaining_ticks <= spec.longest_ticks)
                 // A shield holds something (a drained one is gone), within
                 // the data's amounts; damage over time a finisher scaled
-                // holds its pulse (ADR 0108); no other aura holds an amount.
+                // or an ambush raised holds its pulse (ADR 0108, ADR 0112);
+                // no other aura holds an amount.
                 && match spec_effect(aura) {
                     Some(AuraEffect::Shield) => (1..=crate::data::MAX_AMOUNT).contains(&aura.amount),
-                    Some(AuraEffect::DamageOverTime { .. })
-                        if aura.spell.spell().leaf(usize::from(aura.effect)).per_spent > 0 =>
-                    {
+                    Some(AuraEffect::DamageOverTime { .. }) => {
                         aura.amount <= crate::data::MAX_AMOUNT
                     }
                     // Stealth holds the duration it was put on with (ADR

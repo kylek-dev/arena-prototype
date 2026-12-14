@@ -507,6 +507,91 @@ fn the_shade_repeats_its_owners_listed_blows_on_its_target_and_cannot_be_targete
     assert!(despawned(&events).contains(&(shade, Despawn::Expired)));
 }
 
+/// The shade's copies are its own damage categories (ADR 0111, amended:
+/// Umbral Double's Shadow), not the repeated blow's: with the target's
+/// ally taking part of each blow on it (a Shade Pact) and 20% more Shadow
+/// damage, the part of the owner's Physical Test Cleave moved to the ally
+/// lands as it was moved, the shade's Shadow part 20% higher.
+#[test]
+fn the_shade_copies_as_its_own_damage_categories() {
+    let mut arena = fixture_match(2);
+    let shade = summoned(&cast(&mut arena, 0, "test_umbral", 1))[0];
+    // Unit 3 takes part of each blow on its ally 1, and more Shadow damage.
+    cast(&mut arena, 3, "test_shade_pact", 1);
+    cast(&mut arena, 0, "test_challenge", 3);
+    let events = cast(&mut arena, 0, "test_cleave", 1);
+    let moved = |dealer: usize| {
+        events
+            .iter()
+            .find_map(|event| match *event {
+                ArenaEvent::Transferred {
+                    actor,
+                    to: 3,
+                    amount,
+                    ..
+                } if actor == dealer => Some(amount),
+                _ => None,
+            })
+            .expect("a part moved to the ally")
+    };
+    // The owner's Physical part lands as moved.
+    assert_eq!(hits(&events, 0, 3), vec![moved(0)]);
+    // The shade's Shadow part takes the ally's Shadow vulnerability.
+    let shadow = hits(&events, shade, 3);
+    assert_eq!(shadow.len(), 1);
+    assert!(shadow[0] > moved(shade), "{events:?}");
+    let raised = crate::auras::aura_spec(SpellId::named("test_challenge"), 1)
+        .map(|spec| match spec.effect {
+            crate::auras::AuraEffect::DamageTaken(percent, _) => i32::from(percent),
+            _ => panic!("a damage-taken modifier"),
+        })
+        .unwrap();
+    assert_eq!(
+        shadow[0],
+        crate::auras::modified_damage(moved(shade), 0, raised)
+    );
+}
+
+/// An area's copy is on the unit its cast names only (the user's decision
+/// 4: Twilight Reel's main target): Test Reel cast at the shade's target
+/// is repeated there; cast at its neighbour, the splash on the shade's
+/// target is not.
+#[test]
+fn the_shade_repeats_an_areas_blow_on_the_cast_target_only() {
+    let mut arena = fixture_match(2);
+    let shade = summoned(&cast(&mut arena, 0, "test_umbral", 1))[0];
+    // 1 and 3 stand 2.4 m apart, within Test Reel's 3 m.
+    let events = cast(&mut arena, 0, "test_reel", 1);
+    let main = hits(&events, 0, 1);
+    assert_eq!(main.len(), 1);
+    assert_eq!(hits(&events, 0, 3).len(), 1);
+    assert_eq!(hits(&events, shade, 1), vec![main[0] * 40 / 100]);
+    assert!(hits(&events, shade, 3).is_empty());
+    // Cast at 3: 1 takes the splash, the shade repeats nothing.
+    let events = cast(&mut arena, 0, "test_reel", 3);
+    assert_eq!(hits(&events, 0, 1).len(), 1);
+    assert!(hits(&events, shade, 1).is_empty(), "{events:?}");
+}
+
+/// A target immune to the shade's categories refuses its copy (`Immune`,
+/// nothing dealt) while the owner's blow of another category lands.
+#[test]
+fn an_immunity_to_the_shades_categories_refuses_its_copy() {
+    let mut arena = fixture_match(1);
+    let shade = summoned(&cast(&mut arena, 0, "test_umbral", 1))[0];
+    cast(&mut arena, 1, "test_shadow_ward", 1);
+    let events = cast(&mut arena, 0, "test_cleave", 1);
+    assert_eq!(hits(&events, 0, 1).len(), 1);
+    assert!(hits(&events, shade, 1).is_empty());
+    assert!(
+        events.iter().any(|event| matches!(
+            event,
+            ArenaEvent::Immune { actor, target: 1, .. } if *actor == shade
+        )),
+        "{events:?}"
+    );
+}
+
 #[test]
 fn carrion_bloom_bursts_around_the_nearest_ghoul_and_spends_it() {
     let mut arena = fixture_match(2);

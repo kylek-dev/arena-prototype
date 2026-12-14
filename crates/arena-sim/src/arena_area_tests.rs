@@ -232,6 +232,57 @@ fn around_the_target_hits_the_target_first_then_the_nearest_living_enemies() {
     assert_eq!(hit(&events, "test_burst"), [1]);
 }
 
+/// A `Conditional` on `IsCastTarget` (ADR 0115, amended for the
+/// Nightblade's Twilight Reel): the unit the cast names takes its `then`
+/// branch, every other unit the area picks its `else`.
+#[test]
+fn the_cast_target_takes_its_own_branch_of_an_area() {
+    let (main, other) = match &SpellId::named("test_reel").spell().effects[0] {
+        crate::spells::SpellEffect::Conditional {
+            effects, otherwise, ..
+        } => {
+            let amount = |branch: &[crate::spells::SpellEffect]| match branch[0] {
+                crate::spells::SpellEffect::Damage { amount, .. } => amount,
+                _ => panic!("a blow"),
+            };
+            (amount(effects), amount(otherwise))
+        }
+        _ => panic!("Test Reel's branch"),
+    };
+    assert_ne!(main, other);
+    let mut arena = arena(3, 1);
+    let r = reach("test_reel");
+    put(&mut arena, 0, -1_000, 0);
+    put(&mut arena, 1, 0, 0); // the target
+    put(&mut arena, 3, r / 2, 0);
+    put(&mut arena, 5, 0, r / 2);
+    let blows = |events: &[ArenaEvent]| -> Vec<(usize, u32)> {
+        events
+            .iter()
+            .filter_map(|event| match *event {
+                ArenaEvent::Hit {
+                    target,
+                    damage,
+                    source: Source::Spell(of),
+                    ..
+                } if of == SpellId::named("test_reel") => Some((target, damage)),
+                _ => None,
+            })
+            .collect()
+    };
+    let events = cast(&mut arena, 0, "test_reel", 1);
+    assert_eq!(blows(&events), [(1, main), (3, other), (5, other)]);
+    // Cast at another enemy, that one takes the main branch.
+    let events = cast(&mut arena, 0, "test_reel", 3);
+    let landed = blows(&events);
+    assert_eq!(landed[0], (3, main));
+    assert!(
+        landed[1..]
+            .iter()
+            .all(|&(unit, dealt)| unit != 3 && dealt == other)
+    );
+}
+
 #[test]
 fn a_cone_follows_the_facing_or_the_target_and_its_angle() {
     let mut arena = arena(3, 1);

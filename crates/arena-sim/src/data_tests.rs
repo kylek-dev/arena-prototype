@@ -5784,6 +5784,45 @@ fn is_cast_target_is_only_an_area_filter_at_a_unit() {
         at_enemy("", filter, "delay_ms = 1_000\nwarn_ms = 500\n"),
         &["`IsCastTarget` is not for a telegraph or zone"],
     );
+    // A `Conditional`'s own condition (amended for Twilight Reel, Nightblade
+    // step a): the cast's target takes `then`, every other unit `else`; on
+    // an ability cast at a unit acting as it lands.
+    let branch = r#"[{ type = "Conditional", condition = { type = "IsCastTarget" }, then = [{ type = "Damage", amount = 20, categories = ["Shadow"] }], else = [{ type = "Damage", amount = 10, categories = ["Shadow"] }] }]"#;
+    let at_enemy_branch = |area_more: &str| {
+        self_ability(branch, "")
+            .replace("target_type = \"Self\"", "target_type = \"Enemy\"")
+            .replace("range_mm = 0", "range_mm = 4_000")
+            .replace("cooldown_ms = 0", "cooldown_ms = 20_000")
+            + &format!(
+                "\n[abilities.area]\nshape = {{ type = \"AroundTarget\", radius_mm = 4_000 }}\naffects = \"Enemies\"\nmax_targets = 3\n{area_more}"
+            )
+    };
+    let data: &'static CombatData =
+        Box::leak(Box::new(with_ability(&at_enemy_branch("")).unwrap()));
+    let kit = ArenaKit::from_data(data);
+    let probe = &kit.spells[data.spell_id("immunity_probe").unwrap().index()];
+    assert!(matches!(
+        &probe.effects[0],
+        crate::spells::SpellEffect::Conditional {
+            condition: crate::spells::SpellCondition::IsCastTarget,
+            ..
+        }
+    ));
+    let needs = "`IsCastTarget` needs an ability cast at a unit, acting as it lands";
+    refused(
+        self_ability(branch, "cooldown_ms = 20_000\n").replace("cooldown_ms = 0\n", "")
+            + "\n[abilities.area]\nshape = { type = \"AroundCaster\", radius_mm = 4_000 }\naffects = \"Enemies\"\nmax_targets = 3\n",
+        &[needs],
+    );
+    refused(at_enemy_branch("delay_ms = 1_000\n"), &[needs]);
+    // Inside an `Any` it is still refused (it reads only on its own).
+    refused(
+        at_enemy_branch("").replace(
+            "condition = { type = \"IsCastTarget\" }",
+            "condition = { type = \"Any\", conditions = [{ type = \"IsCastTarget\" }] }",
+        ),
+        &["`IsCastTarget` is only in an area's `filters`"],
+    );
 }
 
 /// A spreading strain, a consume and a modifier's spread change (ADR 0116)
@@ -6315,17 +6354,44 @@ fn control_behaviours_and_borrowed_auras_load_and_bad_ones_are_rejected() {
         &["controls.fear", "breaks.percent"],
     );
 
-    // A borrowed aura lands from a zone's rule only, names an ability that
-    // exists, an effect of it that is a plain lasting one, harmful toward
-    // enemies only.
+    // A borrowed aura lands from a zone's rule or the ability's own
+    // effects (amended for Hollow Rend, Nightblade step a), never from a
+    // proc; it names an ability that exists, an effect of it that is a
+    // plain lasting one, harmful toward enemies only.
     let slow = r#"effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 6_000 }]"#;
+    let own = r#"effects = [{ type = "ApplyAura", ability = "blight", effect = 0 }]"#;
+    let data: &'static CombatData = Box::leak(Box::new(
+        load(
+            FIXTURE_COMBAT,
+            [FIXTURE_CLASSES[PD], &edit(FIXTURE_CLASSES[TEST], slow, own)],
+        )
+        .expect("an ability's own borrowed aura"),
+    ));
+    let kit = ArenaKit::from_data(data);
+    assert_eq!(
+        kit.spells[data.spell_id("hobble").unwrap().index()].effects,
+        [SpellEffect::ApplyAura {
+            spell: data.spell_id("blight").unwrap(),
+            effect: 0
+        }]
+    );
+    let in_proc = r#"[{ type = "Proc", duration_ms = 6_000, on = "OnHitTaken", to = "Other", effects = [{ type = "ApplyAura", ability = "blight", effect = 0 }] }]"#;
     assert_error(
-        &with_class(
-            TEST,
-            slow,
-            r#"effects = [{ type = "ApplyAura", ability = "blight", effect = 0 }]"#,
-        ),
-        &["`hobble`", "ApplyAura", "zone"],
+        &with_ability(&self_ability(in_proc, "")).unwrap_err(),
+        &[
+            "`immunity_probe`",
+            "ApplyAura",
+            "own effects or a ground zone's rule",
+        ],
+    );
+    let on_self = r#"[{ type = "ApplyAura", ability = "blight", effect = 0 }]"#;
+    assert_error(
+        &with_ability(&self_ability(on_self, "")).unwrap_err(),
+        &[
+            "`immunity_probe`",
+            "ApplyAura",
+            "harms: it reaches enemies only",
+        ],
     );
     let borrow = |ability: &str, effect: u8| {
         with_ability(&area_ability(
@@ -6760,6 +6826,60 @@ fn tooltip_templates_read_gains_branches_and_thresholds() {
     );
 }
 
+/// The placeholders Nightblade step a added (ADR 0121, amended): a
+/// branch's resource gain for `{then}` and `{else}` (Moonless Hour's
+/// doubled builder Dread), a finisher's growth per point spent and its
+/// control steps. Synthetic abilities; the page's filler has the same
+/// tests.
+#[test]
+fn tooltip_templates_read_branch_gains_and_finisher_growth() {
+    let ability = |effects: &str, extra: &str| -> AbilityData {
+        toml::from_str(&format!(
+            "id = \"probe\"\nname = \"Probe\"\ntarget_type = \"Enemy\"\nresource = \"None\"\n\
+             resource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 0\ngcd = \"Normal\"\n\
+             range_mm = 5_000\ncast_while_moving = true\nschool = \"Alchemy\"\n{extra}effects = [\n{effects}]\n"
+        ))
+        .expect("an ability")
+    };
+    let check = |template: &str, probe: &AbilityData| crate::tooltip::check(template, probe, None);
+    let gains = ability(
+        "  { type = \"Conditional\", condition = { type = \"CasterHasAura\", ability = \"mend\" }, then = [{ type = \"GainResource\", resource = \"Mana\", amount = 4 }], else = [{ type = \"GainResource\", resource = \"Mana\", amount = 2 }] },\n",
+        "",
+    );
+    assert!(check("{then} {else} {then.1}", &gains).is_empty());
+    let finisher = ability(
+        concat!(
+            "  { type = \"Damage\", amount = 0, per_spent = 60, categories = [\"Physical\"] },\n",
+            "  { type = \"DamageOverTime\", amount = 0, per_spent = 12, duration_ms = 12_000, tick_interval_ms = 2_000, categories = [\"Shadow\"] },\n",
+            "  { type = \"ApplyCC\", category = \"Stun\", duration_ms = 3_000, per_spent_steps = [{ at_least = 70, add_ms = 1_000 }] },\n",
+        ),
+        "spend_all = { resource = \"Mana\", min = 40 }\n",
+    );
+    assert!(
+        check(
+            "{per_spent} {per_spent.1} {per_spent.2} {steps} {steps.3}",
+            &finisher
+        )
+        .is_empty()
+    );
+    for (template, expected) in [
+        ("{per_spent.3}", "effect 3 has no per_spent"),
+        ("{steps.1}", "effect 1 has no steps"),
+    ] {
+        let errors = check(template, &finisher);
+        assert!(
+            errors.iter().any(|e| e.contains(expected)),
+            "{template}: {errors:?}"
+        );
+    }
+    // Without `spend_all` nothing grows.
+    let mut plain = finisher.clone();
+    plain.spend_all = None;
+    for template in ["{per_spent}", "{steps}"] {
+        assert!(!check(template, &plain).is_empty(), "{template}");
+    }
+}
+
 /// Every shipped template fills from its own ability (the embedded data
 /// loads, so the loader passed each one).
 #[test]
@@ -7117,6 +7237,151 @@ fn the_gladiator_data_holds_its_kit_file() {
         Some("break_free")
     );
     assert!(file.guide.checked);
+}
+
+/// The Nightblade's kit file (Phase 3a).
+const NIGHTBLADE_KIT: &str = include_str!("../../../docs/classes/nightblade.md");
+
+/// The Nightblade's data holds every ability and passive of its kit file
+/// by name and nothing else (Phase 3 step a), and carries the user's
+/// decisions for it (2026-12-13) as shapes: every Blade ability a weapon
+/// blow and every Umbral one a spell (7), no buff purgeable (6), Shroud the
+/// Eyes on one target (5), the shade repeating only direct hits (4), Hollow
+/// Rend putting on the real Gloomscar (3), Moonless Hour doubling only the
+/// builders' own Dread (2) and the ambush's Dread for builders and Dusk
+/// Verdict only (1). Not playable until its tests and bots (steps b, c).
+/// Names and shapes only, never numbers (the data is tuned).
+#[test]
+fn the_nightblade_data_holds_its_kit_file() {
+    let data = CombatData::embedded();
+    let file = data.class_of(Class::Nightblade).unwrap();
+    let (abilities, passives) = kit_file_names(NIGHTBLADE_KIT);
+    assert_eq!(abilities.len(), 23, "{abilities:?}");
+    assert!(abilities.contains(&"Break Free (shared)"));
+    let own: Vec<&str> = file.abilities.iter().map(|a| a.name.as_str()).collect();
+    let expected: Vec<&str> = abilities
+        .iter()
+        .copied()
+        .filter(|name| *name != "Break Free (shared)")
+        .collect();
+    assert_eq!(own, expected);
+    // From the Dark is a passive of the class; Paired Blades is its weapon
+    // (`auto_attack` and the Energy `OnSwing` gain), as the Gladiator's
+    // Two-Handed Arc.
+    assert_eq!(passives, ["From the Dark", "Paired Blades"]);
+    let names: Vec<&str> = file.passives.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, ["From the Dark"]);
+    assert_eq!(file.auto_attack.weapon, Weapon::OneHanded);
+    assert!(file.attack.as_ref().is_some_and(|attack| attack.weapon));
+    assert!(file.emblem.is_some());
+    for passive in &file.passives {
+        assert!(passive.icon_id.is_some(), "{}", passive.id);
+    }
+    let fixture_ids: Vec<&str> = [Class::Test, Class::TestMelee]
+        .into_iter()
+        .flat_map(|class| &data.class_of(class).unwrap().abilities)
+        .map(|ability| ability.id.as_str())
+        .collect();
+    let ability = |id: &str| {
+        file.abilities
+            .iter()
+            .find(|ability| ability.id == id)
+            .unwrap_or_else(|| panic!("{id}"))
+    };
+    for ability in &file.abilities {
+        assert!(
+            !fixture_ids.contains(&ability.id.as_str()),
+            "{}",
+            ability.id
+        );
+        assert!(ability.icon_id.is_some(), "{}", ability.id);
+        assert!(ability.vfx_id.is_some(), "{}", ability.id);
+        assert!(ability.tooltip.is_some(), "{}", ability.id);
+        // (7) Blade is a weapon blow, Umbral a spell.
+        match ability.school.as_str() {
+            "Blade" => assert!(ability.weapon, "{}", ability.id),
+            "Umbral" => assert!(!ability.weapon, "{}", ability.id),
+            other => panic!("{}: school {other}", ability.id),
+        }
+        // (6) Every buff it leaves is `None`.
+        for leaf in ability.leaves() {
+            if leaf.lasts() && !leaf.leaves_debuff() {
+                let dispel = leaf.own_dispel().or(ability.dispel);
+                assert_eq!(
+                    dispel,
+                    Some(crate::dispel::DispelType::Undispellable),
+                    "{}",
+                    ability.id
+                );
+            }
+        }
+    }
+    // (5) One target at a time.
+    assert!(ability("shroud_the_eyes").one_target);
+    // (4) The shade repeats the direct hits only.
+    let shade = file
+        .units
+        .iter()
+        .find_map(|unit| unit.mirror.as_ref())
+        .expect("Umbral Double's shade");
+    assert_eq!(
+        shade.abilities,
+        [
+            "twinfang_cut",
+            "crescent_toss",
+            "twilight_reel",
+            "quiet_severance"
+        ]
+    );
+    // (3) Hollow Rend puts on Gloomscar itself.
+    assert!(ability("hollow_rend").effects.iter().any(|effect| matches!(
+        effect,
+        EffectData::ApplyAura { ability, .. } if ability == "gloomscar"
+    )));
+    // (2) Moonless Hour changes no Dread gain itself: each builder's own
+    // gain turns on its aura.
+    assert!(
+        !ability("moonless_hour")
+            .leaves()
+            .iter()
+            .any(|leaf| matches!(
+                leaf,
+                EffectData::ResourceRates { resource, .. } if resource == "Dread"
+            ))
+    );
+    for builder in ["twinfang_cut", "crescent_toss"] {
+        assert!(
+            ability(builder).effects.iter().any(|effect| matches!(
+                effect,
+                EffectData::Conditional {
+                    condition: ConditionData::CasterHasAura { ability },
+                    ..
+                } if ability == "moonless_hour"
+            )),
+            "{builder}"
+        );
+    }
+    // (1) The ambush's Dread: builders and Dusk Verdict, no finisher.
+    let ambush = file
+        .passives
+        .iter()
+        .flat_map(|passive| &passive.effects)
+        .find_map(|effect| match effect {
+            PassiveEffectData::ResourceGain { gain, .. }
+                if gain.trigger == GainTrigger::OnAmbush =>
+            {
+                Some(&gain.abilities)
+            }
+            _ => None,
+        })
+        .expect("From the Dark's ambush Dread");
+    assert_eq!(*ambush, ["twinfang_cut", "crescent_toss", "dusk_verdict"]);
+    assert!(ambush.iter().all(|id| ability(id).spend_all.is_none()));
+    // Not playable yet: its own kit, the guide unchecked.
+    assert!(!file.playable && !file.fixture);
+    assert!(!data.is_playable(Class::Nightblade));
+    assert_eq!(data.kit_of(Class::Nightblade).len(), file.abilities.len());
+    assert!(!file.guide.checked);
 }
 
 /// The attack input of a class (ADR 0125, the user's decision 2026-12-13):

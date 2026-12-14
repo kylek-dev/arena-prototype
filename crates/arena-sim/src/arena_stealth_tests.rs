@@ -403,6 +403,62 @@ fn the_first_ability_from_stealth_is_an_ambush_once() {
     assert_eq!(momentum(&kept, 0), before);
 }
 
+/// An ambush's damage over time is raised too (the user's decision 1 for
+/// the Nightblade: every Veil-breaking ability deals the ambush bonus more,
+/// Hollow Rend's wound included): Test Wound from the Veil holds its pulse
+/// raised by the caster's ambush percent, and pulses at it.
+#[test]
+fn an_ambush_raises_its_damage_over_time() {
+    let ambush = class_kit(Class::TestMelee).ambush_percent;
+    let wound = SpellId::named("test_wound");
+    let plain_pulse = match crate::auras::aura_spec(wound, 0).unwrap().effect {
+        crate::auras::AuraEffect::DamageOverTime { per_pulse, .. } => per_pulse,
+        _ => panic!("a damage over time"),
+    };
+    let pulses = |arena: &mut Arena| -> Vec<u32> {
+        idle(arena, 60)
+            .into_iter()
+            .filter_map(|event| match event {
+                ArenaEvent::Hit {
+                    actor: 0,
+                    target: 1,
+                    damage,
+                    source: Source::Periodic(of),
+                    ..
+                } if of == wound => Some(damage),
+                _ => None,
+            })
+            .collect()
+    };
+    // Plain: the data's pulse, holding no amount of its own.
+    let mut plain = fixture_match(1, false);
+    cast(&mut plain, 0, "test_wound", 1);
+    let held = |arena: &Arena| {
+        arena.fighters[1]
+            .auras
+            .iter()
+            .find(|aura| aura.spell == wound && aura.caster == 0)
+            .copied()
+            .expect("the wound")
+    };
+    assert_eq!(held(&plain).amount, 0);
+    let plain_hits = pulses(&mut plain);
+    assert!(!plain_hits.is_empty());
+    assert!(plain_hits.iter().all(|&hit| hit == plain_pulse));
+    // From the Veil: an ambush, the pulse raised.
+    let mut arena = fixture_match(1, false);
+    cast(&mut arena, 0, "test_veil", 0);
+    let events = cast(&mut arena, 0, "test_wound", 1);
+    assert_eq!(broken(&events), vec![(0, AuraRemoval::Broken)]);
+    let raised = plain_pulse * (100 + ambush) / 100;
+    assert_eq!(held(&arena).amount, raised);
+    let hits = pulses(&mut arena);
+    assert!(!hits.is_empty());
+    assert!(hits.iter().all(|&hit| hit == raised), "{hits:?}");
+    // The state stays valid with it.
+    assert!(arena.fighters[1].auras.is_valid(arena.fighters.len()));
+}
+
 #[test]
 fn a_cast_from_behind_its_target_meets_the_condition_and_the_gain() {
     // 0 stands at 1's back when 1 faces +z (away from it).

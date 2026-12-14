@@ -1817,3 +1817,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical. Important (fixed): the plan's step d note still said 15 of 22. Minor (fixed): this log entry, Champion's Guard width note. Hashes match the user's originals under the renames.
 - **Learnings:** the Gemini web app has more image room than agy on the same account; writing prompts for the user to run is a quick fallback. Name-check web-made files by content: three of seven came back under swapped names.
 - **Next Recommended Slice:** Nightblade step a (`auto/nightblade-data`), already running, restacked on this branch.
+
+## 2026-12-13 — Class kits Phase 3, Nightblade step a: data
+- **Branch / Commit:** `auto/nightblade-data`
+- **Base / PR:** `auto/gladiator-icons-web` (#220), stacked
+- **Lane:** A
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 recipe step a for the Nightblade, after one round of kit questions (the user's seven decisions in BACKLOG).
+- **Changes:** `nightblade.toml` with 22 abilities, Break Free, From the Dark and Paired Blades (`attack = { weapon = true }`, icon `paired-blades`); health 27,000 proposed; every Blade ability a weapon blow; no purgeable buff; engine: an ability can apply another ability's aura (`ApplyAura`, Hollow Rend → Gloomscar), `IsCastTarget` as a conditional's condition in areas, mirror copies carry their own categories (Shadow) and immunity refuses them, the ambush scales direct damage and damage over time; placeholders `{per_spent}` and `{steps}`; rules version 38; Dispel lines in the kit file.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1457 Rust, 70 Python plus 10 under uv, 75 node, 111 Vitest files / 826 tests; headless winner 0; smoke 1139 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical. Important (fixed): the ambush missed Hollow Rend's damage over time (decision 1); proposed defaults added to BACKLOG. Minor (fixed): the shade copies only on the cast's target, an immune-copy test, the weapon attack's icon id; the shade rises beside its target (proposed). Tooltip gaps listed for step f.
+- **Learnings:** one round of questions before step a settled every kit ambiguity up front; the review still caught a decision applied to direct damage only, so test each decision against every effect kind it touches.
+- **Next Recommended Slice:** Nightblade step b, behaviour tests (`auto/nightblade-tests`).

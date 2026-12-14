@@ -683,3 +683,65 @@ fn swings_keep_hitting_a_rooted_unit_and_pause_on_a_feared_one() {
         "the fear held through the swings: {feared_ticks}"
     );
 }
+
+/// An ability puts on another ability's aura itself (ADR 0118, amended
+/// for the Nightblade's Hollow Rend giving Gloomscar): Test Wound lands
+/// Test Sear's healing reduction as Test Sear's own aura, so a cast of
+/// either starts that one aura over and the two never stack; harmful
+/// immunity refuses it as it would Test Sear's.
+#[test]
+fn an_ability_puts_on_another_abilitys_aura_and_never_a_second() {
+    let mut arena = fixture_match(Class::TestMelee, 1);
+    let sear = |arena: &Arena| -> Vec<Aura> {
+        arena.fighters[1]
+            .auras
+            .iter()
+            .filter(|aura| aura.spell == spell("test_sear"))
+            .copied()
+            .collect()
+    };
+    let events = cast(&mut arena, 0, "test_wound", 1);
+    assert!(
+        events.iter().any(|event| matches!(
+            event,
+            ArenaEvent::AuraApplied { actor: 0, target: 1, spell: s, effect: 0, .. }
+                if *s == spell("test_sear")
+        )),
+        "{events:?}"
+    );
+    let landed = sear(&arena);
+    assert_eq!(landed.len(), 1);
+    // Its full time, as Test Sear itself would put it on.
+    let full = crate::auras::aura_spec(spell("test_sear"), 0)
+        .unwrap()
+        .duration_ticks;
+    // (Less the tick it landed on, which counts down already.)
+    let fresh = landed[0].remaining_ticks;
+    assert!(fresh + 1 >= full && fresh <= full, "{fresh} of {full}");
+    assert_eq!(landed[0].caster, 0);
+    // The wound's own damage over time is there too, as its own aura.
+    assert!(held(&arena, 1, "test_wound", 0).is_some());
+    // A Test Sear cast, then another wound: still the one aura, started over.
+    idle(&mut arena, 30);
+    cast(&mut arena, 0, "test_sear", 1);
+    assert_eq!(sear(&arena).len(), 1);
+    idle(&mut arena, 30);
+    let events = cast(&mut arena, 0, "test_wound", 1);
+    assert!(
+        events.iter().any(|event| matches!(
+            event,
+            ArenaEvent::AuraRefreshed { actor: 0, target: 1, spell: s, .. }
+                if *s == spell("test_sear")
+        )),
+        "{events:?}"
+    );
+    let again = sear(&arena);
+    assert_eq!(again.len(), 1);
+    assert_eq!(again[0].remaining_ticks, fresh);
+    // A target immune to harmful effects takes neither.
+    let mut arena = fixture_match(Class::TestMelee, 1);
+    cast(&mut arena, 1, "test_vanish", 1);
+    cast(&mut arena, 0, "test_wound", 1);
+    assert!(sear(&arena).is_empty());
+    assert!(held(&arena, 1, "test_wound", 0).is_none());
+}

@@ -3529,6 +3529,7 @@ impl Arena {
                 percent: 0,
                 trigger: 0,
                 fired: false,
+                cast_target: None,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -3553,6 +3554,7 @@ impl Arena {
                 percent: 0,
                 trigger: 0,
                 fired: false,
+                cast_target: None,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -3997,6 +3999,7 @@ impl Arena {
                         percent: 0,
                         trigger: 0,
                         fired: false,
+                        cast_target: None,
                     };
                     let mut out = Outcome {
                         queued: &mut queued,
@@ -4128,6 +4131,7 @@ impl Arena {
                 percent: 0,
                 trigger: 0,
                 fired: false,
+                cast_target: None,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -4168,6 +4172,7 @@ impl Arena {
                 percent: 0,
                 trigger: 0,
                 fired: false,
+                cast_target: None,
             };
             for (actor, before) in pre_combat.iter().enumerate() {
                 // A summon swings by its kind (ADR 0110): its reach, time,
@@ -4510,6 +4515,7 @@ impl Arena {
                 percent: 0,
                 trigger: 0,
                 fired: false,
+                cast_target: None,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -4552,6 +4558,7 @@ impl Arena {
                     percent: 0,
                     trigger: 0,
                     fired: false,
+                    cast_target: None,
                 };
                 let mut out = Outcome {
                     queued: &mut queued,
@@ -4587,6 +4594,7 @@ impl Arena {
                 percent: 0,
                 trigger: 0,
                 fired: false,
+                cast_target: None,
             };
             let landing = applications.len();
             let mut out = Outcome {
@@ -4732,6 +4740,7 @@ impl Arena {
             percent: 0,
             trigger: 0,
             fired: false,
+            cast_target: None,
         };
         let mut entered: Vec<usize> = Vec::new();
         for &(target, mut aura) in &applications {
@@ -7307,6 +7316,10 @@ struct Before<'a> {
     /// Whether a proc fired the effects being resolved (ADR 0114): its
     /// spell's modifiers do not change them.
     fired: bool,
+    /// The unit the cast being resolved names (ADR 0115 as amended: what a
+    /// `Conditional`'s `IsCastTarget` tests); `None` for effects no cast
+    /// at a unit resolves (zones, telegraphs, channels, procs).
+    cast_target: Option<usize>,
 }
 
 /// What one tick's combat queues to apply together in 4c, and its events.
@@ -7685,6 +7698,7 @@ fn queue_spell_effects(
         anchor: cast_placement(actor, prepared, before.pre_combat, unit).map(|at| at.centre),
         spent: prepared.spent,
         consumed: prepared.consumed,
+        cast_target: prepared.target_id,
         ..before
     };
     if let Some(area) = landed_area(actor, prepared, before.pre_combat, unit) {
@@ -7846,9 +7860,12 @@ fn queue_effects_on(
                 effects,
                 otherwise,
             } => {
-                // `Empowered` reads the spell being resolved (ADR 0114).
+                // `Empowered` reads the spell being resolved (ADR 0114),
+                // `IsCastTarget` the unit its cast names (ADR 0115, amended).
                 let holds = if matches!(condition, crate::spells::SpellCondition::Empowered) {
                     crate::procs::empowered(&caster.auras, spell)
+                } else if matches!(condition, crate::spells::SpellCondition::IsCastTarget) {
+                    before.cast_target == Some(target)
                 } else {
                     conditions::holds_in(
                         condition,
@@ -7920,14 +7937,24 @@ fn queue_effects_on(
                     crate::procs::scaled(amount.saturating_add(bonus), modified)
                         .min(crate::data::MAX_AMOUNT)
                 }
-                SpellEffect::DamageOverTime { .. } if leaf.per_spent > 0 => {
+                // An ambush's damage over time holds its pulse raised by
+                // the caster's ambush bonus (ADR 0112, the user's decision
+                // 1 for the Nightblade: every Veil-breaking ability deals
+                // more, Hollow Rend's wound too).
+                SpellEffect::DamageOverTime { .. } if leaf.per_spent > 0 || before.ambush => {
                     let base = crate::auras::aura_spec(spell, index as u8).map_or(0, |spec| {
                         match spec.effect {
                             AuraEffect::DamageOverTime { per_pulse, .. } => per_pulse,
                             _ => 0,
                         }
                     });
-                    base.saturating_add(bonus).min(crate::data::MAX_AMOUNT)
+                    let pulse = base.saturating_add(bonus);
+                    let pulse = if before.ambush {
+                        crate::auras::rated(pulse, caster.class_kit().ambush_percent as i32)
+                    } else {
+                        pulse
+                    };
+                    pulse.min(crate::data::MAX_AMOUNT)
                 }
                 SpellEffect::CrowdControl { .. } if leaf.has_steps() => {
                     duration = duration.saturating_add(leaf.step_ticks(before.spent)).min(
@@ -8029,10 +8056,23 @@ fn queue_effects_on(
                     }
                 }
                 // The caster's mirrors standing by the target repeat a
-                // mirrored ability's blow at their share (ADR 0111, M42).
-                for (mirror, share) in mirrors_of(pre_combat, actor, target, spell) {
+                // mirrored ability's blow at their share, as their own
+                // damage categories (ADR 0111, M42, amended: Umbral
+                // Double's Shadow copies), which an immunity may refuse.
+                // An area's copy is on the unit its cast names only
+                // (Twilight Reel's main target, the user's decision 4).
+                let named = before.cast_target.is_none_or(|named| named == target);
+                for (mirror, share, copied) in
+                    mirrors_of(pre_combat, actor, target, spell).filter(|_| named)
+                {
                     let copy = (u64::from(damage) * u64::from(share) / 100) as u32;
-                    if copy > 0 {
+                    if copy > 0 && bearer.auras.immunity().refuses_damage(copied) {
+                        out.events.push(ArenaEvent::Immune {
+                            actor: mirror,
+                            target,
+                            source,
+                        });
+                    } else if copy > 0 {
                         land_blow(
                             pre_combat,
                             before.rolls.tick,
@@ -8041,7 +8081,7 @@ fn queue_effects_on(
                                 taker: target,
                                 spell: Some(spell),
                                 extra: 0,
-                                categories,
+                                categories: copied,
                                 amount: copy,
                                 source,
                                 roll: None,
@@ -8678,13 +8718,14 @@ fn beside_unit(
 }
 
 /// `owner`'s standing mirrors (ADR 0111, M42) bound to `target` that
-/// repeat `spell`, with their share in percent, in actor order.
+/// repeat `spell`, with their share in percent and their copies' damage
+/// categories, in actor order.
 fn mirrors_of(
     pre_combat: &[Combatant],
     owner: usize,
     target: usize,
     spell: SpellId,
-) -> impl Iterator<Item = (usize, u32)> + '_ {
+) -> impl Iterator<Item = (usize, u32, &'static [crate::spells::DamageCategory])> + '_ {
     pre_combat
         .iter()
         .enumerate()
@@ -8694,7 +8735,7 @@ fn mirrors_of(
             (unit.owner == owner
                 && unit.order == crate::summons::Order::Attack { target }
                 && mirror.spells.contains(&spell))
-            .then_some((actor, mirror.percent))
+            .then_some((actor, mirror.percent, mirror.categories.as_slice()))
         })
 }
 
@@ -12277,7 +12318,8 @@ mod tests {
     // 0118). Phase 3a (data only, rules 34 unchanged): the Gladiator's kit
     // comes first in the spell list, so every spell index it hashes moved.
     // Rules 36: the shield-break fixtures' cooldowns before Break Free's.
-    const GOLDEN_STATE_HASH: u64 = 13_305_699_729_411_087_644;
+    // Rules 38: the Nightblade's fixtures' cooldowns before Break Free's.
+    const GOLDEN_STATE_HASH: u64 = 12_175_560_726_952_351_328;
 }
 
 #[path = "arena_zones.rs"]

@@ -68,3 +68,7 @@ A match's summons get tags `Summon{actor}` and their own list in the bridge (`su
 - A companion is a summon with one more state ("waiting"), so every summon rule holds for it; the rules that must treat it apart (lifetime, the team limit's replacement, owner death) check `is_companion`.
 - An area may follow a unit; client decals already redraw at the area's centre each snapshot.
 - The page lists summons apart from the roster, so seat counts, the scoreboard and spectating are unchanged.
+
+## Amendment (2026-12-13, Phase 3a Nightblade)
+
+A mirror's `categories` are now applied: each copy is a blow of the mirror's own categories, not the repeated blow's (Umbral Double's shade copies as Shadow damage). An immunity to those categories refuses the copy (`Immune`, nothing dealt), and modifiers keyed on them apply where the copy meets them afresh (a link moving part of it to an ally: that ally's Shadow taken modifier applies). The share is still of the dealt blow, so the target's own modifiers apply once. An area's blow is copied only on the unit its cast names, so Twilight Reel's splash on the shade's target, cast at a neighbour, is not repeated. The user's decision 4 (2026-12-13) limits Umbral Double to direct hits: its `abilities` list Twinfang Cut, Crescent Toss, Twilight Reel and Quiet Severance, not Hollow Rend's damage over time. `RULES_VERSION` 38.

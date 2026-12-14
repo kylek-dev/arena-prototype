@@ -1805,7 +1805,7 @@ model = "shade"
 school = "Umbral"
 untargetable = true
 attack = { reach_mm = 2_000, swing_ms = 1_000, damage = 1, categories = ["Shadow"] }
-mirror = { percent = 40, abilities = ["test_cleave"], categories = ["Shadow"] }
+mirror = { percent = 40, abilities = ["test_cleave", "test_reel"], categories = ["Shadow"] }
 
 # Raises the Test Hound beside the caster (a new one replaces the old).
 [[abilities]]
@@ -2870,3 +2870,68 @@ effects = [
   { type = "Purge", types = ["Magic"], priority = ["Buffs"], max = 1 },
   { type = "Damage", amount = 1_800, categories = ["Physical"] },
 ]
+
+# Nightblade step a (ADR 0118 and ADR 0115, amended): an ability that puts
+# on another ability's aura directly, and an area whose main target takes
+# more. Test values, not a design.
+
+# Hollow Rend's shape: a Magic shadow wound of 300 a second for 6 s that
+# puts on Test Sear's healing reduction (its effect 0, the same aura: a
+# recast of either starts it over, never a second).
+[[abilities]]
+id = "test_wound"
+name = "Test Wound"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Magic"
+effects = [
+  { type = "DamageOverTime", amount = 300, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Shadow"] },
+  { type = "ApplyAura", ability = "test_sear", effect = 0 },
+]
+
+# Twilight Reel's shape: up to 3 enemies within 3 m of the target, the
+# target first; the cast's target takes 2,400 and each other 1,200.
+[[abilities]]
+id = "test_reel"
+name = "Test Reel"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+effects = [
+  { type = "Conditional", condition = { type = "IsCastTarget" }, then = [{ type = "Damage", amount = 2_400, categories = ["Shadow"] }], else = [{ type = "Damage", amount = 1_200, categories = ["Shadow"] }] },
+]
+
+[abilities.area]
+shape = { type = "AroundTarget", radius_mm = 3_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Immune to Shadow damage for 4 s only: a shade's Shadow copy is refused
+# while its owner's Physical blow lands (ADR 0111, amended).
+[[abilities]]
+id = "test_shadow_ward"
+name = "Test Shadow Ward"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "Immunity", duration_ms = 4_000, category = "Shadow" }]

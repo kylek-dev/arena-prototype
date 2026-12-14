@@ -38,3 +38,7 @@ No wire change: a channel rides `WireCast` (its fixed point in `point`, validate
 ## Consequences
 
 Fixtures on `test_melee`: `test_millwheel` (its target and enemies bearing the caster's Test Pin or Test Venom, the target first), `test_floodtide` (its Energy gain on completion is a gain rule with `abilities`), `test_wake` (fixed pulses) and `test_draught` (a timed cast while moving). The headless channels scenario drives two channels with the bot policy.
+
+## Amendment (2026-12-13, Phase 3a Nightblade)
+
+`IsCastTarget` may also be a `Conditional`'s own condition (not inside `Any` or `All` there), on an ability cast at a unit that acts as it lands (no telegraph, zone or channel): the unit the cast names takes the `then` effects and every other unit the area picks the `else` effects. Twilight Reel deals 8% to its main target and 4% to each other enemy this way. The cast's target rides the effect resolution (`Before::cast_target`); effects no cast at a unit resolves (zones, telegraphs, channels, procs) see none, so the branch is `else` there, which the loader refuses anyway. `RULES_VERSION` 38.

@@ -397,6 +397,7 @@ pub(super) fn fire_procs(
                 Before {
                     trigger: what.amount,
                     fired: true,
+                    cast_target: None,
                     ..before
                 },
                 out,
