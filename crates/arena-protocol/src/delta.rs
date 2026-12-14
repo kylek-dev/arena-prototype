@@ -1424,10 +1424,11 @@ mod tests {
         assert_eq!(SnapshotDelta::apply(&s1, &change.encode()), Ok(reclassed));
         // Every mask bit is in use since the class bit (protocol 18): a
         // class byte past the last class is malformed, and a class the
-        // data cannot seat (or whose resources differ) fails validation.
+        // data cannot seat (or whose resources differ: the Gladiator's Rage,
+        // now that every roster class is playable) fails validation.
         let mut bad = good.clone();
         bad.fighters[0].mask = MASK_CLASS;
-        bad.fighters[0].class = crate::WireClass(arena_sim::classes::Class::Wildkeeper);
+        bad.fighters[0].class = crate::WireClass(arena_sim::classes::Class::Gladiator);
         let mut frame = bad.encode();
         assert_eq!(
             SnapshotDelta::apply(&s1, &frame),
@@ -1440,7 +1441,7 @@ mod tests {
             .position(|window| window == mask)
             .expect("fighter 0's mask")
             + mask.len();
-        assert_eq!(frame[at], arena_sim::classes::Class::Wildkeeper.index());
+        assert_eq!(frame[at], arena_sim::classes::Class::Gladiator.index());
         frame[at] = u8::try_from(arena_sim::classes::Class::ALL.len()).unwrap();
         assert_eq!(
             SnapshotDelta::apply(&s1, &frame),

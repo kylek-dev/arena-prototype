@@ -35,4 +35,5 @@ pub mod summons;
 pub mod sunwarden;
 pub mod telemetry;
 pub mod tidesinger;
+pub mod wildkeeper;
 pub mod zones;

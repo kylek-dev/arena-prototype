@@ -927,6 +927,7 @@ fn zone_from_data(
                     when: rule.when,
                     affects: rule.affects.unwrap_or(area.affects),
                     linger: rule.linger,
+                    on_anchor: rule.on_anchor,
                     effects: rule
                         .effects
                         .iter()

@@ -637,11 +637,7 @@ mod tests {
                 .unwrap()
                 .combined_state_hash
         );
-        // A class without a kit is refused.
-        let bad = HeadlessConfig {
-            classes: [Class::Wildkeeper, Class::Test],
-            ..base
-        };
-        assert!(run_matches(&map.layout, &bad).is_err());
+        // A class without a kit would be refused; every roster class has
+        // one since the Wildkeeper, the Bloodbinder and the Tidesinger.
     }
 }

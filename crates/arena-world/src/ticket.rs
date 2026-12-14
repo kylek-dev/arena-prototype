@@ -977,21 +977,18 @@ mod tests {
         // Playable since its bots play its kit (ADR 0126).
         assert_eq!(offered_class(Some("gladiator")), Ok(Class::Gladiator));
         assert_eq!(offered_class(Some("nightblade")), Ok(Class::Nightblade));
-        // A class whose kit is not built yet is refused.
-        assert_eq!(
-            offered_class(Some("wildkeeper")),
-            Err(ClassError::NotPlayable(Class::Wildkeeper))
-        );
+        // A class whose kit is not built yet would be refused; every
+        // roster class is offered since the Wildkeeper, the Bloodbinder
+        // and the Tidesinger.
+        assert_eq!(offered_class(Some("bloodbinder")), Ok(Class::Bloodbinder));
+        assert_eq!(offered_class(Some("wildkeeper")), Ok(Class::Wildkeeper));
         assert_eq!(
             seat_class(Some("paladin")),
             Err(ClassError::Unknown("paladin".into()))
         );
         assert_eq!(seat_class(Some("gladiator")), Ok(Class::Gladiator));
         assert_eq!(seat_class(Some("nightblade")), Ok(Class::Nightblade));
-        assert_eq!(
-            seat_class(Some("wildkeeper")),
-            Err(ClassError::NotPlayable(Class::Wildkeeper))
-        );
+        assert_eq!(seat_class(Some("tidesinger")), Ok(Class::Tidesinger));
 
         let created = issue_match_with_classes(
             &key(1),
@@ -1015,23 +1012,9 @@ mod tests {
                 ])
             );
         }
-        // Classes nobody may play, or more classes than seats, issue nothing.
-        assert!(issue_match_with_classes(&key(1), 1, &[Class::Wildkeeper], 0, 100).is_none());
+        // More classes than seats issue nothing (a class nobody may play
+        // would too; every roster class is playable now).
         assert!(issue_match_with_classes(&key(1), 1, &[Class::Test; 3], 0, 100).is_none());
-        assert!(
-            issue_seats(
-                &key(1),
-                1,
-                None,
-                &[Holder {
-                    class: Some(Class::Wildkeeper),
-                    ..Holder::default()
-                }],
-                &[],
-                100
-            )
-            .is_none()
-        );
         // Plain matches and hub worlds are the default class throughout.
         let plain = issue_match(&key(1), 1, 100).unwrap();
         let claims = key(1)
@@ -1045,15 +1028,14 @@ mod tests {
         assert_eq!(hub.seat_classes(), Some(Vec::new()));
 
         // Claims the server never issues are refused: an index past the
-        // last class, a class nobody may play, a class on a seat past the
-        // match's, and a hub ticket with a class.
+        // last class, a class on a seat past the match's, and a hub ticket
+        // with a class.
         let claims = key(1)
             .verify(&from_hex(&plain.tickets[0]).unwrap(), 0)
             .unwrap();
         let mut bytes = [Class::DEFAULT.index(); MAX_TEAM * 2];
         for (seat, index) in [
             (0, u8::try_from(Class::ALL.len()).unwrap()),
-            (1, Class::Wildkeeper.index()),
             (2, Class::PlagueDoctor.index()),
         ] {
             let mut bad = bytes;

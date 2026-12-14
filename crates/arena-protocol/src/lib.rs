@@ -478,7 +478,19 @@ pub const PROTOCOL_VERSION: u16 = 43;
 ///    class file and it becomes playable, moving the test classes' spell
 ///    indices; no rule changed (its channel, zone, displacement, cleanse
 ///    and immunity shapes were built in Phase 1).
-pub const RULES_VERSION: u32 = 47;
+/// 48: the Wildkeeper's kit (Phase 3 slice 1; 46 on its own branch,
+///    renumbered when it joined the Tidesinger's line): its abilities fill
+///    its class file, moving the spell indices after it (the Bloodbinder's,
+///    the Tidesinger's and the test classes'); a zone rule for the unit
+///    the zone sits on (`on_anchor`, Pack Oath's 30% on the hound, ADR 0102
+///    amended); a passive marked `kit_rule` with no modifier (Through the
+///    Hound, ADR 0098 amended); a companion's move to its owner (Stand Over on the keeper
+///    itself, ADR 0111 amended); a leap that chases a unit (the hound's
+///    Bowl Over and Stand Over) is a valid motion on the wire and in a
+///    restored state, as a charge was; a blow's leech heal (Vein Hook) is a
+///    valid `Healed` under its spell (refused before, found by the network
+///    bot test once the Bloodbinder was picked).
+pub const RULES_VERSION: u32 = 48;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -2470,7 +2482,8 @@ impl From<WireSource> for Source {
 }
 impl WireSource {
     /// A spell source names a spell whose data does what the event says:
-    /// a direct hit damages (`heal` false) or heals (`heal` true), a
+    /// a direct hit damages (`heal` false) or heals (`heal` true, which a
+    /// direct-hit spell with a leech also does, rules 48), a
     /// periodic pulse deals damage or healing over time, or comes from a
     /// zone's `Tick` rule that damages or heals (ADR 0102). An auto attack
     /// only damages, and only from an actor whose class has a weapon
@@ -2485,11 +2498,20 @@ impl WireSource {
                 .any(|effect| pick(effect, heal))
         };
         match self {
-            Self::Spell(spell) => does(spell, |effect, heal| match effect {
-                SpellEffect::Damage { .. } => !heal,
-                SpellEffect::Heal { .. } => heal,
-                _ => false,
-            }),
+            // A blow's leech heals its caster under the blow's spell (ADR
+            // 0113: Vein Hook; rules 48 accepts it on the wire).
+            Self::Spell(spell) => {
+                does(spell, |effect, heal| match effect {
+                    SpellEffect::Damage { .. } => !heal,
+                    SpellEffect::Heal { .. } => heal,
+                    _ => false,
+                }) || (heal
+                    && SpellId::from(spell)
+                        .spell()
+                        .leaf_rules
+                        .iter()
+                        .any(|leaf| leaf.leech_percent > 0))
+            }
             // Damage or healing over time, or a zone's `Tick` rule hitting or
             // healing (ADR 0102).
             Self::Periodic(spell) => {

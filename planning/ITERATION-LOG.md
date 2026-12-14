@@ -2166,3 +2166,25 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** one pass (Lane B): no Critical or Important findings; 12 numbers checked; the footprints and the beat ring leak nothing. Minor (fixed): a hidden target's strip pointed at the origin; an ADR list missed Shoalsleep Air.
 - **Learnings:** cast footprints are a cheap counterplay aid every class gets from data; check what hidden units' zeroed positions do to any aimed visual.
 - **Next Recommended Slice:** the Wildkeeper's slice 1 (review fixes), its join and slice 3; then Phase 4.
+
+## 2026-12-14 — Class kits Phase 3, Wildkeeper slice 1: data, behaviour tests and bot
+- **Branch / Commit:** `auto/wildkeeper-core` (worktree `/home/kskel/pitborn-plague`)
+- **Base / PR:** `auto/riftcaller-core` (#245), stacked beside #247–#252
+- **Lane:** A
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 steps a–c for the Wildkeeper; its kit questions answered with the scan's recommendations while the user slept (BACKLOG).
+- **Changes:** `wildkeeper.toml` (the kit, the hound, both passives); `on_anchor` zone rule (Pack Oath's reduction on the hound alone); `kit_rule = true` passives may have no effects (typos still fail); the hound may leap to its owner (Stand Over on the keeper); `ForcedMotion::is_valid` accepts a companion leaping at a unit (snapshots with a hound mid-leap were refused); bots measure relayed abilities' range from the hound; `CompanionOrder`, `CompanionOrderNot`, `NoFreeEnemyWithin`; `bots/wildkeeper.toml`; 26 behaviour tests, a wire test, a scenario, a proof against the Necromancer; rules version 46; golden hash re-pinned (spell indices moved).
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1739 Rust, 856 Vitest, headless winner 0 with every scenario and proof, smoke, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass. Wire fix correct and at the shared check; data right (10 abilities). Important (fixed): Drowsing Pollen cast on enemies carrying the keeper's own Gnawing Brambles. Minor (fixed): a filter, empty passives allowed silently, hound health in docs, PROTOCOL's unit goals, Gnaw Away's wording. The first implementer stalled mid-fix with nothing running; a second finished it.
+- **Learnings:** if an implementer stops changing files and runs nothing for a long time, stop it and hand the state to a fresh one with a list of what to check.
+- **Next Recommended Slice:** join the Wildkeeper into the newest line, then its slice 3.
+
+## 2026-12-14 — Join: the Wildkeeper's slice 1 into the newest line
+- **Branch / Commit:** `auto/join-wildkeeper` (worktree `/home/kskel/pitborn-plague`)
+- **Base / PR:** `auto/tidesinger-visuals` (#252), merging `auto/wildkeeper-core` (#253)
+- **Lane:** A (merge with resolutions)
+- **Task:** every class on one line again, for the Wildkeeper's slice 3 and Phase 4.
+- **Changes:** 16 conflicted files kept both sides (classes in wire order Wildkeeper, Bloodbinder, Tidesinger); rules version 48, golden hash re-pinned (the Wildkeeper's kit moved later spell indices); tests that used the Bloodbinder as the class nobody may play now check every class is playable; a wire fix found by the network bots: a heal from a direct-hit spell with a leech (Vein Hook) was refused (`WireSource::is_valid`, a test, PROTOCOL); generated files regenerated.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1852 Rust, 875 Vitest, headless winner 0 with all nine class proofs, smoke 1138 hash checks, 0 mismatches, 17/17 rejoins, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass: no Critical or Important findings; no lost hunks (counts match both sides); the wire fix minimal and at the shared check. Minor: a leech on a zone tick would still be refused (no data uses it); log spacing and the doc comment fixed here.
+- **Learnings:** the network bots in `check.sh` are the only gate that sends every class's events over the wire; a class line that never ran them with that class's bots can hide a wire refusal.
+- **Next Recommended Slice:** the Wildkeeper's slice 3; slice 4.1 restacked on this line.

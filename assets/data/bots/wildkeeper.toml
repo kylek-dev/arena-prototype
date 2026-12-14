@@ -1,0 +1,322 @@
+# The Wildkeeper's bot priority list (ADR 0126; format: docs/BOTS.md),
+# from its gameplay loop in docs/classes/wildkeeper.md and the guide in
+# assets/data/classes/wildkeeper.toml: a healer who keeps Seedbloom on
+# whoever is hurt (its Life Essence comes from the pulses that heal),
+# casts Heartwood Mend and Drowsing Pollen only when no free enemy stands
+# near enough to cut them short (after a control, or from distance), and
+# plays the hound as a second body: Guard on a hurt ally, Harry on the
+# enemy it chases, Heel when it is pressed itself; Sharp Bark on enemy
+# casts, Bowl Over, Gnaw Away on a buff it takes. Instants come first when
+# an enemy is in reach; Briarcut (the attack input) fills. Every threshold
+# is proposed, user to tune.
+
+class = "wildkeeper"
+
+# With nobody in sight (enemies hidden in stealth or untargetable), the bot
+# walks to the middle of the floor and stops within this many millimetres
+# of it, inside a stealth's detection radius, so hidden teams meet.
+search_arrive_mm = 500
+
+# ---- Last stands, loss of control and interrupts ----------------------------
+
+# While sunk in the roots it presses nothing (it cannot act): first, so
+# no rule below is pressed into the refusal.
+[[rules]]
+hold = true
+when = [{ type = "HasAura", ability = "sink_to_the_roots" }]
+
+# Stand Over itself below 30% (the ability's own gate): the hound leaps to
+# it, heals it and takes 40% of its blows for 6 s.
+[[rules]]
+ability = "stand_over"
+on = "Self"
+when = [{ type = "InCombat" }]
+
+# Sink to the Roots when nearly dead.
+[[rules]]
+ability = "sink_to_the_roots"
+when = [
+  { type = "HealthBelow", percent = 25 },
+  { type = "InCombat" },
+]
+
+# Mossguard when hurt (usable while stunned, so before Break Free).
+[[rules]]
+ability = "mossguard"
+when = [
+  { type = "HealthBelow", percent = 50 },
+  { type = "InCombat" },
+]
+
+# Break Free (ADR 0104) once a stun, incapacitate or fear has held a
+# reaction time (667 ms, 20 ticks).
+[[rules]]
+ability = "break_free"
+when = [{ type = "LostControlFor", at_least_ms = 667 }]
+
+# Sharp Bark any enemy within 20 m of the hound whose cast has run a
+# reaction time (467 ms, 14 ticks); Bowl Over one while the bark cools.
+[[rules]]
+ability = "sharp_bark"
+on = "AnyEnemy"
+when = [{ type = "TargetCasting", at_least_ms = 467 }]
+
+[[rules]]
+ability = "bowl_over"
+on = "AnyEnemy"
+when = [
+  { type = "TargetCasting", at_least_ms = 467 },
+  { type = "Cooling", ability = "sharp_bark" },
+  { type = "TargetNotImmune" },
+]
+
+# ---- Saves and the hound's orders ------------------------------------------
+
+# Stand Over an ally below 30% (its own gate).
+[[rules]]
+ability = "stand_over"
+on = "Ally"
+
+# Heel when pressed itself: an enemy within 8 m and below 50%.
+[[rules]]
+ability = "send_the_hound"
+on = "Self"
+when = [
+  { type = "HealthBelow", percent = 50 },
+  { type = "EnemiesWithin", within_mm = 8_000, at_least = 1 },
+  { type = "CompanionOrderNot", order = "Heel" },
+]
+
+# Guard a hurt ally (2v2) while the keeper is not pressed itself (so the
+# hound does not run back and forth), unless it guards that ally already.
+[[rules]]
+ability = "send_the_hound"
+on = "Ally"
+when = [
+  { type = "TargetHealthBelow", percent = 70 },
+  { type = "HealthAbove", percent = 50 },
+  { type = "CompanionOrderNot", order = "Guard" },
+]
+
+# Otherwise Harry the enemy it chases while at heel and above 70%: the
+# bites slow it and give Life Essence.
+[[rules]]
+ability = "send_the_hound"
+on = "Target"
+when = [
+  { type = "HealthAbove", percent = 70 },
+  { type = "CompanionOrder", order = "Heel" },
+  { type = "InCombat" },
+]
+
+# ---- Defence ---------------------------------------------------------------
+
+# Pack Oath when hurt in combat (the ring sits on the hound, the keeper
+# within 8 m of it is healed too).
+[[rules]]
+ability = "pack_oath"
+when = [
+  { type = "HealthBelow", percent = 55 },
+  { type = "InCombat" },
+]
+
+# Lichen Mantle on a hurt ally, then on itself.
+[[rules]]
+ability = "lichen_mantle"
+on = "Ally"
+when = [
+  { type = "TargetHealthBelow", percent = 70 },
+  { type = "InCombat" },
+]
+
+[[rules]]
+ability = "lichen_mantle"
+on = "Self"
+when = [
+  { type = "HealthBelow", percent = 70 },
+  { type = "InCombat" },
+]
+
+# Draw Out the Venom on itself, then an ally, bearing what it takes
+# (Poison, Blood or bleeding damage over time, a root or a slow).
+[[rules]]
+ability = "draw_out_the_venom"
+on = "Self"
+when = [{ type = "Afflicted" }]
+
+[[rules]]
+ability = "draw_out_the_venom"
+on = "Ally"
+when = [{ type = "TargetAfflicted" }]
+
+# Heaving Roots once an enemy (a player or a summon) reaches melee reach.
+[[rules]]
+ability = "heaving_roots"
+when = [{ type = "EnemiesWithin", within_mm = 5_000, at_least = 1 }]
+
+# Bristling Howl with two enemies within 8 m of the hound, or one while
+# the keeper is hurt.
+[[rules]]
+ability = "bristling_howl"
+when = [{ type = "EnemiesWithin", range_of = "bristling_howl", at_least = 2 }]
+
+[[rules]]
+ability = "bristling_howl"
+when = [
+  { type = "EnemiesWithin", range_of = "bristling_howl", at_least = 1 },
+  { type = "HealthBelow", percent = 60 },
+]
+
+# Trade Ground out of melee when hurt and the roots are spent.
+[[rules]]
+ability = "trade_ground"
+when = [
+  { type = "HealthBelow", percent = 60 },
+  { type = "EnemiesWithin", within_mm = 5_000, at_least = 1 },
+  { type = "Cooling", ability = "heaving_roots" },
+]
+
+# Loping Stride out of a root or slow.
+[[rules]]
+ability = "loping_stride"
+when = [{ type = "Snared" }]
+
+# Sap Draught when hurt in combat (instant, off the global cooldown).
+[[rules]]
+ability = "sap_draught"
+when = [
+  { type = "HealthBelow", percent = 70 },
+  { type = "InCombat" },
+]
+
+# Sheltering Canopy at a hurt ally's feet, or its own.
+[[rules]]
+ability = "sheltering_canopy"
+on = "Ally"
+when = [
+  { type = "TargetHealthBelow", percent = 50 },
+  { type = "InCombat" },
+  { type = "NoFreeEnemyWithin", within_mm = 8_000 },
+]
+
+[[rules]]
+ability = "sheltering_canopy"
+on = "Self"
+when = [
+  { type = "HealthBelow", percent = 50 },
+  { type = "InCombat" },
+  { type = "NoFreeEnemyWithin", within_mm = 8_000 },
+]
+
+# ---- Healing ---------------------------------------------------------------
+
+# Heartwood Mend on a hurt ally, then itself, only with no free enemy
+# within 10 m (a melee's interrupt reach): after a control or from
+# distance.
+[[rules]]
+ability = "heartwood_mend"
+on = "Ally"
+when = [
+  { type = "TargetHealthBelow", percent = 60 },
+  { type = "NoFreeEnemyWithin", within_mm = 10_000 },
+]
+
+[[rules]]
+ability = "heartwood_mend"
+on = "Self"
+when = [
+  { type = "HealthBelow", percent = 60 },
+  { type = "NoFreeEnemyWithin", within_mm = 10_000 },
+]
+
+# Seedbloom whoever is hurt and lacks it, an ally first (its pulses that
+# heal give Life Essence; on a full ally they give nothing).
+[[rules]]
+ability = "seedbloom"
+on = "Ally"
+when = [
+  { type = "TargetHealthBelow", percent = 90 },
+  { type = "TargetLacksAura", ability = "seedbloom" },
+]
+
+[[rules]]
+ability = "seedbloom"
+on = "Self"
+when = [
+  { type = "HealthBelow", percent = 90 },
+  { type = "LacksAura", ability = "seedbloom" },
+]
+
+# ---- Pressure --------------------------------------------------------------
+
+# Gnaw Away any enemy within 6 m of the hound bearing a shield or buff it
+# takes.
+[[rules]]
+ability = "gnaw_away"
+on = "AnyEnemy"
+when = [{ type = "TargetPurgeable" }]
+
+# Bowl Over the target once it is below 50% and free.
+[[rules]]
+ability = "bowl_over"
+when = [
+  { type = "TargetHealthBelow", percent = 50 },
+  { type = "TargetFree" },
+  { type = "TargetNotImmune" },
+]
+
+# Drowsing Pollen the other enemy (the healer, in 2v2) while it is free,
+# or the target while the keeper is hurt, with 40 essence (the pollen and
+# a Heartwood Mend in its window: measured 2026-12-14, a starved keeper's
+# 1v1 pollen on the Necromancer bought nothing and stalled the match),
+# with no free enemy near enough
+# to cut the cast; never on one bearing Gnawing Brambles (its own or a
+# partner keeper's: the next pulse would wake it at once); then a hold
+# while its own pollen holds the target (any damage, Briarcut included,
+# would wake it). The hound bites no enemy its keeper holds so (ADR 0110),
+# and a fear or root breaks only past a threshold, so the brambles are the
+# kit's one self-breaking pairing.
+[[rules]]
+ability = "drowsing_pollen"
+on = "OtherEnemy"
+when = [
+  { type = "TargetFree" },
+  { type = "TargetNotImmune" },
+  { type = "TargetLacksAura", ability = "gnawing_brambles", own = false },
+  { type = "NoFreeEnemyWithin", within_mm = 10_000 },
+  { type = "ResourceAtLeast", resource = "LifeEssence", amount = 40 },
+]
+
+[[rules]]
+ability = "drowsing_pollen"
+when = [
+  { type = "HealthBelow", percent = 65 },
+  { type = "TargetFree" },
+  { type = "TargetNotImmune" },
+  { type = "TargetLacksAura", ability = "gnawing_brambles", own = false },
+  { type = "NoFreeEnemyWithin", within_mm = 10_000 },
+  { type = "ResourceAtLeast", resource = "LifeEssence", amount = 40 },
+]
+
+[[rules]]
+hold = true
+when = [{ type = "TargetControlled", control = "Incapacitate" }, { type = "TargetHasAura", ability = "drowsing_pollen" }]
+
+# Gnawing Brambles on the target without it, with essence to spare; now
+# and then on an enemy summon or companion (a Ghoul, an enemy hound).
+[[rules]]
+ability = "gnawing_brambles"
+when = [
+  { type = "TargetLacksAura", ability = "gnawing_brambles" },
+  { type = "TargetNotImmune" },
+  { type = "ResourceAtLeast", resource = "LifeEssence", amount = 40 },
+]
+
+[[rules]]
+ability = "gnawing_brambles"
+on = "EnemyUnit"
+chance_percent = 25
+when = [
+  { type = "TargetLacksAura", ability = "gnawing_brambles" },
+  { type = "ResourceAtLeast", resource = "LifeEssence", amount = 50 },
+]

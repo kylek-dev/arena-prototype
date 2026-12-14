@@ -946,7 +946,6 @@ fn seated_matches_take_a_playable_class_per_seat() {
         assert_eq!(fighter.resources.as_slice(), start.as_slice());
     }
     for classes in [
-        &[Class::Wildkeeper, Class::Test][..],
         &[Class::Test][..],
         &[Class::Test; 3][..],
         &[][..],
@@ -954,8 +953,7 @@ fn seated_matches_take_a_playable_class_per_seat() {
     ] {
         assert_eq!(Arena::seated(fixture(), classes), None, "{classes:?}");
     }
-    // Restoring refuses a fighter of a class nobody may play.
-    let mut fighters = arena.fighters().to_vec();
-    fighters[0].class = Class::Wildkeeper;
-    assert!(Arena::restore(fixture(), 0, fighters, None).is_none());
+    // Restoring would refuse a fighter of a class nobody may play; every
+    // roster class is playable since the Wildkeeper, the Bloodbinder and
+    // the Tidesinger, so the shipped data has none to try.
 }

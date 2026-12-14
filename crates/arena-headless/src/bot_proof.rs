@@ -51,8 +51,11 @@ pub const PROOF_SEEDS: [u64; 4] = [1, 2, 3, 4];
 /// Saltmouth, Ghouls that close to melee for Spindrift Ring, Sunken Bell
 /// and Wavecrest Glide, Magic roots and slows, curses and damage over
 /// time for the cleanses, and steady damage on both partners for the
-/// heals and Drawn Ashore.
-pub const PROOFS: [(Class, &[Class]); 8] = [
+/// heals and Drawn Ashore. The Wildkeeper's is the Necromancer alone
+/// (decided 2026-12-14, proposed): a caster with casts to bark at, Ghouls
+/// that close in to throw back and howl at, Magic buffs and shields for
+/// Gnaw Away, roots and slows to draw out, and stuns and fears to break.
+pub const PROOFS: [(Class, &[Class]); 9] = [
     (Class::Gladiator, &[Class::Gladiator, Class::DEFAULT]),
     (
         Class::Nightblade,
@@ -62,6 +65,7 @@ pub const PROOFS: [(Class, &[Class]); 8] = [
     (Class::Necromancer, &[Class::Sunwarden]),
     (Class::PlagueDoctor, &[Class::Necromancer]),
     (Class::Riftcaller, &[Class::Sunwarden, Class::DEFAULT]),
+    (Class::Wildkeeper, &[Class::Necromancer]),
     (Class::Bloodbinder, &[Class::Necromancer]),
     (Class::Tidesinger, &[Class::Necromancer]),
 ];
@@ -323,6 +327,11 @@ mod tests {
     #[test]
     fn tidesinger_bots_use_every_ability_of_the_kit() {
         proves(Class::Tidesinger);
+    }
+
+    #[test]
+    fn wildkeeper_bots_use_every_ability_of_the_kit() {
+        proves(Class::Wildkeeper);
     }
 
     /// Team 0 alone is counted: in the mirror, a team's uses are not the

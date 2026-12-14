@@ -273,7 +273,8 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
     let mut tampered = valid.clone();
     *tampered.last_mut().unwrap() ^= 1;
     // A signed ticket whose seat classes the server would never issue
-    // (ADR 0095): an index past the last class, or a class nobody may play.
+    // (ADR 0095): an index past the last class (a class nobody may play would
+    // be too; every roster class is playable now).
     let seat_classes = |seat: usize, index: u8| {
         let mut indices = [arena_sim::classes::Class::DEFAULT.index(); 6];
         indices[seat] = index;
@@ -300,14 +301,6 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
         (
             "seat class past the last class",
             Message::binary(hello(seat_classes(0, past_last_class))),
-            ErrorCode::BadTicket,
-        ),
-        (
-            "seat class nobody may play",
-            Message::binary(hello(seat_classes(
-                1,
-                arena_sim::classes::Class::Wildkeeper.index(),
-            ))),
             ErrorCode::BadTicket,
         ),
         (
@@ -485,7 +478,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
     assert_eq!(joined.error().await, ErrorCode::Malformed);
 
     let metrics = running.app.metrics();
-    assert_eq!(metrics.errors(ErrorCode::BadTicket), 10);
+    assert_eq!(metrics.errors(ErrorCode::BadTicket), 9);
     assert_eq!(metrics.errors(ErrorCode::Malformed), 4);
     assert_eq!(metrics.errors(ErrorCode::HelloTimeout), 1);
     // Refused tickets never start a match; only the valid one did.
@@ -554,16 +547,11 @@ async fn operations_endpoints_and_development_guards() {
     assert_eq!(http(addr, "GET", "/readyz").await, (200, "ready".into()));
     assert_eq!(http(addr, "POST", "/dev/match?team_size=7").await.0, 400);
     // Each seat's class is the server's to give (ADR 0095): an unknown
-    // class, one not playable yet, or more classes than seats is refused.
+    // class or more classes than seats is refused (every roster class is
+    // playable since the Wildkeeper, the Bloodbinder and the Tidesinger).
     let (status, body) = http(addr, "POST", "/dev/match?classes=paladin").await;
     assert_eq!(
         (status, body.contains("unknown class")),
-        (400, true),
-        "{body}"
-    );
-    let (status, body) = http(addr, "POST", "/dev/match?classes=wildkeeper").await;
-    assert_eq!(
-        (status, body.contains("cannot be played")),
         (400, true),
         "{body}"
     );

@@ -1,31 +1,61 @@
 # Wildkeeper: nature warden with a beast companion.
-# The class design is docs/classes/wildkeeper.md; its kit is built in Phase 3
-# of planning/CLASS-KITS-PLAN.md. Until then the class has no abilities and
-# cannot be chosen for a seat (`playable = false`). Format: docs/ABILITIES.md.
+# The class design is docs/classes/wildkeeper.md; this file is its kit
+# (Phase 3 slice 1 of planning/CLASS-KITS-PLAN.md: steps a, b and c): every
+# ability and passive of the kit file, amounts written against the 30,000
+# reference pool (a kit's 1% is 300, ADR 0094). Playable since its bots
+# play the kit (ADR 0126: assets/data/bots/wildkeeper.toml); the shared
+# Break Free closes its kit. Format: docs/ABILITIES.md.
+#
+# Decisions taken while the user slept (2026-12-14), each proposed, to
+# confirm (docs/classes/wildkeeper.md, Open questions): Harry's bite slows
+# at most once every 6 s; the hound has 50% of the reference pool (15,000);
+# Heartwood Mend and Sap Draught heal about 30% less (5,880, plus 840 on a
+# Seedbloom; 2,520); Drowsing Pollen lasts 6 s as written; Stand Over can
+# protect the keeper too. Defaults (proposed): health 30,000; area caps 3;
+# Bowl Over stuns 3 s; Sharp Bark locks out 3 s, off the global cooldown,
+# from 20 m of the hound in its sight; Gnaw Away takes a Magic shield first
+# (every dispellable shield is Magic), else one Magic buff at random;
+# Pack Oath's 30% adds to the hound's own 30%; Guard's 15% counts toward
+# the 80% redirect cap (`links`); Lichen Mantle 4,500 and self-castable;
+# Briarcut 2,100 over 1.5 s.
+#
+# Schools and dispels (ADR 0107, ADR 0105, TEMPLATE.md "Dispels"): two
+# interrupt schools, Nature (the keeper's own spells) and Beast (the hound
+# commands: Sharp Bark, Bowl Over, Bristling Howl, Send the Hound and Gnaw
+# Away), which a silence does not stop (`usable_while`) and a Nature
+# lockout does not reach. Nature effects are Magic (Seedbloom, Lichen
+# Mantle, Drowsing Pollen, Gnawing Brambles, the roots, the keeper's buffs);
+# the hound's effects (Pet: the stun, the fear, Harry's slow), Sink to the
+# Roots, Stand Over's link and the hound's orders are None. Nothing is a
+# weapon blow, so a disarm stops none.
+#
+# Presentation (ADR 0122, ADR 0127): the looks (`vfx_id`) come with step e;
+# the icons (slice 2, step d) are named below.
 
 id = "wildkeeper"
 name = "Wildkeeper"
 role = "healer"
-playable = false
 # Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
 colour = "leaf-5"
-# Health (ADR 0094): the reference pool for the kits.
-# proposed default (ADR 0091), user to tune
+# Its emblem (ADR 0120): the painted icon the class picker and guide show
+# once prepared (step d).
+emblem = "wildkeeper-emblem"
+# Health (ADR 0094): the reference pool, proposed (Phase 3a), user to tune.
 health_pool = 30_000
-# The kit (Phase 3) fills this in.
-abilities = []
+# The attack input (ADR 0125): a healer casts its basic spell, Briarcut.
+attack = { spell = "briarcut" }
 # The first sentence of the Identity section of docs/classes/wildkeeper.md.
 summary = "The Wildkeeper is a warden of the deep woods who fights beside the Rootbound Hound, a long-legged hound of black bark and moss with lichen-green eyes."
 # The in-game class guide (ADR 0124), shortened for the screen from
-# docs/classes/wildkeeper.md (Identity, Resource, Gameplay loop, and Strengths,
-# weaknesses and counterplay). It describes the planned kit until Phase 3
-# step f checks it against this file's abilities and sets `checked`.
+# docs/classes/wildkeeper.md (Identity, Resource, Gameplay loop, and
+# Strengths, weaknesses and counterplay). Step f checks it against this
+# file's abilities and sets `checked`.
 [guide]
 role = "Healer with a hound companion: heals around line of sight through the hound, peels hard, and gives commands even while silenced."
 resource = "Life Essence (0–100) starts at 60 and regenerates 1 a second. Healing that lands, Briarcut hits and the hound's bites add more. Heals, most control and the bramble attack spend it: pre-healing full allies builds nothing."
 opener = "Send the hound to Guard the ally likely to be opened on and stay near a pillar. Seedbloom damaged allies, Briarcut the enemy healer, Gnawing Brambles while moving; Drowsing Pollen the healer for your partner's push."
 burst = "Your push: Bowl Over the kill target, Sharp Bark the healer's answer, Gnaw Away their shield. Their push: Lichen Mantle, Heartwood Mend through the hound, Pack Oath near it, Stand Over below 30%."
-defensive = "Mossguard meets a mini-burst; Sink to the Roots meets a major burst and lifts you out beside the hound. Bristling Howl and Heaving Roots each peel two melee; Send the Hound to Harry snares one."
+defensive = "Mossguard meets a mini-burst; Sink to the Roots meets a major burst and lifts you out beside the hound. Bristling Howl and Heaving Roots each peel up to three; Send the Hound to Harry snares one."
 reset = "Trade Ground or Loping Stride back behind cover; Seedbloom and Briarcut refill essence while cooldowns return. Move the hound to a pillar's edge so the next heals can relay."
 strengths = [
   "Heals around line of sight through the hound",
@@ -48,13 +78,622 @@ counterplay = [
 
 # LifeEssence, 0–100, a round starts at 60 (docs/classes/wildkeeper.md).
 # Regenerates 1 a second at all times and never decays. Also gained by
-# healing that lands, Briarcut hits and hound bites (slice 1.9).
+# each Seedbloom pulse that restores health (+2; a pulse on a full ally
+# gives nothing), each bite of the hound that strikes an enemy (+1) and
+# Briarcut as it hits (+10, its `GainResource`).
 [[resources]]
 id = "LifeEssence"
 max = 100
 start = 60
 regen = { amount = 1, every_ms = 1_000 }
-gains = []
+gains = [
+  { trigger = "OnHealTick", amount = 2, abilities = ["seedbloom"] },
+  { trigger = "OnPetHit", amount = 1 },
+]
 
+# The Rootbound Hound: the hound itself is the unit `rootbound_hound`
+# below, raised beside the keeper as the round starts and regrowing 25 s
+# after it is killed. While it is down, the keeper's heals are 10%
+# stronger. Harry's slowing bite is the passive ability `harry_bite`.
+[[passives]]
+id = "rootbound_hound"
+name = "The Rootbound Hound"
+icon_id = "the-rootbound-hound"
+effects = [
+  { type = "Companion", unit = "rootbound_hound" },
+  { type = "HealingDone", percent = 10, companion_down = true },
+  { type = "Proc", ability = "harry_bite" },
+]
+
+# Through the Hound: the kit's rule lives on its four single-target heals
+# (Seedbloom, Heartwood Mend, Lichen Mantle and Draw Out the Venom), whose
+# `relay` reaches an ally the keeper cannot reach or see within 15 m of
+# the hound in its sight while the hound stands in control, checked at the
+# cast's start and end (ADR 0111). The passive holds no modifier of its own
+# (`kit_rule`).
+[[passives]]
+id = "through_the_hound"
+name = "Through the Hound"
+icon_id = "through-the-hound"
+kit_rule = true
+effects = []
+
+# A healer: no weapon swings (its attack input casts Briarcut).
 [auto_attack]
 weapon = "none"
+
+# The Rootbound Hound (ADR 0111): 50% of the reference pool (15,000,
+# proposed, to confirm; the kit says 100%), 30% less damage taken and 50%
+# less from area abilities, the fighters' walking speed (7.2 m/s), no
+# lifetime, one a keeper, 40 m leash, 3 m from the keeper (or the ally it
+# guards) when idle. A bite every 2 s at melee reach for 2% as Pet damage
+# (each gives the keeper 1 Life Essence, above). Guarding an ally it takes
+# 15% of each blow on it, after the ally's reductions, within 10 m of it
+# (proposed); with Stand Over's 40% it counts toward the 80% redirect cap
+# (`links.max_redirect_percent`). Its orders are Send the Hound's.
+[[units]]
+id = "rootbound_hound"
+name = "Rootbound Hound"
+health_percent = 50
+damage_taken_percent = -30
+speed_percent = 100
+lifetime_ms = 0
+cap = 1
+leash_mm = 40_000
+follow_mm = 3_000
+model = "hound"
+school = "Beast"
+attack = { reach_mm = "melee", swing_ms = 2_000, damage = 600, categories = ["Pet"] }
+companion = { regrow_ms = 25_000, area_taken_percent = -50 }
+guard = { percent = 15, stage = "AfterReductions", range_mm = 10_000 }
+
+# ---- Healing & Throughput ----------------------------------------------
+
+# Efficient Heal / Builder: instant, a Nature heal over time of 2% every
+# 2 s for 12 s (12% in all); one per ally from this keeper, a recast starts
+# it over. Each pulse that restores health gives 2 Life Essence (the gain
+# rule above). Relayed through the hound. Magic.
+[[abilities]]
+id = "seedbloom"
+name = "Seedbloom"
+icon_id = "seedbloom"
+tooltip = "Plant a seed in an ally within {range}, or one within 15 m of your hound that it sees: it heals {per_tick} {each} for {duration}, {total} in all ({dispel}). Each pulse that restores health gives 2 Life Essence."
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+relay = { unit = "rootbound_hound", mode = "Fallback", range_mm = 15_000 }
+effects = [{ type = "HealOverTime", amount = 600, duration_ms = 12_000, tick_interval_ms = 2_000 }]
+
+# Big Heal: a 2 s cast for 25 Life Essence, a Nature heal of 5,880 (about
+# 30% less than the kit's 28%, proposed, to confirm), 840 more on an ally
+# bearing this keeper's Seedbloom. Relayed through the hound.
+[[abilities]]
+id = "heartwood_mend"
+name = "Heartwood Mend"
+icon_id = "heartwood-mend"
+tooltip = "Pour heartwood sap into an ally within {range}, or one within 15 m of your hound that it sees: it heals {heal.1}, and {then.2} more if it bears your Seedbloom. Costs {cost}."
+target_type = "Friendly"
+resource = "LifeEssence"
+resource_cost = 25
+cast_time_ms = 2_000
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Nature"
+relay = { unit = "rootbound_hound", mode = "Fallback", range_mm = 15_000 }
+effects = [
+  { type = "Heal", amount = 5_880 },
+  { type = "Conditional", condition = { type = "TargetHasAura", ability = "seedbloom", own = true }, then = [{ type = "Heal", amount = 840 }] },
+]
+
+# Major Healing Cooldown (area heal): a ring of 8 m around the hound (on
+# the keeper while it is down), moving with it for 12 s; each second up to
+# 3 allies inside, nearest the hound first, the keeper included and never
+# the hound, are healed 2.5% (30% each in all). The hound bears 30% less
+# damage taken while the ring is on it (adding to its own 30%, proposed;
+# the zone rule `on_anchor`). Magic.
+[[abilities]]
+id = "pack_oath"
+name = "Pack Oath"
+icon_id = "pack-oath"
+tooltip = "Swear the pack oath: for {zone} a ring of moss follows your hound (you, while it is down), and each second {area} are healed 750 (Magic). The hound takes {zone_percent} less damage while the ring is on it. Costs {cost}."
+target_type = "Self"
+resource = "LifeEssence"
+resource_cost = 30
+cast_time_ms = 0
+cooldown_ms = 120_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+relay = { unit = "rootbound_hound", mode = "Fallback" }
+effects = []
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 8_000 }
+affects = "Allies"
+max_targets = 3
+
+[abilities.area.zone]
+duration_ms = 12_000
+interval_ms = 1_000
+
+[[abilities.area.zone.rules]]
+when = "Tick"
+effects = [{ type = "Heal", amount = 750 }]
+
+[[abilities.area.zone.rules]]
+when = "Inside"
+on_anchor = true
+effects = [{ type = "DamageTaken", percent = -30, duration_ms = 500 }]
+
+# Mini Healing Cooldown: an absorb shield of 4,500 (15%) for 10 s on an
+# ally or the keeper (proposed: self-castable); fully drained, it gives the
+# keeper 5 Life Essence. Relayed through the hound. Magic.
+[[abilities]]
+id = "lichen_mantle"
+name = "Lichen Mantle"
+icon_id = "lichen-mantle"
+tooltip = "Drape lichen over an ally within {range}, or one within 15 m of your hound that it sees, or yourself: an absorb shield of {absorb} for {duration} ({dispel}). Drained in full, it gives you 5 Life Essence. Costs {cost}."
+target_type = "Friendly"
+resource = "LifeEssence"
+resource_cost = 15
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+relay = { unit = "rootbound_hound", mode = "Fallback", range_mm = 15_000 }
+effects = [
+  { type = "Shield", amount = 4_500, duration_ms = 10_000, on_depleted = { to = "Caster", effects = [{ type = "GainResource", resource = "LifeEssence", amount = 5 }] } },
+]
+
+# Emergency Save (secondary: Teammate Peel): at a friend below 30% within
+# 40 m of the hound, the keeper included (proposed); the hound must stand
+# in control. It leaps to them and on landing they are healed 20%, then for
+# 6 s 40% of each blow on them goes to the hound (after their reductions;
+# the hound's own apply to its share). The link is None.
+[[abilities]]
+id = "stand_over"
+name = "Stand Over"
+icon_id = "stand-over"
+tooltip = "Your hound leaps to a friend below {below} health within {range} of it, you included: they are healed {heal}, and for {duration} {redirect} of every blow on them goes to the hound ({dispel}). Costs {cost}."
+target_type = "Friendly"
+resource = "LifeEssence"
+resource_cost = 20
+cast_time_ms = 0
+cooldown_ms = 90_000
+gcd = "Normal"
+range_mm = 40_000
+cast_while_moving = true
+school = "Nature"
+dispel = "None"
+relay = { unit = "rootbound_hound" }
+conditions = [{ type = "TargetHealthBelow", percent = 30 }]
+effects = [
+  { type = "Leap", to = "Target", stop_mm = 1_000, speed_mm_per_s = 60_000, blocked_by_root = false, by = "Companion" },
+  { type = "Heal", amount = 6_000 },
+  { type = "Link", duration_ms = 6_000, redirect = { percent = 40, stage = "AfterReductions", to = "Companion" } },
+]
+
+# Damage (filler, builder) and the basic spell: a 1.5 s cast from 30 m for
+# 2,100 Nature (7%), 10 Life Essence as it hits.
+[[abilities]]
+id = "briarcut"
+name = "Briarcut"
+icon_id = "briarcut"
+tooltip = "Lash an enemy within {range} with a thorned briar for {damage} {category} damage. Builds {gain}."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 1_500
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Nature"
+effects = [
+  { type = "Damage", amount = 2_100, categories = ["Nature"] },
+  { type = "GainResource", resource = "LifeEssence", amount = 10 },
+]
+
+# Damage (single target, damage over time): instant, 2% Nature each second
+# for 6 s (12% in all), no slow or root; one per target from this keeper, a
+# recast starts it over. Magic.
+[[abilities]]
+id = "gnawing_brambles"
+name = "Gnawing Brambles"
+icon_id = "gnawing-brambles"
+tooltip = "Wrap an enemy within {range} in black brambles: {per_tick} {category} damage {each} for {duration}, {total} in all ({dispel}). Costs {cost}."
+target_type = "Enemy"
+resource = "LifeEssence"
+resource_cost = 15
+cast_time_ms = 0
+cooldown_ms = 20_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [
+  { type = "DamageOverTime", amount = 600, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Nature"] },
+]
+
+# ---- Crowd Control & Disruption ----------------------------------------
+
+# Interrupt: a hound command (Beast, usable while silenced), off the global
+# cooldown, at an enemy within 20 m of the hound in its sight; interrupts
+# and locks out that spell's school for 3 s.
+[[abilities]]
+id = "sharp_bark"
+name = "Sharp Bark"
+icon_id = "sharp-bark"
+tooltip = "Your hound barks at an enemy within {range} of it that it sees: interrupts its cast and locks out that spell's school for {lockout}. A hound command, usable while silenced; off the global cooldown."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 20_000
+gcd = "Off"
+range_mm = 20_000
+cast_while_moving = true
+school = "Beast"
+usable_while = ["Silence"]
+relay = { unit = "rootbound_hound" }
+effects = [{ type = "Interrupt", lockout_ms = 3_000 }]
+
+# Hard Stun: a hound command at an enemy within 30 m of the hound in its
+# sight; the hound leaps to it and knocks it flat, a 3 s stun and 3% Pet
+# damage. Refused while the hound is down or controlled. None (a Pet
+# effect).
+[[abilities]]
+id = "bowl_over"
+name = "Bowl Over"
+icon_id = "bowl-over"
+tooltip = "Your hound leaps at an enemy within {range} of it that it sees and knocks it flat: a {control} for {duration} and {damage} {category} damage ({dispel}). A hound command, usable while silenced. Costs {cost}."
+target_type = "Enemy"
+resource = "LifeEssence"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 45_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Beast"
+dispel = "None"
+usable_while = ["Silence"]
+relay = { unit = "rootbound_hound" }
+effects = [
+  { type = "Leap", to = "Target", stop_mm = 1_000, speed_mm_per_s = 60_000, blocked_by_root = false, by = "Companion" },
+  { type = "ApplyCC", category = "Stun", duration_ms = 3_000 },
+  { type = "Damage", amount = 900, categories = ["Pet"] },
+]
+
+# Spammable / Long-Duration CC: a 1.7 s cast, a 6 s Nature incapacitate
+# (as written, proposed, to confirm) that any damage breaks. Magic.
+[[abilities]]
+id = "drowsing_pollen"
+name = "Drowsing Pollen"
+icon_id = "drowsing-pollen"
+tooltip = "Blow heavy pollen over an enemy within {range}: it is incapacitated for {duration}; {breaks} ({dispel}). Costs {cost}."
+target_type = "Enemy"
+resource = "LifeEssence"
+resource_cost = 15
+cast_time_ms = 1_700
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Nature"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 6_000 }]
+
+# Instant / Micro-CC (area): a hound command; the hound rears for 0.4 s,
+# then the 3 enemies nearest it within 8 m are feared for 3 s, running
+# from the hound (each its own Fear diminishing returns). The hound must
+# stand in control within 40 m of the keeper. None (a Pet effect).
+[[abilities]]
+id = "bristling_howl"
+name = "Bristling Howl"
+icon_id = "bristling-howl"
+tooltip = "Your hound rears and howls; after {delay}, {area} of it flee from it in {control} for {duration}; {breaks} ({dispel}). A hound command, usable while silenced. Costs {cost}."
+target_type = "Self"
+resource = "LifeEssence"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 50_000
+gcd = "Normal"
+range_mm = 40_000
+cast_while_moving = true
+school = "Beast"
+dispel = "None"
+usable_while = ["Silence"]
+relay = { unit = "rootbound_hound" }
+effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 3_000, flee_from = "Companion" }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 8_000 }
+affects = "Enemies"
+max_targets = 3
+delay_ms = 400
+warn_ms = 400
+
+# Snare / Slow (secondary: Teammate Peel): a hound command within 40 m, off
+# the global cooldown. On an enemy, Harry: the hound chases and bites it
+# (each bite slows, `harry_bite`); on an ally, Guard: the hound stays by it,
+# takes 15% of each blow on it and bites its attackers; on the keeper,
+# Heel. The order lasts until another.
+[[abilities]]
+id = "send_the_hound"
+name = "Send the Hound"
+icon_id = "send-the-hound"
+tooltip = "Order your hound at a unit within {range}. On an enemy it harries: it chases and bites it, each bite slowing it. On an ally it guards: it stays beside them, takes 15% of every blow on them and bites their attackers. On you it returns to heel. A hound command, usable while silenced; off the global cooldown."
+target_type = "EnemyOrFriendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 3_000
+gcd = "Off"
+range_mm = 40_000
+cast_while_moving = true
+school = "Beast"
+dispel = "None"
+usable_while = ["Silence"]
+effects = [{ type = "CommandSummons", unit = "rootbound_hound", order = "ByTarget" }]
+
+# Root / Knockback (area): the 3 enemies nearest the keeper within 6 m are
+# thrown 7 m away (Displacement diminishing returns) and rooted for 2 s
+# where they land (Root diminishing returns). Not telegraphed. Magic.
+[[abilities]]
+id = "heaving_roots"
+name = "Heaving Roots"
+icon_id = "heaving-roots"
+tooltip = "Roots burst from the ground around you: {area} are thrown {distance} away and rooted for {duration.2} where they land ({dispel}). Costs {cost}."
+target_type = "Self"
+resource = "LifeEssence"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 35_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [
+  { type = "Knockback", from = "Caster", distance_mm = 7_000, duration_ms = 300 },
+  { type = "ApplyCC", category = "Root", duration_ms = 2_000, after_move = true },
+]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 6_000 }
+affects = "Enemies"
+max_targets = 3
+
+# ---- Defensives & Anti-CC ----------------------------------------------
+
+# Major Defensive / Immunity: off the global cooldown, not while stunned;
+# the keeper sinks for 4 s, immune to damage and harmful effects,
+# untargetable, unable to act or move, healed 3% each second (12%). As it
+# runs out the keeper rises beside the hound if it stands in control within
+# 40 m, else where it sank. None.
+[[abilities]]
+id = "sink_to_the_roots"
+name = "Sink to the Roots"
+icon_id = "sink-to-the-roots"
+tooltip = "Sink into the ground for {duration.1}: immune to damage and harmful effects, untargetable, and unable to act, you heal {per_tick} {each}. As it ends you rise beside your hound if it is within {reach.3}, else where you sank ({dispel}). Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 180_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "None"
+relay = { unit = "rootbound_hound", mode = "Fallback" }
+effects = [
+  { type = "Immunity", duration_ms = 4_000, to = ["Damage", "Harmful"], untargetable = true, cannot_cast = true, cannot_move = true },
+  { type = "HealOverTime", amount = 900, duration_ms = 4_000, tick_interval_ms = 1_000 },
+  { type = "Proc", duration_ms = 4_000, on = "OnExpire", range_mm = 40_000, effects = [{ type = "Teleport", to = "Companion", offset_mm = 1_000 }] },
+]
+
+# Minor Defensive: off the global cooldown, usable while stunned; 30% less
+# damage taken for 8 s. Magic.
+[[abilities]]
+id = "mossguard"
+name = "Mossguard"
+icon_id = "mossguard"
+tooltip = "Living moss and bark plate your arms: you take {percent} less damage for {duration} ({dispel}). Usable while stunned; off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 90_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+usable_while = ["Stun"]
+effects = [{ type = "DamageTaken", percent = -30, duration_ms = 8_000 }]
+
+# Self-Sustain: instant and off the global cooldown, a Nature heal of
+# 2,520 on the keeper (about 30% less than the kit's 12%, proposed, to
+# confirm).
+[[abilities]]
+id = "sap_draught"
+name = "Sap Draught"
+icon_id = "sap-draught"
+tooltip = "Drink a draught of glowing sap: you heal {heal}. Usable on the move; off the global cooldown. Costs {cost}."
+target_type = "Self"
+resource = "LifeEssence"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+effects = [{ type = "Heal", amount = 2_520 }]
+
+# ---- Mobility & Positioning --------------------------------------------
+
+# Gap Closer / Escape: off the global cooldown; the keeper and the hound
+# (standing in control within 40 m, no sight needed) swap places.
+[[abilities]]
+id = "trade_ground"
+name = "Trade Ground"
+icon_id = "trade-ground"
+tooltip = "You and your hound, within {range} of you, swap places at once. It needs no sight of the hound. Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 40_000
+gcd = "Off"
+range_mm = 40_000
+cast_while_moving = true
+school = "Nature"
+relay = { unit = "rootbound_hound" }
+effects = [{ type = "Swap", with = "Companion" }]
+
+# Sprint / Snare Immunity: roots and slows come off the keeper and the
+# hound, and both move 60% faster, immune to roots and slows, for 4 s.
+# Magic.
+[[abilities]]
+id = "loping_stride"
+name = "Loping Stride"
+icon_id = "loping-stride"
+tooltip = "You and your hound break into a lope: roots and slows come off you both, and for {duration.2} you both move {percent.2} faster and are immune to roots and slows ({dispel})."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 60_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+summons = { unit = "rootbound_hound", share = true }
+effects = [
+  { type = "RemoveControls", controls = ["Root"], slows = true },
+  { type = "MovementSpeed", percent = 60, duration_ms = 4_000 },
+  { type = "Immunity", duration_ms = 4_000, to = ["RootsAndSlows"] },
+]
+
+# ---- Buffs, Debuffs & Team Utility -------------------------------------
+
+# Offensive Purge: a hound command at an enemy within 6 m of the hound;
+# takes one absorb shield, or with none one Magic buff, at random
+# (proposed).
+[[abilities]]
+id = "gnaw_away"
+name = "Gnaw Away"
+icon_id = "gnaw-away"
+tooltip = "Your hound tears at an enemy within {range} of it: removes {purge}. A hound command, usable while silenced. Costs {cost}."
+target_type = "Enemy"
+resource = "LifeEssence"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = 6_000
+cast_while_moving = true
+school = "Beast"
+usable_while = ["Silence"]
+relay = { unit = "rootbound_hound" }
+effects = [{ type = "Purge", types = ["Magic"], priority = ["Shields", "Buffs"], max = 1 }]
+
+# Defensive Cleanse: takes every Poison and Blood damage over time and
+# every Bleed (it names Bleed), and every root and slow, off an ally or the
+# keeper; no other crowd control, and no other magic or curse. Relayed
+# through the hound.
+[[abilities]]
+id = "draw_out_the_venom"
+name = "Draw Out the Venom"
+icon_id = "draw-out-the-venom"
+tooltip = "Draw the venom from an ally within {range}, or one within 15 m of your hound that it sees, or yourself: removes every Poison and Blood damage over time, every bleed, and every root and slow. Costs {cost}."
+target_type = "Friendly"
+resource = "LifeEssence"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 10_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+relay = { unit = "rootbound_hound", mode = "Fallback", range_mm = 15_000 }
+effects = [
+  { type = "Cleanse", types = ["Bleed"], categories = ["Poison", "Blood"], roots_and_slows = true, include_control = false },
+]
+
+# Teammate Peel (team zone): a 1 s cast at a point within 30 m; for 6 s a
+# 6 m canopy where allies take 20% less damage while inside. It neither
+# heals nor controls, so the kit caps nobody (12 here: every ally of a
+# team of three and their summons). Magic.
+[[abilities]]
+id = "sheltering_canopy"
+name = "Sheltering Canopy"
+icon_id = "sheltering-canopy"
+tooltip = "Raise a canopy of broad leaves over a point within {range} for {zone}: allies within {radius} of it take {zone_percent} less damage while inside (Magic). Costs {cost}."
+target_type = "Ground"
+resource = "LifeEssence"
+resource_cost = 20
+cast_time_ms = 1_000
+cooldown_ms = 120_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Nature"
+dispel = "Magic"
+effects = []
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 6_000 }
+affects = "Allies"
+max_targets = 12
+
+[abilities.area.zone]
+duration_ms = 6_000
+
+[[abilities.area.zone.rules]]
+when = "Inside"
+effects = [{ type = "DamageTaken", percent = -20, duration_ms = 500 }]
+
+# ---- Passive abilities (never cast) ------------------------------------
+
+# Harry's bite (the passive `rootbound_hound` above, ADR 0114): each bite
+# of the hound under a Harry order (`Attack`) slows the bitten enemy by 50%
+# for 3 s, at most once every 6 s (proposed, to confirm). None (a Pet
+# effect).
+[[abilities]]
+id = "harry_bite"
+name = "Harry"
+tooltip = "While your hound harries an enemy, its bite slows them by 50% for {proc_duration}, at most once every 6 seconds (undispellable)."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Beast"
+passive = true
+dispel = "None"
+effects = [
+  { type = "Proc", on = "OnPetHit", units = ["rootbound_hound"], order = "Attack", to = "Other", cooldown_ms = 6_000, effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 3_000 }] },
+]

@@ -96,7 +96,7 @@ Diminishing returns apply in matches from slice 1.1; crit and resilience only wh
 | `[[abilities]]` | array of tables | The class's own abilities (§3); a class's **kit** is its included classes' abilities, in `includes` order, then its own |
 | `[[passives]]` | array of tables, default empty | Always-on modifiers of the class's kit, below ([ADR 0098](decisions/0098-diminishing-returns-conditions-and-passives.md)); an included class's passives apply too, first |
 
-Each `[[passives]]` entry has an `id` (unique across all classes), a `name`, an `icon_id` (its painted icon in the ability `icon_id` form, §3, unique among every icon of the data; required on a playable roster class's passives, optional on the test classes'; the class guide lists the passive with it, or a text symbol while it is not prepared, [ADR 0120](decisions/0120-icon-ids-and-the-icon-pipeline.md) as amended) and one to four `effects`:
+Each `[[passives]]` entry has an `id` (unique across all classes), a `name`, an `icon_id` (its painted icon in the ability `icon_id` form, §3, unique among every icon of the data; required on a playable roster class's passives, optional on the test classes'; the class guide lists the passive with it, or a text symbol while it is not prepared, [ADR 0120](decisions/0120-icon-ids-and-the-icon-pipeline.md) as amended) and one to four `effects`; or, marked `kit_rule = true`, none: a passive whose rule lives on its kit's abilities (the Wildkeeper's Through the Hound, the `relay` of its four single-target heals; an empty list without the flag, or the flag with effects, is refused; rules version 48, [ADR 0098](decisions/0098-diminishing-returns-conditions-and-passives.md) amended):
 
 | Type | Fields | Description |
 |---|---|---|
@@ -362,10 +362,11 @@ effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 1_000 }]
 | `zone.interval_ms` | integer | How often `Tick` rules fire; needed with a `Tick` rule and only then, and the duration must be a whole number of intervals (the last pulse is on the final tick) |
 | `zone.slots` | `Nearest` (default) or `FirstIn` | Who holds the zone's `max_targets` slots: each tick the eligible units nearest the centre, or the first to enter, keeping their slot while they stay eligible, a free slot going to the next unit in area order |
 | `zone.per_side` | bool, default false | Only on a `Both` area: its `max_targets` caps allies and enemies apart, so up to that many of each hold slots (the Riftcaller's Bent Haven, 3 allies and 3 enemies; proposed, to confirm). Each side's slots go by `slots` within that side |
-| `zone.rules` | list | At least one `{ when, affects, linger, effects }` |
+| `zone.rules` | list | At least one `{ when, affects, linger, on_anchor, effects }` |
 | `when` | `Tick`, `Inside`, `Enter`, `FirstEnter`, `Leave` or `End` | Every interval on each holder; auras held while inside; on gaining a slot (each time); on gaining one for the first time this cast; on losing one alive (walking out, or nearer units taking it in a `Nearest` zone; not on falling); on each holder when the zone ends |
 | `affects` | `Enemies`, `Allies` or `Both`, default the area's | The side the rule reaches; may narrow a `Both` area, never widen one. The side checks of §3.2 apply per rule |
 | `linger` | bool, default false | Only on `Inside`: the aura stays its own full `duration_ms` after leaving or the zone's end. Otherwise an `Inside` aura comes off then, and its `duration_ms` is only how long it is refreshed to while inside (started over once half of it has gone) |
+| `on_anchor` | bool, default false | Only on an `Inside` rule that does not `linger`, in a zone centred on a unit (an `AroundSummon` shape, or `AroundCaster` with a `relay`): the rule acts on that unit alone while the zone is centred on it, never on the units holding slots, and takes no slot. Pack Oath's 30% less damage taken on the Wildkeeper's hound (rules version 48, [ADR 0102](decisions/0102-telegraphs-and-ground-zones.md) amended). Such a rule is no team zone |
 | `effects` | list | `Inside` rules hold only `MovementSpeed`, `DamageDone` and `DamageTaken`; no rule holds `Conditional` or `Interrupt` |
 
 An ability with a zone may have no `effects` of its own. The zone's effects count as the ability's for the caps (a zone's slow is area crowd control), the area damage cooldown and the effect limit (8 per ability, its own first). A kit holds at most 4 telegraphed or zone abilities (counting `includes`), and at most one team zone: a zone with a rule giving allies a negative `DamageTaken`. The area is fixed where it lands; a new cast of the same spell replaces it (without its `End` rules); it outlives its caster. `Tick` hits and heals are periodic (as damage over time); everything else is the spell's. Crowd control in a zone diminishes per unit (§8).
@@ -1161,7 +1162,7 @@ Still to add with their mechanics: specializations, `GenerateResource` triggers 
 ### 10.5 Wildkeeper — Heartwood Mend
 
 - Casted Nature healing ability.
-- Costs Mana.
+- Costs Life Essence.
 - Restores health to an ally.
 
 All numerical values are provisional.

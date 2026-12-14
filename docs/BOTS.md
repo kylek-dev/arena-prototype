@@ -58,8 +58,12 @@ it only buffs itself, as before. The rules still judge every action.
   lockout or the bot's own timed move, and for a timed cast that must stand
   still, on the ground and not thrown (a knockback or pull counts as
   moving);
-- a **target** from `on` is in the ability's range (its minimum included)
-  and in sight: with the map in its memory (`Memory::sight`) a rule passes
+- a **target** from `on` is in the ability's range (its minimum included),
+  measured as the server does (ADR 0111): an `Always` relay's from the
+  companion, which must stand in control (a relayed self ability such as
+  Bristling Howl or Trade Ground too, with the companion in its range), a
+  `Fallback` one's from the bot or else the companion within the relay's
+  range; and in sight: with the map in its memory (`Memory::sight`) a rule passes
   by a unit a pillar hides from the spell (an ability aimed at the bond
   partner, Threadwalk, has the partner alone as its target, `on = "Ally"`), as the server decides it
   (`arena_sim::arena::sees_for`: a relayed spell sees from the companion
@@ -157,7 +161,7 @@ fail without one).
 | `LostControlFor` | `at_least_ms` (1–60000) | The bot has been stunned, incapacitated or feared that long since it first saw it (diminishing returns do not shorten the wait). Break Free's rule. |
 | `ChargesAtLeast` | `count` | The rule's ability holds at least `count` charges (1 to its charges). |
 | `Ready` / `Cooling` | `ability` | That ability of the bot's kit is off / on cooldown. |
-| `EnemiesWithin` | `within_mm` or `range_of`, `at_least` (1–3), `marked_with` (optional) | That many enemies stand within `within_mm` of the bot, or within the reach of the ability `range_of` (its range, or for a `Self` area its radius or length: Broadside's cone, Millwheel's circle); with `marked_with`, only the rule's target and enemies bearing the bot's aura of one of those abilities count. |
+| `EnemiesWithin` | `within_mm` or `range_of`, `at_least` (1–3), `marked_with` (optional) | That many enemies stand within `within_mm` of the bot, or within the reach of the ability `range_of` (its range, or for a `Self` area its radius or length: Broadside's cone, Millwheel's circle; a `Self` area an `Always` relay's companion carries, Bristling Howl's, counts around the companion within its radius); with `marked_with`, only the rule's target and enemies bearing the bot's aura of one of those abilities count. |
 | `EnemyUnitWithin` | `within_mm` | An enemy summon or companion stands within. |
 | `SummonsAtLeast` | `unit`, `count` (1 to the unit's cap with every raise) | The bot has at least that many living summons of `unit`, a unit of its own class's `[[units]]` ("at least two Ghouls"). |
 | `TargetPurgeable` | | The target bears a buff the rule's own purge takes, by that ability's types and tiers (Rend the Ward's shield or Magic buff); the rule's ability must purge. |
@@ -168,6 +172,8 @@ fail without one).
 | `AnchorNearTarget` | `anchor`, `within_mm` | One of the bot's idle anchors stands within that distance of the rule's target (Misplace's Tear within 20 m of it). |
 | `HasBond` / `LacksBond` | | A living ally does (not) bear the bot's own bond (its `one_per_caster` link: the Bloodbinder's Kinbond). Threadwalk's and Kinbond's rules. |
 | `PartnerBeyond` | `mm` | The bot's bond partner stands farther than `mm` (fails without one). |
+| `CompanionOrder` / `CompanionOrderNot` | `order` (`Heel`, `Guard` or `Harry`) | The bot's companion stands under (not under) that order (ADR 0111): `Heel` none, `Guard` of the rule's target, `Harry` (attack) of the rule's target. With no companion standing neither holds. Only for a class with a companion. |
+| `NoFreeEnemyWithin` | `within_mm` | No enemy player free to act (not stunned, incapacitated or feared) stands within that distance of the bot: a timed cast there is not cut short by a melee's interrupt. |
 | `InCombat` / `OutOfCombat` | | The bot has (not) dealt or taken damage within `resources.out_of_combat_ms` (ADR 0112): Draw the Veil costs no cooldown out of combat. |
 | `OnBeat` | | The rule's ability, used now, would complete on the bot's beat (ADR 0108): it is on the global cooldown with a school, and a beat of another school runs with more left than its cast takes (the Tidesinger's Call and Response: Saltlash after Lilting Rill, Lilting Rill after a Tide spell). The rule's ability must keep the beat, in a class with one. |
 | `TargetDrAllows` | `at_least_percent` (1–100) | Each crowd control the rule's ability leaves would land on the target at that share of its full duration or more under the target's diminishing returns (ADR 0098): not into an immunity, nor (at 100) a shortened one. The rule's ability must leave a control. |
@@ -184,7 +190,8 @@ hold with `on` or `chance_percent`; an ability that does not exist or is outside
 `range_of` or `marked_with`; an `on` that does not fit the ability's target
 (an enemy for a self ability, or the reverse); percentages, chances,
 amounts, distances, waits, enemy counts, charge counts, summon counts and
-anchor counts out of bounds; `TargetNotImmune` on an ability that neither damages, leaves
+anchor counts out of bounds; a companion order for a class without a
+companion; `TargetNotImmune` on an ability that neither damages, leaves
 a debuff nor moves its target; a resource the class lacks; a unit or anchor unknown or not of the
 class; both or neither of `mm` and `range_of`; a
 missing `search_arrive_mm` or one outside 1 to 65,535; more than
@@ -376,6 +383,39 @@ melee's interrupt reach (Chainbite's 8 m): measured 2026-12-14, Lances
 started on a free melee completed 4 times in 21 (Chainbite, Severed Word
 and stuns took the rest), and Rift Bolt rules beyond 20 m and 12 m above
 every burst rule had cast nothing else at the policy's 24 m.
+
+## The Wildkeeper
+
+`assets/data/bots/wildkeeper.toml`, from its gameplay loop and guide; its
+proof opponent is the Necromancer alone (decided 2026-12-14, proposed): a
+caster with casts to bark at, Ghouls that close in to throw back and howl
+at, Magic shields and buffs for Gnaw Away, roots and slows to draw out,
+and stuns and fears to break. Every ability fires against it in 1v1 and
+2v2 (Stand Over on the keeper itself in 1v1). A hold while sunk in the
+roots comes first (a per-ability breakdown found Stand Over pressed into
+the sink's refusal 119 times in 32 1v1 matches); Stand Over itself below
+its own 30% in combat; Sink to the Roots below 25%;
+Mossguard below 50% (usable while stunned); Break Free; Sharp Bark on any
+enemy cast past 467 ms within 20 m of the hound, Bowl Over one while the
+bark cools. Saves and orders: Stand Over an ally below 30%; Send the
+Hound to Heel when pressed (below 50% with an enemy within 8 m), to Guard
+an ally below 70% while the keeper is above 50%, else to Harry the target
+from heel above 70% in combat. Defence: Pack Oath below 55%; Lichen
+Mantle on an ally, then itself, below 70%; Draw Out the Venom on itself,
+then an ally, bearing what it takes; Heaving Roots with an enemy within
+5 m; Bristling Howl with two enemies by the hound, or one below 60%; Trade
+Ground below 60% with an enemy within 5 m and the roots spent; Loping
+Stride when snared; Sap Draught below 70%; Sheltering Canopy over an ally
+below 50%, or itself, with no free enemy within 8 m. Heals: Heartwood
+Mend on an ally, then itself, below 60%, with no free enemy within 10 m
+(after a control or from distance); Seedbloom on whoever is below 90%
+without it. Pressure: Gnaw Away on any enemy bearing a buff it takes;
+Bowl Over a free target below 50%; Drowsing Pollen the other enemy while
+it is free with no free enemy within 10 m and 40 essence, or the target
+below 65%, then a hold while its own pollen holds the target; Gnawing
+Brambles on the target without it from 40 essence, and one time in four
+on an enemy summon or companion (a Ghoul, an enemy hound); Briarcut, the
+attack input, as the filler.
 
 ## The Bloodbinder
 
