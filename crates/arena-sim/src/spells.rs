@@ -77,9 +77,47 @@ pub struct ClassKit {
     /// Whether no parry takes its ambushes' weapon blows (its
     /// `AmbushUnparried` passive).
     pub ambush_unparried: bool,
+    /// Its `TargetAurasDamage` passives (Virulent Load): more damage to a
+    /// unit bearing its own auras of every listed spell.
+    pub aura_damage: Vec<AuraDamage>,
     /// Its always-on procs (its `Proc` passives, ADR 0114): each passive
     /// ability's durationless `Proc` effects as `(spell, leaf)`.
     pub procs: Vec<(SpellId, u8)>,
+}
+
+/// A `TargetAurasDamage` passive (the PlagueDoctor's Virulent Load): the
+/// class's spells deal `percent` more damage of `category` (any, without
+/// one) to a unit bearing the fighter's own auras of every spell in
+/// `auras`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AuraDamage {
+    pub auras: Vec<SpellId>,
+    pub category: Option<DamageCategory>,
+    pub percent: u32,
+}
+
+impl AuraDamage {
+    /// The percent it adds to a blow of `categories` from `dealer` to a
+    /// unit bearing `auras`: its own, or 0.
+    pub fn percent_for(
+        &self,
+        categories: &[DamageCategory],
+        dealer: usize,
+        auras: &crate::auras::Auras,
+    ) -> i32 {
+        let fits = self
+            .category
+            .is_none_or(|category| categories.contains(&category));
+        let bears = self
+            .auras
+            .iter()
+            .all(|&spell| crate::conditions::has_aura(auras, spell, Some(dealer)));
+        if fits && bears {
+            i32::try_from(self.percent).unwrap_or(i32::MAX)
+        } else {
+            0
+        }
+    }
 }
 
 /// A class's passive modifiers (ADR 0098), resolved from its `passives`.
@@ -293,6 +331,20 @@ impl ArenaKit {
                         .fold(0, u32::saturating_add),
                     ambush_unparried: passive_sources(data, file)
                         .any(|effect| matches!(effect, PassiveEffectData::AmbushUnparried)),
+                    aura_damage: passive_sources(data, file)
+                        .filter_map(|effect| match effect {
+                            PassiveEffectData::TargetAurasDamage {
+                                auras,
+                                percent,
+                                category,
+                            } => Some(AuraDamage {
+                                auras: auras.iter().filter_map(|id| data.spell_id(id)).collect(),
+                                category: *category,
+                                percent: *percent,
+                            }),
+                            _ => None,
+                        })
+                        .collect(),
                     procs: passive_sources(data, file)
                         .filter_map(|effect| match effect {
                             PassiveEffectData::Proc { ability } => data.spell_id(ability),
@@ -333,6 +385,7 @@ impl ArenaKit {
                     companion: None,
                     ambush_percent: 0,
                     ambush_unparried: false,
+                    aura_damage: Vec::new(),
                     procs: Vec::new(),
                 },
             })
@@ -386,6 +439,7 @@ fn passive_sources<'a>(
 ) -> impl Iterator<Item = &'a data::PassiveEffectData> {
     file.includes
         .iter()
+        .filter(|_| file.takes_included_passives())
         .filter_map(|id| data.class(id))
         .chain(std::iter::once(file))
         .flat_map(|class| &class.passives)
@@ -487,6 +541,7 @@ fn passives_from_data(data: &'static CombatData, file: &data::ClassData) -> Pass
     let effects = file
         .includes
         .iter()
+        .filter(|_| file.takes_included_passives())
         .filter_map(|id| data.class(id))
         .chain(std::iter::once(file))
         .flat_map(|class| &class.passives)
@@ -528,6 +583,7 @@ fn passives_from_data(data: &'static CombatData, file: &data::ClassData) -> Pass
             | PassiveEffectData::Companion { .. }
             | PassiveEffectData::AmbushDamage { .. }
             | PassiveEffectData::AmbushUnparried
+            | PassiveEffectData::TargetAurasDamage { .. }
             | PassiveEffectData::Proc { .. } => None,
         })
         .collect();

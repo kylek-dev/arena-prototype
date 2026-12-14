@@ -181,11 +181,14 @@ when = [
 [[rules]]
 ability = "crowd_pleaser"
 
-# Heel Cutter kept on a target that could run.
+# Heel Cutter kept on a target that could run, not on one immune to slows:
+# the cut lands but its slow is refused, so the target never bears it and
+# the rule would fire again every global cooldown.
 [[rules]]
 ability = "heel_cutter"
 when = [
   { type = "TargetLacksAura", ability = "heel_cutter" },
+  { type = "TargetNotImmune" },
   { type = "ResourceAtLeast", resource = "Momentum", amount = 30 },
 ]
 

@@ -862,3 +862,39 @@ fn the_shade_is_untargetable_by_its_own_side_and_its_areas_too() {
     assert!(heals(&events, 0) > 0);
     assert_eq!(heals(&events, shade), 0);
 }
+
+/// [`sees_for`], what bots read before they aim: a Fallback relay sees
+/// from the companion when the caster's sight is blocked, a plain spell
+/// from the caster, and an area around a summon (Carrion Bloom) always.
+#[test]
+fn sight_for_a_spell_is_read_as_the_server_reads_it() {
+    let mut arena = fixture_match(2);
+    let hound = call_hound(&mut arena, 0);
+    let mut layout = arena.layout.clone();
+    layout.pillars = vec![crate::map::Pillar {
+        center: Position { x: 45_000, z: 0 },
+        half_x: 2_000,
+        half_z: 2_000,
+    }];
+    place(&mut arena, 0, 45_000, -10_000);
+    place(&mut arena, 2, 45_000, 10_000);
+    place(&mut arena, hound, 52_000, 8_000);
+    let sees = |arena: &Arena, layout: &crate::map::Layout, spell: &str| {
+        sees_for(&arena.fighters, layout, 0, 2, SpellId::named(spell))
+    };
+    assert!(
+        sees(&arena, &layout, "test_relay_mend"),
+        "through the hound"
+    );
+    assert!(!sees(&arena, &layout, "mend"), "the caster's own sight");
+    assert!(
+        sees(&arena, &layout, "carrion_bloom"),
+        "the summon's to reach"
+    );
+    // The hound behind the pillar too: nothing sees the ally.
+    place(&mut arena, hound, 45_000, -12_000);
+    assert!(!sees(&arena, &layout, "test_relay_mend"));
+    // Without the pillar the caster sees it itself.
+    layout.pillars.clear();
+    assert!(sees(&arena, &layout, "mend"));
+}

@@ -148,7 +148,7 @@ pub fn run_matches_observed(
 
         let mut match_combat = CombatMetrics::default();
         let mut inputs = [ActorInput::default(); MAX_TEAM * 2];
-        let mut memories = [Memory::on(layout); MAX_TEAM * 2];
+        let mut memories: [Memory; MAX_TEAM * 2] = std::array::from_fn(|_| Memory::on(layout));
         observer.start(&arena);
 
         while arena.result().is_none() {

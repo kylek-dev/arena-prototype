@@ -1,8 +1,10 @@
 # Test melee class: a test fixture (ADR 0099), not a roster class. Every
 # melee class of the roster waits for its kit (`playable = false`), so this
 # class lets tests, `arena-headless --classes` and custom matches
-# (`/dev/match?classes=`) play auto attacks before then: the PlagueDoctor's
-# shared 4-spell kit (`includes`) and a sap, with a one-handed weapon. Since
+# (`/dev/match?classes=`) play auto attacks before then: the shared
+# 4-spell kit (`includes` the test class with `include_tags`: only the
+# shared kit, moved there from the PlagueDoctor's file in its Phase 3
+# slice 1, not the test spells) and a sap, with a one-handed weapon. Since
 # slice 1.3a it also carries the area fixtures (ADR 0100), one per area
 # shape, kept off the default `test` class so default gameplay is unchanged,
 # since slice 1.3b the ground-target fixtures (ADR 0101), and since slice
@@ -41,8 +43,12 @@ health_pool = 30_000
 # target and the weapon swings at it (ADR 0099).
 attack = { weapon = true }
 # The kit starts with every ability of these classes, in their order.
-includes = ["plaguedoctor"]
-summary = "A test fixture: the PlagueDoctor's 4-spell kit, a sap, and the area, ground, zone, shield, modifier, immunity, parry, dispel, movement, school and resource test spells, with a one-handed weapon."
+includes = ["test"]
+# Only the shared arena kit (Pulse, Rift Bolt, Quell, Mend), not the test
+# class's test spells or passive: the kit it had before the PlagueDoctor's
+# own kit replaced the shared one.
+include_tags = ["shared_kit"]
+summary = "A test fixture: the shared 4-spell kit, a sap, and the area, ground, zone, shield, modifier, immunity, parry, dispel, movement, school and resource test spells, with a one-handed weapon."
 # The in-game class guide (ADR 0124): a minimal one for this test class,
 # checked against its kit (`checked`).
 [guide]
@@ -63,7 +69,7 @@ counterplay = [
 ]
 checked = true
 
-# The PlagueDoctor's Mana, unchanged, so the included kit costs what it
+# The test class's Mana, unchanged, so the included kit costs what it
 # costs the test class.
 [[resources]]
 id = "Mana"

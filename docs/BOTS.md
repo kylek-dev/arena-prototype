@@ -17,7 +17,9 @@ Every tick a standing bot outside the preparation phase:
 2. Picks the enemy it chases: the nearest enemy player it may target (not
    untargetable, not hidden from it in stealth), else the nearest enemy
    summon. It walks toward it (a class with a weapon closes to melee reach,
-   others keep to most of their attack's range) and faces it. With nobody
+   others keep to 80% of their own class's basic spell's range, from the
+   data: Bile Needle's 30 m, Pulse's 6 m; before 2026-12-14 every caster
+   used Pulse's) and faces it. With nobody
    in sight it walks to the middle of the map's floor (`Layout::centre`,
    which whoever drives the bot passes in its `Memory`), stopping within
    its list's `search_arrive_mm`, so enemies hidden in stealth are met;
@@ -30,11 +32,22 @@ Every tick a standing bot outside the preparation phase:
    tick, not even its attack input (it keeps moving).
 5. With no rule firing, presses the attack input
    ([ADR 0125](decisions/0125-attack-input-per-class.md)): a weapon engages
-   the target once, a caster casts its basic spell.
+   the target once, a caster casts its basic spell, standing still for it
+   when the spell is timed and cannot be cast moving (Bile Needle, Pallid
+   Bolt; before 2026-12-14 the bot kept orbiting and the cast was refused
+   as moving). It never presses its basic spell at a target a pillar hides
+   (`Memory::sight`, the map, set by whoever drives the bot): it walks
+   toward the target turned 60° to one side (the side changing every 3 s)
+   until it sees it again (a fighter with a weapon keeps closing in at full
+   speed instead); before 2026-12-14 two casters behind a pillar
+   stood and were refused every tick. It presses nothing while it has
+   lost control (stunned, incapacitated or feared), nor a basic spell it
+   could not use now (silenced, locked out, or for a timed one airborne or
+   thrown); before 2026-12-14 a stunned PlagueDoctor was refused 47 Bile
+   Needles a match against the Gladiator.
 
 During the preparation phase ([ADR 0119](decisions/0119-preparation-phase.md))
-it only buffs itself, as before. The rules still judge every action; bots do
-not check line of sight.
+it only buffs itself, as before. The rules still judge every action.
 
 ## A rule fires when
 
@@ -42,10 +55,17 @@ not check line of sight.
   cooldown (a charge left), affordable, off the global cooldown unless it
   ignores it, not stopped by a control (`usable_while` counts), a school
   lockout or the bot's own timed move, and for a timed cast that must stand
-  still, on the ground;
-- a **target** from `on` is in the ability's range (its minimum included);
-  for a ground ability the point is that enemy's feet; a self ability needs
-  no range;
+  still, on the ground and not thrown (a knockback or pull counts as
+  moving);
+- a **target** from `on` is in the ability's range (its minimum included)
+  and in sight: with the map in its memory (`Memory::sight`) a rule passes
+  by a unit a pillar hides from the spell, as the server decides it
+  (`arena_sim::arena::sees_for`: a relayed spell sees from the companion
+  it goes through, an area around one of the bot's summons such as
+  Carrion Bloom is the summon's to reach), since the server would refuse it (before
+  2026-12-14 a PlagueDoctor stood for a Caustic Rupture behind a pillar,
+  refused up to 14 times a match, and Slumber Phial 5.5); for a ground
+  ability the point is that enemy's feet; a self ability needs no range;
 - the ability's **own cast conditions** in its class data hold (Decapitate's
   health window, for example);
 - every condition in `when` holds; and
@@ -76,7 +96,9 @@ when = [{ type = "HasAura", ability = "become_the_dark" }]
 ```
 
 A class with no file plays the list of the first class it `includes` (the
-`test` and `test_melee` fixtures play the PlagueDoctor's). Every class a seat
+`test_melee` fixture plays the `test` class's, `assets/data/bots/test.toml`,
+which holds the shared arena kit's list the PlagueDoctor played until it got
+its own kit). Every class a seat
 may play must have a list, its own or an included one; a class with
 `playable = false` may not have one yet.
 
@@ -117,7 +139,7 @@ fail without one).
 | `TargetFree` | | It is none of those. |
 | `TargetShielded` | | The target bears an absorb shield. |
 | `TargetSnared` | | The target is rooted or slowed (Chainsweep's larger Zeal). |
-| `Afflicted` | | The bot bears an effect the rule's own cleanse takes, by that ability's types and categories (Burn Clean's damage over time); the rule's ability must cleanse. |
+| `Afflicted` | | The bot bears an effect the rule's own cleanse takes, by that ability's types and categories (Burn Clean's damage over time) or, for a cleanse of several parts, by any of them (Purging Salts' Poison and Nature damage over time or its one root or slow); the rule's ability must cleanse. |
 | `TargetAfflicted` | | The target (an ally, for an `Ally` rule) bears such an effect. |
 | `Snared` | | The bot is rooted or slowed. |
 | `LostControlFor` | `at_least_ms` (1–60000) | The bot has been stunned, incapacitated or feared that long since it first saw it (diminishing returns do not shorten the wait). Break Free's rule. |
@@ -127,6 +149,7 @@ fail without one).
 | `EnemyUnitWithin` | `within_mm` | An enemy summon or companion stands within. |
 | `SummonsAtLeast` | `unit`, `count` (1 to the unit's cap with every raise) | The bot has at least that many living summons of `unit`, a unit of its own class's `[[units]]` ("at least two Ghouls"). |
 | `TargetPurgeable` | | The target bears a buff the rule's own purge takes, by that ability's types and tiers (Rend the Ward's shield or Magic buff); the rule's ability must purge. |
+| `TargetNotImmune` | | None of what the rule's ability does to its target is refused by the target's immunities, read from that ability's data: its damage (all damage, or one of its categories), the debuffs it leaves (crowd control, roots and slows, every harmful effect) and its knockbacks, pulls and teleports. Keeps a slow-keeping rule (`TargetLacksAura` of its own slow) from firing into an immunity to slows every global cooldown. The rule's ability must deal damage, leave a debuff or move its target. |
 | `SummonNearTarget` | `unit`, `within_mm` | One of the bot's living `unit`s stands within that distance of the rule's target, centre to centre (Clutching Dead's Ghoul beside the target). |
 | `InCombat` / `OutOfCombat` | | The bot has (not) dealt or taken damage within `resources.out_of_combat_ms` (ADR 0112): Draw the Veil costs no cooldown out of combat. |
 
@@ -142,7 +165,8 @@ hold with `on` or `chance_percent`; an ability that does not exist or is outside
 `range_of` or `marked_with`; an `on` that does not fit the ability's target
 (an enemy for a self ability, or the reverse); percentages, chances,
 amounts, distances, waits, enemy counts, charge counts and summon counts
-out of bounds; a resource the class lacks; a unit unknown or not of the
+out of bounds; `TargetNotImmune` on an ability that neither damages, leaves
+a debuff nor moves its target; a resource the class lacks; a unit unknown or not of the
 class; both or neither of `mm` and `range_of`; a
 missing `search_arrive_mm` or one outside 1 to 65,535; more than
 64 rules or 8 conditions a rule; an empty list; a second file for one class;
@@ -261,3 +285,35 @@ spent; Gravemire on a free target within 12 m; Rend the Ward on any
 other enemy bearing one; Soulwither on the target, then the other enemy; Hollow
 Brand on a target without it; Weight of Years on a free target within 15 m
 without it; Requiem Spike from 70 Suffering; Pallid Bolt as the builder.
+
+## The PlagueDoctor
+
+`assets/data/bots/plaguedoctor.toml`, from its gameplay loop and guide; its
+proof opponent is the Necromancer (a caster with casts to needle, Ghouls
+that close to melee for Resin Bloom, Choke Spores and Censer Vault, curses
+and roots for Purging Salts and Quicksilver Tonic, Magic buffs and shields
+for Lye Wash, and summons that carry strains). Mithridate below 35% in
+combat; Break Free; Throat Needle on any cast past 467 ms, Choke Spores on
+one while the needle cools, or with two enemies in its cone. Defence: Waxed
+Coat below 70% in combat; Purging Salts on itself, then an ally, when
+afflicted; Quicksilver Tonic when snared with the salts spent or under 25
+Mana; Resin Bloom
+with an enemy in its ring; Censer Vault with an enemy within 5 m once the
+bloom cools; Quarantine Shroud on an ally below 75% in combat; Slumber
+Phial on a free target not immune to it below 60% with Theriac ready, then Theriac below 55%
+or below 60% behind its own sleeping target, and a hold while its own
+Slumber Phial holds the target. Burst: Mercy Dose
+(its own gate: below 30%); Plague Bell with both strains on the target and
+40 Toxicity; Slumber Phial on the other enemy in the bell (not immune); Rigor Dart on a
+free target with Caustic Rupture ready and its Toxicity, or in the bell;
+Caustic Rupture into a control, in the bell or on both its strains (its
+own 40 Toxicity, before 2026-12-14 60 on Sallow Fever: it fired 0.7 times
+a match), each above 30% (Mercy Dose's), or from 85; Fume Flask on a
+rooted target, or from 65 Toxicity while the bell cools; Lye Wash on any
+enemy bearing a buff it takes; Toxic Dart and Wasting Ague on the target,
+then the other enemy, only where the strain is missing (a recast restarts
+it) and not refused by an immunity, with Mana kept for the rest; Numbroot Dart on a summon
+or the target within 10 m with Mana to spare, never into an immunity to
+slows (`TargetNotImmune`: before 2026-12-14 4.6 of its 5.1 darts a match
+went into the Gladiator's, taking the global cooldowns Bile Needle
+needed); Bile Needle as the builder.

@@ -52,6 +52,7 @@ pub static UNIT_KIT: ClassKit = ClassKit {
     companion: None,
     ambush_percent: 0,
     ambush_unparried: false,
+    aura_damage: Vec::new(),
     procs: Vec::new(),
 };
 

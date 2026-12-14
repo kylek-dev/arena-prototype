@@ -8,7 +8,7 @@ use arena_sim::arena::{ActorInput, Axes, CastAction, Combatant, Position, attack
 use arena_sim::auras::AuraEffect;
 use arena_sim::spells::{Attack, Control, SpellId};
 
-use crate::bots::{BotData, Choice, View, choose, pick};
+use crate::bots::{BotData, Choice, View, choose, pick, usable};
 
 /// Small deterministic generator (`xorshift64*`), so headless and bot runs
 /// can be repeated bit-for-bit from the same seed.
@@ -41,7 +41,7 @@ impl Rng {
 
 /// What one bot remembers between its decisions: the policy's only state,
 /// kept by whoever drives the bot, one per actor.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Memory {
     /// The tick the bot first saw itself lose control (stunned,
     /// incapacitated or feared), while it still has.
@@ -54,6 +54,11 @@ pub struct Memory {
     /// set by whoever drives the bot: with nobody in sight the bot walks
     /// there. `None`: it stands.
     pub centre: Option<Position>,
+    /// The map, for line of sight, set by whoever drives the bot: its
+    /// attack input is never pressed at a target hidden behind a pillar
+    /// (the server would refuse it every tick); it walks round instead.
+    /// `None`: it does not check sight.
+    pub sight: Option<std::sync::Arc<arena_sim::map::Layout>>,
 }
 
 impl Memory {
@@ -61,8 +66,17 @@ impl Memory {
     pub fn on(layout: &arena_sim::map::Layout) -> Self {
         Self {
             centre: Some(layout.centre()),
+            sight: Some(std::sync::Arc::new(layout.clone())),
             ..Self::default()
         }
+    }
+
+    /// Whether a pillar of its map hides `to` from `from` (never without
+    /// the map).
+    fn blocked(&self, from: Position, to: Position) -> bool {
+        self.sight
+            .as_ref()
+            .is_some_and(|layout| from != to && !layout.line_of_sight(from, to))
     }
 }
 
@@ -80,9 +94,12 @@ impl Memory {
 /// 0112); with nobody in sight it walks to the middle of the floor. Only
 /// spells of the fighter's kit are ever tried (ADR 0095).
 ///
-/// The rules judge every action (range, line of sight, cooldowns, resources);
-/// bots deliberately omit LOS checks so pillar blocks and interrupts occur
-/// naturally in play.
+/// The rules judge every action (range, line of sight, cooldowns,
+/// resources). With the map in its memory (`Memory::sight`) a bot never
+/// aims at what a pillar hides from the spell (its rules pass such a
+/// target by, as the server decides sight: [`arena_sim::arena::sees_for`]),
+/// and a caster walks round the pillar rather than standing to be refused;
+/// a fighter with a weapon keeps closing in.
 pub fn decide(
     actor: usize,
     tick: u64,
@@ -120,10 +137,12 @@ pub fn decide(
     } else {
         None
     };
+    let sight = memory.sight.clone();
     let mut view = View {
         actor,
         tick,
         fighters,
+        sight: sight.as_deref(),
         target: None,
         lost_control_ticks: memory
             .lost_control_since
@@ -220,7 +239,17 @@ pub fn decide(
         };
     }
 
-    let movement = chase(actor, tick, me, distance, dx, dz, rng);
+    // A target behind a pillar: a caster walks round it to win back sight
+    // (it would otherwise stand and be refused its attack every tick); a
+    // fighter with a weapon keeps closing in at full speed, its chase's
+    // wander rounding the pillar.
+    let hidden = memory.blocked(me.position, enemy.position);
+    let melee = arena_sim::spells::class_kit(me.class).auto_attack.is_some();
+    let movement = if hidden && !melee {
+        round_the_pillar(actor, tick, distance, dx, dz)
+    } else {
+        chase(actor, tick, me, distance, dx, dz, rng)
+    };
 
     // The class's priority list (ADR 0126). A timed cast that must stand
     // still is cast standing; a hold keeps the bot moving with nothing
@@ -253,29 +282,38 @@ pub fn decide(
     }
 
     // The attack input (ADR 0125): a weapon engages the target it chases
-    // (once: its swings then stay on it), a caster casts its basic spell.
+    // (once: its swings then stay on it), a caster casts its basic spell,
+    // standing for a timed one that must be cast still (Bile Needle,
+    // Pallid Bolt), as a rule's is. Never while the bot has lost control,
+    // nor a spell it could not use now (silenced, locked out, flying or
+    // thrown): the server would refuse it every tick.
     let action = match arena_sim::spells::class_kit(me.class).attack {
+        _ if view.lost_control_ticks.is_some() => None,
         Some(Attack::Weapon) => {
             let engaged = me
                 .engaged
                 .is_some_and(|engaged| engaged.actor == index && engaged.chosen);
             (!engaged).then_some(CastAction::Attack { target: index })
         }
-        Some(Attack::Spell(attack)) => (distance <= f64::from(attack.spell().range)
-            && !me.lockouts.blocks(attack.spell())
-            && me.gcd_remaining == 0
-            && me.cooldowns[attack.index()] == 0
-            && can_afford(me, attack))
-        .then_some(CastAction::Cast {
-            spell: attack,
-            target: Some(index),
-        }),
+        Some(Attack::Spell(attack)) => {
+            (distance <= f64::from(attack.spell().range) && !hidden && usable(me, attack))
+                .then_some(CastAction::Cast {
+                    spell: attack,
+                    target: Some(index),
+                })
+        }
         None => None,
     };
+    let stands = matches!(action, Some(CastAction::Cast { spell, .. })
+        if me.spell(spell).cast_ticks > 0 && !me.spell(spell).can_cast_while_moving);
     ActorInput {
-        movement: Some(movement),
+        movement: Some(if stands {
+            Axes { x: 0, z: 0 }
+        } else {
+            movement
+        }),
         facing: Some(facing),
-        jump: rng.unit() < 1.0 / 90.0,
+        jump: !stands && rng.unit() < 1.0 / 90.0,
         action,
         rewind_ticks: 0,
         cast_buffer_ticks: 0,
@@ -284,7 +322,7 @@ pub fn decide(
 
 /// Where a bot walks toward its target `distance` away (`dx`, `dz`): a
 /// fighter with a weapon fights inside melee reach (ADR 0099), others keep
-/// to most of their attack's range and step back inside 2.5 m; close
+/// to most of their own basic spell's range and step back inside 2.5 m; close
 /// enough, it orbits its target instead of standing still, and farther it
 /// closes in with a little wander so it rounds pillars.
 fn chase(
@@ -306,7 +344,7 @@ fn chase(
         );
         (reach * 0.8, reach * 0.4)
     } else {
-        (f64::from(attack_range()) * 0.8, 2_500.0)
+        (f64::from(basic_range(me)) * 0.8, 2_500.0)
     };
     if distance < close_at {
         // Orbit/strafe around the target instead of standing frozen during GCDs or lockouts.
@@ -338,6 +376,37 @@ fn chase(
         }
     }
 }
+
+/// The reach a bot without a weapon keeps to: its class's basic spell's
+/// range (ADR 0125; Bile Needle's 30 m, Pulse's 6 m), the shared attack
+/// range for a class whose data names none.
+fn basic_range(me: &Combatant) -> u32 {
+    match arena_sim::spells::class_kit(me.class).attack {
+        Some(Attack::Spell(attack)) => u32::from(attack.spell().range),
+        _ => attack_range() as u32,
+    }
+}
+
+/// A step round a pillar hiding the target `distance` away (`dx`, `dz`):
+/// toward it, turned 60° to one side (the side changes every 3 s, so a bot
+/// caught on a face tries the other way).
+fn round_the_pillar(actor: usize, tick: u64, distance: f64, dx: f64, dz: f64) -> Axes {
+    let (ux, uz) = (dx / distance, dz / distance);
+    let side = if (actor + (tick / 90) as usize).is_multiple_of(2) {
+        1.0
+    } else {
+        -1.0
+    };
+    let (sin, cos) = (SIN_60 * side, COS_60);
+    Axes {
+        x: ((ux * cos - uz * sin) * 1000.0) as i16,
+        z: ((ux * sin + uz * cos) * 1000.0) as i16,
+    }
+}
+
+/// sin 60° and cos 60°, for [`round_the_pillar`]'s turn.
+const SIN_60: f64 = 0.866_025_403_784_438_6;
+const COS_60: f64 = 0.5;
 
 /// One tick of a bot in the preparation phase (ADR 0119): it stands in its
 /// start room and casts the first spell of its kit that the phase allows
@@ -702,11 +771,12 @@ mod tests {
         use arena_sim::classes::Class;
         let pd = Combatant::of_class(Class::PlagueDoctor, Position { x: 0, z: 0 }, 0);
         let test = Combatant::of_class(Class::Test, Position { x: 0, z: 0 }, 0);
-        for key in ["pulse", "rift_bolt", "quell", "mend"] {
-            assert!(can_afford(&pd, SpellId::named(key)), "{key}");
+        for key in ["pulse", "rift_bolt", "quell", "mend", "haft_strike"] {
+            assert!(!can_afford(&pd, SpellId::named(key)), "{key}");
+            assert!(can_afford(&test, SpellId::named(key)), "{key}");
         }
-        assert!(!can_afford(&pd, SpellId::named("haft_strike")));
-        assert!(can_afford(&test, SpellId::named("haft_strike")));
+        assert!(can_afford(&pd, SpellId::named("bile_needle")));
+        assert!(!can_afford(&test, SpellId::named("bile_needle")));
     }
 
     /// A bot with a weapon closes to melee reach before it strafes (ADR
@@ -965,5 +1035,206 @@ mod tests {
             assert_eq!(input.action, None, "{input:?}");
             assert!(input.movement.is_some_and(|m| m.z < -500), "{input:?}");
         }
+    }
+
+    /// A PlagueDoctor with nothing else to press: no Mana, no Toxicity.
+    fn idle_plaguedoctor(at: Position) -> Combatant {
+        use arena_sim::classes::{Class, Resource};
+        let mut me = Combatant::of_class(Class::PlagueDoctor, at, 0);
+        me.set_resource(Resource::Mana, 0);
+        me.set_resource(Resource::Toxicity, 0);
+        me
+    }
+
+    /// A caster never presses its attack at a target a pillar hides (the
+    /// server would refuse it every tick, and two such casters froze): it
+    /// walks round the pillar instead, and casts once it sees again.
+    #[test]
+    fn a_caster_walks_round_a_pillar_instead_of_casting_into_it() {
+        use arena_sim::classes::Class;
+        use arena_sim::map::{Layout, Pillar};
+        let layout = Layout {
+            half_x: 40_000,
+            half_z: 40_000,
+            pillars: vec![Pillar {
+                center: Position { x: 0, z: -10_000 },
+                half_x: 2_000,
+                half_z: 2_000,
+            }],
+            ..Layout::default()
+        };
+        let me = idle_plaguedoctor(Position { x: 0, z: 0 });
+        let enemy = Combatant::of_class(Class::Test, Position { x: 0, z: -20_000 }, 0);
+        let fighters = [me.clone(), enemy.clone()];
+        let mut memory = Memory::on(&layout);
+        for tick in 0..20 {
+            let input = decide(0, tick, &fighters, &mut Rng::new(tick), &mut memory);
+            assert_eq!(input.action, None, "{input:?}");
+            let walk = input.movement.expect("it walks");
+            // Toward the target (−Z), turned well to one side.
+            assert!(walk.z < 0 && walk.x.abs() > 500, "{walk:?}");
+        }
+        // In sight (no pillar), it casts Bile Needle, standing.
+        let mut memory = Memory::on(&Layout {
+            pillars: Vec::new(),
+            ..layout
+        });
+        let input = decide(0, 0, &fighters, &mut Rng::new(0), &mut memory);
+        assert_eq!(
+            input.action,
+            Some(CastAction::Cast {
+                spell: SpellId::named("bile_needle"),
+                target: Some(1),
+            })
+        );
+        assert_eq!(input.movement, Some(Axes { x: 0, z: 0 }));
+    }
+
+    fn pillar_layout() -> arena_sim::map::Layout {
+        use arena_sim::map::{Layout, Pillar};
+        Layout {
+            half_x: 40_000,
+            half_z: 40_000,
+            pillars: vec![Pillar {
+                center: Position { x: 0, z: -10_000 },
+                half_x: 2_000,
+                half_z: 2_000,
+            }],
+            ..Layout::default()
+        }
+    }
+
+    /// Walking round the pillar wins back sight: stepped along its own
+    /// walk (150 mm a tick), a caster behind a pillar casts Bile Needle
+    /// within 2 s, from where it sees its target.
+    #[test]
+    fn a_caster_behind_a_pillar_regains_sight_and_casts() {
+        use arena_sim::classes::Class;
+        let layout = pillar_layout();
+        let mut fighters = [
+            idle_plaguedoctor(Position { x: 0, z: 0 }),
+            Combatant::of_class(Class::Test, Position { x: 0, z: -20_000 }, 0),
+        ];
+        let mut memory = Memory::on(&layout);
+        let cast = (0..60).find_map(|tick| {
+            let input = decide(0, tick, &fighters, &mut Rng::new(tick), &mut memory);
+            if input.action.is_some() {
+                return Some((tick, input.action));
+            }
+            let walk = input.movement.expect("it walks");
+            fighters[0].position.x += i32::from(walk.x) * 150 / 1000;
+            fighters[0].position.z += i32::from(walk.z) * 150 / 1000;
+            None
+        });
+        let (tick, action) = cast.expect("it casts within 2 s");
+        assert!(tick > 0, "hidden at first");
+        assert_eq!(
+            action,
+            Some(CastAction::Cast {
+                spell: SpellId::named("bile_needle"),
+                target: Some(1),
+            })
+        );
+        assert!(layout.line_of_sight(fighters[0].position, fighters[1].position));
+    }
+
+    /// The walk round a pillar turns 60° to one side and changes side
+    /// every 3 s (90 ticks), the two sides mirrored; actors of the other
+    /// parity start on the other side.
+    #[test]
+    fn the_walk_round_a_pillar_changes_side_every_3_s() {
+        let walk = |actor, tick| round_the_pillar(actor, tick, 10_000.0, 0.0, -10_000.0);
+        let first = walk(0, 0);
+        assert!(first.z < -400 && first.x.abs() > 800, "{first:?}");
+        assert_eq!(walk(0, 89), first);
+        let flipped = walk(0, 90);
+        assert_eq!((flipped.x, flipped.z), (-first.x, first.z));
+        assert_eq!(walk(0, 180), first);
+        assert_eq!(walk(1, 0), flipped);
+    }
+
+    /// A fighter with a weapon does not walk round a pillar: it keeps
+    /// closing in at full speed (its chase's small wander rounds it).
+    #[test]
+    fn a_weapon_keeps_closing_in_behind_a_pillar() {
+        use arena_sim::classes::Class;
+        let fighters = [
+            Combatant::of_class(Class::Gladiator, Position { x: 0, z: 0 }, 0),
+            Combatant::of_class(Class::Test, Position { x: 0, z: -20_000 }, 0),
+        ];
+        let mut memory = Memory::on(&pillar_layout());
+        for tick in 0..20 {
+            let input = decide(0, tick, &fighters, &mut Rng::new(tick), &mut memory);
+            let walk = input.movement.expect("it walks");
+            assert!(walk.z < -900, "{walk:?}");
+        }
+    }
+
+    /// The attack input waits out a lost control (the server would refuse
+    /// it every tick: 47 refused Bile Needles a match against the
+    /// Gladiator) and, for a timed basic spell, a flight; a weapon does not
+    /// engage while stunned either.
+    #[test]
+    fn the_attack_input_waits_out_a_control_and_a_flight() {
+        use arena_sim::classes::Class;
+        let enemy = Combatant::of_class(Class::Test, Position { x: 0, z: -20_000 }, 0);
+        let press = |me: Combatant| {
+            decide(
+                0,
+                0,
+                &[me, enemy.clone()],
+                &mut Rng::new(0),
+                &mut Memory::default(),
+            )
+            .action
+        };
+        let me = idle_plaguedoctor(Position { x: 0, z: 0 });
+        assert_eq!(
+            press(me.clone()),
+            Some(CastAction::Cast {
+                spell: SpellId::named("bile_needle"),
+                target: Some(1),
+            })
+        );
+        assert_eq!(press(stunned(me.clone(), 30)), None, "stunned");
+        let mut flying = me;
+        flying.height = 500;
+        assert_eq!(press(flying), None, "in the air");
+        let gladiator = Combatant::of_class(Class::Gladiator, Position { x: 0, z: -19_000 }, 0);
+        assert!(
+            !matches!(
+                press(stunned(gladiator, 30)),
+                Some(CastAction::Attack { .. })
+            ),
+            "a stunned weapon does not engage"
+        );
+    }
+
+    /// A caster keeps to most of its own basic spell's range: a
+    /// PlagueDoctor (Bile Needle, 30 m) 20 m out circles its target where
+    /// the test class (Pulse, 6 m) closes in; a weapon still closes to
+    /// melee reach (above).
+    #[test]
+    fn casters_keep_to_their_own_basic_spells_range() {
+        use arena_sim::classes::Class;
+        let enemy = Combatant::of_class(Class::Gladiator, Position { x: 0, z: -20_000 }, 0);
+        // How much of its walk heads at the target (−Z), per mille.
+        let toward = |me: Combatant| {
+            let input = decide(
+                0,
+                0,
+                &[me, enemy.clone()],
+                &mut Rng::new(1),
+                &mut Memory::default(),
+            );
+            let walk = input.movement.expect("it walks");
+            -i32::from(walk.z)
+        };
+        let far = attack_range() * 2;
+        assert!(far < 20_000 && 20_000 < 30_000 * 8 / 10);
+        assert!(toward(idle_plaguedoctor(Position { x: 0, z: 0 })).abs() < 300);
+        let mut test = Combatant::of_class(Class::Test, Position { x: 0, z: 0 }, 0);
+        test.set_resource(arena_sim::classes::Resource::Mana, 0);
+        assert!(toward(test) > 700);
     }
 }

@@ -1,17 +1,19 @@
 import type { SpellKey } from "../casting";
-import { CLASSES, DEFAULT_CLASS, SPELLS } from "../../generated/spells.js";
+import { SPELLS } from "../../generated/spells.js";
 import { barLayout, type Layout } from "../layout/model";
 export type AbilityId = SpellKey;
 const ids = (rows: typeof SPELLS) => rows.map((spell) => spell.id);
 const crowdControl = (spell: (typeof SPELLS)[number]) =>
   spell.effects.some((effect) => effect.type === "ApplyCC");
-/** The classes the default class includes (ADR 0095): the shared arena kit's. */
-const SHARED_KIT_CLASSES: readonly string[] =
-  CLASSES.find((row) => row.id === DEFAULT_CLASS)?.includes ?? [];
+/** The tag the shared arena kit's abilities carry in the data (ADR 0048:
+ * Pulse, Rift Bolt, Quell and Mend, the test class's since the
+ * PlagueDoctor's own kit replaced them). */
+export const SHARED_KIT_TAG = "shared_kit";
 /** The shared arena kit's spells and the abilities every playable class
  * has (no class of their own: Break Free, ADR 0104). */
-const shared = (spell: (typeof SPELLS)[number]) =>
-  spell.class === null || SHARED_KIT_CLASSES.includes(spell.class);
+export const isSharedKitSpell = (spell: (typeof SPELLS)[number]): boolean =>
+  spell.class === null || (spell.tags ?? []).includes(SHARED_KIT_TAG);
+const shared = isSharedKitSpell;
 /** The shared arena kit, in data order: a new bar starts with these, Break
  * Free in slot 5 (its default slot may move with the action bar work of
  * phase 2). */

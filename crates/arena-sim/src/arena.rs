@@ -6754,6 +6754,28 @@ fn relayed_context<'a>(
     })
 }
 
+/// Whether `actor`'s `spell` at `target` passes the line of sight the
+/// cast is checked by (ADR 0111): an area around one of its summons is the
+/// summon's to reach ([`summon_area_context`]: always), a relayed spell is
+/// seen from the companion it goes through ([`relay_via`]), any other from
+/// the caster ([`target_context`]). For bots, which never aim what the
+/// server would refuse for sight.
+pub fn sees_for(
+    fighters: &[Combatant],
+    layout: &Layout,
+    actor: usize,
+    target: usize,
+    spell: SpellId,
+) -> bool {
+    if around_summon(spell).is_some() || actor == target || target >= fighters.len() {
+        return true;
+    }
+    let to = fighters[target].position;
+    let via = relay_via(fighters, layout, actor, target, spell).unwrap_or(actor);
+    let from = fighters[via].position;
+    via == target || from == to || layout.line_of_sight(from, to)
+}
+
 /// What `actor` sees of `target` for an area around one of its summons
 /// (ADR 0111: Carrion Bloom): the ability's range and sight are the
 /// summon's to reach ([`area_anchor`], within range of the caster), so the
@@ -8812,9 +8834,10 @@ fn mirrors_of(
 
 /// The damage-done percent of a blow from `dealer` to `taker` (of
 /// `spell`, if a spell's, and `categories`): the dealer's damage-done
-/// auras that count it, its passives (a spell's blow) and `extra` (an
-/// ambush's, ADR 0112), against the state before this tick's damage
-/// (ADR 0103).
+/// auras that count it, its passives (a spell's blow: with its
+/// `TargetAurasDamage` ones, Virulent Load, read against the taker's
+/// auras) and `extra` (an ambush's, ADR 0112), against the state before
+/// this tick's damage (ADR 0103).
 fn done_percent(
     pre_combat: &[Combatant],
     (dealer, taker): (usize, usize),
@@ -8829,9 +8852,15 @@ fn done_percent(
     let from = &pre_combat[dealer];
     let passives = spell
         .map_or(0, |spell| {
-            from.class_kit()
-                .passives
+            let kit = from.class_kit();
+            let on_auras = kit
+                .aura_damage
+                .iter()
+                .map(|bonus| bonus.percent_for(categories, dealer, &pre_combat[taker].auras))
+                .fold(0, i32::saturating_add);
+            kit.passives
                 .damage_bonus_percent(spell, categories)
+                .saturating_add(on_auras)
         })
         .saturating_add(extra);
     from.auras.damage_done_percent_for(blow, passives)
@@ -12400,8 +12429,12 @@ mod tests {
     // shield fixtures' blow (`test_strike`) cooldown before Break Free's.
     // Rules 39: the Sunwarden's kit (Phase 3 slice 1) moved the spell
     // indices after it. The Necromancer's kit (Phase 3 slice 1, data only,
-    // rules unchanged) moved them again.
-    const GOLDEN_STATE_HASH: u64 = 289_185_776_562_253_700;
+    // rules unchanged) moved them again. Rules 44: the PlagueDoctor's kit
+    // (Phase 3 slice 1) replaced the shared 4-spell kit in its file, which
+    // moved to the test class (so the four's spell indices, and every
+    // index after the PlagueDoctor's, moved); the melee fixture takes the
+    // same four from the test class (`include_tags`).
+    const GOLDEN_STATE_HASH: u64 = 5_430_167_749_193_676_164;
 }
 
 #[path = "arena_zones.rs"]
@@ -12523,6 +12556,10 @@ mod sunwarden_tests;
 #[cfg(test)]
 #[path = "arena_necromancer_tests.rs"]
 mod necromancer_tests;
+
+#[cfg(test)]
+#[path = "arena_plaguedoctor_tests.rs"]
+mod plaguedoctor_tests;
 
 #[cfg(test)]
 #[path = "arena_class_change_tests.rs"]

@@ -79,10 +79,10 @@ pub fn run(layout: &Layout) -> Result<PreparationReport, String> {
         })
         .collect::<Result<_, _>>()?;
     let mut rng = Rng::new(7);
-    let mut memories = [Memory {
+    let mut memories: [Memory; 4] = std::array::from_fn(|_| Memory {
         preparation_ticks: length,
         ..Memory::default()
-    }; 4];
+    });
     report.pulse_refused = arena.can_cast(0, SpellId::attack(), Some(1)).err();
     while arena.tick() < length + AFTER_TICKS && arena.result().is_none() {
         let tick = arena.tick();

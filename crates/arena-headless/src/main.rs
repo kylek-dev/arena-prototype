@@ -33,7 +33,7 @@ const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
 const BALANCE_USAGE: &str = "usage: arena-headless balance [--classes A,B,...] [--pair A,B]... [--sizes 1,2] [--seeds 1-4] [--matches N] [--brief]\n       (bot vs bot matches of every pair of the classes, mirrors included, or of each --pair (team 0's class, team 1's); default every playable class, 1v1 and 2v2, seeds 1 to 4, 4 matches a seed; prints a summary table, then each side's detail unless --brief; docs/BALANCE.md)";
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation, Gladiator, Nightblade, Sunwarden and Necromancer scenarios and the bot proof; classes default to the test class)\n       arena-headless balance --help";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation, Gladiator, Nightblade, Sunwarden, Necromancer and PlagueDoctor scenarios and the bot proof; classes default to the test class)\n       arena-headless balance --help";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -166,6 +166,10 @@ fn main() -> ExitCode {
             }
             if let Err(message) = run_necromancer() {
                 eprintln!("arena-headless: Necromancer scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            if let Err(message) = run_plaguedoctor() {
+                eprintln!("arena-headless: PlagueDoctor scenario: {message}");
                 return ExitCode::FAILURE;
             }
             match run_bot_proof() {
@@ -839,6 +843,45 @@ fn run_necromancer() -> Result<(), String> {
         report.bloom,
         report.mantle,
         report.claws,
+        report.died,
+        report.hash
+    );
+    Ok(())
+}
+
+fn run_plaguedoctor() -> Result<(), String> {
+    use arena_headless::plaguedoctor;
+    println!("PlagueDoctor scenario (Phase 3 step b)");
+    let layout = arena_map::colosseum().layout;
+    let report = plaguedoctor::run(&layout)?;
+    for (tick, step) in &report.steps {
+        println!("tick={tick}: {step:?}");
+    }
+    plaguedoctor::check(&report)?;
+    println!(
+        "Bile Needle {:?}; Toxic Dart pulse {:?}; Catching Fever {:?}; Virulent Load needle {}; Numbroot {}%; Lye Wash {}; Throat Needle {}; Tonic {}; Salts {}; Mithridate {}; Waxed Coat {}; Theriac {}; shrouded {}; Choke {}, Resin {}, Rigor {} ticks, Slumber {} (cured {}); Censer Vault {:?}; Fume Flask {:?}; Caustic Rupture {:?}; Mercy Dose {}; died {:?}; hash {:016x}",
+        report.needle,
+        report.dart_pulse,
+        report.jumps,
+        report.virulent,
+        report.numbed,
+        report.washed,
+        report.needled,
+        report.tonic,
+        report.salts,
+        report.mithridate,
+        report.coat,
+        report.theriac,
+        report.shrouded,
+        report.choked,
+        report.rooted,
+        report.stunned,
+        report.slept,
+        report.cured,
+        report.vault,
+        report.fumes,
+        report.rupture,
+        report.mercy,
         report.died,
         report.hash
     );

@@ -1566,8 +1566,20 @@ fn shipped_classes_have_their_kits() {
             "{class:?}"
         );
     }
+    // The shared 4-spell kit is the test class's since the PlagueDoctor's
+    // own kit replaced it (its Phase 3 slice 1): the PlagueDoctor's kit is
+    // its own abilities, then Break Free.
     let shared = ["pulse", "rift_bolt", "quell", "mend", "break_free"].map(SpellId::named);
-    assert_eq!(data.kit_of(Class::PlagueDoctor), shared);
+    let plaguedoctor = data
+        .class_of(Class::PlagueDoctor)
+        .unwrap()
+        .abilities
+        .iter()
+        .map(|ability| SpellId::named(&ability.id))
+        .chain([break_free])
+        .collect::<Vec<_>>();
+    assert_eq!(data.kit_of(Class::PlagueDoctor), plaguedoctor);
+    assert_eq!(data.kit_of(Class::Test)[..4], shared[..4]);
     // The test class knows every spell but the melee fixture's own (its sap
     // and the area fixtures, ADR 0099 and ADR 0100), which come last before
     // the shared Break Free.
@@ -1589,10 +1601,7 @@ fn shipped_classes_have_their_kits() {
     let every: Vec<_> = data
         .spell_ids()
         .filter(|spell| !own.contains(spell))
-        .filter(|&spell| {
-            data.owner(spell)
-                .is_none_or(|class| class.id == "plaguedoctor" || class.id == "test")
-        })
+        .filter(|&spell| data.owner(spell).is_none_or(|class| class.id == "test"))
         .collect();
     assert_eq!(data.kit_of(Class::Test), every);
     // No area ability reaches the default test class (ADR 0100): the
@@ -1634,7 +1643,8 @@ fn shipped_classes_have_their_kits() {
     assert_eq!(resources(Class::Riftcaller), ["Flux"]);
     assert_eq!(resources(Class::Tidesinger), ["Cadence"]);
     assert_eq!(resources(Class::Test), resources(Class::PlagueDoctor));
-    // The melee fixture's kit is the shared one, then its sap and the area
+    // The melee fixture's kit is the shared kit alone of the test class
+    // (`include_tags`, not its test spells), then its sap and the area
     // fixtures, then Break Free; it pays in Mana.
     let melee = data.kit_of(Class::TestMelee);
     assert_eq!(melee[..4], shared[..4]);
@@ -1679,6 +1689,14 @@ fn bad_includes_are_rejected() {
         (
             "includes = [\"plaguedoctor\", \"plaguedoctor\"]",
             "names `plaguedoctor` twice",
+        ),
+        (
+            "includes = [\"plaguedoctor\"]\ninclude_tags = [\"nobody_has_it\"]",
+            "`include_tags` names `nobody_has_it`, which no included ability carries",
+        ),
+        (
+            "include_tags = [\"shared_kit\"]",
+            "`include_tags` without `includes`",
         ),
     ] {
         let errors = load_edited(None, Some((TEST_INCLUDES, to))).unwrap_err();
@@ -8526,7 +8544,8 @@ fn attack_input_rules_are_checked() {
             "the default class attacks with a spell",
         ],
     );
-    // The shipped classes: the Gladiator swings, the casters cast Pulse.
+    // The shipped classes: the Gladiator swings, the test class casts
+    // Pulse and the PlagueDoctor Bile Needle.
     let shipped = CombatData::embedded();
     let attack_of = |class: Class| {
         let file = shipped.class_of(class).unwrap();
@@ -8536,13 +8555,13 @@ fn attack_input_rules_are_checked() {
         attack_of(Class::Gladiator).0.map(|attack| attack.weapon),
         Some(true)
     );
-    for class in [Class::PlagueDoctor, Class::Test] {
+    for (class, spell) in [(Class::PlagueDoctor, "bile_needle"), (Class::Test, "pulse")] {
         assert_eq!(
             attack_of(class)
                 .0
                 .and_then(|attack| attack.spell)
                 .as_deref(),
-            Some("pulse"),
+            Some(spell),
             "{class:?}"
         );
     }

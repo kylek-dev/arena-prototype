@@ -784,7 +784,10 @@ drag preview.
 - **Masters** (2048² JPEG, kept out of Git in the gitignored
   `assets/icons/source/`; since 2026-12-13 copied unchanged to
   `plaguedoctor/{pulse,rift-bolt,quell,mend}.jpg`, the paths the icon
-  pipeline reads, ADR 0120), SHA-256:
+  pipeline read, ADR 0120; since the PlagueDoctor got its own kit
+  (2026-12-14) the four belong to the `test` class, so the pipeline reads
+  them from `test/` and the copies must move there before the next run),
+  SHA-256:
   `spell-pulse.jpg` `393355f52f45d406878155788fd8e8938cd214f91b06fa77474ef53e04e5d56e`,
   `spell-riftbolt.jpg` `34c90035104874293d947b261ce05c8c7ed08c7af965ec631af84a23713fd937`,
   `spell-quell.jpg` `344182bf1f160f2411a1c256d28d5ed1643651114c5b40ba32f16473b2add5d2`,

@@ -669,6 +669,12 @@ pub struct ClassData {
     /// include others. Default none.
     #[serde(default)]
     pub includes: Vec<String>,
+    /// Only the included classes' abilities carrying one of these tags
+    /// join the kit, and their passives do not (`test_melee` takes the
+    /// test class's shared arena kit, `shared_kit`, without its test
+    /// spells). Default none: every included ability and passive.
+    #[serde(default)]
+    pub include_tags: Vec<String>,
     /// Class colour: a swatch id in `docs/palette.json`.
     pub colour: String,
     /// The class emblem's painted icon (ADR 0120, amended for emblems): an
@@ -1060,6 +1066,18 @@ pub enum PassiveEffectData {
     /// No parry stance takes an ambush's weapon blows (ADR 0112, ADR 0104;
     /// the Nightblade, the user's decision 2026-12-14).
     AmbushUnparried,
+    /// The fighter's spells deal `percent` more damage (direct and over
+    /// time) of `category` (any without one) to a unit bearing the
+    /// fighter's own auras of every ability in `auras` (abilities of its
+    /// kit, each leaving an aura, listed once): the PlagueDoctor's
+    /// Virulent Load, +10% Poison damage to an enemy carrying both its
+    /// strains (decided 2026-12-14, proposed while the user slept).
+    TargetAurasDamage {
+        auras: Vec<String>,
+        percent: u32,
+        #[serde(default)]
+        category: Option<DamageCategory>,
+    },
 }
 
 /// A modifier bonus that grows with the bearer's missing health (ADR 0103):
@@ -4327,8 +4345,27 @@ fn check_attack(
     }
 }
 
+impl ClassData {
+    /// Whether an included class's `ability` joins this class's kit: every
+    /// one without `include_tags`, else those carrying one of them.
+    pub fn takes_included(&self, ability: &AbilityData) -> bool {
+        self.include_tags.is_empty()
+            || ability
+                .tags
+                .iter()
+                .any(|tag| self.include_tags.contains(tag))
+    }
+
+    /// Whether the included classes' passives are this class's too (not
+    /// with `include_tags`).
+    pub fn takes_included_passives(&self) -> bool {
+        self.include_tags.is_empty()
+    }
+}
+
 /// Builds every class's kit (ADR 0095): the abilities of the classes it
-/// `includes`, in order, then its own, then for a playable class the shared
+/// `includes`, in order (only those carrying one of its `include_tags`,
+/// when it names some), then its own, then for a playable class the shared
 /// abilities (ADR 0104). An included class must be another
 /// class of the data that includes nobody itself, named once, and the
 /// including class must be able to pay for its abilities. A playable class
@@ -4381,11 +4418,39 @@ fn build_kits(
                 ));
                 continue;
             }
-            for ability in &other_class.abilities {
+            for ability in other_class
+                .abilities
+                .iter()
+                .filter(|ability| class.takes_included(ability))
+            {
                 let at = format!("{at}: included ability `{}`", ability.id);
                 check_cost(Some(class), ability, &at, errors);
             }
-            kit.extend(owned_by(Some(other)));
+            kit.extend(owned_by(Some(other)).filter(|spell| class.takes_included(def(spell))));
+        }
+        for (index, tag) in class.include_tags.iter().enumerate() {
+            if class.includes.is_empty() {
+                errors.push(format!("{at}: `include_tags` without `includes`"));
+                break;
+            }
+            if class.include_tags[..index].contains(tag) {
+                errors.push(format!("{at}: `include_tags` names `{tag}` twice"));
+                continue;
+            }
+            let carried = class.includes.iter().any(|id| {
+                classes.iter().any(|(_, other)| {
+                    other.id == *id
+                        && other
+                            .abilities
+                            .iter()
+                            .any(|ability| ability.tags.contains(tag))
+                })
+            });
+            if !carried {
+                errors.push(format!(
+                    "{at}: `include_tags` names `{tag}`, which no included ability carries"
+                ));
+            }
         }
         if let Some(own) = position(&class.id) {
             kit.extend(owned_by(Some(own)));
@@ -6733,6 +6798,23 @@ fn validate_references(
                         check_range(*percent, 1, max_damage, &at, "percent", errors);
                     }
                     PassiveEffectData::AmbushUnparried => {}
+                    PassiveEffectData::TargetAurasDamage { auras, percent, .. } => {
+                        check_range(*percent, 1, max_damage, &at, "percent", errors);
+                        if auras.is_empty() {
+                            errors.push(format!("{at}: `auras` is empty"));
+                        }
+                        for (place, ability) in auras.iter().enumerate() {
+                            if auras[..place].contains(ability) {
+                                errors.push(format!("{at}: `auras` names `{ability}` twice"));
+                            }
+                            in_kit(ability, errors);
+                            if ability_of(ability).is_some_and(|data| !data.leaves_aura()) {
+                                errors.push(format!(
+                                    "{at}: `auras` names `{ability}`, which leaves no aura"
+                                ));
+                            }
+                        }
+                    }
                     PassiveEffectData::CastWhileMoving { ability } => in_kit(ability, errors),
                     PassiveEffectData::GlobalCooldown { percent } => {
                         check_range(*percent, 50, 200, &at, "percent", errors);
@@ -6841,6 +6923,7 @@ fn validate_references(
         let gcd_passives = class
             .includes
             .iter()
+            .filter(|_| class.takes_included_passives())
             .filter_map(|id| classes.iter().find(|(_, other)| other.id == *id))
             .map(|(_, other)| other)
             .chain(std::iter::once(class))

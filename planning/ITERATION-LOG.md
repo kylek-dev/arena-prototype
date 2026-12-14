@@ -2058,3 +2058,24 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** one pass (Lane B). Important (fixed): the new unit checks untested; Soulwither and Choir read like the Nightblade's Hollow Rend and Hiltfall. Minor (fixed): palette slips, two tooltip wordings, Ghoul eyes drawn after real auras. 12 numbers checked against data.
 - **Learnings:** a look test across classes found older look-alike pairs; each new class should run it.
 - **Next Recommended Slice:** the PlagueDoctor's slice 1 (running in `/home/kskel/pitborn-plague`); the Sunwarden's and the Necromancer's icons.
+
+## 2026-12-14 — Class kits Phase 3, PlagueDoctor slice 1: data, behaviour tests, bot, and caster bot policy
+- **Branch / Commit:** `auto/plaguedoctor-core` (worktree `/home/kskel/pitborn-plague`, in parallel with the Necromancer's slice 3)
+- **Base / PR:** `auto/necromancer-core` (#241), stacked beside #242; PR #243
+- **Lane:** A
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 steps a–c for the PlagueDoctor; its kit questions answered with the scan's recommendations while the user slept (BACKLOG).
+- **Changes:** `plaguedoctor.toml` (21 abilities, both passives); the shared test kit moved into `test.toml` (`bots/test.toml`; `test_melee` keeps its old kit through `include_tags`); `TargetAurasDamage`; bot policy for every class: stand still for a timed basic cast, casters keep 80% of their own basic spell's range, walk round pillars to regain sight (weapon bots excepted), no basic presses under loss of control, silence, lockout, `TargetNotImmune`, rules skip a hidden target by the server's own sight rule (`sees_for`, relays and summon areas included), the afflicted check reads every part of a cleanse; 25 behaviour tests, a scenario, a proof against the Necromancer; rules version 44; golden hash re-pinned (spell order).
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (Rust, 854 Vitest, headless winner 0 with every scenario and proof, smoke 1137 hash checks, 0 mismatches, 17/17 rejoins, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** two passes. First: no data errors; Important: Mana starved the filler, the caster bots stood at 5 m, froze behind pillars and ignored the Necromancer's Pallid Bolt (its earlier balance was measured with it barely firing). Second (bot policy): Important (fixed): the sight rule skipped Carrion Bloom and relays; Minor (fixed): weapon bots' pillar walk, constant rotations, comments, tests for regaining sight, the flip and knockback immunity.
+- **Learnings:** a class's balance numbers mean little until its bot plays it; a per-ability breakdown (casts landed, refused, into immunity) finds bot bugs that win rates hide. Bookkeeping anchors differ between parallel branches: this entry landed in a follow-up commit because its first anchor existed only on the other branch.
+- **Next Recommended Slice:** bring this bot policy into the Riftcaller (it loses every match for the same reasons); the PlagueDoctor's slice 3.
+
+## 2026-12-14 — Join: the PlagueDoctor's slice 1 into the Necromancer line
+- **Branch / Commit:** `auto/join-necro-plague` (main worktree)
+- **Base / PR:** `auto/necromancer-visuals` (#242), merging `auto/plaguedoctor-core` (#243)
+- **Lane:** A (merge only)
+- **Task:** one line again, so the Riftcaller and later classes get the fixed caster bot policy and the Necromancer's looks.
+- **Changes:** a merge; BACKLOG and ITERATION-LOG kept both sides; `web/src/generated/spells.js` regenerated (`ARENA_WRITE_GENERATED=1`). Rules version 44 (the PlagueDoctor's; the Necromancer's slice 3 changed no rules).
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1665 Rust, 856 Vitest, headless winner 0, smoke 1140 hash checks, 0 mismatches, 17/17 rejoins, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** not needed for a merge with no new code; conflicts were in planning files and a generated table.
+- **Next Recommended Slice:** the Riftcaller's slice 1 restacked on this branch.

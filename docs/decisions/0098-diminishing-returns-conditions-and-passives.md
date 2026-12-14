@@ -55,3 +55,7 @@ Classes may list `[[passives]]` (`id`, `name`, one to four `effects`): `SpellDam
 ## Amendment: the Sunwarden (2026-12-13)
 
 - **`TargetSlowedOrRooted`**, a new condition: the target bears a root or a slow (a negative movement speed aura; a stealth's own slower walk is no slow). Chainsweep's `Conditional` reads it for its larger Zeal. It reads the target, like the other target conditions, and joins the generated tables (`spells.js`, `spells.d.ts`). `RULES_VERSION` 39 (with the Sunwarden's kit).
+
+## Amendment: the PlagueDoctor (2026-12-14, proposed)
+
+- **`TargetAurasDamage`**, a new passive effect (`auras`, `percent`, optional `category`): the dealer's damage (of that category, if given) is raised by `percent` against a unit bearing the dealer's own auras of every listed ability (each in its kit and leaving an aura; not empty, not repeated; `percent` 1 to the largest damage modifier). It joins the dealer's damage bonuses like `CategoryDamage`, read against the target as the tick began, and applies to pulses of damage over time too (Virulent Load: +10% Poison damage against a target carrying both Sallow Fever and Wasting Ague, its ticks included; the user's proposed decision 4, to confirm). `RULES_VERSION` 44.

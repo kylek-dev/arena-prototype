@@ -1397,6 +1397,7 @@ fn table(data: &CombatData) -> String {
     for class in Class::ALL {
         let file = data.class_of(class).expect("the data defines every class");
         let includes: Vec<_> = file.includes.iter().map(|id| quote(id)).collect();
+        let include_tags: Vec<_> = file.include_tags.iter().map(|tag| quote(tag)).collect();
         let kit: Vec<_> = data
             .kit_of(class)
             .iter()
@@ -1427,8 +1428,9 @@ fn table(data: &CombatData) -> String {
         }
         let _ = writeln!(
             out,
-            "    ],\n    includes: [{}],\n    kit: [{}],\n    attack: {},\n    passives: [{}],",
+            "    ],\n    includes: [{}],\n    includeTags: [{}],\n    kit: [{}],\n    attack: {},\n    passives: [{}],",
             includes.join(", "),
+            include_tags.join(", "),
             kit.join(", "),
             attack_row(file.attack.as_ref()),
             passive_rows(data, file),
@@ -2196,6 +2198,9 @@ export type ClassRow = {{
   readonly resources: readonly ResourceRow[];
   /** Classes whose abilities open its kit. */
   readonly includes: readonly string[];
+  /** When not empty, only the included abilities carrying one of these
+   * tags join the kit, and no included passive does. */
+  readonly includeTags: readonly string[];
   /** The spell indices a fighter of the class may cast, in kit order. */
   readonly kit: readonly number[];
   /** What its attack input does (ADR 0125): its weapon swings, or its
@@ -2469,6 +2474,7 @@ fn passive_rows(data: &CombatData, file: &data::ClassData) -> String {
     let rows: Vec<String> = file
         .includes
         .iter()
+        .filter(|_| file.takes_included_passives())
         .filter_map(|id| data.class(id))
         .chain(std::iter::once(file))
         .flat_map(|class| &class.passives)

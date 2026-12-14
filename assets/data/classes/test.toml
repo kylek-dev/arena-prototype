@@ -1,9 +1,12 @@
 # Test class: one test spell per kind of effect (ADR 0064), kept for custom
 # matches (CLASS-KITS-PLAN "Decisions the run may not make"). It is the
-# default class: a seat given no class plays it (ADR 0095). Its kit is the
-# PlagueDoctor's shared 4-spell kit (`includes`, defined once in
-# plaguedoctor.toml) followed by the test spells below, so a default fighter
-# knows every spell it knew before classes. Format: docs/ABILITIES.md.
+# default class: a seat given no class plays it (ADR 0095). Its kit is
+# today's shared 4-spell arena kit (ADR 0048: Pulse, Rift Bolt, Quell and
+# Mend, defined here once; until the PlagueDoctor's own kit replaced them
+# in its Phase 3 slice 1 they were the PlagueDoctor's, which the test
+# classes included) followed by the test spells below, so a default
+# fighter knows every spell it knew before classes. The melee fixture
+# (`test_melee`) includes this class. Format: docs/ABILITIES.md.
 
 # Spell visuals (ADR 0122): many of these spells name a shared look of
 # assets/data/visuals.toml with `vfx_id`; the rest draw their school's
@@ -21,14 +24,12 @@ colour = "night-11"
 health_pool = 30_000
 # The attack input (ADR 0125): no weapon, so it casts the basic spell.
 attack = { spell = "pulse" }
-# The kit starts with every ability of these classes, in their order.
-includes = ["plaguedoctor"]
 # From the header above: the class has no design file.
-summary = "The PlagueDoctor's 4-spell kit plus one test spell per kind of effect."
+summary = "The shared 4-spell kit plus one test spell per kind of effect."
 # The in-game class guide (ADR 0124): a minimal one for this test class,
 # checked against its kit (`checked`).
 [guide]
-role = "The test kit: the PlagueDoctor's four spells plus one test spell per kind of effect, for custom matches and practice."
+role = "The test kit: the shared four spells (Pulse, Rift Bolt, Quell, Mend) plus one test spell per kind of effect, for custom matches and practice."
 resource = "Mana (0–100) starts full, regenerates and pays for the spells. Toxicity is carried but nothing spends it yet."
 opener = "Open with Pulse and Rift Bolt; the combat log names every hit."
 burst = "There is no burst plan: each test spell shows one kind of effect. Read its tooltip, then cast it."
@@ -45,8 +46,9 @@ counterplay = [
 ]
 checked = true
 
-# The PlagueDoctor's resources, unchanged, so a default fighter holds and
-# pays exactly what it did before classes (slice 0.5).
+# The shared kit's resources (once the PlagueDoctor's), unchanged, so a
+# default fighter holds and pays exactly what it did before classes (slice
+# 0.5).
 [[resources]]
 id = "Mana"
 max = 100
@@ -63,6 +65,94 @@ gains = []
 
 [auto_attack]
 weapon = "none"
+
+# The shared 4-spell kit (ADR 0048), moved here from plaguedoctor.toml in
+# the PlagueDoctor's Phase 3 slice 1, unchanged. Schools (ADR 0107): the
+# damage spells and the interrupt are Alchemy, the heal Nature, so an
+# interrupted Rift Bolt leaves Mend castable.
+
+[[abilities]]
+id = "pulse"
+# The shared arena kit (ADR 0048): the page starts a new action bar with
+# the abilities so tagged.
+tags = ["shared_kit"]
+name = "Pulse"
+# Its tooltip (ADR 0121): placeholders are filled from the data.
+tooltip = "Release a focused burst at your opponent for {damage} {category} damage. Usable while moving; needs line of sight."
+# Its painted icon, assets/icons/spells/<icon_id>-{128,256}.webp (ADR 0120).
+icon_id = "pulse"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 1_000
+gcd = "Normal"
+range_mm = 6_000
+cast_while_moving = true
+school = "Alchemy"
+# 5% of the pool: the user's decision after the Nightblade measurement
+# (2026-12-13), down from 7,500 (25%, the old ×300 scale of ADR 0094),
+# which outdamaged every built kit as the shared basic spell.
+effects = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }]
+# Its spell visual (ADR 0122): a key of assets/data/visuals.toml; this one
+# draws the forking lightning from the caster's hand on each direct hit.
+vfx_id = "lightning"
+
+[[abilities]]
+id = "rift_bolt"
+tags = ["shared_kit"]
+name = "Rift Bolt"
+vfx_id = "heavy-bolt"
+tooltip = "Hurl a heavy bolt at your opponent for {damage} {category} damage. Stand still while casting; moving cancels the cast."
+icon_id = "rift-bolt"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 35
+cast_time_ms = 1_500
+cooldown_ms = 2_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = false
+school = "Alchemy"
+# 40% of the pool.
+effects = [{ type = "Damage", amount = 12_000, categories = ["Shadow"] }]
+
+[[abilities]]
+id = "quell"
+tags = ["shared_kit"]
+name = "Quell"
+vfx_id = "bind"
+tooltip = "Interrupt an opponent's cast and lock out that spell's school for {lockout}. Off the global cooldown."
+icon_id = "quell"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 15
+cast_time_ms = 0
+cooldown_ms = 6_000
+gcd = "Off"
+range_mm = 8_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "Interrupt", lockout_ms = 2_000 }]
+
+[[abilities]]
+id = "mend"
+tags = ["shared_kit"]
+name = "Mend"
+vfx_id = "mend"
+tooltip = "Heal your friendly target, or yourself when no ally is targeted, for {heal}. Stand still while casting."
+icon_id = "mend"
+target_type = "Friendly"
+resource = "Mana"
+resource_cost = 40
+cast_time_ms = 1_500
+cooldown_ms = 3_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = false
+school = "Nature"
+# 30% of the pool.
+effects = [{ type = "Heal", amount = 9_000 }]
 
 # Schools (ADR 0107), test values: weapon blows and physical effects
 # Martial (a physical school), other harm Alchemy, help and buffs Nature.

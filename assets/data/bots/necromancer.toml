@@ -234,11 +234,13 @@ when = [
   { type = "ResourceAtLeast", resource = "Suffering", amount = 15 },
 ]
 
-# Weight of Years on a free target without it that is closing in.
+# Weight of Years on a free target without it (nor immune to it) that is
+# closing in.
 [[rules]]
 ability = "weight_of_years"
 when = [
   { type = "TargetLacksAura", ability = "weight_of_years" },
+  { type = "TargetNotImmune" },
   { type = "TargetFree" },
   { type = "TargetWithin", mm = 15_000 },
 ]

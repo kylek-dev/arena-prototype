@@ -19,6 +19,7 @@ pub mod melee;
 pub mod movement;
 pub mod necromancer;
 pub mod nightblade;
+pub mod plaguedoctor;
 pub mod policy;
 pub mod preparation;
 pub mod procs;

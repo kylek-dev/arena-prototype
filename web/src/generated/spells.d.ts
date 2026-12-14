@@ -89,6 +89,27 @@ export type SpellKey =
   | "rend_the_ward"
   | "grave_wardens"
   | "hollow_host"
+  | "bile_needle"
+  | "toxic_dart"
+  | "caustic_rupture"
+  | "plague_bell"
+  | "fume_flask"
+  | "mercy_dose"
+  | "throat_needle"
+  | "rigor_dart"
+  | "slumber_phial"
+  | "choke_spores"
+  | "numbroot_dart"
+  | "resin_bloom"
+  | "mithridate"
+  | "waxed_coat"
+  | "theriac"
+  | "censer_vault"
+  | "quicksilver_tonic"
+  | "wasting_ague"
+  | "lye_wash"
+  | "purging_salts"
+  | "quarantine_shroud"
   | "pulse"
   | "rift_bolt"
   | "quell"
@@ -890,6 +911,9 @@ export type ClassRow = {
   readonly resources: readonly ResourceRow[];
   /** Classes whose abilities open its kit. */
   readonly includes: readonly string[];
+  /** When not empty, only the included abilities carrying one of these
+   * tags join the kit, and no included passive does. */
+  readonly includeTags: readonly string[];
   /** The spell indices a fighter of the class may cast, in kit order. */
   readonly kit: readonly number[];
   /** What its attack input does (ADR 0125): its weapon swings, or its
