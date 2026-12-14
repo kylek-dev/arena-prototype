@@ -371,6 +371,14 @@ its look with `vfx_id` in its class file
   run plays from the movement), a **guard** with two blades crossed for
   Crossed Blades and a **spin** for Twilight Reel (shared with
   Millwheel's).
+  The Sunwarden's step e adds, in no set order after the two-handed
+  swing: a **one-handed hammer swing** (its auto attack and hammer blows
+  play the Attack punch; Anvilfall and Sundown want an overhead chop, the
+  same one the Gladiator lacks), a **chain throw** (Chainbite, Shackle
+  Wrap, Hobbling Chain, Chain Haul, Chainvault and Rescue Chain play the
+  Attack punch; a pull-back for the hauls), and a **sprint** for Kindled
+  Stride (no clip; the run plays from the movement). Its Radiant self arts,
+  Ember Mend and Hearthring play the cast gesture.
 - **Weapons the classes lack** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
   The Nightblade fights with **a pair of short curved one-handed blades**
   (docs/classes/nightblade.md), and no such model exists: the shipped
@@ -387,6 +395,16 @@ its look with `vfx_id` in its class file
   names one model for the right hand only, so a second hand needs a
   `weapon_left` key and its attach path in `held_weapon.rs` (a small code
   change, ADR 0127).
+- **The Sunwarden's hammer and chain** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
+  It fights with **a short one-handed forge hammer** in one hand and **a
+  long, heat-blackened chain** in the other (docs/classes/sunwarden.md);
+  neither exists, so it goes **empty-handed** (never the greatsword) and
+  its hammer arcs and chain throws are drawn alone. Making them: the
+  hammer (dark iron head, palette greys with a faint ember glow at the
+  face; no brown, so a dark iron or wrapped grip, not wood) built in the
+  grip socket's frame as the greatsword is, in `socket_weapon_r`; the
+  chain needs the second hand's `weapon_left` key above, and a chain that
+  reaches its target (5–20 m) is a drawn effect, not a held model.
 - **Review.** Each new look gets a pending entry in
   [UI-REVIEW.md](UI-REVIEW.md) saying how to trigger it (practice spells,
   `/dev/match?classes=`), to be judged in both browser builds.

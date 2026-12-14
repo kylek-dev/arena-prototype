@@ -1,8 +1,8 @@
 # Sunwarden
 
 **Role:** Melee · **Status:** Built and playable, 2026-12-13 (Phase 3
-slice 1: data, behaviour tests, headless scenario, bots; looks, icons and
-the guide check follow)
+slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice; see
+[Status](#status))
 **Resource:** Zeal (new), 0–100, starts each round at 0. Gained by landing
 hammer and chain blows and by *witnessing* allies get hurt nearby; spent on
 Radiant strikes, the off-heal and the purge. Decays: after 5 s with no Zeal
@@ -15,6 +15,53 @@ Chain) and 20 m (Chain Haul, Chainvault, Rescue Chain).
 **Damage categories / schools:** Radiant (new category) and Physical.
 Schools for lockout: **Radiant** (spells: brands, flash, mend, ring) and
 **Weapon** (hammer and chain techniques, which count as weapon blows).
+
+## Status
+
+Built in Phase 3 of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)
+with the faster recipe (2026-12-13). What is implemented:
+
+- **Data** (step a): [`assets/data/classes/sunwarden.toml`](../../assets/data/classes/sunwarden.toml)
+  holds all 22 class abilities, Zeal and its gains, the passives Sun Tithe
+  and White Heat (with their passive abilities `sun_tithe` and
+  `white_heat`), the forge hammer as its attack and the guide. Balance
+  changes the user decided on 2026-12-13 are in it: Sun Tithe halved to
+  20% (30% in Molten Vigil) and Shackle Wrap's disarm cut to 2.5 s.
+- **Behaviour tests and scenario** (step b):
+  `crates/arena-sim/src/arena_sunwarden_tests.rs` covers every ability and
+  the decided rules; a scripted headless scenario
+  (`crates/arena-headless/src/sunwarden.rs`) uses all 22 abilities.
+- **Bots** (step c): [`assets/data/bots/sunwarden.toml`](../../assets/data/bots/sunwarden.toml)
+  ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with a
+  proof that every active ability is used in 1v1 and 2v2 against the
+  Nightblade. The class is playable.
+- **Looks and clips** (step e): every ability, both passives and the
+  hammer swings draw a look of their own in
+  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (hot-iron
+  hammer arcs, cold-iron chain throws with an orange edge, white-heat and
+  gold Radiant arts, a molten glow for Molten Vigil, Sun Tithe's thread
+  to the shielded ally, White Heat's white hammer glow); hammer blows and
+  chain throws play the Attack clip, Radiant self arts and heals the Cast
+  clip ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
+  No hammer or chain model exists yet, so the Sunwarden goes empty-handed;
+  its missing clips are listed in [ART-PRODUCTION.md](../ART-PRODUCTION.md).
+  Pending human review.
+- **Tooltips and guide** (step f): every ability's tooltip is a template
+  filled from the data, its numbers included (five placeholders added for
+  Sun Tithe's proc and Molten Vigil's splash,
+  [ADR 0121](../decisions/0121-tooltips-from-data.md)'s amendment); a page
+  test snapshots every filled tooltip
+  (`tests/domain/sunwarden-tooltips.test.ts`). The in-game guide
+  ([ADR 0124](../decisions/0124-class-guide.md)) was checked against the
+  data (`checked = true`): its Resource line now lists every Zeal gain,
+  and `the_sunwarden_guide_matches_its_data` fails when a retune leaves a
+  typed number stale. Pending human review.
+- **Icons** (step d) are their own slice, in progress; the icon ids are
+  set.
+
+Not built: a hammer and chain model (the Sunwarden is empty-handed) and
+its own clips, and a few words that stay without a number (see Open
+questions).
 
 ## Identity
 
@@ -83,6 +130,16 @@ take less damage; no effect on enemies). Every other ability is single
 target.
 
 ## Abilities
+
+**Numbers:** the amounts below are the design intent, written as
+percentages of the 30,000 reference pool. The source of every number in
+play is [`assets/data/classes/sunwarden.toml`](../../assets/data/classes/sunwarden.toml)
+(the bots' thresholds in [`assets/data/bots/sunwarden.toml`](../../assets/data/bots/sunwarden.toml);
+shared rules such as the global cooldown, diminishing returns and control
+breaks in [`combat.toml`](../../assets/data/combat.toml)): tune there, not
+here. The data matches this file as of 2026-12-13, with the differences
+listed under Open questions; where they ever differ, the data is what
+plays.
 
 ### Damage & Burst Kit
 
@@ -600,3 +657,22 @@ is being shielded and how often, a cue for purges.
   casters: tune with real matches.
 - ~~Weapon school: should a Weapon lockout from an interrupt exist?~~
   Decided 2026-12-12: no; Disarm covers weapon blows.
+
+Found while building the looks, tooltips and guide (2026-12-13), open for
+the user:
+
+- **Passive looks (proposed).** The kit file calls Sun Tithe's gold thread
+  and White Heat's white hammer visible; the client drew nothing for a
+  passive ability before. A passive that names a look of its own now
+  draws it (ADR 0127, the Sunwarden section); one without still draws
+  nothing. Sun Tithe's thread and shield motes may be busy with Slagburn
+  ticking every 2 s: keep, dim or drop?
+- **Words without a number.** Hearthring's "for a moment after leaving" is
+  0.5 s in the data, and Molten Vigil's tooltip says "Sun Tithe shields
+  more" (Sun Tithe's own tooltip gives 30%); Searbrand's says it "also
+  strikes enemies close to your target" in the Vigil (the Vigil's tooltip
+  gives 50%, 2 enemies and 3 m). Each could gain a placeholder later.
+- **The guide's Resource line** lists every Zeal gain in 237 of its 240
+  characters, so it no longer says what Zeal pays for (Radiant strikes,
+  the off-heal and the purge); the Witness cap of 5 a second is left out.
+  Readable, or too dense?

@@ -321,15 +321,23 @@ pub(crate) fn on_blow(practice: &mut Practice, actor: usize, target: usize, sour
 /// (`AuraApplied`, `AuraRefreshed`, `ControlApplied`): so a spell that
 /// neither damages nor heals (a control, a buff, a curse) still shows. The
 /// caster's flash for an instant spell, then the blow on another unit; a
-/// passive ability's aura draws nothing.
+/// passive ability's aura draws nothing unless it names a look of its own.
 pub(crate) fn on_applied(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) {
-    if spell.spell().spell_type == SpellType::Passive {
+    if unnamed_passive(Registry::embedded(), spell) {
         return;
     }
     flash(practice, actor, spell);
     if actor != target {
         strike(practice, actor, target, spell);
     }
+}
+
+/// A passive ability drawing only its school's default: its auras and
+/// procs draw nothing (a passive's state is no event to show). One that
+/// names a look of its own draws it like any ability (ADR 0127, the
+/// Sunwarden's Sun Tithe and White Heat).
+fn unnamed_passive(registry: &Registry, spell: SpellId) -> bool {
+    spell.spell().spell_type == SpellType::Passive && registry.look(spell).fallback
 }
 
 /// What an interrupt draws: the interrupter's flash and its blow on the
@@ -851,8 +859,7 @@ pub(crate) fn build(
                 break;
             }
             let spell = aura.spell;
-            if seen[..slot].contains(&Some(spell)) || spell.spell().spell_type == SpellType::Passive
-            {
+            if seen[..slot].contains(&Some(spell)) || unnamed_passive(registry, spell) {
                 continue;
             }
             let look = registry.look(spell);

@@ -17,7 +17,8 @@
 //! shipped template, so the two lists stay one.
 
 use crate::data::{
-    AbilityData, ClassData, ConditionData, EffectData, ShapeData, UnitData, ZoneData,
+    AbilityData, ClassData, ConditionData, EffectData, ShapeData, ShieldScaleData, UnitData,
+    ZoneData,
 };
 
 /// The longest template, in bytes.
@@ -117,6 +118,18 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     ("lifetime", Scope::Effect),
     ("mirror", Scope::Effect),
     ("leash", Scope::Effect),
+    // A proc's numbers (ADR 0114): the share of the blow that fired it a
+    // shield takes (`scale = Trigger`, `20%`), the most a stacking shield
+    // holds (`max_percent`, `20% of the bearer's maximum health`, also a
+    // shield's own), how far its `to` looks (`range_mm`, `12 m`) and how
+    // long what it lays lasts (`8 seconds`).
+    ("share", Scope::Effect),
+    ("stack_cap", Scope::Effect),
+    ("reach", Scope::Effect),
+    ("proc_duration", Scope::Effect),
+    // An ability change's splash (`ModifyAbilities`' `splash`, ADR 0114):
+    // `50% of its damage to up to 2 more enemies within 3 m of its target`.
+    ("splash", Scope::Effect),
 ];
 
 /// How long an effect lasts, if it has a time above 0: an aura's duration,
@@ -151,6 +164,17 @@ pub const fn duration_ms(effect: &EffectData) -> Option<u32> {
         _ => 0,
     };
     if ms > 0 { Some(ms) } else { None }
+}
+
+/// A shield `effect` is, or the first a `Proc` lays.
+fn proc_shield(effect: &EffectData) -> Option<&EffectData> {
+    match effect {
+        EffectData::Shield { .. } => Some(effect),
+        EffectData::Proc { effects, .. } => effects
+            .iter()
+            .find(|e| matches!(e, EffectData::Shield { .. })),
+        _ => None,
+    }
 }
 
 /// The unit a `Summon` raises, from its class's `[[units]]`.
@@ -243,6 +267,36 @@ fn carries(
         "lifetime" => summoned(effect, class).is_some_and(|unit| unit.lifetime_ms > 0),
         "mirror" => summoned(effect, class).is_some_and(|unit| unit.mirror.is_some()),
         "leash" => summoned(effect, class).is_some_and(|unit| unit.leash_mm > 0),
+        "share" => proc_shield(effect).is_some_and(|shield| {
+            matches!(
+                shield,
+                EffectData::Shield {
+                    scale: Some(ShieldScaleData::Trigger { .. }),
+                    ..
+                }
+            )
+        }),
+        "stack_cap" => proc_shield(effect).is_some_and(|shield| {
+            matches!(
+                shield,
+                EffectData::Shield {
+                    max_percent: Some(_),
+                    ..
+                }
+            )
+        }),
+        "reach" => matches!(effect, EffectData::Proc { range_mm: Some(mm), .. } if *mm > 0),
+        "proc_duration" => match effect {
+            EffectData::Proc { effects, .. } => effects.iter().any(|e| duration_ms(e).is_some()),
+            _ => false,
+        },
+        "splash" => matches!(
+            effect,
+            EffectData::ModifyAbilities {
+                splash: Some(_),
+                ..
+            }
+        ),
         _ => false,
     }
 }

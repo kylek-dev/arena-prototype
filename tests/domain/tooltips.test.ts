@@ -162,6 +162,11 @@ describe("the template filler", () => {
         "lifetime",
         "mirror",
         "leash",
+        "share",
+        "stack_cap",
+        "reach",
+        "proc_duration",
+        "splash",
       ].sort(),
     );
   });
@@ -557,6 +562,65 @@ describe("the template filler", () => {
         spell({ area: area({ type: "AtPoint", radiusMm: 6000 }, { zoneMs: 6000 }) }),
       ),
     ).toThrow(/no value/);
+  });
+
+  it("reads a proc's shield share, cap, reach and time, and a splash (Sunwarden step f)", () => {
+    const row = spell({
+      effects: [
+        {
+          type: "Proc",
+          on: "OnDamageDealt",
+          category: "Radiant",
+          to: "LowestHealthAlly",
+          rangeMm: 12_000,
+          effects: [
+            {
+              type: "Shield",
+              amount: 0,
+              durationMs: 8000,
+              scale: { type: "Trigger", percent: 20 },
+              stack: "Add",
+              maxPercent: 20,
+            },
+          ],
+        },
+        {
+          type: "ModifyAbilities",
+          durationMs: 15_000,
+          abilities: [],
+          splash: { radiusMm: 3000, maxTargets: 2, percent: 50 },
+        },
+        {
+          type: "Proc",
+          on: "OnHitTaken",
+          effects: [{ type: "GainResource", resource: "Mana", amount: 5 }],
+        },
+        {
+          type: "Shield",
+          amount: 1000,
+          durationMs: 4000,
+          stack: "Add",
+          maxPercent: 30,
+        },
+      ],
+    });
+    expect(
+      fillTooltip("{share}, {reach}, {proc_duration}, {stack_cap.1}, {stack_cap.4}", row),
+    ).toBe(
+      "20%, 12 m, 8 seconds, 20% of the bearer's maximum health, 30% of the bearer's maximum health",
+    );
+    expect(fillTooltip("each blow deals {splash}", row)).toBe(
+      "each blow deals 50% of its damage to up to 2 more enemies within 3 m of its target",
+    );
+    for (const token of [
+      "share.3",
+      "share.4",
+      "reach.3",
+      "proc_duration.3",
+      "stack_cap.2",
+      "splash.1",
+    ])
+      expect(() => fillTooltip(`{${token}}`, row), token).toThrow(/no value/);
   });
 
   it("reads a summoned unit's lifetime, mirror share and leash from the registry", () => {

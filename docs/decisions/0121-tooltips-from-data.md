@@ -78,3 +78,15 @@ Proposed, Phase 3 Nightblade step f (`auto/nightblade-docs`). Twelve placeholder
 - `{zone}` and `{zone_percent}` (ability): a lasting zone's time and the percentage of the first effect of its rules with one (Pall of Night's `6 seconds`, `25%`). This answers "zone rules" for the one number a zone's tooltip needs; the generated `SpellArea` carries the rules' effects (`zoneEffects`).
 
 Still deferred: count scalings, proc effects other than a gain, other zone rule numbers, and passive texts (From the Dark and Paired Blades have none yet). `tests/domain/nightblade-tooltips.test.ts` snapshots every Nightblade tooltip as filled, and `the_nightblade_guide_matches_its_data` checks the guide's typed numbers (and the abilities Umbral Double's tooltip names) against the data.
+
+## Amendment: placeholders for the Sunwarden's numbers (2026-12-13)
+
+Proposed, Phase 3 Sunwarden step f (`auto/sunwarden-visuals`). Five placeholders, on both sides (`tooltip.rs` and `tooltip-template.ts`) and in [ABILITIES.md](../ABILITIES.md) §3.3, so Sun Tithe's and Molten Vigil's tooltips state their numbers:
+
+- `{share}` (effect): the share of the blow that fired a `Proc` its `Shield` takes (`scale = { type = "Trigger" }`): Sun Tithe's `20%`, and with an index its Molten Vigil proc's `30%`.
+- `{stack_cap}` (effect): a stacking `Shield`'s `max_percent`, its own or the one a `Proc` lays: `20% of the bearer's maximum health` (`{cap}` stays the area's target cap).
+- `{reach}` (effect): a `Proc`'s `range_mm`, where its `to` looks for its unit (`12 m`).
+- `{proc_duration}` (effect): the time of the first lasting effect a `Proc` lays (`8 seconds`).
+- `{splash}` (effect): a `ModifyAbilities`' splash: `50% of its damage to up to 2 more enemies within 3 m of its target` (Molten Vigil's Searbrand).
+
+This answers "proc effects other than a gain" for a proc's shield, and "passive texts" for a passive ability's own tooltip (the spellbook shows Sun Tithe and White Heat with their texts). Still deferred: count scalings, other proc effects, other zone rule numbers (Hearthring's 0.5 s after leaving), and a number another ability's aura changes (Molten Vigil's 30% tithe is stated in Sun Tithe's tooltip, the splash in Molten Vigil's, not in Searbrand's). `tests/domain/sunwarden-tooltips.test.ts` snapshots every Sunwarden tooltip as filled, and `the_sunwarden_guide_matches_its_data` checks the guide's typed numbers (and Burn Clean's named categories) against the data.

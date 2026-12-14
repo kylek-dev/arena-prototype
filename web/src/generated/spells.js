@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "c5f7c0e493b60696";
+export const DATA_VERSION = "405c0ca7d7796c1e";
 
 /** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
 export const DEFAULT_CLASS = "test";
@@ -103,7 +103,7 @@ export const CLASSES = [
     passives: [{ id: "sun_tithe_passive", name: "Sun Tithe", icon: "sun-tithe" }, { id: "white_heat_passive", name: "White Heat", icon: "white-heat" }],
     guide: {
       role: "Melee radiant zealot with hammer and chain: guards a healer or caster partner against dives and keeps steady single-target pressure with healing reduction and a purge.",
-      resource: "Zeal (0–100) comes from hammer and chain blows and from allies getting hurt nearby. It pays for Radiant strikes, the off-heal and the purge. After 5 s with no Zeal gained it falls 10 a second.",
+      resource: "Zeal 0–100: swings +3, Anvil Blow +20, Chainsweep +15 (+25 if snared), Crucible Blow +30, Chainvault +10, Hobbling Chain +5, +1 per 2% health a near ally loses, +3 a hit in Slagskin; Vigil +50%. Decays 10 a second after 5 s with no gain.",
       opener: "Chainvault in (onto an enemy, or an ally near the target), Anvil Blow and Hobbling Chain to reach 35 Zeal, and Slagburn the kill target early. Hold Chain Haul for a caster or healer in cover.",
       burst: "Anvilfall the target, Molten Vigil, Crucible Blow, then Searbrand as often as Zeal allows, above 60 for White Heat. Scour a shield first; Sundown below 30%. Sun Tithe shields the lowest ally nearby.",
       defensive: "On yourself, Slagskin or Tempered Hide. On the team, Hearthring over the target, Rescue Chain to pull them in, Kiln Flash on up to three attackers, Shackle Wrap on a diver, Chainbite on a key cast.",
@@ -111,7 +111,7 @@ export const CLASSES = [
       strengths: ["Guarding a partner from melee dives: pulls, disarm, incapacitate, a zone and shields", "Steady pressure with healing reduction and a purge", "Reach for a melee class: 5–10 m lashes, 20 m hauls and vault"],
       weaknesses: ["Lower burst than the Gladiator, and slower to start", "Little area damage outside Molten Vigil", "A Radiant lockout or a silence strips most of its kit", "Zeal decays while it is kited or controlled"],
       counterplay: ["A white-glowing hammer is 60+ Zeal: expect Searbrand", "Molten arm glow: trade a defensive or leave the 3 m splash", "Interrupt Kiln Flash's 0.4 s cast or step out of 6 m", "Kite it away from its allies; purge the tithe shields"],
-      checked: false,
+      checked: true,
     },
   },
   {
@@ -1634,7 +1634,7 @@ export const SPELLS = [
     target: "Self",
     resource: "None",
     cost: 0,
-    tooltip: "Let the kiln take your hammer for {duration}: Radiant damage dealt raised by {percent}, Zeal gains raised by {rate}, Sun Tithe shields more, and Searbrand also strikes enemies close to your target. A molten glow marks it. Off the global cooldown.",
+    tooltip: "Let the kiln take your hammer for {duration}: Radiant damage dealt raised by {percent}, Zeal gains raised by {rate}, Sun Tithe shields more, and each Searbrand also deals {splash}. A molten glow marks it. Off the global cooldown.",
     castMs: 0,
     cooldownMs: 120000,
     gcd: "Off",
@@ -1776,7 +1776,7 @@ export const SPELLS = [
     resource: "None",
     cost: 0,
     area: { shape: { type: "AroundCaster", radiusMm: 6000 }, affects: "Enemies", maxTargets: 3 },
-    tooltip: "After a {cast} cast, a blinding pulse of furnace light: {area} are each {control}d for {duration}; {breaks}, your own burns included.",
+    tooltip: "Gather furnace light for {cast}, then let it go in a blinding pulse: {area} are each {control}d for {duration}; {breaks}, your own burns included.",
     castMs: 400,
     cooldownMs: 60000,
     gcd: "Normal",
@@ -1941,7 +1941,7 @@ export const SPELLS = [
     target: "Friendly",
     resource: "Zeal",
     cost: 25,
-    tooltip: "Cup a warm ember over a wound: heal yourself or an ally within {range} for {heal} after a {cast} cast.",
+    tooltip: "Cup a warm ember over a wound: heal yourself or an ally within {range} for {heal}. It takes {cast} to cast.",
     castMs: 1500,
     cooldownMs: 15000,
     gcd: "Normal",
@@ -2137,7 +2137,7 @@ export const SPELLS = [
     resource: "None",
     cost: 0,
     area: { shape: { type: "AtPoint", radiusMm: 6000 }, affects: "Allies", maxTargets: 3, zoneMs: 8000, zoneEffects: [{ type: "DamageTaken", percent: -20, durationMs: 500 }] },
-    tooltip: "Draw a ring of embers on the ground: {area} take less damage while inside, and for a moment after leaving. It does nothing to enemies.",
+    tooltip: "Draw a ring of embers on the ground for {zone}: {area} take {zone_percent} less damage while inside, and for a moment after leaving. It does nothing to enemies.",
     castMs: 0,
     cooldownMs: 120000,
     gcd: "Normal",
@@ -2165,7 +2165,7 @@ export const SPELLS = [
     resource: "None",
     cost: 0,
     passive: true,
-    tooltip: "Part of every Radiant blow you deal becomes an absorb shield on the most hurt ally near you, or on you when none is near. More during Molten Vigil. Tithes add to the shield up to a cap.",
+    tooltip: "Every Radiant blow you deal puts {share.1} of its damage into an absorb shield on the most hurt ally within {reach.1}, or on you when none is that near; {share.2} during Molten Vigil. Tithes add to the shield, which lasts {proc_duration.1}, up to {stack_cap.1}.",
     castMs: 0,
     cooldownMs: 0,
     gcd: "Off",

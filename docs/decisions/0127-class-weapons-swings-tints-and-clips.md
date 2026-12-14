@@ -1,6 +1,6 @@
 # ADR 0127: Class weapons, swing arcs, look tints and clips in the visuals registry
 
-Date: 2026-12-13. **Status: proposed (implemented on `auto/gladiator-visuals`, Phase 3 Gladiator step e, and extended for the Nightblade on `auto/nightblade-visuals`, its step e, of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)); the looks are pending the user's review ([UI-REVIEW.md](../UI-REVIEW.md)); two points were decided by the user on 2026-12-13 (see "Decided").** Extends [ADR 0122](0122-spell-visuals-registry.md) (the visuals registry). Builds on [ADR 0053](0053-finished-character-kits.md) (finished kits, the greatsword in `socket_weapon_r`), [ADR 0099](0099-melee-auto-attacks.md) (weapon swings), [ADR 0104](0104-immunity-break-free-and-parry.md) (parries), [ADR 0106](0106-movement.md) (displacements) and [ADR 0125](0125-attack-input-per-class.md) (the attack input).
+Date: 2026-12-13. **Status: proposed (implemented on `auto/gladiator-visuals`, Phase 3 Gladiator step e, extended for the Nightblade on `auto/nightblade-visuals`, its step e, and for the Sunwarden on `auto/sunwarden-visuals`, its step e, of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)); the looks are pending the user's review ([UI-REVIEW.md](../UI-REVIEW.md)); two points were decided by the user on 2026-12-13 (see "Decided").** Extends [ADR 0122](0122-spell-visuals-registry.md) (the visuals registry). Builds on [ADR 0053](0053-finished-character-kits.md) (finished kits, the greatsword in `socket_weapon_r`), [ADR 0099](0099-melee-auto-attacks.md) (weapon swings), [ADR 0104](0104-immunity-break-free-and-parry.md) (parries), [ADR 0106](0106-movement.md) (displacements) and [ADR 0125](0125-attack-input-per-class.md) (the attack input).
 
 ## Context
 
@@ -49,6 +49,44 @@ The weapon was already in hand: every finished kit held the Gladiator's greatswo
 - **Clips.** Blade strikes, thrown blades and the weapon swings ask the Attack clip (the unarmed punch at 1.3×); Hollow Rend too; the shadow techniques, the Veil and the self guards ask the Cast gesture; Shadeslip and Moonrun ask none (no blink or sprint clip; the run plays from the movement). Missing, after the two-handed swing: a one-handed slash alternating hands, a throw, a stealth crouch, a blink, a sprint, a crossed-blade guard and a spin (Twilight Reel, shared with Millwheel).
 - **Data version.** The class file changes only its `vfx_id`s, which are hashed with combat data, so the data version moves as it did for the Gladiator; tints, clips and held models stay in the client-only visuals file.
 - **Hiding is unchanged.** Every look goes through the same gates: a unit hidden from the viewer draws no flash, arc, gesture, flight, motes or streak, and only what lands on a shown unit bursts there. So a Veiled Nightblade's Shroud the Eyes, Shadeslip and Moonrun (which keep the Veil) show the shrouded enemy only the burst and the shroud on its own head; the Veil's faint smoke, Become the Dark's motes and Moonless Hour's halo show to whoever sees the Nightblade (itself, its allies, an enemy within the Veil's few steps). Umbral Double's shade repeats a blow by drawing that ability's look on the shade, only where the shade is seen, and swings no weapon of its own; Pall of Night's star follows its ring, which everyone sees where it was laid, a hidden owner's included (ADR 0112: a hidden fighter keeps its own areas), so it shows where the zone is, never where the Nightblade stands.
+
+## The Sunwarden (Phase 3 Sunwarden step e, 2026-12-13, proposed)
+
+- **Its looks are data.** 25 looks of its own: its 22 abilities, its two
+  passive abilities and its weapon swings (`sunwarden-hammer`). Hammer
+  blows sweep hot-iron arcs (`stone-7` into `gold-3`/`gold-4`) and play the
+  strike clip, Anvilfall and Sundown from overhead (Sundown the biggest
+  arc and burst, Anvilfall sparks over the stunned head); chain abilities
+  are cold iron with an orange edge (`night-11` into `ember-4`) and fly a
+  fast, long-tailed shard as the chain (no chain model) with the strike
+  clip, Chain Haul, Chainvault and Rescue Chain leaving a ribbon on the
+  unit moved; Radiant arts are white heat and gold (`sand-8`, the gold
+  ramp's light end), molten ones ember (Molten Vigil's glow about the
+  hammer and arms, Crucible Blow's spill); Slagskin and Slagburn are a red
+  crack glowing through dim grey. Radiant self arts, Ember Mend, Burn
+  Clean, Kiln Flash and Hearthring play the cast gesture; Kindled Stride
+  none (no sprint clip). Kiln Flash, a timed cast, draws its swelling
+  glow while cast and a burst and a dazzle on each enemy caught (a timed
+  cast sweeps no arc).
+- **Passives may name a look.** A passive ability's auras and procs drew
+  nothing (slice 2.3: a passive's state is no event to show). The kit file
+  makes two passive tells visible, so a passive ability that names a
+  `vfx_id` now draws that look like any ability, and one without still
+  draws nothing (the test classes' passives are unchanged): Sun Tithe
+  flies a faint thin gold mote from the Sunwarden to each ally it shields
+  and turns slow gold motes about the bearer while the shield holds;
+  White Heat turns two white motes about the hammer hand while it holds 60
+  Zeal. Neither has a cast glow, an arc or a clip, so a passive still
+  never flashes or gestures.
+- **Empty-handed.** No hammer or chain model exists, so
+  `[classes.sunwarden]` names only its swing look and the Sunwarden holds
+  nothing, never the greatsword ([ART-PRODUCTION.md](../ART-PRODUCTION.md)).
+- **Data version.** The class file changes only its `vfx_id`s (hashed with
+  combat data, so the data version moves as for the other classes); tints,
+  clips and the swing stay in the client-only visuals file.
+- **Hiding is unchanged.** Every look goes through the same gates: a
+  thread needs both its ends shown, motes their bearer, and a hidden
+  Sunwarden draws no flash, arc or clip.
 
 ## Alternatives considered
 

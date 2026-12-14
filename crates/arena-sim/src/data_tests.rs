@@ -7025,6 +7025,47 @@ fn tooltip_templates_read_stealth_links_summons_and_zones() {
     }
 }
 
+/// The placeholders Sunwarden step f added (ADR 0121, amended): a proc's
+/// shield share of the blow, the most a stacking shield holds, the proc's
+/// reach and how long what it lays lasts, and an ability change's splash.
+/// Synthetic abilities; the page's filler has the same tests.
+#[test]
+fn tooltip_templates_read_procs_and_splashes() {
+    let ability = |effects: &str| -> AbilityData {
+        toml::from_str(&format!(
+            "id = \"probe\"\nname = \"Probe\"\ntarget_type = \"Self\"\nresource = \"None\"\n\
+             resource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 0\ngcd = \"Off\"\n\
+             range_mm = 0\ncast_while_moving = true\nschool = \"Radiant\"\neffects = [\n{effects}]\n"
+        ))
+        .expect("an ability")
+    };
+    let kit = ability(concat!(
+        "  { type = \"Proc\", on = \"OnDamageDealt\", category = \"Radiant\", to = \"LowestHealthAlly\", range_mm = 12_000, effects = [{ type = \"Shield\", amount = 0, duration_ms = 8_000, scale = { type = \"Trigger\", percent = 20 }, stack = \"Add\", max_percent = 20 }] },\n",
+        "  { type = \"ModifyAbilities\", duration_ms = 15_000, abilities = [\"pulse\"], splash = { radius_mm = 3_000, max_targets = 2, percent = 50 } },\n",
+        "  { type = \"Proc\", on = \"OnHitTaken\", effects = [{ type = \"GainResource\", resource = \"Mana\", amount = 5 }] },\n",
+        "  { type = \"Shield\", amount = 1_000, duration_ms = 4_000, stack = \"Add\", max_percent = 30 },\n",
+    ));
+    let check = |template: &str| crate::tooltip::check(template, &kit, None);
+    assert!(
+        check("{share} {share.1} {stack_cap} {stack_cap.4} {reach} {proc_duration} {splash} {splash.2}")
+            .is_empty()
+    );
+    for (template, expected) in [
+        ("{share.3}", "effect 3 has no share"),
+        ("{share.4}", "effect 4 has no share"),
+        ("{reach.3}", "effect 3 has no reach"),
+        ("{proc_duration.3}", "effect 3 has no proc_duration"),
+        ("{stack_cap.2}", "effect 2 has no stack_cap"),
+        ("{splash.1}", "effect 1 has no splash"),
+    ] {
+        let errors = check(template);
+        assert!(
+            errors.iter().any(|e| e.contains(expected)),
+            "{template}: {errors:?}"
+        );
+    }
+}
+
 /// Every shipped template fills from its own ability (the embedded data
 /// loads, so the loader passed each one).
 #[test]
@@ -7160,7 +7201,8 @@ fn every_shipped_class_has_a_complete_guide() {
         let checked = class.id == "test"
             || class.fixture
             || class.id == "gladiator"
-            || class.id == "nightblade";
+            || class.id == "nightblade"
+            || class.id == "sunwarden";
         assert_eq!(guide.checked, checked, "{}: guide.checked", class.id);
     }
 }
@@ -7741,6 +7783,223 @@ fn the_nightblade_guide_matches_its_data() {
 
 const SUNWARDEN_KIT: &str = include_str!("../../../docs/classes/sunwarden.md");
 
+/// The Sunwarden's guide (ADR 0124, step f) against its data: every Zeal
+/// gain its Resource line lists, the decay, the opener's Zeal, the burst's
+/// thresholds and its counterplay's numbers, all typed, so a retune that
+/// leaves one stale fails here. Burn Clean's tooltip names its categories
+/// in words, checked too.
+#[test]
+fn the_sunwarden_guide_matches_its_data() {
+    use crate::dispel::DispelType;
+    use crate::spells::DamageCategory;
+    let data = CombatData::embedded();
+    let class = data.class_of(Class::Sunwarden).unwrap();
+    let guide = &class.guide;
+    assert!(guide.checked);
+    let ability = |id: &str| {
+        class
+            .abilities
+            .iter()
+            .find(|a| a.id == id)
+            .unwrap_or_else(|| panic!("{id}"))
+    };
+    // A builder's own Zeal (its `GainResource`).
+    let gain = |id: &str| {
+        ability(id)
+            .effects
+            .iter()
+            .find_map(|e| match e {
+                EffectData::GainResource {
+                    resource, amount, ..
+                } if resource == "Zeal" => Some(*amount),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{id}: Zeal"))
+    };
+    // Chainsweep's two branches: on a snared target (`then`) and not.
+    let (snared, plain) = ability("chainsweep")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::Conditional {
+                condition: ConditionData::TargetSlowedOrRooted,
+                then,
+                otherwise,
+            } => {
+                let zeal = |branch: &[EffectData]| {
+                    branch.iter().find_map(|e| match e {
+                        EffectData::GainResource { amount, .. } => Some(*amount),
+                        _ => None,
+                    })
+                };
+                Some((zeal(then).unwrap(), zeal(otherwise).unwrap()))
+            }
+            _ => None,
+        })
+        .unwrap();
+    let zeal = class.resources.iter().find(|r| r.id == "Zeal").unwrap();
+    let rule = |trigger: GainTrigger| {
+        zeal.gains
+            .iter()
+            .find(|g| g.trigger == trigger)
+            .unwrap_or_else(|| panic!("{trigger:?}"))
+    };
+    let swing = rule(GainTrigger::OnSwing).amount;
+    let witness = rule(GainTrigger::OnAllyDamagedNearby);
+    let slag = rule(GainTrigger::OnDamageTaken);
+    assert_eq!(slag.while_aura.as_deref(), Some("slagskin"));
+    let vigil = ability("molten_vigil")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::ResourceRates { gain_percent, .. } => Some(*gain_percent),
+            _ => None,
+        })
+        .unwrap();
+    let decay = zeal.decay.unwrap();
+    assert_eq!(decay.every_ms, 1_000, "the guide says a second");
+    assert_eq!(decay.when, DecayWhen::NoGain, "with no gain");
+    for phrase in [
+        format!("swings +{swing}"),
+        format!("Anvil Blow +{}", gain("anvil_blow")),
+        format!("Chainsweep +{plain} (+{snared} if snared)"),
+        format!("Crucible Blow +{}", gain("crucible_blow")),
+        format!("Chainvault +{}", gain("chainvault")),
+        format!("Hobbling Chain +{}", gain("hobbling_chain")),
+        format!(
+            "+{} per {}% health a near ally loses",
+            witness.amount,
+            witness.every_percent.unwrap()
+        ),
+        format!("+{} a hit in Slagskin", slag.amount),
+        format!("Vigil +{vigil}%"),
+        format!(
+            "Decays {} a second after {} s",
+            decay.amount,
+            decay.after_ms.unwrap() / 1_000
+        ),
+    ] {
+        assert!(
+            guide.resource.contains(&phrase),
+            "{phrase:?} in {:?}",
+            guide.resource
+        );
+    }
+    // The opener: Chainvault, Anvil Blow and Hobbling Chain reach a
+    // Searbrand's Zeal.
+    let searbrand = ability("searbrand").resource_cost;
+    assert!(
+        guide.opener.contains(&format!("reach {searbrand} Zeal")),
+        "{:?}",
+        guide.opener
+    );
+    assert!(gain("chainvault") + gain("anvil_blow") + gain("hobbling_chain") >= searbrand);
+    // The burst: White Heat's Zeal and Sundown's window.
+    let white_heat = class
+        .passives
+        .iter()
+        .flat_map(|p| &p.effects)
+        .find_map(|e| match e {
+            PassiveEffectData::Threshold {
+                at_least, ability, ..
+            } if ability == "white_heat" => Some(*at_least),
+            _ => None,
+        })
+        .unwrap();
+    let below = ability("sundown")
+        .conditions
+        .iter()
+        .find_map(|c| match c {
+            ConditionData::TargetHealthBelow { percent } => Some(*percent),
+            _ => None,
+        })
+        .unwrap();
+    // White Heat's tooltip names its Zeal too.
+    let tooltip = ability("white_heat").tooltip.as_deref().unwrap();
+    assert!(
+        tooltip.contains(&format!("{white_heat} Zeal or more")),
+        "{tooltip:?}"
+    );
+    for phrase in [
+        format!("above {white_heat} for White Heat"),
+        format!("Sundown below {below}%"),
+    ] {
+        assert!(
+            guide.burst.contains(&phrase),
+            "{phrase:?} in {:?}",
+            guide.burst
+        );
+    }
+    // Kiln Flash: its cap ("up to three"), cast and reach; the Vigil's
+    // splash radius.
+    let kiln = ability("kiln_flash");
+    let area = kiln.area.as_ref().unwrap();
+    assert_eq!(area.max_targets, 3, "the guide says up to three");
+    assert!(
+        guide
+            .defensive
+            .contains("Kiln Flash on up to three attackers")
+    );
+    let ShapeData::AroundCaster { radius_mm } = area.shape else {
+        panic!("Kiln Flash is around the caster");
+    };
+    let splash = ability("molten_vigil")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::ModifyAbilities {
+                splash: Some(splash),
+                ..
+            } => Some(splash.radius_mm),
+            _ => None,
+        })
+        .unwrap();
+    let seconds = |ms: u32| format!("{}", f64::from(ms) / 1_000.0);
+    for phrase in [
+        format!("{white_heat}+ Zeal"),
+        format!("the {} m splash", splash / 1_000),
+        format!("Kiln Flash's {} s cast", seconds(kiln.cast_time_ms)),
+        format!("step out of {} m", radius_mm / 1_000),
+    ] {
+        assert!(
+            guide
+                .counterplay
+                .iter()
+                .any(|point| point.contains(&phrase)),
+            "{phrase:?} in {:?}",
+            guide.counterplay
+        );
+    }
+    // Burn Clean's tooltip names what it takes in words.
+    let cleanse = ability("burn_clean")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::Cleanse {
+                types, categories, ..
+            } => Some((types.clone(), categories.clone())),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(cleanse.0, [DispelType::Bleed]);
+    assert_eq!(
+        cleanse.1,
+        [
+            DamageCategory::Poison,
+            DamageCategory::Blood,
+            DamageCategory::Shadow,
+            DamageCategory::Nature
+        ]
+    );
+    assert!(
+        ability("burn_clean")
+            .tooltip
+            .as_deref()
+            .unwrap()
+            .contains("one Poison, Blood, Shadow or Nature damage over time or one bleed")
+    );
+}
+
 /// The Sunwarden's data holds every ability and passive of its kit file by
 /// name and nothing else (Phase 3 step a), and carries the user's
 /// decisions for it (2026-12-13) as shapes: every hammer and chain ability
@@ -7879,10 +8138,10 @@ fn the_sunwarden_data_holds_its_kit_file() {
         gain.trigger == GainTrigger::OnDamageTaken && gain.while_aura.as_deref() == Some("slagskin")
     }));
     // Playable and offered: its own kit closed by the shared Break Free,
-    // the guide complete but unchecked (step f).
+    // the guide complete and checked against the data (step f).
     assert!(file.playable && !file.fixture);
     assert!(data.is_playable(Class::Sunwarden) && data.is_offered(Class::Sunwarden));
-    assert!(!file.guide.checked);
+    assert!(file.guide.checked);
 }
 
 /// The attack input of a class (ADR 0125, the user's decision 2026-12-13):

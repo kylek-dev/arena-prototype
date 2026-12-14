@@ -232,6 +232,11 @@ mod tests {
         assert_eq!(file.classes["nightblade"].weapon, None);
         assert_eq!(model(registry, Some(Class::Nightblade)), None);
         assert!(registry.swing(Class::Nightblade).is_some());
+        // So is the Sunwarden's forge hammer (and its chain): empty-handed
+        // until they are made, its swings drawing their hot-iron arcs.
+        assert_eq!(file.classes["sunwarden"].weapon, None);
+        assert_eq!(model(registry, Some(Class::Sunwarden)), None);
+        assert!(registry.swing(Class::Sunwarden).is_some());
         // Every model the registry names is a source asset that
         // prepare_weapon.py ships (assets/weapons/<name>/<name>.glb).
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");

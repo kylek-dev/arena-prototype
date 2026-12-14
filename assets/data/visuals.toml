@@ -127,6 +127,12 @@ swing = "gladiator-arc"
 [classes.nightblade]
 swing = "nightblade-blades"
 
+# The Sunwarden's forge hammer swings (ADR 0099) but no hammer model exists
+# yet (docs/ART-PRODUCTION.md): it goes empty-handed and its swings draw
+# their hot-iron arcs alone until the hammer and chain are made.
+[classes.sunwarden]
+swing = "sunwarden-hammer"
+
 # The shared looks. Phase 3 adds each class's own.
 
 # A spell's default: hand glow, a soft star flying to the target, a burst,
@@ -577,3 +583,236 @@ clip = "cast"
 cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 1.8 }
 ground = { points = 5, size = 0.9, width = 0.06, spin = 0.03, phases = [0.6, 1.0, 0.8], brightness = 1.2 }
 aura = { motes = 3, radius = 0.5, height = 0.4, size = 0.06, spin = 0.1, bob = 0.08, brightness = 1.0 }
+
+# ---- The Sunwarden (Phase 3 step e; docs/classes/sunwarden.md) ---------
+#
+# Hammer blows are hot iron (stone-7 into gold), the chain cold iron with
+# an orange edge (night-11 into ember-4), Radiant arts white heat and gold
+# (sand-8, the gold ramp's light end), molten ones ember into gold, slag a
+# dim grey with red cracks. Hammer blows sweep an arc and play the strike
+# clip; chain throws fly a fast iron shard (no chain model or throw clip
+# yet) and play it too; Radiant self arts and heals play the cast gesture;
+# Kindled Stride plays none (no sprint clip; the run plays from the
+# movement). Its two passives name looks of their own (ADR 0127, the
+# Sunwarden section): Sun Tithe's thread to the shielded ally and White
+# Heat's white glow are the kit file's visible tells.
+# Nothing here changes who sees what: a unit hidden from a viewer draws
+# no flash, arc, flight, motes or trail (spell_vfx.rs, ADR 0109, 0112).
+# Proposed, pending the user's review (docs/UI-REVIEW.md).
+
+# Forge hammer: each weapon swing (its auto attack, every second), a short
+# hot-iron arc and a few sparks.
+[vfx.sunwarden-hammer]
+tint = { core = "stone-7", glow = "gold-3" }
+clip = "attack"
+swing = { arc = 100.0, radius = 1.0, width = 0.2, height = 1.2, tilt = 40.0, duration_ms = 240, brightness = 1.1 }
+impact = { shards = 4, size = 0.3, duration_ms = 180, brightness = 1.3 }
+
+# Anvil Blow: a solid hammer blow, a shower of forge sparks.
+[vfx.anvil-blow]
+tint = { core = "stone-7", glow = "gold-4" }
+clip = "attack"
+swing = { arc = 110.0, radius = 1.1, width = 0.3, height = 1.25, tilt = 55.0, duration_ms = 260, brightness = 1.7 }
+impact = { shards = 8, size = 0.45, duration_ms = 260, brightness = 2.0 }
+
+# Chainsweep: the blackened chain whipped low across the legs, dull gold
+# streaks, a burst at the target.
+[vfx.chainsweep]
+tint = { core = "night-11", glow = "gold-3" }
+clip = "attack"
+swing = { arc = 150.0, radius = 2.2, width = 0.22, height = 0.35, tilt = 0.0, duration_ms = 260, brightness = 1.6 }
+impact = { shards = 5, size = 0.4, duration_ms = 220, brightness = 1.6 }
+
+# Searbrand: the hammer face pressed in, a white-hot sun-shaped brand; in
+# Molten Vigil the same burst on each enemy splashed.
+[vfx.searbrand]
+tint = { core = "sand-8", glow = "gold-4" }
+clip = "attack"
+swing = { arc = 90.0, radius = 1.1, width = 0.4, height = 1.3, tilt = 70.0, duration_ms = 240, brightness = 2.4 }
+impact = { shards = 10, size = 0.7, duration_ms = 340, brightness = 2.8 }
+
+# Molten Vigil: the burst tell, a molten glow covering the hammer and the
+# arms for the 15 s (motes close about the hands and chest).
+[vfx.molten-vigil]
+tint = { core = "ember-4", glow = "gold-3" }
+clip = "cast"
+cast = { size = 0.34, pulse_hz = 0.0, flash_ms = 320, brightness = 2.6 }
+aura = { motes = 10, radius = 0.32, height = 1.2, size = 0.07, spin = 0.5, bob = 0.12, brightness = 1.8 }
+
+# Crucible Blow: a heavy blow cracking the target like a crucible, molten
+# spill at the chest while the 6 s debuff lasts.
+[vfx.crucible-blow]
+tint = { core = "ember-4", glow = "gold-5" }
+clip = "attack"
+swing = { arc = 120.0, radius = 1.2, width = 0.45, height = 1.3, tilt = 60.0, duration_ms = 300, brightness = 2.2 }
+impact = { shards = 9, size = 0.65, duration_ms = 340, brightness = 2.4 }
+aura = { motes = 5, radius = 0.32, height = 1.0, size = 0.07, spin = -0.25, bob = 0.18, brightness = 1.5 }
+
+# Sundown: the execute, a sun falling from overhead, the kit's biggest
+# arc and burst.
+[vfx.sundown]
+tint = { core = "gold-6", glow = "ember-4" }
+clip = "attack"
+swing = { arc = 150.0, radius = 1.5, width = 0.6, height = 1.6, tilt = 90.0, duration_ms = 360, brightness = 3.0 }
+impact = { shards = 14, size = 1.0, duration_ms = 440, brightness = 3.0 }
+
+# Chainbite: the hooked end snapping out, a thin, bright, fast line (told
+# apart from Shackle Wrap's heavier, darker coil), iron fragments at the
+# throat.
+[vfx.chainbite]
+tint = { core = "night-12", glow = "ember-5" }
+clip = "attack"
+projectile = { shape = "shard", size = 0.11, speed = 46.0, max_flight_ms = 240, arc = 0.0, tail = 2.0, brightness = 2.6 }
+impact = { shards = 7, size = 0.4, duration_ms = 240, brightness = 2.2 }
+
+# Anvilfall: an overhead hammer chop like a falling anvil, a heavy burst,
+# then sparks turning over the stunned head.
+[vfx.anvilfall]
+tint = { core = "stone-7", glow = "gold-4" }
+clip = "attack"
+swing = { arc = 100.0, radius = 1.1, width = 0.5, height = 1.7, tilt = 90.0, duration_ms = 280, brightness = 2.4 }
+impact = { shards = 12, size = 0.8, duration_ms = 380, brightness = 2.6 }
+aura = { motes = 4, radius = 0.3, height = 1.95, size = 0.07, spin = 0.8, bob = 0.03, brightness = 1.8 }
+
+# Kiln Flash: a swelling white glow through its 0.4 s cast, then a burst
+# of furnace light on each enemy caught and a dazzle of white motes over
+# its eyes while the incapacitate lasts.
+[vfx.kiln-flash]
+tint = { core = "sand-8", glow = "gold-5" }
+clip = "cast"
+cast = { size = 0.42, pulse_hz = 3.0, flash_ms = 300, brightness = 3.0 }
+impact = { shards = 10, size = 0.75, duration_ms = 320, brightness = 3.0 }
+aura = { motes = 5, radius = 0.25, height = 1.75, size = 0.06, spin = 0.6, bob = 0.04, brightness = 2.0 }
+
+# Shackle Wrap: a heavier, darker length of chain flying out and coiling
+# the weapon arm, iron motes wound tight about the hand while the disarm
+# lasts.
+[vfx.shackle-wrap]
+tint = { core = "night-10", glow = "ember-2" }
+clip = "attack"
+projectile = { shape = "shard", size = 0.2, speed = 30.0, max_flight_ms = 320, arc = 0.2, tail = 0.9, brightness = 1.6 }
+impact = { shards = 5, size = 0.35, duration_ms = 220, brightness = 1.6 }
+aura = { motes = 4, radius = 0.22, height = 1.25, size = 0.06, spin = 1.2, bob = 0.02, brightness = 1.5 }
+
+# Hobbling Chain: a chain cast at the legs, iron motes dragging at the
+# feet while the slow lasts.
+[vfx.hobbling-chain]
+tint = { core = "night-10", glow = "ember-3" }
+clip = "attack"
+projectile = { shape = "shard", size = 0.14, speed = 34.0, max_flight_ms = 320, arc = 0.05, tail = 1.4, brightness = 1.8 }
+impact = { shards = 5, size = 0.35, duration_ms = 220, brightness = 1.6 }
+aura = { motes = 4, radius = 0.4, height = 0.15, size = 0.06, spin = -0.25, bob = 0.02, brightness = 1.2 }
+
+# Chain Haul: the chain flies out, the target drags in along a ribbon,
+# and iron motes stake its feet for the 1 s root.
+[vfx.chain-haul]
+tint = { core = "night-11", glow = "ember-4" }
+clip = "attack"
+projectile = { shape = "shard", size = 0.16, speed = 38.0, max_flight_ms = 300, arc = 0.05, tail = 1.6, brightness = 2.0 }
+impact = { shards = 6, size = 0.45, duration_ms = 240, brightness = 1.8 }
+trail = { width = 0.3, duration_ms = 340, height = 0.9, brightness = 1.6 }
+aura = { motes = 4, radius = 0.4, height = 0.05, size = 0.07, spin = 0.0, bob = 0.0, brightness = 1.3 }
+
+# Slagskin: the skin cooling to grey slag, red cracks glowing through it
+# for the 8 s: many small, slow, dim grey motes all over the body (told
+# apart from Molten Vigil's bright ember glow close about the hands).
+[vfx.slagskin]
+tint = { core = "stone-6", glow = "ember-3" }
+clip = "cast"
+cast = { size = 0.3, pulse_hz = 0.0, flash_ms = 300, brightness = 2.0 }
+aura = { motes = 12, radius = 0.45, height = 0.9, size = 0.05, spin = 0.05, bob = 0.5, brightness = 0.9 }
+
+# Tempered Hide: a quench of steel-blue mist and pale gold, slow motes
+# about the chest while the shield holds.
+[vfx.tempered-hide]
+tint = { core = "gold-5", glow = "sky-6" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 280, brightness = 2.0 }
+impact = { shards = 6, size = 0.5, duration_ms = 320, brightness = 1.6 }
+aura = { motes = 4, radius = 0.5, height = 1.1, size = 0.08, spin = 0.2, bob = 0.1, brightness = 1.3 }
+
+# Ember Mend: an ember cupped in the hand through the 1.5 s cast, a warm
+# mote drifting to the healed ally, a soft burst.
+[vfx.ember-mend]
+tint = { core = "ember-5", glow = "gold-4" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 1.5, flash_ms = 240, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.12, speed = 18.0, max_flight_ms = 420, arc = 0.6, tail = 0.8, brightness = 1.8 }
+impact = { shards = 7, size = 0.6, duration_ms = 420, brightness = 1.8 }
+
+# Chainvault: the chain hooks the target and the Sunwarden flies along it,
+# a ribbon behind it, sunset orange on iron.
+[vfx.chainvault]
+tint = { core = "night-11", glow = "ember-4" }
+clip = "attack"
+projectile = { shape = "shard", size = 0.16, speed = 40.0, max_flight_ms = 300, arc = 0.05, tail = 1.6, brightness = 2.0 }
+impact = { shards = 4, size = 0.35, duration_ms = 200, brightness = 1.4 }
+trail = { width = 0.35, duration_ms = 380, height = 1.0, brightness = 1.8 }
+
+# Kindled Stride: burning footprints, gold and ember motes low at the feet
+# for the 4 s (no clip: the run plays from the movement).
+[vfx.kindled-stride]
+tint = { core = "gold-4", glow = "ember-4" }
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
+aura = { motes = 6, radius = 0.35, height = 0.05, size = 0.07, spin = 0.9, bob = 0.02, brightness = 1.6 }
+
+# Slagburn: a smouldering crust struck on with the hammer, a red glow
+# under it at the chest for the 12 s, a small burst each tick.
+[vfx.slagburn]
+tint = { core = "ember-3", glow = "night-8" }
+clip = "attack"
+swing = { arc = 80.0, radius = 1.0, width = 0.3, height = 1.2, tilt = 35.0, duration_ms = 240, brightness = 1.6 }
+impact = { shards = 6, size = 0.45, duration_ms = 280, periodic = 0.5, brightness = 1.8 }
+aura = { motes = 4, radius = 0.36, height = 1.0, size = 0.06, spin = -0.15, bob = 0.06, brightness = 1.1 }
+
+# Scour: a lash of white flame flung at the target, peeling a shield off
+# like a shell (a bright scatter).
+[vfx.scour]
+tint = { core = "sand-8", glow = "sky-6" }
+clip = "attack"
+projectile = { shape = "shard", size = 0.2, speed = 34.0, max_flight_ms = 320, arc = 0.15, tail = 1.2, brightness = 2.6 }
+impact = { shards = 11, size = 0.7, duration_ms = 320, brightness = 2.6 }
+
+# Burn Clean: a clean white flame sent to the ally, a bright burst as the
+# rot burns away.
+[vfx.burn-clean]
+tint = { core = "sand-8", glow = "gold-5" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+projectile = { shape = "orb", size = 0.12, speed = 24.0, max_flight_ms = 380, arc = 0.4, tail = 0.8, brightness = 2.0 }
+impact = { shards = 9, size = 0.55, duration_ms = 340, brightness = 2.4 }
+
+# Rescue Chain: the chain loops the ally and hauls it in along a warm
+# ribbon; gold motes about it for the 4 s it takes less damage.
+[vfx.rescue-chain]
+tint = { core = "gold-5", glow = "night-11" }
+clip = "attack"
+projectile = { shape = "shard", size = 0.16, speed = 36.0, max_flight_ms = 320, arc = 0.1, tail = 1.6, brightness = 1.8 }
+impact = { shards = 5, size = 0.45, duration_ms = 260, brightness = 1.6 }
+trail = { width = 0.35, duration_ms = 380, height = 0.9, brightness = 1.8 }
+aura = { motes = 3, radius = 0.5, height = 1.0, size = 0.07, spin = 0.3, bob = 0.08, brightness = 1.3 }
+
+# Hearthring: a ring of embers on the ground, a slow eight-rayed sun in
+# the 6 m circle, and low warm motes about each ally inside.
+[vfx.hearthring]
+tint = { core = "gold-4", glow = "ember-4" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+ground = { points = 8, size = 0.9, width = 0.06, spin = 0.03, phases = [0.6, 1.0, 0.8], brightness = 1.4 }
+aura = { motes = 3, radius = 0.5, height = 0.35, size = 0.06, spin = 0.15, bob = 0.08, brightness = 1.1 }
+
+# Sun Tithe (passive): a faint gold thread (a thin fast mote) from the
+# Sunwarden to the shielded ally on each tithe, and slow gold motes about
+# the bearer while the shield holds. No flash and no clip.
+[vfx.sun-tithe]
+tint = { core = "gold-5", glow = "gold-3" }
+projectile = { shape = "orb", size = 0.06, speed = 36.0, max_flight_ms = 320, arc = 0.3, tail = 1.8, brightness = 1.3 }
+impact = { shards = 3, size = 0.25, duration_ms = 200, brightness = 1.2 }
+aura = { motes = 3, radius = 0.55, height = 1.2, size = 0.06, spin = 0.2, bob = 0.06, brightness = 1.0 }
+
+# White Heat (passive): the hammer head glows white while Zeal is 60 or
+# more, two white motes close about the hand (opponents' tell that the
+# next Searbrand is dangerous). No flash and no clip.
+[vfx.white-heat]
+tint = { core = "sand-8", glow = "gold-6" }
+aura = { motes = 2, radius = 0.25, height = 1.3, size = 0.08, spin = 1.0, bob = 0.02, brightness = 2.0 }

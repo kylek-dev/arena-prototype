@@ -417,6 +417,9 @@ A placeholder is `{name}` or `{name.N}`: `N` counts the ability's `effects` from
 | `{redirect}` | a `Link`'s `redirect` share | `30%` |
 | `{detection}`, `{grace}`, `{combat_duration}` | a `Stealth`'s `detection_mm`, `grace_ms` and `combat_duration_ms` | `2.5 m`, `1 second`, `6 seconds` |
 | `{lifetime}`, `{mirror}`, `{leash}` | the unit a `Summon` raises (from its class's `[[units]]`): its `lifetime_ms`, its `mirror`'s `percent` and its `leash_mm` | `8 seconds`, `40%`, `25 m` |
+| `{share}`, `{reach}`, `{proc_duration}` | a `Proc`'s shield's `Trigger` share of the blow that fired it, the proc's `range_mm` and the time of the first lasting effect it lays | `20%`, `12 m`, `8 seconds` |
+| `{stack_cap}` | a stacking `Shield`'s `max_percent`, its own or a `Proc`'s | `20% of the bearer's maximum health` |
+| `{splash}` | a `ModifyAbilities`' `splash` | `50% of its damage to up to 2 more enemies within 3 m of its target` |
 
 Times show at most two decimals and whole minutes as minutes; distances one decimal; amounts with a comma between thousands; counts take a plural noun unless 1. Amounts in the data are absolute, written against the reference pool (ADR 0094), and show as written.
 

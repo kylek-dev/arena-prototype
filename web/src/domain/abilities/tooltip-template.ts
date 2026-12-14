@@ -535,7 +535,46 @@ const EFFECT: Record<string, EffectReader> = {
     const unit = summoned(e);
     return unit && unit.leashMm > 0 ? formatDistance(unit.leashMm) : undefined;
   },
+  /** The share of the blow that fired a proc its shield takes (`scale =
+   * Trigger`, ADR 0114): `20%`. */
+  share: (e) => {
+    const shield = procShield(e);
+    return shield?.scale?.type === "Trigger" ? `${shield.scale.percent}%` : undefined;
+  },
+  /** The most a stacking shield holds, its own or a proc's: `20% of the
+   * bearer's maximum health`. */
+  stack_cap: (e) => {
+    const shield = procShield(e);
+    return shield?.maxPercent !== undefined
+      ? `${shield.maxPercent}% of the bearer's maximum health`
+      : undefined;
+  },
+  /** How far a proc's `to` looks for its unit: `12 m`. */
+  reach: (e) => (e.type === "Proc" && e.rangeMm ? formatDistance(e.rangeMm) : undefined),
+  /** How long what a proc lays lasts: its first lasting effect's time. */
+  proc_duration: (e) => {
+    if (e.type !== "Proc") return undefined;
+    for (const inner of e.effects) {
+      const ms = durationOf(inner);
+      if (ms !== undefined) return formatTime(ms);
+    }
+    return undefined;
+  },
+  /** An ability change's splash (ADR 0114): `50% of its damage to up to 2
+   * more enemies within 3 m of its target`. */
+  splash: (e) =>
+    e.type === "ModifyAbilities" && e.splash
+      ? `${e.splash.percent}% of its damage to up to ${counted(e.splash.maxTargets, "more enemy", "more enemies")} within ${formatDistance(e.splash.radiusMm)} of its target`
+      : undefined,
 };
+
+/** A shield an effect is, or the first one a proc lays. */
+function procShield(effect: Effect): Extract<Effect, { type: "Shield" }> | undefined {
+  if (effect.type === "Shield") return effect;
+  if (effect.type !== "Proc") return undefined;
+  for (const inner of effect.effects) if (inner.type === "Shield") return inner;
+  return undefined;
+}
 
 /** Bare amounts that add up over every effect with one. */
 const SUMMED: Record<string, (e: Effect) => number | undefined> = {
@@ -886,9 +925,11 @@ export function spellFacts(spell: SpellRow): SpellFact[] {
   if (spell.area) facts.push({ label: "Area", value: capital(areaText(spell.area)) });
   // Every aura names its type (ADR 0105): the effects' own, else the
   // ability's.
-  // Every effect, a conditional branch's included.
+  // Every effect, a conditional branch's included; an aura a proc lays
+  // counts too (Sun Tithe's Magic shield).
   const effects = leaves(spell.effects);
-  const auras = effects.filter(lasts);
+  const laid = effects.flatMap((e) => (e.type === "Proc" ? leaves(e.effects) : []));
+  const auras = [...effects, ...laid].filter(lasts);
   const dispels = distinct(
     [
       ...auras.map((e) => e.dispel),

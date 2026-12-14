@@ -1916,3 +1916,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** data-only change by the user's decision; the orchestrator checked the diff (two numbers, comments, regenerated tables).
 - **Learnings:** the balance tool showed the change was not enough (still 16–0): measure the drivers before the next guess.
 - **Next Recommended Slice:** the Sunwarden's slice 3 and icons; the user's instant class swap; a crash report on Hollow Rend in the client.
+
+## 2026-12-13 — Class kits Phase 3, Sunwarden slice 3: looks, tooltips, guide and docs
+- **Branch / Commit:** `auto/sunwarden-visuals` (worktree `/home/kskel/pitborn-sunwarden`)
+- **Base / PR:** `auto/sunwarden-balance` (#229), stacked
+- **Lane:** B
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 steps e, f and g for the Sunwarden (faster recipe: one slice).
+- **Changes:** `visuals.toml` looks for 22 abilities, both passives and the swings, clip mapping, empty-handed; a passive naming its own look draws it (Sun Tithe's gold thread, White Heat's hammer glow); five tooltip placeholders and a tooltip snapshot; a proc's shield counts for the Dispel fact; the guide checked against data; kit file status, numbers pointer and Open questions; ADRs 0121 and 0127, ABILITIES, ART-PRODUCTION, UI-REVIEW entries; Slagskin and Molten Vigil, Chainbite and Shackle Wrap made distinct.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1559 Rust, 70 Python plus 10 under uv, 75 node, 113 Vitest files / 831 tests; headless winner 0; smoke 1138 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass (Lane B): no Critical or Important; 12 numbers spot-checked against data. Minor (fixed): two misplaced doc comments, a UI-REVIEW quote, White Heat's threshold tested, Sun Tithe's Dispel fact, two look pairs made distinct.
+- **Learnings:** the mote registry caps a look at 12 motes; the gates caught 14.
+- **Next Recommended Slice:** the user's Sunwarden balance round 2, the Sunwarden's icons, the user's bug reports.
