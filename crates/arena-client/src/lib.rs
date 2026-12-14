@@ -2644,6 +2644,15 @@ fn write_active_cast_json(json: &mut String, cast: Option<ActiveCastState>) {
 /// more after the current one) and its full duration, who cast it (their
 /// unit tag, `null` when nobody holds that slot now), and its dispel type
 /// from the data (ADR 0105; `null` if the data names none).
+///
+/// The page's contract is strict (`web/src/domain/units/auras.ts`): only a
+/// shield publishes its `amount` (what it still absorbs); every other aura
+/// publishes 0, whatever the rules keep there (a scaled or ambush damage
+/// over time's pulse, a leashed link's ticks apart, a threshold control's
+/// grace mark or damage count). An aura never has more time left than its
+/// published duration: one lengthened past its data duration (a finisher's
+/// stepped control, ADR 0108; a control held through a move, ADR 0106)
+/// publishes its time left as its duration.
 fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[String]) {
     use arena_sim::spells::Polarity;
     use std::fmt::Write;
@@ -2678,11 +2687,11 @@ fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[
             // A stealth holds the duration it was put on with (ADR 0112):
             // its own time, not the amount a shield holds.
             if kind == "stealth" {
-                aura.amount
+                aura.amount.max(aura.remaining_ticks).max(1)
             } else {
-                spec.duration_ticks
+                spec.duration_ticks.max(aura.remaining_ticks)
             },
-            if kind == "stealth" { 0 } else { aura.amount },
+            if kind == "shield" { aura.amount } else { 0 },
         );
         match tags.get(aura.caster).filter(|tag| !tag.is_empty()) {
             Some(tag) => {
@@ -3221,6 +3230,51 @@ mod tests {
         assert!(json.contains(r#""spell":"test_kinbond""#), "{json}");
         let bond_end = json.find("test_shade_pact").unwrap();
         assert!(json[..bond_end].contains(r#""untimed":true"#), "{json}");
+    }
+
+    /// The auras the rules keep with an `amount` or time the page refuses
+    /// (`isValidAura`: an amount only on a shield, time left within the
+    /// duration) publish within its contract. The page's own test
+    /// (`tests/domain/aura-contract.test.ts`) validates the same fixture.
+    #[test]
+    fn auras_publish_within_the_page_contract() {
+        use arena_sim::auras::{Aura, Auras, GRACE_MARK};
+        let aura = |spell: &str, caster: usize, remaining_ticks: u32, amount: u32| Aura {
+            spell: SpellId::named(spell),
+            effect: 0,
+            caster,
+            remaining_ticks,
+            amount,
+        };
+        let auras = Auras::from_list(&[
+            // Hollow Rend spent Dread (or came from ambush): the rules keep
+            // its pulse in `amount` (ADR 0108, ADR 0112).
+            aura("hollow_rend", 0, 300, 3_000),
+            // A leashed link counts the ticks its ends are apart (ADR 0113).
+            aura("test_kinbond", 1, 90, 30),
+            // A fear or root breaking past a threshold marks its grace
+            // (ADR 0118); this root, held through a pull (ADR 0106), has
+            // more left than its 1 s duration.
+            // (Its root is its second effect, after the pull.)
+            Aura {
+                effect: 1,
+                ..aura("test_haul", 0, 40, GRACE_MARK | 25)
+            },
+            // Hiltfall at 100 Dread: 3 s stepped up to 5 s (ADR 0108).
+            aura("hiltfall", 0, 150, 0),
+            // A shield still says what it holds (ADR 0103).
+            aura("test_ward", 1, 200, 4_500),
+        ])
+        .unwrap();
+        assert!(auras.is_valid(2), "auras the rules can hold");
+        let mut json = String::new();
+        write_auras_json(&mut json, &auras, &["Player".into(), "Opponent1".into()]);
+        let written: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../tests/domain/fixtures/aura-contract.json"
+        ))
+        .unwrap();
+        assert_eq!(written, fixture, "{json}");
     }
 
     #[test]

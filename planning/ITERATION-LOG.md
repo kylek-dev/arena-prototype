@@ -1894,3 +1894,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical; only the approved numbers changed in combat data, and no test was weakened. Important (fixed): a stale Decapitate number in UI-REVIEW, and the tool's default sweep included the fixture class (now only offered classes). Minor (fixed): BACKLOG and the plan's 4.2 note.
 - **Learnings:** measure before tuning: the guess (Haft Strike) was wrong, the measurement found Pulse. Container builds are not in the gates, so a missing data path went unnoticed for weeks.
 - **Next Recommended Slice:** the Sunwarden's slice 1 (running in its own worktree), then its slice 3 and icons.
+
+## 2026-12-13 — Hotfix: Hollow Rend ended the session (aura contract)
+- **Branch / Commit:** `auto/fix-aura-amount`
+- **Base / PR:** `auto/balance-pass-1` (#227), stacked beside the Sunwarden's PRs
+- **Lane:** A
+- **Task:** the user's report: pressing Hollow Rend as the Nightblade "crashes the game".
+- **Changes:** the client's `write_auras_json` publishes `amount` only for shields (a scaled or ambush damage over time, a leashed link, a threshold control's grace mark kept other values there, which the page's strict `isValidAura` refused, ending the session); an aura lengthened past its data duration publishes its time left as its duration; a shared fixture checked by a Rust test and a Vitest test; ADR 0064 note.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1515 Rust, 70 Python plus 10 under uv, 75 node, 113 Vitest files / 831 tests; headless winner 0; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important; every other `isValidAura` and snapshot check traced to a rules bound. Minor (left): stealth not in the fixture; a lengthened control's sweep stays full until its time falls to the data duration; a scaled DoT's real pulse is not shown.
+- **Learnings:** the bridge contract had no test from the rules' side, only from the page's; a shared fixture now ties both, and a new class's first real play found what bots in headless runs could not.
+- **Next Recommended Slice:** the class swap fixes, then the Sunwarden's icons and slice 3.
