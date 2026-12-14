@@ -1,6 +1,6 @@
 # ADR 0127: Class weapons, swing arcs, look tints and clips in the visuals registry
 
-Date: 2026-12-13. **Status: proposed (implemented on `auto/gladiator-visuals`, Phase 3 Gladiator step e, extended for the Nightblade on `auto/nightblade-visuals`, its step e, for the Sunwarden on `auto/sunwarden-visuals`, its step e, and for the Necromancer and its Ghouls on `auto/necromancer-visuals`, its step e, of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)); the looks are pending the user's review ([UI-REVIEW.md](../UI-REVIEW.md)); two points were decided by the user on 2026-12-13 (see "Decided").** Extends [ADR 0122](0122-spell-visuals-registry.md) (the visuals registry). Builds on [ADR 0053](0053-finished-character-kits.md) (finished kits, the greatsword in `socket_weapon_r`), [ADR 0099](0099-melee-auto-attacks.md) (weapon swings), [ADR 0104](0104-immunity-break-free-and-parry.md) (parries), [ADR 0106](0106-movement.md) (displacements) and [ADR 0125](0125-attack-input-per-class.md) (the attack input).
+Date: 2026-12-13. **Status: proposed (implemented on `auto/gladiator-visuals`, Phase 3 Gladiator step e, extended for the Nightblade on `auto/nightblade-visuals`, its step e, for the Sunwarden on `auto/sunwarden-visuals`, its step e, for the Necromancer and its Ghouls on `auto/necromancer-visuals`, its step e, and for the Riftcaller and its Tears on `auto/riftcaller-visuals`, its step e, of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)); the looks are pending the user's review ([UI-REVIEW.md](../UI-REVIEW.md)); two points were decided by the user on 2026-12-13 (see "Decided").** Extends [ADR 0122](0122-spell-visuals-registry.md) (the visuals registry). Builds on [ADR 0053](0053-finished-character-kits.md) (finished kits, the greatsword in `socket_weapon_r`), [ADR 0099](0099-melee-auto-attacks.md) (weapon swings), [ADR 0104](0104-immunity-break-free-and-parry.md) (parries), [ADR 0106](0106-movement.md) (displacements) and [ADR 0125](0125-attack-input-per-class.md) (the attack input).
 
 ## Context
 
@@ -153,6 +153,50 @@ The weapon was already in hand: every finished kit held the Gladiator's greatswo
 - **Hiding is unchanged.** A hidden Ghoul draws no claw arc, gesture,
   rising burst or eyes; its target still bursts; a streak needs its owner
   shown.
+
+## The Riftcaller (Phase 3 Riftcaller step e, 2026-12-14, proposed)
+
+- **Its looks are data.** 22 looks of its own, one per ability, and one
+  for Brimming's hidden ability (a passive naming a look draws it, as the
+  Sunwarden's White Heat). Rifts are cold white-blue seams (`sky-7`/`-8`
+  cores over `sky-1` to `-4` glows: colder and bluer than the Nightblade's
+  violet and the Necromancer's bone); its arcane fire keeps a white or
+  ember core over an ember glow (Rift Bolt, Sundering Lance, Seam Collapse,
+  Fold Shut, Seamrend, Brimming), and Ashfall Breach rains ember over amber
+  (`ember-5` over `gold-3`). The kit's words are violet-white seams in
+  amber: violet stays in the Tear's glow alone (proposed, to confirm).
+  Every spell plays the cast gesture but Stepthrough and Frictionless (no
+  step or sprint clip). No `[classes]` entry: it holds nothing and swings
+  nothing. The palette rule is tested (seams `sky-6` to `-8` over a sky
+  glow, fire over an ember glow), and its lasting marks join the
+  Necromancer's in the cross-class look-alike test (its 22 marks against
+  every other playable class's: none near in both colour and motion).
+- **Moves read by their parts, with no new code.** A teleport or swap
+  streaks along its look's `trail` from where its unit left to where it
+  landed (Stepthrough, Misplace's enemy, both units of Crossing Seam); a
+  knockback or pull draws its ribbon from the state (Repulse Seam, Seam
+  Collapse). Misplace's streak is the kit's widest and brightest.
+- **Anchors may name a look** (new: the registry's `anchors` table, keyed
+  by the combat data's anchor id; `look` names a look of `vfx`). The
+  anchor marker keeps its edge in its side's colour (teal for the viewer's
+  team, ember for the other, ADR 0117) and draws a narrower core inside it
+  in the look's core colour, its diamonds turned 45° from the edge's so no
+  face of the core lies on an edge face (blended, drawn after the edge).
+  The look's motes drift about each anchor. An anchor kind without an
+  entry draws its edge alone (the test kit's Tear). Every viewer sees
+  every anchor and its motes, a hidden owner's included, as the rules show
+  anchors to both teams. Checked: the anchor exists and the look exists;
+  an anchor has no school, so a look without a tint takes the schoolless
+  swatches.
+- **A flaring anchor shows its spell's ring.** While an anchor flares (an
+  `AroundAnchors` area's delay, ADR 0117), the flaring spell's `ground`
+  glyph is drawn round it at that spell's radius and the glyph's warning
+  brightness: Seam Collapse's five-pointed ember glyph in each Tear's 5 m.
+  It counts toward the `ground` glyph cap.
+- **Data version.** The class file changes its `vfx_id`s, tooltips and
+  guide (hashed with combat data, so the data version moves); tints,
+  clips and the anchor look stay in the client-only visuals file. No
+  protocol change.
 
 ## Alternatives considered
 

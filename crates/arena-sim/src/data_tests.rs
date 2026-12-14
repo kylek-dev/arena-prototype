@@ -7167,6 +7167,93 @@ fn tooltip_templates_read_summons_delays_and_branch_controls() {
     }
 }
 
+/// The placeholders Riftcaller step f added (ADR 0121, amended): an
+/// anchor kind's lifetime, cap (raised, on the ability raising it) and
+/// reach, a cast gain, a zone's rule damage, pulse and slow, a passive
+/// ability's threshold, and an ability change's bonus, cost change and set
+/// cooldown. Read from the shipped Riftcaller's abilities with its class,
+/// refused on an ability without them; the page's filler has the same
+/// tests on synthetic spells.
+#[test]
+fn tooltip_templates_read_anchors_zone_rules_thresholds_and_changes() {
+    let data = CombatData::embedded();
+    let class = data.class_of(Class::Riftcaller).unwrap();
+    let ability = |id: &str| class.abilities.iter().find(|a| a.id == id).unwrap();
+    for (id, template) in [
+        ("score_the_air", "{anchor_life} {anchor_cap} {cast_gain}"),
+        (
+            "seamrend",
+            "{anchor_cap} {anchor_life} {cost_change.2} {cooldown_to.3}",
+        ),
+        ("misplace", "{anchor_within} {anchor_cap}"),
+        ("stepthrough", "{anchor_within}"),
+        ("seam_collapse", "{anchor_life}"),
+        ("ashfall_breach", "{zone_damage} {zone_each}"),
+        ("bent_haven", "{zone_slow} {zone_percent}"),
+        ("brimming", "{threshold} {bonus} {bonus.1}"),
+    ] {
+        let errors = crate::tooltip::check(template, ability(id), Some(class));
+        assert!(errors.is_empty(), "{id}: {template}: {errors:?}");
+    }
+    // Without the class, an anchor, a cast gain and a threshold have
+    // nothing to read.
+    for (id, template) in [
+        ("score_the_air", "{anchor_life}"),
+        ("seamrend", "{anchor_cap}"),
+        ("score_the_air", "{cast_gain}"),
+        ("brimming", "{threshold}"),
+    ] {
+        assert!(
+            !crate::tooltip::check(template, ability(id), None).is_empty(),
+            "{id}: {template}"
+        );
+    }
+    let probe = ability("riftcaller_rift_bolt");
+    for (template, expected) in [
+        ("{anchor_life}", "the ability has no anchor_life"),
+        ("{anchor_cap}", "the ability has no anchor_cap"),
+        ("{anchor_within}", "the ability has no anchor_within"),
+        ("{cast_gain}", "the ability has no cast_gain"),
+        ("{zone_damage}", "the ability has no zone_damage"),
+        ("{zone_each}", "the ability has no zone_each"),
+        ("{zone_slow}", "the ability has no zone_slow"),
+        ("{threshold}", "the ability has no threshold"),
+        ("{bonus}", "no effect of the ability has a"),
+        ("{cost_change}", "no effect of the ability has a"),
+        ("{cooldown_to.1}", "effect 1 has no cooldown_to"),
+    ] {
+        let errors = crate::tooltip::check(template, probe, Some(class));
+        assert!(
+            errors.iter().any(|e| e.contains(expected)),
+            "{template}: {errors:?}"
+        );
+    }
+    // A zone that speeds units up has no slow to name.
+    let mut haste = ability("bent_haven").clone();
+    for rule in &mut haste.area.as_mut().unwrap().zone.as_mut().unwrap().rules {
+        for effect in &mut rule.effects {
+            if let EffectData::MovementSpeed { percent, .. } = effect {
+                *percent = percent.abs();
+            }
+        }
+    }
+    assert!(!crate::tooltip::check("{zone_slow}", &haste, Some(class)).is_empty());
+    // Seam Collapse's anchor has no reach limit; Bent Haven's zone deals
+    // no damage and Ashfall Breach's slows nothing; Seamrend's first change
+    // sets no cooldown.
+    for (id, template) in [
+        ("seam_collapse", "{anchor_within}"),
+        ("bent_haven", "{zone_damage}"),
+        ("ashfall_breach", "{zone_slow}"),
+        ("seamrend", "{cooldown_to.2}"),
+    ] {
+        assert!(
+            !crate::tooltip::check(template, ability(id), Some(class)).is_empty(),
+            "{id}: {template}"
+        );
+    }
+}
+
 /// Every shipped template fills from its own ability (the embedded data
 /// loads, so the loader passed each one).
 #[test]
@@ -7287,7 +7374,8 @@ fn an_unbuilt_class_guide_may_wait_but_is_never_checked() {
 /// (ADR 0124: authored ahead of the kits, so Phase 3 checks rather than
 /// writes it), and only the test classes and the kits whose step f checked
 /// their guide (the Gladiator and the Nightblade, 2026-12-13; the
-/// Sunwarden and the Necromancer, 2026-12-14) say it was checked.
+/// Sunwarden, the Necromancer and the Riftcaller, 2026-12-14) say it was
+/// checked.
 #[test]
 fn every_shipped_class_has_a_complete_guide() {
     let data = CombatData::embedded();
@@ -7304,7 +7392,8 @@ fn every_shipped_class_has_a_complete_guide() {
             || class.id == "gladiator"
             || class.id == "nightblade"
             || class.id == "sunwarden"
-            || class.id == "necromancer";
+            || class.id == "necromancer"
+            || class.id == "riftcaller";
         assert_eq!(guide.checked, checked, "{}: guide.checked", class.id);
     }
 }
@@ -8443,8 +8532,8 @@ const RIFTCALLER_KIT: &str = include_str!("../../../docs/classes/riftcaller.md")
 /// reduction) and Interstice's own slow; Tears capped at 2, 3 under
 /// Seamrend; Bent Haven capped a side; Seamrend's bonus leaving Fold Shut
 /// alone; Restless Space and Score the Air's Flux. Playable (its bots play
-/// the kit, ADR 0126), its guide unchecked until step f. Names and shapes
-/// only, never numbers (the data is tuned).
+/// the kit, ADR 0126), its guide checked in step f. Names and shapes only,
+/// never numbers (the data is tuned).
 #[test]
 fn the_riftcaller_data_holds_its_kit_file() {
     use crate::dispel::DispelType;
@@ -8618,7 +8707,7 @@ fn the_riftcaller_data_holds_its_kit_file() {
     );
     assert!(file.playable && !file.fixture);
     assert!(data.is_playable(Class::Riftcaller) && data.is_offered(Class::Riftcaller));
-    assert!(!file.guide.checked, "checked in step f");
+    assert!(file.guide.checked, "checked in step f");
 }
 
 /// The attack input of a class (ADR 0125, the user's decision 2026-12-13):
@@ -9027,6 +9116,259 @@ fn the_necromancer_guide_matches_its_data() {
             crescent.cooldown_ms / 1_000
         ),
         "lock out Necromancy".to_owned(),
+    ] {
+        assert!(
+            guide
+                .counterplay
+                .iter()
+                .any(|point| point.contains(&phrase)),
+            "{phrase:?} in {:?}",
+            guide.counterplay
+        );
+    }
+}
+
+/// The Riftcaller's guide (Phase 3 step f, ADR 0124) says what its data
+/// does: every Flux gain, the drain and the spenders' costs; a Tear's
+/// lifetime and cap, and Misplace's reach to one; Seamrend's cooldown,
+/// time, cap and cost change; Fold Shut's threshold; the defensive trade's
+/// area, distances and Interstice's time; Ashfall Breach's cooldown; and
+/// the windows the counterplay names. A retune that leaves one of its
+/// typed numbers stale fails here.
+#[test]
+fn the_riftcaller_guide_matches_its_data() {
+    let data = CombatData::embedded();
+    let class = data.class_of(Class::Riftcaller).unwrap();
+    let guide = &class.guide;
+    assert!(guide.checked);
+    let ability = |id: &str| {
+        class
+            .abilities
+            .iter()
+            .find(|a| a.id == id)
+            .unwrap_or_else(|| panic!("{id}"))
+    };
+    let seconds = |ms: u32| format!("{}", f64::from(ms) / 1_000.0);
+    let metres = |mm: u32| format!("{}", f64::from(mm) / 1_000.0);
+    let contains = |text: &str, phrase: &str| {
+        assert!(text.contains(phrase), "{phrase:?} in {text:?}");
+    };
+    // Resource: Rift Bolt's own gain, Score the Air's as it is cast,
+    // Restless Space's per enemy moved by its three movers, the drain, and
+    // what each spender costs.
+    let flux = &class.resources[0];
+    assert_eq!(flux.id, "Flux");
+    let bolt = ability("riftcaller_rift_bolt")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::GainResource { amount, .. } => Some(*amount),
+            _ => None,
+        })
+        .unwrap();
+    let cast = flux
+        .gains
+        .iter()
+        .find(|g| g.trigger == GainTrigger::OnSpellCompleted && g.abilities == ["score_the_air"])
+        .unwrap()
+        .amount;
+    let moved = class
+        .passives
+        .iter()
+        .flat_map(|p| &p.effects)
+        .find_map(|e| match e {
+            PassiveEffectData::ResourceGain { gain, .. }
+                if gain.trigger == GainTrigger::OnUnitMoved =>
+            {
+                Some(gain)
+            }
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(
+        moved.abilities,
+        ["repulse_seam", "seam_collapse", "misplace"],
+        "the guide names the three movers"
+    );
+    let decay = flux.decay.unwrap();
+    assert_eq!(decay.every_ms, 1_000, "the guide says a second");
+    assert_eq!(decay.when, DecayWhen::NoGain);
+    let cost = |id: &str| {
+        let a = ability(id);
+        assert_eq!(a.resource, "Flux", "{id}");
+        a.resource_cost
+    };
+    assert_eq!(cost("sundering_lance"), cost("reknit"));
+    assert_eq!(cost("seam_collapse"), cost("fold_shut"));
+    for phrase in [
+        format!("Flux 0–{}", flux.max),
+        format!("Rift Bolt +{bolt}"),
+        format!("Score the Air +{cast}"),
+        format!(
+            "+{} an enemy Repulse Seam, Seam Collapse or Misplace moves",
+            moved.amount
+        ),
+        format!(
+            "−{} a second after {} s without gain",
+            decay.amount,
+            seconds(decay.after_ms.unwrap())
+        ),
+        format!(
+            "Sundering Lance and Reknit cost {}",
+            cost("sundering_lance")
+        ),
+        format!("Seam Collapse and Fold Shut {}", cost("fold_shut")),
+        format!("Pare Away {}", cost("pare_away")),
+    ] {
+        contains(&guide.resource, &phrase);
+    }
+    // The opener: a Tear's life and cap, Rift Bolt's reach.
+    let tear = class.anchors.iter().find(|a| a.id == "tear").unwrap();
+    contains(
+        &guide.opener,
+        &format!(
+            "a Tear hangs {} s, {} at a time",
+            seconds(tear.lifetime_ms),
+            tear.cap
+        ),
+    );
+    contains(
+        &guide.opener,
+        &format!(
+            "Rift Bolt from {} m",
+            metres(ability("riftcaller_rift_bolt").range_mm)
+        ),
+    );
+    // The burst: Seamrend's cooldown, time, raised cap and halved costs;
+    // Misplace's reach to a Tear; Fold Shut's threshold.
+    let seamrend = ability("seamrend");
+    assert_eq!(seamrend.cooldown_ms, 120_000, "the guide says 2 minutes");
+    let window = seamrend
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::DamageDone { duration_ms, .. } => Some(*duration_ms),
+            _ => None,
+        })
+        .unwrap();
+    let raised: u32 = tear
+        .cap_raised_by
+        .iter()
+        .filter(|r| r.ability == "seamrend")
+        .map(|r| r.add)
+        .sum();
+    assert!(
+        seamrend.effects.iter().any(|e| matches!(
+            e,
+            EffectData::ModifyAbilities { cost_percent: -50, resource: Some(r), .. } if r == "Flux"
+        )),
+        "the guide says half-cost Flux"
+    );
+    let below = ability("fold_shut")
+        .conditions
+        .iter()
+        .find_map(|c| match c {
+            ConditionData::TargetHealthBelow { percent } => Some(*percent),
+            _ => None,
+        })
+        .unwrap();
+    for phrase in [
+        "Every 2 minutes".to_owned(),
+        format!(
+            "Misplace the healer onto a Tear within {} m",
+            metres(ability("misplace").anchor.as_ref().unwrap().within_mm)
+        ),
+        format!(
+            "Seamrend ({} s, {} Tears, half-cost Flux)",
+            seconds(window),
+            tear.cap + raised
+        ),
+        format!("Fold Shut below {below}%"),
+    ] {
+        contains(&guide.burst, &phrase);
+    }
+    // The defensive trade: Repulse Seam's cap, radius and throw;
+    // Stepthrough's reach and fallback; Interstice's time.
+    let repulse = ability("repulse_seam");
+    let area = repulse.area.as_ref().unwrap();
+    let radius = crate::tooltip::radius_mm(&area.shape).unwrap();
+    let thrown = repulse
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::Knockback { distance_mm, .. } => Some(*distance_mm),
+            _ => None,
+        })
+        .unwrap();
+    let step = ability("stepthrough");
+    let forward = step
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::Teleport { distance_mm, .. } => Some(*distance_mm),
+            _ => None,
+        })
+        .unwrap();
+    let immune = ability("interstice")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::Immunity { duration_ms, .. } => Some(*duration_ms),
+            _ => None,
+        })
+        .unwrap();
+    for phrase in [
+        format!(
+            "Repulse Seam when melee commit ({} within {} m, thrown {} m)",
+            area.max_targets,
+            metres(radius),
+            metres(thrown)
+        ),
+        format!(
+            "Stepthrough to the escape Tear (within {} m, else {} m on)",
+            metres(step.anchor.as_ref().unwrap().within_mm),
+            metres(forward)
+        ),
+        format!("Interstice ({} s)", seconds(immune)),
+    ] {
+        contains(&guide.defensive, &phrase);
+    }
+    // The reset: Ashfall Breach's cooldown.
+    contains(
+        &guide.reset,
+        &format!(
+            "Ashfall Breach (every {} s)",
+            seconds(ability("ashfall_breach").cooldown_ms)
+        ),
+    );
+    // The counterplay: Seam Collapse's flare and radius, Brimming's
+    // threshold, Fold Shut's and Seam Collapse's schools, and the
+    // Displacement diminishing returns.
+    let collapse = ability("seam_collapse").area.as_ref().unwrap();
+    let brimming = class
+        .passives
+        .iter()
+        .flat_map(|p| &p.effects)
+        .find_map(|e| match e {
+            PassiveEffectData::Threshold {
+                resource, at_least, ..
+            } if resource == "Flux" => Some(*at_least),
+            _ => None,
+        })
+        .unwrap();
+    let dr = &data.rules().diminishing_returns;
+    assert_eq!(dr.steps_percent.get(1), Some(&50), "the guide says half");
+    for phrase in [
+        format!(
+            "Seam Collapse flares for {} s: step out of {} m",
+            seconds(collapse.delay_ms),
+            metres(crate::tooltip::radius_mm(&collapse.shape).unwrap())
+        ),
+        format!("Brimming crackles at {brimming}+ Flux"),
+        format!(
+            "the next within {} s is half as far",
+            seconds(dr.reset_window_ms)
+        ),
     ] {
         assert!(
             guide

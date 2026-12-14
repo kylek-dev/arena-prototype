@@ -16,6 +16,7 @@ import {
   describeSpell,
   fillTooltip,
   groundTargetText,
+  opensAnchorOnly,
   sidesText,
   spellDescription,
 } from "../../web/src/domain/abilities/tooltip-template";
@@ -242,9 +243,9 @@ describe("ground spells (ADR 0101)", () => {
     }
     for (const spell of ground) {
       const radius = `${(spell.groundRadiusMm ?? 0) / 1000} m`;
-      expect(SPELLS[spell.id].description.startsWith(`Ground target, radius ${radius}.`)).toBe(
-        true,
-      );
+      // A spell that only opens an anchor (Score the Air) names no radius.
+      const opener = opensAnchorOnly(spell) ? "Ground target." : `Ground target, radius ${radius}.`;
+      expect(SPELLS[spell.id].description.startsWith(opener), spell.id).toBe(true);
       // Not on the default kit: test fixtures and roster kits only.
       const fallback = CLASSES.find((row) => row.id === DEFAULT_CLASS);
       expect(fallback?.kit.includes(spell.index)).toBe(false);

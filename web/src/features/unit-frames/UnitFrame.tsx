@@ -7,7 +7,7 @@ import { isLowHealth, isLowResource } from "../../domain/units/alerts";
 import type { Entity } from "../../domain/units/selection";
 import type { FrameRole } from "../../domain/preferences/schema";
 import { barText } from "../../domain/units/bar-text";
-import { finisherMark, secondResource } from "../../domain/units/second-resource";
+import { finisherMark, secondResource, thresholdMark } from "../../domain/units/second-resource";
 import { resourceLabel } from "../../domain/classes";
 import { useConfigSelector } from "../../state/config";
 import { SPELLS } from "../../domain/abilities/catalog";
@@ -66,7 +66,15 @@ export function UnitFrame({
   // the first, with a mark where its finishers open (ADR 0094).
   const second = secondResource(unit);
   const secondWidth = second ? resourcePercent(second.value, second.max) : 0;
-  const mark = second ? finisherMark(unit?.classId, second.id, second.max) : null;
+  // Where its finishers open, else where a threshold passive turns on.
+  const mark = second
+    ? (finisherMark(unit?.classId, second.id, second.max) ??
+      thresholdMark(unit?.classId, second.id, second.max))
+    : null;
+  // The first bar marks where a threshold passive turns on (ADR 0108:
+  // Brimming at 80 Flux), lit once the bar reaches it.
+  const first = hasResource ? unit?.resources?.[0] : undefined;
+  const firstMark = first ? thresholdMark(unit?.classId, first.id, maxResource) : null;
   const secondText = second ? barText(second.value, second.max, text.style) : undefined;
   const healthWidth = unit ? Math.min(100, Math.max(0, (unit.health / unit.maxHealth) * 100)) : 0;
   // What shields absorb, drawn past the health it guards (ADR 0103).
@@ -158,7 +166,7 @@ export function UnitFrame({
         </span>
       </div>
       <div
-        className="resource-track"
+        className={`resource-track${firstMark && resourceValue >= firstMark.min ? " ready" : ""}`}
         role="meter"
         aria-label={`${role} resource`}
         aria-valuemin={0}
@@ -171,6 +179,13 @@ export function UnitFrame({
         <div className="resource-fill" style={{ width: `${resourceWidth}%` }}>
           <Spark percent={resourceWidth} />
         </div>
+        {firstMark && (
+          <span
+            className="resource-mark"
+            aria-hidden="true"
+            style={{ left: `${firstMark.percent}%` }}
+          />
+        )}
         <span className="bar-value">
           {hasResource ? barText(resourceValue, maxResource, text.style) : "—"}
         </span>

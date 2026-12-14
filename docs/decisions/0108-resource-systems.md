@@ -83,3 +83,7 @@ Matrix rows M34–M40 had no rules. Resources only regenerated and decayed at fi
 ## Amendment (2026-12-14, the user's decision)
 
 "Nightblade finishers should restore energy depending on how much dread was used." A finisher's `spend_all` may carry `refund = { resource, amount, per }`: as its costs are paid it gives back `amount` of another class resource for every `per` points spent, rounded down, up to that resource's `max`. It is not a gain rule, so gain rates and modifiers (Moonless Hour) do not change it, and a cast refused or interrupted before it pays gives nothing. The Nightblade's four finishers (Quiet Severance, Hollow Rend, Hiltfall, Feast of Fear) give back 1 Energy per 4 Dread (40 → 10, 100 → 25). `RULES_VERSION` 41.
+
+## Amendment: a threshold's mark on the resource bar (2026-12-14, proposed)
+
+Phase 3 Riftcaller step e. A unit frame marks a resource's bar where a threshold passive of the unit's class turns on (`Threshold`'s `at_least`, now in the generated class table's passive rows), with the same quiet notch as a second bar's finisher mark, lit once the bar reaches it: Brimming at 80 Flux on the Riftcaller's only (first) bar, and so White Heat at 60 Zeal on the Sunwarden's. A second bar keeps its finisher mark where it has one. Presentation only; pending review (UI-REVIEW.md).

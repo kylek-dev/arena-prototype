@@ -215,7 +215,7 @@ exports[`the Sunwarden's tooltips > fill every ability of its kit from the data 
       "Cooldown: None",
       "Range: 5 m",
       "School: Radiant",
-      "Dispel: Cannot be dispelled, Magic",
+      "Dispel: Magic (damage over time), Cannot be dispelled (healing reduction)",
     ],
     "text": "Crust your target in smouldering slag: 1,800 Radiant damage over 12 seconds, 300 every 2 seconds, and the healing it receives is lowered by 30%.",
   },

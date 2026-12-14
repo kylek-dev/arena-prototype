@@ -17,8 +17,8 @@
 //! shipped template, so the two lists stay one.
 
 use crate::data::{
-    AbilityData, ClassData, ConditionData, EffectData, OrderKind, ShapeData, ShieldScaleData,
-    UnitData, ZoneData,
+    AbilityData, AnchorData, ClassData, ConditionData, EffectData, GainTrigger, OrderKind,
+    PassiveEffectData, ShapeData, ShieldScaleData, UnitData, ZoneData,
 };
 
 /// The longest template, in bytes.
@@ -73,6 +73,26 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     ("consume", Scope::Ability),
     ("delay", Scope::Ability),
     ("cap_raise", Scope::Ability),
+    // Ground anchors (ADR 0117), of the kind the ability opens or uses, or
+    // whose cap its aura raises: how long one hangs (`15 seconds`), how
+    // many its caster holds (`2`; the raised cap, `3`, on an ability
+    // raising it) and how near its anchor must be (`anchor.within_mm`,
+    // `20 m`).
+    ("anchor_life", Scope::Ability),
+    ("anchor_cap", Scope::Ability),
+    ("anchor_within", Scope::Ability),
+    // A class resource gain as the ability is cast (a gain rule
+    // `OnSpellCompleted` naming it, ADR 0108): `10 Flux`.
+    ("cast_gain", Scope::Ability),
+    // A lasting zone's rule numbers (ADR 0102): the first rule damage
+    // (`1,200`), how often its `Tick` rules act (`each second`) and the
+    // first rule slow, without its sign (`40%`).
+    ("zone_damage", Scope::Ability),
+    ("zone_each", Scope::Ability),
+    ("zone_slow", Scope::Ability),
+    // The threshold of the class resource that turns a passive ability's
+    // auras on (a passive's `Threshold` naming it, ADR 0108): `80 Flux`.
+    ("threshold", Scope::Ability),
     // An effect's numbers.
     ("damage", Scope::Effect),
     ("category", Scope::Effect),
@@ -154,6 +174,13 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     ("swing", Scope::Effect),
     ("within", Scope::Effect),
     ("guard", Scope::Effect),
+    // An ability change's numbers (`ModifyAbilities`, ADR 0114), without
+    // their signs: its damage or healing change (`amount_percent`,
+    // `15%`), its cost change (`cost_percent`, `50%`) and the cooldown it
+    // sets (`cooldown_ms`, `4 seconds`).
+    ("bonus", Scope::Effect),
+    ("cost_change", Scope::Effect),
+    ("cooldown_to", Scope::Effect),
 ];
 
 /// How long an effect lasts, if it has a time above 0: an aura's duration,
@@ -337,6 +364,19 @@ fn carries(
             }
             _ => false,
         },
+        "bonus" => {
+            matches!(effect, EffectData::ModifyAbilities { amount_percent, .. } if *amount_percent != 0)
+        }
+        "cost_change" => {
+            matches!(effect, EffectData::ModifyAbilities { cost_percent, .. } if *cost_percent != 0)
+        }
+        "cooldown_to" => matches!(
+            effect,
+            EffectData::ModifyAbilities {
+                cooldown_ms: Some(_),
+                ..
+            }
+        ),
         "guard" => match effect {
             EffectData::CommandSummons {
                 unit,
@@ -422,6 +462,46 @@ fn has_aura_gain(ability: &AbilityData, class: Option<&ClassData>) -> bool {
     })
 }
 
+/// The anchor kind of `class` an ability opens (`OpenAnchor`), uses
+/// (`anchor.kind`) or raises the cap of (`cap_raised_by`), with whether it
+/// raises it.
+fn anchor_of<'a>(
+    ability: &AbilityData,
+    class: Option<&'a ClassData>,
+) -> Option<(&'a AnchorData, bool)> {
+    let class = class?;
+    let opened = ability.effects.iter().find_map(|effect| match effect {
+        EffectData::OpenAnchor { anchor, .. } => Some(anchor.as_str()),
+        _ => None,
+    });
+    let kind = opened.or(ability.anchor.as_ref().map(|used| used.kind.as_str()));
+    if let Some(kind) = kind {
+        return class
+            .anchors
+            .iter()
+            .find(|anchor| anchor.id == kind)
+            .map(|anchor| (anchor, false));
+    }
+    class
+        .anchors
+        .iter()
+        .find(|anchor| {
+            anchor
+                .cap_raised_by
+                .iter()
+                .any(|raise| raise.ability == ability.id)
+        })
+        .map(|anchor| (anchor, true))
+}
+
+/// The effects of the rules of the ability's lasting zone.
+fn zone_effects(ability: &AbilityData) -> impl Iterator<Item = &EffectData> {
+    zone_of(ability)
+        .into_iter()
+        .flat_map(|zone| &zone.rules)
+        .flat_map(|rule| &rule.effects)
+}
+
 /// The radius of an area's shape, if it has one.
 pub const fn radius_mm(shape: &ShapeData) -> Option<u32> {
     match *shape {
@@ -482,6 +562,33 @@ fn ability_has(name: &str, ability: &AbilityData, class: Option<&ClassData>) -> 
                 unit.cap_raised_by
                     .iter()
                     .any(|raise| raise.ability == ability.id)
+            })
+        }),
+        "anchor_life" | "anchor_cap" => anchor_of(ability, class).is_some(),
+        "anchor_within" => ability
+            .anchor
+            .as_ref()
+            .is_some_and(|used| used.within_mm > 0),
+        "cast_gain" => class.is_some_and(|class| {
+            class.resources.iter().any(|resource| {
+                resource.gains.iter().any(|gain| {
+                    gain.trigger == GainTrigger::OnSpellCompleted
+                        && gain.while_aura.is_none()
+                        && gain.unless_aura.is_none()
+                        && gain.abilities.contains(&ability.id)
+                })
+            })
+        }),
+        "zone_damage" => {
+            zone_effects(ability).any(|effect| matches!(effect, EffectData::Damage { .. }))
+        }
+        "zone_each" => zone_of(ability).is_some_and(|zone| zone.interval_ms > 0),
+        // Only a slow: a zone that speeds units up has no "slower" to say.
+        "zone_slow" => zone_effects(ability)
+            .any(|effect| matches!(effect, EffectData::MovementSpeed { percent, .. } if *percent < 0)),
+        "threshold" => class.is_some_and(|class| {
+            class.passives.iter().flat_map(|p| &p.effects).any(|effect| {
+                matches!(effect, PassiveEffectData::Threshold { ability: id, .. } if *id == ability.id)
             })
         }),
         _ => false,

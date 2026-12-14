@@ -2090,3 +2090,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** one pass. Important (fixed): Brimming's self-damage broke controls on the Riftcaller; the bot list put Rift Bolt above every spender. Minor (fixed): the 75% stack claim (needs two Riftcallers), six missing tests, each side's cap checked, Seamrend raising Brimming's burn, a misnamed test. Then a breakdown found the bot casting beside a free melee (Chainbite, Severed Word): fixed in the bot list.
 - **Learnings:** for a caster, measure completed casts against interrupts before reading a win rate; a 1.5 s cast next to a melee with an interrupt almost never lands.
 - **Next Recommended Slice:** the Riftcaller's slice 3 (looks, tooltips, docs); caster-versus-melee balance for the user.
+
+## 2026-12-14 — Class kits Phase 3, Riftcaller slice 3: looks, tooltips, guide and docs
+- **Branch / Commit:** `auto/riftcaller-visuals` (worktree `/home/kskel/pitborn-sunwarden`)
+- **Base / PR:** `auto/riftcaller-core` (#245), stacked
+- **Lane:** B
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 steps e, f and g for the Riftcaller (faster recipe: one slice).
+- **Changes:** `visuals.toml` looks for 22 abilities and Brimming (cold white-blue rifts, ember and amber fire); an `[anchors]` table for Tears validated at load (side-coloured edge, sparks every viewer sees, Seam Collapse's glyph); streaks and ribbons for movement; Flux notch at 80 and the Sunwarden's Zeal notch at 60; the cross-class look test covers the Riftcaller; 11 placeholders (Rust and TS), a tooltip snapshot, the guide rewritten and checked; anchor-only ground spells hide their area line; dispel facts per effect (Interstice, Slagburn); kit file, ADRs 0108, 0117, 0121, 0127, ABILITIES, ART-PRODUCTION, UI-REVIEW.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1715 Rust, 862 Vitest, headless winner 0, smoke, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass (Lane B): no Critical or Important findings; 12 numbers checked against data; Tears leak nothing about hidden owners. Minor (fixed): Score the Air's "1 ally within 1 m", an untested Zeal notch, Interstice's merged dispel fact, a speed zone printing "slower", Pare Away's wording.
+- **Learnings:** the loader's required area on ground spells leaks into tooltips; facts should follow what the ability does, not what the loader needs.
+- **Next Recommended Slice:** the Wildkeeper's slice 1 (running in `/home/kskel/pitborn-plague`); then a join of the PlagueDoctor's slice 3 into this line.

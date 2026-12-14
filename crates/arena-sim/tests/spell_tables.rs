@@ -1293,11 +1293,17 @@ fn area_row(area: &data::AreaData) -> String {
             .map(effect)
             .collect();
         let per_side = if zone.per_side { ", perSide: true" } else { "" };
+        // How often its `Tick` rules act (the tooltip's `{zone_each}`).
+        let every = if zone.interval_ms > 0 {
+            format!(", zoneIntervalMs: {}", zone.interval_ms)
+        } else {
+            String::new()
+        };
         if effects.is_empty() {
-            format!(", zoneMs: {}{per_side}", zone.duration_ms)
+            format!(", zoneMs: {}{every}{per_side}", zone.duration_ms)
         } else {
             format!(
-                ", zoneMs: {}{per_side}, zoneEffects: [{}]",
+                ", zoneMs: {}{every}{per_side}, zoneEffects: [{}]",
                 zone.duration_ms,
                 effects.join(", ")
             )
@@ -1346,8 +1352,29 @@ fn resource_row(indent: &str, resource: &data::ResourceData) -> String {
     } else {
         format!(", auraGains: [{}]", aura_gains.join(", "))
     };
+    // Gains as a named ability is cast (`OnSpellCompleted`, for
+    // `{cast_gain}`, ADR 0121): Score the Air's 10 Flux.
+    let cast_gains: Vec<String> = resource
+        .gains
+        .iter()
+        .filter(|gain| {
+            gain.trigger == data::GainTrigger::OnSpellCompleted
+                && gain.while_aura.is_none()
+                && gain.unless_aura.is_none()
+        })
+        .flat_map(|gain| {
+            gain.abilities.iter().map(move |ability| {
+                format!("{{ ability: {}, amount: {} }}", quote(ability), gain.amount)
+            })
+        })
+        .collect();
+    let cast_gains = if cast_gains.is_empty() {
+        String::new()
+    } else {
+        format!(", castGains: [{}]", cast_gains.join(", "))
+    };
     format!(
-        "{indent}{{ id: {}, max: {}, start: {}{aura_gains} }},\n",
+        "{indent}{{ id: {}, max: {}, start: {}{aura_gains}{cast_gains} }},\n",
         quote(&resource.id),
         resource.max,
         resource.start
@@ -1533,6 +1560,38 @@ fn table(data: &CombatData) -> String {
             );
             index += 1;
         }
+    }
+    out.push_str("];\n\n");
+    out.push_str(
+        "/** The ground anchor kinds (ADR 0117), in wire order: what abilities open and use. */\nexport const ANCHORS = [\n",
+    );
+    for (index, anchor) in data.anchors().iter().enumerate() {
+        let class = data
+            .classes()
+            .iter()
+            .find(|class| class.anchors.iter().any(|a| a.id == anchor.id))
+            .expect("every anchor is a class file's");
+        let raised: Vec<String> = anchor
+            .cap_raised_by
+            .iter()
+            .map(|raise| {
+                format!(
+                    "{{ ability: {}, add: {} }}",
+                    quote(&raise.ability),
+                    raise.add
+                )
+            })
+            .collect();
+        let _ = writeln!(
+            out,
+            "  {{ id: {}, index: {index}, name: {}, class: {}, lifetimeMs: {}, cap: {}, capRaisedBy: [{}] }},",
+            quote(&anchor.id),
+            quote(&anchor.name),
+            quote(&class.id),
+            anchor.lifetime_ms,
+            anchor.cap,
+            raised.join(", "),
+        );
     }
     out.push_str("];\n");
     out
@@ -2125,12 +2184,32 @@ export type SpellArea = {{
   readonly maxTargets: number;
   readonly delayMs?: number;
   readonly zoneMs?: number;
+  /** How often a zone's `Tick` rules act (ADR 0102), for the tooltip's
+   * `{{zone_each}}` (ADR 0121). */
+  readonly zoneIntervalMs?: number;
   /** `maxTargets` caps allies and enemies apart (a `Both` zone: Bent
    * Haven). */
   readonly perSide?: boolean;
   /** Every effect of the zone's rules (ADR 0102), for the tooltip's
    * `{{zone_percent}}` (ADR 0121). */
   readonly zoneEffects?: readonly SpellEffectData[];
+}};
+
+/** One ground anchor kind (ADR 0117); its index in `ANCHORS` is its number
+ * on the wire. */
+export type AnchorRow = {{
+  readonly id: string;
+  readonly index: number;
+  readonly name: string;
+  /** The class file that defines it. */
+  readonly class: string;
+  /** How long one lasts. */
+  readonly lifetimeMs: number;
+  /** Most of the kind one owner holds; one more closes the oldest. */
+  readonly cap: number;
+  /** Abilities that raise `cap` by `add` while their aura is on the owner
+   * (Seamrend's third Tear). */
+  readonly capRaisedBy: readonly {{ readonly ability: SpellKey; readonly add: number }}[];
 }};
 
 /** One unit of the registry (ADR 0110); its index in `UNITS` is its number
@@ -2185,6 +2264,10 @@ export type ResourceRow = {{
    * 0108): each hit taken under Grit, for example. Tooltips name them
    * (`{{aura_gain}}`, ADR 0121). */
   readonly auraGains?: readonly {{ readonly ability: SpellKey; readonly amount: number }}[];
+  /** Gains as one of its class's abilities is cast (`OnSpellCompleted`
+   * naming it, ADR 0108): Score the Air's 10 Flux. Tooltips name them
+   * (`{{cast_gain}}`, ADR 0121). */
+  readonly castGains?: readonly {{ readonly ability: SpellKey; readonly amount: number }}[];
 }};
 
 /** One class (docs/ABILITIES.md, ADR 0095); `index` is its number on the wire. */
@@ -2230,6 +2313,10 @@ export type PassiveRow = {{
   /** Its painted icon (ADR 0120): `assets/icons/spells/<icon>-{{128,256}}.webp`;
    * null for a test passive without one, which shows a text symbol. */
   readonly icon: string | null;
+  /** Holds its `ability`'s auras while the class's `resource` is at least
+   * `atLeast` (ADR 0108): Brimming at 80 Flux. Unit frames mark it on the
+   * resource's bar; tooltips name it (`{{threshold}}`, ADR 0121). */
+  readonly threshold?: {{ readonly resource: string; readonly atLeast: number; readonly ability: SpellKey }};
 }};
 
 /** A class's attack input (ADR 0125). */
@@ -2273,6 +2360,7 @@ export declare const CLASSES: readonly ClassRow[];
 export declare const SCHOOLS: readonly SchoolRow[];
 export declare const SPELLS: readonly SpellRow[];
 export declare const UNITS: readonly UnitRow[];
+export declare const ANCHORS: readonly AnchorRow[];
 ",
         keys.join("\n")
     )
@@ -2490,8 +2578,26 @@ fn passive_rows(data: &CombatData, file: &data::ClassData) -> String {
         .chain(std::iter::once(file))
         .flat_map(|class| &class.passives)
         .map(|passive| {
+            // The threshold holding its ability's auras (ADR 0108): the
+            // resource bar's mark and the tooltip's `{threshold}`.
+            let threshold = passive
+                .effects
+                .iter()
+                .find_map(|effect| match effect {
+                    data::PassiveEffectData::Threshold {
+                        resource,
+                        at_least,
+                        ability,
+                    } => Some(format!(
+                        ", threshold: {{ resource: {}, atLeast: {at_least}, ability: {} }}",
+                        quote(resource),
+                        quote(ability)
+                    )),
+                    _ => None,
+                })
+                .unwrap_or_default();
             format!(
-                "{{ id: {}, name: {}, icon: {} }}",
+                "{{ id: {}, name: {}, icon: {}{threshold} }}",
                 quote(&passive.id),
                 quote(&passive.name),
                 passive
@@ -2561,14 +2667,60 @@ fn the_table_lists_every_class_and_its_kit() {
                 .icon_id
                 .as_deref()
                 .map_or_else(|| "null".to_owned(), quote);
+            // A threshold passive also names its threshold (ADR 0108).
+            let threshold = passive
+                .effects
+                .iter()
+                .find_map(|effect| match effect {
+                    data::PassiveEffectData::Threshold {
+                        resource,
+                        at_least,
+                        ability,
+                    } => Some(format!(
+                        ", threshold: {{ resource: {}, atLeast: {at_least}, ability: {} }}",
+                        quote(resource),
+                        quote(ability)
+                    )),
+                    _ => None,
+                })
+                .unwrap_or_default();
             let entry = format!(
-                "{{ id: {}, name: {}, icon: {icon} }}",
+                "{{ id: {}, name: {}, icon: {icon}{threshold} }}",
                 quote(&passive.id),
                 quote(&passive.name)
             );
             assert!(row.contains(&entry), "{entry} in {row}");
         }
     }
+}
+
+/// The anchor kinds (ADR 0117) in wire order with their class, lifetime,
+/// cap and what raises it (the tooltips' `{anchor_life}` and
+/// `{anchor_cap}`, ADR 0121), and the cast gains of the class resources
+/// (`{cast_gain}`).
+#[test]
+fn the_table_lists_every_anchor_kind_and_the_cast_gains() {
+    let data = CombatData::embedded();
+    let table = table(data);
+    let anchors = &table[table.find("export const ANCHORS = [").expect("ANCHORS")..];
+    assert!(!data.anchors().is_empty());
+    for (index, anchor) in data.anchors().iter().enumerate() {
+        let entry = format!(
+            "{{ id: {}, index: {index}, name: {}, class: ",
+            quote(&anchor.id),
+            quote(&anchor.name)
+        );
+        assert!(anchors.contains(&entry), "{entry}");
+    }
+    let tear = data.anchor_index("tear").expect("the Riftcaller's Tear");
+    let entry = format!(
+        "{{ id: \"tear\", index: {tear}, name: \"Tear\", class: \"riftcaller\", lifetimeMs: 15000, cap: 2, capRaisedBy: [{{ ability: \"seamrend\", add: 1 }}] }}"
+    );
+    assert!(anchors.contains(&entry), "{entry}");
+    // Score the Air's Flux, given as it is cast.
+    assert!(table.contains(
+        "{ id: \"Flux\", max: 100, start: 0, castGains: [{ ability: \"score_the_air\", amount: 10 }] }"
+    ));
 }
 
 /// Every class row carries its guide (ADR 0124), whole and in order.

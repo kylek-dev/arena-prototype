@@ -856,12 +856,32 @@ export type SpellArea = {
   readonly maxTargets: number;
   readonly delayMs?: number;
   readonly zoneMs?: number;
+  /** How often a zone's `Tick` rules act (ADR 0102), for the tooltip's
+   * `{zone_each}` (ADR 0121). */
+  readonly zoneIntervalMs?: number;
   /** `maxTargets` caps allies and enemies apart (a `Both` zone: Bent
    * Haven). */
   readonly perSide?: boolean;
   /** Every effect of the zone's rules (ADR 0102), for the tooltip's
    * `{zone_percent}` (ADR 0121). */
   readonly zoneEffects?: readonly SpellEffectData[];
+};
+
+/** One ground anchor kind (ADR 0117); its index in `ANCHORS` is its number
+ * on the wire. */
+export type AnchorRow = {
+  readonly id: string;
+  readonly index: number;
+  readonly name: string;
+  /** The class file that defines it. */
+  readonly class: string;
+  /** How long one lasts. */
+  readonly lifetimeMs: number;
+  /** Most of the kind one owner holds; one more closes the oldest. */
+  readonly cap: number;
+  /** Abilities that raise `cap` by `add` while their aura is on the owner
+   * (Seamrend's third Tear). */
+  readonly capRaisedBy: readonly { readonly ability: SpellKey; readonly add: number }[];
 };
 
 /** One unit of the registry (ADR 0110); its index in `UNITS` is its number
@@ -916,6 +936,10 @@ export type ResourceRow = {
    * 0108): each hit taken under Grit, for example. Tooltips name them
    * (`{aura_gain}`, ADR 0121). */
   readonly auraGains?: readonly { readonly ability: SpellKey; readonly amount: number }[];
+  /** Gains as one of its class's abilities is cast (`OnSpellCompleted`
+   * naming it, ADR 0108): Score the Air's 10 Flux. Tooltips name them
+   * (`{cast_gain}`, ADR 0121). */
+  readonly castGains?: readonly { readonly ability: SpellKey; readonly amount: number }[];
 };
 
 /** One class (docs/ABILITIES.md, ADR 0095); `index` is its number on the wire. */
@@ -961,6 +985,10 @@ export type PassiveRow = {
   /** Its painted icon (ADR 0120): `assets/icons/spells/<icon>-{128,256}.webp`;
    * null for a test passive without one, which shows a text symbol. */
   readonly icon: string | null;
+  /** Holds its `ability`'s auras while the class's `resource` is at least
+   * `atLeast` (ADR 0108): Brimming at 80 Flux. Unit frames mark it on the
+   * resource's bar; tooltips name it (`{threshold}`, ADR 0121). */
+  readonly threshold?: { readonly resource: string; readonly atLeast: number; readonly ability: SpellKey };
 };
 
 /** A class's attack input (ADR 0125). */
@@ -1004,3 +1032,4 @@ export declare const CLASSES: readonly ClassRow[];
 export declare const SCHOOLS: readonly SchoolRow[];
 export declare const SPELLS: readonly SpellRow[];
 export declare const UNITS: readonly UnitRow[];
+export declare const ANCHORS: readonly AnchorRow[];

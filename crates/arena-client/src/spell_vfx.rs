@@ -27,7 +27,9 @@
 //! projectile and a beam also need their caster shown (both ways, for one
 //! that returns), an impact its unit, and a cast glow, swing, aura or trail
 //! its unit. A ground glyph follows its area's ring: everyone sees a ground
-//! area where it was placed, a hidden owner's included (ADR 0112).
+//! area where it was placed, a hidden owner's included (ADR 0112). So do
+//! ground anchors (ADR 0117): an anchor's look's motes about it, and a
+//! flaring anchor's spell glyph round it (the Riftcaller's Tears).
 mod geometry;
 pub(crate) mod registry;
 #[cfg(test)]
@@ -1111,6 +1113,54 @@ pub(crate) fn build(
                 now * part.spin * std::f32::consts::TAU,
                 (look.core * part.brightness, look.glow * part.brightness),
                 phase.min(1.0),
+            );
+            glyphs += 1;
+        }
+    }
+
+    // Ground anchors (ADR 0117), seen by every viewer as the rules show
+    // them to both teams, a hidden owner's included: the motes of their
+    // kind's look drifting about each (the Tear's sparks; its sliver is
+    // anchor_markers.rs), and while one flares, its flaring spell's glyph
+    // at that spell's radius round it (Seam Collapse's 5 m), at the
+    // glyph's warning brightness: where the collapse will catch.
+    'anchors: for fighter in fighters {
+        for anchor in &fighter.anchors {
+            let at = world(anchor.centre);
+            if let Some(look) = registry.anchor(anchor.kind)
+                && let Some(part) = look.parts.aura
+                && auras < limits.auras
+            {
+                motes(out, look, &part, at, 0, view, now);
+                auras += 1;
+            }
+            let Some(flare) = anchor.flare else {
+                continue;
+            };
+            if glyphs >= limits.ground {
+                break 'anchors;
+            }
+            let look = registry.look(flare.spell);
+            let radius = flare
+                .spell
+                .spell()
+                .area
+                .as_ref()
+                .and_then(|area| match area.shape {
+                    arena_sim::area::Shape::Circle { radius, .. } => Some(radius),
+                    _ => None,
+                });
+            let (Some(part), Some(radius_mm)) = (look.parts.ground, radius) else {
+                continue;
+            };
+            out.glyph(
+                at + Vec3::Y * GLYPH_LIFT,
+                radius_mm as f32 / 1000.0 * part.size,
+                part.points,
+                part.width,
+                now * part.spin * std::f32::consts::TAU,
+                (look.core * part.brightness, look.glow * part.brightness),
+                part.phases[1].min(1.0),
             );
             glyphs += 1;
         }

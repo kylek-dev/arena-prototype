@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use arena_sim::{
+    anchors::AnchorKind,
     classes::Class,
     data::{CombatData, Weapon},
     spells::{SpellId, SummonId},
@@ -50,6 +51,9 @@ pub(crate) struct File {
     /// By unit id of the combat data (ADR 0110): a summon's own looks.
     #[serde(default)]
     pub units: BTreeMap<String, UnitLook>,
+    /// By anchor id of the combat data (ADR 0117): a ground anchor's look.
+    #[serde(default)]
+    pub anchors: BTreeMap<String, AnchorLook>,
     pub vfx: BTreeMap<String, Parts>,
 }
 
@@ -90,6 +94,15 @@ pub(crate) struct UnitLook {
     /// until it has a model of its own.
     #[serde(default)]
     pub body: Option<String>,
+}
+
+/// A ground anchor kind's look (ADR 0117, 0127): `look`, a look of `vfx`
+/// whose tint colours the anchor's core (its edge keeps its owner's side's
+/// colour) and whose motes drift about it while it stands.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct AnchorLook {
+    pub look: String,
 }
 
 /// A unit's resolved looks.
@@ -340,6 +353,8 @@ pub(crate) struct Registry {
     classes: Vec<(Option<String>, Option<Look>)>,
     /// By unit index (`SummonId`): its own looks.
     units: Vec<UnitLooks>,
+    /// By anchor kind index (`AnchorKind`): its look, if it has one.
+    anchors: Vec<Option<Look>>,
     held: Option<String>,
 }
 
@@ -399,12 +414,25 @@ impl Registry {
                 }
             })
             .collect();
+        // An anchor has no school: its look's own tint, else the
+        // schoolless swatches.
+        let none = &file.schools[NO_SCHOOL];
+        let anchors = data
+            .anchors()
+            .iter()
+            .map(|anchor| {
+                file.anchors
+                    .get(&anchor.id)
+                    .map(|entry| look_of(&file, &entry.look, false, (&none.core, &none.glow)))
+            })
+            .collect();
         Ok(Self {
             limits: file.limits,
             body: file.body,
             looks,
             classes,
             units,
+            anchors,
             held: file.held.default,
         })
     }
@@ -424,6 +452,11 @@ impl Registry {
     /// The looks of units of `kind`: none for a unit without an entry.
     pub(crate) fn unit(&self, kind: SummonId) -> Option<&UnitLooks> {
         self.units.get(kind.index())
+    }
+
+    /// The look of anchors of `kind`: none for a kind without an entry.
+    pub(crate) fn anchor(&self, kind: AnchorKind) -> Option<&Look> {
+        self.anchors.get(kind.index()).and_then(Option::as_ref)
     }
 
     /// The weapon model a fighter of `class` holds: its own, else the
@@ -601,6 +634,20 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
                     "{PATH}: `{at}.{which}` `{id}` has no `{part}` part to draw"
                 ));
             }
+        }
+    }
+    for (key, entry) in &file.anchors {
+        let at = format!("anchors.{key}");
+        if data.anchor_index(key).is_none() {
+            errors.push(format!(
+                "{PATH}: `{at}` is not an anchor of the combat data"
+            ));
+        }
+        if !file.vfx.contains_key(&entry.look) {
+            errors.push(format!(
+                "{PATH}: `{at}.look` `{}` is not a look of `vfx`",
+                entry.look
+            ));
         }
     }
     for (id, parts) in &file.vfx {

@@ -1062,3 +1062,255 @@ aura = { motes = 2, radius = 0.09, height = 1.2, size = 0.035, spin = 0.15, bob 
 swing = "ghoul-claw"
 rise = "ghoul-rise"
 body = "ghoul-eyes"
+
+# ---- The Riftcaller (Phase 3 step e; docs/classes/riftcaller.md) -------
+#
+# Rifts are cold seams of white-blue light: a white core (sky-7, sky-8)
+# over a deep sky-blue glow (sky-2 to -4), colder and bluer than the
+# Nightblade's violet moonlight and the Necromancer's bone. Its arcane fire
+# burns along those seams: the damage arts (Rift Bolt, Sundering Lance,
+# Seam Collapse, Fold Shut), Seamrend and Brimming keep a white or ember
+# core over an ember glow (ember-3 to -5), and Ashfall Breach rains ember
+# over amber (ember-5 over gold-3), told apart from the Sunwarden's forge
+# gold by its colder rift-white edges elsewhere in the kit and its own
+# shapes. A Tear (its anchor, below) is a white-blue seam with a violet
+# glow inside an edge of its side's colour, seen by both teams.
+# Every spell plays the cast gesture; Stepthrough and Frictionless play
+# none (no step or sprint clip; the run plays from the movement). It holds
+# nothing: a caster with no weapon of its own (ADR 0127), and no swings.
+# Moves read by their parts: a teleport or swap streaks from where its unit
+# left to where it landed (Stepthrough, Misplace, Crossing Seam), a
+# knockback or pull leaves a ribbon behind the unit moved (Repulse Seam,
+# Seam Collapse).
+# Nothing here changes who sees what (spell_vfx.rs, ADR 0109, 0112).
+# Proposed, pending the user's review (docs/UI-REVIEW.md).
+
+# Rift Bolt: the basic cast, an ember bolt flying from a slit in the air,
+# white at its heart, a small burst of sparks.
+[vfx.rift-bolt]
+tint = { core = "sky-8", glow = "ember-4" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 2.5, flash_ms = 220, brightness = 2.0 }
+projectile = { shape = "shard", size = 0.16, speed = 34.0, max_flight_ms = 360, arc = 0.1, tail = 1.8, brightness = 2.4 }
+impact = { shards = 6, size = 0.42, duration_ms = 260, brightness = 2.0 }
+
+# Score the Air: a quick scratch of white-blue at the hand; the Tear it
+# opens draws its own look (the anchor, below).
+[vfx.score-the-air]
+tint = { core = "sky-8", glow = "sky-3" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+
+# Sundering Lance: the 2 s heavy cast, a long lance of folded space with
+# an ember edge (the kit's biggest flight), and frayed ember seams slowly
+# drifting about the chest while Unravelled lowers healing.
+[vfx.sundering-lance]
+tint = { core = "sky-8", glow = "ember-3" }
+clip = "cast"
+cast = { size = 0.28, pulse_hz = 3.0, flash_ms = 260, brightness = 2.6 }
+projectile = { shape = "shard", size = 0.38, speed = 26.0, max_flight_ms = 440, arc = 0.0, tail = 2.6, brightness = 3.0 }
+impact = { shards = 12, size = 0.95, duration_ms = 420, brightness = 2.8 }
+aura = { motes = 5, radius = 0.26, height = 1.05, size = 0.05, spin = -0.12, bob = 0.04, brightness = 1.2 }
+
+# Seam Collapse: a five-pointed ember glyph burns in each Tear's 5 m
+# circle as it flares (its 0.4 s warning, drawn round each flaring Tear),
+# then a burst on each enemy caught and an ember ribbon behind each one
+# pulled in.
+[vfx.seam-collapse]
+tint = { core = "sky-8", glow = "ember-4" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.4 }
+impact = { shards = 10, size = 0.75, duration_ms = 340, brightness = 2.4 }
+ground = { points = 5, size = 0.95, width = 0.1, spin = -0.4, phases = [1.0, 2.0, 0.8], brightness = 1.8 }
+trail = { width = 0.35, duration_ms = 360, height = 0.9, brightness = 2.0 }
+
+# Seamrend: the burst tell, bright split seams of white and ember turning
+# wide and quick about the whole body for the 12 s.
+[vfx.seamrend]
+tint = { core = "sky-8", glow = "ember-5" }
+clip = "cast"
+cast = { size = 0.36, pulse_hz = 0.0, flash_ms = 320, brightness = 2.8 }
+aura = { motes = 8, radius = 0.5, height = 1.15, size = 0.07, spin = 0.75, bob = 0.45, brightness = 2.0 }
+
+# Ashfall Breach: a slow nine-pointed glyph of ember and amber in the 4 m
+# ring for the 4 s, and a burst of falling embers on each enemy struck
+# each second.
+[vfx.ashfall-breach]
+tint = { core = "ember-5", glow = "gold-3" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.2 }
+impact = { shards = 8, size = 0.55, duration_ms = 300, brightness = 2.0 }
+ground = { points = 9, size = 0.92, width = 0.08, spin = 0.08, phases = [0.8, 1.6, 1.3], brightness = 1.6 }
+
+# Fold Shut: the execute, no flight; space snaps shut on the target in
+# the kit's widest burst, white over ember.
+[vfx.fold-shut]
+tint = { core = "sky-8", glow = "ember-5" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 4.0, flash_ms = 240, brightness = 2.6 }
+impact = { shards = 16, size = 1.0, duration_ms = 440, brightness = 3.0 }
+
+# Unthread: a thin, fast white thread pulled to the caster's throat and a
+# small scatter (told apart from Rift Bolt's ember shard by its speed, size
+# and colour).
+[vfx.unthread]
+tint = { core = "sky-7", glow = "sky-2" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.08, speed = 52.0, max_flight_ms = 240, arc = 0.0, tail = 2.0, brightness = 2.2 }
+impact = { shards = 9, size = 0.45, duration_ms = 260, brightness = 2.0 }
+
+# Pocket Fold: the stun, a folded pocket of space; a burst on the target,
+# then a wide shell of white-blue motes slowly turning and rising about the
+# whole body for the 3 s.
+[vfx.pocket-fold]
+tint = { core = "sky-8", glow = "sky-3" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+impact = { shards = 10, size = 0.7, duration_ms = 320, brightness = 2.2 }
+aura = { motes = 9, radius = 0.62, height = 0.9, size = 0.06, spin = -0.3, bob = 0.5, brightness = 1.5 }
+
+# Elsewhere: the 1.7 s cast, a slow pale orb drifting high to the target,
+# then the target half out of the world: faint motes high and loose
+# about it, rising and falling, while it is incapacitated.
+[vfx.elsewhere]
+tint = { core = "sky-7", glow = "sky-2" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 1.2, flash_ms = 240, brightness = 1.8 }
+projectile = { shape = "orb", size = 0.15, speed = 16.0, max_flight_ms = 500, arc = 0.9, tail = 1.0, brightness = 1.6 }
+impact = { shards = 6, size = 0.52, duration_ms = 340, brightness = 1.6 }
+aura = { motes = 5, radius = 0.48, height = 1.6, size = 0.06, spin = 0.12, bob = 0.62, brightness = 1.0 }
+
+# Soundless Rift: a small fast ring at the throat, the sound swallowed,
+# for the 3 s silence.
+[vfx.soundless-rift]
+tint = { core = "sky-7", glow = "sky-3" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+impact = { shards = 7, size = 0.4, duration_ms = 260, brightness = 1.8 }
+aura = { motes = 4, radius = 0.17, height = 1.55, size = 0.045, spin = 1.3, bob = 0.0, brightness = 1.4 }
+
+# Stretched Mile: a slow pale grain to the target, and long white-blue
+# motes drawn out about its feet, barely turning, while the slow lasts.
+[vfx.stretched-mile]
+tint = { core = "sky-7", glow = "sky-4" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 220, brightness = 1.6 }
+projectile = { shape = "orb", size = 0.11, speed = 20.0, max_flight_ms = 400, arc = 0.2, tail = 1.4, brightness = 1.6 }
+impact = { shards = 5, size = 0.35, duration_ms = 260, brightness = 1.4 }
+aura = { motes = 6, radius = 0.55, height = 0.05, size = 0.05, spin = -0.05, bob = 0.0, brightness = 1.1 }
+
+# Repulse Seam: space bursting out, a wide low ring swept round the
+# Riftcaller through the 6 m, a white-blue ribbon behind each enemy thrown
+# and quick motes at its feet while slowed (told apart from Stretched
+# Mile's long still ones).
+[vfx.repulse-seam]
+tint = { core = "sky-8", glow = "sky-4" }
+clip = "cast"
+cast = { size = 0.3, pulse_hz = 0.0, flash_ms = 300, brightness = 2.4 }
+swing = { arc = 360.0, radius = 3.0, width = 0.6, height = 0.6, tilt = 0.0, duration_ms = 380, brightness = 2.2 }
+impact = { shards = 6, size = 0.45, duration_ms = 260, brightness = 1.8 }
+aura = { motes = 3, radius = 0.32, height = 0.12, size = 0.06, spin = 0.9, bob = 0.1, brightness = 1.3 }
+trail = { width = 0.4, duration_ms = 420, height = 1.0, brightness = 2.0 }
+
+# Misplace: the signature, a bright streak from where the enemy stood to
+# the Tear it is thrown onto (the Tear closes), and a thick still ring of
+# motes pinning its feet while the root lasts.
+[vfx.misplace]
+tint = { core = "sky-8", glow = "sky-2" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.2 }
+impact = { shards = 9, size = 0.6, duration_ms = 320, brightness = 2.0 }
+aura = { motes = 10, radius = 0.36, height = 0.05, size = 0.05, spin = 0.0, bob = 0.0, brightness = 1.4 }
+trail = { width = 0.6, duration_ms = 520, height = 1.0, brightness = 2.4 }
+
+# Interstice: in the gap between places, a dim, loose cloud of motes about
+# the whole body, rising and falling, for up to 4 s.
+[vfx.interstice]
+tint = { core = "sky-7", glow = "sky-1" }
+clip = "cast"
+cast = { size = 0.34, pulse_hz = 0.0, flash_ms = 320, brightness = 2.4 }
+aura = { motes = 12, radius = 0.7, height = 1.0, size = 0.055, spin = 0.2, bob = 0.65, brightness = 0.9 }
+
+# Warp Mantle: three large bent panes of space slowly turning about the
+# chest while the mantle holds.
+[vfx.warp-mantle]
+tint = { core = "sky-6", glow = "sky-3" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 280, brightness = 2.0 }
+aura = { motes = 3, radius = 0.72, height = 1.3, size = 0.12, spin = -0.45, bob = 0.08, brightness = 1.4 }
+
+# Reknit: torn seams stitched shut, a white-blue burst as it heals at once,
+# a smaller one on each pulse, and quick stitches at the chest while it
+# heals over time.
+[vfx.reknit]
+tint = { core = "sky-7", glow = "sky-4" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+impact = { shards = 7, size = 0.6, duration_ms = 400, periodic = 0.4, brightness = 1.8 }
+aura = { motes = 4, radius = 0.22, height = 1.25, size = 0.05, spin = 0.55, bob = 0.25, brightness = 1.3 }
+
+# Stepthrough: a white-blue streak from where it stood to the Tear it
+# steps out of, or 10 m forward (no clip: the run plays from the movement).
+[vfx.stepthrough]
+tint = { core = "sky-8", glow = "sky-3" }
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
+trail = { width = 0.55, duration_ms = 480, height = 1.0, brightness = 2.2 }
+
+# Frictionless: many quick, small white motes skating round the feet for
+# the 5 s (no clip: the run plays from the movement).
+[vfx.frictionless]
+tint = { core = "sky-8", glow = "sky-4" }
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+aura = { motes = 8, radius = 0.4, height = 0.14, size = 0.045, spin = 2.0, bob = 0.02, brightness = 1.5 }
+
+# Pare Away: a thin shard of space and a wide shatter of white on the
+# target, the layer it peels off.
+[vfx.pare-away]
+tint = { core = "sky-8", glow = "sky-4" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.14, speed = 40.0, max_flight_ms = 300, arc = 0.05, tail = 1.2, brightness = 2.2 }
+impact = { shards = 15, size = 0.9, duration_ms = 380, brightness = 2.4 }
+
+# Crossing Seam: both units streak along the seam they swap through, then
+# four white-blue panes turn backwards high about the ally's shoulders
+# while it takes less damage.
+[vfx.crossing-seam]
+tint = { core = "sky-7", glow = "sky-3" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.2 }
+aura = { motes = 4, radius = 0.62, height = 1.5, size = 0.09, spin = -0.6, bob = 0.2, brightness = 1.5 }
+trail = { width = 0.45, duration_ms = 480, height = 1.0, brightness = 2.2 }
+
+# Bent Haven: a slow eight-pointed glyph of white-blue in the 5 m dome for
+# the 6 s, and a few motes bending about each unit it holds, ally or
+# enemy, at the waist.
+[vfx.bent-haven]
+tint = { core = "sky-7", glow = "sky-2" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 280, brightness = 2.0 }
+ground = { points = 8, size = 0.97, width = 0.07, spin = 0.03, phases = [0.8, 1.4, 1.1], brightness = 1.4 }
+aura = { motes = 3, radius = 0.5, height = 0.75, size = 0.06, spin = 0.25, bob = 0.3, brightness = 1.1 }
+
+# Brimming (its hidden passive ability): at 80 Flux or more, ember sparks
+# crackling quick and jumping about the head and shoulders, the tell that a
+# spender is coming.
+[vfx.brimming]
+tint = { core = "ember-6", glow = "ember-4" }
+aura = { motes = 6, radius = 0.3, height = 1.5, size = 0.045, spin = 1.8, bob = 0.35, brightness = 1.8 }
+
+# A Tear's own look (the anchor): its white-blue core over a violet glow
+# (the edge round it stays its side's colour, anchor_markers.rs), and a few
+# sparks drifting about it while it hangs.
+[vfx.tear]
+tint = { core = "sky-8", glow = "arcane-4" }
+aura = { motes = 3, radius = 0.3, height = 0.85, size = 0.04, spin = 0.25, bob = 0.35, brightness = 1.4 }
+
+# Per ground anchor kind (ADR 0117, 0127): `look`, the look whose tint
+# colours the anchor's core (its edge stays the colour of its owner's
+# side, so both teams tell whose it is) and whose motes drift about it
+# while it stands. Every viewer sees every anchor (the rules show them to
+# both teams). A kind without an entry draws its edge alone.
+[anchors.tear]
+look = "tear"

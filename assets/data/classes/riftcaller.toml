@@ -28,8 +28,12 @@
 # the kit but Break Free. Nothing is a weapon blow, so a disarm stops none.
 # Every damage effect is of the Arcane category.
 #
-# Presentation (ADR 0122, ADR 0127): the looks (`vfx_id`) come with step e;
-# the icons (slice 2, step d) are named below.
+# Presentation (ADR 0122, ADR 0127): each `vfx_id` names the ability's own
+# look in assets/data/visuals.toml (the Riftcaller section, step e): its
+# parts, palette tint and character clip; Brimming's hidden ability names
+# its crackle, and the Tear's look is its anchor's (`[anchors.tear]`).
+# Presentation only; the rules never read it. The icons (slice 2, step d)
+# are named below.
 
 id = "riftcaller"
 name = "Riftcaller"
@@ -47,15 +51,16 @@ attack = { spell = "riftcaller_rift_bolt" }
 summary = "The Riftcaller cuts the air open."
 # The in-game class guide (ADR 0124), shortened for the screen from
 # docs/classes/riftcaller.md (Identity, Resource, Gameplay loop, and
-# Strengths, weaknesses and counterplay). Step f checks it against this
-# file's abilities and sets `checked`.
+# Strengths, weaknesses and counterplay). Checked against this file's
+# abilities in step f (`checked`); `the_riftcaller_guide_matches_its_data`
+# fails when a retune leaves one of its typed numbers stale.
 [guide]
 role = "Long-range caster of spatial rifts: places Tears, moves enemies out of their positions and bursts the kill target with Arcane fire."
-resource = "Flux (0–100) comes from Rift Bolt, Score the Air and moving enemies with rifts; spenders, the execute, Pare Away and Reknit spend it. It drains after 6 s without gain. Above 80 you are Brimming: stronger spenders, small self-damage."
-opener = "Before contact, Score the Air twice: a Tear behind a pillar to escape to and one where the enemy healer will stand. Rift Bolt from 30 m to build Flux; Stretched Mile the incoming melee."
-burst = "With 2 Tears and about 60 Flux: Misplace the healer onto a Tear, Elsewhere them, Pocket Fold the kill target, Seamrend, Sundering Lance, Seam Collapse, Ashfall Breach. Fold Shut below 30%."
-defensive = "Repulse Seam when melee commit, Stepthrough to the escape Tear, Frictionless if they follow. Warp Mantle against a mini-burst, Interstice against a major one; Crossing Seam takes an ally out."
-reset = "Tears and escapes are spent: play behind cover, rebuild Flux with Rift Bolt and place new Tears before the next Ashfall Breach."
+resource = "Flux 0–100: Rift Bolt +15, Score the Air +10, +8 an enemy Repulse Seam, Seam Collapse or Misplace moves; −5 a second after 6 s without gain. Sundering Lance and Reknit cost 40, Seam Collapse and Fold Shut 30, Pare Away 15."
+opener = "Before contact, Score the Air twice (a Tear hangs 15 s, 2 at a time): one behind a pillar to escape to, one where the enemy healer will stand. Rift Bolt from 30 m to build Flux; Stretched Mile the incoming melee."
+burst = "Every 2 minutes, with 2 Tears out: Misplace the healer onto a Tear within 20 m, Elsewhere it, Pocket Fold the kill target, Seamrend (12 s, 3 Tears, half-cost Flux), Sundering Lance, Seam Collapse, Ashfall Breach; Fold Shut below 30%."
+defensive = "Repulse Seam when melee commit (3 within 6 m, thrown 6 m), Stepthrough to the escape Tear (within 30 m, else 10 m on), Frictionless if chased. Warp Mantle for a mini-burst, Interstice (4 s) for a major one; Crossing Seam swaps an ally out."
+reset = "Tears and escapes are spent: play behind cover, rebuild Flux with Rift Bolt and place new Tears before the next Ashfall Breach (every 40 s)."
 strengths = [
   "Teams that hold position: pillar play, healers in cover, melee locked on one target",
   "Casters without a gap closer cannot escape its range",
@@ -68,11 +73,12 @@ weaknesses = [
   "Chained moves run into Displacement DR",
 ]
 counterplay = [
-  "Tears are visible to both teams: stand away from them",
+  "Tears are seen by both teams, edged in their side's colour: stand away from them",
   "Seam Collapse flares for 0.4 s: step out of 5 m",
   "Brimming crackles at 80+ Flux: interrupt Arcane or defend",
-  "After one move the next is half as far: stand your ground",
+  "After one move, the next within 20 s is half as far: stand your ground",
 ]
+checked = true
 
 # Flux, 0–100, starts at 0 (docs/classes/riftcaller.md). Gained by Rift
 # Bolt (+15, its `GainResource`), Score the Air (+10 as it is cast: the
@@ -130,6 +136,7 @@ model = "tear"
 id = "riftcaller_rift_bolt"
 name = "Rift Bolt"
 icon_id = "riftcaller-rift-bolt"
+vfx_id = "rift-bolt"
 tooltip = "Loose an ember bolt through a slit in the air at an enemy within {range} for {damage} {category} damage. Builds {gain}."
 target_type = "Enemy"
 resource = "None"
@@ -152,7 +159,8 @@ effects = [
 id = "score_the_air"
 name = "Score the Air"
 icon_id = "score-the-air"
-tooltip = "Scratch a Tear open at a point within {range}. It hangs there for 15 seconds, seen by both teams; you hold two at a time (three during Seamrend), and another closes the oldest. Builds 10 Flux."
+vfx_id = "score-the-air"
+tooltip = "Scratch a Tear open at a point within {range}. It hangs there for {anchor_life}, seen by both teams; you hold {anchor_cap} at a time (more during Seamrend), and another closes the oldest. Builds {cast_gain}."
 target_type = "Ground"
 resource = "None"
 resource_cost = 0
@@ -176,6 +184,7 @@ max_targets = 1
 id = "sundering_lance"
 name = "Sundering Lance"
 icon_id = "sundering-lance"
+vfx_id = "sundering-lance"
 tooltip = "Drive a lance of folded space through an enemy within {range} for {damage} {category} damage. It is Unravelled: it receives {percent} less healing for {duration} ({dispel})."
 target_type = "Enemy"
 resource = "Flux"
@@ -201,6 +210,7 @@ effects = [
 id = "seam_collapse"
 name = "Seam Collapse"
 icon_id = "seam-collapse"
+vfx_id = "seam-collapse"
 tooltip = "Every Tear you hold flares for {delay}, then collapses: up to {cap} enemies within {radius} of one take {damage} {category} damage and are pulled up to {distance} to its centre. All your Tears close. Needs a Tear."
 target_type = "Self"
 resource = "Flux"
@@ -236,7 +246,8 @@ warn_ms = 400
 id = "seamrend"
 name = "Seamrend"
 icon_id = "seamrend"
-tooltip = "Split yourself open along bright seams. For {duration.1} your Arcane damage is raised by {percent.1} (not Fold Shut's), your Flux costs are halved, you hold three Tears and Score the Air cools down in 4 seconds ({dispel}). Off the global cooldown."
+vfx_id = "seamrend"
+tooltip = "Split yourself open along bright seams. For {duration.1} your Arcane damage is raised by {percent.1} (not Fold Shut's), your Flux costs are {cost_change.2} lower, you hold {anchor_cap} Tears and Score the Air cools down in {cooldown_to.3} ({dispel}). Off the global cooldown."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -261,7 +272,8 @@ effects = [
 id = "ashfall_breach"
 name = "Ashfall Breach"
 icon_id = "ashfall-breach"
-tooltip = "Tear a rift open over a point within {range} that rains arcane fire for {zone}: each second up to {cap} enemies within {radius} of its centre take 1,200 Arcane damage. Enemies who see the ring can walk out."
+vfx_id = "ashfall-breach"
+tooltip = "Tear a rift open over a point within {range} that rains arcane fire for {zone}: {zone_each} up to {cap} enemies within {radius} of its centre take {zone_damage} Arcane damage. Enemies who see the ring can walk out."
 target_type = "Ground"
 resource = "None"
 resource_cost = 0
@@ -293,7 +305,8 @@ effects = [{ type = "Damage", amount = 1_200, categories = ["Arcane"] }]
 id = "fold_shut"
 name = "Fold Shut"
 icon_id = "fold-shut"
-tooltip = "Snap space shut around an enemy below {below} health within {range} for {damage} {category} damage. If it dies within a second, the Flux comes back. Seamrend and Brimming do not raise it."
+vfx_id = "fold-shut"
+tooltip = "Snap space shut around an enemy below {below} health within {range} for {damage} {category} damage. Seamrend and Brimming do not raise it."
 target_type = "Enemy"
 resource = "Flux"
 resource_cost = 30
@@ -315,6 +328,7 @@ effects = [{ type = "Damage", amount = 5_000, categories = ["Arcane"] }]
 id = "unthread"
 name = "Unthread"
 icon_id = "unthread"
+vfx_id = "unthread"
 tooltip = "Pull the thread out of an enemy's spell within {range}: interrupts its cast and locks out that spell's school for {lockout}. Off the global cooldown."
 target_type = "Enemy"
 resource = "None"
@@ -333,6 +347,7 @@ effects = [{ type = "Interrupt", lockout_ms = 4_000 }]
 id = "pocket_fold"
 name = "Pocket Fold"
 icon_id = "pocket-fold"
+vfx_id = "pocket-fold"
 tooltip = "Fold an enemy within {range} into a pocket of space: a {control} for {duration}. It can still take damage; {breaks} ({dispel})."
 target_type = "Enemy"
 resource = "None"
@@ -352,6 +367,7 @@ effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 3_000 }]
 id = "elsewhere"
 name = "Elsewhere"
 icon_id = "elsewhere"
+vfx_id = "elsewhere"
 tooltip = "Shunt an enemy within {range} half out of the world: it is incapacitated for {duration}; {breaks} ({dispel})."
 target_type = "Enemy"
 resource = "None"
@@ -370,6 +386,7 @@ effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 4_000 }]
 id = "soundless_rift"
 name = "Soundless Rift"
 icon_id = "soundless-rift"
+vfx_id = "soundless-rift"
 tooltip = "Open a rift that swallows the sound around an enemy within {range}: it is silenced for {duration} ({dispel})."
 target_type = "Enemy"
 resource = "None"
@@ -389,6 +406,7 @@ effects = [{ type = "ApplyCC", category = "Silence", duration_ms = 3_000 }]
 id = "stretched_mile"
 name = "Stretched Mile"
 icon_id = "stretched-mile"
+vfx_id = "stretched-mile"
 tooltip = "Stretch the space around an enemy within {range}: its movement speed is lowered by {percent} for {duration} ({dispel})."
 target_type = "Enemy"
 resource = "None"
@@ -410,6 +428,7 @@ effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 6_000 }]
 id = "repulse_seam"
 name = "Repulse Seam"
 icon_id = "repulse-seam"
+vfx_id = "repulse-seam"
 tooltip = "Space bursts out from you: {area} are knocked {distance} away and slowed by {percent} for {duration} ({dispel}). Restless Space gives Flux for each enemy moved."
 target_type = "Self"
 resource = "None"
@@ -440,7 +459,8 @@ max_targets = 3
 id = "misplace"
 name = "Misplace"
 icon_id = "misplace"
-tooltip = "Throw an enemy within {range} through space onto your newest Tear within 20 m of it, which closes, and root it there for {duration}; {breaks} ({dispel}). Needs such a Tear."
+vfx_id = "misplace"
+tooltip = "Throw an enemy within {range} through space onto your newest Tear within {anchor_within} of it, which closes, and root it there for {duration}; {breaks} ({dispel}). Needs such a Tear."
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -473,7 +493,8 @@ consume = true
 id = "interstice"
 name = "Interstice"
 icon_id = "interstice"
-tooltip = "Step into the gap between places for {duration.1}: immune to damage and crowd control, enemies cannot target you and damage over time on you waits. You cannot cast or attack and move {percent} slower. Press it again to end it. Off the global cooldown ({dispel})."
+vfx_id = "interstice"
+tooltip = "Step into the gap between places for {duration.1} ({dispel.1}): immune to damage and crowd control, enemies cannot target you and damage over time on you waits. You cannot cast or attack and move {percent} slower ({dispel.2}). Press it again to end it. Off the global cooldown."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -495,6 +516,7 @@ effects = [
 id = "warp_mantle"
 name = "Warp Mantle"
 icon_id = "warp-mantle"
+vfx_id = "warp-mantle"
 tooltip = "Bend space around you: you take {percent} less damage for {duration} ({dispel}). Off the global cooldown."
 target_type = "Self"
 resource = "None"
@@ -515,6 +537,7 @@ effects = [{ type = "DamageTaken", percent = -30, duration_ms = 8_000 }]
 id = "reknit"
 name = "Reknit"
 icon_id = "reknit"
+vfx_id = "reknit"
 tooltip = "Stitch your torn seams shut: heals you for {heal}, then {per_tick} {each} for {duration} ({total} more; {dispel}). Costs {cost}."
 target_type = "Self"
 resource = "Flux"
@@ -540,7 +563,8 @@ effects = [
 id = "stepthrough"
 name = "Stepthrough"
 icon_id = "stepthrough"
-tooltip = "Step through your newest Tear within 30 m and out of it, which closes it; with none in reach, step {distance} forward. Usable while rooted, and frees you of roots. Off the global cooldown."
+vfx_id = "stepthrough"
+tooltip = "Step through your newest Tear within {anchor_within} and out of it, which closes it; with none in reach, step {distance} forward. Usable while rooted, and frees you of roots. Off the global cooldown."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -568,6 +592,7 @@ required = false
 id = "frictionless"
 name = "Frictionless"
 icon_id = "frictionless"
+vfx_id = "frictionless"
 tooltip = "Slip free of friction: frees you of roots and slows, then for {duration.2} you move {percent} faster and are immune to roots and slows ({dispel}). Off the global cooldown."
 target_type = "Self"
 resource = "None"
@@ -593,7 +618,8 @@ effects = [
 id = "pare_away"
 name = "Pare Away"
 icon_id = "pare-away"
-tooltip = "Peel a layer of space off an enemy within {range}: removes {purge}. Costs {cost}."
+vfx_id = "pare-away"
+tooltip = "Peel a layer of space off an enemy within {range}: takes a Magic shield first; otherwise one random Magic buff. Costs {cost}."
 target_type = "Enemy"
 resource = "Flux"
 resource_cost = 15
@@ -611,6 +637,7 @@ effects = [{ type = "Purge", types = ["Magic"], priority = ["Shields", "Buffs"],
 id = "crossing_seam"
 name = "Crossing Seam"
 icon_id = "crossing-seam"
+vfx_id = "crossing-seam"
 tooltip = "Cross through one seam with an ally within {range}: you swap places, and the ally takes {percent} less damage for {duration} ({dispel})."
 target_type = "FriendlyNotSelf"
 resource = "None"
@@ -636,7 +663,8 @@ effects = [
 id = "bent_haven"
 name = "Bent Haven"
 icon_id = "bent-haven"
-tooltip = "Bend a dome of space over a point within {range} for {zone}: up to {cap} allies inside take {zone_percent} less damage, and up to {cap} enemies inside move 40% slower (Magic). Neither lasts once a unit leaves."
+vfx_id = "bent-haven"
+tooltip = "Bend a dome of space over a point within {range} for {zone}: up to {cap} allies inside take {zone_percent} less damage, and up to {cap} enemies inside move {zone_slow} slower (Magic). Neither lasts once a unit leaves."
 target_type = "Ground"
 resource = "None"
 resource_cost = 0
@@ -678,7 +706,8 @@ effects = [{ type = "MovementSpeed", percent = -40, duration_ms = 1_000 }]
 [[abilities]]
 id = "brimming"
 name = "Brimming"
-tooltip = "While you hold 80 Flux or more you crackle: Sundering Lance and Seam Collapse deal 15% more damage, and you take {per_tick} {category} damage {each}, which never takes your last health point."
+vfx_id = "brimming"
+tooltip = "While you hold {threshold} or more you crackle: Sundering Lance and Seam Collapse deal {bonus} more damage, and you take {per_tick} {category} damage {each}, which never takes your last health point."
 target_type = "Self"
 resource = "None"
 resource_cost = 0

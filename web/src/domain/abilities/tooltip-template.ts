@@ -11,6 +11,7 @@
 // class's pool: the reader is the one who casts it. One sized by the
 // target's health stays a percentage, since the target is not known.
 import {
+  ANCHORS,
   CLASSES,
   DEFAULT_HEALTH,
   type SpellArea,
@@ -109,6 +110,48 @@ function lasts(effect: Effect): boolean {
       return effect.mark === true;
     default:
       return false;
+  }
+}
+
+/** What a lasting effect leaves, in a word or two, for the facts'
+ * Dispel line when a spell's auras differ in type. */
+function auraNoun(effect: Effect): string {
+  const signed = "percent" in effect && typeof effect.percent === "number" ? effect.percent : 0;
+  switch (effect.type) {
+    case "DamageOverTime":
+      return "damage over time";
+    case "HealOverTime":
+      return "heal over time";
+    case "ApplyCC":
+      return "control";
+    case "MovementSpeed":
+      return signed < 0 ? "slow" : "speed";
+    case "DamageDone":
+      return signed < 0 ? "damage lowered" : "damage raised";
+    case "DamageTaken":
+      return signed < 0 ? "damage reduction" : "damage taken raised";
+    case "HealingDone":
+      return signed < 0 ? "healing lowered" : "healing raised";
+    case "HealingTaken":
+      return signed < 0 ? "healing reduction" : "healing taken raised";
+    case "Shield":
+      return "shield";
+    case "Immunity":
+      return "immunity";
+    case "Parry":
+      return "parry";
+    case "Stealth":
+      return "stealth";
+    case "Link":
+      return "link";
+    case "ResourceRates":
+      return "resource rates";
+    case "ModifyAbilities":
+      return "ability change";
+    case "Proc":
+      return "proc";
+    default:
+      return "mark";
   }
 }
 
@@ -267,6 +310,33 @@ function auraGainOf(spell: SpellRow): string | undefined {
   }
   return undefined;
 }
+
+/** The anchor kind (ADR 0117) of the spell's class it opens, uses or
+ * raises the cap of, with whether it raises it. */
+function anchorOf(spell: SpellRow) {
+  const opened = spell.effects.find((e) => e.type === "OpenAnchor");
+  const kind = opened?.type === "OpenAnchor" ? opened.anchor : spell.anchor?.kind;
+  const own = ANCHORS.filter((row) => row.class === spell.class);
+  if (kind) {
+    const row = own.find((anchor) => anchor.id === kind);
+    return row ? { row, raised: false } : undefined;
+  }
+  const row = own.find((anchor) => anchor.capRaisedBy.some((r) => r.ability === spell.id));
+  return row ? { row, raised: true } : undefined;
+}
+
+/** A class resource gain as the spell is cast (ADR 0108): `10 Flux`. */
+function castGainOf(spell: SpellRow): string | undefined {
+  const row = CLASSES.find((entry) => entry.id === spell.class);
+  for (const resource of row?.resources ?? []) {
+    const gain = resource.castGains?.find((entry) => entry.ability === spell.id);
+    if (gain) return `${formatAmount(gain.amount)} ${resourceLabel(resource.id)}`;
+  }
+  return undefined;
+}
+
+/** How often something pulses: `each second`, `every 2 seconds`. */
+const every = (ms: number) => (ms === 1000 ? "each second" : `every ${formatTime(ms)}`);
 
 /** A conditional branch's amount: its damage, else its healing. */
 function branchAmount(branch: readonly SpellEffectData[]): string | undefined {
@@ -430,6 +500,49 @@ const ABILITY: Record<string, Reader> = {
         if (raise.ability === spell.id && unit.class === spell.class) return String(raise.add);
     return undefined;
   },
+  /** How long an anchor of its kind hangs (ADR 0117): `15 seconds`. */
+  anchor_life: (spell) => {
+    const anchor = anchorOf(spell);
+    return anchor ? formatTime(anchor.row.lifetimeMs) : undefined;
+  },
+  /** How many anchors of its kind its caster holds: `2`; on an ability
+   * raising the cap, the raised cap: `3`. */
+  anchor_cap: (spell) => {
+    const anchor = anchorOf(spell);
+    if (!anchor) return undefined;
+    const add = anchor.raised
+      ? anchor.row.capRaisedBy
+          .filter((raise) => raise.ability === spell.id)
+          .reduce((sum, raise) => sum + raise.add, 0)
+      : 0;
+    return String(anchor.row.cap + add);
+  },
+  /** How near its anchor must be: `20 m`. */
+  anchor_within: (spell) =>
+    spell.anchor && spell.anchor.withinMm > 0 ? formatDistance(spell.anchor.withinMm) : undefined,
+  /** A class resource gain as it is cast: `10 Flux`. */
+  cast_gain: (spell) => castGainOf(spell),
+  /** A lasting zone's first rule damage (ADR 0102): `1,200`. */
+  zone_damage: (spell) => {
+    const damage = spell.area?.zoneEffects?.find((e) => e.type === "Damage");
+    return damage?.type === "Damage" ? formatAmount(damage.amount) : undefined;
+  },
+  /** How often a lasting zone's `Tick` rules act: `each second`. */
+  zone_each: (spell) => (spell.area?.zoneIntervalMs ? every(spell.area.zoneIntervalMs) : undefined),
+  /** A lasting zone's first rule slow, without its sign: `40%`. */
+  zone_slow: (spell) => {
+    const slow = spell.area?.zoneEffects?.find((e) => e.type === "MovementSpeed" && e.percent < 0);
+    return slow?.type === "MovementSpeed" ? `${Math.abs(slow.percent)}%` : undefined;
+  },
+  /** The class resource that turns a passive ability's auras on (ADR
+   * 0108): `80 Flux`. */
+  threshold: (spell) => {
+    const row = CLASSES.find((entry) => entry.id === spell.class);
+    const held = row?.passives.find((passive) => passive.threshold?.ability === spell.id);
+    return held?.threshold
+      ? `${formatAmount(held.threshold.atLeast)} ${resourceLabel(held.threshold.resource)}`
+      : undefined;
+  },
 };
 
 /** An effect's numbers: `{name.N}` reads effect N; bare `{name}` the first
@@ -455,11 +568,7 @@ const EFFECT: Record<string, EffectReader> = {
     e.type === "DamageOverTime" || e.type === "HealOverTime" ? formatAmount(e.amount) : undefined,
   /** How often it pulses: `each second`, `every 2 seconds`. */
   each: (e) =>
-    e.type === "DamageOverTime" || e.type === "HealOverTime"
-      ? e.tickIntervalMs === 1000
-        ? "each second"
-        : `every ${formatTime(e.tickIntervalMs)}`
-      : undefined,
+    e.type === "DamageOverTime" || e.type === "HealOverTime" ? every(e.tickIntervalMs) : undefined,
   duration: (e) => {
     const ms = durationOf(e);
     return ms !== undefined ? formatTime(ms) : undefined;
@@ -628,6 +737,18 @@ const EFFECT: Record<string, EffectReader> = {
     const unit = UNITS.find((row) => row.id === e.unit);
     return unit?.guard ? `${unit.guard.percent}%` : undefined;
   },
+  /** An ability change's damage or healing change (ADR 0114), without its
+   * sign: `15%`. */
+  bonus: (e) =>
+    e.type === "ModifyAbilities" && e.amountPercent ? `${Math.abs(e.amountPercent)}%` : undefined,
+  /** An ability change's cost change, without its sign: `50%`. */
+  cost_change: (e) =>
+    e.type === "ModifyAbilities" && e.costPercent ? `${Math.abs(e.costPercent)}%` : undefined,
+  /** The cooldown an ability change sets: `4 seconds`. */
+  cooldown_to: (e) =>
+    e.type === "ModifyAbilities" && e.cooldownMs !== undefined
+      ? formatTime(e.cooldownMs)
+      : undefined,
 };
 
 /** A shield an effect is, or the first one a proc lays. */
@@ -886,12 +1007,20 @@ export function describeSpell(
 
 // ---- Openers, rules and facts -----------------------------------------
 
+/** Whether a spell does nothing but open anchors (ADR 0117: Score the
+ * Air): its area only names the point, so it shows no radius or area. */
+export function opensAnchorOnly(spell: SpellRow): boolean {
+  return spell.effects.length > 0 && spell.effects.every((e) => e.type === "OpenAnchor");
+}
+
 /** How a ground spell is aimed, from the data (ADR 0101): "Ground target,
- * radius 5 m"; undefined for a spell cast at a unit or itself. */
+ * radius 5 m" ("Ground target" for one that only opens an anchor);
+ * undefined for a spell cast at a unit or itself. */
 export function groundTargetText(spell: SpellRow): string | undefined {
-  return spell.target === "Ground" && spell.groundRadiusMm !== null
-    ? `Ground target, radius ${formatDistance(spell.groundRadiusMm)}`
-    : undefined;
+  if (spell.target !== "Ground" || spell.groundRadiusMm === null) return undefined;
+  return opensAnchorOnly(spell)
+    ? "Ground target"
+    : `Ground target, radius ${formatDistance(spell.groundRadiusMm)}`;
 }
 
 /** Who a two-sided spell is cast at (ADR 0106): "Enemy or friendly
@@ -984,7 +1113,8 @@ export function spellFacts(spell: SpellRow): SpellFact[] {
     { label: "Range", value: range },
     { label: "School", value: spell.school ?? "None" },
   ];
-  if (spell.area) facts.push({ label: "Area", value: capital(areaText(spell.area)) });
+  if (spell.area && !opensAnchorOnly(spell))
+    facts.push({ label: "Area", value: capital(areaText(spell.area)) });
   // Every aura names its type (ADR 0105): the effects' own, else the
   // ability's.
   // Every effect, a conditional branch's included; an aura a proc lays
@@ -992,13 +1122,28 @@ export function spellFacts(spell: SpellRow): SpellFact[] {
   const effects = leaves(spell.effects);
   const laid = effects.flatMap((e) => (e.type === "Proc" ? leaves(e.effects) : []));
   const auras = [...effects, ...laid].filter(lasts);
-  const dispels = distinct(
-    [
-      ...auras.map((e) => e.dispel),
-      ...(auras.some((e) => e.dispel === undefined) ? [spell.dispel] : []),
-    ].filter((type): type is NonNullable<typeof type> => !!type),
-  );
-  if (dispels.length) facts.push({ label: "Dispel", value: dispels.map(dispelLabel).join(", ") });
+  const typed = auras
+    .map((e) => ({ effect: e, type: e.dispel ?? spell.dispel }))
+    .filter((entry): entry is { effect: Effect; type: NonNullable<typeof entry.type> } =>
+      Boolean(entry.type),
+    );
+  const dispels = distinct(typed.map((entry) => entry.type));
+  // One type for all: just the type. Several: each with what it covers
+  // ("Magic (immunity), Cannot be dispelled (slow)"), so an undispellable
+  // slow is not read as the whole spell's.
+  if (dispels.length === 1) facts.push({ label: "Dispel", value: dispelLabel(dispels[0]) });
+  else if (dispels.length > 1)
+    facts.push({
+      label: "Dispel",
+      value: dispels
+        .map((type) => {
+          const covers = distinct(
+            typed.filter((entry) => entry.type === type).map((entry) => auraNoun(entry.effect)),
+          );
+          return `${dispelLabel(type)} (${covers.join(" and ")})`;
+        })
+        .join(", "),
+    });
   const kinds = distinct(effects.map(drOf).filter((kind): kind is string => kind !== undefined));
   if (kinds.length) facts.push({ label: "Diminishing returns", value: kinds.join(", ") });
   return facts;

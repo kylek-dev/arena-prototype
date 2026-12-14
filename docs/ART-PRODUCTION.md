@@ -386,6 +386,10 @@ its look with `vfx_id` in its class file
   the cast gesture. Its Ghouls play the Attack punch on the placeholder
   summon body; a **ghoul claw** and a **crouched run** come with a Ghoul
   model.
+  The Riftcaller's step e adds: a **rift tear** (two hands pulling the air
+  apart) for Score the Air, Seamrend and Misplace, a **push** for Repulse
+  Seam, a **step through** for Stepthrough and a **slide** for Frictionless
+  (the last two play no clip). Every other spell plays the cast gesture.
 - **Weapons the classes lack** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
   The Nightblade fights with **a pair of short curved one-handed blades**
   (docs/classes/nightblade.md), and no such model exists: the shipped
@@ -402,6 +406,15 @@ its look with `vfx_id` in its class file
   names one model for the right hand only, so a second hand needs a
   `weapon_left` key and its attach path in `held_weapon.rs` (a small code
   change, ADR 0127).
+- **The Riftcaller's Tear** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md),
+  [ADR 0117](decisions/0117-ground-anchors.md)). A Tear is drawn as the
+  shared anchor sliver (its edge in the viewer's side colour) with a
+  white-blue core and a few drifting sparks (`[anchors.tear]` in
+  `assets/data/visuals.toml`). A seam of its own (a hanging vertical rip in
+  the air, white-blue light with a violet rim, about 2 m tall; palette
+  colours, no brown) could be a procedural mesh or an effect, not a model;
+  a Meshy model would be a paid generation: **ask the user first**. The
+  Riftcaller itself holds nothing: a caster with no weapon of its own.
 - **The Necromancer's Ghoul** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md),
   [ADR 0110](decisions/0110-summons-and-pet-ai.md)). The Ghoul is drawn as
   the placeholder summon body (its team's colour at 0.75 scale) with two

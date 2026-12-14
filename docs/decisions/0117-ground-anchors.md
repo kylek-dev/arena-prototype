@@ -46,3 +46,7 @@ Protocol 38: `FighterState.anchors` after `unit` (each `(kind, x, z, remaining_t
 ## Consequences
 
 Fixtures on `test_melee`: the `test_tear` kind (15 s, cap 2, raised by 1 under `test_rend`), `test_score` (opens one at a point), `test_collapse` (flares every Tear 0.4 s, then hits and pulls up to 3 enemies), `test_rift` (an enemy to the newest Tear within 20 m of it, then a root), `test_rend` (the raise and a halved Score cooldown), and `test_step` now steps to the newest Tear within 30 m, else 10 m forward. The fixture kit holds 120 abilities, its limit. The headless anchors scenario runs the raise, the cap's replacement, Stepthrough, a `NoAnchor` refusal, Misplace, an expiry and a Collapse under diminishing returns.
+
+## Amendment: the Tear's look (2026-12-14, proposed)
+
+Phase 3 Riftcaller step e ([ADR 0127](0127-class-weapons-swings-tints-and-clips.md), its Riftcaller section): an anchor kind may name a look in the visuals registry (`[anchors.<id>] look = "..."`, client-only). The marker keeps its edge in the viewer's side colour and adds a core in the look's colour, its motes drift about the anchor, and while it flares its flaring spell's ground glyph is drawn at that spell's radius round it (Seam Collapse's 5 m). The anchor's `model` id stays the data's placeholder name; no model exists. Every viewer still sees every anchor at full brightness (the open question on brightness by distance stays open).

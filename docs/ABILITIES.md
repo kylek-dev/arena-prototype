@@ -428,6 +428,10 @@ A placeholder is `{name}` or `{name.N}`: `N` counts the ability's `effects` from
 | `{consume}`, `{delay}`, `{cap_raise}` | the ability's `summons.consume` (`all` for `consume_all`), its area's `delay_ms`, and the `add` of its class's unit whose `cap_raised_by` names it | `3`, `0.5 seconds`, `2` |
 | `{count}`, `{summon_cost}`, `{least}` | a `Summon`'s `count` (or a `CommandSummons`' `max`), its `cost` (singular for one) and its `min_total` | `2`, `1 Soul`, `2` |
 | `{swing}`, `{within}`, `{guard}` | a `CommandSummons`' `swing_percent`; its `within_mm` or a `SummonWithin` condition's; a `Guard` order's unit's `guard.percent` | `50%`, `5 m`, `40%` |
+| `{anchor_life}`, `{anchor_cap}`, `{anchor_within}` | the lifetime and cap of the anchor kind the ability opens (`OpenAnchor`) or uses (`anchor.kind`), the raised cap on an ability its `cap_raised_by` names, and its `anchor.within_mm` | `15 seconds`, `2`, `20 m` |
+| `{cast_gain}`, `{threshold}` | a class resource gain `OnSpellCompleted` naming the ability, and the resource at which a passive's `Threshold` turns the ability's auras on, with the resource's name | `10 Flux`, `80 Flux` |
+| `{zone_damage}`, `{zone_each}`, `{zone_slow}` | a lasting zone's first rule damage, how often its `Tick` rules act, its first rule slow without its sign | `1,200`, `each second`, `40%` |
+| `{bonus}`, `{cost_change}`, `{cooldown_to}` | a `ModifyAbilities`' `amount_percent` and `cost_percent` without their signs, and its `cooldown_ms` | `15%`, `50%`, `4 seconds` |
 
 Times show at most two decimals and whole minutes as minutes; distances one decimal; amounts with a comma between thousands; counts take a plural noun unless 1. Amounts in the data are absolute, written against the reference pool (ADR 0094), and show as written.
 

@@ -1,7 +1,9 @@
 // A unit frame's second resource bar (ADR 0094): the second resource its
 // class file lists (Dread, Toxicity, Souls...), and the mark at the least a
 // finisher of that class spends of it, both read from the generated class
-// and spell tables. Nothing here names a resource.
+// and spell tables; and the mark on either bar where a threshold passive of
+// the class turns on (ADR 0108: Brimming at 80 Flux). Nothing here names a
+// resource.
 
 import { CLASSES, SPELLS, type ClassRow } from "../../generated/spells.js";
 import type { UnitResource } from "./selection";
@@ -59,5 +61,25 @@ function computeMark(
     if (kit.has(spell.index) && spell.spendAll?.resource === resource)
       min = Math.min(min, spell.spendAll.min);
   if (!Number.isFinite(min) || min <= 0 || min >= max) return null;
+  return { min, percent: (min / max) * 100 };
+}
+
+/** Where a bar marks `resource` (0–100 % of `max`) for a threshold
+ * passive of the class (ADR 0108): the least of it that turns the
+ * passive's auras on (Brimming at 80 Flux, White Heat at 60 Zeal), so the
+ * bar shows when the class's state changes. `null` when no passive of the
+ * class keys on it, or the threshold is 0 or above the whole pool. */
+export function thresholdMark(
+  classId: string | undefined,
+  resource: string,
+  max: number,
+  classes: readonly ClassRow[] = CLASSES,
+): { min: number; percent: number } | null {
+  const row = classOf(classId, resource, classes);
+  if (!row || max <= 0) return null;
+  let min = Infinity;
+  for (const passive of row.passives)
+    if (passive.threshold?.resource === resource) min = Math.min(min, passive.threshold.atLeast);
+  if (!Number.isFinite(min) || min <= 0 || min > max) return null;
   return { min, percent: (min / max) * 100 };
 }

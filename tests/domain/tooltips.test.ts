@@ -10,6 +10,7 @@ import {
   fillTooltip,
   formatDistance,
   formatTime,
+  groundTargetText,
   PLACEHOLDER_NAMES,
   spellDescription,
   spellFacts,
@@ -18,6 +19,7 @@ import type { SpellRow } from "../../web/src/domain/casting";
 import { resourceLabel } from "../../web/src/domain/classes";
 import { formatAmount } from "../../web/src/domain/numbers";
 import {
+  ANCHORS,
   CLASSES,
   DEFAULT_HEALTH,
   SPELLS as TABLE,
@@ -177,6 +179,17 @@ describe("the template filler", () => {
         "swing",
         "within",
         "guard",
+        "anchor_life",
+        "anchor_cap",
+        "anchor_within",
+        "cast_gain",
+        "zone_damage",
+        "zone_each",
+        "zone_slow",
+        "threshold",
+        "bonus",
+        "cost_change",
+        "cooldown_to",
       ].sort(),
     );
   });
@@ -741,6 +754,100 @@ describe("the template filler", () => {
       expect(() => fillTooltip(`{${token}}`, spell({})), token).toThrow(/no value/);
   });
 
+  it("reads anchors, cast gains, zone rules, thresholds and ability changes (Riftcaller step f)", () => {
+    // The Tear of the registry and Brimming's threshold, from the tables.
+    const tear = ANCHORS.find((anchor) => anchor.id === "tear");
+    expect(tear?.class).toBe("riftcaller");
+    const raise = tear?.capRaisedBy[0];
+    expect(raise?.ability).toBe("seamrend");
+    const opener = spell({
+      id: "score_the_air",
+      class: "riftcaller",
+      effects: [{ type: "OpenAnchor", anchor: "tear", at: "Point" }],
+    });
+    expect(fillTooltip("{anchor_life}, {anchor_cap}, {cast_gain}", opener)).toBe(
+      `${(tear?.lifetimeMs ?? 0) / 1000} seconds, ${tear?.cap}, 10 Flux`,
+    );
+    // An ability using the kind reads its reach; one raising the cap reads
+    // the raised cap.
+    const user = spell({
+      id: "misplace",
+      class: "riftcaller",
+      anchor: {
+        kind: "tear",
+        pick: "Newest",
+        withinMm: 20_000,
+        from: "Target",
+        consume: true,
+        required: true,
+      },
+    });
+    expect(fillTooltip("{anchor_within}, {anchor_cap}", user)).toBe(`20 m, ${tear?.cap}`);
+    expect(fillTooltip("{anchor_cap}", spell({ id: "seamrend", class: "riftcaller" }))).toBe(
+      String((tear?.cap ?? 0) + (raise?.add ?? 0)),
+    );
+    // Another class's ability finds no Tear of its own.
+    expect(() => fillTooltip("{anchor_cap}", spell({ id: "seamrend", class: "test" }))).toThrow(
+      /no value/,
+    );
+    // A zone's rule numbers.
+    const zone = spell({
+      area: {
+        shape: { type: "AtPoint", radiusMm: 5000 },
+        affects: "Both",
+        maxTargets: 3,
+        zoneMs: 6000,
+        zoneIntervalMs: 2000,
+        zoneEffects: [
+          { type: "DamageTaken", percent: -20, durationMs: 1000 },
+          { type: "MovementSpeed", percent: -40, durationMs: 1000 },
+          { type: "Damage", amount: 1200, categories: ["Arcane"] },
+        ],
+      },
+    });
+    expect(fillTooltip("{zone_damage}, {zone_each}, {zone_slow}, {zone_percent}", zone)).toBe(
+      "1,200, every 2 seconds, 40%, 20%",
+    );
+    // A zone that speeds units up has no slow to name.
+    const haste = spell({
+      area: {
+        ...zone.area,
+        zoneEffects: [{ type: "MovementSpeed", percent: 30, durationMs: 1000 }],
+      } as SpellArea,
+    });
+    expect(() => fillTooltip("{zone_slow}", haste)).toThrow(/no value/);
+    // A passive ability's threshold.
+    expect(fillTooltip("{threshold}", spell({ id: "brimming", class: "riftcaller" }))).toBe(
+      "80 Flux",
+    );
+    // An ability change's numbers, without their signs.
+    const change = spell({
+      effects: [
+        { type: "ModifyAbilities", durationMs: 1000, amountPercent: 15 },
+        { type: "ModifyAbilities", durationMs: 12_000, resource: "Flux", costPercent: -50 },
+        { type: "ModifyAbilities", durationMs: 12_000, abilities: ["pulse"], cooldownMs: 4000 },
+      ],
+    });
+    expect(fillTooltip("{bonus}, {cost_change}, {cooldown_to}", change)).toBe(
+      "15%, 50%, 4 seconds",
+    );
+    expect(fillTooltip("{cost_change.2}, {cooldown_to.3}", change)).toBe("50%, 4 seconds");
+    for (const token of [
+      "anchor_life",
+      "anchor_cap",
+      "anchor_within",
+      "cast_gain",
+      "zone_damage",
+      "zone_each",
+      "zone_slow",
+      "threshold",
+      "bonus",
+      "cost_change",
+      "cooldown_to",
+    ])
+      expect(() => fillTooltip(`{${token}}`, spell({})), token).toThrow(/no value/);
+  });
+
   it("reads a summoned unit's lifetime, mirror share and leash from the registry", () => {
     // Every unit of the table fills what it has (synthetic summons, the
     // registry's own numbers).
@@ -925,6 +1032,29 @@ describe("descriptions and facts", () => {
       label: "Dispel",
       value: "Cannot be dispelled",
     });
+    // Auras of different types each say what they cover (Interstice: a
+    // Magic immunity with an undispellable slow).
+    const mixed = spell({
+      dispel: "Magic",
+      effects: [
+        { type: "Immunity", durationMs: 4000, to: ["Damage"] },
+        { type: "MovementSpeed", percent: -50, durationMs: 4000, dispel: "None" },
+      ] as Effect[],
+    });
+    expect(spellFacts(mixed)).toContainEqual({
+      label: "Dispel",
+      value: "Magic (immunity), Cannot be dispelled (slow)",
+    });
+    // A ground spell that only opens an anchor shows no radius or area.
+    const opener = spell({
+      target: "Ground",
+      groundRadiusMm: 1000,
+      area: area({ type: "AtPoint", radiusMm: 1000 }),
+      effects: [{ type: "OpenAnchor", anchor: "tear", at: "Point" }] as Effect[],
+    });
+    expect(groundTargetText(opener)).toBe("Ground target");
+    expect(spellFacts(opener).map((fact) => fact.label)).not.toContain("Area");
+    expect(groundTargetText({ ...opener, effects: [stun] })).toBe("Ground target, radius 1 m");
     for (const shipped of TABLE) {
       expect(
         spellFacts(shipped)

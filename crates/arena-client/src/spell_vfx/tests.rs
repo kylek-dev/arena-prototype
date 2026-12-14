@@ -2254,14 +2254,14 @@ fn the_necromancers_signature_looks_have_the_parts_its_kit_file_describes() {
     assert_eq!(look("grave_wardens").parts.aura.unwrap().motes, 2);
 }
 
-/// The Necromancer's lasting marks are told apart from every other
-/// playable class's (review 2026-12-14: Soulwither read like the
-/// Nightblade's Hollow Rend, Choir of the Unburied's fear like its
-/// Hiltfall stun). Two motes look alike when both colours are near (each
-/// sRGB distance under 90 of 255) and their motion differs in fewer than
-/// two of count, radius, height, spin and bob; such a pair must not
-/// involve the Necromancer. Pairs among the older classes are left to
-/// their own review.
+/// The lasting marks of the Necromancer and the Riftcaller (each from its
+/// step e) are told apart from every other playable class's (review
+/// 2026-12-14: Soulwither read like the Nightblade's Hollow Rend, Choir of
+/// the Unburied's fear like its Hiltfall stun). Two motes look alike when
+/// both colours are near (each sRGB distance under 90 of 255) and their
+/// motion differs in fewer than two of count, radius, height, spin and
+/// bob; such a pair must not involve either class. Pairs among the older
+/// classes are left to their own review.
 #[test]
 fn the_necromancers_marks_are_not_confused_with_another_classs() {
     let data = CombatData::embedded();
@@ -2293,35 +2293,37 @@ fn the_necromancers_marks_are_not_confused_with_another_classs() {
         let d: f32 = a.iter().zip(b).map(|(x, y)| (x - y) * (x - y)).sum();
         d.sqrt() < 90.0 / 255.0
     };
-    let necromancer = marks(data.class("necromancer").unwrap());
-    assert!(necromancer.len() >= 12);
-    let mut compared = 0;
-    for other in data
-        .classes()
-        .iter()
-        .filter(|c| c.id != "necromancer" && !c.fixture && !c.id.starts_with("test"))
-    {
-        for (theirs, (core, glow), b) in marks(other) {
-            for (ours, (our_core, our_glow), a) in &necromancer {
-                compared += 1;
-                if !(near(our_core, &core) && near(our_glow, &glow)) {
-                    continue;
+    for (class_id, least) in [("necromancer", 12), ("riftcaller", 14)] {
+        let ours = marks(data.class(class_id).unwrap());
+        assert!(ours.len() >= least, "{class_id}: {}", ours.len());
+        let mut compared = 0;
+        for other in data
+            .classes()
+            .iter()
+            .filter(|c| c.id != class_id && !c.fixture && !c.id.starts_with("test"))
+        {
+            for (theirs, (core, glow), b) in marks(other) {
+                for (mine, (our_core, our_glow), a) in &ours {
+                    compared += 1;
+                    if !(near(our_core, &core) && near(our_glow, &glow)) {
+                        continue;
+                    }
+                    let differs = [
+                        a.motes.abs_diff(b.motes) >= 2,
+                        (a.radius - b.radius).abs() >= 0.1,
+                        (a.height - b.height).abs() >= 0.25,
+                        (a.spin - b.spin).abs() >= 0.3,
+                        (a.bob - b.bob).abs() >= 0.1,
+                    ]
+                    .iter()
+                    .filter(|d| **d)
+                    .count();
+                    assert!(differs >= 2, "{mine} looks like {}'s {theirs}", other.id);
                 }
-                let differs = [
-                    a.motes.abs_diff(b.motes) >= 2,
-                    (a.radius - b.radius).abs() >= 0.1,
-                    (a.height - b.height).abs() >= 0.25,
-                    (a.spin - b.spin).abs() >= 0.3,
-                    (a.bob - b.bob).abs() >= 0.1,
-                ]
-                .iter()
-                .filter(|d| **d)
-                .count();
-                assert!(differs >= 2, "{ours} looks like {}'s {theirs}", other.id);
             }
         }
+        assert!(compared > 100, "{class_id}: {compared}");
     }
-    assert!(compared > 100, "{compared}");
 }
 
 #[test]
@@ -2524,3 +2526,6 @@ fn ossuary_mantle_draws_each_ghoul_it_eats_flying_to_the_necromancer() {
     );
     assert!(practice.vfx.streaks.is_empty());
 }
+
+// --- the Riftcaller (Phase 3 step e) ---
+mod riftcaller;

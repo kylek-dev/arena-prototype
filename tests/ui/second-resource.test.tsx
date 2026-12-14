@@ -2,7 +2,11 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { CLASSES, SPELLS, type ClassRow, type SpellRow } from "../../web/src/generated/spells.js";
 import { initial } from "../../web/src/domain/preferences/schema";
-import { finisherMark, secondResource } from "../../web/src/domain/units/second-resource";
+import {
+  finisherMark,
+  secondResource,
+  thresholdMark,
+} from "../../web/src/domain/units/second-resource";
 import { UnitFrame } from "../../web/src/features/unit-frames/UnitFrame";
 import { persistence, preferences, updateConfig } from "../../web/src/state/config";
 
@@ -149,6 +153,97 @@ it("no mark when no finisher spends the resource, when classes share it, or at 0
     finisherMark("a", "Ire", 100, classes, [spell(1, { resource: "Ire", min: 0 })] as never),
   ).toBeNull();
   expect(finisherMark("missing", "Ire", 100, classes, spells)).toBeNull();
+});
+
+/** A Riftcaller at `flux` Flux, its only resource, from the data. */
+function riftcallerUnit(flux: number) {
+  const [fluxKind] = classRow("riftcaller").resources;
+  return {
+    id: "rc",
+    name: "Riftcaller",
+    health: 20_000,
+    maxHealth: classRow("riftcaller").healthPool,
+    resource: flux,
+    maxResource: fluxKind.max,
+    resources: [{ id: fluxKind.id, value: flux, max: fluxKind.max }],
+    classId: "riftcaller",
+  };
+}
+
+it("the Riftcaller's Flux bar marks where Brimming turns on, from its passive", () => {
+  const riftcaller = classRow("riftcaller");
+  expect(riftcaller.resources.map((r) => r.id)).toEqual(["Flux"]);
+  const brimming = riftcaller.passives.find((p) => p.threshold)?.threshold;
+  expect(brimming).toEqual({ resource: "Flux", atLeast: 80, ability: "brimming" });
+  expect(thresholdMark("riftcaller", "Flux", 100)).toEqual({ min: 80, percent: 80 });
+  const { container } = render(<UnitFrame role="target" unit={riftcallerUnit(60)} />);
+  // One resource: no second bar; the mark sits on the first.
+  expect(container.querySelector(".second-resource")).toBeNull();
+  const primary = screen.getByRole("meter", { name: "target resource" });
+  expect((primary.querySelector(".resource-mark") as HTMLElement).style.left).toBe("80%");
+  expect(primary.classList.contains("ready")).toBe(false);
+  cleanup();
+  // Brimming: lit once Flux reaches 80.
+  render(<UnitFrame role="player" unit={riftcallerUnit(80)} />);
+  expect(screen.getByRole("meter", { name: "player resource" }).classList.contains("ready")).toBe(
+    true,
+  );
+});
+
+it("the Sunwarden's Zeal bar marks where White Heat turns on, from its passive", () => {
+  const sunwarden = classRow("sunwarden");
+  const [zeal] = sunwarden.resources;
+  expect(zeal.id).toBe("Zeal");
+  const whiteHeat = sunwarden.passives.find((p) => p.threshold)?.threshold;
+  expect(whiteHeat).toEqual({ resource: "Zeal", atLeast: 60, ability: "white_heat" });
+  expect(thresholdMark("sunwarden", "Zeal", zeal.max)).toEqual({ min: 60, percent: 60 });
+  const unit = (value: number) => ({
+    id: "sw",
+    name: "Sunwarden",
+    health: 20_000,
+    maxHealth: sunwarden.healthPool,
+    resource: value,
+    maxResource: zeal.max,
+    resources: [{ id: zeal.id, value, max: zeal.max }],
+    classId: "sunwarden",
+  });
+  render(<UnitFrame role="target" unit={unit(59)} />);
+  const primary = screen.getByRole("meter", { name: "target resource" });
+  expect((primary.querySelector(".resource-mark") as HTMLElement).style.left).toBe("60%");
+  expect(primary.classList.contains("ready")).toBe(false);
+  cleanup();
+  // White Heat: lit once Zeal reaches 60.
+  render(<UnitFrame role="player" unit={unit(60)} />);
+  expect(screen.getByRole("meter", { name: "player resource" }).classList.contains("ready")).toBe(
+    true,
+  );
+});
+
+it("a threshold mark needs a passive keyed on the resource and a threshold inside the pool", () => {
+  const row = (id: string, passives: unknown[]) =>
+    ({
+      id,
+      resources: [{ id: "Ire", max: 100, start: 0 }],
+      kit: [],
+      passives,
+    }) as unknown as ClassRow;
+  const keyed = (atLeast: number) => ({
+    id: "p",
+    name: "P",
+    icon: null,
+    threshold: { resource: "Ire", atLeast, ability: "x" },
+  });
+  const classes = [row("a", [keyed(70)]), row("b", [{ id: "q", name: "Q", icon: null }])];
+  expect(thresholdMark("a", "Ire", 100, classes)).toEqual({ min: 70, percent: 70 });
+  expect(thresholdMark("a", "Ire", 200, classes)).toEqual({ min: 70, percent: 35 });
+  expect(thresholdMark("a", "Mana", 100, classes)).toBeNull();
+  expect(thresholdMark("b", "Ire", 100, classes)).toBeNull();
+  expect(thresholdMark("a", "Ire", 50, classes)).toBeNull();
+  expect(thresholdMark("a", "Ire", 0, classes)).toBeNull();
+  expect(thresholdMark("c", "Ire", 100, [row("c", [keyed(0)])])).toBeNull();
+  // The Nightblade and the Gladiator have none: their first bars stay bare.
+  expect(thresholdMark("nightblade", "Energy", 100)).toBeNull();
+  expect(thresholdMark("gladiator", "Momentum", 100)).toBeNull();
 });
 
 it("a crowd control icon sits in the socket under its label (auras.css clips it round)", () => {

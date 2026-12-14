@@ -1,6 +1,9 @@
 # Riftcaller
 
-**Role:** Caster · **Status:** Slice 1 built, 2026-12-14 (Phase 3 steps a–c: data in `assets/data/classes/riftcaller.toml`, behaviour tests, a headless scenario, bots in `assets/data/bots/riftcaller.toml`; playable; its guide unchecked until step f). Proposal 2026-12-12 (revised: area limits). Numbers proposed in slice 1 are marked below and listed under Open questions, to confirm.
+**Role:** Caster · **Status:** Built and playable, 2026-12-14 (Phase 3
+slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice; see
+[Status](#status)). Proposal 2026-12-12 (revised: area limits). Numbers
+proposed while the user slept are listed under Open questions, to confirm.
 **Resource:** Flux (new), 0–100, starts each round at 0. Gained by builders
 (Rift Bolt, Score the Air) and by moving enemies with rifts (passive Restless
 Space, capped by the area limits and Displacement DR). Spent by spenders, the execute, Pare Away and Reknit. Decays: after
@@ -13,6 +16,61 @@ Two lockout schools: **Arcane** (damage spells and Pare Away) and **Rift**
 (displacement, teleports, crowd control, defensives). An interrupt on a
 damage cast locks Arcane only, so the Riftcaller keeps its Rift tools, and
 the reverse.
+
+## Status
+
+Built in Phase 3 of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)
+with the faster recipe (2026-12-14). What is implemented:
+
+- **Data** (step a): [`assets/data/classes/riftcaller.toml`](../../assets/data/classes/riftcaller.toml)
+  holds all 22 class abilities, Flux, the passives Restless Space and
+  Brimming (with the hidden ability `brimming`), the Tear anchor, Rift Bolt
+  as its attack and the guide, with the defaults taken while the user
+  slept (see Open questions).
+- **Behaviour tests and scenario** (step b):
+  `crates/arena-sim/src/arena_riftcaller_tests.rs` covers every ability and
+  the slice 1 rules; a scripted headless scenario
+  (`crates/arena-headless/src/riftcaller.rs`) uses every ability.
+- **Bots** (step c): [`assets/data/bots/riftcaller.toml`](../../assets/data/bots/riftcaller.toml)
+  ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with a
+  proof against the Sunwarden and the default class. The class is playable.
+- **Looks and clips** (step e): every ability and Brimming draw a look of
+  their own in [`assets/data/visuals.toml`](../../assets/data/visuals.toml)
+  (its Riftcaller section, [ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)):
+  rifts are cold white-blue seams (`sky-7`/`-8` over `sky-1` to `-4`), its
+  arcane fire a white or ember core over an ember glow (Rift Bolt,
+  Sundering Lance, Seam Collapse, Fold Shut, Seamrend, Brimming), and
+  Ashfall Breach rains ember over amber. Moves read by their parts: a
+  teleport or swap streaks from where its unit left to where it landed
+  (Stepthrough, Misplace, Crossing Seam), a knockback or pull leaves a
+  ribbon (Repulse Seam, Seam Collapse). **Tears** (the registry's new
+  `[anchors]` table): each Tear stands as a sliver whose edge is its side's
+  colour (teal for the viewer's team, ember for the other) around a
+  white-blue core in the Tear's own look, with a few sparks drifting about
+  it; every viewer sees every Tear, a hidden owner's included. While Seam
+  Collapse flares, a five-pointed ember glyph burns in each Tear's 5 m
+  circle (where the collapse will catch). Bent Haven and Ashfall Breach
+  draw glyphs in their rings. Brimming crackles with quick ember sparks
+  about the head; **Flux's bar marks 80** (Brimming's threshold, read from
+  the passive) and lights once Flux reaches it. Every spell plays the Cast
+  clip but Stepthrough and Frictionless (no clip; the run plays from the
+  movement). The Riftcaller holds nothing (a caster with no weapon of its
+  own). Pending human review.
+- **Tooltips and guide** (step f): every tooltip is a template filled from
+  the data, its numbers included (eleven placeholders added for anchors,
+  cast gains, zone rules, thresholds and ability changes,
+  [ADR 0121](../decisions/0121-tooltips-from-data.md)'s amendment); a page
+  test snapshots every filled tooltip
+  (`tests/domain/riftcaller-tooltips.test.ts`). The in-game guide
+  ([ADR 0124](../decisions/0124-class-guide.md)) was checked against the
+  data (`checked = true`): its Resource line lists every Flux gain, the
+  drain and every spender's cost, and `the_riftcaller_guide_matches_its_data`
+  fails when a retune leaves a typed number stale. Pending human review.
+- **Icons** (step d) are their own slice; the icon ids are set.
+
+Not built: a Tear model or effect of its own (the Tear is the shared
+anchor sliver with its core and sparks), the Riftcaller's own clips, and
+Brimming's crackle sound (see Open questions).
 
 ## Identity
 
@@ -86,6 +144,16 @@ passives (Restless Space, Brimming). **Area abilities (4):**
 Score the Air no longer deals damage; it only places a Tear and builds Flux.
 
 ## Abilities
+
+**Numbers:** the amounts below are the design intent, written as
+percentages of the 30,000 reference pool. The source of every number in
+play is [`assets/data/classes/riftcaller.toml`](../../assets/data/classes/riftcaller.toml)
+(the bots' thresholds in [`assets/data/bots/riftcaller.toml`](../../assets/data/bots/riftcaller.toml);
+shared rules such as the global cooldown, diminishing returns and control
+breaks in [`combat.toml`](../../assets/data/combat.toml)): tune there, not
+here. The data matches this file as of 2026-12-14, with the differences
+listed under Open questions; where they ever differ, the data is what
+plays.
 
 ### Damage & Burst
 
@@ -662,3 +730,58 @@ confirm:
 - The bot proof plays the Sunwarden and the default class: against the
   Sunwarden alone Fold Shut never fires (no run brings it below 30%), so
   the execute is proved against the default class. To confirm or replace.
+
+### Slice 3 proposed defaults (2026-12-14, to confirm)
+
+Taken while the user slept, each proposed and for the user to confirm or
+change ([UI-REVIEW.md](../UI-REVIEW.md) lists where to see them):
+
+- *Palette.* Rifts are cold white-blue (`sky-7`/`-8` over `sky-1` to
+  `-4`) and its arcane fire white or ember over ember (`ember-3` to `-5`);
+  Ashfall Breach ember over amber (`ember-5` over `gold-3`). The kit's
+  Identity and icon briefs say violet-white seams burning in amber; violet
+  is kept only in the Tear's glow (`arcane-4`), so the Riftcaller stays
+  apart from the Nightblade's violet and the Necromancer's grave violet.
+  Violet seams everywhere instead?
+- *Tears.* No model: the shared anchor sliver, its edge in the viewer's
+  side colour (teal own, ember enemy, as before), a white-blue core in the
+  Tear's look turned 45° inside it (no shared plane, so no flicker) and
+  three sparks drifting about it; a flaring Tear grows and brightens as
+  before. Seen at full brightness by both teams at any distance (the Open
+  question above stays open; full visibility is the counterplay).
+  **Tear model or effect (ask):** a hanging seam of light would be its own
+  effect or a Meshy-free procedural mesh; not built.
+- *Seam Collapse's ring.* While Tears flare, Seam Collapse's glyph burns
+  at its 5 m radius round each flaring Tear, at its warning brightness
+  (the kit's "step out of 5 m"). Tears flare only for Seam Collapse.
+- *Brimming.* The hidden ability names a look, so its aura crackles
+  (quick ember sparks about the head and shoulders) while Flux is 80 or
+  more; its 1% burn ticks draw nothing more. **Flux bar mark:** Flux is the
+  Riftcaller's only resource, so it sits on the first resource bar, not
+  the second; a notch at 80 (any class's threshold passive marks its
+  resource's bar, read from the data: the Sunwarden's bar now marks White
+  Heat's 60 Zeal too) lights once Flux reaches it.
+- *Restless Space* draws no look of its own: the knockback and pull
+  ribbons, Misplace's streak and the Flux bar show it.
+- *Bent Haven.* One look for both sides: its glyph in the 5 m ring and a
+  few motes at the waist of every unit it holds, ally or enemy (the
+  aura's dispel colour option still tells buff from debuff).
+- *Clips.* Every spell plays the cast gesture; Stepthrough and
+  Frictionless none (no step or sprint clip). Missing: a **rift tear**
+  (two hands pulling the air apart: Score the Air, Seamrend, Misplace), a
+  **push** (Repulse Seam), a **step through** (Stepthrough) and a **slide**
+  (Frictionless).
+- *Tooltips.* Score the Air says "more during Seamrend" (the raised cap
+  is Seamrend's own `{anchor_cap}`); Fold Shut's "If it dies within a
+  second, the Flux comes back" was dropped, since the page already adds
+  "Its cost comes back if its target dies within 1 s" from the data. A
+  ground spell that only opens an anchor shows no radius or Area fact
+  (Score the Air: "Ground target."). Pare Away's purge is in words ("takes
+  a Magic shield first; otherwise one random Magic buff", a page test keeps
+  its data to that). Interstice names each part's dispel type ("for 4
+  seconds (Magic) … 50% slower (undispellable)"), and a facts block whose
+  auras differ in type says what each covers ("Magic (immunity), Cannot be
+  dispelled (slow)"; the Sunwarden's Slagburn now reads "Magic (damage over
+  time), Cannot be dispelled (healing reduction)").
+- *Guide.* "Every 2 minutes" is Seamrend's cooldown; "with 2 Tears out"
+  and the burst order are the kit file's advice, not data.

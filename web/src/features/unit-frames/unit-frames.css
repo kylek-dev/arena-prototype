@@ -434,10 +434,11 @@
 .second-resource-track .bar-value {
   font-size: 8px;
 }
-/* Where the class's finishers open (the least one spends): a quiet notch,
-   a pale 1.5 px line across the trough's top and bottom edges only, mostly
-   on the rim (the text between stays clear), brighter once the bar reaches
-   it. */
+/* Where the class's finishers open (the least one spends), or where a
+   threshold passive turns on (Brimming at 80 Flux, on either bar): a quiet
+   notch, a pale 1.5 px line across the trough's top and bottom edges only,
+   mostly on the rim (the text between stays clear), brighter once the bar
+   reaches it. */
 .resource-mark {
   --notch: 4px;
   position: absolute;
@@ -455,9 +456,15 @@
   --mark: color-mix(in srgb, var(--pal-night-12) 60%, transparent);
   pointer-events: none;
 }
-.second-resource-track.ready .resource-mark {
+.second-resource-track.ready .resource-mark,
+.resource-track.ready .resource-mark {
   --mark: var(--pal-night-12);
   filter: drop-shadow(0 0 2px var(--spark));
+}
+/* The first bar's spark colour lives on its fill; its lit mark glows in
+   the same. */
+.resource-track .resource-mark {
+  --spark: var(--pal-sky-6);
 }
 
 /* The spark on a fill's leading edge: a short tapered streak, a small
