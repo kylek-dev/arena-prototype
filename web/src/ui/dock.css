@@ -102,8 +102,15 @@
   background-color: var(--gray-a4);
   color: var(--gray-12);
 }
+/* The tab row keeps its height. Radix's list scrolls sideways, so as a
+   flex item it may shrink to nothing: a tall panel (the Class tab's
+   picker) then slid up over the tabs. Only the panel gives way, from a
+   zero basis, and scrolls. */
+.play-tabs-list {
+  flex: none;
+}
 .play-tab-panel {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   padding: 12px 14px;
   overflow-y: auto;

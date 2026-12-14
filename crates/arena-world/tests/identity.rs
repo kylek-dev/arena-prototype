@@ -1867,6 +1867,17 @@ async fn results_server(
     key: TicketKey,
     results: Arc<Mutex<HashMap<u64, arena_world::results::MatchReport>>>,
 ) -> SocketAddr {
+    results_server_in(key, results, arena_world::MatchState::Ended).await
+}
+
+/// A world server reporting each known match in `state` with its signed
+/// result: `Live` is a match lingering on its scoreboard after its round
+/// was decided.
+async fn results_server_in(
+    key: TicketKey,
+    results: Arc<Mutex<HashMap<u64, arena_world::results::MatchReport>>>,
+    state: arena_world::MatchState,
+) -> SocketAddr {
     let app = Router::new().route(
         "/matches/{id}",
         axum::routing::get(move |Path(id): Path<String>| {
@@ -1877,7 +1888,7 @@ async fn results_server(
                     return (StatusCode::NOT_FOUND, HeaderMap::new(), Vec::new());
                 };
                 let body = serde_json::to_vec(&arena_world::MatchStatus {
-                    state: arena_world::MatchState::Ended,
+                    state,
                     result: Some(report),
                 })
                 .unwrap();
@@ -1919,7 +1930,10 @@ async fn finished_queue_matches_land_in_each_accounts_history() {
     let provider = fake_provider(fake.clone()).await;
     let key = TicketKey::random();
     let results = Arc::new(Mutex::new(HashMap::new()));
-    let world = results_server(key.clone(), results.clone()).await;
+    // The world server reports the result while the match still lingers on
+    // its scoreboard (live): the door keeps it then, not after the linger.
+    let world =
+        results_server_in(key.clone(), results.clone(), arena_world::MatchState::Live).await;
     let matches = test_database().await.unwrap();
     let (door, _) = door_tuned(
         Origins::Only(vec!["https://arena.example.com".into()]),

@@ -170,6 +170,10 @@ struct Practice {
     scoreboard: Option<Vec<arena_protocol::FighterScore>>,
     /// Practice time the fixed-step loop lost while the tab was hidden.
     catch_up: CatchUp,
+    /// A heading (radians) the rules turned the player to (a teleport
+    /// behind its target faces it, ADR 0106), for the camera to follow
+    /// on the next frame: steering would otherwise turn the player back.
+    turned: Option<f32>,
 }
 impl Default for Practice {
     fn default() -> Self {
@@ -226,6 +230,7 @@ impl Practice {
             hidden: Vec::new(),
             scoreboard: None,
             catch_up: CatchUp::default(),
+            turned: None,
         }
     }
 
@@ -873,6 +878,12 @@ fn read_controls(
     orbit.yaw -= input.orbit_x * 0.005;
     orbit.pitch = camera::pitch(orbit.pitch, input.orbit_y * 0.004);
     orbit.distance = camera::zoom(orbit.distance, input.zoom * 0.01);
+    // The rules turned the player: the camera swings behind it, so
+    // steering keeps the new heading.
+    if let Some(heading) = practice.turned.take() {
+        practice.facing = heading;
+        orbit.yaw = heading;
+    }
     update_movement(&mut practice, &orbit, &input);
     update_selection(&mut practice, &input);
     // Ground aiming (ADR 0101) takes the clicks, Escape and spell presses
@@ -1367,14 +1378,18 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 kind,
                 from,
                 to,
-            } => spell_vfx::on_displaced(
-                practice,
-                Some(actor),
-                target,
-                spell,
-                kind == arena_sim::arena::Displacement::Teleport,
-                (from, to),
-            ),
+            } => {
+                let teleport = kind == arena_sim::arena::Displacement::Teleport;
+                // A teleport behind the target faces it (ADR 0106): the
+                // player's heading takes the turn, or the next tick's
+                // input would turn it straight back.
+                if teleport && target == 0 && spell.teleport_faces_target() {
+                    let heading = network::yaw(practice.arena.fighters()[0].facing);
+                    practice.facing = heading;
+                    practice.turned = Some(heading);
+                }
+                spell_vfx::on_displaced(practice, Some(actor), target, spell, teleport, (from, to));
+            }
             ArenaEvent::CastInterrupted {
                 actor,
                 spell,
@@ -1669,6 +1684,12 @@ fn network_receive(
     // A new match starts facing where the server placed this player: out of
     // its starting room. The camera starts behind it.
     if let Some(heading) = session.take_initial_heading() {
+        practice.facing = heading;
+        orbit.yaw = heading;
+    }
+    // A teleport behind its target turned the player to face it (ADR
+    // 0106): the heading it sends from now on keeps the turn.
+    if let Some(heading) = session.take_turn() {
         practice.facing = heading;
         orbit.yaw = heading;
     }
@@ -4003,6 +4024,44 @@ mod tests {
         );
         assert_eq!(app.world().resource::<Practice>().arena.tick(), 3);
         assert!(platform::NETWORK_STATUS.lock().unwrap().is_some());
+        // A step behind its target turns this player (ADR 0106): the heading
+        // and the camera take the server's turn, and so does the next input.
+        app.world_mut().resource_mut::<Practice>().facing = 0.3;
+        app.world_mut().resource_mut::<Orbit>().yaw = 0.3;
+        server.step(&[]);
+        let turned = server.fighters()[1].facing;
+        feed(vec![
+            ServerMessage::Snapshot(Snapshot::capture(
+                &server,
+                1,
+                vec![arena_protocol::TickEvent {
+                    tick: server.tick() - 1,
+                    event: arena_protocol::WireEvent::Displaced {
+                        actor: 1,
+                        target: 1,
+                        spell: arena_protocol::WireSpell::named("test_shadestep"),
+                        kind: arena_protocol::WireDisplacement::Teleport,
+                        from: [0, 0],
+                        to: [0, 1_500],
+                    },
+                }],
+                &[false, true],
+            ))
+            .encode(),
+        ]);
+        app.world_mut().run_schedule(PreUpdate);
+        let heading = network::yaw(turned);
+        assert!((app.world().resource::<Practice>().facing - heading).abs() < 1e-6);
+        assert!((app.world().resource::<Orbit>().yaw - heading).abs() < 1e-6);
+        app.world_mut().run_schedule(FixedUpdate);
+        let facings: Vec<_> = sent()
+            .iter()
+            .filter_map(|frame| match ClientMessage::decode(frame) {
+                Ok(ClientMessage::Input(input)) => Some(input.facing),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(facings.last(), Some(&turned), "{facings:?}");
         // When the runtime ends the match, a fresh local practice round starts.
         *platform::NETWORK.lock().unwrap() = None;
         app.world_mut().run_schedule(PreUpdate);
@@ -4048,6 +4107,64 @@ mod tests {
             json,
             r#"[{"actor":0,"tag":"Player","damageDone":140,"damageTaken":50,"healingDone":30,"healingReceived":30,"killingBlows":1},{"actor":1,"tag":"Opponent1","damageDone":50,"damageTaken":140,"healingDone":0,"healingReceived":0,"killingBlows":0}]"#
         );
+    }
+
+    #[test]
+    fn a_step_behind_the_target_keeps_the_player_facing_it() {
+        // Shadeslip lands behind the target facing it (ADR 0106). The
+        // player's heading takes the turn, so the next tick's input (which
+        // carries that heading) leaves the Nightblade facing the target.
+        let mut practice = Practice::playing(&arena_map::colosseum(), 1, Class::Nightblade);
+        assert_eq!(practice.player_class, Class::Nightblade);
+        let shadeslip = SpellId::named("shadeslip");
+        assert!(shadeslip.teleport_faces_target());
+        assert!(!SpellId::named("test_blink").teleport_faces_target());
+        let toward = |practice: &Practice| {
+            let (me, it) = (&practice.arena.fighters()[0], &practice.arena.fighters()[1]);
+            let forward = Quat::from_rotation_y(network::yaw(me.facing)) * Vec3::NEG_Z;
+            let toward = (world(it.position) - world(me.position)).normalize();
+            forward.dot(toward)
+        };
+        let step = |practice: &mut Practice, action| {
+            let input = ActorInput {
+                movement: Some(Axes { x: 0, z: 0 }),
+                facing: Some(binary_angle(practice.facing)),
+                action,
+                ..default()
+            };
+            let events = practice.arena.advance(&[input]);
+            apply_practice_events(practice, events);
+        };
+        // Walk into range of the target.
+        let gap = |practice: &Practice| {
+            let fighters = practice.arena.fighters();
+            fighters[0].position.distance_squared(fighters[1].position)
+        };
+        while gap(&practice) > 20_000i64.pow(2) && practice.arena.tick() < 1_200 {
+            let input = ActorInput {
+                movement: Some(Axes { x: 0, z: -1_000 }),
+                facing: Some(binary_angle(practice.facing)),
+                ..default()
+            };
+            practice.arena.advance(&[input]);
+        }
+        assert!(gap(&practice) <= 20_000i64.pow(2), "in range");
+        // Turned away from the target.
+        practice.facing += std::f32::consts::PI;
+        step(&mut practice, None);
+        assert!(toward(&practice) < -0.9, "{}", toward(&practice));
+        step(
+            &mut practice,
+            Some(CastAction::Cast {
+                spell: shadeslip,
+                target: Some(1),
+            }),
+        );
+        assert!(toward(&practice) > 0.99, "turned: {}", toward(&practice));
+        let heading = practice.turned.expect("the camera follows the turn");
+        assert!((heading - practice.facing).abs() < 1e-6);
+        step(&mut practice, None);
+        assert!(toward(&practice) > 0.99, "kept: {}", toward(&practice));
     }
 
     #[test]

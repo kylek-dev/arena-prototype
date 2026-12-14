@@ -160,6 +160,10 @@ const COMMAND_QUEUE: usize = 1024;
 #[derive(Default)]
 struct Registry {
     live: HashMap<u64, mpsc::Sender<Command>>,
+    /// Live matches whose round has its result (ADR 0087): reported to the
+    /// door at once, while the match still lingers on its scoreboard, so
+    /// rewards arrive with it rather than after the linger.
+    decided: HashMap<u64, Arc<results::MatchReport>>,
     /// Ended matches, kept until their tickets expire (and at least
     /// [`ENDED_KEPT`], for the door to hear of the end).
     ended: HashMap<u64, Ended>,
@@ -396,6 +400,7 @@ impl App {
         let now = unix_now();
         let mut matches = self.matches.lock().expect("match registry lock");
         matches.live.remove(&id);
+        matches.decided.remove(&id);
         matches.ended.retain(|_, ended| ended.expires > now);
         let expires = expires.max(now + ENDED_KEPT);
         matches.ended.insert(
@@ -408,13 +413,26 @@ impl App {
         );
     }
 
-    /// Match `id`'s result report, while the server remembers it.
+    /// Live match `id`'s round has its result: the door may hear it before
+    /// the match lingers out (ADR 0087).
+    fn decide_match(&self, id: u64, report: results::MatchReport) {
+        let mut matches = self.matches.lock().expect("match registry lock");
+        if matches.live.contains_key(&id) {
+            matches.decided.insert(id, Arc::new(report));
+        }
+    }
+
+    /// Match `id`'s result report, while the server remembers it: from
+    /// when its round is decided, through its linger, until it is
+    /// forgotten.
     pub fn match_report(&self, id: u64) -> Option<Arc<results::MatchReport>> {
         let matches = self.matches.lock().expect("match registry");
-        matches
-            .ended
-            .get(&id)
-            .and_then(|ended| ended.report.clone())
+        matches.decided.get(&id).cloned().or_else(|| {
+            matches
+                .ended
+                .get(&id)
+                .and_then(|ended| ended.report.clone())
+        })
     }
 }
 
@@ -523,6 +541,7 @@ async fn run_match(
     // flow measured on the server's clock, to diagnose pacing.
     let mut report_at = Instant::now() + Duration::from_secs(5);
     let mut report_from = Instant::now();
+    let mut decided = false;
     loop {
         let mut ticked: Option<(Instant, bool)> = None;
         let mut frames_dropped = 0u64;
@@ -652,6 +671,12 @@ async fn run_match(
                 report_from = started;
                 report_at = started + Duration::from_secs(5);
             }
+        }
+        // The round's result is final once reached: the door may pay it
+        // while the scoreboard lingers.
+        if !decided && let Some(report) = session.report(id) {
+            app.decide_match(id, report);
+            decided = true;
         }
         if session.is_ended() {
             break;
@@ -888,10 +913,9 @@ async fn match_status(State(app): State<Arc<App>>, Path(id): Path<String>) -> Re
     let Some(state) = app.match_state(id) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let result = (state == MatchState::Ended)
-        .then(|| app.match_report(id))
-        .flatten()
-        .map(|report| (*report).clone());
+    // The result as soon as the round has one (ADR 0087): a live match
+    // still lingering on its scoreboard reports it too.
+    let result = app.match_report(id).map(|report| (*report).clone());
     let Ok(body) = serde_json::to_vec(&MatchStatus { state, result }) else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
@@ -1586,6 +1610,17 @@ mod tests {
             ticks: 30,
             seats: Vec::new(),
         };
+        // A live match reports its result once its round is decided, while
+        // it lingers on the scoreboard (rewards need not wait out the
+        // linger); only a live match is decided.
+        app.decide_match(10, report.clone());
+        assert_eq!(app.match_report(10), None, "not live");
+        let (sender, _receiver) = mpsc::channel(1);
+        app.matches.lock().unwrap().live.insert(8, sender);
+        assert_eq!(app.match_report(8), None, "not decided yet");
+        app.decide_match(8, report.clone());
+        assert_eq!(app.match_state(8), Some(MatchState::Live));
+        assert_eq!(app.match_report(8).as_deref(), Some(&report));
         // A match closed by a server stop is not reported ended, and its
         // result is not kept: it may start again on the next process.
         app.end_match(8, 0, false, Some(report.clone()));

@@ -329,3 +329,22 @@ test('aura edges take one palette colour per dispel type, all four sides (ADR 01
   assert.match(css, /inset 0 0 0 1px var\(--aura-line\)/);
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i);
 });
+
+test('the Play window keeps its tab row while a tall tab scrolls under it', () => {
+  // A tall panel (the Class tab's picker) once squeezed Radix's tab list,
+  // which scrolls sideways and so may shrink to nothing, and slid over it.
+  const css = readFileSync(new URL('../../web/src/ui/dock.css', import.meta.url), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+  const rule = (selector) => css.match(new RegExp(`${selector.replaceAll('.', '\\.')}\\s*\\{([^}]*)\\}`))[1];
+  assert.match(rule('.play-tabs'), /flex-direction:\s*column/);
+  assert.match(rule('.play-tabs-list'), /flex:\s*none/);
+  const panel = rule('.play-tab-panel');
+  assert.match(panel, /flex:\s*1 1 0;/);
+  assert.match(panel, /min-height:\s*0/);
+  assert.match(panel, /overflow-y:\s*auto/);
+  const tsx = readFileSync(new URL('../../web/src/features/launcher/PlayWindow.tsx', import.meta.url), 'utf8');
+  assert.match(tsx, /<Tabs\.List className="play-tabs-list"/);
+  assert.match(tsx, /<Tabs\.Content [^>]*className="play-tab-panel"/);
+});

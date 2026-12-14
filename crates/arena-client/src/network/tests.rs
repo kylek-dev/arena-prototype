@@ -1039,6 +1039,55 @@ fn a_new_match_hands_over_the_servers_heading_once_per_seat() {
 }
 
 #[test]
+fn a_teleport_behind_the_target_hands_over_the_servers_turn_once() {
+    // The rules turn a caster stepping behind its target to face it (ADR
+    // 0106); the client sends its own heading every input, so it must take
+    // the turn or its next input turns the player straight back.
+    use arena_protocol::{WireDisplacement, WireSpell};
+    let server = Arena::practice(layout(), 1).unwrap();
+    let mut session = joined(1, 1);
+    let moved = |tick, target, spell| TickEvent {
+        tick,
+        event: WireEvent::Displaced {
+            actor: target,
+            target,
+            spell: WireSpell::named(spell),
+            kind: WireDisplacement::Teleport,
+            from: [0, 0],
+            to: [0, 1_500],
+        },
+    };
+    let frames = vec![
+        // Another fighter's step behind, and the player's plain blink.
+        snapshot(
+            &server,
+            0,
+            vec![moved(1, 0, "test_shadestep")],
+            &[true, true],
+        ),
+        snapshot(&server, 0, vec![moved(2, 1, "test_blink")], &[true, true]),
+    ];
+    session.receive(&feed(1, frames), 0.0, &layout());
+    assert_eq!(session.take_turn(), None, "nothing turned this player");
+    session.receive(
+        &feed(
+            1,
+            vec![snapshot(
+                &server,
+                0,
+                vec![moved(3, 1, "test_shadestep")],
+                &[true, true],
+            )],
+        ),
+        0.0,
+        &layout(),
+    );
+    let heading = session.take_turn().expect("the step behind turned it");
+    assert!((heading - yaw(server.fighters()[1].facing)).abs() < 1e-6);
+    assert_eq!(session.take_turn(), None, "only once");
+}
+
+#[test]
 fn cast_and_interrupt_events_and_active_cast_targets_translate_to_local_numbering() {
     use arena_protocol::{WireInterruptReason, WireSpell};
     use arena_sim::arena::{ActiveCastState, InterruptReason};

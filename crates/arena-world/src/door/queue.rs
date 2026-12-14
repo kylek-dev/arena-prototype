@@ -471,8 +471,9 @@ pub(super) enum Command {
     },
     /// The world server reports these matches ended: their players and
     /// spectators are no longer in a match (presence, whispers, chat).
-    /// `reports` holds the signed results of those played out to one
-    /// (ADR 0087).
+    /// `reports` holds the signed results of those played out to one, and
+    /// of live matches whose round is decided (ADR 0087), which `ids` does
+    /// not name: they stay seated until they end.
     MatchesEnded {
         ids: Vec<u64>,
         reports: Vec<crate::results::MatchReport>,
@@ -1554,8 +1555,11 @@ fn load_ratings(door: &Arc<Door>, store: Arc<crate::results::store::MatchStore>,
 }
 
 /// Asks the world server about each seated match and reports those that
-/// ended, with the signed result of each played out to one. Unknown matches (no one has joined yet, or a restarted server)
-/// stay seated until the in-match window runs out.
+/// ended, and the signed result of each whose round is decided: a live
+/// match lingering on its scoreboard reports it too (ADR 0088, amended
+/// 2026-12-14), and stays seated until it ends. Unknown matches (no one
+/// has joined yet, or a restarted server) stay seated until the in-match
+/// window runs out.
 async fn check_matches(door: Arc<Door>, ids: Vec<u64>) {
     let (Some(client), Some(base)) = (&door.world_status, &door.config.world_status) else {
         return;
@@ -1584,19 +1588,22 @@ async fn check_matches(door: Arc<Door>, ids: Vec<u64>) {
                 .map(str::to_owned);
             let body = reply.bytes().await.map_err(|_| ())?;
             let status: crate::MatchStatus = serde_json::from_slice(&body).map_err(|_| ())?;
-            if status.state != crate::MatchState::Ended {
-                return Ok(None);
-            }
-            // The result counts only when the world server signed it.
+            let ended = status.state == crate::MatchState::Ended;
+            // The result counts only when the world server signed it. A
+            // live match lingering on its scoreboard has it too, from the
+            // tick its round was decided (rewards need not wait out the
+            // linger); the match stays seated until it ends.
             let report = crate::results::verified(&key, id, &body, tag.as_deref(), status.result);
-            Ok(Some((id, report)))
+            Ok((ended || report.is_some()).then_some((id, ended, report)))
         });
     }
     let (mut ended, mut reports, mut failed) = (Vec::new(), Vec::new(), 0);
     while let Some(answer) = asks.join_next().await {
         match answer {
-            Ok(Ok(Some((id, report)))) => {
-                ended.push(id);
+            Ok(Ok(Some((id, over, report)))) => {
+                if over {
+                    ended.push(id);
+                }
                 reports.extend(report);
             }
             Ok(Ok(None)) => {}
@@ -1606,7 +1613,7 @@ async fn check_matches(door: Arc<Door>, ids: Vec<u64>) {
     if failed > 0 {
         warn_unanswered(failed);
     }
-    if !ended.is_empty() {
+    if !ended.is_empty() || !reports.is_empty() {
         let _ = door
             .queue
             .send(Command::MatchesEnded {

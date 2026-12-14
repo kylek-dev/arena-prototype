@@ -405,7 +405,7 @@ export function PlayWindow() {
         value={tab}
         onValueChange={(value) => playTab.set(value as PlayTab)}
       >
-        <Tabs.List aria-label="Play" size="2">
+        <Tabs.List className="play-tabs-list" aria-label="Play" size="2">
           {TABS.map((entry) => (
             // The tooltip sits inside the trigger: wrapping the trigger would
             // replace its data-state, which draws the active tab's style.

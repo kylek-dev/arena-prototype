@@ -8656,7 +8656,7 @@ fn queue_caster_move(
                 };
                 // Behind it, it turns to face the target, wherever a wall
                 // made it land.
-                let face = (to == TeleportTo::BehindTarget).then(|| {
+                let face = to.faces_target().then(|| {
                     binary_atan2(
                         i64::from(landing.x) - i64::from(unit.position.x),
                         i64::from(landing.z) - i64::from(unit.position.z),

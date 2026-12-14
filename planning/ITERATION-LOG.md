@@ -1916,3 +1916,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** Important (fixed): no server limit on swaps; a Test flash and bars flip on every hub entry (now joins as the chosen class). Minor (fixed or recorded in the ADR): a delta test, anchors and zones on a swap, preferences version kept at 1 with reasons.
 - **Learnings:** a client-side debounce is no limit; the hub's first snapshot is sent before any later message is read, so anything the first frame needs belongs in `Hello`.
 - **Next Recommended Slice:** the Sunwarden's slice 3 and icons.
+
+## 2026-12-14 — The user's bug reports: class picker overlap, slow rewards, Shadeslip facing
+- **Branch / Commit:** `auto/user-bugs-1` (worktree `/home/kskel/pitborn-classswap`, which the user's local stack runs from)
+- **Base / PR:** `auto/class-swap` (#231), stacked
+- **Lane:** A
+- **Task:** three bugs the user found playing the Nightblade and the Gladiator.
+- **Changes:** `dock.css` and `PlayWindow.tsx` (the tab row keeps its height; only the panel shrinks and scrolls); the world reports a match result from the deciding tick, the door asks every second (`DoorConfig::match_check_every`), ADR 0088 and DEPLOYMENT amended; the client adopts the rules' heading after a teleport that turns the caster (online and practice), ADR 0106 notes the brief flip opponents may see.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1528 Rust, 70 Python plus 10 under uv, 77 node, 114 Vitest files / 839 tests; headless winner 0; smoke 1136 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important (rewards cannot be paid twice or for a wrong result; the heading is adopted only on the facing teleport). Minor (fixed): ADR 0088 wording, the DEPLOYMENT row, a doc comment, a stronger network test; the flip documented.
+- **Learnings:** the client sends its own heading with every input, so any rules-side facing change must be adopted by the client or it is undone a tick later.
+- **Next Recommended Slice:** a second-resource bar on unit frames (Dread, Zeal).

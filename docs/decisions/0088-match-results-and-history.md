@@ -15,13 +15,14 @@ Ranked ratings (slice 2) and rewards (slice 3) both start from one fact: who pla
   - the outcome: `team_a`, `team_b`, `draw` or `time_limit`;
   - how many ticks it ran (30 a second);
   - per seat: the player id and account from the first ticket that took it, whether anyone joined it, whether they were connected at the end, and the seat's scoreboard row.
-- **Only a finished match has a report.** A match closed by a server stop has none, as before.
+- **Only a decided match has a report.** A match closed by a server stop before its round is decided has none, as before. One stopped while it lingers on its scoreboard has none afterwards either, but the door may already have kept the result it reported while live (amended 2026-12-14, below); the ledger and the matches database keep it once.
 - **`GET /matches/{id}`** returns `{"state":"ended","result":{...}}`. The body is signed with the ticket key, under the label `match-result`, in the `x-arena-signature` header. The label keeps a result's signature from passing for any other signed message, such as the instance directory.
+- **Amended 2026-12-14** (the user's report: "rewards came in very slow in the scoreboard"): the result is final from the tick the round is decided, so a live match lingering on its scoreboard (5 s) reports it too, `{"state":"live","result":{...}}`. The door keeps it then; the match stays seated until it ends. With checks every second (below), the result and its rewards reach the page within about a second of the round's end, instead of 5 to 10 s (the linger, then up to one 5 s check).
 
 ### The door records, once
 
 - **The door remembers how it made each match** (`results::Issued`): queue, challenge or custom, the size, and which player id and account holds each seat. It forgets them 26 minutes after issuing them (the 21-minute match plus 5 minutes' grace).
-- **It asks about every match it still remembers**, not only those with a player still connected. A match whose players all closed their tabs still gets its result. It asks every 5 seconds, as before.
+- **It asks about every match it still remembers**, not only those with a player still connected. A match whose players all closed their tabs still gets its result. It asks every 5 seconds, as before (every second since the 2026-12-14 amendment).
 - **A result counts only when** the signature verifies, the report is for the match asked about, and its seats match the door's: the same number, and every joined seat's account the same as the ticket's. Anything else is refused and counted.
 - **Guests play but keep nothing.** A match with no account at all is not stored. In a match with some accounts, the guests' seats are stored without an account, so their opponents' histories show them by their guest handle.
 - **A seat "left"** when nobody joined it, or its player was gone at the end.
@@ -54,7 +55,7 @@ Ranked ratings (slice 2) and rewards (slice 3) both start from one fact: who pla
 | History reads | 10 in a burst, one every 3 s after | The dialog reads once when it opens. |
 | How long the door remembers a match | 21 + 5 minutes | The longest match, plus time to hear its end. |
 | How long the world keeps a report | 10 minutes | Unchanged from the ended-match record. |
-| Result checks | every 5 s | Unchanged. |
+| Result checks | every 1 s (5 s until 2026-12-14) | Rewards show on the scoreboard within about a second; one small status request a second for each seated match. |
 
 ## Consequences
 
