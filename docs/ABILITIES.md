@@ -391,13 +391,15 @@ A placeholder is `{name}` or `{name.N}`: `N` counts the ability's `effects` from
 | `{area}` | the area's shape, side and cap | `up to 3 enemies within 5 m of the point` |
 | `{above}`, `{below}` | a cast gate's `TargetHealthAbove` or `TargetHealthBelow` share (inside `Any` and `All` too) | `80%`, `20%` |
 | `{aura_gain}` | a gain rule of the ability's class that its aura turns on (`while_aura` or `from_aura` naming it), with the resource's name | `5 Momentum` |
+| `{combat_cooldown}` | `combat_cooldown_ms`, the cooldown after a use in combat | `2 minutes` |
+| `{zone}`, `{zone_percent}` | a lasting zone's `duration_ms`, and the percentage (without its sign) of the first effect of its rules that has one | `6 seconds`, `25%` |
 | `{damage}` | a `Damage` effect's amount | `7,500` |
 | `{category}` | a damage effect's categories (direct or over time, a `Conditional`'s branches included) | `Shadow`, `Physical and Shadow` |
 | `{heal}` | a `Heal` effect's amount | `9,000` |
 | `{absorb}` | a `Shield`'s amount: a share of the caster's maximum health at the reader's class's pool, a share of the target's as a percentage | `9,000`, `10% of the target's maximum health` |
 | `{total}`, `{per_tick}`, `{each}` | an over-time effect's total (a bare `{total}` is refused when the ability has both damage and healing over time), each pulse and its pace | `9,000`, `1,500`, `each second` |
 | `{duration}` | an effect's time (a lasting effect's before a move's) | `4 seconds` |
-| `{percent}` | a modifier's or a consume's percentage, without its sign | `50%` |
+| `{percent}` | a modifier's or a consume's percentage, or a `Stealth`'s `speed_percent`, without its sign | `50%` |
 | `{control}` | an `ApplyCC`'s kind | `stun` |
 | `{dr}` | its diminishing returns kind from `combat.toml` (`Displacement` for a knockback or pull) | `Incapacitate` |
 | `{breaks}` | when damage breaks the control (§8.2) | `it breaks after 0.5 s once damage reaches 15% of their maximum health` |
@@ -410,6 +412,11 @@ A placeholder is `{name}` or `{name.N}`: `N` counts the ability's `effects` from
 | `{then}`, `{else}` | a `Conditional`'s amount when its condition holds, and otherwise: its branch's damage, else its healing, else its `GainResource` with the resource's name | `5,400`, `4,200`, `40 Dread` |
 | `{per_spent}` | a finisher's (`spend_all`) growth per point spent on a `Damage`, `Heal` or `DamageOverTime` (all its pulses), with the resource's name | `60 per Dread spent` |
 | `{steps}` | a finisher's `ApplyCC` `per_spent_steps`: each step's whole duration and the points it needs | `4 seconds at 70 Dread and 5 seconds at 100 Dread` |
+| `{regen}` | a `ResourceRates`' `regen_percent` (not one changing only gains), without its sign | `50%` |
+| `{offset}` | a `Teleport`'s or `TeleportTarget`'s `offset_mm` | `1.5 m` |
+| `{redirect}` | a `Link`'s `redirect` share | `30%` |
+| `{detection}`, `{grace}`, `{combat_duration}` | a `Stealth`'s `detection_mm`, `grace_ms` and `combat_duration_ms` | `2.5 m`, `1 second`, `6 seconds` |
+| `{lifetime}`, `{mirror}`, `{leash}` | the unit a `Summon` raises (from its class's `[[units]]`): its `lifetime_ms`, its `mirror`'s `percent` and its `leash_mm` | `8 seconds`, `40%`, `25 m` |
 
 Times show at most two decimals and whole minutes as minutes; distances one decimal; amounts with a comma between thousands; counts take a plural noun unless 1. Amounts in the data are absolute, written against the reference pool (ADR 0094), and show as written.
 

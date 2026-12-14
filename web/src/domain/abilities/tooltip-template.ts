@@ -184,6 +184,28 @@ const dispelWord = (type: string) => (type === "None" ? "undispellable" : type);
 /** A unit's name from the registry (ADR 0110), or its id. */
 const unitName = (id: string) => UNITS.find((unit) => unit.id === id)?.name ?? id;
 
+/** The unit a `Summon` raises, from the registry (ADR 0110). */
+const summoned = (effect: Effect) =>
+  effect.type === "Summon" ? UNITS.find((unit) => unit.id === effect.unit) : undefined;
+
+/** A percentage `{percent}` reads, with its sign: a modifier's, a consumed
+ * aura's or a stealth's movement change (ADR 0112). */
+function percentOf(effect: Effect | SpellEffectData): number | undefined {
+  switch (effect.type) {
+    case "MovementSpeed":
+    case "DamageDone":
+    case "DamageTaken":
+    case "HealingDone":
+    case "HealingTaken":
+    case "ConsumeAura":
+      return effect.percent;
+    case "Stealth":
+      return effect.speedPercent !== 0 ? effect.speedPercent : undefined;
+    default:
+      return undefined;
+  }
+}
+
 /** An area as a phrase (ADR 0100): how many of whom, and where. */
 export function areaText(area: SpellArea): string {
   const noun =
@@ -361,6 +383,20 @@ const ABILITY: Record<string, Reader> = {
   },
   /** A class resource gain its aura turns on: `5 Momentum`. */
   aura_gain: (spell) => auraGainOf(spell),
+  /** The cooldown after a use in combat (ADR 0112): `2 minutes`. */
+  combat_cooldown: (spell) =>
+    spell.combatCooldownMs ? formatTime(spell.combatCooldownMs) : undefined,
+  /** A lasting zone's time (ADR 0102): `6 seconds`. */
+  zone: (spell) => (spell.area?.zoneMs ? formatTime(spell.area.zoneMs) : undefined),
+  /** The percent of the first zone rule effect with one, without its
+   * sign: `25%`. */
+  zone_percent: (spell) => {
+    for (const effect of spell.area?.zoneEffects ?? []) {
+      const percent = percentOf(effect);
+      if (percent !== undefined) return `${Math.abs(percent)}%`;
+    }
+    return undefined;
+  },
 };
 
 /** An effect's numbers: `{name.N}` reads effect N; bare `{name}` the first
@@ -395,16 +431,12 @@ const EFFECT: Record<string, EffectReader> = {
     const ms = durationOf(e);
     return ms !== undefined ? formatTime(ms) : undefined;
   },
-  /** A percentage, without its sign: `50%`. */
-  percent: (e) =>
-    e.type === "MovementSpeed" ||
-    e.type === "DamageDone" ||
-    e.type === "DamageTaken" ||
-    e.type === "HealingDone" ||
-    e.type === "HealingTaken" ||
-    e.type === "ConsumeAura"
-      ? `${Math.abs(e.percent)}%`
-      : undefined,
+  /** A percentage, without its sign: `50%`; a stealth's movement change
+   * too. */
+  percent: (e) => {
+    const percent = percentOf(e);
+    return percent !== undefined ? `${Math.abs(percent)}%` : undefined;
+  },
   /** A control's kind: `stun`. */
   control: (e) => (e.type === "ApplyCC" ? e.category.toLowerCase() : undefined),
   /** Its diminishing returns kind (ADR 0098): `Stun`, `Displacement`. */
@@ -470,6 +502,38 @@ const EFFECT: Record<string, EffectReader> = {
           ),
         )
       : undefined;
+  },
+  /** A regeneration change (`ResourceRates`), without its sign: `50%`. */
+  regen: (e) =>
+    e.type === "ResourceRates" && e.regenPercent !== 0 ? `${Math.abs(e.regenPercent)}%` : undefined,
+  /** A teleport's distance from its target: `1.5 m`. */
+  offset: (e) =>
+    (e.type === "Teleport" || e.type === "TeleportTarget") && e.offsetMm
+      ? formatDistance(e.offsetMm)
+      : undefined,
+  /** A link's share of each blow moved to another unit (ADR 0113): `30%`. */
+  redirect: (e) => (e.type === "Link" && e.redirect ? `${e.redirect.percent}%` : undefined),
+  /** A stealth's numbers (ADR 0112): who sees the bearer, the grace before
+   * damage taken breaks it, and its time drawn in combat. */
+  detection: (e) =>
+    e.type === "Stealth" && e.detectionMm > 0 ? formatDistance(e.detectionMm) : undefined,
+  grace: (e) => (e.type === "Stealth" && e.graceMs > 0 ? formatTime(e.graceMs) : undefined),
+  combat_duration: (e) =>
+    e.type === "Stealth" && e.combatDurationMs > 0 ? formatTime(e.combatDurationMs) : undefined,
+  /** A summoned unit's lifetime (ADR 0110): `8 seconds`. */
+  lifetime: (e) => {
+    const unit = summoned(e);
+    return unit && unit.lifetimeMs > 0 ? formatTime(unit.lifetimeMs) : undefined;
+  },
+  /** A mirror's share of its owner's damage it repeats (ADR 0111): `40%`. */
+  mirror: (e) => {
+    const unit = summoned(e);
+    return unit?.mirrorPercent !== undefined ? `${unit.mirrorPercent}%` : undefined;
+  },
+  /** A summoned unit's leash: `25 m`. */
+  leash: (e) => {
+    const unit = summoned(e);
+    return unit && unit.leashMm > 0 ? formatDistance(unit.leashMm) : undefined;
   },
 };
 

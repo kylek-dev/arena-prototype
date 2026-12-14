@@ -1,6 +1,7 @@
 # Nightblade
 
-**Role:** Melee · **Status:** Proposal, 2026-12-12 (revised: area limits)
+**Role:** Melee · **Status:** Built and playable, 2026-12-13 (Phase 3,
+steps a–g; see [Status](#status)); proposed 2026-12-12 (revised: area limits)
 **Resource:** Energy and Dread.
 - **Energy** (0–100) regenerates 10 per second at all times and never
   decays. Builders, crowd control and utility cost Energy. It is the class's
@@ -29,7 +30,7 @@ Crescent Toss.
 ## Status
 
 Built in Phase 3 of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)
-after the Gladiator pilot (2026-12-13). What is implemented so far:
+after the Gladiator pilot (2026-12-13). What is implemented:
 
 - **Data** (step a): [`assets/data/classes/nightblade.toml`](../../assets/data/classes/nightblade.toml)
   holds all 22 class abilities, the passive From the Dark, Paired Blades as
@@ -58,9 +59,22 @@ after the Gladiator pilot (2026-12-13). What is implemented so far:
   its missing clips (a one-handed slash, a throw, a stealth crouch, a
   blink, a sprint, a crossed guard, a spin) are listed in
   [ART-PRODUCTION.md](../ART-PRODUCTION.md). Pending human review.
+- **Tooltips and guide** (step f): every ability's tooltip is a template
+  filled from the data, its numbers included (twelve placeholders added for
+  the Veil, the shade, Shade Pact's share, Shadeslip's offset, Moonless
+  Hour's regeneration and Pall of Night's zone,
+  [ADR 0121](../decisions/0121-tooltips-from-data.md)'s amendment); a page
+  test snapshots every filled tooltip
+  (`tests/domain/nightblade-tooltips.test.ts`). The in-game guide
+  ([ADR 0124](../decisions/0124-class-guide.md)) was checked against the
+  data (`checked = true`): its Resource line now lists every Dread and
+  Energy gain, and `the_nightblade_guide_matches_its_data` fails when a
+  retune leaves a typed number stale. Pending human review.
 
-Not built yet: tooltips and guide checked against the data (step f), this
-Status in full (step g).
+Not built: a paired-blade model (the Nightblade is empty-handed) and its
+own clips, the shade rising behind its target (it rises beside it), Pall of
+Night's circle hidden while its caster is Veiled, and tooltip text for the
+passives (see Open questions).
 
 ## Identity
 
@@ -123,6 +137,16 @@ other kit has: hide, strike, vanish, strike again.
   damage; no effect on enemies, so not crowd control).
 
 ## Abilities
+
+**Numbers:** the amounts below are the design intent, written as
+percentages of the 30,000 reference pool. The source of every number in
+play is [`assets/data/classes/nightblade.toml`](../../assets/data/classes/nightblade.toml)
+(the bots' thresholds in [`assets/data/bots/nightblade.toml`](../../assets/data/bots/nightblade.toml);
+shared rules such as the global cooldown, diminishing returns, control
+breaks and the stealth rules in [`combat.toml`](../../assets/data/combat.toml)):
+tune there, not here. The data matches this file as of 2026-12-13, with the
+differences listed under Open questions; where they ever differ, the data
+is what plays.
 
 ### Damage & Burst
 
@@ -194,7 +218,8 @@ other kit has: hide, strike, vanish, strike again.
 - **Cost:** 20 Energy
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
-- **Effects:** summons a shade of the Nightblade behind the target for 8 s.
+- **Effects:** summons a shade of the Nightblade behind the target for 8 s
+  (in the data it rises beside the target for now; see Open questions).
   The shade cannot be targeted or damaged. Each direct hit the Nightblade
   lands on that target with Twinfang Cut, Crescent Toss, Twilight Reel (its
   main target) or Quiet Severance is repeated by the shade at 40% of its
@@ -577,8 +602,8 @@ mini-burst.
   closely catches the opener.
 - Dread is visible as a resource bar on the Nightblade's frame; at 70+ Dread
   expect Hiltfall or Quiet Severance.
-- Moonless Hour shows a dark halo; Umbral Double shows a shade behind its
-  target; both say "defensive now".
+- Moonless Hour shows a dark halo; Umbral Double shows a shade beside its
+  target (behind it in the design); both say "defensive now".
 - Twilight Reel only reaches enemies within 3 m of the Nightblade's target:
   staying spread from a teammate under attack avoids it. Shroud the Eyes
   from outside the Veil has a 1.5 s cast bar.
@@ -636,21 +661,101 @@ mini-burst.
 
 ## Open questions
 
-- Phase 3 step c (2026-12-13): playable, its bots following the priority
-  list in `assets/data/bots/nightblade.toml`
-  ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md), every
-  threshold proposed). Balance information from the bot proof (seeds 1
-  to 4), not judged: the Nightblade's bots lost every match against the
-  Gladiator's (1v1 16 of 16, about 25 s; 2v2 16 of 16, about 30 s) and
-  against the test class's (1v1 16 of 16, about 12 s; 2v2 16 of 16, about
-  16 s; the Gladiator loses those too); 1v1 mirrors end in mutual draws,
-  2v2 mirrors went 9 to 6. Balance is the user's to judge.
+Decided by the user (2026-12-13), built in the data
+([BACKLOG](../../planning/BACKLOG.md), the Nightblade's decisions):
+
+- ~~Which ability is the ambush, and which ambushes build Dread?~~ Whichever
+  ability breaks the Veil: every one deals 50% more, but the 40 Dread goes
+  only to the builders and Dusk Verdict, not finishers.
+- ~~What does Moonless Hour double?~~ Only the builders' own Dread
+  (Twinfang Cut 40, Crescent Toss 20), never ambush, rear or per-enemy
+  Dread.
+- ~~Does Hollow Rend's Gloomscar stack with the real one?~~ No: it puts on
+  the real Gloomscar.
+- ~~What does Umbral Double repeat?~~ Direct hits only: Twinfang Cut,
+  Crescent Toss, Twilight Reel's main target and Quiet Severance; not
+  Hollow Rend's damage over time.
+- ~~How many targets can Shroud the Eyes hold?~~ One at a time.
+- ~~Can a Nightblade buff be purged?~~ No; harmful effects follow the
+  template's dispel rule.
+- ~~Which abilities are weapon blows?~~ Every Blade ability: Disarm stops
+  all of them (Moonrun and Crossed Blades too) and Silence none; a frontal
+  parry blocks Crescent Toss.
+- ~~Are the icons good enough?~~ Accepted for now.
+- **Balance changes approved but not applied yet:** after the Nightblade
+  measurement the user approved one balance slice (Energy regeneration 10
+  to 14 a second, health 27,000 to 30,000, the bot spending Dread from 50
+  and not holding burst for a stun the enemy will break, the shared Pulse
+  7,500 to 1,500, Decapitate's execute 6,600 to 5,000), then a re-measure
+  of every matchup. Until it lands this file and the data keep the old
+  numbers; the guide's test then fails on Energy's regeneration until the
+  guide says 14.
+
+Found while building (2026-12-13), open for the user:
+
+- **Health pool:** 27,000, 10% below the 30,000 reference, proposed in
+  step a for its little armour (the user has since approved 30,000, not
+  applied yet).
+- **Bot thresholds:** every threshold in `assets/data/bots/nightblade.toml`
+  (and the bots' search stop distance) is proposed ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)):
+  Break Free after 667 ms of control, Severed Word on casts with 467 ms
+  left, Become the Dark under 30%, Feast of Fear under 50%, Crossed Blades
+  under 70%, finishers at 70 Dread (90 in control), Gloomscar at 50
+  Energy, Shade Pact on an ally under 50%, Pall of Night under 40%,
+  Shadeslip beyond 3 m in the Veil and 8 m out of it, Moonrun beyond 10 m,
+  Pinned Shadows beyond 5 m.
+- **Balance information** from the bot proof (seeds 1 to 4), not judged:
+  the Nightblade's bots lost every match against the Gladiator's (1v1 16
+  of 16, about 25 s; 2v2 16 of 16, about 30 s) and against the test
+  class's (1v1 16 of 16, about 12 s; 2v2 16 of 16, about 16 s; the
+  Gladiator loses those too); 1v1 mirrors end in mutual draws, 2v2 mirrors
+  went 9 to 6. The approved balance slice above answers it.
+- **Missing blades and clips:** no paired-blade model exists, so the
+  Nightblade goes empty-handed (a new model, Meshy credits, ask first;
+  holding two needs a `weapon_left` key). Its strikes and throws play the
+  Attack clip and its shadow techniques the Cast clip until clips exist: a
+  one-handed slash alternating hands, a throw, a stealth crouch, a blink,
+  a sprint, a crossed-blade guard and a spin
+  ([ART-PRODUCTION.md](../ART-PRODUCTION.md)).
+- **Pall of Night's visible circle:** its ground circle stays visible to
+  enemies while its caster is Veiled
+  ([ADR 0112](../decisions/0112-stealth.md) already accepts the hint).
+- **The shade beside its target:** Umbral Double's shade rises beside its
+  target, not behind it as this file says, because a summon places itself
+  at the caster, the target or a point and has no offset behind a unit
+  yet; its tooltip says "beside".
+- **Other proposed defaults from step a:** Energy starts full; the
+  builders are Twinfang Cut and Crescent Toss, so Twilight Reel and
+  Nightburst (area hits) get no ambush Dread, no Moonless doubling and no
+  rear bonus; rear-bonus Dread for the builders, the finishers except
+  Feast of Fear and Dusk Verdict; the shade has 10% health and its hits
+  build no Dread; Pall of Night's inside aura refreshes every 1 s and its
+  3-ally cap counts summons, nearest the centre first; Shade Pact moves
+  damage after the ally's own reductions; Moonrun keeps the Veil; Dusk
+  Verdict's Veil bonus stacks with the ambush; Hollow Rend's ticks hold
+  off Dread decay; the ambush raises a damage over time's pulses too;
+  "behind" is judged as the tick begins; Shadeslip lands behind allies
+  too; Nightburst's fear breaks on the default damage threshold (15% after
+  0.5 s); an Umbral lockout or a Silence stops Draw the Veil.
+- **Tooltip text still typed or missing:** Moonless Hour says the builders
+  "build more Dread" (their own tooltips give 20 and 40, 10 and 20);
+  Umbral Double names the abilities its shade repeats (a test checks them
+  against the data); From the Dark and Paired Blades have no tooltip
+  (passives have no text field yet, ADR 0121), so the guide shows From the
+  Dark by icon and name only and Paired Blades is the attack slot's icon.
+- **Guide numbers are typed:** the guide has no placeholders, so retuning
+  Energy, Dread gains, the finishers' minimum, Hiltfall's steps or Dusk
+  Verdict's window means editing the guide too; a test
+  (`the_nightblade_guide_matches_its_data`) fails until it is.
+
+Design questions from the proposal, for playtests:
 
 - Is 2.5 m the right Veil detection radius, and should moving faster (for
   example under Moonrun) widen it?
 - Should the opening Veil be allowed before the gates open, or should every
   class start visible and the Nightblade draw the Veil after the round
-  starts?
+  starts? (Today it may be drawn during the preparation phase, the user's
+  decision for slice 1.16.)
 - Is a 5 s stun at 100 Dread too long with Moonless Hour active, given the
   current diminishing returns (second stun half, third none)?
 - Does Hollow Rend at 24% over 12 s outvalue Quiet Severance at 20% too
@@ -668,11 +773,3 @@ mini-burst.
 - With only one cast-time ability, does the Nightblade's interrupt lockout
   vulnerability matter at all, and should Umbral lockouts stop Draw the
   Veil?
-- Phase 3a (data), proposed defaults for the user: the shade rises beside
-  the target, not behind it (a summon places itself at the caster, the
-  target or a point; no offset behind a unit yet).
-- Step f, tooltip numbers the placeholders cannot read yet, so the
-  tooltips leave them out: Umbral Double's 40% share and 8 s; Draw the
-  Veil's 2.5 m, 15% slow, 6 s in combat and 1 s grace; Shade Pact's 30%;
-  Pall of Night's 25% and 6 s zone; Moonless Hour's 50% faster Energy;
-  From the Dark's and Paired Blades' numbers (passive texts).

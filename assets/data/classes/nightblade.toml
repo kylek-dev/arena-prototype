@@ -55,15 +55,17 @@ attack = { weapon = true, icon_id = "paired-blades" }
 summary = "The Nightblade is a shadow skirmisher who fights with a pair of short curved blades and the dark itself."
 # The in-game class guide (ADR 0124), shortened for the screen from
 # docs/classes/nightblade.md (Identity, Resource, Gameplay loop, and Strengths,
-# weaknesses and counterplay). Step f checks it against this file's
-# abilities and sets `checked`.
+# weaknesses and counterplay). Checked against this file's abilities in
+# step f (2026-12-13): its numbers are typed, so
+# `the_nightblade_guide_matches_its_data` (crates/arena-sim/src/data_tests.rs)
+# fails when a retune leaves one stale; edit the guide with the data.
 [guide]
 role = "Melee shadow skirmisher with paired blades: chooses when fights begin from the Veil, opens with a long stun scaled by Dread and can reset a fight that goes badly."
-resource = "Energy (0–100) regenerates 10 a second and pays for builders, control and utility: pool it before an opener. Dread comes from builders, ambushes and area hits; finishers need 40 and spend it all. Dread decays after 6 s without damage."
+resource = "Energy +10 a second, +4 a swing. Dread: Twinfang Cut +20, Crescent Toss +10 (doubled in Moonless Hour), area hits +10 each, builder ambush +40, from behind +10. Finishers need 40, spend all. Decays 10 a second after 6 s dealing no damage."
 opener = "Draw the Veil before the gates. Shroud the Eyes the healer, Shadeslip behind the damage dealer and ambush with Twinfang Cut for 70 Dread, then Hiltfall stuns for 4 s."
 burst = "Inside the stun: Moonless Hour, Umbral Double, Gloomscar, Twinfang Cut, then Quiet Severance. A second finisher as the stun ends; Dusk Verdict below 30%. Severed Word stops the healer's first heal."
 defensive = "Crossed Blades against a mini-burst, Become the Dark against a major burst. Shade Pact covers a teammate and Pall of Night protects both; Feast of Fear turns spare Dread into health."
-reset = "Nightburst scatters the two nearest enemies. Break line of sight, draw the Veil in combat, heal with Feast of Fear and wait for Energy and Moonrun or Shadeslip before opening again."
+reset = "Nightburst scatters up to 3 nearby enemies. Break line of sight, draw the Veil in combat, heal with Feast of Fear and wait for Energy and Moonrun or Shadeslip before opening again."
 strengths = [
   "Chooses when fights begin, with a strong single-target opener",
   "A long stun scaled by Dread",
@@ -79,9 +81,10 @@ weaknesses = [
 counterplay = [
   "Damage over time keeps it out of the Veil; guard the healer closely to catch the opener",
   "At 70+ Dread expect Hiltfall or Quiet Severance",
-  "A dark halo or a shade behind its target: defensive now",
+  "A dark halo or a shade beside its target: defensive now",
   "Silence stops its Umbral half, Disarm its Blade half",
 ]
+checked = true
 
 # Energy, 0–100 (docs/classes/nightblade.md): regenerates 10 a second at all
 # times and never decays; +4 a swing (passive Paired Blades, the weapon
@@ -185,7 +188,7 @@ id = "quiet_severance"
 name = "Quiet Severance"
 icon_id = "quiet-severance"
 vfx_id = "quiet-severance"
-tooltip = "A single deep cut at your target, spending all your Dread: {category} damage, {per_spent}."
+tooltip = "A single deep cut at your target, spending all your Dread: {category} damage of {per_spent}."
 target_type = "Enemy"
 resource = "Energy"
 resource_cost = 25
@@ -209,7 +212,7 @@ id = "hollow_rend"
 name = "Hollow Rend"
 icon_id = "hollow-rend"
 vfx_id = "hollow-rend"
-tooltip = "Tear a wound in your target that fills with shadow, spending all your Dread: {category} damage over {duration}, {per_spent}, {each}. Puts your Gloomscar on it or starts it over."
+tooltip = "Tear a wound in your target that fills with shadow, spending all your Dread: {category} damage over {duration}, {per_spent} in all, dealt {each}. Puts your Gloomscar on it or starts it over."
 target_type = "Enemy"
 resource = "Energy"
 resource_cost = 25
@@ -234,7 +237,7 @@ id = "moonless_hour"
 name = "Moonless Hour"
 icon_id = "moonless-hour"
 vfx_id = "moonless-hour"
-tooltip = "Hide the moon for {duration}: damage dealt raised by {percent}, Twinfang Cut and Crescent Toss build more Dread, and Energy regenerates faster. A dark halo marks it. Off the global cooldown."
+tooltip = "Hide the moon for {duration}: damage dealt raised by {percent}, Twinfang Cut and Crescent Toss build more Dread, and Energy regenerates {regen} faster. A dark halo marks it. Off the global cooldown."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -257,7 +260,7 @@ id = "umbral_double"
 name = "Umbral Double"
 icon_id = "umbral-double"
 vfx_id = "umbral-double"
-tooltip = "Summon a shade of yourself at your target that cannot be targeted or harmed. While it stands, it repeats a share of your Twinfang Cut, Crescent Toss, Twilight Reel and Quiet Severance on that target as Shadow damage. It fades early if the target gets far from you."
+tooltip = "Summon a shade of yourself beside your target for {lifetime}; it cannot be targeted or harmed. While it stands, it repeats {mirror} of the damage of your Twinfang Cut, Crescent Toss, Twilight Reel and Quiet Severance on that target as Shadow damage. It fades early once the target is more than {leash} from you."
 target_type = "Enemy"
 resource = "Energy"
 resource_cost = 20
@@ -374,7 +377,7 @@ id = "shroud_the_eyes"
 name = "Shroud the Eyes"
 icon_id = "shroud-the-eyes"
 vfx_id = "shroud-the-eyes"
-tooltip = "Wrap your target's head in living shadow: an {control} for {duration}; {breaks}. A {cast} cast, instant from the Veil, and it keeps you Veiled. It holds one target at a time."
+tooltip = "Wrap your target's head in living shadow: an {control} for {duration}; {breaks}. It takes {cast} to cast, but is instant from the Veil and keeps you Veiled. It holds one target at a time."
 target_type = "Enemy"
 resource = "Energy"
 resource_cost = 30
@@ -516,7 +519,7 @@ id = "feast_of_fear"
 name = "Feast of Fear"
 icon_id = "feast-of-fear"
 vfx_id = "feast-of-fear"
-tooltip = "Drink the dread you have sown, spending all your Dread: heal yourself, {per_spent}."
+tooltip = "Drink the dread you have sown, spending all your Dread: heal yourself for {per_spent}."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -539,7 +542,7 @@ id = "shadeslip"
 name = "Shadeslip"
 icon_id = "shadeslip"
 vfx_id = "shadeslip"
-tooltip = "Step through the dark and reappear just behind an enemy or an ally within {range}, facing it. It keeps you Veiled. While your Shade Pact holds an ally, one slip to that ally ignores the cooldown. Off the global cooldown."
+tooltip = "Step through the dark and reappear {offset} behind an enemy or an ally within {range}, facing it. It keeps you Veiled. Off the global cooldown."
 target_type = "EnemyOrFriendlyNotSelf"
 resource = "Energy"
 resource_cost = 20
@@ -563,7 +566,7 @@ id = "draw_the_veil"
 name = "Draw the Veil"
 icon_id = "draw-the-veil"
 vfx_id = "draw-the-veil"
-tooltip = "Enter the Veil: enemies beyond a few steps cannot see or target you, every enemy's aim at you drops, and you move slower. Out of combat it lasts until broken; drawn in combat it lasts a few seconds and has a long cooldown. Dealing damage, a hostile ability or damage taken after a moment breaks it. Off the global cooldown."
+tooltip = "Enter the Veil: enemies beyond {detection} cannot see or target you, every enemy's aim at you drops, and you move {percent} slower. Out of combat it lasts until broken; drawn in combat it lasts {combat_duration}, with a cooldown of {combat_cooldown}. Dealing damage, a hostile ability, or damage taken once it has lasted {grace}, breaks it. Off the global cooldown."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -635,7 +638,7 @@ id = "shade_pact"
 name = "Shade Pact"
 icon_id = "shade-pact"
 vfx_id = "shade-pact"
-tooltip = "Bind your shadow to an ally for {duration}: part of the damage it takes is moved to you. While it lasts, one Shadeslip to that ally ignores Shadeslip's cooldown."
+tooltip = "Bind your shadow to an ally for {duration}: {redirect} of the damage it takes, after its own reductions, is moved to you. While it lasts, one Shadeslip to that ally ignores Shadeslip's cooldown."
 target_type = "FriendlyNotSelf"
 resource = "Energy"
 resource_cost = 20
@@ -658,7 +661,7 @@ id = "pall_of_night"
 name = "Pall of Night"
 icon_id = "pall-of-night"
 vfx_id = "pall-of-night"
-tooltip = "A pall of night settles on the ground for a few seconds: {area} take less damage while inside. It does nothing to enemies."
+tooltip = "A pall of night settles on the ground for {zone}: {area} take {zone_percent} less damage while inside. It does nothing to enemies."
 target_type = "Ground"
 resource = "Energy"
 resource_cost = 30

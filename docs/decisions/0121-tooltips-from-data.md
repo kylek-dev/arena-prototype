@@ -64,3 +64,17 @@ Finisher growth is no longer deferred:
 - `{then}` and `{else}` read a branch's `GainResource` when it has no damage or healing (`40 Dread`, Moonless Hour doubling a builder's Dread).
 
 Still deferred: count scalings, proc effects other than a gain, zone rules, passive texts, a unit's numbers (a mirror's share and lifetime), a `Stealth`'s numbers and a `Link`'s share; the Nightblade's tooltips leave those numbers out until step f.
+
+## Amendment: placeholders for the Nightblade's numbers (2026-12-13)
+
+Proposed, Phase 3 Nightblade step f (`auto/nightblade-docs`). Twelve placeholders close the gaps step a listed, on both sides (`tooltip.rs` and `tooltip-template.ts`) and in [ABILITIES.md](../ABILITIES.md) §3.3:
+
+- `{regen}` (effect): a `ResourceRates`' `regen_percent`, without its sign (Moonless Hour's `50%`); refused on one changing only gains.
+- `{offset}` (effect): a `Teleport`'s or `TeleportTarget`'s `offset_mm` (Shadeslip's `1.5 m`).
+- `{redirect}` (effect): a `Link`'s `redirect` share (Shade Pact's `30%`).
+- `{detection}`, `{grace}` and `{combat_duration}` (effect): a `Stealth`'s numbers (the Veil's `2.5 m`, `1 second`, `6 seconds`); `{percent}` also reads a `Stealth`'s `speed_percent` (`15%`).
+- `{combat_cooldown}` (ability): `combat_cooldown_ms` (`2 minutes`).
+- `{lifetime}`, `{mirror}` and `{leash}` (effect): the unit a `Summon` raises, from its class's `[[units]]` (the loader looks there; the page in the unit registry): its lifetime, its mirror's share and its leash (Umbral Double's `8 seconds`, `40%`, `25 m`). The generated `UnitRow` carries `leashMm` and `mirrorPercent`.
+- `{zone}` and `{zone_percent}` (ability): a lasting zone's time and the percentage of the first effect of its rules with one (Pall of Night's `6 seconds`, `25%`). This answers "zone rules" for the one number a zone's tooltip needs; the generated `SpellArea` carries the rules' effects (`zoneEffects`).
+
+Still deferred: count scalings, proc effects other than a gain, other zone rule numbers, and passive texts (From the Dark and Paired Blades have none yet). `tests/domain/nightblade-tooltips.test.ts` snapshots every Nightblade tooltip as filled, and `the_nightblade_guide_matches_its_data` checks the guide's typed numbers (and the abilities Umbral Double's tooltip names) against the data.

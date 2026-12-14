@@ -753,6 +753,9 @@ export type SpellArea = {
   readonly maxTargets: number;
   readonly delayMs?: number;
   readonly zoneMs?: number;
+  /** Every effect of the zone's rules (ADR 0102), for the tooltip's
+   * `{zone_percent}` (ADR 0121). */
+  readonly zoneEffects?: readonly SpellEffectData[];
 };
 
 /** One unit of the registry (ADR 0110); its index in `UNITS` is its number
@@ -766,6 +769,9 @@ export type UnitRow = {
   readonly maxHealth: number;
   readonly lifetimeMs: number;
   readonly cap: number;
+  /** Farthest it strays from its owner; a mirror fades once its unit is
+   * farther than this from the owner (ADR 0111). */
+  readonly leashMm: number;
   /** A visual id for the client (a placeholder until it has a model). */
   readonly model: string;
   /** A persistent companion: it regrows this long after it is killed
@@ -780,6 +786,8 @@ export type UnitRow = {
     /** Only guards this near the ally take a share. */
     readonly rangeMm: number;
   };
+  /** A mirror's share of its owner's damage it repeats (ADR 0111). */
+  readonly mirrorPercent?: number;
 };
 
 /** One spell school (ADR 0107); its index in `SCHOOLS` is its number on

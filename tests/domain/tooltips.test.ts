@@ -22,6 +22,7 @@ import {
   DEFAULT_HEALTH,
   SPELLS as TABLE,
   type SpellArea,
+  UNITS,
 } from "../../web/src/generated/spells.js";
 
 type Effect = SpellRow["effects"][number];
@@ -149,6 +150,18 @@ describe("the template filler", () => {
         "else",
         "per_spent",
         "steps",
+        "combat_cooldown",
+        "zone",
+        "zone_percent",
+        "regen",
+        "offset",
+        "redirect",
+        "detection",
+        "grace",
+        "combat_duration",
+        "lifetime",
+        "mirror",
+        "leash",
       ].sort(),
     );
   });
@@ -471,6 +484,100 @@ describe("the template filler", () => {
     });
     expect(() => fillTooltip("{per_spent}", plain)).toThrow(/no value for \{per_spent\}/);
     expect(() => fillTooltip("{steps}", plain)).toThrow(/no value for \{steps\}/);
+  });
+
+  it("reads stealth, links, teleports, regeneration and zones (Nightblade step f)", () => {
+    const row = spell({
+      combatCooldownMs: 120_000,
+      effects: [
+        {
+          type: "ResourceRates",
+          resource: "Mana",
+          durationMs: 2000,
+          gainPercent: 0,
+          regenPercent: -50,
+          pauseDecay: false,
+        },
+        { type: "Teleport", to: "BehindTarget", offsetMm: 1500 },
+        {
+          type: "Link",
+          durationMs: 6000,
+          redirect: { percent: 30, stage: "AfterReductions", to: "Caster" },
+        },
+        {
+          type: "Stealth",
+          combatDurationMs: 6000,
+          detectionMm: 2500,
+          graceMs: 1000,
+          speedPercent: -15,
+        },
+        {
+          type: "ResourceRates",
+          resource: "Mana",
+          durationMs: 2000,
+          gainPercent: 50,
+          regenPercent: 0,
+          pauseDecay: false,
+        },
+        { type: "Teleport", to: "Point" },
+        { type: "Link", durationMs: 6000, share: true },
+        { type: "Stealth", combatDurationMs: 6000, detectionMm: 2500, graceMs: 0, speedPercent: 0 },
+      ],
+    });
+    expect(
+      fillTooltip(
+        "{regen}, {offset}, {redirect}, {detection}, {grace}, {combat_duration}, {percent}, {combat_cooldown}",
+        row,
+      ),
+    ).toBe("50%, 1.5 m, 30%, 2.5 m, 1 second, 6 seconds, 15%, 2 minutes");
+    for (const token of ["regen.5", "offset.6", "redirect.7", "grace.8", "percent.8"])
+      expect(() => fillTooltip(`{${token}}`, row), token).toThrow(/no value/);
+    expect(() => fillTooltip("{combat_cooldown}", spell())).toThrow(/no value/);
+    // A zone's time and the percent of its first rule effect with one.
+    const zone = spell({
+      area: area(
+        { type: "AtPoint", radiusMm: 6000 },
+        {
+          affects: "Allies",
+          zoneMs: 6000,
+          zoneEffects: [
+            { type: "Heal", amount: 5 },
+            { type: "DamageTaken", percent: -25, durationMs: 1000 },
+          ],
+        },
+      ),
+    });
+    expect(fillTooltip("{zone}: {area} take {zone_percent} less damage", zone)).toBe(
+      "6 seconds: up to 3 allies within 6 m of the point take 25% less damage",
+    );
+    expect(() => fillTooltip("{zone}", row)).toThrow(/no value/);
+    expect(() =>
+      fillTooltip(
+        "{zone_percent}",
+        spell({ area: area({ type: "AtPoint", radiusMm: 6000 }, { zoneMs: 6000 }) }),
+      ),
+    ).toThrow(/no value/);
+  });
+
+  it("reads a summoned unit's lifetime, mirror share and leash from the registry", () => {
+    // Every unit of the table fills what it has (synthetic summons, the
+    // registry's own numbers).
+    expect(UNITS.length).toBeGreaterThan(0);
+    for (const unit of UNITS) {
+      const row = spell({ effects: [{ type: "Summon", unit: unit.id, count: 1, at: "Target" }] });
+      if (unit.lifetimeMs > 0)
+        expect(fillTooltip("{lifetime}", row)).toBe(formatTime(unit.lifetimeMs));
+      else expect(() => fillTooltip("{lifetime}", row), unit.id).toThrow(/no value/);
+      expect(fillTooltip("{leash.1}", row)).toBe(formatDistance(unit.leashMm));
+      if (unit.mirrorPercent !== undefined)
+        expect(fillTooltip("{mirror}", row)).toBe(`${unit.mirrorPercent}%`);
+      else expect(() => fillTooltip("{mirror}", row), unit.id).toThrow(/no value/);
+    }
+    expect(UNITS.some((unit) => unit.mirrorPercent !== undefined)).toBe(true);
+    // An unknown unit has none, and no summon none either.
+    const stray = spell({ effects: [{ type: "Summon", unit: "nobody", count: 1, at: "Target" }] });
+    for (const token of ["lifetime", "mirror", "leash"])
+      expect(() => fillTooltip(`{${token}}`, stray), token).toThrow(/no value/);
   });
 
   it("reads a class gain an ability's aura turns on, from the class table", () => {

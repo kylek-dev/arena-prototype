@@ -2,7 +2,8 @@
 //!
 //! A template is plain words with placeholders the page fills from the
 //! ability's own numbers (`web/src/domain/abilities/tooltip-template.ts`)
-//! and, for `{aura_gain}`, its class's resource rules,
+//! and, for `{aura_gain}`, its class's resource rules (for a summon's
+//! `{lifetime}`, `{mirror}` and `{leash}`, its class's units),
 //! so retuning a number never leaves a tooltip stale. A placeholder is
 //! `{name}`, or `{name.N}` for the ability's `N`th effect (counted from 1 in
 //! its `effects` list). A bare effect placeholder reads the first effect
@@ -15,7 +16,9 @@
 //! it. The page's filler throws on the same, and its tests fill every
 //! shipped template, so the two lists stay one.
 
-use crate::data::{AbilityData, ClassData, ConditionData, EffectData, ShapeData};
+use crate::data::{
+    AbilityData, ClassData, ConditionData, EffectData, ShapeData, UnitData, ZoneData,
+};
 
 /// The longest template, in bytes.
 pub const MAX_TOOLTIP_CHARS: usize = 600;
@@ -52,6 +55,13 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     // A class resource gain its aura turns on (`while_aura` or
     // `from_aura` naming the ability, ADR 0108): `5 Momentum`.
     ("aura_gain", Scope::Ability),
+    // The cooldown after a use in combat (`combat_cooldown_ms`, ADR 0112):
+    // `2 minutes`.
+    ("combat_cooldown", Scope::Ability),
+    // A lasting zone's time (ADR 0102): `6 seconds`; and the percent of
+    // the first of its rules' effects that has one: `25%`.
+    ("zone", Scope::Ability),
+    ("zone_percent", Scope::Ability),
     // An effect's numbers.
     ("damage", Scope::Effect),
     ("category", Scope::Effect),
@@ -88,6 +98,25 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     // A finisher's crowd control steps: each longer time with the points
     // it takes, `4 seconds at 70 Dread and 5 seconds at 100 Dread`.
     ("steps", Scope::Effect),
+    // A regeneration change (`ResourceRates`' `regen_percent`), without
+    // its sign: `50%`.
+    ("regen", Scope::Effect),
+    // A teleport's distance from its target (`offset_mm`): `1.5 m`.
+    ("offset", Scope::Effect),
+    // A link's share of each blow moved to another unit (ADR 0113): `30%`.
+    ("redirect", Scope::Effect),
+    // A `Stealth`'s numbers (ADR 0112): the reach within which enemies see
+    // the bearer (`2.5 m`), the time damage taken does not break it
+    // (`1 second`) and how long it lasts drawn in combat (`6 seconds`).
+    ("detection", Scope::Effect),
+    ("grace", Scope::Effect),
+    ("combat_duration", Scope::Effect),
+    // A summoned unit's numbers (ADR 0110, ADR 0111), from its class's
+    // `[[units]]`: its lifetime (`8 seconds`), a mirror's share of the
+    // owner's damage it repeats (`40%`) and its leash (`25 m`).
+    ("lifetime", Scope::Effect),
+    ("mirror", Scope::Effect),
+    ("leash", Scope::Effect),
 ];
 
 /// How long an effect lasts, if it has a time above 0: an aura's duration,
@@ -124,9 +153,24 @@ pub const fn duration_ms(effect: &EffectData) -> Option<u32> {
     if ms > 0 { Some(ms) } else { None }
 }
 
-/// Whether `effect` of `ability` has the value effect placeholder `name`
-/// reads.
-fn carries(name: &str, ability: &AbilityData, effect: &EffectData) -> bool {
+/// The unit a `Summon` raises, from its class's `[[units]]`.
+fn summoned<'a>(effect: &EffectData, class: Option<&'a ClassData>) -> Option<&'a UnitData> {
+    match effect {
+        EffectData::Summon { unit, .. } => {
+            class.and_then(|class| class.units.iter().find(|u| u.id == *unit))
+        }
+        _ => None,
+    }
+}
+
+/// Whether `effect` of `ability` (of `class`, if a class file defines it)
+/// has the value effect placeholder `name` reads.
+fn carries(
+    name: &str,
+    ability: &AbilityData,
+    effect: &EffectData,
+    class: Option<&ClassData>,
+) -> bool {
     match name {
         "damage" => matches!(effect, EffectData::Damage { .. }),
         // A blow's damage categories, instant or over time, a conditional
@@ -139,15 +183,7 @@ fn carries(name: &str, ability: &AbilityData, effect: &EffectData) -> bool {
             EffectData::DamageOverTime { .. } | EffectData::HealOverTime { .. }
         ),
         "duration" => duration_ms(effect).is_some(),
-        "percent" => matches!(
-            effect,
-            EffectData::MovementSpeed { .. }
-                | EffectData::DamageDone { .. }
-                | EffectData::DamageTaken { .. }
-                | EffectData::HealingDone { .. }
-                | EffectData::HealingTaken { .. }
-                | EffectData::ConsumeAura { .. }
-        ),
+        "percent" => has_percent(effect),
         "control" | "breaks" => matches!(effect, EffectData::ApplyCC { .. }),
         // A control's kind, or a displacement's (ADR 0098).
         "dr" => matches!(
@@ -182,6 +218,46 @@ fn carries(name: &str, ability: &AbilityData, effect: &EffectData) -> bool {
         "else" => {
             matches!(effect, EffectData::Conditional { otherwise, .. } if has_amount(otherwise))
         }
+        "regen" => {
+            matches!(effect, EffectData::ResourceRates { regen_percent, .. } if *regen_percent != 0)
+        }
+        "offset" => matches!(
+            *effect,
+            EffectData::Teleport { offset_mm, .. } | EffectData::TeleportTarget { offset_mm, .. }
+                if offset_mm > 0
+        ),
+        "redirect" => matches!(
+            effect,
+            EffectData::Link {
+                redirect: Some(_),
+                ..
+            }
+        ),
+        "detection" => {
+            matches!(effect, EffectData::Stealth { detection_mm, .. } if *detection_mm > 0)
+        }
+        "grace" => matches!(effect, EffectData::Stealth { grace_ms, .. } if *grace_ms > 0),
+        "combat_duration" => {
+            matches!(effect, EffectData::Stealth { combat_duration_ms, .. } if *combat_duration_ms > 0)
+        }
+        "lifetime" => summoned(effect, class).is_some_and(|unit| unit.lifetime_ms > 0),
+        "mirror" => summoned(effect, class).is_some_and(|unit| unit.mirror.is_some()),
+        "leash" => summoned(effect, class).is_some_and(|unit| unit.leash_mm > 0),
+        _ => false,
+    }
+}
+
+/// Whether an effect has the percentage `{percent}` reads: a modifier's,
+/// a consumed aura's or a `Stealth`'s movement change.
+fn has_percent(effect: &EffectData) -> bool {
+    match effect {
+        EffectData::MovementSpeed { .. }
+        | EffectData::DamageDone { .. }
+        | EffectData::DamageTaken { .. }
+        | EffectData::HealingDone { .. }
+        | EffectData::HealingTaken { .. }
+        | EffectData::ConsumeAura { .. } => true,
+        EffectData::Stealth { speed_percent, .. } => *speed_percent != 0,
         _ => false,
     }
 }
@@ -249,6 +325,11 @@ pub const fn radius_mm(shape: &ShapeData) -> Option<u32> {
     }
 }
 
+/// The lasting zone an ability's area leaves (ADR 0102), if any.
+fn zone_of(ability: &AbilityData) -> Option<&ZoneData> {
+    ability.area.as_ref().and_then(|area| area.zone.as_ref())
+}
+
 /// Whether the ability (of `class`, if a class file defines it) has the
 /// value ability placeholder `name` reads.
 fn ability_has(name: &str, ability: &AbilityData, class: Option<&ClassData>) -> bool {
@@ -269,6 +350,14 @@ fn ability_has(name: &str, ability: &AbilityData, class: Option<&ClassData>) -> 
         "above" => has_threshold(&ability.conditions, true),
         "below" => has_threshold(&ability.conditions, false),
         "aura_gain" => has_aura_gain(ability, class),
+        "combat_cooldown" => ability.combat_cooldown_ms.is_some_and(|ms| ms > 0),
+        "zone" => zone_of(ability).is_some_and(|zone| zone.duration_ms > 0),
+        "zone_percent" => zone_of(ability).is_some_and(|zone| {
+            zone.rules
+                .iter()
+                .flat_map(|rule| &rule.effects)
+                .any(has_percent)
+        }),
         _ => false,
     }
 }
@@ -356,7 +445,7 @@ fn check_placeholder(
                 "`{{{token}}}`: the ability has {} effect(s), not {index}",
                 ability.effects.len()
             )),
-            Some(effect) => (!carries(name, ability, effect))
+            Some(effect) => (!carries(name, ability, effect, class))
                 .then(|| format!("`{{{token}}}`: effect {index} has no {name}")),
         },
         // A bare total adds every over-time effect's: damage and healing
@@ -379,7 +468,7 @@ fn check_placeholder(
         (Scope::Effect, None) => (!ability
             .effects
             .iter()
-            .any(|effect| carries(name, ability, effect)))
+            .any(|effect| carries(name, ability, effect, class)))
         .then(|| format!("`{{{token}}}`: no effect of the ability has a {name}")),
     }
 }

@@ -1202,7 +1202,8 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
 }
 
 /// An area (ADR 0100): its shape's type and sizes, whose units, its cap,
-/// a telegraph's delay and a zone's time, as the tooltip reads them.
+/// a telegraph's delay, and a zone's time and its rules' effects (for
+/// `{zone_percent}`, ADR 0121), as the tooltip reads them.
 fn area_row(area: &data::AreaData) -> String {
     use data::ShapeData;
     let shape = match &area.shape {
@@ -1248,7 +1249,21 @@ fn area_row(area: &data::AreaData) -> String {
         String::new()
     };
     let zone = area.zone.as_ref().map_or_else(String::new, |zone| {
-        format!(", zoneMs: {}", zone.duration_ms)
+        let effects: Vec<String> = zone
+            .rules
+            .iter()
+            .flat_map(|rule| &rule.effects)
+            .map(effect)
+            .collect();
+        if effects.is_empty() {
+            format!(", zoneMs: {}", zone.duration_ms)
+        } else {
+            format!(
+                ", zoneMs: {}, zoneEffects: [{}]",
+                zone.duration_ms,
+                effects.join(", ")
+            )
+        }
     });
     format!(
         "{{ shape: {shape}, affects: \"{:?}\", maxTargets: {}{delay}{zone} }}",
@@ -1419,13 +1434,14 @@ fn table(data: &CombatData) -> String {
         for unit in &class.units {
             let _ = writeln!(
                 out,
-                "  {{ id: {}, index: {index}, name: {}, class: {}, maxHealth: {}, lifetimeMs: {}, cap: {}, model: {}{}{}{} }},",
+                "  {{ id: {}, index: {index}, name: {}, class: {}, maxHealth: {}, lifetimeMs: {}, cap: {}, leashMm: {}, model: {}{}{}{}{} }},",
                 quote(&unit.id),
                 quote(&unit.name),
                 quote(&class.id),
                 reference * u64::from(unit.health_percent) / 100,
                 unit.lifetime_ms,
                 unit.cap,
+                unit.leash_mm,
                 quote(&unit.model),
                 // ADR 0111: a persistent companion and its regrowth, an
                 // untargetable shade.
@@ -1445,7 +1461,15 @@ fn table(data: &CombatData) -> String {
                     guard.percent,
                     quote(&format!("{:?}", guard.stage)),
                     guard.range_mm
-                ))
+                )),
+                // ADR 0111: a mirror's share of its owner's damage (the
+                // tooltip's `{mirror}`, ADR 0121).
+                unit.mirror
+                    .as_ref()
+                    .map_or_else(String::new, |mirror| format!(
+                        ", mirrorPercent: {}",
+                        mirror.percent
+                    ))
             );
             index += 1;
         }
@@ -2029,6 +2053,9 @@ export type SpellArea = {{
   readonly maxTargets: number;
   readonly delayMs?: number;
   readonly zoneMs?: number;
+  /** Every effect of the zone's rules (ADR 0102), for the tooltip's
+   * `{{zone_percent}}` (ADR 0121). */
+  readonly zoneEffects?: readonly SpellEffectData[];
 }};
 
 /** One unit of the registry (ADR 0110); its index in `UNITS` is its number
@@ -2042,6 +2069,9 @@ export type UnitRow = {{
   readonly maxHealth: number;
   readonly lifetimeMs: number;
   readonly cap: number;
+  /** Farthest it strays from its owner; a mirror fades once its unit is
+   * farther than this from the owner (ADR 0111). */
+  readonly leashMm: number;
   /** A visual id for the client (a placeholder until it has a model). */
   readonly model: string;
   /** A persistent companion: it regrows this long after it is killed
@@ -2056,6 +2086,8 @@ export type UnitRow = {{
     /** Only guards this near the ally take a share. */
     readonly rangeMm: number;
   }};
+  /** A mirror's share of its owner's damage it repeats (ADR 0111). */
+  readonly mirrorPercent?: number;
 }};
 
 /** One spell school (ADR 0107); its index in `SCHOOLS` is its number on

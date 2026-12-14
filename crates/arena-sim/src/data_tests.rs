@@ -6885,6 +6885,119 @@ fn tooltip_templates_read_branch_gains_and_finisher_growth() {
     }
 }
 
+/// The placeholders Nightblade step f added (ADR 0121, amended): a
+/// regeneration change, a teleport's offset, a link's redirect, a
+/// stealth's numbers (and its movement change under `{percent}`), the
+/// cooldown in combat, a summoned unit's lifetime, mirror share and leash
+/// from its class's units, and a zone's time and rule percent. Synthetic
+/// abilities; the page's filler has the same tests.
+#[test]
+fn tooltip_templates_read_stealth_links_summons_and_zones() {
+    let ability = |effects: &str, extra: &str| -> AbilityData {
+        toml::from_str(&format!(
+            "id = \"probe\"\nname = \"Probe\"\ntarget_type = \"Enemy\"\nresource = \"None\"\n\
+             resource_cost = 0\ncast_time_ms = 0\ncooldown_ms = 0\ngcd = \"Normal\"\n\
+             range_mm = 5_000\ncast_while_moving = true\nschool = \"Alchemy\"\n{extra}effects = [\n{effects}]\n"
+        ))
+        .expect("an ability")
+    };
+    let ok = |template: &str, probe: &AbilityData, class: Option<&ClassData>| {
+        let errors = crate::tooltip::check(template, probe, class);
+        assert!(errors.is_empty(), "{template}: {errors:?}");
+    };
+    let refused =
+        |template: &str, probe: &AbilityData, class: Option<&ClassData>, expected: &str| {
+            let errors = crate::tooltip::check(template, probe, class);
+            assert!(
+                errors.iter().any(|e| e.contains(expected)),
+                "{template}: {errors:?}"
+            );
+        };
+    let kit = ability(
+        concat!(
+            "  { type = \"ResourceRates\", resource = \"Mana\", duration_ms = 2_000, regen_percent = 50 },\n",
+            "  { type = \"Teleport\", to = \"BehindTarget\", offset_mm = 1_500 },\n",
+            "  { type = \"Link\", duration_ms = 6_000, redirect = { percent = 30 } },\n",
+            "  { type = \"Stealth\", combat_duration_ms = 6_000, detection_mm = 2_500, grace_ms = 1_000, speed_percent = -15 },\n",
+            "  { type = \"ResourceRates\", resource = \"Mana\", duration_ms = 2_000, gain_percent = 50 },\n",
+            "  { type = \"Teleport\", to = \"Point\" },\n",
+            "  { type = \"Link\", duration_ms = 6_000, share = true },\n",
+            "  { type = \"Stealth\", combat_duration_ms = 6_000, detection_mm = 2_500, grace_ms = 0 },\n",
+        ),
+        "combat_cooldown_ms = 120_000\n",
+    );
+    ok(
+        "{regen} {regen.1} {offset} {offset.2} {redirect} {redirect.3} {detection} {grace} \
+         {combat_duration} {percent} {percent.4} {combat_cooldown}",
+        &kit,
+        None,
+    );
+    for (template, expected) in [
+        ("{regen.5}", "effect 5 has no regen"),
+        ("{offset.6}", "effect 6 has no offset"),
+        ("{redirect.7}", "effect 7 has no redirect"),
+        ("{grace.8}", "effect 8 has no grace"),
+        // A stealth that does not change speed has no percent.
+        ("{percent.8}", "effect 8 has no percent"),
+        ("{combat_cooldown.1}", "is the ability's, not an effect's"),
+    ] {
+        refused(template, &kit, None, expected);
+    }
+    let mut plain = kit.clone();
+    plain.combat_cooldown_ms = None;
+    refused(
+        "{combat_cooldown}",
+        &plain,
+        None,
+        "the ability has no combat_cooldown",
+    );
+    // A summoned unit's numbers, only from its class's units.
+    let summon = ability(
+        "  { type = \"Summon\", unit = \"probe_shade\", at = \"Target\" },\n",
+        "",
+    );
+    for template in ["{lifetime}", "{mirror}", "{leash}"] {
+        refused(template, &summon, None, "no effect of the ability has a");
+    }
+    let mut class = fixture().classes()[TEST].clone();
+    let unit = |mirror: &str| -> UnitData {
+        toml::from_str(&format!(
+            "id = \"probe_shade\"\nname = \"Probe Shade\"\nhealth_percent = 10\n\
+             speed_percent = 100\nlifetime_ms = 8_000\ncap = 1\nleash_mm = 25_000\nfollow_mm = 0\n\
+             model = \"shade\"\nschool = \"None\"\n\
+             attack = {{ reach_mm = 2_000, swing_ms = 1_000, damage = 1, categories = [\"Shadow\"] }}\n{mirror}"
+        ))
+        .expect("a unit")
+    };
+    class.units = vec![unit(
+        "mirror = { percent = 40, abilities = [\"pulse\"], categories = [\"Shadow\"] }\n",
+    )];
+    ok("{lifetime} {mirror} {leash.1}", &summon, Some(&class));
+    class.units = vec![unit("")];
+    ok("{lifetime} {leash}", &summon, Some(&class));
+    refused(
+        "{mirror}",
+        &summon,
+        Some(&class),
+        "no effect of the ability has a mirror",
+    );
+    // A zone's time and its rules' percent.
+    let mut zone = ability("", "");
+    zone.area = Some(
+        toml::from_str(concat!(
+            "shape = { type = \"AtPoint\", radius_mm = 6_000 }\naffects = \"Allies\"\nmax_targets = 3\n",
+            "[zone]\nduration_ms = 6_000\n",
+            "[[zone.rules]]\nwhen = \"Inside\"\n",
+            "effects = [{ type = \"DamageTaken\", percent = -25, duration_ms = 1_000 }]\n",
+        ))
+        .expect("an area"),
+    );
+    ok("{zone} {zone_percent} {area}", &zone, None);
+    for template in ["{zone}", "{zone_percent}"] {
+        refused(template, &kit, None, "the ability has no zone");
+    }
+}
+
 /// Every shipped template fills from its own ability (the embedded data
 /// loads, so the loader passed each one).
 #[test]
@@ -7004,7 +7117,8 @@ fn an_unbuilt_class_guide_may_wait_but_is_never_checked() {
 /// Every shipped roster class has its guide written from its class file
 /// (ADR 0124: authored ahead of the kits, so Phase 3 checks rather than
 /// writes it), and only the test classes and the kits whose step f checked
-/// their guide (the Gladiator, 2026-12-13) say it was checked.
+/// their guide (the Gladiator and the Nightblade, 2026-12-13) say it was
+/// checked.
 #[test]
 fn every_shipped_class_has_a_complete_guide() {
     let data = CombatData::embedded();
@@ -7016,7 +7130,10 @@ fn every_shipped_class_has_a_complete_guide() {
         for (name, points) in guide.lists() {
             assert!(!points.is_empty(), "{}: guide.{name}", class.id);
         }
-        let checked = class.id == "test" || class.fixture || class.id == "gladiator";
+        let checked = class.id == "test"
+            || class.fixture
+            || class.id == "gladiator"
+            || class.id == "nightblade";
         assert_eq!(guide.checked, checked, "{}: guide.checked", class.id);
     }
 }
@@ -7383,7 +7500,7 @@ fn the_nightblade_data_holds_its_kit_file() {
     assert_eq!(*ambush, ["twinfang_cut", "crescent_toss", "dusk_verdict"]);
     assert!(ambush.iter().all(|id| ability(id).spend_all.is_none()));
     // Playable and offered: its own kit closed by the shared Break Free,
-    // the guide complete but unchecked (step f).
+    // the guide complete and checked against the kit (step f).
     assert!(file.playable && !file.fixture);
     assert!(data.is_playable(Class::Nightblade) && data.is_offered(Class::Nightblade));
     let kit = data.kit_of(Class::Nightblade);
@@ -7392,7 +7509,207 @@ fn the_nightblade_data_holds_its_kit_file() {
         kit.last().map(|&spell| data.ability(spell).id.as_str()),
         Some("break_free")
     );
-    assert!(!file.guide.checked);
+    assert!(file.guide.checked);
+    // Every ability states its numbers through a template (step f).
+    for ability in &file.abilities {
+        assert!(ability.tooltip.is_some(), "{}", ability.id);
+    }
+}
+
+/// The Nightblade's guide (Phase 3 step f, ADR 0124) states the kit's
+/// numbers as the data has them: the guide has no placeholders, so this
+/// fails when a retune leaves its typed numbers stale (edit the guide).
+/// Also the names Umbral Double's tooltip types: the abilities its shade
+/// repeats.
+#[test]
+fn the_nightblade_guide_matches_its_data() {
+    let data = CombatData::embedded();
+    let class = data.class_of(Class::Nightblade).unwrap();
+    let guide = &class.guide;
+    assert!(guide.checked);
+    let ability = |id: &str| {
+        class
+            .abilities
+            .iter()
+            .find(|a| a.id == id)
+            .unwrap_or_else(|| panic!("{id}"))
+    };
+    let resource = |id: &str| class.resources.iter().find(|r| r.id == id).unwrap();
+    // A builder's Dread: its `Conditional` on Moonless Hour, doubled under
+    // it (`then`) and plain otherwise (`else`).
+    let builder = |id: &str| {
+        ability(id)
+            .effects
+            .iter()
+            .find_map(|e| match e {
+                EffectData::Conditional {
+                    condition: ConditionData::CasterHasAura { ability },
+                    then,
+                    otherwise,
+                } if ability == "moonless_hour" => {
+                    let gain = |branch: &[EffectData]| {
+                        branch.iter().find_map(|e| match e {
+                            EffectData::GainResource {
+                                resource, amount, ..
+                            } if resource == "Dread" => Some(*amount),
+                            _ => None,
+                        })
+                    };
+                    Some((gain(then).unwrap(), gain(otherwise).unwrap()))
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{id}: Dread on Moonless Hour"))
+    };
+    let (twinfang_moonless, twinfang) = builder("twinfang_cut");
+    let (toss_moonless, toss) = builder("crescent_toss");
+    assert_eq!(twinfang_moonless, 2 * twinfang, "the guide says doubled");
+    assert_eq!(toss_moonless, 2 * toss, "the guide says doubled");
+    // The area hits: Dread for each enemy struck, the same for both.
+    let area_gain = |id: &str| {
+        ability(id)
+            .effects
+            .iter()
+            .find_map(|e| match e {
+                EffectData::GainResource { amount, .. } => Some(*amount),
+                _ => None,
+            })
+            .unwrap()
+    };
+    let area = area_gain("twilight_reel");
+    assert_eq!(area, area_gain("nightburst"), "one number for both");
+    // From the Dark's two Dread rules.
+    let passive_gain = |trigger: GainTrigger| {
+        class
+            .passives
+            .iter()
+            .flat_map(|p| &p.effects)
+            .find_map(|e| match e {
+                PassiveEffectData::ResourceGain { gain, .. } if gain.trigger == trigger => {
+                    Some(gain)
+                }
+                _ => None,
+            })
+            .unwrap()
+    };
+    let ambush = passive_gain(GainTrigger::OnAmbush);
+    // "builder ambush": no finisher's ambush builds Dread (decision 1).
+    assert!(
+        ambush
+            .abilities
+            .iter()
+            .all(|id| ability(id).spend_all.is_none())
+    );
+    let behind = passive_gain(GainTrigger::OnSpellFromBehind).amount;
+    let energy = resource("Energy");
+    let regen = energy.regen.unwrap();
+    assert_eq!(regen.every_ms, 1_000, "the guide says a second");
+    let swing = energy
+        .gains
+        .iter()
+        .find(|g| g.trigger == GainTrigger::OnSwing)
+        .unwrap()
+        .amount;
+    let dread = resource("Dread");
+    let decay = dread.decay.unwrap();
+    assert_eq!(decay.every_ms, 1_000, "the guide says a second");
+    assert_eq!(decay.when, DecayWhen::NoDamageDealt, "dealing no damage");
+    let finishers = [
+        "quiet_severance",
+        "hollow_rend",
+        "hiltfall",
+        "feast_of_fear",
+    ];
+    let min = ability("quiet_severance").spend_all.as_ref().unwrap().min;
+    for id in finishers {
+        let spend = ability(id).spend_all.as_ref().unwrap();
+        assert_eq!((spend.resource.as_str(), spend.min), ("Dread", min), "{id}");
+    }
+    for phrase in [
+        format!("Energy +{} a second, +{swing} a swing", regen.amount),
+        format!("Twinfang Cut +{twinfang}"),
+        format!("Crescent Toss +{toss}"),
+        format!("area hits +{area} each"),
+        format!("builder ambush +{}", ambush.amount),
+        format!("from behind +{behind}"),
+        format!("Finishers need {min}"),
+        format!(
+            "Decays {} a second after {} s",
+            decay.amount,
+            decay.after_ms.unwrap() / 1_000
+        ),
+    ] {
+        assert!(
+            guide.resource.contains(&phrase),
+            "{phrase:?} in {:?}",
+            guide.resource
+        );
+    }
+    // The opener: an ambush by Twinfang Cut from behind, then Hiltfall's
+    // stun at that Dread.
+    let opener_dread = ambush.amount + twinfang + behind;
+    let hiltfall = ability("hiltfall")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::ApplyCC {
+                duration_ms,
+                per_spent_steps,
+                ..
+            } => Some((*duration_ms, per_spent_steps.clone())),
+            _ => None,
+        })
+        .unwrap();
+    let stun_ms = hiltfall.0
+        + hiltfall
+            .1
+            .iter()
+            .filter(|step| step.at_least <= opener_dread)
+            .map(|step| step.add_ms)
+            .max()
+            .unwrap_or(0);
+    assert!(
+        guide
+            .opener
+            .contains(&format!("Twinfang Cut for {opener_dread} Dread")),
+        "{:?}",
+        guide.opener
+    );
+    assert!(
+        guide
+            .opener
+            .contains(&format!("Hiltfall stuns for {} s", stun_ms / 1_000)),
+        "{:?}",
+        guide.opener
+    );
+    // Dusk Verdict's window, Nightburst's cap and the first stun step.
+    let below = ability("dusk_verdict")
+        .conditions
+        .iter()
+        .find_map(|c| match c {
+            ConditionData::TargetHealthBelow { percent } => Some(*percent),
+            _ => None,
+        })
+        .unwrap();
+    assert!(
+        guide
+            .burst
+            .contains(&format!("Dusk Verdict below {below}%"))
+    );
+    let cap = ability("nightburst").area.as_ref().unwrap().max_targets;
+    assert!(guide.reset.contains(&format!("up to {cap} nearby enemies")));
+    let counterplay = guide.counterplay.join(" | ");
+    let first_step = hiltfall.1.first().unwrap().at_least;
+    assert!(
+        counterplay.contains(&format!("At {first_step}+ Dread")),
+        "{counterplay:?}"
+    );
+    // Umbral Double's tooltip names the abilities its shade repeats.
+    let shade = class.units.iter().find(|u| u.id == "umbral_shade").unwrap();
+    let tooltip = ability("umbral_double").tooltip.as_deref().unwrap();
+    for id in &shade.mirror.as_ref().unwrap().abilities {
+        assert!(tooltip.contains(&ability(id).name), "{id} in {tooltip:?}");
+    }
 }
 
 /// The attack input of a class (ADR 0125, the user's decision 2026-12-13):

@@ -1872,3 +1872,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important; Pall of Night's visible circle is not a client leak and ADR 0112 already accepts the hint. Minor (fixed by the orchestrator under the one-pass rule): a clip label, the ADR's data-version line, a colour word.
 - **Learnings:** check the asset library for a class's weapon before step e; a missing model is a user decision (paid generation).
 - **Next Recommended Slice:** Nightblade steps f and g (`auto/nightblade-docs`), then the balance slice the user approved.
+
+## 2026-12-13 — Class kits Phase 3, Nightblade steps f and g: tooltips, guide and docs
+- **Branch / Commit:** `auto/nightblade-docs`
+- **Base / PR:** `auto/nightblade-visuals` (#225), stacked
+- **Lane:** A for placeholders and checks, B for the tooltip and guide text (pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 recipe steps f and g for the Nightblade; the Nightblade's per-class box is ticked (steps a–g done).
+- **Changes:** placeholders `{regen}`, `{offset}`, `{redirect}`, `{detection}`, `{grace}`, `{combat_duration}`, `{combat_cooldown}`, `{lifetime}`, `{mirror}`, `{leash}`, `{zone}`, `{zone_percent}` on both sides (ADR 0121 amended); every Nightblade tooltip's numbers from data with a snapshot; the guide's Resource line complete and `checked = true` with a guide-vs-data test; `nightblade.md` header status, Status and Open questions.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1511 Rust, 70 Python plus 10 under uv, 75 node, 112 Vitest files / 829 tests; headless winner 0; smoke 1139 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important; all 23 snapshot entries match the data. Minor: the bot search distance added to Open questions (fixed); left for the human review: "builder ambush +40" leaves out Dusk Verdict, a comma in Draw the Veil's tooltip, the guide 2 characters under its limit, three placeholders used by one ability only.
+- **Learnings:** the guide-vs-data test pins the guide to the numbers, so the approved balance slice must edit the guide with the Energy change.
+- **Next Recommended Slice:** the balance slice the user approved (`auto/balance-pass-1`); the Sunwarden's slice 1 is running in its own worktree.
