@@ -81,3 +81,11 @@ On `test_melee` only: `test_ward` (a 6,000 shield), `test_clot_ward` (3,000; dep
 ## Changed by the user, 2026-12-12
 
 - **Healing-taken modifiers all stack.** Every `HealingTaken` increase and every reduction on the target is summed, like damage taken, and the sum is clamped to `modifier_limits.min_healing_percent`..`max_healing_percent` (−90…+200); before, only the strongest increase and the strongest reduction counted. Two healing reductions from different casters now cut twice as deep, down to the floor. `Auras::healing_taken_percent` sums them; `RULES_VERSION` 26 (outcomes change, the wire does not).
+
+## Amendment: a bonus that leaves one ability alone (2026-12-14, proposed)
+
+Seamrend raises the Riftcaller's Arcane damage by 20%, but the slice 1 decision (proposed, to confirm) leaves its execute, Fold Shut, unraised. `DamageDone` gains `except_ability` (an ability some class file defines): that ability's own direct blows do not count for the bonus, as `except_caster` leaves out blows to the aura's caster; a blow carries the spell that dealt it for the check. `DamageTaken` has no such filter. How modifiers stack is unchanged and recorded here: damage-done and damage-taken changes from different auras add up, then the `modifier_limits` clamp (−90% to +200%) applies; the Riftcaller's three damage-taken reductions (Bent Haven 20%, Warp Mantle 30%, Crossing Seam 25%) reach 75% together, which needs two Riftcallers (Crossing Seam guards another unit, never its caster); one reaches 50% on itself and 45% on an ally. `RULES_VERSION` 45.
+
+## Amendment: damage a unit deals itself (2026-12-14, proposed)
+
+Seamrend's +20% Arcane raised Brimming's burn, Arcane damage the Riftcaller deals itself (300 became 360 a second). A unit's damage-done modifiers and damage passives now never change a blow it deals itself; its damage-taken modifiers still do (Warp Mantle lowers the burn). `RULES_VERSION` 45.

@@ -946,7 +946,7 @@ fn seated_matches_take_a_playable_class_per_seat() {
         assert_eq!(fighter.resources.as_slice(), start.as_slice());
     }
     for classes in [
-        &[Class::Riftcaller, Class::Test][..],
+        &[Class::Wildkeeper, Class::Test][..],
         &[Class::Test][..],
         &[Class::Test; 3][..],
         &[][..],
@@ -956,6 +956,6 @@ fn seated_matches_take_a_playable_class_per_seat() {
     }
     // Restoring refuses a fighter of a class nobody may play.
     let mut fighters = arena.fighters().to_vec();
-    fighters[0].class = Class::Riftcaller;
+    fighters[0].class = Class::Wildkeeper;
     assert!(Arena::restore(fixture(), 0, fighters, None).is_none());
 }

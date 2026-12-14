@@ -800,7 +800,7 @@ impl Auras {
         clamp_damage_percent(
             self.modifier_sum(|aura, effect| match effect {
                 AuraEffect::DamageDone(change, filter)
-                    if filter.passes(blow.categories, blow.taker, aura.caster) =>
+                    if filter.passes((blow.categories, blow.spell), blow.taker, aura.caster) =>
                 {
                     Some(change)
                 }
@@ -832,7 +832,7 @@ impl Auras {
         clamp_damage_percent(
             self.modifier_sum(|aura, effect| match effect {
                 AuraEffect::DamageTaken(change, filter)
-                    if filter.passes(blow.categories, blow.dealer, aura.caster) =>
+                    if filter.passes((blow.categories, blow.spell), blow.dealer, aura.caster) =>
                 {
                     Some(change)
                 }
@@ -1046,6 +1046,8 @@ pub struct Blow<'a> {
     pub categories: &'a [DamageCategory],
     pub dealer: usize,
     pub taker: usize,
+    /// The spell whose blow it is (a swing's is none).
+    pub spell: Option<crate::spells::SpellId>,
 }
 
 /// A summed damage modifier clamped to `modifier_limits`.

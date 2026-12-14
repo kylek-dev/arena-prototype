@@ -33,7 +33,7 @@ const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
 const BALANCE_USAGE: &str = "usage: arena-headless balance [--classes A,B,...] [--pair A,B]... [--sizes 1,2] [--seeds 1-4] [--matches N] [--brief]\n       (bot vs bot matches of every pair of the classes, mirrors included, or of each --pair (team 0's class, team 1's); default every playable class, 1v1 and 2v2, seeds 1 to 4, 4 matches a seed; prints a summary table, then each side's detail unless --brief; docs/BALANCE.md)";
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation, Gladiator, Nightblade, Sunwarden, Necromancer and PlagueDoctor scenarios and the bot proof; classes default to the test class)\n       arena-headless balance --help";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation, Gladiator, Nightblade, Sunwarden, Necromancer, PlagueDoctor and Riftcaller scenarios and the bot proof; classes default to the test class)\n       arena-headless balance --help";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -170,6 +170,10 @@ fn main() -> ExitCode {
             }
             if let Err(message) = run_plaguedoctor() {
                 eprintln!("arena-headless: PlagueDoctor scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            if let Err(message) = run_riftcaller() {
+                eprintln!("arena-headless: Riftcaller scenario: {message}");
                 return ExitCode::FAILURE;
             }
             match run_bot_proof() {
@@ -888,6 +892,50 @@ fn run_plaguedoctor() -> Result<(), String> {
     Ok(())
 }
 
+fn run_riftcaller() -> Result<(), String> {
+    use arena_headless::riftcaller;
+    println!("Riftcaller scenario (Phase 3 step b)");
+    let layout = arena_map::colosseum().layout;
+    let report = riftcaller::run(&layout)?;
+    for (tick, step) in &report.steps {
+        println!("tick={tick}: {step:?}");
+    }
+    riftcaller::check(&report)?;
+    println!(
+        "Rift Bolt {:?}; {} Tears; slowed {}; Pocket Fold {} ticks; Lance in Seamrend {:?}; Seam Collapse {:?}; Ashfall {:?}; pared {}; interrupted {}; silenced {}; Elsewhere {}; Misplace {:?}; Repulse Seam {:?}; freed {}; Stepthrough {} mm; Warp Mantle {}; Reknit {}; {} Pulse(s) refused in Interstice; Crossing Seam {:?}; Bent Haven {}; Brimming {}, its Lance {}; Fold Shut {:?}; died {:?}; hash {:016x}",
+        report.bolt,
+        report.tears,
+        report.slowed,
+        report.stun,
+        report.rent_lance,
+        report.collapse,
+        report.ashfall,
+        report.pared,
+        report.interrupted,
+        report.silenced,
+        report.elsewhere,
+        report.misplace,
+        report.repulse,
+        report.freed,
+        report.stepped,
+        report.mantle,
+        report.reknit,
+        report.shut_away,
+        report.swapped,
+        report.haven,
+        report.brimming,
+        report.brim_lance,
+        report.fold,
+        report.died,
+        report.hash
+    );
+    let again = riftcaller::run(&layout)?;
+    if again != report {
+        return Err("the Riftcaller scenario did not replay".into());
+    }
+    Ok(())
+}
+
 fn run_sunwarden() -> Result<(), String> {
     use arena_headless::sunwarden;
     println!("Sunwarden scenario (Phase 3 step b)");
@@ -1257,7 +1305,7 @@ mod tests {
             &["--classes", "test,paladin"][..],
             &["--classes", "test,test,test"][..],
             // Known but not playable yet.
-            &["--classes", "riftcaller,test"][..],
+            &["--classes", "wildkeeper,test"][..],
         ] {
             assert!(parse_args(args(bad)).is_err(), "{bad:?}");
         }
@@ -1309,7 +1357,7 @@ mod tests {
         for bad in [
             &["balance", "--pair", "test"][..],
             &["balance", "--classes", "paladin"][..],
-            &["balance", "--classes", "riftcaller"][..],
+            &["balance", "--classes", "wildkeeper"][..],
             &["balance", "--sizes", "4"][..],
             &["balance", "--seeds", "x"][..],
             &["balance", "--matches", "0"][..],

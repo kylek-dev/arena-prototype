@@ -1,6 +1,6 @@
 # Riftcaller
 
-**Role:** Caster · **Status:** Proposal, 2026-12-12 (revised: area limits)
+**Role:** Caster · **Status:** Slice 1 built, 2026-12-14 (Phase 3 steps a–c: data in `assets/data/classes/riftcaller.toml`, behaviour tests, a headless scenario, bots in `assets/data/bots/riftcaller.toml`; playable; its guide unchecked until step f). Proposal 2026-12-12 (revised: area limits). Numbers proposed in slice 1 are marked below and listed under Open questions, to confirm.
 **Resource:** Flux (new), 0–100, starts each round at 0. Gained by builders
 (Rift Bolt, Score the Air) and by moving enemies with rifts (passive Restless
 Space, capped by the area limits and Displacement DR). Spent by spenders, the execute, Pare Away and Reknit. Decays: after
@@ -95,10 +95,13 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Cost:** generates 15 Flux
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
-- **Effects:** 10% Arcane damage. School: Arcane. This adopts the test
-  kit's Rift Bolt. As a class builder its damage drops from 40% to 10%, its
-  2 s cooldown and 35 resource cost are removed, and its range grows from
-  12 m to 30 m.
+- **Effects:** 2,100 Arcane damage (7%; proposed, to confirm: was 10%).
+  School: Arcane. This adopts the test kit's Rift Bolt. As a class builder
+  its damage drops, its 2 s cooldown and 35 resource cost are removed, and
+  its range grows from 12 m to 30 m. It is the class's attack input
+  (basic attack). Its data id is `riftcaller_rift_bolt`: the test kit keeps
+  `rift_bolt`.
+- **Dispel:** None (nothing lasts).
 - **Use:** the steady cast between setups. It builds Flux toward a
   Sundering Lance or Seam Collapse.
 - **Icon brief:** a narrow violet slit in the dark with an amber ember bolt
@@ -113,6 +116,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
   visible to both teams)
 - **Effects:** Opens a Tear at the point (lasts 15 s; if this exceeds the
   maximum, the oldest Tear closes). It deals no damage. School: Rift.
+- **Dispel:** None (the Tear is no aura; enemies cannot close it, proposed, to confirm).
 - **Use:** pre-place Tears near a pillar, behind the enemy healer or along
   your escape route. You can cast it while moving, so it builds Flux on the
   run. It is a builder by resource, not by damage: its 8 s cooldown is fine
@@ -128,6 +132,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Area:** single target
 - **Effects:** 24% Arcane damage. Applies **Unravelled** for 8 s: the target
   receives 25% less healing. School: Arcane.
+- **Dispel:** None: Unravelled is a healing reduction (proposed, to confirm).
 - **Use:** the main hit that forces a defensive. Cast it into a stun or
   incapacitate on the healer so Unravelled lands.
 - **Icon brief:** a long lance of folded space, violet core and amber
@@ -149,6 +154,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
   half as far, a third does not move the unit (the damage still lands).
   All Tears are consumed, even during Seamrend with 3 Tears out. School:
   Rift.
+- **Dispel:** None (nothing lasts).
 - **Use:** pull a melee back off your healer onto a Tear you placed
   earlier, or catch three enemies standing near your Tears. The pull is
   weaker than Misplace (5 m at most, no root), which pays for its shorter
@@ -162,9 +168,11 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Cost:** none
 - **Range / target:** Self
 - **Area:** single target
-- **Effects:** For 12 s: +20% Arcane damage done, Flux costs halved,
+- **Effects:** For 12 s: +20% Arcane damage done (not Fold Shut's,
+  proposed, to confirm), Flux costs halved,
   maximum Tears 3, and Score the Air's cooldown drops to 4 s. A visible
   aura: the caster's outline splits into bright seams. School: Rift.
+- **Dispel:** Magic (a buff: every Rift and Arcane effect is Magic, Seamrend included; proposed, to confirm).
 - **Use:** the team's main attack window. Open it with Tears already placed,
   then chain Sundering Lance and Seam Collapse.
 - **Icon brief:** a robed silhouette cracked open along glowing seams, white
@@ -181,6 +189,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Effects:** A rift opens above the point and rains arcane fire. After
   1 s, enemies inside take 4% Arcane damage every 1 s for 4 ticks (16%
   total). No crowd control. School: Arcane.
+- **Dispel:** None (nothing lasts).
 - **Use:** pressure between Seamrends on a target that stands still
   (rooted by Misplace, stunned, or on a Tear after Seam Collapse). It also
   zones melee off a pillar. Enemies who see the ring can walk out, so it
@@ -194,8 +203,11 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Cost:** 30 Flux
 - **Range / target:** 30 m, Enemy below 30% health (Conditional)
 - **Area:** single target
-- **Effects:** 20% Arcane damage. If the target dies within 1 s, the 30 Flux
-  is refunded. School: Arcane.
+- **Effects:** 5,000 Arcane damage (about 17%; proposed, to confirm: was
+  20%). If the target dies within 1 s, the 30 Flux is refunded. Seamrend's
+  and Brimming's bonuses do not raise it (proposed, to confirm). School:
+  Arcane.
+- **Dispel:** None (nothing lasts).
 - **Use:** finish a target through healing once it drops low.
 - **Icon brief:** two edges of space snapping closed like a book, with a
   thin amber line where they meet.
@@ -210,6 +222,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Area:** single target
 - **Effects:** Interrupts the current cast and locks out that spell's
   school for 4 s. School: Rift.
+- **Dispel:** None (the lockout is no aura).
 - **Use:** stop a big heal or a hard CC cast. A long cooldown, so save it.
 - **Icon brief:** a glowing thread pulled loose from a spell sigil, the
   sigil unravelling in violet strands.
@@ -220,8 +233,9 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Cost:** none
 - **Range / target:** 20 m, Enemy
 - **Area:** single target
-- **Effects:** The target is folded into a pocket of space: **Stun** 4 s
-  (stun DR). It can still take damage. School: Rift.
+- **Effects:** The target is folded into a pocket of space: **Stun** 3 s
+  (stun DR; proposed, to confirm: was 4 s). It can still take damage. School: Rift.
+- **Dispel:** Magic (crowd control).
 - **Use:** on the kill target at the start of Seamrend so it cannot press a
   defensive.
 - **Icon brief:** a figure pressed flat inside a small folded square of
@@ -234,7 +248,9 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
 - **Effects:** The target is shunted half out of the world: **Incapacitate**
-  6 s (incapacitate DR; any damage breaks it). School: Rift.
+  4 s (incapacitate DR; any damage breaks it; proposed, to confirm: was
+  6 s). No cooldown. School: Rift.
+- **Dispel:** Magic (crowd control).
 - **Use:** take the enemy healer out of the fight during a push. It is a
   cast, so opponents can interrupt it or break line of sight.
 - **Icon brief:** a faint, translucent silhouette standing in a violet
@@ -248,6 +264,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Area:** single target
 - **Effects:** A rift swallows the sound around the target: **Silence** 3 s
   (silence DR). School: Rift.
+- **Dispel:** Magic (crowd control).
 - **Use:** a second stop for casts after Unthread, or a chain into Elsewhere
   or Pocket Fold.
 - **Icon brief:** an open mouth behind a thin violet seam, with sound waves
@@ -255,12 +272,13 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 
 ### Stretched Mile
 - **Category:** Snare / Slow
-- **Cast:** instant · **Cooldown:** none · **GCD:** normal
+- **Cast:** instant · **Cooldown:** 12 s (proposed, to confirm: was none) · **GCD:** normal
 - **Cost:** none
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
 - **Effects:** The space around the target stretches: 50% movement slow for
-  8 s. School: Rift.
+  6 s (proposed, to confirm: was 8 s). School: Rift.
+- **Dispel:** Magic (a slow).
 - **Use:** keep a melee from reaching you, or keep a caster from reaching a
   pillar.
 - **Icon brief:** a running figure on a road that stretches into the
@@ -279,6 +297,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
   movement); the slow is shorter than Stretched Mile's and, like other
   slows, has no DR. Each enemy moved grants Flux through Restless Space.
   School: Rift.
+- **Dispel:** Magic (the slow).
 - **Use:** peel melee off yourself or off a healer standing next to you.
   Use it near ledges or pillars to break their line of sight.
 - **Icon brief:** a violet ring blasting outward from a central figure, with
@@ -296,6 +315,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
   displacement (Displacement DR): at the second step the target lands
   halfway to the Tear, at the third it does not move and the Tear is not
   consumed; the root still applies under its own DR. School: Rift.
+- **Dispel:** Magic (the root).
 - **Use:** yank a healer out from behind a pillar into the open, or move a
   melee onto a Tear far from your team. The signature play.
 - **Icon brief:** a figure vanishing from one violet rift and stumbling out
@@ -311,6 +331,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Area:** single target
 - **Effects:** Removes all loss-of-control effects. This is the common
   ability every class shares; the Riftcaller has no special version.
+- **Dispel:** None.
 - **Use:** escape a stun or incapacitate during the enemy's burst.
 - **Icon brief:** uses the shared CC break icon.
 
@@ -324,6 +345,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
   immune to damage and crowd control, enemies cannot target it, and its
   damage over time effects do not tick. It cannot cast or attack, and it
   moves at 50% speed. Pressing again ends it early. School: Rift.
+- **Dispel:** Magic (a buff, proposed, to confirm; enemies cannot target it); its own slow None.
 - **Use:** answer the enemy's major burst. Walk toward a pillar while
   inside.
 - **Icon brief:** a pale figure standing in a thin vertical gap between two
@@ -337,6 +359,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Area:** single target
 - **Effects:** Space bends around the caster: 30% less damage taken for 8 s.
   A visible shimmer. School: Rift.
+- **Dispel:** Magic (a buff).
 - **Use:** trade it against a mini-burst, or take a hit for an ally after
   Crossing Seam.
 - **Icon brief:** a cloak of rippling, lens-like distortion with background
@@ -348,8 +371,10 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Cost:** 40 Flux
 - **Range / target:** Self
 - **Area:** single target
-- **Effects:** Heals 12% at once, then 2% every 1 s for 4 s (8% total, a heal
-  over time). School: Rift.
+- **Effects:** Heals 2,520 at once, then 420 every 1 s for 4 s (1,680
+  total, a heal over time): 30% less than the proposal's 12% and 2% a
+  second (proposed, to confirm). School: Rift.
+- **Dispel:** Magic (the heal over time).
 - **Use:** stabilise while kiting when your healer is controlled. It costs
   the Flux your next spender needs, which is the trade.
 - **Icon brief:** torn violet seams across a chest stitching themselves
@@ -366,6 +391,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Effects:** The caster teleports to its newest Tear, which is consumed.
   With no Tear in range, it teleports 10 m forward instead, stopped by
   walls. It can be used while rooted and removes roots. School: Rift.
+- **Dispel:** None (nothing lasts).
 - **Use:** escape melee to a Tear you placed behind a pillar, or reach a
   position you prepared for line of sight.
 - **Icon brief:** a foot stepping through a violet doorway hanging in the
@@ -379,6 +405,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Area:** single target
 - **Effects:** Removes roots and slows. For 5 s the caster moves 50% faster
   and is immune to roots and slows. School: Rift.
+- **Dispel:** Magic (a buff).
 - **Use:** cross the arena or outrun a melee once Stepthrough is used.
 - **Icon brief:** a figure gliding over ground that blurs into smooth violet
   streaks, with no footprints.
@@ -391,8 +418,10 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Cost:** 15 Flux
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
-- **Effects:** Removes the target's absorb shield if it has one, or else
-  one buff chosen at random. School: Arcane.
+- **Effects:** Removes the target's Magic absorb shield if it has one, or
+  else one Magic buff chosen at random (Magic only, proposed, to confirm).
+  School: Arcane.
+- **Dispel:** None (nothing lasts).
 - **Use:** strip a heal over time, a shield or a damage buff before a
   Sundering Lance.
 - **Icon brief:** a thin blade of violet light peeling a glowing layer off
@@ -406,6 +435,7 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Area:** single target
 - **Effects:** The caster and the ally swap places. The ally takes 25% less
   damage for 4 s. School: Rift.
+- **Dispel:** Magic (the ally's buff).
 - **Use:** pull a healer out of a melee's reach by taking their spot, ideally
   with Warp Mantle or Repulse Seam ready.
 - **Icon brief:** two figures crossing through a single violet seam in
@@ -416,13 +446,15 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 - **Cast:** instant · **Cooldown:** 120 s · **GCD:** normal
 - **Cost:** none
 - **Range / target:** 30 m, Ground
-- **Area:** ground circle 5 m, zone 6 s; the kit's one team zone; the
-  enemy slow reaches at most 3 enemies at a time, nearest to the centre
-  first; telegraphed (a visible dome of bent light for its whole duration)
-- **Effects:** Allies inside take 20% less damage. Up to 3 enemies inside
-  move 40% slower (weaker than Stretched Mile's 50%; slows have no DR).
+- **Area:** ground circle 5 m, zone 6 s; the kit's one team zone; it
+  reaches at most 3 allies and 3 enemies at a time (a cap a side, proposed,
+  to confirm), nearest to the centre first; telegraphed (a visible dome of
+  bent light for its whole duration)
+- **Effects:** Up to 3 allies inside take 20% less damage. Up to 3 enemies
+  inside move 40% slower (weaker than Stretched Mile's 50%; slows have no DR).
   Neither effect stays after the unit leaves the zone. Because it slows
   enemies, it counts as area crowd control. School: Rift.
+- **Dispel:** Magic (the allies' buff and the enemies' slow while inside).
 - **Use:** a safe spot for a teammate who has used their defensives, or for
   your team during the enemy's burst.
 - **Icon brief:** a shallow dome of warped space over stone, with figures
@@ -431,9 +463,10 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
 ## Passives
 
 ### Restless Space
+- **Category:** passive (resource rules)
 - **Effects:** Each enemy the Riftcaller moves with Repulse Seam, Seam
   Collapse or Misplace grants 8 Flux, at most 24 per ability use (the area
-  crowd control cap is 3 enemies). A unit counts only if it actually moves:
+  crowd control cap is 3 enemies, so the 24 never binds on its own). A unit counts only if it actually moves:
   a half-distance move under Displacement DR still grants 8, but a unit
   that does not move (third displacement, or immune) grants nothing.
 - **Use:** displacement feeds damage, so the control plays and the damage
@@ -442,8 +475,9 @@ Score the Air no longer deals damage; it only places a Tear and builds Flux.
   a violet rift.
 
 ### Brimming
-- **Effects:** While Flux is 80 or more, Sundering Lance, Seam Collapse and
-  Fold Shut deal 15% more damage. The caster takes 1% Arcane damage a second,
+- **Category:** passive (resource threshold)
+- **Effects:** While Flux is 80 or more, Sundering Lance and Seam Collapse
+  deal 15% more damage (Fold Shut not, proposed, to confirm). The caster takes 1% Arcane damage a second,
   which cannot kill it (it stops at 1 health). A visible crackling aura shows the
   state to opponents.
 - **Use:** a risk to manage. Spend while Brimming for extra damage, but do
@@ -532,7 +566,7 @@ window where the next one is weak.
   each Tear).
 - **Area target caps:** nearest-first caps per use (Seam Collapse 3 across
   all Tears, Repulse Seam 3, Ashfall Breach 3 per tick) and per zone at a
-  time (Bent Haven's enemy slow 2).
+  time (Bent Haven: 3 allies and 3 enemies, a cap a side).
 - **Delayed effect / telegraph:** effects that land after a visible delay
   (Seam Collapse 0.4 s, Ashfall Breach 1 s).
 - **Teleport:** self to point (Stepthrough), enemy to point (Misplace),
@@ -582,3 +616,49 @@ window where the next one is weak.
   give the bonus?
 - How long is the Displacement DR window? It decides how often Seam
   Collapse (15 s) can follow Misplace or Repulse Seam on the same enemy.
+
+### Slice 1 decisions and proposed defaults (2026-12-14, to confirm)
+
+The orchestrated slice 1 applied these, each proposed and for the user to
+confirm:
+
+- Rift Bolt 2,100 (was 3,000), the attack input (basic attack); range 30 m.
+- Stretched Mile: 12 s cooldown, 6 s slow.
+- Elsewhere: 4 s incapacitate, no cooldown.
+- Pocket Fold: 3 s stun.
+- Reknit 30% lower: 2,520 at once and 420 a second for 4 s.
+- Fold Shut 5,000.
+- Interstice slows its caster 50%; that slow is undispellable (None).
+- Dispel: every Rift and Arcane effect is Magic, Seamrend included;
+  Unravelled is None.
+- Enemies cannot close Tears.
+- Seamrend and Brimming both apply to Sundering Lance and Seam Collapse
+  (they multiply); Fold Shut takes neither.
+- Bent Haven: 3 allies and 3 enemies at a time (a cap a side, `per_side`
+  in the data, an engine addition).
+- Pare Away: a shield first, else one random buff; Magic only.
+- Restless Space: at most 24 Flux a use (3 enemies of 8). The cap never
+  binds: each of its abilities moves at most 3 enemies (Seam Collapse's
+  and Repulse Seam's area caps, Misplace's single target), so it states
+  what the area caps already give.
+- Misplace is under the Displacement diminishing returns.
+- Ashfall Breach stays an area spell.
+- Damage-taken modifiers add up, then the engine's limit (−90% to +200%,
+  `combat.toml` `modifier_limits`) applies: Bent Haven (20%), Warp Mantle
+  (30%) and Crossing Seam (25%) together lower damage taken by 75%, but
+  only with two Riftcallers: Crossing Seam guards another unit, never its
+  caster. One Riftcaller reaches 50% on itself (Bent Haven and Warp
+  Mantle) and 45% on an ally (Bent Haven and Crossing Seam).
+- A unit's own damage never breaks or wears down the controls on it, for
+  every class: Brimming's burn leaves a stun or incapacitate on the
+  Riftcaller as it is. And its own damage-done changes do not raise the
+  damage it deals itself: Seamrend does not raise Brimming's burn.
+- Score the Air's Flux comes as it is cast (a gain rule on completion),
+  since a ground ability's own gain counts the units it reaches.
+- Ashfall Breach's first pulse lands 1 s after the cast (the zone's first
+  interval), with no separate telegraph delay.
+- Health 30,000 (300 per 1%).
+
+- The bot proof plays the Sunwarden and the default class: against the
+  Sunwarden alone Fold Shut never fires (no run brings it below 30%), so
+  the execute is proved against the default class. To confirm or replace.

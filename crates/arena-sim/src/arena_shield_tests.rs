@@ -794,6 +794,7 @@ fn filtered_damage_modifiers_count_only_their_category_and_units() {
         categories,
         dealer,
         taker,
+        spell: None,
     };
     let shadow = [DamageCategory::Shadow];
     let physical = [DamageCategory::Physical];
@@ -901,6 +902,7 @@ fn modifiers_clamp_to_the_data_limits() {
         categories: &[DamageCategory::Shadow],
         dealer: 0,
         taker: 1,
+        spell: None,
     };
     assert_eq!(
         auras.damage_done_percent_for(blow, 0),

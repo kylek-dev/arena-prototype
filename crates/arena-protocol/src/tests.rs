@@ -1090,10 +1090,10 @@ fn the_wire_layout_is_pinned() {
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
         // round_ticks 600 (0xD8 0x04), preparation_ticks 450 (0xC2 0x03,
-        // protocol 40, ADR 0119), rules 44, data 300 (0xAC 0x02), map 1,
+        // protocol 40, ADR 0119), rules 45, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
         [
-            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 44, 0xAC, 0x02, 1, 1, 0
+            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 45, 0xAC, 0x02, 1, 1, 0
         ]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
@@ -1350,9 +1350,9 @@ fn the_wire_layout_is_pinned() {
     // u32::MAX (five bytes) in a Hit event (variant 4).
     // 19: then the source: variant 0 `Spell` or 1 `Periodic` and the spell
     // index (one byte below 128), or 2 `AutoAttack`, 3 `Environment`.
-    let pulse = u8::try_from(SpellId::named("pulse").index()).unwrap();
-    let mend = u8::try_from(SpellId::named("mend").index()).unwrap();
-    let blight = u8::try_from(SpellId::named("blight").index()).unwrap();
+    let pulse = spell_bytes("pulse");
+    let mend = spell_bytes("mend");
+    let blight = spell_bytes("blight");
     assert_eq!(
         postcard::to_allocvec(&WireEvent::Hit {
             actor: 1,
@@ -1361,7 +1361,7 @@ fn the_wire_layout_is_pinned() {
             source: WireSource::Spell(WireSpell::named("pulse")),
         })
         .unwrap(),
-        [4, 1, 2, 0xB0, 0xEA, 0x01, 0, pulse]
+        tail(&[&[4, 1, 2, 0xB0, 0xEA, 0x01, 0], &pulse])
     );
     assert_eq!(
         postcard::to_allocvec(&WireEvent::Healed {
@@ -1371,7 +1371,7 @@ fn the_wire_layout_is_pinned() {
             source: WireSource::Spell(WireSpell::named("mend")),
         })
         .unwrap(),
-        [5, 1, 2, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F, 0, mend]
+        tail(&[&[5, 1, 2, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F, 0], &mend])
     );
     assert_eq!(
         postcard::to_allocvec(&WireEvent::Hit {
@@ -1381,7 +1381,7 @@ fn the_wire_layout_is_pinned() {
             source: WireSource::Periodic(WireSpell::named("blight")),
         })
         .unwrap(),
-        [4, 0, 1, 5, 1, blight]
+        tail(&[&[4, 0, 1, 5, 1], &blight])
     );
     assert_eq!(postcard::to_allocvec(&WireSource::AutoAttack).unwrap(), [2]);
     assert_eq!(
@@ -1389,8 +1389,8 @@ fn the_wire_layout_is_pinned() {
         [3]
     );
     // 19: an interrupter is (actor, spell, lockout ticks) after `Some`.
-    let quell = u8::try_from(SpellId::named("quell").index()).unwrap();
-    let rift_bolt = u8::try_from(SpellId::named("rift_bolt").index()).unwrap();
+    let quell = spell_bytes("quell");
+    let rift_bolt = spell_bytes("rift_bolt");
     assert_eq!(
         postcard::to_allocvec(&WireEvent::CastInterrupted {
             actor: 1,
@@ -1403,7 +1403,7 @@ fn the_wire_layout_is_pinned() {
             }),
         })
         .unwrap(),
-        [3, 1, rift_bolt, 2, 1, 0, quell, 60]
+        tail(&[&[3, 1], &rift_bolt, &[2, 1, 0], &quell, &[60]])
     );
     // 19: the new events follow `Rejected` (7), in this order.
     assert_eq!(
@@ -1415,7 +1415,7 @@ fn the_wire_layout_is_pinned() {
             duration_ticks: 180,
         })
         .unwrap(),
-        [8, 0, 1, blight, 0, 0xB4, 0x01]
+        tail(&[&[8, 0, 1], &blight, &[0, 0xB4, 0x01]])
     );
     assert_eq!(
         postcard::to_allocvec(&WireEvent::AuraRemoved {
@@ -1426,7 +1426,7 @@ fn the_wire_layout_is_pinned() {
             reason: WireAuraRemoval::Replaced,
         })
         .unwrap(),
-        [10, 0, 1, blight, 0, 3]
+        tail(&[&[10, 0, 1], &blight, &[0, 3]])
     );
     let first_bytes = |event: WireEvent| postcard::to_allocvec(&event).unwrap()[0];
     for (variant, event) in reserved_and_new_events().into_iter().enumerate() {
@@ -1439,11 +1439,11 @@ fn the_wire_layout_is_pinned() {
             source: Some(WireSource::Spell(WireSpell::named("pulse"))),
         })
         .unwrap(),
-        [17, 1, 1, 0, 1, 0, pulse]
+        tail(&[&[17, 1, 1, 0, 1, 0], &pulse])
     );
     // 20: `ControlResisted` follows `Died`: actor, target, spell, control,
     // then the reason (0 `Diminished`, 1 `Immune`).
-    let clout = u8::try_from(SpellId::named("clout").index()).unwrap();
+    let clout = spell_bytes("clout");
     assert_eq!(
         postcard::to_allocvec(&WireEvent::ControlResisted {
             actor: 0,
@@ -1453,7 +1453,7 @@ fn the_wire_layout_is_pinned() {
             reason: WireResisted::Immune,
         })
         .unwrap(),
-        [18, 0, 1, clout, 0, 1]
+        tail(&[&[18, 0, 1], &clout, &[0, 1]])
     );
     // 20: a fighter's diminishing returns are a list of (kind, applications,
     // ticks left) for each kind with a window, in kind order (600 ticks is
@@ -1641,7 +1641,7 @@ fn the_wire_layout_is_pinned() {
             remaining_ticks: 150,
         })
         .unwrap(),
-        [28, 0, 1, blight, 0, 0x96, 0x01]
+        [&[28, 0, 1][..], &blight, &[0, 0x96, 0x01]].concat()
     );
     // An anchor is its kind, the centre as zigzag varints, its ticks left,
     // then its flare (`None` 0, or `Some` 1, the spell and its ticks left);
@@ -1719,11 +1719,16 @@ fn the_wire_layout_is_pinned() {
     // 16: a spell is its index in the combat data (ADR 0093), a varint; the
     // indices come from the data, so the bytes are built from them.
     let blight_id = SpellId::named("blight");
-    let b = u8::try_from(blight_id.index()).unwrap();
-    assert!(b < 0x80, "one varint byte");
+    // One varint byte below 128, two from there (low seven bits first).
+    let index = blight_id.index();
+    let b: Vec<u8> = if index < 0x80 {
+        vec![index as u8]
+    } else {
+        vec![(index & 0x7F) as u8 | 0x80, (index >> 7) as u8]
+    };
     assert_eq!(
         postcard::to_allocvec(&WireSpell::from(blight_id)).unwrap(),
-        [b]
+        b
     );
     // An index the data does not define is refused at decode.
     let past = u16::try_from(SpellId::count()).unwrap();
@@ -1747,15 +1752,15 @@ fn the_wire_layout_is_pinned() {
     .unwrap();
     assert_eq!(
         postcard::to_allocvec(&WireAuras(blight)).unwrap(),
-        [1, b, 0, 1, 0xB3, 0x01, 0]
+        [&[1][..], &b, &[0, 1, 0xB3, 0x01, 0]].concat()
     );
     assert_eq!(
-        postcard::from_bytes::<WireAuras>(&[1, b, 0, 1, 0xB3, 0x01, 0]),
+        postcard::from_bytes::<WireAuras>(&[&[1][..], &b, &[0, 1, 0xB3, 0x01, 0]].concat()),
         Ok(WireAuras(blight))
     );
     // More than MAX_AURAS is refused.
     let mut too_many = vec![17];
-    too_many.extend([b, 0, 1, 1, 0].repeat(17));
+    too_many.extend([&b[..], &[0, 1, 1, 0]].concat().repeat(17));
     assert!(postcard::from_bytes::<WireAuras>(&too_many).is_err());
     // 16: cooldowns list only the spells cooling down, as (gap, ticks)
     // pairs in index order: spell 1 at 5 ticks and the last spell at 300
@@ -1814,27 +1819,16 @@ fn the_wire_layout_is_pinned() {
         })
         .encode(),
         // variant 1, seq 300 (varint), x -1000 / z 707 (zigzag varints),
-        // facing 0xC000, jump, WireAction::Cast { the attack spell's index,
-        // Some(3) }, view_tick 120, cast_buffer 12.
+        // facing 0xC000, jump, WireAction::Cast { the attack spell's index
+        // (a varint), Some(3) }, view_tick 120, cast_buffer 12.
         [
-            1,
-            0xAC,
-            0x02,
-            0xCF,
-            0x0F,
-            0x86,
-            0x0B,
-            0x80,
-            0x80,
-            0x03,
-            1,
-            1,
-            u8::try_from(SpellId::attack().index()).unwrap(),
-            1,
-            3,
-            120,
-            12
+            &[
+                1, 0xAC, 0x02, 0xCF, 0x0F, 0x86, 0x0B, 0x80, 0x80, 0x03, 1, 1
+            ][..],
+            &postcard::to_allocvec(&WireSpell::from(SpellId::attack())).unwrap(),
+            &[1, 3, 120, 12],
         ]
+        .concat()
     );
     // Scoreboard golden suffix: `scoreboard: None, roster: None, events: []`
     // ends in `[0, 0, 0]`; `scoreboard: Some([s0, s1])` pins exact
@@ -3762,9 +3756,9 @@ fn seat_classes_decode_within_bounds() {
     }
     // A class without a kit cannot be seated, even with its own resources.
     let mut unbuilt = snapshot.clone();
-    let kit = arena_sim::spells::class_kit(Class::Riftcaller);
+    let kit = arena_sim::spells::class_kit(Class::Wildkeeper);
     assert!(!kit.playable);
-    unbuilt.fighters[0].class = WireClass(Class::Riftcaller);
+    unbuilt.fighters[0].class = WireClass(Class::Wildkeeper);
     unbuilt.fighters[0].health = kit.max_health;
     unbuilt.fighters[0].resources = WireResources(
         Resources::from_slice(&kit.resources.iter().map(|r| r.start).collect::<Vec<_>>()).unwrap(),
@@ -3920,12 +3914,12 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
     );
     let bytes = postcard::to_allocvec(&resolved).unwrap();
     assert!(ServerMessage::decode(&frame_with_event_bytes(&with_spell_past(&bytes, 2))).is_err());
-    for bad in [
-        u8::try_from(WireSpell::named("test_ground_font").index()).unwrap(),
-        u8::try_from(WireSpell::named("pulse").index()).unwrap(),
-    ] {
-        let mut bytes = bytes.clone();
-        bytes[2] = bad;
+    for bad in ["test_ground_font", "pulse"] {
+        let bytes = postcard::to_allocvec(&WireEvent::AreaResolved {
+            actor: 1,
+            spell: WireSpell::named(bad),
+        })
+        .unwrap();
         assert!(ServerMessage::decode(&frame_with_event_bytes(&bytes)).is_err());
     }
     let mut far = bytes.clone();
@@ -3936,12 +3930,14 @@ fn every_new_event_round_trips_and_malformed_bytes_are_refused() {
     let resisted = reserved_and_new_events().pop().unwrap();
     let mut bytes = postcard::to_allocvec(&resisted).unwrap();
     assert_eq!(bytes[0], 18);
-    bytes[5] = 3;
+    // The reason is last (the spell index before it may take two bytes).
+    let reason = bytes.len() - 1;
+    bytes[reason] = 3;
     assert_eq!(
         ServerMessage::decode(&frame_with_event_bytes(&bytes)),
         Err(DecodeError::Malformed)
     );
-    bytes[5] = 2;
+    bytes[reason] = 2;
     assert_eq!(
         ServerMessage::decode(&frame_with_event_bytes(&bytes)),
         Err(DecodeError::OverLimit)
@@ -3971,6 +3967,10 @@ fn events_the_rules_could_not_send_are_refused() {
         effect,
         duration_ticks,
     };
+    // The fixture's Test Tear (the Riftcaller's Tear is kind 0).
+    let test_tear = arena_sim::anchors::AnchorKind::named("test_tear")
+        .unwrap()
+        .0;
     let anchor = |actor, kind, at, change| WireEvent::Anchor {
         actor,
         kind,
@@ -4244,15 +4244,15 @@ fn events_the_rules_could_not_send_are_refused() {
         ),
         anchor(
             0,
-            0,
+            test_tear,
             [arena_sim::arena::MAX_GROUND_COORD + 1, 0],
             WireAnchorChange::Expired,
         ),
-        anchor(2, 0, [0, 0], WireAnchorChange::Dropped),
-        anchor(0, 0, [0, 0], WireAnchorChange::Opened(pulse)),
+        anchor(2, test_tear, [0, 0], WireAnchorChange::Dropped),
+        anchor(0, test_tear, [0, 0], WireAnchorChange::Opened(pulse)),
         anchor(
             0,
-            0,
+            test_tear,
             [0, 0],
             WireAnchorChange::Consumed(WireSpell::named("test_score")),
         ),
@@ -4334,30 +4334,30 @@ fn events_the_rules_could_not_send_are_refused() {
         // consumed by those that use it, and closed by the rules.
         anchor(
             1,
-            0,
+            test_tear,
             [-5, 5],
             WireAnchorChange::Opened(WireSpell::named("test_score")),
         ),
         anchor(
             0,
-            0,
+            test_tear,
             [0, 0],
             WireAnchorChange::Consumed(WireSpell::named("test_collapse")),
         ),
         anchor(
             0,
-            0,
+            test_tear,
             [0, 0],
             WireAnchorChange::Consumed(WireSpell::named("test_step")),
         ),
         anchor(
             0,
-            0,
+            test_tear,
             [0, 0],
             WireAnchorChange::Consumed(WireSpell::named("test_rift")),
         ),
-        anchor(0, 0, [0, 0], WireAnchorChange::Replaced),
-        anchor(1, 0, [0, 0], WireAnchorChange::Dropped),
+        anchor(0, test_tear, [0, 0], WireAnchorChange::Replaced),
+        anchor(1, test_tear, [0, 0], WireAnchorChange::Dropped),
         transfer(
             0,
             1,
@@ -5971,7 +5971,7 @@ fn anchors_reach_everyone_and_impossible_ones_are_refused() {
     let mut fighters = arena.fighters().to_vec();
     let at = fighters[0].position;
     let tear = |dx: i32, flare| arena_sim::anchors::Anchor {
-        kind: arena_sim::anchors::AnchorKind(0),
+        kind: arena_sim::anchors::AnchorKind::named("test_tear").unwrap(),
         centre: Position {
             x: at.x + dx,
             z: at.z,

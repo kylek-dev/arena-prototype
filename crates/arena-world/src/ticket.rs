@@ -979,8 +979,8 @@ mod tests {
         assert_eq!(offered_class(Some("nightblade")), Ok(Class::Nightblade));
         // A class whose kit is not built yet is refused.
         assert_eq!(
-            offered_class(Some("riftcaller")),
-            Err(ClassError::NotPlayable(Class::Riftcaller))
+            offered_class(Some("wildkeeper")),
+            Err(ClassError::NotPlayable(Class::Wildkeeper))
         );
         assert_eq!(
             seat_class(Some("paladin")),
@@ -989,8 +989,8 @@ mod tests {
         assert_eq!(seat_class(Some("gladiator")), Ok(Class::Gladiator));
         assert_eq!(seat_class(Some("nightblade")), Ok(Class::Nightblade));
         assert_eq!(
-            seat_class(Some("riftcaller")),
-            Err(ClassError::NotPlayable(Class::Riftcaller))
+            seat_class(Some("wildkeeper")),
+            Err(ClassError::NotPlayable(Class::Wildkeeper))
         );
 
         let created = issue_match_with_classes(
@@ -1016,7 +1016,7 @@ mod tests {
             );
         }
         // Classes nobody may play, or more classes than seats, issue nothing.
-        assert!(issue_match_with_classes(&key(1), 1, &[Class::Riftcaller], 0, 100).is_none());
+        assert!(issue_match_with_classes(&key(1), 1, &[Class::Wildkeeper], 0, 100).is_none());
         assert!(issue_match_with_classes(&key(1), 1, &[Class::Test; 3], 0, 100).is_none());
         assert!(
             issue_seats(
@@ -1024,7 +1024,7 @@ mod tests {
                 1,
                 None,
                 &[Holder {
-                    class: Some(Class::Riftcaller),
+                    class: Some(Class::Wildkeeper),
                     ..Holder::default()
                 }],
                 &[],
@@ -1053,7 +1053,7 @@ mod tests {
         let mut bytes = [Class::DEFAULT.index(); MAX_TEAM * 2];
         for (seat, index) in [
             (0, u8::try_from(Class::ALL.len()).unwrap()),
-            (1, Class::Riftcaller.index()),
+            (1, Class::Wildkeeper.index()),
             (2, Class::PlagueDoctor.index()),
         ] {
             let mut bad = bytes;

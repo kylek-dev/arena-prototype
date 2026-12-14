@@ -208,7 +208,7 @@ mod tests {
         .unwrap();
         let mut fighters = seated.fighters().to_vec();
         fighters[0].anchors = vec![Anchor {
-            kind: AnchorKind(0),
+            kind: AnchorKind::named("test_tear").unwrap(),
             centre: Position {
                 x: 3_000,
                 z: -2_000,
@@ -217,7 +217,7 @@ mod tests {
             flare: None,
         }];
         fighters[1].anchors = vec![Anchor {
-            kind: AnchorKind(0),
+            kind: AnchorKind::named("test_tear").unwrap(),
             centre: Position {
                 x: -1_000,
                 z: 4_000,

@@ -66,3 +66,7 @@ A held unit is immune as the control's `immune` says, through the existing immun
 ## Amendment (2026-12-13, Phase 3a Nightblade)
 
 `ApplyAura` may also be one of an ability's own effects (a `Conditional`'s branches included), not only a ground zone's rule: Hollow Rend puts on the Nightblade's real Gloomscar, so a Gloomscar cast, a Hollow Rend and Twinfang Cut's refresh all start the one aura over and two never stack (the user's decision 3). The same checks hold (an ability and an effect that exist, a plain lasting effect, harmful toward enemies only), plus: never in a proc's or trigger's effects, and not on an ability at either side (`EnemyOrFriendly`) without an area. Harmful immunity refuses it as it refuses the named ability's aura. `RULES_VERSION` 38.
+
+## Amendment: a unit's own damage (2026-12-14, proposed)
+
+The Riftcaller's Brimming burns its bearer every second, and every blow on a unit counted: a burn broke the incapacitate on it and added to a fear's or root's threshold. Now a blow a unit deals itself never breaks the controls on it and does not count toward a threshold, for every class; blows from anyone else, an ally included, count as before. Nothing new is stored. `RULES_VERSION` 45.

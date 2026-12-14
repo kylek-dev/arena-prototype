@@ -461,7 +461,14 @@ pub const PROTOCOL_VERSION: u16 = 43;
 ///    every listed spell (`TargetAurasDamage`, the PlagueDoctor's Virulent
 ///    Load: +10% Poison damage, strain ticks included, against a target
 ///    carrying both its strains; ADR 0098 amended).
-pub const RULES_VERSION: u32 = 44;
+/// 45: a zone capped a side (`per_side`, the Riftcaller's Bent Haven, ADR
+///    0102 amended): a `Both` area's `max_targets` caps allies and enemies
+///    apart; and a damage-done bonus that leaves one ability alone
+///    (`DamageDone` `except_ability`, Seamrend and Fold Shut, ADR 0103
+///    amended); a unit's own damage neither breaks the controls on it
+///    (ADR 0118 amended) nor is raised by its damage-done changes (ADR
+///    0103 amended): Brimming's burn.
+pub const RULES_VERSION: u32 = 45;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub

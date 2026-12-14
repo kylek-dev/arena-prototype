@@ -1485,6 +1485,11 @@ pub struct ZoneData {
     /// the first to enter until they leave.
     #[serde(default)]
     pub slots: crate::zones::SlotOrder,
+    /// A `Both` area only: `max_targets` caps each side apart, so up to
+    /// that many allies and that many enemies hold slots at once (Bent
+    /// Haven's 3 and 3). Default `false`: one cap over both sides.
+    #[serde(default)]
+    pub per_side: bool,
     /// What the zone does, and when.
     pub rules: Vec<ZoneRuleData>,
 }
@@ -2136,6 +2141,11 @@ pub enum EffectData {
         category: Option<DamageCategory>,
         #[serde(default)]
         except_caster: bool,
+        /// Blows of this ability (any class's) are left unchanged: Seamrend's
+        /// Arcane bonus leaves Fold Shut alone (the Riftcaller's slice 1,
+        /// 2026-12-14). Default none.
+        #[serde(default)]
+        except_ability: Option<String>,
         /// This effect's own dispel type, over the ability's (ADR 0105).
         #[serde(default)]
         dispel: Option<crate::dispel::DispelType>,
@@ -5456,6 +5466,11 @@ fn validate_lingering(
     if zone.rules.is_empty() {
         errors.push(format!("{at}: `rules` is empty"));
     }
+    if zone.per_side && area.affects != Side::Both {
+        errors.push(format!(
+            "{at}: `per_side` caps allies and enemies apart, so it needs `affects = \"Both\"`"
+        ));
+    }
     for (index, rule) in zone.rules.iter().enumerate() {
         let at = format!("{at} rule {}", index + 1);
         let side = match rule.affects {
@@ -6455,6 +6470,19 @@ fn validate_references(
             }
             for id in named {
                 aura(id, &at, "ability", errors);
+            }
+            // A damage modifier's exempt ability exists.
+            for effect in ability.leaves() {
+                if let EffectData::DamageDone {
+                    except_ability: Some(id),
+                    ..
+                } = effect
+                    && ability_of(id).is_none()
+                {
+                    errors.push(format!(
+                        "{at}: `except_ability` names `{id}`, which no class file defines"
+                    ));
+                }
             }
             // What a consume takes deals damage over time (ADR 0116).
             for effect in ability.leaves() {

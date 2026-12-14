@@ -151,6 +151,9 @@ fail without one).
 | `TargetPurgeable` | | The target bears a buff the rule's own purge takes, by that ability's types and tiers (Rend the Ward's shield or Magic buff); the rule's ability must purge. |
 | `TargetNotImmune` | | None of what the rule's ability does to its target is refused by the target's immunities, read from that ability's data: its damage (all damage, or one of its categories), the debuffs it leaves (crowd control, roots and slows, every harmful effect) and its knockbacks, pulls and teleports. Keeps a slow-keeping rule (`TargetLacksAura` of its own slow) from firing into an immunity to slows every global cooldown. The rule's ability must deal damage, leave a debuff or move its target. |
 | `SummonNearTarget` | `unit`, `within_mm` | One of the bot's living `unit`s stands within that distance of the rule's target, centre to centre (Clutching Dead's Ghoul beside the target). |
+| `AnchorsAtLeast` / `AnchorsBelow` | `anchor`, `count` (1 to the anchor's cap with every raise) | The bot holds at least / fewer than that many idle anchors of `anchor`, a kind of its own class's `[[anchors]]` (the Riftcaller's Tears); a flaring one (Seam Collapse's) is spent and does not count. |
+| `EnemyNearAnchor` | `anchor`, `within_mm`, `at_least` (1–3, default 1) | That many enemies stand within that distance of one of the bot's idle anchors, any of them (Seam Collapse's pull). |
+| `AnchorNearTarget` | `anchor`, `within_mm` | One of the bot's idle anchors stands within that distance of the rule's target (Misplace's Tear within 20 m of it). |
 | `InCombat` / `OutOfCombat` | | The bot has (not) dealt or taken damage within `resources.out_of_combat_ms` (ADR 0112): Draw the Veil costs no cooldown out of combat. |
 
 Reaction times are milliseconds rounded to the nearest tick (667 ms is 20
@@ -164,9 +167,9 @@ hold with `on` or `chance_percent`; an ability that does not exist or is outside
 (`ability`, `Ready`, `Cooling`); an unknown ability in an aura condition,
 `range_of` or `marked_with`; an `on` that does not fit the ability's target
 (an enemy for a self ability, or the reverse); percentages, chances,
-amounts, distances, waits, enemy counts, charge counts and summon counts
-out of bounds; `TargetNotImmune` on an ability that neither damages, leaves
-a debuff nor moves its target; a resource the class lacks; a unit unknown or not of the
+amounts, distances, waits, enemy counts, charge counts, summon counts and
+anchor counts out of bounds; `TargetNotImmune` on an ability that neither damages, leaves
+a debuff nor moves its target; a resource the class lacks; a unit or anchor unknown or not of the
 class; both or neither of `mm` and `range_of`; a
 missing `search_arrive_mm` or one outside 1 to 65,535; more than
 64 rules or 8 conditions a rule; an empty list; a second file for one class;
@@ -179,7 +182,8 @@ Phase 3 step c requires that a class's bots use its whole kit:
 its opponents (`PROOFS`): for the Gladiator and the Nightblade itself, the
 classes proved before it and the default class; from the Sunwarden on one
 fixed opponent (the user's decision 2026-12-13: no sweep against every
-class, balance across classes is Phase 4.2's), 1v1
+class, balance across classes is Phase 4.2's; the Riftcaller adds the
+default class, below), 1v1
 and 2v2, 4 matches per opponent, team size and seed, seeds 1 to 4,
 counting team 0's uses only. Each format counts on its own: its runs must
 use every ability of the kit that can apply there (an ability only for a
@@ -317,3 +321,40 @@ or the target within 10 m with Mana to spare, never into an immunity to
 slows (`TargetNotImmune`: before 2026-12-14 4.6 of its 5.1 darts a match
 went into the Gladiator's, taking the global cooldowns Bile Needle
 needed); Bile Needle as the builder.
+
+## The Riftcaller
+
+`assets/data/bots/riftcaller.toml`, from its gameplay loop and guide; its
+proof opponents are the Sunwarden (a melee that closes in, to throw back
+onto a Tear, peel and slow; stuns to break, Ember Mend to interrupt and
+Magic shields for Pare Away) and the default class. The default class is
+there for Fold Shut, an execute below 30% health: no Riftcaller bot run
+against the Sunwarden alone brings one that low, before or after the
+caster policy above (tried again 2026-12-14), so the execute never fires
+against it.
+Interstice below 25% in combat, then a hold while inside it; Break Free;
+Unthread on any cast past 467 ms, Soundless Rift on one while Unthread
+cools. Defence: Warp Mantle below 60% in combat; Misplace a target within
+6 m onto a Tear within 20 m of it; Repulse Seam with an enemy within 5 m;
+Pocket Fold a free target within 6 m once Repulse Seam cools, then
+Soundless Rift it (its spells) once the fold cools; Stepthrough below 70%
+with an enemy within 5 m and Repulse Seam spent; Frictionless when
+snared (not by its own Interstice); Reknit below 55%; Crossing Seam on an
+ally below 50%; Bent Haven at a hurt ally's feet or its own; Elsewhere
+the target below 40% with Reknit, Pocket Fold and Stepthrough spent, then
+a hold while it is gone. Burst and spenders: Seamrend in combat with a
+Tear out and 40 Flux on a controlled target, or one 12 m off or more;
+Sundering Lance inside it into a control or beyond 8 m, with 40 Flux;
+Fold Shut below its threshold; Seam Collapse once an enemy stands within
+4.5 m of a Tear; Elsewhere the other enemy inside Seamrend while it is
+free and beyond 8 m; Pare Away a free target bearing a buff it takes,
+from 55 Flux; Ashfall Breach on a snared or controlled target; Sundering
+Lance into a control with 40 Flux, else Rift Bolt into it. Then Score the
+Air at the target's feet 12 to 28 m off with fewer than two Tears out;
+Stretched Mile a free target within 15 m without it; Sundering Lance
+from 60 Flux beyond 8 m; Score the Air with no Tear out; and Rift Bolt,
+the attack input, as the filler. Its 2 s and 1.5 s casts wait out a free
+melee's interrupt reach (Chainbite's 8 m): measured 2026-12-14, Lances
+started on a free melee completed 4 times in 21 (Chainbite, Severed Word
+and stuns took the rest), and Rift Bolt rules beyond 20 m and 12 m above
+every burst rule had cast nothing else at the policy's 24 m.

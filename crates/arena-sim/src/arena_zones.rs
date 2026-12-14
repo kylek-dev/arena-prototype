@@ -180,8 +180,58 @@ fn resolve(owner: usize, area: &mut GroundArea, before: Before, out: &mut Outcom
     }
 }
 
+/// Who holds a zone's slots this tick (ADR 0102): of the units `inside`
+/// (in area order), at most `cap` by [`SlotOrder`], `Nearest` the first
+/// ones, `FirstIn` those that held one (`held`) and then the first others
+/// into the free slots. `side_of` splits the cap (a `per_side` zone: its
+/// owner's allies `true`, ADR 0102 amended); `false` for all keeps one cap.
+pub(super) fn pick_holders(
+    order: SlotOrder,
+    inside: &[usize],
+    cap: usize,
+    held: impl Fn(usize) -> bool,
+    side_of: impl Fn(usize) -> bool,
+) -> Vec<usize> {
+    match order {
+        SlotOrder::Nearest => {
+            let mut taken = [0usize; 2];
+            inside
+                .iter()
+                .copied()
+                .filter(|&unit| {
+                    let count = &mut taken[usize::from(side_of(unit))];
+                    *count < cap && {
+                        *count += 1;
+                        true
+                    }
+                })
+                .collect()
+        }
+        SlotOrder::FirstIn => {
+            let mut free = [cap; 2];
+            for &unit in inside.iter().filter(|&&unit| held(unit)) {
+                let count = &mut free[usize::from(side_of(unit))];
+                *count = count.saturating_sub(1);
+            }
+            inside
+                .iter()
+                .copied()
+                .filter(|&unit| {
+                    let count = &mut free[usize::from(side_of(unit))];
+                    held(unit)
+                        || (*count > 0 && {
+                            *count -= 1;
+                            true
+                        })
+                })
+                .collect()
+        }
+    }
+}
+
 /// One tick of a zone: who holds its slots now (units of its side inside
-/// it and in sight of its centre, at most its cap, [`SlotOrder`]), then
+/// it and in sight of its centre, at most its cap, or its cap a side with
+/// `per_side`, [`SlotOrder`]), then
 /// its rules: `Leave` on living units that lost a slot, `Enter` and
 /// `FirstEnter` on those that took one, `Inside` auras on every holder,
 /// `Tick` when due, and on its last tick `End`. An untargetable enemy
@@ -221,24 +271,11 @@ fn update_zone(
     );
     let reached = |unit: usize| !untargetable_enemy(before.slots, before.pre_combat, owner, unit);
     let cap = usize::from(shape.max_targets);
-    let holders: Vec<usize> = match zone.slots {
-        SlotOrder::Nearest => inside.iter().copied().take(cap).collect(),
-        SlotOrder::FirstIn => {
-            let kept = inside.iter().filter(|&&unit| area.holds(unit)).count();
-            let mut free = cap.saturating_sub(kept);
-            inside
-                .iter()
-                .copied()
-                .filter(|&unit| {
-                    area.holds(unit)
-                        || (free > 0 && {
-                            free -= 1;
-                            true
-                        })
-                })
-                .collect()
-        }
-    };
+    // With `per_side` the cap is each side's (Bent Haven): a unit counts
+    // against its own side's slots only; otherwise one count for all.
+    let side_of =
+        |unit: usize| zone.per_side && super::friendly(before.slots, owner, unit) == Some(true);
+    let holders = pick_holders(zone.slots, &inside, cap, |unit| area.holds(unit), side_of);
     let held = bits(&holders);
     // Those who lost their slot (in actor order): the living leave.
     for unit in units(area.holders & !held) {

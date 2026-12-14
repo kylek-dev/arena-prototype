@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use arena_sim::TICKS_PER_SECOND;
+use arena_sim::anchors::AnchorKind;
 use arena_sim::arena::{CastAction, Combatant, Position};
 use arena_sim::auras::AuraEffect;
 use arena_sim::classes::{Class, Resource};
@@ -27,7 +28,7 @@ use crate::policy::Rng;
 /// Every bot file, embedded. A class with no file of its own plays the
 /// list of the first class it `includes` (the melee fixture plays the test
 /// class's); every class a seat may play must have one or the other.
-pub const BOT_FILES: [Source<'static>; 6] = [
+pub const BOT_FILES: [Source<'static>; 7] = [
     Source {
         path: "assets/data/bots/gladiator.toml",
         text: include_str!("../../../assets/data/bots/gladiator.toml"),
@@ -51,6 +52,10 @@ pub const BOT_FILES: [Source<'static>; 6] = [
     Source {
         path: "assets/data/bots/test.toml",
         text: include_str!("../../../assets/data/bots/test.toml"),
+    },
+    Source {
+        path: "assets/data/bots/riftcaller.toml",
+        text: include_str!("../../../assets/data/bots/riftcaller.toml"),
     },
 ];
 
@@ -245,6 +250,25 @@ pub enum ConditionData {
     /// rule's target, centre to centre: "a Ghoul beside the target"
     /// (Clutching Dead's longer stun, Carrion Bloom's burst).
     SummonNearTarget { unit: String, within_mm: u32 },
+    /// The bot holds at least `count` idle anchors of `anchor` (a kind of
+    /// its class's `[[anchors]]`): "two Tears out".
+    AnchorsAtLeast { anchor: String, count: u32 },
+    /// It holds fewer than `count` (1 to the kind's highest cap): "room
+    /// for another Tear".
+    AnchorsBelow { anchor: String, count: u32 },
+    /// At least `at_least` enemies it may target (players or summons)
+    /// stand within `within_mm` of one of its idle anchors of `anchor`:
+    /// "an enemy beside a Tear" (Seam Collapse).
+    EnemyNearAnchor {
+        anchor: String,
+        within_mm: u32,
+        #[serde(default = "one")]
+        at_least: u32,
+    },
+    /// One of its idle anchors of `anchor` stands within `within_mm` of
+    /// the rule's target, centre to centre (Misplace's Tear near the
+    /// target).
+    AnchorNearTarget { anchor: String, within_mm: u32 },
     /// The bot is in combat (it dealt or took damage within
     /// `resources.out_of_combat_ms`, ADR 0112).
     InCombat,
@@ -254,6 +278,10 @@ pub enum ConditionData {
 
 const fn own_by_default() -> bool {
     true
+}
+
+const fn one() -> u32 {
+    1
 }
 
 /// A resolved rule.
@@ -325,6 +353,23 @@ pub enum Condition {
     },
     SummonNearTarget {
         kind: SummonId,
+        within_mm: u32,
+    },
+    AnchorsAtLeast {
+        kind: AnchorKind,
+        count: u32,
+    },
+    AnchorsBelow {
+        kind: AnchorKind,
+        count: u32,
+    },
+    EnemyNearAnchor {
+        kind: AnchorKind,
+        within_mm: u32,
+        at_least: u32,
+    },
+    AnchorNearTarget {
+        kind: AnchorKind,
         within_mm: u32,
     },
     InCombat,
@@ -826,9 +871,76 @@ fn resolve_condition(
             kind: own_unit(class, unit, at, errors)?,
             within_mm: within(*within_mm, errors),
         },
+        ConditionData::AnchorsAtLeast { anchor, count } => {
+            let kind = own_anchor(class, anchor, at, errors)?;
+            anchor_count(kind, *count, anchor, at, errors);
+            Condition::AnchorsAtLeast {
+                kind,
+                count: *count,
+            }
+        }
+        ConditionData::AnchorsBelow { anchor, count } => {
+            let kind = own_anchor(class, anchor, at, errors)?;
+            anchor_count(kind, *count, anchor, at, errors);
+            Condition::AnchorsBelow {
+                kind,
+                count: *count,
+            }
+        }
+        ConditionData::EnemyNearAnchor {
+            anchor,
+            within_mm,
+            at_least,
+        } => {
+            if !(1..=MAX_ENEMIES).contains(at_least) {
+                errors.push(format!(
+                    "{at}: `at_least` is {at_least}, must be 1 to {MAX_ENEMIES}"
+                ));
+            }
+            Condition::EnemyNearAnchor {
+                kind: own_anchor(class, anchor, at, errors)?,
+                within_mm: within(*within_mm, errors),
+                at_least: *at_least,
+            }
+        }
+        ConditionData::AnchorNearTarget { anchor, within_mm } => Condition::AnchorNearTarget {
+            kind: own_anchor(class, anchor, at, errors)?,
+            within_mm: within(*within_mm, errors),
+        },
         ConditionData::InCombat => Condition::InCombat,
         ConditionData::OutOfCombat => Condition::OutOfCombat,
     })
+}
+
+/// The anchor kind `id` of `class`'s own `[[anchors]]`, or an error.
+fn own_anchor(class: Class, id: &str, at: &str, errors: &mut Vec<String>) -> Option<AnchorKind> {
+    let own = CombatData::embedded()
+        .class_of(class)
+        .is_some_and(|file| file.anchors.iter().any(|anchor| anchor.id == id));
+    match AnchorKind::named(id) {
+        Some(kind) if own => Some(kind),
+        Some(_) => {
+            errors.push(format!(
+                "{at}: `anchor`: `{id}` is not an anchor of the `{}` class",
+                class.id()
+            ));
+            None
+        }
+        None => {
+            errors.push(format!("{at}: `anchor`: unknown anchor `{id}`"));
+            None
+        }
+    }
+}
+
+/// Checks an anchor count: 1 to the most of `kind` one owner can hold.
+fn anchor_count(kind: AnchorKind, count: u32, id: &str, at: &str, errors: &mut Vec<String>) {
+    let most = kind.kit().max_cap();
+    if count == 0 || count as usize > most {
+        errors.push(format!(
+            "{at}: `count` is {count}, must be 1 to the most `{id}` anchors one owner holds ({most})"
+        ));
+    }
 }
 
 /// The unit `id` of `class`'s own `[[units]]`, or an error.
@@ -900,6 +1012,16 @@ impl View<'_> {
                     .unit
                     .is_some_and(|unit| unit.owner == self.actor && unit.kind == kind)
         })
+    }
+
+    /// Where the bot's idle anchors of `kind` stand (a flaring one is
+    /// already spent).
+    fn anchors(&self, kind: AnchorKind) -> impl Iterator<Item = Position> + '_ {
+        self.me()
+            .anchors
+            .iter()
+            .filter(move |anchor| anchor.kind == kind && anchor.flare.is_none())
+            .map(|anchor| anchor.centre)
     }
 
     fn distance_squared(&self, index: usize) -> i64 {
@@ -1197,6 +1319,28 @@ pub fn holds(
                     <= i64::from(*within_mm).pow(2)
             })
         }),
+        Condition::AnchorsAtLeast { kind, count } => view.anchors(*kind).count() >= *count as usize,
+        Condition::AnchorsBelow { kind, count } => view.anchors(*kind).count() < *count as usize,
+        Condition::EnemyNearAnchor {
+            kind,
+            within_mm,
+            at_least,
+        } => {
+            let near = (0..view.fighters.len())
+                .filter(|&index| view.targetable(index))
+                .filter(|&index| {
+                    let at = view.fighters[index].position;
+                    view.anchors(*kind)
+                        .any(|anchor| anchor.distance_squared(at) <= i64::from(*within_mm).pow(2))
+                })
+                .count();
+            near >= *at_least as usize
+        }
+        Condition::AnchorNearTarget { kind, within_mm } => them.is_some_and(|them| {
+            view.anchors(*kind).any(|anchor| {
+                anchor.distance_squared(them.position) <= i64::from(*within_mm).pow(2)
+            })
+        }),
         Condition::InCombat => me.tempo.in_combat(),
         Condition::OutOfCombat => !me.tempo.in_combat(),
     }
@@ -1374,7 +1518,7 @@ mod tests {
         assert!(!data.rules_for(Class::Sunwarden).is_empty());
         assert!(!data.rules_for(Class::Necromancer).is_empty());
         // No list for a class nobody may play.
-        assert!(data.rules_for(Class::Riftcaller).is_empty());
+        assert!(data.rules_for(Class::Wildkeeper).is_empty());
     }
 
     /// `EnemiesWithin` reads an ability's reach with `range_of`: its range,
@@ -1526,8 +1670,8 @@ mod tests {
         );
         // A class nobody may play yet has no bots.
         let errors = with(Source {
-            path: "assets/data/bots/riftcaller.toml",
-            text: "class = \"riftcaller\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"break_free\"\n",
+            path: "assets/data/bots/wildkeeper.toml",
+            text: "class = \"wildkeeper\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"break_free\"\n",
         })
         .expect_err("refused");
         assert!(
@@ -2176,6 +2320,197 @@ mod tests {
         assert_refused(
             "class = \"gladiator\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"broadside\"\nwhen = [{ type = \"SummonsAtLeast\", unit = \"ghoul\", count = 1 }]\n",
             "`ghoul` is not a unit of the `gladiator` class",
+        );
+    }
+
+    /// The Riftcaller's Tear conditions (Phase 3 step c): how many idle
+    /// Tears the bot holds, whether an enemy stands beside one, and
+    /// whether one stands near the rule's target; a flaring Tear and
+    /// another owner's do not count.
+    /// The Riftcaller's Sundering Lance (a 2 s cast) waits while a free
+    /// melee stands within its interrupt's reach (8 m): into a control or
+    /// from farther it is cast; a free melee beside it gets the filler.
+    /// Measured 2026-12-14: Lances started on a free melee in Seamrend
+    /// completed 4 times in 21.
+    #[test]
+    fn the_riftcaller_lances_only_what_cannot_interrupt_it() {
+        let mut me = Combatant::of_class(Class::Riftcaller, Position { x: 0, z: 0 }, 0);
+        me.set_resource(Resource::from_name("Flux").unwrap(), 100);
+        let lance = SpellId::named("sundering_lance");
+        for &spell in &class_kit(Class::Riftcaller).spells {
+            if spell != lance {
+                me.cooldowns[spell.index()] = 3_000;
+            }
+        }
+        me.auras.apply(Aura {
+            spell: SpellId::named("seamrend"),
+            effect: 0,
+            caster: 0,
+            remaining_ticks: 300,
+            amount: 0,
+        });
+        let rules = BotData::embedded().rules_for(Class::Riftcaller);
+        let mut rng = Rng::new(1);
+        let mut choose_at = |z: i32, stunned: bool| {
+            let mut enemy = Combatant::of_class(Class::Sunwarden, Position { x: 0, z }, 0);
+            if stunned {
+                let fold = SpellId::named("pocket_fold");
+                enemy.auras.apply(Aura {
+                    spell: fold,
+                    effect: 0,
+                    caster: 0,
+                    remaining_ticks: 90,
+                    amount: 0,
+                });
+            }
+            let fighters = [me.clone(), enemy];
+            choose(rules, &view(&fighters, Some(1)), &mut rng)
+        };
+        assert_eq!(choose_at(-4_000, false), None);
+        assert_eq!(choose_at(-4_000, true), cast("sundering_lance", 1));
+        assert_eq!(choose_at(-10_000, false), cast("sundering_lance", 1));
+    }
+
+    #[test]
+    fn anchor_conditions_count_the_bots_own_idle_tears() {
+        use arena_sim::anchors::{Anchor, Flare};
+        let tear = AnchorKind::named("tear").unwrap();
+        let placed = |x: i32, z: i32| Anchor {
+            kind: tear,
+            centre: Position { x, z },
+            remaining_ticks: 100,
+            flare: None,
+        };
+        let mut me = Combatant::of_class(Class::Riftcaller, Position { x: 0, z: 0 }, 0);
+        let mut flaring = placed(0, -10_000);
+        flaring.flare = Some(Flare {
+            spell: SpellId::named("seam_collapse"),
+            remaining_ticks: 6,
+        });
+        // One Tear 6 m behind the bot, one flaring on the target.
+        me.anchors = vec![placed(0, 6_000), flaring];
+        let mut other = Combatant::of_class(Class::Riftcaller, Position { x: 0, z: -20_000 }, 0);
+        // An enemy Riftcaller's Tear beside the target counts for nobody.
+        other.anchors = vec![placed(0, -10_500)];
+        let enemy = gladiator(0, -10_000);
+        let fighters = [
+            me.clone(),
+            enemy.clone(),
+            Combatant::of_class(Class::Test, Position { x: 50_000, z: 0 }, 0),
+            other,
+        ];
+        let v = view(&fighters, Some(1));
+        let check = |condition: Condition, v: &View<'_>| holds(&condition, v, None, Some(1));
+        let at_least = |count| Condition::AnchorsAtLeast { kind: tear, count };
+        let below = |count| Condition::AnchorsBelow { kind: tear, count };
+        assert!(check(at_least(1), &v));
+        assert!(!check(at_least(2), &v), "a flaring Tear is spent");
+        assert!(check(below(2), &v));
+        assert!(!check(below(1), &v));
+        let near_target = |within_mm| Condition::AnchorNearTarget {
+            kind: tear,
+            within_mm,
+        };
+        // The idle Tear is 16 m from the target.
+        assert!(check(near_target(16_000), &v));
+        assert!(!check(near_target(15_000), &v));
+        let enemy_near = |within_mm, at_least| Condition::EnemyNearAnchor {
+            kind: tear,
+            within_mm,
+            at_least,
+        };
+        assert!(!check(enemy_near(5_000, 1), &v));
+        // The enemy walks up beside the bot's Tear.
+        let mut close = enemy;
+        close.position = Position { x: 1_000, z: 6_500 };
+        let fighters = [me.clone(), close, fighters[2].clone(), fighters[3].clone()];
+        let v = view(&fighters, Some(1));
+        assert!(check(enemy_near(5_000, 1), &v));
+        assert!(!check(enemy_near(5_000, 2), &v));
+        assert!(!check(enemy_near(1_000, 1), &v));
+        // With no Tear, none holds.
+        let mut bare = me;
+        bare.anchors.clear();
+        let fighters = [bare, fighters[1].clone()];
+        let v = view(&fighters, Some(1));
+        assert!(check(below(1), &v));
+        assert!(!check(at_least(1), &v));
+        assert!(!check(enemy_near(65_000, 1), &v));
+        assert!(!check(near_target(65_000), &v));
+    }
+
+    #[test]
+    fn anchor_conditions_are_validated() {
+        let rule = |when: &str| {
+            format!(
+                "class = \"riftcaller\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"seam_collapse\"\nwhen = [{when}]\n"
+            )
+        };
+        let refused = |text: &str, needle: &str| {
+            let errors = with(Source {
+                path: "assets/data/bots/riftcaller.toml",
+                text,
+            })
+            .expect_err("refused");
+            assert!(
+                errors.iter().any(|error| error.contains(needle)),
+                "no `{needle}` in {errors:#?}"
+            );
+        };
+        refused(
+            &rule("{ type = \"AnchorsAtLeast\", anchor = \"portal\", count = 1 }"),
+            "unknown anchor `portal`",
+        );
+        refused(
+            &rule("{ type = \"AnchorsBelow\", anchor = \"tear\", count = 0 }"),
+            "`count` is 0",
+        );
+        // Seamrend's raise is the most there can be.
+        let most = AnchorKind::named("tear").unwrap().kit().max_cap();
+        refused(
+            &rule(&format!(
+                "{{ type = \"AnchorsAtLeast\", anchor = \"tear\", count = {} }}",
+                most + 1
+            )),
+            &format!("`count` is {}", most + 1),
+        );
+        refused(
+            &rule("{ type = \"EnemyNearAnchor\", anchor = \"tear\", within_mm = 0 }"),
+            "`within_mm` is 0",
+        );
+        refused(
+            &rule(
+                "{ type = \"EnemyNearAnchor\", anchor = \"tear\", within_mm = 5_000, at_least = 0 }",
+            ),
+            "`at_least` is 0",
+        );
+        refused(
+            &rule("{ type = \"AnchorNearTarget\", anchor = \"tear\", within_mm = 0 }"),
+            "`within_mm` is 0",
+        );
+        // The fixture's kind is no Riftcaller's, and no other class's bots
+        // read Tears.
+        refused(
+            &rule("{ type = \"AnchorsAtLeast\", anchor = \"test_tear\", count = 1 }"),
+            "`test_tear` is not an anchor of the `riftcaller` class",
+        );
+        assert_refused(
+            "class = \"gladiator\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"broadside\"\nwhen = [{ type = \"AnchorsAtLeast\", anchor = \"tear\", count = 1 }]\n",
+            "`tear` is not an anchor of the `gladiator` class",
+        );
+        // A good one loads, at least one enemy by default.
+        let data = with(Source {
+            path: "assets/data/bots/riftcaller.toml",
+            text: &rule("{ type = \"EnemyNearAnchor\", anchor = \"tear\", within_mm = 5_000 }"),
+        })
+        .unwrap();
+        assert_eq!(
+            data.rules_for(Class::Riftcaller)[0].when,
+            vec![Condition::EnemyNearAnchor {
+                kind: AnchorKind::named("tear").unwrap(),
+                within_mm: 5_000,
+                at_least: 1,
+            }]
         );
     }
 

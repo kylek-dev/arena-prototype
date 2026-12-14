@@ -24,6 +24,7 @@ pub mod policy;
 pub mod preparation;
 pub mod procs;
 pub mod resources;
+pub mod riftcaller;
 pub mod runner;
 pub mod schools;
 pub mod shields;

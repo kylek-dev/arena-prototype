@@ -639,7 +639,7 @@ mod tests {
         );
         // A class without a kit is refused.
         let bad = HeadlessConfig {
-            classes: [Class::Riftcaller, Class::Test],
+            classes: [Class::Wildkeeper, Class::Test],
             ..base
         };
         assert!(run_matches(&map.layout, &bad).is_err());

@@ -2079,3 +2079,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Checks Observed:** `run-critics.sh --auto` exit 0 (1665 Rust, 856 Vitest, headless winner 0, smoke 1140 hash checks, 0 mismatches, 17/17 rejoins, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
 - **Fresh-Eyes Review:** not needed for a merge with no new code; conflicts were in planning files and a generated table.
 - **Next Recommended Slice:** the Riftcaller's slice 1 restacked on this branch.
+
+## 2026-12-14 — Class kits Phase 3, Riftcaller slice 1: data, behaviour tests and bot
+- **Branch / Commit:** `auto/riftcaller-core` (worktree `/home/kskel/pitborn-sunwarden`)
+- **Base / PR:** `auto/join-necro-plague` (#244), stacked
+- **Lane:** A
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 steps a–c for the Riftcaller; its kit questions answered with the scan's recommendations while the user slept (BACKLOG).
+- **Changes:** `riftcaller.toml` (22 abilities, Restless Space, Brimming); zones `per_side` caps (checked on restore); `except_ability` on damage bonuses; a unit's own damage never breaks its controls or takes its damage bonuses (ADRs 0118, 0103); anchor kind 0 is now the Riftcaller's Tear (fixtures look up `test_tear` by name); four Tear bot conditions; `bots/riftcaller.toml` (spenders wait for a control or distance; Rift Bolt is the filler); 34 behaviour tests, a scenario, a proof against the Sunwarden and the default class; rules version 45; golden hash re-pinned (spell indices moved; the shared kit's spells now take two bytes, so protocol tests build their expected bytes from the encoder).
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1704 Rust, 856 Vitest, headless winner 0 with every scenario and proof, smoke 1138 hash checks, 0 mismatches, 17/17 rejoins, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass. Important (fixed): Brimming's self-damage broke controls on the Riftcaller; the bot list put Rift Bolt above every spender. Minor (fixed): the 75% stack claim (needs two Riftcallers), six missing tests, each side's cap checked, Seamrend raising Brimming's burn, a misnamed test. Then a breakdown found the bot casting beside a free melee (Chainbite, Severed Word): fixed in the bot list.
+- **Learnings:** for a caster, measure completed casts against interrupts before reading a win rate; a 1.5 s cast next to a melee with an interrupt almost never lands.
+- **Next Recommended Slice:** the Riftcaller's slice 3 (looks, tooltips, docs); caster-versus-melee balance for the user.

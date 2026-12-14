@@ -19,7 +19,8 @@
 //!   cap), and it becomes the zone (with `remaining_ticks` its duration) or
 //!   ends;
 //! - a zone updates who holds its slots (units of its side inside it, at
-//!   most the area's `max_targets`, [`SlotOrder`]), fires `Leave`, `Enter`,
+//!   most the area's `max_targets`, or that many a side with `per_side`,
+//!   [`SlotOrder`]), fires `Leave`, `Enter`,
 //!   `FirstEnter` and `Inside` rules, then `Tick` rules when
 //!   `remaining_ticks` is a multiple of the interval, and at 0 its `End`
 //!   rules, then ends.
@@ -95,7 +96,18 @@ pub struct Zone {
     /// Ticks between `Tick` rules (0 without one).
     pub interval_ticks: u32,
     pub slots: SlotOrder,
+    /// The area's `max_targets` caps allies and enemies apart (a `Both`
+    /// area: Bent Haven), so twice as many units may hold slots.
+    pub per_side: bool,
     pub rules: Vec<ZoneRule>,
+}
+
+impl Zone {
+    /// The most units that may hold its slots at once with an area capped
+    /// at `max_targets`: that many, or that many a side.
+    pub fn most_holders(&self, max_targets: u8) -> u32 {
+        u32::from(max_targets) * if self.per_side { 2 } else { 1 }
+    }
 }
 
 /// Whether an area is still a marker or already a zone.
@@ -204,7 +216,7 @@ impl GroundArea {
             }
             (Stage::Zone, Some(zone)) => {
                 self.remaining_ticks <= zone.duration_ticks
-                    && self.holders.count_ones() <= u32::from(area.max_targets)
+                    && self.holders.count_ones() <= zone.most_holders(area.max_targets)
                     && on_roster(self.holders)
                     && on_roster(self.entered)
             }
@@ -221,6 +233,29 @@ impl GroundArea {
             && !area.around_anchors()
             && (directed || self.aim == 0)
             && ground_point_in_bounds(self.centre)
+    }
+}
+
+impl GroundArea {
+    /// Whether a `per_side` zone's holders keep each side within the
+    /// area's cap (ADR 0102 amended): `ally(unit)` says whether a unit is
+    /// of the owner's side. Any other area passes ([`Self::is_valid`]
+    /// counts its holders).
+    pub fn sides_within_cap(&self, ally: impl Fn(usize) -> bool) -> bool {
+        let def = self.spell.spell();
+        let Some(area) = def.area.as_ref() else {
+            return true;
+        };
+        if !area.zone.as_ref().is_some_and(|zone| zone.per_side) {
+            return true;
+        }
+        let mut sides = [0u32; 2];
+        for unit in (0..64).filter(|&unit| self.holders & (1 << unit) != 0) {
+            sides[usize::from(ally(unit))] += 1;
+        }
+        sides
+            .iter()
+            .all(|&count| count <= u32::from(area.max_targets))
     }
 }
 

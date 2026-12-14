@@ -110,6 +110,29 @@ export type SpellKey =
   | "lye_wash"
   | "purging_salts"
   | "quarantine_shroud"
+  | "riftcaller_rift_bolt"
+  | "score_the_air"
+  | "sundering_lance"
+  | "seam_collapse"
+  | "seamrend"
+  | "ashfall_breach"
+  | "fold_shut"
+  | "unthread"
+  | "pocket_fold"
+  | "elsewhere"
+  | "soundless_rift"
+  | "stretched_mile"
+  | "repulse_seam"
+  | "misplace"
+  | "interstice"
+  | "warp_mantle"
+  | "reknit"
+  | "stepthrough"
+  | "frictionless"
+  | "pare_away"
+  | "crossing_seam"
+  | "bent_haven"
+  | "brimming"
   | "pulse"
   | "rift_bolt"
   | "quell"
@@ -384,6 +407,9 @@ export type SpellEffectData = (
       readonly category?: DamageCategory;
       /** Blows to (done) or from (taken) the aura's caster do not count. */
       readonly exceptCaster?: boolean;
+      /** A `DamageDone` that leaves this ability's blows alone (Seamrend
+       * and Fold Shut). */
+      readonly exceptAbility?: SpellKey;
       /** A `DamageTaken`'s own school, over the ability's (ADR 0107 as
        * amended in Sunwarden step a: Crucible Blow's Radiant debuff). */
       readonly school?: string;
@@ -830,6 +856,9 @@ export type SpellArea = {
   readonly maxTargets: number;
   readonly delayMs?: number;
   readonly zoneMs?: number;
+  /** `maxTargets` caps allies and enemies apart (a `Both` zone: Bent
+   * Haven). */
+  readonly perSide?: boolean;
   /** Every effect of the zone's rules (ADR 0102), for the tooltip's
    * `{zone_percent}` (ADR 0121). */
   readonly zoneEffects?: readonly SpellEffectData[];

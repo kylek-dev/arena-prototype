@@ -353,10 +353,14 @@ fn effect_fields(effect: &EffectData) -> String {
             duration_ms,
             category,
             except_caster,
+            ref except_ability,
             ..
         } => format!(
-            "{{ type: \"DamageDone\", percent: {percent}, durationMs: {duration_ms}{} }}",
-            damage_filter(category, except_caster)
+            "{{ type: \"DamageDone\", percent: {percent}, durationMs: {duration_ms}{}{} }}",
+            damage_filter(category, except_caster),
+            except_ability
+                .as_ref()
+                .map_or_else(String::new, |id| format!(", exceptAbility: \"{id}\""))
         ),
         EffectData::DamageTaken {
             percent,
@@ -1288,11 +1292,12 @@ fn area_row(area: &data::AreaData) -> String {
             .flat_map(|rule| &rule.effects)
             .map(effect)
             .collect();
+        let per_side = if zone.per_side { ", perSide: true" } else { "" };
         if effects.is_empty() {
-            format!(", zoneMs: {}", zone.duration_ms)
+            format!(", zoneMs: {}{per_side}", zone.duration_ms)
         } else {
             format!(
-                ", zoneMs: {}, zoneEffects: [{}]",
+                ", zoneMs: {}{per_side}, zoneEffects: [{}]",
                 zone.duration_ms,
                 effects.join(", ")
             )
@@ -1671,6 +1676,9 @@ export type SpellEffectData = (
       readonly category?: DamageCategory;
       /** Blows to (done) or from (taken) the aura's caster do not count. */
       readonly exceptCaster?: boolean;
+      /** A `DamageDone` that leaves this ability's blows alone (Seamrend
+       * and Fold Shut). */
+      readonly exceptAbility?: SpellKey;
       /** A `DamageTaken`'s own school, over the ability's (ADR 0107 as
        * amended in Sunwarden step a: Crucible Blow's Radiant debuff). */
       readonly school?: string;
@@ -2117,6 +2125,9 @@ export type SpellArea = {{
   readonly maxTargets: number;
   readonly delayMs?: number;
   readonly zoneMs?: number;
+  /** `maxTargets` caps allies and enemies apart (a `Both` zone: Bent
+   * Haven). */
+  readonly perSide?: boolean;
   /** Every effect of the zone's rules (ADR 0102), for the tooltip's
    * `{{zone_percent}}` (ADR 0121). */
   readonly zoneEffects?: readonly SpellEffectData[];

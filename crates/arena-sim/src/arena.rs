@@ -2553,6 +2553,9 @@ pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) ->
         }
         ids.push(slot.id);
     }
+    if !valid_zone_sides(slots, fighters) {
+        return false;
+    }
     // Nothing may aim at a vacant slot, and no aura comes from one.
     let vacant = |slot: usize| slots[slot].occupant == Occupant::Vacant;
     if fighters
@@ -4452,8 +4455,8 @@ impl Arena {
         // Whether an enemy's blow struck each target (stealth, ADR 0112:
         // its own or a friend's damage does not break it).
         let mut struck_by_enemy = [false; MAX_ROSTER];
-        // What every blow on each target struck, absorbed or not: a
-        // threshold control counts it (ADR 0118).
+        // What every other unit's blow on each target struck, absorbed or
+        // not: a threshold control counts it (ADR 0118).
         let mut struck_damage = [0u32; MAX_ROSTER];
         let mut drained = Vec::with_capacity(events.len());
         for event in events.drain(..) {
@@ -4474,10 +4477,14 @@ impl Arena {
                 drained.extend(theirs.into_iter().map(|(_, event)| event));
                 strips = rest;
             }
-            if damage > 0 && struck[target].is_none() {
-                struck[target] = Some(actor);
+            // A unit's own damage never breaks or wears down the controls
+            // on it (ADR 0118 amended, proposed): Brimming's burn.
+            if actor != target {
+                if damage > 0 && struck[target].is_none() {
+                    struck[target] = Some(actor);
+                }
+                struck_damage[target] = struck_damage[target].saturating_add(damage);
             }
-            struck_damage[target] = struck_damage[target].saturating_add(damage);
             if damage > 0 && friendly(&self.slots, actor, target) == Some(false) {
                 struck_by_enemy[target] = true;
             }
@@ -6450,6 +6457,19 @@ fn valid_fighters(fighters: &[Combatant]) -> bool {
             .iter()
             .all(|fighter| fighter.is_valid(fighters.len()))
         && valid_engagements(fighters)
+        && valid_zone_sides(&[], fighters)
+}
+
+/// Whether every zone capped a side (`per_side`, Bent Haven) holds at
+/// most its cap of each side (ADR 0102 amended): its owner's allies by
+/// `slots` (actor parity in a match, none given).
+fn valid_zone_sides(slots: &[Slot], fighters: &[Combatant]) -> bool {
+    fighters.iter().enumerate().all(|(owner, fighter)| {
+        fighter
+            .areas
+            .iter()
+            .all(|area| area.sides_within_cap(|unit| friendly(slots, owner, unit) == Some(true)))
+    })
 }
 
 /// Whether a match's roster has the shape the rules give it (ADR 0110):
@@ -8837,17 +8857,22 @@ fn mirrors_of(
 /// auras that count it, its passives (a spell's blow: with its
 /// `TargetAurasDamage` ones, Virulent Load, read against the taker's
 /// auras) and `extra` (an ambush's, ADR 0112), against the state before
-/// this tick's damage (ADR 0103).
+/// this tick's damage (ADR 0103). A unit's damage to itself is never
+/// changed so (Brimming's burn in Seamrend; ADR 0103 amended, proposed).
 fn done_percent(
     pre_combat: &[Combatant],
     (dealer, taker): (usize, usize),
     (spell, extra): (Option<SpellId>, i32),
     categories: &[crate::spells::DamageCategory],
 ) -> i32 {
+    if dealer == taker {
+        return 0;
+    }
     let blow = crate::auras::Blow {
         categories,
         dealer,
         taker,
+        spell,
     };
     let from = &pre_combat[dealer];
     let passives = spell
@@ -8880,6 +8905,7 @@ fn taken_percent(
         categories,
         dealer,
         taker: unit,
+        spell,
     };
     let taker = &pre_combat[unit];
     let from_area = spell.is_some_and(|spell| spell.spell().area.is_some());
@@ -12434,7 +12460,10 @@ mod tests {
     // moved to the test class (so the four's spell indices, and every
     // index after the PlagueDoctor's, moved); the melee fixture takes the
     // same four from the test class (`include_tags`).
-    const GOLDEN_STATE_HASH: u64 = 5_430_167_749_193_676_164;
+    // Rules 45: the Riftcaller's kit (Phase 3 slice 1; the byte layout
+    // unchanged) filled its file, moving the spell indices after it once
+    // more.
+    const GOLDEN_STATE_HASH: u64 = 15_663_672_060_254_465_338;
 }
 
 #[path = "arena_zones.rs"]
@@ -12560,6 +12589,10 @@ mod necromancer_tests;
 #[cfg(test)]
 #[path = "arena_plaguedoctor_tests.rs"]
 mod plaguedoctor_tests;
+
+#[cfg(test)]
+#[path = "arena_riftcaller_tests.rs"]
+mod riftcaller_tests;
 
 #[cfg(test)]
 #[path = "arena_class_change_tests.rs"]

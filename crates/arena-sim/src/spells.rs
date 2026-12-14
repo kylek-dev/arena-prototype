@@ -916,6 +916,7 @@ fn zone_from_data(
         duration_ticks: data::ticks(zone.duration_ms),
         interval_ticks: data::ticks(zone.interval_ms),
         slots: zone.slots,
+        per_side: zone.per_side,
         rules: zone
             .rules
             .iter()
@@ -1131,6 +1132,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             duration_ms,
             category,
             except_caster,
+            ref except_ability,
             ..
         } => SpellEffect::DamageDone {
             percentage: percent as i16,
@@ -1138,6 +1140,9 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             filter: DamageFilter {
                 category,
                 except_caster,
+                except_spell: except_ability
+                    .as_ref()
+                    .map(|id| data.spell_id(id).expect("validated ability id")),
             },
         },
         EffectData::DamageTaken {
@@ -1152,6 +1157,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             filter: DamageFilter {
                 category,
                 except_caster,
+                except_spell: None,
             },
         },
         EffectData::HealingDone {
@@ -2621,21 +2627,30 @@ pub enum SpellEffect {
 }
 
 /// Which blows a damage modifier counts (ADR 0103): only those of
-/// `category` (any without), and with `except_caster` not those between the
+/// `category` (any without), with `except_caster` not those between the
 /// bearer and the aura's caster (dealt to it, for `DamageDone`; taken from
-/// it, for `DamageTaken`).
+/// it, for `DamageTaken`), and never a blow of `except_spell` (a
+/// `DamageDone`'s `except_ability`: Seamrend leaving Fold Shut alone).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DamageFilter {
     pub category: Option<DamageCategory>,
     pub except_caster: bool,
+    pub except_spell: Option<SpellId>,
 }
 impl DamageFilter {
-    /// Whether a blow of `categories` between the bearer and `other` (the
-    /// unit it hits or that hits it) counts, for an aura `caster` applied.
-    pub fn passes(self, categories: &[DamageCategory], other: usize, caster: usize) -> bool {
+    /// Whether a blow of `categories` (of `spell`, if a spell's) between
+    /// the bearer and `other` (the unit it hits or that hits it) counts,
+    /// for an aura `caster` applied.
+    pub fn passes(
+        self,
+        (categories, spell): (&[DamageCategory], Option<SpellId>),
+        other: usize,
+        caster: usize,
+    ) -> bool {
         self.category
             .is_none_or(|category| categories.contains(&category))
             && !(self.except_caster && other == caster)
+            && (self.except_spell.is_none() || self.except_spell != spell)
     }
 }
 

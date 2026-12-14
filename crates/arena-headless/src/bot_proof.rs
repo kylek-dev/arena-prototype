@@ -36,8 +36,14 @@ pub const PROOF_SEEDS: [u64; 4] = [1, 2, 3, 4];
 /// Spores, Magic shields and buffs (Ossuary Mantle, Gravetide, Funeral
 /// March) for Lye Wash, Magic roots and Curse slows for Purging Salts and
 /// Quicksilver Tonic, damage over time for Mithridate, and Ghouls to root
-/// with Resin Bloom, slow in the censer's smoke and carry the strains.
-pub const PROOFS: [(Class, &[Class]); 5] = [
+/// with Resin Bloom, slow in the censer's smoke and carry the strains. The
+/// Riftcaller's is the Sunwarden too: a melee that closes in (to throw
+/// back onto a Tear, peel and slow), stuns to break, Ember Mend to
+/// interrupt and Magic shields for Pare Away; with the default class
+/// beside it, because Fold Shut (an execute below 30% health) never fires
+/// against the Sunwarden alone: no Riftcaller bot run brings one that low,
+/// before or after the caster policy of 2026-12-14.
+pub const PROOFS: [(Class, &[Class]); 6] = [
     (Class::Gladiator, &[Class::Gladiator, Class::DEFAULT]),
     (
         Class::Nightblade,
@@ -46,6 +52,7 @@ pub const PROOFS: [(Class, &[Class]); 5] = [
     (Class::Sunwarden, &[Class::Nightblade]),
     (Class::Necromancer, &[Class::Sunwarden]),
     (Class::PlagueDoctor, &[Class::Necromancer]),
+    (Class::Riftcaller, &[Class::Sunwarden, Class::DEFAULT]),
 ];
 
 /// What a proof found.
@@ -281,6 +288,11 @@ mod tests {
     #[test]
     fn plaguedoctor_bots_use_every_ability_of_the_kit() {
         proves(Class::PlagueDoctor);
+    }
+
+    #[test]
+    fn riftcaller_bots_use_every_ability_of_the_kit() {
+        proves(Class::Riftcaller);
     }
 
     /// Team 0 alone is counted: in the mirror, a team's uses are not the
