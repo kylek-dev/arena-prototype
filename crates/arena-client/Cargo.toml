@@ -22,7 +22,7 @@ arena-sim = { path = "../arena-sim" }
 arena-map = { path = "../arena-map" }
 arena-protocol = { path = "../arena-protocol" }
 arena-palette = { path = "../arena-palette" }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 # `bevy_anti_alias` and `smaa_luts` give the FXAA, SMAA and TAA graphics
 # options; `tonemapping_luts` the AgX, TonyMcMapface and Blender filmic curves.
 # Both lookup-table sets ship as zstd-compressed KTX2, decoded in pure Rust
