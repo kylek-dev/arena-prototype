@@ -2004,3 +2004,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Learnings:** two stacks from one base cost a merge with a rules-version clash; new work goes on this joined line from now on.
 - **Balance (Nightblade vs Gladiator, 64 games per format, release):** 1v1 7–57, 2v2 20–43 (1 draw); the Gladiator heals 2,880 a match to 1,269 (1v1) and parries 5.3 Nightblade blows a match (9.5 in 2v2).
 - **Next Recommended Slice:** the loading fix onto this line; the Necromancer.
+
+## 2026-12-14 — Crossed Blades' cooldown 15 s (the user's decision)
+- **Branch / Commit:** `auto/crossed-blades`
+- **Base / PR:** `auto/join-stacks` (#237), stacked
+- **Lane:** A
+- **Task:** the user's decision after the 64-game Nightblade vs Gladiator measurement.
+- **Changes:** `crossed_blades` cooldown 60 s → 15 s; kit file, tooltip snapshot, generated tables. Rules version unchanged (data-only, as earlier balance passes).
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1579 Rust, 850 Vitest, headless winner 0, WASM clippy; smoke skipped by `--auto` for a data-only change, run by the implementer); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** data-only, one number; the orchestrator checked the diff.
+- **Learnings:** a defensive with a health-threshold bot rule barely uses a shorter cooldown (1.9 uses a 1v1 match); bot rules can hide a data change.
+- **Next Recommended Slice:** the loading fix onto the joined line; the Necromancer.

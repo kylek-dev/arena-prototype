@@ -506,7 +506,8 @@ effects = [
 ]
 
 # Minor Defensive: 30% less damage taken for 6 s; a Blade stance, so a
-# disarm stops it (the user's decision 7).
+# disarm stops it (the user's decision 7). Cooldown 15 s (was 60 s; the
+# user's decision 2026-12-14).
 [[abilities]]
 id = "crossed_blades"
 name = "Crossed Blades"
@@ -517,7 +518,7 @@ target_type = "Self"
 resource = "Energy"
 resource_cost = 15
 cast_time_ms = 0
-cooldown_ms = 60_000
+cooldown_ms = 15_000
 gcd = "Off"
 range_mm = 0
 cast_while_moving = true

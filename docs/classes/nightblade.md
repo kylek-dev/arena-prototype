@@ -406,7 +406,7 @@ is what plays.
 
 ### Crossed Blades
 - **Category:** Minor Defensive / Wall
-- **Cast:** instant · **Cooldown:** 60 s · **GCD:** off
+- **Cast:** instant · **Cooldown:** 15 s (was 60 s; the user's decision 2026-12-14) · **GCD:** off
 - **Cost:** 15 Energy
 - **Range / target:** Self
 - **Area:** single target

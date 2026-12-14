@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "407d7c1883a6f625";
+export const DATA_VERSION = "611f6e930b7efb44";
 
 /** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
 export const DEFAULT_CLASS = "test";
@@ -1329,7 +1329,7 @@ export const SPELLS = [
     cost: 15,
     tooltip: "Fight with your blades crossed in guard for {duration}: damage taken lowered by {percent}. Usable while attacking. Off the global cooldown.",
     castMs: 0,
-    cooldownMs: 60000,
+    cooldownMs: 15000,
     gcd: "Off",
     gcdMs: null,
     rangeMm: 0,

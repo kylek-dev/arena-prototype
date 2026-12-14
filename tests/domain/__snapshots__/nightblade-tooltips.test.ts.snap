@@ -38,7 +38,7 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
     "facts": [
       "Cost: 15 Energy",
       "Cast: Instant",
-      "Cooldown: 1 min",
+      "Cooldown: 15 s",
       "Range: Self",
       "School: Blade",
       "Dispel: Cannot be dispelled",
