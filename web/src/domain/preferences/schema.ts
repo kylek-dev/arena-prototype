@@ -154,13 +154,16 @@ export function defaultConfig(): Config {
     classBars: {},
     frames: {
       player: unitFrameLayout(0.03, 0.04),
-      // Beside the 272 px player frame, about 30 px from it on a 1920 px
-      // wide screen at 100% interface scale (positions are fractions of the
-      // free width).
-      target: unitFrameLayout(0.215, 0.04),
-      focus: unitFrameLayout(0.7, 0.23),
+      // Right of the 272 px player frame down to 1280 px wide, and below the
+      // top-centre queue bar (positions are fractions of the free space;
+      // tests/unit/default-layout.test.mjs checks 1280×720 to 1920×1080).
+      target: unitFrameLayout(0.32, 0.17),
+      // Left of the opponents list down to 1280 px wide.
+      focus: unitFrameLayout(0.68, 0.23),
       opponents: unitFrameLayout(0.97, 0.24),
-      team: unitFrameLayout(0.03, 0.24),
+      // Under the player frame (and the room for its second resource's
+      // trough), clear of it down to 1280×720 (tests/unit/default-layout.test.mjs).
+      team: unitFrameLayout(0.03, 0.4),
       unitTooltip: layout(1, 1),
       // Centred, just above the default action bar (y 0.92), down to 800×600.
       castBar: layout(0.5, 0.78),

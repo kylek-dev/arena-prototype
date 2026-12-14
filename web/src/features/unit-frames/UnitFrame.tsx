@@ -7,6 +7,8 @@ import { isLowHealth, isLowResource } from "../../domain/units/alerts";
 import type { Entity } from "../../domain/units/selection";
 import type { FrameRole } from "../../domain/preferences/schema";
 import { barText } from "../../domain/units/bar-text";
+import { finisherMark, secondResource } from "../../domain/units/second-resource";
+import { resourceLabel } from "../../domain/classes";
 import { useConfigSelector } from "../../state/config";
 import { SPELLS } from "../../domain/abilities/catalog";
 import {
@@ -60,6 +62,12 @@ export function UnitFrame({
   const maxResource = hasResource ? (unit.maxResource as number) : 0;
   const resourceValue = hasResource ? (unit.resource as number) : 0;
   const resourceWidth = hasResource ? resourcePercent(resourceValue, maxResource) : unit ? 100 : 0;
+  // The class's second resource (Dread, Toxicity...) in a thinner bar under
+  // the first, with a mark where its finishers open (ADR 0094).
+  const second = secondResource(unit);
+  const secondWidth = second ? resourcePercent(second.value, second.max) : 0;
+  const mark = second ? finisherMark(unit?.classId, second.id, second.max) : null;
+  const secondText = second ? barText(second.value, second.max, text.style) : undefined;
   const healthWidth = unit ? Math.min(100, Math.max(0, (unit.health / unit.maxHealth) * 100)) : 0;
   // What shields absorb, drawn past the health it guards (ADR 0103).
   const absorb = unit && !unit.disconnected ? absorbTotal(unit.auras) : 0;
@@ -71,6 +79,9 @@ export function UnitFrame({
   // The art pre-shrunk to about the size this frame is drawn (frame-art.ts).
   const frame = useRef<HTMLElement>(null);
   const art = useFrameArt(frame, !portrait);
+  // The second resource's trough is cut from the bare art, at the size the
+  // frame is drawn.
+  const troughArt = useFrameArt(frame, true);
   const tickRate = useStore(engine, (s) => s?.tickRate ?? 30);
   // The most severe crowd control holding the unit shows in its portrait
   // (ADR 0064), over a lockout.
@@ -84,7 +95,8 @@ export function UnitFrame({
     <span className="unit-status crowd-control" data-control={control.control}>
       <SpellIcon spell={SPELLS[control.spell]} />
       <span>
-        {controlLabel(control.control)} {formatAuraTime(auraSeconds(control, tickRate))}
+        <span className="control-label">{controlLabel(control.control)}</span>{" "}
+        {formatAuraTime(auraSeconds(control, tickRate))}
       </span>
     </span>
   ) : lockedOut ? (
@@ -95,8 +107,13 @@ export function UnitFrame({
   return (
     <section
       ref={frame}
-      style={art ? ({ "--frame-art": `url("${art}")` } as CSSProperties) : undefined}
-      className={`unit-frame ${role}${MIRRORED.has(role) ? " mirrored" : ""}${portrait ? "" : " bare"}${unit?.disconnected ? " disconnected" : ""}${unit?.hidden ? " unseen" : ""}${unit?.stealthed ? " stealthed" : ""}${low ? " low-health" : ""}${lowResource ? " low-resource" : ""}${heal !== null ? " healing" : ""}${control ? " crowd-controlled" : ""}${text.show === "hover" ? " bar-text-hover" : ""}`}
+      style={
+        {
+          ...(art ? { "--frame-art": `url("${art}")` } : {}),
+          ...(troughArt ? { "--trough-art": `url("${troughArt}")` } : {}),
+        } as CSSProperties
+      }
+      className={`unit-frame ${role}${MIRRORED.has(role) ? " mirrored" : ""}${portrait ? "" : " bare"}${unit?.disconnected ? " disconnected" : ""}${unit?.hidden ? " unseen" : ""}${unit?.stealthed ? " stealthed" : ""}${low ? " low-health" : ""}${lowResource ? " low-resource" : ""}${heal !== null ? " healing" : ""}${control ? " crowd-controlled" : ""}${text.show === "hover" ? " bar-text-hover" : ""}${second ? " two-resources" : ""}`}
       aria-label={`${role} status`}
     >
       <div className="unit-heading">
@@ -158,6 +175,33 @@ export function UnitFrame({
           {hasResource ? barText(resourceValue, maxResource, text.style) : "—"}
         </span>
       </div>
+      {second && (
+        <div className="second-resource">
+          <span className="second-resource-stone" aria-hidden="true" />
+          <div
+            className={`second-resource-track${mark && second.value >= mark.min ? " ready" : ""}`}
+            data-resource={second.id}
+            role="meter"
+            aria-label={`${role} ${resourceLabel(second.id)}`}
+            aria-valuemin={0}
+            aria-valuemax={second.max}
+            aria-valuenow={second.value}
+            aria-valuetext={secondText}
+          >
+            <div className="second-resource-fill" style={{ width: `${secondWidth}%` }}>
+              <Spark percent={secondWidth} />
+            </div>
+            {mark && (
+              <span
+                className="resource-mark"
+                aria-hidden="true"
+                style={{ left: `${mark.percent}%` }}
+              />
+            )}
+            <span className="bar-value">{secondText}</span>
+          </div>
+        </div>
+      )}
       {showCast && (
         <UnitCast
           unitId={unit && !unit.id.startsWith("sample-") ? unit.id : null}

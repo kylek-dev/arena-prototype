@@ -56,7 +56,8 @@ it("gives every live and sample frame separate health and resource bars", () => 
     engine.set(null);
     interaction.set({ ...interaction.get(), layout: true });
   });
-  expect(screen.getAllByRole("meter")).toHaveLength(16);
+  // Health, resource and the arena class's second resource (ADR 0094).
+  expect(screen.getAllByRole("meter")).toHaveLength(24);
 });
 
 it("renders live unit resources, active cast bars, and lockout badges when present", () => {

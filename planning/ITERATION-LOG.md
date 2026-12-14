@@ -1927,3 +1927,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important (rewards cannot be paid twice or for a wrong result; the heading is adopted only on the facing teleport). Minor (fixed): ADR 0088 wording, the DEPLOYMENT row, a doc comment, a stronger network test; the flip documented.
 - **Learnings:** the client sends its own heading with every input, so any rules-side facing change must be adopted by the client or it is undone a tick later.
 - **Next Recommended Slice:** a second-resource bar on unit frames (Dread, Zeal).
+
+## 2026-12-14 — The user's request: a second-resource bar (Dread, Zeal) and the portrait icon fix
+- **Branch / Commit:** `auto/second-resource-bar` (worktree `/home/kskel/pitborn-classswap`)
+- **Base / PR:** `auto/user-bugs-1` (#234), stacked
+- **Lane:** B
+- **Task:** the user: "when playing nightblade there was no way in the UI to track dread"; and a screenshot of the crowd-control icon drawn as a square over the portrait socket.
+- **Changes:** default frame positions (team list, target, focus) so none overlap at common sizes; unit frames draw a second resource in its own stone trough (colour by resource, a notch at the finishers' smallest minimum spend from data, the bar-text setting); frames with one grow and what sits under them moves; the portrait's crowd-control icon is clipped to the socket's opening under the rim; ADR 0094 amended; UI-REVIEW entry; BROWSER scenario 79.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (Rust, 70 Python plus 10 under uv, 83 node, 115 Vitest files / 847 tests; headless winner 0; `npm run build`; smoke and WASM clippy skipped by `--auto` for a page-only change, WASM clippy run by the implementer); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** Important (fixed): frames grew with a second resource, so they moved when the target changed class and the layout editor's previews could not show it (every frame now keeps the room); the default player frame and team list overlapped more (moved; the default target and focus also overlapped the player frame below 1920 wide, fixed, with a test over 1280×720, 1366×768 and 1920×1080). Minor (fixed): the trough's glow and art size, bar text computed once, the bare plaque's status.
+- **Learnings:** the first version read as a loose strip at the frame's edge; a headless screenshot looked at before the user sees it caught it.
+- **Next Recommended Slice:** join the class stack and this stack into one playtest line; the Necromancer.

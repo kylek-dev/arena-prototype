@@ -311,7 +311,11 @@ it("guards opponent interactions while editing, blocked, unavailable or stale", 
 
 it("adds opponent placement to older profiles without moving saved frames", () => {
   const defaults = defaultConfig();
-  expect(defaults.frames.player.y).toBe(defaults.frames.target.y);
+  // The target sits right of the player frame, a little lower (below the
+  // queue bar; tests/unit/default-layout.test.mjs checks the overlaps), and
+  // above the team list.
+  expect(defaults.frames.target.y).toBeGreaterThan(defaults.frames.player.y);
+  expect(defaults.frames.target.y).toBeLessThan(defaults.frames.team.y);
   expect(defaults.frames.player.x).toBeLessThan(defaults.frames.target.x);
   expect(defaults.frames.focus.x).toBeGreaterThan(defaults.frames.target.x);
   expect(defaults.frames.focus.x).toBeLessThan(defaults.frames.opponents.x);
@@ -423,7 +427,9 @@ it("shows sample frames without selection/focus and drags the whole selected fra
   engine.set(snapshot({ selected: false }));
   interaction.set({ ...interaction.get(), layout: true });
   render(<Frames />);
-  expect(screen.getAllByRole("meter")).toHaveLength(16);
+  // Health, resource and the arena class's second resource on all eight.
+  expect(screen.getAllByRole("meter")).toHaveLength(24);
+  expect(document.querySelectorAll(".unit-frame .second-resource")).toHaveLength(8);
   expect(screen.getByRole("button", { name: "Edit opponents" })).toBeTruthy();
   const frame = screen.getByRole("button", { name: "Edit target" });
   const before = preferences.get().profiles[0].config.frames.target;
