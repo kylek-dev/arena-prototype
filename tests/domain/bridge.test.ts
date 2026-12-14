@@ -443,6 +443,7 @@ describe("engine snapshot boundary", () => {
       healthPool,
       resources: resources.map((kind) => ({ ...kind, start: 0 })),
       includes: [],
+      includeTags: [],
       kit: [0],
       attack: null,
       passives: [],

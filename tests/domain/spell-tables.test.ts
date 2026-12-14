@@ -23,7 +23,9 @@ import {
   ABILITY_IDS,
   CROWD_CONTROL_TEST_ABILITIES,
   EFFECT_TEST_ABILITIES,
+  isSharedKitSpell,
   KIT_ABILITIES,
+  SHARED_KIT_TAG,
 } from "../../web/src/domain/action-bars/model";
 import {
   isValidActiveCast,
@@ -40,11 +42,10 @@ import {
   SPELLS as TABLE,
 } from "../../web/src/generated/spells.js";
 
-/** The classes the default class includes: the shared arena kit's (ADR 0095). */
-const SHARED = CLASSES.find((row) => row.id === DEFAULT_CLASS)?.includes ?? [];
-/** A spell of the shared arena kit, or one every playable class has (no
- * class of its own: Break Free, ADR 0104). */
-const inSharedKit = (spell: SpellRow) => spell.class === null || SHARED.includes(spell.class);
+/** A spell of the shared arena kit (tagged in the data), or one every
+ * playable class has (no class of its own: Break Free, ADR 0104). */
+const inSharedKit = (spell: SpellRow) =>
+  spell.class === null || (spell.tags ?? []).includes(SHARED_KIT_TAG);
 /** The abilities every playable class closes its kit with (ADR 0104). */
 const COMMON = TABLE.filter((spell) => spell.class === null).map((spell) => spell.index);
 
@@ -83,8 +84,11 @@ describe("the generated spell table", () => {
     TABLE.forEach((spell, index) => expect(spell.index).toBe(index));
     expect(new Set(TABLE.map((spell) => spell.id)).size).toBe(TABLE.length);
     expect(DATA_VERSION).toMatch(/^[0-9a-f]{16}$/);
-    expect(SHARED.length).toBeGreaterThan(0);
-    expect(TABLE.some((spell) => spell.class !== null && SHARED.includes(spell.class))).toBe(true);
+    // The shared arena kit (ADR 0048) is the default class's, tagged.
+    const shared = TABLE.filter((spell) => spell.class !== null && inSharedKit(spell));
+    expect(shared.map((spell) => spell.id)).toEqual(["pulse", "rift_bolt", "quell", "mend"]);
+    expect(shared.every((spell) => spell.class === DEFAULT_CLASS)).toBe(true);
+    expect(shared.every((spell) => isSharedKitSpell(spell))).toBe(true);
     // Break Free is shared by every playable class, last (ADR 0104).
     expect(COMMON).toEqual([TABLE.length - 1]);
     expect(TABLE[TABLE.length - 1].id).toBe("break_free");
@@ -101,8 +105,11 @@ describe("the generated spell table", () => {
       if (row.kit.length === 0) expect(row.playable).toBe(false);
       // A kit opens with its included classes' abilities, then its own,
       // then for a playable class the shared ones (ADR 0104).
+      const taken = (spell: SpellRow) =>
+        row.includeTags.length === 0 ||
+        (spell.tags ?? []).some((tag) => row.includeTags.includes(tag));
       const included = row.includes.flatMap((id) =>
-        TABLE.filter((spell) => spell.class === id).map((spell) => spell.index),
+        TABLE.filter((spell) => spell.class === id && taken(spell)).map((spell) => spell.index),
       );
       const own = TABLE.filter((spell) => spell.class === row.id).map((spell) => spell.index);
       expect(row.kit).toEqual([...included, ...own, ...(row.playable ? COMMON : [])]);

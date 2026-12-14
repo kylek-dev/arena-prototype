@@ -46,6 +46,7 @@ function row(
     healthPool: 30_000,
     resources: [{ id: "LifeEssence", max: 100, start: 0 }],
     includes: [],
+    includeTags: [],
     kit,
     attack: null,
     passives: [],
@@ -358,6 +359,7 @@ describe("the attack input (ADR 0125)", () => {
     expect(attackOf(DEFAULT_CLASS)).toEqual({ spell: "pulse" });
     // Its painted icon is Two-Handed Arc's (Phase 3 step d).
     expect(attackOf("gladiator")).toEqual({ weapon: true, icon: "two-handed-arc" });
-    expect(attackOf("plaguedoctor")).toEqual({ spell: "pulse" });
+    // The PlagueDoctor's own kit (Phase 3 slice 1) casts Bile Needle.
+    expect(attackOf("plaguedoctor")).toEqual({ spell: "bile_needle" });
   });
 });

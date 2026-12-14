@@ -31,8 +31,13 @@ pub const PROOF_SEEDS: [u64; 4] = [1, 2, 3, 4];
 /// answer in its kit has something to answer. The Necromancer's is the
 /// Sunwarden: melee to peel, slow and fear, Ember Mend to interrupt,
 /// Hobbling Chain's slow to march out of and Magic shields and buffs for
-/// Rend the Ward to take (the Gladiator has none it may purge).
-pub const PROOFS: [(Class, &[Class]); 4] = [
+/// Rend the Ward to take (the Gladiator has none it may purge). The
+/// PlagueDoctor's is the Necromancer: casts for Throat Needle and Choke
+/// Spores, Magic shields and buffs (Ossuary Mantle, Gravetide, Funeral
+/// March) for Lye Wash, Magic roots and Curse slows for Purging Salts and
+/// Quicksilver Tonic, damage over time for Mithridate, and Ghouls to root
+/// with Resin Bloom, slow in the censer's smoke and carry the strains.
+pub const PROOFS: [(Class, &[Class]); 5] = [
     (Class::Gladiator, &[Class::Gladiator, Class::DEFAULT]),
     (
         Class::Nightblade,
@@ -40,6 +45,7 @@ pub const PROOFS: [(Class, &[Class]); 4] = [
     ),
     (Class::Sunwarden, &[Class::Nightblade]),
     (Class::Necromancer, &[Class::Sunwarden]),
+    (Class::PlagueDoctor, &[Class::Necromancer]),
 ];
 
 /// What a proof found.
@@ -272,6 +278,11 @@ mod tests {
         proves(Class::Necromancer);
     }
 
+    #[test]
+    fn plaguedoctor_bots_use_every_ability_of_the_kit() {
+        proves(Class::PlagueDoctor);
+    }
+
     /// Team 0 alone is counted: in the mirror, a team's uses are not the
     /// sum of both.
     #[test]
@@ -303,8 +314,8 @@ mod tests {
                 .iter()
                 .any(|file| file.path == format!("assets/data/bots/{}.toml", class.id()));
             let proved = PROOFS.iter().any(|(proved, _)| *proved == class);
-            // The PlagueDoctor's list is the test classes' old policy.
-            if class != Class::PlagueDoctor {
+            // The test class's list is the shared kit's old policy.
+            if class != Class::Test {
                 assert_eq!(own, proved, "{class:?}");
             }
         }

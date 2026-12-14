@@ -1,10 +1,21 @@
-# The PlagueDoctor's bot priority list (ADR 0126; format: docs/BOTS.md).
-# The test classes (`test`, `test_melee`) include the PlagueDoctor's kit,
-# so they play this list too. It is the policy the bots played before the
-# list moved to data: Break Free out of a held control, Quell a cast past a
-# reaction time, and now and then a timed Rift Bolt; otherwise the attack
-# input (Pulse, or a weapon for a class with one). Times are rounded to
-# the nearest tick (667 ms is 20 ticks, 467 ms 14). Proposed, user to tune.
+# The PlagueDoctor's bot priority list (ADR 0126; format: docs/BOTS.md),
+# from its gameplay loop in docs/classes/plaguedoctor.md and the guide in
+# assets/data/classes/plaguedoctor.toml: keep both strains (Toxic Dart's
+# Sallow Fever and Wasting Ague) on the enemies so Catching Fever spreads
+# them and fills Toxicity; Bile Needle as the builder; spend Toxicity on
+# Caustic Rupture (into a control, inside Plague Bell, or before it
+# overflows), Fume Flask on a rooted or crowded target, Mercy Dose below
+# 30%; Plague Bell once both strains are on the target with Toxicity for a
+# Rupture, Rigor Dart and Slumber Phial (on the other enemy) to open it.
+# Throat Needle and Choke Spores on casts; Lye Wash on a buff it takes;
+# Resin Bloom, Censer Vault and Numbroot Dart to peel what closes in (the
+# Ghouls, against the proof's Necromancer); Mithridate when nearly dead,
+# Waxed Coat when hurt, Theriac behind a sleeping target; Purging Salts on
+# what it takes, Quicksilver Tonic out of snares, Quarantine Shroud on a
+# hurt ally. Mana regenerates only 2 a second, so the strains and the
+# utility keep reserves for each other (Bile Needle is free). The first rule that fires each tick wins; with
+# none, the bot presses its attack input (it casts Bile Needle). Every
+# threshold is proposed, user to tune.
 
 class = "plaguedoctor"
 
@@ -13,27 +24,307 @@ class = "plaguedoctor"
 # of it, inside a stealth's detection radius, so hidden teams meet.
 search_arrive_mm = 500
 
+# ---- Loss of control, defensives and interrupts ------------------------
+
+# Mithridate when nearly dead: every damage over time off, half damage
+# and immune to Poison for 8 s (off the global cooldown).
+[[rules]]
+ability = "mithridate"
+when = [
+  { type = "HealthBelow", percent = 35 },
+  { type = "InCombat" },
+]
+
 # Break Free (ADR 0104) once a stun, incapacitate or fear has held a
-# reaction time, counted from when the bot first saw it.
+# reaction time (667 ms, 20 ticks).
 [[rules]]
 ability = "break_free"
 when = [{ type = "LostControlFor", at_least_ms = 667 }]
 
-# Quell any enemy in range whose cast has run a reaction time, so cast bars
-# stay readable.
+# Throat Needle any enemy whose cast or channel has run a reaction time
+# (467 ms, 14 ticks).
 [[rules]]
-ability = "quell"
+ability = "throat_needle"
 on = "AnyEnemy"
 when = [{ type = "TargetCasting", at_least_ms = 467 }]
 
-# A timed Rift Bolt now and then: more often while the target is beyond
-# Pulse's range, so bots weave visible casts across mid range and combat.
+# Choke Spores on a cast in the cone once Throat Needle is spent, or with
+# two enemies (Ghouls count) in it.
 [[rules]]
-ability = "rift_bolt"
-chance_percent = 6
-when = [{ type = "TargetBeyond", range_of = "pulse" }]
+ability = "choke_spores"
+when = [
+  { type = "TargetCasting", at_least_ms = 467 },
+  { type = "Cooling", ability = "throat_needle" },
+  { type = "TargetWithin", range_of = "choke_spores" },
+]
 
 [[rules]]
-ability = "rift_bolt"
-chance_percent = 4
-when = [{ type = "TargetWithin", range_of = "pulse" }]
+ability = "choke_spores"
+when = [
+  { type = "EnemiesWithin", range_of = "choke_spores", at_least = 2 },
+  { type = "ResourceAtLeast", resource = "Mana", amount = 30 },
+]
+
+# Waxed Coat when hurt in combat (off the global cooldown).
+[[rules]]
+ability = "waxed_coat"
+when = [
+  { type = "HealthBelow", percent = 70 },
+  { type = "InCombat" },
+]
+
+# Purging Salts on itself, then on an ally, bearing what it takes (a
+# Poison or Nature damage over time, a root or a slow).
+
+[[rules]]
+ability = "purging_salts"
+when = [
+  { type = "Afflicted" },
+  { type = "ResourceAtLeast", resource = "Mana", amount = 25 },
+]
+
+[[rules]]
+ability = "purging_salts"
+on = "Ally"
+when = [
+  { type = "TargetAfflicted" },
+  { type = "ResourceAtLeast", resource = "Mana", amount = 25 },
+]
+
+# Quicksilver Tonic out of a root or slow once Purging Salts is spent or
+# unaffordable (off the global cooldown).
+[[rules]]
+ability = "quicksilver_tonic"
+when = [
+  { type = "Snared" },
+  { type = "Cooling", ability = "purging_salts" },
+]
+
+[[rules]]
+ability = "quicksilver_tonic"
+when = [
+  { type = "Snared" },
+  { type = "ResourceBelow", resource = "Mana", amount = 25 },
+]
+
+# Resin Bloom when something closes in (players or summons within 6 m).
+[[rules]]
+ability = "resin_bloom"
+when = [
+  { type = "EnemiesWithin", range_of = "resin_bloom", at_least = 1 },
+  { type = "ResourceAtLeast", resource = "Mana", amount = 20 },
+]
+
+# Censer Vault out of melee once Resin Bloom is spent, while hurt (off the
+# global cooldown; standing, it leaps straight back from what it faces).
+[[rules]]
+ability = "censer_vault"
+when = [
+  { type = "EnemiesWithin", within_mm = 5_000, at_least = 1 },
+  { type = "Cooling", ability = "resin_bloom" },
+  { type = "HealthBelow", percent = 85 },
+]
+
+# Quarantine Shroud on a hurt ally in combat.
+[[rules]]
+ability = "quarantine_shroud"
+on = "Ally"
+when = [
+  { type = "TargetHealthBelow", percent = 75 },
+  { type = "InCombat" },
+]
+
+# Theriac behind a sleeping target, or when low. The sleep comes first
+# (above Theriac's own line), while Theriac is still ready, at a target
+# not immune to it.
+[[rules]]
+ability = "slumber_phial"
+when = [
+  { type = "HealthBelow", percent = 60 },
+  { type = "TargetFree" },
+  { type = "TargetNotImmune" },
+  { type = "Ready", ability = "theriac" },
+  { type = "ResourceAtLeast", resource = "Mana", amount = 32 },
+]
+
+[[rules]]
+ability = "theriac"
+when = [{ type = "HealthBelow", percent = 55 }]
+
+# Theriac behind its own sleeping target from the sleep's own line, so the
+# hold below never stops it.
+[[rules]]
+ability = "theriac"
+when = [
+  { type = "HealthBelow", percent = 60 },
+  { type = "TargetControlled", control = "Incapacitate" },
+  { type = "TargetHasAura", ability = "slumber_phial" },
+]
+
+# While its own Slumber Phial holds the target, it presses nothing at it
+# (any damage would wake it).
+[[rules]]
+hold = true
+when = [
+  { type = "TargetControlled", control = "Incapacitate" },
+  { type = "TargetHasAura", ability = "slumber_phial" },
+]
+
+# ---- Burst --------------------------------------------------------------
+
+# Mercy Dose finishes a target below 30% (its own cast gate).
+[[rules]]
+ability = "mercy_dose"
+
+# Plague Bell once both strains are on the target and a Rupture's
+# Toxicity is held (off the global cooldown).
+[[rules]]
+ability = "plague_bell"
+when = [
+  { type = "TargetHasAura", ability = "toxic_dart" },
+  { type = "TargetHasAura", ability = "wasting_ague" },
+  { type = "ResourceAtLeast", resource = "Toxicity", amount = 40 },
+  { type = "InCombat" },
+]
+
+# Slumber Phial the other enemy (the healer) as the window opens.
+[[rules]]
+ability = "slumber_phial"
+on = "OtherEnemy"
+when = [
+  { type = "HasAura", ability = "plague_bell" },
+  { type = "TargetFree" },
+  { type = "TargetNotImmune" },
+  { type = "ResourceAtLeast", resource = "Mana", amount = 30 },
+]
+
+# Rigor Dart the target as the Rupture comes ready.
+[[rules]]
+ability = "rigor_dart"
+when = [
+  { type = "TargetFree" },
+  { type = "Ready", ability = "caustic_rupture" },
+  { type = "ResourceAtLeast", resource = "Toxicity", amount = 40 },
+]
+
+[[rules]]
+ability = "rigor_dart"
+when = [
+  { type = "TargetFree" },
+  { type = "HasAura", ability = "plague_bell" },
+]
+
+# Caustic Rupture into a control, inside Plague Bell, on both its strains
+# (Toxicity for one is the ability's own cost), or before Toxicity
+# overflows. Below 30% a target is Mercy Dose's: the first three keep its
+# Toxicity unless there is enough for both.
+[[rules]]
+ability = "caustic_rupture"
+when = [
+  { type = "TargetLostControl" },
+  { type = "TargetHealthAbove", percent = 30 },
+]
+
+[[rules]]
+ability = "caustic_rupture"
+when = [
+  { type = "HasAura", ability = "plague_bell" },
+  { type = "TargetHealthAbove", percent = 30 },
+]
+
+[[rules]]
+ability = "caustic_rupture"
+when = [
+  { type = "TargetHasAura", ability = "toxic_dart" },
+  { type = "TargetHasAura", ability = "wasting_ague" },
+  { type = "TargetHealthAbove", percent = 30 },
+]
+
+[[rules]]
+ability = "caustic_rupture"
+when = [{ type = "ResourceAtLeast", resource = "Toxicity", amount = 85 }]
+
+# Fume Flask at the target's feet when it is rooted or crowded, or with
+# Toxicity to spare while Plague Bell cools.
+[[rules]]
+ability = "fume_flask"
+when = [{ type = "TargetControlled", control = "Root" }]
+
+[[rules]]
+ability = "fume_flask"
+when = [
+  { type = "ResourceAtLeast", resource = "Toxicity", amount = 65 },
+  { type = "Cooling", ability = "plague_bell" },
+]
+
+# ---- Pressure -------------------------------------------------------------
+
+# Lye Wash on any enemy bearing a buff it takes (a shield first).
+[[rules]]
+ability = "lye_wash"
+on = "AnyEnemy"
+when = [
+  { type = "TargetPurgeable" },
+  { type = "ResourceAtLeast", resource = "Mana", amount = 30 },
+]
+
+# Toxic Dart: the target, then the other enemy, without Sallow Fever (a
+# recast would only restart the 12 s strain) and not immune to its Poison
+# (a strain refused is never borne, so the rule would fire again).
+[[rules]]
+ability = "toxic_dart"
+when = [
+  { type = "TargetLacksAura", ability = "toxic_dart" },
+  { type = "TargetNotImmune" },
+  { type = "ResourceAtLeast", resource = "Mana", amount = 13 },
+]
+
+[[rules]]
+ability = "toxic_dart"
+on = "OtherEnemy"
+when = [
+  { type = "TargetLacksAura", ability = "toxic_dart" },
+  { type = "TargetNotImmune" },
+  { type = "ResourceAtLeast", resource = "Mana", amount = 25 },
+]
+
+# Wasting Ague on the target, then the other enemy, without it and not
+# immune to it.
+[[rules]]
+ability = "wasting_ague"
+when = [
+  { type = "TargetLacksAura", ability = "wasting_ague" },
+  { type = "TargetNotImmune" },
+  { type = "ResourceAtLeast", resource = "Mana", amount = 11 },
+]
+
+[[rules]]
+ability = "wasting_ague"
+on = "OtherEnemy"
+when = [
+  { type = "TargetLacksAura", ability = "wasting_ague" },
+  { type = "TargetNotImmune" },
+  { type = "ResourceAtLeast", resource = "Mana", amount = 30 },
+]
+
+# Numbroot Dart on what closes in unslowed (a Ghoul, a melee), with Mana
+# to spare, not on one immune to slows (the dart lands but its slow is
+# refused, so the rule would fire again every global cooldown).
+[[rules]]
+ability = "numbroot_dart"
+on = "EnemyUnit"
+when = [
+  { type = "TargetWithin", mm = 10_000 },
+  { type = "TargetLacksAura", ability = "numbroot_dart" },
+  { type = "TargetNotImmune" },
+  { type = "ResourceAtLeast", resource = "Mana", amount = 60 },
+]
+
+[[rules]]
+ability = "numbroot_dart"
+when = [
+  { type = "TargetWithin", mm = 10_000 },
+  { type = "TargetLacksAura", ability = "numbroot_dart" },
+  { type = "TargetNotImmune" },
+  { type = "ResourceAtLeast", resource = "Mana", amount = 50 },
+]

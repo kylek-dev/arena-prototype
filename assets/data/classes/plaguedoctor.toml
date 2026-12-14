@@ -1,19 +1,63 @@
-# PlagueDoctor: carries today's shared 4-spell arena kit (ADR 0048), defined
-# here once. A PlagueDoctor seat knows these four; the test class includes
-# them in its kit (ADR 0095). The class design is
-# docs/classes/plaguedoctor.md; its own kit replaces these abilities in
-# Phase 3. Format: docs/ABILITIES.md.
+# PlagueDoctor: toxins, contagion and alchemical darts.
+# The class design is docs/classes/plaguedoctor.md; this file is its kit
+# (Phase 3 slice 1 of planning/CLASS-KITS-PLAN.md: steps a, b and c): every
+# ability and passive of the kit file, amounts written against the 30,000
+# reference pool (a kit's 1% is 300, ADR 0094). Playable since its bots
+# play the kit (ADR 0126: assets/data/bots/plaguedoctor.toml); the shared
+# Break Free closes its kit. Until this slice the file held today's shared
+# 4-spell kit (Pulse, Rift Bolt, Quell, Mend), which the test classes
+# included; those four now live in test.toml. Format: docs/ABILITIES.md.
+#
+# Decisions taken as recommended while the user slept (2026-12-14),
+# proposed, to confirm (docs/classes/plaguedoctor.md "Open questions"):
+# (1) cleansing Wasting Ague's damage over time leaves its healing cut (a
+# healing reduction is never dispellable); (2) Plague Bell fits one
+# Caustic Rupture and a Mercy Dose, not two Ruptures; (3) Rigor Dart stuns
+# 3 s (was 4 s); (4) Virulent Load raises the PlagueDoctor's Poison damage
+# against a target carrying both its strains, Sallow Fever's Poison ticks
+# included (Wasting Ague's ticks are Nature and not raised; a
+# `TargetAurasDamage` passive); (5) the strains spread as written (the
+# class's signature exception), measured after; (6) Theriac heals 10%
+# (3,000), not 15%.
+#
+# Proposed defaults of this slice (user to tune): health 30,000, the
+# reference; Mana regenerates 2 a second, the kit's own number; the attack
+# input casts Bile Needle, which costs no Mana (proposed, to confirm, like
+# the Necromancer's Pallid Bolt: at 3 Mana a cast the builder starved the
+# rest of the kit; the alternative is Mana regenerating 5 a second);
+# the area control caps are 3 (the kit text's leftover "two" fixed); the
+# strains jump every 3 s within 5 m to at most 3 hosts, Wasting Ague's
+# copies last at most 5 s; each Catching Fever jump gives 5 Toxicity and
+# each strain tick 1; Plague Bell's halved Toxicity costs round down (25
+# becomes 12); enemy summons carry strains and take a place under the cap;
+# Fume Flask's ticks give 1 Toxicity an enemy hit (at most 3).
+#
+# Schools and dispels (ADR 0107, ADR 0105, TEMPLATE.md "Dispels"): two
+# interrupt schools, Alchemy (darts, draughts, flasks, the self-heal and
+# the defensives) and Nature (spores, resin, the root dart and the wasting
+# disease), both spells: a silence stops every ability of the kit but
+# Break Free. Nothing is a weapon blow, so a disarm stops none. Sallow
+# Fever is Poison; Wasting Ague's damage over time Poison and its healing
+# reduction None; every crowd control and Contaminated Magic; the buffs
+# (Plague Bell, Waxed Coat, Quicksilver Tonic, Quarantine Shroud) Magic;
+# Mithridate None.
+#
+# Presentation (ADR 0122, ADR 0127): the looks (`vfx_id`) come in slice 3
+# (step e); until then every ability draws its school's default look. The
+# icons (slice 2, step d) are named below.
 
 id = "plaguedoctor"
 name = "PlagueDoctor"
 role = "caster"
 # Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
 colour = "ochre-1"
-# Health (ADR 0094): the reference pool for the kits.
-# proposed default (ADR 0091), user to tune
+# Its emblem (ADR 0120): the painted icon the class picker and guide show
+# once prepared (step d).
+emblem = "plaguedoctor-emblem"
+# Health (ADR 0094): the reference pool, proposed (Phase 3a), user to tune.
 health_pool = 30_000
-# The attack input (ADR 0125): no weapon, so it casts the basic spell.
-attack = { spell = "pulse" }
+# The attack input (ADR 0125): a caster casts its basic spell, Bile Needle.
+attack = { spell = "bile_needle" }
 # The first sentence of the Identity section of docs/classes/plaguedoctor.md.
 summary = "A masked physician who carries the sickness instead of curing it."
 # The in-game class guide (ADR 0124), shortened for the screen from
@@ -24,7 +68,7 @@ summary = "A masked physician who carries the sickness instead of curing it."
 role = "Long-range pressure caster: seeds two strains that spread across the enemy team, keeps healing reduction up and collapses the damage into one locked-down target."
 resource = "Mana (0–100) starts full and pays for builders, control and defensives. Toxicity pays for the damage spenders: builders, strain ticks and Catching Fever jumps fill it, and it drains after 6 s without your damage."
 opener = "From 30 m, Toxic Dart the nearest enemy and Wasting Ague the kill target. If they stand close, Catching Fever carries both strains across; Bile Needle fills the rest."
-burst = "Slumber Phial the healer, Rigor Dart the kill target, ring Plague Bell, then two half-cost Caustic Ruptures on the kill target. Mercy Dose finishes anyone under 30%."
+burst = "Slumber Phial the healer, Rigor Dart the kill target, ring Plague Bell, then a half-cost Caustic Rupture on the kill target. Mercy Dose finishes anyone under 30%."
 defensive = "Mithridate (cleans damage over time, halves damage) against a major burst, Waxed Coat against a mini-burst. Quarantine Shroud the teammate being trained."
 reset = "Kite behind a pillar with Numbroot Dart and Quicksilver Tonic, Theriac to stabilise, and keep Toxic Dart and Wasting Ague rolling so Toxicity is full for the next Plague Bell."
 strengths = [
@@ -44,113 +88,551 @@ counterplay = [
   "A sleeping healer means the burst window is starting",
 ]
 
-# The kit file gives Mana 2 a second; this is today's shared kit's rate,
-# which its costs are tuned for. Phase 3 sets the kit's own numbers with
-# its abilities.
+# Mana, 0–100, starts full and regenerates 2 a second (1 every 0.5 s), the
+# kit's own rate (proposed): every control, utility and strain press
+# drains the pool; Bile Needle is free. Never decays.
 [[resources]]
 id = "Mana"
 max = 100
 start = 100
-# +1 every 3 ticks: 10 a second. Proposed (kit file says 2/s; kept to
-# preserve play until Phase 3), user to tune.
-regen = { amount = 1, every_ms = 100 }
-# No decay and no gains: spells spend it, regeneration refills it.
+regen = { amount = 1, every_ms = 500 }
 gains = []
 
-# Pays for the damage spenders of the class's own kit (docs/classes/plaguedoctor.md);
-# no ability of today's shared kit costs it. Starts empty and drains 5 a
-# second, only after 6 s with no strain ticking: a strain's tick is damage
-# dealt, so the decay waits for 6 s without dealing damage (ADR 0108; a
-# direct hit also restarts it, proposed, user to review). Builders and
-# strain ticks fill it with the kit (Phase 3), so until then it stays at 0.
+# Toxicity, 0–100, starts at 0 and pays for the damage spenders. Gained
+# from the builders (Bile Needle +12, Toxic Dart +15, in their effects),
+# 1 for each tick of the PlagueDoctor's strains on any enemy (below), 1
+# for each enemy a Fume Flask tick hits (at most 3) and 5 for each
+# Catching Fever jump (the passive below). Drains 5 a second after 6 s
+# without dealing damage: a strain's tick is damage dealt, so the drain
+# waits for 6 s with no strain ticking and no PlagueDoctor damage landing
+# (ADR 0108).
 [[resources]]
 id = "Toxicity"
 max = 100
 start = 0
 decay = { amount = 5, every_ms = 1_000, when = "NoDamageDealt", after_ms = 6_000 }
-gains = []
+gains = [
+  { trigger = "OnDotTick", amount = 1, abilities = ["toxic_dart", "wasting_ague"] },
+  { trigger = "OnZoneTick", amount = 1, abilities = ["fume_flask"], max_per_cast = 3 },
+]
 
+# Catching Fever: the strains themselves spread (their abilities' `spread`:
+# every 3 s, within 5 m in sight, at most 3 hosts, Plague Bell faster and
+# farther); each jump gives 5 Toxicity.
+[[passives]]
+id = "catching_fever"
+name = "Catching Fever"
+icon_id = "catching-fever"
+effects = [
+  { type = "ResourceGain", resource = "Toxicity", gain = { trigger = "OnStrainJump", amount = 5, abilities = ["toxic_dart", "wasting_ague"] } },
+]
+
+# Virulent Load: an enemy carrying both of the PlagueDoctor's strains takes
+# 10% more of its Poison damage, the strains' own ticks included (decision
+# 4, proposed, to confirm).
+[[passives]]
+id = "virulent_load"
+name = "Virulent Load"
+icon_id = "virulent-load"
+effects = [
+  { type = "TargetAurasDamage", auras = ["toxic_dart", "wasting_ague"], category = "Poison", percent = 10 },
+]
+
+# A caster: no weapon swings (its attack input casts Bile Needle).
 [auto_attack]
 weapon = "none"
 
-# Schools (ADR 0107), proposed until the kit replaces these spells: the
-# damage spells and the interrupt are Alchemy, the heal Nature (the kit's
-# two schools, docs/classes/plaguedoctor.md), so an interrupted Rift Bolt
-# leaves Mend castable.
+# ---- Damage & Burst ----------------------------------------------------
 
+# Filler / Builder and the basic spell: a 1.6 s cast for 6% Poison and 12
+# Toxicity, free (proposed, to confirm: was 3 Mana).
 [[abilities]]
-id = "pulse"
-name = "Pulse"
-# Its tooltip (ADR 0121): placeholders are filled from the data.
-tooltip = "Release a focused burst at your opponent for {damage} {category} damage. Usable while moving; needs line of sight."
-# Its painted icon, assets/icons/spells/<icon_id>-{128,256}.webp (ADR 0120).
-icon_id = "pulse"
+id = "bile_needle"
+name = "Bile Needle"
+icon_id = "bile-needle"
+tooltip = "Cast a long glass needle of bile at an enemy within {range} for {damage} {category} damage. Builds {gain}."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 1_600
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Alchemy"
+effects = [
+  { type = "Damage", amount = 1_800, categories = ["Poison"] },
+  { type = "GainResource", resource = "Toxicity", amount = 12 },
+]
+
+# Filler / Builder: 4% Poison, then Sallow Fever, the first strain: 1.5%
+# Poison every 2 s for 12 s (9% in all); a recast on the same target
+# starts it over. It spreads by Catching Fever. 15 Toxicity.
+[[abilities]]
+id = "toxic_dart"
+name = "Toxic Dart"
+icon_id = "toxic-dart"
+tooltip = "Throw a brass dart at an enemy for {damage} {category} damage and infect it with Sallow Fever: {per_tick} damage {each} for {duration} ({total} in all). The strain jumps to nearby enemies (Catching Fever). Builds {gain}. A poison ({dispel})."
 target_type = "Enemy"
 resource = "Mana"
 resource_cost = 10
 cast_time_ms = 0
-cooldown_ms = 1_000
+cooldown_ms = 6_000
 gcd = "Normal"
-range_mm = 6_000
+range_mm = 30_000
 cast_while_moving = true
 school = "Alchemy"
-# 5% of the pool: the user's decision after the Nightblade measurement
-# (2026-12-13), down from 7,500 (25%, the old ×300 scale of ADR 0094),
-# which outdamaged every built kit as the shared basic spell.
-effects = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }]
-# Its spell visual (ADR 0122): a key of assets/data/visuals.toml; this one
-# draws the forking lightning from the caster's hand on each direct hit.
-vfx_id = "lightning"
+dispel = "Poison"
+spread = { every_ms = 3_000, radius_mm = 5_000, max_hosts = 3 }
+effects = [
+  { type = "Damage", amount = 1_200, categories = ["Poison"] },
+  { type = "DamageOverTime", amount = 450, duration_ms = 12_000, tick_interval_ms = 2_000, categories = ["Poison"] },
+  { type = "GainResource", resource = "Toxicity", amount = 15 },
+]
 
+# Core Spender: a 1.8 s cast for 40 Toxicity, 12% Poison; the target's
+# Sallow Fever (the caster's own) is consumed and what it had left is dealt
+# at once at 150% (up to 13.5% more). Single target.
 [[abilities]]
-id = "rift_bolt"
-name = "Rift Bolt"
-vfx_id = "heavy-bolt"
-tooltip = "Hurl a heavy bolt at your opponent for {damage} {category} damage. Stand still while casting; moving cancels the cast."
-icon_id = "rift-bolt"
+id = "caustic_rupture"
+name = "Caustic Rupture"
+icon_id = "caustic-rupture"
+tooltip = "Burst the sickness inside an enemy for {damage} {category} damage. If it carries your Sallow Fever, the strain is consumed and what it had left is dealt at once at {percent}."
 target_type = "Enemy"
-resource = "Mana"
-resource_cost = 35
-cast_time_ms = 1_500
-cooldown_ms = 2_000
+resource = "Toxicity"
+resource_cost = 40
+cast_time_ms = 1_800
+cooldown_ms = 12_000
 gcd = "Normal"
-range_mm = 12_000
+range_mm = 30_000
 cast_while_moving = false
 school = "Alchemy"
-# 40% of the pool.
-effects = [{ type = "Damage", amount = 12_000, categories = ["Shadow"] }]
+effects = [
+  { type = "Damage", amount = 3_600, categories = ["Poison"] },
+  { type = "ConsumeAura", ability = "toxic_dart", percent = 150 },
+]
 
+# Major Burst Cooldown: off the global cooldown, for 12 s Poison and
+# Nature damage +20%, the strains pulse every 1 s and reach 8 m (the cap
+# of 3 stays), and Toxicity costs are halved (rounded down). A Magic buff.
 [[abilities]]
-id = "quell"
-name = "Quell"
-vfx_id = "bind"
-tooltip = "Interrupt an opponent's cast and lock out that spell's school for {lockout}. Off the global cooldown."
-icon_id = "quell"
-target_type = "Enemy"
-resource = "Mana"
-resource_cost = 15
+id = "plague_bell"
+name = "Plague Bell"
+icon_id = "plague-bell"
+tooltip = "Toll the plague bell. For {duration}, your Poison and Nature damage is raised by {percent}, your strains jump faster and farther (never to more hosts) and your Toxicity costs are halved. Off the global cooldown. A Magic buff."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
 cast_time_ms = 0
-cooldown_ms = 6_000
+cooldown_ms = 120_000
 gcd = "Off"
-range_mm = 8_000
+range_mm = 0
 cast_while_moving = true
 school = "Alchemy"
-effects = [{ type = "Interrupt", lockout_ms = 2_000 }]
+dispel = "Magic"
+effects = [
+  { type = "DamageDone", percent = 20, duration_ms = 12_000, category = "Poison" },
+  { type = "DamageDone", percent = 20, duration_ms = 12_000, category = "Nature" },
+  { type = "ModifyAbilities", duration_ms = 12_000, abilities = ["toxic_dart", "wasting_ague"], spread = { every_ms = 1_000, radius_mm = 8_000 } },
+  { type = "ModifyAbilities", duration_ms = 12_000, resource = "Toxicity", cost_percent = -50 },
+]
 
+# Mini-Burst / Setup (secondary: area damage): 25 Toxicity, a 6 m cloud at
+# a point within 30 m for 8 s; each second up to 3 enemies inside, nearest
+# the centre first, take 1.5% Poison and catch Sallow Fever (Toxic Dart's
+# own strain, refreshed), as they do on entering. Each tick gives 1
+# Toxicity an enemy hit (the resource's gain rule).
 [[abilities]]
-id = "mend"
-name = "Mend"
-vfx_id = "mend"
-tooltip = "Heal your friendly target, or yourself when no ally is targeted, for {heal}. Stand still while casting."
-icon_id = "mend"
+id = "fume_flask"
+name = "Fume Flask"
+icon_id = "fume-flask"
+tooltip = "Throw a flask that fills {area} with green fumes for {zone}: each second they take Poison damage and catch Sallow Fever, as they do on entering. A poison."
+target_type = "Ground"
+resource = "Toxicity"
+resource_cost = 25
+cast_time_ms = 0
+cooldown_ms = 40_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Poison"
+effects = []
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 6_000 }
+affects = "Enemies"
+max_targets = 3
+
+[abilities.area.zone]
+duration_ms = 8_000
+interval_ms = 1_000
+rules = [
+  { when = "Enter", effects = [{ type = "ApplyAura", ability = "toxic_dart", effect = 1 }] },
+  { when = "Tick", effects = [{ type = "Damage", amount = 450, categories = ["Poison"] }, { type = "ApplyAura", ability = "toxic_dart", effect = 1 }] },
+]
+
+# Execute / Finisher: 30 Toxicity, only on a target below 30%; 14% Poison
+# plus 3% for each of the PlagueDoctor's strains on it (up to 20%).
+[[abilities]]
+id = "mercy_dose"
+name = "Mercy Dose"
+icon_id = "mercy-dose"
+tooltip = "Give an enemy below {below} health a last dose for {damage} {category} damage, more for each of your strains it carries."
+target_type = "Enemy"
+resource = "Toxicity"
+resource_cost = 30
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+conditions = [{ type = "TargetHealthBelow", percent = 30 }]
+effects = [
+  { type = "Damage", amount = 4_200, categories = ["Poison"], scale = { per_aura = 900, auras = ["toxic_dart", "wasting_ague"], max = 6_000 } },
+]
+
+# ---- Crowd Control & Disruption ----------------------------------------
+
+# Interrupt: off the global cooldown, 25 m; locks the school for 4 s.
+[[abilities]]
+id = "throat_needle"
+name = "Throat Needle"
+icon_id = "throat-needle"
+tooltip = "Interrupt an enemy's cast within {range} and lock out that spell's school for {lockout}. Off the global cooldown."
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 5
+cast_time_ms = 0
+cooldown_ms = 20_000
+gcd = "Off"
+range_mm = 25_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "Interrupt", lockout_ms = 4_000 }]
+
+# Hard Stun: 3 s (decision 3, was 4 s), 25 m. Magic.
+[[abilities]]
+id = "rigor_dart"
+name = "Rigor Dart"
+icon_id = "rigor-dart"
+tooltip = "A paralytic dart locks every muscle of an enemy within {range}: a {control} for {duration}. Magic ({dispel})."
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 45_000
+gcd = "Normal"
+range_mm = 25_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 3_000 }]
+
+# Spammable / Long-Duration CC: a 1.7 s cast, an incapacitate for 7 s that
+# any damage breaks; landing cures the PlagueDoctor's own strains on the
+# target so they do not break it, and Catching Fever passes it by. Magic.
+[[abilities]]
+id = "slumber_phial"
+name = "Slumber Phial"
+icon_id = "slumber-phial"
+tooltip = "Put an enemy to sleep: an {control} for {duration}; {breaks}. Landing cures your own strains on it so they do not wake it. Magic ({dispel})."
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 12
+cast_time_ms = 1_700
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Alchemy"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 7_000, cure_own_periodic = true }]
+
+# Instant / Micro-CC (secondary: area crowd control): a 10 m cone of 70°
+# along the facing silences up to 3 enemies, nearest first, for 3 s, each
+# under its own diminishing returns. Magic.
+[[abilities]]
+id = "choke_spores"
+name = "Choke Spores"
+icon_id = "choke-spores"
+tooltip = "Burst a seed pod of choking spores at {area}: a {control} for {duration}. Magic ({dispel})."
+target_type = "Self"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 45_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Silence", duration_ms = 3_000 }]
+
+[abilities.area]
+shape = { type = "Cone", radius_mm = 10_000, angle_degrees = 70, aim = "Facing" }
+affects = "Enemies"
+max_targets = 3
+
+# Snare / Slow: 2% Nature and a 50% slow for 6 s. Magic.
+[[abilities]]
+id = "numbroot_dart"
+name = "Numbroot Dart"
+icon_id = "numbroot-dart"
+tooltip = "A root-tipped dart deals {damage} {category} damage and numbs an enemy, slowing it by {percent} for {duration}. Magic ({dispel})."
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 6
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [
+  { type = "Damage", amount = 600, categories = ["Nature"] },
+  { type = "MovementSpeed", percent = -50, duration_ms = 6_000 },
+]
+
+# Root / Knockback / Pull (secondary: area crowd control): up to 3 enemies
+# within 6 m, nearest first, rooted for 3 s; damage does not break it.
+# Magic.
+[[abilities]]
+id = "resin_bloom"
+name = "Resin Bloom"
+icon_id = "resin-bloom"
+tooltip = "Amber resin bursts from the ground around you: a {control} on {area} for {duration}; damage does not break it. Magic ({dispel})."
+target_type = "Self"
+resource = "Mana"
+resource_cost = 8
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Root", duration_ms = 3_000, breaks = { type = "Never" } }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 6_000 }
+affects = "Enemies"
+max_targets = 3
+
+# ---- Defensives & Anti-CC ----------------------------------------------
+
+# Major Defensive: off the global cooldown, every damage over time on the
+# PlagueDoctor removed (bleeds included, a removal, not a dispel), then
+# for 8 s immune to Poison damage and taking 50% less of the rest.
+# Undispellable.
+[[abilities]]
+id = "mithridate"
+name = "Mithridate"
+icon_id = "mithridate"
+tooltip = "Swallow the antidote: remove every damage over time on you, then for {duration.2} you are immune to Poison damage and take {percent} less of the rest. Off the global cooldown. It cannot be purged."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 180_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Alchemy"
+dispel = "None"
+effects = [
+  { type = "RemovePeriodicDamage" },
+  { type = "Immunity", duration_ms = 8_000, category = "Poison" },
+  { type = "DamageTaken", percent = -50, duration_ms = 8_000 },
+]
+
+# Minor Defensive: off the global cooldown, an absorb of 15% of the
+# PlagueDoctor's maximum health for 10 s. Magic.
+[[abilities]]
+id = "waxed_coat"
+name = "Waxed Coat"
+icon_id = "waxed-coat"
+tooltip = "Your waxed oilskin coat sheds the blows: a shield absorbing {absorb} damage for {duration}. Off the global cooldown. Magic ({dispel})."
+target_type = "Self"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 60_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = [{ type = "Shield", amount = 0, duration_ms = 10_000, scale = { type = "CasterMaxHealth", percent = 15 } }]
+
+# Self-Sustain: a 1.5 s cast healing 10% (3,000; decision 6, was 15%).
+# An Alchemy lockout stops it.
+[[abilities]]
+id = "theriac"
+name = "Theriac"
+icon_id = "theriac"
+tooltip = "Take a dose of theriac paste, healing yourself for {heal}. Stand still while casting."
+target_type = "Self"
+resource = "Mana"
+resource_cost = 20
+cast_time_ms = 1_500
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = false
+school = "Alchemy"
+effects = [{ type = "Heal", amount = 3_000 }]
+
+# ---- Mobility & Positioning --------------------------------------------
+
+# Escape (secondary: area crowd control): off the global cooldown, a 12 m
+# leap in the movement direction (straight back standing still) over
+# 0.6 s; the censer's smoke stays 5 s where the leap began, a 4 m circle
+# slowing up to 3 enemies inside by 30%, the first to enter. No damage, no
+# strain. Magic.
+[[abilities]]
+id = "censer_vault"
+name = "Censer Vault"
+icon_id = "censer-vault"
+tooltip = "Leap {distance} away on a swung censer (backwards standing still). Its smoke stays {zone} where you left, slowing {area} by {zone_percent} while they stay. Off the global cooldown. A Magic slow."
+target_type = "Self"
+resource = "Mana"
+resource_cost = 5
+cast_time_ms = 0
+cooldown_ms = 25_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = [{ type = "Leap", to = "Movement", distance_mm = 12_000, standing = "Backward", duration_ms = 600 }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 4_000 }
+affects = "Enemies"
+max_targets = 3
+
+[abilities.area.zone]
+duration_ms = 5_000
+slots = "FirstIn"
+rules = [
+  { when = "Inside", effects = [{ type = "MovementSpeed", percent = -30, duration_ms = 1_000 }] },
+]
+
+# Sprint / Snare Immunity: off the global cooldown, roots and slows on the
+# PlagueDoctor removed, then for 4 s +50% speed and immune to roots and
+# slows. Magic.
+[[abilities]]
+id = "quicksilver_tonic"
+name = "Quicksilver Tonic"
+icon_id = "quicksilver-tonic"
+tooltip = "Drink liquid silver: break every root and slow on you, then for {duration.2} move {percent} faster and shrug off roots and slows. Off the global cooldown. Magic ({dispel})."
+target_type = "Self"
+resource = "Mana"
+resource_cost = 8
+cast_time_ms = 0
+cooldown_ms = 40_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = [
+  { type = "RemoveControls", controls = ["Root"], slows = true },
+  { type = "Immunity", duration_ms = 4_000, to = ["RootsAndSlows"] },
+  { type = "MovementSpeed", percent = 50, duration_ms = 4_000 },
+]
+
+# ---- Buffs, Debuffs & Team Utility -------------------------------------
+
+# Healing Reduction: Wasting Ague, the second strain, for 10 s: healing
+# received −30% (never dispellable: decision 1, a cleanse of its Poison
+# damage over time leaves the healing cut) and 1% Nature every 2 s. It
+# spreads by Catching Fever; spread copies last at most 5 s.
+[[abilities]]
+id = "wasting_ague"
+name = "Wasting Ague"
+icon_id = "wasting-ague"
+tooltip = "Infect an enemy with Wasting Ague for {duration}: it receives {percent} less healing and takes {per_tick} {category} damage {each}. The strain jumps to nearby enemies (Catching Fever), its copies for a shorter time. The healing cut cannot be dispelled; the damage is a poison."
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 8
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+dispel = "Poison"
+spread = { every_ms = 3_000, radius_mm = 5_000, max_hosts = 3, copy_max_ms = 5_000 }
+effects = [
+  { type = "HealingTaken", percent = -30, duration_ms = 10_000, dispel = "None" },
+  { type = "DamageOverTime", amount = 300, duration_ms = 10_000, tick_interval_ms = 2_000, categories = ["Nature"] },
+]
+
+# Offensive Purge: 3% Poison and one Magic buff taken: absorb shields
+# first, then heals over time, then any other.
+[[abilities]]
+id = "lye_wash"
+name = "Lye Wash"
+icon_id = "lye-wash"
+tooltip = "Splash caustic lye on an enemy within {range}: it strips {purge} and deals {damage} {category} damage."
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 12
+cast_time_ms = 0
+cooldown_ms = 10_000
+gcd = "Normal"
+range_mm = 25_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [
+  { type = "Purge", types = ["Magic"], priority = ["Shields", "HealsOverTime", "Buffs"], max = 1 },
+  { type = "Damage", amount = 900, categories = ["Poison"] },
+]
+
+# Defensive Cleanse: a friend or the PlagueDoctor loses every Poison and
+# Nature damage over time and one root or slow.
+[[abilities]]
+id = "purging_salts"
+name = "Purging Salts"
+icon_id = "purging-salts"
+tooltip = "Pour purging salts over a friend within {range} or yourself: remove every Poison and Nature damage over time and one root or slow."
 target_type = "Friendly"
 resource = "Mana"
-resource_cost = 40
-cast_time_ms = 1_500
-cooldown_ms = 3_000
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 15_000
 gcd = "Normal"
-range_mm = 12_000
-cast_while_moving = false
-school = "Nature"
-# 30% of the pool.
-effects = [{ type = "Heal", amount = 9_000 }]
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [
+  { type = "Cleanse", categories = ["Poison", "Nature"] },
+  { type = "Cleanse", roots_and_slows = true, max = 1 },
+]
+
+# Teammate Peel: an ally (not the PlagueDoctor) wrapped for 8 s; each enemy
+# whose blow or spell strikes it is Contaminated, dealing 20% less damage
+# for 4 s, once per enemy per Shroud. No damage, no strain. Magic, as is
+# Contaminated.
+[[abilities]]
+id = "quarantine_shroud"
+name = "Quarantine Shroud"
+icon_id = "quarantine-shroud"
+tooltip = "Wrap an ally in green vapour for {duration}: each enemy that strikes it is Contaminated, dealing less damage for {proc_duration}, once per enemy. Magic ({dispel})."
+target_type = "FriendlyNotSelf"
+resource = "Mana"
+resource_cost = 12
+cast_time_ms = 0
+cooldown_ms = 45_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = [
+  { type = "Proc", duration_ms = 8_000, on = "OnHitTaken", to = "Other", direct = true, once_per_unit = true, effects = [{ type = "DamageDone", percent = -20, duration_ms = 4_000 }] },
+]

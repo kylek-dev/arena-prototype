@@ -457,7 +457,11 @@ pub const PROTOCOL_VERSION: u16 = 43;
 ///    Grave Wardens, ADR 0110 amended): the guarded ally bears an aura of
 ///    the ability's dispel type for the order's duration, and the guard
 ///    ends once it goes (purged, run out or pushed out).
-pub const RULES_VERSION: u32 = 43;
+/// 44: damage raised against a unit bearing the dealer's own auras of
+///    every listed spell (`TargetAurasDamage`, the PlagueDoctor's Virulent
+///    Load: +10% Poison damage, strain ticks included, against a target
+///    carrying both its strains; ADR 0098 amended).
+pub const RULES_VERSION: u32 = 44;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub

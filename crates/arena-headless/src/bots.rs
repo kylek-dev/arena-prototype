@@ -25,9 +25,9 @@ use serde::Deserialize;
 use crate::policy::Rng;
 
 /// Every bot file, embedded. A class with no file of its own plays the
-/// list of the first class it `includes` (the test classes play the
-/// PlagueDoctor's); every class a seat may play must have one or the other.
-pub const BOT_FILES: [Source<'static>; 5] = [
+/// list of the first class it `includes` (the melee fixture plays the test
+/// class's); every class a seat may play must have one or the other.
+pub const BOT_FILES: [Source<'static>; 6] = [
     Source {
         path: "assets/data/bots/gladiator.toml",
         text: include_str!("../../../assets/data/bots/gladiator.toml"),
@@ -47,6 +47,10 @@ pub const BOT_FILES: [Source<'static>; 5] = [
     Source {
         path: "assets/data/bots/necromancer.toml",
         text: include_str!("../../../assets/data/bots/necromancer.toml"),
+    },
+    Source {
+        path: "assets/data/bots/test.toml",
+        text: include_str!("../../../assets/data/bots/test.toml"),
     },
 ];
 
@@ -199,6 +203,13 @@ pub enum ConditionData {
     /// tiers, from the ability's data): Rend the Ward's shield or Magic
     /// buff. The rule's ability must purge.
     TargetPurgeable,
+    /// None of what the rule's ability does to its target is refused by
+    /// the target's immunities, read from the ability's data: its damage
+    /// (all damage or its categories), its debuffs (crowd control, roots
+    /// and slows, every harmful effect) and its knockbacks, pulls and
+    /// teleports. Numbroot Dart's slow on a target immune to slows. The
+    /// rule's ability must do one of these.
+    TargetNotImmune,
     /// The bot is rooted or slowed.
     Snared,
     /// The bot has been stunned, incapacitated or feared for at least
@@ -292,6 +303,7 @@ pub enum Condition {
     Afflicted,
     TargetAfflicted,
     TargetPurgeable,
+    TargetNotImmune,
     Snared,
     LostControlFor {
         ticks: u64,
@@ -732,6 +744,14 @@ fn resolve_condition(
             }
             Condition::TargetPurgeable
         }
+        ConditionData::TargetNotImmune => {
+            if !ability.is_some_and(refusable) {
+                errors.push(format!(
+                    "{at}: `TargetNotImmune` needs a rule whose ability harms its target"
+                ));
+            }
+            Condition::TargetNotImmune
+        }
         ConditionData::Snared => Condition::Snared,
         ConditionData::LostControlFor { at_least_ms } => {
             if *at_least_ms == 0 {
@@ -849,6 +869,9 @@ pub struct View<'a> {
     pub target: Option<usize>,
     /// Ticks since the bot first saw itself lose control, while it has.
     pub lost_control_ticks: Option<u64>,
+    /// The map, for line of sight: a rule never aims at a unit a pillar
+    /// hides ([`pick`]). `None`: everyone is in sight.
+    pub sight: Option<&'a arena_sim::map::Layout>,
 }
 
 impl View<'_> {
@@ -934,7 +957,8 @@ impl View<'_> {
 /// in its kit, off cooldown, affordable (a spender's least spend too), off
 /// the global cooldown unless it ignores it, not stopped by a control, a
 /// lockout or its own motion, and for a timed cast that must stand still,
-/// on the ground.
+/// on the ground and not being thrown (a knockback or pull counts as
+/// moving).
 pub fn usable(me: &Combatant, spell: SpellId) -> bool {
     let def = me.spell(spell);
     me.knows(spell)
@@ -950,7 +974,9 @@ pub fn usable(me: &Combatant, spell: SpellId) -> bool {
         && !me.auras.controls().against(spell).blocks(spell)
         && !me.lockouts.blocks(spell.spell())
         && me.movement_gate(spell).is_ok()
-        && (def.cast_ticks == 0 || def.can_cast_while_moving || me.height == 0)
+        && (def.cast_ticks == 0
+            || def.can_cast_while_moving
+            || (me.height == 0 && me.motion.is_none()))
 }
 
 fn unit_view(index: usize, fighter: &Combatant) -> UnitView<'_> {
@@ -998,10 +1024,72 @@ fn purgeable(fighter: &Combatant, ability: SpellId) -> bool {
     purge_of(ability).is_some_and(|rule| !rule.pick(&fighter.auras, |_| 0).is_empty())
 }
 
-/// Whether `fighter` bears an effect `ability`'s cleanse takes, by its own
-/// types and categories (ADR 0105).
+/// Whether `fighter` bears an effect one of `ability`'s cleanses takes, by
+/// their own types and categories (ADR 0105): Purging Salts' second
+/// cleanse takes a root or slow.
 fn afflicted(fighter: &Combatant, ability: SpellId) -> bool {
-    cleanse_of(ability).is_some_and(|rule| fighter.auras.iter().any(|aura| rule.takes(aura)))
+    ability
+        .spell()
+        .leaves()
+        .into_iter()
+        .filter_map(|effect| match effect {
+            arena_sim::spells::SpellEffect::Cleanse { rule, .. } => Some(rule),
+            _ => None,
+        })
+        .any(|rule| fighter.auras.iter().any(|aura| rule.takes(aura)))
+}
+
+/// Whether an immunity could refuse any of what `ability` does to an
+/// enemy: damage, a debuff or a move ([`immune_to`]).
+fn refusable(ability: SpellId) -> bool {
+    use arena_sim::spells::SpellEffect;
+    ability
+        .spell()
+        .leaves()
+        .into_iter()
+        .enumerate()
+        .any(|(index, effect)| {
+            matches!(
+                effect,
+                SpellEffect::Damage { .. }
+                    | SpellEffect::DamageOverTime { .. }
+                    | SpellEffect::Knockback { .. }
+                    | SpellEffect::Pull { .. }
+                    | SpellEffect::TeleportTarget { .. }
+            ) || u8::try_from(index)
+                .ok()
+                .and_then(|index| arena_sim::auras::aura_spec(ability, index))
+                .is_some_and(|spec| spec.polarity == arena_sim::spells::Polarity::Debuff)
+        })
+}
+
+/// Whether `fighter`'s immunities refuse any of what `ability` does to it:
+/// its damage, a debuff it leaves or a move (ADR 0104, ADR 0106).
+fn immune_to(fighter: &Combatant, ability: SpellId) -> bool {
+    use arena_sim::spells::SpellEffect;
+    let immunity = fighter.auras.immunity();
+    ability
+        .spell()
+        .leaves()
+        .into_iter()
+        .enumerate()
+        .any(|(index, effect)| {
+            let refused = match effect {
+                SpellEffect::Damage { categories, .. }
+                | SpellEffect::DamageOverTime { categories, .. } => {
+                    immunity.refuses_damage(categories)
+                }
+                SpellEffect::Knockback { .. }
+                | SpellEffect::Pull { .. }
+                | SpellEffect::TeleportTarget { .. } => immunity.refuses_displacement(),
+                _ => false,
+            };
+            refused
+                || u8::try_from(index)
+                    .ok()
+                    .and_then(|index| arena_sim::auras::aura_spec(ability, index))
+                    .is_some_and(|spec| immunity.refuses(spec))
+        })
 }
 
 fn own_aura(fighter: &Combatant, spell: SpellId, caster: Option<usize>) -> bool {
@@ -1061,6 +1149,9 @@ pub fn holds(
         Condition::TargetPurgeable => {
             ability.is_some_and(|ability| target(&|them| purgeable(them, ability)))
         }
+        Condition::TargetNotImmune => {
+            ability.is_some_and(|ability| target(&|them| !immune_to(them, ability)))
+        }
         Condition::Snared => {
             me.auras.controls().has(Control::Root)
                 || me.auras.iter().any(|aura| {
@@ -1111,6 +1202,16 @@ pub fn holds(
     }
 }
 
+/// Whether `spell` at `index` passes the server's line of sight (always
+/// without a map): from the bot, or from the companion a relayed spell
+/// goes through; an area around one of its summons (Carrion Bloom) is the
+/// summon's to reach ([`arena_sim::arena::sees_for`]).
+fn in_sight(view: &View<'_>, spell: SpellId, index: usize) -> bool {
+    view.sight.is_none_or(|layout| {
+        arena_sim::arena::sees_for(view.fighters, layout, view.actor, index, spell)
+    })
+}
+
 /// Whether `index` stands within `spell`'s range of the bot (and beyond
 /// its minimum).
 fn in_range(view: &View<'_>, spell: SpellId, index: usize) -> bool {
@@ -1138,7 +1239,7 @@ pub fn choose(rules: &[Rule], view: &View<'_>, rng: &mut Rng) -> Option<CastActi
 }
 
 /// The first rule of `rules` that fires: a hold whose conditions all hold,
-/// or an ability usable with a target in range that passes the ability's
+/// or an ability usable with a target in range and in sight that passes the ability's
 /// own cast conditions, every rule condition met and its chance rolled.
 /// `rng` is drawn only for a rule with a chance below 100 that got that
 /// far.
@@ -1161,7 +1262,12 @@ pub fn pick(rules: &[Rule], view: &View<'_>, rng: &mut Rng) -> Option<Choice> {
         let def = ability.spell();
         for candidate in view.candidates(rule.on) {
             let at_other = rule.on != On::Me;
-            if at_other && !in_range(view, ability, candidate) {
+            // Out of range or out of sight the server would refuse it
+            // every tick (a timed cast standing for it never walks back
+            // into sight), so the rule passes to the next candidate.
+            if at_other
+                && !(in_range(view, ability, candidate) && in_sight(view, ability, candidate))
+            {
                 continue;
             }
             let subject = if at_other {
@@ -1253,14 +1359,16 @@ mod tests {
         let data = BotData::embedded();
         assert!(!data.rules_for(Class::Gladiator).is_empty());
         assert!(!data.rules_for(Class::PlagueDoctor).is_empty());
-        // The test classes play the class they include.
-        assert_eq!(
+        // The test class has its own (the shared kit's), and the melee
+        // fixture plays the class it includes.
+        assert!(!data.rules_for(Class::Test).is_empty());
+        assert_ne!(
             data.rules_for(Class::Test),
             data.rules_for(Class::PlagueDoctor)
         );
         assert_eq!(
             data.rules_for(Class::TestMelee),
-            data.rules_for(Class::PlagueDoctor)
+            data.rules_for(Class::Test)
         );
         assert!(!data.rules_for(Class::Nightblade).is_empty());
         assert!(!data.rules_for(Class::Sunwarden).is_empty());
@@ -1465,6 +1573,7 @@ mod tests {
             fighters,
             target,
             lost_control_ticks: None,
+            sight: None,
         }
     }
 
@@ -1861,6 +1970,164 @@ mod tests {
                 .any(|error| error.contains("`TargetPurgeable` needs a rule whose ability purges")),
             "{errors:#?}"
         );
+    }
+
+    /// `TargetNotImmune` reads the rule's own ability: Numbroot Dart's
+    /// slow is refused by Quicksilver Tonic's immunity to roots and slows,
+    /// so the rule passes (it would fire into it every global cooldown);
+    /// Mithridate's Poison immunity refuses Toxic Dart's damage but not
+    /// Numbroot's Nature. A rule whose ability harms nobody is refused.
+    #[test]
+    fn target_not_immune_reads_the_rules_own_ability() {
+        let me = Combatant::of_class(Class::PlagueDoctor, Position { x: 0, z: 0 }, 0);
+        let mut enemy = Combatant::of_class(Class::Gladiator, Position { x: 0, z: -8_000 }, 1);
+        let check = |fighters: &[Combatant], key: &str| {
+            holds(
+                &Condition::TargetNotImmune,
+                &view(fighters, Some(1)),
+                Some(SpellId::named(key)),
+                Some(1),
+            )
+        };
+        let immune = |key: &str| {
+            let mut aura = aura_of(key, &|effect| matches!(effect, AuraEffect::Immunity(_)));
+            aura.caster = 1;
+            aura
+        };
+        assert!(check(&[me.clone(), enemy.clone()], "numbroot_dart"));
+        assert!(check(&[me.clone(), enemy.clone()], "toxic_dart"));
+        enemy.auras = Auras::from_list(&[immune("quicksilver_tonic")]).unwrap();
+        assert!(
+            !check(&[me.clone(), enemy.clone()], "numbroot_dart"),
+            "slows"
+        );
+        assert!(check(&[me.clone(), enemy.clone()], "toxic_dart"), "no slow");
+        enemy.auras = Auras::from_list(&[immune("mithridate")]).unwrap();
+        assert!(!check(&[me.clone(), enemy.clone()], "toxic_dart"), "Poison");
+        assert!(
+            check(&[me.clone(), enemy.clone()], "numbroot_dart"),
+            "Nature"
+        );
+        // Moves: an immunity to knockbacks and pulls refuses Broadside's
+        // knockback and Chain Haul's pull; one to roots and slows still
+        // lets Broadside's knockback through.
+        enemy.auras = Auras::from_list(&[immune("test_hollow")]).unwrap();
+        assert!(
+            !check(&[me.clone(), enemy.clone()], "broadside"),
+            "knockback"
+        );
+        assert!(!check(&[me.clone(), enemy.clone()], "chain_haul"), "pull");
+        assert!(check(&[me.clone(), enemy.clone()], "numbroot_dart"));
+        enemy.auras = Auras::from_list(&[immune("quicksilver_tonic")]).unwrap();
+        assert!(check(&[me.clone(), enemy.clone()], "broadside"));
+        // Without a target it never holds.
+        assert!(!holds(
+            &Condition::TargetNotImmune,
+            &view(&[me.clone(), enemy], None),
+            Some(SpellId::named("numbroot_dart")),
+            None,
+        ));
+        // The file form resolves; an ability that harms nobody is refused.
+        let list = |text: &str| {
+            with(Source {
+                path: "assets/data/bots/plaguedoctor.toml",
+                text: &format!(
+                    "class = \"plaguedoctor\"\nsearch_arrive_mm = 500\n[[rules]]\n{text}"
+                ),
+            })
+        };
+        let data =
+            list("ability = \"numbroot_dart\"\nwhen = [{ type = \"TargetNotImmune\" }]\n").unwrap();
+        assert_eq!(
+            data.rules_for(Class::PlagueDoctor)[0].when,
+            vec![Condition::TargetNotImmune]
+        );
+        let errors = list("ability = \"waxed_coat\"\nwhen = [{ type = \"TargetNotImmune\" }]\n")
+            .expect_err("refused");
+        assert!(
+            errors
+                .iter()
+                .any(|error| error.contains("`TargetNotImmune` needs a rule whose ability harms")),
+            "{errors:#?}"
+        );
+    }
+
+    /// A rule never aims at a unit a pillar hides (the server would refuse
+    /// it every tick, and a timed cast stood for it): it passes to the
+    /// next candidate, or the next rule; without a map everyone is in
+    /// sight.
+    #[test]
+    fn rules_pass_by_a_target_out_of_sight() {
+        use arena_sim::map::{Layout, Pillar};
+        let layout = Layout {
+            half_x: 40_000,
+            half_z: 40_000,
+            pillars: vec![Pillar {
+                center: Position { x: 0, z: -10_000 },
+                half_x: 2_000,
+                half_z: 2_000,
+            }],
+            ..Layout::default()
+        };
+        let me = Combatant::of_class(Class::PlagueDoctor, Position { x: 0, z: 0 }, 0);
+        let behind = Combatant::of_class(Class::Gladiator, Position { x: 0, z: -20_000 }, 0);
+        let beside = Combatant::of_class(
+            Class::Gladiator,
+            Position {
+                x: 10_000,
+                z: -20_000,
+            },
+            0,
+        );
+        let data = with(Source {
+            path: "assets/data/bots/plaguedoctor.toml",
+            text: "class = \"plaguedoctor\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"slumber_phial\"\n[[rules]]\nability = \"toxic_dart\"\non = \"AnyEnemy\"\n",
+        })
+        .unwrap();
+        let rules = data.rules_for(Class::PlagueDoctor);
+        let ally = Combatant::of_class(Class::PlagueDoctor, Position { x: 5_000, z: 0 }, 0);
+        let fighters = [me, behind, ally, beside];
+        let decide = |sight: Option<&Layout>| {
+            let v = View {
+                sight,
+                ..view(&fighters, Some(1))
+            };
+            choose(rules, &v, &mut Rng::new(1))
+        };
+        assert_eq!(decide(None), cast("slumber_phial", 1), "no map");
+        assert_eq!(
+            decide(Some(&layout)),
+            cast("toxic_dart", 3),
+            "the one in sight"
+        );
+        // Carrion Bloom bursts from the Ghoul beside the target, which is
+        // the Ghoul's to reach: the pillar between the bot and the target
+        // does not stop it, as it stops Pallid Bolt.
+        let ghoul = SummonId::named("ghoul").unwrap();
+        let fighters = [
+            Combatant::of_class(Class::Necromancer, Position { x: 0, z: 0 }, 0),
+            Combatant::of_class(Class::Gladiator, Position { x: 0, z: -20_000 }, 0),
+            Combatant::summoned(
+                ghoul,
+                0,
+                Class::Necromancer,
+                (Position { x: 0, z: -18_500 }, 0),
+                0,
+            ),
+        ];
+        let v = View {
+            sight: Some(&layout),
+            ..view(&fighters, Some(1))
+        };
+        let rules = necromancer_list(
+            "[[rules]]\nability = \"carrion_bloom\"\n[[rules]]\nability = \"pallid_bolt\"\n",
+        );
+        assert_eq!(
+            choose(&rules, &v, &mut Rng::new(1)),
+            cast("carrion_bloom", 1)
+        );
+        let rules = necromancer_list("[[rules]]\nability = \"pallid_bolt\"\n");
+        assert_eq!(choose(&rules, &v, &mut Rng::new(1)), None, "hidden");
     }
 
     #[test]

@@ -851,6 +851,8 @@ fn heals_clamp_at_the_pool_and_damage_stops_at_zero() {
 /// Each fighter casts only its own class's kit (ADR 0095): a PlagueDoctor
 /// is refused a test-class spell, by the rules and by the read-only check,
 /// whether pressed or held for the buffer, and nothing about it changes.
+/// (Since its own kit replaced the shared one, Pulse is the test class's
+/// too: it presses Numbroot Dart, an instant of its own.)
 #[test]
 fn a_fighter_cannot_cast_another_class_s_spell() {
     use crate::classes::Class;
@@ -858,8 +860,9 @@ fn a_fighter_cannot_cast_another_class_s_spell() {
     arena.fighters[0].position = Position { x: 0, z: 0 };
     arena.fighters[1].position = Position { x: 3_000, z: 0 };
     let blight = SpellId::named("blight");
-    let pulse = SpellId::named("pulse");
+    let pulse = SpellId::named("numbroot_dart");
     assert!(!arena.fighters()[0].knows(blight));
+    assert!(!arena.fighters()[0].knows(SpellId::named("pulse")));
     assert!(arena.fighters()[1].knows(blight));
     assert_eq!(arena.can_cast(0, blight, Some(1)), Err(Rejection::NotInKit));
     assert_eq!(arena.can_cast(1, blight, Some(0)), Ok(()));
