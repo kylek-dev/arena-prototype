@@ -42,9 +42,12 @@
 # (Plague Bell, Waxed Coat, Quicksilver Tonic, Quarantine Shroud) Magic;
 # Mithridate None.
 #
-# Presentation (ADR 0122, ADR 0127): the looks (`vfx_id`) come in slice 3
-# (step e); until then every ability draws its school's default look. The
-# icons (slice 2, step d) are named below.
+# Presentation (ADR 0122, ADR 0127): each `vfx_id` names the ability's own
+# look in assets/data/visuals.toml (the PlagueDoctor section, step e): its
+# parts, palette tint and character clip. Contaminated, the Shroud's
+# reaction, is drawn in that file's `procs` look for Quarantine Shroud;
+# the passives name none (they lay no aura). Presentation only; the rules
+# never read it. The icons (slice 2, step d) are named below.
 
 id = "plaguedoctor"
 name = "PlagueDoctor"
@@ -61,16 +64,17 @@ attack = { spell = "bile_needle" }
 # The first sentence of the Identity section of docs/classes/plaguedoctor.md.
 summary = "A masked physician who carries the sickness instead of curing it."
 # The in-game class guide (ADR 0124), shortened for the screen from
-# docs/classes/plaguedoctor.md (Identity, Resource, Gameplay loop, and Strengths,
-# weaknesses and counterplay). It describes the planned kit until Phase 3
-# step f checks it against this file's abilities and sets `checked`.
+# docs/classes/plaguedoctor.md (Identity, Resource, Gameplay loop, and
+# Strengths, weaknesses and counterplay). Checked against this file's
+# abilities in step f (`checked`); `the_plaguedoctor_guide_matches_its_data`
+# fails when a retune leaves one of its typed numbers stale.
 [guide]
 role = "Long-range pressure caster: seeds two strains that spread across the enemy team, keeps healing reduction up and collapses the damage into one locked-down target."
-resource = "Mana (0–100) starts full and pays for builders, control and defensives. Toxicity pays for the damage spenders: builders, strain ticks and Catching Fever jumps fill it, and it drains after 6 s without your damage."
-opener = "From 30 m, Toxic Dart the nearest enemy and Wasting Ague the kill target. If they stand close, Catching Fever carries both strains across; Bile Needle fills the rest."
-burst = "Slumber Phial the healer, Rigor Dart the kill target, ring Plague Bell, then a half-cost Caustic Rupture on the kill target. Mercy Dose finishes anyone under 30%."
-defensive = "Mithridate (cleans damage over time, halves damage) against a major burst, Waxed Coat against a mini-burst. Quarantine Shroud the teammate being trained."
-reset = "Kite behind a pillar with Numbroot Dart and Quicksilver Tonic, Theriac to stabilise, and keep Toxic Dart and Wasting Ague rolling so Toxicity is full for the next Plague Bell."
+resource = "Mana 0–100, full at the start, +2 a second: control, defensives and strains; Bile Needle is free. Toxicity 0–100: Bile Needle +12, Toxic Dart +15, strain tick +1, jump +5; 6 s without your damage −5 a second."
+opener = "From 30 m, Toxic Dart the nearest enemy and Wasting Ague the kill target. Enemies within 5 m of a carrier catch the strains every 3 s, each on at most 3 enemies at once; Bile Needle fills the rest."
+burst = "Every 2 minutes: Slumber Phial the healer, Rigor Dart the kill target (3 s stun), ring Plague Bell (12 s, +20% damage, jumps every second within 8 m), then Caustic Rupture at 20 Toxicity. Mercy Dose under 30%."
+defensive = "Mithridate (cleans damage over time, 50% less damage for 8 s) against a major burst, Waxed Coat against a mini-burst. Quarantine Shroud the teammate being trained: its strikers deal 20% less."
+reset = "Kite behind a pillar with Numbroot Dart (50% slow) and Quicksilver Tonic, Theriac (10% of your health) to stabilise, and keep Toxic Dart and Wasting Ague rolling so Toxicity is full for the next Plague Bell."
 strengths = [
   "Teams that stack, where strains jump freely",
   "Long fights: healing reduction on up to three enemies",
@@ -82,11 +86,12 @@ weaknesses = [
   "Sustained melee once Censer Vault and Resin Bloom are spent",
 ]
 counterplay = [
-  "Stay out of each other's 5 m rings and cleanse the first carrier",
-  "Plague Bell (bell toll, green halo): defend or break sight for 12 s",
+  "Stand more than 5 m apart and cleanse the first carrier (the green mist)",
+  "Plague Bell (green halo over its head): defend or break sight for 12 s",
   "Interrupt Caustic Rupture; an Alchemy lockout stops its damage and self-heal",
   "A sleeping healer means the burst window is starting",
 ]
+checked = true
 
 # Mana, 0–100, starts full and regenerates 2 a second (1 every 0.5 s), the
 # kit's own rate (proposed): every control, utility and strain press
@@ -150,6 +155,7 @@ weapon = "none"
 id = "bile_needle"
 name = "Bile Needle"
 icon_id = "bile-needle"
+vfx_id = "bile-needle"
 tooltip = "Cast a long glass needle of bile at an enemy within {range} for {damage} {category} damage. Builds {gain}."
 target_type = "Enemy"
 resource = "None"
@@ -172,7 +178,8 @@ effects = [
 id = "toxic_dart"
 name = "Toxic Dart"
 icon_id = "toxic-dart"
-tooltip = "Throw a brass dart at an enemy for {damage} {category} damage and infect it with Sallow Fever: {per_tick} damage {each} for {duration} ({total} in all). The strain jumps to nearby enemies (Catching Fever). Builds {gain}. A poison ({dispel})."
+vfx_id = "toxic-dart"
+tooltip = "Throw a brass dart at an enemy for {damage} {category} damage and infect it with Sallow Fever ({dispel}): {per_tick} damage {each} for {duration} ({total} in all). The strain jumps to a nearby enemy {spread} (Catching Fever). Builds {gain}."
 target_type = "Enemy"
 resource = "Mana"
 resource_cost = 10
@@ -197,6 +204,7 @@ effects = [
 id = "caustic_rupture"
 name = "Caustic Rupture"
 icon_id = "caustic-rupture"
+vfx_id = "caustic-rupture"
 tooltip = "Burst the sickness inside an enemy for {damage} {category} damage. If it carries your Sallow Fever, the strain is consumed and what it had left is dealt at once at {percent}."
 target_type = "Enemy"
 resource = "Toxicity"
@@ -219,7 +227,8 @@ effects = [
 id = "plague_bell"
 name = "Plague Bell"
 icon_id = "plague-bell"
-tooltip = "Toll the plague bell. For {duration}, your Poison and Nature damage is raised by {percent}, your strains jump faster and farther (never to more hosts) and your Toxicity costs are halved. Off the global cooldown. A Magic buff."
+vfx_id = "plague-bell"
+tooltip = "Toll the plague bell. For {duration}, your Poison and Nature damage is raised by {percent}, your strains jump {jump} (never to more hosts) and your Toxicity costs are {cost_cut} lower, rounded down. Off the global cooldown. A Magic buff."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -246,7 +255,8 @@ effects = [
 id = "fume_flask"
 name = "Fume Flask"
 icon_id = "fume-flask"
-tooltip = "Throw a flask that fills {area} with green fumes for {zone}: each second they take Poison damage and catch Sallow Fever, as they do on entering. A poison."
+vfx_id = "fume-flask"
+tooltip = "Throw a flask within {range} that fills the ground with green fumes for {zone}: each second {area} take {zone_damage} Poison damage and catch Sallow Fever, as they do on entering. A poison."
 target_type = "Ground"
 resource = "Toxicity"
 resource_cost = 25
@@ -278,7 +288,8 @@ rules = [
 id = "mercy_dose"
 name = "Mercy Dose"
 icon_id = "mercy-dose"
-tooltip = "Give an enemy below {below} health a last dose for {damage} {category} damage, more for each of your strains it carries."
+vfx_id = "mercy-dose"
+tooltip = "Give an enemy below {below} health a last dose for {damage} {category} damage, {per_aura} more for each of your strains it carries."
 target_type = "Enemy"
 resource = "Toxicity"
 resource_cost = 30
@@ -300,6 +311,7 @@ effects = [
 id = "throat_needle"
 name = "Throat Needle"
 icon_id = "throat-needle"
+vfx_id = "throat-needle"
 tooltip = "Interrupt an enemy's cast within {range} and lock out that spell's school for {lockout}. Off the global cooldown."
 target_type = "Enemy"
 resource = "Mana"
@@ -317,7 +329,8 @@ effects = [{ type = "Interrupt", lockout_ms = 4_000 }]
 id = "rigor_dart"
 name = "Rigor Dart"
 icon_id = "rigor-dart"
-tooltip = "A paralytic dart locks every muscle of an enemy within {range}: a {control} for {duration}. Magic ({dispel})."
+vfx_id = "rigor-dart"
+tooltip = "A paralytic dart locks every muscle of an enemy within {range}: a {control} for {duration} ({dispel})."
 target_type = "Enemy"
 resource = "Mana"
 resource_cost = 10
@@ -337,7 +350,8 @@ effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 3_000 }]
 id = "slumber_phial"
 name = "Slumber Phial"
 icon_id = "slumber-phial"
-tooltip = "Put an enemy to sleep: an {control} for {duration}; {breaks}. Landing cures your own strains on it so they do not wake it. Magic ({dispel})."
+vfx_id = "slumber-phial"
+tooltip = "Put an enemy to sleep: an {control} for {duration}; {breaks}. Landing cures your own strains on it so they do not wake it ({dispel})."
 target_type = "Enemy"
 resource = "Mana"
 resource_cost = 12
@@ -357,7 +371,8 @@ effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 7_000, c
 id = "choke_spores"
 name = "Choke Spores"
 icon_id = "choke-spores"
-tooltip = "Burst a seed pod of choking spores at {area}: a {control} for {duration}. Magic ({dispel})."
+vfx_id = "choke-spores"
+tooltip = "Burst a seed pod of choking spores at {area}: a {control} for {duration} ({dispel})."
 target_type = "Self"
 resource = "Mana"
 resource_cost = 10
@@ -380,7 +395,8 @@ max_targets = 3
 id = "numbroot_dart"
 name = "Numbroot Dart"
 icon_id = "numbroot-dart"
-tooltip = "A root-tipped dart deals {damage} {category} damage and numbs an enemy, slowing it by {percent} for {duration}. Magic ({dispel})."
+vfx_id = "numbroot-dart"
+tooltip = "A root-tipped dart deals {damage} {category} damage and numbs an enemy, slowing it by {percent} for {duration} ({dispel})."
 target_type = "Enemy"
 resource = "Mana"
 resource_cost = 6
@@ -403,7 +419,8 @@ effects = [
 id = "resin_bloom"
 name = "Resin Bloom"
 icon_id = "resin-bloom"
-tooltip = "Amber resin bursts from the ground around you: a {control} on {area} for {duration}; damage does not break it. Magic ({dispel})."
+vfx_id = "resin-bloom"
+tooltip = "Amber resin bursts from the ground around you: a {control} on {area} for {duration}; damage does not break it ({dispel})."
 target_type = "Self"
 resource = "Mana"
 resource_cost = 8
@@ -431,6 +448,7 @@ max_targets = 3
 id = "mithridate"
 name = "Mithridate"
 icon_id = "mithridate"
+vfx_id = "mithridate"
 tooltip = "Swallow the antidote: remove every damage over time on you, then for {duration.2} you are immune to Poison damage and take {percent} less of the rest. Off the global cooldown. It cannot be purged."
 target_type = "Self"
 resource = "None"
@@ -454,7 +472,8 @@ effects = [
 id = "waxed_coat"
 name = "Waxed Coat"
 icon_id = "waxed-coat"
-tooltip = "Your waxed oilskin coat sheds the blows: a shield absorbing {absorb} damage for {duration}. Off the global cooldown. Magic ({dispel})."
+vfx_id = "waxed-coat"
+tooltip = "Your waxed oilskin coat sheds the blows: a shield absorbing {absorb} damage for {duration}. Off the global cooldown ({dispel})."
 target_type = "Self"
 resource = "Mana"
 resource_cost = 10
@@ -473,6 +492,7 @@ effects = [{ type = "Shield", amount = 0, duration_ms = 10_000, scale = { type =
 id = "theriac"
 name = "Theriac"
 icon_id = "theriac"
+vfx_id = "theriac"
 tooltip = "Take a dose of theriac paste, healing yourself for {heal}. Stand still while casting."
 target_type = "Self"
 resource = "Mana"
@@ -496,7 +516,8 @@ effects = [{ type = "Heal", amount = 3_000 }]
 id = "censer_vault"
 name = "Censer Vault"
 icon_id = "censer-vault"
-tooltip = "Leap {distance} away on a swung censer (backwards standing still). Its smoke stays {zone} where you left, slowing {area} by {zone_percent} while they stay. Off the global cooldown. A Magic slow."
+vfx_id = "censer-vault"
+tooltip = "Leap {distance} away on a swung censer (backwards standing still). Its smoke stays {zone} where you leapt from, slowing up to {cap} enemies within {radius} of that spot by {zone_percent}. Off the global cooldown. A Magic slow."
 target_type = "Self"
 resource = "Mana"
 resource_cost = 5
@@ -528,7 +549,8 @@ rules = [
 id = "quicksilver_tonic"
 name = "Quicksilver Tonic"
 icon_id = "quicksilver-tonic"
-tooltip = "Drink liquid silver: break every root and slow on you, then for {duration.2} move {percent} faster and shrug off roots and slows. Off the global cooldown. Magic ({dispel})."
+vfx_id = "quicksilver-tonic"
+tooltip = "Drink liquid silver: break every root and slow on you, then for {duration.2} move {percent} faster and shrug off roots and slows. Off the global cooldown ({dispel})."
 target_type = "Self"
 resource = "Mana"
 resource_cost = 8
@@ -555,7 +577,8 @@ effects = [
 id = "wasting_ague"
 name = "Wasting Ague"
 icon_id = "wasting-ague"
-tooltip = "Infect an enemy with Wasting Ague for {duration}: it receives {percent} less healing and takes {per_tick} {category} damage {each}. The strain jumps to nearby enemies (Catching Fever), its copies for a shorter time. The healing cut cannot be dispelled; the damage is a poison."
+vfx_id = "wasting-ague"
+tooltip = "Infect an enemy with Wasting Ague for {duration}: it receives {percent} less healing and takes {per_tick} {category} damage {each}. The strain jumps to a nearby enemy {spread} (Catching Fever), its copies lasting at most {copy}. The healing cut cannot be dispelled; the damage is a poison."
 target_type = "Enemy"
 resource = "Mana"
 resource_cost = 8
@@ -578,6 +601,7 @@ effects = [
 id = "lye_wash"
 name = "Lye Wash"
 icon_id = "lye-wash"
+vfx_id = "lye-wash"
 tooltip = "Splash caustic lye on an enemy within {range}: it strips {purge} and deals {damage} {category} damage."
 target_type = "Enemy"
 resource = "Mana"
@@ -599,6 +623,7 @@ effects = [
 id = "purging_salts"
 name = "Purging Salts"
 icon_id = "purging-salts"
+vfx_id = "purging-salts"
 tooltip = "Pour purging salts over a friend within {range} or yourself: remove every Poison and Nature damage over time and one root or slow."
 target_type = "Friendly"
 resource = "Mana"
@@ -622,7 +647,8 @@ effects = [
 id = "quarantine_shroud"
 name = "Quarantine Shroud"
 icon_id = "quarantine-shroud"
-tooltip = "Wrap an ally in green vapour for {duration}: each enemy that strikes it is Contaminated, dealing less damage for {proc_duration}, once per enemy. Magic ({dispel})."
+vfx_id = "quarantine-shroud"
+tooltip = "Wrap an ally in green vapour for {duration}: each enemy that strikes it is Contaminated, dealing {proc_percent} less damage for {proc_duration}, once per enemy ({dispel})."
 target_type = "FriendlyNotSelf"
 resource = "Mana"
 resource_cost = 12

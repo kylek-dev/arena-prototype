@@ -137,8 +137,19 @@ pub enum Shown {
         actor: usize,
         target: usize,
         spell: SpellId,
+        /// The aura's effect number among `spell`'s leaves; `None` for a
+        /// control (its aura's own event carries it).
+        effect: Option<u8>,
         /// Started over (`AuraRefreshed`) rather than laid.
         refreshed: bool,
+    },
+    /// `actor`'s strain of `spell` jumped from `from` to `to` (ADR 0116),
+    /// for its thread (ADR 0127: Catching Fever).
+    Spread {
+        actor: usize,
+        from: usize,
+        to: usize,
+        spell: SpellId,
     },
     /// `actor`'s `spell` moved `target` from `from` to `to` (ADR 0106): a
     /// `teleport` (or swap) draws its streak (ADR 0122); a timed move's
@@ -1198,20 +1209,29 @@ impl Session {
                 actor,
                 target,
                 spell,
+                effect,
                 ..
             } => Shown::Applied {
                 actor: local(actor)?,
                 target: local(target)?,
                 spell: spell.into(),
+                effect: Some(effect),
                 refreshed: true,
             },
             WireEvent::AuraApplied {
                 actor,
                 target,
                 spell,
+                effect,
                 ..
-            }
-            | WireEvent::ControlApplied {
+            } => Shown::Applied {
+                actor: local(actor)?,
+                target: local(target)?,
+                spell: spell.into(),
+                effect: Some(effect),
+                refreshed: false,
+            },
+            WireEvent::ControlApplied {
                 actor,
                 target,
                 spell,
@@ -1220,7 +1240,19 @@ impl Session {
                 actor: local(actor)?,
                 target: local(target)?,
                 spell: spell.into(),
+                effect: None,
                 refreshed: false,
+            },
+            WireEvent::Spread {
+                actor,
+                from,
+                to,
+                spell,
+            } => Shown::Spread {
+                actor: local(actor)?,
+                from: local(from)?,
+                to: local(to)?,
+                spell: spell.into(),
             },
             WireEvent::Displaced {
                 actor,
@@ -1272,8 +1304,6 @@ impl Session {
             | WireEvent::Regrown { .. }
             // Links show in the receivers' own hits and heals (ADR 0113).
             | WireEvent::Transferred { .. }
-            // Jumps show in the copies' auras (ADR 0116).
-            | WireEvent::Spread { .. }
             // Anchors show in their owners' state (ADR 0117).
             | WireEvent::Anchor { .. }
             | WireEvent::AreaResolved { .. }

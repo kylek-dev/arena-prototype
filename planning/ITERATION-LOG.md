@@ -2079,3 +2079,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Checks Observed:** `run-critics.sh --auto` exit 0 (1665 Rust, 856 Vitest, headless winner 0, smoke 1140 hash checks, 0 mismatches, 17/17 rejoins, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
 - **Fresh-Eyes Review:** not needed for a merge with no new code; conflicts were in planning files and a generated table.
 - **Next Recommended Slice:** the Riftcaller's slice 1 restacked on this branch.
+
+## 2026-12-14 — Class kits Phase 3, PlagueDoctor slice 3: looks, tooltips, guide and docs
+- **Branch / Commit:** `auto/plaguedoctor-visuals` (worktree `/home/kskel/pitborn-plague`)
+- **Base / PR:** `auto/join-necro-plague` (#244), stacked beside #245
+- **Lane:** B
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 steps e, f and g for the PlagueDoctor (faster recipe: one slice).
+- **Changes:** `visuals.toml` looks for 21 abilities (poison green, bile yellow, amber); a Catching Fever thread from carrier to host; zone, proc and jumped-copy auras flare on the bearer only for every class (no caster flash or cast clip each second); a `procs` look table validated at load; the cross-class look test covers the PlagueDoctor; Toxicity on the second-resource bar; seven new placeholders (Rust and TS), 21 tooltips snapshotted, the guide checked against data; kit file, ADRs 0121 and 0127, ABILITIES, ART-PRODUCTION, UI-REVIEW.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1674 Rust, 859 Vitest, headless winner 0, smoke, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass (Lane B): no Critical or Important findings; 14 tooltips and the guide checked against data; the bearer-only flare checked for other classes. Minor (fixed): `{jump}` zero handling matched between Rust and TS, Censer Vault's radius wording, the cap wording; the double puff left for the visual review.
+- **Learnings:** periodic auras from zones had been replaying the caster's cast clip every second for every class; the look test should cover each class's zones.
+- **Next Recommended Slice:** the Wildkeeper's slice 1 in this worktree; the Riftcaller's slice 3 (running).

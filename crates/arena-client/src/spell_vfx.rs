@@ -8,13 +8,17 @@
 //! an interrupt; drawn once a tick however many of these it sends) flies a
 //! projectile or bursts, a hit may draw the lightning beam
 //! ([`crate::lightning`]), an instant cast flashes on the caster's hand and
-//! a teleport leaves a streak. The server's state
-//! drives the lasting parts each frame: a cast glow while a unit casts or
-//! channels, motes while it bears an aura, a glyph in each ground area and
-//! a trail while a unit is moved. Every effect list has a fixed capacity
-//! from the registry's limits (the oldest goes first), and all of it is
-//! written into one additive, unlit mesh rebuilt in reused buffers: no
-//! entity or allocation churn, no lights (WebGL2 keeps one), one draw.
+//! a teleport leaves a streak, a strain's jump threads from the carrier to
+//! its new host (ADR 0116). An aura its caster did not just cast (a zone's,
+//! a reactive proc's on the unit that set it off, a jumped copy) only
+//! flares on its bearer, a proc's in the registry's `procs` look. The
+//! server's state drives the lasting parts each frame: a cast glow while a
+//! unit casts or channels, motes while it bears an aura, a glyph in each
+//! ground area and a trail while a unit is moved. Every effect list has a
+//! fixed capacity from the registry's limits (the oldest goes first), and
+//! all of it is written into one additive, unlit mesh rebuilt in reused
+//! buffers: no entity or allocation churn, no lights (WebGL2 keeps one),
+//! one draw.
 //!
 //! A look may also sweep a weapon's arc around its caster, tint itself
 //! apart from its school and ask the caster's character for a clip
@@ -81,6 +85,9 @@ pub(crate) enum Of {
     Weapon(Class),
     Claw(SummonId),
     Rise(SummonId),
+    /// An aura a spell's proc laid on the unit that set it off, in the
+    /// registry's `procs` look for it (Contaminated).
+    Proc(SpellId),
 }
 
 impl Registry {
@@ -92,6 +99,7 @@ impl Registry {
             Of::Weapon(class) => self.swing(class),
             Of::Claw(kind) => self.unit(kind).and_then(|unit| unit.swing.as_ref()),
             Of::Rise(kind) => self.unit(kind).and_then(|unit| unit.rise.as_ref()),
+            Of::Proc(spell) => self.proc_look(spell),
         }
     }
 }
@@ -198,6 +206,9 @@ pub(crate) struct Effects {
     /// each flying to its caster.
     claws: Vec<(u64, usize, usize)>,
     completed: Vec<(u64, usize, SpellId)>,
+    /// This tick's strain jumps (caster, new host, spell, ADR 0116): the
+    /// copy's aura draws no cast.
+    spreads: Vec<Struck>,
     /// Where each unit was last drawn, by actor: a summon eaten this tick
     /// is gone from the drawing.
     seen: Vec<Option<Vec3>>,
@@ -234,6 +245,7 @@ impl Effects {
             returning: Vec::with_capacity(limits.projectiles),
             claws: Vec::with_capacity(crate::MAX_ACTORS),
             completed: Vec::with_capacity(crate::MAX_ACTORS),
+            spreads: Vec::with_capacity(crate::MAX_ACTORS),
             seen: vec![None; crate::MAX_ACTORS],
         }
     }
@@ -253,6 +265,15 @@ impl Effects {
         self.completed.retain(|seen| seen.0 == tick);
         if !self.completed.contains(&(tick, actor, spell)) {
             push_capped(&mut self.completed, crate::MAX_ACTORS, (tick, actor, spell));
+        }
+    }
+
+    /// Notes a jump of `actor`'s strain `spell` to `to` on `tick`; older
+    /// ticks' are forgotten.
+    fn note_spread(&mut self, key: Struck) {
+        self.spreads.retain(|seen| seen.0 == key.0);
+        if !self.spreads.contains(&key) {
+            push_capped(&mut self.spreads, crate::MAX_ACTORS, key);
         }
     }
 
@@ -366,8 +387,22 @@ pub(crate) fn on_blow(practice: &mut Practice, actor: usize, target: usize, sour
 /// neither damages nor heals (a control, a buff, a curse) still shows. The
 /// caster's flash for an instant spell, then the blow on another unit; a
 /// passive ability's aura draws nothing unless it names a look of its own.
-pub(crate) fn on_applied(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) {
+/// An aura its caster did not cast just now ([`uncast`]: a zone's, a
+/// reactive proc's, a strain's jumped copy) only flares on its bearer.
+/// `effect` is the aura's effect number (`None` for a control: its aura's
+/// own event says).
+pub(crate) fn on_applied(
+    practice: &mut Practice,
+    actor: usize,
+    target: usize,
+    spell: SpellId,
+    effect: Option<u8>,
+) {
     if unnamed_passive(Registry::embedded(), spell) {
+        return;
+    }
+    if let Some(of) = uncast(practice, actor, target, spell, effect) {
+        flare(practice, actor, target, spell, of);
         return;
     }
     flash(practice, actor, spell);
@@ -384,10 +419,16 @@ pub(crate) fn on_applied(practice: &mut Practice, actor: usize, target: usize, s
 /// for each claw. (A recast of the same aura on that unit in a tick one of
 /// its claws lands draws so too: the brand needs no recast while Ghouls
 /// claw.)
-pub(crate) fn on_refreshed(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) {
+pub(crate) fn on_refreshed(
+    practice: &mut Practice,
+    actor: usize,
+    target: usize,
+    spell: SpellId,
+    effect: Option<u8>,
+) {
     let tick = practice.arena.tick();
     if !practice.vfx.clawed(tick, actor, target) {
-        on_applied(practice, actor, target, spell);
+        on_applied(practice, actor, target, spell, effect);
         return;
     }
     let look = Registry::embedded().look(spell);
@@ -401,6 +442,157 @@ pub(crate) fn on_refreshed(practice: &mut Practice, actor: usize, target: usize,
             .vfx
             .impact(target, Of::Spell(spell), impact.periodic, seed);
     }
+}
+
+/// Whether `actor`'s aura of `spell` on `target` came without a cast of
+/// it this moment, and what its flare then draws (ADR 0127): a copy of a
+/// strain that jumped this tick (Catching Fever, ADR 0116), one a zone
+/// lays (Censer Vault's smoke, or an aura of another ability a zone of
+/// the caster's lays, Fume Flask's Sallow Fever: a direct cast of that
+/// ability bursts with its own blow first), each in the spell's look; or
+/// one a proc lays on the unit that set it off (Quarantine Shroud's
+/// Contaminated), in the registry's `procs` look for it when there is one.
+fn uncast(
+    practice: &Practice,
+    actor: usize,
+    target: usize,
+    spell: SpellId,
+    effect: Option<u8>,
+) -> Option<Of> {
+    let tick = practice.arena.tick();
+    if practice.vfx.spreads.contains(&(tick, actor, target, spell)) {
+        return Some(Of::Spell(spell));
+    }
+    let def = spell.spell();
+    if let Some(effect) = effect
+        && let Some(leaf) = def.leaves().get(usize::from(effect)).copied()
+    {
+        let laid_by_zone = def
+            .zone_rules()
+            .flat_map(|rule| &rule.effects)
+            .any(|e| std::ptr::eq(e, leaf));
+        if laid_by_zone {
+            return Some(Of::Spell(spell));
+        }
+        if laid_by_proc(spell, effect) {
+            return Some(match Registry::embedded().proc_look(spell) {
+                Some(_) => Of::Proc(spell),
+                None => Of::Spell(spell),
+            });
+        }
+    }
+    let zone_lays = practice
+        .arena
+        .fighters()
+        .get(actor)
+        .is_some_and(|fighter| {
+            fighter.areas.iter().any(|area| {
+                area.stage == arena_sim::zones::Stage::Zone
+                    && area.spell != spell
+                    && area.spell.spell().zone_rules().any(|rule| {
+                        rule.effects.iter().any(|e| {
+                            matches!(e, arena_sim::spells::SpellEffect::ApplyAura { spell: of, .. } if *of == spell)
+                        })
+                    })
+            })
+        });
+    zone_lays.then_some(Of::Spell(spell))
+}
+
+/// Whether effect number `effect` of `spell` is one its proc lays on the
+/// unit that set it off (`to = "Other"`, ADR 0114: Contaminated).
+fn laid_by_proc(spell: SpellId, effect: u8) -> bool {
+    let def = spell.spell();
+    let Some(leaf) = def.leaves().get(usize::from(effect)).copied() else {
+        return false;
+    };
+    def.effects.iter().any(|e| match e {
+        arena_sim::spells::SpellEffect::Proc { rule, .. } => {
+            rule.to == arena_sim::data::ProcRecipient::Other
+                && rule.effects.iter().any(|e| std::ptr::eq(e, leaf))
+        }
+        _ => false,
+    })
+}
+
+/// The look an aura's motes draw: its spell's, or for one its proc laid
+/// on the unit that set it off, the registry's `procs` look when there is
+/// one (Contaminated, apart from the Shroud on the ally).
+fn aura_look(registry: &Registry, spell: SpellId, effect: u8) -> (&Look, bool) {
+    match registry.proc_look(spell) {
+        Some(look) if laid_by_proc(spell, effect) => (look, true),
+        _ => (registry.look(spell), false),
+    }
+}
+
+/// An aura laid without a cast ([`uncast`]): a burst on its bearer at its
+/// look's `periodic` scale (a proc's own look at full scale), once a tick;
+/// no flash, no clip, nothing flying.
+fn flare(practice: &mut Practice, actor: usize, target: usize, spell: SpellId, of: Of) {
+    if !practice.shows(target) {
+        return;
+    }
+    let Some(look) = Registry::embedded().look_of(of) else {
+        return;
+    };
+    let Some(impact) = look.parts.impact else {
+        return;
+    };
+    let scale = match of {
+        Of::Proc(_) => 1.0,
+        _ => impact.periodic,
+    };
+    let tick = practice.arena.tick();
+    if scale <= 0.0 || !practice.vfx.first((tick, actor, target, spell)) {
+        return;
+    }
+    let seed = seed(tick, actor, target, spell);
+    practice.vfx.impact(target, of, scale, seed);
+}
+
+/// What a strain's jump draws (`Spread`, ADR 0116, ADR 0127: Catching
+/// Fever): a thread of the strain's `trail` from the carrier `from` to the
+/// new host `to`, when the viewer sees both; the copy's aura that follows
+/// then draws no cast ([`uncast`]).
+pub(crate) fn on_spread(
+    practice: &mut Practice,
+    actor: usize,
+    (from, to): (usize, usize),
+    spell: SpellId,
+) {
+    let tick = practice.arena.tick();
+    practice.vfx.note_spread((tick, actor, to, spell));
+    if !practice.shows(from) || !practice.shows(to) {
+        return;
+    }
+    if Registry::embedded().look(spell).parts.trail.is_none() {
+        return;
+    }
+    let fighters = practice.arena.fighters();
+    let at = |unit: usize| {
+        practice
+            .vfx
+            .seen
+            .get(unit)
+            .copied()
+            .flatten()
+            .or_else(|| fighters.get(unit).map(|fighter| world(fighter.position)))
+    };
+    let (Some(start), Some(end)) = (at(from), at(to)) else {
+        return;
+    };
+    let limit = practice.vfx.limits.trails;
+    push_capped(
+        &mut practice.vfx.streaks,
+        limit,
+        Streak {
+            unit: to,
+            spell,
+            from: start,
+            to: end,
+            age: 0.0,
+        },
+    );
 }
 
 /// A passive ability drawing only its school's default: its auras and
@@ -1036,21 +1228,21 @@ pub(crate) fn build(
         if !shows(actor) || fighter.health == 0 {
             continue;
         }
-        let mut seen: [Option<SpellId>; 8] = [None; 8];
+        let mut seen: [Option<(SpellId, bool)>; 8] = [None; 8];
         let mut slot = 0;
         for aura in fighter.auras.iter() {
             if slot >= limits.auras_per_unit.min(seen.len()) || auras >= limits.auras {
                 break;
             }
             let spell = aura.spell;
-            if seen[..slot].contains(&Some(spell)) || unnamed_passive(registry, spell) {
+            let (look, by_proc) = aura_look(registry, spell, aura.effect);
+            if seen[..slot].contains(&Some((spell, by_proc))) || unnamed_passive(registry, spell) {
                 continue;
             }
-            let look = registry.look(spell);
             let Some(part) = look.parts.aura else {
                 continue;
             };
-            seen[slot] = Some(spell);
+            seen[slot] = Some((spell, by_proc));
             motes(out, look, &part, unit.translation(), slot, view, now);
             slot += 1;
             auras += 1;

@@ -173,3 +173,31 @@ it("a crowd control icon sits in the socket under its label (auras.css clips it 
   expect(status.querySelector(":scope > img.spell-icon")).not.toBeNull();
   expect(status.querySelector(":scope > span")?.textContent).toMatch(/^Stunned /);
 });
+
+it("the PlagueDoctor's frame shows Toxicity on its second bar, with no mark (no spend-all finisher)", () => {
+  const plaguedoctor = classRow("plaguedoctor");
+  expect(plaguedoctor.resources.map((r) => r.id)).toEqual(["Mana", "Toxicity"]);
+  expect(finisherMark("plaguedoctor", "Toxicity", 100)).toBeNull();
+  const [mana, toxicity] = plaguedoctor.resources;
+  render(
+    <UnitFrame
+      role="target"
+      unit={{
+        id: "pd",
+        name: "PlagueDoctor",
+        health: 20_000,
+        maxHealth: plaguedoctor.healthPool,
+        resource: 90,
+        maxResource: mana.max,
+        resources: [
+          { id: mana.id, value: 90, max: mana.max },
+          { id: toxicity.id, value: 35, max: toxicity.max },
+        ],
+        classId: "plaguedoctor",
+      }}
+    />,
+  );
+  const second = screen.getByRole("meter", { name: "target Toxicity" });
+  expect(second.getAttribute("aria-valuenow")).toBe("35");
+  expect(second.querySelector(".resource-mark")).toBeNull();
+});

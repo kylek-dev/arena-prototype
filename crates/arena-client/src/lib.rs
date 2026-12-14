@@ -1367,21 +1367,30 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 actor,
                 target,
                 spell,
+                effect,
                 ..
-            } => spell_vfx::on_refreshed(practice, actor, target, spell),
+            } => spell_vfx::on_refreshed(practice, actor, target, spell, Some(effect)),
             // An aura or control landing draws its spell (ADR 0122).
             ArenaEvent::AuraApplied {
                 actor,
                 target,
                 spell,
+                effect,
                 ..
-            }
-            | ArenaEvent::ControlApplied {
+            } => spell_vfx::on_applied(practice, actor, target, spell, Some(effect)),
+            ArenaEvent::ControlApplied {
                 actor,
                 target,
                 spell,
                 ..
-            } => spell_vfx::on_applied(practice, actor, target, spell),
+            } => spell_vfx::on_applied(practice, actor, target, spell, None),
+            // A strain's jump draws its thread (ADR 0127: Catching Fever).
+            ArenaEvent::Spread {
+                actor,
+                from,
+                to,
+                spell,
+            } => spell_vfx::on_spread(practice, actor, (from, to), spell),
             ArenaEvent::Displaced {
                 actor,
                 target,
@@ -1879,14 +1888,22 @@ fn network_receive(
                     actor,
                     target,
                     spell,
+                    effect,
                     refreshed: false,
-                } => spell_vfx::on_applied(&mut practice, actor, target, spell),
+                } => spell_vfx::on_applied(&mut practice, actor, target, spell, effect),
                 network::Shown::Applied {
                     actor,
                     target,
                     spell,
+                    effect,
                     refreshed: true,
-                } => spell_vfx::on_refreshed(&mut practice, actor, target, spell),
+                } => spell_vfx::on_refreshed(&mut practice, actor, target, spell, effect),
+                network::Shown::Spread {
+                    actor,
+                    from,
+                    to,
+                    spell,
+                } => spell_vfx::on_spread(&mut practice, actor, (from, to), spell),
                 network::Shown::Finished { outcome } => {
                     practice.feedback = match outcome {
                         network::Outcome::Won => "Victory · the match closes shortly",

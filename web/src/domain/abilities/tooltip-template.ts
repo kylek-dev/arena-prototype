@@ -59,6 +59,9 @@ export function formatTime(ms: number, style: "long" | "short" = "long"): string
   return style === "short" ? `${seconds} s` : counted(seconds, "second");
 }
 
+/** A repeat from milliseconds: `every second`, `every 3 seconds`. */
+const every = (ms: number) => (ms === 1000 ? "every second" : `every ${formatTime(ms)}`);
+
 /** A distance from millimetres, in metres with at most one decimal: `7.5 m`. */
 export function formatDistance(mm: number): string {
   return `${Math.round(mm / 100) / 10} m`;
@@ -430,6 +433,19 @@ const ABILITY: Record<string, Reader> = {
         if (raise.ability === spell.id && unit.class === spell.class) return String(raise.add);
     return undefined;
   },
+  /** A strain's spreading (ADR 0116): `every 3 seconds within 5 m, on at
+   * most 3 enemies at once`. */
+  spread: (spell) =>
+    spell.spread
+      ? `${every(spell.spread.everyMs)} within ${formatDistance(spell.spread.radiusMm)}, on at most ${counted(spell.spread.maxHosts, "enemy", "enemies")} at once`
+      : undefined,
+  /** The most time a spread copy keeps: `5 seconds`. */
+  copy: (spell) => (spell.spread?.copyMaxMs ? formatTime(spell.spread.copyMaxMs) : undefined),
+  /** A zone's damage each time its rules deal it: `450`. */
+  zone_damage: (spell) => {
+    const blow = (spell.area?.zoneEffects ?? []).find((e) => e.type === "Damage");
+    return blow?.type === "Damage" ? formatAmount(blow.amount) : undefined;
+  },
 };
 
 /** An effect's numbers: `{name.N}` reads effect N; bare `{name}` the first
@@ -620,6 +636,31 @@ const EFFECT: Record<string, EffectReader> = {
     if (e.type === "CommandSummons" && e.withinMm) return formatDistance(e.withinMm);
     if (e.type === "Conditional" && e.condition.type === "SummonWithin")
       return formatDistance(e.condition.withinMm);
+    return undefined;
+  },
+  /** What a damage's count scaling adds for each listed aura on the
+   * target (ADR 0098): `900`. */
+  per_aura: (e) => (e.type === "Damage" && e.scale ? formatAmount(e.scale.perAura) : undefined),
+  /** An ability change's spreading (ADR 0116): `every 1 second within 8 m`. */
+  jump: (e) => {
+    if (e.type !== "ModifyAbilities" || !e.spread) return undefined;
+    const parts = [
+      e.spread.everyMs ? every(e.spread.everyMs) : undefined,
+      e.spread.radiusMm ? `within ${formatDistance(e.spread.radiusMm)}` : undefined,
+    ].filter((part) => part !== undefined);
+    return parts.length > 0 ? parts.join(" ") : undefined;
+  },
+  /** An ability change's cost change, without its sign: `50%`. */
+  cost_cut: (e) =>
+    e.type === "ModifyAbilities" && e.costPercent ? `${Math.abs(e.costPercent)}%` : undefined,
+  /** The percent of the first effect a proc lays that has one, without
+   * its sign: `20%`. */
+  proc_percent: (e) => {
+    if (e.type !== "Proc") return undefined;
+    for (const inner of e.effects) {
+      const percent = percentOf(inner);
+      if (percent !== undefined) return `${Math.abs(percent)}%`;
+    }
     return undefined;
   },
   /** A guard order's share of each blow its units take (ADR 0113): `40%`. */

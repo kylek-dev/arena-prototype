@@ -33,7 +33,9 @@
 #   impact      a burst on the unit a spell lands on: a flash and `shards`
 #               flying outward. `periodic` (0 to 1, default 0: none) also
 #               bursts, at that scale, on each pulse of a damage or heal
-#               over time.
+#               over time, and on the bearer of an aura laid without a cast
+#               (a zone's, a strain's jumped copy), which draws no flash,
+#               clip or flight from its caster.
 #   aura        `motes` diamonds circling a unit while it bears the
 #               ability's aura (passive abilities' auras never draw).
 #   ground      a star glyph of `points` tips inside the ground area's ring
@@ -42,7 +44,8 @@
 #               [telegraph, warning, zone].
 #   trail       a ribbon behind a unit moved by the ability (knockback,
 #               pull, charge, leap, dash), or a streak from where a teleport
-#               or swap left to where it landed.
+#               or swap left to where it landed, or a strain's thread from
+#               the carrier to the new host on each jump (ADR 0116).
 #   swing       a weapon's arc around the caster (ADR 0127): swept once,
 #               from one end to the other, on an instant cast or a weapon
 #               swing; `arc` degrees centred on the facing, `radius` out
@@ -1062,3 +1065,248 @@ aura = { motes = 2, radius = 0.09, height = 1.2, size = 0.035, spin = 0.15, bob 
 swing = "ghoul-claw"
 rise = "ghoul-rise"
 body = "ghoul-eyes"
+
+# ---- The PlagueDoctor (Phase 3 step e; docs/classes/plaguedoctor.md) -----
+#
+# Poison is sickly green: a pale green core (leaf-5 to -7) over a deep
+# green glow (leaf-2, -3), or bile yellow (gold-5) over green for the
+# darts and spores; alchemy is amber over green (gold-4 over leaf-2), the
+# resin, the draughts and the antidote. Nothing of the PlagueDoctor is
+# brown (the kit's ochre spores are drawn bile yellow) and none of it
+# borrows the Necromancer's grave teal or the Nightblade's violet: the
+# lavender sleep and the numbing frost keep the class's green glow.
+# The two strains are the class's main tell. Sallow Fever: a sickly green
+# mist drifting about the chest; Wasting Ague: grey-green motes withering
+# low about the legs, turning the other way. A strain's jump (Catching
+# Fever) draws a thin thread of its colour from the carrier to the new
+# host (its `trail`, spell_vfx::on_spread); a copy that jumped, a strain a
+# Fume Flask lays and the smoke's slow flare on their bearer without a
+# cast (no flash, clip or flight from the PlagueDoctor). Contaminated, the
+# Shroud's reaction on whoever strikes the ally, has its own look (the
+# `procs` table below), apart from the Shroud's veil on the ally.
+# Every spell plays the cast gesture; Censer Vault plays none (no leap
+# clip with a censer; the run plays from the movement). It holds nothing:
+# no flask, censer or bell model exists (ADR 0127, docs/ART-PRODUCTION.md),
+# and no weapon swings.
+# Nothing here changes who sees what: a unit hidden from a viewer draws
+# no flash, arc, flight, motes, thread or trail (spell_vfx.rs, ADR 0109,
+# 0112).
+# Proposed, pending the user's review (docs/UI-REVIEW.md).
+
+# Bile Needle: the basic cast, a long thin glass needle of yellow bile,
+# fast and straight, a small wet burst.
+[vfx.bile-needle]
+tint = { core = "gold-5", glow = "leaf-3" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 2.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.13, speed = 38.0, max_flight_ms = 340, arc = 0.05, tail = 1.8, brightness = 2.2 }
+impact = { shards = 5, size = 0.38, duration_ms = 260, brightness = 1.8 }
+
+# Toxic Dart: a brass dart with a green reservoir and a faint vapour tail,
+# then Sallow Fever, the first strain: a sickly green mist drifting about
+# the chest for its 12 s, a small puff on each tick, and a thin green
+# thread to each enemy it jumps to.
+[vfx.toxic-dart]
+tint = { core = "leaf-5", glow = "leaf-3" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.17, speed = 30.0, max_flight_ms = 380, arc = 0.25, tail = 1.2, brightness = 2.0 }
+impact = { shards = 6, size = 0.45, duration_ms = 280, periodic = 0.35, brightness = 1.8 }
+aura = { motes = 6, radius = 0.42, height = 1.25, size = 0.07, spin = 0.12, bob = 0.3, brightness = 1.2 }
+trail = { width = 0.07, duration_ms = 700, height = 1.2, brightness = 1.8 }
+
+# Caustic Rupture: the hard cast, a heavy green orb lobbed in and the
+# kit's biggest burst, green caustic spray on the one target.
+[vfx.caustic-rupture]
+tint = { core = "leaf-6", glow = "leaf-2" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 3.0, flash_ms = 240, brightness = 2.4 }
+projectile = { shape = "orb", size = 0.3, speed = 22.0, max_flight_ms = 460, arc = 0.6, tail = 1.0, brightness = 2.6 }
+impact = { shards = 15, size = 1.0, duration_ms = 420, brightness = 2.8 }
+
+# Plague Bell: the burst tell, the bell's toll swept wide around the
+# PlagueDoctor at chest height, then a dark green halo turning over its
+# head for the 12 s.
+[vfx.plague-bell]
+tint = { core = "leaf-5", glow = "leaf-2" }
+clip = "cast"
+cast = { size = 0.34, pulse_hz = 0.0, flash_ms = 320, brightness = 2.6 }
+swing = { arc = 360.0, radius = 4.0, width = 0.35, height = 1.3, tilt = 0.0, duration_ms = 600, brightness = 1.6 }
+aura = { motes = 6, radius = 0.5, height = 2.1, size = 0.06, spin = 0.5, bob = 0.02, brightness = 1.6 }
+
+# Fume Flask: a slow nine-pointed glyph of green fumes in the 6 m cloud for
+# its 8 s, and a small puff on each enemy its ticks hit. The flask's throw
+# draws no flight (an instant ground cast sends no event to draw it by).
+[vfx.fume-flask]
+tint = { core = "leaf-5", glow = "leaf-2" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+impact = { shards = 5, size = 0.4, duration_ms = 280, periodic = 0.4, brightness = 1.6 }
+ground = { points = 9, size = 0.9, width = 0.1, spin = 0.04, phases = [1.0, 1.4, 1.1], brightness = 1.5 }
+
+# Mercy Dose: one small, slow dark drop and a quiet burst.
+[vfx.mercy-dose]
+tint = { core = "leaf-7", glow = "night-7" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 220, brightness = 1.6 }
+projectile = { shape = "orb", size = 0.09, speed = 20.0, max_flight_ms = 420, arc = 0.4, tail = 0.5, brightness = 1.6 }
+impact = { shards = 9, size = 0.6, duration_ms = 380, brightness = 2.2 }
+
+# Throat Needle: the thinnest, fastest needle of the kit, pale with a green
+# tip, a sharp burst at the throat.
+[vfx.throat-needle]
+tint = { core = "leaf-7", glow = "leaf-3" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.08, speed = 52.0, max_flight_ms = 240, arc = 0.0, tail = 1.6, brightness = 2.0 }
+impact = { shards = 8, size = 0.4, duration_ms = 260, brightness = 2.0 }
+
+# Rigor Dart: a pale grey dart, then a still, tight ring of pale motes
+# locked about the chest while the stun lasts (no turn, no drift).
+[vfx.rigor-dart]
+tint = { core = "stone-7", glow = "leaf-3" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.15, speed = 34.0, max_flight_ms = 340, arc = 0.1, tail = 1.2, brightness = 2.0 }
+impact = { shards = 10, size = 0.6, duration_ms = 320, brightness = 2.2 }
+aura = { motes = 5, radius = 0.2, height = 1.3, size = 0.06, spin = 0.0, bob = 0.0, brightness = 1.4 }
+
+# Slumber Phial: a slow lavender phial through the 1.7 s cast, then a
+# soft lavender haze bobbing slowly over the head while the sleep lasts.
+[vfx.slumber-phial]
+tint = { core = "arcane-5", glow = "leaf-3" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.8, flash_ms = 240, brightness = 1.6 }
+projectile = { shape = "orb", size = 0.16, speed = 16.0, max_flight_ms = 480, arc = 0.9, tail = 0.8, brightness = 1.6 }
+impact = { shards = 6, size = 0.5, duration_ms = 360, brightness = 1.4 }
+aura = { motes = 4, radius = 0.25, height = 1.95, size = 0.08, spin = 0.08, bob = 0.2, brightness = 1.2 }
+
+# Choke Spores: a puff of bile-yellow spores swept through the 70° cone,
+# then quick yellow motes coughing about the head while the silence lasts.
+[vfx.choke-spores]
+tint = { core = "gold-5", glow = "leaf-4" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+swing = { arc = 70.0, radius = 4.5, width = 0.8, height = 1.5, tilt = 0.0, duration_ms = 380, brightness = 1.8 }
+impact = { shards = 7, size = 0.45, duration_ms = 300, brightness = 1.8 }
+aura = { motes = 5, radius = 0.3, height = 1.7, size = 0.05, spin = 0.9, bob = 0.15, brightness = 1.4 }
+
+# Numbroot Dart: a root-tipped dart of pale numbing blue, and pale blue
+# motes creeping slowly at the feet while the slow lasts.
+[vfx.numbroot-dart]
+tint = { core = "sky-5", glow = "leaf-3" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 220, brightness = 1.6 }
+projectile = { shape = "shard", size = 0.14, speed = 30.0, max_flight_ms = 360, arc = 0.15, tail = 1.0, brightness = 1.8 }
+impact = { shards = 5, size = 0.35, duration_ms = 260, brightness = 1.5 }
+aura = { motes = 4, radius = 0.3, height = 0.08, size = 0.05, spin = 0.15, bob = 0.02, brightness = 1.2 }
+
+# Resin Bloom: amber resin bursting from the ground in a low ring around
+# the PlagueDoctor through the 6 m, a burst on each enemy caught, and
+# thick still amber about the feet of each one rooted.
+[vfx.resin-bloom]
+tint = { core = "gold-4", glow = "leaf-2" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+swing = { arc = 360.0, radius = 3.0, width = 0.6, height = 0.15, tilt = 0.0, duration_ms = 420, brightness = 1.8 }
+impact = { shards = 10, size = 0.6, duration_ms = 340, brightness = 2.0 }
+aura = { motes = 9, radius = 0.4, height = 0.06, size = 0.08, spin = 0.0, bob = 0.06, brightness = 1.4 }
+
+# Mithridate: the antidote, a bright gold-and-green shell of motes turning
+# fast about the whole body for its 8 s.
+[vfx.mithridate]
+tint = { core = "gold-5", glow = "leaf-2" }
+clip = "cast"
+cast = { size = 0.36, pulse_hz = 0.0, flash_ms = 320, brightness = 2.8 }
+aura = { motes = 12, radius = 0.6, height = 1.0, size = 0.06, spin = 0.7, bob = 0.5, brightness = 1.8 }
+
+# Waxed Coat: a few large pale plates of wax sheen turning slowly about the
+# shoulders while the shield holds.
+[vfx.waxed-coat]
+tint = { core = "gold-6", glow = "leaf-3" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 280, brightness = 2.2 }
+aura = { motes = 4, radius = 0.5, height = 1.5, size = 0.11, spin = 0.15, bob = 0.05, brightness = 1.2 }
+
+# Theriac: amber paste glowing through the 1.5 s cast, a warm burst as it
+# heals.
+[vfx.theriac]
+tint = { core = "gold-4", glow = "leaf-4" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 1.5, flash_ms = 240, brightness = 2.0 }
+impact = { shards = 7, size = 0.6, duration_ms = 420, brightness = 1.8 }
+
+# Censer Vault: the swung censer's smoke, a wide grey-green ribbon along
+# the 12 m leap; the smoke patch's five-pointed glyph where it began, and
+# slow grey-green motes about the feet of each enemy it slows (no clip:
+# the run plays from the movement).
+[vfx.censer-vault]
+tint = { core = "night-11", glow = "leaf-3" }
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+impact = { shards = 4, size = 0.35, duration_ms = 260, periodic = 0.5, brightness = 1.4 }
+aura = { motes = 6, radius = 0.6, height = 0.15, size = 0.07, spin = -0.2, bob = 0.2, brightness = 1.1 }
+ground = { points = 5, size = 0.85, width = 0.12, spin = -0.06, phases = [1.0, 1.4, 1.0], brightness = 1.3 }
+trail = { width = 0.7, duration_ms = 600, height = 1.0, brightness = 1.4 }
+
+# Quicksilver Tonic: liquid silver, quick bright motes at the feet for the
+# 4 s (the cast gesture until a drink clip exists).
+[vfx.quicksilver-tonic]
+tint = { core = "night-12", glow = "leaf-4" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+aura = { motes = 7, radius = 0.3, height = 0.1, size = 0.05, spin = 1.8, bob = 0.04, brightness = 1.6 }
+
+# Wasting Ague: the second strain, grey-green motes withering low about the
+# legs and turning the other way from Sallow Fever's mist, a faint puff on
+# each tick and its own grey-green thread on each jump.
+[vfx.wasting-ague]
+tint = { core = "leaf-6", glow = "night-8" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 220, brightness = 1.6 }
+projectile = { shape = "orb", size = 0.12, speed = 24.0, max_flight_ms = 400, arc = 0.4, tail = 0.8, brightness = 1.6 }
+impact = { shards = 5, size = 0.4, duration_ms = 300, periodic = 0.3, brightness = 1.5 }
+aura = { motes = 5, radius = 0.3, height = 0.7, size = 0.06, spin = -0.25, bob = 0.06, brightness = 1.1 }
+trail = { width = 0.06, duration_ms = 700, height = 0.8, brightness = 1.6 }
+
+# Lye Wash: a splash of white lye flung at the target and a wide shatter
+# of the gold it eats through.
+[vfx.lye-wash]
+tint = { core = "leaf-7", glow = "gold-4" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "orb", size = 0.15, speed = 34.0, max_flight_ms = 320, arc = 0.3, tail = 0.8, brightness = 2.0 }
+impact = { shards = 15, size = 0.9, duration_ms = 380, brightness = 2.4 }
+
+# Purging Salts: white salt flying to the friend (or a burst on the
+# PlagueDoctor itself), clean and bright.
+[vfx.purging-salts]
+tint = { core = "night-12", glow = "leaf-4" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.12, speed = 26.0, max_flight_ms = 400, arc = 0.5, tail = 0.8, brightness = 1.8 }
+impact = { shards = 10, size = 0.6, duration_ms = 360, brightness = 2.0 }
+
+# Quarantine Shroud: a green veil flying to the ally, then a loose ring of
+# pale green vapour slowly wrapping it from the hem up for the 8 s.
+[vfx.quarantine-shroud]
+tint = { core = "leaf-6", glow = "leaf-3" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.13, speed = 22.0, max_flight_ms = 420, arc = 0.5, tail = 0.8, brightness = 1.8 }
+impact = { shards = 6, size = 0.5, duration_ms = 320, brightness = 1.6 }
+aura = { motes = 10, radius = 0.6, height = 0.6, size = 0.07, spin = 0.1, bob = 0.6, brightness = 1.2 }
+
+# Contaminated (Quarantine Shroud's reaction): a small bile-yellow burst on
+# whoever struck the shrouded ally, and yellow-green motes clinging close
+# about its hands while it deals less damage.
+[vfx.contaminated]
+tint = { core = "gold-5", glow = "leaf-2" }
+impact = { shards = 5, size = 0.35, duration_ms = 280, brightness = 1.6 }
+aura = { motes = 3, radius = 0.32, height = 1.1, size = 0.05, spin = -0.6, bob = 0.08, brightness = 1.2 }
+
+# Per ability (ADR 0127): the look of the auras its proc lays on the unit
+# that set it off (`to = "Other"`), drawn on that unit instead of the
+# ability's own, and the burst as each lands. An ability without an entry
+# draws its own look there too.
+[procs]
+quarantine_shroud = "contaminated"

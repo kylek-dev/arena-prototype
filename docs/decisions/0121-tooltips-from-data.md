@@ -105,3 +105,16 @@ Proposed, Phase 3 Necromancer step f (`auto/necromancer-visuals`). Nine placehol
 - `{guard}` (effect): a `Guard` order's share of each blow, the unit's `guard.percent` (`40%`): Grave Wardens.
 
 `{then}` and `{else}` also read a branch's crowd control time when the branch has no damage, healing or gain (Clutching Dead's `3 seconds` or `2.5 seconds`), and a `CommandSummons` with a guard's `mark` counts as lasting on the page as it does in the loader, so Grave Wardens' facts show "Dispel: Magic" (only the Necromancer's snapshot changed). A per-summon shield's share now reads `2,400 per summon consumed, up to 7,200 more` (it read `at most 7,200`, which looked like a cap on the whole shield; the cap is on the share, ADR 0103). Still deferred: a passive's gain rule numbers (Soulwither's "every second pulse" is the Ledger of Souls' `every_pulse` in words). `tests/domain/necromancer-tooltips.test.ts` snapshots every Necromancer tooltip as filled, and `the_necromancer_guide_matches_its_data` checks the guide's typed numbers against the data.
+
+## Amendment: placeholders for the PlagueDoctor's strains, zone and proc (2026-12-14)
+
+Proposed, Phase 3 PlagueDoctor step f (`auto/plaguedoctor-visuals`). Seven placeholders, on both sides (`tooltip.rs` and `tooltip-template.ts`) and in [ABILITIES.md](../ABILITIES.md) §3.3, so its tooltips state the numbers they gave in words ("nearby", "faster and farther", "halved", "less damage", "more for each"):
+
+- `{spread}` (ability): a strain's `spread`, its pulse, reach and host cap: `every 3 seconds within 5 m, on at most 3 enemies at once` (Toxic Dart, Wasting Ague); a pulse of one second reads `every second`.
+- `{copy}` (ability): the most time a spread copy keeps, `spread.copy_max_ms` (`5 seconds`): Wasting Ague.
+- `{zone_damage}` (ability): the amount of the first `Damage` among a zone's rules (`450`): Fume Flask. The generated area already carries its zone's effects.
+- `{per_aura}` (effect): a `Damage`'s count scaling, `scale.per_aura` (`900`): Mercy Dose.
+- `{jump}` and `{cost_cut}` (effect): a `ModifyAbilities`' `spread` change (`every second within 8 m`; either half alone when only one changes) and its `cost_percent` without its sign (`50%`): Plague Bell.
+- `{proc_percent}` (effect): the percent of the first effect a `Proc` lays that has one, without its sign (`20%`): Quarantine Shroud's Contaminated.
+
+Wording fixes in the PlagueDoctor's templates only: "Magic (Magic)" reads "(Magic)"; Toxic Dart names its dispel on Sallow Fever; Fume Flask and Censer Vault no longer read their area as "within 6 m of you" (the cloud is at a point; the smoke reads "within 4 m of that spot", where the leap began). A zero `spread.every_ms`, `spread.radius_mm` or `cost_percent` fills no `{jump}` or `{cost_cut}` on either side (the loader refuses a zero spread and reads a zero cost change as none). Still deferred: a zone's interval ("each second" is written), and halved costs' rounding ("rounded down" is written). `tests/domain/plaguedoctor-tooltips.test.ts` snapshots every PlagueDoctor tooltip as filled, and `the_plaguedoctor_guide_matches_its_data` checks the guide's typed numbers against the data.

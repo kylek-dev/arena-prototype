@@ -177,6 +177,13 @@ describe("the template filler", () => {
         "swing",
         "within",
         "guard",
+        "spread",
+        "copy",
+        "zone_damage",
+        "per_aura",
+        "jump",
+        "cost_cut",
+        "proc_percent",
       ].sort(),
     );
   });
@@ -739,6 +746,92 @@ describe("the template filler", () => {
       "guard",
     ])
       expect(() => fillTooltip(`{${token}}`, spell({})), token).toThrow(/no value/);
+  });
+
+  it("reads a strain's spreading, a zone's damage, a per-aura growth and a proc's percent (PlagueDoctor step f)", () => {
+    const strain = spell({
+      spread: { everyMs: 3000, radiusMm: 5000, maxHosts: 3, copyMaxMs: 5000 },
+      effects: [
+        {
+          type: "Damage",
+          amount: 4200,
+          categories: ["Poison"],
+          scale: { perAura: 900, auras: ["toxic_dart"], max: 6000 },
+        },
+        {
+          type: "ModifyAbilities",
+          durationMs: 12000,
+          abilities: ["toxic_dart"],
+          spread: { everyMs: 1000, radiusMm: 8000 },
+        },
+        { type: "ModifyAbilities", durationMs: 12000, resource: "Toxicity", costPercent: -50 },
+        {
+          type: "Proc",
+          durationMs: 8000,
+          on: "OnHitTaken",
+          to: "Other",
+          effects: [{ type: "DamageDone", percent: -20, durationMs: 4000 }],
+        },
+      ] as Effect[],
+      area: {
+        shape: { type: "AtPoint", radiusMm: 6000 },
+        affects: "Enemies",
+        maxTargets: 3,
+        zoneMs: 8000,
+        zoneEffects: [{ type: "Damage", amount: 450, categories: ["Poison"] }],
+      } as SpellArea,
+    });
+    expect(
+      fillTooltip(
+        "{spread}; {copy}; {zone_damage}; {per_aura}; {jump}; {cost_cut}; {proc_percent}",
+        strain,
+      ),
+    ).toBe(
+      "every 3 seconds within 5 m, on at most 3 enemies at once; 5 seconds; 450; 900; every second within 8 m; 50%; 20%",
+    );
+    // A reach-only change reads its reach alone; one pulse a second reads
+    // as "every second".
+    const wider = spell({
+      spread: { everyMs: 1000, radiusMm: 2500, maxHosts: 1 },
+      effects: [
+        {
+          type: "ModifyAbilities",
+          durationMs: 1000,
+          abilities: ["toxic_dart"],
+          spread: { radiusMm: 8000 },
+        },
+      ] as Effect[],
+    });
+    expect(fillTooltip("{spread}; {jump}", wider)).toBe(
+      "every second within 2.5 m, on at most 1 enemy at once; within 8 m",
+    );
+    for (const token of [
+      "spread",
+      "copy",
+      "zone_damage",
+      "per_aura",
+      "jump",
+      "cost_cut",
+      "proc_percent",
+    ])
+      expect(() => fillTooltip(`{${token}}`, spell({})), token).toThrow(/no value/);
+    // A spread without a copy cap has no {copy}.
+    expect(() => fillTooltip("{copy}", wider)).toThrow(/no value/);
+    // A zero reads as no change, as in the loader (`tooltip.rs`): a
+    // spread of 0 ms and 0 m and a cost change of 0% fill nothing.
+    const zeros = spell({
+      effects: [
+        {
+          type: "ModifyAbilities",
+          durationMs: 1000,
+          abilities: ["toxic_dart"],
+          costPercent: 0,
+          spread: { everyMs: 0, radiusMm: 0 },
+        },
+      ] as Effect[],
+    });
+    for (const token of ["jump", "cost_cut"])
+      expect(() => fillTooltip(`{${token}}`, zeros), token).toThrow(/no value/);
   });
 
   it("reads a summoned unit's lifetime, mirror share and leash from the registry", () => {

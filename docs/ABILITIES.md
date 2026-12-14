@@ -427,6 +427,11 @@ A placeholder is `{name}` or `{name.N}`: `N` counts the ability's `effects` from
 | `{consume}`, `{delay}`, `{cap_raise}` | the ability's `summons.consume` (`all` for `consume_all`), its area's `delay_ms`, and the `add` of its class's unit whose `cap_raised_by` names it | `3`, `0.5 seconds`, `2` |
 | `{count}`, `{summon_cost}`, `{least}` | a `Summon`'s `count` (or a `CommandSummons`' `max`), its `cost` (singular for one) and its `min_total` | `2`, `1 Soul`, `2` |
 | `{swing}`, `{within}`, `{guard}` | a `CommandSummons`' `swing_percent`; its `within_mm` or a `SummonWithin` condition's; a `Guard` order's unit's `guard.percent` | `50%`, `5 m`, `40%` |
+| `{spread}`, `{copy}` | the ability's `spread`: its pulse, reach and host cap; its `copy_max_ms` | `every 3 seconds within 5 m, on at most 3 enemies at once`, `5 seconds` |
+| `{zone_damage}` | the amount of the first `Damage` among its zone's rules | `450` |
+| `{per_aura}` | a `Damage`'s count scaling, `scale.per_aura` | `900` |
+| `{jump}`, `{cost_cut}` | a `ModifyAbilities`' `spread` change (`every second within 8 m`), and its `cost_percent` without its sign | `every second within 8 m`, `50%` |
+| `{proc_percent}` | the percent of the first effect a `Proc` lays that has one, without its sign | `20%` |
 
 Times show at most two decimals and whole minutes as minutes; distances one decimal; amounts with a comma between thousands; counts take a plural noun unless 1. Amounts in the data are absolute, written against the reference pool (ADR 0094), and show as written.
 

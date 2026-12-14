@@ -1,0 +1,246 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the PlagueDoctor's tooltips > fill every ability of its kit from the data 1`] = `
+{
+  "Bile Needle": {
+    "facts": [
+      "Cost: None",
+      "Cast: 1.6 s",
+      "Cooldown: None",
+      "Range: 30 m",
+      "School: Alchemy",
+    ],
+    "text": "Cast a long glass needle of bile at an enemy within 30 m for 1,800 Poison damage. Builds 12 Toxicity.",
+  },
+  "Break Free": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 2 min",
+      "Range: Self",
+      "School: None",
+    ],
+    "text": "Break out of a stun, incapacitate or fear. Usable while controlled and off the global cooldown; roots, slows and silences stay.",
+  },
+  "Caustic Rupture": {
+    "facts": [
+      "Cost: 40 Toxicity",
+      "Cast: 1.8 s",
+      "Cooldown: 12 s",
+      "Range: 30 m",
+      "School: Alchemy",
+    ],
+    "text": "Burst the sickness inside an enemy for 3,600 Poison damage. If it carries your Sallow Fever, the strain is consumed and what it had left is dealt at once at 150%.",
+  },
+  "Censer Vault": {
+    "facts": [
+      "Cost: 5 Mana",
+      "Cast: Instant",
+      "Cooldown: 25 s",
+      "Range: Self",
+      "School: Alchemy",
+      "Area: Up to 3 enemies within 4 m of you",
+    ],
+    "text": "Leap 12 m away on a swung censer (backwards standing still). Its smoke stays 5 seconds where you leapt from, slowing up to 3 enemies within 4 m of that spot by 30%. Off the global cooldown. A Magic slow.",
+  },
+  "Choke Spores": {
+    "facts": [
+      "Cost: 10 Mana",
+      "Cast: Instant",
+      "Cooldown: 45 s",
+      "Range: Self",
+      "School: Nature",
+      "Area: Up to 3 enemies in a 70° cone 10 m long in front of you",
+      "Dispel: Magic",
+      "Diminishing returns: Silence",
+    ],
+    "text": "Burst a seed pod of choking spores at up to 3 enemies in a 70° cone 10 m long in front of you: a silence for 3 seconds (Magic).",
+  },
+  "Fume Flask": {
+    "facts": [
+      "Cost: 25 Toxicity",
+      "Cast: Instant",
+      "Cooldown: 40 s",
+      "Range: 30 m",
+      "School: Alchemy",
+      "Area: Up to 3 enemies within 6 m of the point",
+    ],
+    "text": "Ground target, radius 6 m. Throw a flask within 30 m that fills the ground with green fumes for 8 seconds: each second up to 3 enemies within 6 m of the point take 450 Poison damage and catch Sallow Fever, as they do on entering. A poison.",
+  },
+  "Lye Wash": {
+    "facts": [
+      "Cost: 12 Mana",
+      "Cast: Instant",
+      "Cooldown: 10 s",
+      "Range: 25 m",
+      "School: Alchemy",
+    ],
+    "text": "Splash caustic lye on an enemy within 25 m: it strips 1 Magic shield, heal over time or buff, in that order, at random and deals 900 Poison damage.",
+  },
+  "Mercy Dose": {
+    "facts": [
+      "Cost: 30 Toxicity",
+      "Cast: Instant",
+      "Cooldown: 15 s",
+      "Range: 30 m",
+      "School: Alchemy",
+    ],
+    "text": "Give an enemy below 30% health a last dose for 4,200 Poison damage, 900 more for each of your strains it carries.",
+  },
+  "Mithridate": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 3 min",
+      "Range: Self",
+      "School: Alchemy",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Swallow the antidote: remove every damage over time on you, then for 8 seconds you are immune to Poison damage and take 50% less of the rest. Off the global cooldown. It cannot be purged.",
+  },
+  "Numbroot Dart": {
+    "facts": [
+      "Cost: 6 Mana",
+      "Cast: Instant",
+      "Cooldown: None",
+      "Range: 30 m",
+      "School: Nature",
+      "Dispel: Magic",
+    ],
+    "text": "A root-tipped dart deals 600 Nature damage and numbs an enemy, slowing it by 50% for 6 seconds (Magic).",
+  },
+  "Plague Bell": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 2 min",
+      "Range: Self",
+      "School: Alchemy",
+      "Dispel: Magic",
+    ],
+    "text": "Toll the plague bell. For 12 seconds, your Poison and Nature damage is raised by 20%, your strains jump every second within 8 m (never to more hosts) and your Toxicity costs are 50% lower, rounded down. Off the global cooldown. A Magic buff.",
+  },
+  "Purging Salts": {
+    "facts": [
+      "Cost: 10 Mana",
+      "Cast: Instant",
+      "Cooldown: 15 s",
+      "Range: 30 m",
+      "School: Alchemy",
+    ],
+    "text": "Pour purging salts over a friend within 30 m or yourself: remove every Poison and Nature damage over time and one root or slow.",
+  },
+  "Quarantine Shroud": {
+    "facts": [
+      "Cost: 12 Mana",
+      "Cast: Instant",
+      "Cooldown: 45 s",
+      "Range: 30 m",
+      "School: Alchemy",
+      "Dispel: Magic",
+    ],
+    "text": "Wrap an ally in green vapour for 8 seconds: each enemy that strikes it is Contaminated, dealing 20% less damage for 4 seconds, once per enemy (Magic).",
+  },
+  "Quicksilver Tonic": {
+    "facts": [
+      "Cost: 8 Mana",
+      "Cast: Instant",
+      "Cooldown: 40 s",
+      "Range: Self",
+      "School: Alchemy",
+      "Dispel: Magic",
+    ],
+    "text": "Drink liquid silver: break every root and slow on you, then for 4 seconds move 50% faster and shrug off roots and slows. Off the global cooldown (Magic).",
+  },
+  "Resin Bloom": {
+    "facts": [
+      "Cost: 8 Mana",
+      "Cast: Instant",
+      "Cooldown: 30 s",
+      "Range: Self",
+      "School: Nature",
+      "Area: Up to 3 enemies within 6 m of you",
+      "Dispel: Magic",
+      "Diminishing returns: Root",
+    ],
+    "text": "Amber resin bursts from the ground around you: a root on up to 3 enemies within 6 m of you for 3 seconds; damage does not break it (Magic).",
+  },
+  "Rigor Dart": {
+    "facts": [
+      "Cost: 10 Mana",
+      "Cast: Instant",
+      "Cooldown: 45 s",
+      "Range: 25 m",
+      "School: Alchemy",
+      "Dispel: Magic",
+      "Diminishing returns: Stun",
+    ],
+    "text": "A paralytic dart locks every muscle of an enemy within 25 m: a stun for 3 seconds (Magic).",
+  },
+  "Slumber Phial": {
+    "facts": [
+      "Cost: 12 Mana",
+      "Cast: 1.7 s",
+      "Cooldown: None",
+      "Range: 30 m",
+      "School: Alchemy",
+      "Dispel: Magic",
+      "Diminishing returns: Incapacitate",
+    ],
+    "text": "Put an enemy to sleep: an incapacitate for 7 seconds; any damage breaks it. Landing cures your own strains on it so they do not wake it (Magic).",
+  },
+  "Theriac": {
+    "facts": [
+      "Cost: 20 Mana",
+      "Cast: 1.5 s",
+      "Cooldown: 15 s",
+      "Range: Self",
+      "School: Alchemy",
+    ],
+    "text": "Take a dose of theriac paste, healing yourself for 3,000. Stand still while casting.",
+  },
+  "Throat Needle": {
+    "facts": [
+      "Cost: 5 Mana",
+      "Cast: Instant",
+      "Cooldown: 20 s",
+      "Range: 25 m",
+      "School: Alchemy",
+    ],
+    "text": "Interrupt an enemy's cast within 25 m and lock out that spell's school for 4 seconds. Off the global cooldown.",
+  },
+  "Toxic Dart": {
+    "facts": [
+      "Cost: 10 Mana",
+      "Cast: Instant",
+      "Cooldown: 6 s",
+      "Range: 30 m",
+      "School: Alchemy",
+      "Dispel: Poison",
+    ],
+    "text": "Throw a brass dart at an enemy for 1,200 Poison damage and infect it with Sallow Fever (Poison): 450 damage every 2 seconds for 12 seconds (2,700 in all). The strain jumps to a nearby enemy every 3 seconds within 5 m, on at most 3 enemies at once (Catching Fever). Builds 15 Toxicity.",
+  },
+  "Wasting Ague": {
+    "facts": [
+      "Cost: 8 Mana",
+      "Cast: Instant",
+      "Cooldown: None",
+      "Range: 30 m",
+      "School: Nature",
+      "Dispel: Cannot be dispelled, Poison",
+    ],
+    "text": "Infect an enemy with Wasting Ague for 10 seconds: it receives 30% less healing and takes 300 Nature damage every 2 seconds. The strain jumps to a nearby enemy every 3 seconds within 5 m, on at most 3 enemies at once (Catching Fever), its copies lasting at most 5 seconds. The healing cut cannot be dispelled; the damage is a poison.",
+  },
+  "Waxed Coat": {
+    "facts": [
+      "Cost: 10 Mana",
+      "Cast: Instant",
+      "Cooldown: 1 min",
+      "Range: Self",
+      "School: Alchemy",
+      "Dispel: Magic",
+    ],
+    "text": "Your waxed oilskin coat sheds the blows: a shield absorbing 4,500 damage for 10 seconds. Off the global cooldown (Magic).",
+  },
+}
+`;
