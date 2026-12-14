@@ -47,9 +47,20 @@ after the Gladiator pilot (2026-12-13). What is implemented so far:
   made them in the Gemini web app from prompts written to the style brief
   ([assets/README.md](../../assets/README.md), Nightblade icons). Pending
   human review.
+- **Looks and clips** (step e): every ability and the weapon swings draw a
+  look of their own in
+  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (steel
+  Blade arcs, violet-black and moonlit Umbral parts, Crescent Toss's
+  crescent flying out and back), and strikes and throws play the Attack
+  clip, the shadow techniques the Cast clip
+  ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
+  No paired-blade model exists yet, so the Nightblade goes empty-handed;
+  its missing clips (a one-handed slash, a throw, a stealth crouch, a
+  blink, a sprint, a crossed guard, a spin) are listed in
+  [ART-PRODUCTION.md](../ART-PRODUCTION.md). Pending human review.
 
-Not built yet: spell looks and clips (step e), tooltips and guide checked
-against the data (step f), this Status in full (step g).
+Not built yet: tooltips and guide checked against the data (step f), this
+Status in full (step g).
 
 ## Identity
 

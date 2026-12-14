@@ -19,12 +19,18 @@ fn spell(key: &str) -> SpellId {
 }
 
 /// A spell of the shipped data whose look has every part `wanted` asks
-/// for, and no area (so a direct blow flies a projectile).
+/// for, and no area (so a direct blow flies a projectile) nor a projectile
+/// that flies back.
 fn single_target(wanted: impl Fn(&Look) -> bool) -> SpellId {
     SpellId::all()
         .iter()
         .copied()
-        .find(|&s| s.spell().area.is_none() && wanted(registry().look(s)))
+        .find(|&s| {
+            let look = registry().look(s);
+            s.spell().area.is_none()
+                && !look.parts.projectile.is_some_and(|p| p.returns)
+                && wanted(look)
+        })
         .expect("the data has such a spell")
 }
 
@@ -920,6 +926,7 @@ fn many_arrivals_in_one_frame_all_burst() {
             seed: tick as u32,
             age: 0.0,
             flight: None,
+            back: false,
         });
     }
     let capacity = practice.vfx.arrived.capacity();
@@ -1376,4 +1383,373 @@ fn a_bad_weapon_swing_or_tint_entry_is_refused() {
         "clip = \"lunge\"\nswing = { arc = 70.0",
     );
     mentions(&errors, &["lunge"]);
+}
+
+// --- the Nightblade's looks, swings and clips (Phase 3 step e, ADR 0127) ---
+
+const NIGHTBLADE: Class = Class::Nightblade;
+
+/// Nightblade against Nightblade, as practice holds a match.
+fn nightblades() -> Practice {
+    let mut practice = Practice::new(&arena_map::colosseum(), 1);
+    practice.arena =
+        Arena::seated(arena_map::colosseum().layout, &[NIGHTBLADE, NIGHTBLADE]).unwrap();
+    practice
+}
+
+/// `practice`'s arena with `auras` (spell, effect, amount) on fighter 0.
+fn bearing(mut practice: Practice, auras: &[(&str, u8, u32)]) -> Practice {
+    let mut fighters = practice.arena.fighters().to_vec();
+    let list: Vec<Aura> = auras
+        .iter()
+        .map(|&(id, effect, amount)| Aura {
+            spell: spell(id),
+            effect,
+            caster: 0,
+            remaining_ticks: 90,
+            amount,
+        })
+        .collect();
+    fighters[0].auras = arena_sim::auras::Auras::from_list(&list).unwrap();
+    let layout = practice.arena.layout().clone();
+    practice.arena = Arena::restore(layout, 0, fighters, None).unwrap();
+    practice
+}
+
+#[test]
+fn every_nightblade_ability_has_its_own_look_in_palette_colours_without_brown() {
+    let data = CombatData::embedded();
+    let class = data.class("nightblade").unwrap();
+    let file: registry::File = toml::from_str(EMBEDDED).unwrap();
+    // The looks other classes' abilities name.
+    let others: Vec<&str> = data
+        .classes()
+        .iter()
+        .filter(|other| other.id != class.id)
+        .flat_map(|other| other.abilities.iter())
+        .filter_map(|ability| ability.vfx_id.as_deref())
+        .collect();
+    let mut seen = Vec::new();
+    for ability in &class.abilities {
+        let id = ability.id.as_str();
+        let look = registry().look(spell(id));
+        assert!(!look.fallback, "{id} names its look");
+        assert!(!SHARED.contains(&look.id.as_str()), "{id}: {}", look.id);
+        assert!(!others.contains(&look.id.as_str()), "{id}: {}", look.id);
+        assert!(!seen.contains(&look.id), "{id} shares {}", look.id);
+        seen.push(look.id.clone());
+        let tint = look.parts.tint.clone().unwrap_or(registry::Tint {
+            core: file.schools[&ability.school].core.clone(),
+            glow: file.schools[&ability.school].glow.clone(),
+        });
+        assert!(not_brown(&tint.core) && not_brown(&tint.glow), "{id}");
+        // A blade at an enemy plays the strike: swept in melee, thrown
+        // from range; a self technique gestures, but the two moves that
+        // keep running (no blink or sprint clip yet) play none.
+        let parts = &look.parts;
+        let at_enemy = ability.target_type == arena_sim::data::TargetType::Enemy;
+        match id {
+            "shadeslip" | "moonrun" => assert_eq!(parts.clip, None, "{id}"),
+            _ if ability.weapon && at_enemy => {
+                assert_eq!(parts.clip, Some(ClipName::Attack), "{id}");
+                assert!(parts.swing.is_some() || parts.projectile.is_some(), "{id}");
+            }
+            _ if ability.target_type == arena_sim::data::TargetType::SelfTarget => {
+                assert_eq!(parts.clip, Some(ClipName::Cast), "{id}");
+            }
+            _ => assert!(parts.clip.is_some(), "{id}"),
+        }
+    }
+    assert_eq!(seen.len(), class.abilities.len());
+    // Its weapon swings draw its own steel arc and play the strike.
+    let blades = registry()
+        .swing(NIGHTBLADE)
+        .expect("the Nightblade's swings have a look");
+    assert!(!SHARED.contains(&blades.id.as_str()) && blades.parts.swing.is_some());
+    assert_eq!(blades.parts.clip, Some(ClipName::Attack));
+    let tint = blades.parts.tint.clone().unwrap();
+    assert!(tint.core.starts_with("night-") && tint.glow.starts_with("night-"));
+}
+
+#[test]
+fn the_nightblades_signature_looks_have_the_parts_its_kit_file_describes() {
+    let look = |id: &str| registry().look(spell(id)).clone();
+    let tint = |id: &str| look(id).parts.tint.map(|t| (t.core, t.glow));
+    // Moonless Hour: a dark halo over the head, its tell.
+    let halo = look("moonless_hour").parts.aura.unwrap();
+    assert!(halo.height >= 2.0 && halo.motes >= 8);
+    // Umbral looks are violet: the arcane swatches, moonlight and night.
+    for id in [
+        "hollow_rend",
+        "moonless_hour",
+        "umbral_double",
+        "twilight_reel",
+        "shroud_the_eyes",
+        "nightburst",
+        "pinned_shadows",
+        "become_the_dark",
+        "feast_of_fear",
+        "shadeslip",
+        "draw_the_veil",
+        "gloomscar",
+        "shade_pact",
+        "pall_of_night",
+    ] {
+        let (core, glow) = tint(id).unwrap();
+        assert!(
+            core.starts_with("arcane-") || glow.starts_with("arcane-"),
+            "{id}: {core} {glow}"
+        );
+    }
+    // Twilight Reel spins all the way round; Nightburst rings the
+    // Nightblade low.
+    assert!(look("twilight_reel").parts.swing.unwrap().arc >= 300.0);
+    let ring = look("nightburst").parts.swing.unwrap();
+    assert!(ring.arc >= 360.0 && ring.height <= 0.5);
+    // Crescent Toss: a crescent that flies back to the hand.
+    let toss = look("crescent_toss").parts.projectile.unwrap();
+    assert_eq!(toss.shape, registry::ProjectileShape::Crescent);
+    assert!(toss.returns);
+    // Pinned Shadows: a thrown shard, motes staked at the feet.
+    let pinned = look("pinned_shadows").parts;
+    assert_eq!(
+        pinned.projectile.unwrap().shape,
+        registry::ProjectileShape::Shard
+    );
+    assert!(pinned.aura.unwrap().height <= 0.2);
+    // Hiltfall chops from overhead, then stars over the stunned head;
+    // Shroud the Eyes wraps the head.
+    assert!(look("hiltfall").parts.swing.unwrap().tilt >= 60.0);
+    assert!(look("hiltfall").parts.aura.unwrap().height >= 1.8);
+    assert!(look("shroud_the_eyes").parts.aura.unwrap().height >= 1.6);
+    // Quiet Severance: one thin bright line with a red seam; Dusk Verdict
+    // falls in dusk orange.
+    let severance = look("quiet_severance").parts.swing.unwrap();
+    assert!(severance.width <= 0.15 && severance.brightness >= 2.5);
+    assert!(tint("quiet_severance").unwrap().1.starts_with("ember-"));
+    assert!(tint("dusk_verdict").unwrap().0.starts_with("ember-"));
+    // Shadeslip streaks; Pall of Night marks its circle; Become the Dark
+    // is many motes of smoke; the Veil's smoke is faint.
+    assert!(look("shadeslip").parts.trail.is_some());
+    assert!(look("pall_of_night").parts.ground.is_some());
+    assert!(look("become_the_dark").parts.aura.unwrap().motes >= 8);
+    assert!(look("draw_the_veil").parts.aura.unwrap().brightness < 1.0);
+}
+
+#[test]
+fn a_crescent_flies_out_bursts_and_returns_to_the_hand() {
+    let toss = spell("crescent_toss");
+    let mut practice = nightblades();
+    apply(&mut practice, vec![hit(0, 1, Source::Spell(toss))]);
+    assert_eq!(practice.vfx.projectiles.len(), 1);
+    assert!(!practice.vfx.projectiles[0].back);
+    assert!(practice.vfx.impacts.is_empty(), "the burst waits");
+    assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
+    assert!(!frame(&mut practice, 0.01, 0.0).is_empty());
+    // Arrived: the burst starts and the blade turns back.
+    frame(&mut practice, 1.0, 0.1);
+    assert_eq!(practice.vfx.impacts.len(), 1);
+    assert_eq!(practice.vfx.projectiles.len(), 1);
+    assert!(practice.vfx.projectiles[0].back);
+    assert!(!frame(&mut practice, 0.01, 0.2).is_empty());
+    // In the hand: gone, with no second burst.
+    frame(&mut practice, 1.0, 0.3);
+    assert!(practice.vfx.projectiles.is_empty() && practice.vfx.impacts.is_empty());
+    // A thrower slipping into hiding on the way back: the blade is gone.
+    let mut practice = nightblades();
+    apply(&mut practice, vec![hit(0, 1, Source::Spell(toss))]);
+    frame(&mut practice, 1.0, 0.1);
+    assert!(practice.vfx.projectiles[0].back);
+    practice.hidden = vec![true, false];
+    frame(&mut practice, 0.01, 0.2);
+    assert!(practice.vfx.projectiles.is_empty());
+    // A hidden thrower: no flight and no clip; the struck one still sees
+    // the burst.
+    let mut practice = nightblades();
+    practice.hidden = vec![true, false];
+    apply(&mut practice, vec![hit(0, 1, Source::Spell(toss))]);
+    assert!(practice.vfx.projectiles.is_empty() && practice.vfx.gesture(0).is_none());
+    assert_eq!(practice.vfx.impacts.len(), 1);
+}
+
+#[test]
+fn a_nightblade_swing_and_strike_sweep_steel_and_ask_the_strike_clip() {
+    let mut practice = nightblades();
+    apply(&mut practice, vec![hit(0, 1, Source::AutoAttack)]);
+    assert_eq!(practice.vfx.swings.len(), 1);
+    assert_eq!(practice.vfx.swings[0].of, Of::Weapon(NIGHTBLADE));
+    assert_eq!(practice.vfx.impacts.len(), 1);
+    assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
+    // Hiltfall: one chop and one clip for its blow and its stun.
+    let mut practice = nightblades();
+    let hiltfall = spell("hiltfall");
+    apply(
+        &mut practice,
+        vec![
+            ArenaEvent::ControlApplied {
+                actor: 0,
+                target: 1,
+                spell: hiltfall,
+                control: arena_sim::spells::Control::Stun,
+                duration_ticks: 90,
+            },
+            applied(0, 1, hiltfall),
+        ],
+    );
+    assert_eq!(practice.vfx.swings.len(), 1);
+    assert_eq!(practice.vfx.impacts.len(), 1);
+    assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
+    // Twilight Reel: one spin however many enemies it strikes.
+    let mut practice = Practice::new(&arena_map::colosseum(), 2);
+    practice.arena = Arena::seated(arena_map::colosseum().layout, &[NIGHTBLADE; 4]).unwrap();
+    let reel = spell("twilight_reel");
+    apply(
+        &mut practice,
+        vec![
+            hit(0, 1, Source::Spell(reel)),
+            hit(0, 3, Source::Spell(reel)),
+        ],
+    );
+    assert_eq!(practice.vfx.swings.len(), 1);
+    assert_eq!(practice.vfx.impacts.len(), 2, "a burst on each, no flight");
+}
+
+#[test]
+fn the_veil_and_what_keeps_it_draw_only_for_those_who_see_the_nightblade() {
+    let veil = spell("draw_the_veil");
+    // Drawing it: a glint and the cast gesture for those who see the
+    // Nightblade (itself, an ally, an enemy within its few steps).
+    let mut practice = nightblades();
+    apply(&mut practice, vec![applied(0, 0, veil)]);
+    assert_eq!(practice.vfx.flashes.len(), 1);
+    assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Cast);
+    // To an enemy it is hidden from: nothing at all.
+    let mut practice = nightblades();
+    practice.hidden = vec![true, false];
+    apply(&mut practice, vec![applied(0, 0, veil)]);
+    assert!(practice.vfx.is_empty() && practice.vfx.gesture(0).is_none());
+    // Its smoke, Become the Dark's and Moonrun's motes: drawn while seen,
+    // nothing while hidden.
+    // (The Veil's aura holds the duration it was put on with.)
+    let worn = [
+        ("draw_the_veil", 0, 90),
+        ("become_the_dark", 0, 0),
+        ("moonrun", 2, 0),
+    ];
+    for (id, _, _) in worn {
+        assert!(registry().look(spell(id)).parts.aura.is_some(), "{id}");
+    }
+    let mut practice = bearing(nightblades(), &worn);
+    assert!(!frame(&mut practice, 0.01, 0.0).is_empty());
+    let mut practice = bearing(nightblades(), &worn);
+    practice.hidden = vec![true, false];
+    assert!(frame(&mut practice, 0.01, 0.0).is_empty());
+    // Shadeslip, which keeps the Veil: a streak and a glint, no clip; to
+    // a viewer it is hidden from, nothing.
+    let slip = |actor| ArenaEvent::Displaced {
+        actor,
+        target: actor,
+        spell: spell("shadeslip"),
+        kind: Displacement::Teleport,
+        from: Position { x: 0, z: 0 },
+        to: Position { x: 0, z: -7_500 },
+    };
+    let mut practice = nightblades();
+    apply(&mut practice, vec![slip(0)]);
+    assert_eq!(practice.vfx.streaks.len(), 1);
+    assert_eq!(practice.vfx.flashes.len(), 1);
+    assert!(practice.vfx.gesture(0).is_none());
+    let mut practice = nightblades();
+    practice.hidden = vec![true, false];
+    apply(&mut practice, vec![slip(0)]);
+    assert!(practice.vfx.is_empty());
+    // Shroud the Eyes from the Veil (instant, keeping it): the shrouded
+    // enemy sees the burst on itself, never a flight, glint or gesture
+    // from where the Nightblade stands.
+    let shroud = spell("shroud_the_eyes");
+    let mut practice = nightblades();
+    practice.hidden = vec![true, false];
+    apply(
+        &mut practice,
+        vec![
+            ArenaEvent::ControlApplied {
+                actor: 0,
+                target: 1,
+                spell: shroud,
+                control: arena_sim::spells::Control::Incapacitate,
+                duration_ticks: 180,
+            },
+            applied(0, 1, shroud),
+        ],
+    );
+    assert!(practice.vfx.projectiles.is_empty() && practice.vfx.flashes.is_empty());
+    assert!(practice.vfx.gesture(0).is_none());
+    assert_eq!(practice.vfx.impacts.len(), 1);
+    assert_eq!(practice.vfx.impacts[0].unit, 1);
+}
+
+#[test]
+fn the_shades_copied_blows_draw_on_the_shade_only_where_it_is_seen() {
+    // A real Umbral Double: two Nightblades in reach, the shade rising by
+    // the target.
+    let seated = Arena::seated(arena_map::colosseum().layout, &[NIGHTBLADE, NIGHTBLADE]).unwrap();
+    let mut fighters = seated.fighters().to_vec();
+    fighters[0].position = Position { x: 0, z: 0 };
+    fighters[1].position = Position { x: 0, z: -1_500 };
+    let layout = seated.layout().clone();
+    let mut arena = Arena::restore(layout, 0, fighters, None).unwrap();
+    arena.set_auto_attacks(false);
+    arena.step(&[arena_sim::arena::ArenaCommand::Cast {
+        actor: 0,
+        spell: spell("umbral_double"),
+        target: Some(1),
+    }]);
+    let shade = arena.fighters().len() - 1;
+    assert!(arena.fighters()[shade].unit.is_some(), "the shade rose");
+    let cut = spell("twinfang_cut");
+    let with_shade = |hidden: Vec<bool>| {
+        let mut practice = nightblades();
+        practice.arena = arena.clone();
+        practice.hidden = hidden;
+        practice
+    };
+    // Seen: the copy sweeps the cut's arc on the shade, bursts on the
+    // target and asks the shade's clip.
+    let mut practice = with_shade(vec![false; shade + 1]);
+    apply(&mut practice, vec![hit(shade, 1, Source::Spell(cut))]);
+    assert_eq!(practice.vfx.swings.len(), 1);
+    assert_eq!(practice.vfx.swings[0].unit, shade);
+    assert_eq!(practice.vfx.impacts.len(), 1);
+    assert_eq!(practice.vfx.impacts[0].unit, 1);
+    // A shade hidden from the viewer: nothing on it; the struck unit
+    // still bursts.
+    let mut hidden = vec![false; shade + 1];
+    hidden[shade] = true;
+    let mut practice = with_shade(hidden);
+    apply(&mut practice, vec![hit(shade, 1, Source::Spell(cut))]);
+    assert!(practice.vfx.swings.is_empty() && practice.vfx.flashes.is_empty());
+    assert!(practice.vfx.gesture(shade).is_none());
+    assert_eq!(practice.vfx.impacts.len(), 1);
+    // The shade never swings a weapon of its own.
+    let mut practice = with_shade(vec![false; shade + 1]);
+    apply(&mut practice, vec![hit(shade, 1, Source::AutoAttack)]);
+    assert!(practice.vfx.is_empty());
+}
+
+#[test]
+fn a_bad_crescent_is_refused() {
+    let data = CombatData::embedded();
+    let from = "shape = \"crescent\"";
+    assert_eq!(EMBEDDED.matches(from).count(), 1);
+    let errors = Registry::parse(&EMBEDDED.replacen(from, "shape = \"boomerang\"", 1), data)
+        .expect_err("must be refused");
+    assert!(
+        errors.iter().any(|e| e.contains("boomerang")),
+        "{errors:#?}"
+    );
+    let from = "returns = true";
+    assert_eq!(EMBEDDED.matches(from).count(), 1);
+    let errors = Registry::parse(&EMBEDDED.replacen(from, "returns = 1", 1), data)
+        .expect_err("must be refused");
+    assert!(errors.iter().any(|e| e.contains("returns")), "{errors:#?}");
 }

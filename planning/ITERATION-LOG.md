@@ -1861,3 +1861,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical; each WebP shows its own prompt's subject, hashes match three ways. Important (fixed): the plan's step d note and this entry. Minor: Hiltfall's tan top edge and Pinned Shadows' cross flagged for the human review; the kit file's header status waits for step g.
 - **Learnings:** the Gemini web app allowed about 30–35 images in an evening; writing a class's prompts up front with a blade budget gave a more varied set than the Gladiator's.
 - **Next Recommended Slice:** Nightblade step e, visuals and animation (`auto/nightblade-visuals`).
+
+## 2026-12-13 — Class kits Phase 3, Nightblade step e: visuals and animation
+- **Branch / Commit:** `auto/nightblade-visuals`
+- **Base / PR:** `auto/nightblade-icons` (#224), stacked
+- **Lane:** B (looks and clips pending human review), with Lane A for registry checks and client tests
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 recipe step e for the Nightblade (ADR 0127 extended). Also carries the orchestrator's plan edit for the user's faster recipe (three slices per class, two classes at once, one review pass on Lane B) and the balance decision in BACKLOG.
+- **Changes:** 23 Nightblade looks (Blade steel, Umbral violet-black and moonlight); a `crescent` projectile part with `returns = true`; the class file's `vfx_id`s; empty-handed (no paired-blade model); clips Attack, Cast or none; hiding tests for every new look, the shade and the returning crescent.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1509 Rust, 70 Python plus 10 under uv, 75 node, 111 Vitest files / 826 tests; headless winner 0; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources); smoke skipped by `--auto` (client-only Rust), clean in the implementer's run (0 mismatches).
+- **Fresh-Eyes Review:** no Critical or Important; Pall of Night's visible circle is not a client leak and ADR 0112 already accepts the hint. Minor (fixed by the orchestrator under the one-pass rule): a clip label, the ADR's data-version line, a colour word.
+- **Learnings:** check the asset library for a class's weapon before step e; a missing model is a user decision (paid generation).
+- **Next Recommended Slice:** Nightblade steps f and g (`auto/nightblade-docs`), then the balance slice the user approved.

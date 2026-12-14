@@ -362,6 +362,31 @@ its look with `vfx_id` in its class file
   height), a charge (Headlong plays the run), a roar, a guard pose and a
   drink (each plays the cast gesture). A new clip is a kit build change
   (`build_kit.py`, ADR 0053) and a `Clip` in `character_animation.rs`.
+  The Nightblade's step e adds, in no set order after the two-handed
+  swing: a **one-handed (dual-wield) slash** alternating hands (its auto
+  attack and Blade strikes play the Attack punch), a **throw** (Crescent
+  Toss and Pinned Shadows play the Attack punch), a **stealth crouch** or
+  hood-draw for Draw the Veil (it plays the cast gesture), a **blink**
+  step for Shadeslip and a **sprint** for Moonrun (both play no clip; the
+  run plays from the movement), a **guard** with two blades crossed for
+  Crossed Blades and a **spin** for Twilight Reel (shared with
+  Millwheel's).
+- **Weapons the classes lack** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
+  The Nightblade fights with **a pair of short curved one-handed blades**
+  (docs/classes/nightblade.md), and no such model exists: the shipped
+  weapons are the Gladiator's greatsword and the unequipped Verdant Eclipse
+  glaives and Aetherthorn staff, and the props' bronze sword and table knife
+  are scenery (long and straight, or a kitchen knife, and brown). Until the
+  pair is made the Nightblade goes **empty-handed** (never the greatsword);
+  its swings and strikes still draw their steel arcs. Making them: one
+  curved blade (steel, palette greys, a violet-black grip; no brown),
+  built in the grip socket's frame as the greatsword is
+  (`scripts/finished_kit/`, `weapon_build.py` then `prepare_weapon.py` to
+  `weapons/<name>.glb`), held in `socket_weapon_r` and, mirrored, in
+  `socket_weapon_l`: the kits have both sockets, but `[classes.<id>]`
+  names one model for the right hand only, so a second hand needs a
+  `weapon_left` key and its attach path in `held_weapon.rs` (a small code
+  change, ADR 0127).
 - **Review.** Each new look gets a pending entry in
   [UI-REVIEW.md](UI-REVIEW.md) saying how to trigger it (practice spells,
   `/dev/match?classes=`), to be judged in both browser builds.

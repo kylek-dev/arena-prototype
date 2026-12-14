@@ -616,7 +616,7 @@ Recipe per class (each step a slice or a short stack):
   class finishes with every active ability used at least once.
 - [ ] **d. Icons.** (Nightblade done 2026-12-13: all 25 icons made by the user in the Gemini web app from prompts written for the set, matched to their abilities by content.) (Gladiator done 2026-12-13: passive and emblem icon ids and their display; all 22 icons painted, 15 with agy and the last 7 by the user in the Gemini web app.) One per ability and passive, plus a class emblem, from
   the style brief; pending human review.
-- [ ] **e. Visuals and animation.** (Gladiator done 2026-12-13: 20 looks with a `swing` part, per-look tints and clips, the greatsword from data with other classes empty-handed, placeholder clips; the two-handed swing clip is the first to make; ADR 0127.) The class's spell looks in the
+- [ ] **e. Visuals and animation.** (Nightblade done 2026-12-13: 23 looks with a returning `crescent` projectile, empty-handed until paired blades exist, placeholder clips; ADR 0127.) (Gladiator done 2026-12-13: 20 looks with a `swing` part, per-look tints and clips, the greatsword from data with other classes empty-handed, placeholder clips; the two-handed swing clip is the first to make; ADR 0127.) The class's spell looks in the
   registry, its weapon in hand where it has one, cast and attack clips
   mapped. Pending human review.
 - [ ] **f. Tooltips and guide.** (Gladiator done 2026-12-13: 9 new placeholders including `{move}`, `{purge}` and thresholds, every tooltip's numbers from data with a snapshot test, the guide checked with a guide-vs-data test.) The class's tooltip templates and guide
@@ -651,6 +651,24 @@ Recipe changes from the Gladiator pilot (2026-12-13), for every later class:
 - **f and g:** one slice. A Vitest snapshot of every filled tooltip (as
   `tests/domain/gladiator-tooltips.test.ts`), a guide-vs-data test, then
   `checked = true` and the class file's Status and Open questions.
+
+Faster recipe from Sunwarden on (the user's decision 2026-12-13, to speed
+the remaining classes up):
+
+- **Three slices per class.** Slice 1: steps a, b and c (data, behaviour
+  tests, the bot list and the class turning playable). Slice 2: step d,
+  icons, in parallel whenever images are available. Slice 3: steps e, f
+  and g (visuals, tooltips and guide, docs).
+- **Bots stay per class and play the kit well,** but the proof only shows
+  every active ability fires (1v1 and 2v2 against one fixed opponent);
+  no sweep against every other class per slice. Cross-class balance is
+  measured in Phase 4.2.
+- **Two classes at once.** The next class's slice 1 may run in its own
+  worktree while the current class finishes; rebase onto the stack and
+  regenerate generated files before committing.
+- **Lighter review on Lane B.** Visual and text slices get one reviewer
+  pass; the implementer reruns gates after fixes only if code changed. The
+  orchestrator still runs every gate fresh before each commit.
 
 Per-class boxes (check when a–g are done):
 

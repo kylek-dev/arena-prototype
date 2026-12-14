@@ -206,6 +206,8 @@ pub(crate) struct CastPart {
 pub(crate) enum ProjectileShape {
     Orb,
     Shard,
+    /// A thrown blade: a short arc spinning flat about its flight.
+    Crescent,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -221,6 +223,10 @@ pub(crate) struct ProjectilePart {
     /// Length of the fading tail (m).
     pub tail: f32,
     pub brightness: f32,
+    /// Flies back to the caster's hand after it lands (a thrown blade
+    /// returning); the way back bursts nothing.
+    #[serde(default)]
+    pub returns: bool,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]

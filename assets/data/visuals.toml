@@ -21,8 +21,11 @@
 #               heal, an aura or control it lays, an interrupt (once however
 #               many of these one landing sends). The rules have no
 #               travel time: the hit has landed, so the flight is quick and
-#               the impact waits for it. `shape` is "orb" (a soft star) or
-#               "shard" (a diamond along its path).
+#               the impact waits for it. `shape` is "orb" (a soft star),
+#               "shard" (a diamond along its path) or "crescent" (a thrown
+#               blade's short arc spinning flat). With `returns` set it
+#               flies back to the caster's hand after it lands, bursting
+#               nothing there (a blade returning to the hand).
 #   beam        instead of a projectile, an instant link from the caster's
 #               hand to the target on each direct hit: `shape = "lightning"`
 #               is the forking bolt (crates/arena-client/src/lightning.rs),
@@ -117,6 +120,12 @@ Song = { core = "sky-7", glow = "sky-4", fallback = "bolt" }
 [classes.gladiator]
 weapon = "weapons/gladiator-greatsword.glb"
 swing = "gladiator-arc"
+
+# The Nightblade's paired blades swing (ADR 0099) but no blade model exists
+# yet (docs/ART-PRODUCTION.md): it goes empty-handed and its swings draw
+# their steel arcs alone until the pair is made.
+[classes.nightblade]
+swing = "nightblade-blades"
 
 # The shared looks. Phase 3 adds each class's own.
 
@@ -362,3 +371,209 @@ clip = "cast"
 cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
 impact = { shards = 6, size = 0.5, duration_ms = 280, brightness = 2.0 }
 aura = { motes = 3, radius = 0.22, height = 2.15, size = 0.08, spin = 0.4, bob = 0.03, brightness = 1.7 }
+
+# ---- The Nightblade (Phase 3 step e; docs/classes/nightblade.md) --------
+#
+# Blade abilities are steel (night-12 and night-10, the pale greys), Umbral
+# ones violet-black smoke and moonlight (the arcane violets, the pale
+# arcane-6 and sky-7 for moonlight). Every part is additive, so "black"
+# smoke is drawn as dim deep violet; the stealth shimmer (ADR 0112) is the
+# Veil itself. Blade strikes sweep a short, quick arc and play the strike
+# clip; thrown blades fly and play it too (no throw clip yet); shadow
+# techniques play the cast gesture; Shadeslip and Moonrun play none (no
+# blink or sprint clip; the run plays from the movement).
+# Nothing here changes who sees what: a unit hidden from a viewer draws
+# no flash, arc, flight, motes or trail (spell_vfx.rs, ADR 0109, 0112).
+# Proposed, pending the user's review (docs/UI-REVIEW.md).
+
+# Paired Blades: each weapon swing (its auto attack, every second), a
+# short quick steel arc and a small burst.
+[vfx.nightblade-blades]
+tint = { core = "night-12", glow = "night-10" }
+clip = "attack"
+swing = { arc = 100.0, radius = 1.0, width = 0.16, height = 1.1, tilt = 25.0, duration_ms = 200, brightness = 1.1 }
+impact = { shards = 3, size = 0.28, duration_ms = 160, brightness = 1.2 }
+
+# Twinfang Cut: a quick slanted cut in steel.
+[vfx.twinfang-cut]
+clip = "attack"
+swing = { arc = 120.0, radius = 1.1, width = 0.22, height = 1.15, tilt = 30.0, duration_ms = 220, brightness = 1.8 }
+impact = { shards = 5, size = 0.4, duration_ms = 220, brightness = 1.8 }
+
+# Quiet Severance: one thin, bright line, a red-white seam where it passed.
+[vfx.quiet-severance]
+tint = { core = "night-12", glow = "ember-3" }
+clip = "attack"
+swing = { arc = 110.0, radius = 1.3, width = 0.12, height = 1.2, tilt = 20.0, duration_ms = 260, brightness = 3.0 }
+impact = { shards = 8, size = 0.6, duration_ms = 320, brightness = 2.6 }
+
+# Hollow Rend: a rising tear in dark violet; shadow seeping at the chest
+# while the wound lasts, a soft burst on each pulse.
+[vfx.hollow-rend]
+tint = { core = "arcane-4", glow = "arcane-1" }
+clip = "attack"
+swing = { arc = 100.0, radius = 1.1, width = 0.35, height = 1.0, tilt = 135.0, duration_ms = 280, brightness = 2.0 }
+impact = { shards = 6, size = 0.5, duration_ms = 320, periodic = 0.5, brightness = 1.8 }
+aura = { motes = 5, radius = 0.35, height = 1.0, size = 0.06, spin = -0.2, bob = 0.15, brightness = 1.2 }
+
+# Moonless Hour: the kit's tell, a dark halo over the head for the 15 s, a
+# pale moonlit rim on violet-black.
+[vfx.moonless-hour]
+tint = { core = "arcane-6", glow = "arcane-1" }
+clip = "cast"
+cast = { size = 0.3, pulse_hz = 0.0, flash_ms = 300, brightness = 2.2 }
+aura = { motes = 10, radius = 0.4, height = 2.15, size = 0.05, spin = 0.25, bob = 0.02, brightness = 1.4 }
+
+# Umbral Double: a pale violet glow on the hand as the shade rises (the
+# shade is the look; its copied blows draw their own looks on it).
+[vfx.umbral-double]
+tint = { core = "arcane-6", glow = "arcane-3" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.2 }
+
+# Twilight Reel: a full spin through the target's space, both blades
+# trailing violet; a burst on each enemy struck.
+[vfx.twilight-reel]
+tint = { core = "arcane-5", glow = "arcane-3" }
+clip = "attack"
+swing = { arc = 340.0, radius = 1.6, width = 0.45, height = 1.0, tilt = 6.0, duration_ms = 380, brightness = 2.0 }
+impact = { shards = 6, size = 0.5, duration_ms = 260, brightness = 1.8 }
+
+# Dusk Verdict: a heavy falling blow, dusk orange fading into violet.
+[vfx.dusk-verdict]
+tint = { core = "ember-4", glow = "arcane-2" }
+clip = "attack"
+swing = { arc = 140.0, radius = 1.4, width = 0.5, height = 1.4, tilt = 80.0, duration_ms = 340, brightness = 2.6 }
+impact = { shards = 12, size = 0.85, duration_ms = 400, brightness = 2.6 }
+
+# Severed Word: a short rising pommel jab, cold grey; broken fragments
+# scatter from the throat.
+[vfx.severed-word]
+tint = { core = "stone-6", glow = "night-11" }
+clip = "attack"
+swing = { arc = 60.0, radius = 0.8, width = 0.2, height = 1.45, tilt = 110.0, duration_ms = 180, brightness = 1.8 }
+impact = { shards = 9, size = 0.45, duration_ms = 260, brightness = 2.2 }
+
+# Hiltfall: both hilts brought down, a white star-burst, then pale stars
+# turning over the stunned head.
+[vfx.hiltfall]
+tint = { core = "night-12", glow = "stone-6" }
+clip = "attack"
+swing = { arc = 90.0, radius = 1.0, width = 0.35, height = 1.6, tilt = 90.0, duration_ms = 240, brightness = 2.2 }
+impact = { shards = 10, size = 0.7, duration_ms = 340, brightness = 2.8 }
+aura = { motes = 4, radius = 0.3, height = 1.95, size = 0.07, spin = 0.8, bob = 0.03, brightness = 1.8 }
+
+# Shroud the Eyes: a violet glow through the cast (none from the Veil: an
+# unseen caster draws nothing), a soft burst and ribbons of shadow wound
+# about the head while the incapacitate lasts.
+[vfx.shroud-the-eyes]
+tint = { core = "arcane-4", glow = "arcane-1" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 2.0, flash_ms = 220, brightness = 1.8 }
+impact = { shards = 6, size = 0.45, duration_ms = 300, brightness = 1.6 }
+aura = { motes = 6, radius = 0.22, height = 1.75, size = 0.05, spin = -0.6, bob = 0.04, brightness = 1.4 }
+
+# Nightburst: a pulse of dark, a low violet ring swept around the
+# Nightblade, a burst on each enemy and fear motes over its head.
+[vfx.nightburst]
+tint = { core = "arcane-4", glow = "arcane-1" }
+clip = "cast"
+cast = { size = 0.36, pulse_hz = 0.0, flash_ms = 300, brightness = 2.4 }
+swing = { arc = 360.0, radius = 2.4, width = 0.6, height = 0.4, tilt = 0.0, duration_ms = 320, brightness = 1.8 }
+impact = { shards = 6, size = 0.5, duration_ms = 280, brightness = 1.8 }
+aura = { motes = 3, radius = 0.35, height = 1.9, size = 0.06, spin = 1.0, bob = 0.06, brightness = 1.3 }
+
+# Crescent Toss: a silver crescent spinning out and back to the hand, a
+# burst on the target and steel motes at its feet while the slow lasts.
+[vfx.crescent-toss]
+tint = { core = "night-12", glow = "sky-6" }
+clip = "attack"
+projectile = { shape = "crescent", size = 0.16, speed = 26.0, max_flight_ms = 420, arc = 0.3, tail = 0.8, brightness = 2.2, returns = true }
+impact = { shards = 5, size = 0.4, duration_ms = 240, brightness = 1.8 }
+aura = { motes = 3, radius = 0.4, height = 0.15, size = 0.05, spin = -0.3, bob = 0.03, brightness = 1.1 }
+
+# Pinned Shadows: a thrown dagger (a light violet shard), and still violet motes
+# staking the feet while the root lasts.
+[vfx.pinned-shadows]
+tint = { core = "arcane-5", glow = "arcane-1" }
+clip = "attack"
+projectile = { shape = "shard", size = 0.18, speed = 32.0, max_flight_ms = 340, arc = 0.2, tail = 0.9, brightness = 2.2 }
+impact = { shards = 6, size = 0.45, duration_ms = 260, brightness = 1.8 }
+aura = { motes = 5, radius = 0.45, height = 0.05, size = 0.07, spin = 0.0, bob = 0.0, brightness = 1.3 }
+
+# Become the Dark: living shadow, many dim violet motes rising from the
+# feet up and about the body for the 4 s.
+[vfx.become-the-dark]
+tint = { core = "arcane-4", glow = "arcane-1" }
+clip = "cast"
+cast = { size = 0.28, pulse_hz = 0.0, flash_ms = 280, brightness = 2.0 }
+aura = { motes = 10, radius = 0.45, height = 0.6, size = 0.07, spin = 0.35, bob = 0.5, brightness = 1.2 }
+
+# Crossed Blades: a steel glint on the hand and two glints crossing before
+# the chest while the guard lasts.
+[vfx.crossed-blades]
+tint = { core = "night-12", glow = "stone-6" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 220, brightness = 2.2 }
+aura = { motes = 2, radius = 0.3, height = 1.25, size = 0.1, spin = 1.2, bob = 0.02, brightness = 1.8 }
+
+# Feast of Fear: pale violet wisps drawn in, a soft burst on the healed
+# Nightblade.
+[vfx.feast-of-fear]
+tint = { core = "arcane-6", glow = "arcane-4" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 280, brightness = 2.0 }
+impact = { shards = 8, size = 0.55, duration_ms = 420, brightness = 1.8 }
+
+# Shadeslip: a violet streak from where it stepped into the dark to where
+# it stepped out, a star at each end and a glint on the hand (no clip:
+# the blink is missing). It keeps the Veil, so a viewer the Nightblade is
+# hidden from sees none of it.
+[vfx.shadeslip]
+tint = { core = "arcane-5", glow = "arcane-1" }
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 200, brightness = 2.0 }
+trail = { width = 0.3, duration_ms = 320, height = 1.0, brightness = 1.6 }
+
+# Draw the Veil: a dim violet glint as it fades, then a faint low smoke at
+# the feet under the stealth shimmer while it lasts. Seen only by those
+# who see the Nightblade: itself, its allies, and an enemy within the
+# Veil's few steps; to every other enemy it is gone.
+[vfx.draw-the-veil]
+tint = { core = "arcane-4", glow = "arcane-1" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 260, brightness = 1.4 }
+aura = { motes = 4, radius = 0.5, height = 0.15, size = 0.06, spin = 0.15, bob = 0.1, brightness = 0.7 }
+
+# Moonrun: quick pale moonlit motes about the feet for the 4 s (no clip:
+# the run plays from the movement; it keeps the Veil).
+[vfx.moonrun]
+tint = { core = "sky-7", glow = "arcane-5" }
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
+aura = { motes = 5, radius = 0.45, height = 0.2, size = 0.06, spin = 1.4, bob = 0.05, brightness = 1.5 }
+
+# Gloomscar: a dark violet scar at the chest, slow motes while it lasts.
+[vfx.gloomscar]
+tint = { core = "arcane-4", glow = "arcane-2" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
+impact = { shards = 5, size = 0.4, duration_ms = 260, brightness = 1.8 }
+aura = { motes = 3, radius = 0.38, height = 1.05, size = 0.07, spin = -0.15, bob = 0.05, brightness = 1.2 }
+
+# Shade Pact: a pale violet mote flying to the ally, a burst, and slow
+# motes about it while the pact holds (the bond's tether draws the link).
+[vfx.shade-pact]
+tint = { core = "arcane-6", glow = "arcane-3" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 1.8 }
+projectile = { shape = "orb", size = 0.12, speed = 22.0, max_flight_ms = 420, arc = 0.5, tail = 0.8, brightness = 1.8 }
+impact = { shards = 5, size = 0.45, duration_ms = 320, brightness = 1.6 }
+aura = { motes = 3, radius = 0.55, height = 0.9, size = 0.07, spin = -0.2, bob = 0.1, brightness = 1.2 }
+
+# Pall of Night: a slow moonlit star in the 6 m circle, deep blue at its
+# edge, and low motes about each ally inside.
+[vfx.pall-of-night]
+tint = { core = "arcane-6", glow = "sky-2" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 1.8 }
+ground = { points = 5, size = 0.9, width = 0.06, spin = 0.03, phases = [0.6, 1.0, 0.8], brightness = 1.2 }
+aura = { motes = 3, radius = 0.5, height = 0.4, size = 0.06, spin = 0.1, bob = 0.08, brightness = 1.0 }

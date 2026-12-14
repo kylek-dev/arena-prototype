@@ -226,6 +226,12 @@ mod tests {
             assert_eq!(model(registry, Some(caster)), None, "{caster:?}");
         }
         assert_eq!(model(registry, None), None);
+        // The Nightblade's paired blades are not made yet
+        // (docs/ART-PRODUCTION.md): it goes empty-handed, never with the
+        // greatsword, though its swings have a look of their own.
+        assert_eq!(file.classes["nightblade"].weapon, None);
+        assert_eq!(model(registry, Some(Class::Nightblade)), None);
+        assert!(registry.swing(Class::Nightblade).is_some());
         // Every model the registry names is a source asset that
         // prepare_weapon.py ships (assets/weapons/<name>/<name>.glb).
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");

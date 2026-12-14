@@ -22,8 +22,10 @@
 //!
 //! Hiding (ADR 0109, 0112): nothing is drawn for a unit this player must
 //! not see. The server already drops events naming a hidden unit; here a
-//! projectile and a beam also need their caster shown, an impact its unit,
-//! a cast glow, aura or trail its unit, and a ground glyph its owner.
+//! projectile and a beam also need their caster shown (both ways, for one
+//! that returns), an impact its unit, and a cast glow, swing, aura or trail
+//! its unit. A ground glyph follows its area's ring: everyone sees a ground
+//! area where it was placed, a hidden owner's included (ADR 0112).
 mod geometry;
 pub(crate) mod registry;
 #[cfg(test)]
@@ -59,6 +61,11 @@ const MIN_FLIGHT: f32 = 0.04;
 const GLYPH_LIFT: f32 = 0.018;
 /// A diamond's width against its length.
 const DIAMOND_ASPECT: f32 = 0.38;
+/// A crescent projectile's span (radians) and turns a second as it flies.
+const CRESCENT_SPAN: f32 = 3.5;
+const CRESCENT_SPIN: f32 = 3.0;
+/// Points along a crescent.
+const CRESCENT_POINTS: usize = 7;
 /// Points along a swing's arc.
 const ARC_POINTS: usize = 12;
 /// Share of a swing's life its leading edge takes to cross the arc.
@@ -81,7 +88,8 @@ impl Registry {
     }
 }
 
-/// A projectile in flight from `actor` to `target`; its impact waits for it.
+/// A projectile in flight from `actor` to `target`; its impact waits for
+/// it. One whose look `returns` flies back to `actor` afterwards (`back`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Projectile {
     pub actor: usize,
@@ -91,6 +99,8 @@ pub(crate) struct Projectile {
     age: f32,
     /// Seconds to arrive, measured on the first frame it is drawn.
     flight: Option<f32>,
+    /// On its way back from `target` to `actor`'s hand.
+    pub back: bool,
 }
 
 /// A burst on `unit`, following it.
@@ -171,6 +181,8 @@ pub(crate) struct Effects {
     struck: Vec<Struck>,
     /// Projectiles that arrived this frame, their impacts still to start.
     arrived: Vec<Impact>,
+    /// Projectiles that arrived this frame and fly back, still to start.
+    returning: Vec<Projectile>,
 }
 
 impl Default for Effects {
@@ -201,6 +213,7 @@ impl Effects {
             gestures: vec![None; crate::MAX_ACTORS],
             struck: Vec::with_capacity(limits.projectiles + limits.flashes),
             arrived: Vec::with_capacity(limits.projectiles),
+            returning: Vec::with_capacity(limits.projectiles),
         }
     }
 
@@ -481,6 +494,7 @@ fn strike(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) 
                 seed,
                 age: 0.0,
                 flight: None,
+                back: false,
             },
         );
         return;
@@ -853,8 +867,9 @@ pub(crate) fn build(
     }
 
     // Ground glyphs: inside each circle area, gated as the ground areas'
-    // rings are (ADR 0102): every area the state holds. The server sends no
-    // area of a unit hidden from this player.
+    // rings are (ADR 0102): every area the state holds. A hidden owner's
+    // areas still come, where everyone saw them placed (ADR 0112); the
+    // glyph tells where the area is, never where its owner stands.
     let mut glyphs = 0;
     'owners: for fighter in fighters {
         for area in &fighter.areas {
@@ -993,9 +1008,12 @@ pub(crate) fn build(
     });
 
     // Projectiles: from the caster's hand to the target's chest, arcing;
-    // on arrival their impact starts.
+    // on arrival their impact starts, and a returning one turns back to
+    // the hand (bursting nothing there).
     let mut arrived = std::mem::take(&mut effects.arrived);
     arrived.clear();
+    let mut returning = std::mem::take(&mut effects.returning);
+    returning.clear();
     effects.projectiles.retain_mut(|shot| {
         let look = registry.look(shot.spell);
         let Some(part) = look.parts.projectile else {
@@ -1007,12 +1025,19 @@ pub(crate) fn build(
         if !shows(shot.actor) || !shows(shot.target) {
             return false;
         }
-        let (from, to) = (hand(registry, caster), chest(registry, target));
+        let (from, to) = if shot.back {
+            (chest(registry, target), hand(registry, caster))
+        } else {
+            (hand(registry, caster), chest(registry, target))
+        };
         let flight = *shot.flight.get_or_insert_with(|| {
             (from.distance(to) / part.speed).clamp(MIN_FLIGHT, part.max_flight_ms as f32 / 1000.0)
         });
         shot.age += dt;
         if shot.age >= flight {
+            if shot.back {
+                return false;
+            }
             if look.parts.impact.is_some() {
                 arrived.push(Impact {
                     unit: shot.target,
@@ -1020,6 +1045,14 @@ pub(crate) fn build(
                     scale: 1.0,
                     seed: shot.seed,
                     age: 0.0,
+                });
+            }
+            if part.returns {
+                returning.push(Projectile {
+                    age: 0.0,
+                    flight: None,
+                    back: true,
+                    ..*shot
                 });
             }
             return false;
@@ -1059,9 +1092,22 @@ pub(crate) fn build(
                 colors.1,
                 1.0,
             ),
+            registry::ProjectileShape::Crescent => {
+                // Spinning flat, its leading tip brightest.
+                let turn = now * CRESCENT_SPIN * std::f32::consts::TAU;
+                let points: [Vec3; CRESCENT_POINTS] = std::array::from_fn(|k| {
+                    let angle = turn + CRESCENT_SPAN * k as f32 / (CRESCENT_POINTS - 1) as f32;
+                    head + Vec3::new(angle.cos(), 0.0, angle.sin()) * part.size * 2.0
+                });
+                out.ribbon(&points, view.eye, part.size, colors, (0.15, 1.0));
+            }
         }
         true
     });
+    for shot in returning.drain(..) {
+        push_capped(&mut effects.projectiles, limits.projectiles, shot);
+    }
+    effects.returning = returning;
 
     // Impacts: a flash and shards flying out from the struck unit's chest.
     effects.impacts.retain_mut(|impact| {
