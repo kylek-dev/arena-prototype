@@ -34,11 +34,13 @@ as the pilot (2026-12-13). What is implemented:
   ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)); a seed-swept
   proof sees every ability used. The class is **playable**: the class picker
   offers it and bots pick it.
-- **Icons** (step d, partial): 8 of 22 painted (Two-Handed Arc, Sweeping
+- **Icons** (step d, partial): 15 of 22 painted (Two-Handed Arc, Sweeping
   Cut, Crowd-Pleaser, Roar of the Stands, Millwheel, Decapitate, Pommel
-  Crack, Fistful of Sand); the other 14 (12 abilities, Spectacle and the
-  class emblem) wait for the image quota and show symbols until then.
-  Pending human review.
+  Crack, Fistful of Sand, Skull Ringer, Heel Cutter, Broadside, Grit,
+  Victor's Draught, Headlong, Unchained); 7 show symbols until painted:
+  Champion's Guard (first master rejected) and 6 waiting for the image
+  quota (Vaulting Strike, Serrated Draw, Guardbreaker, Champion's Challenge,
+  Spectacle and the class emblem). Pending human review.
 - **Looks** (step e): every ability and the swings have a look of their own
   in `assets/data/visuals.toml`, and the Gladiator alone holds its
   greatsword ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
@@ -602,10 +604,10 @@ Found while building (2026-12-13), open for the user:
   rules: it follows the ground path and walls stop it (there are no low
   obstacles to clear yet, [ADR 0106](../decisions/0106-movement.md)), and
   it plays the run clip with no arc.
-- **Icons:** 14 of 22 wait for the image quota (Skull Ringer, Heel Cutter,
-  Broadside, Champion's Guard, Grit, Victor's Draught, Headlong, Vaulting
-  Strike, Unchained, Serrated Draw, Guardbreaker, Champion's Challenge,
-  Spectacle and the class emblem).
+- **Icons:** 7 of 22 are not painted yet: Champion's Guard (its first
+  master, a diagonal sword, was rejected for not reading as a crosswise
+  guard) and 6 waiting for the image quota (Vaulting Strike, Serrated Draw,
+  Guardbreaker, Champion's Challenge, Spectacle and the class emblem).
 - **Passive text:** Two-Handed Arc and Spectacle have no tooltip (passives
   have no text field yet, ADR 0121); the guide lists Spectacle by icon and
   name only, and Two-Handed Arc is the attack slot's icon.

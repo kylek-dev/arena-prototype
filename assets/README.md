@@ -349,6 +349,66 @@ plaque, socket and bar troughs sit.
 - **Status:** in use for review; the user has not yet accepted it in the
   browser ([ADR 0052](../docs/decisions/0052-art-scope-and-quality-bar.md)).
 
+## Gladiator icons, part 2 (2026-12-13)
+
+`assets/icons/spells/{skull-ringer,heel-cutter,broadside,grit,victors-draught,headlong,unchained}-{128,256}.webp`:
+7 more of the Gladiator's 22 icons, so 15 are painted. Same tool, settings,
+style references and prompt template as part 1 (below); made by the
+orchestrator rerunning the step d implementer's batch script unchanged after
+the quota reset (2026-12-13, about 16:07–16:15 local), and checked by the
+implementer against the rejection checklist and on a 128/40 px contact sheet.
+Prompts (subject; light; ground):
+
+- Skull Ringer: a sword hilt cracking against the side of an empty dented
+  steel helmet, a jagged white-yellow impact flash and little dazed stars;
+  white-yellow flash; deep violet (control).
+- Heel Cutter: a greatsword edge slashing low across the heel of an armoured
+  steel boot, a smear of bright red in pale sand beneath it; bright red
+  slash; deep violet.
+- Broadside: the broad flat of a greatsword swung sideways like a slamming
+  door, a white shockwave of force and dust blasting away; white-blue
+  shockwave; deep violet.
+- Grit: a scarred, dented steel breastplate with a deep scratch, sparks
+  glancing off it, unbroken; orange-gold sparks; dark slate (defensive).
+- Victor's Draught: a battered pewter hip flask tilted up in salute, glowing
+  golden liquid splashing from its mouth; warm gold with a healing shimmer;
+  dark slate.
+- Headlong: a greatsword carried low and level, rushing forward with long
+  speed streaks and sand kicked up behind; pale teal-white streaks; deep teal
+  (mobility).
+- Unchained: an armoured steel boot striding forward, bursting through and
+  snapping a tangle of thorny binding roots; bright teal-white light; deep
+  teal.
+
+Gemini output carries Google's invisible SynthID watermark. AI assistance
+does not establish exclusive rights.
+
+- **Masters** (1024² JPEG, gitignored), SHA-256, under
+  `assets/icons/source/gladiator/`:
+  `skull-ringer.jpg` `a1a65cff74901f5eeae0863e5398666aa9964c59a63801a662db23fd4875a6f7`,
+  `heel-cutter.jpg` `d59b7b1a3528e9691a89deeeded24a16056889701e9920c4a0398998d86fcfd4`,
+  `broadside.jpg` `e74927987fde7a8e30acac6b147e955353897bf9acd21f2953f5cd48fa0f4123`,
+  `grit.jpg` `e330a4c43df9ea8defb78413acdb370c59622b6e2e5e7efeef9f73fbeb6991e6`,
+  `victors-draught.jpg` `f21b0501f8125f98c1b913b763932fb551adb4410cd1b47901835389127d5f63`,
+  `headlong.jpg` `93310e4ba10c3875800b0946e8c11c4f497f1f747c18c3b63b752d6f41e03a95`,
+  `unchained.jpg` `b2950e5472ef7e081323cd2a94c30a3ebe750e952b8248f54b1531ee8165afbd`.
+- **Prepared** by `scripts/prepare_icons.py` as in part 1.
+- **Rejected:** Champion's Guard (prompt: a polished steel greatsword held
+  crosswise as a barrier filling the square, glints and sparks where blows
+  deflect; white-gold glints; dark slate). Painted as a diagonal sword with two
+  glints: not held crosswise, so it does not read as a guard, and its
+  silhouette repeats Two-Handed Arc's. Kept as
+  `assets/icons/source/rejected/champions-guard-2026-12-13-attempt1.jpg`
+  (SHA-256 `1d92b1ddbab42a1ec8b147d5bf43d15296478883aadaa25b811c814974e925b0`);
+  one regeneration remains under the plan's retry rule.
+- **Not generated (quota):** Vaulting Strike, Serrated Draw, Guardbreaker,
+  Champion's Challenge, the passive Spectacle and the emblem `gladiator-emblem`
+  failed with HTTP 429 again (reset about 4 h 50 min after 19:35 EST). With
+  Champion's Guard, 7 of 22 are pending and show their text symbols. Their
+  planned subjects follow the kit file's icon briefs (docs/classes/gladiator.md)
+  rewritten to the brief (no figures or faces, no brown).
+- **Status:** pending human review ([UI-REVIEW.md](../docs/UI-REVIEW.md)).
+
 ## Gladiator icons, part 1 (2026-12-13)
 
 `assets/icons/spells/{two-handed-arc,sweeping-cut,crowd-pleaser,roar-of-the-stands,millwheel,decapitate,pommel-crack,fistful-of-sand}-{128,256}.webp`:
@@ -411,19 +471,10 @@ is the weapon attack's icon (the class file's passive Two-Handed Arc).
 - **Prepared** by `scripts/prepare_icons.py`: the whole square, darkest tones
   lifted to palette `night-1`, Lanczos downscale in linear light to 128 px and
   256 px, WebP quality 90.
-- **Not generated (failures):** Skull Ringer failed twice (first call and one
-  retry): the subscription's image quota was exhausted (HTTP 429
+- **Not generated in part 1 (failures):** Skull Ringer failed twice (first
+  call and one retry): the subscription's image quota was exhausted (HTTP 429
   `RESOURCE_EXHAUSTED`, reset in about 4 h 50 min). The rerun made Fistful of
-  Sand, then hit the quota again (Skull Ringer's third attempt failed with
-  it). 14 remain pending (quota) and show their text symbols until painted:
-  Skull Ringer, Heel Cutter, Broadside (deep violet); Champion's Guard,
-  Grit, Victor's Draught (dark slate); Headlong, Vaulting Strike, Unchained
-  (deep teal); Serrated Draw, Guardbreaker, Champion's Challenge (deep blue);
-  the passive Spectacle (deep blue); the emblem `gladiator-emblem` (near-black
-  night ground, coral light). Their planned subjects follow the kit file's
-  icon briefs (docs/classes/gladiator.md) rewritten to the brief (no figures
-  or faces, no brown; Unchained snaps thorny roots rather than a shackle, so
-  it does not repeat Break Free).
+  Sand, then hit the quota again. Part 2, above, painted most of the rest.
 - **Status:** pending human review ([UI-REVIEW.md](../docs/UI-REVIEW.md)).
 
 ## Spell icons: Break Free, Blight and Clout (2026-12-13)

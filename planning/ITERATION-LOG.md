@@ -1795,3 +1795,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** plan text only; the orchestrator checked each line against the Gladiator slices' logs and ADRs 0120–0127.
 - **Learnings:** recorded in the block itself.
 - **Next Recommended Slice:** Nightblade step a (`auto/nightblade-data`), after one round of kit questions to the user; the Gladiator's 14 icons when the quota resets (about 16:05 local).
+
+## 2026-12-13 — Class kits Phase 3, Gladiator step d continued: seven more icons
+- **Branch / Commit:** `auto/gladiator-icons-more`
+- **Base / PR:** `auto/class-recipe` (#218), stacked
+- **Lane:** B (icons pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 recipe step d for the Gladiator, continued after agy's image quota reset.
+- **Changes:** the step d batch rerun painted 8 masters; 7 accepted (Skull Ringer, Heel Cutter, Broadside, Grit, Victor's Draught, Headlong, Unchained), Champion's Guard rejected as a copy of Two-Handed Arc's silhouette; WebPs, provenance and counts (15 painted, 7 pending) updated.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1449 Rust, 70 Python plus 10 under uv, 75 node, 825 Vitest; headless winner 0; WASM clippy); `./scripts/build-web.sh` pass (315 resources); smoke skipped by `--auto` (no server change).
+- **Fresh-Eyes Review:** no Critical. Important (fixed): BACKLOG and the plan still gave the old counts. Minor (fixed): provenance cross-references, the UI-REVIEW title and sword count. Headlong and Broadside, and Heel Cutter's blade, are flagged for the human review.
+- **Learnings:** the quota allowed 8 images again; the user offered to make the last 7 in the Gemini web app, where the subscription has more room.
+- **Next Recommended Slice:** Nightblade step a (`auto/nightblade-data`) with the user's seven kit decisions; the last 7 Gladiator icons when the user saves them.
