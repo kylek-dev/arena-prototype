@@ -1034,9 +1034,19 @@ pub fn check(report: &NightbladeReport) -> Result<(), String> {
         ));
     }
     match report.died {
-        Some((_, Some(Source::Spell(s)), Some(ME))) if s == spell("dusk_verdict") => Ok(()),
+        // Any of the finish's presses: Dusk Verdict, Quiet Severance, the
+        // builder or a swing (with the user's +10% of 2026-12-14 Quiet
+        // Severance lands the kill after the Veil's Verdict).
+        Some((_, Some(Source::Spell(s)), Some(ME)))
+            if ["dusk_verdict", "quiet_severance", "twinfang_cut"]
+                .iter()
+                .any(|key| s == spell(key))
+                || s == SpellId::attack() =>
+        {
+            Ok(())
+        }
         other => Err(format!(
-            "the opponent's end: {other:?}, not the Nightblade's Dusk Verdict"
+            "the opponent's end: {other:?}, not the Nightblade's finish"
         )),
     }
 }

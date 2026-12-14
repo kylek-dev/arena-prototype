@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "405c0ca7d7796c1e";
+export const DATA_VERSION = "d2b3d5bdc1ba8f0b";
 
 /** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
 export const DEFAULT_CLASS = "test";
@@ -72,7 +72,7 @@ export const CLASSES = [
     passives: [{ id: "from_the_dark", name: "From the Dark", icon: "from-the-dark" }],
     guide: {
       role: "Melee shadow skirmisher with paired blades: chooses when fights begin from the Veil, opens with a long stun scaled by Dread and can reset a fight that goes badly.",
-      resource: "Energy +14 a second, +4 a swing. Dread: Twinfang Cut +20, Crescent Toss +10 (doubled in Moonless Hour), area hits +10 each, builder ambush +40, from behind +10. Finishers need 40, spend all. Decays 10 a second after 6 s dealing no damage.",
+      resource: "Energy +17 a second, +4 a swing. Dread: Twinfang Cut +20, Crescent Toss +10 (doubled in Moonless Hour), area hits +10 each, builder ambush +40, from behind +10. Finishers need 40, spend all. Decays 10 a second after 6 s dealing no damage.",
       opener: "Draw the Veil before the gates. Shroud the Eyes the healer, Shadeslip behind the damage dealer and ambush with Twinfang Cut for 70 Dread, then Hiltfall stuns for 4 s.",
       burst: "Inside the stun: Moonless Hour, Umbral Double, Gloomscar, Twinfang Cut, then Quiet Severance. A second finisher as the stun ends; Dusk Verdict below 30%. Severed Word stops the healer's first heal.",
       defensive: "Crossed Blades against a mini-burst, Become the Dark against a major burst. Shade Pact covers a teammate and Pall of Night protects both; Feast of Fear turns spare Dread into health.",
@@ -948,7 +948,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "Damage", amount: 1500, categories: ["Physical"] },
+      { type: "Damage", amount: 1650, categories: ["Physical"] },
       { type: "Conditional", condition: { type: "CasterHasAura", ability: "moonless_hour" }, then: [{ type: "GainResource", resource: "Dread", amount: 40 }], else: [{ type: "GainResource", resource: "Dread", amount: 20 }] },
       { type: "RefreshAura", ability: "gloomscar" },
     ],
@@ -978,7 +978,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "Damage", amount: 0, categories: ["Physical"], perSpent: 60 },
+      { type: "Damage", amount: 0, categories: ["Physical"], perSpent: 66 },
     ],
   },
   {
@@ -1006,7 +1006,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "DamageOverTime", amount: 0, durationMs: 12000, tickIntervalMs: 2000, categories: ["Shadow"], perSpent: 12 },
+      { type: "DamageOverTime", amount: 0, durationMs: 12000, tickIntervalMs: 2000, categories: ["Shadow"], perSpent: 13 },
       { type: "ApplyAura", ability: "gloomscar", effect: 0 },
     ],
   },
@@ -1090,7 +1090,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "Conditional", condition: { type: "IsCastTarget" }, then: [{ type: "Damage", amount: 2400, categories: ["Shadow"] }], else: [{ type: "Damage", amount: 1200, categories: ["Shadow"] }] },
+      { type: "Conditional", condition: { type: "IsCastTarget" }, then: [{ type: "Damage", amount: 2640, categories: ["Shadow"] }], else: [{ type: "Damage", amount: 1320, categories: ["Shadow"] }] },
       { type: "GainResource", resource: "Dread", amount: 10 },
     ],
   },
@@ -1118,7 +1118,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [{ type: "TargetHealthBelow", percent: 30 }],
     effects: [
-      { type: "Conditional", condition: { type: "Any", conditions: [{ type: "CasterBehind" }, { type: "CasterStealthed" }] }, then: [{ type: "Damage", amount: 4800, categories: ["Physical"] }], else: [{ type: "Damage", amount: 3600, categories: ["Physical"] }] },
+      { type: "Conditional", condition: { type: "Any", conditions: [{ type: "CasterBehind" }, { type: "CasterStealthed" }] }, then: [{ type: "Damage", amount: 5280, categories: ["Physical"] }], else: [{ type: "Damage", amount: 3960, categories: ["Physical"] }] },
     ],
   },
   {
@@ -1258,7 +1258,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "Damage", amount: 900, categories: ["Physical"] },
+      { type: "Damage", amount: 990, categories: ["Physical"] },
       { type: "MovementSpeed", percent: -50, durationMs: 6000 },
       { type: "Conditional", condition: { type: "CasterHasAura", ability: "moonless_hour" }, then: [{ type: "GainResource", resource: "Dread", amount: 20 }], else: [{ type: "GainResource", resource: "Dread", amount: 10 }] },
     ],
@@ -1622,7 +1622,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "Damage", amount: 3900, categories: ["Radiant"] },
+      { type: "Damage", amount: 2925, categories: ["Radiant"] },
     ],
   },
   {
@@ -1763,7 +1763,7 @@ export const SPELLS = [
     conditions: [],
     effects: [
       { type: "Damage", amount: 900, categories: ["Physical"] },
-      { type: "ApplyCC", category: "Stun", durationMs: 4000, breaks: { type: "Never" }, dr: "Stun" },
+      { type: "ApplyCC", category: "Stun", durationMs: 3000, breaks: { type: "Never" }, dr: "Stun" },
     ],
   },
   {
@@ -1902,7 +1902,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "DamageTaken", percent: -50, durationMs: 8000 },
+      { type: "DamageTaken", percent: -25, durationMs: 8000 },
     ],
   },
   {
@@ -2165,7 +2165,7 @@ export const SPELLS = [
     resource: "None",
     cost: 0,
     passive: true,
-    tooltip: "Every Radiant blow you deal puts {share.1} of its damage into an absorb shield on the most hurt ally within {reach.1}, or on you when none is that near; {share.2} during Molten Vigil. Tithes add to the shield, which lasts {proc_duration.1}, up to {stack_cap.1}.",
+    tooltip: "Every Radiant blow you deal puts {share.1} of its damage into an absorb shield on the most hurt ally within {reach.1}, never on you; {share.2} during Molten Vigil. Tithes add to the shield, which lasts {proc_duration.1}, up to {stack_cap.1}.",
     castMs: 0,
     cooldownMs: 0,
     gcd: "Off",
@@ -2180,8 +2180,8 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "Proc", on: "OnDamageDealt", to: "LowestHealthAlly", rangeMm: 12000, category: "Radiant", unlessAura: "molten_vigil", effects: [{ type: "Shield", amount: 0, durationMs: 8000, scale: { type: "Trigger", percent: 20 }, stack: "Add", maxPercent: 20, dispel: "Magic" }] },
-      { type: "Proc", on: "OnDamageDealt", to: "LowestHealthAlly", rangeMm: 12000, category: "Radiant", whileAura: "molten_vigil", effects: [{ type: "Shield", amount: 0, durationMs: 8000, scale: { type: "Trigger", percent: 30 }, stack: "Add", maxPercent: 20, dispel: "Magic" }] },
+      { type: "Proc", on: "OnDamageDealt", to: "LowestHealthAllyNotSelf", rangeMm: 12000, category: "Radiant", unlessAura: "molten_vigil", effects: [{ type: "Shield", amount: 0, durationMs: 8000, scale: { type: "Trigger", percent: 20 }, stack: "Add", maxPercent: 20, dispel: "Magic" }] },
+      { type: "Proc", on: "OnDamageDealt", to: "LowestHealthAllyNotSelf", rangeMm: 12000, category: "Radiant", whileAura: "molten_vigil", effects: [{ type: "Shield", amount: 0, durationMs: 8000, scale: { type: "Trigger", percent: 30 }, stack: "Add", maxPercent: 20, dispel: "Magic" }] },
     ],
   },
   {

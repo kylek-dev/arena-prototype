@@ -3,8 +3,9 @@
 **Role:** Melee · **Status:** Built and playable, 2026-12-13 (Phase 3,
 steps a–g; see [Status](#status)); proposed 2026-12-12 (revised: area limits)
 **Resource:** Energy and Dread.
-- **Energy** (0–100) regenerates 14 per second (the user's decision after
-  the Nightblade measurement, 2026-12-13; was 10) at all times and never
+- **Energy** (0–100) regenerates 17 per second (the user's decision
+  2026-12-14, was 14; 14 by the decision after the Nightblade measurement,
+  2026-12-13, was 10) at all times and never
   decays. Builders, crowd control and utility cost Energy. It is the class's
   pace limiter: a Nightblade can spend faster than it regenerates, so it
   pools Energy before an opener or a burst window.
@@ -26,7 +27,14 @@ schools: **Blade** (weapon techniques; Disarm stops them, Silence does not)
 and **Umbral** (shadow techniques; Silence stops them, Disarm does not).
 Every Blade ability is a weapon blow (the user's decision 2026-12-13): a
 disarm stops Moonrun and Crossed Blades too, and a frontal parry blocks
-Crescent Toss.
+Crescent Toss; but no parry blocks an ambush (From the Dark, the user's
+decision 2026-12-14).
+
+Balance (the user's decisions 2026-12-14): every Nightblade ability's
+damage is 10% higher (direct and over time; Hollow Rend's 12 a Dread point
+a pulse rounds to 13, +8.3%; Paired Blades' swings are a passive, not an
+ability, and unchanged), Energy regenerates 17 a second, and ambushes
+cannot be parried.
 
 ## Status
 
@@ -158,7 +166,7 @@ is what plays.
 - **Cost:** 30 Energy; generates 20 Dread
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
-- **Effects:** two quick cuts dealing 5% Physical damage in total. Refreshes
+- **Effects:** two quick cuts dealing 5.5% Physical damage in total (the user's decision 2026-12-14: every Nightblade ability's damage +10%). Refreshes
   Gloomscar on the target if it is already there. School: Blade.
 - **Dispel:** None (physical: a weapon blow; Gloomscar is None too).
 - **Use:** the bread-and-butter press between setups; two casts plus an
@@ -172,8 +180,8 @@ is what plays.
 - **Cost:** 25 Energy and all Dread (at least 40)
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
-- **Effects:** a single deep cut dealing 0.2% Physical damage per Dread
-  spent (8% at 40 Dread, 20% at 100). School: Blade.
+- **Effects:** a single deep cut dealing 0.22% Physical damage per Dread
+  spent (8.8% at 40 Dread, 22% at 100; the user's decision 2026-12-14: every Nightblade ability's damage +10%). School: Blade.
 - **Dispel:** None (physical: a weapon blow, nothing lasts).
 - **Use:** the main kill button once the target is stunned or out of
   defensives; spend at full Dread for the biggest hit.
@@ -187,8 +195,8 @@ is what plays.
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
 - **Effects:** tears a wound that fills with shadow: damage over time
-  totalling 0.24% Shadow damage per Dread spent (9.6% at 40, 24% at 100)
-  over 12 s, ticking every 2 s. Applies or refreshes Gloomscar. School:
+  totalling 0.26% Shadow damage per Dread spent (10.4% at 40, 26% at 100;
+  the user's decision 2026-12-14: every Nightblade ability's damage +10%, rounded to a whole 13 a point a pulse, +8.3%) over 12 s, ticking every 2 s. Applies or refreshes Gloomscar. School:
   Umbral.
 - **Dispel:** Magic (the shadow wound is Umbral magic; Gloomscar stays None).
 - **Use:** pressure that keeps working while the Nightblade peels, kites or
@@ -245,8 +253,8 @@ is what plays.
   not telegraphed, but only reaches enemies standing close to the target
 - **Effects:** usable only with an enemy target in melee reach. The
   Nightblade spins through the target's space, both blades trailing shadow:
-  8% Shadow damage to the main target and 4% Shadow damage to each other
-  enemy hit. School: Umbral.
+  8.8% Shadow damage to the main target and 4.4% Shadow damage to each
+  other enemy hit (the user's decision 2026-12-14: every Nightblade ability's damage +10%). School: Umbral.
 - **Dispel:** None (direct damage, nothing lasts).
 - **Use:** a spike between Moonless Hours when a healer or a teammate stands
   next to the kill target, or a quick Dread refill before Hiltfall. It
@@ -261,9 +269,9 @@ is what plays.
 - **Cost:** 40 Energy
 - **Range / target:** 2 m, Enemy below 30% health
 - **Area:** single target
-- **Effects:** usable only when the target is below 30% health. Deals 12%
-  Physical damage, or 16% if the Nightblade is behind the target or in the
-  Veil. Does not need or spend Dread. School: Blade.
+- **Effects:** usable only when the target is below 30% health. Deals 13.2%
+  Physical damage, or 17.6% if the Nightblade is behind the target or in
+  the Veil (the user's decision 2026-12-14: every Nightblade ability's damage +10%). Does not need or spend Dread. School: Blade.
 - **Dispel:** None (physical: a weapon blow, nothing lasts).
 - **Use:** secures a kill through healing without waiting for Dread to
   refill; rewards being behind a low target.
@@ -342,8 +350,8 @@ is what plays.
 - **Cost:** 20 Energy; generates 10 Dread
 - **Range / target:** 20 m, Enemy
 - **Area:** single target
-- **Effects:** throws a spinning blade that returns to the hand: 3%
-  Physical damage and a 50% movement slow for 6 s. School: Blade.
+- **Effects:** throws a spinning blade that returns to the hand: 3.3%
+  Physical damage (the user's decision 2026-12-14: every Nightblade ability's damage +10%) and a 50% movement slow for 6 s. School: Blade.
 - **Dispel:** None (physical: a weapon blow; its slow is physical too).
 - **Use:** keeps a kiting caster in reach, and is the only way to build
   Dread from range.
@@ -529,7 +537,8 @@ is what plays.
 - **Category:** passive (signature)
 - **Effects:** the ability whose use breaks the Veil is an **ambush**
   (abilities that keep the Veil, such as Shroud the Eyes and Shadeslip, are
-  not): any ambush deals 50% more damage; an ambush with a builder or Dusk
+  not): any ambush deals 50% more damage and no parry blocks it (the
+  user's decision 2026-12-14); an ambush with a builder or Dusk
   Verdict also generates 40 extra Dread (not a finisher, the user's
   decision 2026-12-13). Builders, finishers and Dusk Verdict used from
   behind the target (its rear 180°) generate 10 extra Dread (finishers

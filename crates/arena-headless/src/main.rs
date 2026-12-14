@@ -812,7 +812,7 @@ fn run_sunwarden() -> Result<(), String> {
     }
     sunwarden::check(&report)?;
     println!(
-        "Chainvault {} Zeal, engaged {} at {} mm, {} swing(s); Anvilfall {} ticks; Crucible in the Vigil {} Zeal, opened {}; Searbrand in the Vigil {}; purged {}; interrupted {}; Pulse in Slagskin {}; Tempered Hide {}; unrooted {}; Chainsweep {:?}; disarmed {}; Chain Haul {:?} rooted {}; flashed {}; Ember Mend {:?}; cleansed {}; Rescue Chain {:?}; Hearthring {:?}; Sun Tithe {} to the ally, {} to itself with the ally near; White Heat {}; Sundown {:?}; died {:?}; hash {:016x}",
+        "Chainvault {} Zeal, engaged {} at {} mm, {} swing(s); Anvilfall {} ticks; Crucible in the Vigil {} Zeal, opened {}; Searbrand in the Vigil {}; purged {}; interrupted {}; Pulse in Slagskin {}; Tempered Hide {}; unrooted {}; Chainsweep {:?}; disarmed {}; Chain Haul {:?} rooted {}; flashed {}; Ember Mend {:?}; cleansed {}; Rescue Chain {:?}; Hearthring {:?}; Sun Tithe {} to the ally, {} to itself; White Heat {}; Sundown {:?}; died {:?}; hash {:016x}",
         report.vault_zeal,
         report.engaged,
         report.engaged_gap,
@@ -836,7 +836,7 @@ fn run_sunwarden() -> Result<(), String> {
         report.rescue,
         report.ring_covers,
         report.tithes_to_ally,
-        report.tithes_to_me_with_ally_near,
+        report.tithes_to_me,
         report.white_heat,
         report.sundown,
         report.died,

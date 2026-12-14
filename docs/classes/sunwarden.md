@@ -26,7 +26,10 @@ with the faster recipe (2026-12-13). What is implemented:
   and White Heat (with their passive abilities `sun_tithe` and
   `white_heat`), the forge hammer as its attack and the guide. Balance
   changes the user decided on 2026-12-13 are in it: Sun Tithe halved to
-  20% (30% in Molten Vigil) and Shackle Wrap's disarm cut to 2.5 s.
+  20% (30% in Molten Vigil) and Shackle Wrap's disarm cut to 2.5 s; and
+  those of 2026-12-14: Searbrand's damage 25% lower (13% to 9.75%), Sun
+  Tithe shielding allies only (never the Sunwarden, so nothing in 1v1),
+  Anvilfall's stun 3 s (from 4 s) and Slagskin's reduction halved to 25%.
 - **Behaviour tests and scenario** (step b):
   `crates/arena-sim/src/arena_sunwarden_tests.rs` covers every ability and
   the decided rules; a scripted headless scenario
@@ -179,8 +182,9 @@ plays.
 - **Range / target:** 2 m, Enemy
 - **Area:** single target; only during Molten Vigil, a splash around the
   target 3 m (at most 2 extra enemies, see Molten Vigil)
-- **Effects:** 13% Radiant damage. Sun Tithe turns 20% of it into an absorb
-  shield on an ally. School: Radiant.
+- **Effects:** 9.75% Radiant damage (the user's decision 2026-12-14: 25%
+  less, from 13%). Sun Tithe turns 20% of it into an absorb shield on an
+  ally. School: Radiant.
 - **Dispel:** None (nothing lasts).
 - **Use:** the main hit; pressing it both forces the enemy to react and
   shields the Sunwarden's own team.
@@ -256,8 +260,8 @@ plays.
 - **Cost:** none
 - **Range / target:** 2 m, Enemy
 - **Area:** single target
-- **Effects:** an overhead hammer blow: 3% Physical damage and a 4 s Stun.
-  School: Weapon.
+- **Effects:** an overhead hammer blow: 3% Physical damage and a 3 s Stun
+  (the user's decision 2026-12-14, down from 4 s). School: Weapon.
 - **Dispel:** None (physical: a weapon blow's stun).
 - **Use:** locks the kill target out of its defensives at the start of
   Molten Vigil or Crucible Blow.
@@ -350,7 +354,8 @@ plays.
 - **Cost:** none
 - **Range / target:** Self
 - **Area:** single target
-- **Effects:** for 8 s: damage taken reduced 50%; each enemy hit taken
+- **Effects:** for 8 s: damage taken reduced 25% (the user's decision
+  2026-12-14, halved from 50%); each enemy hit taken
   generates 3 Zeal. The skin turns to cooling grey slag with red cracks
   (visible buff). School: Radiant.
 - **Dispel:** Magic (a Radiant buff).
@@ -499,7 +504,9 @@ plays.
 ### Sun Tithe
 - **Category:** passive (signature; team protection)
 - **Range / target:** the friendly unit with the lowest health percentage
-  within 12 m of the Sunwarden; self only when no other ally is in range.
+  within 12 m of the Sunwarden, never the Sunwarden itself: with no ally
+  in range (in 1v1, always) it shields no one (the user's decision
+  2026-12-14; it fell back to the Sunwarden before).
 - **Effects:** 20% of all Radiant damage the Sunwarden deals (30% during
   Molten Vigil; the user's decision 2026-12-13, halved from 40% and 60%)
   becomes an absorb shield on that unit. The shield lasts 8 s,

@@ -433,7 +433,12 @@ pub const PROTOCOL_VERSION: u16 = 42;
 ///    and a `DamageTaken` in a school of its own, whose dispel type is
 ///    judged by that school (Crucible Blow's Radiant debuff, ADR 0107
 ///    amended).
-pub const RULES_VERSION: u32 = 39;
+/// 40: the user's second balance pass (2026-12-14): a proc reaching the
+///    lowest-health ally never its bearer (`LowestHealthAllyNotSelf`,
+///    nobody when no ally is near; Sun Tithe, ADR 0114 amended) and
+///    ambushes no parry takes (`AmbushUnparried`, the Nightblade; ADR 0112
+///    amended).
+pub const RULES_VERSION: u32 = 40;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub

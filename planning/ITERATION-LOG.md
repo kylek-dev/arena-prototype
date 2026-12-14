@@ -1927,3 +1927,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** one pass (Lane B): no Critical or Important; 12 numbers spot-checked against data. Minor (fixed): two misplaced doc comments, a UI-REVIEW quote, White Heat's threshold tested, Sun Tithe's Dispel fact, two look pairs made distinct.
 - **Learnings:** the mote registry caps a look at 12 motes; the gates caught 14.
 - **Next Recommended Slice:** the user's Sunwarden balance round 2, the Sunwarden's icons, the user's bug reports.
+
+## 2026-12-14 — Balance pass 2: the user's Sunwarden and Nightblade changes
+- **Branch / Commit:** `auto/balance-pass-2` (worktree `/home/kskel/pitborn-sunwarden`)
+- **Base / PR:** `auto/sunwarden-visuals` (#232), stacked
+- **Lane:** A
+- **Task:** the user's seven balance decisions after the measured drivers (BACKLOG).
+- **Changes:** Searbrand 3,900 → 2,925; Sun Tithe's recipient `LowestHealthAllyNotSelf` (nothing in a duel); Anvilfall 3 s; Slagskin −25%; Nightblade damage +10% on every damaging ability; Energy 17 a second; From the Dark's `AmbushUnparried`; rules version 40; texts, snapshots, kit files, ADRs 0112 and 0114.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1560 Rust, 70 Python plus 10 under uv, 75 node, 113 Vitest files / 831 tests; headless winner 0; smoke 1139 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important; all seven changes as decided. Minor: Hollow Rend +8.3% by rounding (raised to the user); the loosened scenario check still checks Dusk Verdict exactly; an untested proc-cooldown claim with no use today.
+- **Learnings:** a per-match breakdown (damage by ability, absorbs, control time, healing, parries) turned two rounds of guessing into one round of decisions.
+- **Next Recommended Slice:** the user's bug fixes, a second-resource bar (Dread, Zeal), the Sunwarden's icons.

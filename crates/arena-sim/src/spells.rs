@@ -74,6 +74,9 @@ pub struct ClassKit {
     /// What more damage its ambushes deal, in percent (its `AmbushDamage`
     /// passives summed, ADR 0112); 0 without.
     pub ambush_percent: u32,
+    /// Whether no parry takes its ambushes' weapon blows (its
+    /// `AmbushUnparried` passive).
+    pub ambush_unparried: bool,
     /// Its always-on procs (its `Proc` passives, ADR 0114): each passive
     /// ability's durationless `Proc` effects as `(spell, leaf)`.
     pub procs: Vec<(SpellId, u8)>,
@@ -288,6 +291,8 @@ impl ArenaKit {
                             _ => 0,
                         })
                         .fold(0, u32::saturating_add),
+                    ambush_unparried: passive_sources(data, file)
+                        .any(|effect| matches!(effect, PassiveEffectData::AmbushUnparried)),
                     procs: passive_sources(data, file)
                         .filter_map(|effect| match effect {
                             PassiveEffectData::Proc { ability } => data.spell_id(ability),
@@ -327,6 +332,7 @@ impl ArenaKit {
                     beat_window: 0,
                     companion: None,
                     ambush_percent: 0,
+                    ambush_unparried: false,
                     procs: Vec::new(),
                 },
             })
@@ -521,6 +527,7 @@ fn passives_from_data(data: &'static CombatData, file: &data::ClassData) -> Pass
             | PassiveEffectData::Threshold { .. }
             | PassiveEffectData::Companion { .. }
             | PassiveEffectData::AmbushDamage { .. }
+            | PassiveEffectData::AmbushUnparried
             | PassiveEffectData::Proc { .. } => None,
         })
         .collect();

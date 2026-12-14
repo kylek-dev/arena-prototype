@@ -1054,6 +1054,9 @@ pub enum PassiveEffectData {
     /// the fighter's stealth) deals `percent` more damage. Its resource
     /// bonus is a `ResourceGain` with trigger `OnAmbush`.
     AmbushDamage { percent: u32 },
+    /// No parry stance takes an ambush's weapon blows (ADR 0112, ADR 0104;
+    /// the Nightblade, the user's decision 2026-12-14).
+    AmbushUnparried,
 }
 
 /// A modifier bonus that grows with the bearer's missing health (ADR 0103):
@@ -2575,7 +2578,8 @@ pub enum EffectData {
         on: ProcTrigger,
         #[serde(default)]
         to: ProcRecipient,
-        /// `LowestHealthAlly` only: how near the ally stands to the
+        /// `LowestHealthAlly` and `LowestHealthAllyNotSelf` only: how near
+        /// the ally stands to the
         /// bearer.
         #[serde(default)]
         range_mm: Option<u32>,
@@ -2700,9 +2704,12 @@ pub enum ProcRecipient {
     /// The event's other unit.
     Other,
     /// The living friend of the bearer (not the bearer) with the lowest
-    /// share of its health within `range_mm` of it, else the bearer (Sun
-    /// Tithe).
+    /// share of its health within `range_mm` of it, else the bearer.
     LowestHealthAlly,
+    /// As `LowestHealthAlly`, but never the bearer: with no friend that
+    /// near the proc reaches no one (Sun Tithe, the user's decision
+    /// 2026-12-14: allies only).
+    LowestHealthAllyNotSelf,
 }
 
 /// A summon's order, for `OnPetHit` procs (ADR 0114).
@@ -6591,6 +6598,7 @@ fn validate_references(
                     PassiveEffectData::AmbushDamage { percent } => {
                         check_range(*percent, 1, max_damage, &at, "percent", errors);
                     }
+                    PassiveEffectData::AmbushUnparried => {}
                     PassiveEffectData::CastWhileMoving { ability } => in_kit(ability, errors),
                     PassiveEffectData::GlobalCooldown { percent } => {
                         check_range(*percent, 50, 200, &at, "percent", errors);
@@ -8296,9 +8304,13 @@ fn validate_proc(
                 }
             )
         });
-    if (to == ProcRecipient::LowestHealthAlly || companion_teleport) != range_mm.is_some() {
+    let lowest = matches!(
+        to,
+        ProcRecipient::LowestHealthAlly | ProcRecipient::LowestHealthAllyNotSelf
+    );
+    if (lowest || companion_teleport) != range_mm.is_some() {
         errors.push(format!(
-            "{at}: `range_mm` goes with `to = \"LowestHealthAlly\"` or an `OnExpire` teleport to the companion (how far it may be), and each needs it"
+            "{at}: `range_mm` goes with `to = \"LowestHealthAlly\"` or `\"LowestHealthAllyNotSelf\"` or an `OnExpire` teleport to the companion (how far it may be), and each needs it"
         ));
     }
     if range_mm == Some(0) {

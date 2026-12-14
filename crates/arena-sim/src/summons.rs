@@ -51,6 +51,7 @@ pub static UNIT_KIT: ClassKit = ClassKit {
     beat_window: 0,
     companion: None,
     ambush_percent: 0,
+    ambush_unparried: false,
     procs: Vec::new(),
 };
 

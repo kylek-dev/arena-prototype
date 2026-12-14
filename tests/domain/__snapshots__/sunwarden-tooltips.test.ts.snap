@@ -22,7 +22,7 @@ exports[`the Sunwarden's tooltips > fill every ability of its kit from the data 
       "Dispel: Cannot be dispelled",
       "Diminishing returns: Stun",
     ],
-    "text": "Bring the hammer straight down on your target for 900 Physical damage and stun it for 4 seconds; damage does not break it.",
+    "text": "Bring the hammer straight down on your target for 900 Physical damage and stun it for 3 seconds; damage does not break it.",
   },
   "Break Free": {
     "facts": [
@@ -194,7 +194,7 @@ exports[`the Sunwarden's tooltips > fill every ability of its kit from the data 
       "Range: 2 m",
       "School: Radiant",
     ],
-    "text": "Press a white-hot brand into your target for 3,900 Radiant damage. During Molten Vigil it also strikes enemies close to your target.",
+    "text": "Press a white-hot brand into your target for 2,925 Radiant damage. During Molten Vigil it also strikes enemies close to your target.",
   },
   "Shackle Wrap": {
     "facts": [
@@ -228,7 +228,7 @@ exports[`the Sunwarden's tooltips > fill every ability of its kit from the data 
       "School: Radiant",
       "Dispel: Magic",
     ],
-    "text": "Your skin turns to cooling slag for 8 seconds: damage taken lowered by 50%, and each enemy hit taken builds 3 Zeal. Off the global cooldown.",
+    "text": "Your skin turns to cooling slag for 8 seconds: damage taken lowered by 25%, and each enemy hit taken builds 3 Zeal. Off the global cooldown.",
   },
   "Sun Tithe": {
     "facts": [
@@ -239,7 +239,7 @@ exports[`the Sunwarden's tooltips > fill every ability of its kit from the data 
       "School: Radiant",
       "Dispel: Magic",
     ],
-    "text": "Every Radiant blow you deal puts 20% of its damage into an absorb shield on the most hurt ally within 12 m, or on you when none is that near; 30% during Molten Vigil. Tithes add to the shield, which lasts 8 seconds, up to 20% of the bearer's maximum health.",
+    "text": "Every Radiant blow you deal puts 20% of its damage into an absorb shield on the most hurt ally within 12 m, never on you; 30% during Molten Vigil. Tithes add to the shield, which lasts 8 seconds, up to 20% of the bearer's maximum health.",
   },
   "Sundown": {
     "facts": [

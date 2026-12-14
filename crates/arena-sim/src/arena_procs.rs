@@ -239,15 +239,15 @@ fn answers(rule: &ProcRule, what: &Happening, before: Before) -> bool {
     rule.while_aura.is_none_or(holds) && !rule.unless_aura.is_some_and(holds)
 }
 
-/// The unit a fired proc's effects reach.
-fn recipient(rule: &ProcRule, what: &Happening, before: Before, incoming: &[u32]) -> usize {
+/// The unit a fired proc's effects reach, if any.
+fn recipient(rule: &ProcRule, what: &Happening, before: Before, incoming: &[u32]) -> Option<usize> {
     match rule.to {
-        ProcRecipient::Bearer => what.bearer,
-        ProcRecipient::Other => what.other,
+        ProcRecipient::Bearer => Some(what.bearer),
+        ProcRecipient::Other => Some(what.other),
         // The friend (not the bearer) within range of the bearer with the
         // lowest share of health after this tick's damage, else the
-        // bearer.
-        ProcRecipient::LowestHealthAlly => {
+        // bearer (`LowestHealthAlly`) or no one (`LowestHealthAllyNotSelf`).
+        ProcRecipient::LowestHealthAlly | ProcRecipient::LowestHealthAllyNotSelf => {
             let pre = before.pre_combat;
             let at = pre[what.bearer].position;
             let reach = u64::from(rule.range_mm).pow(2);
@@ -263,7 +263,7 @@ fn recipient(rule: &ProcRule, what: &Happening, before: Before, incoming: &[u32]
                     let max = |unit: usize| u64::from(pre[unit].max_health().max(1));
                     (left(a) * max(b)).cmp(&(left(b) * max(a))).then(a.cmp(&b))
                 })
-                .unwrap_or(what.bearer)
+                .or((rule.to == ProcRecipient::LowestHealthAlly).then_some(what.bearer))
         }
     }
 }
@@ -363,6 +363,11 @@ pub(super) fn fire_procs(
             {
                 continue;
             }
+            // A proc with no one to reach does not fire (its cooldown
+            // unspent).
+            let Some(to) = recipient(rule, what, before, incoming) else {
+                continue;
+            };
             // The marks first: a proc that cannot remember them does not
             // fire.
             let mut marks = Vec::new();
@@ -387,7 +392,6 @@ pub(super) fn fire_procs(
                     amount: 0,
                 });
             }
-            let to = recipient(rule, what, before, incoming);
             queue_effects_on(
                 caster,
                 spell,

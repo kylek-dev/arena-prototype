@@ -1730,7 +1730,7 @@ export type SpellEffectData = (
         | \"OnExpire\";
       readonly durationMs?: number;
       /** Who its effects reach (absent: its bearer). */
-      readonly to?: \"Other\" | \"LowestHealthAlly\";
+      readonly to?: \"Other\" | \"LowestHealthAlly\" | \"LowestHealthAllyNotSelf\";
       readonly rangeMm?: number;
       readonly abilities?: readonly SpellKey[];
       readonly category?: DamageCategory;

@@ -156,10 +156,10 @@ pub struct SunwardenReport {
     pub ring_covers: (bool, bool),
     /// Sundown's blow and the opponent's health before it.
     pub sundown: (u32, u32),
-    /// Sun Tithe's shields: on the ally, and on the Sunwarden while the
-    /// ally stood in reach (the user's decision: never).
+    /// Sun Tithe's shields: on the ally, and on the Sunwarden (the user's
+    /// decision 2026-12-14: never, ally near or not).
     pub tithes_to_ally: u32,
-    pub tithes_to_me_with_ally_near: u32,
+    pub tithes_to_me: u32,
     /// White Heat held at some tick.
     pub white_heat: bool,
     /// The killing blow's tick and source, if the opponent fell, and its
@@ -432,7 +432,6 @@ pub fn run(layout: &Layout) -> Result<SunwardenReport, String> {
     let mut step = 0;
     let mut foe = Foe::default();
     let reach = melee_reach();
-    let tithe_reach = i64::from(tithe_reach());
     while arena.tick() < MAX_TICKS && report.died.is_none() {
         let tick = arena.tick();
         let mut commands = Vec::new();
@@ -501,24 +500,10 @@ pub fn run(layout: &Layout) -> Result<SunwardenReport, String> {
                 step += 1;
             }
         }
-        let ally_near = distance(before[ME].position, before[ALLY].position) <= tithe_reach;
-        observe(&mut report, &arena, &before, &events, tick, ally_near);
+        observe(&mut report, &arena, &before, &events, tick);
     }
     report.hash = arena.state_hash();
     Ok(report)
-}
-
-/// Sun Tithe's reach, from the data.
-fn tithe_reach() -> u32 {
-    spell("sun_tithe")
-        .spell()
-        .effects
-        .iter()
-        .find_map(|effect| match effect {
-            SpellEffect::Proc { rule, .. } => Some(rule.range_mm),
-            _ => None,
-        })
-        .unwrap_or(0)
 }
 
 fn struck(events: &[ArenaEvent], actor: usize, target: usize, key: &str) -> u32 {
@@ -638,7 +623,6 @@ fn observe(
     before: &[Combatant],
     events: &[ArenaEvent],
     tick: u64,
-    ally_near: bool,
 ) {
     let me = &arena.fighters()[ME];
     for event in events {
@@ -702,8 +686,8 @@ fn observe(
             } if s == spell("sun_tithe") => {
                 if target == ALLY {
                     report.tithes_to_ally += 1;
-                } else if target == ME && ally_near {
-                    report.tithes_to_me_with_ally_near += 1;
+                } else if target == ME {
+                    report.tithes_to_me += 1;
                 }
             }
             ArenaEvent::Died {
@@ -953,10 +937,10 @@ pub fn check(report: &SunwardenReport) -> Result<(), String> {
     if report.ring_covers != (true, true) {
         return Err(format!("Hearthring {:?}", report.ring_covers));
     }
-    if report.tithes_to_ally == 0 || report.tithes_to_me_with_ally_near > 0 {
+    if report.tithes_to_ally == 0 || report.tithes_to_me > 0 {
         return Err(format!(
-            "Sun Tithe {} to the ally, {} to the Sunwarden with the ally near",
-            report.tithes_to_ally, report.tithes_to_me_with_ally_near
+            "Sun Tithe {} to the ally, {} to the Sunwarden",
+            report.tithes_to_ally, report.tithes_to_me
         ));
     }
     if !report.white_heat {

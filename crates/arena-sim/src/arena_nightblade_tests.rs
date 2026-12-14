@@ -657,7 +657,13 @@ fn moonless_hour_raises_damage_energy_and_only_the_builders_own_dread() {
     set_dread(&mut arena, 0);
     cast(&mut arena, 0, "twilight_reel", 1);
     assert_eq!(dread(&arena), plain_dread("twilight_reel"), "not doubled");
-    // Energy: over the same time from empty, faster under it.
+    // Energy: over the same time from empty, faster under it (each
+    // regeneration's amount raised, rounded down).
+    let rule = class_kit(NIGHTBLADE)
+        .resource(Resource::Energy)
+        .unwrap()
+        .regen
+        .unwrap();
     let regen = |moonless: bool| {
         let mut arena = duel(1);
         if moonless {
@@ -666,16 +672,14 @@ fn moonless_hour_raises_damage_energy_and_only_the_builders_own_dread() {
             arena.step(&[]);
         }
         arena.fighters[0].set_resource(Resource::Energy, 0);
-        let every = class_kit(NIGHTBLADE)
-            .resource(Resource::Energy)
-            .unwrap()
-            .regen
-            .unwrap()
-            .every_ticks as u32;
-        idle(&mut arena, every * 4);
+        // Two regenerations: under Moonless Hour four would fill the pool.
+        idle(&mut arena, rule.every_ticks as u32 * 2);
         energy(&arena)
     };
-    assert_eq!(regen(true), scaled(regen(false), faster));
+    let amount = rule.amount;
+    assert!(2 * scaled(amount, faster) < crate::spells::max_resource(NIGHTBLADE, Resource::Energy));
+    assert_eq!(regen(false), 2 * amount);
+    assert_eq!(regen(true), 2 * scaled(amount, faster));
 }
 
 /// Umbral Double's signature: an untargetable shade that repeats each
@@ -1800,4 +1804,36 @@ fn a_kit_trial_seats_the_nightblade_before_a_match_may() {
         arena.fighters[0].max_health(),
         class_kit(NIGHTBLADE).max_health
     );
+}
+
+/// From the Dark (`AmbushUnparried`, the user's decision 2026-12-14): no
+/// parry takes an ambush, though the same blow out of the Veil is
+/// parried.
+#[test]
+fn a_parry_never_takes_an_ambush() {
+    let parried = |events: &[ArenaEvent]| {
+        events.iter().any(|event| {
+            matches!(
+                event,
+                ArenaEvent::Parried {
+                    actor: 0,
+                    target: 1,
+                    ..
+                }
+            )
+        })
+    };
+    // The enemy faces the Nightblade, parrying from the front.
+    let mut arena = duel(1);
+    assert!(arena.fighters[0].class_kit().ambush_unparried);
+    cast(&mut arena, 1, "test_guard", 1);
+    veil(&mut arena);
+    let events = cast(&mut arena, 0, "twinfang_cut", 1);
+    assert!(!stealthed(&arena));
+    assert!(!parried(&events));
+    assert!(!hits(&events, "twinfang_cut").is_empty());
+    // Out of the Veil the parry takes it.
+    let events = cast(&mut arena, 0, "twinfang_cut", 1);
+    assert!(parried(&events));
+    assert!(hits(&events, "twinfang_cut").is_empty());
 }

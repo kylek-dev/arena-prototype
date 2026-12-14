@@ -7994,8 +7994,12 @@ fn queue_effects_on(
             } => {
                 // An immune target or a parry facing a weapon blow takes
                 // nothing (ADR 0104); an effect in a school of its own
-                // that is not physical is no weapon blow (ADR 0107).
-                if let Some(event) = blow_outcome(before, (actor, target), categories, leaf.weapon)
+                // that is not physical is no weapon blow (ADR 0107); an
+                // ambush of a class whose ambushes go unparried is parried
+                // by none (`AmbushUnparried`).
+                let parriable = leaf.weapon
+                    && !(before.ambush && before.pre_combat[actor].class_kit().ambush_unparried);
+                if let Some(event) = blow_outcome(before, (actor, target), categories, parriable)
                     .event(actor, target, source)
                 {
                     out.events.push(event);

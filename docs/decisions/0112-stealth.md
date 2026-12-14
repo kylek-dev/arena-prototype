@@ -57,3 +57,7 @@ The stealthed player's screen takes a faint night vignette even on every edge (p
 ## Amendment (2026-12-13, Phase 3a Nightblade)
 
 The user's decision 1 for the Nightblade: every ability that breaks the Veil is an ambush and deals the bonus, so an ambush's damage over time holds each pulse raised by the class's `AmbushDamage` percent as it lands (Hollow Rend's wound; with a finisher's growth, after it). The aura carries that pulse as its amount, as a finisher's does (ADR 0108); a refresh by a later, plain cast takes the plain pulse. The 40 Dread of From the Dark's `OnAmbush` rule goes only to the abilities it names (builders and Dusk Verdict). `RULES_VERSION` 38.
+
+## Amendment (2026-12-14, the user's second balance pass)
+
+The user decided that the Nightblade's ambushes cannot be parried. A class passive `AmbushUnparried` (data, no value) makes an ambush's weapon blows pass a parry stance ([ADR 0104](0104-immunity-break-free-and-parry.md)); the same blow out of stealth is parried as before, and an immune target still takes nothing. From the Dark carries it. `RULES_VERSION` 40.

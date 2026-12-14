@@ -1308,11 +1308,11 @@ fn tithe() -> (u32, u32, u32) {
 }
 
 /// Sun Tithe: each Radiant blow shields the lowest-health ally within its
-/// reach for a share of the blow, never the Sunwarden while an ally is in
-/// reach (the user's decision), itself only with none; physical blows
-/// tithe nothing.
+/// reach for a share of the blow, never the Sunwarden, not even with no
+/// ally in reach (the user's decision 2026-12-14: allies only, so in 1v1
+/// it shields no one); physical blows tithe nothing.
 #[test]
-fn sun_tithe_shields_the_lowest_ally_in_reach_never_the_sunwarden_while_one_is() {
+fn sun_tithe_shields_the_lowest_ally_in_reach_and_never_the_sunwarden() {
     let (plain, _, _) = tithe();
     let mut arena = duel(3);
     // Ally 2 hurt more than ally 4; the Sunwarden most of all.
@@ -1334,13 +1334,17 @@ fn sun_tithe_shields_the_lowest_ally_in_reach_never_the_sunwarden_while_one_is()
     cast(&mut arena, 0, "slagburn", 1);
     idle(&mut arena, slagburn_interval() + 1);
     assert!(shield_of(&arena, 2, "sun_tithe") > 0);
-    // With no ally in reach, itself.
+    // With no ally in reach, no one: not itself.
     let mut arena = duel(2);
     arena.fighters[2].position = near(0, 20_000);
     let events = cast(&mut arena, 0, "searbrand", 1);
-    let hit = hits(&events, "searbrand")[0].2;
-    assert_eq!(shield_of(&arena, 0, "sun_tithe"), hit * plain / 100);
+    assert!(hits(&events, "searbrand")[0].2 > 0);
+    assert_eq!(shield_of(&arena, 0, "sun_tithe"), 0);
     assert_eq!(shield_of(&arena, 2, "sun_tithe"), 0);
+    // Nor in a duel, with no ally at all.
+    let mut arena = duel(1);
+    cast(&mut arena, 0, "searbrand", 1);
+    assert_eq!(shield_of(&arena, 0, "sun_tithe"), 0);
 }
 
 /// Ticks between Slagburn's pulses.
