@@ -151,7 +151,7 @@ resource_cost = 20
 cast_time_ms = 0
 cooldown_ms = 12_000
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = false
 school = "Alchemy"
 dispel = "None"
@@ -833,7 +833,7 @@ resource_cost = 0
 cast_time_ms = 0
 cooldown_ms = 0
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Martial"
 weapon = true
@@ -1615,7 +1615,7 @@ resource_cost = 0
 cast_time_ms = 1_000
 cooldown_ms = 0
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = false
 school = "Weapon"
 weapon = true
@@ -1640,7 +1640,7 @@ leash_mm = 30_000
 follow_mm = 3_000
 model = "ghoul"
 school = "Necromancy"
-attack = { reach_mm = 2_000, swing_ms = 1_500, damage = 600, categories = ["Pet"] }
+attack = { reach_mm = "melee", swing_ms = 1_500, damage = 600, categories = ["Pet"] }
 # Grave Wardens' transfer (ADR 0113): Test Ghouls guarding an ally within
 # 10 m of it (proposed: the kit names no range) take 40% of each blow on
 # it between them, after its reductions.
@@ -1782,7 +1782,7 @@ leash_mm = 40_000
 follow_mm = 3_000
 model = "hound"
 school = "Beast"
-attack = { reach_mm = 2_000, swing_ms = 2_000, damage = 600, categories = ["Pet"] }
+attack = { reach_mm = "melee", swing_ms = 2_000, damage = 600, categories = ["Pet"] }
 companion = { regrow_ms = 25_000, area_taken_percent = -50 }
 # Send the Hound's Guard (ADR 0113): the hound, within 10 m of the ally it
 # guards (proposed: the kit keeps it within 3 m), takes 15% of each blow
@@ -1804,7 +1804,7 @@ follow_mm = 0
 model = "shade"
 school = "Umbral"
 untargetable = true
-attack = { reach_mm = 2_000, swing_ms = 1_000, damage = 1, categories = ["Shadow"] }
+attack = { reach_mm = "melee", swing_ms = 1_000, damage = 1, categories = ["Shadow"] }
 mirror = { percent = 40, abilities = ["test_cleave", "test_reel"], categories = ["Shadow"] }
 
 # Raises the Test Hound beside the caster (a new one replaces the old).
@@ -2046,7 +2046,7 @@ resource_cost = 0
 cast_time_ms = 1_500
 cooldown_ms = 0
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = false
 school = "Umbral"
 dispel = "Magic"
@@ -2065,7 +2065,7 @@ resource_cost = 0
 cast_time_ms = 0
 cooldown_ms = 0
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Blade"
 weapon = true
@@ -2083,7 +2083,7 @@ resource_cost = 0
 cast_time_ms = 0
 cooldown_ms = 12_000
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Blade"
 weapon = true

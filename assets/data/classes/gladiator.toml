@@ -130,7 +130,7 @@ resource_cost = 0
 cast_time_ms = 0
 cooldown_ms = 4_500
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Martial"
 weapon = true
@@ -152,7 +152,7 @@ resource_cost = 40
 cast_time_ms = 0
 cooldown_ms = 6_000
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Martial"
 weapon = true
@@ -185,8 +185,9 @@ effects = [
 ]
 
 # Mini-Burst: a 3 s channel walked at 70% speed, started at an enemy within
-# 4 m (ADR 0115); 4 pulses of 3% each to the current target and up to 2
-# other enemies within 4 m carrying the Gladiator's Heel Cutter slow,
+# 6 m (ADR 0115); 4 pulses of 3% each to the current target and up to 2
+# other enemies within 6 m (both 4 m before the user's decision 2026-12-14,
+# beyond the new 5 m melee reach) carrying the Gladiator's Heel Cutter slow,
 # Serrated Draw or Champion's Challenge, the target first, then nearest.
 [[abilities]]
 id = "millwheel"
@@ -200,7 +201,7 @@ resource_cost = 30
 cast_time_ms = 3_000
 cooldown_ms = 35_000
 gcd = "Normal"
-range_mm = 4_000
+range_mm = 6_000
 cast_while_moving = true
 school = "Martial"
 weapon = true
@@ -211,7 +212,7 @@ pulses = 4
 move_percent = 70
 
 [abilities.area]
-shape = { type = "AroundCaster", radius_mm = 4_000 }
+shape = { type = "AroundCaster", radius_mm = 6_000 }
 affects = "Enemies"
 max_targets = 3
 filters = [
@@ -238,7 +239,7 @@ resource_cost = 30
 cast_time_ms = 0
 cooldown_ms = 15_000
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Martial"
 weapon = true
@@ -262,7 +263,7 @@ resource_cost = 0
 cast_time_ms = 0
 cooldown_ms = 15_000
 gcd = "Off"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Martial"
 weapon = true
@@ -284,7 +285,7 @@ resource_cost = 20
 cast_time_ms = 0
 cooldown_ms = 45_000
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Martial"
 weapon = true
@@ -327,7 +328,7 @@ resource_cost = 10
 cast_time_ms = 0
 cooldown_ms = 0
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Martial"
 weapon = true
@@ -337,7 +338,8 @@ effects = [
   { type = "MovementSpeed", percent = -50, duration_ms = 8_000 },
 ]
 
-# Knockback (area crowd control): a 4 m, 120° cone along the facing,
+# Knockback (area crowd control): a 6 m, 120° cone along the facing (4 m
+# before the user's decision 2026-12-14, beyond the new 5 m melee reach),
 # enemies nearest the caster first, each knocked 5 m straight away from it
 # (Displacement diminishing returns, per enemy); no damage; at most 3
 # enemies (the user's decision 2026-12-13). The 0.3 s flight is proposed
@@ -361,7 +363,7 @@ weapon = true
 effects = [{ type = "Knockback", from = "Caster", distance_mm = 5_000, duration_ms = 300 }]
 
 [abilities.area]
-shape = { type = "Cone", radius_mm = 4_000, angle_degrees = 120, aim = "Facing" }
+shape = { type = "Cone", radius_mm = 6_000, angle_degrees = 120, aim = "Facing" }
 affects = "Enemies"
 max_targets = 3
 
@@ -411,7 +413,11 @@ school = "Martial"
 dispel = "None"
 effects = [{ type = "DamageTaken", percent = -30, duration_ms = 6_000 }]
 
-# Self-Sustain: heals 10% at once and 10% more over 8 s (375 a second).
+# Self-Sustain: heals 7% at once and about 7% more over 8 s (262 a
+# second). The user's decision 2026-12-14: every Gladiator self-heal 30%
+# lower (was 10% and 10%, 375 a second); Victor's Draught is its only one
+# (no leech, healing proc or regeneration). 375 less 30% is 262.5, rounded
+# down to a whole 262 a tick (2,096 over the 8 s, 30.1% less).
 [[abilities]]
 id = "victors_draught"
 name = "Victor's Draught"
@@ -429,8 +435,8 @@ cast_while_moving = true
 school = "Martial"
 dispel = "None"
 effects = [
-  { type = "Heal", amount = 3_000 },
-  { type = "HealOverTime", amount = 375, duration_ms = 8_000, tick_interval_ms = 1_000 },
+  { type = "Heal", amount = 2_100 },
+  { type = "HealOverTime", amount = 262, duration_ms = 8_000, tick_interval_ms = 1_000 },
 ]
 
 # ---- Mobility & Positioning --------------------------------------------
@@ -531,7 +537,7 @@ resource_cost = 10
 cast_time_ms = 0
 cooldown_ms = 0
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Martial"
 weapon = true
@@ -556,7 +562,7 @@ resource_cost = 20
 cast_time_ms = 0
 cooldown_ms = 30_000
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Martial"
 weapon = true

@@ -438,7 +438,12 @@ pub const PROTOCOL_VERSION: u16 = 42;
 ///    nobody when no ally is near; Sun Tithe, ADR 0114 amended) and
 ///    ambushes no parry takes (`AmbushUnparried`, the Nightblade; ADR 0112
 ///    amended).
-pub const RULES_VERSION: u32 = 40;
+/// 41: melee reach 5 m (the user's decision 2026-12-14, was 2 m) and
+///    abilities and summons' attacks whose range is `"melee"` reaching it
+///    (ADR 0099 changed): swings, the companion's heel bite, every melee
+///    ability and pet; and a finisher's refund (`spend_all.refund`, the
+///    Nightblade's 1 Energy per 4 Dread spent, ADR 0108 amended).
+pub const RULES_VERSION: u32 = 41;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub

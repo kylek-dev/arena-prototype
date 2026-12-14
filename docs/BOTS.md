@@ -123,7 +123,7 @@ fail without one).
 | `LostControlFor` | `at_least_ms` (1–60000) | The bot has been stunned, incapacitated or feared that long since it first saw it (diminishing returns do not shorten the wait). Break Free's rule. |
 | `ChargesAtLeast` | `count` | The rule's ability holds at least `count` charges (1 to its charges). |
 | `Ready` / `Cooling` | `ability` | That ability of the bot's kit is off / on cooldown. |
-| `EnemiesWithin` | `within_mm`, `at_least` (1–3), `marked_with` (optional) | That many enemies stand within `within_mm` of the bot; with `marked_with`, only the rule's target and enemies bearing the bot's aura of one of those abilities count. |
+| `EnemiesWithin` | `within_mm` or `range_of`, `at_least` (1–3), `marked_with` (optional) | That many enemies stand within `within_mm` of the bot, or within the reach of the ability `range_of` (its range, or for a `Self` area its radius or length: Broadside's cone, Millwheel's circle); with `marked_with`, only the rule's target and enemies bearing the bot's aura of one of those abilities count. |
 | `EnemyUnitWithin` | `within_mm` | An enemy summon or companion stands within. |
 | `InCombat` / `OutOfCombat` | | The bot has (not) dealt or taken damage within `resources.out_of_combat_ms` (ADR 0112): Draw the Veil costs no cooldown out of combat. |
 
@@ -183,7 +183,7 @@ below 50% while the Nightblade is above 50%, Pall of Night at an ally below
 40% within 5 m, or at its own feet below 40%; then a hold while Become the
 Dark lasts (every rule above it still fires, Severed Word included). Out
 of combat it draws the Veil; from the Veil, Shroud the
-Eyes on the other enemy in reach, Shadeslip behind a target beyond 3 m,
+Eyes on the other enemy in reach, Shadeslip behind a target out of the blades' reach,
 then the ambush (Dusk Verdict in its window, else Twinfang Cut), holding
 the Veil otherwise. Moonless Hour and Umbral Double as soon as the target
 is in Twinfang Cut's reach, never held for a stun the enemy will break;
@@ -194,7 +194,7 @@ Hiltfall cools and the target lacks its wound and is above 30%; Quiet
 Severance while Hiltfall cools, or into a control. Nightburst below 50% with an enemy
 within 5 m, or with two enemies near and under 70 Dread; Shroud the Eyes
 and Pinned Shadows on a second enemy closing in below 60%; Pinned Shadows on a target
-beyond 5 m; Shadeslip onto a target beyond 8 m, Moonrun beyond 10 m with
+out of the blades' reach; Shadeslip onto a target beyond 8 m, Moonrun beyond 10 m with
 Shadeslip spent; Gloomscar with 50 Energy on a target without it; Twilight
 Reel under 70 Dread; Crescent Toss out of reach; Twinfang Cut as the
 builder, and on an enemy summon in reach.
@@ -213,13 +213,13 @@ or on an ally below 50%. Rescue Chain on an ally below 60% beyond 5 m, or a
 controlled one below 80% beyond 4 m; Hearthring at an ally below 60%, or at
 its own feet below 80% in combat; Burn Clean on itself or an ally bearing
 what Burn Clean takes; Chainvault to an ally below 50% beyond 8 m;
-Shackle Wrap on a target within 3 m while below 80% in combat; Kindled
+Shackle Wrap on a target in hammer reach while below 80% in combat; Kindled
 Stride when snared with the target out of hammer reach; Chain Haul a
-target beyond 4 m while Chainvault cools; then a hold while its Kiln Flash
+target out of hammer reach while Chainvault cools; then a hold while its Kiln Flash
 holds the target (any damage breaks it). Chainvault onto a
-target beyond 3 m; Chain Haul one beyond hammer reach once
+target out of hammer reach; Chain Haul one beyond hammer reach once
 the vault cools, or one just out of reach while Chainsweep is ready (the
-root sets up its larger Zeal); Hobbling Chain on an unslowed target out of reach; Scour
+root sets up its larger Zeal); Hobbling Chain on an unslowed target while Chainsweep is ready, or out of reach; Scour
 from range with 20 Zeal. Sundown in its window; Molten Vigil once the target
 is below 70% within reach, Anvilfall inside it on a free target, on a cast
 while Chainbite cools, or with 35 Zeal while the Vigil cools; Crucible Blow
@@ -227,4 +227,5 @@ into a control, in the Vigil, or below 40 Zeal; Scour on any shielded enemy;
 Slagburn on a target without it; Searbrand in the Vigil or from 95 Zeal
 (White Heat holds after the spend); Scour from 85; Chainsweep on a snared
 target, then whenever ready; Hobbling Chain out of reach; Anvil Blow as the
-builder.
+builder. Melee reach became 5 m (the user's decision 2026-12-14): the rules that
+meant "in melee" with a fixed 3 or 4 m now read the hammer's reach.

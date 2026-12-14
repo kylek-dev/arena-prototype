@@ -409,7 +409,7 @@ fn check_costs(
 
 /// Charges costs already confirmed by [`check_costs`] on the same state,
 /// returning what a finisher spent of its `spend_all` resource (all of it,
-/// ADR 0108; 0 for any other spell). A health cost is taken from health
+/// ADR 0108; 0 for any other spell), and gives back its refund, if any. A health cost is taken from health
 /// directly: shields and damage modifiers never lower it.
 fn pay_costs(
     caster: &mut CasterContext<'_>,
@@ -424,12 +424,20 @@ fn pay_costs(
         }
     }
 
-    spell.spend_all.map_or(0, |(resource, _)| {
+    let spent = spell.spend_all.map_or(0, |(resource, _)| {
         caster
             .resources
             .get_mut(&resource)
             .map_or(0, std::mem::take)
-    })
+    });
+    // A finisher's refund (the user's decision 2026-12-14), as it pays:
+    // by what it spent, up to the resource's cap; no gain rule changes it.
+    if let Some(refund) = spell.spend_refund
+        && let Some(current) = caster.resources.get_mut(&refund.resource)
+    {
+        crate::effects::gain_resource(current, refund.max, refund.of(spent));
+    }
+    spent
 }
 
 /// What may end a channel each tick (ADR 0115): what stops a timed cast

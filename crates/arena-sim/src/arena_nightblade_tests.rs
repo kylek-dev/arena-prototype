@@ -1837,3 +1837,85 @@ fn a_parry_never_takes_an_ambush() {
     assert!(parried(&events));
     assert!(hits(&events, "twinfang_cut").is_empty());
 }
+
+/// Every finisher gives back 1 Energy per 4 Dread it spends, rounded down
+/// (the user's decision 2026-12-14: 40 → 10, 100 → 25), as it pays its
+/// costs; never above full; nothing when it is refused; Moonless Hour and
+/// an ambush leave the refund as the Dread spent makes it. Each cast is
+/// measured against the same setup stepping without it, so regeneration
+/// cancels out.
+#[test]
+fn finishers_give_back_energy_by_the_dread_they_spend() {
+    let refund = spell("quiet_severance")
+        .spell()
+        .spend_refund
+        .expect("finishers refund");
+    assert_eq!(refund.resource, Resource::Energy);
+    assert_eq!((refund.of(40), refund.of(43), refund.of(100)), (10, 10, 25));
+    let full = crate::spells::max_resource(NIGHTBLADE, Resource::Energy);
+    let cost = |key: &str| -> u32 {
+        spell(key)
+            .spell()
+            .resource_costs
+            .iter()
+            .map(|cost| cost.amount)
+            .sum()
+    };
+    // (rejection, Energy) one step after setting `start` Energy and `dread`,
+    // casting `key` (at the enemy, or itself for a heal) or not, after
+    // `setup` (Moonless Hour or the Veil) if any.
+    let after = |key: Option<&str>, dread: u32, start: u32, setup: Option<&str>| {
+        let mut arena = duel(1);
+        match setup {
+            Some("draw_the_veil") => veil(&mut arena),
+            Some(other) => {
+                cast(&mut arena, 0, other, 0);
+            }
+            None => {}
+        }
+        arena.fighters[0].gcd_remaining = 0;
+        set_dread(&mut arena, dread);
+        arena.fighters[0].set_resource(Resource::Energy, start);
+        let commands: Vec<ArenaCommand> = key
+            .map(|key| ArenaCommand::Cast {
+                actor: 0,
+                spell: spell(key),
+                target: Some(if key == "feast_of_fear" { 0 } else { 1 }),
+            })
+            .into_iter()
+            .collect();
+        let events = arena.step(&commands);
+        (rejected(&events), energy(&arena))
+    };
+    for key in [
+        "quiet_severance",
+        "hollow_rend",
+        "hiltfall",
+        "feast_of_fear",
+    ] {
+        for dread in [40, 100] {
+            let (refused, now) = after(Some(key), dread, 50, None);
+            let (_, base) = after(None, dread, 50, None);
+            assert_eq!(refused, None, "{key}");
+            assert_eq!(now, base - cost(key) + refund.of(dread), "{key} at {dread}");
+        }
+        // Below the minimum it is refused: no cost, no refund.
+        let (refused, now) = after(Some(key), 39, 50, None);
+        assert!(refused.is_some(), "{key}");
+        assert_eq!(now, after(None, 39, 50, None).1, "{key}");
+    }
+    // Never above full: Feast of Fear costs no Energy.
+    assert_eq!(cost("feast_of_fear"), 0);
+    assert_eq!(after(Some("feast_of_fear"), 100, full, None).1, full);
+    // Moonless Hour and an ambush from the Veil change nothing.
+    for setup in ["moonless_hour", "draw_the_veil"] {
+        let (refused, now) = after(Some("quiet_severance"), 100, 50, Some(setup));
+        let (_, base) = after(None, 100, 50, Some(setup));
+        assert_eq!(refused, None, "{setup}");
+        assert_eq!(
+            now,
+            base - cost("quiet_severance") + refund.of(100),
+            "{setup}"
+        );
+    }
+}

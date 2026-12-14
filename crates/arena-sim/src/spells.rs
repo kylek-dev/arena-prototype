@@ -624,6 +624,24 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
                 spend.min,
             )
         }),
+        spend_refund: ability
+            .spend_all
+            .as_ref()
+            .and_then(|spend| spend.refund.as_ref())
+            .map(|refund| SpendRefund {
+                resource: Resource::from_name(&refund.resource).expect("validated resource name"),
+                amount: refund.amount,
+                per: refund.per,
+                max: data
+                    .owner(id)
+                    .and_then(|class| {
+                        class
+                            .resources
+                            .iter()
+                            .find(|held| held.id == refund.resource)
+                    })
+                    .map_or(0, |held| held.max),
+            }),
         spell_type: if ability.passive {
             SpellType::Passive
         } else {
@@ -2163,6 +2181,23 @@ pub struct ResourceAmount {
     pub amount: u32,
 }
 
+/// A finisher's refund: `amount` of `resource` for every `per` spent,
+/// rounded down, up to `max` (the resource's cap in the owner's kit).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SpendRefund {
+    pub resource: Resource,
+    pub amount: u32,
+    pub per: u32,
+    pub max: u32,
+}
+
+impl SpendRefund {
+    /// What spending `spent` gives back, before the cap.
+    pub fn of(&self, spent: u32) -> u32 {
+        spent.saturating_mul(self.amount) / self.per
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SpellEffect {
     Damage {
@@ -2785,6 +2820,8 @@ pub struct Spell {
     /// A finisher's spend (ADR 0108): all of the resource, at least the
     /// amount.
     pub spend_all: Option<(Resource, u32)>,
+    /// What a finisher's spend gives back (the user's decision 2026-12-14).
+    pub spend_refund: Option<SpendRefund>,
 
     pub cast_ticks: u32,
     pub cooldown_ticks: u32,
@@ -3201,6 +3238,7 @@ impl Spell {
             resource_costs: Vec::new(),
             health_cost: 0,
             spend_all: None,
+            spend_refund: None,
 
             cast_ticks: 0,
             cooldown_ticks: 0,

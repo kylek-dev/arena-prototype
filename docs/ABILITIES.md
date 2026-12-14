@@ -45,7 +45,7 @@ They show fields this draft proposes but the loader does not accept yet (§3). T
 | Key | Type | Meaning |
 |---|---|---|
 | `gcd_ms` | integer, 1–10,000 | Global cooldown before haste (every full 5% haste removes 50 ms) |
-| `melee_reach_mm` | integer > 0 | How close a melee fighter must stand to swing |
+| `melee_reach_mm` | integer > 0 | How close a melee fighter must stand to swing, and the range of every ability whose `range_mm` is `"melee"` (5,000 since the user's decision 2026-12-14; was 2,000) |
 | `cast_buffer_ms` | integer, whole ticks, at most 255 ticks | Longest cast buffer (spell queue window, ADR 0058) |
 | `haste.step_percent`, `haste.step_ms` | integers, 1–100 and 0–`gcd_ms` | Every full `step_percent` of haste removes `step_ms` from the GCD |
 | `modifier_limits.min_speed_percent`, `.max_speed_percent` | 0–100 and 100–1000 | Summed slows and quickening clamp walking speed to this range, in percent of normal |
@@ -220,13 +220,13 @@ Implemented (every field required unless marked optional):
 | `resource` | string | A resource of the class, or `None` |
 | `resource_cost` | integer | Amount consumed: 1 to the resource's `max`, or 0 with `None` |
 | `health_cost` | integer, default 0 | Health paid ([ADR 0108](decisions/0108-resource-systems.md)): checked as the cast starts and as it completes, taken when it completes, straight from health (shields and modifiers never lower it). Never lethal: a cast it would kill is refused (`NotEnoughResource`), or stopped at completion. 1 to the class's pool less 1; class abilities only. Lost health feeds `OnHealthLost` (Blood) |
-| `spend_all` | `{ resource, min }`, optional | A **finisher** ([ADR 0108](decisions/0108-resource-systems.md)): refused below `min` (1 to the resource's `max`), it spends all of the class's `resource` (not its `resource`) when it lands, and each effect's `per_spent` (§4) scales by the points spent |
+| `spend_all` | `{ resource, min, refund }`, optional | A **finisher** ([ADR 0108](decisions/0108-resource-systems.md)): refused below `min` (1 to the resource's `max`), it spends all of the class's `resource` (not its `resource`) when it lands, and each effect's `per_spent` (§4) scales by the points spent. `refund = { resource, amount, per }` (optional) gives back `amount` of another class resource for every `per` points spent, rounded down, up to its `max`, as the costs are paid (no gain rule or modifier changes it; a refused cast gives nothing): the Nightblade's finishers, 1 Energy per 4 Dread (the user's decision 2026-12-14) |
 | `passive` | boolean, default `false` | Never cast: its auras are held by a `Threshold` passive ([ADR 0108](decisions/0108-resource-systems.md)). `Self`, instant, `gcd = "Off"`, free, no cooldown, area or conditions, only auras; its damage over time is `non_lethal` |
 | `cast_time_ms` | integer | Casting time; 0 means instant |
 | `cooldown_ms` | integer | The ability's own cooldown |
 | `gcd` | string | `Normal` (the global cooldown after haste), `Off`, or `Custom` |
 | `gcd_ms` | integer, optional | Only with `gcd = "Custom"`: the ability's own global cooldown, at most twice `gcd_ms` in `combat.toml` |
-| `range_mm` | integer | Maximum range; 0 for `Self` (except a `Self` ability with an `Always` relay: how far its companion may be), 1–65,535 otherwise |
+| `range_mm` | integer or `"melee"` | Maximum range; 0 for `Self` (except a `Self` ability with an `Always` relay: how far its companion may be), 1–65,535 otherwise. `"melee"` is `melee_reach_mm`, put in its place as the data loads, so one number tunes every melee ability's reach (the user's decision 2026-12-14) |
 | `relay` | `{ unit, mode = "Always" \| "Fallback", range_mm = 0 }`, optional | Resolved through the caster's companion ([ADR 0111](decisions/0111-companion-relays-and-mirror.md), §4.4): `Always` from the companion's place and sight (refused `NoCompanion` without one in control), `Fallback` from it only when the caster does not reach or see the target, within `range_mm` of the companion |
 | `min_range_mm` | integer, default 0 | Minimum range ([ADR 0106](decisions/0106-movement.md)): a target or ground point nearer than this is refused `TooClose`, at the start of the cast and again when a cast time ends (Headlong 8 m, Vaulting Strike 6 m). Below `range_mm`; not on a `Self` ability |
 | `one_target` | boolean, default `false` | Its auras are on one unit at a time per caster (§8.2, M63: Bloodless Swoon): when one lands, the caster's auras of the ability on any other unit end (`AuraRemoved` reason `Cancelled`) |
@@ -412,6 +412,7 @@ A placeholder is `{name}` or `{name.N}`: `N` counts the ability's `effects` from
 | `{purge}` | a `Purge`'s count, types, what it takes (its `priority` tiers, in order) and its `order` | `1 Magic buff at random`, `2 Magic shields or buffs, in that order, newest first` |
 | `{then}`, `{else}` | a `Conditional`'s amount when its condition holds, and otherwise: its branch's damage, else its healing, else its `GainResource` with the resource's name | `5,400`, `4,200`, `40 Dread` |
 | `{per_spent}` | a finisher's (`spend_all`) growth per point spent on a `Damage`, `Heal` or `DamageOverTime` (all its pulses), with the resource's name | `60 per Dread spent` |
+| `{refund}` | a finisher's refund (`spend_all.refund`) | `1 Energy per 4 Dread spent` |
 | `{steps}` | a finisher's `ApplyCC` `per_spent_steps`: each step's whole duration and the points it needs | `4 seconds at 70 Dread and 5 seconds at 100 Dread` |
 | `{regen}` | a `ResourceRates`' `regen_percent` (not one changing only gains), without its sign | `50%` |
 | `{offset}` | a `Teleport`'s or `TeleportTarget`'s `offset_mm` | `1.5 m` |
@@ -552,7 +553,7 @@ Other triggers may be added later.
 
 ### 4.4 Summoning
 
-Implemented in slice 1.10b ([ADR 0110](decisions/0110-summons-and-pet-ai.md), proposed). A class file lists the units its abilities raise in `[[units]]`; every class's units form one registry, in file order (a unit's number on the wire).
+Implemented in slice 1.10b ([ADR 0110](decisions/0110-summons-and-pet-ai.md), proposed). A class file lists the units its abilities raise in `[[units]]`; every class's units form one registry, in file order (a unit's number on the wire). A unit's `attack.reach_mm` is millimetres or `"melee"`, combat.toml's `melee_reach_mm` put in its place as the data loads (the user's decision 2026-12-14: summons fight at melee reach, as fighters do).
 
 ```toml
 [[units]]
@@ -568,7 +569,7 @@ leash_mm = 30_000            # how far from its owner it fights
 follow_mm = 3_000            # how close it keeps to its owner, idle
 model = "ghoul"              # a visual id for the client
 school = "Necromancy"        # or "None"
-attack = { reach_mm = 2_000, swing_ms = 1_500, damage = 600, categories = ["Pet"] }
+attack = { reach_mm = "melee", swing_ms = 1_500, damage = 600, categories = ["Pet"] }   # reach: millimetres or "melee"
 guard = { percent = 40, stage = "AfterReductions", range_mm = 10_000 }   # optional (§4.10)
 ```
 
@@ -829,14 +830,14 @@ Implemented in slice 1.13b ([ADR 0115](decisions/0115-channels-and-casting-while
 
 A `channel` turns a timed cast into a channel lasting its `cast_time_ms`. Its costs (health included), its cooldown and the GCD are paid as it starts, and nothing is refunded if it ends early. Its `effects` act `pulses` times, evenly, the last as it ends; each pulse picks its units again through the ability's `area`, so line of sight, range and caps are judged per pulse (a channel without an area must be `Self`). After a full run, and only then, `on_complete` acts once through the same area and the cast counts as completed (`CastCompleted`, `OnSpellCompleted` gains, beats). Gains on blows and heals, procs and stealth breaks follow each pulse's own events.
 
-Each tick only its caster is checked: alive, not stunned, incapacitated, feared, silenced, locked out of its school, disarmed (a weapon blow) or unable to act, and still unless `cast_while_moving`. Target, range and conditions hold at the start only (Millwheel's "target within 4 m to start" is an `Enemy` ability with `range_mm = 4_000`). Interrupts end it and lock its school. Another accepted cast ends it (`Cancelled`) and goes off at once; a refused press leaves it running; within its last cast-buffer window a press is held as for any cast. `move_percent` slows its caster's walk while it lasts; `follow = false` keeps an area around the caster where the channel began. Validation refuses channels without a cast time, passive ones, and channels with `spend_all`, summons, a relay, `instant_in_stealth`, moves, a delayed or zone area, or an area around a summon; `ModifyAbilities { instant }` never makes one instant.
+Each tick only its caster is checked: alive, not stunned, incapacitated, feared, silenced, locked out of its school, disarmed (a weapon blow) or unable to act, and still unless `cast_while_moving`. Target, range and conditions hold at the start only (Millwheel's "target within 6 m to start" is an `Enemy` ability with `range_mm = 6_000`). Interrupts end it and lock its school. Another accepted cast ends it (`Cancelled`) and goes off at once; a refused press leaves it running; within its last cast-buffer window a press is held as for any cast. `move_percent` slows its caster's walk while it lasts; `follow = false` keeps an area around the caster where the channel began. Validation refuses channels without a cast time, passive ones, and channels with `spend_all`, summons, a relay, `instant_in_stealth`, moves, a delayed or zone area, or an area around a summon; `ModifyAbilities { instant }` never makes one instant.
 
 ```toml
 # Millwheel
 cast_time_ms = 3_000
 cast_while_moving = true
 channel = { pulses = 4, move_percent = 70 }
-area = { shape = { type = "AroundCaster", radius_mm = 4_000 }, affects = "Enemies", max_targets = 3 }
+area = { shape = { type = "AroundCaster", radius_mm = 6_000 }, affects = "Enemies", max_targets = 3 }
 # Floodtide Canticle (its 20 Cadence: a gain rule { trigger = "OnSpellCompleted", abilities = ["floodtide_canticle"] })
 cast_time_ms = 4_000
 channel = { pulses = 8, on_complete = [{ type = "Cleanse", types = ["Magic", "Poison", "Curse", "Bleed"], include_control = false, max = 1 }] }

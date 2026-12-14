@@ -1938,3 +1938,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important; all seven changes as decided. Minor: Hollow Rend +8.3% by rounding (raised to the user); the loosened scenario check still checks Dusk Verdict exactly; an untested proc-cooldown claim with no use today.
 - **Learnings:** a per-match breakdown (damage by ability, absorbs, control time, healing, parries) turned two rounds of guessing into one round of decisions.
 - **Next Recommended Slice:** the user's bug fixes, a second-resource bar (Dread, Zeal), the Sunwarden's icons.
+
+## 2026-12-14 — The user's melee reach (5 m), finisher Energy refund and Gladiator healing
+- **Branch / Commit:** `auto/melee-reach` (worktree `/home/kskel/pitborn-sunwarden`)
+- **Base / PR:** `auto/balance-pass-2` (#233), stacked
+- **Lane:** A
+- **Task:** the user: "melee range is too small, can we extend it to 5m"; "nightblade finishers should restore energy depending on how much dread was used"; Gladiator healing −30%; Millwheel and Broadside to 6 m; summons at melee reach.
+- **Changes:** `melee_reach_mm` 5,000; `range_mm = "melee"` and a unit's `reach_mm = "melee"` resolved at load, with clear errors; 30 abilities and every summon follow it; bot rules that meant "in melee" read an ability's range (`range_of`, also on `EnemiesWithin`); Millwheel and Broadside 6 m; `spend_all.refund` (1 Energy per 4 Dread) on the four finishers; Victor's Draught −30%; rules version 41; texts, guides, snapshots, ABILITIES, TEMPLATE, BOTS, PROTOCOL, ADRs 0099 and 0108.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1564 Rust, 70 Python plus 10 under uv, 75 node, 113 Vitest files / 832 tests; headless winner 0; smoke 1139 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** two passes, no Critical or Important. Minor (fixed): the guide's decay wording, unit `"melee"` documented, `range_of` for area rules, Shadeslip's bot distance, the Necromancer doc's Ghoul reach, range error messages.
+- **Learnings:** 16 games per pairing swing by several wins between runs (Nightblade vs Gladiator 1v1 went 8–8 then 1–15 with only the Gladiator's healing cut between); more seeds are needed before acting on one run.
+- **Next Recommended Slice:** join this stack with the UI stack for one playtest line; the Necromancer.

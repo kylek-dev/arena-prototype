@@ -22,6 +22,10 @@
 # Builders are Twinfang Cut and Crescent Toss (the kit's "builders"; Twilight
 # Reel and Nightburst are its "area hits"); finishers spend all Dread
 # (`spend_all`): Quiet Severance, Hollow Rend, Hiltfall and Feast of Fear.
+# Each gives back 1 Energy per 4 Dread it spends, rounded down (40 → 10,
+# 100 → 25), up to full, as it pays (`spend_all.refund`, the user's
+# decision 2026-12-14: "Nightblade finishers should restore energy
+# depending on how much dread was used").
 #
 # Schools and dispels (ADR 0107, ADR 0105, TEMPLATE.md "Dispels"): Blade
 # abilities are weapon blows, physical, so what they leave is never
@@ -61,7 +65,7 @@ summary = "The Nightblade is a shadow skirmisher who fights with a pair of short
 # fails when a retune leaves one stale; edit the guide with the data.
 [guide]
 role = "Melee shadow skirmisher with paired blades: chooses when fights begin from the Veil, opens with a long stun scaled by Dread and can reset a fight that goes badly."
-resource = "Energy +17 a second, +4 a swing. Dread: Twinfang Cut +20, Crescent Toss +10 (doubled in Moonless Hour), area hits +10 each, builder ambush +40, from behind +10. Finishers need 40, spend all. Decays 10 a second after 6 s dealing no damage."
+resource = "Energy +17 a second, +4 a swing, +1 per 4 Dread spent. Dread: Twinfang Cut +20, Crescent Toss +10 (Moonless x2), area hits +10 each, builder ambush +40, from behind +10. Finishers spend all (40+). Decays 10 a second after 6 s not hitting."
 opener = "Draw the Veil before the gates. Shroud the Eyes the healer, Shadeslip behind the damage dealer and ambush with Twinfang Cut for 70 Dread, then Hiltfall stuns for 4 s."
 burst = "Inside the stun: Moonless Hour, Umbral Double, Gloomscar, Twinfang Cut, then Quiet Severance. A second finisher as the stun ends; Dusk Verdict below 30%. Severed Word stops the healer's first heal."
 defensive = "Crossed Blades against a mini-burst, Become the Dark against a major burst. Shade Pact covers a teammate and Pall of Night protects both; Feast of Fear turns spare Dread into health."
@@ -91,7 +95,8 @@ checked = true
 # was 10, under which its bots starved) and never decays; +4 a swing (passive Paired Blades, the weapon
 # below). The kit gives no starting value; full is proposed (it pools
 # Energy for an opener), user to tune. Moonless Hour raises its
-# regeneration.
+# regeneration. Every finisher gives back 1 Energy per 4 Dread spent (the
+# user's decision 2026-12-14; see the top).
 [[resources]]
 id = "Energy"
 max = 100
@@ -155,7 +160,7 @@ follow_mm = 0
 model = "shade"
 school = "Umbral"
 untargetable = true
-attack = { reach_mm = 2_000, swing_ms = 1_000, damage = 1, categories = ["Shadow"] }
+attack = { reach_mm = "melee", swing_ms = 1_000, damage = 1, categories = ["Shadow"] }
 mirror = { percent = 40, abilities = ["twinfang_cut", "crescent_toss", "twilight_reel", "quiet_severance"], categories = ["Shadow"] }
 
 # ---- Damage & Burst ----------------------------------------------------
@@ -176,7 +181,7 @@ resource_cost = 30
 cast_time_ms = 0
 cooldown_ms = 0
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Blade"
 weapon = true
@@ -193,15 +198,15 @@ id = "quiet_severance"
 name = "Quiet Severance"
 icon_id = "quiet-severance"
 vfx_id = "quiet-severance"
-tooltip = "A single deep cut at your target, spending all your Dread: {category} damage of {per_spent}."
+tooltip = "A single deep cut at your target, spending all your Dread: {category} damage of {per_spent}. Gives back {refund}."
 target_type = "Enemy"
 resource = "Energy"
 resource_cost = 25
-spend_all = { resource = "Dread", min = 40 }
+spend_all = { resource = "Dread", min = 40, refund = { resource = "Energy", amount = 1, per = 4 } }
 cast_time_ms = 0
 cooldown_ms = 0
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Blade"
 weapon = true
@@ -218,15 +223,15 @@ id = "hollow_rend"
 name = "Hollow Rend"
 icon_id = "hollow-rend"
 vfx_id = "hollow-rend"
-tooltip = "Tear a wound in your target that fills with shadow, spending all your Dread: {category} damage over {duration}, {per_spent} in all, dealt {each}. Puts your Gloomscar on it or starts it over."
+tooltip = "Tear a wound in your target that fills with shadow, spending all your Dread: {category} damage over {duration}, {per_spent} in all, dealt {each}. Puts your Gloomscar on it or starts it over. Gives back {refund}."
 target_type = "Enemy"
 resource = "Energy"
 resource_cost = 25
-spend_all = { resource = "Dread", min = 40 }
+spend_all = { resource = "Dread", min = 40, refund = { resource = "Energy", amount = 1, per = 4 } }
 cast_time_ms = 0
 cooldown_ms = 0
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Umbral"
 dispel = "Magic"
@@ -273,7 +278,7 @@ resource_cost = 20
 cast_time_ms = 0
 cooldown_ms = 45_000
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Umbral"
 effects = [{ type = "Summon", unit = "umbral_shade", at = "Target" }]
@@ -295,7 +300,7 @@ resource_cost = 30
 cast_time_ms = 0
 cooldown_ms = 30_000
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Umbral"
 effects = [
@@ -323,7 +328,7 @@ resource_cost = 40
 cast_time_ms = 0
 cooldown_ms = 12_000
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Blade"
 weapon = true
@@ -347,7 +352,7 @@ resource_cost = 15
 cast_time_ms = 0
 cooldown_ms = 15_000
 gcd = "Off"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Blade"
 weapon = true
@@ -360,15 +365,15 @@ id = "hiltfall"
 name = "Hiltfall"
 icon_id = "hiltfall"
 vfx_id = "hiltfall"
-tooltip = "Bring both hilts down on your target, spending all your Dread: a {control} for {duration}, rising to {steps}; {breaks}. {dr} diminishing returns apply."
+tooltip = "Bring both hilts down on your target, spending all your Dread: a {control} for {duration}, rising to {steps}; {breaks}. {dr} diminishing returns apply. Gives back {refund}."
 target_type = "Enemy"
 resource = "Energy"
 resource_cost = 25
-spend_all = { resource = "Dread", min = 40 }
+spend_all = { resource = "Dread", min = 40, refund = { resource = "Energy", amount = 1, per = 4 } }
 cast_time_ms = 0
 cooldown_ms = 30_000
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Blade"
 weapon = true
@@ -392,7 +397,7 @@ resource_cost = 30
 cast_time_ms = 1_500
 cooldown_ms = 0
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = false
 school = "Umbral"
 dispel = "Magic"
@@ -528,11 +533,11 @@ id = "feast_of_fear"
 name = "Feast of Fear"
 icon_id = "feast-of-fear"
 vfx_id = "feast-of-fear"
-tooltip = "Drink the dread you have sown, spending all your Dread: heal yourself for {per_spent}."
+tooltip = "Drink the dread you have sown, spending all your Dread: heal yourself for {per_spent}. Gives back {refund}."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
-spend_all = { resource = "Dread", min = 40 }
+spend_all = { resource = "Dread", min = 40, refund = { resource = "Energy", amount = 1, per = 4 } }
 cast_time_ms = 0
 cooldown_ms = 30_000
 gcd = "Normal"
@@ -633,7 +638,7 @@ resource_cost = 20
 cast_time_ms = 0
 cooldown_ms = 0
 gcd = "Normal"
-range_mm = 2_000
+range_mm = "melee"
 cast_while_moving = true
 school = "Umbral"
 dispel = "None"

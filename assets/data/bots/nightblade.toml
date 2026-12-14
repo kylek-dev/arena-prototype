@@ -155,12 +155,14 @@ when = [
   { type = "TargetFree" },
 ]
 
-# Shadeslip behind the target, keeping the Veil.
+# Shadeslip behind the target, keeping the Veil, when it is out of the
+# blades' reach (was beyond 3 m, inside the 5 m melee reach of the user's
+# decision 2026-12-14).
 [[rules]]
 ability = "shadeslip"
 when = [
   { type = "HasAura", ability = "draw_the_veil" },
-  { type = "TargetBeyond", mm = 3_000 },
+  { type = "TargetBeyond", range_of = "twinfang_cut" },
 ]
 
 # The ambush: Dusk Verdict on a target below its window, else Twinfang Cut
@@ -267,11 +269,13 @@ when = [
   { type = "TargetFree" },
 ]
 
-# Pinned Shadows on a target that runs.
+# Pinned Shadows on a target that runs out of the blades' reach (5 m, the
+# same as melee reach since the user's decision 2026-12-14; now read from
+# it).
 [[rules]]
 ability = "pinned_shadows"
 when = [
-  { type = "TargetBeyond", mm = 5_000 },
+  { type = "TargetBeyond", range_of = "twinfang_cut" },
   { type = "TargetFree" },
 ]
 

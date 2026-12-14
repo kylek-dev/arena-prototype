@@ -10,7 +10,7 @@ by 10 per second after 6 s without dealing or taking damage, so a Gladiator
 who disengages loses the charge built up in the fight.
 **Auto attacks:** two-handed greatsword: every 3 s for 3% Physical damage,
 +8 Momentum per swing (passive Two-Handed Arc).
-**Range:** melee 2 m; Broadside's cone reaches 4 m and Fistful of Sand 5 m;
+**Range:** melee reach, 5 m (`range_mm = "melee"`, combat.toml's `melee_reach_mm`; 5 m since the user's decision 2026-12-14, was 2 m); Broadside's cone reaches 6 m (the user's decision 2026-12-14, was 4 m) and Fistful of Sand 5 m (now equal to it);
 gap closers reach 25 m.
 **Damage categories / schools:** all damage is Physical. All abilities belong
 to the **Martial** school for interrupt lockouts (see Open questions).
@@ -115,7 +115,7 @@ opponents can see the 80% and 20% windows coming.
 
 **Totals:** 20 actives (19 class abilities plus the shared Break Free),
 2 passives (Two-Handed Arc, Spectacle). **Area abilities (3):**
-- **Area damage (2, melee limit 1–2):** Millwheel (around caster 4 m; only
+- **Area damage (2, melee limit 1–2):** Millwheel (around caster 6 m; only
   the main target and enemies carrying one of the Gladiator's debuffs; cap 3;
   35 s), Vaulting Strike (landing circle 3 m; only during Roar of the Stands;
   cap 3; 45 s).
@@ -142,7 +142,7 @@ what plays.
 - **Category:** Filler / Builder
 - **Cast:** instant · **Cooldown:** 4.5 s · **GCD:** normal
 - **Cost:** generates 15 Momentum
-- **Range / target:** 2 m, Enemy
+- **Range / target:** melee reach (5 m), Enemy
 - **Area:** single target
 - **Effects:** 6% Physical damage.
 - **Dispel:** None (physical: a weapon blow, nothing lasts).
@@ -154,7 +154,7 @@ what plays.
 - **Category:** Core Spender / Hard-Hitter
 - **Cast:** instant · **Cooldown:** 6 s · **GCD:** normal
 - **Cost:** 40 Momentum
-- **Range / target:** 2 m, Enemy
+- **Range / target:** melee reach (5 m), Enemy
 - **Area:** single target
 - **Effects:** 14% Physical damage. If the target is stunned, 18% instead
   (Conditional: target stunned).
@@ -182,14 +182,14 @@ what plays.
   damage)
 - **Cast:** channel 3 s (can move at 70% speed) · **Cooldown:** 35 s · **GCD:** normal
 - **Cost:** 30 Momentum
-- **Range / target:** Self; needs the current enemy target within 4 m to start
-- **Area:** around caster 4 m; hits the current target plus up to 2 other
+- **Range / target:** Self; needs the current enemy target within 6 m to start (the user's decision 2026-12-14, was 4 m)
+- **Area:** around caster 6 m (the user's decision 2026-12-14, was 4 m); hits the current target plus up to 2 other
   enemies that carry one of the Gladiator's debuffs (Heel Cutter's slow,
   Serrated Draw or Champion's Challenge), nearest first; cap 3; not
   telegraphed, but the spin is plainly visible for its whole duration and
   the qualifying debuffs show on the enemies
 - **Effects:** 4 pulses, one every 0.75 s, each dealing 3% Physical damage
-  to each qualifying enemy within 4 m (12% per enemy in total). Unmarked
+  to each qualifying enemy within 6 m (12% per enemy in total). Unmarked
   enemies other than the current target are not hit. Interrupting or
   stunning the Gladiator ends the channel.
 - **Dispel:** None (physical: weapon blows, nothing lasts).
@@ -204,7 +204,7 @@ what plays.
 - **Category:** Execute / Finisher (secondary: opener)
 - **Cast:** instant · **Cooldown:** 15 s · **GCD:** normal
 - **Cost:** 30 Momentum
-- **Range / target:** 2 m, Enemy
+- **Range / target:** melee reach (5 m), Enemy
 - **Area:** single target
 - **Effects:** usable only when the target is above 80% or below 20%
   health. Above 80%: 16% Physical damage. Below 20%: about 17% Physical
@@ -222,7 +222,7 @@ what plays.
 - **Category:** Interrupt / Spell Lock
 - **Cast:** instant · **Cooldown:** 15 s · **GCD:** off
 - **Cost:** none
-- **Range / target:** 2 m, Enemy
+- **Range / target:** melee reach (5 m), Enemy
 - **Area:** single target
 - **Effects:** 2% Physical damage; interrupts the current cast and locks
   out that spell's school for 3 s.
@@ -236,7 +236,7 @@ what plays.
 - **Category:** Hard Stun
 - **Cast:** instant · **Cooldown:** 45 s · **GCD:** normal
 - **Cost:** 20 Momentum
-- **Range / target:** 2 m, Enemy
+- **Range / target:** melee reach (5 m), Enemy
 - **Area:** single target
 - **Effects:** 3% Physical damage and a 4 s Stun.
 - **Dispel:** None (a martial stun is never dispellable).
@@ -263,7 +263,7 @@ what plays.
 - **Category:** Snare / Slow
 - **Cast:** instant · **Cooldown:** none · **GCD:** normal
 - **Cost:** 10 Momentum
-- **Range / target:** 2 m, Enemy
+- **Range / target:** melee reach (5 m), Enemy
 - **Area:** single target
 - **Effects:** 3% Physical damage; 50% movement slow for 8 s.
 - **Dispel:** None (a physical slow is never dispellable).
@@ -276,8 +276,8 @@ what plays.
 - **Category:** Root / Knockback / Pull (area crowd control)
 - **Cast:** instant · **Cooldown:** 30 s · **GCD:** normal
 - **Cost:** none
-- **Range / target:** 4 m, Cone 120°
-- **Area:** cone 4 m/120°; up to 3 enemies (nearest to the caster first);
+- **Range / target:** 6 m, Cone 120° (the user's decision 2026-12-14, was 4 m)
+- **Area:** cone 6 m/120°; up to 3 enemies (nearest to the caster first);
   not telegraphed (instant, readable from the caster's facing)
 - **Effects:** knockback of 5 m directly away from the caster; no damage.
   Knockbacks share the Displacement diminishing returns kind: each enemy
@@ -336,7 +336,9 @@ what plays.
 - **Cost:** 40 Momentum
 - **Range / target:** Self
 - **Area:** single target
-- **Effects:** heals 10% instantly and 10% more over 8 s (heal over time).
+- **Effects:** heals 7% instantly and about 7% more over 8 s (heal over
+  time; the user's decision 2026-12-14: every Gladiator self-heal 30% lower,
+  was 10% and 10%; 262 a second, 2,096 in all).
 - **Use:** stabilise when the healer is controlled; costs the Momentum that
   would have been a Crowd-Pleaser.
 - **Icon brief:** a battered tin flask raised in salute, liquid catching
@@ -393,7 +395,7 @@ what plays.
 - **Category:** Healing Reduction Debuff
 - **Cast:** instant · **Cooldown:** none · **GCD:** normal
 - **Cost:** 10 Momentum
-- **Range / target:** 2 m, Enemy
+- **Range / target:** melee reach (5 m), Enemy
 - **Area:** single target
 - **Effects:** 4% Physical damage; debuff for 10 s: healing received
   reduced by 35%.
@@ -407,7 +409,7 @@ what plays.
 - **Category:** Offensive Purge / Strip
 - **Cast:** instant · **Cooldown:** 30 s · **GCD:** normal
 - **Cost:** 20 Momentum
-- **Range / target:** 2 m, Enemy
+- **Range / target:** melee reach (5 m), Enemy
 - **Area:** single target
 - **Effects:** breaks every absorb shield on the target, whatever its
   dispel type (a shield break, not a dispel), and purges one Magic buff
@@ -507,10 +509,10 @@ and never give Decapitate a window.
   spells, or simply wait 6 s.
 - Millwheel is a visible spin: only the Gladiator's target and enemies
   showing its slow, Serrated Draw or challenge marker are hit, so marked
-  enemies step out of its 4 m radius.
+  enemies step out of its 6 m radius.
 - Vaulting Strike shows its landing marker during the flight, gold when it
   will deal damage.
-- Broadside is a 4 m cone from the front and moves at most three enemies:
+- Broadside is a 6 m cone from the front and moves at most three enemies:
   stay out of the Gladiator's facing near ledges and blockers.
 - Healers can top a target above 20% to close the execute window; a
   fresh target can take a small hit before the opener to close the 80%

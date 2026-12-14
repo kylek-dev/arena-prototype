@@ -8,8 +8,10 @@
 # Global cooldown before haste (every full 5% haste removes 50 ms; the
 # result rounds up to whole ticks).
 gcd_ms = 1_150
-# Melee reach: how close a melee fighter must stand to swing.
-melee_reach_mm = 2_000
+# Melee reach: how close a melee fighter must stand to swing, and the range
+# of every ability whose `range_mm` is "melee" (5 m: the user's decision
+# 2026-12-14, "melee range is too small"; was 2 m).
+melee_reach_mm = 5_000
 # Longest cast buffer (spell queue window): a cast pressed this close to the
 # end of the GCD or an active cast is held and fires when it ends (ADR 0058).
 cast_buffer_ms = 400

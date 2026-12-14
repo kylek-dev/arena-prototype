@@ -79,3 +79,7 @@ Matrix rows M34–M40 had no rules. Resources only regenerated and decayed at fi
 - `out_of_combat_ms` 6 s, the rate clamp (−100 to 200), and every class decay and gain number above (taken from the kit files).
 - Whether a beat should also be broken by a silence or a stun, not only an interrupt.
 - Whether Toxicity's wait should restart only on strain ticks (today any damage dealt).
+
+## Amendment (2026-12-14, the user's decision)
+
+"Nightblade finishers should restore energy depending on how much dread was used." A finisher's `spend_all` may carry `refund = { resource, amount, per }`: as its costs are paid it gives back `amount` of another class resource for every `per` points spent, rounded down, up to that resource's `max`. It is not a gain rule, so gain rates and modifiers (Moonless Hour) do not change it, and a cast refused or interrupted before it pays gives nothing. The Nightblade's four finishers (Quiet Severance, Hollow Rend, Hiltfall, Feast of Fear) give back 1 Energy per 4 Dread (40 → 10, 100 → 25). `RULES_VERSION` 41.

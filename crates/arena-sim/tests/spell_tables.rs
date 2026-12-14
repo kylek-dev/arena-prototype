@@ -1064,9 +1064,17 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData, icon: Option<&s
         let _ = writeln!(resources, "    healthCost: {},", ability.health_cost);
     }
     if let Some(spend) = &ability.spend_all {
+        let refund = spend.refund.as_ref().map_or(String::new(), |refund| {
+            format!(
+                ", refund: {{ resource: {}, amount: {}, per: {} }}",
+                quote(&refund.resource),
+                refund.amount,
+                refund.per
+            )
+        });
         let _ = writeln!(
             resources,
-            "    spendAll: {{ resource: {}, min: {} }},",
+            "    spendAll: {{ resource: {}, min: {}{refund} }},",
             quote(&spend.resource),
             spend.min
         );
@@ -1966,7 +1974,11 @@ export type SpellRow = {{
   /** Health it costs, paid as it completes; never lethal (ADR 0108). */
   readonly healthCost?: number;
   /** A finisher: spends all of a resource, at least `min` (ADR 0108). */
-  readonly spendAll?: {{ readonly resource: string; readonly min: number }};
+  readonly spendAll?: {{
+    readonly resource: string;
+    readonly min: number;
+    readonly refund?: {{ readonly resource: string; readonly amount: number; readonly per: number }};
+  }};
   /** A passive's auras, held by a threshold, never cast (ADR 0108). */
   readonly passive?: true;
   readonly castMs: number;

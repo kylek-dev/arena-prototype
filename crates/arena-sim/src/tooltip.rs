@@ -63,6 +63,9 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     // the first of its rules' effects that has one: `25%`.
     ("zone", Scope::Ability),
     ("zone_percent", Scope::Ability),
+    // A finisher's refund (`spend_all.refund`, the user's decision
+    // 2026-12-14): `1 Energy per 4 Dread spent`.
+    ("refund", Scope::Ability),
     // An effect's numbers.
     ("damage", Scope::Effect),
     ("category", Scope::Effect),
@@ -412,6 +415,10 @@ fn ability_has(name: &str, ability: &AbilityData, class: Option<&ClassData>) -> 
                 .flat_map(|rule| &rule.effects)
                 .any(has_percent)
         }),
+        "refund" => ability
+            .spend_all
+            .as_ref()
+            .is_some_and(|spend| spend.refund.is_some()),
         _ => false,
     }
 }

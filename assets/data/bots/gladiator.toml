@@ -40,12 +40,14 @@ when = [
 
 # ---- Defensive trade ---------------------------------------------------
 
-# Champion's Guard against a blade in its face; not on top of Grit.
+# Champion's Guard against a blade in its face (the target in melee reach;
+# was within 3 m before melee reach grew to 5 m, the user's decision
+# 2026-12-14); not on top of Grit.
 [[rules]]
 ability = "champions_guard"
 when = [
   { type = "HealthBelow", percent = 50 },
-  { type = "TargetWithin", mm = 3_000 },
+  { type = "TargetWithin", range_of = "sweeping_cut" },
   { type = "LacksAura", ability = "grit" },
 ]
 
@@ -62,12 +64,14 @@ when = [
   { type = "LacksAura", ability = "champions_guard" },
 ]
 
-# Broadside the enemies in front away when low.
+# Broadside the enemies in front away when low: one within its cone's reach
+# (read from the ability; was 3 m before melee reach and the cone grew, the
+# user's decisions 2026-12-14).
 [[rules]]
 ability = "broadside"
 when = [
   { type = "HealthBelow", percent = 40 },
-  { type = "EnemiesWithin", within_mm = 3_000, at_least = 1 },
+  { type = "EnemiesWithin", range_of = "broadside", at_least = 1 },
 ]
 
 # Blind the target for a breather when low and the Draught is spent.
@@ -130,11 +134,13 @@ ability = "champions_challenge"
 on = "OtherEnemy"
 
 # Roar of the Stands before the burst: Skull Ringer ready and the
-# Momentum banked for it and a Crowd-Pleaser.
+# Momentum banked for it and a Crowd-Pleaser, the target in melee reach
+# (was within 3 m before melee reach grew to 5 m, the user's decision
+# 2026-12-14).
 [[rules]]
 ability = "roar_of_the_stands"
 when = [
-  { type = "TargetWithin", mm = 3_000 },
+  { type = "TargetWithin", range_of = "sweeping_cut" },
   { type = "Ready", ability = "skull_ringer" },
   { type = "ResourceAtLeast", resource = "Momentum", amount = 60 },
 ]
@@ -151,7 +157,7 @@ when = [
 [[rules]]
 ability = "millwheel"
 when = [
-  { type = "EnemiesWithin", within_mm = 4_000, at_least = 2, marked_with = [
+  { type = "EnemiesWithin", range_of = "millwheel", at_least = 2, marked_with = [
     "heel_cutter",
     "serrated_draw",
     "champions_challenge",
@@ -183,14 +189,17 @@ when = [
   { type = "ResourceAtLeast", resource = "Momentum", amount = 30 },
 ]
 
+# Guardbreaker as a spender with Momentum to spare, before Millwheel: with
+# melee reach at 5 m (the user's decision 2026-12-14) the bot banks 70
+# Momentum less often and Millwheel took every chance, so Guardbreaker
+# never went off in a 1v1. Its 30 s cooldown leaves Millwheel the rest.
+[[rules]]
+ability = "guardbreaker"
+when = [{ type = "ResourceAtLeast", resource = "Momentum", amount = 70 }]
+
 # Millwheel spikes the target with Momentum to spare.
 [[rules]]
 ability = "millwheel"
-when = [{ type = "ResourceAtLeast", resource = "Momentum", amount = 70 }]
-
-# Guardbreaker as a spender with Momentum to spare.
-[[rules]]
-ability = "guardbreaker"
 when = [{ type = "ResourceAtLeast", resource = "Momentum", amount = 70 }]
 
 # Challenge the target for the Momentum its blows then give.

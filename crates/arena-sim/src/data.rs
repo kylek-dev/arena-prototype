@@ -851,7 +851,10 @@ pub struct MirrorData {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UnitAttackData {
-    /// How close it must stand to swing.
+    /// How close it must stand to swing; `"melee"` is the rules'
+    /// `melee_reach_mm` (the user's decision 2026-12-14: summons fight at
+    /// melee reach too).
+    #[serde(deserialize_with = "range_or_melee")]
     pub reach_mm: u32,
     /// Time between swings.
     pub swing_ms: u32,
@@ -1580,7 +1583,10 @@ pub struct AbilityData {
     /// Only with `gcd = "Custom"`.
     #[serde(default)]
     pub gcd_ms: Option<u32>,
-    /// 0 for `Self` abilities.
+    /// 0 for `Self` abilities. `"melee"` in the file is the rules'
+    /// `melee_reach_mm`, put in its place as the data loads (the user's
+    /// decision 2026-12-14: one number tunes every melee blow's reach).
+    #[serde(deserialize_with = "range_or_melee")]
     pub range_mm: u32,
     /// The nearest a target or a ground point may be (ADR 0106): a charge
     /// or a leap that needs a run-up. Default 0, no minimum; below
@@ -1817,6 +1823,22 @@ pub struct RefundData {
 pub struct SpendAllData {
     pub resource: String,
     pub min: u32,
+    /// What the spend gives back, if anything (the Nightblade's finishers,
+    /// the user's decision 2026-12-14).
+    #[serde(default)]
+    pub refund: Option<SpendRefundData>,
+}
+
+/// A finisher's refund: `amount` of `resource` for every `per` spent,
+/// rounded down, up to the resource's `max`, as the spend is paid (so a
+/// cast that fails or is interrupted before it pays gives nothing back).
+/// Never a gain rule: gain modifiers do not change it.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpendRefundData {
+    pub resource: String,
+    pub amount: u32,
+    pub per: u32,
 }
 
 /// A condition on the caster or the target (ADR 0098, ABILITIES.md §5).
@@ -3041,6 +3063,62 @@ impl DamageCategories {
     }
 }
 
+/// What `range_mm = "melee"` reads as until the loader puts the rules'
+/// `melee_reach_mm` in its place ([`resolve_melee`]).
+pub const MELEE_RANGE: u32 = u32::MAX;
+
+/// An ability's `range_mm` or a unit attack's `reach_mm`: whole
+/// millimetres, or `"melee"` ([`MELEE_RANGE`]).
+fn range_or_melee<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+    struct Range;
+    impl serde::de::Visitor<'_> for Range {
+        type Value = u32;
+        fn expecting(&self, out: &mut std::fmt::Formatter) -> std::fmt::Result {
+            out.write_str("a whole number of millimetres (0 or more) or \"melee\"")
+        }
+        fn visit_i64<E: serde::de::Error>(self, mm: i64) -> Result<u32, E> {
+            u32::try_from(mm).ok().filter(|&mm| mm != MELEE_RANGE).ok_or_else(|| {
+                E::custom(format!(
+                    "a range is a whole number of millimetres from 0 to {} or \"melee\", not {mm}",
+                    u32::MAX - 1
+                ))
+            })
+        }
+        fn visit_u64<E: serde::de::Error>(self, mm: u64) -> Result<u32, E> {
+            self.visit_i64(i64::try_from(mm).unwrap_or(i64::MAX))
+        }
+        fn visit_f64<E: serde::de::Error>(self, mm: f64) -> Result<u32, E> {
+            Err(E::custom(format!(
+                "a range is a whole number of millimetres or \"melee\", not {mm}"
+            )))
+        }
+        fn visit_str<E: serde::de::Error>(self, name: &str) -> Result<u32, E> {
+            if name == "melee" {
+                Ok(MELEE_RANGE)
+            } else {
+                Err(E::custom(format!(
+                    "a range is a whole number of millimetres or \"melee\", not {name:?}"
+                )))
+            }
+        }
+    }
+    deserializer.deserialize_any(Range)
+}
+
+/// Puts the rules' melee reach in place of every `"melee"` range: the
+/// class's abilities' and its units' attacks'.
+fn resolve_melee(abilities: &mut [AbilityData], units: &mut [UnitData], melee_reach_mm: u32) {
+    let ranges = abilities
+        .iter_mut()
+        .map(|ability| &mut ability.range_mm)
+        .chain(units.iter_mut().map(|unit| &mut unit.attack.reach_mm));
+    for range in ranges {
+        if *range == MELEE_RANGE {
+            *range = melee_reach_mm;
+        }
+    }
+}
+
 /// Converts a validated time to ticks.
 pub const fn ticks(ms: u32) -> u32 {
     (ms as u64 * TICKS_PER_SECOND / 1_000) as u32
@@ -3109,7 +3187,9 @@ impl CombatData {
     pub fn from_sources(combat: Source<'_>, classes: &[Source<'_>]) -> Result<Self, Vec<String>> {
         let mut errors = Vec::new();
         let rules = match toml::from_str::<CombatRules>(combat.text) {
-            Ok(rules) => {
+            Ok(mut rules) => {
+                let reach = rules.melee_reach_mm;
+                resolve_melee(&mut rules.shared_abilities, &mut [], reach);
                 validate_rules(&rules, combat.path, &mut errors);
                 Some(rules)
             }
@@ -3121,7 +3201,10 @@ impl CombatData {
         let mut parsed = Vec::with_capacity(classes.len());
         for source in classes {
             match toml::from_str::<ClassData>(source.text) {
-                Ok(class) => {
+                Ok(mut class) => {
+                    if let Some(rules) = &rules {
+                        resolve_melee(&mut class.abilities, &mut class.units, rules.melee_reach_mm);
+                    }
                     validate_class(&class, source.path, &mut errors);
                     parsed.push((source.path, class));
                 }
@@ -4933,6 +5016,43 @@ fn validate_resource_rules(
                 "{at}: `spend_all` spends all of `{}`, so `resource` names another (or `None`)",
                 spend.resource
             ));
+        }
+        if let Some(refund) = &spend.refund {
+            match class.and_then(|class| {
+                class
+                    .resources
+                    .iter()
+                    .find(|held| held.id == refund.resource)
+            }) {
+                Some(held) => {
+                    check_range(
+                        refund.amount,
+                        1,
+                        held.max,
+                        at,
+                        "spend_all.refund.amount",
+                        errors,
+                    );
+                }
+                None => errors.push(format!(
+                    "{at}: `spend_all.refund.resource` `{}` is not a resource of its class",
+                    refund.resource
+                )),
+            }
+            if refund.resource == spend.resource {
+                errors.push(format!(
+                    "{at}: `spend_all.refund` gives back `{}`, the resource it spends all of",
+                    refund.resource
+                ));
+            }
+            check_range(
+                refund.per,
+                1,
+                u32::from(u16::MAX),
+                at,
+                "spend_all.refund.per",
+                errors,
+            );
         }
     }
     for leaf in ability.leaves() {

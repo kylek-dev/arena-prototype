@@ -203,11 +203,16 @@ pub enum ConditionData {
     /// The ability `ability` of the bot's kit is cooling down.
     Cooling { ability: String },
     /// At least `at_least` enemies (players or summons) stand within
-    /// `within_mm` of the bot; with `marked_with`, only the rule's target
-    /// and enemies bearing the bot's own aura of one of those abilities
-    /// count.
+    /// `within_mm` of the bot, or within the reach of the ability
+    /// `range_of` (exactly one of the two): its range, or for one with none
+    /// (a `Self` area) its area's reach, a circle's or cone's radius or a
+    /// line's length; with `marked_with`, only the rule's target and
+    /// enemies bearing the bot's own aura of one of those abilities count.
     EnemiesWithin {
-        within_mm: u32,
+        #[serde(default)]
+        within_mm: Option<u32>,
+        #[serde(default)]
+        range_of: Option<String>,
         at_least: u32,
         #[serde(default)]
         marked_with: Vec<String>,
@@ -300,6 +305,23 @@ pub struct BotData {
 
 /// Milliseconds to the nearest tick: bot reaction times need not be whole
 /// ticks (667 ms is 20 ticks at 30 Hz).
+/// How far `spell` reaches: its range, or for one with none (a `Self`
+/// area) its area's radius (a circle's or cone's) or length (a line's).
+fn reach_of(spell: SpellId) -> u32 {
+    let spell = spell.spell();
+    if spell.range > 0 {
+        return u32::from(spell.range);
+    }
+    match spell.area.as_ref().map(|area| area.shape) {
+        Some(
+            arena_sim::area::Shape::Circle { radius, .. }
+            | arena_sim::area::Shape::Cone { radius, .. },
+        ) => radius,
+        Some(arena_sim::area::Shape::Line { length, .. }) => length,
+        _ => 0,
+    }
+}
+
 pub fn ms_to_ticks(ms: u32) -> u32 {
     ((u64::from(ms) * TICKS_PER_SECOND + 500) / 1_000) as u32
 }
@@ -704,9 +726,18 @@ fn resolve_condition(
         }
         ConditionData::EnemiesWithin {
             within_mm,
+            range_of,
             at_least,
             marked_with,
         } => {
+            let reach = match (within_mm, range_of) {
+                (Some(mm), None) => within(*mm, errors),
+                (None, Some(id)) => known(id, at, "range_of", errors).map_or(0, reach_of),
+                _ => {
+                    errors.push(format!("{at}: exactly one of `within_mm` and `range_of`"));
+                    0
+                }
+            };
             if !(1..=MAX_ENEMIES).contains(at_least) {
                 errors.push(format!(
                     "{at}: `at_least` is {at_least}, must be 1 to {MAX_ENEMIES}"
@@ -717,7 +748,7 @@ fn resolve_condition(
                 .filter_map(|id| known(id, at, "marked_with", errors))
                 .collect();
             Condition::EnemiesWithin {
-                within_mm: within(*within_mm, errors),
+                within_mm: reach,
                 at_least: *at_least,
                 marked_with: marked,
             }
@@ -1121,6 +1152,50 @@ mod tests {
         assert!(!data.rules_for(Class::Sunwarden).is_empty());
         // No list for a class nobody may play.
         assert!(data.rules_for(Class::Necromancer).is_empty());
+    }
+
+    /// `EnemiesWithin` reads an ability's reach with `range_of`: its range,
+    /// or a `Self` area's radius (Broadside's cone, Millwheel's circle).
+    #[test]
+    fn enemies_within_reads_an_ability_s_reach() {
+        let reach = |rules: &[Rule], ability: &str| {
+            rules
+                .iter()
+                .filter(|rule| rule.ability == Some(SpellId::named(ability)))
+                .flat_map(|rule| &rule.when)
+                .find_map(|condition| match condition {
+                    Condition::EnemiesWithin { within_mm, .. } => Some(*within_mm),
+                    _ => None,
+                })
+        };
+        let radius = |ability: &str| match SpellId::named(ability)
+            .spell()
+            .area
+            .as_ref()
+            .map(|a| a.shape)
+        {
+            Some(arena_sim::area::Shape::Circle { radius, .. })
+            | Some(arena_sim::area::Shape::Cone { radius, .. }) => radius,
+            other => panic!("{ability}: {other:?}"),
+        };
+        let rules = BotData::embedded().rules_for(Class::Gladiator);
+        assert_eq!(reach(rules, "broadside"), Some(radius("broadside")));
+        assert_eq!(reach(rules, "millwheel"), Some(radius("millwheel")));
+        let rule = |when: &str| {
+            format!(
+                "class = \"gladiator\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"broadside\"\nwhen = [{when}]\n"
+            )
+        };
+        assert_refused(
+            &rule(
+                "{ type = \"EnemiesWithin\", within_mm = 3000, range_of = \"broadside\", at_least = 1 }",
+            ),
+            "exactly one of `within_mm` and `range_of`",
+        );
+        assert_refused(
+            &rule("{ type = \"EnemiesWithin\", at_least = 1 }"),
+            "exactly one of `within_mm` and `range_of`",
+        );
     }
 
     #[test]

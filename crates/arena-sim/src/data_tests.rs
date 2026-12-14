@@ -7682,26 +7682,39 @@ fn the_nightblade_guide_matches_its_data() {
     let dread = resource("Dread");
     let decay = dread.decay.unwrap();
     assert_eq!(decay.every_ms, 1_000, "the guide says a second");
-    assert_eq!(decay.when, DecayWhen::NoDamageDealt, "dealing no damage");
+    assert_eq!(
+        decay.when,
+        DecayWhen::NoDamageDealt,
+        "not hitting: dealing no damage"
+    );
     let finishers = [
         "quiet_severance",
         "hollow_rend",
         "hiltfall",
         "feast_of_fear",
     ];
-    let min = ability("quiet_severance").spend_all.as_ref().unwrap().min;
+    let first = ability("quiet_severance").spend_all.as_ref().unwrap();
+    let min = first.min;
+    // Every finisher gives back the same Energy (the user's decision
+    // 2026-12-14).
+    let refund = first.refund.clone().expect("finishers refund Energy");
+    assert_eq!(refund.resource, "Energy");
     for id in finishers {
         let spend = ability(id).spend_all.as_ref().unwrap();
         assert_eq!((spend.resource.as_str(), spend.min), ("Dread", min), "{id}");
+        assert_eq!(spend.refund.as_ref(), Some(&refund), "{id}");
     }
     for phrase in [
-        format!("Energy +{} a second, +{swing} a swing", regen.amount),
+        format!(
+            "Energy +{} a second, +{swing} a swing, +{} per {} Dread spent",
+            regen.amount, refund.amount, refund.per
+        ),
         format!("Twinfang Cut +{twinfang}"),
         format!("Crescent Toss +{toss}"),
         format!("area hits +{area} each"),
         format!("builder ambush +{}", ambush.amount),
         format!("from behind +{behind}"),
-        format!("Finishers need {min}"),
+        format!("Finishers spend all ({min}+)"),
         format!(
             "Decays {} a second after {} s",
             decay.amount,
@@ -8285,5 +8298,51 @@ fn attack_input_rules_are_checked() {
             Some("pulse"),
             "{class:?}"
         );
+    }
+}
+
+/// `range_mm = "melee"` reads as the rules' `melee_reach_mm`, whatever it
+/// is (the user's decision 2026-12-14: one number tunes every melee
+/// ability's reach); any other word is an error naming both forms.
+#[test]
+fn a_melee_range_reads_as_the_rules_melee_reach() {
+    let probe = edit(
+        &area_ability("Enemy", 0, AREA_DAMAGE, ""),
+        "range_mm = 20000",
+        "range_mm = \"melee\"",
+    );
+    let test = format!("{}{probe}", FIXTURE_CLASSES[TEST]);
+    let range = |data: &CombatData| {
+        data.classes()
+            .iter()
+            .flat_map(|class| &class.abilities)
+            .find(|ability| ability.id == "area_probe")
+            .map(|ability| ability.range_mm)
+    };
+    let data = load(FIXTURE_COMBAT, [FIXTURE_CLASSES[PD], &test]).unwrap();
+    assert_eq!(range(&data), Some(data.rules().melee_reach_mm));
+    let rules = edit(
+        FIXTURE_COMBAT,
+        "melee_reach_mm = 2_000",
+        "melee_reach_mm = 3_500",
+    );
+    let data = load(&rules, [FIXTURE_CLASSES[PD], &test]).unwrap();
+    assert_eq!(range(&data), Some(3_500));
+    for (bad, says) in [("\"far\"", "\"far\""), ("-5", "-5"), ("2.5", "2.5")] {
+        let bad = edit(&test, "range_mm = \"melee\"", &format!("range_mm = {bad}"));
+        let errors = load(FIXTURE_COMBAT, [FIXTURE_CLASSES[PD], &bad]).unwrap_err();
+        assert_error(&errors, &["whole number of millimetres", "\"melee\"", says]);
+    }
+}
+
+/// Summons fight at melee reach too (the user's decision 2026-12-14): the
+/// embedded units' attacks say `reach_mm = "melee"` and read the rules'.
+#[test]
+fn summons_swing_at_melee_reach() {
+    let data = CombatData::embedded();
+    let reach = data.rules().melee_reach_mm;
+    for id in ["umbral_shade", "test_hound"] {
+        let unit = &data.units()[data.unit_index(id).unwrap()];
+        assert_eq!(unit.attack.reach_mm, reach, "{id}");
     }
 }

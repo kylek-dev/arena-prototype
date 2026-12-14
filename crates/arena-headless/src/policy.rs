@@ -710,19 +710,22 @@ mod tests {
     }
 
     /// A bot with a weapon closes to melee reach before it strafes (ADR
-    /// 0099); a caster at the same distance already strafes.
+    /// 0099); a caster at the same distance already strafes (between the
+    /// two close-in distances, 80% of each reach: melee reach is shorter
+    /// than Pulse's range).
     #[test]
     fn bots_with_a_weapon_close_to_melee_reach() {
         use arena_sim::classes::Class;
         let reach = arena_sim::data::CombatData::embedded()
             .rules()
             .melee_reach_mm as i32;
+        assert!(reach < attack_range(), "melee reach is the shorter");
         let at = |class| Combatant::of_class(class, Position { x: 0, z: 0 }, 0);
         let enemy = Combatant::of_class(
             Class::Test,
             Position {
                 x: 0,
-                z: -2 * reach,
+                z: -(reach + attack_range()) * 2 / 5,
             },
             0,
         );
@@ -940,9 +943,17 @@ mod tests {
             amount: 300,
         }])
         .unwrap();
-        // Shadeslip spent, the target 2.6 m off: beyond the blades' reach.
+        // Shadeslip spent, the target 0.6 m beyond the blades' reach.
         me.cooldowns[SpellId::named("shadeslip").index()] = 100;
-        let enemy = Combatant::of_class(Class::Gladiator, Position { x: 0, z: -2_600 }, 0);
+        let reach = SpellId::named("twinfang_cut").spell().range as i32;
+        let enemy = Combatant::of_class(
+            Class::Gladiator,
+            Position {
+                x: 0,
+                z: -reach - 600,
+            },
+            0,
+        );
         for tick in 0..20 {
             let input = decide(
                 0,

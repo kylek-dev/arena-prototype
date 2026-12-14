@@ -668,7 +668,11 @@ export type SpellRow = {
   /** Health it costs, paid as it completes; never lethal (ADR 0108). */
   readonly healthCost?: number;
   /** A finisher: spends all of a resource, at least `min` (ADR 0108). */
-  readonly spendAll?: { readonly resource: string; readonly min: number };
+  readonly spendAll?: {
+    readonly resource: string;
+    readonly min: number;
+    readonly refund?: { readonly resource: string; readonly amount: number; readonly per: number };
+  };
   /** A passive's auras, held by a threshold, never cast (ADR 0108). */
   readonly passive?: true;
   readonly castMs: number;

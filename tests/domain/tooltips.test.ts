@@ -167,6 +167,7 @@ describe("the template filler", () => {
         "reach",
         "proc_duration",
         "splash",
+        "refund",
       ].sort(),
     );
   });
@@ -621,6 +622,17 @@ describe("the template filler", () => {
       "splash.1",
     ])
       expect(() => fillTooltip(`{${token}}`, row), token).toThrow(/no value/);
+  });
+
+  it("reads a finisher's refund (the user's decision 2026-12-14)", () => {
+    const row = spell({
+      spendAll: { resource: "Dread", min: 40, refund: { resource: "Energy", amount: 1, per: 4 } },
+    });
+    expect(fillTooltip("Gives back {refund}.", row)).toBe("Gives back 1 Energy per 4 Dread spent.");
+    expect(() =>
+      fillTooltip("{refund}", spell({ spendAll: { resource: "Dread", min: 40 } })),
+    ).toThrow(/no value/);
+    expect(() => fillTooltip("{refund}", spell({}))).toThrow(/no value/);
   });
 
   it("reads a summoned unit's lifetime, mirror share and leash from the registry", () => {

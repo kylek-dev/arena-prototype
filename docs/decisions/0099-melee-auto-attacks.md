@@ -81,3 +81,9 @@ The class template decided auto attacks on 2026-12-12 (melee only; the weapon se
 ## Changed by the user, 2026-12-13 ([ADR 0125](0125-attack-input-per-class.md))
 
 - **The attack input engages.** For a class with a weapon the attack input no longer casts Pulse: it engages the chosen enemy (as a cast at it would) with no cast, cost or GCD, so the swings follow the player's choice. This is the "later step" of Engaging above, done through the input rather than a selected target on `InputFrame`.
+
+## Changed by the user, 2026-12-14 (melee reach)
+
+"Melee range is too small, can we extend it to 5m." `melee_reach_mm` is 5,000 (was 2,000), and an ability's `range_mm` may be `"melee"`, which the loader replaces with `melee_reach_mm`, so swings, the companion's heel bite and every melee ability's reach follow the one number. The Gladiator's, Nightblade's and Sunwarden's 2 m abilities (and the fixture's) now say `"melee"`. Bot rules that stood for "in melee" with a fixed 3 or 4 m read the melee ability's range instead. `RULES_VERSION` 41.
+
+The same day the user decided that summons fight at melee reach too: a unit's `attack.reach_mm` may be `"melee"` as well (Umbral Double's shade and the fixture's pets use it; the Necromancer's Ghouls will), and Millwheel's reach and radius and Broadside's cone grew from 4 m to 6 m, past the new melee reach. Abilities whose own 5 m is not meant as melee keep the number: Fistful of Sand (a throw), Chainsweep (the chain's lash) and Nightburst (an area's radius).

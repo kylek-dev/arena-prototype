@@ -176,12 +176,14 @@ when = [
   { type = "TargetBeyond", mm = 8_000 },
 ]
 
-# Shackle Wrap the enemy beating on the Sunwarden in melee.
+# Shackle Wrap the enemy beating on the Sunwarden in melee (hammer reach;
+# was within 3 m before melee reach grew to 5 m, the user's decision
+# 2026-12-14).
 [[rules]]
 ability = "shackle_wrap"
 when = [
   { type = "HealthBelow", percent = 80 },
-  { type = "TargetWithin", mm = 3_000 },
+  { type = "TargetWithin", range_of = "anvil_blow" },
   { type = "InCombat" },
 ]
 
@@ -194,11 +196,13 @@ when = [
 ]
 
 # Chain Haul a target that broke out of reach (a fear, a slip, a kite)
-# while Chainvault cools: back to the hammer, rooted for Chainsweep.
+# while Chainvault cools: back to the hammer, rooted for Chainsweep. Out
+# of hammer reach (was beyond 4 m, inside the 5 m melee reach of the
+# user's decision 2026-12-14).
 [[rules]]
 ability = "chain_haul"
 when = [
-  { type = "TargetBeyond", mm = 4_000 },
+  { type = "TargetBeyond", range_of = "anvil_blow" },
   { type = "Cooling", ability = "chainvault" },
 ]
 
@@ -215,10 +219,12 @@ when = [
 
 # Chainvault onto a target a step out of hammer reach (the opener, or after
 # a fear or a slip); Chain Haul one out of hammer reach once the vault is
-# spent: its root sets up Chainsweep's larger gain.
+# spent: its root sets up Chainsweep's larger gain. Out of hammer reach
+# (was beyond 3 m, inside the 5 m melee reach of the user's decision
+# 2026-12-14).
 [[rules]]
 ability = "chainvault"
-when = [{ type = "TargetBeyond", mm = 3_000 }]
+when = [{ type = "TargetBeyond", range_of = "anvil_blow" }]
 
 [[rules]]
 ability = "chain_haul"
@@ -233,6 +239,17 @@ when = [
 ability = "chain_haul"
 when = [
   { type = "TargetBeyond", range_of = "anvil_blow" },
+  { type = "Ready", ability = "chainsweep" },
+]
+
+# Hobbling Chain a target in reach that is not slowed yet while Chainsweep
+# is ready: its slow sets up Chainsweep's larger Zeal. (With melee reach at
+# 5 m, the user's decision 2026-12-14, a target seldom leaves hammer reach,
+# so the rules below alone never chained it in a 1v1.)
+[[rules]]
+ability = "hobbling_chain"
+when = [
+  { type = "TargetLacksAura", ability = "hobbling_chain" },
   { type = "Ready", ability = "chainsweep" },
 ]
 

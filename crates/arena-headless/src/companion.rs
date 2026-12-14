@@ -22,8 +22,10 @@ use arena_sim::spells::{SpellId, SummonId};
 pub const CLASS: Class = Class::TestMelee;
 
 /// Unit 0 and its allies to one side, the enemies a few metres off (even
-/// actors one team, odd the other).
-const PLACES: [(i32, i32); 4] = [(0, 0), (0, 4_000), (-2_000, 0), (3_000, 6_000)];
+/// actors one team, odd the other), each beyond melee reach (5 m) of every
+/// foe, so no swing engages unit 0 and its heeling hound bites no one but
+/// the enemy it is sent at.
+const PLACES: [(i32, i32); 4] = [(0, 0), (0, 6_500), (-2_000, 0), (3_000, 7_000)];
 
 /// Ticks between scripted steps, and the hound's time to bite (4 s).
 const GAP: u64 = 20;

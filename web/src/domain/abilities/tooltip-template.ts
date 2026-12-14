@@ -397,6 +397,13 @@ const ABILITY: Record<string, Reader> = {
     }
     return undefined;
   },
+  /** A finisher's refund (the user's decision 2026-12-14):
+   * `1 Energy per 4 Dread spent`. */
+  refund: (spell) => {
+    const refund = spell.spendAll?.refund;
+    if (!spell.spendAll || !refund) return undefined;
+    return `${formatAmount(refund.amount)} ${resourceLabel(refund.resource)} per ${formatAmount(refund.per)} ${resourceLabel(spell.spendAll.resource)} spent`;
+  },
 };
 
 /** An effect's numbers: `{name.N}` reads effect N; bare `{name}` the first
