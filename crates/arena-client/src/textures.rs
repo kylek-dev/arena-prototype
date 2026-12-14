@@ -176,9 +176,9 @@ pub fn mip_model_textures(
     mut events: MessageReader<AssetEvent<Image>>,
     server: Res<AssetServer>,
     mut images: ResMut<Assets<Image>>,
-    mut queue: ResMut<MipQueue>,
+    mut mips: ResMut<MipQueue>,
 ) {
-    let queue = &mut queue.0;
+    let queue = &mut mips.waiting;
     for event in events.read() {
         let AssetEvent::Added { id } = event else {
             continue;
@@ -195,31 +195,69 @@ pub fn mip_model_textures(
         };
         queue.push_back((*id, linear_too));
     }
+    // What `attach_arena_textures` left of the frame's budget.
+    let Some(budget) = models_share(std::mem::take(&mut mips.spent)) else {
+        return;
+    };
     let start = bevy::platform::time::Instant::now();
-    while let Some((id, linear_too)) = queue.pop_front() {
-        if let Some(mut image) = images.get_mut(id)
-            && mip_chain(&mut image, linear_too)
-        {
-            anisotropic(&mut image.sampler);
-        }
-        if start.elapsed() > MIP_BUDGET {
+    let over = || start.elapsed() > budget;
+    let queue = &mut mips.waiting;
+    budgeted(
+        std::iter::from_fn(|| queue.pop_front()),
+        over,
+        |(id, linear_too)| {
+            if let Some(mut image) = images.get_mut(id)
+                && mip_chain(&mut image, linear_too)
+            {
+                anisotropic(&mut image.sampler);
+            }
+        },
+    );
+}
+
+/// What is left of the frame's mip budget after arena textures `spent`
+/// some, or `None` when they used it all (model mips then wait a frame).
+fn models_share(spent: std::time::Duration) -> Option<std::time::Duration> {
+    MIP_BUDGET.checked_sub(spent).filter(|left| !left.is_zero())
+}
+
+/// Does `work` on items from `items` until `over` says the frame's budget
+/// is spent, always at least one item; the rest wait for the next frame.
+/// The iterator is only advanced for items that are worked.
+pub(crate) fn budgeted<T>(
+    items: impl IntoIterator<Item = T>,
+    over: impl Fn() -> bool,
+    mut work: impl FnMut(T),
+) -> usize {
+    let mut done = 0;
+    for item in items {
+        work(item);
+        done += 1;
+        if over() {
             break;
         }
     }
+    done
 }
 
 /// Model textures still waiting for their mips (and whether linear data
 /// gets them too); the hub cover waits for it to empty.
 #[derive(Resource, Default)]
-pub struct MipQueue(std::collections::VecDeque<(AssetId<Image>, bool)>);
+pub struct MipQueue {
+    waiting: std::collections::VecDeque<(AssetId<Image>, bool)>,
+    /// What arena textures spent of this frame's budget, before the
+    /// models' share (`attach_arena_textures` runs first).
+    spent: std::time::Duration,
+}
 
 impl MipQueue {
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.waiting.is_empty()
     }
 }
 
-/// Time a frame may spend on model mips before the rest wait a frame.
+/// Time a frame may spend on texture mips, arena and model textures
+/// together, before the rest wait a frame.
 /// (GPU uploads are not spread the same way: Bevy 0.20's
 /// `RenderAssetBytesPerFrame` was tried on 2026-12-11 and meshes it put off
 /// were never drawn: the hub's floor, the player and the dummies vanished.)
@@ -441,6 +479,7 @@ pub fn attach_arena_textures(
     mut textures: ResMut<ArenaTextures>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut mips: ResMut<MipQueue>,
 ) {
     for pending in textures.pending.iter_mut().filter(|p| !p.done) {
         if server
@@ -449,10 +488,20 @@ pub fn attach_arena_textures(
         {
             warn!("Arena texture failed to load; keeping flat colours");
             pending.done = true;
-            continue;
         }
+    }
+    // Mips for loaded textures within the frame's budget, shared with the
+    // models' (all at once held the page's only thread while the loading
+    // screen was up: the user's report of 2026-12-14).
+    let start = bevy::platform::time::Instant::now();
+    let over = || start.elapsed() > MIP_BUDGET;
+    let loaded: Vec<usize> = (0..textures.pending.len())
+        .filter(|&i| !textures.pending[i].done && images.contains(textures.pending[i].image.id()))
+        .collect();
+    budgeted(loaded, over, |i| {
+        let pending = &mut textures.pending[i];
         let Some(mut image) = images.get_mut(pending.image.id()) else {
-            continue;
+            return;
         };
         mip_chain(&mut image, pending.normal);
         for handle in &pending.materials {
@@ -465,7 +514,8 @@ pub fn attach_arena_textures(
             }
         }
         pending.done = true;
-    }
+    });
+    mips.spent = start.elapsed();
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -593,6 +643,44 @@ impl PaintedTextures {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn budgeted_work_stops_when_the_frame_is_spent_but_always_does_one() {
+        use std::cell::Cell;
+        // A clock that spends 4 ms per item against a 6 ms budget: two items
+        // fit, the rest stay queued for the next frame.
+        let spent = Cell::new(0);
+        let mut queue: std::collections::VecDeque<u32> = (1..=5).collect();
+        let mut worked = Vec::new();
+        let done = budgeted(
+            std::iter::from_fn(|| queue.pop_front()),
+            || spent.get() > 6,
+            |item| {
+                spent.set(spent.get() + 4);
+                worked.push(item);
+            },
+        );
+        assert_eq!((done, worked.clone()), (2, vec![1, 2]));
+        assert_eq!(queue, [3, 4, 5]);
+        // Already over budget: still one item, so work always advances.
+        let mut worked = Vec::new();
+        assert_eq!(budgeted([7, 8], || true, |item| worked.push(item)), 1);
+        assert_eq!(worked, vec![7]);
+        assert_eq!(budgeted(Vec::<u32>::new(), || false, |_| {}), 0);
+    }
+
+    #[test]
+    fn arena_and_model_mips_share_one_budget_a_frame() {
+        use std::time::Duration;
+        assert_eq!(models_share(Duration::ZERO), Some(MIP_BUDGET));
+        assert_eq!(
+            models_share(Duration::from_millis(4)),
+            Some(MIP_BUDGET - Duration::from_millis(4))
+        );
+        // Arena textures spent it all (or more, doing their one): models wait.
+        assert_eq!(models_share(MIP_BUDGET), None);
+        assert_eq!(models_share(MIP_BUDGET * 3), None);
+    }
 
     #[test]
     fn hexagon_prism_faces_outward_and_fits_its_box() {

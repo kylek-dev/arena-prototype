@@ -449,11 +449,16 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 held_weapon::read,
                 held_weapon::attach,
                 held_weapon::place,
-                textures::attach_arena_textures,
-                textures::mip_model_textures,
+                // One mip budget a frame: arena textures first, models
+                // take what is left.
+                (
+                    textures::attach_arena_textures,
+                    textures::mip_model_textures,
+                )
+                    .chain(),
                 occlusion::apply,
                 sky::attach,
-                startup::update,
+                (startup::update, hub::load_models).chain(),
                 present,
                 (
                     target_marker::place,
@@ -582,8 +587,9 @@ fn setup(
     // active map by `rebuild_venue`; its materials and textures load once.
     let venue_assets = venue::VenueAssets::new(&mut meshes, &mut materials, &mut images);
     // The hub's floor tiles load with the venue's, so the loading screen
-    // waits for both; its models load in the background.
-    let hub_assets = hub::HubAssets::new(&asset_server, &mut materials, &mut meshes);
+    // waits for both; its models load after it, a few at a time
+    // (`hub::load_models`).
+    let hub_assets = hub::HubAssets::new(&mut materials, &mut meshes);
     commands.insert_resource(textures::ArenaTextures::load(
         &asset_server,
         venue_assets

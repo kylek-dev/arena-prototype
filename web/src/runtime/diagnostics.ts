@@ -1,5 +1,6 @@
 import { createStore } from "../state/store";
 import { FrameTiming } from "../domain/frame-timing";
+import { LoadingTrace } from "../domain/loading-trace";
 export const debugEnabled = new URLSearchParams(location.search).has("debug");
 export const diagnosticsVisible = createStore(debugEnabled);
 const started = performance.now();
@@ -13,10 +14,46 @@ let firstStateMs: number | null = null;
 /** When the first state arrived, in ms since navigation started. */
 let firstStateAt: number | null = null;
 const errors: string[] = [];
+/** Loading's stages and long tasks, until the arena is ready. */
+const loading = new LoadingTrace();
+/** Stops watching long tasks, taking in those still queued: at ready. */
+let stopLongTasks = () => {};
+try {
+  if (PerformanceObserver.supportedEntryTypes?.includes("longtask")) {
+    const take = (entries: PerformanceEntryList) => {
+      for (const entry of entries) loading.task(entry.startTime, entry.duration);
+    };
+    const observer = new PerformanceObserver((list) => take(list.getEntries()));
+    // Buffered: the tasks before this module ran (the page's own scripts).
+    observer.observe({ type: "longtask", buffered: true });
+    stopLongTasks = () => {
+      take(observer.takeRecords());
+      observer.disconnect();
+      stopLongTasks = () => {};
+    };
+  }
+} catch {
+  // No long-task timing in this browser: the phases are still recorded.
+}
+/** A loading stage reached now (the first time only counts); at ready the
+ * long-task watch ends. */
+export function recordPhase(name: string) {
+  loading.phase(name, performance.now());
+  if (loading.ready) stopLongTasks();
+}
+/** The engine's startup report from a state: its phase, or ready. */
+export function recordStartup(startup: { phase: string; ready: boolean } | undefined) {
+  if (startup) recordPhase(startup.ready ? "ready" : startup.phase);
+}
+/** How loading went so far (final once `ready` is among its phases). */
+export function loadingSummary() {
+  return loading.summary(performance.now());
+}
 export function recordState(frame?: number) {
   const now = performance.now();
   firstStateMs ??= now - started;
   firstStateAt ??= now;
+  recordPhase("firstState");
   if (frame === undefined || !Number.isSafeInteger(frame) || frame <= 30 || document.hidden) {
     lastEngineTime = lastEngineFrame = null;
     return;
@@ -39,6 +76,7 @@ export function metrics() {
   const { graph: _engineGraph, ...engineStats } = engine;
   return {
     firstStateMs,
+    loading: loadingSummary(),
     ...browser,
     engine: engineStats,
     errors: [...errors],

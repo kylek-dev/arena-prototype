@@ -2,6 +2,7 @@ import { parseKits } from "../domain/appearance";
 import { ENGINE_MODULE, ENGINE_WASM, type GpuProbe, chooseRenderer } from "../domain/renderer";
 import { characterKits } from "../state/appearance";
 import { engineDownload } from "../state/session";
+import { recordPhase } from "../runtime/diagnostics";
 export async function loadEngine() {
   if (!("WebAssembly" in window)) throw new Error("WebAssembly is unavailable.");
   const assetResponse = await fetch(new URL("assets/character.json", document.baseURI));
@@ -28,7 +29,10 @@ export async function loadEngine() {
   const wasm = new URL(ENGINE_WASM[renderer], document.baseURI);
   const [response, total] = await Promise.all([fetch(wasm), engineSize(wasm)]);
   if (!response.ok) throw new Error(`The game could not be downloaded (${response.status}).`);
+  // Streamed: the browser compiles the engine while it downloads, and
+  // `init` returns once it is compiled and its start function has run.
   await init({ module_or_path: counted(response, total) });
+  recordPhase("engine");
 }
 
 /** The engine's size in bytes as served before compression, from the
@@ -54,6 +58,7 @@ function counted(response: Response, total: number): Response {
     async pull(controller) {
       const { done, value } = await reader.read();
       if (done) {
+        recordPhase("download");
         engineDownload.set({ loaded: total, total });
         controller.close();
         return;

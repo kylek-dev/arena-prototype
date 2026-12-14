@@ -1988,7 +1988,7 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Lane:** B
 - **Task:** the user: "when playing nightblade there was no way in the UI to track dread"; and a screenshot of the crowd-control icon drawn as a square over the portrait socket.
 - **Changes:** default frame positions (team list, target, focus) so none overlap at common sizes; unit frames draw a second resource in its own stone trough (colour by resource, a notch at the finishers' smallest minimum spend from data, the bar-text setting); frames with one grow and what sits under them moves; the portrait's crowd-control icon is clipped to the socket's opening under the rim; ADR 0094 amended; UI-REVIEW entry; BROWSER scenario 79.
-- **Checks Observed:** `run-critics.sh --auto` exit 0 (Rust, 70 Python plus 10 under uv, 83 node, 115 Vitest files / 847 tests; headless winner 0; `npm run build`; smoke and WASM clippy skipped by `--auto` for a page-only change, WASM clippy run by the implementer); `./scripts/build-web.sh` pass (315 resources).
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1528 Rust, 70 Python plus 10 under uv, 83 node, 115 Vitest files / 847 tests; headless winner 0; `npm run build`; smoke and WASM clippy skipped by `--auto` for a page-only change, WASM clippy run by the implementer); `./scripts/build-web.sh` pass (315 resources).
 - **Fresh-Eyes Review:** Important (fixed): frames grew with a second resource, so they moved when the target changed class and the layout editor's previews could not show it (every frame now keeps the room); the default player frame and team list overlapped more (moved; the default target and focus also overlapped the player frame below 1920 wide, fixed, with a test over 1280×720, 1366×768 and 1920×1080). Minor (fixed): the trough's glow and art size, bar text computed once, the bare plaque's status.
 - **Learnings:** the first version read as a loose strip at the frame's edge; a headless screenshot looked at before the user sees it caught it.
 - **Next Recommended Slice:** join the class stack and this stack into one playtest line; the Necromancer.
@@ -2015,3 +2015,24 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** data-only, one number; the orchestrator checked the diff.
 - **Learnings:** a defensive with a health-threshold bot rule barely uses a shorter cooldown (1.9 uses a 1v1 match); bot rules can hide a data change.
 - **Next Recommended Slice:** the loading fix onto the joined line; the Necromancer.
+## 2026-12-14 — The user's report: PC audio glitches during the loading screen (spread loading out)
+- **Branch / Commit:** `auto/staggered-loading` (worktree `/home/kskel/pitborn-classswap`)
+- **Base / PR:** `auto/second-resource-bar` (#235), stacked
+- **Lane:** A
+- **Task:** the user: "fix the initial loading problem breaking my audio, maybe don't load it all in parallel". The game has no audio; the page's main thread was saturated (every hub model, about 150 MB, fetched during the arena's own load).
+- **Changes:** hub models load after the arena is ready, 2 at a time (`assets/data/loading.toml`); the hub cover waits while models still finish (60 s with no progress releases it); arena and model mips share one 6 ms per-frame budget; a long-task observer and per-phase timestamps under `loading` in `?debug` and in the telemetry startup report (optional fields; the door must deploy before the page, PROTOCOL).
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1534 Rust, Python, node and Vitest, headless winner 0, server build and smoke, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** Important (fixed): the hub cover could lift before its models were in on a slow connection, and late models' shaders were never swept. Minor (fixed): one shared mip budget, the observer stops at ready, tests for a failed load freeing its slot, PROTOCOL deploy order, the hub still's frame cap checked (217 of 1500).
+- **Learnings:** headless software rendering measures the shape (peak requests 204–213 → 33, asset-phase long tasks 39 → about 10, longest 2.0 → 1.2 s), not the user's GPU; the new `loading` numbers let the user's own machine report it.
+- **Next Recommended Slice:** merge into the joined line; the Necromancer.
+
+## 2026-12-14 — Merge the loading fix into the main line
+- **Branch / Commit:** `auto/join-loading` (a merge of `auto/staggered-loading` into `auto/crossed-blades`)
+- **Base / PR:** `auto/crossed-blades` (#238); brings in #239
+- **Lane:** A
+- **Task:** keep one playtest line (as #237).
+- **Changes:** no code conflicts; this log kept both sides.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1585 Rust and the rest, headless winner 0, smoke and WASM clippy as reported in the PR); `./scripts/build-web.sh` pass.
+- **Fresh-Eyes Review:** a clean merge; the orchestrator checked it.
+- **Learnings:** none new.
+- **Next Recommended Slice:** the Necromancer's slice 1 (running, based on #238; it merges this line before its commit).

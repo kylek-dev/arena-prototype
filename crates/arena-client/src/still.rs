@@ -122,8 +122,16 @@ fn take(
         }
         return;
     }
-    if !(startup.ready() && startup.hub_ready()) && progress.frames < MAX_FRAMES {
+    let ready = startup.ready() && startup.hub_ready();
+    if !ready && progress.frames < MAX_FRAMES {
         return;
+    }
+    if progress.settled == 0 {
+        if ready {
+            info!("startup ready after {} frames", progress.frames);
+        } else {
+            warn!("taking the still at the {MAX_FRAMES}-frame cap before startup was ready");
+        }
     }
     if let Some((eye, target)) = shot.view {
         for mut transform in &mut cameras {

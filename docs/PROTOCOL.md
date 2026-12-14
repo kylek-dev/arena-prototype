@@ -575,8 +575,12 @@ request is one JSON object tagged by `kind`, at most 2 KB, from an allowed
 | --- | --- |
 | `error`, `rejection`, `wasm_panic` | `message` |
 | `webgl_context_lost` | none |
-| `startup` | `first_state_ms` |
+| `startup` | `first_state_ms`; once the arena is ready also `ready_ms`, `long_tasks`, `longest_task_ms`, `blocked_pct` (main-thread long tasks during loading; optional) |
 | `match_summary` | `spectator`, `seconds`, `rtt_p95_ms`, `corrections`, `reconnects`, `hash_mismatches`, `underruns`, `tick_rate`, `frame_ms` |
+
+Because unknown fields are refused, a door must be deployed before (or with)
+a page that sends new fields: an older door answers 422 to the startup
+report's loading figures (added 2026-12-14), and that report is lost.
 
 `page` is the origin and path only. Both the page and the door remove URL
 passwords (`//user:pass@`), any query or fragment, and any hex run of 16 or
