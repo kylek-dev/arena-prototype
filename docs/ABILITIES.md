@@ -432,6 +432,10 @@ A placeholder is `{name}` or `{name.N}`: `N` counts the ability's `effects` from
 | `{cast_gain}`, `{threshold}` | a class resource gain `OnSpellCompleted` naming the ability, and the resource at which a passive's `Threshold` turns the ability's auras on, with the resource's name | `10 Flux`, `80 Flux` |
 | `{zone_damage}`, `{zone_each}`, `{zone_slow}` | a lasting zone's first rule damage, how often its `Tick` rules act, its first rule slow without its sign | `1,200`, `each second`, `40%` |
 | `{bonus}`, `{cost_change}`, `{cooldown_to}` | a `ModifyAbilities`' `amount_percent` and `cost_percent` without their signs, and its `cooldown_ms` | `15%`, `50%`, `4 seconds` |
+| `{spread}`, `{copy}` | the ability's `spread`: its pulse, reach and host cap; its `copy_max_ms` | `every 3 seconds within 5 m, on at most 3 enemies at once`, `5 seconds` |
+| `{per_aura}` | a `Damage`'s count scaling, `scale.per_aura` | `900` |
+| `{jump}`, `{cost_cut}` | a `ModifyAbilities`' `spread` change (`every second within 8 m`), and its `cost_percent` without its sign | `every second within 8 m`, `50%` |
+| `{proc_percent}` | the percent of the first effect a `Proc` lays that has one, without its sign | `20%` |
 
 Times show at most two decimals and whole minutes as minutes; distances one decimal; amounts with a comma between thousands; counts take a plural noun unless 1. Amounts in the data are absolute, written against the reference pool (ADR 0094), and show as written.
 

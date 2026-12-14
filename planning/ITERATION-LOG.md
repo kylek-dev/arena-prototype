@@ -2101,3 +2101,24 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** one pass (Lane B): no Critical or Important findings; 12 numbers checked against data; Tears leak nothing about hidden owners. Minor (fixed): Score the Air's "1 ally within 1 m", an untested Zeal notch, Interstice's merged dispel fact, a speed zone printing "slower", Pare Away's wording.
 - **Learnings:** the loader's required area on ground spells leaks into tooltips; facts should follow what the ability does, not what the loader needs.
 - **Next Recommended Slice:** the Wildkeeper's slice 1 (running in `/home/kskel/pitborn-plague`); then a join of the PlagueDoctor's slice 3 into this line.
+
+## 2026-12-14 — Class kits Phase 3, PlagueDoctor slice 3: looks, tooltips, guide and docs
+- **Branch / Commit:** `auto/plaguedoctor-visuals` (worktree `/home/kskel/pitborn-plague`)
+- **Base / PR:** `auto/join-necro-plague` (#244), stacked beside #245
+- **Lane:** B
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 steps e, f and g for the PlagueDoctor (faster recipe: one slice).
+- **Changes:** `visuals.toml` looks for 21 abilities (poison green, bile yellow, amber); a Catching Fever thread from carrier to host; zone, proc and jumped-copy auras flare on the bearer only for every class (no caster flash or cast clip each second); a `procs` look table validated at load; the cross-class look test covers the PlagueDoctor; Toxicity on the second-resource bar; seven new placeholders (Rust and TS), 21 tooltips snapshotted, the guide checked against data; kit file, ADRs 0121 and 0127, ABILITIES, ART-PRODUCTION, UI-REVIEW.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1674 Rust, 859 Vitest, headless winner 0, smoke, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass (Lane B): no Critical or Important findings; 14 tooltips and the guide checked against data; the bearer-only flare checked for other classes. Minor (fixed): `{jump}` zero handling matched between Rust and TS, Censer Vault's radius wording, the cap wording; the double puff left for the visual review.
+- **Learnings:** periodic auras from zones had been replaying the caster's cast clip every second for every class; the look test should cover each class's zones.
+- **Next Recommended Slice:** the Wildkeeper's slice 1 in this worktree; the Riftcaller's slice 3 (running).
+
+## 2026-12-14 — Join: the PlagueDoctor's slice 3 into the Riftcaller line
+- **Branch / Commit:** `auto/join-rift-plague` (worktree `/home/kskel/pitborn-sunwarden`)
+- **Base / PR:** `auto/riftcaller-visuals` (#247), merging `auto/plaguedoctor-visuals` (#246)
+- **Lane:** B (merge with small resolutions)
+- **Task:** one line again with every built class, for the Bloodbinder and the Wildkeeper's later restack.
+- **Changes:** 17 conflicted files kept both sides; one `{zone_damage}` (both added it); the Riftcaller's `every` helper renamed `eachTime`; the cross-class look test runs per class through one shared check; the Wasting Ague snapshot line takes the per-effect dispel format; Bent Haven shows no caster flash under the bearer-only rule (test, UI-REVIEW note); `spells.js` regenerated. Rules version 45.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1726 Rust, 865 Vitest, headless winner 0, smoke 1137 hash checks, 0 mismatches, 17/17 rejoins, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass on the resolution: no Critical or Important findings; no lost hunks or duplicates; 80 placeholders the same in Rust, TS and ABILITIES. Minor: harmless reflows; "seven new placeholders" for the PlagueDoctor is six after the merge (ADR 0121 notes it).
+- **Next Recommended Slice:** the Bloodbinder's slice 1 on this branch.

@@ -33,7 +33,9 @@ export type TooltipContext = { readonly pool: number };
 /** The context of a class by id: its pool from the class table; the
  * default class's for a shared ability or a class the table lacks. */
 export function contextFor(classId: string | null | undefined): TooltipContext {
-  return { pool: CLASSES.find((row) => row.id === classId)?.healthPool ?? DEFAULT_HEALTH };
+  return {
+    pool: CLASSES.find((row) => row.id === classId)?.healthPool ?? DEFAULT_HEALTH,
+  };
 }
 
 // ---- Units -----------------------------------------------------------
@@ -59,6 +61,9 @@ export function formatTime(ms: number, style: "long" | "short" = "long"): string
   const seconds = Number(decimals(ms / 1000));
   return style === "short" ? `${seconds} s` : counted(seconds, "second");
 }
+
+/** A repeat from milliseconds: `every second`, `every 3 seconds`. */
+const every = (ms: number) => (ms === 1000 ? "every second" : `every ${formatTime(ms)}`);
 
 /** A distance from millimetres, in metres with at most one decimal: `7.5 m`. */
 export function formatDistance(mm: number): string {
@@ -336,7 +341,7 @@ function castGainOf(spell: SpellRow): string | undefined {
 }
 
 /** How often something pulses: `each second`, `every 2 seconds`. */
-const every = (ms: number) => (ms === 1000 ? "each second" : `every ${formatTime(ms)}`);
+const eachTime = (ms: number) => (ms === 1000 ? "each second" : `every ${formatTime(ms)}`);
 
 /** A conditional branch's amount: its damage, else its healing. */
 function branchAmount(branch: readonly SpellEffectData[]): string | undefined {
@@ -528,7 +533,8 @@ const ABILITY: Record<string, Reader> = {
     return damage?.type === "Damage" ? formatAmount(damage.amount) : undefined;
   },
   /** How often a lasting zone's `Tick` rules act: `each second`. */
-  zone_each: (spell) => (spell.area?.zoneIntervalMs ? every(spell.area.zoneIntervalMs) : undefined),
+  zone_each: (spell) =>
+    spell.area?.zoneIntervalMs ? eachTime(spell.area.zoneIntervalMs) : undefined,
   /** A lasting zone's first rule slow, without its sign: `40%`. */
   zone_slow: (spell) => {
     const slow = spell.area?.zoneEffects?.find((e) => e.type === "MovementSpeed" && e.percent < 0);
@@ -543,6 +549,14 @@ const ABILITY: Record<string, Reader> = {
       ? `${formatAmount(held.threshold.atLeast)} ${resourceLabel(held.threshold.resource)}`
       : undefined;
   },
+  /** A strain's spreading (ADR 0116): `every 3 seconds within 5 m, on at
+   * most 3 enemies at once`. */
+  spread: (spell) =>
+    spell.spread
+      ? `${every(spell.spread.everyMs)} within ${formatDistance(spell.spread.radiusMm)}, on at most ${counted(spell.spread.maxHosts, "enemy", "enemies")} at once`
+      : undefined,
+  /** The most time a spread copy keeps: `5 seconds`. */
+  copy: (spell) => (spell.spread?.copyMaxMs ? formatTime(spell.spread.copyMaxMs) : undefined),
 };
 
 /** An effect's numbers: `{name.N}` reads effect N; bare `{name}` the first
@@ -568,7 +582,9 @@ const EFFECT: Record<string, EffectReader> = {
     e.type === "DamageOverTime" || e.type === "HealOverTime" ? formatAmount(e.amount) : undefined,
   /** How often it pulses: `each second`, `every 2 seconds`. */
   each: (e) =>
-    e.type === "DamageOverTime" || e.type === "HealOverTime" ? every(e.tickIntervalMs) : undefined,
+    e.type === "DamageOverTime" || e.type === "HealOverTime"
+      ? eachTime(e.tickIntervalMs)
+      : undefined,
   duration: (e) => {
     const ms = durationOf(e);
     return ms !== undefined ? formatTime(ms) : undefined;
@@ -729,6 +745,31 @@ const EFFECT: Record<string, EffectReader> = {
     if (e.type === "CommandSummons" && e.withinMm) return formatDistance(e.withinMm);
     if (e.type === "Conditional" && e.condition.type === "SummonWithin")
       return formatDistance(e.condition.withinMm);
+    return undefined;
+  },
+  /** What a damage's count scaling adds for each listed aura on the
+   * target (ADR 0098): `900`. */
+  per_aura: (e) => (e.type === "Damage" && e.scale ? formatAmount(e.scale.perAura) : undefined),
+  /** An ability change's spreading (ADR 0116): `every 1 second within 8 m`. */
+  jump: (e) => {
+    if (e.type !== "ModifyAbilities" || !e.spread) return undefined;
+    const parts = [
+      e.spread.everyMs ? every(e.spread.everyMs) : undefined,
+      e.spread.radiusMm ? `within ${formatDistance(e.spread.radiusMm)}` : undefined,
+    ].filter((part) => part !== undefined);
+    return parts.length > 0 ? parts.join(" ") : undefined;
+  },
+  /** An ability change's cost change, without its sign: `50%`. */
+  cost_cut: (e) =>
+    e.type === "ModifyAbilities" && e.costPercent ? `${Math.abs(e.costPercent)}%` : undefined,
+  /** The percent of the first effect a proc lays that has one, without
+   * its sign: `20%`. */
+  proc_percent: (e) => {
+    if (e.type !== "Proc") return undefined;
+    for (const inner of e.effects) {
+      const percent = percentOf(inner);
+      if (percent !== undefined) return `${Math.abs(percent)}%`;
+    }
     return undefined;
   },
   /** A guard order's share of each blow its units take (ADR 0113): `40%`. */

@@ -190,6 +190,12 @@ describe("the template filler", () => {
         "bonus",
         "cost_change",
         "cooldown_to",
+        "spread",
+        "copy",
+        "per_aura",
+        "jump",
+        "cost_cut",
+        "proc_percent",
       ].sort(),
     );
   });
@@ -211,7 +217,14 @@ describe("the template filler", () => {
     expect(
       fillTooltip(
         "{pulses}",
-        spell({ channel: { pulses: 1, movePercent: 100, follow: true, onComplete: [] } }),
+        spell({
+          channel: {
+            pulses: 1,
+            movePercent: 100,
+            follow: true,
+            onComplete: [],
+          },
+        }),
       ),
     ).toBe("1 pulse");
     // A channel's walking speed, only on one cast while moving.
@@ -251,17 +264,31 @@ describe("the template filler", () => {
       fillTooltip("{total} over {duration}, {per_tick} {each}.", spell({ effects: [dot] })),
     ).toBe("4,500 over 6 seconds, 1,500 every 2 seconds.");
     const hot = spell({
-      effects: [{ type: "HealOverTime", amount: 5, durationMs: 3000, tickIntervalMs: 1000 }],
+      effects: [
+        {
+          type: "HealOverTime",
+          amount: 5,
+          durationMs: 3000,
+          tickIntervalMs: 1000,
+        },
+      ],
     });
     expect(fillTooltip("{total}, {per_tick} {each}", hot)).toBe("15, 5 each second");
-    const slow = spell({ effects: [{ type: "MovementSpeed", percent: -35, durationMs: 4000 }] });
+    const slow = spell({
+      effects: [{ type: "MovementSpeed", percent: -35, durationMs: 4000 }],
+    });
     expect(fillTooltip("by {percent} for {duration}", slow)).toBe("by 35% for 4 seconds");
   });
 
   it("times a root after a move, not the move (ADR 0106), and reads distances", () => {
     const haul = spell({
       effects: [
-        { type: "Pull", to: "CasterFront", distanceMm: 25_000, durationMs: 300 },
+        {
+          type: "Pull",
+          to: "CasterFront",
+          distanceMm: 25_000,
+          durationMs: 300,
+        },
         { ...fear, category: "Root", durationMs: 1000, dr: "Root" },
       ],
     });
@@ -288,7 +315,9 @@ describe("the template filler", () => {
     expect(fillTooltip("{control.2}: {dr.2}; {breaks.2}.", row)).toBe(
       "fear: Incapacitate; it breaks after 0.5 s once damage reaches 15% of their maximum health.",
     );
-    const any = spell({ effects: [{ ...stun, breaks: { type: "AnyDamage" } }] });
+    const any = spell({
+      effects: [{ ...stun, breaks: { type: "AnyDamage" } }],
+    });
     expect(fillTooltip("{breaks}", any)).toBe("any damage breaks it");
     const sharp = spell({
       effects: [{ ...stun, breaks: { type: "Threshold", percent: 20, graceMs: 0 } }],
@@ -315,7 +344,14 @@ describe("the template filler", () => {
   it("shows a shield sized by the caster's health at the reader's pool, the target's as a share", () => {
     const shield = (scale?: Extract<Effect, { type: "Shield" }>["scale"], amount = 0) =>
       spell({
-        effects: [{ type: "Shield", amount, durationMs: 6000, ...(scale ? { scale } : {}) }],
+        effects: [
+          {
+            type: "Shield",
+            amount,
+            durationMs: 6000,
+            ...(scale ? { scale } : {}),
+          },
+        ],
       });
     expect(fillTooltip("{absorb}", shield(undefined, 9000))).toBe("9,000");
     const caster = shield({ type: "CasterMaxHealth", percent: 30 });
@@ -331,7 +367,10 @@ describe("the template filler", () => {
   });
 
   it("describes an area's shape and cap (ADR 0100)", () => {
-    const blast = spell({ area: area({ type: "AtPoint", radiusMm: 5000 }), groundRadiusMm: 5000 });
+    const blast = spell({
+      area: area({ type: "AtPoint", radiusMm: 5000 }),
+      groundRadiusMm: 5000,
+    });
     expect(fillTooltip("{area}; {cap} at most within {radius}.", blast)).toBe(
       "up to 3 enemies within 5 m of the point; 3 at most within 5 m.",
     );
@@ -384,7 +423,13 @@ describe("the template filler", () => {
           regenPercent: 50,
           pauseDecay: false,
         },
-        { type: "Purge", types: ["Magic"], priority: ["Buffs"], max: 2, order: "Newest" },
+        {
+          type: "Purge",
+          types: ["Magic"],
+          priority: ["Buffs"],
+          max: 2,
+          order: "Newest",
+        },
         { type: "Purge", types: ["Magic"], priority: ["Shields"] },
       ],
     });
@@ -400,7 +445,9 @@ describe("the template filler", () => {
     expect(
       fillTooltip(
         "{purge}",
-        spell({ effects: [{ type: "Purge", types: ["Magic"], priority: ["Buffs"], max: 1 }] }),
+        spell({
+          effects: [{ type: "Purge", types: ["Magic"], priority: ["Buffs"], max: 1 }],
+        }),
       ),
     ).toBe("1 Magic buff at random");
     expect(
@@ -549,7 +596,13 @@ describe("the template filler", () => {
         },
         { type: "Teleport", to: "Point" },
         { type: "Link", durationMs: 6000, share: true },
-        { type: "Stealth", combatDurationMs: 6000, detectionMm: 2500, graceMs: 0, speedPercent: 0 },
+        {
+          type: "Stealth",
+          combatDurationMs: 6000,
+          detectionMm: 2500,
+          graceMs: 0,
+          speedPercent: 0,
+        },
       ],
     });
     expect(
@@ -582,7 +635,9 @@ describe("the template filler", () => {
     expect(() =>
       fillTooltip(
         "{zone_percent}",
-        spell({ area: area({ type: "AtPoint", radiusMm: 6000 }, { zoneMs: 6000 }) }),
+        spell({
+          area: area({ type: "AtPoint", radiusMm: 6000 }, { zoneMs: 6000 }),
+        }),
       ),
     ).toThrow(/no value/);
   });
@@ -648,7 +703,11 @@ describe("the template filler", () => {
 
   it("reads a finisher's refund (the user's decision 2026-12-14)", () => {
     const row = spell({
-      spendAll: { resource: "Dread", min: 40, refund: { resource: "Energy", amount: 1, per: 4 } },
+      spendAll: {
+        resource: "Dread",
+        min: 40,
+        refund: { resource: "Energy", amount: 1, per: 4 },
+      },
     });
     expect(fillTooltip("Gives back {refund}.", row)).toBe("Gives back 1 Energy per 4 Dread spent.");
     expect(() =>
@@ -824,8 +883,18 @@ describe("the template filler", () => {
     const change = spell({
       effects: [
         { type: "ModifyAbilities", durationMs: 1000, amountPercent: 15 },
-        { type: "ModifyAbilities", durationMs: 12_000, resource: "Flux", costPercent: -50 },
-        { type: "ModifyAbilities", durationMs: 12_000, abilities: ["pulse"], cooldownMs: 4000 },
+        {
+          type: "ModifyAbilities",
+          durationMs: 12_000,
+          resource: "Flux",
+          costPercent: -50,
+        },
+        {
+          type: "ModifyAbilities",
+          durationMs: 12_000,
+          abilities: ["pulse"],
+          cooldownMs: 4000,
+        },
       ],
     });
     expect(fillTooltip("{bonus}, {cost_change}, {cooldown_to}", change)).toBe(
@@ -848,12 +917,105 @@ describe("the template filler", () => {
       expect(() => fillTooltip(`{${token}}`, spell({})), token).toThrow(/no value/);
   });
 
+  it("reads a strain's spreading, a zone's damage, a per-aura growth and a proc's percent (PlagueDoctor step f)", () => {
+    const strain = spell({
+      spread: { everyMs: 3000, radiusMm: 5000, maxHosts: 3, copyMaxMs: 5000 },
+      effects: [
+        {
+          type: "Damage",
+          amount: 4200,
+          categories: ["Poison"],
+          scale: { perAura: 900, auras: ["toxic_dart"], max: 6000 },
+        },
+        {
+          type: "ModifyAbilities",
+          durationMs: 12000,
+          abilities: ["toxic_dart"],
+          spread: { everyMs: 1000, radiusMm: 8000 },
+        },
+        {
+          type: "ModifyAbilities",
+          durationMs: 12000,
+          resource: "Toxicity",
+          costPercent: -50,
+        },
+        {
+          type: "Proc",
+          durationMs: 8000,
+          on: "OnHitTaken",
+          to: "Other",
+          effects: [{ type: "DamageDone", percent: -20, durationMs: 4000 }],
+        },
+      ] as Effect[],
+      area: {
+        shape: { type: "AtPoint", radiusMm: 6000 },
+        affects: "Enemies",
+        maxTargets: 3,
+        zoneMs: 8000,
+        zoneEffects: [{ type: "Damage", amount: 450, categories: ["Poison"] }],
+      } as SpellArea,
+    });
+    expect(
+      fillTooltip(
+        "{spread}; {copy}; {zone_damage}; {per_aura}; {jump}; {cost_cut}; {proc_percent}",
+        strain,
+      ),
+    ).toBe(
+      "every 3 seconds within 5 m, on at most 3 enemies at once; 5 seconds; 450; 900; every second within 8 m; 50%; 20%",
+    );
+    // A reach-only change reads its reach alone; one pulse a second reads
+    // as "every second".
+    const wider = spell({
+      spread: { everyMs: 1000, radiusMm: 2500, maxHosts: 1 },
+      effects: [
+        {
+          type: "ModifyAbilities",
+          durationMs: 1000,
+          abilities: ["toxic_dart"],
+          spread: { radiusMm: 8000 },
+        },
+      ] as Effect[],
+    });
+    expect(fillTooltip("{spread}; {jump}", wider)).toBe(
+      "every second within 2.5 m, on at most 1 enemy at once; within 8 m",
+    );
+    for (const token of [
+      "spread",
+      "copy",
+      "zone_damage",
+      "per_aura",
+      "jump",
+      "cost_cut",
+      "proc_percent",
+    ])
+      expect(() => fillTooltip(`{${token}}`, spell({})), token).toThrow(/no value/);
+    // A spread without a copy cap has no {copy}.
+    expect(() => fillTooltip("{copy}", wider)).toThrow(/no value/);
+    // A zero reads as no change, as in the loader (`tooltip.rs`): a
+    // spread of 0 ms and 0 m and a cost change of 0% fill nothing.
+    const zeros = spell({
+      effects: [
+        {
+          type: "ModifyAbilities",
+          durationMs: 1000,
+          abilities: ["toxic_dart"],
+          costPercent: 0,
+          spread: { everyMs: 0, radiusMm: 0 },
+        },
+      ] as Effect[],
+    });
+    for (const token of ["jump", "cost_cut"])
+      expect(() => fillTooltip(`{${token}}`, zeros), token).toThrow(/no value/);
+  });
+
   it("reads a summoned unit's lifetime, mirror share and leash from the registry", () => {
     // Every unit of the table fills what it has (synthetic summons, the
     // registry's own numbers).
     expect(UNITS.length).toBeGreaterThan(0);
     for (const unit of UNITS) {
-      const row = spell({ effects: [{ type: "Summon", unit: unit.id, count: 1, at: "Target" }] });
+      const row = spell({
+        effects: [{ type: "Summon", unit: unit.id, count: 1, at: "Target" }],
+      });
       if (unit.lifetimeMs > 0)
         expect(fillTooltip("{lifetime}", row)).toBe(formatTime(unit.lifetimeMs));
       else expect(() => fillTooltip("{lifetime}", row), unit.id).toThrow(/no value/);
@@ -864,7 +1026,9 @@ describe("the template filler", () => {
     }
     expect(UNITS.some((unit) => unit.mirrorPercent !== undefined)).toBe(true);
     // An unknown unit has none, and no summon none either.
-    const stray = spell({ effects: [{ type: "Summon", unit: "nobody", count: 1, at: "Target" }] });
+    const stray = spell({
+      effects: [{ type: "Summon", unit: "nobody", count: 1, at: "Target" }],
+    });
     for (const token of ["lifetime", "mirror", "leash"])
       expect(() => fillTooltip(`{${token}}`, stray), token).toThrow(/no value/);
   });
@@ -912,7 +1076,9 @@ describe("the template filler", () => {
     expect(() =>
       fillTooltip(
         "{percent}",
-        spell({ effects: [{ type: "Cleanse", types: ["Magic"], transferPercent: 50 }] }),
+        spell({
+          effects: [{ type: "Cleanse", types: ["Magic"], transferPercent: 50 }],
+        }),
       ),
     ).toThrow(/no value for \{percent\}/);
     // A total never adds damage and healing over time; a number names one.
@@ -925,7 +1091,12 @@ describe("the template filler", () => {
           tickIntervalMs: 1000,
           categories: ["Poison"],
         },
-        { type: "HealOverTime", amount: 5, durationMs: 2000, tickIntervalMs: 1000 },
+        {
+          type: "HealOverTime",
+          amount: 5,
+          durationMs: 2000,
+          tickIntervalMs: 1000,
+        },
       ],
     });
     expect(() => fillTooltip("{total}", both)).toThrow(/mixes damage and healing/);
@@ -955,7 +1126,12 @@ describe("descriptions and facts", () => {
     // A ground spell opens with its aim, charges close it.
     expect(
       spellDescription(
-        spell({ target: "Ground", groundRadiusMm: 4500, charges: 2, tooltip: "Boom." }),
+        spell({
+          target: "Ground",
+          groundRadiusMm: 4500,
+          charges: 2,
+          tooltip: "Boom.",
+        }),
       ),
     ).toBe("Ground target, radius 4.5 m. Boom. 2 charges.");
   });
@@ -992,7 +1168,15 @@ describe("descriptions and facts", () => {
   it("give every spell the same facts in the same order", () => {
     const row = spell({
       dispel: "Poison",
-      effects: [stun, { type: "Knockback", from: "Caster", distanceMm: 8000, durationMs: 300 }],
+      effects: [
+        stun,
+        {
+          type: "Knockback",
+          from: "Caster",
+          distanceMm: 8000,
+          durationMs: 300,
+        },
+      ],
       area: area({ type: "AroundCaster", radiusMm: 8000 }),
     });
     expect(spellFacts(row)).toEqual([
@@ -1026,7 +1210,10 @@ describe("descriptions and facts", () => {
       channel: { pulses: 4, movePercent: 70, follow: true, onComplete: [] },
       castMs: 3000,
     });
-    expect(spellFacts(channel)[1]).toEqual({ label: "Cast", value: "Channel 3 s, 4 pulses" });
+    expect(spellFacts(channel)[1]).toEqual({
+      label: "Cast",
+      value: "Channel 3 s, 4 pulses",
+    });
     // An aura nothing dispels says so.
     expect(spellFacts(spell({ dispel: "None", effects: [stun] }))).toContainEqual({
       label: "Dispel",
@@ -1038,7 +1225,12 @@ describe("descriptions and facts", () => {
       dispel: "Magic",
       effects: [
         { type: "Immunity", durationMs: 4000, to: ["Damage"] },
-        { type: "MovementSpeed", percent: -50, durationMs: 4000, dispel: "None" },
+        {
+          type: "MovementSpeed",
+          percent: -50,
+          durationMs: 4000,
+          dispel: "None",
+        },
       ] as Effect[],
     });
     expect(spellFacts(mixed)).toContainEqual({
@@ -1072,13 +1264,23 @@ describe("descriptions and facts", () => {
           type: "Conditional",
           condition: { type: "TargetStunned" },
           then: [stun],
-          else: [{ type: "Knockback", from: "Caster", distanceMm: 4000, durationMs: 300 }],
+          else: [
+            {
+              type: "Knockback",
+              from: "Caster",
+              distanceMm: 4000,
+              durationMs: 300,
+            },
+          ],
         },
       ],
     });
     const facts = spellFacts(branch);
     expect(facts).toContainEqual({ label: "Dispel", value: "Magic" });
-    expect(facts).toContainEqual({ label: "Diminishing returns", value: "Stun, Displacement" });
+    expect(facts).toContainEqual({
+      label: "Diminishing returns",
+      value: "Stun, Displacement",
+    });
     // A shipped ability whose stun sits in a branch names it too.
     for (const shipped of TABLE) {
       const branched = shipped.effects.some(
@@ -1093,10 +1295,17 @@ describe("descriptions and facts", () => {
   });
 
   it("name every cost's resource from the data, never assuming Mana", () => {
-    const energy = spell({ resource: "Energy", cost: 30, tooltip: "Costs {cost}." });
+    const energy = spell({
+      resource: "Energy",
+      cost: 30,
+      tooltip: "Costs {cost}.",
+    });
     expect(costText(energy)).toBe("30 Energy");
     expect(spellDescription(energy)).toBe("Costs 30 Energy.");
-    expect(spellFacts(energy)[0]).toEqual({ label: "Cost", value: "30 Energy" });
+    expect(spellFacts(energy)[0]).toEqual({
+      label: "Cost",
+      value: "30 Energy",
+    });
     expect(costText(spell({ healthCost: 3000, resource: "None", cost: 0 }))).toBe("3,000 health");
     expect(costText(spell({ spendAll: { resource: "Momentum", min: 3 } }))).toBe(
       "7 Mana + all Momentum (at least 3)",

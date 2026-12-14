@@ -1,6 +1,6 @@
 # ADR 0127: Class weapons, swing arcs, look tints and clips in the visuals registry
 
-Date: 2026-12-13. **Status: proposed (implemented on `auto/gladiator-visuals`, Phase 3 Gladiator step e, extended for the Nightblade on `auto/nightblade-visuals`, its step e, for the Sunwarden on `auto/sunwarden-visuals`, its step e, for the Necromancer and its Ghouls on `auto/necromancer-visuals`, its step e, and for the Riftcaller and its Tears on `auto/riftcaller-visuals`, its step e, of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)); the looks are pending the user's review ([UI-REVIEW.md](../UI-REVIEW.md)); two points were decided by the user on 2026-12-13 (see "Decided").** Extends [ADR 0122](0122-spell-visuals-registry.md) (the visuals registry). Builds on [ADR 0053](0053-finished-character-kits.md) (finished kits, the greatsword in `socket_weapon_r`), [ADR 0099](0099-melee-auto-attacks.md) (weapon swings), [ADR 0104](0104-immunity-break-free-and-parry.md) (parries), [ADR 0106](0106-movement.md) (displacements) and [ADR 0125](0125-attack-input-per-class.md) (the attack input).
+Date: 2026-12-13. **Status: proposed (implemented on `auto/gladiator-visuals`, Phase 3 Gladiator step e, extended for the Nightblade on `auto/nightblade-visuals`, its step e, for the Sunwarden on `auto/sunwarden-visuals`, its step e, for the Necromancer and its Ghouls on `auto/necromancer-visuals`, its step e, for the Riftcaller and its Tears on `auto/riftcaller-visuals`, its step e, and for the PlagueDoctor on `auto/plaguedoctor-visuals`, its step e, of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)); the looks are pending the user's review ([UI-REVIEW.md](../UI-REVIEW.md)); two points were decided by the user on 2026-12-13 (see "Decided").** Extends [ADR 0122](0122-spell-visuals-registry.md) (the visuals registry). Builds on [ADR 0053](0053-finished-character-kits.md) (finished kits, the greatsword in `socket_weapon_r`), [ADR 0099](0099-melee-auto-attacks.md) (weapon swings), [ADR 0104](0104-immunity-break-free-and-parry.md) (parries), [ADR 0106](0106-movement.md) (displacements) and [ADR 0125](0125-attack-input-per-class.md) (the attack input).
 
 ## Context
 
@@ -170,7 +170,9 @@ The weapon was already in hand: every finished kit held the Gladiator's greatswo
   nothing. The palette rule is tested (seams `sky-6` to `-8` over a sky
   glow, fire over an ember glow), and its lasting marks join the
   Necromancer's in the cross-class look-alike test (its 22 marks against
-  every other playable class's: none near in both colour and motion).
+  every other playable class's: none near in both colour and motion; since
+  the merge with the PlagueDoctor's step e, a run of the shared helper of
+  its own, the PlagueDoctor's marks included).
 - **Moves read by their parts, with no new code.** A teleport or swap
   streaks along its look's `trail` from where its unit left to where it
   landed (Stepthrough, Misplace's enemy, both units of Crossing Seam); a
@@ -197,6 +199,51 @@ The weapon was already in hand: every finished kit held the Gladiator's greatswo
   guide (hashed with combat data, so the data version moves); tints,
   clips and the anchor look stay in the client-only visuals file. No
   protocol change.
+
+## The PlagueDoctor (Phase 3 PlagueDoctor step e, 2026-12-14, proposed)
+
+- **Its looks are data.** 21 looks of its own, one per ability. Poison is
+  sickly green (pale `leaf` cores over deep `leaf` glows), bile yellow
+  over green for Bile Needle, Choke Spores and Contaminated (`gold-5`),
+  alchemy amber over green (`gold-4` over `leaf-2`). No brown (the kit's
+  ochre spores are drawn bile yellow), no teal or bone (the Necromancer's)
+  and no violet glow (the Nightblade's), all tested. Every spell plays the
+  cast gesture but Censer Vault (no clip; the run plays from the
+  movement). The PlagueDoctor is a caster with no weapon of its own: no
+  `[classes]` entry, so it holds nothing and swings nothing.
+- **Look-alikes are tested for it too.** The Necromancer's cross-class
+  test (no lasting mark near another class's in both colour and motion)
+  is now one helper run for both classes; the Necromancer's Clutching
+  Dead and Funeral March and the Nightblade's Hollow Rend and Pall of
+  Night shaped the PlagueDoctor's sleep, root, smoke and shield marks.
+- **A strain's jump draws its thread** (new: `Spread`, already on the
+  wire, now passed to the client's visuals). On `Spread`, a ribbon of the
+  strain's `trail` part runs from the carrier to the new host when the
+  viewer sees both, and the copy's `AuraApplied` that follows draws no
+  cast. A look's `trail` thus also means a strain's thread.
+- **An aura laid without a cast draws no cast.** Before, every aura event
+  made its caster flash, play its clip and fly a projectile. Now an aura
+  whose effect number is one of its spell's zone rules (the Censer smoke's
+  slow; also the Necromancer's Gravemire mire), one a proc lays on the
+  unit that set it off (`to = "Other"`: Contaminated), one a zone of the
+  caster's lays for another ability (`ApplyAura` in a live zone: Fume
+  Flask's Sallow Fever), or a jumped copy only bursts on its bearer at the
+  look's `periodic` scale, once a tick. The client needs the aura's effect
+  number for this (`Shown::Applied` now carries it; controls carry none).
+  A direct cast of the same ability bursts with its own blow first, so a
+  Toxic Dart thrown into the cloud still flies and flashes.
+- **A proc's aura on another unit may have its own look** (new: the
+  registry's `procs` table, keyed by ability id). It is drawn, motes and
+  landing burst, on the unit that set the proc off, in place of the
+  ability's own look: Quarantine Shroud names `contaminated`, so the
+  striker's mark is not the ally's veil. Checked: the ability exists, has
+  a proc with `to = "Other"`, and the look exists with an `aura` part.
+- **Data version.** The class file changes its `vfx_id`s, tooltips and
+  guide (hashed with combat data, so the data version moves); tints,
+  clips and the `procs` look stay in the client-only visuals file. No
+  protocol or rules change.
+- **Hiding is unchanged.** A thread needs both its ends shown; a flare
+  its bearer; a hidden striker draws no Contaminated motes.
 
 ## Alternatives considered
 

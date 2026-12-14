@@ -367,3 +367,62 @@ fn a_bad_anchor_entry_is_refused_naming_it() {
     let errors = refused("look = \"tear\"", "look = \"tear\"\nglow = true");
     mentions(&errors, &["glow"]);
 }
+
+/// Bent Haven's zone auras flare on their bearers only (the PlagueDoctor's
+/// step e, for every class): the shelter and slow its dome lays on allies
+/// and enemies inside draw no flash, clip or flight from the Riftcaller as
+/// they land (an instant ground cast sends no event of its own), and its
+/// motes still bend about each unit it holds.
+#[test]
+fn bent_havens_dome_marks_its_units_with_no_cast_from_the_riftcaller() {
+    let seated = Arena::seated(arena_map::colosseum().layout, &[RIFTCALLER; 4]).unwrap();
+    let mut fighters = seated.fighters().to_vec();
+    for (fighter, (x, z)) in
+        fighters
+            .iter_mut()
+            .zip([(0, 0), (0, -3_000), (2_000, 0), (2_000, -4_000)])
+    {
+        fighter.position = Position { x, z };
+    }
+    let mut arena = Arena::restore(seated.layout().clone(), 0, fighters, None).unwrap();
+    arena.set_auto_attacks(false);
+    let haven = spell("bent_haven");
+    let cast = arena.step(&[arena_sim::arena::ArenaCommand::CastAt {
+        actor: 0,
+        spell: haven,
+        point: Position {
+            x: 1_000,
+            z: -1_500,
+        },
+    }]);
+    assert!(
+        !cast
+            .iter()
+            .any(|e| matches!(e, ArenaEvent::Rejected { .. }))
+    );
+    assert!(cast.is_empty(), "{cast:?}");
+    // The dome's rules mark allies and enemies inside.
+    let marked = arena.step(&[]);
+    let bearers: Vec<usize> = marked
+        .iter()
+        .filter_map(|e| match e {
+            ArenaEvent::AuraApplied {
+                actor: 0,
+                target,
+                spell,
+                ..
+            } if *spell == haven => Some(*target),
+            _ => None,
+        })
+        .collect();
+    assert!(bearers.contains(&1) && bearers.contains(&2), "{bearers:?}");
+    let mut practice = Practice::new(&arena_map::colosseum(), 2);
+    practice.arena = arena.clone();
+    apply(&mut practice, marked);
+    assert!(practice.vfx.flashes.is_empty() && practice.vfx.projectiles.is_empty());
+    assert!(practice.vfx.gesture(0).is_none());
+    // Its motes still bend about each unit it holds.
+    let motes = registry().look(haven).parts.aura.unwrap().motes;
+    assert!(motes > 0);
+    assert!(motes_drawn(&mut practice) >= bearers.len() as u32 * motes * 5);
+}

@@ -93,6 +93,13 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     // The threshold of the class resource that turns a passive ability's
     // auras on (a passive's `Threshold` naming it, ADR 0108): `80 Flux`.
     ("threshold", Scope::Ability),
+    // A strain's spreading (`spread`, ADR 0116): its pulse, reach and
+    // host cap, `every 3 seconds within 5 m, on at most 3 enemies at once`;
+    // and the most time a copy keeps (`spread.copy_max_ms`): `5 seconds`.
+    // (A zone's damage each time its rules deal it is `zone_damage`,
+    // above.)
+    ("spread", Scope::Ability),
+    ("copy", Scope::Ability),
     // An effect's numbers.
     ("damage", Scope::Effect),
     ("category", Scope::Effect),
@@ -181,6 +188,16 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     ("bonus", Scope::Effect),
     ("cost_change", Scope::Effect),
     ("cooldown_to", Scope::Effect),
+    // The PlagueDoctor's numbers (step f): a damage's count scaling, what
+    // it adds for each listed aura on the target (`scale.per_aura`,
+    // `900`); an ability change's spreading (`ModifyAbilities`' `spread`,
+    // ADR 0116), `every 1 second within 8 m`; its cost change without its
+    // sign (`cost_percent`), `50%`; and the percent of the first effect a
+    // proc lays that has one, without its sign: `20%`.
+    ("per_aura", Scope::Effect),
+    ("jump", Scope::Effect),
+    ("cost_cut", Scope::Effect),
+    ("proc_percent", Scope::Effect),
 ];
 
 /// How long an effect lasts, if it has a time above 0: an aura's duration,
@@ -390,6 +407,20 @@ fn carries(
             }),
             _ => false,
         },
+        "per_aura" => matches!(effect, EffectData::Damage { scale: Some(_), .. }),
+        "jump" => matches!(
+            effect,
+            EffectData::ModifyAbilities { spread: Some(spread), .. }
+                if spread.every_ms.is_some_and(|ms| ms > 0)
+                    || spread.radius_mm.is_some_and(|mm| mm > 0)
+        ),
+        "cost_cut" => {
+            matches!(effect, EffectData::ModifyAbilities { cost_percent, .. } if *cost_percent != 0)
+        }
+        "proc_percent" => match effect {
+            EffectData::Proc { effects, .. } => effects.iter().any(has_percent),
+            _ => false,
+        },
         _ => false,
     }
 }
@@ -591,6 +622,11 @@ fn ability_has(name: &str, ability: &AbilityData, class: Option<&ClassData>) -> 
                 matches!(effect, PassiveEffectData::Threshold { ability: id, .. } if *id == ability.id)
             })
         }),
+        "spread" => ability.spread.is_some(),
+        "copy" => ability
+            .spread
+            .as_ref()
+            .is_some_and(|spread| spread.copy_max_ms.is_some_and(|ms| ms > 0)),
         _ => false,
     }
 }

@@ -1,9 +1,9 @@
 # PlagueDoctor
 
 **Role:** Caster · **Status:** Built and playable, 2026-12-14 (Phase 3
-slice 1: data, behaviour tests, headless scenario, bots; looks, icons and
-the guide check follow). The changes below marked "proposed, to confirm"
-were taken as recommended while the user was away; see Open questions.
+slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice; see
+[Status](#status)). The changes below marked "proposed, to confirm" were
+taken as recommended while the user was away; see Open questions.
 **Resource:** Mana + Toxicity.
 - **Mana** (0–100) pays for utility, crowd control, defensives and the
   strains. Starts full, regenerates 2 per second, never decays. It is the
@@ -24,6 +24,60 @@ and purge; close range (6–10 m) for Choke Spores and Resin Bloom.
 schools: **Alchemy** (darts, draughts, flasks, the self-heal; Poison) and
 **Nature** (spores, resin, the wasting disease). Locking out one school
 leaves the other usable.
+
+## Status
+
+Built in Phase 3 of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)
+with the faster recipe (2026-12-14). What is implemented:
+
+- **Data** (step a): [`assets/data/classes/plaguedoctor.toml`](../../assets/data/classes/plaguedoctor.toml)
+  holds all 21 class abilities, Mana and Toxicity, the passives Catching
+  Fever and Virulent Load, Bile Needle as its attack and the guide, with
+  the recommendations taken on 2026-12-14 (Open questions 1–7).
+- **Behaviour tests and scenario** (step b):
+  `crates/arena-sim/src/arena_plaguedoctor_tests.rs` covers every ability
+  and the decided rules; a scripted headless scenario
+  (`crates/arena-headless/src/plaguedoctor.rs`) uses every ability.
+- **Bots** (step c): [`assets/data/bots/plaguedoctor.toml`](../../assets/data/bots/plaguedoctor.toml)
+  ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with a
+  proof against the Necromancer. The class is playable.
+- **Looks and clips** (step e): every ability draws a look of its own in
+  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (the
+  PlagueDoctor section): poison in sickly green (pale `leaf` cores over
+  deep `leaf` glows, bile yellow `gold-5` for the darts and spores),
+  alchemy in amber over green (`gold-4` over `leaf-2`); no brown, none of
+  the Necromancer's teal or the Nightblade's violet glow. The strains are
+  its main tell: Sallow Fever a green mist drifting about the chest,
+  Wasting Ague grey-green motes withering low about the legs. Each
+  Catching Fever jump draws a thin thread of the strain's colour from the
+  carrier to the new host; a jumped copy, Fume Flask's Sallow Fever and the
+  Censer Vault smoke's slow only flare on their bearer (no flash, clip or
+  flight from the PlagueDoctor). Contaminated has its own look (bile-yellow
+  motes about the striker's hands), apart from the Shroud's veil on the
+  ally (the registry's new `procs` table,
+  [ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)'s
+  PlagueDoctor section). Fume Flask and Censer Vault draw glyphs in their
+  circles; Resin Bloom an amber ring low around the caster; Plague Bell a
+  wide toll ring and a dark green halo. Every spell plays the Cast clip but
+  Censer Vault (none; the run plays from the movement). It holds nothing.
+  Toxicity shows on the unit frames' second-resource bar. Pending human
+  review.
+- **Tooltips and guide** (step f): every tooltip is a template filled from
+  the data, its numbers included (seven placeholders added,
+  [ADR 0121](../decisions/0121-tooltips-from-data.md)'s amendment); a page
+  test snapshots every filled tooltip
+  (`tests/domain/plaguedoctor-tooltips.test.ts`). The in-game guide
+  ([ADR 0124](../decisions/0124-class-guide.md)) was checked against the
+  data (`checked = true`): its lines carry the data's numbers, and
+  `the_plaguedoctor_guide_matches_its_data` fails when a retune leaves a
+  typed number stale. Pending human review.
+- **Icons** (step d) are their own slice; the icon ids are set.
+
+Not built: the faint 5 m ground ring under infected enemies and the
+Plague Bell's toll sound (both in the kit's Readability text), a held
+flask, censer or bell, a flight for Fume Flask's throw, a finisher-style
+mark on the Toxicity bar, and the PlagueDoctor's own clips (see Open
+questions).
 
 ## Identity
 
@@ -97,6 +151,16 @@ damage 1–2, area CC 0–3):
 Everything else is single target, including Caustic Rupture.
 
 ## Abilities
+
+**Numbers:** the amounts below are the design intent, written as
+percentages of the 30,000 reference pool. The source of every number in
+play is [`assets/data/classes/plaguedoctor.toml`](../../assets/data/classes/plaguedoctor.toml)
+(the bots' thresholds in [`assets/data/bots/plaguedoctor.toml`](../../assets/data/bots/plaguedoctor.toml);
+shared rules such as the global cooldown, diminishing returns, control
+breaks and area caps in [`combat.toml`](../../assets/data/combat.toml)):
+tune there, not here. The data matches this file as of 2026-12-14, with
+the differences listed under Open questions; where they ever differ, the
+data is what plays.
 
 ### Damage & Burst Kit
 
@@ -635,6 +699,65 @@ per jump, +1 per strain tick, +1 per Fume Flask tick and enemy (3 at
 most); dispels as listed under each ability (Sallow Fever Poison; crowd
 control, Contamination and buffs Magic; Mithridate undispellable);
 halved costs round down; summons carry strains and count toward the cap.
+
+Proposed defaults of slice 3 (2026-12-14, looks, tooltips and guide; user
+to review, each **proposed, to confirm**):
+
+- *Palette.* Poison sickly green (`leaf-5` to `-7` over `leaf-2`/`-3`),
+  bile yellow over green for Bile Needle, Choke Spores and Contaminated
+  (`gold-5`), alchemy amber over green (`gold-4` over `leaf-2`: Resin
+  Bloom, Theriac; Mithridate gold over green). The kit's ochre spores are
+  drawn bile yellow (ochre is a brown swatch, ADR 0122); the lavender
+  sleep (`arcane-5`) and the numbing blue (`sky-5`) keep a green glow, so
+  no PlagueDoctor look borrows the Necromancer's teal or the Nightblade's
+  violet glow.
+- *Strain marks.* Sallow Fever: six green motes drifting slowly about the
+  chest; Wasting Ague: five grey-green motes low about the legs turning
+  the other way. Both puff small on each tick. Is the difference enough at
+  range, with both on one enemy?
+- *Catching Fever's thread.* Each jump draws a thin ribbon in the
+  strain's colour from the carrier to the new host for 0.7 s, when the
+  viewer sees both; the copy only flares on its host (no flash, clip or
+  flight from the PlagueDoctor). The kit's faint **5 m ground ring** under
+  every infected enemy is not drawn (it needs a per-unit ring, not an area
+  ring); the guide's counterplay says "stand more than 5 m apart (the
+  green mist)" instead of "out of each other's rings".
+- *Zone and proc auras draw no cast.* An aura a zone lays (Fume Flask's
+  Sallow Fever, the Censer smoke's slow) or a reactive proc lays on the
+  striker (Contaminated) used to make the PlagueDoctor flash, play the
+  cast clip and fly a projectile at each bearer every time; now they only
+  flare on the bearer. This applies to every class (the Necromancer's
+  Gravemire mire slow included); a direct cast of the same ability inside
+  the zone still flies and flashes.
+- *Contaminated's own look.* Three bile-yellow motes close about the
+  striker's hands, turning backwards, and a small burst as it lands; the
+  Shroud on the ally is a loose ring of ten pale green motes bobbing from
+  hem to shoulder.
+- *Fume Flask's throw.* An instant ground cast sends no event, so the
+  throw draws no flight or flash; the cloud's nine-pointed glyph appears
+  where it lands. A flask flight would need a cast event for ground
+  spells (a small protocol change).
+- *Plague Bell.* A wide toll ring at chest height (the 8 m reach drawn at
+  4 m) and a dark green halo over the head for 12 s; **no bell sound**
+  (no spell audio exists yet).
+- *Toxicity bar.* Toxicity shows on the unit frames' second-resource bar;
+  it has no mark (the mark is a spend-all finisher's least, and the
+  PlagueDoctor's spenders have fixed costs). A mark at Caustic Rupture's
+  40 is possible: confirm.
+- *Held item and clips.* Empty-handed: no flask, censer or bell model is
+  shipped. The repository's CC0 Quaternius props include potions
+  (`assets/quaternius/props/Exports/glTF/Potion_1.gltf`, `Potion_4.gltf`)
+  that could become a held flask through the finished-weapon build in
+  palette colours (no Meshy); not done. Every spell plays the cast gesture
+  and Censer Vault none. **Missing clips:** a throw (darts, flasks), a
+  censer swing and leap, a bell ring, a drink (Quicksilver Tonic,
+  Mithridate) and a spore-pod burst.
+- *Tooltips.* Seven placeholders state the numbers that were words:
+  `{spread}` ("every 3 seconds within 5 m, on at most 3 enemies at once"),
+  `{copy}`, `{zone_damage}`, `{per_aura}`, `{jump}`, `{cost_cut}` and
+  `{proc_percent}`. "Magic (Magic)" now reads "(Magic)"; Fume Flask and
+  Censer Vault no longer say "within 6 m of you" for a cloud or a patch
+  left behind. Plague Bell says "rounded down" for the halved costs.
 
 Considered after a second review and not applied (offered to the user):
 Slumber Phial 6 s, Numbroot Dart a 12 s cooldown, Mercy Dose capped at

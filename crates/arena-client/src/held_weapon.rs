@@ -246,6 +246,10 @@ mod tests {
         assert!(!file.classes.contains_key("riftcaller"));
         assert_eq!(model(registry, Some(Class::Riftcaller)), None);
         assert!(registry.swing(Class::Riftcaller).is_none());
+        // So is the PlagueDoctor: no flask, censer or bell model exists yet.
+        assert!(!file.classes.contains_key("plaguedoctor"));
+        assert_eq!(model(registry, Some(Class::PlagueDoctor)), None);
+        assert!(registry.swing(Class::PlagueDoctor).is_none());
         // Every model the registry names is a source asset that
         // prepare_weapon.py ships (assets/weapons/<name>/<name>.glb).
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");

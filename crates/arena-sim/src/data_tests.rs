@@ -7374,8 +7374,8 @@ fn an_unbuilt_class_guide_may_wait_but_is_never_checked() {
 /// (ADR 0124: authored ahead of the kits, so Phase 3 checks rather than
 /// writes it), and only the test classes and the kits whose step f checked
 /// their guide (the Gladiator and the Nightblade, 2026-12-13; the
-/// Sunwarden, the Necromancer and the Riftcaller, 2026-12-14) say it was
-/// checked.
+/// Sunwarden, the Necromancer, the Riftcaller and the PlagueDoctor,
+/// 2026-12-14) say it was checked.
 #[test]
 fn every_shipped_class_has_a_complete_guide() {
     let data = CombatData::embedded();
@@ -7393,7 +7393,8 @@ fn every_shipped_class_has_a_complete_guide() {
             || class.id == "nightblade"
             || class.id == "sunwarden"
             || class.id == "necromancer"
-            || class.id == "riftcaller";
+            || class.id == "riftcaller"
+            || class.id == "plaguedoctor";
         assert_eq!(guide.checked, checked, "{}: guide.checked", class.id);
     }
 }
@@ -9377,6 +9378,337 @@ fn the_riftcaller_guide_matches_its_data() {
                 .any(|point| point.contains(&phrase)),
             "{phrase:?} in {:?}",
             guide.counterplay
+        );
+    }
+}
+
+/// The PlagueDoctor's guide (Phase 3 step f, ADR 0124) says what its data
+/// does: both resources' bounds, Mana's regeneration, the free basic
+/// spell, every Toxicity gain and its drain, the strains' spreading, the
+/// burst's stun, bell, half-cost Rupture and execute, the defensives'
+/// numbers, the reset's slow and heal, and the windows the counterplay
+/// names. A retune that leaves one of its typed numbers stale fails here.
+#[test]
+fn the_plaguedoctor_guide_matches_its_data() {
+    let data = CombatData::embedded();
+    let class = data.class_of(Class::PlagueDoctor).unwrap();
+    let guide = &class.guide;
+    assert!(guide.checked);
+    let ability = |id: &str| {
+        class
+            .abilities
+            .iter()
+            .find(|a| a.id == id)
+            .unwrap_or_else(|| panic!("{id}"))
+    };
+    let has = |text: &str, phrase: &str| {
+        assert!(text.contains(phrase), "{phrase:?} in {text:?}");
+    };
+    let seconds = |ms: u32| {
+        assert_eq!(ms % 1_000, 0, "{ms} ms is whole seconds in the guide");
+        ms / 1_000
+    };
+    let resource = |id: &str| class.resources.iter().find(|r| r.id == id).unwrap();
+    let (mana, toxicity) = (resource("Mana"), resource("Toxicity"));
+    // Mana: bounds, a full start, its regeneration a second; Bile Needle
+    // free.
+    assert_eq!(mana.start, mana.max, "the guide says full at the start");
+    let regen = mana.regen.unwrap();
+    assert_eq!(1_000 % regen.every_ms, 0);
+    let per_second = regen.amount * (1_000 / regen.every_ms);
+    has(
+        &guide.resource,
+        &format!(
+            "Mana 0–{}, full at the start, +{per_second} a second",
+            mana.max
+        ),
+    );
+    assert_eq!(ability("bile_needle").resource_cost, 0);
+    has(&guide.resource, "Bile Needle is free");
+    // Toxicity: the builders' own gains, the strain tick and jump rules,
+    // the drain.
+    let gain = |id: &str| {
+        ability(id)
+            .effects
+            .iter()
+            .find_map(|e| match e {
+                EffectData::GainResource {
+                    resource, amount, ..
+                } if resource == "Toxicity" => Some(*amount),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{id}: Toxicity"))
+    };
+    let tick = toxicity
+        .gains
+        .iter()
+        .find(|g| g.trigger == GainTrigger::OnDotTick)
+        .unwrap();
+    assert_eq!(tick.abilities, ["toxic_dart", "wasting_ague"]);
+    let jump = class
+        .passives
+        .iter()
+        .flat_map(|p| &p.effects)
+        .find_map(|e| match e {
+            PassiveEffectData::ResourceGain { resource, gain }
+                if resource == "Toxicity" && gain.trigger == GainTrigger::OnStrainJump =>
+            {
+                Some(gain)
+            }
+            _ => None,
+        })
+        .unwrap();
+    let decay = toxicity.decay.unwrap();
+    assert_eq!(decay.when, DecayWhen::NoDamageDealt);
+    assert_eq!(decay.every_ms, 1_000, "the guide says a second");
+    for phrase in [
+        format!("Toxicity 0–{}", toxicity.max),
+        format!("Bile Needle +{}", gain("bile_needle")),
+        format!("Toxic Dart +{}", gain("toxic_dart")),
+        format!("strain tick +{}", tick.amount),
+        format!("jump +{}", jump.amount),
+        format!(
+            "{} s without your damage −{} a second",
+            seconds(decay.after_ms.unwrap()),
+            decay.amount
+        ),
+    ] {
+        has(&guide.resource, &phrase);
+    }
+    // The opener: both strains spread alike, as the guide says.
+    let spread = ability("toxic_dart").spread.unwrap();
+    let ague = ability("wasting_ague").spread.unwrap();
+    assert_eq!(
+        (spread.every_ms, spread.radius_mm, spread.max_hosts),
+        (ague.every_ms, ague.radius_mm, ague.max_hosts)
+    );
+    has(
+        &guide.opener,
+        &format!(
+            "within {} m of a carrier catch the strains every {} s, each on at most {} enemies at once",
+            spread.radius_mm / 1_000,
+            seconds(spread.every_ms),
+            spread.max_hosts
+        ),
+    );
+    // The burst: the bell's cooldown, time, damage and faster spreading,
+    // the stun, Caustic Rupture's cost under the bell, the execute.
+    let bell = ability("plague_bell");
+    assert_eq!(bell.cooldown_ms, 120_000, "the guide says 2 minutes");
+    let mut boost = None;
+    let mut faster = None;
+    let mut cut = None;
+    for effect in &bell.effects {
+        match effect {
+            EffectData::DamageDone {
+                percent,
+                duration_ms,
+                ..
+            } => boost = Some((*percent, *duration_ms)),
+            EffectData::ModifyAbilities {
+                spread: Some(spread),
+                ..
+            } => faster = Some(*spread),
+            EffectData::ModifyAbilities {
+                resource: Some(resource),
+                cost_percent,
+                ..
+            } if resource == "Toxicity" => cut = Some(*cost_percent),
+            _ => {}
+        }
+    }
+    let (percent, lasts) = boost.unwrap();
+    let faster = faster.unwrap();
+    assert_eq!(faster.every_ms, Some(1_000), "the guide says every second");
+    let rupture = ability("caustic_rupture");
+    assert_eq!(rupture.resource, "Toxicity");
+    // Halved costs round down (the kit's proposed default).
+    let under_bell = rupture.resource_cost * (100 - cut.unwrap().unsigned_abs()) / 100;
+    let stun = ability("rigor_dart")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::ApplyCC { duration_ms, .. } => Some(*duration_ms),
+            _ => None,
+        })
+        .unwrap();
+    let below = ability("mercy_dose")
+        .conditions
+        .iter()
+        .find_map(|c| match c {
+            ConditionData::TargetHealthBelow { percent } => Some(*percent),
+            _ => None,
+        })
+        .unwrap();
+    for phrase in [
+        "Every 2 minutes".to_owned(),
+        format!("Rigor Dart the kill target ({} s stun)", seconds(stun)),
+        format!(
+            "Plague Bell ({} s, +{percent}% damage, jumps every second within {} m)",
+            seconds(lasts),
+            faster.radius_mm.unwrap() / 1_000
+        ),
+        format!("Caustic Rupture at {under_bell} Toxicity"),
+        format!("Mercy Dose under {below}%"),
+    ] {
+        has(&guide.burst, &phrase);
+    }
+    // The defensive trade: Mithridate's reduction and time, the Shroud's
+    // Contamination.
+    let mithridate = ability("mithridate")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::DamageTaken {
+                percent,
+                duration_ms,
+                ..
+            } => Some((*percent, *duration_ms)),
+            _ => None,
+        })
+        .unwrap();
+    let contaminated = ability("quarantine_shroud")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::Proc { effects, .. } => effects.iter().find_map(|e| match e {
+                EffectData::DamageDone { percent, .. } => Some(*percent),
+                _ => None,
+            }),
+            _ => None,
+        })
+        .unwrap();
+    for phrase in [
+        format!(
+            "{}% less damage for {} s",
+            mithridate.0.unsigned_abs(),
+            seconds(mithridate.1)
+        ),
+        format!("its strikers deal {}% less", contaminated.unsigned_abs()),
+    ] {
+        has(&guide.defensive, &phrase);
+    }
+    // The reset: Numbroot Dart's slow, Theriac's share of the pool.
+    let slow = ability("numbroot_dart")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::MovementSpeed { percent, .. } => Some(*percent),
+            _ => None,
+        })
+        .unwrap();
+    let heal = ability("theriac")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::Heal { amount, .. } => Some(*amount),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(heal * 100 % class.health_pool, 0);
+    for phrase in [
+        format!("Numbroot Dart ({}% slow)", slow.unsigned_abs()),
+        format!(
+            "Theriac ({}% of your health)",
+            heal * 100 / class.health_pool
+        ),
+    ] {
+        has(&guide.reset, &phrase);
+    }
+    // The counterplay: the spreading reach, the bell's window, the
+    // school that holds the damage and the self-heal.
+    assert_eq!(rupture.school, "Alchemy");
+    assert_eq!(ability("theriac").school, "Alchemy");
+    for phrase in [
+        format!("more than {} m apart", spread.radius_mm / 1_000),
+        format!("break sight for {} s", seconds(lasts)),
+        "an Alchemy lockout stops its damage and self-heal".to_owned(),
+    ] {
+        assert!(
+            guide
+                .counterplay
+                .iter()
+                .any(|point| point.contains(&phrase)),
+            "{phrase:?} in {:?}",
+            guide.counterplay
+        );
+    }
+}
+
+/// The placeholders the PlagueDoctor's step f added (ADR 0121, amended): a
+/// strain's spreading and its copies' time, a zone's damage, a damage's
+/// per-aura growth, an ability change's spreading and cost cut, and a
+/// proc's percent. Read from the shipped PlagueDoctor's abilities, refused
+/// on an ability without them; the page's filler has the same tests on
+/// synthetic spells.
+#[test]
+fn tooltip_templates_read_spreading_zone_damage_and_procs() {
+    let data = CombatData::embedded();
+    let class = data.class_of(Class::PlagueDoctor).unwrap();
+    let ability = |id: &str| class.abilities.iter().find(|a| a.id == id).unwrap();
+    for (id, template) in [
+        ("toxic_dart", "{spread}"),
+        ("wasting_ague", "{spread} {copy}"),
+        ("fume_flask", "{zone_damage}"),
+        ("mercy_dose", "{per_aura} {per_aura.1}"),
+        ("plague_bell", "{jump} {jump.3} {cost_cut} {cost_cut.4}"),
+        ("quarantine_shroud", "{proc_percent} {proc_percent.1}"),
+    ] {
+        let errors = crate::tooltip::check(template, ability(id), Some(class));
+        assert!(errors.is_empty(), "{id}: {template}: {errors:?}");
+    }
+    let probe = ability("bile_needle");
+    for (template, expected) in [
+        ("{spread}", "the ability has no spread"),
+        ("{copy}", "the ability has no copy"),
+        ("{zone_damage}", "the ability has no zone_damage"),
+        ("{per_aura}", "no effect of the ability has a"),
+        ("{jump}", "no effect of the ability has a"),
+        ("{cost_cut}", "no effect of the ability has a"),
+        ("{proc_percent}", "no effect of the ability has a"),
+    ] {
+        let errors = crate::tooltip::check(template, probe, Some(class));
+        assert!(
+            errors.iter().any(|e| e.contains(expected)),
+            "{template}: {errors:?}"
+        );
+    }
+    // Toxic Dart's copies keep the carrier's time; the bell's damage
+    // effect changes no spreading; the censer's zone deals no damage.
+    for (id, template) in [
+        ("toxic_dart", "{copy}"),
+        ("plague_bell", "{jump.1}"),
+        ("plague_bell", "{cost_cut.3}"),
+        ("censer_vault", "{zone_damage}"),
+    ] {
+        assert!(
+            !crate::tooltip::check(template, ability(id), Some(class)).is_empty(),
+            "{id}: {template}"
+        );
+    }
+    // A zero reads as no change, as on the page (`tooltip-template.ts`):
+    // a spread of 0 ms and 0 m and a cost change of 0% fill nothing.
+    let mut bell = ability("plague_bell").clone();
+    for effect in &mut bell.effects {
+        if let EffectData::ModifyAbilities {
+            spread,
+            cost_percent,
+            ..
+        } = effect
+        {
+            if let Some(spread) = spread {
+                *spread = SpreadModifyData {
+                    every_ms: Some(0),
+                    radius_mm: Some(0),
+                };
+            }
+            *cost_percent = 0;
+        }
+    }
+    for template in ["{jump}", "{cost_cut}"] {
+        assert!(
+            !crate::tooltip::check(template, &bell, Some(class)).is_empty(),
+            "{template} on zeros"
         );
     }
 }

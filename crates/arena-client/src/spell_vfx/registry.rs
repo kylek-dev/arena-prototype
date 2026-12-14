@@ -54,6 +54,12 @@ pub(crate) struct File {
     /// By anchor id of the combat data (ADR 0117): a ground anchor's look.
     #[serde(default)]
     pub anchors: BTreeMap<String, AnchorLook>,
+    /// By ability id of the combat data (ADR 0127): the look of the auras
+    /// its proc lays on the unit that set it off (`to = "Other"`), drawn
+    /// on that unit instead of the ability's own (Quarantine Shroud's
+    /// Contaminated).
+    #[serde(default)]
+    pub procs: BTreeMap<String, String>,
     pub vfx: BTreeMap<String, Parts>,
 }
 
@@ -355,6 +361,9 @@ pub(crate) struct Registry {
     units: Vec<UnitLooks>,
     /// By anchor kind index (`AnchorKind`): its look, if it has one.
     anchors: Vec<Option<Look>>,
+    /// By spell index: the look of the auras its proc lays on another
+    /// unit, if the file names one.
+    procs: Vec<Option<Look>>,
     held: Option<String>,
 }
 
@@ -426,6 +435,13 @@ impl Registry {
                     .map(|entry| look_of(&file, &entry.look, false, (&none.core, &none.glow)))
             })
             .collect();
+        let procs = spells(data)
+            .map(|spell| {
+                let id = file.procs.get(&data.ability(spell).id)?;
+                let school = &file.schools[data.ability(spell).school.as_str()];
+                Some(look_of(&file, id, false, (&school.core, &school.glow)))
+            })
+            .collect();
         Ok(Self {
             limits: file.limits,
             body: file.body,
@@ -433,6 +449,7 @@ impl Registry {
             classes,
             units,
             anchors,
+            procs,
             held: file.held.default,
         })
     }
@@ -447,6 +464,12 @@ impl Registry {
         self.classes
             .get(usize::from(class.index()))
             .and_then(|(_, swing)| swing.as_ref())
+    }
+
+    /// The look of the auras `spell`'s proc lays on the unit that set it
+    /// off, if the file names one (`procs`).
+    pub(crate) fn proc_look(&self, spell: SpellId) -> Option<&Look> {
+        self.procs.get(spell.index()).and_then(Option::as_ref)
     }
 
     /// The looks of units of `kind`: none for a unit without an entry.
@@ -648,6 +671,34 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
                 "{PATH}: `{at}.look` `{}` is not a look of `vfx`",
                 entry.look
             ));
+        }
+    }
+    for (key, id) in &file.procs {
+        let at = format!("procs.{key}");
+        let Some(spell) = data.spell_id(key) else {
+            errors.push(format!(
+                "{PATH}: `{at}` is not an ability of the combat data"
+            ));
+            continue;
+        };
+        let reaches_other = spell.spell().effects.iter().any(|effect| {
+            matches!(
+                effect,
+                arena_sim::spells::SpellEffect::Proc { rule, .. }
+                    if rule.to == arena_sim::data::ProcRecipient::Other
+            )
+        });
+        if !reaches_other {
+            errors.push(format!(
+                "{PATH}: `{at}`: ability `{key}` has no proc reaching the unit that sets it off (`to = \"Other\"`)"
+            ));
+        }
+        match file.vfx.get(id) {
+            None => errors.push(format!("{PATH}: `{at}` `{id}` is not a look of `vfx`")),
+            Some(parts) if parts.aura.is_none() => {
+                errors.push(format!("{PATH}: `{at}` `{id}` has no `aura` part to draw"))
+            }
+            Some(_) => {}
         }
     }
     for (id, parts) in &file.vfx {

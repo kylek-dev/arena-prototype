@@ -406,6 +406,7 @@ fn a_stealth_landing_shows_as_a_veil_and_other_auras_as_applied() {
                 actor: 1,
                 target: 1,
                 spell: SpellId::named("test_nova"),
+                effect: Some(0),
                 refreshed: false,
             },
         ]

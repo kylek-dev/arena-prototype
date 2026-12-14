@@ -390,6 +390,12 @@ its look with `vfx_id` in its class file
   apart) for Score the Air, Seamrend and Misplace, a **push** for Repulse
   Seam, a **step through** for Stepthrough and a **slide** for Frictionless
   (the last two play no clip). Every other spell plays the cast gesture.
+  The PlagueDoctor's step e adds: an underarm **throw** for its darts,
+  phials and Fume Flask, a **censer swing and leap** for Censer Vault (it
+  plays no clip; the run plays from the movement), a **bell ring** for
+  Plague Bell, a **drink** for Quicksilver Tonic and Mithridate (shared
+  with the Gladiator's), and a **pod burst** for Choke Spores. Every spell
+  plays the cast gesture until then.
 - **Weapons the classes lack** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
   The Nightblade fights with **a pair of short curved one-handed blades**
   (docs/classes/nightblade.md), and no such model exists: the shipped
@@ -423,6 +429,16 @@ its look with `vfx_id` in its class file
   greys and bone, no brown; rigged to the kits' skeleton or its own) would
   be a paid Meshy generation and rig: **ask the user first**. The
   Necromancer itself holds nothing: a caster with no weapon of its own.
+- **The PlagueDoctor's flask, censer and bell** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
+  The kit throws flasks, swings a brass censer and rings a hand bell
+  (docs/classes/plaguedoctor.md); no such held model is shipped, so it
+  goes **empty-handed**. Without Meshy, the nearest existing source is
+  the repository's CC0 Quaternius props: `Potion_1` and `Potion_4`
+  (`assets/quaternius/props/Exports/glTF/`) could become a held flask
+  through the finished-weapon build (`scripts/finished_kit/weapon_build.py`,
+  shipped by `scripts/prepare_weapon.py`) recoloured to palette swatches
+  (glass in `leaf`, metal in `stone`/`gold-4`, no brown), pending the
+  user's choice. No censer or bell prop exists.
 - **The Sunwarden's hammer and chain** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
   It fights with **a short one-handed forge hammer** in one hand and **a
   long, heat-blackened chain** in the other (docs/classes/sunwarden.md);
