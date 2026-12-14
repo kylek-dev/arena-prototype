@@ -600,6 +600,16 @@ mini-burst.
 
 ## Open questions
 
+- Phase 3 step c (2026-12-13): playable, its bots following the priority
+  list in `assets/data/bots/nightblade.toml`
+  ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md), every
+  threshold proposed). Balance information from the bot proof (seeds 1
+  to 4), not judged: the Nightblade's bots lost every match against the
+  Gladiator's (1v1 16 of 16, about 25 s; 2v2 16 of 16, about 30 s) and
+  against the test class's (1v1 16 of 16, about 12 s; 2v2 16 of 16, about
+  16 s; the Gladiator loses those too); 1v1 mirrors end in mutual draws,
+  2v2 mirrors went 9 to 6. Balance is the user's to judge.
+
 - Is 2.5 m the right Veil detection radius, and should moving faster (for
   example under Moonrun) widen it?
 - Should the opening Veil be allowed before the gates open, or should every

@@ -692,22 +692,23 @@ fn run_nightblade() -> Result<(), String> {
 }
 
 /// Phase 3 step c (ADR 0126): each class with a built kit and its own bot
-/// list plays bot vs bot against itself and the default class over the
-/// proof's seeds, every match must finish, and between them its bots must
-/// use every ability of its kit.
+/// list plays bot vs bot, 1v1 and 2v2, against itself, the classes proved
+/// before it and the default class over the proof's seeds; every match
+/// must finish, and the runs of each team size must between them use every
+/// ability of its kit that applies there (a teammate-only one in 2v2
+/// alone). Wins and match lengths are printed for balance, never judged.
 fn run_bot_proof() -> Result<(), String> {
     use arena_headless::bot_proof;
-    use arena_sim::classes::Class;
+    use arena_sim::TICKS_PER_SECOND;
     println!(
-        "bot proof (ADR 0126): {} matches of {}v{} per opponent and seed, seeds {:?}",
+        "bot proof (ADR 0126): {} matches per opponent, team size {:?} and seed, seeds {:?}",
         bot_proof::PROOF_MATCHES,
-        bot_proof::PROOF_TEAM_SIZE,
-        bot_proof::PROOF_TEAM_SIZE,
+        bot_proof::PROOF_TEAM_SIZES,
         bot_proof::PROOF_SEEDS
     );
     let layout = arena_map::colosseum().layout;
-    for class in [Class::Gladiator] {
-        let proof = bot_proof::run(&layout, class, &[class, Class::DEFAULT])?;
+    for (class, opponents) in bot_proof::PROOFS {
+        let proof = bot_proof::run(&layout, class, opponents)?;
         for run in &proof.runs {
             let uses: Vec<String> = run
                 .uses
@@ -715,24 +716,31 @@ fn run_bot_proof() -> Result<(), String> {
                 .map(|(ability, count)| format!("{ability} {count}"))
                 .collect();
             println!(
-                "{} vs {} seed {}: {}/{} finished, hash {:016x}; {}",
+                "{} vs {} {}v{} seed {}: {}/{} finished (wins {}-{}, mean {:.1} s), hash {:016x}; {}",
                 class.id(),
                 run.opponent.id(),
+                run.team_size,
+                run.team_size,
                 run.seed,
                 run.finished,
                 bot_proof::PROOF_MATCHES,
+                run.wins[0],
+                run.wins[1],
+                run.mean_ticks as f64 / TICKS_PER_SECOND as f64,
                 run.state_hash,
                 uses.join(", ")
             );
         }
-        let totals: Vec<String> = proof
-            .totals()
-            .iter()
-            .map(|(ability, count)| format!("{ability} {count}"))
-            .collect();
-        println!("{} totals: {}", class.id(), totals.join(", "));
-        if let Some((ability, count)) = proof.lowest() {
-            println!("{} least used: {ability} {count}", class.id());
+        for size in bot_proof::PROOF_TEAM_SIZES {
+            let totals: Vec<String> = proof
+                .totals_in(size)
+                .iter()
+                .map(|(ability, count)| format!("{ability} {count}"))
+                .collect();
+            println!("{} {size}v{size} totals: {}", class.id(), totals.join(", "));
+            if let Some((ability, count)) = proof.lowest_in(size) {
+                println!("{} {size}v{size} least used: {ability} {count}", class.id());
+            }
         }
         proof.check()?;
     }
@@ -1005,7 +1013,7 @@ mod tests {
             &["--classes", "test,paladin"][..],
             &["--classes", "test,test,test"][..],
             // Known but not playable yet.
-            &["--classes", "nightblade,test"][..],
+            &["--classes", "sunwarden,test"][..],
         ] {
             assert!(parse_args(args(bad)).is_err(), "{bad:?}");
         }

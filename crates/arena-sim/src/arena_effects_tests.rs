@@ -943,7 +943,7 @@ fn seated_matches_take_a_playable_class_per_seat() {
         assert_eq!(fighter.resources.as_slice(), start.as_slice());
     }
     for classes in [
-        &[Class::Nightblade, Class::Test][..],
+        &[Class::Sunwarden, Class::Test][..],
         &[Class::Test][..],
         &[Class::Test; 3][..],
         &[][..],

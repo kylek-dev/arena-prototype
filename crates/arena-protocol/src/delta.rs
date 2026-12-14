@@ -1427,7 +1427,7 @@ mod tests {
         // data cannot seat (or whose resources differ) fails validation.
         let mut bad = good.clone();
         bad.fighters[0].mask = MASK_CLASS;
-        bad.fighters[0].class = crate::WireClass(arena_sim::classes::Class::Nightblade);
+        bad.fighters[0].class = crate::WireClass(arena_sim::classes::Class::Sunwarden);
         let mut frame = bad.encode();
         assert_eq!(
             SnapshotDelta::apply(&s1, &frame),
@@ -1440,7 +1440,7 @@ mod tests {
             .position(|window| window == mask)
             .expect("fighter 0's mask")
             + mask.len();
-        assert_eq!(frame[at], arena_sim::classes::Class::Nightblade.index());
+        assert_eq!(frame[at], arena_sim::classes::Class::Sunwarden.index());
         frame[at] = u8::try_from(arena_sim::classes::Class::ALL.len()).unwrap();
         assert_eq!(
             SnapshotDelta::apply(&s1, &frame),

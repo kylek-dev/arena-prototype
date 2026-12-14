@@ -37,6 +37,18 @@ Bots played the shared four-spell kit from code (`arena_headless::policy`): Brea
 - Retuning a bot changes no rules and no data version; replays and the server are untouched.
 - Found on the way: online bot matches with Gladiators exposed an underflow in the snapshot delta's expectation of a timed move ending between two snapshots (`arena-protocol` `expected_motion` and `expected_anchors` computed the shortened move before testing it); fixed by computing it only when it survives.
 
+## Amendment: the Nightblade (2026-12-13, proposed)
+
+Phase 3 step c for the Nightblade (`auto/nightblade-bots`), every threshold proposed for the user to tune:
+
+- **Holds.** A rule may be `hold = true` instead of an `ability`: when its conditions hold, no later rule fires and the bot presses nothing that tick, not even its attack input (it keeps moving). Become the Dark ends on a hostile ability and the Veil on a hostile one that breaks it, so without a hold the next builder in the list would throw both away.
+- **`on = "Ally"`** tries allied players other than the bot, the most hurt first (Shade Pact, Pall of Night at the ally's feet); **`on = "Self"`** now fits a ground ability, at the bot's feet.
+- **`InCombat` / `OutOfCombat`** read the bot's own combat timer (`Tempo`, on the wire already): Draw the Veil has no cooldown out of combat and 120 s in it.
+- **A spender's least spend** (`spend_all`'s `min`) counts in "usable", as a cost does.
+- **Nobody in sight:** a bot that sees no enemy (all hidden in stealth or untargetable) walks to the middle of the map's floor (`Layout::centre`, passed in the bot's `Memory` by the headless runner and `arena-bot`; without one it stands as before) and stops within its list's `search_arrive_mm` (a required top-level field of every bot file, 1 to 65,535; 500 in each, inside the Veil's 2.5 m detection radius), so two veiled teams meet instead of waiting out the round apart (the Nightblade mirror drew every match on time before).
+- **The proof** plays 1v1 and 2v2 (`PROOF_TEAM_SIZES`), each class against itself, the classes proved before it and the default class (`PROOFS`). Each format counts on its own: every ability that can apply there must be used (an ability aimed only at a teammate other than the caster, `FriendlyNotSelf`, in 2v2 alone). It prints wins and mean match length per run, for balance, never judged.
+- The Nightblade's list (`assets/data/bots/nightblade.toml`, summarized in [BOTS.md](../BOTS.md)) passes the proof and the Nightblade is **playable**.
+
 ## Alternatives considered
 
 - **A `[bot]` table in each class file:** keeps one file per class, but would put bot tuning inside the combat data version and the server's data. Separate files keep bots out of the rules.

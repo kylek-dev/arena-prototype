@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "a30426621505f1f8";
+export const DATA_VERSION = "7272125354253c75";
 
 /** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
 export const DEFAULT_CLASS = "test";
@@ -59,7 +59,7 @@ export const CLASSES = [
     colour: "arcane-5",
     emblem: "nightblade-emblem",
     summary: "The Nightblade is a shadow skirmisher who fights with a pair of short curved blades and the dark itself.",
-    playable: false,
+    playable: true,
     fixture: false,
     healthPool: 27000,
     resources: [
@@ -67,7 +67,7 @@ export const CLASSES = [
       { id: "Dread", max: 100, start: 0 },
     ],
     includes: [],
-    kit: [19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40],
+    kit: [19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 187],
     attack: { weapon: true, icon: "paired-blades" },
     passives: [{ id: "from_the_dark", name: "From the Dark", icon: "from-the-dark" }],
     guide: {

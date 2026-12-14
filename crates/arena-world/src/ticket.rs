@@ -976,19 +976,21 @@ mod tests {
         assert_eq!(offered_class(Some("plaguedoctor")), Ok(Class::PlagueDoctor));
         // Playable since its bots play its kit (ADR 0126).
         assert_eq!(offered_class(Some("gladiator")), Ok(Class::Gladiator));
+        assert_eq!(offered_class(Some("nightblade")), Ok(Class::Nightblade));
         // A class whose kit is not built yet is refused.
         assert_eq!(
-            offered_class(Some("nightblade")),
-            Err(ClassError::NotPlayable(Class::Nightblade))
+            offered_class(Some("sunwarden")),
+            Err(ClassError::NotPlayable(Class::Sunwarden))
         );
         assert_eq!(
             seat_class(Some("paladin")),
             Err(ClassError::Unknown("paladin".into()))
         );
         assert_eq!(seat_class(Some("gladiator")), Ok(Class::Gladiator));
+        assert_eq!(seat_class(Some("nightblade")), Ok(Class::Nightblade));
         assert_eq!(
-            seat_class(Some("nightblade")),
-            Err(ClassError::NotPlayable(Class::Nightblade))
+            seat_class(Some("sunwarden")),
+            Err(ClassError::NotPlayable(Class::Sunwarden))
         );
 
         let created = issue_match_with_classes(
@@ -1014,7 +1016,7 @@ mod tests {
             );
         }
         // Classes nobody may play, or more classes than seats, issue nothing.
-        assert!(issue_match_with_classes(&key(1), 1, &[Class::Nightblade], 0, 100).is_none());
+        assert!(issue_match_with_classes(&key(1), 1, &[Class::Sunwarden], 0, 100).is_none());
         assert!(issue_match_with_classes(&key(1), 1, &[Class::Test; 3], 0, 100).is_none());
         assert!(
             issue_seats(
@@ -1051,7 +1053,7 @@ mod tests {
         let mut bytes = [Class::DEFAULT.index(); MAX_TEAM * 2];
         for (seat, index) in [
             (0, u8::try_from(Class::ALL.len()).unwrap()),
-            (1, Class::Nightblade.index()),
+            (1, Class::Sunwarden.index()),
             (2, Class::PlagueDoctor.index()),
         ] {
             let mut bad = bytes;

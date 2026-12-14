@@ -310,7 +310,7 @@ async fn session(
     let mut bandwidth = BandwidthTracker::default();
     let mut last_snapshot_at: Option<Instant> = None;
     let mut seq = 0u32;
-    let mut memory = Memory::default();
+    let mut memory = Memory::on(&seat.layout);
     let mut pending_cast_ack: Option<u32> = None;
     let mut unacked: VecDeque<(u32, Instant)> = VecDeque::new();
     let mut pings: HashMap<u32, Instant> = HashMap::new();

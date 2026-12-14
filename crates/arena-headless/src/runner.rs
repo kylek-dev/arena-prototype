@@ -125,7 +125,7 @@ pub fn run_matches(layout: &Layout, config: &HeadlessConfig) -> Result<HeadlessR
 
         let mut match_combat = CombatMetrics::default();
         let mut inputs = [ActorInput::default(); MAX_TEAM * 2];
-        let mut memories = [Memory::default(); MAX_TEAM * 2];
+        let mut memories = [Memory::on(layout); MAX_TEAM * 2];
 
         while arena.result().is_none() {
             let tick = arena.tick();
@@ -610,7 +610,7 @@ mod tests {
         );
         // A class without a kit is refused.
         let bad = HeadlessConfig {
-            classes: [Class::Nightblade, Class::Test],
+            classes: [Class::Sunwarden, Class::Test],
             ..base
         };
         assert!(run_matches(&map.layout, &bad).is_err());

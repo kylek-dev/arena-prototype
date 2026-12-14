@@ -1635,9 +1635,13 @@ fn hollow_rend_puts_on_the_one_gloomscar_never_a_second() {
 /// Every ability whose use the kit names. `(key, target)` for each, for a
 /// duel of two: enemies 1 and 3, ally 2.
 fn every_ability() -> Vec<(SpellId, Option<usize>)> {
+    // Its own abilities: the shared Break Free (playable since step c) is
+    // neither Blade nor Umbral.
+    let shared: Vec<SpellId> = crate::data::CombatData::embedded().shared().collect();
     class_kit(NIGHTBLADE)
         .spells
         .iter()
+        .filter(|id| !shared.contains(id))
         .map(|&id| {
             let target = match id.spell().target {
                 SpellTarget::SelfTarget => Some(0),

@@ -17,11 +17,17 @@ Every tick a standing bot outside the preparation phase:
 2. Picks the enemy it chases: the nearest enemy player it may target (not
    untargetable, not hidden from it in stealth), else the nearest enemy
    summon. It walks toward it (a class with a weapon closes to melee reach,
-   others keep to most of their attack's range) and faces it.
+   others keep to most of their attack's range) and faces it. With nobody
+   in sight it walks to the middle of the map's floor (`Layout::centre`,
+   which whoever drives the bot passes in its `Memory`), stopping within
+   its list's `search_arrive_mm`, so enemies hidden in stealth are met;
+   meanwhile it tries only its list.
 3. While casting it stands still, unless the cast may be walked (a channel
    such as Millwheel), when it keeps after its target.
 4. Walks its class's list from the top and uses the **first rule that
-   fires**. A timed cast that cannot be cast moving is cast standing.
+   fires**. A timed cast that cannot be cast moving is cast standing; a
+   **hold** that fires stops the list and the bot presses nothing this
+   tick, not even its attack input (it keeps moving).
 5. With no rule firing, presses the attack input
    ([ADR 0125](decisions/0125-attack-input-per-class.md)): a weapon engages
    the target once, a caster casts its basic spell.
@@ -46,16 +52,27 @@ not check line of sight.
 - its `chance_percent` roll succeeds (drawn only once all else holds; a
   failed roll passes to the next rule).
 
+A spender's least spend (`spend_all`'s `min`, Hiltfall's 40 Dread) counts
+as part of being affordable. A **hold** (`hold = true`, no `ability`)
+fires when every condition in `when` holds; its "target" conditions read
+the enemy the bot chases. It is for an immunity a hostile action ends
+(Become the Dark) or a stealth kept for an ambush.
+
 ## File format
 
 ```toml
 class = "gladiator"          # a class id; one file per class
+search_arrive_mm = 500       # with nobody in sight, stop this near the centre
 
 [[rules]]
 ability = "pommel_crack"     # an ability of the class's kit
 on = "AnyEnemy"              # optional, see below
 when = [{ type = "TargetCasting", at_least_ms = 467 }]
 chance_percent = 100         # optional, 1 to 100
+
+[[rules]]
+hold = true                  # instead of `ability`; takes no `on` or chance
+when = [{ type = "HasAura", ability = "become_the_dark" }]
 ```
 
 A class with no file plays the list of the first class it `includes` (the
@@ -72,11 +89,15 @@ may play must have a list, its own or an included one; a class with
 | `AnyEnemy` | Every enemy it may target, players and summons, in roster order (interrupts). |
 | `OtherEnemy` | Enemy players other than its target, nearest first (peels, the healer). |
 | `EnemyUnit` | Enemy summons and companions, nearest first. |
+| `Ally` | Allied players other than the bot, the most hurt (lowest share of its pool) first, then the nearest. For abilities aimed at friends (Shade Pact) or the ground (at the ally's feet). |
+
+`Self` also fits a ground ability: it lands at the bot's feet.
 
 ### Conditions
 
-"Target" conditions read the rule's target: the candidate enemy, or for a
-`Self` rule the enemy the bot chases (they fail without one).
+"Target" conditions read the rule's target: the candidate enemy (or ally,
+for `Ally`), or for a `Self` rule or a hold the enemy the bot chases (they
+fail without one).
 
 | `type` | Fields | Holds when |
 |---|---|---|
@@ -101,6 +122,7 @@ may play must have a list, its own or an included one; a class with
 | `Ready` / `Cooling` | `ability` | That ability of the bot's kit is off / on cooldown. |
 | `EnemiesWithin` | `within_mm`, `at_least` (1–3), `marked_with` (optional) | That many enemies stand within `within_mm` of the bot; with `marked_with`, only the rule's target and enemies bearing the bot's aura of one of those abilities count. |
 | `EnemyUnitWithin` | `within_mm` | An enemy summon or companion stands within. |
+| `InCombat` / `OutOfCombat` | | The bot has (not) dealt or taken damage within `resources.out_of_combat_ms` (ADR 0112): Draw the Veil costs no cooldown out of combat. |
 
 Reaction times are milliseconds rounded to the nearest tick (667 ms is 20
 ticks at 30 Hz, 467 ms is 14).
@@ -108,12 +130,14 @@ ticks at 30 Hz, 467 ms is 14).
 ## Validation
 
 At load (and in `cargo test`): unknown fields, condition types or `on`
-values; an ability that does not exist or is outside the class's kit
+values; a rule with both or neither of `ability` and `hold = true`, or a
+hold with `on` or `chance_percent`; an ability that does not exist or is outside the class's kit
 (`ability`, `Ready`, `Cooling`); an unknown ability in an aura condition,
 `range_of` or `marked_with`; an `on` that does not fit the ability's target
 (an enemy for a self ability, or the reverse); percentages, chances,
 amounts, distances, waits, enemy counts and charge counts out of bounds; a
-resource the class lacks; both or neither of `mm` and `range_of`; more than
+resource the class lacks; both or neither of `mm` and `range_of`; a
+missing `search_arrive_mm` or one outside 1 to 65,535; more than
 64 rules or 8 conditions a rule; an empty list; a second file for one class;
 a list for a class nobody may play; and a playable class with no list.
 
@@ -121,10 +145,43 @@ a list for a class nobody may play; and a playable class with no list.
 
 Phase 3 step c requires that a class's bots use its whole kit:
 `arena_headless::bot_proof` plays the class (team 0) bot vs bot against
-itself and the default class (2v2, 4 matches per opponent and seed, seeds 1
-to 4), counting team 0's uses only. It fails if a match does not finish, or
-naming any ability of its kit no run used, and reports the least used
-ability. `cargo run -p arena-headless` runs it after the scripted scenarios
-and prints the uses per run and in total; `cargo test` runs it too and
-replays each seed to check it is deterministic. `--simulate` reports each
-team's uses per ability (`ability_uses` in the JSON).
+itself, the classes proved before it and the default class (`PROOFS`), 1v1
+and 2v2, 4 matches per opponent, team size and seed, seeds 1 to 4,
+counting team 0's uses only. Each format counts on its own: its runs must
+use every ability of the kit that can apply there (an ability only for a
+teammate, aimed at `FriendlyNotSelf` such as Shade Pact, in 2v2 alone). It
+fails if a match does not finish, or naming any ability and format no run
+used, and reports the least used ability per format. `cargo run -p
+arena-headless` runs it after the scripted scenarios and prints the uses,
+wins and mean match length per run (wins for balance, never judged) and
+the uses per format; `cargo test` runs it too and replays
+each seed to check it is deterministic. `--simulate` reports each team's
+uses per ability (`ability_uses` in the JSON).
+
+## The Nightblade
+
+`assets/data/bots/nightblade.toml`, from its gameplay loop and guide:
+Break Free; Severed Word on any cast past 467 ms (from the Veil too);
+Become the Dark below 30% in combat, Feast of Fear below 50%, a reset
+below 40% (Shroud the Eyes on a free target with the Veil ready, outside
+Become the Dark, then the Veil below 60% while it holds), Draw the Veil
+inside Become the Dark (no damage breaks it there), Crossed Blades below
+70% with an enemy within 5 m, Moonrun out of snares; Shade Pact on an ally
+below 50% while the Nightblade is above 50%, Pall of Night at an ally below
+40% within 5 m, or at its own feet below 40%; then a hold while Become the
+Dark lasts (every rule above it still fires, Severed Word included). Out
+of combat it draws the Veil; from the Veil, Shroud the
+Eyes on the other enemy in reach, Shadeslip behind a target beyond 3 m,
+then the ambush (Dusk Verdict in its window, else Twinfang Cut), holding
+the Veil otherwise. Inside a stun, Moonless Hour and Umbral Double; Dusk
+Verdict in its window, holding to pool 40 Energy for it while it is
+ready; Hiltfall at 70 Dread on a free target; Hollow Rend
+at 70 while Hiltfall cools and the target lacks its wound and is above
+30%; Quiet Severance at 70 while Hiltfall cools, or at 90 into a control;
+Umbral Double below 50% target health. Nightburst below 50% with an enemy
+within 5 m, or with two enemies near and under 70 Dread; Shroud the Eyes
+and Pinned Shadows on a second enemy closing in below 60%; Pinned Shadows on a target
+beyond 5 m; Shadeslip onto a target beyond 8 m, Moonrun beyond 10 m with
+Shadeslip spent; Gloomscar with 50 Energy on a target without it; Twilight
+Reel under 70 Dread; Crescent Toss out of reach; Twinfang Cut as the
+builder, and on an enemy summon in reach.

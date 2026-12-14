@@ -563,7 +563,11 @@ and never give Decapitate a window.
   greatsword. Playable since step c (2026-12-13), when its bots learned the
   kit from a priority list in data
   ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md),
-  `assets/data/bots/gladiator.toml`).
+  `assets/data/bots/gladiator.toml`). Balance information from the bot
+  proof (seeds 1 to 4, 2026-12-13), not judged: its bots lost every 1v1
+  (16 of 16, about 13 s) and every 2v2 (16 of 16, about 15 s) against the
+  test class's bots, whose shared four-spell kit is not a roster kit; 1v1
+  mirrors end in mutual draws.
 - ~~How do Guardbreaker's shield break and purge work?~~ Decided
   2026-12-13: it breaks every absorb shield whatever its dispel type (a
   shield break, not a dispel) and purges one Magic buff drawn at random.

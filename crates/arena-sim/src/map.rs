@@ -302,6 +302,13 @@ impl Rect {
 }
 
 impl Layout {
+    /// The middle of the floor: the floor spans `-half_x..=half_x` and
+    /// `-half_z..=half_z`, so its centre is the origin (the start rooms and
+    /// walkable areas beyond it aside).
+    pub const fn centre(&self) -> Position {
+        Position { x: 0, z: 0 }
+    }
+
     /// Half length of an edge.
     fn edge_half(&self, edge: Edge) -> i32 {
         match edge {

@@ -2,9 +2,9 @@
 # The class design is docs/classes/nightblade.md; this file is its kit
 # (Phase 3 step a of planning/CLASS-KITS-PLAN.md): every ability and
 # passive of the kit file, amounts written against the 30,000 reference
-# pool (a kit's 1% is 300, ADR 0094). Not playable yet (`playable =
-# false`): its behaviour tests (step b) and bots (step c) come first; the
-# shared Break Free closes its kit once it is. Format: docs/ABILITIES.md.
+# pool (a kit's 1% is 300, ADR 0094). Playable since its bots play the
+# kit (step c, ADR 0126: assets/data/bots/nightblade.toml); the shared
+# Break Free closes its kit. Format: docs/ABILITIES.md.
 #
 # The user's decisions for the Nightblade (2026-12-13, planning/BACKLOG.md):
 # (1) the ambush is whichever ability breaks the Veil: every one deals 50%
@@ -36,7 +36,6 @@
 id = "nightblade"
 name = "Nightblade"
 role = "melee"
-playable = false
 # Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
 colour = "arcane-5"
 # Its emblem (ADR 0120): the painted icon the class picker and guide show

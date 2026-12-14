@@ -4,11 +4,11 @@
 
 use std::time::Duration;
 
-use arena_sim::arena::{ActorInput, Axes, CastAction, Combatant, attack_range};
+use arena_sim::arena::{ActorInput, Axes, CastAction, Combatant, Position, attack_range};
 use arena_sim::auras::AuraEffect;
 use arena_sim::spells::{Attack, Control, SpellId};
 
-use crate::bots::{BotData, View, choose};
+use crate::bots::{BotData, Choice, View, choose, pick};
 
 /// Small deterministic generator (`xorshift64*`), so headless and bot runs
 /// can be repeated bit-for-bit from the same seed.
@@ -50,6 +50,20 @@ pub struct Memory {
     /// drives the bot (from `Welcome` or the arena); 0 for none. Before it
     /// ends the bot only buffs itself ([`prepare`]).
     pub preparation_ticks: u64,
+    /// The middle of the map's floor ([`arena_sim::map::Layout::centre`]),
+    /// set by whoever drives the bot: with nobody in sight the bot walks
+    /// there. `None`: it stands.
+    pub centre: Option<Position>,
+}
+
+impl Memory {
+    /// A memory for a bot on `layout` (its floor's centre).
+    pub fn on(layout: &arena_sim::map::Layout) -> Self {
+        Self {
+            centre: Some(layout.centre()),
+            ..Self::default()
+        }
+    }
 }
 
 /// Computes one tick of bot intent for `actor` from authoritative fighter
@@ -61,9 +75,10 @@ pub struct Memory {
 /// (ADR 0104), interrupts, defensives, gap closers, spenders and builders
 /// as its data says ([`crate::bots`]). With none, it presses the attack
 /// input (ADR 0125: a weapon engages the target once, a caster casts its
-/// basic spell). Untargetable enemies are passed by (ADR 0104), as are
-/// enemies hidden from it in stealth (ADR 0112). Only spells of the
-/// fighter's kit are ever tried (ADR 0095).
+/// basic spell); a hold in the list presses nothing. Untargetable enemies
+/// are passed by (ADR 0104), as are enemies hidden from it in stealth (ADR
+/// 0112); with nobody in sight it walks to the middle of the floor. Only
+/// spells of the fighter's kit are ever tried (ADR 0095).
 ///
 /// The rules judge every action (range, line of sight, cooldowns, resources);
 /// bots deliberately omit LOS checks so pillar blocks and interrupts occur
@@ -129,12 +144,39 @@ pub fn decide(
             )
         });
     let Some((index, enemy)) = target else {
-        // Nobody to fight: only what the bot does for itself.
+        // Nobody in sight: only what the bot does for itself, walking to
+        // the middle of the floor, where enemies hidden in stealth are met
+        // (two veiled teams would otherwise wait out the round apart).
         if me.active_cast.is_some() {
             return ActorInput::default();
         }
+        let action = choose(rules, &view, rng);
+        let arrive = BotData::embedded().search_arrive_mm(me.class);
+        let (Some(centre), Some(arrive)) = (memory.centre, arrive) else {
+            return ActorInput {
+                action,
+                ..ActorInput::default()
+            };
+        };
+        let dx = f64::from(centre.x) - f64::from(me.position.x);
+        let dz = f64::from(centre.z) - f64::from(me.position.z);
+        let distance = dx.hypot(dz);
+        if distance <= f64::from(arrive) {
+            return ActorInput {
+                action,
+                ..ActorInput::default()
+            };
+        }
+        let yaw = (-dx).atan2(-dz);
+        let facing =
+            ((yaw / std::f64::consts::TAU).rem_euclid(1.0) * 65536.0).round() as u32 as u16;
         return ActorInput {
-            action: choose(rules, &view, rng),
+            movement: Some(Axes {
+                x: (dx / distance * 1000.0) as i16,
+                z: (dz / distance * 1000.0) as i16,
+            }),
+            facing: Some(facing),
+            action,
             ..ActorInput::default()
         };
     };
@@ -181,8 +223,20 @@ pub fn decide(
     let movement = chase(actor, tick, me, distance, dx, dz, rng);
 
     // The class's priority list (ADR 0126). A timed cast that must stand
-    // still is cast standing.
-    if let Some(action) = choose(rules, &view, rng) {
+    // still is cast standing; a hold keeps the bot moving with nothing
+    // pressed.
+    let chosen = match pick(rules, &view, rng) {
+        Some(Choice::Hold) => {
+            return ActorInput {
+                movement: Some(movement),
+                facing: Some(facing),
+                ..ActorInput::default()
+            };
+        }
+        Some(Choice::Act(action)) => Some(action),
+        None => None,
+    };
+    if let Some(action) = chosen {
         let stands = match action {
             CastAction::Cast { spell, .. } | CastAction::CastAt { spell, .. } => {
                 let def = me.spell(spell);
@@ -356,7 +410,7 @@ mod tests {
         BotData::embedded()
             .rules_for(arena_sim::classes::Class::DEFAULT)
             .iter()
-            .filter(|rule| rule.ability == SpellId::named("break_free"))
+            .filter(|rule| rule.ability == Some(SpellId::named("break_free")))
             .flat_map(|rule| &rule.when)
             .find_map(|condition| match condition {
                 crate::bots::Condition::LostControlFor { ticks } => Some(*ticks as u32),
@@ -810,5 +864,95 @@ mod tests {
         let plain = decide(0, 100, &[me, enemy], &mut same, &mut Memory::default());
         assert_eq!(fight, plain);
         assert_eq!(memory.preparation_ticks, 100, "the phase is remembered");
+    }
+
+    /// With nobody in sight a bot walks to the middle of the floor, where
+    /// enemies hidden in stealth are met, and stops there.
+    #[test]
+    fn a_bot_with_nobody_in_sight_walks_to_the_middle() {
+        let mut rng = Rng::new(1);
+        let veil = SpellId::named("test_veil");
+        let effect = (0..8)
+            .find(|&effect| arena_sim::auras::aura_spec(veil, effect).is_some())
+            .unwrap();
+        let mut hidden = fighter(-20_000, 0, 100);
+        hidden.auras = arena_sim::auras::Auras::from_list(&[arena_sim::auras::Aura {
+            spell: veil,
+            effect,
+            caster: 1,
+            remaining_ticks: 300,
+            amount: 300,
+        }])
+        .unwrap();
+        let layout = arena_map::colosseum().layout;
+        let centre = layout.centre();
+        let arrive = BotData::embedded()
+            .search_arrive_mm(arena_sim::classes::Class::DEFAULT)
+            .unwrap() as i32;
+        let input = decide(
+            0,
+            1,
+            &[fighter(centre.x + 10_000, centre.z, 100), hidden.clone()],
+            &mut rng,
+            &mut Memory::on(&layout),
+        );
+        let movement = input.movement.expect("walks");
+        assert!(movement.x < -900 && movement.z.abs() < 100, "{input:?}");
+        assert_eq!(input.action, None);
+        // Arrived, or told of no map: it stands.
+        let input = decide(
+            0,
+            1,
+            &[fighter(centre.x + arrive, centre.z, 100), hidden.clone()],
+            &mut rng,
+            &mut Memory::on(&layout),
+        );
+        assert_eq!(input, ActorInput::default());
+        let input = decide(
+            0,
+            1,
+            &[fighter(centre.x + 10_000, centre.z, 100), hidden],
+            &mut rng,
+            &mut Memory::default(),
+        );
+        assert_eq!(input, ActorInput::default());
+    }
+
+    /// A hold (ADR 0126): a Nightblade in its Veil keeps after its target
+    /// and presses nothing, not even its attack input, until its ambush
+    /// is in reach.
+    #[test]
+    fn a_held_bot_moves_and_presses_nothing() {
+        use arena_sim::classes::Class;
+        let veil = SpellId::named("draw_the_veil");
+        let effect = (0..8)
+            .find(|&effect| {
+                arena_sim::auras::aura_spec(veil, effect)
+                    .is_some_and(|spec| matches!(spec.effect, AuraEffect::Stealth(_)))
+            })
+            .unwrap();
+        let mut me = Combatant::of_class(Class::Nightblade, Position { x: 0, z: 0 }, 0);
+        me.auras = arena_sim::auras::Auras::from_list(&[arena_sim::auras::Aura {
+            spell: veil,
+            effect,
+            caster: 0,
+            remaining_ticks: 300,
+            amount: 300,
+        }])
+        .unwrap();
+        // Shadeslip spent, the target 2.6 m off: beyond the blades' reach.
+        me.cooldowns[SpellId::named("shadeslip").index()] = 100;
+        let enemy = Combatant::of_class(Class::Gladiator, Position { x: 0, z: -2_600 }, 0);
+        for tick in 0..20 {
+            let input = decide(
+                0,
+                tick,
+                &[me.clone(), enemy.clone()],
+                &mut Rng::new(tick),
+                &mut Memory::default(),
+            );
+            assert_eq!(input.action, None, "{input:?}");
+            assert!(input.movement.is_some_and(|m| m.z < -500), "{input:?}");
+        }
     }
 }

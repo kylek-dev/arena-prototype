@@ -1839,3 +1839,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical. Important (fixed): the Pinned Shadows test passed vacuously (its blow fell inside the default root's grace and under the threshold); it now beats both and shows a default root breaking. Minor (fixed): exact rejections and counts, Severed Word's per-school lockout, Hollow Rend's full pulses, an ambush under Moonless Hour, step checks, data-level dispel assertions, the scenario's Dusk Verdict kill.
 - **Learnings:** a control test must push past the default break rules (grace and threshold) or it proves nothing about "never breaks".
 - **Next Recommended Slice:** Nightblade step c, bot play (`auto/nightblade-bots`).
+
+## 2026-12-13 — Class kits Phase 3, Nightblade step c: bot play
+- **Branch / Commit:** `auto/nightblade-bots`
+- **Base / PR:** `auto/nightblade-tests` (#222), stacked
+- **Lane:** A
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 recipe step c for the Nightblade (ADR 0126 amended).
+- **Changes:** `assets/data/bots/nightblade.toml` (36 rules: Break Free, interrupts, defensives with holds, ally support, the Veil opener, cooldowns in stuns, finishers, control, builders, summons); bot engine: `hold` rules, `on = "Ally"`/`"Self"`, `InCombat`/`OutOfCombat`, least spend counts as affordable, a bot that sees no enemy walks to the map's centre (stop distance in data, centre from the layout); the proof counts each format separately and the Gladiator's now runs 1v1 too; the Nightblade is playable.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1502 Rust, 70 Python plus 10 under uv, 75 node, 111 Vitest files / 826 tests; headless winner 0, the scenarios and the bot proof; smoke 1140 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical. Important (fixed): the search stop distance and centre were in code. Minor (fixed): the Become the Dark hold's order and comment, per-format proof counts, balance notes in both class files. Per-format counting caught Dusk Verdict and Shroud the Eyes unused in 1v1; the 1v1 minimums of 1 are thin.
+- **Learnings:** count a proof per format: team abilities hide gaps in the other format. The test class's old scaled numbers outdamage the new kits; judge balance class against class.
+- **Next Recommended Slice:** Nightblade step d, its 25 icons (made by the user in the Gemini web app), then e and f/g.

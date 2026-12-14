@@ -1526,10 +1526,15 @@ fn shipped_classes_have_their_kits() {
         // each is its file's own.
         assert!(file.health_pool > 0, "{class:?}");
         assert!(!file.resources.is_empty(), "{class:?}");
-        // The Gladiator since its bots play its kit (Phase 3c, ADR 0126).
+        // The Gladiator and the Nightblade since their bots play their
+        // kits (Phase 3c, ADR 0126).
         let playable = matches!(
             class,
-            Class::Gladiator | Class::PlagueDoctor | Class::Test | Class::TestMelee
+            Class::Gladiator
+                | Class::Nightblade
+                | Class::PlagueDoctor
+                | Class::Test
+                | Class::TestMelee
         );
         assert_eq!(data.is_playable(class), playable, "{class:?}");
         assert_eq!(file.playable, playable, "{class:?}");
@@ -7249,8 +7254,8 @@ const NIGHTBLADE_KIT: &str = include_str!("../../../docs/classes/nightblade.md")
 /// Eyes on one target (5), the shade repeating only direct hits (4), Hollow
 /// Rend putting on the real Gloomscar (3), Moonless Hour doubling only the
 /// builders' own Dread (2) and the ambush's Dread for builders and Dusk
-/// Verdict only (1). Not playable until its tests and bots (steps b, c).
-/// Names and shapes only, never numbers (the data is tuned).
+/// Verdict only (1). Playable since its bots play the kit (step c, ADR
+/// 0126). Names and shapes only, never numbers (the data is tuned).
 #[test]
 fn the_nightblade_data_holds_its_kit_file() {
     let data = CombatData::embedded();
@@ -7377,10 +7382,16 @@ fn the_nightblade_data_holds_its_kit_file() {
         .expect("From the Dark's ambush Dread");
     assert_eq!(*ambush, ["twinfang_cut", "crescent_toss", "dusk_verdict"]);
     assert!(ambush.iter().all(|id| ability(id).spend_all.is_none()));
-    // Not playable yet: its own kit, the guide unchecked.
-    assert!(!file.playable && !file.fixture);
-    assert!(!data.is_playable(Class::Nightblade));
-    assert_eq!(data.kit_of(Class::Nightblade).len(), file.abilities.len());
+    // Playable and offered: its own kit closed by the shared Break Free,
+    // the guide complete but unchecked (step f).
+    assert!(file.playable && !file.fixture);
+    assert!(data.is_playable(Class::Nightblade) && data.is_offered(Class::Nightblade));
+    let kit = data.kit_of(Class::Nightblade);
+    assert_eq!(kit.len(), file.abilities.len() + 1);
+    assert_eq!(
+        kit.last().map(|&spell| data.ability(spell).id.as_str()),
+        Some("break_free")
+    );
     assert!(!file.guide.checked);
 }
 

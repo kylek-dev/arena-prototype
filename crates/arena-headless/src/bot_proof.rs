@@ -1,8 +1,11 @@
 //! The bot proof of Phase 3 step c (ADR 0126): bot-vs-bot headless runs of
-//! a class against each opponent over a sweep of seeds, each deterministic,
-//! that must between them use every ability of the class's kit at least
-//! once. A class whose priority list leaves an ability unused fails, naming
-//! it; the lowest count says how close the list is to failing.
+//! a class against each opponent, 1v1 and 2v2, over a sweep of seeds, each
+//! deterministic, whose runs of each format (team size) must between them
+//! use every ability of the class's kit that can apply there at least once
+//! (an ability only for a teammate, such as Shade Pact, in 2v2 alone). A
+//! class whose priority list leaves an ability unused fails, naming it and
+//! the format; the lowest count per format says how close the list is to
+//! failing.
 
 use std::collections::BTreeMap;
 
@@ -12,44 +15,79 @@ use arena_sim::map::Layout;
 
 use crate::runner::{HeadlessConfig, run_matches};
 
-/// Matches per opponent and seed, players per team, round limit and seeds
-/// of the proof runs: a fixed scenario, not balance data.
+/// Matches per opponent, team size and seed, the team sizes, round limit
+/// and seeds of the proof runs: a fixed scenario, not balance data.
 pub const PROOF_MATCHES: usize = 4;
-pub const PROOF_TEAM_SIZE: usize = 2;
+pub const PROOF_TEAM_SIZES: [usize; 2] = [1, 2];
 pub const PROOF_ROUND_TICKS: u64 = 180 * TICKS_PER_SECOND;
 pub const PROOF_SEEDS: [u64; 4] = [1, 2, 3, 4];
+
+/// Each class with its own bot list and the opponents its proof plays:
+/// itself, the classes proved before it and the default class.
+pub const PROOFS: [(Class, &[Class]); 2] = [
+    (Class::Gladiator, &[Class::Gladiator, Class::DEFAULT]),
+    (
+        Class::Nightblade,
+        &[Class::Nightblade, Class::Gladiator, Class::DEFAULT],
+    ),
+];
 
 /// What a proof found.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Proof {
     pub class: Class,
-    /// Each seed and opponent with how often the class (team 0) used each
-    /// ability (ability id to count) and how many matches finished.
+    /// Each seed, opponent and team size with how often the class (team
+    /// 0) used each ability (ability id to count) and how many matches
+    /// finished.
     pub runs: Vec<Run>,
-    /// Abilities of the kit no run used, in kit order.
-    pub unused: Vec<&'static str>,
+    /// Each team size with the abilities of the kit that apply there that
+    /// no run of that size used, in kit order.
+    pub unused: Vec<(usize, &'static str)>,
+}
+
+/// Whether `spell` can be used in a match of `team_size` a side: an
+/// ability only for a teammate other than the caster needs a team.
+pub fn applies(spell: arena_sim::spells::SpellId, team_size: usize) -> bool {
+    team_size > 1 || spell.spell().target != arena_sim::spells::SpellTarget::FriendlyNotSelf
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Run {
     pub seed: u64,
     pub opponent: Class,
+    pub team_size: usize,
     pub uses: BTreeMap<String, u64>,
     pub finished: usize,
+    /// Team 0's wins, team 1's wins and the mean match length in ticks:
+    /// information for balance, never judged.
+    pub wins: [u64; 2],
+    pub mean_ticks: u64,
     pub state_hash: u64,
 }
 
 impl Proof {
     /// Every ability's uses over all runs, in kit order.
     pub fn totals(&self) -> Vec<(&'static str, u64)> {
+        self.count(None)
+    }
+
+    /// The uses over the runs of `team_size` a side of every ability that
+    /// applies there, in kit order.
+    pub fn totals_in(&self, team_size: usize) -> Vec<(&'static str, u64)> {
+        self.count(Some(team_size))
+    }
+
+    fn count(&self, team_size: Option<usize>) -> Vec<(&'static str, u64)> {
         arena_sim::spells::class_kit(self.class)
             .spells
             .iter()
+            .filter(|&&spell| team_size.is_none_or(|size| applies(spell, size)))
             .map(|spell| {
                 let key = spell.key();
                 let total = self
                     .runs
                     .iter()
+                    .filter(|run| team_size.is_none_or(|size| run.team_size == size))
                     .map(|run| run.uses.get(key).copied().unwrap_or(0))
                     .sum();
                 (key, total)
@@ -63,14 +101,23 @@ impl Proof {
         self.totals().into_iter().min_by_key(|&(_, total)| total)
     }
 
+    /// The least used ability that applies at `team_size` over its runs.
+    pub fn lowest_in(&self, team_size: usize) -> Option<(&'static str, u64)> {
+        self.totals_in(team_size)
+            .into_iter()
+            .min_by_key(|&(_, total)| total)
+    }
+
     /// `Err` naming the unused abilities, or a run whose matches did not
     /// all finish, if any.
     pub fn check(&self) -> Result<(), String> {
         if let Some(run) = self.runs.iter().find(|run| run.finished != PROOF_MATCHES) {
             return Err(format!(
-                "{} vs {} (seed {}): {} of {PROOF_MATCHES} matches finished",
+                "{} vs {} {}v{} (seed {}): {} of {PROOF_MATCHES} matches finished",
                 self.class.id(),
                 run.opponent.id(),
+                run.team_size,
+                run.team_size,
                 run.seed,
                 run.finished
             ));
@@ -78,23 +125,31 @@ impl Proof {
         if self.unused.is_empty() {
             Ok(())
         } else {
+            let unused: Vec<String> = self
+                .unused
+                .iter()
+                .map(|(size, key)| format!("{key} ({size}v{size})"))
+                .collect();
             Err(format!(
                 "{} bots never used: {}",
                 self.class.id(),
-                self.unused.join(", ")
+                unused.join(", ")
             ))
         }
     }
 }
 
 /// Plays `class` (team 0) against each of `opponents` (team 1) on `layout`
-/// for every seed of [`PROOF_SEEDS`], counting team 0's uses only (in a
-/// mirror match the other team plays the same class).
+/// at each of [`PROOF_TEAM_SIZES`] for every seed of [`PROOF_SEEDS`],
+/// counting team 0's uses only (in a mirror match the other team plays the
+/// same class), each team size on its own.
 pub fn run(layout: &Layout, class: Class, opponents: &[Class]) -> Result<Proof, String> {
     let mut runs = Vec::new();
     for seed in PROOF_SEEDS {
         for &opponent in opponents {
-            runs.push(run_one(layout, class, opponent, seed)?);
+            for team_size in PROOF_TEAM_SIZES {
+                runs.push(run_one(layout, class, opponent, team_size, seed)?);
+            }
         }
     }
     let mut proof = Proof {
@@ -102,20 +157,30 @@ pub fn run(layout: &Layout, class: Class, opponents: &[Class]) -> Result<Proof, 
         runs,
         unused: Vec::new(),
     };
-    proof.unused = proof
-        .totals()
-        .into_iter()
-        .filter(|&(_, total)| total == 0)
-        .map(|(key, _)| key)
+    proof.unused = PROOF_TEAM_SIZES
+        .iter()
+        .flat_map(|&size| {
+            proof
+                .totals_in(size)
+                .into_iter()
+                .filter(|&(_, total)| total == 0)
+                .map(move |(key, _)| (size, key))
+        })
         .collect();
     Ok(proof)
 }
 
-/// One seed's matches of `class` against `opponent`.
-pub fn run_one(layout: &Layout, class: Class, opponent: Class, seed: u64) -> Result<Run, String> {
+/// One seed's matches of `class` against `opponent`, `team_size` a side.
+pub fn run_one(
+    layout: &Layout,
+    class: Class,
+    opponent: Class,
+    team_size: usize,
+    seed: u64,
+) -> Result<Run, String> {
     let config = HeadlessConfig {
         matches: PROOF_MATCHES,
-        team_size: PROOF_TEAM_SIZE,
+        team_size,
         round_ticks: PROOF_ROUND_TICKS,
         seed,
         map_name: "proof".into(),
@@ -127,8 +192,11 @@ pub fn run_one(layout: &Layout, class: Class, opponent: Class, seed: u64) -> Res
     Ok(Run {
         seed,
         opponent,
+        team_size,
         uses,
         finished: report.outcomes.matches_finished as usize,
+        wins: [report.outcomes.team0_wins, report.outcomes.team1_wins],
+        mean_ticks: report.duration.mean_ticks.round() as u64,
         state_hash: report.combined_state_hash,
     })
 }
@@ -137,16 +205,25 @@ pub fn run_one(layout: &Layout, class: Class, opponent: Class, seed: u64) -> Res
 mod tests {
     use super::*;
 
-    /// Phase 3 step c's proof for the Gladiator: over the seed sweep,
-    /// against itself and the test class, its bots use every ability of
-    /// its kit, and each seed plays the same way every time.
-    #[test]
-    fn gladiator_bots_use_every_ability_of_the_kit() {
+    /// Phase 3 step c's proof for `class`: over the seed sweep against each
+    /// of its opponents, its bots use every ability of its kit that applies
+    /// in 1v1 there and every one in 2v2, and each seed plays the same way
+    /// every time.
+    fn proves(class: Class) {
         let layout = arena_map::colosseum().layout;
-        let opponents = [Class::Gladiator, Class::DEFAULT];
-        let proof = run(&layout, Class::Gladiator, &opponents).unwrap();
+        let (_, opponents) = PROOFS
+            .iter()
+            .find(|(proved, _)| *proved == class)
+            .expect("a proof for the class");
+        let proof = run(&layout, class, opponents).unwrap();
         assert_eq!(proof.check(), Ok(()), "{:#?}", proof.totals());
-        assert!(proof.lowest().is_some_and(|(_, count)| count > 0));
+        for size in PROOF_TEAM_SIZES {
+            assert!(
+                proof.lowest_in(size).is_some_and(|(_, count)| count > 0),
+                "{size}v{size}: {:#?}",
+                proof.totals_in(size)
+            );
+        }
         for run in &proof.runs {
             assert!(
                 !run.uses.contains_key("pulse") && !run.uses.contains_key("quell"),
@@ -154,17 +231,32 @@ mod tests {
                 run.uses
             );
             // Each seed is deterministic.
-            let again = run_one(&layout, Class::Gladiator, run.opponent, run.seed).unwrap();
+            let again = run_one(&layout, class, run.opponent, run.team_size, run.seed).unwrap();
             assert_eq!(run, &again);
         }
-        // Team 0 alone is counted: in the mirror, a team's uses are not
-        // the sum of both.
-        let mirror = run_one(&layout, Class::Gladiator, Class::Gladiator, 1).unwrap();
+    }
+
+    #[test]
+    fn gladiator_bots_use_every_ability_of_the_kit() {
+        proves(Class::Gladiator);
+    }
+
+    #[test]
+    fn nightblade_bots_use_every_ability_of_the_kit() {
+        proves(Class::Nightblade);
+    }
+
+    /// Team 0 alone is counted: in the mirror, a team's uses are not the
+    /// sum of both.
+    #[test]
+    fn only_team_zero_is_counted() {
+        let layout = arena_map::colosseum().layout;
+        let mirror = run_one(&layout, Class::Gladiator, Class::Gladiator, 2, 1).unwrap();
         let report = run_matches(
             &layout,
             &HeadlessConfig {
                 matches: PROOF_MATCHES,
-                team_size: PROOF_TEAM_SIZE,
+                team_size: 2,
                 round_ticks: PROOF_ROUND_TICKS,
                 seed: 1,
                 map_name: "proof".into(),
@@ -175,5 +267,20 @@ mod tests {
         .unwrap();
         assert_eq!(mirror.uses, report.ability_uses[0]);
         assert!(!report.ability_uses[1].is_empty());
+    }
+
+    /// Every class with its own bot list has a proof.
+    #[test]
+    fn every_class_with_a_list_is_proved() {
+        for class in Class::ALL {
+            let own = crate::bots::BOT_FILES
+                .iter()
+                .any(|file| file.path == format!("assets/data/bots/{}.toml", class.id()));
+            let proved = PROOFS.iter().any(|(proved, _)| *proved == class);
+            // The PlagueDoctor's list is the test classes' old policy.
+            if class != Class::PlagueDoctor {
+                assert_eq!(own, proved, "{class:?}");
+            }
+        }
     }
 }

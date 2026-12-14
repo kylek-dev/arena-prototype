@@ -609,7 +609,7 @@ Recipe per class (each step a slice or a short stack):
   main effect, plus the kit's signature interaction (for example Catching
   Fever spreading, Tears collapsing, bonds sharing damage). A headless
   scenario per class vs a fixed opponent.
-- [ ] **c. Bot play.** (Gladiator done 2026-12-13: data-driven bot lists in `assets/data/bots/` (ADR 0126), a seed-swept proof using every ability, the class playable.) A data-driven priority list per class so bots use
+- [ ] **c. Bot play.** (Nightblade done 2026-12-13: a 36-rule bot list with holds, ally targets and combat conditions, bots walking to the map centre when they see no enemy, a per-format seed-swept proof, the class playable.) (Gladiator done 2026-12-13: data-driven bot lists in `assets/data/bots/` (ADR 0126), a seed-swept proof using every ability, the class playable.) A data-driven priority list per class so bots use
   the kit sensibly (builders, spenders, interrupts, defensives at low
   health, Break Free on long control, attacking enemy summons and
   companions when sensible, from 1.10c). Proof: a bot-vs-bot headless run per

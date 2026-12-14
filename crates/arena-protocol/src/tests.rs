@@ -3715,9 +3715,9 @@ fn seat_classes_decode_within_bounds() {
     }
     // A class without a kit cannot be seated, even with its own resources.
     let mut unbuilt = snapshot.clone();
-    let kit = arena_sim::spells::class_kit(Class::Nightblade);
+    let kit = arena_sim::spells::class_kit(Class::Sunwarden);
     assert!(!kit.playable);
-    unbuilt.fighters[0].class = WireClass(Class::Nightblade);
+    unbuilt.fighters[0].class = WireClass(Class::Sunwarden);
     unbuilt.fighters[0].health = kit.max_health;
     unbuilt.fighters[0].resources = WireResources(
         Resources::from_slice(&kit.resources.iter().map(|r| r.start).collect::<Vec<_>>()).unwrap(),

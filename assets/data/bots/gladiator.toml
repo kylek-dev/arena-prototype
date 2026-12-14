@@ -9,6 +9,11 @@
 
 class = "gladiator"
 
+# With nobody in sight (enemies hidden in stealth or untargetable), the bot
+# walks to the middle of the floor and stops within this many millimetres
+# of it, inside a stealth's detection radius, so hidden teams meet.
+search_arrive_mm = 500
+
 # ---- Loss of control and interrupts ------------------------------------
 
 # Break Free (ADR 0104) once a stun, incapacitate or fear has held a
