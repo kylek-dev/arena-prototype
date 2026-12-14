@@ -43,6 +43,30 @@ export type SpellKey =
   | "gloomscar"
   | "shade_pact"
   | "pall_of_night"
+  | "anvil_blow"
+  | "chainsweep"
+  | "searbrand"
+  | "molten_vigil"
+  | "crucible_blow"
+  | "sundown"
+  | "chainbite"
+  | "anvilfall"
+  | "kiln_flash"
+  | "shackle_wrap"
+  | "hobbling_chain"
+  | "chain_haul"
+  | "slagskin"
+  | "tempered_hide"
+  | "ember_mend"
+  | "chainvault"
+  | "kindled_stride"
+  | "slagburn"
+  | "scour"
+  | "burn_clean"
+  | "rescue_chain"
+  | "hearthring"
+  | "sun_tithe"
+  | "white_heat"
   | "pulse"
   | "rift_bolt"
   | "quell"
@@ -233,7 +257,7 @@ export type SpellCondition =
   | { readonly type: "TargetHealthAbove" | "TargetHealthBelow"; readonly percent: number }
   | { readonly type: "TargetHasAura" | "TargetLacksAura"; readonly ability: SpellKey; readonly own: boolean }
   | { readonly type: "CasterHasAura"; readonly ability: SpellKey }
-  | { readonly type: "TargetStunned" | "TargetLostControl" }
+  | { readonly type: "TargetStunned" | "TargetLostControl" | "TargetSlowedOrRooted" }
   /* Stealth (ADR 0112): the caster is stealthed; the caster stands in the
    * target's rear half (not a cast gate). */
   | { readonly type: "CasterStealthed" | "CasterBehind" | "IsCastTarget" }
@@ -317,6 +341,9 @@ export type SpellEffectData = (
       readonly category?: DamageCategory;
       /** Blows to (done) or from (taken) the aura's caster do not count. */
       readonly exceptCaster?: boolean;
+      /** A `DamageTaken`'s own school, over the ability's (ADR 0107 as
+       * amended in Sunwarden step a: Crucible Blow's Radiant debuff). */
+      readonly school?: string;
     }
   | {
       readonly type: "HealingDone";

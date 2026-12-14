@@ -23,13 +23,19 @@ pub const PROOF_ROUND_TICKS: u64 = 180 * TICKS_PER_SECOND;
 pub const PROOF_SEEDS: [u64; 4] = [1, 2, 3, 4];
 
 /// Each class with its own bot list and the opponents its proof plays:
-/// itself, the classes proved before it and the default class.
-pub const PROOFS: [(Class, &[Class]); 2] = [
+/// for the Gladiator and the Nightblade, itself, the classes proved before
+/// it and the default class; from the Sunwarden on, one fixed opponent
+/// (the user's decision 2026-12-13: no sweep against every class; balance
+/// across classes is Phase 4.2's). The Sunwarden's is the Nightblade, a
+/// melee diver with casts to interrupt and a cleansable wound, so every
+/// answer in its kit has something to answer.
+pub const PROOFS: [(Class, &[Class]); 3] = [
     (Class::Gladiator, &[Class::Gladiator, Class::DEFAULT]),
     (
         Class::Nightblade,
         &[Class::Nightblade, Class::Gladiator, Class::DEFAULT],
     ),
+    (Class::Sunwarden, &[Class::Nightblade]),
 ];
 
 /// What a proof found.
@@ -46,9 +52,12 @@ pub struct Proof {
 }
 
 /// Whether `spell` can be used in a match of `team_size` a side: an
-/// ability only for a teammate other than the caster needs a team.
+/// ability only for a teammate other than the caster needs a team, and a
+/// passive ability (Sun Tithe's procs, White Heat's aura) is never cast.
 pub fn applies(spell: arena_sim::spells::SpellId, team_size: usize) -> bool {
-    team_size > 1 || spell.spell().target != arena_sim::spells::SpellTarget::FriendlyNotSelf
+    let def = spell.spell();
+    def.spell_type != arena_sim::spells::SpellType::Passive
+        && (team_size > 1 || def.target != arena_sim::spells::SpellTarget::FriendlyNotSelf)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -81,7 +90,10 @@ impl Proof {
         arena_sim::spells::class_kit(self.class)
             .spells
             .iter()
-            .filter(|&&spell| team_size.is_none_or(|size| applies(spell, size)))
+            .filter(|&&spell| match team_size {
+                Some(size) => applies(spell, size),
+                None => spell.spell().spell_type != arena_sim::spells::SpellType::Passive,
+            })
             .map(|spell| {
                 let key = spell.key();
                 let total = self
@@ -244,6 +256,11 @@ mod tests {
     #[test]
     fn nightblade_bots_use_every_ability_of_the_kit() {
         proves(Class::Nightblade);
+    }
+
+    #[test]
+    fn sunwarden_bots_use_every_ability_of_the_kit() {
+        proves(Class::Sunwarden);
     }
 
     /// Team 0 alone is counted: in the mirror, a team's uses are not the

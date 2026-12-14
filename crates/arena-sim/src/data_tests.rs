@@ -1526,12 +1526,13 @@ fn shipped_classes_have_their_kits() {
         // each is its file's own.
         assert!(file.health_pool > 0, "{class:?}");
         assert!(!file.resources.is_empty(), "{class:?}");
-        // The Gladiator and the Nightblade since their bots play their
-        // kits (Phase 3c, ADR 0126).
+        // The Gladiator, the Nightblade and the Sunwarden since their bots
+        // play their kits (Phase 3c, ADR 0126).
         let playable = matches!(
             class,
             Class::Gladiator
                 | Class::Nightblade
+                | Class::Sunwarden
                 | Class::PlagueDoctor
                 | Class::Test
                 | Class::TestMelee
@@ -4363,6 +4364,32 @@ fn a_physical_schools_effects_are_never_dispellable() {
     let martial = data.ability(data.spell_id("clout").unwrap());
     assert!(is_martial(martial, Some(data.rules())));
     assert!(!is_martial(martial, None));
+}
+
+/// A `DamageTaken` effect's own `school` (ADR 0107, amended for the
+/// Sunwarden's Crucible Blow) makes it a spell's effect inside a martial
+/// ability: a Magic debuff after a Martial blow is valid with a spell
+/// school named on the effect, refused without it.
+#[test]
+fn a_damage_taken_effect_of_its_own_spell_school_may_be_magic() {
+    let blow = |school: &str| {
+        let effects = format!(
+            "[{{ type = \"Damage\", amount = 10, categories = [\"Physical\"] }}, \
+             {{ type = \"DamageTaken\", percent = 10, duration_ms = 1_000{school}, dispel = \"Magic\" }}]"
+        );
+        area_ability("Enemy", 0, "EFFECTS", "")
+            .replace("\"Alchemy\"", "\"Martial\"")
+            .replace("dispel = \"Magic\"\neffects", "dispel = \"None\"\neffects")
+            .replace("EFFECTS", &effects)
+    };
+    assert_error(
+        &with_ability(&blow("")).expect_err("a martial Magic debuff"),
+        &[
+            "area_probe",
+            "a physical or martial ability's effects are never dispellable",
+        ],
+    );
+    with_ability(&blow(", school = \"Alchemy\"")).unwrap();
 }
 
 /// The damage categories Radiant, Arcane and Water (ADR 0107) read like
@@ -7710,6 +7737,152 @@ fn the_nightblade_guide_matches_its_data() {
     for id in &shade.mirror.as_ref().unwrap().abilities {
         assert!(tooltip.contains(&ability(id).name), "{id} in {tooltip:?}");
     }
+}
+
+const SUNWARDEN_KIT: &str = include_str!("../../../docs/classes/sunwarden.md");
+
+/// The Sunwarden's data holds every ability and passive of its kit file by
+/// name and nothing else (Phase 3 step a), and carries the user's
+/// decisions for it (2026-12-13) as shapes: every hammer and chain ability
+/// a weapon blow in the Weapon school and every other one a Radiant spell;
+/// every lasting Radiant effect Magic and every weapon one undispellable
+/// (Crucible Blow's Radiant debuff, Slagburn's healing reduction and the
+/// passives' hidden abilities aside); Molten Vigil raising every Zeal gain
+/// and splashing Searbrand; Chainvault blocked by roots; Rescue Chain a
+/// pull roots stop; Slagskin's Zeal from every enemy hit while it lasts;
+/// Sun Tithe's shield on the lowest ally in reach, larger in the Vigil;
+/// Chainsweep's gain turning on a slowed or rooted target. Its passives'
+/// abilities (`passive = true`) are no kit-file abilities. Playable since
+/// its bots play the kit (step c). Names and shapes only, never numbers.
+#[test]
+fn the_sunwarden_data_holds_its_kit_file() {
+    use crate::dispel::DispelType;
+    let data = CombatData::embedded();
+    let file = data.class_of(Class::Sunwarden).unwrap();
+    let (abilities, passives) = kit_file_names(SUNWARDEN_KIT);
+    assert_eq!(abilities.len(), 23, "{abilities:?}");
+    assert!(abilities.contains(&"Break Free (shared)"));
+    let own: Vec<&str> = file
+        .abilities
+        .iter()
+        .filter(|a| !a.passive)
+        .map(|a| a.name.as_str())
+        .collect();
+    let expected: Vec<&str> = abilities
+        .iter()
+        .copied()
+        .filter(|name| *name != "Break Free (shared)")
+        .collect();
+    assert_eq!(own, expected);
+    assert_eq!(passives, ["Sun Tithe", "White Heat"]);
+    let names: Vec<&str> = file.passives.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, passives);
+    let hidden: Vec<&str> = file
+        .abilities
+        .iter()
+        .filter(|a| a.passive)
+        .map(|a| a.name.as_str())
+        .collect();
+    assert_eq!(hidden, passives, "each passive's hidden ability");
+    assert_eq!(file.auto_attack.weapon, Weapon::OneHanded);
+    assert!(file.attack.as_ref().is_some_and(|attack| attack.weapon));
+    assert!(file.emblem.is_some());
+    for passive in &file.passives {
+        assert!(passive.icon_id.is_some(), "{}", passive.id);
+    }
+    let fixture_ids: Vec<&str> = [Class::Test, Class::TestMelee]
+        .into_iter()
+        .flat_map(|class| &data.class_of(class).unwrap().abilities)
+        .map(|ability| ability.id.as_str())
+        .collect();
+    let ability = |id: &str| {
+        file.abilities
+            .iter()
+            .find(|ability| ability.id == id)
+            .unwrap_or_else(|| panic!("{id}"))
+    };
+    for ability in &file.abilities {
+        assert!(
+            !fixture_ids.contains(&ability.id.as_str()),
+            "{}",
+            ability.id
+        );
+        // A passive's hidden ability names no icon: it shows its passive's
+        // (the loader requires none of it).
+        assert_eq!(
+            ability.icon_id.is_some(),
+            !ability.passive,
+            "{}",
+            ability.id
+        );
+        assert!(ability.tooltip.is_some(), "{}", ability.id);
+        match ability.school.as_str() {
+            "Weapon" => assert!(ability.weapon, "{}", ability.id),
+            "Radiant" => assert!(!ability.weapon, "{}", ability.id),
+            other => panic!("{}: school {other}", ability.id),
+        }
+        // Radiant effects Magic, weapon effects `None`.
+        for leaf in ability.leaves() {
+            if !leaf.lasts() || ability.passive {
+                continue;
+            }
+            let dispel = leaf.own_dispel().or(ability.dispel);
+            let healing_reduction = matches!(leaf, EffectData::HealingTaken { .. });
+            let expected = if healing_reduction {
+                DispelType::Undispellable
+            } else if ability.school == "Radiant" || ability.id == "crucible_blow" {
+                DispelType::Magic
+            } else {
+                DispelType::Undispellable
+            };
+            // Crucible Blow's blow itself leaves nothing; its debuff is
+            // Radiant (its own school) and Magic.
+            assert_eq!(dispel, Some(expected), "{}", ability.id);
+        }
+    }
+    // Molten Vigil: every Zeal gain raised, Searbrand splashing.
+    let vigil = ability("molten_vigil");
+    assert!(vigil.effects.iter().any(|effect| matches!(
+        effect,
+        EffectData::ResourceRates { resource, gain_percent, .. }
+            if resource == "Zeal" && *gain_percent > 0
+    )));
+    assert!(vigil.effects.iter().any(|effect| matches!(
+        effect,
+        EffectData::ModifyAbilities { abilities, splash: Some(_), .. }
+            if abilities.iter().any(|a| a == "searbrand")
+    )));
+    // Chainvault: a charge roots stop; Rescue Chain a pull to the caster.
+    assert!(ability("chainvault").effects.iter().any(|effect| matches!(
+        effect,
+        EffectData::Charge {
+            blocked_by_root: true,
+            ..
+        }
+    )));
+    assert!(
+        ability("rescue_chain")
+            .effects
+            .iter()
+            .any(|effect| matches!(effect, EffectData::Pull { .. }))
+    );
+    // Chainsweep's gain turns on a slowed or rooted target.
+    assert!(ability("chainsweep").effects.iter().any(|effect| matches!(
+        effect,
+        EffectData::Conditional {
+            condition: ConditionData::TargetSlowedOrRooted,
+            ..
+        }
+    )));
+    // Slagskin's Zeal: every hit taken while it lasts.
+    assert!(file.resources.iter().flat_map(|r| &r.gains).any(|gain| {
+        gain.trigger == GainTrigger::OnDamageTaken && gain.while_aura.as_deref() == Some("slagskin")
+    }));
+    // Playable and offered: its own kit closed by the shared Break Free,
+    // the guide complete but unchecked (step f).
+    assert!(file.playable && !file.fixture);
+    assert!(data.is_playable(Class::Sunwarden) && data.is_offered(Class::Sunwarden));
+    assert!(!file.guide.checked);
 }
 
 /// The attack input of a class (ADR 0125, the user's decision 2026-12-13):

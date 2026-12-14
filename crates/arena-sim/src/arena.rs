@@ -12327,7 +12327,9 @@ mod tests {
     // Rules 38: the Nightblade's fixtures' cooldowns before Break Free's.
     // The balance slice after the Nightblade measurement (data only): the
     // shield fixtures' blow (`test_strike`) cooldown before Break Free's.
-    const GOLDEN_STATE_HASH: u64 = 3_370_457_628_852_037_648;
+    // Rules 39: the Sunwarden's kit (Phase 3 slice 1) moved the spell
+    // indices after it.
+    const GOLDEN_STATE_HASH: u64 = 15_006_571_095_470_086_576;
 }
 
 #[path = "arena_zones.rs"]
@@ -12441,3 +12443,7 @@ mod gladiator_tests;
 #[cfg(test)]
 #[path = "arena_nightblade_tests.rs"]
 mod nightblade_tests;
+
+#[cfg(test)]
+#[path = "arena_sunwarden_tests.rs"]
+mod sunwarden_tests;

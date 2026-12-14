@@ -27,7 +27,7 @@ use crate::policy::Rng;
 /// Every bot file, embedded. A class with no file of its own plays the
 /// list of the first class it `includes` (the test classes play the
 /// PlagueDoctor's); every class a seat may play must have one or the other.
-pub const BOT_FILES: [Source<'static>; 3] = [
+pub const BOT_FILES: [Source<'static>; 4] = [
     Source {
         path: "assets/data/bots/gladiator.toml",
         text: include_str!("../../../assets/data/bots/gladiator.toml"),
@@ -39,6 +39,10 @@ pub const BOT_FILES: [Source<'static>; 3] = [
     Source {
         path: "assets/data/bots/plaguedoctor.toml",
         text: include_str!("../../../assets/data/bots/plaguedoctor.toml"),
+    },
+    Source {
+        path: "assets/data/bots/sunwarden.toml",
+        text: include_str!("../../../assets/data/bots/sunwarden.toml"),
     },
 ];
 
@@ -179,6 +183,14 @@ pub enum ConditionData {
     TargetFree,
     /// The target bears an absorb shield.
     TargetShielded,
+    /// The target is rooted or slowed (Chainsweep's larger gain).
+    TargetSnared,
+    /// The bot bears an effect the rule's own cleanse takes (its types and
+    /// categories, from the ability's data): Burn Clean's damage over
+    /// time. The rule's ability must cleanse.
+    Afflicted,
+    /// The target (an ally, for an `Ally` rule) bears such an effect.
+    TargetAfflicted,
     /// The bot is rooted or slowed.
     Snared,
     /// The bot has been stunned, incapacitated or feared for at least
@@ -256,6 +268,9 @@ pub enum Condition {
     TargetLostControl,
     TargetFree,
     TargetShielded,
+    TargetSnared,
+    Afflicted,
+    TargetAfflicted,
     Snared,
     LostControlFor {
         ticks: u64,
@@ -650,6 +665,19 @@ fn resolve_condition(
         ConditionData::TargetLostControl => Condition::TargetLostControl,
         ConditionData::TargetFree => Condition::TargetFree,
         ConditionData::TargetShielded => Condition::TargetShielded,
+        ConditionData::TargetSnared => Condition::TargetSnared,
+        ConditionData::Afflicted | ConditionData::TargetAfflicted => {
+            if ability.and_then(cleanse_of).is_none() {
+                errors.push(format!(
+                    "{at}: `Afflicted` and `TargetAfflicted` need a rule whose ability cleanses"
+                ));
+            }
+            if matches!(data, ConditionData::Afflicted) {
+                Condition::Afflicted
+            } else {
+                Condition::TargetAfflicted
+            }
+        }
         ConditionData::Snared => Condition::Snared,
         ConditionData::LostControlFor { at_least_ms } => {
             if *at_least_ms == 0 {
@@ -823,6 +851,24 @@ fn above(health: u32, max: u32, percent: u32) -> bool {
     u64::from(health) * 100 > u64::from(max) * u64::from(percent)
 }
 
+/// The cleanse rule of `ability`, if it cleanses.
+fn cleanse_of(ability: SpellId) -> Option<&'static arena_sim::dispel::CleanseRule> {
+    ability
+        .spell()
+        .leaves()
+        .into_iter()
+        .find_map(|effect| match effect {
+            arena_sim::spells::SpellEffect::Cleanse { rule, .. } => Some(rule),
+            _ => None,
+        })
+}
+
+/// Whether `fighter` bears an effect `ability`'s cleanse takes, by its own
+/// types and categories (ADR 0105).
+fn afflicted(fighter: &Combatant, ability: SpellId) -> bool {
+    cleanse_of(ability).is_some_and(|rule| fighter.auras.iter().any(|aura| rule.takes(aura)))
+}
+
 fn own_aura(fighter: &Combatant, spell: SpellId, caster: Option<usize>) -> bool {
     arena_sim::conditions::has_aura(&fighter.auras, spell, caster)
 }
@@ -872,6 +918,11 @@ pub fn holds(
                     .is_some_and(|spec| matches!(spec.effect, AuraEffect::Shield))
             })
         }),
+        Condition::TargetSnared => target(&|them| them.auras.snared()),
+        Condition::Afflicted => ability.is_some_and(|ability| afflicted(me, ability)),
+        Condition::TargetAfflicted => {
+            ability.is_some_and(|ability| target(&|them| afflicted(them, ability)))
+        }
         Condition::Snared => {
             me.auras.controls().has(Control::Root)
                 || me.auras.iter().any(|aura| {
@@ -1067,8 +1118,9 @@ mod tests {
             data.rules_for(Class::PlagueDoctor)
         );
         assert!(!data.rules_for(Class::Nightblade).is_empty());
+        assert!(!data.rules_for(Class::Sunwarden).is_empty());
         // No list for a class nobody may play.
-        assert!(data.rules_for(Class::Sunwarden).is_empty());
+        assert!(data.rules_for(Class::Necromancer).is_empty());
     }
 
     #[test]
@@ -1176,8 +1228,8 @@ mod tests {
         );
         // A class nobody may play yet has no bots.
         let errors = with(Source {
-            path: "assets/data/bots/sunwarden.toml",
-            text: "class = \"sunwarden\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"break_free\"\n",
+            path: "assets/data/bots/necromancer.toml",
+            text: "class = \"necromancer\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"break_free\"\n",
         })
         .expect_err("refused");
         assert!(
@@ -1293,6 +1345,56 @@ mod tests {
                 "{percent}%"
             );
         }
+    }
+
+    /// `Afflicted` reads the rule's own cleanse, from its data: Burn Clean
+    /// takes a Poison or Shadow damage over time, not a Radiant one (Magic,
+    /// another cleanse's) nor a Magic root; a rule whose ability does not
+    /// cleanse is refused.
+    #[test]
+    fn afflicted_reads_the_rules_own_cleanse() {
+        let burn_clean = SpellId::named("burn_clean");
+        let bearing = |key: &str| {
+            let spell = SpellId::named(key);
+            let effect = (0..8)
+                .find(|&effect| arena_sim::auras::aura_spec(spell, effect).is_some())
+                .unwrap();
+            let mut me = Combatant::of_class(Class::Sunwarden, Position { x: 0, z: 0 }, 0);
+            me.auras = Auras::from_list(&[Aura {
+                spell,
+                effect,
+                caster: 1,
+                remaining_ticks: 60,
+                amount: 0,
+            }])
+            .unwrap();
+            me
+        };
+        for (key, taken) in [
+            ("blight", true),
+            ("hollow_rend", true),
+            ("slagburn", false),
+            ("thornbind", false),
+        ] {
+            let me = bearing(key);
+            let ally = bearing(key);
+            let fighters = [me, ally];
+            let v = view(&fighters, Some(1));
+            assert_eq!(
+                holds(&Condition::Afflicted, &v, Some(burn_clean), None),
+                taken,
+                "{key}"
+            );
+            assert_eq!(
+                holds(&Condition::TargetAfflicted, &v, Some(burn_clean), Some(1)),
+                taken,
+                "{key}"
+            );
+        }
+        assert_refused(
+            "class = \"gladiator\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"grit\"\nwhen = [{ type = \"Afflicted\" }]\n",
+            "need a rule whose ability cleanses",
+        );
     }
 
     /// Health thresholds read the bot or its target; auras, controls and

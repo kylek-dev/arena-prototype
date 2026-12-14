@@ -51,3 +51,7 @@ Classes may list `[[passives]]` (`id`, `name`, one to four `effects`): `SpellDam
 - **A dedicated cast-gate rejection.** A failed condition travels as `InvalidTarget`, so the HUD cannot say why (for example "target must be above 80% or below 20% health"). A `ConditionNotMet` rejection (a wire change) is wanted with the HUD work.
 - **The match seed must travel before crits are enabled.** `Arena::seed` is not in snapshots, `Arena::restore` or the state hash, and the server does not set it. Before `crit.enabled` or `resilience.enabled` is turned on, the seed must be set per match and carried in snapshots and restore, so client prediction, replays and rejoins roll the same.
 - Proposed for the user: the steps and window (`[100, 50, 0]`, 20 s), the window counting from the last landing, the one-kind-per-control mapping, crit chance 24%.
+
+## Amendment: the Sunwarden (2026-12-13)
+
+- **`TargetSlowedOrRooted`**, a new condition: the target bears a root or a slow (a negative movement speed aura; a stealth's own slower walk is no slow). Chainsweep's `Conditional` reads it for its larger Zeal. It reads the target, like the other target conditions, and joins the generated tables (`spells.js`, `spells.d.ts`). `RULES_VERSION` 39 (with the Sunwarden's kit).

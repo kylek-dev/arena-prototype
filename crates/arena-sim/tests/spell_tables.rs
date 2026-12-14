@@ -136,6 +136,7 @@ fn condition(condition: &ConditionData) -> String {
         }
         ConditionData::TargetStunned => "{ type: \"TargetStunned\" }".to_owned(),
         ConditionData::TargetLostControl => "{ type: \"TargetLostControl\" }".to_owned(),
+        ConditionData::TargetSlowedOrRooted => "{ type: \"TargetSlowedOrRooted\" }".to_owned(),
         ConditionData::CasterStealthed => "{ type: \"CasterStealthed\" }".to_owned(),
         ConditionData::CasterBehind => "{ type: \"CasterBehind\" }".to_owned(),
         ConditionData::Empowered => "{ type: \"Empowered\" }".to_owned(),
@@ -1006,7 +1007,30 @@ fn effect_fields(effect: &EffectData) -> String {
     }
 }
 
-fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
+/// The icon an ability shows: its own `icon_id`, or for a passive's hidden
+/// ability (`passive = true`) that names none, the icon of the passive that
+/// bears it (its `Proc` or `Threshold` ability): Sun Tithe's procs show
+/// Sun Tithe.
+fn icon_of<'a>(owner: Option<&'a data::ClassData>, ability: &'a AbilityData) -> Option<&'a str> {
+    ability.icon_id.as_deref().or_else(|| {
+        if !ability.passive {
+            return None;
+        }
+        owner?
+            .passives
+            .iter()
+            .find(|passive| {
+                passive.effects.iter().any(|effect| match effect {
+                    data::PassiveEffectData::Proc { ability: id }
+                    | data::PassiveEffectData::Threshold { ability: id, .. } => *id == ability.id,
+                    _ => false,
+                })
+            })
+            .and_then(|passive| passive.icon_id.as_deref())
+    })
+}
+
+fn row(index: usize, class: Option<&str>, ability: &AbilityData, icon: Option<&str>) -> String {
     let target = match ability.target_type {
         TargetType::Enemy => "Enemy",
         TargetType::Friendly => "Friendly",
@@ -1164,10 +1188,7 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData) -> String {
         "  {{\n    id: {},\n    index: {index},\n    name: {},\n    icon: {},\n    class: {},\n    target: \"{target}\",\n    resource: {},\n    cost: {},\n{resources}    castMs: {},\n    cooldownMs: {},\n    gcd: \"{gcd}\",\n    gcdMs: {gcd_ms},\n    rangeMm: {},\n    minRangeMm: {},\n    groundRadiusMm: {ground_radius},\n    castWhileMoving: {},\n    school: {},\n    weapon: {},\n    dispel: {},\n    usableWhile: [{}],\n    conditions: [{}],\n    effects: [\n{}\n    ],\n  }},\n",
         quote(&ability.id),
         quote(&ability.name),
-        ability
-            .icon_id
-            .as_deref()
-            .map_or_else(|| "null".to_owned(), quote),
+        icon.map_or_else(|| "null".to_owned(), quote),
         class.map_or_else(|| "null".to_owned(), quote),
         quote(&ability.resource),
         ability.resource_cost,
@@ -1421,8 +1442,10 @@ fn table(data: &CombatData) -> String {
     );
     for spell in data.spell_ids() {
         // A shared ability (ADR 0104) has no class of its own: `null`.
-        let class = data.owner(spell).map(|class| class.id.as_str());
-        out.push_str(&row(spell.index(), class, data.ability(spell)));
+        let owner = data.owner(spell);
+        let class = owner.map(|class| class.id.as_str());
+        let ability = data.ability(spell);
+        out.push_str(&row(spell.index(), class, ability, icon_of(owner, ability)));
     }
     out.push_str("];\n\n");
     out.push_str(
@@ -1532,7 +1555,7 @@ export type SpellCondition =
   | {{ readonly type: \"TargetHealthAbove\" | \"TargetHealthBelow\"; readonly percent: number }}
   | {{ readonly type: \"TargetHasAura\" | \"TargetLacksAura\"; readonly ability: SpellKey; readonly own: boolean }}
   | {{ readonly type: \"CasterHasAura\"; readonly ability: SpellKey }}
-  | {{ readonly type: \"TargetStunned\" | \"TargetLostControl\" }}
+  | {{ readonly type: \"TargetStunned\" | \"TargetLostControl\" | \"TargetSlowedOrRooted\" }}
   /* Stealth (ADR 0112): the caster is stealthed; the caster stands in the
    * target's rear half (not a cast gate). */
   | {{ readonly type: \"CasterStealthed\" | \"CasterBehind\" | \"IsCastTarget\" }}
@@ -1616,6 +1639,9 @@ export type SpellEffectData = (
       readonly category?: DamageCategory;
       /** Blows to (done) or from (taken) the aura's caster do not count. */
       readonly exceptCaster?: boolean;
+      /** A `DamageTaken`'s own school, over the ability's (ADR 0107 as
+       * amended in Sunwarden step a: Crucible Blow's Radiant debuff). */
+      readonly school?: string;
     }}
   | {{
       readonly type: \"HealingDone\";
@@ -2509,4 +2535,30 @@ fn the_table_carries_every_class_guide() {
             }
         }
     }
+}
+
+/// A passive's hidden ability with no icon of its own shows its passive's:
+/// Sun Tithe's procs and White Heat's aura show Sun Tithe and White Heat;
+/// an ability that names one keeps it.
+#[test]
+fn hidden_abilities_show_their_passives_icon() {
+    let data = CombatData::embedded();
+    let icon = |id: &str| {
+        let spell = data.spell_id(id).unwrap();
+        icon_of(data.owner(spell), data.ability(spell)).map(str::to_owned)
+    };
+    assert_eq!(icon("sun_tithe").as_deref(), Some("sun-tithe"));
+    assert_eq!(icon("white_heat").as_deref(), Some("white-heat"));
+    assert_eq!(icon("searbrand").as_deref(), Some("searbrand"));
+    let js = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/src/generated/spells.js"),
+    )
+    .unwrap();
+    assert!(js.contains("id: \"sun_tithe\",\n    index:"));
+    let row = &js[js.find("id: \"sun_tithe\"").unwrap()..];
+    assert!(
+        row[..200].contains("icon: \"sun-tithe\""),
+        "{}",
+        &row[..200]
+    );
 }

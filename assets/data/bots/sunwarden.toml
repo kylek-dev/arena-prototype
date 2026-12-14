@@ -1,0 +1,350 @@
+# The Sunwarden's bot priority list (ADR 0126; format: docs/BOTS.md), from
+# its gameplay loop in docs/classes/sunwarden.md and the guide in
+# assets/data/classes/sunwarden.toml: close with Chainvault and Chain Haul,
+# build Zeal with Anvil Blow, Chainsweep (more on a slowed or rooted
+# target) and Hobbling Chain, keep Slagburn up, spend on Searbrand at high
+# Zeal (keeping White Heat) and freely inside Molten Vigil, open the burst
+# with Anvilfall, Molten Vigil and Crucible Blow, and finish with Sundown;
+# Chainbite on casts; Slagskin, Tempered Hide and Ember Mend when hurt;
+# Kiln Flash, Shackle Wrap, Hearthring and Rescue Chain to protect the team;
+# Burn Clean a cleansable damage over time. The first rule that fires each
+# tick wins; with none, the bot presses its attack input (its forge hammer
+# engages the target). Every threshold is proposed, user to tune.
+
+class = "sunwarden"
+
+# With nobody in sight (enemies hidden in stealth or untargetable), the bot
+# walks to the middle of the floor and stops within this many millimetres
+# of it, inside a stealth's detection radius, so hidden teams meet.
+search_arrive_mm = 500
+
+# ---- Loss of control and interrupts ------------------------------------
+
+# Break Free (ADR 0104) once a stun, incapacitate or fear has held a
+# reaction time (667 ms, 20 ticks).
+[[rules]]
+ability = "break_free"
+when = [{ type = "LostControlFor", at_least_ms = 667 }]
+
+# Chainbite any enemy within 8 m whose cast or channel has run a reaction
+# time (467 ms, 14 ticks): a stopped heal or big cast.
+[[rules]]
+ability = "chainbite"
+on = "AnyEnemy"
+when = [{ type = "TargetCasting", at_least_ms = 467 }]
+
+# ---- Defensives --------------------------------------------------------
+
+# Slagskin against a major burst: when hurt, or earlier while the target
+# bears its burst cooldown (Moonless Hour, Roar of the Stands, Molten Vigil,
+# Umbral Double's shade). The hits it takes feed Zeal.
+[[rules]]
+ability = "slagskin"
+when = [
+  { type = "HealthBelow", percent = 60 },
+  { type = "InCombat" },
+]
+
+[[rules]]
+ability = "slagskin"
+when = [
+  { type = "HealthBelow", percent = 85 },
+  { type = "TargetHasAura", ability = "moonless_hour", own = false },
+  { type = "TargetWithin", mm = 8_000 },
+]
+
+[[rules]]
+ability = "slagskin"
+when = [
+  { type = "HealthBelow", percent = 85 },
+  { type = "TargetHasAura", ability = "roar_of_the_stands", own = false },
+  { type = "TargetWithin", mm = 8_000 },
+]
+
+[[rules]]
+ability = "slagskin"
+when = [
+  { type = "HealthBelow", percent = 85 },
+  { type = "TargetHasAura", ability = "molten_vigil", own = false },
+  { type = "TargetWithin", mm = 8_000 },
+]
+
+# Tempered Hide, the minor trade, early in a brawl at close quarters, not
+# stacked on Slagskin.
+[[rules]]
+ability = "tempered_hide"
+when = [
+  { type = "HealthBelow", percent = 85 },
+  { type = "InCombat" },
+  { type = "EnemiesWithin", within_mm = 8_000, at_least = 1 },
+  { type = "LacksAura", ability = "slagskin" },
+]
+
+# Kiln Flash peels a dive: two enemies on top of the Sunwarden, or one
+# while it is hurt (then Ember Mend behind the flash).
+[[rules]]
+ability = "kiln_flash"
+when = [{ type = "EnemiesWithin", within_mm = 6_000, at_least = 2 }]
+
+[[rules]]
+ability = "kiln_flash"
+when = [
+  { type = "HealthBelow", percent = 70 },
+  { type = "EnemiesWithin", within_mm = 6_000, at_least = 1 },
+]
+
+# Or once Slagskin is spent and the trade still goes badly, to mend
+# behind it.
+[[rules]]
+ability = "kiln_flash"
+when = [
+  { type = "HealthBelow", percent = 85 },
+  { type = "Cooling", ability = "slagskin" },
+  { type = "EnemiesWithin", within_mm = 6_000, at_least = 1 },
+]
+
+# Ember Mend: itself when hurt, or behind its own Kiln Flash; the most hurt
+# ally.
+[[rules]]
+ability = "ember_mend"
+when = [{ type = "HealthBelow", percent = 50 }]
+
+[[rules]]
+ability = "ember_mend"
+when = [
+  { type = "HealthBelow", percent = 85 },
+  { type = "TargetHasAura", ability = "kiln_flash" },
+]
+
+[[rules]]
+ability = "ember_mend"
+on = "Ally"
+when = [{ type = "TargetHealthBelow", percent = 50 }]
+
+# ---- Team protection ---------------------------------------------------
+
+# Rescue Chain pulls a hurt or controlled ally to the Sunwarden's side,
+# where Sun Tithe and Hearthring reach it.
+[[rules]]
+ability = "rescue_chain"
+on = "Ally"
+when = [
+  { type = "TargetHealthBelow", percent = 60 },
+  { type = "TargetBeyond", mm = 5_000 },
+]
+
+[[rules]]
+ability = "rescue_chain"
+on = "Ally"
+when = [
+  { type = "TargetLostControl" },
+  { type = "TargetHealthBelow", percent = 80 },
+  { type = "TargetBeyond", mm = 4_000 },
+]
+
+# Hearthring at a hurt ally's feet, or its own when it is hurt.
+[[rules]]
+ability = "hearthring"
+on = "Ally"
+when = [{ type = "TargetHealthBelow", percent = 60 }]
+
+[[rules]]
+ability = "hearthring"
+on = "Self"
+when = [
+  { type = "HealthBelow", percent = 80 },
+  { type = "InCombat" },
+]
+
+# Burn Clean a damage over time a cleanse can take: on itself, or an ally.
+[[rules]]
+ability = "burn_clean"
+on = "Self"
+when = [{ type = "Afflicted" }]
+
+[[rules]]
+ability = "burn_clean"
+on = "Ally"
+when = [{ type = "TargetAfflicted" }]
+
+# Chainvault to a hurt ally out of reach, to stand guard beside it.
+[[rules]]
+ability = "chainvault"
+on = "Ally"
+when = [
+  { type = "TargetHealthBelow", percent = 50 },
+  { type = "TargetBeyond", mm = 8_000 },
+]
+
+# Shackle Wrap the enemy beating on the Sunwarden in melee.
+[[rules]]
+ability = "shackle_wrap"
+when = [
+  { type = "HealthBelow", percent = 80 },
+  { type = "TargetWithin", mm = 3_000 },
+  { type = "InCombat" },
+]
+
+# Kindled Stride out of roots and slows while the target is out of reach.
+[[rules]]
+ability = "kindled_stride"
+when = [
+  { type = "Snared" },
+  { type = "TargetBeyond", range_of = "anvil_blow" },
+]
+
+# Chain Haul a target that broke out of reach (a fear, a slip, a kite)
+# while Chainvault cools: back to the hammer, rooted for Chainsweep.
+[[rules]]
+ability = "chain_haul"
+when = [
+  { type = "TargetBeyond", mm = 4_000 },
+  { type = "Cooling", ability = "chainvault" },
+]
+
+# Hold damage on a target its own Kiln Flash holds (any damage breaks it),
+# after the team's protection, which deals none.
+[[rules]]
+hold = true
+when = [
+  { type = "TargetControlled", control = "Incapacitate" },
+  { type = "TargetHasAura", ability = "kiln_flash" },
+]
+
+# ---- Closing in --------------------------------------------------------
+
+# Chainvault onto a target a step out of hammer reach (the opener, or after
+# a fear or a slip); Chain Haul one out of hammer reach once the vault is
+# spent: its root sets up Chainsweep's larger gain.
+[[rules]]
+ability = "chainvault"
+when = [{ type = "TargetBeyond", mm = 3_000 }]
+
+[[rules]]
+ability = "chain_haul"
+when = [
+  { type = "TargetBeyond", range_of = "anvil_blow" },
+  { type = "Cooling", ability = "chainvault" },
+]
+
+# Chain Haul a target just out of hammer reach while Chainsweep is ready:
+# its root sets up Chainsweep's larger Zeal.
+[[rules]]
+ability = "chain_haul"
+when = [
+  { type = "TargetBeyond", range_of = "anvil_blow" },
+  { type = "Ready", ability = "chainsweep" },
+]
+
+# Hobbling Chain on a target out of hammer reach that is not slowed yet.
+[[rules]]
+ability = "hobbling_chain"
+when = [
+  { type = "TargetBeyond", range_of = "anvil_blow" },
+  { type = "TargetLacksAura", ability = "hobbling_chain" },
+]
+
+# Scour as the Radiant hit from range while the target is out of reach.
+[[rules]]
+ability = "scour"
+when = [
+  { type = "TargetBeyond", range_of = "anvil_blow" },
+  { type = "ResourceAtLeast", resource = "Zeal", amount = 20 },
+]
+
+# ---- Burst and finishing -----------------------------------------------
+
+# Sundown in its window (its own cast condition).
+[[rules]]
+ability = "sundown"
+
+# Molten Vigil once the target is worn down, then Anvilfall inside it.
+[[rules]]
+ability = "molten_vigil"
+when = [
+  { type = "TargetHealthBelow", percent = 70 },
+  { type = "TargetWithin", range_of = "anvil_blow" },
+  { type = "InCombat" },
+]
+
+[[rules]]
+ability = "anvilfall"
+when = [
+  { type = "TargetFree" },
+  { type = "HasAura", ability = "molten_vigil" },
+]
+
+# Anvilfall a cast Chainbite cannot stop, or on a free target once Zeal
+# can follow it while the Vigil cools.
+[[rules]]
+ability = "anvilfall"
+when = [
+  { type = "TargetCasting", at_least_ms = 467 },
+  { type = "Cooling", ability = "chainbite" },
+]
+
+[[rules]]
+ability = "anvilfall"
+when = [
+  { type = "TargetFree" },
+  { type = "Cooling", ability = "molten_vigil" },
+  { type = "ResourceAtLeast", resource = "Zeal", amount = 35 },
+]
+
+# Crucible Blow inside the window (a stun or the Vigil), or to refill Zeal.
+[[rules]]
+ability = "crucible_blow"
+when = [{ type = "TargetLostControl" }]
+
+[[rules]]
+ability = "crucible_blow"
+when = [{ type = "HasAura", ability = "molten_vigil" }]
+
+[[rules]]
+ability = "crucible_blow"
+when = [{ type = "ResourceBelow", resource = "Zeal", amount = 40 }]
+
+# Scour a shield before the big hits.
+[[rules]]
+ability = "scour"
+on = "AnyEnemy"
+when = [{ type = "TargetShielded" }]
+
+# Slagburn kept on the target for the whole push.
+[[rules]]
+ability = "slagburn"
+when = [{ type = "TargetLacksAura", ability = "slagburn" }]
+
+# Searbrand: freely inside Molten Vigil, else from high Zeal so White Heat
+# holds after the spend.
+[[rules]]
+ability = "searbrand"
+when = [{ type = "HasAura", ability = "molten_vigil" }]
+
+[[rules]]
+ability = "searbrand"
+when = [{ type = "ResourceAtLeast", resource = "Zeal", amount = 95 }]
+
+# Scour as a spare-Zeal Radiant hit (it tithes) before Zeal caps.
+[[rules]]
+ability = "scour"
+when = [{ type = "ResourceAtLeast", resource = "Zeal", amount = 85 }]
+
+# ---- Building Zeal -----------------------------------------------------
+
+# Chainsweep, best on a slowed or rooted target; then whenever ready.
+[[rules]]
+ability = "chainsweep"
+when = [{ type = "TargetSnared" }]
+
+[[rules]]
+ability = "chainsweep"
+
+# Hobbling Chain from range while out of hammer reach.
+[[rules]]
+ability = "hobbling_chain"
+when = [{ type = "TargetBeyond", range_of = "anvil_blow" }]
+
+# Anvil Blow, the builder.
+[[rules]]
+ability = "anvil_blow"

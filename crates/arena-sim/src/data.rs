@@ -1845,6 +1845,10 @@ pub enum ConditionData {
     TargetStunned,
     /// The target has lost control (stunned, incapacitated or feared).
     TargetLostControl,
+    /// The target is rooted or slowed (a negative `MovementSpeed` aura;
+    /// stealth's own slower walk is no slow): Chainsweep's larger Zeal
+    /// gain (Sunwarden step a).
+    TargetSlowedOrRooted,
     /// The caster has at least `at_least` (default 0) and at most
     /// `at_most` (default no limit) living `unit`s (ADR 0110): `at_most =
     /// 0` is "has none". Not a cast gate.
@@ -2106,6 +2110,12 @@ pub enum EffectData {
         /// This effect's own dispel type, over the ability's (ADR 0105).
         #[serde(default)]
         dispel: Option<crate::dispel::DispelType>,
+        /// This effect's own spell school, over the ability's (ADR 0107,
+        /// amended in Sunwarden step a): Crucible Blow's Radiant debuff
+        /// after its Weapon blow, so the debuff is Magic while the blow
+        /// stays physical. Default the ability's.
+        #[serde(default)]
+        school: Option<String>,
     },
     /// Healing the bearer does changed by `percent` (default 0), plus a
     /// bonus that grows with its missing health (ADR 0103).
@@ -2876,7 +2886,9 @@ impl EffectData {
     /// This effect's own spell school, if it names one (ADR 0107).
     pub fn own_school(&self) -> Option<&str> {
         match self {
-            Self::Damage { school, .. } | Self::DamageOverTime { school, .. } => school.as_deref(),
+            Self::Damage { school, .. }
+            | Self::DamageOverTime { school, .. }
+            | Self::DamageTaken { school, .. } => school.as_deref(),
             _ => None,
         }
     }
@@ -4402,7 +4414,9 @@ fn validate_icons(
                 at: format!("{path}: class `{}` ability `{}`", class.id, ability.id),
                 field: "icon_id",
                 icon: ability.icon_id.as_deref(),
-                required,
+                // A passive's hidden ability (`passive = true`) may name
+                // none: it shows its passive's icon.
+                required: required && !ability.passive,
             });
         }
         for passive in &class.passives {
@@ -5386,6 +5400,7 @@ fn validate_condition(condition: &ConditionData, at: &str, depth: usize, errors:
         | ConditionData::CasterHasAura { .. }
         | ConditionData::TargetStunned
         | ConditionData::TargetLostControl
+        | ConditionData::TargetSlowedOrRooted
         | ConditionData::CasterStealthed
         | ConditionData::CasterBehind => {}
     }
@@ -5437,6 +5452,7 @@ fn reads_target(condition: &ConditionData) -> bool {
         | ConditionData::TargetLacksAura { .. }
         | ConditionData::TargetStunned
         | ConditionData::TargetLostControl
+        | ConditionData::TargetSlowedOrRooted
         | ConditionData::IsCastTarget => true,
     }
 }

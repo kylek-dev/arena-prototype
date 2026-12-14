@@ -1894,3 +1894,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical; only the approved numbers changed in combat data, and no test was weakened. Important (fixed): a stale Decapitate number in UI-REVIEW, and the tool's default sweep included the fixture class (now only offered classes). Minor (fixed): BACKLOG and the plan's 4.2 note.
 - **Learnings:** measure before tuning: the guess (Haft Strike) was wrong, the measurement found Pulse. Container builds are not in the gates, so a missing data path went unnoticed for weeks.
 - **Next Recommended Slice:** the Sunwarden's slice 1 (running in its own worktree), then its slice 3 and icons.
+
+## 2026-12-13 — Class kits Phase 3, Sunwarden slice 1: data, behaviour tests and bot
+- **Branch / Commit:** `auto/sunwarden-core` (built in the worktree `/home/kskel/pitborn-sunwarden` while the Nightblade finished, then moved onto the balance slice)
+- **Base / PR:** `auto/balance-pass-1` (#227), stacked
+- **Lane:** A
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 steps a–c for the Sunwarden, the first class on the faster recipe, after one round of kit questions (the user's eight decisions).
+- **Changes:** `sunwarden.toml` (22 abilities, Break Free, Sun Tithe, White Heat, health 30,000, tooltips with placeholders, guide unchecked, dispel types per decision); engine: `TargetSlowedOrRooted`, `DamageTaken` with its own school, bot conditions `TargetSnared`, `Afflicted` (reads the cleanse's own rule) and `TargetAfflicted`, the proof skips passives' hidden abilities, hidden abilities show their passive's icon; 33 behaviour tests and a headless scenario; `assets/data/bots/sunwarden.toml` and a proof against the Nightblade; the class playable; rules version 39.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1553 Rust, 70 Python plus 10 under uv, 75 node, 112 Vitest files / 829 tests; headless winner 0, the scenarios and the bot proofs; smoke 1138 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important; all 22 abilities match the kit at 300 per 1%. Minor (fixed): a comment, the cleanse condition, the hold's order, a Chain Haul rule, two tests, hidden-ability icons; Sun Tithe on summons listed as open. The 16–0 balance results come from the kit's design (self-tithe in 1v1, Shackle Wrap, stuns), raised to the user.
+- **Learnings:** building the next class in a worktree saved about an hour; moving it onto the newest branch cost three conflicts (main.rs, the golden hash, generated tables), resolved by regenerating rather than merging by hand.
+- **Next Recommended Slice:** the user's instant class swap (running in its own worktree), then the Sunwarden's slice 3 and its icons.

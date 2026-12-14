@@ -33,7 +33,7 @@ const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
 const BALANCE_USAGE: &str = "usage: arena-headless balance [--classes A,B,...] [--pair A,B]... [--sizes 1,2] [--seeds 1-4] [--matches N] [--brief]\n       (bot vs bot matches of every pair of the classes, mirrors included, or of each --pair (team 0's class, team 1's); default every playable class, 1v1 and 2v2, seeds 1 to 4, 4 matches a seed; prints a summary table, then each side's detail unless --brief; docs/BALANCE.md)";
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation, Gladiator and Nightblade scenarios and the bot proof; classes default to the test class)\n       arena-headless balance --help";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation, Gladiator, Nightblade and Sunwarden scenarios and the bot proof; classes default to the test class)\n       arena-headless balance --help";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -158,6 +158,10 @@ fn main() -> ExitCode {
             }
             if let Err(message) = run_nightblade() {
                 eprintln!("arena-headless: Nightblade scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            if let Err(message) = run_sunwarden() {
+                eprintln!("arena-headless: Sunwarden scenario: {message}");
                 return ExitCode::FAILURE;
             }
             match run_bot_proof() {
@@ -798,6 +802,49 @@ fn run_nightblade() -> Result<(), String> {
     Ok(())
 }
 
+fn run_sunwarden() -> Result<(), String> {
+    use arena_headless::sunwarden;
+    println!("Sunwarden scenario (Phase 3 step b)");
+    let layout = arena_map::colosseum().layout;
+    let report = sunwarden::run(&layout)?;
+    for (tick, step) in &report.steps {
+        println!("tick={tick}: {step:?}");
+    }
+    sunwarden::check(&report)?;
+    println!(
+        "Chainvault {} Zeal, engaged {} at {} mm, {} swing(s); Anvilfall {} ticks; Crucible in the Vigil {} Zeal, opened {}; Searbrand in the Vigil {}; purged {}; interrupted {}; Pulse in Slagskin {}; Tempered Hide {}; unrooted {}; Chainsweep {:?}; disarmed {}; Chain Haul {:?} rooted {}; flashed {}; Ember Mend {:?}; cleansed {}; Rescue Chain {:?}; Hearthring {:?}; Sun Tithe {} to the ally, {} to itself with the ally near; White Heat {}; Sundown {:?}; died {:?}; hash {:016x}",
+        report.vault_zeal,
+        report.engaged,
+        report.engaged_gap,
+        report.swings,
+        report.stun,
+        report.vigil_zeal,
+        report.opened,
+        report.vigil_brand,
+        report.purged,
+        report.interrupted,
+        report.skin_pulse,
+        report.hide,
+        report.unrooted,
+        report.sweep,
+        report.disarmed,
+        report.haul,
+        report.haul_rooted,
+        report.flashed,
+        report.mend,
+        report.cleansed,
+        report.rescue,
+        report.ring_covers,
+        report.tithes_to_ally,
+        report.tithes_to_me_with_ally_near,
+        report.white_heat,
+        report.sundown,
+        report.died,
+        report.hash
+    );
+    Ok(())
+}
+
 /// Phase 3 step c (ADR 0126): each class with a built kit and its own bot
 /// list plays bot vs bot, 1v1 and 2v2, against itself, the classes proved
 /// before it and the default class over the proof's seeds; every match
@@ -1124,7 +1171,7 @@ mod tests {
             &["--classes", "test,paladin"][..],
             &["--classes", "test,test,test"][..],
             // Known but not playable yet.
-            &["--classes", "sunwarden,test"][..],
+            &["--classes", "necromancer,test"][..],
         ] {
             assert!(parse_args(args(bad)).is_err(), "{bad:?}");
         }
@@ -1176,7 +1223,7 @@ mod tests {
         for bad in [
             &["balance", "--pair", "test"][..],
             &["balance", "--classes", "paladin"][..],
-            &["balance", "--classes", "sunwarden"][..],
+            &["balance", "--classes", "necromancer"][..],
             &["balance", "--sizes", "4"][..],
             &["balance", "--seeds", "x"][..],
             &["balance", "--matches", "0"][..],

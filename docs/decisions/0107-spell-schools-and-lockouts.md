@@ -53,6 +53,10 @@ The user decided the Gladiator and Sunwarden items; each is a school flag or an 
 - **Interrupts never lock out the Weapon school** (Disarm covers weapon blows): `lockable = false` on Weapon. An interrupt of a Weapon cast stops it but locks nothing; `lockable()` (the school fixtures' and the protocol's lock check) ignores such a school, and the loader refuses `usable_while = ["Lockout"]` on an ability of it (pointless).
 - **Per-effect schools:** a `Damage` or `DamageOverTime` effect may name its own `school`, overriding the ability's for that effect: Crucible Blow is a Physical weapon blow, then a Radiant hit in the Radiant school. An effect with a school of its own that is not physical is not a weapon blow (a parry or disarm rule sees only the blow), and the dispel physical test reads it on its own; the cast's school (its lockout and its beat) stays the ability's. The melee fixture's `test_crucible` shows it.
 
+## Amendment: the Sunwarden (2026-12-13)
+
+- **`DamageTaken` may name its own `school` too**, as `Damage` and `DamageOverTime` do, so its dispel rule reads that school rather than its ability's: Crucible Blow is a Weapon blow whose debuff is Radiant and therefore Magic (the user's decision 2026-12-13: Radiant effects are Magic, weapon effects `None`). Without its own school the debuff would be a weapon technique's and never dispellable, and the loader refuses a Magic one. The effect's school changes nothing else (the debuff still raises the damage its target takes from every source). `RULES_VERSION` 39.
+
 ## Open items (for the user)
 
 - Every school assignment above, the school list itself, and which schools are physical (Martial, Blade, Weapon).

@@ -116,6 +116,9 @@ fail without one).
 | `TargetLostControl` | | The target is stunned, incapacitated or feared. |
 | `TargetFree` | | It is none of those. |
 | `TargetShielded` | | The target bears an absorb shield. |
+| `TargetSnared` | | The target is rooted or slowed (Chainsweep's larger Zeal). |
+| `Afflicted` | | The bot bears an effect the rule's own cleanse takes, by that ability's types and categories (Burn Clean's damage over time); the rule's ability must cleanse. |
+| `TargetAfflicted` | | The target (an ally, for an `Ally` rule) bears such an effect. |
 | `Snared` | | The bot is rooted or slowed. |
 | `LostControlFor` | `at_least_ms` (1–60000) | The bot has been stunned, incapacitated or feared that long since it first saw it (diminishing returns do not shorten the wait). Break Free's rule. |
 | `ChargesAtLeast` | `count` | The rule's ability holds at least `count` charges (1 to its charges). |
@@ -145,11 +148,15 @@ a list for a class nobody may play; and a playable class with no list.
 
 Phase 3 step c requires that a class's bots use its whole kit:
 `arena_headless::bot_proof` plays the class (team 0) bot vs bot against
-itself, the classes proved before it and the default class (`PROOFS`), 1v1
+its opponents (`PROOFS`): for the Gladiator and the Nightblade itself, the
+classes proved before it and the default class; from the Sunwarden on one
+fixed opponent (the user's decision 2026-12-13: no sweep against every
+class, balance across classes is Phase 4.2's), 1v1
 and 2v2, 4 matches per opponent, team size and seed, seeds 1 to 4,
 counting team 0's uses only. Each format counts on its own: its runs must
 use every ability of the kit that can apply there (an ability only for a
-teammate, aimed at `FriendlyNotSelf` such as Shade Pact, in 2v2 alone). It
+teammate, aimed at `FriendlyNotSelf` such as Shade Pact, in 2v2 alone; a
+passive's hidden ability, never cast, in neither). It
 fails if a match does not finish, or naming any ability and format no run
 used, and reports the least used ability per format. `cargo run -p
 arena-headless` runs it after the scripted scenarios and prints the uses,
@@ -191,3 +198,33 @@ beyond 5 m; Shadeslip onto a target beyond 8 m, Moonrun beyond 10 m with
 Shadeslip spent; Gloomscar with 50 Energy on a target without it; Twilight
 Reel under 70 Dread; Crescent Toss out of reach; Twinfang Cut as the
 builder, and on an enemy summon in reach.
+
+## The Sunwarden
+
+`assets/data/bots/sunwarden.toml`, from its gameplay loop and guide; its
+proof opponent is the Nightblade (a melee diver with casts to stop and a
+cleansable wound). Break Free; Chainbite on any cast past 467 ms. Slagskin
+below 60% in combat, or below 85% while the target bears its burst
+(Moonless Hour, Roar of the Stands or Molten Vigil) within 8 m; Tempered
+Hide below 85% in combat with an enemy within 8 m and no Slagskin; Kiln
+Flash with two enemies within 6 m, or one below 70%, or one below 85% with
+Slagskin spent; Ember Mend below 50%, below 85% behind its own Kiln Flash,
+or on an ally below 50%. Rescue Chain on an ally below 60% beyond 5 m, or a
+controlled one below 80% beyond 4 m; Hearthring at an ally below 60%, or at
+its own feet below 80% in combat; Burn Clean on itself or an ally bearing
+what Burn Clean takes; Chainvault to an ally below 50% beyond 8 m;
+Shackle Wrap on a target within 3 m while below 80% in combat; Kindled
+Stride when snared with the target out of hammer reach; Chain Haul a
+target beyond 4 m while Chainvault cools; then a hold while its Kiln Flash
+holds the target (any damage breaks it). Chainvault onto a
+target beyond 3 m; Chain Haul one beyond hammer reach once
+the vault cools, or one just out of reach while Chainsweep is ready (the
+root sets up its larger Zeal); Hobbling Chain on an unslowed target out of reach; Scour
+from range with 20 Zeal. Sundown in its window; Molten Vigil once the target
+is below 70% within reach, Anvilfall inside it on a free target, on a cast
+while Chainbite cools, or with 35 Zeal while the Vigil cools; Crucible Blow
+into a control, in the Vigil, or below 40 Zeal; Scour on any shielded enemy;
+Slagburn on a target without it; Searbrand in the Vigil or from 95 Zeal
+(White Heat holds after the spend); Scour from 85; Chainsweep on a snared
+target, then whenever ready; Hobbling Chain out of reach; Anvil Blow as the
+builder.

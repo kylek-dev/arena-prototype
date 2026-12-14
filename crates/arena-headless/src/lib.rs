@@ -28,5 +28,6 @@ pub mod shields;
 pub mod spread;
 pub mod stealth;
 pub mod summons;
+pub mod sunwarden;
 pub mod telemetry;
 pub mod zones;

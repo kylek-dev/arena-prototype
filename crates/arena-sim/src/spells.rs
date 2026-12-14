@@ -548,6 +548,7 @@ fn condition_from_data(data: &'static CombatData, condition: &ConditionData) -> 
         ConditionData::CasterHasAura { ability } => SpellCondition::CasterHasAura(spell(ability)),
         ConditionData::TargetStunned => SpellCondition::TargetIsStunned,
         ConditionData::TargetLostControl => SpellCondition::TargetLostControl,
+        ConditionData::TargetSlowedOrRooted => SpellCondition::TargetSlowedOrRooted,
         ConditionData::CasterStealthed => SpellCondition::CasterStealthed,
         ConditionData::CasterBehind => SpellCondition::CasterBehind,
         ConditionData::Empowered => SpellCondition::Empowered,
@@ -1935,6 +1936,8 @@ pub enum SpellCondition {
     TargetIsStunned,
     /// Stunned, incapacitated or feared.
     TargetLostControl,
+    /// Rooted or slowed (Chainsweep).
+    TargetSlowedOrRooted,
 
     /// The caster has `at_least` to `at_most` living `summon`s (ADR 0110).
     CasterSummons {

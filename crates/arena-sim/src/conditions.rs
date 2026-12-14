@@ -86,6 +86,7 @@ pub fn holds_in(
         SpellCondition::TargetLostControl => {
             target.is_some_and(|target| target.auras.controls().lost_control())
         }
+        SpellCondition::TargetSlowedOrRooted => target.is_some_and(|target| target.auras.snared()),
         SpellCondition::CasterStealthed => crate::stealth::is_stealthed(caster.auras),
         // Behind the target (ADR 0112): in its rear half, by where both
         // stand and where it faces as the tick began.
@@ -191,5 +192,36 @@ mod tests {
         assert_eq!(count_own_auras(&marked, &[blight, clout], 0), 1);
         assert_eq!(count_own_auras(&marked, &[blight, clout], 3), 1);
         assert_eq!(count_own_auras(&none, &[blight, clout], 0), 0);
+    }
+
+    /// Chainsweep's condition (Sunwarden step a): a root or a slow holds,
+    /// a quickening or another control does not.
+    #[test]
+    fn slowed_or_rooted_reads_roots_and_slows_only() {
+        let none = Auras::EMPTY;
+        let caster = UnitView {
+            id: 0,
+            health: 100,
+            max_health: 100,
+            auras: &none,
+        };
+        let check = |keys: &[&str]| {
+            let list: Vec<Aura> = keys.iter().map(|key| aura(key, 0)).collect();
+            let auras = Auras::from_list(&list).unwrap();
+            let target = UnitView {
+                id: 1,
+                health: 100,
+                max_health: 100,
+                auras: &auras,
+            };
+            holds(&SpellCondition::TargetSlowedOrRooted, caster, Some(target))
+        };
+        assert!(!check(&[]));
+        assert!(check(&["thornbind"]), "a root");
+        assert!(check(&["hobble"]), "a slow");
+        assert!(!check(&["quicken"]), "a quickening");
+        assert!(!check(&["clout", "hush"]), "a stun and a silence");
+        assert!(check(&["quicken", "hobble"]));
+        assert!(!holds(&SpellCondition::TargetSlowedOrRooted, caster, None));
     }
 }

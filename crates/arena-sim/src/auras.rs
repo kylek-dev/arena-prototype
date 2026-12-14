@@ -713,6 +713,18 @@ impl Auras {
             .fold(Controls::NONE, Controls::with)
     }
 
+    /// Whether this fighter is rooted or slowed: a root, or a slow (a
+    /// negative `MovementSpeed` aura). Stealth's slower walk is no slow
+    /// (ADR 0112). Chainsweep's condition (ADR 0098 as amended).
+    pub fn snared(&self) -> bool {
+        self.controls().has(Control::Root)
+            || self.iter().any(|aura| {
+                aura.spec().is_some_and(
+                    |spec| matches!(spec.effect, AuraEffect::MovementSpeed(change) if change < 0),
+                )
+            })
+    }
+
     /// Who frightened this fighter (the caster of the first control still
     /// on it that makes it flee), if anyone.
     pub fn fear_source(&self) -> Option<usize> {

@@ -49,6 +49,15 @@ Phase 3 step c for the Nightblade (`auto/nightblade-bots`), every threshold prop
 - **The proof** plays 1v1 and 2v2 (`PROOF_TEAM_SIZES`), each class against itself, the classes proved before it and the default class (`PROOFS`). Each format counts on its own: every ability that can apply there must be used (an ability aimed only at a teammate other than the caster, `FriendlyNotSelf`, in 2v2 alone). It prints wins and mean match length per run, for balance, never judged.
 - The Nightblade's list (`assets/data/bots/nightblade.toml`, summarized in [BOTS.md](../BOTS.md)) passes the proof and the Nightblade is **playable**.
 
+## Amendment: the Sunwarden (2026-12-13, proposed)
+
+Phase 3 step c for the Sunwarden (`auto/sunwarden-core`), every threshold proposed for the user to tune:
+
+- **Three new conditions** join the shared vocabulary: `TargetSnared` (the target is rooted or slowed: Chainsweep's larger Zeal), `Afflicted` and `TargetAfflicted` (the bot, or its rule's target, bears an effect the rule's own cleanse takes, read from that ability's types and categories; a rule whose ability does not cleanse is refused; Burn Clean).
+- **Passive abilities are never cast**: a passive's hidden ability (`passive = true`, the Sunwarden's Sun Tithe procs and White Heat aura) is in the class kit but the proof counts only the abilities a player presses.
+- **One fixed opponent from the Sunwarden on** (the user's decision 2026-12-13: no sweep against every class; balance across classes is Phase 4.2's): `PROOFS` gives the Sunwarden only the Nightblade, a melee diver with casts to stop and a cleansable wound, so every answer in its kit has something to answer. The Gladiator and the Nightblade keep their sweeps.
+- The Sunwarden's list (`assets/data/bots/sunwarden.toml`, summarized in [BOTS.md](../BOTS.md)) passes the proof in 1v1 and 2v2 and the Sunwarden is **playable**.
+
 ## Alternatives considered
 
 - **A `[bot]` table in each class file:** keeps one file per class, but would put bot tuning inside the combat data version and the server's data. Separate files keep bots out of the rules.

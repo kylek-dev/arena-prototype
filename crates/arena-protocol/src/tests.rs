@@ -1050,10 +1050,10 @@ fn the_wire_layout_is_pinned() {
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
         // round_ticks 600 (0xD8 0x04), preparation_ticks 450 (0xC2 0x03,
-        // protocol 40, ADR 0119), rules 38, data 300 (0xAC 0x02), map 1,
+        // protocol 40, ADR 0119), rules 39, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
         [
-            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 38, 0xAC, 0x02, 1, 1, 0
+            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 39, 0xAC, 0x02, 1, 1, 0
         ]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
@@ -1108,7 +1108,9 @@ fn the_wire_layout_is_pinned() {
     // 28: a move is `Some` 1, its kind, spell index, goal (0 a point and
     // its `[x, z]` as zigzag varints, or 1 a unit and its stop), step and
     // ticks left as varints, and whether it makes its unit untargetable.
-    let shove = u8::try_from(SpellId::named("test_shove").index()).unwrap();
+    // A spell index is a varint: one byte below 128, two from there.
+    let spell_bytes = |key: &str| postcard::to_allocvec(&WireSpell::named(key)).unwrap();
+    let tail = |parts: &[&[u8]]| parts.concat();
     fighter.motion = Some(WireMotion {
         kind: WireDisplacement::Knockback,
         spell: WireSpell::named("test_shove"),
@@ -1118,10 +1120,12 @@ fn the_wire_layout_is_pinned() {
         untargetable: false,
     });
     let bytes = postcard::to_allocvec(&fighter).unwrap();
-    assert_eq!(
-        bytes[bytes.len() - 16..],
-        [1, 0, shove, 0, 2, 1, 100, 5, 0, 0, 0, 0, 0, 0, 1, 0]
-    );
+    let expected = tail(&[
+        &[1, 0],
+        &spell_bytes("test_shove"),
+        &[0, 2, 1, 100, 5, 0, 0, 0, 0, 0, 0, 1, 0],
+    ]);
+    assert_eq!(bytes[bytes.len() - expected.len()..], expected);
     fighter.motion = Some(WireMotion {
         kind: WireDisplacement::Charge,
         spell: WireSpell::named("test_rush"),
@@ -1133,14 +1137,13 @@ fn the_wire_layout_is_pinned() {
         remaining_ticks: 90,
         untargetable: false,
     });
-    let rush = u8::try_from(SpellId::named("test_rush").index()).unwrap();
     let bytes = postcard::to_allocvec(&fighter).unwrap();
-    assert_eq!(
-        bytes[bytes.len() - 18..],
-        [
-            1, 3, rush, 1, 1, 0xDC, 0x0B, 0xE8, 0x07, 90, 0, 0, 0, 0, 0, 0, 1, 0
-        ]
-    );
+    let expected = tail(&[
+        &[1, 3],
+        &spell_bytes("test_rush"),
+        &[1, 1, 0xDC, 0x0B, 0xE8, 0x07, 90, 0, 0, 0, 0, 0, 0, 1, 0],
+    ]);
+    assert_eq!(bytes[bytes.len() - expected.len()..], expected);
     // 25: an aura is its spell index, effect, caster, ticks left and what
     // it holds as a varint (a shield's amount, 0 for other auras; ADR 0103).
     let ward = WireSpell::named("test_ward");
@@ -1151,7 +1154,7 @@ fn the_wire_layout_is_pinned() {
         remaining_ticks: 40,
         amount: 6_000,
     };
-    let aura_bytes = [1, u8::try_from(ward.index()).unwrap(), 0, 1, 40, 0xF0, 0x2E];
+    let aura_bytes = tail(&[&[1], &spell_bytes("test_ward"), &[0, 1, 40, 0xF0, 0x2E]]);
     let auras = WireAuras(arena_sim::auras::Auras::from_list(&[shield]).unwrap());
     assert_eq!(postcard::to_allocvec(&auras).unwrap(), aura_bytes);
     assert_eq!(postcard::from_bytes::<WireAuras>(&aura_bytes), Ok(auras));
@@ -3715,9 +3718,9 @@ fn seat_classes_decode_within_bounds() {
     }
     // A class without a kit cannot be seated, even with its own resources.
     let mut unbuilt = snapshot.clone();
-    let kit = arena_sim::spells::class_kit(Class::Sunwarden);
+    let kit = arena_sim::spells::class_kit(Class::Necromancer);
     assert!(!kit.playable);
-    unbuilt.fighters[0].class = WireClass(Class::Sunwarden);
+    unbuilt.fighters[0].class = WireClass(Class::Necromancer);
     unbuilt.fighters[0].health = kit.max_health;
     unbuilt.fighters[0].resources = WireResources(
         Resources::from_slice(&kit.resources.iter().map(|r| r.start).collect::<Vec<_>>()).unwrap(),
@@ -5282,11 +5285,13 @@ fn moves_round_trip_and_are_checked() {
         postcard::to_allocvec(&WireResisted::Rooted).unwrap(),
         [postcard::to_allocvec(&WireResisted::Immune).unwrap()[0] + 1]
     );
-    // `DisplacementResisted` is event variant 22: actor, target, spell,
-    // reason.
-    let index = u8::try_from(SpellId::named("test_shove").index()).unwrap();
+    // `DisplacementResisted` is event variant 22: actor, target, spell (a
+    // varint: one or two bytes), reason.
+    let mut expected = vec![22, 0, 1];
+    expected.extend(postcard::to_allocvec(&shove).unwrap());
+    expected.push(1);
     let event = resisted(shove, 1);
-    assert_eq!(postcard::to_allocvec(&event).unwrap(), [22, 0, 1, index, 1]);
+    assert_eq!(postcard::to_allocvec(&event).unwrap(), expected);
     let snapshot = Snapshot {
         events: vec![TickEvent { tick: 1, event }],
         ..base.clone()
