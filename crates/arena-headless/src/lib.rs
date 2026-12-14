@@ -16,6 +16,7 @@ pub mod links;
 pub mod mechanics;
 pub mod melee;
 pub mod movement;
+pub mod nightblade;
 pub mod policy;
 pub mod preparation;
 pub mod procs;

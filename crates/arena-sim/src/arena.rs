@@ -12429,3 +12429,7 @@ mod preparation_tests;
 #[cfg(test)]
 #[path = "arena_gladiator_tests.rs"]
 mod gladiator_tests;
+
+#[cfg(test)]
+#[path = "arena_nightblade_tests.rs"]
+mod nightblade_tests;

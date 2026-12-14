@@ -605,7 +605,7 @@ Recipe per class (each step a slice or a short stack):
   dispellable, healing reduction never; add a **Dispel:** line to each
   harmful ability in the kit file), icon and vfx ids, guide text.
   Validation passes.
-- [ ] **b. Behaviour tests.** (Gladiator done 2026-12-13: per-class `attack` (weapon engagement or a basic spell, ADR 0125), 24 behaviour tests and a scripted headless scenario.) (Gladiator pilot, first: the attack input starts auto-attack for a class with a weapon and casters keep a per-class basic spell, replacing the fixed `pulse` (the user's decision 2026-12-13); then the class can turn playable in step c.) At least one test per ability proving its
+- [ ] **b. Behaviour tests.** (Nightblade done 2026-12-13: 35 behaviour tests covering every ability and the user's seven decisions, and a scripted headless scenario using all 22 abilities that Dusk Verdict ends.) (Gladiator done 2026-12-13: per-class `attack` (weapon engagement or a basic spell, ADR 0125), 24 behaviour tests and a scripted headless scenario.) (Gladiator pilot, first: the attack input starts auto-attack for a class with a weapon and casters keep a per-class basic spell, replacing the fixed `pulse` (the user's decision 2026-12-13); then the class can turn playable in step c.) At least one test per ability proving its
   main effect, plus the kit's signature interaction (for example Catching
   Fever spreading, Tears collapsing, bonds sharing damage). A headless
   scenario per class vs a fixed opponent.

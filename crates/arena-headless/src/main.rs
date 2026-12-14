@@ -29,7 +29,7 @@ use arena_sim::{Command, Duel, TICKS_PER_SECOND};
 
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation and Gladiator scenarios and the bot proof; classes default to the test class)";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation, Gladiator and Nightblade scenarios and the bot proof; classes default to the test class)";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -140,6 +140,10 @@ fn main() -> ExitCode {
             }
             if let Err(message) = run_gladiator() {
                 eprintln!("arena-headless: Gladiator scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            if let Err(message) = run_nightblade() {
+                eprintln!("arena-headless: Nightblade scenario: {message}");
                 return ExitCode::FAILURE;
             }
             match run_bot_proof() {
@@ -635,6 +639,52 @@ fn run_gladiator() -> Result<(), String> {
         report.vault,
         report.slowed,
         report.millwheel,
+        report.died,
+        report.hash
+    );
+    Ok(())
+}
+
+fn run_nightblade() -> Result<(), String> {
+    use arena_headless::nightblade;
+    println!("Nightblade scenario (Phase 3 step b)");
+    let layout = arena_map::colosseum().layout;
+    let report = nightblade::run(&layout)?;
+    for (tick, step) in &report.steps {
+        println!("tick={tick}: {step:?}");
+    }
+    nightblade::check(&report)?;
+    println!(
+        "slipped veiled {} behind {}; ambush {} for {} Dread; engaged {}, {} swing(s); Hiltfall {} Dread for {} ticks; Moonless Twinfang {} Dread; Quiet Severance {} (shade {}), {} shade hit(s) of {} mirrored; Gloomscars {}, wound pulses {}; interrupted {}; Pulse under Crossed Blades {}; pinned {}, feared {}, unrooted {}, Pulse refused {}; Shade Pact moved {}, free slip {}; Pall {:?}; Feast {:?}; shrouded {}, Veil cooldown {}; Dusk Verdict {} Dread {:?}; died {:?}; hash {:016x}",
+        report.slipped_veiled,
+        report.slipped_behind,
+        report.ambush_blow,
+        report.ambush_dread,
+        report.engaged,
+        report.swings,
+        report.hiltfall_spent,
+        report.hiltfall_stun,
+        report.moonless_dread,
+        report.severance,
+        report.severance_copy,
+        report.shade_hits,
+        report.mirrored,
+        report.scars,
+        report.rend_pulses,
+        report.interrupted,
+        report.pulse_under_guard,
+        report.pinned,
+        report.feared,
+        report.unrooted,
+        report.pulse_refused,
+        report.pact_moved,
+        report.free_slip,
+        report.pall_covers,
+        report.feast,
+        report.shrouded,
+        report.veil_cooldown,
+        report.verdict,
+        report.verdict_dread,
         report.died,
         report.hash
     );

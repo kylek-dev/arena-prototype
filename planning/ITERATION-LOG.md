@@ -1828,3 +1828,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical. Important (fixed): the ambush missed Hollow Rend's damage over time (decision 1); proposed defaults added to BACKLOG. Minor (fixed): the shade copies only on the cast's target, an immune-copy test, the weapon attack's icon id; the shade rises beside its target (proposed). Tooltip gaps listed for step f.
 - **Learnings:** one round of questions before step a settled every kit ambiguity up front; the review still caught a decision applied to direct damage only, so test each decision against every effect kind it touches.
 - **Next Recommended Slice:** Nightblade step b, behaviour tests (`auto/nightblade-tests`).
+
+## 2026-12-13 — Class kits Phase 3, Nightblade step b: behaviour tests
+- **Branch / Commit:** `auto/nightblade-tests`
+- **Base / PR:** `auto/nightblade-data` (#221), stacked
+- **Lane:** A
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 recipe step b for the Nightblade.
+- **Changes:** `arena_nightblade_tests.rs` with 35 tests (each ability's main effect, Paired Blades, Energy, Dread decay; the ambush incl. damage over time and its Dread only for builders and Dusk Verdict, the opener into a stepped Hiltfall, per-Dread finishers, rear Dread, Moonless Hour with and without an ambush, one Gloomscar, the shade's Shadow copies, Disarm vs Silence, no purgeable buff, Veil rules); `arena-headless` scenario `nightblade.rs` vs the test class, deterministic, all 22 abilities, Dusk Verdict's kill. No data or engine bugs found.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1493 Rust, 70 Python plus 10 under uv, 75 node, 111 Vitest files / 826 tests; headless winner 0 and the Nightblade scenario; smoke 1138 hash checks, 0 mismatches, 17/17 rejoins; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical. Important (fixed): the Pinned Shadows test passed vacuously (its blow fell inside the default root's grace and under the threshold); it now beats both and shows a default root breaking. Minor (fixed): exact rejections and counts, Severed Word's per-school lockout, Hollow Rend's full pulses, an ambush under Moonless Hour, step checks, data-level dispel assertions, the scenario's Dusk Verdict kill.
+- **Learnings:** a control test must push past the default break rules (grace and threshold) or it proves nothing about "never breaks".
+- **Next Recommended Slice:** Nightblade step c, bot play (`auto/nightblade-bots`).
