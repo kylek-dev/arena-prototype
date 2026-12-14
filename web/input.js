@@ -14,6 +14,7 @@ export class InputState {
     this.pointerWasLocked = false;
     this.castBufferMs = 0;
     this.groundAtCursor = false;
+    this.practiceClass = 0;
     this.cancel();
   }
 
@@ -53,6 +54,12 @@ export class InputState {
    * (ABI field 23, ADR 0101), sent every frame. */
   setGroundAtCursor(on) {
     this.groundAtCursor = on === true;
+  }
+  /** The chosen class's wire index (ABI field 24, ADR 0128), sent every
+   * frame as the index plus one (0: none): practice plays it, restarting
+   * the round when it changes. */
+  setPracticeClass(index) {
+    this.practiceClass = Number.isInteger(index) && index >= 0 && index < 255 ? index + 1 : 0;
   }
   /** Cancels the local player's active cast, or ends ground aiming first,
    * on the next tick (ABI field 21). */
@@ -143,6 +150,7 @@ export class InputState {
     input.push(Number(this.stopCast));
     input.push(this.castBufferMs ?? 0);
     input.push(Number(this.groundAtCursor === true));
+    input.push(this.practiceClass ?? 0);
     this.stopCast = false;
     this.spectatorCmd = -2;
     this.castSpell = 0;

@@ -147,6 +147,16 @@ Built in the later branches of the stack:
   - `durationTicks`
   - `caster`: the caster's unit tag, or `null`
 
+  Later fields: `amount` (what a shield still absorbs, ADR 0103; 0 for
+  every other aura, whatever the rules keep in it: a scaled damage over
+  time's pulse, a leashed link's count, a threshold control's grace mark),
+  `dispel` (ADR 0105) and `untimed` (ADR 0113). `durationTicks` is never
+  less than `remainingTicks`: a control lengthened past its data duration
+  (a finisher's steps, a hold through a move) publishes its time left as its
+  duration. The engine writes within this contract
+  (`write_auras_json`); `tests/domain/fixtures/aura-contract.json` is the
+  fixture both its Rust test and the page's Vitest check.
+
   The page validates them (`domain/units/auras.ts`, at most 16 per unit) and
   delivers a snapshot at once when a unit gains or loses one. It shows
   `(remainingTicks + 1) / tickRate` seconds. Debuffs sort crowd control

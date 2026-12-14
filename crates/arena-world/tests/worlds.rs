@@ -72,6 +72,7 @@ impl Client {
             protocol: PROTOCOL_VERSION,
             ticket,
             appearance: None,
+            class: None,
         };
         sink.send(Message::binary(hello.encode())).await.unwrap();
         Self { sink, inbox }
@@ -327,6 +328,7 @@ async fn an_empty_world_ends_and_the_same_id_starts_a_fresh_one() {
         grace: 2,
         idle: 5,
         keyframe_every: 30,
+        ..Default::default()
     };
     let server = start(config).await.unwrap();
     let mut first = Client::join(server.addr, ticket(&server, 50, 1)).await;

@@ -99,6 +99,72 @@
   width: var(--resource-w);
   height: var(--resource-h);
 }
+/* A class's second resource (ADR 0094: Dread, Toxicity...): its own stone
+   trough under the frame, cut from the bare frame art's resource trough
+   (its rim, its ends and the stone around it) and drawn at about 60% of
+   that trough's height, with the bars' insets. Every unit frame keeps the
+   trough's room below it (`--second-room`, a bottom margin the layout
+   measures), whether its unit has a second resource or not: a frame's
+   place is a fraction of the free space, so its size must not change with
+   the unit it shows. A frame with one draws its trough there, and its cast
+   bar hangs below the trough (`--second-extra`). The fractions are the bare art's resource trough
+   (unit-frame-art.css, `.bare`): x 8.025%, w 83.951%, y 65.517%, h 15.915%. */
+.unit-frame {
+  /* The fill's height; the bare art drawn so its trough is this tall. */
+  --second-fill-h: 8px;
+  --second-art-h: calc(var(--second-fill-h) / 0.15915);
+  /* The band of the art shown: from the stone above the trough's rim
+     (58.5%) to the art's lower edge (97.5%). */
+  --second-band-h: calc(var(--second-art-h) * 0.39);
+  --second-gap: 2px;
+  --second-room: calc(var(--second-band-h) + 2 * var(--second-gap));
+  margin-bottom: var(--second-room);
+}
+.unit-frame.two-resources {
+  --second-extra: var(--second-room);
+}
+.second-resource {
+  position: absolute;
+  top: calc(100% + var(--second-gap));
+  left: var(--resource-x);
+  width: var(--resource-w);
+  height: var(--second-band-h);
+  /* The art's ends reach past the bar: clip above and below only. */
+  clip-path: inset(0 -40px);
+  pointer-events: none;
+}
+.unit-frame.mirrored .second-resource {
+  left: calc(100% - var(--resource-x) - var(--resource-w));
+}
+.second-resource-stone {
+  position: absolute;
+  left: calc(-0.08025 / 0.83951 * 100%);
+  width: calc(100% / 0.83951);
+  top: calc(var(--second-art-h) * -0.585);
+  height: var(--second-art-h);
+  /* The bare art at the size frame-art.ts picks for the frame, else a
+     middle size. */
+  background:
+    var(--trough-art, url("../../../../assets/ui/frame/unit-frame-bare-544.webp")) 0 0 / 100% 100%
+    no-repeat;
+  filter: var(--frame-shadow);
+  transition: filter 160ms ease;
+}
+/* The trough lights with its frame (hover, focus, the targeted list frame). */
+:is(.unit-entry, .spectator-unit-entry):is(:hover, :focus-visible) .second-resource-stone {
+  filter: var(--frame-shadow) drop-shadow(0 0 3px var(--accent-9));
+}
+.unit-entry[aria-pressed="true"] .unit-frame:is(.teammate, .opponent) .second-resource-stone {
+  filter: var(--frame-shadow) drop-shadow(0 0 2px var(--pal-gold-4));
+}
+.unit-frame .second-resource-track {
+  position: absolute;
+  margin: 0;
+  left: 0;
+  width: 100%;
+  top: calc(var(--second-art-h) * (0.65517 - 0.585));
+  height: var(--second-fill-h);
+}
 .unit-frame.mirrored .unit-heading {
   left: calc(100% - var(--plaque-x) - var(--plaque-w));
 }
@@ -246,6 +312,7 @@
    spike can rise past it. */
 .health-track,
 .resource-track,
+.second-resource-track,
 .cast-track {
   position: relative;
   background: color-mix(in srgb, var(--pal-ash-1) 77%, transparent);
@@ -255,6 +322,7 @@
 }
 .health-track::before,
 .resource-track::before,
+.second-resource-track::before,
 .cast-track::before {
   content: "";
   position: absolute;
@@ -307,6 +375,7 @@
    on top, and a sand grain overlaid on the fill. */
 .health-fill,
 .resource-fill,
+.second-resource-fill,
 .cast-fill {
   position: relative;
   height: 100%;
@@ -320,7 +389,8 @@
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--pal-night-12) 15%, transparent);
 }
 .health-fill::after,
-.resource-fill::after {
+.resource-fill::after,
+.second-resource-fill::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -336,6 +406,58 @@
 .resource-fill {
   --bar-color: var(--pal-sky-4);
   --spark: var(--pal-sky-6);
+}
+/* Each second resource's colour, by its data id; one not named here is
+   teal, never the primary's sky or health's leaf. */
+.second-resource-track {
+  --bar-color: var(--pal-teal-3);
+  --spark: var(--pal-teal-5);
+}
+.second-resource-track[data-resource="Dread"] {
+  --bar-color: var(--pal-arcane-4);
+  --spark: var(--pal-arcane-5);
+}
+.second-resource-track[data-resource="Souls"] {
+  --bar-color: var(--pal-arcane-3);
+  --spark: var(--pal-arcane-6);
+}
+.second-resource-track[data-resource="Zeal"] {
+  --bar-color: var(--pal-gold-3);
+  --spark: var(--pal-gold-5);
+}
+.second-resource-track[data-resource="Momentum"] {
+  --bar-color: var(--pal-ember-3);
+  --spark: var(--pal-ember-5);
+}
+/* The resource bar's text, only as much smaller as the shorter trough
+   needs. */
+.second-resource-track .bar-value {
+  font-size: 8px;
+}
+/* Where the class's finishers open (the least one spends): a quiet notch,
+   a pale 1.5 px line across the trough's top and bottom edges only, mostly
+   on the rim (the text between stays clear), brighter once the bar reaches
+   it. */
+.resource-mark {
+  --notch: 4px;
+  position: absolute;
+  z-index: 4;
+  top: -3px;
+  bottom: -3px;
+  width: 1.5px;
+  translate: -50% 0;
+  background: linear-gradient(
+    180deg,
+    var(--mark) 0 var(--notch),
+    transparent var(--notch) calc(100% - var(--notch)),
+    var(--mark) calc(100% - var(--notch))
+  );
+  --mark: color-mix(in srgb, var(--pal-night-12) 60%, transparent);
+  pointer-events: none;
+}
+.second-resource-track.ready .resource-mark {
+  --mark: var(--pal-night-12);
+  filter: drop-shadow(0 0 2px var(--spark));
 }
 
 /* The spark on a fill's leading edge: a short tapered streak, a small
@@ -392,7 +514,10 @@
 .cast-fill .bar-spark {
   width: 22px;
 }
-.resource-fill .bar-spark::after,
+.second-resource-fill .bar-spark {
+  width: 16px;
+}
+:is(.resource-fill, .second-resource-fill) .bar-spark::after,
 .cast-fill .bar-spark::after {
   height: calc(100% + 2px);
 }
@@ -851,7 +976,7 @@
    less a small margin. */
 .unit-frame > :is(.cast-track, .cast-ending) {
   position: absolute;
-  top: calc(100% + 2px);
+  top: calc(100% + 2px + var(--second-extra, 0px));
   left: var(--cast-x);
   width: var(--cast-w);
   margin: 0;
@@ -867,8 +992,13 @@
 }
 /* In the team and opponent lists every frame keeps room below for its
    cast bar, so a cast never pushes the frames under it or resizes the list. */
+/* A layout preview's frame holds its margin (the second resource's room),
+   so its aura rows stay below it. */
+.unit-entry-preview {
+  display: flow-root;
+}
 .opponent-list .unit-frame {
-  margin-bottom: 33px;
+  margin-bottom: calc(33px + var(--second-room));
 }
 
 /* Endless motion stops for players who ask for less; one-off reactions

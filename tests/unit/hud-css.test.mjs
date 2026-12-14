@@ -123,7 +123,9 @@ test('a unit frame keeps its size when a cast bar appears, so it never moves', (
   assert.doesNotMatch(css, /\.unit-frame:has\([^)]*cast/);
   const hung = css.match(/\.unit-frame > :is\(\.cast-track, \.cast-ending\)\s*\{([^}]*)\}/)[1];
   assert.match(hung, /position:\s*absolute/);
-  assert.match(hung, /top:\s*calc\(100% \+ 2px\)/);
+  // Below the box, and below a second resource's trough (ADR 0094), which
+  // a frame shows for as long as its unit has the class, not per cast.
+  assert.match(hung, /top:\s*calc\(100% \+ 2px \+ var\(--second-extra, 0px\)\)/);
 });
 
 test('frame glows never filter the visible frame art (a filter blurs a scaled frame)', () => {
@@ -328,4 +330,59 @@ test('aura edges take one palette colour per dispel type, all four sides (ADR 01
   // only palette variables colour it.
   assert.match(css, /inset 0 0 0 1px var\(--aura-line\)/);
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i);
+});
+
+test('the Play window keeps its tab row while a tall tab scrolls under it', () => {
+  // A tall panel (the Class tab's picker) once squeezed Radix's tab list,
+  // which scrolls sideways and so may shrink to nothing, and slid over it.
+  const css = readFileSync(new URL('../../web/src/ui/dock.css', import.meta.url), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+  const rule = (selector) => css.match(new RegExp(`${selector.replaceAll('.', '\\.')}\\s*\\{([^}]*)\\}`))[1];
+  assert.match(rule('.play-tabs'), /flex-direction:\s*column/);
+  assert.match(rule('.play-tabs-list'), /flex:\s*none/);
+  const panel = rule('.play-tab-panel');
+  assert.match(panel, /flex:\s*1 1 0;/);
+  assert.match(panel, /min-height:\s*0/);
+  assert.match(panel, /overflow-y:\s*auto/);
+  const tsx = readFileSync(new URL('../../web/src/features/launcher/PlayWindow.tsx', import.meta.url), 'utf8');
+  assert.match(tsx, /<Tabs\.List className="play-tabs-list"/);
+  assert.match(tsx, /<Tabs\.Content [^>]*className="play-tab-panel"/);
+});
+
+test('a crowd control icon fits inside the round portrait socket, under its label', () => {
+  const css = readFileSync(new URL('../../web/src/features/auras/auras.css', import.meta.url), 'utf8');
+  const icon = css.match(/\.unit-socket \.unit-status\.crowd-control \.spell-icon\s*\{([^}]*)\}/)[1];
+  assert.match(icon, /position:\s*absolute;/);
+  assert.match(icon, /border-radius:\s*50%;/);
+  assert.match(icon, /object-fit:\s*cover;/);
+  // A share of the socket, inset from every edge so the stone rim stays clear.
+  for (const side of ['left', 'top']) {
+    const value = Number(icon.match(new RegExp(`\\b${side}:\\s*([\\d.]+)%;`))[1]);
+    assert.ok(value >= 4 && value <= 8, `${side} ${value}%`);
+  }
+  for (const [size, start] of [['width', 'left'], ['height', 'top']]) {
+    const value = Number(icon.match(new RegExp(`\\b${size}:\\s*([\\d.]+)%;`))[1]);
+    const from = Number(icon.match(new RegExp(`\\b${start}:\\s*([\\d.]+)%;`))[1]);
+    assert.ok(from + value <= 97, `${size} ends at ${from + value}%`);
+  }
+  // The label and time are drawn over the icon.
+  assert.match(css, /\.unit-socket \.unit-status\.crowd-control > span\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*1;/);
+});
+
+test('a unit frame is the same size with and without a second resource (ADR 0094)', () => {
+  const css = readFileSync(new URL('../../web/src/features/unit-frames/unit-frames.css', import.meta.url), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+  // Every frame keeps the trough's room; the two-resource state sets only
+  // where its cast bar hangs, never a size.
+  assert.match(css, /\.unit-frame\s*\{[^}]*--second-room:[^}]*margin-bottom:\s*var\(--second-room\);/);
+  for (const [, block] of css.matchAll(/\.two-resources[^{]*\{([^}]*)\}/g))
+    assert.doesNotMatch(block, /(^|[\s;])(margin|padding|height|width|min-height|aspect-ratio)[\w-]*:/);
+  // The trough hangs in that room, outside the frame's box.
+  assert.match(css, /\.second-resource\s*\{[^}]*position:\s*absolute;[^}]*top:\s*calc\(100% \+ var\(--second-gap\)\);/);
+  assert.match(css, /\.unit-frame > :is\(\.cast-track, \.cast-ending\)\s*\{[^}]*top:\s*calc\(100% \+ 2px \+ var\(--second-extra, 0px\)\);/);
+  assert.match(css, /\.opponent-list \.unit-frame\s*\{\s*margin-bottom:\s*calc\(33px \+ var\(--second-room\)\);/);
 });

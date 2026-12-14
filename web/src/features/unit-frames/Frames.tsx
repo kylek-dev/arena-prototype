@@ -22,7 +22,19 @@ const NO_QUEUE = createStore(IDLE_QUEUE);
 /** Layout previews show the arena class's pools from the combat data (ADR
  * 0094): health at three quarters, the first resource full. */
 const SAMPLE_MAX_RESOURCE = DEFAULT_RESOURCES[0]?.max ?? 0;
-const SAMPLE_RESOURCE = { resource: SAMPLE_MAX_RESOURCE, maxResource: SAMPLE_MAX_RESOURCE };
+/** Every resource of the arena class, the first full and the others half
+ * (ADR 0094), so every role's preview shows a second resource's trough
+ * when the class has one. */
+const SAMPLE_RESOURCES = DEFAULT_RESOURCES.map((kind, index) => ({
+  id: kind.id,
+  value: index === 0 ? kind.max : Math.round(kind.max / 2),
+  max: kind.max,
+}));
+const SAMPLE_RESOURCE = {
+  resource: SAMPLE_MAX_RESOURCE,
+  maxResource: SAMPLE_MAX_RESOURCE,
+  resources: SAMPLE_RESOURCES,
+};
 const NONE: readonly (string | null)[] = [];
 
 function TaggedFrame({
@@ -192,6 +204,15 @@ export function Frames() {
               health: Math.round(maximum * 0.75),
               maxHealth: maximum,
               ...SAMPLE_RESOURCE,
+              // The player's own resources, where the engine reports them.
+              ...(role === "player" && state?.player.resources
+                ? {
+                    resource: state.player.resources[0].value,
+                    maxResource: state.player.resources[0].max,
+                    resources: state.player.resources,
+                    classId: state.player.classId,
+                  }
+                : {}),
               // The attached player cast bar previews inside the player frame.
               cast: role === "player" && castBarAttached ? SAMPLE_CAST : null,
             }

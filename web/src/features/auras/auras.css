@@ -190,6 +190,30 @@
   color: var(--pal-stone-7);
   text-transform: none;
 }
+/* A painted control icon fills the socket's round inner opening (about 5%
+   in from the socket box on each side, measured on the art), clipped to an
+   ellipse and dimmed, so the stone rim stays clear around it; the label and
+   time sit over it. Its size is a share of the socket, so it holds at every
+   scale and in mirrored frames. */
+.unit-socket .unit-status.crowd-control .spell-icon {
+  position: absolute;
+  z-index: 0;
+  inset: auto;
+  left: 5%;
+  top: 5%;
+  width: 90%;
+  height: 91%;
+  border-radius: 50%;
+  object-fit: cover;
+  filter: brightness(0.7);
+}
+.unit-socket .unit-status.crowd-control > span {
+  position: relative;
+  z-index: 1;
+  text-shadow:
+    0 1px 2px var(--pal-night-1),
+    0 0 3px var(--pal-night-1);
+}
 .unit-heading .unit-status.crowd-control {
   display: inline-flex;
   align-items: center;
@@ -197,6 +221,18 @@
 }
 .unit-heading .unit-status.crowd-control .spell-symbol {
   font-size: 11px;
+}
+/* Without the portrait, the name keeps the room: the status shows a small
+   square icon and the time, not the control's name (the frame's button and
+   the tooltip say it). */
+.unit-heading .unit-status.crowd-control .control-label {
+  display: none;
+}
+.unit-heading .unit-status.crowd-control .spell-icon {
+  position: static;
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
 }
 @media (prefers-reduced-motion: no-preference) {
   .unit-frame.crowd-controlled .unit-socket,

@@ -49,6 +49,7 @@ use arena_sim::arena::{
     ARENA_HASTE_PERCENTAGE, ActiveCastState, ActorInput, Arena, ArenaEvent, Axes, BufferedCast,
     CastAction, Combatant, Position, Source, attack_cooldown, attack_damage, attack_range,
 };
+use arena_sim::classes::Class;
 use arena_sim::spells::{Attack, GcdType, SpellId, SpellTarget, calculate_gcd_ticks};
 use bevy::{asset::AssetMetaCheck, core_pipeline::tonemapping::Tonemapping, prelude::*};
 
@@ -115,6 +116,10 @@ fn grow_fighter_visuals(
 #[derive(Resource)]
 struct Practice {
     arena: Arena,
+    /// The class the player plays in a practice round (ADR 0128): the
+    /// class they chose when it is one a seat may be offered, else the
+    /// default class; their teammates and opponents play the default class.
+    player_class: Class,
     previous: Vec<Vec3>,
     movement: Vec2,
     facing: f32,
@@ -165,6 +170,10 @@ struct Practice {
     scoreboard: Option<Vec<arena_protocol::FighterScore>>,
     /// Practice time the fixed-step loop lost while the tab was hidden.
     catch_up: CatchUp,
+    /// A heading (radians) the rules turned the player to (a teleport
+    /// behind its target faces it, ADR 0106), for the camera to follow
+    /// on the next frame: steering would otherwise turn the player back.
+    turned: Option<f32>,
 }
 impl Default for Practice {
     fn default() -> Self {
@@ -172,14 +181,29 @@ impl Default for Practice {
     }
 }
 impl Practice {
-    /// A fresh round on `map`, which must already be valid.
+    /// A fresh round on `map`, which must already be valid, everyone
+    /// playing the default class.
     fn new(map: &MapFile, size: usize) -> Self {
-        let arena =
-            Arena::practice(map.layout.clone(), size).expect("validated map and practice size");
+        Self::playing(map, size, Class::DEFAULT)
+    }
+
+    /// A fresh round on `map` in which the player (actor 0) plays
+    /// `class` (ADR 0128) and everyone else the default class. A class the
+    /// picker may not offer (in development, or a test fixture) plays the
+    /// default class instead.
+    fn playing(map: &MapFile, size: usize, class: Class) -> Self {
+        let class = practice_class(class);
+        let mut classes = vec![Class::DEFAULT; size * 2];
+        if let Some(player) = classes.first_mut() {
+            *player = class;
+        }
+        let arena = Arena::seated(map.layout.clone(), &classes)
+            .expect("validated map, practice size and offered class");
         let facings = spawn_facings(arena.fighters());
         let previous = fighter_positions(&arena);
         Self {
             arena,
+            player_class: class,
             previous,
             movement: Vec2::ZERO,
             facing: facings[0],
@@ -206,6 +230,7 @@ impl Practice {
             hidden: Vec::new(),
             scoreboard: None,
             catch_up: CatchUp::default(),
+            turned: None,
         }
     }
 
@@ -727,10 +752,22 @@ fn rebuild_venue(
     // The previous eye may now be inside new geometry.
     orbit.eye = None;
 }
-/// Starts a fresh round on `map`, keeping the team size, with the camera
-/// behind the player's spawn heading.
+/// The class a practice round gives the player for the chosen `class`:
+/// that class when the picker may offer it, else the default class (ADR
+/// 0128).
+fn practice_class(class: Class) -> Class {
+    if arena_sim::data::CombatData::embedded().is_offered(class) {
+        class
+    } else {
+        Class::DEFAULT
+    }
+}
+
+/// Starts a fresh round on `map`, keeping the team size and the player's
+/// class, with the camera behind the player's spawn heading.
 fn restart(practice: &mut Practice, orbit: &mut Orbit, map: &MapFile, size: usize) {
-    *practice = Practice::new(map, size);
+    let class = practice.player_class;
+    *practice = Practice::playing(map, size, class);
     *orbit = Orbit {
         yaw: practice.facing,
         ..default()
@@ -759,6 +796,15 @@ fn read_controls(
     if net.session.is_some() {
         input.reset = false;
         input.team_size = None;
+        input.practice_class = None;
+    }
+    // Choosing another class restarts the practice round with it (ADR
+    // 0128); a choice it cannot offer plays the default class.
+    if let Some(class) = input.practice_class.map(practice_class)
+        && class != practice.player_class
+    {
+        practice.player_class = class;
+        input.reset = true;
     }
     if spectating {
         let actor_count = practice.arena.fighters().len();
@@ -832,6 +878,12 @@ fn read_controls(
     orbit.yaw -= input.orbit_x * 0.005;
     orbit.pitch = camera::pitch(orbit.pitch, input.orbit_y * 0.004);
     orbit.distance = camera::zoom(orbit.distance, input.zoom * 0.01);
+    // The rules turned the player: the camera swings behind it, so
+    // steering keeps the new heading.
+    if let Some(heading) = practice.turned.take() {
+        practice.facing = heading;
+        orbit.yaw = heading;
+    }
     update_movement(&mut practice, &orbit, &input);
     update_selection(&mut practice, &input);
     // Ground aiming (ADR 0101) takes the clicks, Escape and spell presses
@@ -1326,14 +1378,18 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 kind,
                 from,
                 to,
-            } => spell_vfx::on_displaced(
-                practice,
-                Some(actor),
-                target,
-                spell,
-                kind == arena_sim::arena::Displacement::Teleport,
-                (from, to),
-            ),
+            } => {
+                let teleport = kind == arena_sim::arena::Displacement::Teleport;
+                // A teleport behind the target faces it (ADR 0106): the
+                // player's heading takes the turn, or the next tick's
+                // input would turn it straight back.
+                if teleport && target == 0 && spell.teleport_faces_target() {
+                    let heading = network::yaw(practice.arena.fighters()[0].facing);
+                    practice.facing = heading;
+                    practice.turned = Some(heading);
+                }
+                spell_vfx::on_displaced(practice, Some(actor), target, spell, teleport, (from, to));
+            }
             ArenaEvent::CastInterrupted {
                 actor,
                 spell,
@@ -1628,6 +1684,12 @@ fn network_receive(
     // A new match starts facing where the server placed this player: out of
     // its starting room. The camera starts behind it.
     if let Some(heading) = session.take_initial_heading() {
+        practice.facing = heading;
+        orbit.yaw = heading;
+    }
+    // A teleport behind its target turned the player to face it (ADR
+    // 0106): the heading it sends from now on keeps the turn.
+    if let Some(heading) = session.take_turn() {
         practice.facing = heading;
         orbit.yaw = heading;
     }
@@ -2644,6 +2706,15 @@ fn write_active_cast_json(json: &mut String, cast: Option<ActiveCastState>) {
 /// more after the current one) and its full duration, who cast it (their
 /// unit tag, `null` when nobody holds that slot now), and its dispel type
 /// from the data (ADR 0105; `null` if the data names none).
+///
+/// The page's contract is strict (`web/src/domain/units/auras.ts`): only a
+/// shield publishes its `amount` (what it still absorbs); every other aura
+/// publishes 0, whatever the rules keep there (a scaled or ambush damage
+/// over time's pulse, a leashed link's ticks apart, a threshold control's
+/// grace mark or damage count). An aura never has more time left than its
+/// published duration: one lengthened past its data duration (a finisher's
+/// stepped control, ADR 0108; a control held through a move, ADR 0106)
+/// publishes its time left as its duration.
 fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[String]) {
     use arena_sim::spells::Polarity;
     use std::fmt::Write;
@@ -2678,11 +2749,11 @@ fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[
             // A stealth holds the duration it was put on with (ADR 0112):
             // its own time, not the amount a shield holds.
             if kind == "stealth" {
-                aura.amount
+                aura.amount.max(aura.remaining_ticks).max(1)
             } else {
-                spec.duration_ticks
+                spec.duration_ticks.max(aura.remaining_ticks)
             },
-            if kind == "stealth" { 0 } else { aura.amount },
+            if kind == "shield" { aura.amount } else { 0 },
         );
         match tags.get(aura.caster).filter(|tag| !tag.is_empty()) {
             Some(tag) => {
@@ -2889,6 +2960,9 @@ struct Input {
     /// "Cast ground spells at the cursor" (field 23, ADR 0101): a ground
     /// spell's key casts at once instead of aiming.
     ground_at_cursor: bool,
+    /// The class the player chose (field 24, ADR 0128), for practice;
+    /// `None` from shells without the field.
+    practice_class: Option<Class>,
 }
 #[cfg(target_arch = "wasm32")]
 mod platform {
@@ -3061,6 +3135,8 @@ mod platform {
             // Field 23: cast ground spells at the cursor (ADR 0101); older
             // shells send nothing, which aims.
             ground_at_cursor: a.get(23).as_f64() == Some(1.0),
+            // Field 24: the chosen class's wire index plus one (0: none).
+            practice_class: super::practice_class_field(a.get(24).as_f64()),
         }
     }
     pub fn focus_unit(tag: &str) {
@@ -3069,6 +3145,15 @@ mod platform {
     pub fn publish(json: &str) {
         arena_state(json);
     }
+}
+
+/// Input field 24 (ADR 0128): a class's wire index plus one; anything
+/// else (0, missing, fractional, past the last class) is no choice.
+#[cfg(any(target_arch = "wasm32", test))]
+fn practice_class_field(value: Option<f64>) -> Option<Class> {
+    value
+        .filter(|n| n.fract() == 0.0 && *n >= 1.0 && *n <= f64::from(u8::MAX))
+        .and_then(|n| Class::from_index(n as u8 - 1))
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
@@ -3221,6 +3306,51 @@ mod tests {
         assert!(json.contains(r#""spell":"test_kinbond""#), "{json}");
         let bond_end = json.find("test_shade_pact").unwrap();
         assert!(json[..bond_end].contains(r#""untimed":true"#), "{json}");
+    }
+
+    /// The auras the rules keep with an `amount` or time the page refuses
+    /// (`isValidAura`: an amount only on a shield, time left within the
+    /// duration) publish within its contract. The page's own test
+    /// (`tests/domain/aura-contract.test.ts`) validates the same fixture.
+    #[test]
+    fn auras_publish_within_the_page_contract() {
+        use arena_sim::auras::{Aura, Auras, GRACE_MARK};
+        let aura = |spell: &str, caster: usize, remaining_ticks: u32, amount: u32| Aura {
+            spell: SpellId::named(spell),
+            effect: 0,
+            caster,
+            remaining_ticks,
+            amount,
+        };
+        let auras = Auras::from_list(&[
+            // Hollow Rend spent Dread (or came from ambush): the rules keep
+            // its pulse in `amount` (ADR 0108, ADR 0112).
+            aura("hollow_rend", 0, 300, 3_000),
+            // A leashed link counts the ticks its ends are apart (ADR 0113).
+            aura("test_kinbond", 1, 90, 30),
+            // A fear or root breaking past a threshold marks its grace
+            // (ADR 0118); this root, held through a pull (ADR 0106), has
+            // more left than its 1 s duration.
+            // (Its root is its second effect, after the pull.)
+            Aura {
+                effect: 1,
+                ..aura("test_haul", 0, 40, GRACE_MARK | 25)
+            },
+            // Hiltfall at 100 Dread: 3 s stepped up to 5 s (ADR 0108).
+            aura("hiltfall", 0, 150, 0),
+            // A shield still says what it holds (ADR 0103).
+            aura("test_ward", 1, 200, 4_500),
+        ])
+        .unwrap();
+        assert!(auras.is_valid(2), "auras the rules can hold");
+        let mut json = String::new();
+        write_auras_json(&mut json, &auras, &["Player".into(), "Opponent1".into()]);
+        let written: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../tests/domain/fixtures/aura-contract.json"
+        ))
+        .unwrap();
+        assert_eq!(written, fixture, "{json}");
     }
 
     #[test]
@@ -3894,6 +4024,44 @@ mod tests {
         );
         assert_eq!(app.world().resource::<Practice>().arena.tick(), 3);
         assert!(platform::NETWORK_STATUS.lock().unwrap().is_some());
+        // A step behind its target turns this player (ADR 0106): the heading
+        // and the camera take the server's turn, and so does the next input.
+        app.world_mut().resource_mut::<Practice>().facing = 0.3;
+        app.world_mut().resource_mut::<Orbit>().yaw = 0.3;
+        server.step(&[]);
+        let turned = server.fighters()[1].facing;
+        feed(vec![
+            ServerMessage::Snapshot(Snapshot::capture(
+                &server,
+                1,
+                vec![arena_protocol::TickEvent {
+                    tick: server.tick() - 1,
+                    event: arena_protocol::WireEvent::Displaced {
+                        actor: 1,
+                        target: 1,
+                        spell: arena_protocol::WireSpell::named("test_shadestep"),
+                        kind: arena_protocol::WireDisplacement::Teleport,
+                        from: [0, 0],
+                        to: [0, 1_500],
+                    },
+                }],
+                &[false, true],
+            ))
+            .encode(),
+        ]);
+        app.world_mut().run_schedule(PreUpdate);
+        let heading = network::yaw(turned);
+        assert!((app.world().resource::<Practice>().facing - heading).abs() < 1e-6);
+        assert!((app.world().resource::<Orbit>().yaw - heading).abs() < 1e-6);
+        app.world_mut().run_schedule(FixedUpdate);
+        let facings: Vec<_> = sent()
+            .iter()
+            .filter_map(|frame| match ClientMessage::decode(frame) {
+                Ok(ClientMessage::Input(input)) => Some(input.facing),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(facings.last(), Some(&turned), "{facings:?}");
         // When the runtime ends the match, a fresh local practice round starts.
         *platform::NETWORK.lock().unwrap() = None;
         app.world_mut().run_schedule(PreUpdate);
@@ -3939,6 +4107,64 @@ mod tests {
             json,
             r#"[{"actor":0,"tag":"Player","damageDone":140,"damageTaken":50,"healingDone":30,"healingReceived":30,"killingBlows":1},{"actor":1,"tag":"Opponent1","damageDone":50,"damageTaken":140,"healingDone":0,"healingReceived":0,"killingBlows":0}]"#
         );
+    }
+
+    #[test]
+    fn a_step_behind_the_target_keeps_the_player_facing_it() {
+        // Shadeslip lands behind the target facing it (ADR 0106). The
+        // player's heading takes the turn, so the next tick's input (which
+        // carries that heading) leaves the Nightblade facing the target.
+        let mut practice = Practice::playing(&arena_map::colosseum(), 1, Class::Nightblade);
+        assert_eq!(practice.player_class, Class::Nightblade);
+        let shadeslip = SpellId::named("shadeslip");
+        assert!(shadeslip.teleport_faces_target());
+        assert!(!SpellId::named("test_blink").teleport_faces_target());
+        let toward = |practice: &Practice| {
+            let (me, it) = (&practice.arena.fighters()[0], &practice.arena.fighters()[1]);
+            let forward = Quat::from_rotation_y(network::yaw(me.facing)) * Vec3::NEG_Z;
+            let toward = (world(it.position) - world(me.position)).normalize();
+            forward.dot(toward)
+        };
+        let step = |practice: &mut Practice, action| {
+            let input = ActorInput {
+                movement: Some(Axes { x: 0, z: 0 }),
+                facing: Some(binary_angle(practice.facing)),
+                action,
+                ..default()
+            };
+            let events = practice.arena.advance(&[input]);
+            apply_practice_events(practice, events);
+        };
+        // Walk into range of the target.
+        let gap = |practice: &Practice| {
+            let fighters = practice.arena.fighters();
+            fighters[0].position.distance_squared(fighters[1].position)
+        };
+        while gap(&practice) > 20_000i64.pow(2) && practice.arena.tick() < 1_200 {
+            let input = ActorInput {
+                movement: Some(Axes { x: 0, z: -1_000 }),
+                facing: Some(binary_angle(practice.facing)),
+                ..default()
+            };
+            practice.arena.advance(&[input]);
+        }
+        assert!(gap(&practice) <= 20_000i64.pow(2), "in range");
+        // Turned away from the target.
+        practice.facing += std::f32::consts::PI;
+        step(&mut practice, None);
+        assert!(toward(&practice) < -0.9, "{}", toward(&practice));
+        step(
+            &mut practice,
+            Some(CastAction::Cast {
+                spell: shadeslip,
+                target: Some(1),
+            }),
+        );
+        assert!(toward(&practice) > 0.99, "turned: {}", toward(&practice));
+        let heading = practice.turned.expect("the camera follows the turn");
+        assert!((heading - practice.facing).abs() < 1e-6);
+        step(&mut practice, None);
+        assert!(toward(&practice) > 0.99, "kept: {}", toward(&practice));
     }
 
     #[test]
@@ -4839,6 +5065,60 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn practice_plays_the_chosen_class_and_the_default_class_otherwise() {
+        // The player (actor 0) plays the chosen class; everyone else, the
+        // practice opponents included, the default class (ADR 0128).
+        for size in 1..=3 {
+            let practice = Practice::playing(&arena_map::colosseum(), size, Class::Gladiator);
+            let classes: Vec<Class> = practice.arena.fighters().iter().map(|f| f.class).collect();
+            assert_eq!(classes[0], Class::Gladiator);
+            assert!(classes[1..].iter().all(|&class| class == Class::DEFAULT));
+            assert_eq!(practice.player_class, Class::Gladiator);
+        }
+        // A class the picker does not offer (a test fixture, or one in
+        // development) falls back to the default class.
+        let fixture = Practice::playing(&arena_map::colosseum(), 1, Class::TestMelee);
+        assert_eq!(fixture.arena.fighters()[0].class, Class::DEFAULT);
+        if let Some(unplayable) = Class::ALL
+            .into_iter()
+            .find(|&class| !arena_sim::spells::class_kit(class).playable)
+        {
+            let practice = Practice::playing(&arena_map::colosseum(), 1, unplayable);
+            assert_eq!(practice.arena.fighters()[0].class, Class::DEFAULT);
+        }
+        // A restart keeps the round's class.
+        let mut practice = Practice::playing(&arena_map::colosseum(), 1, Class::Gladiator);
+        let mut orbit = Orbit::default();
+        restart(&mut practice, &mut orbit, &arena_map::colosseum(), 2);
+        assert_eq!(practice.arena.fighters()[0].class, Class::Gladiator);
+        assert_eq!(practice.arena.fighters().len(), 4);
+    }
+
+    #[test]
+    fn the_practice_class_field_is_a_class_index_plus_one() {
+        let gladiator = f64::from(Class::Gladiator.index()) + 1.0;
+        assert_eq!(
+            practice_class_field(Some(gladiator)),
+            Some(Class::Gladiator)
+        );
+        let last = Class::ALL.len() as f64;
+        assert_eq!(
+            practice_class_field(Some(last)),
+            Some(Class::ALL[Class::ALL.len() - 1])
+        );
+        for value in [
+            None,
+            Some(0.0),
+            Some(-1.0),
+            Some(1.5),
+            Some(last + 1.0),
+            Some(f64::NAN),
+        ] {
+            assert_eq!(practice_class_field(value), None, "{value:?}");
         }
     }
 

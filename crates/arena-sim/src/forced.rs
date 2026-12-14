@@ -115,6 +115,13 @@ pub enum TeleportTo {
     /// walls (0: it stays).
     Anchor,
 }
+impl TeleportTo {
+    /// Whether a teleport here turns the caster to face its target
+    /// (`BehindTarget`, ADR 0106).
+    pub fn faces_target(self) -> bool {
+        self == Self::BehindTarget
+    }
+}
 
 /// Where a `TeleportTarget` puts its target (data `to`, ADR 0117).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize)]

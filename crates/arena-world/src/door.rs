@@ -67,7 +67,9 @@ pub struct DoorConfig {
     /// ended and clears their players' in-match state at once, instead of
     /// waiting out the 21-minute window.
     pub world_status: Option<String>,
-    /// How often the door asks about the matches it seated.
+    /// How often the door asks about the matches it seated: a match's
+    /// result (and so its rewards) reaches the page within this of its
+    /// round's end (ADR 0087).
     pub match_check_every: Duration,
     /// The game page join links open, as players reach it.
     pub page: String,
@@ -109,7 +111,7 @@ impl DoorConfig {
             key,
             world_server,
             world_status: None,
-            match_check_every: Duration::from_secs(5),
+            match_check_every: Duration::from_secs(1),
             page,
             origins: Origins::Any,
             trusted_proxies: Vec::new(),

@@ -111,6 +111,7 @@ impl Client {
             protocol: PROTOCOL_VERSION,
             ticket,
             appearance: None,
+            class: None,
         })
         .await;
     }
@@ -443,6 +444,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                     protocol: PROTOCOL_VERSION + 1,
                     ticket: valid.clone(),
                     appearance: None,
+                    class: None,
                 }
                 .encode(),
             ),
@@ -499,6 +501,7 @@ fn hello(ticket: Vec<u8>) -> Vec<u8> {
         protocol: PROTOCOL_VERSION,
         ticket,
         appearance: None,
+        class: None,
     }
     .encode()
 }
@@ -1523,6 +1526,7 @@ async fn server_validates_locks_and_relays_player_appearances_across_reconnects(
             protocol: PROTOCOL_VERSION,
             ticket: from_hex(&created.tickets[0]).unwrap(),
             appearance: Some(Box::new(bad_look)),
+            class: None,
         })
         .await;
     assert_eq!(bad_client.error().await, ErrorCode::Malformed);
@@ -1533,6 +1537,7 @@ async fn server_validates_locks_and_relays_player_appearances_across_reconnects(
         protocol: PROTOCOL_VERSION,
         ticket: from_hex(&created.tickets[0]).unwrap(),
         appearance: Some(Box::new(look_a.clone())),
+        class: None,
     })
     .await;
     assert!(matches!(a.next().await, Some(ServerMessage::Welcome(_))));
@@ -1548,6 +1553,7 @@ async fn server_validates_locks_and_relays_player_appearances_across_reconnects(
         protocol: PROTOCOL_VERSION,
         ticket: from_hex(&created.tickets[1]).unwrap(),
         appearance: Some(Box::new(look_b.clone())),
+        class: None,
     })
     .await;
     assert!(matches!(b.next().await, Some(ServerMessage::Welcome(_))));
@@ -1575,6 +1581,7 @@ async fn server_validates_locks_and_relays_player_appearances_across_reconnects(
         protocol: PROTOCOL_VERSION,
         ticket: from_hex(&created.tickets[0]).unwrap(),
         appearance: Some(Box::new(swapped)),
+        class: None,
     })
     .await;
     assert!(matches!(a2.next().await, Some(ServerMessage::Welcome(_))));
@@ -1858,4 +1865,27 @@ async fn a_full_match_counts_down_over_websockets_before_it_starts() {
     // Then the round runs.
     let started = first.snapshot_until(|snapshot| snapshot.tick > 0).await;
     assert_eq!(started.tick, 1);
+}
+
+/// A class choice sent in a match (ADR 0128) changes nothing there: the
+/// seat plays the class its ticket names, and the connection plays on.
+#[tokio::test]
+async fn a_class_choice_in_a_match_is_ignored_and_the_seat_plays_on() {
+    use arena_protocol::WireClass;
+    use arena_sim::classes::Class;
+    let running = server().await;
+    let created = new_match(running.addr, 1).await;
+    let (mut first, _) = Client::join(running.addr, &created.tickets[0]).await;
+    let spawn = first.snapshot_until(|_| true).await;
+    assert_eq!(spawn.fighters[0].class.0, Class::DEFAULT);
+    first
+        .send(&ClientMessage::SetClass {
+            class: WireClass(Class::Gladiator),
+        })
+        .await;
+    first.input(forward()).await;
+    let seq = first.seq;
+    let after = first.snapshot_until(|snapshot| snapshot.ack == seq).await;
+    assert_eq!(after.fighters[0].class.0, Class::DEFAULT);
+    assert_eq!(after.fighters[0].health, spawn.fighters[0].health);
 }

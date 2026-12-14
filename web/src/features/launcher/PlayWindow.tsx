@@ -73,8 +73,9 @@ function ClassTab() {
   return (
     <div className="play-tab stack">
       <p className="play-status">
-        You play this class in queues, custom matches and challenges, from your next match. Practice
-        uses the Test kit.
+        Your class changes at once in the hub and in practice, so you can set up its action bars and
+        keys there: each class keeps its own. Queues, custom matches and challenges play it from
+        your next match.
       </p>
       <ClassPicker />
     </div>
@@ -404,7 +405,7 @@ export function PlayWindow() {
         value={tab}
         onValueChange={(value) => playTab.set(value as PlayTab)}
       >
-        <Tabs.List aria-label="Play" size="2">
+        <Tabs.List className="play-tabs-list" aria-label="Play" size="2">
           {TABS.map((entry) => (
             // The tooltip sits inside the trigger: wrapping the trigger would
             // replace its data-state, which draws the active tab's style.

@@ -69,6 +69,7 @@ fn hello(ticket: &str) -> Message {
             protocol: PROTOCOL_VERSION,
             ticket: from_hex(ticket).unwrap(),
             appearance: None,
+            class: None,
         }
         .encode(),
     )

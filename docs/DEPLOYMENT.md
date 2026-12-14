@@ -92,7 +92,8 @@ Changing the key invalidates every link already handed out.
 | Allowed page origins (`/play`) | required without `--dev` | `arena-world --allow-origin` |
 | Allowed page origins (`/api/matches`) | the `--page` origin | `arena-door --allow-origin` |
 | Join link lifetime | 2 hours | `arena-door --ticket-minutes` |
-| How soon players leave the in-match state | about 10 s after the match ends (asked every 5 s); 21 minutes without `--world-status` | `arena-door --world-status` |
+| How soon players leave the in-match state | about 6 s after the match ends (its 5 s scoreboard linger, asked every second); 21 minutes without `--world-status` | `arena-door --world-status` |
+| How soon a match's result and rewards arrive | within about 1 s of the round's end (asked every second; the world server reports a decided round while it lingers) | `arena-door --world-status`; the 1 s is code (`DoorConfig::match_check_every`) |
 | Trusted proxy (for client addresses) | none | `--trusted-proxy CIDR` on both |
 
 `--trusted-proxy` must name only the proxy. Every client can write

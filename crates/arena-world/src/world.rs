@@ -61,6 +61,9 @@ pub struct WorldLimits {
     /// Snapshots per full one on a connection: the rest go as deltas
     /// against the one before (1 sends every snapshot in full).
     pub keyframe_every: u32,
+    /// Ticks after a class change before the next one applies (ADR 0128):
+    /// a choice sent sooner waits for it, the latest one winning.
+    pub class_cooldown: u64,
 }
 impl Default for WorldLimits {
     fn default() -> Self {
@@ -69,6 +72,7 @@ impl Default for WorldLimits {
             grace: 10 * TICKS_PER_SECOND,
             idle: 60 * TICKS_PER_SECOND,
             keyframe_every: KEYFRAME_EVERY,
+            class_cooldown: CLASS_COOLDOWN,
         }
     }
 }
@@ -103,7 +107,14 @@ struct Player {
     sent: Option<Snapshot>,
     /// Ticks until the next full snapshot (at least one a second).
     keyframe_in: u32,
+    /// The world clock of their last class change (ADR 0128), if any.
+    class_changed_at: Option<u64>,
+    /// A class chosen within the cooldown, applied once it is over.
+    class_waiting: Option<arena_sim::classes::Class>,
 }
+
+/// Ticks between a hub player's class changes (ADR 0128): one second.
+pub const CLASS_COOLDOWN: u64 = TICKS_PER_SECOND;
 
 /// Ticks between full snapshots for a connection: deltas in between.
 pub const KEYFRAME_EVERY: u32 = arena_sim::TICKS_PER_SECOND as u32;
@@ -247,6 +258,7 @@ impl World {
         handle: Option<arena_protocol::Handle>,
         tags: Tags,
         appearance: Option<WireAppearance>,
+        class: Option<arena_sim::classes::Class>,
     ) -> Vec<Out> {
         if self.ended {
             return vec![Out::Close {
@@ -284,6 +296,11 @@ impl World {
                 existing.ack = 0;
                 existing.pending.clear();
                 existing.over_backlog_since = None;
+                // A different class from the new connection is a change
+                // like any other: it waits out the cooldown.
+                if let Some(class) = class {
+                    self.choose_class(index, class);
+                }
                 index
             }
             None => {
@@ -313,7 +330,14 @@ impl World {
                     evicted: false,
                     sent: None,
                     keyframe_in: 0,
+                    class_changed_at: None,
+                    class_waiting: None,
                 });
+                // An arrival joins as the class it chose (ADR 0128), seen
+                // so from its first snapshot.
+                if let Some(class) = class {
+                    self.arena.change_class(slot, class);
+                }
                 self.empty_since = None;
                 // Everyone who may see the newcomer hears who they are
                 // before the snapshot that first shows them.
@@ -393,6 +417,50 @@ impl World {
         if player.pending.len() > self.limits.queue {
             player.pending.pop_front();
             Metrics::add(&self.metrics.inputs_overflow, 1);
+        }
+    }
+
+    /// The connection's player changes class (ADR 0128): their fighter
+    /// starts over as `class` where they stand ([`Arena::change_class`]),
+    /// seen by everyone from the next tick's snapshot; the events it causes
+    /// (anchors closing) go out with that tick's. Ignored for a replaced
+    /// connection, a class no seat may play or the class already played.
+    /// The caller checks the door would offer it.
+    /// A change within [`WorldLimits::class_cooldown`] of the last one
+    /// waits until it is over (the latest choice winning).
+    pub fn set_class(&mut self, conn: ConnId, class: arena_sim::classes::Class) {
+        let Some(index) = self.players.iter().position(|p| p.conn == Some(conn)) else {
+            return;
+        };
+        self.choose_class(index, class);
+    }
+
+    /// Player `index` chose `class`: it applies now, or waits out the
+    /// cooldown of their last change.
+    fn choose_class(&mut self, index: usize, class: arena_sim::classes::Class) {
+        let clock = self.clock;
+        let cooldown = self.limits.class_cooldown;
+        let player = &mut self.players[index];
+        if player
+            .class_changed_at
+            .is_some_and(|at| clock.saturating_sub(at) < cooldown)
+        {
+            player.class_waiting = Some(class);
+            return;
+        }
+        player.class_waiting = None;
+        if let Some(events) = self.arena.change_class(player.slot, class) {
+            player.class_changed_at = Some(clock);
+            self.pending_events.extend(events);
+        }
+    }
+
+    /// Class choices whose cooldown is over apply (before the tick's inputs).
+    fn apply_waiting_classes(&mut self) {
+        for index in 0..self.players.len() {
+            if let Some(class) = self.players[index].class_waiting {
+                self.choose_class(index, class);
+            }
         }
     }
 
@@ -478,6 +546,7 @@ impl World {
             return out;
         }
         self.clock += 1;
+        self.apply_waiting_classes();
         let mut events = std::mem::take(&mut self.pending_events);
         events.extend(self.leave_the_departed(&mut out));
         if self.players.is_empty() {

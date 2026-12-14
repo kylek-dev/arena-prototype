@@ -47,9 +47,10 @@
   flex-direction: column;
   gap: 8px;
 }
-/* Room below each frame for its hanging cast bar, as in the opponent list. */
+/* Room below each frame for its hanging cast bar, and a second resource's
+   trough, as in the opponent list. */
 .spectator-team-list .unit-frame {
-  margin-bottom: 33px;
+  margin-bottom: calc(33px + var(--second-room));
 }
 
 .spectator-unit-entry {

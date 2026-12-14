@@ -1732,6 +1732,17 @@ impl SpellId {
         table.get(self.index()).copied().unwrap_or(false)
     }
 
+    /// Whether this spell's teleport turns its caster to face its target
+    /// (`Teleport` to `BehindTarget`, ADR 0106: Shadeslip). A client that
+    /// sends its player's heading every tick adopts the turn, or its next
+    /// input would turn the caster straight back.
+    pub fn teleport_faces_target(self) -> bool {
+        self.spell()
+            .leaves()
+            .into_iter()
+            .any(|effect| matches!(effect, SpellEffect::Teleport { to, .. } if to.faces_target()))
+    }
+
     /// Whether this spell is cast at a point on the floor (`Ground`,
     /// ADR 0101): a cast of it names a point and no unit.
     pub fn targets_ground(self) -> bool {

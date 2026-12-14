@@ -322,6 +322,9 @@ pub struct Session {
     server_len: usize,
     /// Whether this seat's heading has been taken from the server yet.
     heading_taken: bool,
+    /// The heading (radians) the rules turned this player to with a
+    /// teleport behind its target (ADR 0106), not yet taken by the client.
+    turned: Option<f32>,
     /// Relayed per-seat locked looks in local actor order.
     appearances: Vec<Option<WireAppearance>>,
     appearances_version: u64,
@@ -809,10 +812,14 @@ impl Session {
                     {
                         self.snapshots.pop_back();
                     }
-                    let teleported = teleported(&snapshot.events, |server| {
+                    let local = |server| {
                         SummonPlaces::new(&self.order, snapshot.fighters.len())
                             .local(&self.order, server)
-                    });
+                    };
+                    let teleported = teleported(&snapshot.events, local);
+                    if !self.spectator && turned_own(&snapshot.events, local) {
+                        self.turned = fighters.first().map(|own| yaw(own.facing));
+                    }
                     self.snapshots.push_back(Received {
                         tick: snapshot.tick,
                         fighters,
@@ -1018,6 +1025,13 @@ impl Session {
         let own = self.snapshots.back()?.fighters.first()?;
         self.heading_taken = true;
         Some(yaw(own.facing))
+    }
+    /// The heading (radians) the rules turned this player to, once: a
+    /// teleport behind its target faces it (Shadeslip, ADR 0106). The
+    /// client sends its own heading with every input, so it adopts this
+    /// one, or its next input would turn the player straight back.
+    pub fn take_turn(&mut self) -> Option<f32> {
+        self.turned.take()
     }
     /// The predicted fighter's rules state, for the HUD's own checks.
     pub fn predicted(&self) -> Option<Combatant> {
@@ -1615,6 +1629,7 @@ impl Session {
             })
             .collect();
         let teleported = teleported(&snapshot.events, local);
+        let turned = !self.spectator && turned_own(&snapshot.events, local);
         let local_slots: Vec<Slot> = self.order.iter().map(|&actor| slots[actor]).collect();
         let connected = self
             .order
@@ -1626,6 +1641,9 @@ impl Session {
             .iter()
             .map(|&actor| snapshot.fighters[actor].hidden)
             .collect();
+        if turned {
+            self.turned = fighters.first().map(|own| yaw(own.facing));
+        }
         let mut rejections = Vec::new();
         for event in &snapshot.events {
             match event.event {
@@ -1845,6 +1863,21 @@ fn teleported(events: &[TickEvent], local: impl Fn(usize) -> Option<usize>) -> u
         })
         .filter(|&index| index < 64)
         .fold(0, |bits, index| bits | (1 << index))
+}
+
+/// Whether `events` teleported the local player (local 0, by `local` from
+/// the server's actor) with a spell that turns it toward its target
+/// (Shadeslip, ADR 0106).
+fn turned_own(events: &[TickEvent], local: impl Fn(usize) -> Option<usize>) -> bool {
+    events.iter().any(|event| match event.event {
+        WireEvent::Displaced {
+            target,
+            spell,
+            kind: WireDisplacement::Teleport,
+            ..
+        } => local(usize::from(target)) == Some(0) && SpellId::from(spell).teleport_faces_target(),
+        _ => false,
+    })
 }
 
 /// How a match's summon places map to local ones (ADR 0110): the players

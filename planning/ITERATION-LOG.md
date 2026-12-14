@@ -1949,3 +1949,58 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** two passes, no Critical or Important. Minor (fixed): the guide's decay wording, unit `"melee"` documented, `range_of` for area rules, Shadeslip's bot distance, the Necromancer doc's Ghoul reach, range error messages.
 - **Learnings:** 16 games per pairing swing by several wins between runs (Nightblade vs Gladiator 1v1 went 8–8 then 1–15 with only the Gladiator's healing cut between); more seeds are needed before acting on one run.
 - **Next Recommended Slice:** join this stack with the UI stack for one playtest line; the Necromancer.
+## 2026-12-13 — Hotfix: Hollow Rend ended the session (aura contract)
+- **Branch / Commit:** `auto/fix-aura-amount`
+- **Base / PR:** `auto/balance-pass-1` (#227), stacked beside the Sunwarden's PRs
+- **Lane:** A
+- **Task:** the user's report: pressing Hollow Rend as the Nightblade "crashes the game".
+- **Changes:** the client's `write_auras_json` publishes `amount` only for shields (a scaled or ambush damage over time, a leashed link, a threshold control's grace mark kept other values there, which the page's strict `isValidAura` refused, ending the session); an aura lengthened past its data duration publishes its time left as its duration; a shared fixture checked by a Rust test and a Vitest test; ADR 0064 note.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1515 Rust, 70 Python plus 10 under uv, 75 node, 113 Vitest files / 831 tests; headless winner 0; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important; every other `isValidAura` and snapshot check traced to a rules bound. Minor (left): stealth not in the fixture; a lengthened control's sweep stays full until its time falls to the data duration; a scaled DoT's real pulse is not shown.
+- **Learnings:** the bridge contract had no test from the rules' side, only from the page's; a shared fixture now ties both, and a new class's first real play found what bots in headless runs could not.
+- **Next Recommended Slice:** the class swap fixes, then the Sunwarden's icons and slice 3.
+
+## 2026-12-13 — The user's request: class choice applies at once outside matches
+- **Branch / Commit:** `auto/class-swap` (built in the worktree `/home/kskel/pitborn-classswap`)
+- **Base / PR:** `auto/fix-aura-amount` (#230), stacked
+- **Lane:** A
+- **Task:** the user: "even in the hub it should immediately swap to the class I pick so I can set up my bars/UI/keybinds".
+- **Changes:** protocol 43 (`SetClass`, `Hello.class`); the world swaps a hub player's unit at once (full reset; at most one a second, from server limits); a fallen hub player rises as their class; matches ignore it; rules 39; practice plays the chosen class; per-class action bars and slot keys with migration; Class tab text, BROWSER scenario, UI-REVIEW entry, ADR 0128.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1526 Rust, 70 Python plus 10 under uv, 76 node, 114 Vitest files / 839 tests; headless winner 0; smoke 1140 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** Important (fixed): no server limit on swaps; a Test flash and bars flip on every hub entry (now joins as the chosen class). Minor (fixed or recorded in the ADR): a delta test, anchors and zones on a swap, preferences version kept at 1 with reasons.
+- **Learnings:** a client-side debounce is no limit; the hub's first snapshot is sent before any later message is read, so anything the first frame needs belongs in `Hello`.
+- **Next Recommended Slice:** the Sunwarden's slice 3 and icons.
+
+## 2026-12-14 — The user's bug reports: class picker overlap, slow rewards, Shadeslip facing
+- **Branch / Commit:** `auto/user-bugs-1` (worktree `/home/kskel/pitborn-classswap`, which the user's local stack runs from)
+- **Base / PR:** `auto/class-swap` (#231), stacked
+- **Lane:** A
+- **Task:** three bugs the user found playing the Nightblade and the Gladiator.
+- **Changes:** `dock.css` and `PlayWindow.tsx` (the tab row keeps its height; only the panel shrinks and scrolls); the world reports a match result from the deciding tick, the door asks every second (`DoorConfig::match_check_every`), ADR 0088 and DEPLOYMENT amended; the client adopts the rules' heading after a teleport that turns the caster (online and practice), ADR 0106 notes the brief flip opponents may see.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1528 Rust, 70 Python plus 10 under uv, 77 node, 114 Vitest files / 839 tests; headless winner 0; smoke 1136 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** no Critical or Important (rewards cannot be paid twice or for a wrong result; the heading is adopted only on the facing teleport). Minor (fixed): ADR 0088 wording, the DEPLOYMENT row, a doc comment, a stronger network test; the flip documented.
+- **Learnings:** the client sends its own heading with every input, so any rules-side facing change must be adopted by the client or it is undone a tick later.
+- **Next Recommended Slice:** a second-resource bar on unit frames (Dread, Zeal).
+
+## 2026-12-14 — The user's request: a second-resource bar (Dread, Zeal) and the portrait icon fix
+- **Branch / Commit:** `auto/second-resource-bar` (worktree `/home/kskel/pitborn-classswap`)
+- **Base / PR:** `auto/user-bugs-1` (#234), stacked
+- **Lane:** B
+- **Task:** the user: "when playing nightblade there was no way in the UI to track dread"; and a screenshot of the crowd-control icon drawn as a square over the portrait socket.
+- **Changes:** default frame positions (team list, target, focus) so none overlap at common sizes; unit frames draw a second resource in its own stone trough (colour by resource, a notch at the finishers' smallest minimum spend from data, the bar-text setting); frames with one grow and what sits under them moves; the portrait's crowd-control icon is clipped to the socket's opening under the rim; ADR 0094 amended; UI-REVIEW entry; BROWSER scenario 79.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (Rust, 70 Python plus 10 under uv, 83 node, 115 Vitest files / 847 tests; headless winner 0; `npm run build`; smoke and WASM clippy skipped by `--auto` for a page-only change, WASM clippy run by the implementer); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** Important (fixed): frames grew with a second resource, so they moved when the target changed class and the layout editor's previews could not show it (every frame now keeps the room); the default player frame and team list overlapped more (moved; the default target and focus also overlapped the player frame below 1920 wide, fixed, with a test over 1280×720, 1366×768 and 1920×1080). Minor (fixed): the trough's glow and art size, bar text computed once, the bare plaque's status.
+- **Learnings:** the first version read as a loose strip at the frame's edge; a headless screenshot looked at before the user sees it caught it.
+- **Next Recommended Slice:** join the class stack and this stack into one playtest line; the Necromancer.
+
+## 2026-12-14 — Join the class stack and the UI stack into one playtest line
+- **Branch / Commit:** `auto/join-stacks` (a merge of `auto/second-resource-bar` into `auto/melee-reach`)
+- **Base / PR:** `auto/melee-reach` (#236); brings in #230, #231, #234 and #235
+- **Lane:** A
+- **Task:** the user tests one build; the class work and the UI work had grown on two stacks from #227.
+- **Changes:** conflicts resolved: rules version 42 for the joined rules (39 hub class change, 40–41 class stack), Welcome golden bytes, PROTOCOL; both test modules kept; tables regenerated (no change); saved-layout migration fixed for the joined classes (`barsSetUpFor`); a hub swap test over every offered class, the Sunwarden included.
+- **Checks Observed:** the merge resolver ran every gate exit 0 (1,579 Rust, 850 Vitest, headless, server build and smoke, npm build, both WASM clippy, build-web); re-run fresh by the orchestrator: `run-critics.sh --auto` exit 0 (850 Vitest; smoke 1140 hash checks, 0 mismatches, 17/17 rejoins; WASM clippy), `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** the orchestrator checked the resolution (version entries, golden bytes, both test modules); no new behaviour beyond the migration fix and its test.
+- **Learnings:** two stacks from one base cost a merge with a rules-version clash; new work goes on this joined line from now on.
+- **Balance (Nightblade vs Gladiator, 64 games per format, release):** 1v1 7–57, 2v2 20–43 (1 draw); the Gladiator heals 2,880 a match to 1,269 (1v1) and parries 5.3 Nightblade blows a match (9.5 in 2v2).
+- **Next Recommended Slice:** the loading fix onto this line; the Necromancer.

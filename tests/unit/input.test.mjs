@@ -330,8 +330,8 @@ test('the Rust bridge input array keeps its positional contract and drains delta
   move(input, 2, 10, 5);
   // The attack input is field 2 alone: the engine resolves it by class
   // (ADR 0125), so no cast code rides with it.
-  assert.deepEqual(input.readInput(), [0, -1, 1, 1, 0, 0, 10, 5, 120, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0]);
-  assert.deepEqual(input.readInput(), [0, -1, 0, 0, 0, 0, 0, 0, 0, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0]);
+  assert.deepEqual(input.readInput(), [0, -1, 1, 1, 0, 0, 10, 5, 120, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0, 0]);
+  assert.deepEqual(input.readInput(), [0, -1, 0, 0, 0, 0, 0, 0, 0, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0, 0]);
 });
 
 test('requestSpectatorCamera encodes free and follow actor commands at index 20 and drains once', () => {
@@ -393,6 +393,22 @@ test('sends the ground at cursor setting in field 23 on every frame (ADR 0101)',
   assert.equal(input.readInput()[23], 1, 'a setting, not a one-shot press');
   input.setGroundAtCursor('yes');
   assert.equal(input.readInput()[23], 0);
+});
+
+test('sends the chosen class for practice in field 24 on every frame (ADR 0128)', () => {
+  const input = new InputState();
+  assert.equal(input.readInput()[24], 0, 'none until chosen');
+  input.setPracticeClass(1);
+  assert.equal(input.readInput()[24], 2, 'the wire index plus one');
+  assert.equal(input.readInput()[24], 2, 'a setting, not a one-shot press');
+  input.requestReset();
+  assert.equal(input.readInput()[24], 2, 'kept across a reset');
+  input.setPracticeClass(0);
+  assert.equal(input.readInput()[24], 1);
+  for (const bad of [null, -1, 1.5, 255, '1']) {
+    input.setPracticeClass(bad);
+    assert.equal(input.readInput()[24], 0, String(bad));
+  }
 });
 
 test('cast codes are spell indices from the generated table, as the engine reads them (ADR 0093)', async () => {
