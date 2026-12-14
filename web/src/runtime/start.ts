@@ -34,7 +34,14 @@ import { classChoice } from "../state/class-choice";
 import { installPerClassBars } from "./class-bars";
 import { installInput } from "./input-router";
 import { installSpellDragging } from "./spell-drag";
-import { debugEnabled, measureFrames, metrics, recordError, recordState } from "./diagnostics";
+import {
+  debugEnabled,
+  measureFrames,
+  metrics,
+  recordError,
+  recordStartup,
+  recordState,
+} from "./diagnostics";
 import { browserLink, installJoinLinks, takeJoinFragment } from "./network";
 import { browserQueue, installPartyLinks } from "./matchmaking";
 import { browserAccount } from "./account";
@@ -147,6 +154,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
           ),
           previous = engine.get();
         recordState(next.frames);
+        recordStartup(next.startup);
         observeCastResult(next);
         observeCastEnds(next);
         observeCombatLog(next);

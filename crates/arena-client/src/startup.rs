@@ -10,10 +10,11 @@
 //! GPU upload is pending and no new pipeline appears; any new work restarts it.
 //!
 //! Entering a hub world does the same once more behind the page's hub cover:
-//! the town's models load (they are fetched at startup but are too many to
-//! hold the first screen for) and a sweep compiles their shaders, so turning
-//! the camera in the town does not stall on them. Later visits wait only for
-//! the models, whose pipelines are already built.
+//! the town's models load (a few at a time once this warmup is done, too
+//! many to hold the first screen for: `hub::load_models`) and a sweep
+//! compiles their shaders, so turning the camera in the town does not stall
+//! on them. Later visits wait only for the models, whose pipelines are
+//! already built.
 use std::{collections::HashSet, f32::consts::TAU};
 
 use bevy::{
@@ -39,6 +40,9 @@ const SETTLE_SECONDS: f32 = 0.35;
 /// GPU, or a driver that keeps compiling, ends the warmup instead.
 const MAX_WARMUP_SECONDS: f32 = 15.0;
 /// Arena textures and sky are optional decoration; the character is not.
+/// In a hub world, the town's models wait this long without one finishing:
+/// they load a few at a time from when the arena is ready, so on a slow
+/// connection the whole town takes far longer than this.
 const MAX_SCENERY_SECONDS: f32 = 60.0;
 
 /// What the render world saw at the last extraction.
@@ -84,6 +88,9 @@ struct HubWarmup {
     warmup: Option<Box<State>>,
     /// A sweep has finished once; later visits only wait for the models.
     warmed: bool,
+    /// Models finished when the warmup last saw a change: each one that
+    /// finishes restarts its wait for the rest.
+    progressed: usize,
     loaded: usize,
     total: usize,
 }
@@ -91,6 +98,13 @@ struct HubWarmup {
 impl State {
     pub fn ready(&self) -> bool {
         self.ready
+    }
+
+    /// Ends the arena's warmup at once, for tests of what waits on it.
+    #[cfg(test)]
+    pub(crate) fn finish_for_tests(&mut self) {
+        self.ready = true;
+        self.phase = "ready";
     }
 
     /// Whether a hub world's town has loaded and warmed (true outside one).
@@ -186,6 +200,12 @@ impl State {
             return;
         }
         let models_done = loaded >= total;
+        // The models' time limit counts from the last one to finish, not
+        // from entering: a town still arriving a few at a time is not stuck.
+        if loaded != self.hub.progressed {
+            self.hub.progressed = loaded;
+            warmup.elapsed = 0.0;
+        }
         if self.hub.warmed {
             // Pipelines and uploads stay from the first visit.
             if models_done {
@@ -454,6 +474,42 @@ mod tests {
         assert!(!state.hub_ready());
         assert_eq!(state.sweep(), None);
         hub(&mut state, &mut render, (10, 10), 1);
+        assert!(state.hub_ready());
+    }
+
+    #[test]
+    fn a_town_arriving_slowly_holds_the_cover_but_a_stalled_one_does_not() {
+        let mut state = State::default();
+        let mut render = Renderer {
+            pipelines: 3,
+            ..default()
+        };
+        let mut hub = |state: &mut State, progress, seconds: f32| {
+            for _ in 0..(seconds / DT) as u32 {
+                render.frame += 1;
+                state.advance(true, true, render, DT);
+                state.advance_hub(true, progress, render, DT);
+            }
+        };
+        hub(&mut state, (0, 10), 10.0);
+        assert!(state.ready());
+        // One model every 50 s: far past the 60 s limit in all, but never
+        // 60 s without progress, so the cover waits and nothing is swept.
+        for loaded in 1..10 {
+            hub(&mut state, (loaded, 10), 50.0);
+            assert!(!state.hub_ready(), "{loaded} of 10");
+            assert_eq!(state.hub.warmup.as_ref().unwrap().phase, "assets");
+        }
+        hub(&mut state, (10, 10), 30.0);
+        assert!(state.hub_ready());
+        assert!(!state.hub.warmup.as_ref().unwrap().timed_out);
+        // A model that never finishes does not trap the player: 60 s with
+        // no progress and the town is swept with what has arrived.
+        let mut state = State::default();
+        hub(&mut state, (0, 10), 10.0);
+        hub(&mut state, (4, 10), 59.0);
+        assert_eq!(state.hub.warmup.as_ref().unwrap().phase, "assets");
+        hub(&mut state, (4, 10), 30.0);
         assert!(state.hub_ready());
     }
 

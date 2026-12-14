@@ -61,6 +61,32 @@ describe("scrubbing", () => {
       page: "https://arena.example.com/game/",
     });
   });
+
+  it("adds how loading went to startup once the arena is ready", () => {
+    const sent: string[] = [];
+    const reporter = createReporter({ send: (body) => sent.push(body), page: () => "/" });
+    reporter.startup(900, {
+      phases: { firstState: 900, ready: 20_000 },
+      readyMs: 20_000,
+      longTasks: { count: 12, longestMs: 180, blockedPct: 7.5 },
+    });
+    expect(JSON.parse(sent[0])).toEqual({
+      kind: "startup",
+      first_state_ms: 900,
+      ready_ms: 20_000,
+      long_tasks: 12,
+      longest_task_ms: 180,
+      blocked_pct: 7.5,
+      page: "",
+    });
+    // Not ready (the page was left during loading): the first state alone.
+    reporter.startup(901, {
+      phases: { firstState: 901 },
+      readyMs: null,
+      longTasks: { count: 3, longestMs: 90, blockedPct: 4 },
+    });
+    expect(Object.keys(JSON.parse(sent[1])).sort()).toEqual(["first_state_ms", "kind", "page"]);
+  });
 });
 
 describe("limits and consent", () => {
