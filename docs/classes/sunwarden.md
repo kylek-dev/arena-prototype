@@ -122,7 +122,7 @@ target.
 - **Range / target:** 2 m, Enemy
 - **Area:** single target; only during Molten Vigil, a splash around the
   target 3 m (at most 2 extra enemies, see Molten Vigil)
-- **Effects:** 13% Radiant damage. Sun Tithe turns 40% of it into an absorb
+- **Effects:** 13% Radiant damage. Sun Tithe turns 20% of it into an absorb
   shield on an ally. School: Radiant.
 - **Dispel:** None (nothing lasts).
 - **Use:** the main hit; pressing it both forces the enemy to react and
@@ -141,7 +141,7 @@ target.
   damage, and it is gated by this 120 s cooldown. Not telegraphed beyond
   the visible molten aura, which tells enemies to spread out.
 - **Effects:** for 15 s: Radiant damage done +20%; Zeal generated +50%; Sun
-  Tithe converts 60% instead of 40%. A molten glow covers the hammer and
+  Tithe converts 30% instead of 20%. A molten glow covers the hammer and
   the Sunwarden's arms (visible buff). School: Radiant.
 - **Dispel:** Magic (a Radiant buff, the user's decision 2026-12-13).
 - **Use:** opens the team's main kill window; the extra shielding also
@@ -217,8 +217,9 @@ target.
   The kit's only area crowd control.
 - **Effects:** a blinding pulse of furnace light: Incapacitate for 2.5 s
   (any damage breaks it) on each enemy hit. Each unit hit gets its own DR in
-  the Incapacitate kind. Weaker than the single-target micro-CC: shorter
-  than Shackle Wrap's 4 s and on a longer cooldown (60 s against 40 s).
+  the Incapacitate kind. Weaker than the single-target micro-CC: as long
+  as Shackle Wrap's 2.5 s but broken by any damage and on a longer
+  cooldown (60 s against 40 s).
   School: Radiant.
 - **Dispel:** Magic (a Radiant control).
 - **Use:** peels a dive off a healer, or stops up to three attackers long
@@ -234,8 +235,9 @@ target.
 - **Cost:** none
 - **Range / target:** 8 m, Enemy
 - **Area:** single target
-- **Effects:** the chain coils the target's weapon arm: Disarm for 4 s (no
-  weapon blows). School: Weapon.
+- **Effects:** the chain coils the target's weapon arm: Disarm for 2.5 s
+  (no weapon blows; the user's decision 2026-12-13, down from 4 s).
+  School: Weapon.
 - **Dispel:** None (physical: a weapon technique's disarm).
 - **Use:** shuts down a melee attacker's burst on an ally, or answers an
   enemy Gladiator's window.
@@ -441,8 +443,9 @@ target.
 - **Category:** passive (signature; team protection)
 - **Range / target:** the friendly unit with the lowest health percentage
   within 12 m of the Sunwarden; self only when no other ally is in range.
-- **Effects:** 40% of all Radiant damage the Sunwarden deals (60% during
-  Molten Vigil) becomes an absorb shield on that unit. The shield lasts 8 s,
+- **Effects:** 20% of all Radiant damage the Sunwarden deals (30% during
+  Molten Vigil; the user's decision 2026-12-13, halved from 40% and 60%)
+  becomes an absorb shield on that unit. The shield lasts 8 s,
   new tithes add to it, and it holds at most 20% max health per unit. A
   faint gold thread from the Sunwarden to the shielded ally shows each
   tithe (visible). Tithe comes almost entirely from single-target Radiant
@@ -564,14 +567,17 @@ is being shielded and how often, a cue for purges.
 
 ## Open questions
 
-- Is Sun Tithe at 40% (60% in Vigil) with a 20% cap too much free
-  shielding in 3v3, where it always finds a target? Compare with a 2v2
-  value or an internal cooldown per ally.
+- Is Sun Tithe at 20% (30% in Vigil; halved from 40% and 60% by the
+  user's decision 2026-12-13) with a 20% cap too much free shielding in
+  3v3, where it always finds a target? Compare with a 2v2 value or an
+  internal cooldown per ally.
 - Does Witness Zeal (from allies being hurt) reward the enemy for ignoring
   the Sunwarden? Watch whether teams just tunnel its partner.
 - Kiln Flash: 2.5 s area incapacitate on a 60 s cooldown, or 2 s and 60 s?
   With a cap of 3 it must stay weaker than Shackle Wrap; check whether it
-  is too strong against a full team dive.
+  is too strong against a full team dive. Shackle Wrap's disarm is now
+  2.5 s too (2026-12-13), so only the damage break and the longer cooldown
+  keep Kiln Flash the weaker; is that enough, or should it drop to 2 s?
 - ~~Molten Vigil splash: Searbrand has no cooldown, so the splash can land
   several times in 15 s. If that reads as spammable area damage, limit it
   to one splash every 3 s or the first three Searbrands.~~ Decided

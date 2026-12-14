@@ -110,8 +110,9 @@ gains = [
 ]
 
 # Sun Tithe (signature): each blow of Radiant damage the Sunwarden deals
-# (direct, over time or the Vigil's splash) puts 40% of it, 60% during
-# Molten Vigil, as an absorb shield on the friend with the lowest share of
+# (direct, over time or the Vigil's splash) puts 20% of it, 30% during
+# Molten Vigil (the user's decision, 2026-12-13: halved from 40% and 60%),
+# as an absorb shield on the friend with the lowest share of
 # health within 12 m, the Sunwarden only when no friend is that near (the
 # user's decision). The shield lasts 8 s, new tithes add to it, and it holds
 # at most 20% of its bearer's health. Its procs are the passive ability
@@ -202,7 +203,7 @@ school = "Radiant"
 effects = [{ type = "Damage", amount = 3_900, categories = ["Radiant"] }]
 
 # Major Burst Cooldown (secondary: area damage): for 15 s Radiant damage
-# done +20%, every Zeal gain +50% (the user's decision), Sun Tithe at 60%
+# done +20%, every Zeal gain +50% (the user's decision), Sun Tithe at 30%
 # (its proc's `while_aura`), and every Searbrand splashes 50% of its damage
 # onto the 2 enemies nearest its target within 3 m (the user's decision:
 # every Searbrand, no limit; ADR 0114).
@@ -342,7 +343,8 @@ shape = { type = "AroundCaster", radius_mm = 6_000 }
 affects = "Enemies"
 max_targets = 3
 
-# Instant / Micro-CC: a 4 s disarm from 8 m.
+# Instant / Micro-CC: a 2.5 s disarm from 8 m (the user's decision,
+# 2026-12-13: down from 4 s).
 [[abilities]]
 id = "shackle_wrap"
 name = "Shackle Wrap"
@@ -359,7 +361,7 @@ cast_while_moving = true
 school = "Weapon"
 weapon = true
 dispel = "None"
-effects = [{ type = "ApplyCC", category = "Disarm", duration_ms = 4_000 }]
+effects = [{ type = "ApplyCC", category = "Disarm", duration_ms = 2_500 }]
 
 # Snare / Slow: 2% and a 50% slow for 6 s from 10 m; 5 Zeal.
 [[abilities]]
@@ -646,8 +648,8 @@ effects = [{ type = "DamageTaken", percent = -20, duration_ms = 500 }]
 
 # Sun Tithe's procs (the passive `sun_tithe_passive` above, ADR 0114): each
 # Radiant blow dealt shields the lowest-health friend within 12 m (the
-# Sunwarden when none) for 40% of it, the absorbed part counted, or 60%
-# during Molten Vigil; tithes add to the shield, at most 20% of the
+# Sunwarden when none) for 20% of it, the absorbed part counted, or 30%
+# during Molten Vigil (the user's decision, 2026-12-13); tithes add to the shield, at most 20% of the
 # bearer's health, for 8 s. Magic (the user's decision).
 [[abilities]]
 id = "sun_tithe"
@@ -665,8 +667,8 @@ school = "Radiant"
 passive = true
 dispel = "None"
 effects = [
-  { type = "Proc", on = "OnDamageDealt", category = "Radiant", to = "LowestHealthAlly", range_mm = 12_000, unless_aura = "molten_vigil", effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "Trigger", percent = 40 }, stack = "Add", max_percent = 20, dispel = "Magic" }] },
-  { type = "Proc", on = "OnDamageDealt", category = "Radiant", to = "LowestHealthAlly", range_mm = 12_000, while_aura = "molten_vigil", effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "Trigger", percent = 60 }, stack = "Add", max_percent = 20, dispel = "Magic" }] },
+  { type = "Proc", on = "OnDamageDealt", category = "Radiant", to = "LowestHealthAlly", range_mm = 12_000, unless_aura = "molten_vigil", effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "Trigger", percent = 20 }, stack = "Add", max_percent = 20, dispel = "Magic" }] },
+  { type = "Proc", on = "OnDamageDealt", category = "Radiant", to = "LowestHealthAlly", range_mm = 12_000, while_aura = "molten_vigil", effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "Trigger", percent = 30 }, stack = "Add", max_percent = 20, dispel = "Magic" }] },
 ]
 
 # White Heat's aura (the passive `white_heat_passive` above, ADR 0108):

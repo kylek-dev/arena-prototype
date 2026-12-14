@@ -810,7 +810,7 @@ What the rules remember for these (internal cooldowns, units fired on, free cast
 
 ```toml
 # Sun Tithe (a passive ability named by { type = "Proc", ability = "sun_tithe" })
-effects = [{ type = "Proc", on = "OnDamageDealt", category = "Radiant", to = "LowestHealthAlly", range_mm = 12_000, unless_aura = "molten_vigil", effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "Trigger", percent = 40 }, stack = "Add", max_percent = 20 }] }]
+effects = [{ type = "Proc", on = "OnDamageDealt", category = "Radiant", to = "LowestHealthAlly", range_mm = 12_000, unless_aura = "molten_vigil", effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "Trigger", percent = 20 }, stack = "Add", max_percent = 20 }] }]
 # Quarantine Shroud
 effects = [{ type = "Proc", duration_ms = 8_000, on = "OnHitTaken", to = "Other", direct = true, once_per_unit = true, effects = [{ type = "DamageDone", percent = -20, duration_ms = 4_000 }] }]
 # Plague Bell

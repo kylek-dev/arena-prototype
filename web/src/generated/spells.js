@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "3009ae2cb737fda2";
+export const DATA_VERSION = "c5f7c0e493b60696";
 
 /** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
 export const DEFAULT_CLASS = "test";
@@ -1818,7 +1818,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Disarm", durationMs: 4000, breaks: { type: "Never" }, dr: "Disarm" },
+      { type: "ApplyCC", category: "Disarm", durationMs: 2500, breaks: { type: "Never" }, dr: "Disarm" },
     ],
   },
   {
@@ -2180,8 +2180,8 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "Proc", on: "OnDamageDealt", to: "LowestHealthAlly", rangeMm: 12000, category: "Radiant", unlessAura: "molten_vigil", effects: [{ type: "Shield", amount: 0, durationMs: 8000, scale: { type: "Trigger", percent: 40 }, stack: "Add", maxPercent: 20, dispel: "Magic" }] },
-      { type: "Proc", on: "OnDamageDealt", to: "LowestHealthAlly", rangeMm: 12000, category: "Radiant", whileAura: "molten_vigil", effects: [{ type: "Shield", amount: 0, durationMs: 8000, scale: { type: "Trigger", percent: 60 }, stack: "Add", maxPercent: 20, dispel: "Magic" }] },
+      { type: "Proc", on: "OnDamageDealt", to: "LowestHealthAlly", rangeMm: 12000, category: "Radiant", unlessAura: "molten_vigil", effects: [{ type: "Shield", amount: 0, durationMs: 8000, scale: { type: "Trigger", percent: 20 }, stack: "Add", maxPercent: 20, dispel: "Magic" }] },
+      { type: "Proc", on: "OnDamageDealt", to: "LowestHealthAlly", rangeMm: 12000, category: "Radiant", whileAura: "molten_vigil", effects: [{ type: "Shield", amount: 0, durationMs: 8000, scale: { type: "Trigger", percent: 30 }, stack: "Add", maxPercent: 20, dispel: "Magic" }] },
     ],
   },
   {

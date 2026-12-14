@@ -1905,3 +1905,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important; all 22 abilities match the kit at 300 per 1%. Minor (fixed): a comment, the cleanse condition, the hold's order, a Chain Haul rule, two tests, hidden-ability icons; Sun Tithe on summons listed as open. The 16–0 balance results come from the kit's design (self-tithe in 1v1, Shackle Wrap, stuns), raised to the user.
 - **Learnings:** building the next class in a worktree saved about an hour; moving it onto the newest branch cost three conflicts (main.rs, the golden hash, generated tables), resolved by regenerating rather than merging by hand.
 - **Next Recommended Slice:** the user's instant class swap (running in its own worktree), then the Sunwarden's slice 3 and its icons.
+
+## 2026-12-13 — Sunwarden balance: the user's first two changes
+- **Branch / Commit:** `auto/sunwarden-balance`
+- **Base / PR:** `auto/sunwarden-core` (#228), stacked
+- **Lane:** A (the numbers are the user's decision)
+- **Task:** the user's Sunwarden balance decision (BACKLOG).
+- **Changes:** Sun Tithe 40% → 20% and 60% → 30% under Molten Vigil; Shackle Wrap's disarm 4 s → 2.5 s; the kit file, ABILITIES example and generated tables.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1553 Rust, 829 Vitest, Python and node; headless winner 0; WASM clippy; smoke skipped by `--auto` for a data-only change); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** data-only change by the user's decision; the orchestrator checked the diff (two numbers, comments, regenerated tables).
+- **Learnings:** the balance tool showed the change was not enough (still 16–0): measure the drivers before the next guess.
+- **Next Recommended Slice:** the Sunwarden's slice 3 and icons; the user's instant class swap; a crash report on Hollow Rend in the client.
