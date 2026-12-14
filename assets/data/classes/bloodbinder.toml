@@ -1,6 +1,7 @@
 # Bloodbinder: blood magic: heals paid in life, bonds between allies.
 # The class design is docs/classes/bloodbinder.md; this file is its kit
-# (Phase 3 slice 1 of planning/CLASS-KITS-PLAN.md: steps a, b and c): every
+# (Phase 3 slice 1 of planning/CLASS-KITS-PLAN.md: steps a, b and c; its
+# looks, tooltips and guide in slice 3: steps e, f and g): every
 # ability and passive of the kit file, amounts written against the 30,000
 # reference pool (a kit's 1% is 300, ADR 0094; a health cost of 6% is
 # 1,800 health). Playable since its bots play the kit (ADR 0126:
@@ -44,9 +45,9 @@
 # Coagulant Skin, Quickened Pulse and Kinbond Magic; Ichor Carapace and
 # Communion of Blood None.
 #
-# Presentation (ADR 0122, ADR 0127): the `vfx_id`s and the icons come
-# with slices 2 and 3 (steps d and e); until then every ability draws its
-# school's default look. The icons are named below.
+# Presentation (ADR 0122, ADR 0127): each `vfx_id` names the ability's own
+# look in assets/data/visuals.toml (the Bloodbinder section, slice 3,
+# step e); the icons (slice 2, step d) are named below.
 
 id = "bloodbinder"
 name = "Bloodbinder"
@@ -64,18 +65,19 @@ attack = { spell = "vein_hook" }
 summary = "The Bloodbinder heals with its own life."
 # The in-game class guide (ADR 0124), shortened for the screen from
 # docs/classes/bloodbinder.md (Identity, Resource, Gameplay loop, and
-# Strengths, weaknesses and counterplay). It is checked against this
-# file's abilities in Phase 3 step f (slice 3), which sets `checked`.
+# Strengths, weaknesses and counterplay). Checked against this file's
+# abilities in Phase 3 step f (slice 3, `checked`): every typed number is
+# the data's (`the_bloodbinder_guide_matches_its_data`).
 [guide]
 role = "Healer of blood magic: pays for heals with its own life and binds allies to share and move damage. Strong against single-target burst."
-resource = "Blood 0–100, 20 at the start: 1 per 1% health paid, 1 per 2% lost to enemies, Vein Hook 8, a used-up Clotting Ward 10. Pays for big heals, hard control and the self-heal; decays after 8 s without gain. Cheap spells cost health."
-opener = "Kinbond the partner most likely to be focused. Vein Hook and Thinned Blood the kill target, Crimson Font under the partner as hits land; settle at 70–80% health with 30–50 Blood."
-burst = "Their push: Clotting Ward, Vital Offering, Red Wellspring at 40 Blood, Communion of Blood for a major burst, Opened Artery or Exchanged Hearts below 30%. Your push: Bloodless Swoon the healer, Heartseize, Bursting Vessels."
-defensive = "Damage taken becomes Blood: Reclaim the Spilled and a self Red Wellspring turn it back into health. Coagulant Skin for a mini-burst, Ichor Carapace for a major one; Quickened Pulse and Threadwalk reach cover."
-reset = "Blood decays after 8 s, so spend it: Red Wellspring on whoever is lowest, Reclaim the Spilled on yourself. Kinbond's overheal flow tops you up."
+resource = "Blood 0–100, 20 at the start: +1 per 1% health paid, +1 per 2% lost to enemies, Vein Hook +8, a used-up Clotting Ward +10; −3 a second after 8 s without gain. Red Wellspring costs 40, Reclaim 30, Heartseize 25, Vessels 20."
+opener = "Kinbond the partner most likely to be focused (20% of each blow moves to you). Vein Hook and Thinned Blood the kill target from 30 m, Crimson Font under the partner as hits land; settle at 70–80% health with 30–50 Blood."
+burst = "Their push: Clotting Ward, Vital Offering, Red Wellspring at 40 Blood; Communion of Blood (8 s) splits a major burst; Opened Artery below 30% or Exchanged Hearts (one cooldown). Your push: Bloodless Swoon, Heartseize, Bursting Vessels."
+defensive = "Damage taken becomes Blood: Reclaim the Spilled and a self Red Wellspring turn it into health. Coagulant Skin (30%, 8 s) for a mini-burst, Ichor Carapace (60%, 6 s, costs in Blood) for a major one; Quickened Pulse or Threadwalk to cover."
+reset = "Blood decays after 8 s without gain, so spend it: Red Wellspring on whoever is lowest, Reclaim the Spilled on yourself. Kinbond's overheal flow tops you up."
 strengths = [
   "Single-target burst: Kinbond, Communion and Exchanged Hearts spread or move damage",
-  "Strong throughput when it plays low (Bled Thin)",
+  "Strong throughput when it plays low (Bled Thin, up to +20% healing)",
   "Two area peels for melee",
   "A cleanse that also works on healing reduction",
 ]
@@ -86,11 +88,12 @@ weaknesses = [
   "No area damage; its offence costs Blood",
 ]
 counterplay = [
-  "Pull the Kinbond pair over 40 m apart, purge the bond, or kill the partner",
-  "Switch to it while it plays low",
-  "Under 25 Blood it has no stun and no instant self-heal",
+  "Pull the Kinbond pair over 40 m apart for 3 s, purge the bond, or kill the partner",
+  "Switch to it while it plays low: health is its mana",
+  "Under 25 Blood it has no stun, under 30 no instant self-heal",
   "Interrupt Red Wellspring (locks its heals) or Bloodless Swoon (locks its damage and control)",
 ]
+checked = true
 
 # Blood, 0–100, a round starts at 20 (docs/classes/bloodbinder.md). Its
 # gains from health lost are the Lifeprice passive's rules below; Vein Hook
@@ -141,7 +144,8 @@ weapon = "none"
 id = "vital_offering"
 name = "Vital Offering"
 icon_id = "vital-offering"
-tooltip = "Trade your own health for an ally's: heal an ally within {range} (never yourself) for {heal}. The health you pay becomes Blood."
+vfx_id = "vital-offering"
+tooltip = "Trade your own health for an ally's: heal an ally within {range} (never yourself) for {heal}. Costs {health_cost}, which becomes Blood."
 target_type = "FriendlyNotSelf"
 resource = "None"
 resource_cost = 0
@@ -162,7 +166,8 @@ effects = [{ type = "Heal", amount = 4_800 }]
 id = "crimson_font"
 name = "Crimson Font"
 icon_id = "crimson-font"
-tooltip = "Open a pool of your blood at a point within {range} for {zone}: {area} are healed {zone_each}. You are never healed by it and take none of its places."
+vfx_id = "crimson-font"
+tooltip = "Open a pool of your blood at a point within {range} for {zone}: {area} are healed {zone_heal} {zone_each}. You are never healed by it and take none of its places. Costs {health_cost}."
 target_type = "Ground"
 resource = "None"
 resource_cost = 0
@@ -194,6 +199,7 @@ effects = [{ type = "Heal", amount = 750 }]
 id = "red_wellspring"
 name = "Red Wellspring"
 icon_id = "red-wellspring"
+vfx_id = "red-wellspring"
 tooltip = "Call up a fountain of blood: heal a friend within {range}, yourself included, for {heal}. Costs {cost}."
 target_type = "Friendly"
 resource = "Blood"
@@ -216,7 +222,8 @@ effects = [{ type = "Heal", amount = 9_600 }]
 id = "communion_of_blood"
 name = "Communion of Blood"
 icon_id = "communion-of-blood"
-tooltip = "Bind yourself and {area}: your allies among them heal {heal}, and for {duration} every blow on one of you is split evenly among you, and your heals on one echo to the others ({dispel})."
+vfx_id = "communion-of-blood"
+tooltip = "Bind {area}, yourself included: your allies among them heal {heal}, and for {duration} ({dispel}) every blow on one of you is split evenly among those of you within {reach} of it, and your heals on one echo {echo} to the others (never a heal paid in health to you). Costs {health_cost}."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -244,7 +251,8 @@ max_targets = 3
 id = "clotting_ward"
 name = "Clotting Ward"
 icon_id = "clotting-ward"
-tooltip = "Harden blood over an ally within {range} (never yourself): it absorbs {absorb} damage for {duration} ({dispel}). Used up completely, it gives you Blood back."
+vfx_id = "clotting-ward"
+tooltip = "Harden blood over an ally within {range} (never yourself): it absorbs {absorb} damage for {duration} ({dispel}). Used up completely, it gives you {depleted_gain} back. Costs {health_cost}."
 target_type = "FriendlyNotSelf"
 resource = "None"
 resource_cost = 0
@@ -270,7 +278,8 @@ on_depleted = { to = "Caster", effects = [{ type = "GainResource", resource = "B
 id = "opened_artery"
 name = "Opened Artery"
 icon_id = "opened-artery"
-tooltip = "Open your own vein into an ally below {below} health within {range} (never yourself): heal them {heal} at once. Off the global cooldown; shares its cooldown with Exchanged Hearts."
+vfx_id = "opened-artery"
+tooltip = "Open your own vein into an ally below {below} health within {range} (never yourself): heal them {heal} at once. Off the global cooldown. Costs {health_cost}."
 target_type = "FriendlyNotSelf"
 resource = "None"
 resource_cost = 0
@@ -292,7 +301,8 @@ effects = [{ type = "Heal", amount = 10_500 }]
 id = "vein_hook"
 name = "Vein Hook"
 icon_id = "vein-hook"
-tooltip = "Sink a barbed hook of blood into an enemy within {range} for {damage} {category} damage, healing you for half of what it deals. Builds {gain}."
+vfx_id = "vein-hook"
+tooltip = "Sink a barbed hook of blood into an enemy within {range} for {damage} {category} damage, healing you for {leech} of what it deals. Builds {gain}."
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -313,7 +323,8 @@ effects = [
 id = "bursting_vessels"
 name = "Bursting Vessels"
 icon_id = "bursting-vessels"
-tooltip = "Burst the veins of an enemy within {range}: {damage} {category} damage, then a bleed ({dispel}) of {per_tick} {each} for {duration} ({total} in all). The bleed breaks your Bloodless Swoon."
+vfx_id = "bursting-vessels"
+tooltip = "Burst the veins of an enemy within {range}: {damage} {category} damage, then it bleeds {per_tick} {each} for {duration} ({total} in all; {dispel}). The bleed breaks your Bloodless Swoon."
 target_type = "Enemy"
 resource = "Blood"
 resource_cost = 20
@@ -337,7 +348,8 @@ effects = [
 id = "curdle"
 name = "Curdle"
 icon_id = "curdle"
-tooltip = "Curdle the blood in an enemy's throat within {range}: interrupt its cast and lock out that spell's school for {lockout}. Off the global cooldown."
+vfx_id = "curdle"
+tooltip = "Curdle the blood in an enemy's throat within {range}: interrupt its cast and lock out that spell's school for {lockout}. Off the global cooldown. Costs {health_cost}."
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -355,6 +367,7 @@ effects = [{ type = "Interrupt", lockout_ms = 4_000 }]
 id = "heartseize"
 name = "Heartseize"
 icon_id = "heartseize"
+vfx_id = "heartseize"
 tooltip = "Grip the heart of an enemy within {range}: a {control} for {duration} ({dispel}). Costs {cost}."
 target_type = "Enemy"
 resource = "Blood"
@@ -375,6 +388,7 @@ effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 3_000 }]
 id = "bloodless_swoon"
 name = "Bloodless Swoon"
 icon_id = "bloodless-swoon"
+vfx_id = "bloodless-swoon"
 tooltip = "Drain the colour from an enemy's face within {range}: an {control} for {duration}; {breaks}, your own bleeds too ({dispel}). One target at a time."
 target_type = "Enemy"
 resource = "Blood"
@@ -397,7 +411,8 @@ effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 7_000 }]
 id = "vertigo_bloom"
 name = "Vertigo Bloom"
 icon_id = "vertigo-bloom"
-tooltip = "Drop the blood pressure of {area}: an {control} for {duration}; {breaks} ({dispel})."
+vfx_id = "vertigo-bloom"
+tooltip = "Drop the blood pressure of {area}: an {control} for {duration}; {breaks} ({dispel}). Costs {health_cost}."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -422,7 +437,8 @@ max_targets = 3
 id = "leaden_veins"
 name = "Leaden Veins"
 icon_id = "leaden-veins"
-tooltip = "Thicken the blood of an enemy within {range}: {percent} slower for {duration} ({dispel})."
+vfx_id = "leaden-veins"
+tooltip = "Thicken the blood of an enemy within {range}: {percent} slower for {duration} ({dispel}). Costs {health_cost}."
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -443,6 +459,7 @@ effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 6_000 }]
 id = "congealing_pool"
 name = "Congealing Pool"
 icon_id = "congealing-pool"
+vfx_id = "congealing-pool"
 tooltip = "Spill a puddle at a point within {range}. After {delay} it sets for {zone}: {area} are rooted as they first stand in it, each once a cast."
 target_type = "Ground"
 resource = "Blood"
@@ -479,7 +496,8 @@ effects = [{ type = "ApplyCC", category = "Root", duration_ms = 3_000 }]
 id = "ichor_carapace"
 name = "Ichor Carapace"
 icon_id = "ichor-carapace"
-tooltip = "Harden your blood into a shell for {duration} ({dispel}): take {percent} less damage, and pay your spells' health costs in Blood instead. Off the global cooldown."
+vfx_id = "ichor-carapace"
+tooltip = "Harden your blood into a shell for {duration} ({dispel}): take {percent} less damage, and pay your spells' health costs in Blood instead, {pay_rate}. Off the global cooldown."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -501,6 +519,7 @@ effects = [
 id = "coagulant_skin"
 name = "Coagulant Skin"
 icon_id = "coagulant-skin"
+vfx_id = "coagulant-skin"
 tooltip = "Thicken your skin into plates: take {percent} less damage for {duration} ({dispel}). Off the global cooldown."
 target_type = "Self"
 resource = "None"
@@ -520,6 +539,7 @@ effects = [{ type = "DamageTaken", percent = -30, duration_ms = 8_000 }]
 id = "reclaim_the_spilled"
 name = "Reclaim the Spilled"
 icon_id = "reclaim-the-spilled"
+vfx_id = "reclaim-the-spilled"
 tooltip = "Draw spilled blood back into your body: heal yourself for {heal}. Costs {cost}."
 target_type = "Self"
 resource = "Blood"
@@ -541,7 +561,8 @@ effects = [{ type = "Heal", amount = 3_780 }]
 id = "threadwalk"
 name = "Threadwalk"
 icon_id = "threadwalk"
-tooltip = "Travel along your Kinbond to appear {offset} beside your bonded ally within {range}. Needs a Kinbond. Off the global cooldown."
+vfx_id = "threadwalk"
+tooltip = "Travel along your Kinbond to appear {offset} beside your bonded ally within {range}. Needs a Kinbond. Off the global cooldown. Costs {health_cost}."
 target_type = "BondPartner"
 resource = "None"
 resource_cost = 0
@@ -561,7 +582,8 @@ effects = [{ type = "Teleport", to = "BesideTarget", offset_mm = 1_500 }]
 id = "quickened_pulse"
 name = "Quickened Pulse"
 icon_id = "quickened-pulse"
-tooltip = "Break your roots and slows and ignore new ones for {duration}, moving {percent} faster ({dispel}). Off the global cooldown."
+vfx_id = "quickened-pulse"
+tooltip = "Break your roots and slows and ignore new ones for {duration}, moving {percent} faster ({dispel}). Off the global cooldown. Costs {health_cost}."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -587,6 +609,7 @@ effects = [
 id = "thinned_blood"
 name = "Thinned Blood"
 icon_id = "thinned-blood"
+vfx_id = "thinned-blood"
 tooltip = "Thin the blood of an enemy within {range} for {duration}: it bleeds {per_tick} {category} damage {each} ({dispel.1}) and takes {percent} less healing ({dispel.2}). The bleed breaks your Bloodless Swoon."
 target_type = "Enemy"
 resource = "Blood"
@@ -610,7 +633,8 @@ effects = [
 id = "shoulder_the_wound"
 name = "Shoulder the Wound"
 icon_id = "shoulder-the-wound"
-tooltip = "Pull up to two harmful effects that are not crowd control, healing reductions included, off an ally within {range} (never yourself) onto yourself, at half their time left."
+vfx_id = "shoulder-the-wound"
+tooltip = "Pull up to {cleanse_max} harmful effects that are not crowd control, healing reductions included, off an ally within {range} (never yourself) onto yourself, at {transfer} of their time left. Costs {health_cost}."
 target_type = "FriendlyNotSelf"
 resource = "None"
 resource_cost = 0
@@ -633,7 +657,8 @@ effects = [{ type = "Cleanse", types = ["Magic", "Poison", "Curse", "Bleed"], in
 id = "kinbond"
 name = "Kinbond"
 icon_id = "kinbond"
-tooltip = "Tie a red thread to an ally within {range} (never yourself) until it breaks ({dispel}): {redirect} of every blow on them moves to you, and overhealing on either of you flows to the other. It breaks over 40 m apart, or when cast on another ally."
+vfx_id = "kinbond"
+tooltip = "Bind an ally within {range} with a blood bond (never yourself) until it breaks ({dispel}): {redirect} of every blow on them moves to you, and overhealing on either of you flows to the other (never a heal paid in health back to you). It breaks after {leash_time} more than {leash} apart, or when cast on another ally."
 target_type = "FriendlyNotSelf"
 resource = "None"
 resource_cost = 0
@@ -656,7 +681,8 @@ effects = [
 id = "exchanged_hearts"
 name = "Exchanged Hearts"
 icon_id = "exchanged-hearts"
-tooltip = "Trade hearts with an ally within {range} (never yourself): you swap current health. Health you lose becomes Blood. Off the global cooldown; shares its cooldown with Opened Artery."
+vfx_id = "exchanged-hearts"
+tooltip = "Trade hearts with an ally within {range} (never yourself): you swap current health. Health you lose becomes Blood. Off the global cooldown."
 target_type = "FriendlyNotSelf"
 resource = "None"
 resource_cost = 0

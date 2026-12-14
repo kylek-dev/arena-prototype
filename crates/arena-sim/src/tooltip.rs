@@ -100,6 +100,11 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     // above.)
     ("spread", Scope::Ability),
     ("copy", Scope::Ability),
+    // The Bloodbinder's (step f): the health a cast costs (`health_cost`,
+    // ADR 0108), `1,800 health`; and a lasting zone's first rule heal
+    // (ADR 0102), `750`.
+    ("health_cost", Scope::Ability),
+    ("zone_heal", Scope::Ability),
     // An effect's numbers.
     ("damage", Scope::Effect),
     ("category", Scope::Effect),
@@ -198,6 +203,22 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     ("jump", Scope::Effect),
     ("cost_cut", Scope::Effect),
     ("proc_percent", Scope::Effect),
+    // The Bloodbinder's numbers (step f): a damage's leech (`leech_percent`,
+    // ADR 0113), `50%`; a link's heal echo (`echo_percent`), `40%`; how
+    // long a link's ends may stay past its leash (`leash.break_ms`; the
+    // leash itself is `{leash}`, and a link's `reach_mm` is `{reach}`),
+    // `3 seconds`; the resource a shield gives back used up
+    // (`on_depleted`'s gain), `10 Blood`; an ability change paying health
+    // costs in a resource (`pay_health_in`), `1 Blood per 1% of health`;
+    // and a cleanse's count and the share of their time the effects it
+    // moves keep (`max`, `transfer_percent`), `2`, `50%`.
+    ("leech", Scope::Effect),
+    ("echo", Scope::Effect),
+    ("leash_time", Scope::Effect),
+    ("depleted_gain", Scope::Effect),
+    ("pay_rate", Scope::Effect),
+    ("cleanse_max", Scope::Effect),
+    ("transfer", Scope::Effect),
 ];
 
 /// How long an effect lasts, if it has a time above 0: an aura's duration,
@@ -334,7 +355,14 @@ fn carries(
         }
         "lifetime" => summoned(effect, class).is_some_and(|unit| unit.lifetime_ms > 0),
         "mirror" => summoned(effect, class).is_some_and(|unit| unit.mirror.is_some()),
-        "leash" => summoned(effect, class).is_some_and(|unit| unit.leash_mm > 0),
+        // A summoned unit's leash, or a link's (ADR 0113).
+        "leash" => {
+            summoned(effect, class).is_some_and(|unit| unit.leash_mm > 0)
+                || matches!(effect, EffectData::Link { leash: Some(leash), .. } if leash.range_mm > 0)
+        }
+        "leash_time" => {
+            matches!(effect, EffectData::Link { leash: Some(leash), .. } if leash.break_ms > 0)
+        }
         "share" => proc_shield(effect).is_some_and(|shield| {
             matches!(
                 shield,
@@ -353,7 +381,14 @@ fn carries(
                 }
             )
         }),
-        "reach" => matches!(effect, EffectData::Proc { range_mm: Some(mm), .. } if *mm > 0),
+        // How far a proc's `to` looks, or a link's share and echo reach.
+        "reach" => match effect {
+            EffectData::Proc {
+                range_mm: Some(mm), ..
+            } => *mm > 0,
+            EffectData::Link { reach_mm, .. } => *reach_mm > 0,
+            _ => false,
+        },
         "proc_duration" => match effect {
             EffectData::Proc { effects, .. } => effects.iter().any(|e| duration_ms(e).is_some()),
             _ => false,
@@ -421,6 +456,30 @@ fn carries(
             EffectData::Proc { effects, .. } => effects.iter().any(has_percent),
             _ => false,
         },
+        "leech" => matches!(effect, EffectData::Damage { leech_percent, .. } if *leech_percent > 0),
+        "echo" => matches!(effect, EffectData::Link { echo_percent, .. } if *echo_percent > 0),
+        "depleted_gain" => match effect {
+            EffectData::Shield {
+                on_depleted: Some(trigger),
+                ..
+            } => trigger
+                .effects
+                .iter()
+                .any(|e| matches!(e, EffectData::GainResource { .. })),
+            _ => false,
+        },
+        "pay_rate" => matches!(
+            effect,
+            EffectData::ModifyAbilities {
+                pay_health_in: Some(_),
+                ..
+            }
+        ),
+        "cleanse_max" => matches!(effect, EffectData::Cleanse { max: Some(n), .. } if *n > 0),
+        "transfer" => matches!(
+            effect,
+            EffectData::Cleanse { transfer_percent: Some(p), .. } if *p > 0
+        ),
         _ => false,
     }
 }
@@ -622,6 +681,10 @@ fn ability_has(name: &str, ability: &AbilityData, class: Option<&ClassData>) -> 
                 matches!(effect, PassiveEffectData::Threshold { ability: id, .. } if *id == ability.id)
             })
         }),
+        "health_cost" => ability.health_cost > 0,
+        "zone_heal" => {
+            zone_effects(ability).any(|effect| matches!(effect, EffectData::Heal { .. }))
+        }
         "spread" => ability.spread.is_some(),
         "copy" => ability
             .spread

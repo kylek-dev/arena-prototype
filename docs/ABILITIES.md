@@ -421,8 +421,8 @@ A placeholder is `{name}` or `{name.N}`: `N` counts the ability's `effects` from
 | `{offset}` | a `Teleport`'s or `TeleportTarget`'s `offset_mm` | `1.5 m` |
 | `{redirect}` | a `Link`'s `redirect` share | `30%` |
 | `{detection}`, `{grace}`, `{combat_duration}` | a `Stealth`'s `detection_mm`, `grace_ms` and `combat_duration_ms` | `2.5 m`, `1 second`, `6 seconds` |
-| `{lifetime}`, `{mirror}`, `{leash}` | the unit a `Summon` raises (from its class's `[[units]]`): its `lifetime_ms`, its `mirror`'s `percent` and its `leash_mm` | `8 seconds`, `40%`, `25 m` |
-| `{share}`, `{reach}`, `{proc_duration}` | a `Proc`'s shield's `Trigger` share of the blow that fired it, the proc's `range_mm` and the time of the first lasting effect it lays | `20%`, `12 m`, `8 seconds` |
+| `{lifetime}`, `{mirror}`, `{leash}` | the unit a `Summon` raises (from its class's `[[units]]`): its `lifetime_ms`, its `mirror`'s `percent` and its `leash_mm`; `{leash}` also a `Link`'s `leash.range_mm` | `8 seconds`, `40%`, `25 m` |
+| `{share}`, `{reach}`, `{proc_duration}` | a `Proc`'s shield's `Trigger` share of the blow that fired it, the proc's `range_mm` (or a `Link`'s `reach_mm`) and the time of the first lasting effect it lays | `20%`, `12 m`, `8 seconds` |
 | `{stack_cap}` | a stacking `Shield`'s `max_percent`, its own or a `Proc`'s | `20% of the bearer's maximum health` |
 | `{splash}` | a `ModifyAbilities`' `splash` | `50% of its damage to up to 2 more enemies within 3 m of its target` |
 | `{consume}`, `{delay}`, `{cap_raise}` | the ability's `summons.consume` (`all` for `consume_all`), its area's `delay_ms`, and the `add` of its class's unit whose `cap_raised_by` names it | `3`, `0.5 seconds`, `2` |
@@ -436,6 +436,10 @@ A placeholder is `{name}` or `{name.N}`: `N` counts the ability's `effects` from
 | `{per_aura}` | a `Damage`'s count scaling, `scale.per_aura` | `900` |
 | `{jump}`, `{cost_cut}` | a `ModifyAbilities`' `spread` change (`every second within 8 m`), and its `cost_percent` without its sign | `every second within 8 m`, `50%` |
 | `{proc_percent}` | the percent of the first effect a `Proc` lays that has one, without its sign | `20%` |
+| `{health_cost}`, `{zone_heal}` | the ability's `health_cost`, and the amount of the first `Heal` among its zone's rules | `1,800 health`, `750` |
+| `{leech}`, `{echo}`, `{leash_time}` | a `Damage`'s `leech_percent`, a `Link`'s `echo_percent` and its `leash.break_ms` | `50%`, `40%`, `3 seconds` |
+| `{depleted_gain}`, `{pay_rate}` | the resource gain of a `Shield`'s `on_depleted`, and a `ModifyAbilities`' `pay_health_in` | `10 Blood`, `1 Blood per 1% of health` |
+| `{cleanse_max}`, `{transfer}` | a `Cleanse`'s `max` and `transfer_percent` | `2`, `50%` |
 
 Times show at most two decimals and whole minutes as minutes; distances one decimal; amounts with a comma between thousands; counts take a plural noun unless 1. Amounts in the data are absolute, written against the reference pool (ADR 0094), and show as written.
 

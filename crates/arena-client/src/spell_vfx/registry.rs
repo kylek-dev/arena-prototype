@@ -60,7 +60,20 @@ pub(crate) struct File {
     /// Contaminated).
     #[serde(default)]
     pub procs: BTreeMap<String, String>,
+    /// Looks drawn for what a cast costs (ADR 0108), for every class.
+    #[serde(default)]
+    pub costs: Costs,
     pub vfx: BTreeMap<String, Parts>,
+}
+
+/// Looks drawn for what a cast costs: `health`, the burst on a caster as
+/// it pays a spell's health cost (the Bloodbinder's Lifeprice), in the
+/// look's own tint, else the schoolless swatches.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Costs {
+    #[serde(default)]
+    pub health: Option<String>,
 }
 
 /// The weapon model a fighter holds when its class names none: none
@@ -364,6 +377,8 @@ pub(crate) struct Registry {
     /// By spell index: the look of the auras its proc lays on another
     /// unit, if the file names one.
     procs: Vec<Option<Look>>,
+    /// The burst on a caster paying a health cost, if the file names one.
+    health_cost: Option<Look>,
     held: Option<String>,
 }
 
@@ -442,6 +457,11 @@ impl Registry {
                 Some(look_of(&file, id, false, (&school.core, &school.glow)))
             })
             .collect();
+        let health_cost = file
+            .costs
+            .health
+            .as_deref()
+            .map(|id| look_of(&file, id, false, (&none.core, &none.glow)));
         Ok(Self {
             limits: file.limits,
             body: file.body,
@@ -450,6 +470,7 @@ impl Registry {
             units,
             anchors,
             procs,
+            health_cost,
             held: file.held.default,
         })
     }
@@ -470,6 +491,12 @@ impl Registry {
     /// off, if the file names one (`procs`).
     pub(crate) fn proc_look(&self, spell: SpellId) -> Option<&Look> {
         self.procs.get(spell.index()).and_then(Option::as_ref)
+    }
+
+    /// The burst drawn on a caster as it pays a spell's health cost, if
+    /// the file names one (`costs.health`).
+    pub(crate) fn health_cost(&self) -> Option<&Look> {
+        self.health_cost.as_ref()
     }
 
     /// The looks of units of `kind`: none for a unit without an entry.
@@ -698,6 +725,17 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
             Some(parts) if parts.aura.is_none() => {
                 errors.push(format!("{PATH}: `{at}` `{id}` has no `aura` part to draw"))
             }
+            Some(_) => {}
+        }
+    }
+    if let Some(id) = &file.costs.health {
+        match file.vfx.get(id) {
+            None => errors.push(format!(
+                "{PATH}: `costs.health` `{id}` is not a look of `vfx`"
+            )),
+            Some(parts) if parts.impact.is_none() => errors.push(format!(
+                "{PATH}: `costs.health` `{id}` has no `impact` part to draw"
+            )),
             Some(_) => {}
         }
     }

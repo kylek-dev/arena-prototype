@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { CLASSES, SPELLS, type ClassRow, type SpellRow } from "../../web/src/generated/spells.js";
 import { initial } from "../../web/src/domain/preferences/schema";
 import {
+  costMark,
   finisherMark,
   secondResource,
   thresholdMark,
@@ -295,4 +296,74 @@ it("the PlagueDoctor's frame shows Toxicity on its second bar, with no mark (no 
   const second = screen.getByRole("meter", { name: "target Toxicity" });
   expect(second.getAttribute("aria-valuenow")).toBe("35");
   expect(second.querySelector(".resource-mark")).toBeNull();
+});
+
+it("the Bloodbinder's Blood bar is its own (garnet) and marks where its Blood spells open, from its kit", () => {
+  const bloodbinder = classRow("bloodbinder");
+  const [blood] = bloodbinder.resources;
+  expect(bloodbinder.resources.map((r) => r.id)).toEqual(["Blood"]);
+  // No finisher and no threshold passive: the least any ability of its
+  // kit costs in Blood (Thinned Blood's 10), since it pays its other
+  // spells in health.
+  expect(thresholdMark("bloodbinder", "Blood", blood.max)).toBeNull();
+  const kit = new Set(bloodbinder.kit);
+  const least = Math.min(
+    ...SPELLS.filter((s) => kit.has(s.index) && s.resource === "Blood" && s.cost > 0).map(
+      (s) => s.cost,
+    ),
+  );
+  expect(least).toBe(10);
+  expect(costMark("bloodbinder", "Blood", blood.max)).toEqual({ min: least, percent: least });
+  const unit = (value: number) => ({
+    id: "bb",
+    name: "Bloodbinder",
+    health: 20_000,
+    maxHealth: bloodbinder.healthPool,
+    resource: value,
+    maxResource: blood.max,
+    resources: [{ id: blood.id, value, max: blood.max }],
+    classId: "bloodbinder",
+  });
+  const { container } = render(<UnitFrame role="target" unit={unit(5)} />);
+  expect(container.querySelector(".second-resource")).toBeNull();
+  const primary = screen.getByRole("meter", { name: "target resource" });
+  expect(primary.getAttribute("data-resource")).toBe("Blood");
+  expect((primary.querySelector(".resource-mark") as HTMLElement).style.left).toBe(`${least}%`);
+  expect(primary.classList.contains("ready")).toBe(false);
+  cleanup();
+  render(<UnitFrame role="player" unit={unit(least)} />);
+  expect(screen.getByRole("meter", { name: "player resource" }).classList.contains("ready")).toBe(
+    true,
+  );
+});
+
+it("a cost mark needs a class paying some spells in health and a cost inside the pool", () => {
+  const row = (id: string, kit: number[]) =>
+    ({
+      id,
+      resources: [{ id: "Ire", max: 100, start: 0 }],
+      kit,
+      passives: [],
+    }) as unknown as ClassRow;
+  const spell = (index: number, extra: Partial<SpellRow>) =>
+    ({ index, resource: "None", cost: 0, ...extra }) as SpellRow;
+  const spells = [
+    spell(0, { healthCost: 900 }),
+    spell(1, { resource: "Ire", cost: 25 }),
+    spell(2, { resource: "Ire", cost: 15 }),
+    spell(3, { resource: "Ire", cost: 100 }),
+  ];
+  const classes = [row("a", [0, 1, 2]), row("b", [1, 2]), row("c", [0, 3]), row("d", [0])];
+  expect(costMark("a", "Ire", 100, classes, spells)).toEqual({ min: 15, percent: 15 });
+  expect(costMark("a", "Ire", 50, classes, spells)).toEqual({ min: 15, percent: 30 });
+  // No health cost in its kit: no mark (the Gladiator's Momentum, the
+  // PlagueDoctor's Toxicity stay bare).
+  expect(costMark("b", "Ire", 100, classes, spells)).toBeNull();
+  expect(costMark("gladiator", "Momentum", 100)).toBeNull();
+  expect(costMark("plaguedoctor", "Toxicity", 100)).toBeNull();
+  // The whole pool, nothing costing it, or no pool: none.
+  expect(costMark("c", "Ire", 100, classes, spells)).toBeNull();
+  expect(costMark("d", "Ire", 100, classes, spells)).toBeNull();
+  expect(costMark("a", "Ire", 0, classes, spells)).toBeNull();
+  expect(costMark("a", "Mana", 100, classes, spells)).toBeNull();
 });

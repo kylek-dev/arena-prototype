@@ -396,6 +396,14 @@ its look with `vfx_id` in its class file
   Plague Bell, a **drink** for Quicksilver Tonic and Mithridate (shared
   with the Gladiator's), and a **pod burst** for Choke Spores. Every spell
   plays the cast gesture until then.
+  The Bloodbinder's step e adds: a **wrist cut** (a short draw of the
+  off hand across the wrist, the health-cost tell, for every spell paid in
+  health), a **two-handed offering** (cupped hands raised) for Vital
+  Offering and Red Wellspring, a **hook throw** and **pull back** for Vein
+  Hook, a **clench** (a fist closing at the chest) for Heartseize and
+  Curdle, a **thread toss** for Kinbond, a **step along the thread** for
+  Threadwalk and a **sprint start** for Quickened Pulse (the last two play
+  no clip). Every other spell plays the cast gesture.
 - **Weapons the classes lack** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
   The Nightblade fights with **a pair of short curved one-handed blades**
   (docs/classes/nightblade.md), and no such model exists: the shipped
@@ -429,6 +437,17 @@ its look with `vfx_id` in its class file
   greys and bone, no brown; rigged to the kits' skeleton or its own) would
   be a paid Meshy generation and rig: **ask the user first**. The
   Necromancer itself holds nothing: a caster with no weapon of its own.
+- **The Bloodbinder holds nothing** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
+  Its kit names no weapon or held item (docs/classes/bloodbinder.md): a
+  caster with no weapon of its own, empty-handed. Its bond is the shared
+  link tether (a side-coloured line, `bond_tether.rs`) with crimson pulses
+  along it. If a held item is wanted, the nearest existing CC0 sources are
+  the repository's Quaternius props `Chalice` (a blood chalice) and
+  `Table_Knife` (a bloodletting knife) in
+  `assets/quaternius/props/Exports/glTF/`, through the finished-weapon
+  build recoloured to palette swatches (metal in `stone`/`obsidian`, blood
+  in `ember-2`/`-3`, no brown), pending the user's choice; no Meshy
+  generation without asking.
 - **The PlagueDoctor's flask, censer and bell** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
   The kit throws flasks, swings a brass censer and rings a hand bell
   (docs/classes/plaguedoctor.md); no such held model is shipped, so it

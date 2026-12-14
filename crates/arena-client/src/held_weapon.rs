@@ -222,7 +222,12 @@ mod tests {
         // decision 2026-12-13): the casters, the default class, and an
         // actor not yet in the roster.
         assert_eq!(file.held.default, None);
-        for caster in [Class::PlagueDoctor, Class::Riftcaller, Class::Test] {
+        for caster in [
+            Class::Bloodbinder,
+            Class::PlagueDoctor,
+            Class::Riftcaller,
+            Class::Test,
+        ] {
             assert_eq!(model(registry, Some(caster)), None, "{caster:?}");
         }
         assert_eq!(model(registry, None), None);
@@ -250,6 +255,10 @@ mod tests {
         assert!(!file.classes.contains_key("plaguedoctor"));
         assert_eq!(model(registry, Some(Class::PlagueDoctor)), None);
         assert!(registry.swing(Class::PlagueDoctor).is_none());
+        // And the Bloodbinder: its kit names no held item.
+        assert!(!file.classes.contains_key("bloodbinder"));
+        assert_eq!(model(registry, Some(Class::Bloodbinder)), None);
+        assert!(registry.swing(Class::Bloodbinder).is_none());
         // Every model the registry names is a source asset that
         // prepare_weapon.py ships (assets/weapons/<name>/<name>.glb).
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");

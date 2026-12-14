@@ -1,9 +1,10 @@
 // A unit frame's second resource bar (ADR 0094): the second resource its
 // class file lists (Dread, Toxicity, Souls...), and the mark at the least a
 // finisher of that class spends of it, both read from the generated class
-// and spell tables; and the mark on either bar where a threshold passive of
-// the class turns on (ADR 0108: Brimming at 80 Flux). Nothing here names a
-// resource.
+// and spell tables; the mark on either bar where a threshold passive of
+// the class turns on (ADR 0108: Brimming at 80 Flux); and, for a class
+// paying some spells in health, where its resource spells open (the
+// Bloodbinder's 10 Blood). Nothing here names a resource.
 
 import { CLASSES, SPELLS, type ClassRow } from "../../generated/spells.js";
 import type { UnitResource } from "./selection";
@@ -81,5 +82,48 @@ export function thresholdMark(
   for (const passive of row.passives)
     if (passive.threshold?.resource === resource) min = Math.min(min, passive.threshold.atLeast);
   if (!Number.isFinite(min) || min <= 0 || min > max) return null;
+  return { min, percent: (min / max) * 100 };
+}
+
+/** The shipped tables' cost marks, by class, resource and maximum. */
+const COST_MARKS = new Map<string, { min: number; percent: number } | null>();
+
+/** Where a bar marks `resource` (0–100 % of `max`) for a class whose kit
+ * pays some spells in health (ADR 0108: the Bloodbinder): the least any
+ * ability of its kit costs of the resource, where its resource spells
+ * open (10 Blood), so the bar tells the spells it can cast in Blood from
+ * those it pays in health. `null` for a class without a health cost, or
+ * when no ability costs the resource or the least is the whole pool. */
+export function costMark(
+  classId: string | undefined,
+  resource: string,
+  max: number,
+  classes: readonly ClassRow[] = CLASSES,
+  spells: typeof SPELLS = SPELLS,
+): { min: number; percent: number } | null {
+  const shipped = classes === CLASSES && spells === SPELLS;
+  const key = `${classId ?? ""}|${resource}|${max}`;
+  if (shipped && COST_MARKS.has(key)) return COST_MARKS.get(key) ?? null;
+  const mark = computeCostMark(classId, resource, max, classes, spells);
+  if (shipped) COST_MARKS.set(key, mark);
+  return mark;
+}
+
+function computeCostMark(
+  classId: string | undefined,
+  resource: string,
+  max: number,
+  classes: readonly ClassRow[],
+  spells: typeof SPELLS,
+): { min: number; percent: number } | null {
+  const row = classOf(classId, resource, classes);
+  if (!row || max <= 0) return null;
+  const kit = new Set(row.kit);
+  const own = spells.filter((spell) => kit.has(spell.index));
+  if (!own.some((spell) => (spell.healthCost ?? 0) > 0)) return null;
+  let min = Infinity;
+  for (const spell of own)
+    if (spell.resource === resource && spell.cost > 0) min = Math.min(min, spell.cost);
+  if (!Number.isFinite(min) || min >= max) return null;
   return { min, percent: (min / max) * 100 };
 }

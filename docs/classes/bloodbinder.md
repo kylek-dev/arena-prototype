@@ -1,7 +1,8 @@
 # Bloodbinder
 
 **Role:** Healer · **Status:** Built and playable, 2026-12-14 (Phase 3
-slice 1: steps a–c; see [Status](#status)). Proposal 2026-12-12 (revised:
+slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice; see
+[Status](#status)). Proposal 2026-12-12 (revised:
 area limits). Numbers and decisions proposed while the user slept are
 listed under Open questions, to confirm.
 **Resource:** Blood (0–100). Each round starts at 20 Blood. The Bloodbinder
@@ -30,7 +31,7 @@ with the faster recipe (2026-12-14). What is implemented:
 - **Data** (step a): [`assets/data/classes/bloodbinder.toml`](../../assets/data/classes/bloodbinder.toml)
   holds all 23 class abilities, Blood, the passives Lifeprice (three
   `ResourceGain` rules) and Bled Thin, Vein Hook as its attack and the
-  guide (unchecked until slice 3), with the defaults taken while the user
+  guide, with the defaults taken while the user
   slept (see Open questions). The Lifeblood school is the sixteenth in
   `assets/data/combat.toml`.
 - **Engine** ([ADR 0113](../decisions/0113-links-and-bonds.md),
@@ -48,7 +49,46 @@ with the faster recipe (2026-12-14). What is implemented:
   against the Necromancer that uses every ability in 1v1 and 2v2 (the
   ally-only abilities, Crimson Font and Communion of Blood among them, in
   2v2). The class is playable.
-- Not yet: looks, icons, tooltip and guide review (slice 3).
+- **Looks and clips** (step e): every ability draws a look of its own in
+  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (its
+  Bloodbinder section, [ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)),
+  in crimson and dark garnet with bone-white highlights (`ember-1` to `-3`
+  and `ember-6`, `obsidian-12`; never the Sunwarden's orange embers).
+  **Links pulse:** each time a link moves health (Kinbond's share of a
+  blow, a bond's overheal, Communion of Blood's split and echo, Exchanged
+  Hearts' swap) a crimson streak runs along it (a share of a blow from
+  the struck unit to the one taking it, an echo or overheal from the unit
+  healed to the one gaining it, the swap from loser to gainer), seen by
+  both teams; the bond tether
+  itself stays the shared side-coloured line (teal for the viewer's team,
+  ember for the other, [ADR 0113](../decisions/0113-links-and-bonds.md)).
+  **Health costs bleed:** a cast paid in health bursts a small crimson
+  bleed at the Bloodbinder's chest as it completes (none while Ichor
+  Carapace pays in Blood; the registry's new `[costs]`, for any class).
+  Bursting Vessels and Thinned Blood drip on each bleed tick; Crimson Font
+  and Congealing Pool draw glyphs in their rings (the pool's brightest as
+  it sets). **Blood's bar** is garnet (`ember-2`, darker than a low
+  health bar's crimson) and marks 10, the least Blood any
+  spell costs (Thinned Blood), lit once Blood reaches it. Every spell
+  plays the Cast clip but Threadwalk and Quickened Pulse (no clip; the
+  run plays from the movement). The Bloodbinder holds nothing. Pending
+  human review.
+- **Tooltips and guide** (step f): every tooltip is a template filled from
+  the data, its numbers included (nine placeholders added for health
+  costs, zone heals, leeches, links, shield refunds, paid costs and
+  cleanse transfers, [ADR 0121](../decisions/0121-tooltips-from-data.md)'s
+  amendment); every health-cost spell's tooltip states its health cost
+  ("Costs 1,800 health." or its own amount, Vital Offering's with "which
+  becomes Blood") and lists it first in the facts. A page test snapshots every filled tooltip
+  (`tests/domain/bloodbinder-tooltips.test.ts`). The in-game guide
+  ([ADR 0124](../decisions/0124-class-guide.md)) was checked against the
+  data (`checked = true`): its Resource line lists every Blood gain, the
+  decay and every spender's cost, and `the_bloodbinder_guide_matches_its_data`
+  fails when a retune leaves a typed number stale. Pending human review.
+- **Icons** (step d) are their own slice; the icon ids are set.
+
+Not built: the Bloodbinder's own clips, a held item, and a HUD tell for
+Bled Thin (see Open questions).
 
 ## Identity
 
@@ -105,6 +145,16 @@ limits in TEMPLATE.md:
   target.
 
 ## Abilities
+
+**Numbers:** the amounts below are the design intent, written as
+percentages of the 30,000 reference pool. The source of every number in
+play is [`assets/data/classes/bloodbinder.toml`](../../assets/data/classes/bloodbinder.toml)
+(the bots' thresholds in [`assets/data/bots/bloodbinder.toml`](../../assets/data/bots/bloodbinder.toml);
+shared rules such as the global cooldown, diminishing returns and control
+breaks in [`combat.toml`](../../assets/data/combat.toml)): tune there, not
+here. The data matches this file as of 2026-12-14, with the differences
+listed under Open questions; where they ever differ, the data is what
+plays.
 
 ### Healing & Throughput
 
@@ -586,17 +636,20 @@ evenly spread area damage. Threadwalk needs the bond. Only one ordinary
 escape. No area damage: its offence is single target and costs Blood.
 
 **Counterplay.**
-- **Read the thread.** Kinbond is a visible red line; break it by pulling the
-  pair more than 40 m apart, or kill the partner to remove Threadwalk and the
+- **Read the thread.** Kinbond is a visible line between the pair (the
+  shared tether, in the viewer's side colour), with crimson pulses running
+  along it as it moves damage and healing; break it by pulling the
+  pair more than 40 m apart for 3 s, purging it (Magic), or kill the partner to remove Threadwalk and the
   overheal flow.
 - **Read the health bar.** A low Bloodbinder heals more (Bled Thin) but is in
   kill range; switching to it while it is low punishes the playstyle.
 - **Watch the Blood bar.** Red Wellspring, Heartseize and Reclaim need Blood;
-  a Bloodbinder at under 25 Blood has no stun and no instant self-heal.
+  a Bloodbinder at under 25 Blood has no stun, and under 30 no instant
+  self-heal. Its bar marks 10, the cheapest Blood spell.
 - **Cast bars.** Red Wellspring (2.5 s) and Bloodless Swoon (1.7 s) are the
   interrupt targets. Interrupting a heal locks the Lifeblood school (heals,
   saves, bonds, cleanse); its damage and control stay (proposed).
-- **Communion of Blood** shows a red web over the Bloodbinder and up to two
+- **Communion of Blood** shows crimson motes and pulses over the Bloodbinder and up to two
   allies for 8 s: hold burst until it ends, or switch to area damage.
 - **Healing reduction and pressure** on the Bloodbinder's partner make every
   health point it spends worth less.
@@ -680,6 +733,63 @@ data and its tests; retuning is a data change.
 - Health costs are not damage: they never break the Bloodbinder's own
   control and get no damage bonus.
 - Opened Artery needs its target strictly below 30%.
+
+### Slice 3 proposed defaults (2026-12-14, to confirm)
+
+Taken while the user slept, each proposed and for the user to confirm or
+change ([UI-REVIEW.md](../UI-REVIEW.md) lists where to see them):
+
+- *Palette.* Crimson and dark garnet with bone-white highlights: heals,
+  wards and bonds `ember-3` over `ember-1`; the brightest heals and the
+  swap `ember-6` over garnet; damage and control `ember-2` over `ember-1`;
+  the hook, interrupt, swoon and hardened-blood plates `obsidian-12` (bone)
+  over garnet. Never the Sunwarden's orange `ember-4`/`-5`, gold, sky,
+  teal, leaf or violet. The Gladiator's bleeds share `ember-3`/`-2`, so the
+  Bloodbinder's bleeds differ by motion (tested).
+- *The bond's colour.* The kit says "a visible red thread". The tether
+  stays the shared side-coloured line (teal own team, ember enemy) so both
+  sides read every bond the same way, and the class's crimson is in the
+  pulses and the bearers' motes. A crimson tether for the Bloodbinder's
+  links instead?
+- *Transfer pulses* are a streak in the link ability's trail: a share of
+  a blow runs from the struck unit to the one that takes the share, a
+  heal's echo or a bond's overheal from the unit healed to the one that
+  gains it, the swap from the unit that lost health to the one that gained
+  it; Kinbond the thinnest,
+  Communion of Blood wider, Exchanged Hearts the widest; Exchanged Hearts
+  draws no burst on either unit (the swap sends no heal or blow event).
+- *Health-cost bleed.* A small crimson burst at the chest of whoever
+  completes a cast paid in health, for every class (the registry's
+  `[costs] health = "lifeprice"`); Lifeprice and Bled Thin draw no look of
+  their own.
+- *Blood bar.* Blood is the Bloodbinder's only resource, so it sits on the
+  first resource bar (garnet `ember-2` with a pale `ember-6` spark, not
+  sky, and apart from a low health bar's crimson `ember-3`). Its notch marks **10**, the least
+  Blood any spell costs (Thinned Blood); 25 (Heartseize) or 40 (Red
+  Wellspring) are the alternatives. The mark is for classes that pay
+  spells in health only, so the Gladiator's and the PlagueDoctor's bars
+  stay as they were.
+- *Bled Thin* has no HUD tell (the question below stays open); the health
+  bar is its read.
+- *Clips.* Every spell plays the cast gesture; Threadwalk and Quickened
+  Pulse none. Missing: a **wrist cut** (the health-cost tell), a
+  **two-handed offering** (Vital Offering, Red Wellspring), a **hook
+  throw and pull back** (Vein Hook), a **clench** (Heartseize, Curdle), a
+  **thread toss** (Kinbond), a **step along the thread** (Threadwalk) and a
+  **sprint start** (Quickened Pulse).
+- *Held item.* None: it is empty-handed. The repository's CC0 Quaternius
+  `Chalice` or `Table_Knife` could become a blood chalice or bloodletting
+  knife (recoloured to the palette); no Meshy generation without asking.
+- *Tooltips.* Communion of Blood reads "Bind up to 3 allies within 30 m of
+  you, yourself included" (it read as four); Opened Artery and Exchanged
+  Hearts no longer say "shares its cooldown with …", since the page adds
+  "Leaves … on cooldown for at least …" from the data. Lifeprice's rates
+  are in the guide's Resource line; Exchanged Hearts' tooltip says "Health
+  you lose becomes Blood" without its cap of 30 (a passive's gain numbers
+  are not placeholders yet).
+- *Guide.* The defensive line (237 of 240 characters) and the resource
+  line are dense with numbers; the counterplay names the 40 m and 3 s
+  leash, the purge, and the 25 and 30 Blood thresholds.
 
 The questions from the proposal:
 

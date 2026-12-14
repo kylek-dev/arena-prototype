@@ -131,3 +131,18 @@ Proposed, Phase 3 PlagueDoctor step f (`auto/plaguedoctor-visuals`). Seven place
 - `{proc_percent}` (effect): the percent of the first effect a `Proc` lays that has one, without its sign (`20%`): Quarantine Shroud's Contaminated.
 
 Wording fixes in the PlagueDoctor's templates only: "Magic (Magic)" reads "(Magic)"; Toxic Dart names its dispel on Sallow Fever; Fume Flask and Censer Vault no longer read their area as "within 6 m of you" (the cloud is at a point; the smoke reads "within 4 m of that spot", where the leap began). A zero `spread.every_ms`, `spread.radius_mm` or `cost_percent` fills no `{jump}` or `{cost_cut}` on either side (the loader refuses a zero spread and reads a zero cost change as none). Still deferred: a zone's interval ("each second" is written; `{zone_each}` from the Riftcaller's amendment could now read it), and halved costs' rounding ("rounded down" is written). `tests/domain/plaguedoctor-tooltips.test.ts` snapshots every PlagueDoctor tooltip as filled, and `the_plaguedoctor_guide_matches_its_data` checks the guide's typed numbers against the data.
+
+## Amendment: placeholders for the Bloodbinder's costs, links and transfers (2026-12-14)
+
+Proposed, Phase 3 Bloodbinder step f (`auto/bloodbinder-visuals`). Nine placeholders and two widened, on both sides (`tooltip.rs` and `tooltip-template.ts`) and in [ABILITIES.md](../ABILITIES.md) §3.3, so its tooltips state their health costs and the numbers they gave in words ("half", "two", "40 m apart", "Blood back"):
+
+- `{health_cost}` (ability): the health a cast costs, `health_cost` (`1,800 health`): each of its eleven health-cost spells now states its health cost in its text, usually as a closing "Costs 1,800 health." (Vital Offering's adds "which becomes Blood"), as its Blood spells state theirs ("Costs 40 Blood.").
+- `{zone_heal}` (ability): the first `Heal` among a zone's rules (`750`): Crimson Font ("healed 750 each second"; before, the amount was missing).
+- `{leech}` (effect): a `Damage`'s `leech_percent` (`50%`): Vein Hook.
+- `{echo}` (effect): a `Link`'s `echo_percent` (`40%`); `{reach}` now also reads a `Link`'s `reach_mm` (`40 m`): Communion of Blood.
+- `{leash}` now also reads a `Link`'s `leash.range_mm` (`40 m`), and `{leash_time}` (effect) its `leash.break_ms` (`3 seconds`): Kinbond.
+- `{depleted_gain}` (effect): the resource gain of a `Shield`'s `on_depleted` (`10 Blood`): Clotting Ward.
+- `{pay_rate}` (effect): a `ModifyAbilities`' `pay_health_in` (`1 Blood per 1% of health`): Ichor Carapace.
+- `{cleanse_max}` and `{transfer}` (effect): a `Cleanse`'s `max` and `transfer_percent` (`2`, `50%`): Shoulder the Wound.
+
+Wording fixes in the Bloodbinder's templates only: Communion of Blood reads "Bind up to 3 allies within 30 m of you, yourself included" (it read "yourself and up to 3 allies", four in all); "a bleed (Bleed)" reads "it bleeds … (…; Bleed)"; Opened Artery and Exchanged Hearts no longer say "shares its cooldown with …" (the page's own line, "Leaves … on cooldown for at least …", says it with the number). Still deferred: a passive's gain rule numbers (Lifeprice's rates are written in the guide's Resource line; Exchanged Hearts' cap of 30 Blood a swap is in no tooltip; a `{health_gain}` would need the passives' gain rules in the generated tables). `tests/domain/bloodbinder-tooltips.test.ts` snapshots every Bloodbinder tooltip as filled and checks every health cost in the text and the facts, and `the_bloodbinder_guide_matches_its_data` checks the guide's typed numbers against the data.

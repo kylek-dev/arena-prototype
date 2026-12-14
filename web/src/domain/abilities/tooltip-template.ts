@@ -557,6 +557,14 @@ const ABILITY: Record<string, Reader> = {
       : undefined,
   /** The most time a spread copy keeps: `5 seconds`. */
   copy: (spell) => (spell.spread?.copyMaxMs ? formatTime(spell.spread.copyMaxMs) : undefined),
+  /** The health a cast costs (ADR 0108): `1,800 health`. */
+  health_cost: (spell) =>
+    spell.healthCost ? `${formatAmount(spell.healthCost)} health` : undefined,
+  /** A lasting zone's first rule heal (ADR 0102): `750`. */
+  zone_heal: (spell) => {
+    const heal = spell.area?.zoneEffects?.find((e) => e.type === "Heal");
+    return heal?.type === "Heal" ? formatAmount(heal.amount) : undefined;
+  },
 };
 
 /** An effect's numbers: `{name.N}` reads effect N; bare `{name}` the first
@@ -688,11 +696,16 @@ const EFFECT: Record<string, EffectReader> = {
     const unit = summoned(e);
     return unit?.mirrorPercent !== undefined ? `${unit.mirrorPercent}%` : undefined;
   },
-  /** A summoned unit's leash: `25 m`. */
+  /** A summoned unit's leash, or a link's (ADR 0113): `25 m`. */
   leash: (e) => {
+    if (e.type === "Link")
+      return e.leash && e.leash.rangeMm > 0 ? formatDistance(e.leash.rangeMm) : undefined;
     const unit = summoned(e);
     return unit && unit.leashMm > 0 ? formatDistance(unit.leashMm) : undefined;
   },
+  /** How long a link's ends may stay past its leash: `3 seconds`. */
+  leash_time: (e) =>
+    e.type === "Link" && e.leash && e.leash.breakMs > 0 ? formatTime(e.leash.breakMs) : undefined,
   /** The share of the blow that fired a proc its shield takes (`scale =
    * Trigger`, ADR 0114): `20%`. */
   share: (e) => {
@@ -707,8 +720,14 @@ const EFFECT: Record<string, EffectReader> = {
       ? `${shield.maxPercent}% of the bearer's maximum health`
       : undefined;
   },
-  /** How far a proc's `to` looks for its unit: `12 m`. */
-  reach: (e) => (e.type === "Proc" && e.rangeMm ? formatDistance(e.rangeMm) : undefined),
+  /** How far a proc's `to` looks for its unit, or a link's share and
+   * echo reach from the struck or healed unit: `12 m`. */
+  reach: (e) =>
+    e.type === "Proc" && e.rangeMm
+      ? formatDistance(e.rangeMm)
+      : e.type === "Link" && e.reachMm
+        ? formatDistance(e.reachMm)
+        : undefined,
   /** How long what a proc lays lasts: its first lasting effect's time. */
   proc_duration: (e) => {
     if (e.type !== "Proc") return undefined;
@@ -785,6 +804,30 @@ const EFFECT: Record<string, EffectReader> = {
   /** An ability change's cost change, without its sign: `50%`. */
   cost_change: (e) =>
     e.type === "ModifyAbilities" && e.costPercent ? `${Math.abs(e.costPercent)}%` : undefined,
+  /** A damage's leech, the share of what it deals that heals the caster
+   * (ADR 0113): `50%`. */
+  leech: (e) => (e.type === "Damage" && e.leechPercent ? `${e.leechPercent}%` : undefined),
+  /** A link's heal echo to the other linked units: `40%`. */
+  echo: (e) => (e.type === "Link" && e.echoPercent ? `${e.echoPercent}%` : undefined),
+  /** The resource a shield gives back when used up (`on_depleted`):
+   * `10 Blood`. */
+  depleted_gain: (e) => {
+    if (e.type !== "Shield") return undefined;
+    const gain = e.onDepleted?.effects.find((inner) => inner.type === "GainResource");
+    return gain?.type === "GainResource" ? amountOf(gain.amount, gain.resource) : undefined;
+  },
+  /** An ability change paying health costs in a resource (ADR 0114):
+   * `1 Blood per 1% of health`. */
+  pay_rate: (e) =>
+    e.type === "ModifyAbilities" && e.payHealthIn
+      ? `${amountOf(e.payHealthIn.perPercent, e.payHealthIn.resource)} per 1% of health`
+      : undefined,
+  /** A cleanse's count: `2`. */
+  cleanse_max: (e) => (e.type === "Cleanse" && e.max ? String(e.max) : undefined),
+  /** The share of their time left the effects a cleanse moves keep:
+   * `50%`. */
+  transfer: (e) =>
+    e.type === "Cleanse" && e.transferPercent ? `${e.transferPercent}%` : undefined,
   /** The cooldown an ability change sets: `4 seconds`. */
   cooldown_to: (e) =>
     e.type === "ModifyAbilities" && e.cooldownMs !== undefined

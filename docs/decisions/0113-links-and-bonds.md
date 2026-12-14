@@ -49,6 +49,10 @@ Phase 3 slice 1 for the Bloodbinder (`auto/bloodbinder-core`), rules 46:
 - The shared cooldown of Exchanged Hearts with Opened Artery is now expressed with `shared_cooldown` (either starts the other's at its own length, proposed); Kinbond is Magic (an enemy purge cuts the bond, proposed).
 - Blood from enemy blows, moved parts included, is 1 per 2% (`OnDamageTaken`, `every_percent = 2`); health paid and swapped stays 1 per 1% (`OnHealthLost` filtered to the health-cost abilities and Exchanged Hearts), proposed.
 
+## Amendment: links drawn (2026-12-14, proposed)
+
+Phase 3 Bloodbinder step e (`auto/bloodbinder-visuals`). The client now draws each `Transferred` event (the wire already carried it) as a short pulse along the link from its `from` to its `to`, in the link ability's look ([ADR 0127](0127-class-weapons-swings-tints-and-clips.md), its Bloodbinder section): so a damage share (Kinbond's share of a blow, Communion of Blood's split) runs from the struck unit to the one that takes the share; a heal's echo or a bond's overheal from the unit healed to the one that gains the echo or the overflow; Exchanged Hearts' swap from the unit that lost health to the one that gained it. It needs both ends shown, as the tether does. The tether keeps its side colours (teal for the viewer's team, ember for the other), so both teams read a bond the same way. Presentation only; no rules or protocol change.
+
 ## Alternatives considered
 
 - **Links as a separate state** beside auras: more wire and hash surface; an aura already carries a caster, a duration, a dispel type and an amount.

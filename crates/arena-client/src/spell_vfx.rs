@@ -9,7 +9,10 @@
 //! projectile or bursts, a hit may draw the lightning beam
 //! ([`crate::lightning`]), an instant cast flashes on the caster's hand and
 //! a teleport leaves a streak, a strain's jump threads from the carrier to
-//! its new host (ADR 0116). An aura its caster did not just cast (a zone's,
+//! its new host (ADR 0116), a link moving health pulses from the unit that
+//! moved it to the one that received it (ADR 0113: Kinbond, Communion of
+//! Blood, Exchanged Hearts), and a cast paid in health bleeds on its caster
+//! (the registry's `costs`, ADR 0108). An aura its caster did not just cast (a zone's,
 //! a reactive proc's on the unit that set it off, a jumped copy) only
 //! flares on its bearer, a proc's in the registry's `procs` look. The
 //! server's state drives the lasting parts each frame: a cast glow while a
@@ -90,6 +93,9 @@ pub(crate) enum Of {
     /// An aura a spell's proc laid on the unit that set it off, in the
     /// registry's `procs` look for it (Contaminated).
     Proc(SpellId),
+    /// A caster paying a spell's health cost, in the registry's
+    /// `costs.health` look (ADR 0108: the Bloodbinder's Lifeprice).
+    HealthCost,
 }
 
 impl Registry {
@@ -102,6 +108,7 @@ impl Registry {
             Of::Claw(kind) => self.unit(kind).and_then(|unit| unit.swing.as_ref()),
             Of::Rise(kind) => self.unit(kind).and_then(|unit| unit.rise.as_ref()),
             Of::Proc(spell) => self.proc_look(spell),
+            Of::HealthCost => self.health_cost(),
         }
     }
 }
@@ -616,11 +623,104 @@ pub(crate) fn on_interrupt(practice: &mut Practice, by: Interrupter, target: usi
 
 /// What a completed cast draws: the flash of an instant one (a whiffed
 /// interrupt included); a timed cast's glow has just ended. Noted for the
-/// tick, so the summons it eats draw as its own.
+/// tick, so the summons it eats draw as its own. A cast paid in health
+/// also bursts the registry's `costs.health` look on its caster (ADR
+/// 0108: a small bleed as the Bloodbinder pays), once a tick per spell;
+/// none when an aura moved the cost to a resource (Ichor Carapace).
 pub(crate) fn on_completed(practice: &mut Practice, actor: usize, spell: SpellId) {
     let tick = practice.arena.tick();
     practice.vfx.note_completed(tick, actor, spell);
     flash(practice, actor, spell);
+    paid_in_health(practice, actor, spell);
+}
+
+/// The burst of a health cost on `actor` as its cast of `spell` completes,
+/// when it paid one (its definition as it casts it: an aura paying the
+/// cost in a resource leaves none) and the viewer sees it. The waiver is
+/// read from the caster's auras as the event arrives (no event carries
+/// what a cast paid): a cast completing on the tick Ichor Carapace lands
+/// or fades, or a snapshot a tick off its event online, may show or miss
+/// the bleed (a known cosmetic edge, UI-REVIEW.md).
+fn paid_in_health(practice: &mut Practice, actor: usize, spell: SpellId) {
+    let Some(look) = Registry::embedded().health_cost() else {
+        return;
+    };
+    if look.parts.impact.is_none() || !practice.shows(actor) {
+        return;
+    }
+    let paid = practice
+        .arena
+        .fighters()
+        .get(actor)
+        .is_some_and(|fighter| fighter.health > 0 && fighter.spell(spell).health_cost > 0);
+    if !paid {
+        return;
+    }
+    // Keyed apart from the blows and the flash (no unit has these
+    // indices).
+    let tick = practice.arena.tick();
+    if !practice.vfx.first((tick, actor, usize::MAX - 1, spell)) {
+        return;
+    }
+    let seed = hash(
+        tick as u32,
+        (actor as u32) ^ 0x5b_0000 ^ ((spell.index() as u32) << 8),
+    );
+    practice.vfx.impact(actor, Of::HealthCost, 1.0, seed);
+}
+
+/// What a link moving health draws (`Transferred`, ADR 0113, 0127): a
+/// pulse along the link from the unit `from` to `to` in the link
+/// ability's `trail`, once a tick per pair: a share of a blow (Kinbond's,
+/// Communion of Blood's split) from the struck unit to the one that takes
+/// the share, a heal's echo or a bond's overheal from the unit healed to
+/// the one that gains it, Exchanged Hearts' swap from the unit that lost
+/// health to the one that gained it; when the viewer sees both ends. A transfer without a
+/// link ability, or one whose look has no trail, draws nothing.
+pub(crate) fn on_transferred(
+    practice: &mut Practice,
+    (from, to): (usize, usize),
+    link: Option<SpellId>,
+) {
+    let Some(spell) = link else {
+        return;
+    };
+    if from == to || !practice.shows(from) || !practice.shows(to) {
+        return;
+    }
+    if Registry::embedded().look(spell).parts.trail.is_none() {
+        return;
+    }
+    // Keyed apart from the blows (whose caster is never this index).
+    let tick = practice.arena.tick();
+    if !practice.vfx.first((tick, usize::MAX - 2 - from, to, spell)) {
+        return;
+    }
+    let fighters = practice.arena.fighters();
+    let at = |unit: usize| {
+        practice
+            .vfx
+            .seen
+            .get(unit)
+            .copied()
+            .flatten()
+            .or_else(|| fighters.get(unit).map(|fighter| world(fighter.position)))
+    };
+    let (Some(start), Some(end)) = (at(from), at(to)) else {
+        return;
+    };
+    let limit = practice.vfx.limits.trails;
+    push_capped(
+        &mut practice.vfx.streaks,
+        limit,
+        Streak {
+            unit: to,
+            spell,
+            from: start,
+            to: end,
+            age: 0.0,
+        },
+    );
 }
 
 /// What a unit rising draws (`Summoned`, ADR 0110): its kind's rising

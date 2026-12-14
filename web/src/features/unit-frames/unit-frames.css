@@ -407,6 +407,13 @@
   --bar-color: var(--pal-sky-4);
   --spark: var(--pal-sky-6);
 }
+/* A first resource with its own colour, by its data id (the primary is
+   sky otherwise): Blood is garnet (the Bloodbinder, ADR 0127), darker
+   than a low health bar's crimson (ember-3) so the two never read alike. */
+.resource-track[data-resource="Blood"] .resource-fill {
+  --bar-color: var(--pal-ember-2);
+  --spark: var(--pal-ember-6);
+}
 /* Each second resource's colour, by its data id; one not named here is
    teal, never the primary's sky or health's leaf. */
 .second-resource-track {
@@ -434,8 +441,9 @@
 .second-resource-track .bar-value {
   font-size: 8px;
 }
-/* Where the class's finishers open (the least one spends), or where a
-   threshold passive turns on (Brimming at 80 Flux, on either bar): a quiet
+/* Where the class's finishers open (the least one spends), where a
+   threshold passive turns on (Brimming at 80 Flux, on either bar), or
+   where a health-paying class's resource spells open (10 Blood): a quiet
    notch, a pale 1.5 px line across the trough's top and bottom edges only,
    mostly on the rim (the text between stays clear), brighter once the bar
    reaches it. */
@@ -465,6 +473,9 @@
    the same. */
 .resource-track .resource-mark {
   --spark: var(--pal-sky-6);
+}
+.resource-track[data-resource="Blood"] .resource-mark {
+  --spark: var(--pal-ember-6);
 }
 
 /* The spark on a fill's leading edge: a short tapered streak, a small

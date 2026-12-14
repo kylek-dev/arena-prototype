@@ -45,7 +45,10 @@
 #   trail       a ribbon behind a unit moved by the ability (knockback,
 #               pull, charge, leap, dash), or a streak from where a teleport
 #               or swap left to where it landed, or a strain's thread from
-#               the carrier to the new host on each jump (ADR 0116).
+#               the carrier to the new host on each jump (ADR 0116), or a
+#               link's pulse from the unit it took health from to the unit
+#               it gave it to (ADR 0113: a share of a blow, a split, an
+#               echo, an overheal, a swap).
 #   swing       a weapon's arc around the caster (ADR 0127): swept once,
 #               from one end to the other, on an instant cast or a weapon
 #               swing; `arc` degrees centred on the facing, `radius` out
@@ -1563,3 +1566,267 @@ aura = { motes = 3, radius = 0.32, height = 1.1, size = 0.05, spin = -0.6, bob =
 # draws its own look there too.
 [procs]
 quarantine_shroud = "contaminated"
+
+# ---- The Bloodbinder (Phase 3 step e; docs/classes/bloodbinder.md) -----
+#
+# Blood magic in crimson and dark garnet with pale bone-white highlights:
+# its heals, wards and bonds (Lifeblood) a crimson core (ember-3) over a
+# deep garnet glow (ember-1), the brightest heals a pale blood-white core
+# (ember-6) over garnet (ember-2, -3); its damage and control (Blood) dark
+# garnet (ember-2) over the deepest garnet (ember-1), or a bone-white core
+# (obsidian-12) over garnet for the hook, the interrupt, the swoon and the
+# hardened-blood plates. Told apart from the Gladiator's bleeds (ember-3
+# over ember-2, at the feet and the chest) by the garnet glow and its own
+# motion (drops falling at the chest, a thin trickle, heavy still motes at
+# the feet), from the Sunwarden's ember by having no gold or orange
+# (ember-4, -5) at all, and from the Riftcaller's fire by having no sky.
+# Nothing is brown.
+# Its links read to both sides: the bond tether (bond_tether.rs, ADR
+# 0113) stays the side's colour (teal for the viewer's team, ember for the
+# other); each time a link moves health (Kinbond's share of a blow, a
+# bond's overheal, Communion of Blood's split and echo, Exchanged Hearts'
+# swap) a thin crimson pulse runs along it (the link ability's `trail`,
+# spell_vfx::on_transferred): a share of a blow from the struck unit to
+# the one that takes the share, a heal's echo or a bond's overheal from
+# the unit healed to the one that gains it, the swap from the unit that
+# lost health to the one that gained it. Every spell it pays in health bursts a small
+# crimson bleed at its chest as the cast completes (`costs.health`
+# below, for every class; none while Ichor Carapace pays in Blood).
+# Every spell plays the cast gesture; Threadwalk and Quickened Pulse play
+# none (no step or sprint clip; the run plays from the movement). It holds
+# nothing: a caster with no weapon of its own (ADR 0127), and no swings.
+# Nothing here changes who sees what: a unit hidden from a viewer draws
+# no flash, flight, motes, pulse or trail (spell_vfx.rs, ADR 0109, 0112).
+# Proposed, pending the user's review (docs/UI-REVIEW.md).
+
+# Lifeprice: a small crimson bleed at the chest as a caster pays a spell's
+# health cost (`costs.health`), a few drops flying out.
+[vfx.lifeprice]
+tint = { core = "ember-3", glow = "ember-1" }
+impact = { shards = 5, size = 0.32, duration_ms = 280, brightness = 1.7 }
+
+# Vital Offering: a heartbeat glow in the hand through the 1.5 s cast, a
+# slow crimson drop arcing to the ally and a soft burst.
+[vfx.vital-offering]
+tint = { core = "ember-3", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 1.2, flash_ms = 220, brightness = 2.2 }
+projectile = { shape = "orb", size = 0.13, speed = 18.0, max_flight_ms = 440, arc = 0.6, tail = 1.0, brightness = 2.2 }
+impact = { shards = 6, size = 0.6, duration_ms = 420, brightness = 2.0 }
+
+# Crimson Font: a slow seven-pointed glyph of blood in the 5 m pool for its
+# 6 s, a small crimson welling on each ally it heals each second.
+[vfx.crimson-font]
+tint = { core = "ember-3", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+impact = { shards = 5, size = 0.45, duration_ms = 340, periodic = 0.5, brightness = 1.8 }
+ground = { points = 7, size = 0.85, width = 0.1, spin = 0.03, phases = [1.0, 1.2, 1.2], brightness = 1.6 }
+
+# Red Wellspring: the big heal, a pale-hearted fountain of blood: a bright
+# glow growing through the 2.5 s cast, a high arcing orb and the kit's
+# largest healing burst.
+[vfx.red-wellspring]
+tint = { core = "ember-6", glow = "ember-2" }
+clip = "cast"
+cast = { size = 0.28, pulse_hz = 1.0, flash_ms = 260, brightness = 2.6 }
+projectile = { shape = "orb", size = 0.22, speed = 16.0, max_flight_ms = 480, arc = 0.9, tail = 1.2, brightness = 2.6 }
+impact = { shards = 12, size = 0.9, duration_ms = 480, brightness = 2.6 }
+
+# Communion of Blood: a wide crimson flash, three slow crimson motes about
+# each linked unit's chest for the 8 s (the red web), and a thin crimson
+# pulse along the tether each time a blow is split or a heal echoes.
+[vfx.communion-of-blood]
+tint = { core = "ember-3", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.34, pulse_hz = 0.0, flash_ms = 320, brightness = 2.6 }
+impact = { shards = 8, size = 0.7, duration_ms = 420, brightness = 2.2 }
+aura = { motes = 3, radius = 0.55, height = 1.2, size = 0.08, spin = 0.2, bob = 0.1, brightness = 1.6 }
+trail = { width = 0.08, duration_ms = 500, height = 1.1, brightness = 2.0 }
+
+# Clotting Ward: a pale bone-gloss drop to the ally, then six plates of
+# hardened blood turning about it while the shield holds.
+[vfx.clotting-ward]
+tint = { core = "obsidian-12", glow = "ember-2" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.13, speed = 24.0, max_flight_ms = 400, arc = 0.4, tail = 0.8, brightness = 1.8 }
+impact = { shards = 7, size = 0.55, duration_ms = 340, brightness = 1.8 }
+aura = { motes = 6, radius = 0.55, height = 0.95, size = 0.1, spin = 0.3, bob = 0.05, brightness = 1.4 }
+
+# Opened Artery: the emergency save, a thick fast spurt of pale blood to
+# the ally and a wide, bright burst.
+[vfx.opened-artery]
+tint = { core = "ember-6", glow = "ember-3" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 260, brightness = 2.6 }
+projectile = { shape = "shard", size = 0.22, speed = 40.0, max_flight_ms = 320, arc = 0.25, tail = 2.0, brightness = 3.0 }
+impact = { shards = 14, size = 1.0, duration_ms = 440, brightness = 2.8 }
+
+# Vein Hook: the basic cast, a bone-white barbed hook trailing garnet; it
+# bursts small on the enemy and flies back to the hand with the life it
+# leeches.
+[vfx.vein-hook]
+tint = { core = "obsidian-12", glow = "ember-2" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 2.0, flash_ms = 220, brightness = 1.9 }
+projectile = { shape = "shard", size = 0.16, speed = 32.0, max_flight_ms = 380, arc = 0.15, tail = 1.4, brightness = 2.2, returns = true }
+impact = { shards = 6, size = 0.42, duration_ms = 260, brightness = 2.0 }
+
+# Bursting Vessels: no flight, the veins burst from within: a wide dark
+# burst on the enemy, then six drops falling slowly at the chest while it
+# bleeds, a small burst each second.
+[vfx.bursting-vessels]
+tint = { core = "ember-3", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+impact = { shards = 14, size = 0.85, duration_ms = 400, periodic = 0.35, brightness = 2.6 }
+aura = { motes = 6, radius = 0.25, height = 0.6, size = 0.05, spin = 0.05, bob = 0.4, brightness = 1.2 }
+
+# Curdle: the interrupt, a thin bone-white needle, the fastest flight of
+# the kit, and a sharp burst at the throat.
+[vfx.curdle]
+tint = { core = "obsidian-12", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.1, speed = 50.0, max_flight_ms = 260, arc = 0.0, tail = 1.4, brightness = 2.0 }
+impact = { shards = 9, size = 0.45, duration_ms = 260, brightness = 2.2 }
+
+# Heartseize: a crimson orb and a heavy burst, then two large motes held
+# still and tight at the chest while the stun lasts (the gripped heart).
+[vfx.heartseize]
+tint = { core = "ember-3", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+projectile = { shape = "orb", size = 0.16, speed = 30.0, max_flight_ms = 340, arc = 0.2, tail = 1.0, brightness = 2.4 }
+impact = { shards = 10, size = 0.65, duration_ms = 340, brightness = 2.4 }
+aura = { motes = 2, radius = 0.18, height = 1.25, size = 0.1, spin = 0.0, bob = 0.02, brightness = 2.0 }
+
+# Bloodless Swoon: the colour drained: a slow pale orb through the 1.7 s
+# cast, then four dim pale motes drifting slowly over the head while the
+# incapacitate lasts.
+[vfx.bloodless-swoon]
+tint = { core = "obsidian-12", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.8, flash_ms = 240, brightness = 1.6 }
+projectile = { shape = "orb", size = 0.15, speed = 16.0, max_flight_ms = 480, arc = 0.7, tail = 0.8, brightness = 1.6 }
+impact = { shards = 6, size = 0.5, duration_ms = 360, brightness = 1.4 }
+aura = { motes = 4, radius = 0.28, height = 1.95, size = 0.07, spin = 0.06, bob = 0.22, brightness = 1.0 }
+
+# Vertigo Bloom: a pale crimson ring swept round the Bloodbinder at head
+# height through the 7 m, a burst on each enemy caught, and three quick
+# dizzy motes about each head while it lasts.
+[vfx.vertigo-bloom]
+tint = { core = "ember-6", glow = "ember-2" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 280, brightness = 2.2 }
+swing = { arc = 360.0, radius = 3.5, width = 0.4, height = 1.4, tilt = 0.0, duration_ms = 480, brightness = 1.8 }
+impact = { shards = 7, size = 0.45, duration_ms = 300, brightness = 1.8 }
+aura = { motes = 3, radius = 0.3, height = 1.85, size = 0.06, spin = 1.2, bob = 0.1, brightness = 1.4 }
+
+# Leaden Veins: a heavy dark shard, and six heavy garnet motes barely
+# turning in a wide ring at the feet while the slow lasts.
+[vfx.leaden-veins]
+tint = { core = "ember-2", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
+projectile = { shape = "shard", size = 0.16, speed = 26.0, max_flight_ms = 380, arc = 0.3, tail = 1.0, brightness = 2.4 }
+impact = { shards = 5, size = 0.4, duration_ms = 280, brightness = 2.2 }
+aura = { motes = 6, radius = 0.5, height = 0.1, size = 0.08, spin = 0.05, bob = 0.02, brightness = 1.5 }
+
+# Congealing Pool: a five-pointed garnet glyph in the 5 m puddle, brightest
+# as it sets (its warning) and still while it holds, a burst on each enemy
+# rooted, and eight thick still motes clotted about the feet.
+[vfx.congealing-pool]
+tint = { core = "ember-2", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+impact = { shards = 8, size = 0.5, duration_ms = 320, brightness = 2.2 }
+aura = { motes = 8, radius = 0.38, height = 0.05, size = 0.08, spin = 0.0, bob = 0.03, brightness = 1.6 }
+ground = { points = 5, size = 0.85, width = 0.12, spin = 0.0, phases = [0.8, 1.5, 1.1], brightness = 1.6 }
+
+# Ichor Carapace: the major defence, a bright crimson flash and a dense
+# shell of ten motes about the whole body for its 6 s.
+[vfx.ichor-carapace]
+tint = { core = "ember-3", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.36, pulse_hz = 0.0, flash_ms = 320, brightness = 2.8 }
+aura = { motes = 10, radius = 0.65, height = 1.0, size = 0.09, spin = 0.25, bob = 0.45, brightness = 1.8 }
+
+# Coagulant Skin: three large pale plates turning slowly high about the
+# shoulders for its 8 s.
+[vfx.coagulant-skin]
+tint = { core = "obsidian-12", glow = "ember-2" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 280, brightness = 2.2 }
+aura = { motes = 3, radius = 0.5, height = 1.45, size = 0.12, spin = 0.08, bob = 0.04, brightness = 1.3 }
+
+# Reclaim the Spilled: spilled blood drawn back in, a rising crimson burst
+# on the Bloodbinder.
+[vfx.reclaim-the-spilled]
+tint = { core = "ember-3", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.2 }
+impact = { shards = 10, size = 0.7, duration_ms = 440, brightness = 2.2 }
+
+# Threadwalk: a crimson streak along the bond from where the Bloodbinder
+# left to beside its partner (no clip: no step clip exists).
+[vfx.threadwalk]
+tint = { core = "ember-3", glow = "ember-2" }
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
+trail = { width = 0.3, duration_ms = 420, height = 1.1, brightness = 2.4 }
+
+# Quickened Pulse: a quick pale pulse at the feet, seven small motes
+# racing close round them for the 4 s (no clip: the run plays from the
+# movement).
+[vfx.quickened-pulse]
+tint = { core = "ember-6", glow = "ember-3" }
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+aura = { motes = 7, radius = 0.22, height = 0.12, size = 0.045, spin = 1.9, bob = 0.05, brightness = 1.7 }
+
+# Thinned Blood: a thin crimson thread to the enemy, then five fine motes
+# trickling up and down close about the chest for its 12 s, a faint burst
+# on each tick of the bleed.
+[vfx.thinned-blood]
+tint = { core = "ember-3", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 220, brightness = 1.6 }
+projectile = { shape = "shard", size = 0.1, speed = 30.0, max_flight_ms = 380, arc = 0.2, tail = 1.2, brightness = 1.8 }
+impact = { shards = 4, size = 0.35, duration_ms = 260, periodic = 0.3, brightness = 1.6 }
+aura = { motes = 5, radius = 0.2, height = 1.1, size = 0.04, spin = 0.4, bob = 0.5, brightness = 1.0 }
+
+# Shoulder the Wound: a pale drop to the ally and a wide shatter of the
+# harm it lifts.
+[vfx.shoulder-the-wound]
+tint = { core = "obsidian-12", glow = "ember-3" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.12, speed = 26.0, max_flight_ms = 400, arc = 0.5, tail = 0.8, brightness = 1.8 }
+impact = { shards = 11, size = 0.6, duration_ms = 360, brightness = 2.0 }
+
+# Kinbond: a thin crimson thread flying to the ally, two small crimson
+# motes knotted about its chest for as long as the bond holds, and a thin
+# crimson pulse along the tether each time a share of a blow or an
+# overheal crosses it.
+[vfx.kinbond]
+tint = { core = "ember-3", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+projectile = { shape = "shard", size = 0.08, speed = 28.0, max_flight_ms = 420, arc = 0.3, tail = 2.2, brightness = 2.0 }
+impact = { shards = 5, size = 0.4, duration_ms = 300, brightness = 1.6 }
+aura = { motes = 2, radius = 0.4, height = 1.1, size = 0.07, spin = 0.15, bob = 0.05, brightness = 1.3 }
+trail = { width = 0.06, duration_ms = 450, height = 1.1, brightness = 2.0 }
+
+# Exchanged Hearts: a bright pale flash, and a wide pale pulse running
+# from the one who gave health to the one who took it (the swap draws no
+# flight: it lands without a blow).
+[vfx.exchanged-hearts]
+tint = { core = "ember-6", glow = "ember-2" }
+clip = "cast"
+cast = { size = 0.3, pulse_hz = 0.0, flash_ms = 300, brightness = 2.6 }
+trail = { width = 0.16, duration_ms = 600, height = 1.2, brightness = 2.6 }
+
+# What a cast costs, for every class (ADR 0108): `health`, the burst on a
+# caster as it pays a spell's health cost.
+[costs]
+health = "lifeprice"

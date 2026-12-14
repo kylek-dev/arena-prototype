@@ -1,6 +1,6 @@
 # ADR 0127: Class weapons, swing arcs, look tints and clips in the visuals registry
 
-Date: 2026-12-13. **Status: proposed (implemented on `auto/gladiator-visuals`, Phase 3 Gladiator step e, extended for the Nightblade on `auto/nightblade-visuals`, its step e, for the Sunwarden on `auto/sunwarden-visuals`, its step e, for the Necromancer and its Ghouls on `auto/necromancer-visuals`, its step e, for the Riftcaller and its Tears on `auto/riftcaller-visuals`, its step e, and for the PlagueDoctor on `auto/plaguedoctor-visuals`, its step e, of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)); the looks are pending the user's review ([UI-REVIEW.md](../UI-REVIEW.md)); two points were decided by the user on 2026-12-13 (see "Decided").** Extends [ADR 0122](0122-spell-visuals-registry.md) (the visuals registry). Builds on [ADR 0053](0053-finished-character-kits.md) (finished kits, the greatsword in `socket_weapon_r`), [ADR 0099](0099-melee-auto-attacks.md) (weapon swings), [ADR 0104](0104-immunity-break-free-and-parry.md) (parries), [ADR 0106](0106-movement.md) (displacements) and [ADR 0125](0125-attack-input-per-class.md) (the attack input).
+Date: 2026-12-13. **Status: proposed (implemented on `auto/gladiator-visuals`, Phase 3 Gladiator step e, extended for the Nightblade on `auto/nightblade-visuals`, its step e, for the Sunwarden on `auto/sunwarden-visuals`, its step e, for the Necromancer and its Ghouls on `auto/necromancer-visuals`, its step e, for the Riftcaller and its Tears on `auto/riftcaller-visuals`, its step e, for the PlagueDoctor on `auto/plaguedoctor-visuals`, its step e, and for the Bloodbinder on `auto/bloodbinder-visuals`, its step e, of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)); the looks are pending the user's review ([UI-REVIEW.md](../UI-REVIEW.md)); two points were decided by the user on 2026-12-13 (see "Decided").** Extends [ADR 0122](0122-spell-visuals-registry.md) (the visuals registry). Builds on [ADR 0053](0053-finished-character-kits.md) (finished kits, the greatsword in `socket_weapon_r`), [ADR 0099](0099-melee-auto-attacks.md) (weapon swings), [ADR 0104](0104-immunity-break-free-and-parry.md) (parries), [ADR 0106](0106-movement.md) (displacements) and [ADR 0125](0125-attack-input-per-class.md) (the attack input).
 
 ## Context
 
@@ -244,6 +244,54 @@ The weapon was already in hand: every finished kit held the Gladiator's greatswo
   protocol or rules change.
 - **Hiding is unchanged.** A thread needs both its ends shown; a flare
   its bearer; a hidden striker draws no Contaminated motes.
+
+## The Bloodbinder (Phase 3 Bloodbinder step e, 2026-12-14, proposed)
+
+- **Its looks are data.** 23 looks of its own, one per ability, in
+  crimson and dark garnet with pale bone-white highlights: heals, wards
+  and bonds a crimson core over a deep garnet glow (`ember-3` over
+  `ember-1`), the brightest heals and the swap a pale blood-white core
+  (`ember-6`) over garnet, damage and control dark garnet (`ember-2` over
+  `ember-1`) or bone-white (`obsidian-12`) over garnet for the hook, the
+  interrupt, the swoon and the hardened-blood plates. It never uses the
+  Sunwarden's orange and salmon embers (`ember-4`, `-5`), gold, sky, teal,
+  leaf or violet (tested). Every spell plays the cast gesture but
+  Threadwalk and Quickened Pulse (no step or sprint clip). No `[classes]`
+  entry: it holds nothing and swings nothing. Its 13 lasting marks join
+  the cross-class look-alike test; Quickened Pulse's racing motes were
+  moved apart from the Sunwarden's Chain Haul, and its bleeds' motion
+  (drops falling at the chest, a thin trickle, a heavy ring at the feet)
+  apart from the Gladiator's ember bleeds.
+- **A link moving health pulses along it** (new: `Transferred`, already
+  on the wire, now passed to the client's visuals). On a transfer naming
+  its link ability (Kinbond's share of a blow, a bond's overheal,
+  Communion of Blood's split and echo, Exchanged Hearts' swap), a streak
+  of that ability's `trail` runs from the event's `from` to its `to`, once
+  a tick per pair: a share of a blow from the struck unit to the one that
+  takes the share, a heal's echo or a bond's overheal from the unit healed
+  to the one that gains it, the swap from the unit that lost health to the
+  one that gained it, when the viewer sees both. A
+  transfer without a link ability, or a link look without a trail (Grave
+  Wardens' guard), draws nothing. The bond tether itself
+  (`bond_tether.rs`, ADR 0113) is unchanged: a side-coloured line both
+  teams see, teal for the viewer's team and ember for the other; the
+  pulses and the bearer's motes carry the class's colour.
+- **A health cost bleeds on its payer** (new: the registry's `costs`
+  table, `health = "<look>"`, for every class). As a cast completes whose
+  definition as its caster casts it costs health (`Fighter::spell`, so
+  Ichor Carapace, paying in Blood, leaves none), the look's `impact`
+  bursts at the caster's chest, once a tick per spell, when the viewer
+  sees it: `lifeprice`, a small crimson bleed. Checked: the look exists
+  and has an `impact` part. No look named, no burst.
+- **Vein Hook returns.** A look's `returns` (the Nightblade's crescent) is
+  used on a shard for the first time: the bone hook flies back to the hand
+  with the life it leeches.
+- **Data version.** The class file changes its `vfx_id`s, tooltips and
+  guide (hashed with combat data, so the data version moves); tints,
+  clips, the pulses and the `costs` look stay in the client-only visuals
+  file. No protocol or rules change.
+- **Hiding is unchanged.** A pulse needs both its ends shown, a cost's
+  bleed its payer.
 
 ## Alternatives considered
 

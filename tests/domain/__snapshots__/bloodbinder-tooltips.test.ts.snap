@@ -1,0 +1,265 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Bloodbinder's tooltips > fill every ability of its kit from the data 1`] = `
+{
+  "Bloodless Swoon": {
+    "facts": [
+      "Cost: 15 Blood",
+      "Cast: 1.7 s",
+      "Cooldown: None",
+      "Range: 30 m",
+      "School: Blood",
+      "Dispel: Magic",
+      "Diminishing returns: Incapacitate",
+    ],
+    "text": "Drain the colour from an enemy's face within 30 m: an incapacitate for 7 seconds; any damage breaks it, your own bleeds too (Magic). One target at a time.",
+  },
+  "Break Free": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 2 min",
+      "Range: Self",
+      "School: None",
+    ],
+    "text": "Break out of a stun, incapacitate or fear. Usable while controlled and off the global cooldown; roots, slows and silences stay.",
+  },
+  "Bursting Vessels": {
+    "facts": [
+      "Cost: 20 Blood",
+      "Cast: Instant",
+      "Cooldown: 12 s",
+      "Range: 30 m",
+      "School: Blood",
+      "Dispel: Bleed",
+    ],
+    "text": "Burst the veins of an enemy within 30 m: 3,600 Blood damage, then it bleeds 300 each second for 6 seconds (1,800 in all; Bleed). The bleed breaks your Bloodless Swoon.",
+  },
+  "Clotting Ward": {
+    "facts": [
+      "Cost: 2,400 health",
+      "Cast: Instant",
+      "Cooldown: 30 s",
+      "Range: 30 m",
+      "School: Lifeblood",
+      "Dispel: Magic",
+    ],
+    "text": "Harden blood over an ally within 30 m (never yourself): it absorbs 6,000 damage for 8 seconds (Magic). Used up completely, it gives you 10 Blood back. Costs 2,400 health.",
+  },
+  "Coagulant Skin": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 1 min",
+      "Range: Self",
+      "School: None",
+      "Dispel: Magic",
+    ],
+    "text": "Thicken your skin into plates: take 30% less damage for 8 seconds (Magic). Off the global cooldown.",
+  },
+  "Communion of Blood": {
+    "facts": [
+      "Cost: 3,000 health",
+      "Cast: Instant",
+      "Cooldown: 150 s",
+      "Range: Self",
+      "School: Lifeblood",
+      "Area: Up to 3 allies within 30 m of you",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Bind up to 3 allies within 30 m of you, yourself included: your allies among them heal 4,500, and for 8 seconds (undispellable) every blow on one of you is split evenly among those of you within 40 m of it, and your heals on one echo 40% to the others (never a heal paid in health to you). Costs 3,000 health.",
+  },
+  "Congealing Pool": {
+    "facts": [
+      "Cost: 15 Blood",
+      "Cast: Instant",
+      "Cooldown: 30 s",
+      "Range: 30 m",
+      "School: Blood",
+      "Area: Up to 3 enemies within 5 m of the point",
+    ],
+    "text": "Ground target, radius 5 m. Spill a puddle at a point within 30 m. After 1 second it sets for 4 seconds: up to 3 enemies within 5 m of the point are rooted as they first stand in it, each once a cast.",
+  },
+  "Crimson Font": {
+    "facts": [
+      "Cost: 1,500 health",
+      "Cast: Instant",
+      "Cooldown: 10 s",
+      "Range: 30 m",
+      "School: Lifeblood",
+      "Area: Up to 3 allies within 5 m of the point",
+    ],
+    "text": "Ground target, radius 5 m. Open a pool of your blood at a point within 30 m for 6 seconds: up to 3 allies within 5 m of the point are healed 750 each second. You are never healed by it and take none of its places. Costs 1,500 health.",
+  },
+  "Curdle": {
+    "facts": [
+      "Cost: 1,200 health",
+      "Cast: Instant",
+      "Cooldown: 24 s",
+      "Range: 25 m",
+      "School: Blood",
+    ],
+    "text": "Curdle the blood in an enemy's throat within 25 m: interrupt its cast and lock out that spell's school for 4 seconds. Off the global cooldown. Costs 1,200 health.",
+  },
+  "Exchanged Hearts": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 2 min",
+      "Range: 20 m",
+      "School: Lifeblood",
+    ],
+    "text": "Trade hearts with an ally within 20 m (never yourself): you swap current health. Health you lose becomes Blood. Off the global cooldown. Leaves Opened Artery on cooldown for at least 2 min.",
+  },
+  "Heartseize": {
+    "facts": [
+      "Cost: 25 Blood",
+      "Cast: Instant",
+      "Cooldown: 45 s",
+      "Range: 20 m",
+      "School: Blood",
+      "Dispel: Magic",
+      "Diminishing returns: Stun",
+    ],
+    "text": "Grip the heart of an enemy within 20 m: a stun for 3 seconds (Magic). Costs 25 Blood.",
+  },
+  "Ichor Carapace": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 3 min",
+      "Range: Self",
+      "School: None",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Harden your blood into a shell for 6 seconds (undispellable): take 60% less damage, and pay your spells' health costs in Blood instead, 1 Blood per 1% of health. Off the global cooldown.",
+  },
+  "Kinbond": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 5 s",
+      "Range: 30 m",
+      "School: Lifeblood",
+      "Dispel: Magic",
+    ],
+    "text": "Bind an ally within 30 m with a blood bond (never yourself) until it breaks (Magic): 20% of every blow on them moves to you, and overhealing on either of you flows to the other (never a heal paid in health back to you). It breaks after 3 seconds more than 40 m apart, or when cast on another ally.",
+  },
+  "Leaden Veins": {
+    "facts": [
+      "Cost: 1,200 health",
+      "Cast: Instant",
+      "Cooldown: 12 s",
+      "Range: 30 m",
+      "School: Blood",
+      "Dispel: Magic",
+    ],
+    "text": "Thicken the blood of an enemy within 30 m: 50% slower for 6 seconds (Magic). Costs 1,200 health.",
+  },
+  "Opened Artery": {
+    "facts": [
+      "Cost: 6,000 health",
+      "Cast: Instant",
+      "Cooldown: 90 s",
+      "Range: 30 m",
+      "School: Lifeblood",
+    ],
+    "text": "Open your own vein into an ally below 30% health within 30 m (never yourself): heal them 10,500 at once. Off the global cooldown. Costs 6,000 health. Leaves Exchanged Hearts on cooldown for at least 90 s.",
+  },
+  "Quickened Pulse": {
+    "facts": [
+      "Cost: 1,800 health",
+      "Cast: Instant",
+      "Cooldown: 45 s",
+      "Range: Self",
+      "School: None",
+      "Dispel: Magic",
+    ],
+    "text": "Break your roots and slows and ignore new ones for 4 seconds, moving 50% faster (Magic). Off the global cooldown. Costs 1,800 health.",
+  },
+  "Reclaim the Spilled": {
+    "facts": [
+      "Cost: 30 Blood",
+      "Cast: Instant",
+      "Cooldown: 30 s",
+      "Range: Self",
+      "School: Lifeblood",
+    ],
+    "text": "Draw spilled blood back into your body: heal yourself for 3,780. Costs 30 Blood.",
+  },
+  "Red Wellspring": {
+    "facts": [
+      "Cost: 40 Blood",
+      "Cast: 2.5 s",
+      "Cooldown: None",
+      "Range: 30 m",
+      "School: Lifeblood",
+    ],
+    "text": "Call up a fountain of blood: heal a friend within 30 m, yourself included, for 9,600. Costs 40 Blood.",
+  },
+  "Shoulder the Wound": {
+    "facts": [
+      "Cost: 900 health",
+      "Cast: Instant",
+      "Cooldown: 8 s",
+      "Range: 30 m",
+      "School: Lifeblood",
+    ],
+    "text": "Pull up to 2 harmful effects that are not crowd control, healing reductions included, off an ally within 30 m (never yourself) onto yourself, at 50% of their time left. Costs 900 health.",
+  },
+  "Thinned Blood": {
+    "facts": [
+      "Cost: 10 Blood",
+      "Cast: Instant",
+      "Cooldown: None",
+      "Range: 30 m",
+      "School: Blood",
+      "Dispel: Bleed (damage over time), Cannot be dispelled (healing reduction)",
+    ],
+    "text": "Thin the blood of an enemy within 30 m for 12 seconds: it bleeds 300 Blood damage each second (Bleed) and takes 30% less healing (undispellable). The bleed breaks your Bloodless Swoon.",
+  },
+  "Threadwalk": {
+    "facts": [
+      "Cost: 1,500 health",
+      "Cast: Instant",
+      "Cooldown: 25 s",
+      "Range: 35 m",
+      "School: None",
+    ],
+    "text": "Travel along your Kinbond to appear 1.5 m beside your bonded ally within 35 m. Needs a Kinbond. Off the global cooldown. Costs 1,500 health.",
+  },
+  "Vein Hook": {
+    "facts": [
+      "Cost: None",
+      "Cast: 1.5 s",
+      "Cooldown: None",
+      "Range: 30 m",
+      "School: Blood",
+    ],
+    "text": "Sink a barbed hook of blood into an enemy within 30 m for 1,800 Blood damage, healing you for 50% of what it deals. Builds 8 Blood.",
+  },
+  "Vertigo Bloom": {
+    "facts": [
+      "Cost: 3,000 health",
+      "Cast: Instant",
+      "Cooldown: 40 s",
+      "Range: Self",
+      "School: Blood",
+      "Area: Up to 3 enemies within 7 m of you",
+      "Dispel: Magic",
+      "Diminishing returns: Incapacitate",
+    ],
+    "text": "Drop the blood pressure of up to 3 enemies within 7 m of you: an incapacitate for 3 seconds; any damage breaks it (Magic). Costs 3,000 health.",
+  },
+  "Vital Offering": {
+    "facts": [
+      "Cost: 1,800 health",
+      "Cast: 1.5 s",
+      "Cooldown: None",
+      "Range: 30 m",
+      "School: Lifeblood",
+    ],
+    "text": "Trade your own health for an ally's: heal an ally within 30 m (never yourself) for 4,800. Costs 1,800 health, which becomes Blood.",
+  },
+}
+`;

@@ -2133,3 +2133,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** one pass. Engine and data right (14 amounts checked). Important (fixed): the bot spent health for Blood with no ally to heal; Vertigo Bloom broke on its own bleeds; Heartseize never reached a caster from 24 m (`close_in`). Minor (fixed): the Swoon hold starved Vein Hook, comments and protocol wording.
 - **Learnings:** a caster bot's standing range must give way when a short-range control is ready; `close_in` does that per rule.
 - **Next Recommended Slice:** the Bloodbinder's slice 3; the Wildkeeper's slice 1 (in review fixes).
+
+## 2026-12-14 — Class kits Phase 3, Bloodbinder slice 3: looks, tooltips, guide and docs
+- **Branch / Commit:** `auto/bloodbinder-visuals` (worktree `/home/kskel/pitborn-sunwarden`)
+- **Base / PR:** `auto/bloodbinder-core` (#249), stacked
+- **Lane:** B
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 steps e, f and g for the Bloodbinder (faster recipe: one slice).
+- **Changes:** `visuals.toml` looks for 23 abilities (crimson, garnet, bone-white); a pulse along links when health moves; a `[costs]` table validated at load (a self-bleed for health-cost spells, none under Ichor Carapace); Quickened Pulse kept apart from Chain Haul; Blood bar in garnet with a notch at 10; nine placeholders (Rust, TS, ABILITIES), health costs listed first, a tooltip snapshot, the guide rewritten and checked; kit file, ADRs 0108, 0113, 0121, 0127, ABILITIES, ART-PRODUCTION, UI-REVIEW.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1772 Rust, 870 Vitest, headless winner 0, smoke, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass (Lane B): no Critical or Important findings; 12 numbers checked against data; no hidden information leaked by the cost bleed. Minor (fixed): Vein Hook listed as a health cost, the pulse direction wording, the Blood bar matching a low health bar, an ADR overstatement; the Carapace timing edge recorded.
+- **Learnings:** check a new resource bar's colours against the health bar's low state, not only against other classes.
+- **Next Recommended Slice:** the Wildkeeper's slice 1 (review fixes), then a join, the Wildkeeper's slice 3 and the Tidesinger.

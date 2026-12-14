@@ -151,6 +151,13 @@ pub enum Shown {
         to: usize,
         spell: SpellId,
     },
+    /// A link moved health from `from` to `to` (ADR 0113): its pulse along
+    /// the link ability's trail (ADR 0127: Kinbond, Exchanged Hearts).
+    Transferred {
+        from: usize,
+        to: usize,
+        link: Option<SpellId>,
+    },
     /// `actor`'s `spell` moved `target` from `from` to `to` (ADR 0106): a
     /// `teleport` (or swap) draws its streak (ADR 0122); a timed move's
     /// trail comes from the state; the mover's instant cast flashes
@@ -1254,6 +1261,11 @@ impl Session {
                 to: local(to)?,
                 spell: spell.into(),
             },
+            WireEvent::Transferred { from, to, link, .. } => Shown::Transferred {
+                from: local(from)?,
+                to: local(to)?,
+                link: link.map(SpellId::from),
+            },
             WireEvent::Displaced {
                 actor,
                 target,
@@ -1302,8 +1314,6 @@ impl Session {
             // Summons show in the roster (ADR 0110); their rising and
             // their eating are drawn above.
             | WireEvent::Regrown { .. }
-            // Links show in the receivers' own hits and heals (ADR 0113).
-            | WireEvent::Transferred { .. }
             // Anchors show in their owners' state (ADR 0117).
             | WireEvent::Anchor { .. }
             | WireEvent::AreaResolved { .. }

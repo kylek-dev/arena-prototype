@@ -196,6 +196,15 @@ describe("the template filler", () => {
         "jump",
         "cost_cut",
         "proc_percent",
+        "health_cost",
+        "zone_heal",
+        "leech",
+        "echo",
+        "leash_time",
+        "depleted_gain",
+        "pay_rate",
+        "cleanse_max",
+        "transfer",
       ].sort(),
     );
   });
@@ -1006,6 +1015,93 @@ describe("the template filler", () => {
     });
     for (const token of ["jump", "cost_cut"])
       expect(() => fillTooltip(`{${token}}`, zeros), token).toThrow(/no value/);
+  });
+
+  it("reads health costs, zone heals, leeches, links, shield refunds, paid costs and transfers (Bloodbinder step f)", () => {
+    const blood = spell({
+      resource: "None",
+      cost: 0,
+      healthCost: 1800,
+      effects: [
+        { type: "Damage", amount: 1800, categories: ["Blood"], leechPercent: 50 },
+        {
+          type: "Link",
+          share: true,
+          echoPercent: 40,
+          reachMm: 40_000,
+          leash: { rangeMm: 40_000, breakMs: 3000 },
+        },
+        {
+          type: "Shield",
+          amount: 6000,
+          durationMs: 8000,
+          onDepleted: {
+            to: "Caster",
+            effects: [{ type: "GainResource", resource: "Blood", amount: 10 }],
+          },
+        },
+        {
+          type: "ModifyAbilities",
+          durationMs: 6000,
+          payHealthIn: { resource: "Blood", perPercent: 1 },
+        },
+        {
+          type: "Cleanse",
+          types: ["Magic"],
+          includeControl: false,
+          max: 2,
+          transferPercent: 50,
+        },
+      ] as Effect[],
+      area: {
+        shape: { type: "AtPoint", radiusMm: 5000 },
+        affects: "Allies",
+        maxTargets: 3,
+        zoneMs: 6000,
+        zoneIntervalMs: 1000,
+        zoneEffects: [{ type: "Heal", amount: 750 }],
+      } as SpellArea,
+    });
+    expect(
+      fillTooltip(
+        "{health_cost}; {zone_heal}; {leech}; {echo}; {reach}; {leash}; {leash_time}; {depleted_gain}; {pay_rate}; {cleanse_max}; {transfer}",
+        blood,
+      ),
+    ).toBe(
+      "1,800 health; 750; 50%; 40%; 40 m; 40 m; 3 seconds; 10 Blood; 1 Blood per 1% of health; 2; 50%",
+    );
+    // A cost in a resource is not a health cost; no effect, no value.
+    for (const token of [
+      "health_cost",
+      "zone_heal",
+      "leech",
+      "echo",
+      "leash_time",
+      "depleted_gain",
+      "pay_rate",
+      "cleanse_max",
+      "transfer",
+    ])
+      expect(() => fillTooltip(`{${token}}`, spell({})), token).toThrow(/no value/);
+    // A link without a leash or reach has neither; a shield without a
+    // refund and a cleanse that moves nothing fill nothing.
+    const bare = spell({
+      effects: [
+        { type: "Link", redirect: { percent: 20, stage: "BeforeReductions", to: "Caster" } },
+        { type: "Shield", amount: 100, durationMs: 1000 },
+        { type: "Cleanse", types: ["Magic"] },
+      ] as Effect[],
+    });
+    for (const token of [
+      "leash",
+      "leash_time",
+      "reach",
+      "echo",
+      "depleted_gain",
+      "transfer",
+      "cleanse_max",
+    ])
+      expect(() => fillTooltip(`{${token}}`, bare), token).toThrow(/no value/);
   });
 
   it("reads a summoned unit's lifetime, mirror share and leash from the registry", () => {

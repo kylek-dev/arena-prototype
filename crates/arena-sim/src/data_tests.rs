@@ -7168,6 +7168,66 @@ fn tooltip_templates_read_summons_delays_and_branch_controls() {
     }
 }
 
+/// The placeholders Bloodbinder step f added (ADR 0121, amended): a health
+/// cost, a zone's rule heal, a damage's leech, a link's echo, reach, leash
+/// and leash time, a shield's refund when used up, an ability change paying
+/// health in a resource, and a cleanse's count and transfer. Read from the
+/// shipped Bloodbinder's abilities, refused on an ability without them; the
+/// page's filler has the same tests on synthetic spells.
+#[test]
+fn tooltip_templates_read_health_costs_links_refunds_and_transfers() {
+    let data = CombatData::embedded();
+    let class = data.class_of(Class::Bloodbinder).unwrap();
+    let ability = |id: &str| class.abilities.iter().find(|a| a.id == id).unwrap();
+    for (id, template) in [
+        ("vital_offering", "{health_cost}"),
+        ("crimson_font", "{health_cost} {zone_heal} {zone_each}"),
+        ("vein_hook", "{leech} {leech.1}"),
+        ("communion_of_blood", "{echo} {reach} {echo.2} {reach.2}"),
+        ("kinbond", "{leash} {leash_time} {redirect}"),
+        ("clotting_ward", "{depleted_gain} {depleted_gain.1}"),
+        ("ichor_carapace", "{pay_rate} {pay_rate.2}"),
+        ("shoulder_the_wound", "{cleanse_max} {transfer}"),
+    ] {
+        let errors = crate::tooltip::check(template, ability(id), Some(class));
+        assert!(errors.is_empty(), "{id}: {template}: {errors:?}");
+    }
+    let probe = ability("red_wellspring");
+    for (template, expected) in [
+        ("{health_cost}", "the ability has no health_cost"),
+        ("{zone_heal}", "the ability has no zone_heal"),
+        ("{leech}", "no effect of the ability has a"),
+        ("{echo}", "no effect of the ability has a"),
+        ("{leash_time}", "no effect of the ability has a"),
+        ("{depleted_gain}", "no effect of the ability has a"),
+        ("{pay_rate}", "no effect of the ability has a"),
+        ("{cleanse_max}", "no effect of the ability has a"),
+        ("{transfer.1}", "effect 1 has no transfer"),
+    ] {
+        let errors = crate::tooltip::check(template, probe, Some(class));
+        assert!(
+            errors.iter().any(|e| e.contains(expected)),
+            "{template}: {errors:?}"
+        );
+    }
+    // Kinbond has no echo or reach; Communion's link no leash; Congealing
+    // Pool's zone heals nothing; Bursting Vessels leeches nothing.
+    for (id, template) in [
+        ("kinbond", "{echo}"),
+        ("kinbond", "{reach}"),
+        ("communion_of_blood", "{leash}"),
+        ("communion_of_blood", "{leash_time}"),
+        ("congealing_pool", "{zone_heal}"),
+        ("bursting_vessels", "{leech}"),
+        ("red_wellspring", "{health_cost}"),
+    ] {
+        assert!(
+            !crate::tooltip::check(template, ability(id), Some(class)).is_empty(),
+            "{id}: {template}"
+        );
+    }
+}
+
 /// The placeholders Riftcaller step f added (ADR 0121, amended): an
 /// anchor kind's lifetime, cap (raised, on the ability raising it) and
 /// reach, a cast gain, a zone's rule damage, pulse and slow, a passive
@@ -7395,7 +7455,8 @@ fn every_shipped_class_has_a_complete_guide() {
             || class.id == "sunwarden"
             || class.id == "necromancer"
             || class.id == "riftcaller"
-            || class.id == "plaguedoctor";
+            || class.id == "plaguedoctor"
+            || class.id == "bloodbinder";
         assert_eq!(guide.checked, checked, "{}: guide.checked", class.id);
     }
 }
@@ -8726,7 +8787,7 @@ const BLOODBINDER_KIT: &str = include_str!("../../../docs/classes/bloodbinder.md
 /// (decision 5); Congealing Pool roots each enemy once (decision 6); the
 /// Lifeprice rules (1 Blood per 1% paid, 1 per 2% lost to enemies,
 /// decision 1). Playable (its bots play the kit, ADR 0126), its guide
-/// unchecked until step f. Names and shapes only, never numbers.
+/// checked in step f. Names and shapes only, never numbers.
 #[test]
 fn the_bloodbinder_data_holds_its_kit_file() {
     use crate::dispel::DispelType;
@@ -8925,7 +8986,7 @@ fn the_bloodbinder_data_holds_its_kit_file() {
     assert!(file.resources[0].gains.is_empty());
     assert!(file.playable && !file.fixture);
     assert!(data.is_playable(Class::Bloodbinder) && data.is_offered(Class::Bloodbinder));
-    assert!(!file.guide.checked, "checked in step f");
+    assert!(file.guide.checked, "checked in step f");
 }
 
 /// The attack input of a class (ADR 0125, the user's decision 2026-12-13):
@@ -9926,6 +9987,233 @@ fn tooltip_templates_read_spreading_zone_damage_and_procs() {
         assert!(
             !crate::tooltip::check(template, &bell, Some(class)).is_empty(),
             "{template} on zeros"
+        );
+    }
+}
+
+/// The Bloodbinder's guide (Phase 3 step f, ADR 0124) says what its data
+/// does: Blood's bounds, start, every gain (Lifeprice's two rates, Vein
+/// Hook, a used-up Clotting Ward), its decay and the spenders' costs;
+/// Kinbond's share and leash, Vein Hook's reach; Communion of Blood's time
+/// and Opened Artery's threshold; Coagulant Skin's and Ichor Carapace's
+/// reductions and times; Bled Thin's cap; and the Blood the counterplay
+/// names. A retune that leaves one of its typed numbers stale fails here.
+#[test]
+fn the_bloodbinder_guide_matches_its_data() {
+    let data = CombatData::embedded();
+    let class = data.class_of(Class::Bloodbinder).unwrap();
+    let guide = &class.guide;
+    assert!(guide.checked);
+    let ability = |id: &str| {
+        class
+            .abilities
+            .iter()
+            .find(|a| a.id == id)
+            .unwrap_or_else(|| panic!("{id}"))
+    };
+    let seconds = |ms: u32| format!("{}", f64::from(ms) / 1_000.0);
+    let metres = |mm: u32| format!("{}", f64::from(mm) / 1_000.0);
+    let contains = |text: &str, phrase: &str| {
+        assert!(text.contains(phrase), "{phrase:?} in {text:?}");
+    };
+    let cost = |id: &str| {
+        let a = ability(id);
+        assert_eq!(a.resource, "Blood", "{id}");
+        a.resource_cost
+    };
+    // Resource: Blood's bounds and start, Lifeprice's rates, Vein Hook's
+    // and Clotting Ward's gains, the decay, and the spenders' costs.
+    let blood = &class.resources[0];
+    assert_eq!(blood.id, "Blood");
+    let rates: Vec<u32> = class
+        .passives
+        .iter()
+        .flat_map(|p| &p.effects)
+        .filter_map(|e| match e {
+            PassiveEffectData::ResourceGain { gain, .. }
+                if gain.trigger == GainTrigger::OnHealthLost
+                    && gain.abilities.contains(&"vital_offering".to_owned())
+                    || gain.trigger == GainTrigger::OnDamageTaken =>
+            {
+                assert_eq!(gain.amount, 1, "the guide says +1");
+                gain.every_percent
+            }
+            _ => None,
+        })
+        .collect();
+    let [paid, lost] = rates[..] else {
+        panic!("{rates:?}")
+    };
+    let hook = ability("vein_hook")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::GainResource { amount, .. } => Some(*amount),
+            _ => None,
+        })
+        .unwrap();
+    let refund = ability("clotting_ward")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::Shield {
+                on_depleted: Some(trigger),
+                ..
+            } => trigger.effects.iter().find_map(|e| match e {
+                EffectData::GainResource { amount, .. } => Some(*amount),
+                _ => None,
+            }),
+            _ => None,
+        })
+        .unwrap();
+    let decay = blood.decay.unwrap();
+    assert_eq!(decay.every_ms, 1_000, "the guide says a second");
+    assert_eq!(decay.when, DecayWhen::NoGain);
+    let after = seconds(decay.after_ms.unwrap());
+    for phrase in [
+        format!("Blood 0–{}, {} at the start", blood.max, blood.start),
+        format!("+1 per {paid}% health paid, +1 per {lost}% lost to enemies"),
+        format!("Vein Hook +{hook}, a used-up Clotting Ward +{refund}"),
+        format!("−{} a second after {after} s without gain", decay.amount),
+        format!(
+            "Red Wellspring costs {}, Reclaim {}, Heartseize {}, Vessels {}",
+            cost("red_wellspring"),
+            cost("reclaim_the_spilled"),
+            cost("heartseize"),
+            cost("bursting_vessels")
+        ),
+    ] {
+        contains(&guide.resource, &phrase);
+    }
+    // The opener: Kinbond's share, Vein Hook's and Thinned Blood's reach.
+    let kinbond = ability("kinbond")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::Link {
+                redirect: Some(redirect),
+                leash: Some(leash),
+                ..
+            } => Some((redirect.percent, *leash)),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(
+        ability("vein_hook").range_mm,
+        ability("thinned_blood").range_mm
+    );
+    for phrase in [
+        format!("({}% of each blow moves to you)", kinbond.0),
+        format!(
+            "Vein Hook and Thinned Blood the kill target from {} m",
+            metres(ability("vein_hook").range_mm)
+        ),
+    ] {
+        contains(&guide.opener, &phrase);
+    }
+    // The burst: Red Wellspring's cost, Communion's time, Opened Artery's
+    // threshold and the shared cooldown.
+    let communion = ability("communion_of_blood")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::Link {
+                duration_ms: Some(ms),
+                ..
+            } => Some(*ms),
+            _ => None,
+        })
+        .unwrap();
+    let below = ability("opened_artery")
+        .conditions
+        .iter()
+        .find_map(|c| match c {
+            ConditionData::TargetHealthBelow { percent } => Some(*percent),
+            _ => None,
+        })
+        .unwrap();
+    assert!(ability("opened_artery").shared_cooldown.is_some());
+    for phrase in [
+        format!("Red Wellspring at {} Blood", cost("red_wellspring")),
+        format!("Communion of Blood ({} s)", seconds(communion)),
+        format!("Opened Artery below {below}% or Exchanged Hearts (one cooldown)"),
+    ] {
+        contains(&guide.burst, &phrase);
+    }
+    // The defensive trade: the two reductions and their times; Ichor
+    // Carapace pays costs in Blood.
+    let reduction = |id: &str| {
+        ability(id)
+            .effects
+            .iter()
+            .find_map(|e| match e {
+                EffectData::DamageTaken {
+                    percent,
+                    duration_ms,
+                    ..
+                } => Some((percent.unsigned_abs(), *duration_ms)),
+                _ => None,
+            })
+            .unwrap()
+    };
+    let (skin, skin_ms) = reduction("coagulant_skin");
+    let (carapace, carapace_ms) = reduction("ichor_carapace");
+    assert!(ability("ichor_carapace").effects.iter().any(|e| matches!(
+        e,
+        EffectData::ModifyAbilities { pay_health_in: Some(pay), .. } if pay.resource == "Blood"
+    )));
+    for phrase in [
+        format!("Coagulant Skin ({skin}%, {} s)", seconds(skin_ms)),
+        format!(
+            "Ichor Carapace ({carapace}%, {} s, costs in Blood)",
+            seconds(carapace_ms)
+        ),
+    ] {
+        contains(&guide.defensive, &phrase);
+    }
+    // The reset: the decay's pause.
+    contains(&guide.reset, &format!("Blood decays after {after} s"));
+    // Bled Thin's cap.
+    let bled = class
+        .passives
+        .iter()
+        .flat_map(|p| &p.effects)
+        .find_map(|e| match e {
+            PassiveEffectData::HealingDone {
+                missing_health: Some(missing),
+                ..
+            } => Some(missing.max_percent),
+            _ => None,
+        })
+        .unwrap();
+    assert!(
+        guide
+            .strengths
+            .iter()
+            .any(|point| point.contains(&format!("(Bled Thin, up to +{bled}% healing)"))),
+        "{:?}",
+        guide.strengths
+    );
+    // The counterplay: Kinbond's leash, Heartseize's and Reclaim's costs.
+    for phrase in [
+        format!(
+            "over {} m apart for {} s",
+            metres(kinbond.1.range_mm),
+            seconds(kinbond.1.break_ms)
+        ),
+        format!(
+            "Under {} Blood it has no stun, under {} no instant self-heal",
+            cost("heartseize"),
+            cost("reclaim_the_spilled")
+        ),
+    ] {
+        assert!(
+            guide
+                .counterplay
+                .iter()
+                .any(|point| point.contains(&phrase)),
+            "{phrase:?} in {:?}",
+            guide.counterplay
         );
     }
 }

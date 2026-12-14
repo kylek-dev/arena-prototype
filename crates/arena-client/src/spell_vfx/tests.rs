@@ -1781,7 +1781,8 @@ fn a_bad_crescent_is_refused() {
         errors.iter().any(|e| e.contains("boomerang")),
         "{errors:#?}"
     );
-    let from = "returns = true";
+    // The Nightblade's crescent (the Bloodbinder's Vein Hook returns too).
+    let from = "tail = 0.8, brightness = 2.2, returns = true";
     assert_eq!(EMBEDDED.matches(from).count(), 1);
     let errors = Registry::parse(&EMBEDDED.replacen(from, "returns = 1", 1), data)
         .expect_err("must be refused");
@@ -2554,6 +2555,9 @@ fn ossuary_mantle_draws_each_ghoul_it_eats_flying_to_the_necromancer() {
 
 // --- the Riftcaller (Phase 3 step e) ---
 mod riftcaller;
+
+// --- the Bloodbinder (Phase 3 step e) ---
+mod bloodbinder;
 
 // --- the PlagueDoctor's looks, its strains and clips (Phase 3 step e) ---
 

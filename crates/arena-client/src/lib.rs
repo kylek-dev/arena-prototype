@@ -1391,6 +1391,11 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 to,
                 spell,
             } => spell_vfx::on_spread(practice, actor, (from, to), spell),
+            // A link moving health pulses along it (ADR 0113, 0127:
+            // Kinbond, Communion of Blood, Exchanged Hearts).
+            ArenaEvent::Transferred { from, to, link, .. } => {
+                spell_vfx::on_transferred(practice, (from, to), link);
+            }
             ArenaEvent::Displaced {
                 actor,
                 target,
@@ -1904,6 +1909,9 @@ fn network_receive(
                     to,
                     spell,
                 } => spell_vfx::on_spread(&mut practice, actor, (from, to), spell),
+                network::Shown::Transferred { from, to, link } => {
+                    spell_vfx::on_transferred(&mut practice, (from, to), link);
+                }
                 network::Shown::Finished { outcome } => {
                     practice.feedback = match outcome {
                         network::Outcome::Won => "Victory · the match closes shortly",
