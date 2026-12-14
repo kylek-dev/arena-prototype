@@ -468,7 +468,13 @@ pub const PROTOCOL_VERSION: u16 = 43;
 ///    amended); a unit's own damage neither breaks the controls on it
 ///    (ADR 0118 amended) nor is raised by its damage-done changes (ADR
 ///    0103 amended): Brimming's burn.
-pub const RULES_VERSION: u32 = 45;
+/// 46: Lifeprice (the Bloodbinder's kit, ADR 0113 amended): a heal of a
+///    spell with a health cost never lands on its caster directly
+///    (Communion of Blood's own heal), as it never did through a link,
+///    and a ground zone of an ability with a health cost (its data cost,
+///    however one cast was paid) gives its caster no place (Crimson Font);
+///    a sixteenth school, Lifeblood (ADR 0107).
+pub const RULES_VERSION: u32 = 46;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub

@@ -4,6 +4,7 @@
 pub mod anchors;
 pub mod area;
 pub mod balance;
+pub mod bloodbinder;
 pub mod bot_proof;
 pub mod bots;
 pub mod channels;

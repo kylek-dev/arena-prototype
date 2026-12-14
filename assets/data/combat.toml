@@ -250,6 +250,13 @@ id = "Tide"
 [[schools]]
 id = "Song"
 
+# The Bloodbinder's heals, wards, bonds and cleanse (its kit's "mending"
+# half; Blood above is its damage and control): two schools, so one
+# interrupt locks half its kit (Bloodbinder slice 1, proposed, to
+# confirm). The sixteenth school, `MAX_SCHOOLS`.
+[[schools]]
+id = "Lifeblood"
+
 # Shared abilities (ADR 0104): every playable class's kit closes with these,
 # after its own abilities; a test fixture's too. They cost nothing and have
 # no class of their own.

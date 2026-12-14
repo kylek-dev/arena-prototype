@@ -60,6 +60,10 @@ Matrix rows M10 (telegraphs: an area that acts after a visible delay) and M11 (g
 - For human review in the browser (`docs/UI-REVIEW.md`): the decals' colours and phases, their readability over the floor and each other, and the warning phase's length.
 - Proposed: zones outliving their caster; replacement without `End` rules.
 
+## Amendment: no place for a paying caster (2026-12-14, proposed)
+
+- A zone of an ability with a health cost never gives its caster a place (Lifeprice, [ADR 0113](0113-links-and-bonds.md) amended): Crimson Font heals up to three allies standing in it and never the Bloodbinder, which does not take one of the three. `RULES_VERSION` 46.
+
 ## Amendment: a cap a side (2026-12-14, proposed)
 
 The Riftcaller's Bent Haven guards up to 3 allies and slows up to 3 enemies at a time (the orchestrated slice 1 decision, proposed, to confirm), but a `Both` zone's `max_targets` capped everyone together, so 3 of its units across both sides held slots. A zone gains `per_side` (default false; the loader refuses it unless the area `affects = "Both"`): its `max_targets` caps allies and enemies apart, each side's slots going by the zone's `slots` order within that side (`Nearest` by distance, `FirstIn` keeping held slots and filling a side's free ones in area order), so up to twice `max_targets` units hold slots at once; a restored state (a snapshot) is refused if one side holds more than `max_targets`. Nothing new is stored: a zone's held units already live in its state. `RULES_VERSION` 45 (44 on its first branch, renumbered when it joined the PlagueDoctor's line).

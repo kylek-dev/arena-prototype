@@ -1,9 +1,13 @@
 # Bloodbinder
 
-**Role:** Healer · **Status:** Proposal, 2026-12-12 (revised: area limits)
+**Role:** Healer · **Status:** Built and playable, 2026-12-14 (Phase 3
+slice 1: steps a–c; see [Status](#status)). Proposal 2026-12-12 (revised:
+area limits). Numbers and decisions proposed while the user slept are
+listed under Open questions, to confirm.
 **Resource:** Blood (0–100). Each round starts at 20 Blood. The Bloodbinder
-gains 1 Blood for every 1% health it loses for any reason: health paid for its
-own spells, enemy damage, and damage moved onto it by its bonds. Vein Hook
+gains 1 Blood for every 1% health it pays for its own spells, and 1 for
+every 2% it loses to enemies, damage moved onto it by its bonds included
+(proposed, to confirm). Vein Hook
 also generates Blood, and a Clotting Ward that is fully used up refunds some.
 Blood pays for the strongest heals, the hard crowd control and the self-heal.
 After 8 s with no Blood gained, Blood decays by 3 per second, so it cannot be
@@ -11,9 +15,40 @@ banked between fights. Many cheap spells cost **health** instead of a
 resource (see the Lifeprice passive).
 **Range:** mid, 30 m for most heals and attacks; 20–25 m for the stun,
 interrupt and health swap; 7 m for its pulse around the caster.
-**Damage categories / schools:** Blood damage only. Every spell is in the
-Blood school; defensives, mobility and the shared CC break have no school and
+**Damage categories / schools:** Blood damage only. Two lockout schools
+(proposed, to confirm): **Lifeblood** (the heals, saves, bonds, cleanse and
+self-heal) and **Blood** (damage, control and Thinned Blood). An interrupt on
+a heal locks Lifeblood only, so the Bloodbinder keeps its control, and the
+reverse. Defensives, mobility and the shared CC break have no school and
 cannot be locked out.
+
+## Status
+
+Built in Phase 3 of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)
+with the faster recipe (2026-12-14). What is implemented:
+
+- **Data** (step a): [`assets/data/classes/bloodbinder.toml`](../../assets/data/classes/bloodbinder.toml)
+  holds all 23 class abilities, Blood, the passives Lifeprice (three
+  `ResourceGain` rules) and Bled Thin, Vein Hook as its attack and the
+  guide (unchecked until slice 3), with the defaults taken while the user
+  slept (see Open questions). The Lifeblood school is the sixteenth in
+  `assets/data/combat.toml`.
+- **Engine** ([ADR 0113](../decisions/0113-links-and-bonds.md),
+  amended): a heal of a spell with a health cost never lands on its caster,
+  and its ground zone gives the caster no place (Lifeprice outside the
+  links: Crimson Font, Communion of Blood); rules version 46.
+- **Behaviour tests and scenario** (step b):
+  `crates/arena-sim/src/arena_bloodbinder_tests.rs` covers every ability and
+  the slice 1 rules; a scripted headless scenario
+  (`crates/arena-headless/src/bloodbinder.rs`) uses every ability.
+- **Bots** (step c): [`assets/data/bots/bloodbinder.toml`](../../assets/data/bots/bloodbinder.toml)
+  ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with new
+  bond conditions (`HasBond`, `LacksBond`, `PartnerBeyond`), an opt-in
+  `close_in` per rule (Heartseize closes to 16 m) and a proof
+  against the Necromancer that uses every ability in 1v1 and 2v2 (the
+  ally-only abilities, Crimson Font and Communion of Blood among them, in
+  2v2). The class is playable.
+- Not yet: looks, icons, tooltip and guide review (slice 3).
 
 ## Identity
 
@@ -79,7 +114,8 @@ limits in TEMPLATE.md:
 - **Cost:** 6% health (generates 6 Blood through Lifeprice)
 - **Range / target:** 30 m, Friendly (not self)
 - **Area:** single target
-- **Effects:** heals the ally for 16%. Blood school.
+- **Effects:** heals the ally for 16%. Lifeblood school.
+- **Dispel:** None (nothing lasts).
 - **Use:** the bread-and-butter heal: trades the Bloodbinder's health for
   more of the ally's, and fills the Blood bar for Red Wellspring.
 - **Icon brief:** an open palm with a thin stream of dark red blood rising
@@ -97,7 +133,8 @@ limits in TEMPLATE.md:
   needed
 - **Effects:** opens a pool of the Bloodbinder's blood. Each ally in the pool
   is healed 2.5% per second for up to 6 s (15% total). The Bloodbinder is not
-  healed by its own pool. Blood school.
+  healed by its own pool. Lifeblood school.
+- **Dispel:** None (a ground pool, not an aura).
 - **Use:** instant healing while moving; place it where the team will stand
   or kite through; the main tool against spread damage.
 - **Icon brief:** a round stone basin brimming with glowing crimson liquid,
@@ -110,7 +147,8 @@ limits in TEMPLATE.md:
 - **Range / target:** 30 m, Friendly (self allowed)
 - **Area:** single target
 - **Effects:** heals the target for 32%. It costs Blood rather than health, so
-  it can heal the Bloodbinder. Blood school.
+  it can heal the Bloodbinder. Lifeblood school.
+- **Dispel:** None (nothing lasts).
 - **Use:** the answer to a burst window when the Bloodbinder is free to cast;
   also how it climbs back after paying a lot of health.
 - **Icon brief:** a fountain of deep red light bursting up from cracked
@@ -134,7 +172,8 @@ limits in TEMPLATE.md:
   3. For the same 8 s, every Blood-cost heal the Bloodbinder casts on one
      linked unit also heals each other linked unit for 40% of the amount.
      Health-cost heals do not echo to the Bloodbinder (Lifeprice).
-  Blood school.
+  Lifeblood school.
+- **Dispel:** None: enemies cannot purge the link (proposed, to confirm).
 - **Use:** pressed into the enemy's major burst: a kill attempt on one ally
   becomes a third of the damage on three bars. Useless against evenly spread
   area damage.
@@ -149,7 +188,8 @@ limits in TEMPLATE.md:
 - **Area:** single target
 - **Effects:** places a shield of hardened blood on the ally that absorbs the
   next 20% damage for 8 s. If the shield is used up completely, the
-  Bloodbinder gains 10 Blood. Blood school.
+  Bloodbinder gains 10 Blood. Lifeblood school.
+- **Dispel:** Magic.
 - **Use:** an instant answer to a mini-burst or a melee swap; the refund
   rewards casting it right before the hit.
 - **Icon brief:** a shield shape made of dark, crusted scarlet scales over a
@@ -159,10 +199,12 @@ limits in TEMPLATE.md:
 - **Category:** Healing & Throughput: Emergency Save
 - **Cast:** instant · **Cooldown:** 90 s · **GCD:** off
 - **Cost:** 20% health (generates 20 Blood)
-- **Range / target:** 30 m, Friendly (not self); target must be below 30%
-  health
+- **Range / target:** 30 m, Friendly (not self); target must be strictly
+  below 30% health (proposed, to confirm); shares its cooldown with
+  Exchanged Hearts (proposed, to confirm)
 - **Effects:** the Bloodbinder opens its own vein and pours life into the
-  ally, healing them for 35% at once. Blood school.
+  ally, healing them for 35% at once. Lifeblood school.
+- **Dispel:** None (nothing lasts).
 - **Use:** the "they are about to die" button; usable mid-cast and mid-GCD,
   and it leaves the Bloodbinder with 20 Blood for a follow-up.
 - **Icon brief:** a slashed wrist pouring a bright red arc into a dim,
@@ -174,8 +216,10 @@ limits in TEMPLATE.md:
 - **Cost:** generates 8 Blood
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
-- **Effects:** deals 8% Blood damage and heals the Bloodbinder for 50% of the
-  damage dealt (4% at base). Blood school.
+- **Effects:** deals 6% Blood damage (1,800) and heals the Bloodbinder for
+  50% of the damage dealt (3% at base; both proposed, to confirm). Blood
+  school.
+- **Dispel:** None (nothing lasts).
 - **Use:** pressure between heals in 2v2; the only way to build Blood without
   losing health, and a little self-sustain while nobody needs healing.
 - **Icon brief:** a curved barbed hook of solid blood sinking into a dark
@@ -189,6 +233,7 @@ limits in TEMPLATE.md:
 - **Area:** single target
 - **Effects:** bursts the veins of one enemy: deals 12% Blood damage, then
   applies a bleed of 1% Blood damage per second for 6 s. Blood school.
+- **Dispel:** Bleed (its bleed).
 - **Use:** an instant spike on the kill target during the team's push, at
   the price of Blood that could have been a big heal. Its bleed breaks
   Bloodless Swoon, so keep it off the swooning enemy.
@@ -205,6 +250,7 @@ limits in TEMPLATE.md:
 - **Area:** single target
 - **Effects:** cancels the target's current cast and locks out the school of
   that spell for 4 s. Blood school (the Curdle itself).
+- **Dispel:** None (the lockout is not an aura).
 - **Use:** stops an enemy healer's big heal or a caster's hard cast; usable
   while casting.
 - **Icon brief:** a throat silhouette with a thick dark red clot in it, a
@@ -216,7 +262,9 @@ limits in TEMPLATE.md:
 - **Cost:** 25 Blood
 - **Range / target:** 20 m, Enemy
 - **Area:** single target
-- **Effects:** grips the target's heart: Stun 4 s. Blood school.
+- **Effects:** grips the target's heart: Stun 3 s (proposed, to confirm).
+  Blood school.
+- **Dispel:** Magic (proposed, to confirm).
 - **Use:** on the kill target so they cannot press a defensive, or on the
   enemy healer to land a kill elsewhere.
 - **Icon brief:** a clawed hand of red mist clenched around a beating heart,
@@ -230,7 +278,8 @@ limits in TEMPLATE.md:
 - **Area:** single target; only one target can be swooning from this
   Bloodbinder at a time (a new cast ends the old one)
 - **Effects:** drains the colour from the target's face: Incapacitate 7 s;
-  any damage breaks it. Blood school.
+  any damage breaks it, the Bloodbinder's own bleeds included. Blood school.
+- **Dispel:** Magic (proposed, to confirm).
 - **Use:** on the enemy healer during a push; costs Blood, so it competes
   with the Bloodbinder's own heals.
 - **Icon brief:** a pale, drained face with closed eyes, faint red mist
@@ -248,6 +297,7 @@ limits in TEMPLATE.md:
   on each enemy hit; any damage breaks it on that unit. Each enemy hit has its
   own Incapacitate diminishing returns, shared with Bloodless Swoon. Blood
   school.
+- **Dispel:** Magic (proposed, to confirm).
 - **Use:** peels melee off the Bloodbinder or its partner, or stops two
   enemies at once to cast a Red Wellspring. Shorter and on a longer cooldown
   than Bloodless Swoon because it can hit three enemies.
@@ -256,12 +306,13 @@ limits in TEMPLATE.md:
 
 ### Leaden Veins
 - **Category:** Crowd Control & Disruption: Snare / Slow
-- **Cast:** instant · **Cooldown:** none · **GCD:** normal
+- **Cast:** instant · **Cooldown:** 12 s (proposed, to confirm) · **GCD:** normal
 - **Cost:** 4% health (generates 4 Blood)
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
 - **Effects:** thickens the target's blood: movement speed reduced by 50% for
-  6 s. Blood school.
+  6 s (proposed, to confirm). Blood school.
+- **Dispel:** Magic (proposed, to confirm).
 - **Use:** keeps a melee off the partner or a caster from reaching cover;
   its health cost limits spamming.
 - **Icon brief:** a leg wrapped in heavy dark-red veins like iron chains,
@@ -277,9 +328,10 @@ limits in TEMPLATE.md:
   cast; telegraphed: a dark puddle spreads for 1 s before it sets
 - **Effects:** after the 1 s warning, Root 3 s on the enemies inside, nearest
   to the centre first. For the rest of the 4 s zone, an enemy who walks in is
-  rooted for 3 s while the cast has rooted fewer than 2; each enemy can be
-  rooted once per cast. Each unit has its own Root diminishing returns. Blood
+  rooted for 3 s until the cast has rooted 3 (three places per cast); each
+  enemy can be rooted once per cast (proposed, to confirm). Each unit has its own Root diminishing returns. Blood
   school.
+- **Dispel:** Magic: the root (proposed, to confirm).
 - **Use:** lay it under a melee chasing the healer, or in a doorway the
   enemy must cross; readable, so it is best on units already committed.
 - **Icon brief:** a thick, glossy red puddle with grasping tendrils rising
@@ -297,6 +349,7 @@ limits in TEMPLATE.md:
 - **Effects:** the common ability every class shares; clears all
   loss-of-control effects. Name, numbers and icon come from the shared kit.
   No school.
+- **Dispel:** None (nothing lasts).
 - **Use:** breaks the stun or fear that would let the enemy finish the
   Bloodbinder's partner.
 - **Icon brief:** set by the shared ability.
@@ -311,6 +364,7 @@ limits in TEMPLATE.md:
   takes 60% less damage (including damage moved to it by bonds), and its
   health costs are paid in Blood instead, 1 Blood for each 1% health. Usable while casting. No
   school.
+- **Dispel:** None (proposed, to confirm).
 - **Use:** traded against the enemy's major burst when the Bloodbinder is
   the target, or when Kinbond and Communion are pouring damage onto it.
 - **Icon brief:** a hunched figure encased in a black-red glassy carapace,
@@ -323,6 +377,7 @@ limits in TEMPLATE.md:
 - **Range / target:** Self
 - **Area:** single target
 - **Effects:** takes 30% less damage for 8 s. No school.
+- **Dispel:** Magic (proposed, to confirm).
 - **Use:** answers a mini-burst; also covers a few casts of Vital Offering
   while the Bloodbinder is low.
 - **Icon brief:** a forearm whose skin has thickened into dark red plates,
@@ -335,7 +390,8 @@ limits in TEMPLATE.md:
 - **Range / target:** Self
 - **Area:** single target
 - **Effects:** draws spilled blood back into the body: heals the Bloodbinder
-  for 18%. Blood school.
+  for 12.6% (3,780, proposed, to confirm). Lifeblood school.
+- **Dispel:** None (nothing lasts).
 - **Use:** the instant self-heal while kiting; turns the damage just taken
   (now Blood) back into health.
 - **Icon brief:** droplets of blood rising from the ground and streaming
@@ -351,6 +407,7 @@ limits in TEMPLATE.md:
 - **Area:** single target
 - **Effects:** the Bloodbinder travels along the bond and appears beside its
   Kinbond partner. Cannot be used without an active Kinbond. No school.
+- **Dispel:** None (nothing lasts).
 - **Use:** escape from melee to a partner who can peel, or reach a partner
   who ran out of range; only as good as the bond.
 - **Icon brief:** a figure dissolving into a red thread that streaks across
@@ -364,6 +421,7 @@ limits in TEMPLATE.md:
 - **Area:** single target
 - **Effects:** removes slows and roots on the Bloodbinder; for 4 s it moves
   50% faster and cannot be slowed or rooted. No school.
+- **Dispel:** Magic (proposed, to confirm).
 - **Use:** break a slow and reach a pillar or a partner; pairs with
   Threadwalk when the bond is out of line of sight.
 - **Icon brief:** a running silhouette with a bright pulsing heart, speed
@@ -380,6 +438,7 @@ limits in TEMPLATE.md:
 - **Area:** single target
 - **Effects:** for 12 s the target bleeds 1% Blood damage per second and
   receives 30% less healing. Blood school.
+- **Dispel:** Bleed for the bleed; None for the healing cut (proposed, to confirm).
 - **Use:** kept on the kill target so a push can land; its bleed also breaks
   Bloodless Swoon, so do not use both on one enemy.
 - **Icon brief:** a pale, watery red droplet splitting apart, a cracked
@@ -394,7 +453,8 @@ limits in TEMPLATE.md:
 - **Effects:** moves up to two harmful non-control effects (damage over time,
   slow, healing reduction, damage-taken increase) from the ally onto the
   Bloodbinder, with their remaining duration halved. It does not move or
-  remove crowd control. Blood school.
+  remove crowd control. Lifeblood school.
+- **Dispel:** None (nothing lasts on the ally).
 - **Use:** pulls a bleed or a healing reduction off the kill target; the
   Bloodbinder pays for it in health and, if damage over time, in Blood
   gained.
@@ -416,7 +476,9 @@ limits in TEMPLATE.md:
      its share, and its share gives Blood as usual.
   2. Overhealing on either unit flows to the other, except overhealing from
      the Bloodbinder's own health-cost heals (Lifeprice).
-  It can be cast before the round starts. Blood school.
+  It can be cast before the round starts. Recast after 5 s (proposed, to
+  confirm). Lifeblood school.
+- **Dispel:** Magic: an enemy purge cuts the bond (proposed, to confirm).
 - **Use:** put it on the partner the enemy will hit; it softens every hit
   they take, feeds Blood, enables Threadwalk, and returns spare healing to
   the Bloodbinder.
@@ -432,7 +494,10 @@ limits in TEMPLATE.md:
 - **Area:** single target
 - **Effects:** the Bloodbinder and the ally swap current health. If this
   lowers the Bloodbinder's health, it gains Blood for the loss, at most 30.
-  Blood school.
+  It shares its cooldown with Opened Artery: either starts the other's
+  (proposed, to confirm).
+  Lifeblood school.
+- **Dispel:** None (nothing lasts).
 - **Use:** pulls a dying ally up to the Bloodbinder's health, or, when the
   Bloodbinder itself is focused, swaps with a healthy partner. Usable while
   casting.
@@ -448,8 +513,11 @@ limits in TEMPLATE.md:
     cannot start if its cost would kill the Bloodbinder (it must keep at
     least 1 health).
   - Health costs are not damage: absorbs and damage reductions do not lower
-    them, and they do not break incapacitate. They do count as health lost,
-    so each 1% of health lost gives 1 Blood.
+    them, damage-taken increases do not raise them, and they never break the
+    Bloodbinder's own crowd control (a root that damage breaks holds). They
+    do count as health lost: each 1% of health paid gives 1 Blood.
+  - Health lost to enemies (blows, bleeds and damage moved onto it by its
+    bonds) gives 1 Blood for every 2% (proposed, to confirm).
   - Life paid never comes back: health-cost spells cannot target the
     Bloodbinder, its own Crimson Font does not heal it (nor take one of the
     pool's three places), and its health-cost heals neither echo to it
@@ -507,7 +575,7 @@ healing.
 **Strengths.** Very good against single-target burst: Kinbond, Communion of
 Blood and Exchanged Hearts spread or move the damage, and damage taken turns
 into Blood. Strong throughput when it is allowed to play low (Bled Thin).
-Two area crowd control tools for peeling melee, each catching at most two
+Two area crowd control tools for peeling melee, each catching at most three
 enemies. A cleanse that also works on healing reduction.
 
 **Weaknesses.** Its health is its mana: a team that pressures the
@@ -526,15 +594,17 @@ escape. No area damage: its offence is single target and costs Blood.
 - **Watch the Blood bar.** Red Wellspring, Heartseize and Reclaim need Blood;
   a Bloodbinder at under 25 Blood has no stun and no instant self-heal.
 - **Cast bars.** Red Wellspring (2.5 s) and Bloodless Swoon (1.7 s) are the
-  interrupt targets. Interrupting locks the whole Blood school.
+  interrupt targets. Interrupting a heal locks the Lifeblood school (heals,
+  saves, bonds, cleanse); its damage and control stay (proposed).
 - **Communion of Blood** shows a red web over the Bloodbinder and up to two
   allies for 8 s: hold burst until it ends, or switch to area damage.
 - **Healing reduction and pressure** on the Bloodbinder's partner make every
   health point it spends worth less.
 - **Telegraphs.** Congealing Pool spreads for 1 s before it roots: step out.
-  Vertigo Bloom reaches only 7 m: melee who stay at the edge or come in with
-  a CC break ready take less risk. Each catches at most three enemies, so
-  spreading out keeps a third free.
+  Vertigo Bloom reaches 7 m, which always covers melee reach, so melee
+  cannot fight outside it: bait its 40 s cooldown, or come in with a CC break
+  ready. Each catches at most three enemies, nearest first; ranged allies who
+  stay spread beyond 7 m of the Bloodbinder (5 m of the pool) stay free.
 
 ## New mechanics
 
@@ -550,8 +620,9 @@ escape. No area damage: its offence is single target and costs Blood.
   (Congealing Pool), with a 1 s telegraph before it acts.
 - **Health costs:** spell costs paid in caster health, validated at start,
   charged at completion, never lethal, not reduced by absorbs or reductions.
-- **Resource gain on health lost:** 1 Blood gained per 1% health lost
-  (costs, damage, redirected damage), with a cap per source (Exchanged Hearts).
+- **Resource gain on health lost:** 1 Blood gained per 1% health paid, 1
+  per 2% lost to enemies (damage and redirected damage), with a cap per
+  source (Exchanged Hearts).
 - **Resource decay after idle time** and a per-round starting value (Blood
   decays 3/s after 8 s without gain; starts at 20).
 - **Friendly-but-not-self targeting** and a rule that health-cost healing
@@ -585,6 +656,32 @@ escape. No area damage: its offence is single target and costs Blood.
 - **Pre-round casting** for Kinbond, if the game adds a preparation phase.
 
 ## Open questions
+
+**Proposed while the user slept (2026-12-14), to confirm.** Each is in the
+data and its tests; retuning is a data change.
+
+- Blood from enemy damage: 1 per 2% (half the rate of health paid, which
+  stays 1 per 1%).
+- Red Wellspring as written (40 Blood, 32%, 2.5 s).
+- Two schools: Lifeblood (heals, saves, bonds, cleanse, self-heal) and Blood
+  (damage, control, Thinned Blood).
+- Kinbond is Magic (an enemy purge cuts the bond) and recasts after 5 s.
+- Exchanged Hearts and Opened Artery share a cooldown: either starts the
+  other's, at its own length.
+- Congealing Pool: three places a cast, each enemy rooted at most once a
+  cast, walk-ins included.
+- Health 30,000; area caps 3; Heartseize's stun 3 s; Leaden Veins 12 s
+  cooldown and 6 s slow; Reclaim the Spilled 3,780; Vein Hook 1,800 with
+  50% leech; Bursting Vessels as written; Bloodless Swoon 7 s, its own
+  bleeds still breaking it.
+- Dispels: control Magic; bleeds Bleed; Thinned Blood's healing cut None;
+  Clotting Ward, Coagulant Skin and Quickened Pulse Magic; Ichor Carapace
+  and Communion of Blood None.
+- Health costs are not damage: they never break the Bloodbinder's own
+  control and get no damage bonus.
+- Opened Artery needs its target strictly below 30%.
+
+The questions from the proposal:
 
 - Is 1 Blood per 1% health lost too generous when the Bloodbinder is focused?
   A lower rate for enemy damage (for example 0.5) may be needed so that

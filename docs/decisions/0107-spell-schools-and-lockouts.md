@@ -10,7 +10,7 @@ Matrix rows M23 (abilities usable while stunned, silenced or locked out), M32 (i
 
 ### Schools from data
 
-- `combat.toml` lists `[[schools]]` in order: `id` (a capitalised word, not `None`, unique) and `physical` (default false); 1–16 (`MAX_SCHOOLS`, so a fighter's lockouts are a fixed array). Shipped, proposed: Martial, Blade and Weapon (physical); Umbral, Radiant, Shadow, Necromancy, Alchemy, Nature, Arcane, Rift, Beast, Blood, Tide, Song.
+- `combat.toml` lists `[[schools]]` in order: `id` (a capitalised word, not `None`, unique) and `physical` (default false); 1–16 (`MAX_SCHOOLS`, so a fighter's lockouts are a fixed array). Shipped, proposed: Martial, Blade and Weapon (physical); Umbral, Radiant, Shadow, Necromancy, Alchemy, Nature, Arcane, Rift, Beast, Blood, Tide, Song, Lifeblood (2026-12-14, below).
 - Every ability names a `school` (required): one of the list, or `"None"` for a schoolless ability. Break Free is the one schoolless ability; no lockout stops it, so its `usable_while` no longer lists `Lockout`. An unknown school is refused with the list.
 - Proposed schools for the existing spells: the Plague Doctor's Pulse, Rift Bolt and Quell Alchemy, Mend Nature; the test classes' weapon and `Physical` abilities Martial, their harmful spells Alchemy, their helpful and self spells Nature, with a few fixtures in Necromancy, Rift and Beast for the school tests. The engine takes a school as an index (`School(u8)`); its name and `physical` flag stay in the data.
 
@@ -56,6 +56,10 @@ The user decided the Gladiator and Sunwarden items; each is a school flag or an 
 ## Amendment: the Sunwarden (2026-12-13)
 
 - **`DamageTaken` may name its own `school` too**, as `Damage` and `DamageOverTime` do, so its dispel rule reads that school rather than its ability's: Crucible Blow is a Weapon blow whose debuff is Radiant and therefore Magic (the user's decision 2026-12-13: Radiant effects are Magic, weapon effects `None`). Without its own school the debuff would be a weapon technique's and never dispellable, and the loader refuses a Magic one. The effect's school changes nothing else (the debuff still raises the damage its target takes from every source). `RULES_VERSION` 39.
+
+## Amendment: the Bloodbinder (2026-12-14, proposed)
+
+- **Lifeblood**, the sixteenth school (the last `MAX_SCHOOLS` allows): the Bloodbinder's heals, saves, bonds, cleanse and self-heal. Its damage, control and Thinned Blood stay Blood, so an interrupt on a heal leaves its control, and the reverse (the kit's open question on one school locking the class down). A seventeenth school needs `MAX_SCHOOLS` raised (a rules and hash change). `RULES_VERSION` 46.
 
 ## Open items (for the user)
 

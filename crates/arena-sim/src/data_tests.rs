@@ -1526,9 +1526,9 @@ fn shipped_classes_have_their_kits() {
         // each is its file's own.
         assert!(file.health_pool > 0, "{class:?}");
         assert!(!file.resources.is_empty(), "{class:?}");
-        // The Gladiator, the Nightblade, the Sunwarden, the Necromancer and
-        // the Riftcaller since their bots play their kits (Phase 3c, ADR
-        // 0126).
+        // The Gladiator, the Nightblade, the Sunwarden, the Necromancer,
+        // the Riftcaller and the Bloodbinder since their bots play their
+        // kits (Phase 3c, ADR 0126).
         let playable = matches!(
             class,
             Class::Gladiator
@@ -1536,6 +1536,7 @@ fn shipped_classes_have_their_kits() {
                 | Class::Sunwarden
                 | Class::Necromancer
                 | Class::Riftcaller
+                | Class::Bloodbinder
                 | Class::PlagueDoctor
                 | Class::Test
                 | Class::TestMelee
@@ -8709,6 +8710,222 @@ fn the_riftcaller_data_holds_its_kit_file() {
     assert!(file.playable && !file.fixture);
     assert!(data.is_playable(Class::Riftcaller) && data.is_offered(Class::Riftcaller));
     assert!(file.guide.checked, "checked in step f");
+}
+
+/// The Bloodbinder's kit file (Phase 3a).
+const BLOODBINDER_KIT: &str = include_str!("../../../docs/classes/bloodbinder.md");
+
+/// The Bloodbinder's data holds every ability and passive of its kit file
+/// by name and nothing else (Phase 3 slice 1): an icon and a tooltip each,
+/// no weapon blow; Vein Hook is the attack; its heals, wards, bonds and
+/// cleanse are Lifeblood, its damage and control Blood, its defensives and
+/// mobility schoolless (decision 3, proposed, to confirm); every damage
+/// effect of the Blood category; crowd control Magic, bleeds Bleed, the
+/// healing cut None, Kinbond Magic (decision 4), Ichor Carapace and
+/// Communion None; Exchanged Hearts and Opened Artery on one cooldown
+/// (decision 5); Congealing Pool roots each enemy once (decision 6); the
+/// Lifeprice rules (1 Blood per 1% paid, 1 per 2% lost to enemies,
+/// decision 1). Playable (its bots play the kit, ADR 0126), its guide
+/// unchecked until step f. Names and shapes only, never numbers.
+#[test]
+fn the_bloodbinder_data_holds_its_kit_file() {
+    use crate::dispel::DispelType;
+    let data = CombatData::embedded();
+    let file = data.class_of(Class::Bloodbinder).unwrap();
+    let (abilities, passives) = kit_file_names(BLOODBINDER_KIT);
+    assert_eq!(abilities.len(), 24, "{abilities:?}");
+    assert!(abilities.contains(&"Break Free (shared)"));
+    let own: Vec<&str> = file.abilities.iter().map(|a| a.name.as_str()).collect();
+    let expected: Vec<&str> = abilities
+        .iter()
+        .copied()
+        .filter(|name| *name != "Break Free (shared)")
+        .collect();
+    assert_eq!(own, expected);
+    assert_eq!(passives, ["Lifeprice", "Bled Thin"]);
+    let names: Vec<&str> = file.passives.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, passives);
+    assert_eq!(file.auto_attack.weapon, Weapon::None);
+    assert_eq!(
+        file.attack
+            .as_ref()
+            .and_then(|attack| attack.spell.as_deref()),
+        Some("vein_hook")
+    );
+    assert!(file.emblem.is_some());
+    for passive in &file.passives {
+        assert!(passive.icon_id.is_some(), "{}", passive.id);
+    }
+    let ability = |id: &str| {
+        file.abilities
+            .iter()
+            .find(|ability| ability.id == id)
+            .unwrap_or_else(|| panic!("{id}"))
+    };
+    let schoolless = [
+        "ichor_carapace",
+        "coagulant_skin",
+        "threadwalk",
+        "quickened_pulse",
+    ];
+    let rending = [
+        "vein_hook",
+        "bursting_vessels",
+        "curdle",
+        "heartseize",
+        "bloodless_swoon",
+        "vertigo_bloom",
+        "leaden_veins",
+        "congealing_pool",
+        "thinned_blood",
+    ];
+    for ability in &file.abilities {
+        assert!(ability.icon_id.is_some(), "{}", ability.id);
+        assert!(ability.tooltip.is_some(), "{}", ability.id);
+        assert!(!ability.weapon, "{}", ability.id);
+        let school = if schoolless.contains(&ability.id.as_str()) {
+            "None"
+        } else if rending.contains(&ability.id.as_str()) {
+            "Blood"
+        } else {
+            "Lifeblood"
+        };
+        assert_eq!(ability.school, school, "{}", ability.id);
+        for leaf in ability.leaves() {
+            if let EffectData::Damage { categories, .. }
+            | EffectData::DamageOverTime { categories, .. } = leaf
+            {
+                assert_eq!(
+                    categories.to_vec(),
+                    [DamageCategory::Blood],
+                    "{}",
+                    ability.id
+                );
+            }
+            if !leaf.lasts() {
+                continue;
+            }
+            let wanted = match leaf {
+                EffectData::HealingTaken { .. } => DispelType::Undispellable,
+                EffectData::DamageOverTime { .. } => DispelType::Bleed,
+                _ if ["ichor_carapace", "communion_of_blood"].contains(&ability.id.as_str()) => {
+                    DispelType::Undispellable
+                }
+                _ => DispelType::Magic,
+            };
+            assert_eq!(
+                leaf.own_dispel().or(ability.dispel),
+                Some(wanted),
+                "{}",
+                ability.id
+            );
+        }
+    }
+    // Every crowd control Magic, Kinbond too (a purge ends the bond).
+    for id in ["heartseize", "bloodless_swoon", "vertigo_bloom", "kinbond"] {
+        assert_eq!(ability(id).dispel, Some(DispelType::Magic), "{id}");
+    }
+    // The saves share one cooldown.
+    let shared = |id: &str| {
+        ability(id)
+            .shared_cooldown
+            .as_ref()
+            .map(|shared| shared.abilities.clone())
+    };
+    assert_eq!(
+        shared("opened_artery"),
+        Some(vec!["exchanged_hearts".into()])
+    );
+    assert_eq!(
+        shared("exchanged_hearts"),
+        Some(vec!["opened_artery".into()])
+    );
+    // Congealing Pool roots each enemy once a cast, 3 places.
+    let pool = ability("congealing_pool").area.as_ref().unwrap();
+    assert_eq!(pool.max_targets, 3);
+    assert!(pool.zone.as_ref().is_some_and(|zone| {
+        zone.rules
+            .iter()
+            .all(|rule| rule.when == crate::zones::Trigger::FirstEnter)
+    }));
+    // Area caps 3 (the kit text's "two" fixed).
+    for id in ["crimson_font", "communion_of_blood", "vertigo_bloom"] {
+        assert_eq!(ability(id).area.as_ref().unwrap().max_targets, 3, "{id}");
+    }
+    // Bloodless Swoon one target at a time, its own bleeds still break it.
+    assert!(ability("bloodless_swoon").one_target);
+    assert!(
+        ability("bloodless_swoon")
+            .effects
+            .iter()
+            .all(|effect| !matches!(
+                effect,
+                EffectData::ApplyCC {
+                    cure_own_periodic: true,
+                    ..
+                }
+            ))
+    );
+    // Kinbond: a bond with a leash, 20% before reductions, overheal.
+    assert!(ability("kinbond").effects.iter().any(|effect| matches!(
+        effect,
+        EffectData::Link {
+            one_per_caster: true,
+            leash: Some(_),
+            redirect: Some(_),
+            overheal: true,
+            ..
+        }
+    )));
+    assert_eq!(ability("threadwalk").target_type, TargetType::BondPartner);
+    // Health costs on the cheap spells only; none on the Blood spenders.
+    for ability in &file.abilities {
+        let pays_health = ability.health_cost > 0;
+        let pays_blood = ability.resource != "None";
+        assert!(!(pays_health && pays_blood), "{}", ability.id);
+    }
+    // Lifeprice: 1 Blood per 1% paid for its health-cost spells, 1 per 2%
+    // lost to enemies, Exchanged Hearts at most 30.
+    let gains: Vec<&GainData> = file
+        .passives
+        .iter()
+        .flat_map(|passive| &passive.effects)
+        .filter_map(|effect| match effect {
+            PassiveEffectData::ResourceGain { resource, gain } if resource == "Blood" => Some(gain),
+            _ => None,
+        })
+        .collect();
+    let paid: Vec<&str> = file
+        .abilities
+        .iter()
+        .filter(|ability| ability.health_cost > 0)
+        .map(|ability| ability.id.as_str())
+        .collect();
+    assert!(
+        gains
+            .iter()
+            .any(|gain| gain.trigger == GainTrigger::OnHealthLost
+                && gain.every_percent == Some(1)
+                && gain.abilities == paid)
+    );
+    assert!(
+        gains
+            .iter()
+            .any(|gain| gain.trigger == GainTrigger::OnDamageTaken
+                && gain.every_percent == Some(2)
+                && gain.abilities.is_empty())
+    );
+    assert!(
+        gains
+            .iter()
+            .any(|gain| gain.trigger == GainTrigger::OnHealthLost
+                && gain.abilities == ["exchanged_hearts"]
+                && gain.caps.iter().any(|cap| cap.max == 30))
+    );
+    assert!(file.resources[0].gains.is_empty());
+    assert!(file.playable && !file.fixture);
+    assert!(data.is_playable(Class::Bloodbinder) && data.is_offered(Class::Bloodbinder));
+    assert!(!file.guide.checked, "checked in step f");
 }
 
 /// The attack input of a class (ADR 0125, the user's decision 2026-12-13):

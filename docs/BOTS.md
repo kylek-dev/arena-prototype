@@ -52,14 +52,16 @@ it only buffs itself, as before. The rules still judge every action.
 ## A rule fires when
 
 - its ability is **usable** by the bot's own state: in the kit, off
-  cooldown (a charge left), affordable, off the global cooldown unless it
+  cooldown (a charge left), affordable (a health cost only while the bot
+  keeps some health after paying it), off the global cooldown unless it
   ignores it, not stopped by a control (`usable_while` counts), a school
   lockout or the bot's own timed move, and for a timed cast that must stand
   still, on the ground and not thrown (a knockback or pull counts as
   moving);
 - a **target** from `on` is in the ability's range (its minimum included)
   and in sight: with the map in its memory (`Memory::sight`) a rule passes
-  by a unit a pillar hides from the spell, as the server decides it
+  by a unit a pillar hides from the spell (an ability aimed at the bond
+  partner, Threadwalk, has the partner alone as its target, `on = "Ally"`), as the server decides it
   (`arena_sim::arena::sees_for`: a relayed spell sees from the companion
   it goes through, an area around one of the bot's summons such as
   Carrion Bloom is the summon's to reach), since the server would refuse it (before
@@ -89,11 +91,21 @@ ability = "pommel_crack"     # an ability of the class's kit
 on = "AnyEnemy"              # optional, see below
 when = [{ type = "TargetCasting", at_least_ms = 467 }]
 chance_percent = 100         # optional, 1 to 100
+close_in = false             # optional: close in for this rule (below)
 
 [[rules]]
 hold = true                  # instead of `ability`; takes no `on` or chance
 when = [{ type = "HasAura", ability = "become_the_dark" }]
 ```
+
+**`close_in = true`** (opt-in, a rule aimed at its `Target` only): while
+the rule's ability is usable and its own cast conditions and `when` hold,
+and only the target being beyond the ability's range keeps it from firing,
+the bot closes to 80% of that range instead of its usual distance, and a
+basic spell it must cast standing waits meanwhile (so it walks). The first
+such rule in the list sets the distance; the check draws nothing. For the
+Bloodbinder's Heartseize (20 m) against a caster it keeps 24 m from; the
+Riftcaller's shorter spells (Pocket Fold) could use it later.
 
 A class with no file plays the list of the first class it `includes` (the
 `test_melee` fixture plays the `test` class's, `assets/data/bots/test.toml`,
@@ -154,6 +166,8 @@ fail without one).
 | `AnchorsAtLeast` / `AnchorsBelow` | `anchor`, `count` (1 to the anchor's cap with every raise) | The bot holds at least / fewer than that many idle anchors of `anchor`, a kind of its own class's `[[anchors]]` (the Riftcaller's Tears); a flaring one (Seam Collapse's) is spent and does not count. |
 | `EnemyNearAnchor` | `anchor`, `within_mm`, `at_least` (1–3, default 1) | That many enemies stand within that distance of one of the bot's idle anchors, any of them (Seam Collapse's pull). |
 | `AnchorNearTarget` | `anchor`, `within_mm` | One of the bot's idle anchors stands within that distance of the rule's target (Misplace's Tear within 20 m of it). |
+| `HasBond` / `LacksBond` | | A living ally does (not) bear the bot's own bond (its `one_per_caster` link: the Bloodbinder's Kinbond). Threadwalk's and Kinbond's rules. |
+| `PartnerBeyond` | `mm` | The bot's bond partner stands farther than `mm` (fails without one). |
 | `InCombat` / `OutOfCombat` | | The bot has (not) dealt or taken damage within `resources.out_of_combat_ms` (ADR 0112): Draw the Veil costs no cooldown out of combat. |
 
 Reaction times are milliseconds rounded to the nearest tick (667 ms is 20
@@ -187,7 +201,9 @@ default class, below), 1v1
 and 2v2, 4 matches per opponent, team size and seed, seeds 1 to 4,
 counting team 0's uses only. Each format counts on its own: its runs must
 use every ability of the kit that can apply there (an ability only for a
-teammate, aimed at `FriendlyNotSelf` such as Shade Pact, in 2v2 alone; a
+teammate, aimed at `FriendlyNotSelf` such as Shade Pact, or paid in health
+with an area that reaches allies alone, such as Crimson Font and Communion
+of Blood, which Lifeprice keeps from helping a lone caster, in 2v2 alone; a
 passive's hidden ability, never cast, in neither). It
 fails if a match does not finish, or naming any ability and format no run
 used, and reports the least used ability per format. `cargo run -p
@@ -358,3 +374,37 @@ melee's interrupt reach (Chainbite's 8 m): measured 2026-12-14, Lances
 started on a free melee completed 4 times in 21 (Chainbite, Severed Word
 and stuns took the rest), and Rift Bolt rules beyond 20 m and 12 m above
 every burst rule had cast nothing else at the policy's 24 m.
+
+## The Bloodbinder
+
+`assets/data/bots/bloodbinder.toml`, from its gameplay loop and guide; its
+proof opponent is the Necromancer (Ghouls to peel, casts to Curdle, a slow
+to clear and pressure on the partner for the saves). Every health-cost rule
+is gated on its own health (`HealthAbove`), so it never pays itself into
+kill range, and none spends health with nobody to heal: Communion of Blood
+wants a bond, Crimson Font a hurt ally (in 1v1 neither fires; the proof
+asks for them in 2v2 only). Ichor Carapace below 35% in combat; Break
+Free; Curdle any cast past 467 ms while above 20%, Heartseize one Curdle
+missed; Heartseize a Ghoul within 6 m below 75%. The saves on their shared
+cooldown: Exchanged Hearts on an ally below 30% from 65% of its own, or
+for itself below 25% beside an ally above 70%; else Opened Artery on an
+ally below 30% from 40%. Coagulant Skin below 65%, Reclaim the Spilled
+below 70%; Vertigo Bloom with an enemy in reach below 80%, or two;
+Quickened Pulse when snared, or with an enemy within 5 m below 70%;
+Threadwalk to a partner beyond 10 m away from melee while hurt, or beyond
+28 m. Healing: Kinbond the partner while it has no bond; Communion of
+Blood below 70% in combat; Clotting Ward, Red Wellspring (on an ally below
+55% or itself), Shoulder the Wound on an afflicted ally, Crimson Font and
+Vital Offering on a hurt ally. Pressure: Heartseize a free target below
+50%, closing in for it (`close_in`); Bloodless Swoon the other enemy (2v2)
+or, below 65% with 55 Blood, the target, then a hold while it swoons, it
+has the 40 Blood for Red Wellspring and is below 65% (the swoon buys that
+heal; after it Vein Hook resumes); Congealing Pool and Leaden Veins on a
+target or Ghoul closing in; Bursting Vessels from 60 Blood while healthy
+or on a target below 50%; Thinned Blood kept on the target while above
+65% (hurt, it lets the bleeds fall off so the Swoon can buy a self-heal);
+and Vein Hook, the attack input, as the filler. An incapacitate never goes
+on a target carrying its own bleeds (Bursting Vessels, Thinned Blood),
+which would break it: the Swoon and Vertigo Bloom rules check both, and
+the bleeds wait while its Swoon holds. The proof uses every ability that
+applies in 1v1 and 2v2 with no scripted exemption.

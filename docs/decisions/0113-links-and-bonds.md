@@ -41,6 +41,14 @@ For each blow (`land_blow`, the ADR 0103 order with links in it): base amount â†
 - Communion echoes every heal its caster casts on a linked unit. The kit's "every Blood-cost heal" needs no filter: every Bloodbinder heal costs Blood or health, and Lifeprice (a health-cost heal never reaches its caster) already keeps health-cost echoes off the Bloodbinder.
 - Not expressed (listed for the kits): "within 40 m of each other" is read as within reach of the struck unit; Kinbond cast before the round starts; the shared cooldown of Exchanged Hearts with Opened Artery (slice 1.13); Shade Pact's Shadeslip cooldown rule (1.13).
 
+## Amendment: the Bloodbinder (2026-12-14, proposed)
+
+Phase 3 slice 1 for the Bloodbinder (`auto/bloodbinder-core`), rules 46:
+
+- **Lifeprice outside the links.** A heal of a spell paid in health never lands on its caster directly either (`land_heal`, the same test as the links': under Ichor Carapace the spell is paid in Blood and counts as not paid in health), and a ground zone of an ability with a health cost gives its caster no place ([ADR 0102](0102-telegraphs-and-ground-zones.md), amended): Communion of Blood heals the allies it links but not the Bloodbinder, and Crimson Font's three places go to allies. The zone reads the ability's data cost (its places are not tied to how one cast was paid).
+- The shared cooldown of Exchanged Hearts with Opened Artery is now expressed with `shared_cooldown` (either starts the other's at its own length, proposed); Kinbond is Magic (an enemy purge cuts the bond, proposed).
+- Blood from enemy blows, moved parts included, is 1 per 2% (`OnDamageTaken`, `every_percent = 2`); health paid and swapped stays 1 per 1% (`OnHealthLost` filtered to the health-cost abilities and Exchanged Hearts), proposed.
+
 ## Alternatives considered
 
 - **Links as a separate state** beside auras: more wire and hash surface; an aura already carries a caster, a duration, a dispel type and an amount.

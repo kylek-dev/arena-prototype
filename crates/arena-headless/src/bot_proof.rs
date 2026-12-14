@@ -2,7 +2,8 @@
 //! a class against each opponent, 1v1 and 2v2, over a sweep of seeds, each
 //! deterministic, whose runs of each format (team size) must between them
 //! use every ability of the class's kit that can apply there at least once
-//! (an ability only for a teammate, such as Shade Pact, in 2v2 alone). A
+//! (an ability only for a teammate, such as Shade Pact or the Bloodbinder's
+//! Crimson Font, in 2v2 alone). A
 //! class whose priority list leaves an ability unused fails, naming it and
 //! the format; the lowest count per format says how close the list is to
 //! failing.
@@ -42,8 +43,11 @@ pub const PROOF_SEEDS: [u64; 4] = [1, 2, 3, 4];
 /// interrupt and Magic shields for Pare Away; with the default class
 /// beside it, because Fold Shut (an execute below 30% health) never fires
 /// against the Sunwarden alone: no Riftcaller bot run brings one that low,
-/// before or after the caster policy of 2026-12-14.
-pub const PROOFS: [(Class, &[Class]); 6] = [
+/// before or after the caster policy of 2026-12-14. The Bloodbinder's is
+/// the Necromancer: casts for Curdle, Ghouls that close to melee for
+/// Vertigo Bloom, Congealing Pool and Leaden Veins, curses for Shoulder
+/// the Wound to take, and steady damage on both partners for the heals.
+pub const PROOFS: [(Class, &[Class]); 7] = [
     (Class::Gladiator, &[Class::Gladiator, Class::DEFAULT]),
     (
         Class::Nightblade,
@@ -53,6 +57,7 @@ pub const PROOFS: [(Class, &[Class]); 6] = [
     (Class::Necromancer, &[Class::Sunwarden]),
     (Class::PlagueDoctor, &[Class::Necromancer]),
     (Class::Riftcaller, &[Class::Sunwarden, Class::DEFAULT]),
+    (Class::Bloodbinder, &[Class::Necromancer]),
 ];
 
 /// What a proof found.
@@ -71,10 +76,19 @@ pub struct Proof {
 /// Whether `spell` can be used in a match of `team_size` a side: an
 /// ability only for a teammate other than the caster needs a team, and a
 /// passive ability (Sun Tithe's procs, White Heat's aura) is never cast.
+/// An ability paid in health whose area reaches allies alone is for a
+/// teammate too: Lifeprice keeps its heals off its caster, and a link
+/// needs another bearer (the Bloodbinder's Crimson Font and Communion of
+/// Blood), so its bot never spends health on it alone.
 pub fn applies(spell: arena_sim::spells::SpellId, team_size: usize) -> bool {
     let def = spell.spell();
-    def.spell_type != arena_sim::spells::SpellType::Passive
-        && (team_size > 1 || def.target != arena_sim::spells::SpellTarget::FriendlyNotSelf)
+    let for_allies_only = def.target == arena_sim::spells::SpellTarget::FriendlyNotSelf
+        || (def.health_cost > 0
+            && def
+                .area
+                .as_ref()
+                .is_some_and(|area| area.affects == arena_sim::area::Side::Allies));
+    def.spell_type != arena_sim::spells::SpellType::Passive && (team_size > 1 || !for_allies_only)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -293,6 +307,11 @@ mod tests {
     #[test]
     fn riftcaller_bots_use_every_ability_of_the_kit() {
         proves(Class::Riftcaller);
+    }
+
+    #[test]
+    fn bloodbinder_bots_use_every_ability_of_the_kit() {
+        proves(Class::Bloodbinder);
     }
 
     /// Team 0 alone is counted: in the mirror, a team's uses are not the

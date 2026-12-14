@@ -260,7 +260,7 @@ fn update_zone(
         return false;
     };
     let ending = area.remaining_ticks == 0;
-    let inside = area_presence(
+    let mut inside = area_presence(
         owner,
         shape,
         &placement(owner, area),
@@ -269,6 +269,12 @@ fn update_zone(
         (before.slots, before.layout),
         true,
     );
+    // Lifeprice (ADR 0113 amended, the Bloodbinder's Crimson Font): a zone
+    // its caster paid health for gives that caster no place, so its slots
+    // go to allies.
+    if def.health_cost > 0 {
+        inside.retain(|&unit| unit != owner);
+    }
     let reached = |unit: usize| !untargetable_enemy(before.slots, before.pre_combat, owner, unit);
     let cap = usize::from(shape.max_targets);
     // With `per_side` the cap is each side's (Bent Haven): a unit counts

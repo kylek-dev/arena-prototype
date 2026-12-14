@@ -110,6 +110,7 @@ Beast = { core = "gold-6", glow = "leaf-4", fallback = "strike" }
 Blood = { core = "ember-5", glow = "ember-2", fallback = "bolt" }
 Tide = { core = "teal-5", glow = "cerulean-1", fallback = "bolt" }
 Song = { core = "sky-7", glow = "sky-4", fallback = "bolt" }
+Lifeblood = { core = "ember-4", glow = "ember-1", fallback = "bolt" }
 
 # The weapon a fighter holds in its right hand (ADR 0053, 0127): its
 # class's `weapon` below. A class without one holds nothing (the user's

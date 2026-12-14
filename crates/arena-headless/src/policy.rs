@@ -245,10 +245,13 @@ pub fn decide(
     // wander rounding the pillar.
     let hidden = memory.blocked(me.position, enemy.position);
     let melee = arena_sim::spells::class_kit(me.class).auto_attack.is_some();
+    // A `close_in` rule waiting only on its range (Heartseize's 20 m)
+    // brings the bot nearer than its usual distance.
+    let closer = crate::bots::close_in_reach(rules, &view);
     let movement = if hidden && !melee {
         round_the_pillar(actor, tick, distance, dx, dz)
     } else {
-        chase(actor, tick, me, distance, dx, dz, rng)
+        chase_to(actor, tick, me, distance, dx, dz, closer, rng)
     };
 
     // The class's priority list (ADR 0126). A timed cast that must stand
@@ -295,6 +298,16 @@ pub fn decide(
                 .is_some_and(|engaged| engaged.actor == index && engaged.chosen);
             (!engaged).then_some(CastAction::Attack { target: index })
         }
+        // A timed basic spell cast standing waits while a `close_in` rule
+        // brings the bot nearer (it would otherwise stand at its usual
+        // distance).
+        Some(Attack::Spell(attack))
+            if closer.is_some()
+                && attack.spell().cast_ticks > 0
+                && !attack.spell().can_cast_while_moving =>
+        {
+            None
+        }
         Some(Attack::Spell(attack)) => {
             (distance <= f64::from(attack.spell().range) && !hidden && usable(me, attack))
                 .then_some(CastAction::Cast {
@@ -334,6 +347,22 @@ fn chase(
     dz: f64,
     rng: &mut Rng,
 ) -> Axes {
+    chase_to(actor, tick, me, distance, dx, dz, None, rng)
+}
+
+/// [`chase`], closing to `closer` millimetres when that is nearer than the
+/// usual distance (a `close_in` rule, ADR 0126).
+#[allow(clippy::too_many_arguments)]
+fn chase_to(
+    actor: usize,
+    tick: u64,
+    me: &Combatant,
+    distance: f64,
+    dx: f64,
+    dz: f64,
+    closer: Option<u32>,
+    rng: &mut Rng,
+) -> Axes {
     let (ux, uz) = (dx / distance, dz / distance);
     let melee = arena_sim::spells::class_kit(me.class).auto_attack.is_some();
     let (close_at, back_off) = if melee {
@@ -346,6 +375,7 @@ fn chase(
     } else {
         (f64::from(basic_range(me)) * 0.8, 2_500.0)
     };
+    let close_at = closer.map_or(close_at, |closer| close_at.min(f64::from(closer)));
     if distance < close_at {
         // Orbit/strafe around the target instead of standing frozen during GCDs or lockouts.
         let sign = if (actor + (tick / 45) as usize).is_multiple_of(2) {
@@ -1136,6 +1166,43 @@ mod tests {
             })
         );
         assert!(layout.line_of_sight(fighters[0].position, fighters[1].position));
+    }
+
+    /// A `close_in` rule (the Bloodbinder's Heartseize on a target below
+    /// half health) walks the bot in from 22 m, inside its usual 24 m,
+    /// toward Heartseize's 16 m; without the Blood for it, the bot orbits
+    /// there and casts Vein Hook as usual.
+    #[test]
+    fn a_close_in_rule_walks_the_bot_in() {
+        use arena_sim::classes::{Class, Resource};
+        let mut memory = Memory::default();
+        let mut me = Combatant::of_class(Class::Bloodbinder, Position { x: 0, z: 0 }, 0);
+        let mut enemy = Combatant::of_class(Class::Necromancer, Position { x: 0, z: -22_000 }, 0);
+        enemy.health = enemy.max_health() * 2 / 5;
+        me.set_resource(Resource::Blood, 25);
+        let input = decide(
+            0,
+            100,
+            &[me.clone(), enemy.clone()],
+            &mut Rng::new(1),
+            &mut memory,
+        );
+        let walk = input.movement.expect("it walks");
+        assert!(walk.z < -900, "toward it: {walk:?}");
+        me.set_resource(Resource::Blood, 0);
+        let input = decide(0, 100, &[me, enemy], &mut Rng::new(1), &mut memory);
+        let walk = input.movement.expect("it moves");
+        assert!(
+            walk.z.abs() < 100,
+            "standing for its cast or orbiting: {walk:?}"
+        );
+        assert_eq!(
+            input.action,
+            Some(CastAction::Cast {
+                spell: SpellId::named("vein_hook"),
+                target: Some(1),
+            })
+        );
     }
 
     /// The walk round a pillar turns 60° to one side and changes side

@@ -33,7 +33,7 @@ const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
 const BALANCE_USAGE: &str = "usage: arena-headless balance [--classes A,B,...] [--pair A,B]... [--sizes 1,2] [--seeds 1-4] [--matches N] [--brief]\n       (bot vs bot matches of every pair of the classes, mirrors included, or of each --pair (team 0's class, team 1's); default every playable class, 1v1 and 2v2, seeds 1 to 4, 4 matches a seed; prints a summary table, then each side's detail unless --brief; docs/BALANCE.md)";
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation, Gladiator, Nightblade, Sunwarden, Necromancer, PlagueDoctor and Riftcaller scenarios and the bot proof; classes default to the test class)\n       arena-headless balance --help";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation, Gladiator, Nightblade, Sunwarden, Necromancer, PlagueDoctor, Riftcaller and Bloodbinder scenarios and the bot proof; classes default to the test class)\n       arena-headless balance --help";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -174,6 +174,10 @@ fn main() -> ExitCode {
             }
             if let Err(message) = run_riftcaller() {
                 eprintln!("arena-headless: Riftcaller scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            if let Err(message) = run_bloodbinder() {
+                eprintln!("arena-headless: Bloodbinder scenario: {message}");
                 return ExitCode::FAILURE;
             }
             match run_bot_proof() {
@@ -932,6 +936,51 @@ fn run_riftcaller() -> Result<(), String> {
     let again = riftcaller::run(&layout)?;
     if again != report {
         return Err("the Riftcaller scenario did not replay".into());
+    }
+    Ok(())
+}
+
+fn run_bloodbinder() -> Result<(), String> {
+    use arena_headless::bloodbinder;
+    println!("Bloodbinder scenario (Phase 3 step b)");
+    let layout = arena_map::colosseum().layout;
+    let report = bloodbinder::run(&layout)?;
+    for (tick, step) in &report.steps {
+        println!("tick={tick}: {step:?}");
+    }
+    bloodbinder::check(&report)?;
+    println!(
+        "Vein Hook {}; Kinbond part {}; Thinned Blood {}; Leaden Veins {}; Clotting Ward {}; Vital Offering {:?}; Crimson Font {:?}; shouldered {}; Communion shared {}; Red Wellspring {}; Exchanged Hearts {:?}; curdled {}; Heartseize {} ticks; swooned {}; Vertigo Bloom {}; Congealing Pool {}; Bursting Vessels {}; Coagulant Skin {}; Ichor Carapace {}; Reclaim {}; Quickened Pulse {}; Threadwalk {} mm; Opened Artery {}; Blood from health {}; died {:?}; hash {:016x}",
+        report.hook,
+        report.bonded,
+        report.thinned,
+        report.leaden,
+        report.ward,
+        report.offering,
+        report.font,
+        report.shouldered,
+        report.shared,
+        report.wellspring,
+        report.hearts,
+        report.curdled,
+        report.seized,
+        report.swooned,
+        report.bloomed,
+        report.pooled,
+        report.vessels,
+        report.skin,
+        report.carapace,
+        report.reclaimed,
+        report.quickened,
+        report.threadwalk,
+        report.artery,
+        report.blood_paid,
+        report.died,
+        report.hash
+    );
+    let again = bloodbinder::run(&layout)?;
+    if again != report {
+        return Err("the Bloodbinder scenario did not replay".into());
     }
     Ok(())
 }

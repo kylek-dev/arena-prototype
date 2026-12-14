@@ -2122,3 +2122,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Checks Observed:** `run-critics.sh --auto` exit 0 (1726 Rust, 865 Vitest, headless winner 0, smoke 1137 hash checks, 0 mismatches, 17/17 rejoins, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
 - **Fresh-Eyes Review:** one pass on the resolution: no Critical or Important findings; no lost hunks or duplicates; 80 placeholders the same in Rust, TS and ABILITIES. Minor: harmless reflows; "seven new placeholders" for the PlagueDoctor is six after the merge (ADR 0121 notes it).
 - **Next Recommended Slice:** the Bloodbinder's slice 1 on this branch.
+
+## 2026-12-14 — Class kits Phase 3, Bloodbinder slice 1: data, behaviour tests and bot
+- **Branch / Commit:** `auto/bloodbinder-core` (worktree `/home/kskel/pitborn-sunwarden`)
+- **Base / PR:** `auto/join-rift-plague` (#248), stacked
+- **Lane:** A
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 steps a–c for the Bloodbinder; its kit questions answered with the scan's recommendations while the user slept (BACKLOG).
+- **Changes:** `bloodbinder.toml` (23 abilities, Break Free, Lifeprice, Bled Thin); Lifeblood school; a health-cost heal never lands on its caster and its zone gives the caster no place; bot conditions `HasBond`, `LacksBond`, `PartnerBeyond`; Threadwalk aims at the partner; a killing health cost makes an ability unusable to bots; `close_in` on a bot rule (the bot closes to that ability's range while it is ready; a standing cast waits meanwhile); `bots/bloodbinder.toml`; 31 behaviour tests, a scenario, a proof against the Necromancer; rules version 46; golden hash re-pinned (spell indices moved).
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1763 Rust, 865 Vitest, headless winner 0 with every scenario and proof, smoke, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass. Engine and data right (14 amounts checked). Important (fixed): the bot spent health for Blood with no ally to heal; Vertigo Bloom broke on its own bleeds; Heartseize never reached a caster from 24 m (`close_in`). Minor (fixed): the Swoon hold starved Vein Hook, comments and protocol wording.
+- **Learnings:** a caster bot's standing range must give way when a short-range control is ready; `close_in` does that per rule.
+- **Next Recommended Slice:** the Bloodbinder's slice 3; the Wildkeeper's slice 1 (in review fixes).

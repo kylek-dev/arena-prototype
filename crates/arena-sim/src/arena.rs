@@ -5563,17 +5563,23 @@ impl Arena {
             echoes,
         } = heal;
         let taken = |unit: usize| pre_combat[unit].auras.healing_taken_percent();
+        // Paid in health as its caster cast it: not one a modifier paid
+        // in a resource (ADR 0114, Ichor Carapace).
+        let paid_in_health = source
+            .spell()
+            .is_some_and(|spell| pre_combat[actor].spell(spell).health_cost > 0);
+        // Lifeprice (ADR 0113 amended): such a heal never lands on its
+        // caster, directly (Communion of Blood's own heal) as through a
+        // link below.
+        if paid_in_health && target == actor {
+            return;
+        }
         let amount = crate::auras::modified_amount(base, done, taken(target));
         let alive = self.fighters[target].health > 0;
         let restored = self.apply_heal(actor, target, amount, source, events);
         if !alive {
             return;
         }
-        // Paid in health as its caster cast it: not one a modifier paid
-        // in a resource (ADR 0114, Ichor Carapace).
-        let paid_in_health = source
-            .spell()
-            .is_some_and(|spell| pre_combat[actor].spell(spell).health_cost > 0);
         let reaches = |unit: usize| !(paid_in_health && unit == actor);
         // (receiver, part sent, part landing, link, kind)
         let mut moved: Vec<(usize, u32, u32, SpellId, Transfer)> = Vec::new();
@@ -12462,8 +12468,10 @@ mod tests {
     // same four from the test class (`include_tags`).
     // Rules 45: the Riftcaller's kit (Phase 3 slice 1; the byte layout
     // unchanged) filled its file, moving the spell indices after it once
-    // more.
-    const GOLDEN_STATE_HASH: u64 = 15_663_672_060_254_465_338;
+    // more. Rules 46: the Bloodbinder's kit (Phase 3 slice 1; the byte
+    // layout unchanged) filled its file, moving the spell indices after it
+    // (the test classes' fixtures) again.
+    const GOLDEN_STATE_HASH: u64 = 15_983_130_835_872_598_466;
 }
 
 #[path = "arena_zones.rs"]
@@ -12593,6 +12601,10 @@ mod plaguedoctor_tests;
 #[cfg(test)]
 #[path = "arena_riftcaller_tests.rs"]
 mod riftcaller_tests;
+
+#[cfg(test)]
+#[path = "arena_bloodbinder_tests.rs"]
+mod bloodbinder_tests;
 
 #[cfg(test)]
 #[path = "arena_class_change_tests.rs"]

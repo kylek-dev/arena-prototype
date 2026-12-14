@@ -28,7 +28,7 @@ use crate::policy::Rng;
 /// Every bot file, embedded. A class with no file of its own plays the
 /// list of the first class it `includes` (the melee fixture plays the test
 /// class's); every class a seat may play must have one or the other.
-pub const BOT_FILES: [Source<'static>; 7] = [
+pub const BOT_FILES: [Source<'static>; 8] = [
     Source {
         path: "assets/data/bots/gladiator.toml",
         text: include_str!("../../../assets/data/bots/gladiator.toml"),
@@ -48,6 +48,10 @@ pub const BOT_FILES: [Source<'static>; 7] = [
     Source {
         path: "assets/data/bots/necromancer.toml",
         text: include_str!("../../../assets/data/bots/necromancer.toml"),
+    },
+    Source {
+        path: "assets/data/bots/bloodbinder.toml",
+        text: include_str!("../../../assets/data/bots/bloodbinder.toml"),
     },
     Source {
         path: "assets/data/bots/test.toml",
@@ -109,6 +113,14 @@ pub struct RuleData {
     /// next rule.
     #[serde(default)]
     pub chance_percent: Option<u32>,
+    /// Opt in to closing in: while the rule's ability is usable and every
+    /// condition holds but the target it chases is out of the ability's
+    /// range, the bot closes to 80% of that range rather than its basic
+    /// spell's (Heartseize's 20 m from a caster's 24 m). Only on a rule
+    /// aimed at the target (`on = "Target"`, the default for an enemy
+    /// ability). Default false.
+    #[serde(default)]
+    pub close_in: bool,
 }
 
 /// Whom a rule's ability is used on.
@@ -274,6 +286,14 @@ pub enum ConditionData {
     InCombat,
     /// The bot is out of combat.
     OutOfCombat,
+    /// The bot has a bond partner: a living unit bearing its
+    /// `one_per_caster` link (ADR 0113: Kinbond; Threadwalk's target).
+    HasBond,
+    /// It has none (Kinbond is not out).
+    LacksBond,
+    /// It has a bond partner standing farther than `mm` from it
+    /// (Threadwalk to a partner who ran off).
+    PartnerBeyond { mm: u32 },
 }
 
 const fn own_by_default() -> bool {
@@ -293,6 +313,9 @@ pub struct Rule {
     pub when: Vec<Condition>,
     /// 1 to 100.
     pub chance_percent: u32,
+    /// Close in to 80% of the ability's range when only range keeps the
+    /// rule from firing ([`close_in_reach`]).
+    pub close_in: bool,
 }
 
 /// A resolved condition: ids as [`SpellId`]s, times in ticks.
@@ -374,6 +397,11 @@ pub enum Condition {
     },
     InCombat,
     OutOfCombat,
+    HasBond,
+    LacksBond,
+    PartnerBeyond {
+        mm: u32,
+    },
 }
 
 /// Every class's resolved list.
@@ -571,6 +599,11 @@ fn resolve_list(class: Class, file: &BotFile, path: &str, errors: &mut Vec<Strin
                 (Some(ability), on)
             }
         };
+        if data.close_in && (ability.is_none() || on != On::Target) {
+            errors.push(format!(
+                "{at}: `close_in` needs an ability aimed at the target (`on = \"Target\"`)"
+            ));
+        }
         let chance_percent = data.chance_percent.unwrap_or(100);
         if !(1..=100).contains(&chance_percent) {
             errors.push(format!(
@@ -597,6 +630,7 @@ fn resolve_list(class: Class, file: &BotFile, path: &str, errors: &mut Vec<Strin
             on,
             when,
             chance_percent,
+            close_in: data.close_in,
         });
     }
     rules
@@ -606,6 +640,17 @@ fn resolve_list(class: Class, file: &BotFile, path: &str, errors: &mut Vec<Strin
 /// the ability's target; an error if it does not fit.
 fn resolve_on(ability: SpellId, on: Option<On>, at: &str, errors: &mut Vec<String>) -> On {
     let target = ability.spell().target;
+    // An ability aimed at the bond partner (Threadwalk) is used on it
+    // alone: `Ally`, whose candidate is the partner ([`pick`]).
+    if ability.spell().bond_partner {
+        let on = on.unwrap_or(On::Ally);
+        if on != On::Ally {
+            errors.push(format!(
+                "{at}: `on = {on:?}` does not fit an ability aimed at the bond partner (`Ally`)"
+            ));
+        }
+        return on;
+    }
     let aims_at_self = matches!(
         target,
         SpellTarget::SelfTarget | SpellTarget::Friendly | SpellTarget::NoTarget
@@ -909,6 +954,11 @@ fn resolve_condition(
         },
         ConditionData::InCombat => Condition::InCombat,
         ConditionData::OutOfCombat => Condition::OutOfCombat,
+        ConditionData::HasBond => Condition::HasBond,
+        ConditionData::LacksBond => Condition::LacksBond,
+        ConditionData::PartnerBeyond { mm } => Condition::PartnerBeyond {
+            mm: distance(Some(*mm), &None, errors)?,
+        },
     })
 }
 
@@ -989,6 +1039,11 @@ pub struct View<'a> {
 impl View<'_> {
     fn me(&self) -> &Combatant {
         &self.fighters[self.actor]
+    }
+
+    /// The bot's bond partner (ADR 0113), as the server finds it.
+    pub fn bond_partner(&self) -> Option<usize> {
+        arena_sim::links::bond_partner(self.fighters, self.actor)
     }
 
     /// Whether the bot may aim at `index`: a standing enemy it can see
@@ -1092,6 +1147,8 @@ pub fn usable(me: &Combatant, spell: SpellId) -> bool {
         && def
             .spend_all
             .is_none_or(|(resource, least)| me.resource(resource) >= least)
+        // A health cost the bot cannot pay and live (ADR 0108: refused).
+        && (def.health_cost == 0 || def.health_cost < me.health)
         && (def.gcd == arena_sim::spells::GcdType::OffGcd || me.gcd_remaining == 0)
         && !me.auras.controls().against(spell).blocks(spell)
         && !me.lockouts.blocks(spell.spell())
@@ -1343,6 +1400,11 @@ pub fn holds(
         }),
         Condition::InCombat => me.tempo.in_combat(),
         Condition::OutOfCombat => !me.tempo.in_combat(),
+        Condition::HasBond => view.bond_partner().is_some(),
+        Condition::LacksBond => view.bond_partner().is_none(),
+        Condition::PartnerBeyond { mm } => view
+            .bond_partner()
+            .is_some_and(|partner| !within(partner, *mm)),
     }
 }
 
@@ -1362,6 +1424,38 @@ fn in_range(view: &View<'_>, spell: SpellId, index: usize) -> bool {
     let def = spell.spell();
     let distance = view.distance_squared(index);
     distance <= i64::from(def.range).pow(2) && distance >= i64::from(def.min_range).pow(2)
+}
+
+/// How near the bot closes on the target it chases for a `close_in` rule
+/// (millimetres): 80% of the ability's range of the first such rule whose
+/// ability is usable, whose own cast conditions and `when` hold for the
+/// target, and which only its range keeps from firing (the target beyond
+/// it, in sight). `None` when no such rule waits: the bot keeps its usual
+/// distance. Draws nothing (a rule's chance is not rolled).
+pub fn close_in_reach(rules: &[Rule], view: &View<'_>) -> Option<u32> {
+    let me = view.me();
+    let target = view.target?;
+    rules.iter().find_map(|rule| {
+        let ability = rule.ability.filter(|_| rule.close_in)?;
+        let def = ability.spell();
+        let waits = usable(me, ability)
+            && !in_range(view, ability, target)
+            && view.distance_squared(target) >= i64::from(def.min_range).pow(2)
+            && in_sight(view, ability, target)
+            && def.conditions.iter().all(|condition| {
+                holds_in(
+                    condition,
+                    unit_view(view.actor, me),
+                    Some(unit_view(target, &view.fighters[target])),
+                    Some(view.fighters),
+                )
+            })
+            && rule
+                .when
+                .iter()
+                .all(|condition| holds(condition, view, Some(ability), Some(target)));
+        waits.then(|| u32::from(def.range) * 4 / 5)
+    })
 }
 
 /// What the first rule that fires asks for.
@@ -1404,7 +1498,15 @@ pub fn pick(rules: &[Rule], view: &View<'_>, rng: &mut Rng) -> Option<Choice> {
             continue;
         }
         let def = ability.spell();
-        for candidate in view.candidates(rule.on) {
+        // An ability aimed at the bond partner (Threadwalk) goes to it
+        // whatever the cast names, so the partner is its one candidate,
+        // in range and in sight as the server judges it (ADR 0113).
+        let candidates = if def.bond_partner {
+            view.bond_partner().into_iter().collect()
+        } else {
+            view.candidates(rule.on)
+        };
+        for candidate in candidates {
             let at_other = rule.on != On::Me;
             // Out of range or out of sight the server would refuse it
             // every tick (a timed cast standing for it never walks back
@@ -2715,5 +2817,141 @@ mod tests {
         assert!(!usable(&me, hiltfall));
         me.set_resource(dread, 40);
         assert!(usable(&me, hiltfall));
+    }
+
+    /// The bond conditions read the bot's own Kinbond (the Bloodbinder's
+    /// Threadwalk rules): `HasBond` and `LacksBond` whether a living ally
+    /// bears it, `PartnerBeyond` how far that ally stands; a rule of an
+    /// ability aimed at the bond partner aims at that ally alone, and no
+    /// `on` but `Ally` fits it.
+    #[test]
+    fn bond_conditions_read_the_bots_kinbond() {
+        use arena_sim::arena::{Arena, ArenaCommand};
+        let seats = [Class::Bloodbinder, Class::Test, Class::Test, Class::Test];
+        let mut arena = Arena::trial(arena_map::colosseum().layout, &seats).unwrap();
+        fn v(arena: &Arena) -> View<'_> {
+            View {
+                actor: 0,
+                tick: arena.tick(),
+                fighters: arena.fighters(),
+                target: Some(1),
+                lost_control_ticks: None,
+                sight: None,
+            }
+        }
+        let check = |condition: Condition, v: &View<'_>| holds(&condition, v, None, Some(1));
+        assert!(!check(Condition::HasBond, &v(&arena)));
+        assert!(check(Condition::LacksBond, &v(&arena)));
+        assert!(!check(Condition::PartnerBeyond { mm: 0 }, &v(&arena)));
+        let events = arena.step(&[ArenaCommand::Cast {
+            actor: 0,
+            spell: SpellId::named("kinbond"),
+            target: Some(2),
+        }]);
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, arena_sim::arena::ArenaEvent::Rejected { .. })),
+            "{events:?}"
+        );
+        let fighters = arena.fighters();
+        let apart =
+            (fighters[0].position.distance_squared(fighters[2].position) as f64).sqrt() as u32;
+        assert!(check(Condition::HasBond, &v(&arena)));
+        assert!(!check(Condition::LacksBond, &v(&arena)));
+        assert!(check(
+            Condition::PartnerBeyond { mm: apart - 1 },
+            &v(&arena)
+        ));
+        assert!(!check(
+            Condition::PartnerBeyond { mm: apart + 1 },
+            &v(&arena)
+        ));
+        // Threadwalk's rule aims at the partner.
+        let rules = with(Source {
+            path: "assets/data/bots/bloodbinder.toml",
+            text: "class = \"bloodbinder\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"threadwalk\"\n",
+        })
+        .unwrap()
+        .rules_for(Class::Bloodbinder)
+        .to_vec();
+        assert_eq!(
+            choose(&rules, &v(&arena), &mut Rng::new(1)),
+            cast("threadwalk", 2)
+        );
+        let errors = with(Source {
+            path: "assets/data/bots/bloodbinder.toml",
+            text: "class = \"bloodbinder\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"threadwalk\"\non = \"AnyEnemy\"\n",
+        })
+        .expect_err("refused");
+        assert!(
+            errors.iter().any(|error| error.contains("bond partner")),
+            "{errors:#?}"
+        );
+    }
+
+    /// A health cost the bot would die paying makes its ability unusable
+    /// (Lifeprice's spells, ADR 0108).
+    #[test]
+    fn a_health_cost_it_cannot_pay_and_live_is_not_usable() {
+        let offering = SpellId::named("leaden_veins");
+        let cost = offering.spell().health_cost;
+        assert!(cost > 0);
+        let mut me = Combatant::of_class(Class::Bloodbinder, Position { x: 0, z: 0 }, 0);
+        me.health = cost;
+        assert!(!usable(&me, offering));
+        me.health = cost + 1;
+        assert!(usable(&me, offering));
+    }
+
+    /// `close_in`: a rule that only its range keeps from firing brings the
+    /// bot to 80% of that range; with a condition failing, or without the
+    /// opt-in, it does not; and it fits only a rule aimed at the target.
+    #[test]
+    fn a_close_in_rule_waiting_on_range_sets_the_chase_distance() {
+        let file = |rule: &str| {
+            with(Source {
+                path: "assets/data/bots/bloodbinder.toml",
+                text: &format!(
+                    "class = \"bloodbinder\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"heartseize\"\n{rule}"
+                ),
+            })
+        };
+        let rules = |rule: &str| file(rule).unwrap().rules_for(Class::Bloodbinder).to_vec();
+        let mut me = Combatant::of_class(Class::Bloodbinder, Position { x: 0, z: 0 }, 0);
+        me.set_resource(Resource::Blood, 100);
+        let enemy = |z: i32| gladiator(0, z);
+        let range = u32::from(SpellId::named("heartseize").spell().range);
+        // 24 m off, beyond Heartseize's 20 m: close to 16 m.
+        let fighters = [me.clone(), enemy(-24_000)];
+        let closing = rules("close_in = true\n");
+        assert_eq!(
+            close_in_reach(&closing, &view(&fighters, Some(1))),
+            Some(range * 4 / 5)
+        );
+        // Without the opt-in, or with a condition failing: no change.
+        assert_eq!(close_in_reach(&rules(""), &view(&fighters, Some(1))), None);
+        let gated =
+            rules("close_in = true\nwhen = [{ type = \"TargetHealthBelow\", percent = 50 }]\n");
+        assert_eq!(close_in_reach(&gated, &view(&fighters, Some(1))), None);
+        // In range it fires as usual: nothing to close for.
+        let fighters = [me.clone(), enemy(-10_000)];
+        assert_eq!(close_in_reach(&closing, &view(&fighters, Some(1))), None);
+        // Unaffordable: no change.
+        me.set_resource(Resource::Blood, 0);
+        let fighters = [me, enemy(-24_000)];
+        assert_eq!(close_in_reach(&closing, &view(&fighters, Some(1))), None);
+        // Only on a rule aimed at the target.
+        let errors = with(Source {
+            path: "assets/data/bots/bloodbinder.toml",
+            text: "class = \"bloodbinder\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"heartseize\"\non = \"AnyEnemy\"\nclose_in = true\n",
+        })
+        .expect_err("refused");
+        assert!(
+            errors
+                .iter()
+                .any(|error| error.contains("`close_in` needs")),
+            "{errors:#?}"
+        );
     }
 }

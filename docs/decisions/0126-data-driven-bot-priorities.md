@@ -81,6 +81,18 @@ Phase 3 step c for the PlagueDoctor (`auto/plaguedoctor-core`), every threshold 
 - **The shared arena kit's list moved** to `assets/data/bots/test.toml`, the test class's; the melee fixture plays it through `includes`.
 - The PlagueDoctor's list (`assets/data/bots/plaguedoctor.toml`, summarized in [BOTS.md](../BOTS.md)) passes the proof in 1v1 and 2v2 and the PlagueDoctor is **playable**. Bile Needle costs no Mana (proposed, to confirm). In 1v1 against the Necromancer, keeping to 24 m, Purging Salts and Quicksilver Tonic are the least used (it is seldom snared or poisoned there).
 
+## Amendment: the Bloodbinder (2026-12-14, proposed)
+
+Phase 3 step c for the Bloodbinder (`auto/bloodbinder-core`), every threshold proposed for the user to tune:
+
+- **Three new conditions** read the bot's own bond (the unit bearing its `one_per_caster` link, Kinbond): `HasBond`, `LacksBond` and `PartnerBeyond` (`mm`: the partner stands farther), for Threadwalk and keeping Kinbond up. A rule of an ability aimed at the bond partner (Threadwalk, `BondPartner`) aims at that ally alone; `on` defaults to `Ally` and the loader refuses any other.
+- **A health cost the bot would die paying** makes its ability unusable to the bot (the sim refuses it anyway); the list also gates each health-cost rule on `HealthAbove` so the bot never pays itself into kill range.
+- **Never incapacitate its own bleed:** the Bloodless Swoon and Vertigo Bloom rules want the target free of its own Bursting Vessels and Thinned Blood (either breaks the incapacitate), and those two wait while the target swoons. The hold after a Swoon lasts only while the self-heal it bought is still to cast (40 Blood, below 65%), so Vein Hook's Blood resumes.
+- **`close_in = true`** (opt-in, per rule, bot data only): while a rule aimed at the target is usable and its conditions hold but the target is beyond the ability's range, the bot closes to 80% of that range rather than its basic spell's, its standing basic spell waiting meanwhile. Heartseize (20 m) uses it; the Riftcaller's list could later.
+- **No health spent for nobody:** Communion of Blood wants a bond and Crimson Font a hurt ally. The proof counts an ability paid in health whose area reaches allies alone (Lifeprice keeps it from helping a lone caster) as a teammate's, asked for in 2v2 only, as `FriendlyNotSelf` ones are.
+- **Its proof opponent is the Necromancer** (the orchestrated choice): Ghouls to peel (Vertigo Bloom, Congealing Pool, Leaden Veins), casts to Curdle, a slow to clear (Quickened Pulse) and pressure on the partner for the saves. Opened Artery, Exchanged Hearts, Kinbond, Crimson Font, Communion of Blood and the other ally-only abilities are proved in 2v2 (no scripted exemption was needed).
+- The Bloodbinder's list (`assets/data/bots/bloodbinder.toml`, summarized in [BOTS.md](../BOTS.md)) passes the proof in 1v1 and 2v2 and the Bloodbinder is **playable**.
+
 ## Alternatives considered
 
 - **A `[bot]` table in each class file:** keeps one file per class, but would put bot tuning inside the combat data version and the server's data. Separate files keep bots out of the rules.
