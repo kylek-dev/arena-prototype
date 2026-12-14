@@ -1850,3 +1850,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical. Important (fixed): the search stop distance and centre were in code. Minor (fixed): the Become the Dark hold's order and comment, per-format proof counts, balance notes in both class files. Per-format counting caught Dusk Verdict and Shroud the Eyes unused in 1v1; the 1v1 minimums of 1 are thin.
 - **Learnings:** count a proof per format: team abilities hide gaps in the other format. The test class's old scaled numbers outdamage the new kits; judge balance class against class.
 - **Next Recommended Slice:** Nightblade step d, its 25 icons (made by the user in the Gemini web app), then e and f/g.
+
+## 2026-12-13 — Class kits Phase 3, Nightblade step d: icons
+- **Branch / Commit:** `auto/nightblade-icons`
+- **Base / PR:** `auto/nightblade-bots` (#223), stacked
+- **Lane:** B (icons pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 recipe step d for the Nightblade.
+- **Changes:** 25 icons (22 abilities, From the Dark, Paired Blades, the emblem) made by the user in the Gemini web app from prompts written for the set (7 blades, distinct silhouettes); Gemini's auto-named files matched to prompts by content; 50 WebPs, provenance with hashes, ADR 0120 counts, a UI-REVIEW entry and a Status section in `nightblade.md`.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1502 Rust, 70 Python plus 10 under uv, 75 node, 826 Vitest; headless winner 0; WASM clippy); `./scripts/build-web.sh` pass (315 resources); smoke skipped by `--auto` (no server change).
+- **Fresh-Eyes Review:** no Critical; each WebP shows its own prompt's subject, hashes match three ways. Important (fixed): the plan's step d note and this entry. Minor: Hiltfall's tan top edge and Pinned Shadows' cross flagged for the human review; the kit file's header status waits for step g.
+- **Learnings:** the Gemini web app allowed about 30–35 images in an evening; writing a class's prompts up front with a blade budget gave a more varied set than the Gladiator's.
+- **Next Recommended Slice:** Nightblade step e, visuals and animation (`auto/nightblade-visuals`).

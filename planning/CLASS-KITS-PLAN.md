@@ -614,7 +614,7 @@ Recipe per class (each step a slice or a short stack):
   health, Break Free on long control, attacking enemy summons and
   companions when sensible, from 1.10c). Proof: a bot-vs-bot headless run per
   class finishes with every active ability used at least once.
-- [ ] **d. Icons.** (Gladiator done 2026-12-13: passive and emblem icon ids and their display; all 22 icons painted, 15 with agy and the last 7 by the user in the Gemini web app.) One per ability and passive, plus a class emblem, from
+- [ ] **d. Icons.** (Nightblade done 2026-12-13: all 25 icons made by the user in the Gemini web app from prompts written for the set, matched to their abilities by content.) (Gladiator done 2026-12-13: passive and emblem icon ids and their display; all 22 icons painted, 15 with agy and the last 7 by the user in the Gemini web app.) One per ability and passive, plus a class emblem, from
   the style brief; pending human review.
 - [ ] **e. Visuals and animation.** (Gladiator done 2026-12-13: 20 looks with a `swing` part, per-look tints and clips, the greatsword from data with other classes empty-handed, placeholder clips; the two-handed swing clip is the first to make; ADR 0127.) The class's spell looks in the
   registry, its weapon in hand where it has one, cast and attack clips

@@ -26,6 +26,31 @@ Every Blade ability is a weapon blow (the user's decision 2026-12-13): a
 disarm stops Moonrun and Crossed Blades too, and a frontal parry blocks
 Crescent Toss.
 
+## Status
+
+Built in Phase 3 of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)
+after the Gladiator pilot (2026-12-13). What is implemented so far:
+
+- **Data** (step a): [`assets/data/classes/nightblade.toml`](../../assets/data/classes/nightblade.toml)
+  holds all 22 class abilities, the passive From the Dark, Paired Blades as
+  its weapon attack and its health pool (27,000, proposed); the shared
+  Break Free closes the kit.
+- **Rules and tests** (step b): 35 behaviour tests cover every ability, and
+  `cargo run -p arena-headless` plays a scripted Nightblade scenario.
+- **Bots and playability** (step c): bots play the kit from
+  [`assets/data/bots/nightblade.toml`](../../assets/data/bots/nightblade.toml)
+  ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)); a seed-swept
+  proof sees every ability used. The class is **playable**.
+- **Icons** (step d): 25 of 25 painted, none pending: the 22 abilities, the
+  weapon attack (Paired Blades), the passive From the Dark and the class
+  emblem, which the class picker and the guide header now show. The user
+  made them in the Gemini web app from prompts written to the style brief
+  ([assets/README.md](../../assets/README.md), Nightblade icons). Pending
+  human review.
+
+Not built yet: spell looks and clips (step e), tooltips and guide checked
+against the data (step f), this Status in full (step g).
+
 ## Identity
 
 The Nightblade is a shadow skirmisher who fights with a pair of short curved
