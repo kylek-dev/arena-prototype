@@ -151,6 +151,9 @@ pub enum AuraEffect {
     /// A modifier of its bearer's abilities (ADR 0114): its rules are its
     /// spell's leaf.
     Modify,
+    /// A guard order's mark on the ally its caster's summons guard: the
+    /// order ends once it goes.
+    Guarded,
 }
 
 /// What a unit is immune to and what else holds while it is (ADR 0104):
@@ -421,6 +424,7 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
         SpellEffect::Link { rules, .. } => AuraEffect::Link(rules),
         SpellEffect::Proc { .. } => AuraEffect::Proc,
         SpellEffect::ModifyAbilities { .. } => AuraEffect::Modify,
+        SpellEffect::CommandSummons { mark: true, .. } => AuraEffect::Guarded,
         _ => return None,
     };
     Some(AuraSpec {

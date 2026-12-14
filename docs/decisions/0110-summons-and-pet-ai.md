@@ -74,3 +74,7 @@ Proposed defaults the kit's open questions leave to playtests: summons count tow
 - Every rule that works on fighters works on summons with no copy; a rule that must not (round end, scoring, the hub) checks `unit`.
 - A summon's place is reused, so clients must not keep per-place state across a `Despawned` (the client hides gone summons and does not glide a reused place, since a place is never reused within a tick).
 - The roster's shape is now checked by one function shared by the rules and the decoder (`valid_match_roster`).
+
+## Amendment: a guard's mark (2026-12-14)
+
+The user decided that Grave Wardens' guard is a purgeable Magic buff, but a guard order lived only on the summons, so nothing on the ally could be purged. `CommandSummons` gains `mark` (a timed `Guard` order only; the loader refuses it elsewhere): the guarded ally bears a mark, an aura of the ability's dispel type (a buff), for the order's duration. At the end of each tick a unit whose `Guard` order names an ally whose mark from the unit's owner, for the unit's kind, was removed that tick (dispelled, expired or pushed out of a full aura list) goes free, so its share of the ally's blows stops. Nothing new is stored: the end reads the tick's `AuraRemoved` events. `RULES_VERSION` 43.

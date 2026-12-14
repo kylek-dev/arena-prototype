@@ -125,6 +125,9 @@ fail without one).
 | `Ready` / `Cooling` | `ability` | That ability of the bot's kit is off / on cooldown. |
 | `EnemiesWithin` | `within_mm` or `range_of`, `at_least` (1–3), `marked_with` (optional) | That many enemies stand within `within_mm` of the bot, or within the reach of the ability `range_of` (its range, or for a `Self` area its radius or length: Broadside's cone, Millwheel's circle); with `marked_with`, only the rule's target and enemies bearing the bot's aura of one of those abilities count. |
 | `EnemyUnitWithin` | `within_mm` | An enemy summon or companion stands within. |
+| `SummonsAtLeast` | `unit`, `count` (1 to the unit's cap with every raise) | The bot has at least that many living summons of `unit`, a unit of its own class's `[[units]]` ("at least two Ghouls"). |
+| `TargetPurgeable` | | The target bears a buff the rule's own purge takes, by that ability's types and tiers (Rend the Ward's shield or Magic buff); the rule's ability must purge. |
+| `SummonNearTarget` | `unit`, `within_mm` | One of the bot's living `unit`s stands within that distance of the rule's target, centre to centre (Clutching Dead's Ghoul beside the target). |
 | `InCombat` / `OutOfCombat` | | The bot has (not) dealt or taken damage within `resources.out_of_combat_ms` (ADR 0112): Draw the Veil costs no cooldown out of combat. |
 
 Reaction times are milliseconds rounded to the nearest tick (667 ms is 20
@@ -138,8 +141,9 @@ hold with `on` or `chance_percent`; an ability that does not exist or is outside
 (`ability`, `Ready`, `Cooling`); an unknown ability in an aura condition,
 `range_of` or `marked_with`; an `on` that does not fit the ability's target
 (an enemy for a self ability, or the reverse); percentages, chances,
-amounts, distances, waits, enemy counts and charge counts out of bounds; a
-resource the class lacks; both or neither of `mm` and `range_of`; a
+amounts, distances, waits, enemy counts, charge counts and summon counts
+out of bounds; a resource the class lacks; a unit unknown or not of the
+class; both or neither of `mm` and `range_of`; a
 missing `search_arrive_mm` or one outside 1 to 65,535; more than
 64 rules or 8 conditions a rule; an empty list; a second file for one class;
 a list for a class nobody may play; and a playable class with no list.
@@ -229,3 +233,31 @@ Slagburn on a target without it; Searbrand in the Vigil or from 95 Zeal
 target, then whenever ready; Hobbling Chain out of reach; Anvil Blow as the
 builder. Melee reach became 5 m (the user's decision 2026-12-14): the rules that
 meant "in melee" with a fixed 3 or 4 m now read the hammer's reach.
+
+## The Necromancer
+
+`assets/data/bots/necromancer.toml`, from its gameplay loop and guide; its
+proof opponent is the Sunwarden (melee to peel, slow and fear, Ember Mend
+to interrupt, Hobbling Chain's slow to march out of, and Magic shields and
+buffs for Rend the Ward; the Gladiator has nothing it may purge).
+Sealed Phylactery below 25% in combat (usable while stunned, so before
+Break Free), then a hold while sealed; Break Free; Hush of the Grave on any
+cast past 467 ms. The army first: Gravetide once Soulwither is on the
+target in combat; Unleash the Starved with two Ghouls or more; Clutching
+Dead on a free target with a Ghoul within 5 m of it (the longer stun);
+Reaper's Crescent with an enemy in its cone and two Souls; Requiem Spike
+into a control; Carrion Bloom with a Ghoul within 4 m of the target and
+another left. Defence: Ossuary Mantle below 60% in combat with two Ghouls
+to eat, or below 40% with none; Grave Wardens on an ally below 50%; Choir
+of the Unburied below 70% with an enemy in its wail on a free target, or
+with two enemies in it; Ashen Flight below 60% with an enemy within 5 m
+and the wail spent; Stitch the Vessel below 55% on a free target or below
+35%; Funeral March when snared. Rend the Ward on a target bearing a buff
+it takes;
+Requiem Spike on its own Soulwither once the Crescent cools; Dread
+Visitation on the other enemy while it is free without Soulwither (from 30
+Suffering), or on a melee target within 5 m below 65% with the wail
+spent; Gravemire on a free target within 12 m; Rend the Ward on any
+other enemy bearing one; Soulwither on the target, then the other enemy; Hollow
+Brand on a target without it; Weight of Years on a free target within 15 m
+without it; Requiem Spike from 70 Suffering; Pallid Bolt as the builder.

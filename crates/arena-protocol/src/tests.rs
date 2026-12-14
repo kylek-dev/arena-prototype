@@ -1090,10 +1090,10 @@ fn the_wire_layout_is_pinned() {
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
         // round_ticks 600 (0xD8 0x04), preparation_ticks 450 (0xC2 0x03,
-        // protocol 40, ADR 0119), rules 42, data 300 (0xAC 0x02), map 1,
+        // protocol 40, ADR 0119), rules 43, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
         [
-            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 42, 0xAC, 0x02, 1, 1, 0
+            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 43, 0xAC, 0x02, 1, 1, 0
         ]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
@@ -1203,7 +1203,6 @@ fn the_wire_layout_is_pinned() {
     // the slot and entry bits as varints; at most `MAX_FIGHTER_AREAS`, and
     // only stages 0 and 1, are read.
     let eddy = WireSpell::named("test_ground_eddy");
-    let eddy_index = u8::try_from(eddy.index()).unwrap();
     let zone = arena_sim::zones::GroundArea {
         spell: eddy.into(),
         centre: Position { x: -2, z: 300 },
@@ -1215,7 +1214,8 @@ fn the_wire_layout_is_pinned() {
         anchor: None,
     };
     // 33: the unit it follows, none here (ADR 0111).
-    let area_bytes = [1, eddy_index, 3, 0xD8, 0x04, 0, 1, 40, 2, 10, 0];
+    let eddy_bytes = spell_bytes("test_ground_eddy");
+    let area_bytes = tail(&[&[1], &eddy_bytes, &[3, 0xD8, 0x04, 0, 1, 40, 2, 10, 0]]);
     assert_eq!(
         postcard::to_allocvec(&WireAreas(vec![zone])).unwrap(),
         area_bytes
@@ -1224,8 +1224,8 @@ fn the_wire_layout_is_pinned() {
         postcard::from_bytes::<WireAreas>(&area_bytes),
         Ok(WireAreas(vec![zone]))
     );
-    let mut bad_stage = area_bytes;
-    bad_stage[6] = 2;
+    let mut bad_stage = area_bytes.clone();
+    bad_stage[5 + eddy_bytes.len()] = 2;
     assert!(postcard::from_bytes::<WireAreas>(&bad_stage).is_err());
     let count = u8::try_from(arena_sim::zones::MAX_FIGHTER_AREAS + 1).unwrap();
     let mut too_many = vec![count];
@@ -1241,7 +1241,7 @@ fn the_wire_layout_is_pinned() {
             spell: flare
         })
         .unwrap(),
-        [19, 1, u8::try_from(flare.index()).unwrap()]
+        tail(&[&[19, 1], &spell_bytes("test_ground_flare")])
     );
     // 26: `Immune` and `Parried` are event variants 20 and 21: actor,
     // target, then the source (`Spell` 0, `Periodic` 1, `AutoAttack` 2); a
@@ -1256,7 +1256,7 @@ fn the_wire_layout_is_pinned() {
             source: WireSource::Spell(sear),
         })
         .unwrap(),
-        [20, 0, 1, 0, u8::try_from(sear.index()).unwrap()]
+        tail(&[&[20, 0, 1, 0], &spell_bytes("test_sear")])
     );
     assert_eq!(
         postcard::to_allocvec(&WireEvent::Parried {
@@ -1297,14 +1297,13 @@ fn the_wire_layout_is_pinned() {
         [18]
     );
     let blast = WireSpell::named("test_ground_blast");
-    let blast_index = u8::try_from(blast.index()).unwrap();
     assert_eq!(
         postcard::to_allocvec(&WireAction::CastAt {
             spell: blast,
             point: WirePoint { x: -2, z: 300 },
         })
         .unwrap(),
-        [3, blast_index, 3, 0xD8, 0x04]
+        tail(&[&[3], &spell_bytes("test_ground_blast"), &[3, 0xD8, 0x04]])
     );
     // 42: the attack input is `WireAction` variant 4 with its target
     // (ADR 0125).
@@ -1312,7 +1311,6 @@ fn the_wire_layout_is_pinned() {
         postcard::to_allocvec(&WireAction::Attack { target: 5 }).unwrap(),
         [4, 5]
     );
-    let mend_index = u8::try_from(WireSpell::named("test_ground_mend").index()).unwrap();
     assert_eq!(
         postcard::to_allocvec(&WireCast {
             spell: WireSpell::named("test_ground_mend"),
@@ -1322,7 +1320,7 @@ fn the_wire_layout_is_pinned() {
             total_ticks: 45,
         })
         .unwrap(),
-        [mend_index, 0, 1, 2, 1, 20, 45]
+        tail(&[&spell_bytes("test_ground_mend"), &[0, 1, 2, 1, 20, 45]])
     );
     assert_eq!(
         postcard::to_allocvec(&WireBufferedCast {
@@ -1331,7 +1329,7 @@ fn the_wire_layout_is_pinned() {
             point: None,
         })
         .unwrap(),
-        [blast_index, 0, 0]
+        tail(&[&spell_bytes("test_ground_blast"), &[0, 0]])
     );
     // 17: resources are a length-prefixed list of varints, one per resource
     // of the class (30,000 is 0xB0 0xEA 0x01); more than MAX_RESOURCES is
@@ -3764,9 +3762,9 @@ fn seat_classes_decode_within_bounds() {
     }
     // A class without a kit cannot be seated, even with its own resources.
     let mut unbuilt = snapshot.clone();
-    let kit = arena_sim::spells::class_kit(Class::Necromancer);
+    let kit = arena_sim::spells::class_kit(Class::Riftcaller);
     assert!(!kit.playable);
-    unbuilt.fighters[0].class = WireClass(Class::Necromancer);
+    unbuilt.fighters[0].class = WireClass(Class::Riftcaller);
     unbuilt.fighters[0].health = kit.max_health;
     unbuilt.fighters[0].resources = WireResources(
         Resources::from_slice(&kit.resources.iter().map(|r| r.start).collect::<Vec<_>>()).unwrap(),

@@ -1526,13 +1526,14 @@ fn shipped_classes_have_their_kits() {
         // each is its file's own.
         assert!(file.health_pool > 0, "{class:?}");
         assert!(!file.resources.is_empty(), "{class:?}");
-        // The Gladiator, the Nightblade and the Sunwarden since their bots
-        // play their kits (Phase 3c, ADR 0126).
+        // The Gladiator, the Nightblade, the Sunwarden and the Necromancer
+        // since their bots play their kits (Phase 3c, ADR 0126).
         let playable = matches!(
             class,
             Class::Gladiator
                 | Class::Nightblade
                 | Class::Sunwarden
+                | Class::Necromancer
                 | Class::PlagueDoctor
                 | Class::Test
                 | Class::TestMelee
@@ -4926,6 +4927,14 @@ fn impossible_units_and_summon_uses_are_rejected() {
         &[&at("thrall"), "health_percent"],
     );
     assert_error(&with_summons("cap = 3", "cap = 0"), &[&at("thrall"), "cap"]);
+    // A guard's mark (ADR 0110 amended) belongs to a timed `Guard` order.
+    assert_error(
+        &with_summons(
+            r#"order = "Attack", duration_ms = 6_000, swing_percent = 50 }"#,
+            r#"order = "Attack", duration_ms = 6_000, swing_percent = 50, mark = true }"#,
+        ),
+        &["`mark` is a timed `Guard` order's"],
+    );
     assert_error(
         &with_summons("follow_mm = 3_000", "follow_mm = 40_000"),
         &[&at("thrall"), "follow_mm"],
@@ -7333,14 +7342,15 @@ const GLADIATOR_KIT: &str = include_str!("../../../docs/classes/gladiator.md");
 fn kit_file_names(kit: &str) -> (Vec<&str>, Vec<&str>) {
     let (mut abilities, mut passives) = (Vec::new(), Vec::new());
     let mut section = "";
-    let mut lines = kit.lines().peekable();
-    while let Some(line) = lines.next() {
+    let lines: Vec<&str> = kit.lines().collect();
+    for (at, line) in lines.iter().enumerate() {
+        // The next written line (kit files may leave a blank line after a
+        // heading) says whether the heading is an ability's.
+        let next = lines[at + 1..].iter().find(|next| !next.trim().is_empty());
         if let Some(title) = line.strip_prefix("## ") {
             section = title.trim();
         } else if let Some(name) = line.strip_prefix("### ")
-            && lines
-                .peek()
-                .is_some_and(|next| next.starts_with("- **Category:**"))
+            && next.is_some_and(|next| next.starts_with("- **Category:**"))
         {
             match section {
                 "Abilities" => abilities.push(name.trim()),
@@ -8155,6 +8165,179 @@ fn the_sunwarden_data_holds_its_kit_file() {
     assert!(file.playable && !file.fixture);
     assert!(data.is_playable(Class::Sunwarden) && data.is_offered(Class::Sunwarden));
     assert!(file.guide.checked);
+}
+
+const NECROMANCER_KIT: &str = include_str!("../../../docs/classes/necromancer.md");
+
+/// The Necromancer's data holds every ability and passive of its kit file
+/// by name and nothing else (Phase 3 step a), in the kit file's order, and
+/// carries the user's decisions for it (2026-12-14) as shapes: every
+/// ability a spell of the Shadow or Necromancy school; the curses Curse,
+/// the crowd control and buffs Magic, Sealed Phylactery and Hollow Brand
+/// undispellable; Clutching Dead's stun longer with a Ghoul near; Unleash
+/// the Starved needing a Ghoul; the Ghoul a melee-reach unit whose cap
+/// Gravetide raises; Soulwither's Souls on every second pulse, every pulse
+/// under Gravetide; Rend the Ward's Soul for what it takes; the area
+/// control caps 3. Its passive's ability (`passive = true`) is no kit-file
+/// ability. Playable since its bots play the kit (step c), the guide
+/// unchecked (step f). Names and shapes only, never numbers.
+#[test]
+fn the_necromancer_data_holds_its_kit_file() {
+    use crate::dispel::DispelType;
+    let data = CombatData::embedded();
+    let file = data.class_of(Class::Necromancer).unwrap();
+    let (abilities, passives) = kit_file_names(NECROMANCER_KIT);
+    assert_eq!(abilities.len(), 22, "{abilities:?}");
+    assert!(abilities.contains(&"Break Free (shared)"));
+    let own: Vec<&str> = file
+        .abilities
+        .iter()
+        .filter(|a| !a.passive)
+        .map(|a| a.name.as_str())
+        .collect();
+    let expected: Vec<&str> = abilities
+        .iter()
+        .copied()
+        .filter(|name| *name != "Break Free (shared)")
+        .collect();
+    assert_eq!(own, expected);
+    assert_eq!(passives, ["Ledger of Souls", "The Hollow Host"]);
+    let names: Vec<&str> = file.passives.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, passives);
+    let hidden: Vec<&str> = file
+        .abilities
+        .iter()
+        .filter(|a| a.passive)
+        .map(|a| a.name.as_str())
+        .collect();
+    assert_eq!(hidden, ["The Hollow Host"], "the Hollow Host's proc");
+    assert_eq!(file.auto_attack.weapon, Weapon::None);
+    assert_eq!(
+        file.attack
+            .as_ref()
+            .and_then(|attack| attack.spell.as_deref()),
+        Some("pallid_bolt")
+    );
+    assert!(file.emblem.is_some());
+    for passive in &file.passives {
+        assert!(passive.icon_id.is_some(), "{}", passive.id);
+    }
+    let ability = |id: &str| {
+        file.abilities
+            .iter()
+            .find(|ability| ability.id == id)
+            .unwrap_or_else(|| panic!("{id}"))
+    };
+    for ability in &file.abilities {
+        assert_eq!(
+            ability.icon_id.is_some(),
+            !ability.passive,
+            "{}",
+            ability.id
+        );
+        assert!(ability.tooltip.is_some(), "{}", ability.id);
+        assert!(!ability.weapon, "{}", ability.id);
+        assert!(
+            ["Shadow", "Necromancy"].contains(&ability.school.as_str()),
+            "{}: {}",
+            ability.id,
+            ability.school
+        );
+        if ability.passive {
+            continue;
+        }
+        let wanted = match ability.id.as_str() {
+            "soulwither" | "weight_of_years" | "unleash_the_starved" => DispelType::Curse,
+            "clutching_dead"
+            | "dread_visitation"
+            | "choir_of_the_unburied"
+            | "gravemire"
+            | "gravetide"
+            | "ossuary_mantle"
+            | "funeral_march"
+            | "grave_wardens" => DispelType::Magic,
+            _ => DispelType::Undispellable,
+        };
+        for leaf in ability.leaves() {
+            if leaf.lasts() {
+                assert_eq!(
+                    leaf.own_dispel().or(ability.dispel),
+                    Some(wanted),
+                    "{}",
+                    ability.id
+                );
+            }
+        }
+    }
+    // Clutching Dead: longer with a Ghoul within reach of the target.
+    assert!(
+        ability("clutching_dead")
+            .effects
+            .iter()
+            .any(|effect| matches!(
+                effect,
+                EffectData::Conditional {
+                    condition: ConditionData::SummonWithin { .. },
+                    ..
+                }
+            ))
+    );
+    // Unleash the Starved needs a Ghoul; Ossuary Mantle and Carrion Bloom
+    // spend them; Funeral March shares itself with them.
+    let uses = |id: &str| {
+        ability(id)
+            .summons
+            .clone()
+            .unwrap_or_else(|| panic!("{id}"))
+    };
+    assert!(uses("unleash_the_starved").at_least >= 1);
+    assert!(uses("ossuary_mantle").consume == 3);
+    assert!(uses("funeral_march").share);
+    // The Ghoul: melee reach, its cap raised by Gravetide.
+    let ghoul = file.units.iter().find(|unit| unit.id == "ghoul").unwrap();
+    assert!(
+        ghoul
+            .cap_raised_by
+            .iter()
+            .any(|raise| raise.ability == "gravetide")
+    );
+    // Ledger of Souls: Soulwither's every second pulse, every pulse under
+    // Gravetide, and Rend the Ward's takes.
+    let gains: Vec<&GainData> = file
+        .passives
+        .iter()
+        .flat_map(|passive| &passive.effects)
+        .filter_map(|effect| match effect {
+            PassiveEffectData::ResourceGain { resource, gain } if resource == "Souls" => Some(gain),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        gains
+            .iter()
+            .any(|gain| gain.trigger == GainTrigger::OnDotTick
+                && gain.every_pulse == Some(2)
+                && gain.unless_aura.as_deref() == Some("gravetide"))
+    );
+    assert!(
+        gains
+            .iter()
+            .any(|gain| gain.trigger == GainTrigger::OnDotTick
+                && gain.every_pulse.is_none()
+                && gain.while_aura.as_deref() == Some("gravetide"))
+    );
+    assert!(
+        gains.iter().any(
+            |gain| gain.trigger == GainTrigger::OnDispel && gain.abilities == ["rend_the_ward"]
+        )
+    );
+    // Area control caps 3 (the leftover "two" fixed in the kit text).
+    for id in ["choir_of_the_unburied", "gravemire"] {
+        assert_eq!(ability(id).area.as_ref().unwrap().max_targets, 3, "{id}");
+    }
+    assert!(file.playable && !file.fixture);
+    assert!(data.is_playable(Class::Necromancer) && data.is_offered(Class::Necromancer));
+    assert!(!file.guide.checked);
 }
 
 /// The attack input of a class (ADR 0125, the user's decision 2026-12-13):

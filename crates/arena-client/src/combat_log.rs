@@ -482,7 +482,8 @@ pub(crate) fn aura_kind(effect: AuraEffect) -> (&'static str, Option<&'static st
         // Procs and ability modifiers (ADR 0114) are buffs that change
         // what happens, shown as modifiers.
         | AuraEffect::Proc
-        | AuraEffect::Modify => ("modifier", None),
+        | AuraEffect::Modify
+        | AuraEffect::Guarded => ("modifier", None),
         AuraEffect::Shield => ("shield", None),
         AuraEffect::Immunity(_) => ("immunity", None),
         AuraEffect::Parry { .. } => ("parry", None),

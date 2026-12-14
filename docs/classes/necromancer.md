@@ -1,6 +1,8 @@
 # Necromancer
 
-**Role:** Caster · **Status:** Proposal, 2026-12-12 (revised: area limits)
+**Role:** Caster · **Status:** Built and playable, 2026-12-14 (Phase 3
+slice 1: data, behaviour tests, headless scenario, bots; looks, icons and
+the guide check follow)
 **Resource:** Suffering (primary, 0–100) and Souls (secondary, 0–5).
 Suffering is gained from Pallid Bolt, Soulwither and every ghoul claw that
 lands, and from each ghoul the enemy kills; it is spent by Requiem Spike,
@@ -33,7 +35,7 @@ loses its healer's attention to Hollow Brand. Its weakness is setup and
 exposure. Ghouls take Souls, Souls take time, and the Crescent that raises
 them needs the Necromancer within 10 m of the enemy and comes only every
 15 s. Its area tools are capped (damage reaches at most three enemies,
-control at most two), so it shapes fights but never locks a whole team.
+control at most three), so it shapes fights but never locks a whole team.
 Enemy area damage wipes the 20%-health army, a stopped Soulwither starves it, and a Necromancer caught without
 Ghouls has a thin defensive kit.
 
@@ -100,6 +102,7 @@ within the caster limits:**
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
 - **Effects:** 7% Shadow damage. School: Shadow.
+- **Dispel:** None (nothing lasts).
 - **Use:** the default cast between setups; three bolts fund a Requiem Spike.
 - **Icon brief:** a thin bone-white shard trailing grey-violet smoke against black, cold and quiet.
 
@@ -116,6 +119,7 @@ within the caster limits:**
   the duration (one aura per caster). School: Shadow. Evolves the
   Soulwither example in ABILITIES.md (formerly "Soul Rot", renamed for
   originality).
+- **Dispel:** Curse (a curse, the user's decision 2026-12-14).
 - **Use:** keep it on one or two enemies at all times; it is the Soul supply
   that the whole kit runs on, and it is castable while moving.
 - **Icon brief:** a translucent violet soul being pulled thread by thread out of a greying, cracked ribcage.
@@ -129,6 +133,7 @@ within the caster limits:**
 - **Area:** single target
 - **Effects:** 16% Shadow damage; 20% instead if the target bears your
   Soulwither (Conditional: target has effect). School: Shadow.
+- **Dispel:** None (nothing lasts).
 - **Use:** the hard hit that forces a defensive; land it when the target is
   stunned by Clutching Dead or rooted in Gravemire.
 - **Icon brief:** a long black-iron spike wound with funeral ribbon, driving downward through pale mist.
@@ -148,6 +153,7 @@ within the caster limits:**
   cannot pay for are skipped. If no enemy is hit, no Ghouls rise but the
   Suffering is still spent. School: Necromancy. Evolves the older "Grim
   Harvest" example, renamed.
+- **Dispel:** None (nothing lasts on the enemies; the Ghouls are units).
 - **Use:** step in, sweep, and step back out; the main way to raise the
   army, once every 15 s. In team fights it reaches up to three enemies, but
   its value is the Ghouls more than the 8% damage.
@@ -164,6 +170,7 @@ within the caster limits:**
   For 15 s: Shadow damage done +20%; Ghoul cap raised from 4 to 6; every
   Soulwither tick grants a Soul. A visible violet-black crown of drifting
   ash marks the buff. School: Necromancy.
+- **Dispel:** Magic (a buff, the user's decision 2026-12-14).
 - **Use:** the team's kill window; press it right after a Crescent with
   Soulwither up, then Crescent again as its 15 s cooldown returns near the
   end of the buff for a full army, and Unleash the Starved on the kill
@@ -178,8 +185,11 @@ within the caster limits:**
 - **Range / target:** 40 m, Enemy
 - **Area:** single target
 - **Effects:** every Ghoul you control switches to the target and attacks
-  twice as fast for 6 s; the target takes +15% Pet damage for 6 s (a
-  DamageTaken debuff, Pet category only). School: Necromancy.
+  50% faster for 6 s (the user's decision 2026-12-14, was twice as fast);
+  the target takes +15% Pet damage for 6 s (a DamageTaken debuff, Pet
+  category only). School: Necromancy.
+- **Dispel:** Curse for the debuff (a curse, the user's decision
+  2026-12-14); the attack order is no aura.
 - **Use:** the spike between Gravetides; pair it with Clutching Dead or a
   partner's stun so the target cannot run from the pack.
 - **Icon brief:** a ghoul's open jaw in silhouette, teeth bone-white, eyes two violet points, straining forward.
@@ -197,6 +207,7 @@ within the caster limits:**
 - **Effects:** after 0.5 s the Ghoul bursts for 10% Shadow damage to up to
   3 enemies within 5 m of it. A Ghoul killed during the 0.5 s does not burst.
   School: Necromancy.
+- **Dispel:** None (nothing lasts).
 - **Use:** turn a Ghoul that is about to expire, or one sitting between
   stacked enemies, into burst on a 30 s cooldown; enemies who watch for the swell can step
   out.
@@ -213,6 +224,7 @@ within the caster limits:**
 - **Area:** single target
 - **Effects:** interrupts the target's cast and locks out that spell's
   school for 4 s. School: Shadow.
+- **Dispel:** None (the lockout is no aura).
 - **Use:** stop a big heal or a hard cast; long range, so the Necromancer
   can kick from behind its Ghouls.
 - **Icon brief:** a skeletal finger pressed to grey lips, a ring of violet silence around it.
@@ -225,9 +237,11 @@ within the caster limits:**
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
 - **Effects:** hands erupt from the ground and hold the target: Stun 2.5 s.
-  If one of your Ghouls is within 3 m of the target, that Ghoul grapples
-  too and the stun lasts 4 s; the grappling Ghoul does not claw while it
-  holds. School: Necromancy (so a Necromancy lockout blocks it).
+  If one of your Ghouls stands beside the target (within 5 m, the melee
+  reach a clawing Ghoul stands in; proposed), that Ghoul grapples too and
+  the stun lasts 3 s (the user's decision 2026-12-14, was 4 s); the
+  grappling Ghoul does not claw while it holds. School: Necromancy (so a Necromancy lockout blocks it).
+- **Dispel:** Magic (crowd control, the user's decision 2026-12-14).
 - **Use:** lock the kill target for Requiem Spike and Unleash the Starved;
   get a Ghoul onto the target first for the long version.
 - **Icon brief:** bone-white hands bursting from cracked black earth, gripping an ankle, faint violet glow.
@@ -235,7 +249,8 @@ within the caster limits:**
 ### Dread Visitation
 
 - **Category:** Spammable / Long-Duration CC
-- **Cast:** 1.75 s cast · **Cooldown:** none · **GCD:** normal
+- **Cast:** 1.8 s cast (1.75 s is no whole number of ticks; proposed) ·
+  **Cooldown:** none · **GCD:** normal
 - **Cost:** 15 Suffering
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
@@ -244,6 +259,7 @@ within the caster limits:**
   Soulwither ticks and Ghoul claws count, so Ghouls hold off feared targets
   (see The Hollow Host). Shares Fear diminishing returns with Choir of the
   Unburied. School: Shadow.
+- **Dispel:** Magic (crowd control).
 - **Use:** remove the enemy healer for a burst on their partner; the cost
   is that Soulwither should not be on that healer.
 - **Icon brief:** a hooded, faceless shape leaning over a sleeper's bed, violet candle guttering.
@@ -262,9 +278,10 @@ within the caster limits:**
   own diminishing returns, shared with Dread Visitation (a target feared by
   Dread Visitation shortly before gets 1.5 s). Breaks on the same 15%-damage
   rule. School: Shadow.
+- **Dispel:** Magic (crowd control).
 - **Use:** peel melee that reached the Necromancer, or scatter three enemies
   stacked on a partner; shorter than the single-target fear and on a 45 s
-  cooldown because it can hit two at once, and a third enemy is never
+  cooldown because it can hit three at once, and a fourth enemy is never
   caught.
 - **Icon brief:** a ring of open-mouthed translucent faces rising from graves, sound shown as pale rippling lines.
 
@@ -276,6 +293,7 @@ within the caster limits:**
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
 - **Effects:** movement speed −50% for 8 s. School: Shadow.
+- **Dispel:** Curse (a curse, the user's decision 2026-12-14).
 - **Use:** keep melee off while kiting, or stop a caster reaching a pillar;
   castable while moving.
 - **Icon brief:** an hourglass of grey sand chained to a bare foot, cold violet light at the chain.
@@ -294,6 +312,7 @@ within the caster limits:**
   centre first) move 50% slower. The kit's only root, kept short (2 s) on a
   40 s cooldown; the mire is weaker than Weight of Years (8 s, single
   target). Root diminishing returns per unit hit. School: Shadow.
+- **Dispel:** Magic (crowd control: the root and the mire's slow).
 - **Use:** pin three enemies on an open floor for a Crescent sweep, or drop it
   behind the Necromancer while retreating; alert enemies can leave during
   the 1 s warning.
@@ -321,6 +340,7 @@ within the caster limits:**
   attack. Ghouls keep fighting and still obey Unleash the Starved if it was
   pressed before. Pressing it again ends it early. Usable while stunned.
   School: Necromancy.
+- **Dispel:** None (the user's decision 2026-12-14: it cannot be purged).
 - **Use:** answers the enemy's major burst; the Ghouls keep pressure while
   the Necromancer is sealed.
 - **Icon brief:** a small cracked crystal vial bound in iron bands, a violet flame trapped inside.
@@ -335,6 +355,7 @@ within the caster limits:**
 - **Effects:** absorb shield of 10% plus 8% per Ghoul consumed (max 34%) for
   12 s. Consumed Ghouls dissolve into bone plates around the caster.
   School: Necromancy.
+- **Dispel:** Magic (a buff: the shield).
 - **Use:** trade the army for survival against a mini-burst; using it with
   no Ghouls still gives 10%.
 - **Icon brief:** a cloak of overlapping rib and skull plates around a dark figure, pale bone on black.
@@ -348,6 +369,7 @@ within the caster limits:**
 - **Area:** single target
 - **Effects:** heals the Necromancer for 16%. School: Necromancy (an
   interrupt here locks the Ghoul buttons too).
+- **Dispel:** None (nothing lasts).
 - **Use:** behind a pillar when the healer is controlled; costs the Souls
   that would have become Ghouls.
 - **Icon brief:** a needle trailing violet soul-thread, sewing closed a pale wound.
@@ -365,6 +387,7 @@ within the caster limits:**
   14 m in the movement direction over 0.5 s, untargetable while in flight.
   It moves along the ground path (walls stop it); it is not a teleport.
   Removes roots on use. School: Necromancy.
+- **Dispel:** None (the flight cannot be purged).
 - **Use:** in for a Crescent and back out, or out of melee reach around a
   pillar.
 - **Icon brief:** a figure dissolving into a streak of grey ash and embers drifting sideways, violet edges.
@@ -379,6 +402,7 @@ within the caster limits:**
 - **Effects:** removes roots and slows; for 4 s, movement speed +40% and
   immune to roots and slows. Your Ghouls get the same buff. School:
   Necromancy.
+- **Dispel:** Magic (a buff, the user's decision 2026-12-14).
 - **Use:** cross the arena to reach a pillar, or keep the Ghouls on a
   kiting target.
 - **Icon brief:** a slow procession of hooded silhouettes walking fast across a grey field, banners trailing.
@@ -394,6 +418,8 @@ within the caster limits:**
 - **Area:** single target
 - **Effects:** healing received −30% for 10 s. Each Ghoul claw on the
   branded target refreshes the duration. School: Shadow.
+- **Dispel:** None (a healing reduction, the user's decision
+  2026-12-14).
 - **Use:** kept on the kill target; with Ghouls on it, the brand never
   drops.
 - **Icon brief:** a hollow circular brand burned grey into pale skin, its centre empty and black.
@@ -408,6 +434,7 @@ within the caster limits:**
 - **Effects:** removes one beneficial effect from the target: an absorb
   shield first, then a heal over time, then any other buff. If something
   was removed, gain 1 Soul. School: Shadow.
+- **Dispel:** None (nothing lasts).
 - **Use:** tear a shield off the kill target before Requiem Spike, or feed
   a Soul short Crescent.
 - **Icon brief:** skeletal fingers tearing a glowing pale-gold ward apart, shards turning grey as they fall.
@@ -424,6 +451,9 @@ within the caster limits:**
   split evenly. Ends early when both guards die. If you have no Ghoul, one
   rises beside the ally at no Soul cost. Guarding Ghouls still claw enemies
   in reach. School: Necromancy.
+- **Dispel:** Magic (a buff, the user's decision 2026-12-14): the ally
+  bears the guard's mark while it lasts, and purging the mark ends the
+  guard.
 - **Use:** save a partner who has spent their own defensives; the cost is
   Ghouls pulled off offence.
 - **Icon brief:** two hunched ghouls standing shoulder to shoulder before a kneeling ally, pale shield-light between them.
@@ -467,7 +497,7 @@ of the cone range; the next Crescent is 15 s away. Hollow Brand the kill
 target; Ghoul claws now keep it up.
 
 **Mini window (every 30–45 s).** Gravemire on the pair, Clutching Dead on
-the kill target while a Ghoul is on it (4 s stun), Unleash the Starved,
+the kill target while a Ghoul is on it (3 s stun), Unleash the Starved,
 Requiem Spike into the stun. Carrion Bloom a Ghoul that is about to expire
 next to both enemies.
 
@@ -482,7 +512,7 @@ first heal after the fear.
 for up to 34% absorb. Against a major burst, Sealed Phylactery while the
 army keeps clawing. When a partner is the target, Grave Wardens sends the
 Ghouls to soak instead. Melee on the Necromancer: Choir of the Unburied
-fears the two nearest for 3 s.
+fears the three nearest for 3 s.
 
 **Reset.** Behind a pillar, Stitch the Vessel with two Souls, Funeral March
 across the floor, reapply Soulwither on the way back to rebuild Souls.
@@ -514,12 +544,12 @@ class has no execute and a slow opener.
 - Reaper's Crescent hits the three nearest enemies in its cone and then is
   down for 15 s: punish the Necromancer in the gap after it steps in.
 - A Ghoul swelling and glowing for 0.5 s is a Carrion Bloom: step 5 m away.
-- Gravemire shows its ring for 1 s before rooting and roots only the two
+- Gravemire shows its ring for 1 s before rooting and roots only the three
   enemies nearest its centre: walk out, or stand off-centre behind a
   partner.
-- Choir of the Unburied fears only the two nearest enemies within 8 m: a
-  third player standing farther back stays free to act.
-- A Ghoul adjacent to you means Clutching Dead stuns 4 s, not 2.5 s: kill
+- Choir of the Unburied fears only the three nearest enemies within 8 m: a
+  fourth unit standing farther back (a Ghoul or a pet counts) stays free.
+- A Ghoul beside you (within 5 m) means Clutching Dead stuns 3 s, not 2.5 s: kill
   or outrun that Ghoul before the Necromancer's window.
 - Cast bars: Pallid Bolt (1.5 s) and Requiem Spike (2 s) are Shadow; Stitch
   the Vessel is Necromancy and the most valuable interrupt.
@@ -534,7 +564,7 @@ class has no execute and a slow opener.
   the caster (Carrion Bloom, 5 m around a Ghoul), ground circle with a delay
   and a lingering zone (Gravemire, 7 m, 1 s telegraph, 4 s zone).
 - **Area target caps, nearest first:** 3 enemies for area damage (Crescent
-  nearest the caster, Bloom nearest the Ghoul), 2 for area control (Choir
+  nearest the caster, Bloom nearest the Ghoul), 3 for area control (Choir
   nearest the caster, Gravemire nearest the centre), including a cap on how
   many enemies a lingering zone affects at once (Gravemire's slow).
 - **Telegraph markers** for delayed areas (Gravemire ring, Carrion Bloom
@@ -605,16 +635,39 @@ class has no execute and a slow opener.
   strikes gains its swing-taken resource (`OnSwingTaken`).
 - Should Gravemire's capped slow follow the three units it rooted, or any three
   enemies nearest the centre while the zone lasts (current text)?
+  **Proposed default:** the three nearest the centre while the mire lasts.
 - Fear breaking at 15% damage: should Ghouls refuse to attack any feared
   enemy, including fears from a partner? **Proposed default (ADR 0110):**
   yes: unordered, Ghouls leave alone any enemy under a control damage
   breaks, whoever cast it; Unleash the Starved may break a partner's, never
   the Necromancer's own.
-- Is Clutching Dead's 4 s stun with a Ghoul too strong next to a 6-Ghoul
-  Gravetide where one is almost always adjacent?
+- Is Clutching Dead's longer stun with a Ghoul too strong next to a
+  6-Ghoul Gravetide where one is almost always adjacent? **Decided (the
+  user, 2026-12-14):** 2.5 s, 3 s with a Ghoul beside the target.
+  **Proposed default:** "beside" is within 5 m, the melee reach a clawing
+  Ghoul stands in (it stops 4.7 m from its target, so the kit's 3 m held
+  only for a Ghoul risen there).
 - Should Sealed Phylactery stop Ghouls too, so it is a pure stall rather
-  than a free 5 s of pet damage?
+  than a free 5 s of pet damage? **Proposed default:** no, the Ghouls fight
+  on while it is sealed.
 - Does the class need an execute after all, or is Hollow Brand plus
   Gravetide enough to finish through healing?
 - Is Grave Wardens' damage transfer readable to the enemy (do they see
   their hits landing on Ghouls)?
+- **Proposed defaults of slice 1 (2026-12-14, user to tune):** Sealed
+  Phylactery is usable while stunned only (the kit's words), not while
+  incapacitated or feared; Carrion Bloom's 40 m reaches the Ghoul (as the
+  kit says) and its enemy target too (an enemy-target ability's range
+  reaches its target); the bots' proof opponent is the Sunwarden (the
+  Gladiator has nothing Rend the Ward may take); health
+  30,000 (the reference); Dread Visitation's cast 1.8 s (1.75 s is no
+  whole number of ticks); Reaper's Crescent aims along the facing; a claw
+  counts for Suffering and Hollow Brand when it strikes (one a shield
+  absorbs counts, one parried or refused by an immunity does not); Ossuary
+  Mantle eats the nearest Ghouls first; Grave Wardens targets allies only;
+  Rend the Ward gives a Soul only when it removes something; a Ghoul fights
+  up to 40 m from its owner (Unleash the Starved's range) and idles 3 m
+  from it; a guarding Ghoul takes its share within 10 m of the ally;
+  Gravemire's ring and Carrion Bloom's swell show for their whole delay.
+  The bot list (assets/data/bots/necromancer.toml) and every threshold in
+  it are proposed.

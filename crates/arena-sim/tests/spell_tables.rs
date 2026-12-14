@@ -970,6 +970,7 @@ fn effect_fields(effect: &EffectData) -> String {
             swing_percent,
             max,
             within_mm,
+            mark,
         } => {
             let mut out = format!(
                 "{{ type: \"CommandSummons\", unit: {}, order: {}, durationMs: {duration_ms}",
@@ -984,6 +985,9 @@ fn effect_fields(effect: &EffectData) -> String {
             }
             if let Some(within) = within_mm {
                 let _ = write!(out, ", withinMm: {within}");
+            }
+            if mark {
+                out.push_str(", mark: true");
             }
             out.push_str(" }");
             out
@@ -1933,6 +1937,8 @@ export type SpellEffectData = (
       readonly max?: number;
       /** Only units within this of the target (ADR 0111). */
       readonly withinMm?: number;
+      /** A guard's mark on the ally: the guard ends once it goes. */
+      readonly mark?: boolean;
     }}
   | {{
       readonly type: \"Conditional\";

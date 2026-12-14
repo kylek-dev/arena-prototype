@@ -1573,6 +1573,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             swing_percent,
             max,
             within_mm,
+            mark,
         } => SpellEffect::CommandSummons {
             summon: summon_of(data, unit),
             order,
@@ -1580,6 +1581,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             swing_percent,
             max,
             within_mm,
+            mark,
         },
         EffectData::Conditional {
             ref condition,
@@ -2374,6 +2376,9 @@ pub enum SpellEffect {
         max: Option<u32>,
         /// Only units within this of the target take it (ADR 0111).
         within_mm: Option<u32>,
+        /// A `Guard` order's mark on the guarded ally: an aura for
+        /// `duration_ticks`; the order ends once it goes.
+        mark: bool,
     },
 
     GainResource {
@@ -2675,7 +2680,12 @@ impl SpellEffect {
             | Self::Stealth { duration_ticks, .. }
             | Self::Link { duration_ticks, .. }
             | Self::ResourceRates { duration_ticks, .. }
-            | Self::ModifyAbilities { duration_ticks, .. } => Some(*duration_ticks),
+            | Self::ModifyAbilities { duration_ticks, .. }
+            | Self::CommandSummons {
+                duration_ticks,
+                mark: true,
+                ..
+            } => Some(*duration_ticks),
             // A passive ability's proc leaves no aura (ADR 0114).
             Self::Proc { duration_ticks, .. } if *duration_ticks > 0 => Some(*duration_ticks),
             _ => None,
@@ -2730,7 +2740,8 @@ impl SpellEffect {
             | Self::Link { .. }
             | Self::ResourceRates { .. }
             | Self::Proc { .. }
-            | Self::ModifyAbilities { .. } => Polarity::Buff,
+            | Self::ModifyAbilities { .. }
+            | Self::CommandSummons { mark: true, .. } => Polarity::Buff,
             Self::MovementSpeed { percentage, .. }
             | Self::DamageDone { percentage, .. }
             | Self::HealingDone { percentage, .. }

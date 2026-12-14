@@ -67,6 +67,28 @@ export type SpellKey =
   | "hearthring"
   | "sun_tithe"
   | "white_heat"
+  | "pallid_bolt"
+  | "soulwither"
+  | "requiem_spike"
+  | "reapers_crescent"
+  | "gravetide"
+  | "unleash_the_starved"
+  | "carrion_bloom"
+  | "hush_of_the_grave"
+  | "clutching_dead"
+  | "dread_visitation"
+  | "choir_of_the_unburied"
+  | "weight_of_years"
+  | "gravemire"
+  | "sealed_phylactery"
+  | "ossuary_mantle"
+  | "stitch_the_vessel"
+  | "ashen_flight"
+  | "funeral_march"
+  | "hollow_brand"
+  | "rend_the_ward"
+  | "grave_wardens"
+  | "hollow_host"
   | "pulse"
   | "rift_bolt"
   | "quell"
@@ -627,6 +649,8 @@ export type SpellEffectData = (
       readonly max?: number;
       /** Only units within this of the target (ADR 0111). */
       readonly withinMm?: number;
+      /** A guard's mark on the ally: the guard ends once it goes. */
+      readonly mark?: boolean;
     }
   | {
       readonly type: "Conditional";

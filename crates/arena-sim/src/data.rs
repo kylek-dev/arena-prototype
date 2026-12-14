@@ -2579,6 +2579,13 @@ pub enum EffectData {
         /// Default any distance.
         #[serde(default)]
         within_mm: Option<u32>,
+        /// A `Guard` order only: the guarded ally bears a mark, an aura of
+        /// the ability's dispel type, for the order's duration, and the
+        /// order ends for the caster's units guarding it once the mark
+        /// goes, purged or run out (the user's decision 2026-12-14: Grave
+        /// Wardens' guard is a purgeable Magic buff). Default false.
+        #[serde(default)]
+        mark: bool,
     },
     /// An event trigger (ADR 0114, M55): while its aura lasts on the unit
     /// the effect reaches (or always, in a passive ability named by a
@@ -2900,6 +2907,7 @@ impl EffectData {
                     duration_ms: Some(_),
                     ..
                 }
+                | Self::CommandSummons { mark: true, .. }
         )
     }
 
@@ -6262,8 +6270,14 @@ fn validate_units(
                     swing_percent,
                     max,
                     within_mm,
+                    mark,
                 } => {
                     unit_named(unit, "unit", errors);
+                    if *mark && (*order != OrderKind::Guard || *duration_ms == 0) {
+                        errors.push(format!(
+                            "{at}: a `CommandSummons` `mark` is a timed `Guard` order's: `order = \"Guard\"` with a positive `duration_ms`"
+                        ));
+                    }
                     let fits = match order {
                         OrderKind::Attack | OrderKind::Hold => {
                             ability.target_type == TargetType::Enemy

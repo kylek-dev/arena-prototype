@@ -2036,3 +2036,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** a clean merge; the orchestrator checked it.
 - **Learnings:** none new.
 - **Next Recommended Slice:** the Necromancer's slice 1 (running, based on #238; it merges this line before its commit).
+
+## 2026-12-14 — Class kits Phase 3, Necromancer slice 1: data, behaviour tests and bot
+- **Branch / Commit:** `auto/necromancer-core` (worktree `/home/kskel/pitborn-sunwarden`; built on #238, moved onto #240 before commit)
+- **Base / PR:** `auto/join-loading` (#240), stacked
+- **Lane:** A
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 steps a–c for the Necromancer, after its kit scan (no engine mechanics missing) and the user's four decisions. Built overnight without questions; choices are proposed defaults in BACKLOG.
+- **Changes:** `necromancer.toml` (21 abilities, Break Free, both passives, the Ghoul, health 30,000, dispel types per decision); Grave Wardens' guard mark (purging it ends the guard); bot conditions `SummonsAtLeast`, `SummonNearTarget`, `TargetPurgeable`; 28 behaviour tests, a data test, bot condition tests, a headless scenario and a proof against the Sunwarden; the class playable; rules version 43; golden hash re-pinned (the new kit moved spell indices); wire-layout tests read spell bytes as varints (the encoding was already a varint).
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1621 Rust, Python, node, Vitest; headless winner 0, the scenarios and the bot proofs; server smoke; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** Important (fixed): the guard order's Magic dispel did nothing (no aura on the ally). Minor (fixed): Phylactery usable while stunned only; Rend the Ward's bot rule needs a purgeable target (used 29 times in the 1v1 proof); Carrion Bloom's range listed. 12 abilities and the Ghoul checked against the kit at 300 per 1%.
+- **Learnings:** an ability's dispel type is meaningless unless it leaves an aura; the dispel test now fails on that.
+- **Next Recommended Slice:** the Necromancer's slice 3 (looks, tooltips, guide, docs) and its icons; the Sunwarden's icons.

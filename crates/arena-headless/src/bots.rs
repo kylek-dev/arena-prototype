@@ -19,7 +19,7 @@ use arena_sim::auras::AuraEffect;
 use arena_sim::classes::{Class, Resource};
 use arena_sim::conditions::{UnitView, holds_in};
 use arena_sim::data::{CombatData, Source};
-use arena_sim::spells::{Control, SpellId, SpellTarget, class_kit};
+use arena_sim::spells::{Control, SpellId, SpellTarget, SummonId, class_kit};
 use serde::Deserialize;
 
 use crate::policy::Rng;
@@ -27,7 +27,7 @@ use crate::policy::Rng;
 /// Every bot file, embedded. A class with no file of its own plays the
 /// list of the first class it `includes` (the test classes play the
 /// PlagueDoctor's); every class a seat may play must have one or the other.
-pub const BOT_FILES: [Source<'static>; 4] = [
+pub const BOT_FILES: [Source<'static>; 5] = [
     Source {
         path: "assets/data/bots/gladiator.toml",
         text: include_str!("../../../assets/data/bots/gladiator.toml"),
@@ -43,6 +43,10 @@ pub const BOT_FILES: [Source<'static>; 4] = [
     Source {
         path: "assets/data/bots/sunwarden.toml",
         text: include_str!("../../../assets/data/bots/sunwarden.toml"),
+    },
+    Source {
+        path: "assets/data/bots/necromancer.toml",
+        text: include_str!("../../../assets/data/bots/necromancer.toml"),
     },
 ];
 
@@ -191,6 +195,10 @@ pub enum ConditionData {
     Afflicted,
     /// The target (an ally, for an `Ally` rule) bears such an effect.
     TargetAfflicted,
+    /// The target bears a buff the rule's own purge takes (its types and
+    /// tiers, from the ability's data): Rend the Ward's shield or Magic
+    /// buff. The rule's ability must purge.
+    TargetPurgeable,
     /// The bot is rooted or slowed.
     Snared,
     /// The bot has been stunned, incapacitated or feared for at least
@@ -219,6 +227,13 @@ pub enum ConditionData {
     },
     /// An enemy summon or companion stands within `within_mm`.
     EnemyUnitWithin { within_mm: u32 },
+    /// The bot has at least `count` living summons of `unit` (a unit of
+    /// its class's `[[units]]`): "I have at least two Ghouls".
+    SummonsAtLeast { unit: String, count: u32 },
+    /// One of the bot's living `unit`s stands within `within_mm` of the
+    /// rule's target, centre to centre: "a Ghoul beside the target"
+    /// (Clutching Dead's longer stun, Carrion Bloom's burst).
+    SummonNearTarget { unit: String, within_mm: u32 },
     /// The bot is in combat (it dealt or took damage within
     /// `resources.out_of_combat_ms`, ADR 0112).
     InCombat,
@@ -276,6 +291,7 @@ pub enum Condition {
     TargetSnared,
     Afflicted,
     TargetAfflicted,
+    TargetPurgeable,
     Snared,
     LostControlFor {
         ticks: u64,
@@ -289,6 +305,14 @@ pub enum Condition {
         marked_with: Vec<SpellId>,
     },
     EnemyUnitWithin {
+        within_mm: u32,
+    },
+    SummonsAtLeast {
+        kind: SummonId,
+        count: u32,
+    },
+    SummonNearTarget {
+        kind: SummonId,
         within_mm: u32,
     },
     InCombat,
@@ -700,6 +724,14 @@ fn resolve_condition(
                 Condition::TargetAfflicted
             }
         }
+        ConditionData::TargetPurgeable => {
+            if ability.and_then(purge_of).is_none() {
+                errors.push(format!(
+                    "{at}: `TargetPurgeable` needs a rule whose ability purges"
+                ));
+            }
+            Condition::TargetPurgeable
+        }
         ConditionData::Snared => Condition::Snared,
         ConditionData::LostControlFor { at_least_ms } => {
             if *at_least_ms == 0 {
@@ -756,9 +788,54 @@ fn resolve_condition(
         ConditionData::EnemyUnitWithin { within_mm } => Condition::EnemyUnitWithin {
             within_mm: within(*within_mm, errors),
         },
+        ConditionData::SummonsAtLeast { unit, count } => {
+            let kind = own_unit(class, unit, at, errors)?;
+            let most = most_units(kind);
+            if *count == 0 || *count > most {
+                errors.push(format!(
+                    "{at}: `count` is {count}, must be 1 to the {} most `{unit}` can be ({most})",
+                    class.id()
+                ));
+            }
+            Condition::SummonsAtLeast {
+                kind,
+                count: *count,
+            }
+        }
+        ConditionData::SummonNearTarget { unit, within_mm } => Condition::SummonNearTarget {
+            kind: own_unit(class, unit, at, errors)?,
+            within_mm: within(*within_mm, errors),
+        },
         ConditionData::InCombat => Condition::InCombat,
         ConditionData::OutOfCombat => Condition::OutOfCombat,
     })
+}
+
+/// The unit `id` of `class`'s own `[[units]]`, or an error.
+fn own_unit(class: Class, id: &str, at: &str, errors: &mut Vec<String>) -> Option<SummonId> {
+    let own = CombatData::embedded()
+        .class_of(class)
+        .is_some_and(|file| file.units.iter().any(|unit| unit.id == id));
+    match SummonId::named(id) {
+        Some(kind) if own => Some(kind),
+        Some(_) => {
+            errors.push(format!(
+                "{at}: `unit`: `{id}` is not a unit of the `{}` class",
+                class.id()
+            ));
+            None
+        }
+        None => {
+            errors.push(format!("{at}: `unit`: unknown unit `{id}`"));
+            None
+        }
+    }
+}
+
+/// The most of `kind` one owner can have: its cap with every raise.
+fn most_units(kind: SummonId) -> u32 {
+    let unit = kind.unit();
+    unit.cap + unit.cap_raised_by.iter().map(|(_, add)| add).sum::<u32>()
 }
 
 /// What the rules may read when one bot decides: the authoritative state
@@ -788,6 +865,17 @@ impl View<'_> {
                 && fighter.health > 0
                 && !fighter.untargetable()
                 && !arena_sim::stealth::hidden_from(me, fighter)
+        })
+    }
+
+    /// The bot's living summons of `kind`.
+    fn owned(&self, kind: SummonId) -> impl Iterator<Item = usize> + '_ {
+        (0..self.fighters.len()).filter(move |&index| {
+            let fighter = &self.fighters[index];
+            fighter.health > 0
+                && fighter
+                    .unit
+                    .is_some_and(|unit| unit.owner == self.actor && unit.kind == kind)
         })
     }
 
@@ -894,6 +982,22 @@ fn cleanse_of(ability: SpellId) -> Option<&'static arena_sim::dispel::CleanseRul
         })
 }
 
+fn purge_of(ability: SpellId) -> Option<&'static arena_sim::dispel::PurgeRule> {
+    ability
+        .spell()
+        .leaves()
+        .into_iter()
+        .find_map(|effect| match effect {
+            arena_sim::spells::SpellEffect::Purge { rule, .. } => Some(rule),
+            _ => None,
+        })
+}
+
+/// Whether `fighter` bears a buff `ability`'s purge takes (ADR 0105).
+fn purgeable(fighter: &Combatant, ability: SpellId) -> bool {
+    purge_of(ability).is_some_and(|rule| !rule.pick(&fighter.auras, |_| 0).is_empty())
+}
+
 /// Whether `fighter` bears an effect `ability`'s cleanse takes, by its own
 /// types and categories (ADR 0105).
 fn afflicted(fighter: &Combatant, ability: SpellId) -> bool {
@@ -954,6 +1058,9 @@ pub fn holds(
         Condition::TargetAfflicted => {
             ability.is_some_and(|ability| target(&|them| afflicted(them, ability)))
         }
+        Condition::TargetPurgeable => {
+            ability.is_some_and(|ability| target(&|them| purgeable(them, ability)))
+        }
         Condition::Snared => {
             me.auras.controls().has(Control::Root)
                 || me.auras.iter().any(|aura| {
@@ -991,6 +1098,13 @@ pub fn holds(
             view.targetable(index)
                 && view.fighters[index].unit.is_some()
                 && within(index, *within_mm)
+        }),
+        Condition::SummonsAtLeast { kind, count } => view.owned(*kind).count() >= *count as usize,
+        Condition::SummonNearTarget { kind, within_mm } => them.is_some_and(|them| {
+            view.owned(*kind).any(|unit| {
+                view.fighters[unit].position.distance_squared(them.position)
+                    <= i64::from(*within_mm).pow(2)
+            })
         }),
         Condition::InCombat => me.tempo.in_combat(),
         Condition::OutOfCombat => !me.tempo.in_combat(),
@@ -1150,8 +1264,9 @@ mod tests {
         );
         assert!(!data.rules_for(Class::Nightblade).is_empty());
         assert!(!data.rules_for(Class::Sunwarden).is_empty());
+        assert!(!data.rules_for(Class::Necromancer).is_empty());
         // No list for a class nobody may play.
-        assert!(data.rules_for(Class::Necromancer).is_empty());
+        assert!(data.rules_for(Class::Riftcaller).is_empty());
     }
 
     /// `EnemiesWithin` reads an ability's reach with `range_of`: its range,
@@ -1303,8 +1418,8 @@ mod tests {
         );
         // A class nobody may play yet has no bots.
         let errors = with(Source {
-            path: "assets/data/bots/necromancer.toml",
-            text: "class = \"necromancer\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"break_free\"\n",
+            path: "assets/data/bots/riftcaller.toml",
+            text: "class = \"riftcaller\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"break_free\"\n",
         })
         .expect_err("refused");
         assert!(
@@ -1648,6 +1763,162 @@ mod tests {
         let b = a.clone();
         assert_eq!(choose(&rules, &view(&far, Some(1)), &mut a), None);
         assert_eq!(a.next_u64(), b.clone().next_u64());
+    }
+
+    /// The Necromancer's army conditions (Phase 3 step c): how many living
+    /// Ghouls the bot has, and whether one stands beside the rule's target;
+    /// another owner's and a dead one do not count.
+    #[test]
+    fn summon_conditions_count_the_bots_own_living_units() {
+        let ghoul = SummonId::named("ghoul").unwrap();
+        let rising = |owner: usize, x: i32, z: i32| {
+            Combatant::summoned(ghoul, owner, Class::Necromancer, (Position { x, z }, 0), 0)
+        };
+        let me = Combatant::of_class(Class::Necromancer, Position { x: 0, z: 0 }, 0);
+        let enemy = gladiator(0, -10_000);
+        let mut dead = rising(0, 0, -10_500);
+        dead.health = 0;
+        // One beside the bot, an enemy's beside the target, a dead one
+        // beside the target.
+        let fighters = [
+            me.clone(),
+            enemy.clone(),
+            rising(0, 0, -1_000),
+            rising(1, 0, -9_000),
+            dead,
+        ];
+        let v = view(&fighters, Some(1));
+        let check = |condition: Condition, v: &View<'_>| holds(&condition, v, None, Some(1));
+        let at_least = |count| Condition::SummonsAtLeast { kind: ghoul, count };
+        let near = |within_mm| Condition::SummonNearTarget {
+            kind: ghoul,
+            within_mm,
+        };
+        assert!(check(at_least(1), &v));
+        assert!(!check(at_least(2), &v));
+        assert!(!check(near(3_000), &v), "only the bot's living Ghouls");
+        assert!(check(near(9_000), &v));
+        // A second one of its own, living, beside the target.
+        let mut fighters = fighters.to_vec();
+        fighters.push(rising(0, 2_000, -10_000));
+        let v = view(&fighters, Some(1));
+        assert!(check(at_least(2), &v));
+        assert!(check(near(2_000), &v));
+        assert!(!check(near(1_999), &v));
+        // Without a target, nothing is beside it.
+        assert!(!holds(&near(9_000), &v, None, None));
+        // The file form resolves.
+        let rules = necromancer_list(
+            "[[rules]]\nability = \"clutching_dead\"\nwhen = [{ type = \"SummonNearTarget\", unit = \"ghoul\", within_mm = 3_000 }, { type = \"SummonsAtLeast\", unit = \"ghoul\", count = 2 }]\n",
+        );
+        assert_eq!(rules[0].when, vec![near(3_000), at_least(2)]);
+    }
+
+    /// Rend the Ward's rule reads its own purge: the target must bear a
+    /// buff it takes (a Magic one here, Gravetide); an undispellable buff
+    /// (Sealed Phylactery) or none does not count. A rule whose ability
+    /// does not purge is refused.
+    #[test]
+    fn target_purgeable_reads_the_rules_own_purge() {
+        use arena_sim::auras::{Aura, Auras};
+        let rend = SpellId::named("rend_the_ward");
+        let me = Combatant::of_class(Class::Necromancer, Position { x: 0, z: 0 }, 0);
+        let mut enemy = Combatant::of_class(Class::Necromancer, Position { x: 0, z: -10_000 }, 0);
+        let aura = |key: &str| Aura {
+            spell: SpellId::named(key),
+            effect: 0,
+            caster: 1,
+            remaining_ticks: 60,
+            amount: 0,
+        };
+        let check = |fighters: &[Combatant]| {
+            holds(
+                &Condition::TargetPurgeable,
+                &view(fighters, Some(1)),
+                Some(rend),
+                Some(1),
+            )
+        };
+        assert!(!check(&[me.clone(), enemy.clone()]), "nothing to take");
+        enemy.auras = Auras::from_list(&[aura("sealed_phylactery")]).unwrap();
+        assert!(!check(&[me.clone(), enemy.clone()]), "undispellable");
+        enemy.auras = Auras::from_list(&[aura("gravetide")]).unwrap();
+        assert!(check(&[me.clone(), enemy.clone()]));
+        // Resolved from the file form; refused on an ability that purges
+        // nothing.
+        let rules = necromancer_list(
+            "[[rules]]\nability = \"rend_the_ward\"\nwhen = [{ type = \"TargetPurgeable\" }]\n",
+        );
+        assert_eq!(rules[0].when, vec![Condition::TargetPurgeable]);
+        let errors = with(Source {
+            path: "assets/data/bots/necromancer.toml",
+            text: "class = \"necromancer\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"pallid_bolt\"\nwhen = [{ type = \"TargetPurgeable\" }]\n",
+        })
+        .expect_err("refused");
+        assert!(
+            errors
+                .iter()
+                .any(|error| error.contains("`TargetPurgeable` needs a rule whose ability purges")),
+            "{errors:#?}"
+        );
+    }
+
+    #[test]
+    fn summon_conditions_are_validated() {
+        let rule = |when: &str| {
+            format!(
+                "class = \"necromancer\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"carrion_bloom\"\nwhen = [{when}]\n"
+            )
+        };
+        let refused = |text: &str, needle: &str| {
+            let errors = with(Source {
+                path: "assets/data/bots/necromancer.toml",
+                text,
+            })
+            .expect_err("refused");
+            assert!(
+                errors.iter().any(|error| error.contains(needle)),
+                "no `{needle}` in {errors:#?}"
+            );
+        };
+        refused(
+            &rule("{ type = \"SummonsAtLeast\", unit = \"skeleton\", count = 1 }"),
+            "unknown unit `skeleton`",
+        );
+        refused(
+            &rule("{ type = \"SummonsAtLeast\", unit = \"ghoul\", count = 0 }"),
+            "`count` is 0",
+        );
+        // The cap with Gravetide's raise is the most there can be.
+        let most = {
+            let unit = SummonId::named("ghoul").unwrap().unit();
+            unit.cap + unit.cap_raised_by.iter().map(|(_, add)| add).sum::<u32>()
+        };
+        refused(
+            &rule(&format!(
+                "{{ type = \"SummonsAtLeast\", unit = \"ghoul\", count = {} }}",
+                most + 1
+            )),
+            &format!("`count` is {}", most + 1),
+        );
+        refused(
+            &rule("{ type = \"SummonNearTarget\", unit = \"ghoul\", within_mm = 0 }"),
+            "`within_mm` is 0",
+        );
+        // Another class's unit is not the bot's.
+        assert_refused(
+            "class = \"gladiator\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"broadside\"\nwhen = [{ type = \"SummonsAtLeast\", unit = \"ghoul\", count = 1 }]\n",
+            "`ghoul` is not a unit of the `gladiator` class",
+        );
+    }
+
+    fn necromancer_list(text: &str) -> Vec<Rule> {
+        let data = with(Source {
+            path: "assets/data/bots/necromancer.toml",
+            text: &format!("class = \"necromancer\"\nsearch_arrive_mm = 500\n{text}"),
+        })
+        .unwrap();
+        data.rules_for(Class::Necromancer).to_vec()
     }
 
     fn nightblade(x: i32, z: i32) -> Combatant {

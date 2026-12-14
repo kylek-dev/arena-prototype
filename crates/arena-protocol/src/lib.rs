@@ -453,7 +453,11 @@ pub const PROTOCOL_VERSION: u16 = 43;
 ///    class where they stand, their zones, anchors and auras on others
 ///    ending; a fallen hub fighter stands up as the class it plays, not the
 ///    default class.
-pub const RULES_VERSION: u32 = 42;
+/// 43: a guard order's mark (`CommandSummons` `mark`, the Necromancer's
+///    Grave Wardens, ADR 0110 amended): the guarded ally bears an aura of
+///    the ability's dispel type for the order's duration, and the guard
+///    ends once it goes (purged, run out or pushed out).
+pub const RULES_VERSION: u32 = 43;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub

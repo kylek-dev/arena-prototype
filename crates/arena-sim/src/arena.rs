@@ -5333,7 +5333,26 @@ impl Arena {
         // A mirror fades once the unit it stands by is down or farther
         // than its leash from its owner, and a companion's harrying ends
         // there too. Guarding a fallen ally ends: a unit goes free, a
-        // companion back to heel.
+        // companion back to heel. A guard whose mark went this tick
+        // (purged, run out or pushed out) ends too: `(owner, ally, kind)`.
+        let unmarked: Vec<(usize, usize, crate::spells::SummonId)> = events
+            .iter()
+            .filter_map(|event| match *event {
+                ArenaEvent::AuraRemoved {
+                    actor,
+                    target,
+                    spell,
+                    effect,
+                    ..
+                } => match spell.spell().leaves().get(usize::from(effect)) {
+                    Some(SpellEffect::CommandSummons {
+                        summon, mark: true, ..
+                    }) => Some((actor, target, *summon)),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect();
         let mut gone = [false; MAX_ROSTER];
         for actor in 0..self.fighters.len() {
             let Some(unit) = self.fighters[actor].unit else {
@@ -5357,7 +5376,8 @@ impl Arena {
             };
             if let crate::summons::Order::Guard { ally } = unit.order
                 && self.fighters[actor].health > 0
-                && self.fighters.get(ally).is_none_or(|ally| ally.health == 0)
+                && (self.fighters.get(ally).is_none_or(|ally| ally.health == 0)
+                    || unmarked.contains(&(unit.owner, ally, unit.kind)))
             {
                 let state = self.fighters[actor].unit.as_mut().expect("a unit");
                 state.order = crate::summons::Order::Free;
@@ -8027,7 +8047,10 @@ fn queue_effects_on(
                     amount,
                 },
             ));
-            continue;
+            // A guard's mark lands with its order (below).
+            if !matches!(effect, SpellEffect::CommandSummons { .. }) {
+                continue;
+            }
         }
         match effect {
             SpellEffect::Damage {
@@ -8269,6 +8292,7 @@ fn queue_effects_on(
                 swing_percent,
                 max,
                 within_mm,
+                ..
             } => {
                 use crate::data::OrderKind;
                 use crate::summons::Order;
@@ -12375,8 +12399,9 @@ mod tests {
     // The balance slice after the Nightblade measurement (data only): the
     // shield fixtures' blow (`test_strike`) cooldown before Break Free's.
     // Rules 39: the Sunwarden's kit (Phase 3 slice 1) moved the spell
-    // indices after it.
-    const GOLDEN_STATE_HASH: u64 = 15_006_571_095_470_086_576;
+    // indices after it. The Necromancer's kit (Phase 3 slice 1, data only,
+    // rules unchanged) moved them again.
+    const GOLDEN_STATE_HASH: u64 = 289_185_776_562_253_700;
 }
 
 #[path = "arena_zones.rs"]
@@ -12494,6 +12519,10 @@ mod nightblade_tests;
 #[cfg(test)]
 #[path = "arena_sunwarden_tests.rs"]
 mod sunwarden_tests;
+
+#[cfg(test)]
+#[path = "arena_necromancer_tests.rs"]
+mod necromancer_tests;
 
 #[cfg(test)]
 #[path = "arena_class_change_tests.rs"]

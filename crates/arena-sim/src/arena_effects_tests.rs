@@ -943,7 +943,7 @@ fn seated_matches_take_a_playable_class_per_seat() {
         assert_eq!(fighter.resources.as_slice(), start.as_slice());
     }
     for classes in [
-        &[Class::Necromancer, Class::Test][..],
+        &[Class::Riftcaller, Class::Test][..],
         &[Class::Test][..],
         &[Class::Test; 3][..],
         &[][..],
@@ -953,6 +953,6 @@ fn seated_matches_take_a_playable_class_per_seat() {
     }
     // Restoring refuses a fighter of a class nobody may play.
     let mut fighters = arena.fighters().to_vec();
-    fighters[0].class = Class::Necromancer;
+    fighters[0].class = Class::Riftcaller;
     assert!(Arena::restore(fixture(), 0, fighters, None).is_none());
 }

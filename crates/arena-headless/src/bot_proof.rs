@@ -28,14 +28,18 @@ pub const PROOF_SEEDS: [u64; 4] = [1, 2, 3, 4];
 /// (the user's decision 2026-12-13: no sweep against every class; balance
 /// across classes is Phase 4.2's). The Sunwarden's is the Nightblade, a
 /// melee diver with casts to interrupt and a cleansable wound, so every
-/// answer in its kit has something to answer.
-pub const PROOFS: [(Class, &[Class]); 3] = [
+/// answer in its kit has something to answer. The Necromancer's is the
+/// Sunwarden: melee to peel, slow and fear, Ember Mend to interrupt,
+/// Hobbling Chain's slow to march out of and Magic shields and buffs for
+/// Rend the Ward to take (the Gladiator has none it may purge).
+pub const PROOFS: [(Class, &[Class]); 4] = [
     (Class::Gladiator, &[Class::Gladiator, Class::DEFAULT]),
     (
         Class::Nightblade,
         &[Class::Nightblade, Class::Gladiator, Class::DEFAULT],
     ),
     (Class::Sunwarden, &[Class::Nightblade]),
+    (Class::Necromancer, &[Class::Sunwarden]),
 ];
 
 /// What a proof found.
@@ -261,6 +265,11 @@ mod tests {
     #[test]
     fn sunwarden_bots_use_every_ability_of_the_kit() {
         proves(Class::Sunwarden);
+    }
+
+    #[test]
+    fn necromancer_bots_use_every_ability_of_the_kit() {
+        proves(Class::Necromancer);
     }
 
     /// Team 0 alone is counted: in the mirror, a team's uses are not the

@@ -58,6 +58,15 @@ Phase 3 step c for the Sunwarden (`auto/sunwarden-core`), every threshold propos
 - **One fixed opponent from the Sunwarden on** (the user's decision 2026-12-13: no sweep against every class; balance across classes is Phase 4.2's): `PROOFS` gives the Sunwarden only the Nightblade, a melee diver with casts to stop and a cleansable wound, so every answer in its kit has something to answer. The Gladiator and the Nightblade keep their sweeps.
 - The Sunwarden's list (`assets/data/bots/sunwarden.toml`, summarized in [BOTS.md](../BOTS.md)) passes the proof in 1v1 and 2v2 and the Sunwarden is **playable**.
 
+## Amendment: the Necromancer (2026-12-14, proposed)
+
+Phase 3 step c for the Necromancer (`auto/necromancer-core`), every threshold proposed for the user to tune:
+
+- **`TargetPurgeable`**: the target bears a buff the rule's own purge takes (its types and tiers; a rule whose ability does not purge is refused): Rend the Ward only when it would take something.
+- **Two new conditions** read the bot's own summons: `SummonsAtLeast` (`unit`, `count`: at least that many of its living units of a kind of its own class, "at least two Ghouls") and `SummonNearTarget` (`unit`, `within_mm`: one of them within that distance of the rule's target, "a Ghoul beside the target"). The unit must be one of the class's `[[units]]`, and `count` at most its cap with every raise (Gravetide's). Bot data only: no rules change.
+- **Its fixed opponent is the Sunwarden**: melee to peel, slow and fear, Ember Mend to interrupt, Hobbling Chain's slow to march out of, and Magic shields and buffs for Rend the Ward to take (the Gladiator, first chosen, has nothing a purge may take, so Rend the Ward could never be proved against it).
+- The Necromancer's list (`assets/data/bots/necromancer.toml`, summarized in [BOTS.md](../BOTS.md)) passes the proof in 1v1 and 2v2 and the Necromancer is **playable**.
+
 ## Alternatives considered
 
 - **A `[bot]` table in each class file:** keeps one file per class, but would put bot tuning inside the combat data version and the server's data. Separate files keep bots out of the rules.
