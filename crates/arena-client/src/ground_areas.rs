@@ -3,13 +3,19 @@
 //! its circle. Ember for an enemy's area, teal for an ally's (as the target
 //! marker); a telegraph is a thin ring with a faint fill, brightening in
 //! its warning phase, and a zone a wider, darker ring with a fuller fill.
+//! While a timed cast of a spell whose area is a circle at its ground
+//! point (Brimwater's 8 m) or a line (Rolling Breaker's 18 m strip) runs,
+//! its footprint lies there as a telegraph too, where the cast will land
+//! (the line from the caster toward its target): the warning ADR 0102
+//! gives a telegraph, for a cast's own time (the Tidesinger's kit file).
 //! Unlit, just above the floor and under the reticle, palette colours.
-//! Presentation only: the areas are the server's state. Cone and line
-//! telegraphs are not drawn yet (no data uses them).
+//! Presentation only: the areas and casts are the server's state. Cone
+//! telegraphs and a line's lasting area are not drawn yet (no data uses
+//! them).
 use std::collections::HashMap;
 
 use arena_sim::{
-    area::Shape,
+    area::{Aim, Centre, Shape},
     arena::Arena,
     zones::{GroundArea, Phase},
 };
@@ -31,13 +37,27 @@ const STACK_LEVELS: usize = 32;
 /// Over-bright, so the thresholded bloom gives the ring a soft glow.
 const GLOW: f32 = 1.4;
 
-/// One decal to draw: where, how big, whose and in which phase.
+/// One decal to draw: where, its outline, whose and in which phase.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Decal {
     pub(crate) at: Vec3,
-    pub(crate) radius_mm: u32,
+    pub(crate) footprint: Footprint,
     pub(crate) hostile: bool,
     pub(crate) phase: Phase,
+}
+
+/// A decal's outline on the floor.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Footprint {
+    /// A circle of `radius_mm` about the decal's place.
+    Circle { radius_mm: u32 },
+    /// A strip `length_mm` long and `width_mm` across, from the decal's
+    /// place along `along` (a level unit direction): a line area.
+    Strip {
+        length_mm: u32,
+        width_mm: u32,
+        along: Vec3,
+    },
 }
 
 /// The circle of an area, if it is one (also the spell visuals' glyph
@@ -62,10 +82,74 @@ pub(crate) fn decals(arena: &Arena) -> Vec<Decal> {
             fighter.areas.iter().filter_map(move |area| {
                 Some(Decal {
                     at: world(area.centre),
-                    radius_mm: radius(area)?,
+                    footprint: Footprint::Circle {
+                        radius_mm: radius(area)?,
+                    },
                     hostile,
                     phase: area.phase(),
                 })
+            })
+        })
+        .collect()
+}
+
+/// The footprint of each timed cast under way in `arena` by a unit
+/// `shows` lets the viewer see, as a telegraph: a circle about the
+/// cast's ground point (Brimwater), or a line's strip from the caster
+/// toward its target when the viewer sees it (else along its facing;
+/// Rolling Breaker). Instant
+/// casts land at once and draw none; other shapes draw none yet.
+pub(crate) fn casting(arena: &Arena, shows: impl Fn(usize) -> bool) -> Vec<Decal> {
+    let own = arena.team(0);
+    let fighters = arena.fighters();
+    fighters
+        .iter()
+        .enumerate()
+        .filter_map(|(caster, fighter)| {
+            let cast = fighter.active_cast?;
+            if cast.total_ticks == 0 || fighter.health == 0 || !shows(caster) {
+                return None;
+            }
+            let area = cast.spell.spell().area.as_ref()?;
+            let hostile = arena.team(caster) != own;
+            let from = world(fighter.position);
+            let (at, footprint) = match area.shape {
+                Shape::Circle {
+                    centre: Centre::Point,
+                    radius,
+                } => (world(cast.point?), Footprint::Circle { radius_mm: radius }),
+                Shape::Line { length, width, aim } => {
+                    let facing =
+                        Quat::from_rotation_y(crate::network::yaw(fighter.facing)) * Vec3::NEG_Z;
+                    let toward = match (aim, cast.target) {
+                        // A target hidden from this viewer is not aimed
+                        // at (its position may be withheld): the facing.
+                        (Aim::Target, Some(target)) if shows(target) => fighters
+                            .get(target)
+                            .map(|target| world(target.position) - from)
+                            .filter(|step| step.length_squared() > 1e-6),
+                        _ => None,
+                    };
+                    let along = toward
+                        .unwrap_or(facing)
+                        .with_y(0.0)
+                        .normalize_or(Vec3::NEG_Z);
+                    (
+                        from,
+                        Footprint::Strip {
+                            length_mm: length,
+                            width_mm: width,
+                            along,
+                        },
+                    )
+                }
+                _ => return None,
+            };
+            Some(Decal {
+                at,
+                footprint,
+                hostile,
+                phase: Phase::Telegraph,
             })
         })
         .collect()
@@ -79,13 +163,16 @@ pub(crate) struct DecalPart {
 }
 
 /// Materials by [ally, hostile] × [telegraph, warning, zone], for the ring
-/// and the fill; rings by (radius mm, zone), and the unit disc for fills.
+/// and the fill; rings by (radius mm, zone), strips' frames by (length mm,
+/// width mm), and the unit disc and strip for fills.
 #[derive(Resource)]
 pub(crate) struct DecalAssets {
     ring: [[Handle<StandardMaterial>; 3]; 2],
     fill: [[Handle<StandardMaterial>; 3]; 2],
     rings: HashMap<(u32, bool), Handle<Mesh>>,
+    frames: HashMap<(u32, u32), Handle<Mesh>>,
     disc: Handle<Mesh>,
+    strip: Handle<Mesh>,
     /// Decals spawned so far (each a ring and a fill).
     spawned: usize,
 }
@@ -151,7 +238,9 @@ pub(crate) fn spawn(
         ring,
         fill,
         rings: HashMap::new(),
+        frames: HashMap::new(),
         disc: meshes.add(annulus(0.0, 1.0)),
+        strip: meshes.add(frame(1.0, 1.0, 0.5)),
         spawned: 0,
     }
 }
@@ -175,34 +264,86 @@ pub(crate) fn place(
     let Some(mut assets) = assets else {
         return;
     };
-    let decals = decals(&practice.arena);
+    let mut decals = decals(&practice.arena);
+    decals.extend(casting(&practice.arena, |actor| practice.shows(actor)));
     for (part, mut transform, mut visibility, mut mesh, mut material) in &mut parts {
         let Some(decal) = decals.get(part.index) else {
             *visibility = Visibility::Hidden;
             continue;
         };
         let zone = decal.phase == Phase::Zone;
-        let metres = decal.radius_mm as f32 / 1000.0;
         let band = if zone { ZONE_BAND } else { TELEGRAPH_BAND };
-        let inner = (metres - band).max(0.0);
         let at = decal.at + Vec3::Y * (LIFT + STACK * (part.index % STACK_LEVELS) as f32);
         let side = usize::from(decal.hostile);
         let phase = phase_index(decal.phase);
-        let (wanted_mesh, wanted_material, scale) = if part.ring {
-            let ring = assets
-                .rings
-                .entry((decal.radius_mm, zone))
-                .or_insert_with(|| meshes.add(annulus(inner, metres)))
-                .clone();
-            (ring, assets.ring[side][phase].clone(), Vec3::ONE)
-        } else {
+        let (wanted_material, rotation) = (
+            if part.ring {
+                assets.ring[side][phase].clone()
+            } else {
+                assets.fill[side][phase].clone()
+            },
+            match decal.footprint {
+                Footprint::Circle { .. } => Quat::IDENTITY,
+                Footprint::Strip { along, .. } => Quat::from_rotation_arc(Vec3::Z, along),
+            },
+        );
+        // A strip's fill starts inside its frame's near end (never on the
+        // frame's own plane, where the two would flicker).
+        let mut inset = Vec3::ZERO;
+        let (wanted_mesh, scale) = match (decal.footprint, part.ring) {
+            (Footprint::Circle { radius_mm }, true) => {
+                let metres = radius_mm as f32 / 1000.0;
+                let inner = (metres - band).max(0.0);
+                let ring = assets
+                    .rings
+                    .entry((radius_mm, zone))
+                    .or_insert_with(|| meshes.add(annulus(inner, metres)))
+                    .clone();
+                (ring, Vec3::ONE)
+            }
+            (Footprint::Circle { radius_mm }, false) => {
+                let inner = (radius_mm as f32 / 1000.0 - band).max(0.0);
+                (assets.disc.clone(), Vec3::new(inner, 1.0, inner))
+            }
             (
-                assets.disc.clone(),
-                assets.fill[side][phase].clone(),
-                Vec3::new(inner, 1.0, inner),
-            )
+                Footprint::Strip {
+                    length_mm,
+                    width_mm,
+                    ..
+                },
+                true,
+            ) => {
+                let (length, width) = (length_mm as f32 / 1000.0, width_mm as f32 / 1000.0);
+                let outline = assets
+                    .frames
+                    .entry((length_mm, width_mm))
+                    .or_insert_with(|| meshes.add(frame(length, width, band)))
+                    .clone();
+                (outline, Vec3::ONE)
+            }
+            (
+                Footprint::Strip {
+                    length_mm,
+                    width_mm,
+                    along,
+                },
+                false,
+            ) => {
+                let (length, width) = (length_mm as f32 / 1000.0, width_mm as f32 / 1000.0);
+                inset = along * band;
+                (
+                    assets.strip.clone(),
+                    Vec3::new(
+                        (width - 2.0 * band).max(0.0),
+                        1.0,
+                        (length - 2.0 * band).max(0.0),
+                    ),
+                )
+            }
         };
-        *transform = Transform::from_translation(at).with_scale(scale);
+        *transform = Transform::from_translation(at + inset)
+            .with_rotation(rotation)
+            .with_scale(scale);
         if mesh.0 != wanted_mesh {
             mesh.0 = wanted_mesh;
         }
@@ -228,6 +369,45 @@ pub(crate) fn place(
         }
         assets.spawned += 1;
     }
+}
+
+/// A level rectangle's outline from the origin along +Z: `length` long,
+/// `width` across (centred on the Z axis), its edges `band` wide inward.
+/// A `band` of half the width or more fills it (the unit strip the fills
+/// scale).
+fn frame(length: f32, width: f32, band: f32) -> Mesh {
+    use bevy::{
+        asset::RenderAssetUsages,
+        mesh::{Indices, PrimitiveTopology},
+    };
+    let half = width * 0.5;
+    let band = band.min(half).min(length * 0.5);
+    // Four bars: the near and far ends across, the two sides between.
+    let bars = [
+        (-half, half, 0.0, band),
+        (-half, half, length - band, length),
+        (-half, -half + band, band, length - band),
+        (half - band, half, band, length - band),
+    ];
+    let mut positions: Vec<[f32; 3]> = Vec::new();
+    let mut indices: Vec<u32> = Vec::new();
+    for (x0, x1, z0, z1) in bars {
+        if x1 <= x0 || z1 <= z0 {
+            continue;
+        }
+        let base = positions.len() as u32;
+        positions.extend([[x0, 0.0, z0], [x1, 0.0, z0], [x0, 0.0, z1], [x1, 0.0, z1]]);
+        indices.extend([base, base + 2, base + 1, base + 1, base + 2, base + 3]);
+    }
+    let count = positions.len();
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; count])
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0, 0.0]; count])
+    .with_inserted_indices(Indices::U32(indices))
 }
 
 #[cfg(test)]
@@ -290,13 +470,13 @@ mod tests {
             [
                 Decal {
                     at: Vec3::new(3.0, 0.0, -2.0),
-                    radius_mm: 5_000,
+                    footprint: Footprint::Circle { radius_mm: 5_000 },
                     hostile: false,
                     phase: Phase::Telegraph,
                 },
                 Decal {
                     at: Vec3::new(-1.0, 0.0, 4.0),
-                    radius_mm: 5_000,
+                    footprint: Footprint::Circle { radius_mm: 5_000 },
                     hostile: true,
                     phase: Phase::Zone,
                 },

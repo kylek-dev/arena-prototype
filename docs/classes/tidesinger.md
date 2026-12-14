@@ -1,7 +1,8 @@
 # Tidesinger
 
 **Role:** Healer · **Status:** Built and playable, 2026-12-14 (Phase 3
-slice 1: steps a–c; see [Status](#status)). Proposal 2026-12-12 (revised:
+slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice; see
+[Status](#status)). Proposal 2026-12-12 (revised:
 area limits). Numbers and decisions proposed while the user slept are
 listed under Open questions, to confirm.
 **Resource:** Cadence (new), 0–100, starts each round at 30. Gained by
@@ -30,9 +31,8 @@ with the faster recipe (2026-12-14). What is implemented:
 
 - **Data** (step a): [`assets/data/classes/tidesinger.toml`](../../assets/data/classes/tidesinger.toml)
   holds all 22 class abilities, Cadence, the passive Call and Response (an
-  `OnBeat` gain rule), Saltlash as its attack and the guide (unchecked
-  until slice 3), with the defaults taken while the user slept (see Open
-  questions). The numbers there are the source; the percentages below are
+  `OnBeat` gain rule), Saltlash as its attack and the guide, with the
+  defaults taken while the user slept (see Open questions). The numbers there are the source; the percentages below are
   the design, at 300 health per 1%. No new engine mechanic was needed:
   Tide and Song were already schools, Water a damage category, and the
   channel, zone, displacement, cleanse and immunity rules were built in
@@ -45,7 +45,53 @@ with the faster recipe (2026-12-14). What is implemented:
   ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with a new
   `OnBeat` condition (the rule's spell would land on the beat), and a proof
   against the Necromancer in 1v1 and 2v2. The class is playable.
-- Not yet: looks, icons, tooltip and guide review (slices 2 and 3).
+- **Looks and clips** (step e): every ability draws a look of its own in
+  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (its
+  Tidesinger section, [ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)),
+  in the sea's deep blue-green and foam white with pearl highlights (glows
+  `cerulean-1`, `stone-1`, `teal-1` under `night-12`, `stone-7`, `teal-5`
+  or `arcane-6` cores; never the Riftcaller's sky or the Necromancer's
+  teal glows). **Peels read as water moving:** Spindrift Ring sweeps a
+  foam ring round her, and Rolling Breaker, Dragging Eddy's pull, Drawn
+  Ashore and Wavecrest Glide leave a ribbon behind each unit moved;
+  Dragging Eddy turns a whirlpool glyph in its circle; Floodtide Canticle
+  turns a column of water about her while she sings. **Cast footprints:**
+  while Brimwater or Rolling Breaker is cast, its 8 m ring or 18 m strip
+  lies on the ground in the side's colour, as a telegraph
+  ([ADR 0102](../decisions/0102-telegraphs-and-ground-zones.md)'s
+  amendment, for any class). **The beat:** a ring of pearl droplets lies
+  under her while her beat is open, for every viewer (the registry's new
+  `[tempo]`, [ADR 0108](../decisions/0108-resource-systems.md)'s
+  amendment). **Cadence's bar** is cerulean (`cerulean-1`) and marks 10,
+  the least Cadence any spell costs (Saltmouth), lit once Cadence reaches
+  it. Every spell plays the Cast clip but Wavecrest Glide, Flowing Stride
+  and Sink Beneath (no clip). The Tidesinger holds nothing. Pending human
+  review.
+- **Tooltips and guide** (step f): every tooltip is a template filled from
+  the data, its numbers included (seven placeholders added for a zone's
+  lingering slow, pull and dispel, a broken shield's speed, and a
+  cleanse's reward per effect, [ADR 0121](../decisions/0121-tooltips-from-data.md)'s
+  amendment). A page test snapshots every filled tooltip
+  (`tests/domain/tidesinger-tooltips.test.ts`). The in-game guide
+  ([ADR 0124](../decisions/0124-class-guide.md)) was checked against the
+  data (`checked = true`): its Resource line carries Cadence's start,
+  Lilting Rill's gain, the beat and the decay, and
+  `the_tidesinger_guide_matches_its_data` fails when a retune leaves a
+  typed number stale. Pending human review.
+- **Icons** (step d) are their own slice; the icon ids are set.
+
+Not built: the Tidesinger's own clips, a beat tell on the page, a water
+surface for Sink Beneath, and a held item (see Open questions).
+
+**Numbers:** the amounts below are the design intent, written as
+percentages of the 30,000 reference pool. The source of every number in
+play is [`assets/data/classes/tidesinger.toml`](../../assets/data/classes/tidesinger.toml)
+(the bots' thresholds in [`assets/data/bots/tidesinger.toml`](../../assets/data/bots/tidesinger.toml);
+shared rules such as the global cooldown, diminishing returns and control
+breaks in [`combat.toml`](../../assets/data/combat.toml)): tune there, not
+here. The data matches this file as of 2026-12-14, with the differences
+listed under Open questions; where they ever differ, the data is what
+plays.
 
 ## Identity
 
@@ -538,9 +584,10 @@ Floodtide Canticle and Sink Beneath before taking the next fight.
   back to back.
 
 **Counterplay.**
-- Watch the beat ring and her Cadence (proposed: visible to enemies as
-  droplets on her nameplate). Interrupt Tide when she has high Cadence;
-  interrupt Song when she starts Floodtide Canticle.
+- Watch the beat ring under her (a ring of pearl droplets while her next
+  spell of the other school would be on the beat) and her Cadence bar.
+  Interrupt Tide when she has high Cadence; interrupt Song when she
+  starts Floodtide Canticle.
 - Stun or fear her early in your burst to start Cadence decay, and bait
   Clearwater Rinse with a cheap debuff before applying the real one (8 s
   window).
@@ -640,10 +687,11 @@ Floodtide Canticle and Sink Beneath before taking the next fight.
   any cast while one is under way (`AlreadyCasting`), off the global
   cooldown or not. It is usable between casts; allowing it mid-cast needs
   an engine change and a decision.
-- Some tooltips cannot name every number yet (Breakwater Veil's speed,
+- ~~Some tooltips cannot name every number yet (Breakwater Veil's speed,
   Dragging Eddy's dispel and pull, Clearwater Rinse's heal and Cadence per
-  effect): no placeholder reads a trigger, zone rule or `on_each` effect.
-  Slice 3 adds them or keeps the wording.
+  effect).~~ Done in slice 3: seven placeholders name them. Still in
+  words: Floodtide Canticle's completion rinse ("one harmful effect"; a
+  channel's `on_complete` has no placeholder).
 - **Balance, information only** (bots, release build, seeds 1–8, 4
   matches a seed, 180 s; Tidesinger wins–losses–draws, mean match
   length, 1v1 then 2v2): Gladiator 0–32–0 (44 s), 0–32–0 (94 s);
@@ -657,3 +705,58 @@ Floodtide Canticle and Sink Beneath before taking the next fight.
   bot sleeps only where diminishing returns allow (`TargetDrAllows`):
   Shoalsleep Air starts per match fell from 5.8 to 4.2 in 1v1 and from
   45 to 15 in 2v2.
+
+### Slice 3 proposed defaults (2026-12-14, to confirm)
+
+Taken while the user slept, each proposed and for the user to confirm or
+change ([UI-REVIEW.md](../UI-REVIEW.md) lists where to see them):
+
+- *Palette.* The sea: glows deep cerulean (`cerulean-1`, the main one),
+  slate (`stone-1`) or abyss (`teal-1`); cores foam white (`night-12`),
+  spray (`stone-7`), sea-foam (`teal-5`) or pearl-nacre (`arcane-6`).
+  Tide mostly foam and sea-foam over cerulean, Song mostly pearl over
+  cerulean or slate. No sky (the Riftcaller's), no `teal-2`/`-3` glow (the
+  Necromancer's), ember, gold or leaf. The palette has no true pearl: the
+  pale lilac-white `arcane-6` stands in for nacre (open: a warmer
+  `sand-8`?). Where its dark glows sit near another class's colours, the
+  motion differs (tested).
+- *Cast footprints* use the shared telegraph language (the side's colour:
+  teal own team, ember enemy) rather than the kit's "rippling ring" and
+  "foam strip" in sea colours, so opponents read every cast the same way;
+  Brimwater's glyph inside its ring carries the class colour. The strip
+  has no glyph. A foam-coloured strip instead?
+- *The beat ring* is drawn under every Tidesinger whose beat is open, for
+  every viewer, as the kit says ("visible to everyone"); eight pearl
+  droplets about 1 m out, pulsing twice a second. The kit's proposed
+  droplets on her nameplate are not built; nor is a beat tell on the
+  page's Cadence bar (the beat is not in the bridge's unit snapshot: a
+  bridge change).
+- *Cadence bar.* Cadence is her only resource, so it sits on the first
+  resource bar in cerulean (`cerulean-1`, a sea-foam `teal-5` spark),
+  apart from the health bar's green and low ember and a shield's sky
+  stripes. Its notch marks **10**, the least Cadence any spell costs
+  (Saltmouth); 25 (Mounting Swell, her main heal) is the alternative. The
+  mark is for classes keeping a beat only, so other bars stay as they were.
+- *Floodtide Canticle* is a turning column of foam (a channelled swing,
+  300° at 1.3 m), not a tall rising pillar: a taller effect needs a new
+  part.
+- *Sink Beneath* is nine dark motes lying flat about her feet, her model
+  still standing; a water surface she melts into (a procedural disc) and
+  a melt clip are proposed, not made.
+- *Clips.* Every spell plays the cast gesture; Wavecrest Glide, Flowing
+  Stride and Sink Beneath none. Missing: a **sung cast** (the Song
+  spells), a **two-handed sweep** (Spindrift Ring, Rolling Breaker), a
+  **beckon** (Drawn Ashore), a **whip crack** (Saltlash), a **melt** (Sink
+  Beneath), a **surf ride** (Wavecrest Glide) and a **splashing run
+  start** (Flowing Stride).
+- *Held item.* None: it is empty-handed. No existing prop is a conch or a
+  pearl charm; no Meshy generation without asking.
+- *Tooltips.* Breakwater Veil, Dragging Eddy and Clearwater Rinse now name
+  their numbers; Floodtide Canticle's doubled "pulses" fixed. Call and
+  Response has no tooltip of its own (passives have none); the guide's
+  Resource line carries the beat (3 s, +8).
+- *Guide.* Its Resource, Burst and Defensive lines now carry the data's
+  numbers (Cadence 0–100 from 30, Lilting Rill +12, the beat's 3 s and
+  +8, the 4 s pause and 10 a second decay, Mounting Swell's 25, Floodtide's
+  4 s, Nacre Mantle 30% for 8 s, Sink Beneath 4 s, Clearwater Rinse 3
+  effects every 8 s); its Defensive line is 231 of 240 characters.

@@ -2317,6 +2317,11 @@ export type PassiveRow = {{
    * `atLeast` (ADR 0108): Brimming at 80 Flux. Unit frames mark it on the
    * resource's bar; tooltips name it (`{{threshold}}`, ADR 0121). */
   readonly threshold?: {{ readonly resource: string; readonly atLeast: number; readonly ability: SpellKey }};
+  /** Grants `amount` of the class's `resource` to a spell completing
+   * within `windowMs` of one of another school (ADR 0108: Call and
+   * Response's beat). Unit frames mark where its spenders open on the
+   * resource's bar. */
+  readonly beat?: {{ readonly resource: string; readonly amount: number; readonly windowMs: number }};
 }};
 
 /** A class's attack input (ADR 0125). */
@@ -2567,6 +2572,29 @@ fn quoting_escapes_what_javascript_needs() {
 }
 
 /// A class's passives as the page reads them (ADR 0098): those of the
+/// A passive's beat (ADR 0108: Call and Response), if it keeps one: the
+/// resource it grants on the beat, how much and the window, for the
+/// resource bar's mark.
+fn beat_entry(passive: &data::PassiveData) -> String {
+    passive
+        .effects
+        .iter()
+        .find_map(|effect| match effect {
+            data::PassiveEffectData::ResourceGain { resource, gain }
+                if gain.trigger == data::GainTrigger::OnBeat =>
+            {
+                Some(format!(
+                    ", beat: {{ resource: {}, amount: {}, windowMs: {} }}",
+                    quote(resource),
+                    gain.amount,
+                    gain.window_ms.unwrap_or(0)
+                ))
+            }
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
 /// classes it includes first, as the rules apply them, each with its id,
 /// name and painted icon (ADR 0120) or null.
 fn passive_rows(data: &CombatData, file: &data::ClassData) -> String {
@@ -2596,8 +2624,9 @@ fn passive_rows(data: &CombatData, file: &data::ClassData) -> String {
                     _ => None,
                 })
                 .unwrap_or_default();
+            let beat = beat_entry(passive);
             format!(
-                "{{ id: {}, name: {}, icon: {}{threshold} }}",
+                "{{ id: {}, name: {}, icon: {}{threshold}{beat} }}",
                 quote(&passive.id),
                 quote(&passive.name),
                 passive
@@ -2684,8 +2713,9 @@ fn the_table_lists_every_class_and_its_kit() {
                     _ => None,
                 })
                 .unwrap_or_default();
+            let beat = beat_entry(passive);
             let entry = format!(
-                "{{ id: {}, name: {}, icon: {icon}{threshold} }}",
+                "{{ id: {}, name: {}, icon: {icon}{threshold}{beat} }}",
                 quote(&passive.id),
                 quote(&passive.name)
             );

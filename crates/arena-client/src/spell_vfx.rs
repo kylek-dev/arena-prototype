@@ -17,7 +17,10 @@
 //! flares on its bearer, a proc's in the registry's `procs` look. The
 //! server's state drives the lasting parts each frame: a cast glow while a
 //! unit casts or channels, motes while it bears an aura, a glyph in each
-//! ground area and a trail while a unit is moved. Every effect list has a
+//! ground area (and in a timed cast's circle at its ground point while it
+//! runs: Brimwater), a trail while a unit is moved, and the registry's
+//! `tempo.beat` motes under a fighter while its beat is open (ADR 0108:
+//! the Tidesinger's Call and Response). Every effect list has a
 //! fixed capacity from the registry's limits (the oldest goes first), and
 //! all of it is written into one additive, unlit mesh rebuilt in reused
 //! buffers: no entity or allocation churn, no lights (WebGL2 keeps one),
@@ -1376,6 +1379,33 @@ pub(crate) fn build(
         auras += 1;
     }
 
+    // The beat (ADR 0108, Call and Response): the registry's `tempo.beat`
+    // motes lying under each shown, standing fighter while its beat is
+    // open, pulsing, for every viewer as the rules show the beat to all;
+    // at the feet (slot 0) whatever auras it bears, within the frame's cap.
+    if let Some(look) = registry.beat()
+        && let Some(part) = look.parts.aura
+    {
+        let pulse = 0.75 + 0.25 * (now * 2.0 * std::f32::consts::TAU).sin();
+        let part = registry::AuraPart {
+            brightness: part.brightness * pulse,
+            ..part
+        };
+        for (actor, fighter) in fighters.iter().enumerate() {
+            if auras >= limits.auras {
+                break;
+            }
+            let Some(unit) = drawn.at(actor) else {
+                continue;
+            };
+            if fighter.tempo.beat.is_none() || !shows(actor) || fighter.health == 0 {
+                continue;
+            }
+            motes(out, look, &part, unit.translation(), 0, view, now);
+            auras += 1;
+        }
+    }
+
     // Ground glyphs: inside each circle area, gated as the ground areas'
     // rings are (ADR 0102): every area the state holds. A hidden owner's
     // areas still come, where everyone saw them placed (ADR 0112); the
@@ -1408,6 +1438,49 @@ pub(crate) fn build(
             );
             glyphs += 1;
         }
+    }
+    // And inside each cast's circle while a shown unit's timed cast at a
+    // ground point runs (Brimwater; its ring is ground_areas::casting),
+    // at the glyph's telegraph brightness.
+    for (actor, fighter) in fighters.iter().enumerate() {
+        if glyphs >= limits.ground {
+            break;
+        }
+        let Some(cast) = fighter.active_cast else {
+            continue;
+        };
+        let (Some(point), true) = (cast.point, cast.total_ticks > 0) else {
+            continue;
+        };
+        let radius = cast
+            .spell
+            .spell()
+            .area
+            .as_ref()
+            .and_then(|area| match area.shape {
+                arena_sim::area::Shape::Circle {
+                    centre: arena_sim::area::Centre::Point,
+                    radius,
+                } => Some(radius),
+                _ => None,
+            });
+        let look = registry.look(cast.spell);
+        let (Some(part), Some(radius_mm)) = (look.parts.ground, radius) else {
+            continue;
+        };
+        if !shows(actor) || fighter.health == 0 {
+            continue;
+        }
+        out.glyph(
+            world(point) + Vec3::Y * GLYPH_LIFT,
+            radius_mm as f32 / 1000.0 * part.size,
+            part.points,
+            part.width,
+            now * part.spin * std::f32::consts::TAU,
+            (look.core * part.brightness, look.glow * part.brightness),
+            part.phases[0].min(1.0),
+        );
+        glyphs += 1;
     }
 
     // Ground anchors (ADR 0117), seen by every viewer as the rules show

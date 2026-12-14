@@ -39,8 +39,9 @@
 # array is full). Every damage effect is of the Water category. Crowd
 # control and slows Magic, buffs Magic, Sink Beneath None.
 #
-# Presentation (ADR 0122, ADR 0127): the looks (`vfx_id`) come with slice
-# 3 (step e); the icons (slice 2, step d) are named below.
+# Presentation (ADR 0122, ADR 0127): each `vfx_id` names the ability's own
+# look in assets/data/visuals.toml (the Tidesinger section, slice 3, step
+# e); the icons (slice 2, step d) are named below.
 
 id = "tidesinger"
 name = "Tidesinger"
@@ -59,17 +60,18 @@ attack = { spell = "saltlash" }
 summary = "The Tidesinger is a sea-chanter who sings the water into motion."
 # The in-game class guide (ADR 0124), shortened for the screen from
 # docs/classes/tidesinger.md (Identity, Resource, Gameplay loop, and
-# Strengths, weaknesses and counterplay). It is checked against this
-# file's abilities in Phase 3 step f (slice 3), which sets `checked`.
+# Strengths, weaknesses and counterplay). Checked against this file's
+# abilities in Phase 3 step f (slice 3, `checked`): every typed number is
+# the data's (`the_tidesinger_guide_matches_its_data`).
 [guide]
 role = "Healer of water and song: the best single-target cleanser, with two spell schools so one interrupt never stops her healing, and small area peels."
-resource = "Cadence (0–100) starts at 30. Song spells and alternating schools on the beat build it; Tide spells spend it. When no spell completes for 4 s it drops 10 a second, so stuns, fears and kiting drain it."
+resource = "Cadence 0–100, 30 at the start. Song spells build it (Lilting Rill +12); a spell within 3 s of one of the other school is on the beat, +8. Tide spells spend it. After 4 s with no spell completed it drops 10 a second."
 opener = "Lilting Rill your partner, Saltlash the enemy healer on the beat, Rill yourself. When your partner commits, Dragging Eddy under their melee and hold Sunken Bell, or Shoalsleep Air the enemy healer."
-burst = "Under attack: keep rills rolling, weave Mounting Swell on the beat, Breakwater Veil the target, and channel Floodtide Canticle for their major burst. Spindrift Ring or Rolling Breaker pushes melee off."
-defensive = "Nacre Mantle against a mini-burst, Sink Beneath against a major one, Freshet on top; Wavecrest Glide and Flowing Stride reach pillars. Clearwater Rinse every 8 s keeps your partner free of damage over time and roots."
+burst = "Under attack: keep rills rolling, weave Mounting Swell (25 Cadence) on the beat, Breakwater Veil the target, and channel Floodtide Canticle (4 s) for their major burst. Spindrift Ring or Rolling Breaker pushes melee off."
+defensive = "Nacre Mantle (30%, 8 s) for a mini-burst, Sink Beneath (immune, 4 s) for a major one, Freshet on top; Wavecrest Glide or Flowing Stride to a pillar. Clearwater Rinse every 8 s keeps your partner clear of damage over time and roots."
 reset = "Rebuild Cadence with Rill and Saltlash on the beat and never let it decay: keep pressing cheap spells. Wait for Floodtide Canticle and Sink Beneath before the next fight."
 strengths = [
-  "Best single-target cleanser against damage over time and roots",
+  "Best single-target cleanser: up to 3 effects every 8 s, roots included",
   "Two schools: one interrupt does not stop her healing",
   "Three small area peels against double melee",
 ]
@@ -85,6 +87,7 @@ counterplay = [
   "Bait Clearwater Rinse with a cheap debuff first",
   "Lean on stuns and fears: her cleanses never lift them",
 ]
+checked = true
 
 # Cadence, 0–100, a round starts at 30 (docs/classes/tidesinger.md).
 # Gained by the Song spells' own effects (Lilting Rill 12, Shoalsleep Air
@@ -121,6 +124,7 @@ weapon = "none"
 id = "lilting_rill"
 name = "Lilting Rill"
 icon_id = "lilting-rill"
+vfx_id = "lilting-rill"
 tooltip = "Sing a slow current around a friend within {range}: it heals {per_tick} {each} for {duration} ({total} in all; {dispel}). A recast refreshes it. Builds {gain}."
 target_type = "Friendly"
 resource = "None"
@@ -142,6 +146,7 @@ effects = [
 id = "mounting_swell"
 name = "Mounting Swell"
 icon_id = "mounting-swell"
+vfx_id = "mounting-swell"
 tooltip = "Raise a heavy swell under a friend within {range}: heal them {heal}. Costs {cost}."
 target_type = "Friendly"
 resource = "Cadence"
@@ -161,6 +166,7 @@ effects = [{ type = "Heal", amount = 8_400 }]
 id = "brimwater"
 name = "Brimwater"
 icon_id = "brimwater"
+vfx_id = "brimwater"
 tooltip = "Let a pool brim over at a point within {range}: {area}, you included, heal {heal}. Costs {cost}."
 target_type = "Ground"
 resource = "Cadence"
@@ -186,7 +192,8 @@ max_targets = 3
 id = "floodtide_canticle"
 name = "Floodtide Canticle"
 icon_id = "floodtide-canticle"
-tooltip = "Channel a rising song for {cast}, standing: {pulses} pulses heal {area}, you first, {heal} each. Sung to the end, it washes one harmful effect off each of them (never crowd control) and builds {cast_gain}."
+vfx_id = "floodtide-canticle"
+tooltip = "Channel a rising song for {cast}, standing: {pulses} heal {area}, you first, {heal} each. Sung to the end, it washes one harmful effect off each of them (never crowd control) and builds {cast_gain}."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -214,7 +221,8 @@ max_targets = 3
 id = "breakwater_veil"
 name = "Breakwater Veil"
 icon_id = "breakwater-veil"
-tooltip = "Raise a wall of water before an ally within {range} (never yourself): it absorbs {absorb} damage for {duration} ({dispel}). Broken through, it speeds the ally away for a moment. Costs {cost}."
+vfx_id = "breakwater-veil"
+tooltip = "Raise a wall of water before an ally within {range} (never yourself): it absorbs {absorb} damage for {duration} ({dispel}). Broken through, the ally moves {depleted_percent} faster for {depleted_time}. Costs {cost}."
 target_type = "FriendlyNotSelf"
 resource = "Cadence"
 resource_cost = 20
@@ -239,6 +247,7 @@ on_depleted = { to = "Bearer", effects = [{ type = "MovementSpeed", percent = 30
 id = "drawn_ashore"
 name = "Drawn Ashore"
 icon_id = "drawn-ashore"
+vfx_id = "drawn-ashore"
 tooltip = "Heal an ally below {below} health within {range} (never yourself) for {heal}, then a wave carries them up to {distance} toward you. Costs {cost}."
 target_type = "FriendlyNotSelf"
 resource = "Cadence"
@@ -261,6 +270,7 @@ effects = [
 id = "saltlash"
 name = "Saltlash"
 icon_id = "saltlash"
+vfx_id = "saltlash"
 tooltip = "Crack a whip of seawater at an enemy within {range}: {damage} {category} damage, and {percent} slower for {duration} ({dispel})."
 target_type = "Enemy"
 resource = "None"
@@ -285,6 +295,7 @@ effects = [
 id = "drowned_note"
 name = "Drowned Note"
 icon_id = "drowned-note"
+vfx_id = "drowned-note"
 tooltip = "Sing a note that drowns an enemy's voice within {range}: interrupt its cast and lock out that spell's school for {lockout}. Off the global cooldown."
 target_type = "Enemy"
 resource = "None"
@@ -302,6 +313,7 @@ effects = [{ type = "Interrupt", lockout_ms = 3_000 }]
 id = "sunken_bell"
 name = "Sunken Bell"
 icon_id = "sunken-bell"
+vfx_id = "sunken-bell"
 tooltip = "Ring a drowned bell inside the head of an enemy within {range}: a {control} for {duration} ({dispel})."
 target_type = "Enemy"
 resource = "None"
@@ -321,6 +333,7 @@ effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 3_000 }]
 id = "shoalsleep_air"
 name = "Shoalsleep Air"
 icon_id = "shoalsleep-air"
+vfx_id = "shoalsleep-air"
 tooltip = "Sing an enemy within {range} to sleep on the swell: an {control} for {duration}; {breaks} ({dispel}). Builds {gain}."
 target_type = "Enemy"
 resource = "None"
@@ -342,6 +355,7 @@ effects = [
 id = "saltmouth"
 name = "Saltmouth"
 icon_id = "saltmouth"
+vfx_id = "saltmouth"
 tooltip = "Fill an enemy's mouth with salt water within {range}: a {control} for {duration}, no spells ({dispel}). Costs {cost}."
 target_type = "Enemy"
 resource = "Cadence"
@@ -363,7 +377,8 @@ effects = [{ type = "ApplyCC", category = "Silence", duration_ms = 3_000 }]
 id = "dragging_eddy"
 name = "Dragging Eddy"
 icon_id = "dragging-eddy"
-tooltip = "Open a whirlpool at a point within {range} for {zone}: {area} are {zone_slow} slower, a moment longer after leaving. As it ends, those still inside are dragged toward its centre. Costs {cost}."
+vfx_id = "dragging-eddy"
+tooltip = "Open a whirlpool at a point within {range} for {zone}: {area} are {zone_slow} slower, for {zone_linger} more after leaving ({zone_dispel}). As it ends, those still inside are dragged {zone_pull} toward its centre. Costs {cost}."
 target_type = "Ground"
 resource = "Cadence"
 resource_cost = 15
@@ -399,6 +414,7 @@ effects = [{ type = "Pull", to = "Centre", distance_mm = 3_000, duration_ms = 30
 id = "spindrift_ring"
 name = "Spindrift Ring"
 icon_id = "spindrift-ring"
+vfx_id = "spindrift-ring"
 tooltip = "Burst a ring of spray around you: {area} are thrown {distance} away ({dr} diminishing returns). Costs {cost}."
 target_type = "Self"
 resource = "Cadence"
@@ -424,6 +440,7 @@ max_targets = 2
 id = "rolling_breaker"
 name = "Rolling Breaker"
 icon_id = "rolling-breaker"
+vfx_id = "rolling-breaker"
 tooltip = "Roll a breaker toward an enemy within {range}: it alone takes {then} {category} damage, and {area} are pushed {distance} away from you. Costs {cost}."
 target_type = "Enemy"
 resource = "Cadence"
@@ -453,6 +470,7 @@ max_targets = 3
 id = "sink_beneath"
 name = "Sink Beneath"
 icon_id = "sink-beneath"
+vfx_id = "sink-beneath"
 tooltip = "Melt into a pool for {duration} ({dispel}): immune to damage and crowd control, moving {percent} slower. You cannot cast, and your Cadence neither rises nor fades. Off the global cooldown."
 target_type = "Self"
 resource = "None"
@@ -476,6 +494,7 @@ effects = [
 id = "nacre_mantle"
 name = "Nacre Mantle"
 icon_id = "nacre-mantle"
+vfx_id = "nacre-mantle"
 tooltip = "Draw plates of mother-of-pearl over yourself: take {percent} less damage for {duration} ({dispel}). Off the global cooldown."
 target_type = "Self"
 resource = "None"
@@ -495,6 +514,7 @@ effects = [{ type = "DamageTaken", percent = -30, duration_ms = 8_000 }]
 id = "freshet"
 name = "Freshet"
 icon_id = "freshet"
+vfx_id = "freshet"
 tooltip = "Call up a spring of fresh water: heal yourself for {heal}. Off the global cooldown. Costs {cost}."
 target_type = "Self"
 resource = "Cadence"
@@ -515,6 +535,7 @@ effects = [{ type = "Heal", amount = 3_000 }]
 id = "wavecrest_glide"
 name = "Wavecrest Glide"
 icon_id = "wavecrest-glide"
+vfx_id = "wavecrest-glide"
 tooltip = "Ride a wave {distance} the way you are moving (ahead if you stand still). Off the global cooldown."
 target_type = "Self"
 resource = "None"
@@ -533,6 +554,7 @@ effects = [{ type = "Dash", distance_mm = 12_000, duration_ms = 400 }]
 id = "flowing_stride"
 name = "Flowing Stride"
 icon_id = "flowing-stride"
+vfx_id = "flowing-stride"
 tooltip = "Shake off your roots and slows and ignore new ones for {duration}, moving {percent} faster ({dispel}). Off the global cooldown."
 target_type = "Self"
 resource = "None"
@@ -560,7 +582,8 @@ effects = [
 id = "clearwater_rinse"
 name = "Clearwater Rinse"
 icon_id = "clearwater-rinse"
-tooltip = "Rinse up to {cleanse_max} harmful effects off a friend within {range}: any dispel type, roots and slows too, never a stun, incapacitate, fear or silence. Each one washed away heals them and builds Cadence."
+vfx_id = "clearwater-rinse"
+tooltip = "Rinse up to {cleanse_max} harmful effects off a friend within {range}: any dispel type, roots and slows too, never a stun, incapacitate, fear or silence. Each one washed away heals them {cleanse_heal} and builds {cleanse_gain}."
 target_type = "Friendly"
 resource = "None"
 resource_cost = 0
@@ -590,6 +613,7 @@ on_each = [
 id = "clearing_refrain"
 name = "Clearing Refrain"
 icon_id = "clearing-refrain"
+vfx_id = "clearing-refrain"
 tooltip = "Sing a rain over a point within {range}: {area}, you included, lose {cleanse_max} harmful effect each, a root or slow included, never a stun, incapacitate, fear or silence."
 target_type = "Ground"
 resource = "None"
@@ -613,6 +637,7 @@ max_targets = 2
 id = "hollow_of_the_wave"
 name = "Hollow of the Wave"
 icon_id = "hollow-of-the-wave"
+vfx_id = "hollow-of-the-wave"
 tooltip = "Shelter a friend within {range} in the curl of a wave for {duration} ({dispel}): they take {percent} less damage, and no knockback or pull moves them."
 target_type = "Friendly"
 resource = "None"

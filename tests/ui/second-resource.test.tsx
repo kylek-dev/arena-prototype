@@ -6,6 +6,7 @@ import {
   costMark,
   finisherMark,
   secondResource,
+  spendMark,
   thresholdMark,
 } from "../../web/src/domain/units/second-resource";
 import { UnitFrame } from "../../web/src/features/unit-frames/UnitFrame";
@@ -366,4 +367,83 @@ it("a cost mark needs a class paying some spells in health and a cost inside the
   expect(costMark("d", "Ire", 100, classes, spells)).toBeNull();
   expect(costMark("a", "Ire", 0, classes, spells)).toBeNull();
   expect(costMark("a", "Mana", 100, classes, spells)).toBeNull();
+});
+
+it("the Tidesinger's Cadence bar is its own (cerulean) and marks where its spenders open, from its kit", () => {
+  const tidesinger = classRow("tidesinger");
+  const [cadence] = tidesinger.resources;
+  expect(tidesinger.resources.map((r) => r.id)).toEqual(["Cadence"]);
+  // Its beat (Call and Response) keeps the rhythm on Cadence; no finisher,
+  // threshold or health cost: the least any ability of its kit costs
+  // (Saltmouth's 10).
+  expect(tidesinger.passives.some((p) => p.beat?.resource === "Cadence")).toBe(true);
+  expect(thresholdMark("tidesinger", "Cadence", cadence.max)).toBeNull();
+  expect(costMark("tidesinger", "Cadence", cadence.max)).toBeNull();
+  const kit = new Set(tidesinger.kit);
+  const least = Math.min(
+    ...SPELLS.filter((s) => kit.has(s.index) && s.resource === "Cadence" && s.cost > 0).map(
+      (s) => s.cost,
+    ),
+  );
+  expect(least).toBe(10);
+  expect(spendMark("tidesinger", "Cadence", cadence.max)).toEqual({ min: least, percent: least });
+  const unit = (value: number) => ({
+    id: "ts",
+    name: "Tidesinger",
+    health: 20_000,
+    maxHealth: tidesinger.healthPool,
+    resource: value,
+    maxResource: cadence.max,
+    resources: [{ id: cadence.id, value, max: cadence.max }],
+    classId: "tidesinger",
+  });
+  const { container } = render(<UnitFrame role="target" unit={unit(5)} />);
+  expect(container.querySelector(".second-resource")).toBeNull();
+  const primary = screen.getByRole("meter", { name: "target resource" });
+  expect(primary.getAttribute("data-resource")).toBe("Cadence");
+  expect((primary.querySelector(".resource-mark") as HTMLElement).style.left).toBe(`${least}%`);
+  expect(primary.classList.contains("ready")).toBe(false);
+  cleanup();
+  render(<UnitFrame role="player" unit={unit(least)} />);
+  expect(screen.getByRole("meter", { name: "player resource" }).classList.contains("ready")).toBe(
+    true,
+  );
+});
+
+it("a spend mark needs a beat on the resource and a cost inside the pool", () => {
+  const row = (id: string, kit: number[], beat: boolean) =>
+    ({
+      id,
+      resources: [{ id: "Lilt", max: 100, start: 30 }],
+      kit,
+      passives: beat
+        ? [
+            {
+              id: "p",
+              name: "P",
+              icon: null,
+              beat: { resource: "Lilt", amount: 8, windowMs: 3000 },
+            },
+          ]
+        : [],
+    }) as unknown as ClassRow;
+  const spell = (index: number, extra: Partial<SpellRow>) =>
+    ({ index, resource: "None", cost: 0, ...extra }) as SpellRow;
+  const spells = [
+    spell(0, { resource: "Lilt", cost: 25 }),
+    spell(1, { resource: "Lilt", cost: 15 }),
+    spell(2, { resource: "Lilt", cost: 100 }),
+  ];
+  const classes = [row("a", [0, 1], true), row("b", [0, 1], false), row("c", [2], true)];
+  expect(spendMark("a", "Lilt", 100, classes, spells)).toEqual({ min: 15, percent: 15 });
+  expect(spendMark("a", "Lilt", 50, classes, spells)).toEqual({ min: 15, percent: 30 });
+  // No beat: no mark (the Gladiator's Momentum, the Necromancer's
+  // Suffering stay bare).
+  expect(spendMark("b", "Lilt", 100, classes, spells)).toBeNull();
+  expect(spendMark("gladiator", "Momentum", 100)).toBeNull();
+  expect(spendMark("necromancer", "Suffering", 100)).toBeNull();
+  // The whole pool, no pool, or another resource: none.
+  expect(spendMark("c", "Lilt", 100, classes, spells)).toBeNull();
+  expect(spendMark("a", "Lilt", 0, classes, spells)).toBeNull();
+  expect(spendMark("a", "Mana", 100, classes, spells)).toBeNull();
 });

@@ -205,6 +205,13 @@ describe("the template filler", () => {
         "pay_rate",
         "cleanse_max",
         "transfer",
+        "zone_linger",
+        "zone_pull",
+        "zone_dispel",
+        "depleted_percent",
+        "depleted_time",
+        "cleanse_heal",
+        "cleanse_gain",
       ].sort(),
     );
   });
@@ -1100,6 +1107,94 @@ describe("the template filler", () => {
       "depleted_gain",
       "transfer",
       "cleanse_max",
+    ])
+      expect(() => fillTooltip(`{${token}}`, bare), token).toThrow(/no value/);
+  });
+
+  it("reads zone pulls, lingering slows and dispels, shield breaks and cleanse rewards (Tidesinger step f)", () => {
+    const tide = spell({
+      dispel: "Magic",
+      effects: [
+        {
+          type: "Shield",
+          amount: 5400,
+          durationMs: 8000,
+          onDepleted: {
+            to: "Bearer",
+            effects: [{ type: "MovementSpeed", percent: 30, durationMs: 3000 }],
+          },
+        },
+        {
+          type: "Cleanse",
+          types: ["Magic", "Poison"],
+          includeControl: false,
+          max: 3,
+          onEach: [
+            { to: "Bearer", effects: [{ type: "Heal", amount: 900 }] },
+            { to: "Caster", effects: [{ type: "GainResource", resource: "Cadence", amount: 5 }] },
+          ],
+        },
+      ] as Effect[],
+      area: {
+        shape: { type: "AtPoint", radiusMm: 7000 },
+        affects: "Enemies",
+        maxTargets: 3,
+        zoneMs: 6000,
+        zoneEffects: [
+          { type: "MovementSpeed", percent: -50, durationMs: 1000 },
+          { type: "Pull", to: "Centre", distanceMm: 3000, durationMs: 300 },
+        ],
+      } as SpellArea,
+    });
+    expect(
+      fillTooltip(
+        "{zone_linger}; {zone_pull}; {zone_dispel}; {depleted_percent}; {depleted_time}; {cleanse_heal}; {cleanse_gain.2}",
+        tide,
+      ),
+    ).toBe("1 second; 3 m; Magic; 30%; 3 seconds; 900; 5 Cadence");
+    // Nothing of the kind, no value.
+    for (const token of [
+      "zone_linger",
+      "zone_pull",
+      "zone_dispel",
+      "depleted_percent",
+      "depleted_time",
+      "cleanse_heal",
+      "cleanse_gain",
+    ])
+      expect(() => fillTooltip(`{${token}}`, spell({})), token).toThrow(/no value/);
+    // A zone that only speeds units up lingers no slow; one without a
+    // dispel type names none; a shield whose break gives a resource and a
+    // cleanse that gives nothing per effect fill neither.
+    const bare = spell({
+      effects: [
+        {
+          type: "Shield",
+          amount: 100,
+          durationMs: 1000,
+          onDepleted: {
+            to: "Caster",
+            effects: [{ type: "GainResource", resource: "Blood", amount: 10 }],
+          },
+        },
+        { type: "Cleanse", types: ["Magic"], max: 1 },
+      ] as Effect[],
+      area: {
+        shape: { type: "AtPoint", radiusMm: 5000 },
+        affects: "Allies",
+        maxTargets: 3,
+        zoneMs: 6000,
+        zoneEffects: [{ type: "MovementSpeed", percent: 30, durationMs: 1000 }],
+      } as SpellArea,
+    });
+    for (const token of [
+      "zone_linger",
+      "zone_pull",
+      "zone_dispel",
+      "depleted_percent",
+      "depleted_time",
+      "cleanse_heal",
+      "cleanse_gain",
     ])
       expect(() => fillTooltip(`{${token}}`, bare), token).toThrow(/no value/);
   });

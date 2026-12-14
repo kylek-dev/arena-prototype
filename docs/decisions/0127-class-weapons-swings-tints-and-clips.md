@@ -1,6 +1,6 @@
 # ADR 0127: Class weapons, swing arcs, look tints and clips in the visuals registry
 
-Date: 2026-12-13. **Status: proposed (implemented on `auto/gladiator-visuals`, Phase 3 Gladiator step e, extended for the Nightblade on `auto/nightblade-visuals`, its step e, for the Sunwarden on `auto/sunwarden-visuals`, its step e, for the Necromancer and its Ghouls on `auto/necromancer-visuals`, its step e, for the Riftcaller and its Tears on `auto/riftcaller-visuals`, its step e, for the PlagueDoctor on `auto/plaguedoctor-visuals`, its step e, and for the Bloodbinder on `auto/bloodbinder-visuals`, its step e, of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)); the looks are pending the user's review ([UI-REVIEW.md](../UI-REVIEW.md)); two points were decided by the user on 2026-12-13 (see "Decided").** Extends [ADR 0122](0122-spell-visuals-registry.md) (the visuals registry). Builds on [ADR 0053](0053-finished-character-kits.md) (finished kits, the greatsword in `socket_weapon_r`), [ADR 0099](0099-melee-auto-attacks.md) (weapon swings), [ADR 0104](0104-immunity-break-free-and-parry.md) (parries), [ADR 0106](0106-movement.md) (displacements) and [ADR 0125](0125-attack-input-per-class.md) (the attack input).
+Date: 2026-12-13. **Status: proposed (implemented on `auto/gladiator-visuals`, Phase 3 Gladiator step e, extended for the Nightblade on `auto/nightblade-visuals`, its step e, for the Sunwarden on `auto/sunwarden-visuals`, its step e, for the Necromancer and its Ghouls on `auto/necromancer-visuals`, its step e, for the Riftcaller and its Tears on `auto/riftcaller-visuals`, its step e, for the PlagueDoctor on `auto/plaguedoctor-visuals`, its step e, and for the Bloodbinder on `auto/bloodbinder-visuals`, its step e, for the Tidesinger on `auto/tidesinger-visuals`, its step e, of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)); the looks are pending the user's review ([UI-REVIEW.md](../UI-REVIEW.md)); two points were decided by the user on 2026-12-13 (see "Decided").** Extends [ADR 0122](0122-spell-visuals-registry.md) (the visuals registry). Builds on [ADR 0053](0053-finished-character-kits.md) (finished kits, the greatsword in `socket_weapon_r`), [ADR 0099](0099-melee-auto-attacks.md) (weapon swings), [ADR 0104](0104-immunity-break-free-and-parry.md) (parries), [ADR 0106](0106-movement.md) (displacements) and [ADR 0125](0125-attack-input-per-class.md) (the attack input).
 
 ## Context
 
@@ -292,6 +292,56 @@ The weapon was already in hand: every finished kit held the Gladiator's greatswo
   file. No protocol or rules change.
 - **Hiding is unchanged.** A pulse needs both its ends shown, a cost's
   bleed its payer.
+
+## The Tidesinger (Phase 3 Tidesinger step e, 2026-12-14, proposed)
+
+- **Its looks are data.** 22 looks of its own, one per ability, in the
+  sea's deep blue-green and foam white with pearl highlights: every glow
+  the deep sea (`cerulean-1`), the slate swell (`stone-1`) or the abyss
+  (`teal-1`), under a foam-white (`night-12`), spray (`stone-7`),
+  sea-foam (`teal-5`) or pearl-nacre (`arcane-6`) core. It never uses a
+  sky swatch (the Riftcaller's cold white-blue) or the Necromancer's teal
+  glows (`teal-2`, `-3`), ember, gold or leaf (tested). Every spell plays
+  the cast gesture but Wavecrest Glide, Flowing Stride (the run plays from
+  the movement) and Sink Beneath (no melt clip). No `[classes]` entry: it
+  holds nothing and swings nothing. Its 11 lasting marks join the
+  cross-class look-alike test; Breakwater Veil's wall, Sunken Bell's rings,
+  Saltlash's salt and Shoalsleep Air's motes were moved apart in motion
+  from the Necromancer's Ossuary Mantle, Funeral March and Dread
+  Visitation, the PlagueDoctor's Slumber Phial, the Bloodbinder's
+  Bloodless Swoon and the Riftcaller's Bent Haven, whose glows sit near
+  its own.
+- **Its peels read as water moving.** Spindrift Ring sweeps a 360° ring of
+  foam round her; Floodtide Canticle turns a column of water about her
+  for as long as she sings (a channelled swing's `spin`); Rolling Breaker,
+  Dragging Eddy's end-of-zone pull, Drawn Ashore and Wavecrest Glide leave
+  a ribbon behind each unit moved (the `trail` part, from the state);
+  Dragging Eddy turns a fast six-armed whirlpool glyph in its circle.
+- **A timed cast shows its footprint** (new, for every class:
+  `ground_areas::casting`). While a timed cast runs whose spell's area is
+  a circle at its ground point or a line, its footprint lies on the
+  ground as a telegraph in the side's colour (teal for the viewer's team,
+  ember for the other, ADR 0102): Brimwater's 8 m ring where it will land
+  (with its look's glyph inside, `spell_vfx`), Rolling Breaker's 18 m ×
+  4 m strip from the caster toward its target (else along its facing).
+  Today no other class has such a cast (the test fixture's Ground Mend
+  does). Built from the cast state already on the wire (`point`,
+  `target`); a hidden caster's cast draws none. A line's frame and fill
+  are new meshes in `ground_areas.rs`; a line's lasting area and cone
+  telegraphs are still not drawn.
+- **The beat is shown** (new: the registry's `tempo` table, `beat =
+  "<look>"`, for every class). While a fighter's beat is open (its last
+  on-GCD spell's school and the ticks left, already on the wire, ADR
+  0108), the look's motes lie under it, pulsing, for every viewer who
+  sees it: `on-the-beat`, a wide ring of eight pearl droplets (the kit's
+  "pulsing ring of droplets under her, visible to everyone"). Checked: the
+  look exists and has an `aura` part. No look named, no ring.
+- **Data version.** The class file changes its `vfx_id`s, three tooltips
+  and the guide (hashed with combat data, so the data version moves);
+  tints, clips, the footprints and the beat look stay client-side. No
+  protocol or rules change.
+- **Hiding is unchanged.** The beat ring and a cast's footprint need their
+  unit shown.
 
 ## Alternatives considered
 

@@ -7229,6 +7229,77 @@ fn tooltip_templates_read_health_costs_links_refunds_and_transfers() {
     }
 }
 
+/// The placeholders Tidesinger step f added (ADR 0121, amended): a
+/// zone's rule slow time, rule move and dispel type, what a used-up shield
+/// lays (its percent and time), and what a cleanse gives for each effect
+/// it removes (a heal, a resource). Read from the shipped Tidesinger's
+/// abilities, refused on an ability without them; the page's filler has
+/// the same tests on synthetic spells.
+#[test]
+fn tooltip_templates_read_zone_pulls_shield_breaks_and_cleanse_rewards() {
+    let data = CombatData::embedded();
+    let class = data.class_of(Class::Tidesinger).unwrap();
+    let ability = |id: &str| class.abilities.iter().find(|a| a.id == id).unwrap();
+    for (id, template) in [
+        ("dragging_eddy", "{zone_linger} {zone_pull} {zone_dispel}"),
+        (
+            "breakwater_veil",
+            "{depleted_percent} {depleted_time} {depleted_percent.1} {depleted_time.1}",
+        ),
+        (
+            "clearwater_rinse",
+            "{cleanse_heal} {cleanse_gain} {cleanse_heal.1} {cleanse_gain.1}",
+        ),
+    ] {
+        let errors = crate::tooltip::check(template, ability(id), Some(class));
+        assert!(errors.is_empty(), "{id}: {template}: {errors:?}");
+    }
+    let probe = ability("mounting_swell");
+    for (template, expected) in [
+        ("{zone_linger}", "the ability has no zone_linger"),
+        ("{zone_pull}", "the ability has no zone_pull"),
+        ("{zone_dispel}", "the ability has no zone_dispel"),
+        ("{depleted_percent}", "no effect of the ability has a"),
+        ("{depleted_time}", "no effect of the ability has a"),
+        ("{cleanse_heal}", "no effect of the ability has a"),
+        ("{cleanse_gain.1}", "effect 1 has no cleanse_gain"),
+    ] {
+        let errors = crate::tooltip::check(template, probe, Some(class));
+        assert!(
+            errors.iter().any(|e| e.contains(expected)),
+            "{template}: {errors:?}"
+        );
+    }
+    // Clearing Refrain's cleanse gives nothing per effect; a shield without
+    // an on-break effect (the Bloodbinder's Clotting Ward gives Blood, no
+    // speed) and a zone without a move or a slow fill neither.
+    let bloodbinder = data.class_of(Class::Bloodbinder).unwrap();
+    let ward = bloodbinder
+        .abilities
+        .iter()
+        .find(|a| a.id == "clotting_ward")
+        .unwrap();
+    let font = bloodbinder
+        .abilities
+        .iter()
+        .find(|a| a.id == "crimson_font")
+        .unwrap();
+    for (ability, template) in [
+        (ability("clearing_refrain"), "{cleanse_heal}"),
+        (ability("clearing_refrain"), "{cleanse_gain}"),
+        (ward, "{depleted_percent}"),
+        (ward, "{depleted_time}"),
+        (font, "{zone_pull}"),
+        (font, "{zone_linger}"),
+    ] {
+        assert!(
+            !crate::tooltip::check(template, ability, Some(class)).is_empty(),
+            "{}: {template}",
+            ability.id
+        );
+    }
+}
+
 /// The placeholders Riftcaller step f added (ADR 0121, amended): an
 /// anchor kind's lifetime, cap (raised, on the ability raising it) and
 /// reach, a cast gain, a zone's rule damage, pulse and slow, a passive
@@ -7457,7 +7528,8 @@ fn every_shipped_class_has_a_complete_guide() {
             || class.id == "necromancer"
             || class.id == "riftcaller"
             || class.id == "plaguedoctor"
-            || class.id == "bloodbinder";
+            || class.id == "bloodbinder"
+            || class.id == "tidesinger";
         assert_eq!(guide.checked, checked, "{}: guide.checked", class.id);
     }
 }
@@ -9003,8 +9075,8 @@ const TIDESINGER_KIT: &str = include_str!("../../../docs/classes/tidesinger.md")
 /// heals and peels reach 3, Clearing Refrain 2; no cleanse lifts crowd
 /// control but roots; Floodtide Canticle a standing channel that cleanses
 /// and builds 20 Cadence on completion; Call and Response the passive.
-/// Playable (its bots play the kit, ADR 0126), its guide unchecked until
-/// step f. Names and shapes only, never numbers.
+/// Playable (its bots play the kit, ADR 0126), its guide checked in step
+/// f. Names and shapes only, never numbers.
 #[test]
 fn the_tidesinger_data_holds_its_kit_file() {
     use crate::dispel::DispelType;
@@ -9180,7 +9252,7 @@ fn the_tidesinger_data_holds_its_kit_file() {
     )));
     assert!(file.playable && !file.fixture);
     assert!(data.is_playable(Class::Tidesinger) && data.is_offered(Class::Tidesinger));
-    assert!(!file.guide.checked, "checked in step f");
+    assert!(file.guide.checked, "checked in step f");
 }
 
 /// The attack input of a class (ADR 0125, the user's decision 2026-12-13):
@@ -10410,4 +10482,138 @@ fn the_bloodbinder_guide_matches_its_data() {
             guide.counterplay
         );
     }
+}
+
+/// The Tidesinger's guide (Phase 3 step f, ADR 0124) says what its data
+/// does: Cadence's bounds and start, Lilting Rill's gain, the beat's window
+/// and gain (Call and Response), the decay's pause and rate; Mounting
+/// Swell's cost and Floodtide Canticle's channel; Nacre Mantle's reduction
+/// and time, Sink Beneath's time, Clearwater Rinse's cooldown and count.
+/// A retune that leaves one of its typed numbers stale fails here.
+#[test]
+fn the_tidesinger_guide_matches_its_data() {
+    let data = CombatData::embedded();
+    let class = data.class_of(Class::Tidesinger).unwrap();
+    let guide = &class.guide;
+    assert!(guide.checked);
+    let ability = |id: &str| {
+        class
+            .abilities
+            .iter()
+            .find(|a| a.id == id)
+            .unwrap_or_else(|| panic!("{id}"))
+    };
+    let seconds = |ms: u32| format!("{}", f64::from(ms) / 1_000.0);
+    let contains = |text: &str, phrase: &str| {
+        assert!(text.contains(phrase), "{phrase:?} in {text:?}");
+    };
+    // Resource: Cadence's bounds and start, Lilting Rill's gain, the beat,
+    // the decay.
+    let cadence = &class.resources[0];
+    assert_eq!(cadence.id, "Cadence");
+    let rill = ability("lilting_rill")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::GainResource { amount, .. } => Some(*amount),
+            _ => None,
+        })
+        .unwrap();
+    let (beat, window) = class
+        .passives
+        .iter()
+        .flat_map(|p| &p.effects)
+        .find_map(|e| match e {
+            PassiveEffectData::ResourceGain { gain, .. } if gain.trigger == GainTrigger::OnBeat => {
+                Some((gain.amount, gain.window_ms.unwrap()))
+            }
+            _ => None,
+        })
+        .unwrap();
+    let decay = cadence.decay.unwrap();
+    assert_eq!(decay.every_ms, 1_000, "the guide says a second");
+    assert_eq!(decay.when, DecayWhen::NoSpellCompleted);
+    let after = seconds(decay.after_ms.unwrap());
+    for phrase in [
+        format!("Cadence 0–{}, {} at the start", cadence.max, cadence.start),
+        format!("(Lilting Rill +{rill})"),
+        format!(
+            "a spell within {} s of one of the other school is on the beat, +{beat}",
+            seconds(window)
+        ),
+        format!(
+            "After {after} s with no spell completed it drops {} a second",
+            decay.amount
+        ),
+    ] {
+        contains(&guide.resource, &phrase);
+    }
+    // The burst: Mounting Swell's cost, Floodtide Canticle's channel.
+    let swell = ability("mounting_swell");
+    assert_eq!(swell.resource, "Cadence");
+    let floodtide = ability("floodtide_canticle");
+    assert!(floodtide.channel.is_some());
+    let channel = seconds(floodtide.cast_time_ms);
+    for phrase in [
+        format!("Mounting Swell ({} Cadence)", swell.resource_cost),
+        format!("Floodtide Canticle ({channel} s)"),
+    ] {
+        contains(&guide.burst, &phrase);
+    }
+    // The defensive trade: Nacre Mantle's reduction and time, Sink
+    // Beneath's immunity, Clearwater Rinse's cooldown.
+    let (nacre, nacre_ms) = ability("nacre_mantle")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::DamageTaken {
+                percent,
+                duration_ms,
+                ..
+            } => Some((percent.unsigned_abs(), *duration_ms)),
+            _ => None,
+        })
+        .unwrap();
+    let sink = ability("sink_beneath")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::Immunity { duration_ms, .. } => Some(*duration_ms),
+            _ => None,
+        })
+        .unwrap();
+    let rinse = ability("clearwater_rinse");
+    let rinse_max = rinse
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::Cleanse { max: Some(max), .. } => Some(*max),
+            _ => None,
+        })
+        .unwrap();
+    let every = seconds(rinse.cooldown_ms);
+    for phrase in [
+        format!("Nacre Mantle ({nacre}%, {} s)", seconds(nacre_ms)),
+        format!("Sink Beneath (immune, {} s)", seconds(sink)),
+        format!("Clearwater Rinse every {every} s"),
+    ] {
+        contains(&guide.defensive, &phrase);
+    }
+    // Strengths: the Rinse's count and cooldown; weaknesses: the channel.
+    assert!(
+        guide
+            .strengths
+            .iter()
+            .any(|point| point.contains(&format!("up to {rinse_max} effects every {every} s"))),
+        "{:?}",
+        guide.strengths
+    );
+    assert!(
+        guide
+            .weaknesses
+            .iter()
+            .any(|point| point.contains(&format!("a {channel} s channel"))),
+        "{:?}",
+        guide.weaknesses
+    );
 }

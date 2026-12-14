@@ -63,6 +63,9 @@ pub(crate) struct File {
     /// Looks drawn for what a cast costs (ADR 0108), for every class.
     #[serde(default)]
     pub costs: Costs,
+    /// Looks drawn for a fighter's tempo (ADR 0108), for every class.
+    #[serde(default)]
+    pub tempo: Tempo,
     pub vfx: BTreeMap<String, Parts>,
 }
 
@@ -74,6 +77,17 @@ pub(crate) struct File {
 pub(crate) struct Costs {
     #[serde(default)]
     pub health: Option<String>,
+}
+
+/// Looks drawn for a fighter's tempo: `beat`, the motes under a fighter
+/// while its beat is open (ADR 0108: the Tidesinger's Call and Response,
+/// the next spell of its other school is on the beat), in the look's own
+/// tint, else the schoolless swatches.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Tempo {
+    #[serde(default)]
+    pub beat: Option<String>,
 }
 
 /// The weapon model a fighter holds when its class names none: none
@@ -379,6 +393,8 @@ pub(crate) struct Registry {
     procs: Vec<Option<Look>>,
     /// The burst on a caster paying a health cost, if the file names one.
     health_cost: Option<Look>,
+    /// The motes under a fighter whose beat is open, if the file names one.
+    beat: Option<Look>,
     held: Option<String>,
 }
 
@@ -462,6 +478,11 @@ impl Registry {
             .health
             .as_deref()
             .map(|id| look_of(&file, id, false, (&none.core, &none.glow)));
+        let beat = file
+            .tempo
+            .beat
+            .as_deref()
+            .map(|id| look_of(&file, id, false, (&none.core, &none.glow)));
         Ok(Self {
             limits: file.limits,
             body: file.body,
@@ -471,6 +492,7 @@ impl Registry {
             anchors,
             procs,
             health_cost,
+            beat,
             held: file.held.default,
         })
     }
@@ -497,6 +519,12 @@ impl Registry {
     /// the file names one (`costs.health`).
     pub(crate) fn health_cost(&self) -> Option<&Look> {
         self.health_cost.as_ref()
+    }
+
+    /// The motes drawn under a fighter while its beat is open, if the file
+    /// names one (`tempo.beat`).
+    pub(crate) fn beat(&self) -> Option<&Look> {
+        self.beat.as_ref()
     }
 
     /// The looks of units of `kind`: none for a unit without an entry.
@@ -735,6 +763,17 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
             )),
             Some(parts) if parts.impact.is_none() => errors.push(format!(
                 "{PATH}: `costs.health` `{id}` has no `impact` part to draw"
+            )),
+            Some(_) => {}
+        }
+    }
+    if let Some(id) = &file.tempo.beat {
+        match file.vfx.get(id) {
+            None => errors.push(format!(
+                "{PATH}: `tempo.beat` `{id}` is not a look of `vfx`"
+            )),
+            Some(parts) if parts.aura.is_none() => errors.push(format!(
+                "{PATH}: `tempo.beat` `{id}` has no `aura` part to draw"
             )),
             Some(_) => {}
         }

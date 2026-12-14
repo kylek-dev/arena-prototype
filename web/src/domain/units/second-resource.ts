@@ -4,7 +4,9 @@
 // and spell tables; the mark on either bar where a threshold passive of
 // the class turns on (ADR 0108: Brimming at 80 Flux); and, for a class
 // paying some spells in health, where its resource spells open (the
-// Bloodbinder's 10 Blood). Nothing here names a resource.
+// Bloodbinder's 10 Blood); and, for a class keeping a beat on a resource,
+// where its spenders open (the Tidesinger's 10 Cadence). Nothing here
+// names a resource.
 
 import { CLASSES, SPELLS, type ClassRow } from "../../generated/spells.js";
 import type { UnitResource } from "./selection";
@@ -124,6 +126,50 @@ function computeCostMark(
   let min = Infinity;
   for (const spell of own)
     if (spell.resource === resource && spell.cost > 0) min = Math.min(min, spell.cost);
+  if (!Number.isFinite(min) || min >= max) return null;
+  return { min, percent: (min / max) * 100 };
+}
+
+/** The shipped tables' spend marks, by class, resource and maximum. */
+const SPEND_MARKS = new Map<string, { min: number; percent: number } | null>();
+
+/** Where a bar marks `resource` (0–100 % of `max`) for a class whose
+ * passive keeps a beat on it (ADR 0108: the Tidesinger's Call and
+ * Response): the least any ability of its kit costs of it, where its
+ * spenders open (Saltmouth's 10 Cadence), so the bar tells whether the
+ * rhythm has built enough to spend while it decays. `null` for a class
+ * without a beat on the resource, or when no ability costs it or the
+ * least is the whole pool. */
+export function spendMark(
+  classId: string | undefined,
+  resource: string,
+  max: number,
+  classes: readonly ClassRow[] = CLASSES,
+  spells: typeof SPELLS = SPELLS,
+): { min: number; percent: number } | null {
+  const shipped = classes === CLASSES && spells === SPELLS;
+  const key = `${classId ?? ""}|${resource}|${max}`;
+  if (shipped && SPEND_MARKS.has(key)) return SPEND_MARKS.get(key) ?? null;
+  const mark = computeSpendMark(classId, resource, max, classes, spells);
+  if (shipped) SPEND_MARKS.set(key, mark);
+  return mark;
+}
+
+function computeSpendMark(
+  classId: string | undefined,
+  resource: string,
+  max: number,
+  classes: readonly ClassRow[],
+  spells: typeof SPELLS,
+): { min: number; percent: number } | null {
+  const row = classOf(classId, resource, classes);
+  if (!row || max <= 0) return null;
+  if (!row.passives.some((passive) => passive.beat?.resource === resource)) return null;
+  const kit = new Set(row.kit);
+  let min = Infinity;
+  for (const spell of spells)
+    if (kit.has(spell.index) && spell.resource === resource && spell.cost > 0)
+      min = Math.min(min, spell.cost);
   if (!Number.isFinite(min) || min >= max) return null;
   return { min, percent: (min / max) * 100 };
 }

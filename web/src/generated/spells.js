@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "1f3610cb43d26939";
+export const DATA_VERSION = "0360132e5deaae68";
 
 /** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
 export const DEFAULT_CLASS = "test";
@@ -297,18 +297,18 @@ export const CLASSES = [
     includeTags: [],
     kit: [154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 323],
     attack: { spell: "saltlash" },
-    passives: [{ id: "call_and_response", name: "Call and Response", icon: "call-and-response" }],
+    passives: [{ id: "call_and_response", name: "Call and Response", icon: "call-and-response", beat: { resource: "Cadence", amount: 8, windowMs: 3000 } }],
     guide: {
       role: "Healer of water and song: the best single-target cleanser, with two spell schools so one interrupt never stops her healing, and small area peels.",
-      resource: "Cadence (0–100) starts at 30. Song spells and alternating schools on the beat build it; Tide spells spend it. When no spell completes for 4 s it drops 10 a second, so stuns, fears and kiting drain it.",
+      resource: "Cadence 0–100, 30 at the start. Song spells build it (Lilting Rill +12); a spell within 3 s of one of the other school is on the beat, +8. Tide spells spend it. After 4 s with no spell completed it drops 10 a second.",
       opener: "Lilting Rill your partner, Saltlash the enemy healer on the beat, Rill yourself. When your partner commits, Dragging Eddy under their melee and hold Sunken Bell, or Shoalsleep Air the enemy healer.",
-      burst: "Under attack: keep rills rolling, weave Mounting Swell on the beat, Breakwater Veil the target, and channel Floodtide Canticle for their major burst. Spindrift Ring or Rolling Breaker pushes melee off.",
-      defensive: "Nacre Mantle against a mini-burst, Sink Beneath against a major one, Freshet on top; Wavecrest Glide and Flowing Stride reach pillars. Clearwater Rinse every 8 s keeps your partner free of damage over time and roots.",
+      burst: "Under attack: keep rills rolling, weave Mounting Swell (25 Cadence) on the beat, Breakwater Veil the target, and channel Floodtide Canticle (4 s) for their major burst. Spindrift Ring or Rolling Breaker pushes melee off.",
+      defensive: "Nacre Mantle (30%, 8 s) for a mini-burst, Sink Beneath (immune, 4 s) for a major one, Freshet on top; Wavecrest Glide or Flowing Stride to a pillar. Clearwater Rinse every 8 s keeps your partner clear of damage over time and roots.",
       reset: "Rebuild Cadence with Rill and Saltlash on the beat and never let it decay: keep pressing cheap spells. Wait for Floodtide Canticle and Sink Beneath before the next fight.",
-      strengths: ["Best single-target cleanser against damage over time and roots", "Two schools: one interrupt does not stop her healing", "Three small area peels against double melee"],
+      strengths: ["Best single-target cleanser: up to 3 effects every 8 s, roots included", "Two schools: one interrupt does not stop her healing", "Three small area peels against double melee"],
       weaknesses: ["Lower single-target healing than other healers", "Cadence decays under crowd control", "Her group heal is a 4 s channel standing still", "No area damage; her peels share one Displacement DR"],
       counterplay: ["Interrupt Tide at high Cadence, Song when Floodtide Canticle starts", "Stun or fear her early to start the Cadence decay", "Bait Clearwater Rinse with a cheap debuff first", "Lean on stuns and fears: her cleanses never lift them"],
-      checked: false,
+      checked: true,
     },
   },
   {
@@ -4808,7 +4808,7 @@ export const SPELLS = [
     cost: 0,
     channel: { pulses: 8, movePercent: 100, follow: true, onComplete: [{ type: "Cleanse", types: ["Magic", "Poison", "Curse", "Bleed"], includeControl: false, max: 1 }] },
     area: { shape: { type: "AroundCaster", radiusMm: 12000 }, affects: "Allies", maxTargets: 3 },
-    tooltip: "Channel a rising song for {cast}, standing: {pulses} pulses heal {area}, you first, {heal} each. Sung to the end, it washes one harmful effect off each of them (never crowd control) and builds {cast_gain}.",
+    tooltip: "Channel a rising song for {cast}, standing: {pulses} heal {area}, you first, {heal} each. Sung to the end, it washes one harmful effect off each of them (never crowd control) and builds {cast_gain}.",
     castMs: 4000,
     cooldownMs: 120000,
     gcd: "Normal",
@@ -4835,7 +4835,7 @@ export const SPELLS = [
     target: "FriendlyNotSelf",
     resource: "Cadence",
     cost: 20,
-    tooltip: "Raise a wall of water before an ally within {range} (never yourself): it absorbs {absorb} damage for {duration} ({dispel}). Broken through, it speeds the ally away for a moment. Costs {cost}.",
+    tooltip: "Raise a wall of water before an ally within {range} (never yourself): it absorbs {absorb} damage for {duration} ({dispel}). Broken through, the ally moves {depleted_percent} faster for {depleted_time}. Costs {cost}.",
     castMs: 0,
     cooldownMs: 30000,
     gcd: "Normal",
@@ -5028,7 +5028,7 @@ export const SPELLS = [
     resource: "Cadence",
     cost: 15,
     area: { shape: { type: "AtPoint", radiusMm: 7000 }, affects: "Enemies", maxTargets: 3, zoneMs: 6000, zoneEffects: [{ type: "MovementSpeed", percent: -50, durationMs: 1000 }, { type: "Pull", to: "Centre", distanceMm: 3000, durationMs: 300 }] },
-    tooltip: "Open a whirlpool at a point within {range} for {zone}: {area} are {zone_slow} slower, a moment longer after leaving. As it ends, those still inside are dragged toward its centre. Costs {cost}.",
+    tooltip: "Open a whirlpool at a point within {range} for {zone}: {area} are {zone_slow} slower, for {zone_linger} more after leaving ({zone_dispel}). As it ends, those still inside are dragged {zone_pull} toward its centre. Costs {cost}.",
     castMs: 0,
     cooldownMs: 12000,
     gcd: "Normal",
@@ -5251,7 +5251,7 @@ export const SPELLS = [
     target: "Friendly",
     resource: "None",
     cost: 0,
-    tooltip: "Rinse up to {cleanse_max} harmful effects off a friend within {range}: any dispel type, roots and slows too, never a stun, incapacitate, fear or silence. Each one washed away heals them and builds Cadence.",
+    tooltip: "Rinse up to {cleanse_max} harmful effects off a friend within {range}: any dispel type, roots and slows too, never a stun, incapacitate, fear or silence. Each one washed away heals them {cleanse_heal} and builds {cleanse_gain}.",
     castMs: 0,
     cooldownMs: 8000,
     gcd: "Normal",

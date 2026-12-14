@@ -2155,3 +2155,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** one pass. Data right (12 numbers). Important (fixed): Shoalsleep cast into full diminishing returns (45 starts a 2v2 match, now 15); the Sink Beneath test did not prove the decay pause. Minor (fixed): heals skipped during its own sleep, Saltmouth on melee, tests at exactly 30% and Floodtide's cap.
 - **Learnings:** without dampening or a tiebreak, two healers draw at the limit every time; a balance table needs a draws column.
 - **Next Recommended Slice:** the Tidesinger's slice 3; then join the Wildkeeper.
+
+## 2026-12-14 — Class kits Phase 3, Tidesinger slice 3: looks, tooltips, guide and docs
+- **Branch / Commit:** `auto/tidesinger-visuals` (worktree `/home/kskel/pitborn-sunwarden`)
+- **Base / PR:** `auto/tidesinger-core` (#251), stacked
+- **Lane:** B
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 steps e, f and g for the Tidesinger (faster recipe: one slice).
+- **Changes:** `visuals.toml` looks for 22 abilities (sea colours; four motions changed to pass the look-alike test); cast-time ground footprints from each timed cast's area for any class (side-coloured, hidden casters show nothing, a hidden target's strip follows the caster's facing); a beat ring everyone sees (`tempo.beat`, validated); Cadence bar in cerulean with a notch at 10; seven placeholders, a snapshot, the guide rewritten and checked; kit file, ADRs 0102, 0108, 0121, 0127, ABILITIES, ART-PRODUCTION, UI-REVIEW.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1817 Rust, 875 Vitest, headless winner 0, smoke, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass (Lane B): no Critical or Important findings; 12 numbers checked; the footprints and the beat ring leak nothing. Minor (fixed): a hidden target's strip pointed at the origin; an ADR list missed Shoalsleep Air.
+- **Learnings:** cast footprints are a cheap counterplay aid every class gets from data; check what hidden units' zeroed positions do to any aimed visual.
+- **Next Recommended Slice:** the Wildkeeper's slice 1 (review fixes), its join and slice 3; then Phase 4.

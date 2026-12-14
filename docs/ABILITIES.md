@@ -440,6 +440,9 @@ A placeholder is `{name}` or `{name.N}`: `N` counts the ability's `effects` from
 | `{leech}`, `{echo}`, `{leash_time}` | a `Damage`'s `leech_percent`, a `Link`'s `echo_percent` and its `leash.break_ms` | `50%`, `40%`, `3 seconds` |
 | `{depleted_gain}`, `{pay_rate}` | the resource gain of a `Shield`'s `on_depleted`, and a `ModifyAbilities`' `pay_health_in` | `10 Blood`, `1 Blood per 1% of health` |
 | `{cleanse_max}`, `{transfer}` | a `Cleanse`'s `max` and `transfer_percent` | `2`, `50%` |
+| `{zone_linger}`, `{zone_pull}`, `{zone_dispel}` | how long the first slow among its zone's rules lasts once laid, how far the first `Pull` or `Knockback` among them moves a unit, and the ability's `dispel` when its zone lays a lasting effect | `1 second`, `3 m`, `Magic` |
+| `{depleted_percent}`, `{depleted_time}` | the percent (without its sign) and the time of the first effect a `Shield`'s `on_depleted` lays that has one | `30%`, `3 seconds` |
+| `{cleanse_heal}`, `{cleanse_gain}` | the `Heal` and the resource gain a `Cleanse`'s `on_each` gives for each effect it removes | `900`, `5 Cadence` |
 
 Times show at most two decimals and whole minutes as minutes; distances one decimal; amounts with a comma between thousands; counts take a plural noun unless 1. Amounts in the data are absolute, written against the reference pool (ADR 0094), and show as written.
 

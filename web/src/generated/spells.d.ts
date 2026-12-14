@@ -1034,6 +1034,11 @@ export type PassiveRow = {
    * `atLeast` (ADR 0108): Brimming at 80 Flux. Unit frames mark it on the
    * resource's bar; tooltips name it (`{threshold}`, ADR 0121). */
   readonly threshold?: { readonly resource: string; readonly atLeast: number; readonly ability: SpellKey };
+  /** Grants `amount` of the class's `resource` to a spell completing
+   * within `windowMs` of one of another school (ADR 0108: Call and
+   * Response's beat). Unit frames mark where its spenders open on the
+   * resource's bar. */
+  readonly beat?: { readonly resource: string; readonly amount: number; readonly windowMs: number };
 };
 
 /** A class's attack input (ADR 0125). */

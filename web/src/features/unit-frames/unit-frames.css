@@ -414,6 +414,13 @@
   --bar-color: var(--pal-ember-2);
   --spark: var(--pal-ember-6);
 }
+/* Cadence is the deep sea (the Tidesinger, ADR 0127): cerulean with a
+   sea-foam spark, apart from the primary's sky, a healthy health bar's
+   green (leaf-4), a low one's ember and a shield's pale sky stripes. */
+.resource-track[data-resource="Cadence"] .resource-fill {
+  --bar-color: var(--pal-cerulean-1);
+  --spark: var(--pal-teal-5);
+}
 /* Each second resource's colour, by its data id; one not named here is
    teal, never the primary's sky or health's leaf. */
 .second-resource-track {
@@ -442,8 +449,9 @@
   font-size: 8px;
 }
 /* Where the class's finishers open (the least one spends), where a
-   threshold passive turns on (Brimming at 80 Flux, on either bar), or
-   where a health-paying class's resource spells open (10 Blood): a quiet
+   threshold passive turns on (Brimming at 80 Flux, on either bar), where
+   a health-paying class's resource spells open (10 Blood), or where a
+   class keeping a beat can spend (10 Cadence): a quiet
    notch, a pale 1.5 px line across the trough's top and bottom edges only,
    mostly on the rim (the text between stays clear), brighter once the bar
    reaches it. */
@@ -476,6 +484,9 @@
 }
 .resource-track[data-resource="Blood"] .resource-mark {
   --spark: var(--pal-ember-6);
+}
+.resource-track[data-resource="Cadence"] .resource-mark {
+  --spark: var(--pal-teal-5);
 }
 
 /* The spark on a fill's leading edge: a short tapered streak, a small

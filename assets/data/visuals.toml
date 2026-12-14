@@ -1830,3 +1830,255 @@ trail = { width = 0.16, duration_ms = 600, height = 1.2, brightness = 2.6 }
 # caster as it pays a spell's health cost.
 [costs]
 health = "lifeprice"
+
+# ---- The Tidesinger (Phase 3 step e; docs/classes/tidesinger.md) -------
+#
+# The sea in deep blue-green and foam white, with pearl highlights: every
+# look glows over the deep sea, cerulean (cerulean-1), the deep slate
+# swell (stone-1) or the abyss (teal-1), under a foam-white (night-12),
+# spray (stone-7), sea-foam (teal-5) or pearl-nacre (arcane-6) core. Her
+# Tide (moving water: heals that cost Cadence, damage, displacement,
+# defences) is mostly foam and sea-foam over cerulean; her Song (the
+# voice: Lilting Rill, the cleanses, sleep, stun, the interrupt) mostly
+# pearl over cerulean or slate. Told apart from the Riftcaller's cold
+# white-blue by having no sky swatch at all (its glows are sky, ours are
+# cerulean, slate and abyss), and from the Necromancer's grave-teal by
+# never using its teal glows (teal-2, -3) or its arcane violet; where a
+# mote's colours still sit near another class's, its motion differs
+# (`marks_apart`). Nothing is brown.
+# Her peels read as water moving: Spindrift Ring a ring of spray swept
+# about her, Rolling Breaker and Dragging Eddy's pull a foam ribbon
+# behind each unit moved, Drawn Ashore a wide wave carrying the ally,
+# Wavecrest Glide the crest she rides; Dragging Eddy a whirlpool glyph
+# turning in its circle for its 6 s. Brimwater's 8 m ring and Rolling
+# Breaker's 18 m strip show on the ground while each is cast, as every
+# timed ground or line cast's footprint does (ground_areas.rs: the side's
+# colour, teal for the viewer's team, ember for the other), with
+# Brimwater's glyph inside. Call and Response's beat: a ring of droplets
+# under a Tidesinger while her beat is open (`tempo.beat` below), for
+# every viewer.
+# Every spell plays the cast gesture; Wavecrest Glide and Flowing Stride
+# play none (the run plays from the movement), nor does Sink Beneath (no
+# melt clip exists). It holds nothing: a caster with no weapon of its own
+# (ADR 0127), and no swings. Nothing here changes who sees what: a unit
+# hidden from a viewer draws no flash, flight, motes or trail
+# (spell_vfx.rs, ADR 0109, 0112). Proposed, pending the user's review
+# (docs/UI-REVIEW.md).
+
+# Lilting Rill: a small pearl note arcing high to the ally, four motes
+# curling slowly about its middle while the current heals, a faint burst
+# on each pulse.
+[vfx.lilting-rill]
+tint = { core = "arcane-6", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "orb", size = 0.11, speed = 20.0, max_flight_ms = 440, arc = 0.8, tail = 1.1, brightness = 1.8 }
+impact = { shards = 5, size = 0.4, duration_ms = 300, periodic = 0.4, brightness = 1.6 }
+aura = { motes = 4, radius = 0.45, height = 0.9, size = 0.06, spin = 0.5, bob = 0.3, brightness = 1.3 }
+
+# Mounting Swell: a sea-foam glow rising in the hand through the 2 s cast,
+# a heavy orb climbing to the ally and a tall burst.
+[vfx.mounting-swell]
+tint = { core = "teal-5", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.8, flash_ms = 260, brightness = 2.4 }
+projectile = { shape = "orb", size = 0.2, speed = 16.0, max_flight_ms = 480, arc = 1.0, tail = 1.2, brightness = 2.4 }
+impact = { shards = 12, size = 0.85, duration_ms = 460, brightness = 2.4 }
+
+# Brimwater: a slow swelling glow through the 2.5 s cast, an eight-pointed
+# glyph inside its ring on the ground while it is cast (the ring is the
+# side's, ground_areas.rs), and a burst on each ally it heals.
+[vfx.brimwater]
+tint = { core = "teal-5", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.6, flash_ms = 260, brightness = 2.2 }
+impact = { shards = 9, size = 0.7, duration_ms = 420, brightness = 2.2 }
+ground = { points = 8, size = 0.85, width = 0.1, spin = 0.05, phases = [1.0, 1.3, 1.0], brightness = 1.6 }
+
+# Floodtide Canticle: a foam-white column of water turning about the
+# singer for as long as she sings (the channel's swing), and a burst on
+# each ally every pulse.
+[vfx.floodtide-canticle]
+tint = { core = "night-12", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.3, pulse_hz = 1.2, flash_ms = 300, brightness = 2.4 }
+swing = { arc = 300.0, radius = 1.3, width = 0.7, height = 1.1, tilt = 0.0, duration_ms = 400, spin = 0.6, brightness = 1.8 }
+impact = { shards = 7, size = 0.55, duration_ms = 360, brightness = 1.8 }
+
+# Breakwater Veil: a spray-white orb to the ally, then six motes standing
+# as a curved wall about it while the shield holds (and its speed after).
+[vfx.breakwater-veil]
+tint = { core = "stone-7", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.15, speed = 26.0, max_flight_ms = 400, arc = 0.4, tail = 0.9, brightness = 2.0 }
+impact = { shards = 8, size = 0.55, duration_ms = 340, brightness = 1.9 }
+aura = { motes = 6, radius = 0.78, height = 1.0, size = 0.1, spin = -0.25, bob = 0.06, brightness = 1.4 }
+
+# Drawn Ashore: the save, a fast foam shard, a wide burst, then a broad
+# low wave behind the ally as it is carried to her.
+[vfx.drawn-ashore]
+tint = { core = "night-12", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 260, brightness = 2.6 }
+projectile = { shape = "shard", size = 0.2, speed = 40.0, max_flight_ms = 320, arc = 0.3, tail = 1.8, brightness = 2.6 }
+impact = { shards = 14, size = 0.95, duration_ms = 440, brightness = 2.6 }
+trail = { width = 0.7, duration_ms = 600, height = 0.5, brightness = 2.2 }
+
+# Saltlash: the basic spell, a sea-foam lash over the slate swell, a sharp
+# burst, and six salt motes skipping quickly about the feet while the
+# slow lasts.
+[vfx.saltlash]
+tint = { core = "teal-5", glow = "stone-1" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
+projectile = { shape = "shard", size = 0.15, speed = 36.0, max_flight_ms = 340, arc = 0.15, tail = 1.6, brightness = 2.2 }
+impact = { shards = 7, size = 0.45, duration_ms = 260, brightness = 2.0 }
+aura = { motes = 6, radius = 0.32, height = 0.12, size = 0.045, spin = 0.9, bob = 0.15, brightness = 1.3 }
+
+# Drowned Note: the interrupt, a pearl needle, the kit's fastest flight,
+# and a sharp burst at the throat.
+[vfx.drowned-note]
+tint = { core = "arcane-6", glow = "stone-1" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.1, speed = 48.0, max_flight_ms = 260, arc = 0.0, tail = 1.4, brightness = 2.0 }
+impact = { shards = 9, size = 0.45, duration_ms = 260, brightness = 2.2 }
+
+# Sunken Bell: a heavy spray orb, a ringing burst, then two large still
+# motes held close at the head while the stun lasts (the bell inside it).
+[vfx.sunken-bell]
+tint = { core = "stone-7", glow = "teal-1" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+projectile = { shape = "orb", size = 0.17, speed = 26.0, max_flight_ms = 360, arc = 0.25, tail = 0.9, brightness = 2.2 }
+impact = { shards = 12, size = 0.7, duration_ms = 380, brightness = 2.2 }
+aura = { motes = 2, radius = 0.2, height = 1.75, size = 0.12, spin = 0.0, bob = 0.0, brightness = 1.7 }
+
+# Shoalsleep Air: a soft pearl glow through the 1.7 s cast, a slow drifting
+# orb, then five dim motes rocking over the head while the sleep lasts.
+[vfx.shoalsleep-air]
+tint = { core = "arcane-6", glow = "stone-1" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.7, flash_ms = 240, brightness = 1.6 }
+projectile = { shape = "orb", size = 0.13, speed = 15.0, max_flight_ms = 500, arc = 0.8, tail = 0.8, brightness = 1.6 }
+impact = { shards = 6, size = 0.5, duration_ms = 380, brightness = 1.4 }
+aura = { motes = 5, radius = 0.45, height = 2.05, size = 0.07, spin = 0.12, bob = 0.4, brightness = 0.9 }
+
+# Saltmouth: a foam shard, a small choking burst, and five salt motes
+# turning tight about the mouth while the silence lasts.
+[vfx.saltmouth]
+tint = { core = "night-12", glow = "stone-1" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
+projectile = { shape = "shard", size = 0.13, speed = 34.0, max_flight_ms = 340, arc = 0.1, tail = 1.2, brightness = 2.2 }
+impact = { shards = 7, size = 0.4, duration_ms = 280, brightness = 2.0 }
+aura = { motes = 5, radius = 0.14, height = 1.6, size = 0.045, spin = 0.9, bob = 0.03, brightness = 1.4 }
+
+# Dragging Eddy: a whirlpool, a six-armed sea-foam glyph turning fast in
+# its 7 m circle for its 6 s; five motes swirling the other way about the
+# feet of each enemy it slows; a foam ribbon behind each one it drags in.
+[vfx.dragging-eddy]
+tint = { core = "teal-5", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+aura = { motes = 5, radius = 0.55, height = 0.06, size = 0.06, spin = -1.4, bob = 0.02, brightness = 1.4 }
+ground = { size = 0.9, points = 6, width = 0.14, spin = 0.35, phases = [0.8, 1.2, 1.1], brightness = 1.7 }
+trail = { width = 0.3, duration_ms = 420, height = 0.4, brightness = 2.0 }
+
+# Spindrift Ring: a ring of foam swept round her at knee height through
+# its 8 m, a burst on each enemy thrown, and a spray ribbon behind each.
+[vfx.spindrift-ring]
+tint = { core = "night-12", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.3, pulse_hz = 0.0, flash_ms = 300, brightness = 2.4 }
+swing = { arc = 360.0, radius = 4.0, width = 0.7, height = 0.5, tilt = 0.0, duration_ms = 420, brightness = 2.2 }
+impact = { shards = 8, size = 0.5, duration_ms = 300, brightness = 2.0 }
+trail = { width = 0.45, duration_ms = 450, height = 0.9, brightness = 2.2 }
+
+# Rolling Breaker: a slate-and-foam glow through the 1.5 s cast while its
+# strip shows on the ground (ground_areas.rs), a heavy burst on the enemy
+# it names, and a breaking-wave ribbon behind each enemy pushed.
+[vfx.rolling-breaker]
+tint = { core = "night-12", glow = "stone-1" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 1.0, flash_ms = 260, brightness = 2.2 }
+impact = { shards = 10, size = 0.65, duration_ms = 360, brightness = 2.2 }
+trail = { width = 0.55, duration_ms = 480, height = 0.6, brightness = 2.2 }
+
+# Sink Beneath: she melts into a pool: a wide burst, then nine dark motes
+# lying flat and still about her feet for its 4 s (no clip: no melt clip
+# exists).
+[vfx.sink-beneath]
+tint = { core = "teal-5", glow = "stone-1" }
+cast = { size = 0.3, pulse_hz = 0.0, flash_ms = 300, brightness = 2.2 }
+impact = { shards = 10, size = 0.8, duration_ms = 420, brightness = 2.0 }
+aura = { motes = 9, radius = 0.72, height = 0.03, size = 0.08, spin = 0.1, bob = 0.0, brightness = 1.2 }
+
+# Nacre Mantle: four large pearl plates turning slowly about the shoulders
+# for its 8 s.
+[vfx.nacre-mantle]
+tint = { core = "arcane-6", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 280, brightness = 2.2 }
+aura = { motes = 4, radius = 0.46, height = 1.4, size = 0.12, spin = 0.15, bob = 0.04, brightness = 1.4 }
+
+# Freshet: a spring of fresh water, a rising sea-foam burst on her.
+[vfx.freshet]
+tint = { core = "teal-5", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+impact = { shards = 9, size = 0.6, duration_ms = 400, brightness = 2.2 }
+
+# Wavecrest Glide: a broad foam crest under her as she rides 12 m (no
+# clip: the run plays from the movement).
+[vfx.wavecrest-glide]
+tint = { core = "night-12", glow = "cerulean-1" }
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
+trail = { width = 0.65, duration_ms = 480, height = 0.35, brightness = 2.4 }
+
+# Flowing Stride: a splash at the feet and six small motes racing close
+# round them for its 5 s (no clip: the run plays from the movement).
+[vfx.flowing-stride]
+tint = { core = "teal-5", glow = "stone-1" }
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+aura = { motes = 6, radius = 0.26, height = 0.14, size = 0.045, spin = 1.7, bob = 0.12, brightness = 1.6 }
+
+# Clearwater Rinse: a clear foam orb to the friend and a wide bright
+# shatter of the harm it washes away.
+[vfx.clearwater-rinse]
+tint = { core = "night-12", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.13, speed = 28.0, max_flight_ms = 380, arc = 0.45, tail = 0.9, brightness = 2.0 }
+impact = { shards = 12, size = 0.65, duration_ms = 380, brightness = 2.2 }
+
+# Clearing Refrain: a pearl flash as the rain is sung, and a soft burst on
+# each ally it rinses.
+[vfx.clearing-refrain]
+tint = { core = "arcane-6", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 280, brightness = 2.0 }
+impact = { shards = 8, size = 0.55, duration_ms = 420, brightness = 1.7 }
+
+# Hollow of the Wave: a spray orb to the friend, then seven motes curling
+# high over it, the hollow of the wave, for its 6 s.
+[vfx.hollow-of-the-wave]
+tint = { core = "stone-7", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.15, speed = 24.0, max_flight_ms = 420, arc = 0.6, tail = 1.0, brightness = 2.0 }
+impact = { shards = 9, size = 0.6, duration_ms = 380, brightness = 2.0 }
+aura = { motes = 7, radius = 0.72, height = 1.25, size = 0.07, spin = -0.35, bob = 0.5, brightness = 1.3 }
+
+# Call and Response's beat (`tempo.beat`): a ring of eight pearl droplets
+# lying wide under a Tidesinger, pulsing, while her beat is open (the next
+# spell of her other school is on the beat).
+[vfx.on-the-beat]
+tint = { core = "arcane-6", glow = "cerulean-1" }
+aura = { motes = 8, radius = 0.95, height = 0.04, size = 0.05, spin = 0.3, bob = 0.0, brightness = 1.3 }
+
+# A fighter's tempo (ADR 0108), for every class: `beat`, the ring under a
+# fighter while its beat is open (the Tidesinger's Call and Response).
+[tempo]
+beat = "on-the-beat"

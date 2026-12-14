@@ -404,6 +404,15 @@ its look with `vfx_id` in its class file
   Curdle, a **thread toss** for Kinbond, a **step along the thread** for
   Threadwalk and a **sprint start** for Quickened Pulse (the last two play
   no clip). Every other spell plays the cast gesture.
+  The Tidesinger's step e adds: a **sung cast** (both hands lifted, the
+  head back, for its Song spells: Lilting Rill, Floodtide Canticle as a
+  loop, Shoalsleep Air, Clearing Refrain), a **two-handed sweep** (palms
+  pushing outward) for Spindrift Ring and Rolling Breaker, a **beckon**
+  (an arm drawn in) for Drawn Ashore, a **whip crack** for Saltlash, a
+  **melt** (sinking into a crouch) for Sink Beneath, a **surf ride** for
+  Wavecrest Glide and a **splashing run start** for Flowing Stride (the
+  last three play no clip today). Every other spell plays the cast
+  gesture.
 - **Weapons the classes lack** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
   The Nightblade fights with **a pair of short curved one-handed blades**
   (docs/classes/nightblade.md), and no such model exists: the shipped
@@ -448,6 +457,20 @@ its look with `vfx_id` in its class file
   build recoloured to palette swatches (metal in `stone`/`obsidian`, blood
   in `ember-2`/`-3`, no brown), pending the user's choice; no Meshy
   generation without asking.
+- **The Tidesinger holds nothing** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
+  Its kit names no weapon or held item (docs/classes/tidesinger.md): a
+  caster singing the water into motion, empty-handed. Its signature tells
+  are effects, not models: the beat's ring of pearl droplets under her
+  (`tempo.beat`), Floodtide Canticle's turning column of water,
+  Dragging Eddy's whirlpool glyph and the cast footprints of Brimwater and
+  Rolling Breaker (`ground_areas.rs`). Proposed, not made: a **water
+  surface for Sink Beneath** (a flat rippling disc of the deep sea,
+  `cerulean-1` under foam, about 1.5 m across, a procedural mesh or
+  shader, not a model) and a **curling wave** for Wavecrest Glide and
+  Hollow of the Wave (a procedural sheet of water, palette colours, no
+  brown); a held item, if wanted, could be a conch or a pearl-strung
+  charm, which no existing prop provides: a Meshy model would be a paid
+  generation, so **ask the user first**.
 - **The PlagueDoctor's flask, censer and bell** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
   The kit throws flasks, swings a brass censer and rings a hand bell
   (docs/classes/plaguedoctor.md); no such held model is shipped, so it

@@ -565,6 +565,28 @@ const ABILITY: Record<string, Reader> = {
     const heal = spell.area?.zoneEffects?.find((e) => e.type === "Heal");
     return heal?.type === "Heal" ? formatAmount(heal.amount) : undefined;
   },
+  /** How long a lasting zone's first rule slow lasts once laid (after its
+   * bearer leaves): `1 second`. */
+  zone_linger: (spell) => {
+    const slow = spell.area?.zoneEffects?.find(
+      (e) => e.type === "MovementSpeed" && e.percent < 0 && e.durationMs > 0,
+    );
+    return slow?.type === "MovementSpeed" ? formatTime(slow.durationMs) : undefined;
+  },
+  /** How far a lasting zone's first rule move takes a unit: `3 m`. */
+  zone_pull: (spell) => {
+    const move = spell.area?.zoneEffects?.find(
+      (e) => (e.type === "Pull" || e.type === "Knockback") && (e.distanceMm ?? 0) > 0,
+    );
+    return move?.type === "Pull" || move?.type === "Knockback"
+      ? formatDistance(move.distanceMm ?? 0)
+      : undefined;
+  },
+  /** The dispel type of what a lasting zone lays, the ability's: `Magic`. */
+  zone_dispel: (spell) =>
+    spell.dispel && spell.area?.zoneEffects?.some((e) => lasts(e as Effect))
+      ? dispelWord(spell.dispel)
+      : undefined,
 };
 
 /** An effect's numbers: `{name.N}` reads effect N; bare `{name}` the first
@@ -824,6 +846,41 @@ const EFFECT: Record<string, EffectReader> = {
       : undefined,
   /** A cleanse's count: `2`. */
   cleanse_max: (e) => (e.type === "Cleanse" && e.max ? String(e.max) : undefined),
+  /** The percent of the first effect a shield lays used up
+   * (`on_depleted`) that has one, without its sign: `30%`. */
+  depleted_percent: (e) => {
+    if (e.type !== "Shield") return undefined;
+    for (const inner of e.onDepleted?.effects ?? []) {
+      const percent = percentOf(inner);
+      if (percent !== undefined) return `${Math.abs(percent)}%`;
+    }
+    return undefined;
+  },
+  /** How long the first lasting effect a shield lays used up lasts:
+   * `3 seconds`. */
+  depleted_time: (e) => {
+    if (e.type !== "Shield") return undefined;
+    for (const inner of e.onDepleted?.effects ?? []) {
+      const ms = durationOf(inner as Effect);
+      if (ms !== undefined) return formatTime(ms);
+    }
+    return undefined;
+  },
+  /** What a cleanse heals for each effect it removes (`on_each`): `900`. */
+  cleanse_heal: (e) => {
+    if (e.type !== "Cleanse") return undefined;
+    const heal = e.onEach?.flatMap((each) => each.effects).find((inner) => inner.type === "Heal");
+    return heal?.type === "Heal" ? formatAmount(heal.amount) : undefined;
+  },
+  /** The resource a cleanse gives for each effect it removes (`on_each`):
+   * `5 Cadence`. */
+  cleanse_gain: (e) => {
+    if (e.type !== "Cleanse") return undefined;
+    const gain = e.onEach
+      ?.flatMap((each) => each.effects)
+      .find((inner) => inner.type === "GainResource");
+    return gain?.type === "GainResource" ? amountOf(gain.amount, gain.resource) : undefined;
+  },
   /** The share of their time left the effects a cleanse moves keep:
    * `50%`. */
   transfer: (e) =>

@@ -11,6 +11,7 @@ import {
   costMark,
   finisherMark,
   secondResource,
+  spendMark,
   thresholdMark,
 } from "../../domain/units/second-resource";
 import { resourceLabel } from "../../domain/classes";
@@ -81,11 +82,13 @@ export function UnitFrame({
     : null;
   // The first bar marks where a threshold passive turns on (ADR 0108:
   // Brimming at 80 Flux), else for a class paying some spells in health
-  // where its resource spells open (10 Blood), lit once the bar reaches it.
+  // where its resource spells open (10 Blood), else for a class keeping a
+  // beat where its spenders open (10 Cadence), lit once the bar reaches it.
   const first = hasResource ? unit?.resources?.[0] : undefined;
   const firstMark = first
     ? (thresholdMark(unit?.classId, first.id, maxResource) ??
-      costMark(unit?.classId, first.id, maxResource))
+      costMark(unit?.classId, first.id, maxResource) ??
+      spendMark(unit?.classId, first.id, maxResource))
     : null;
   const secondText = second ? barText(second.value, second.max, text.style) : undefined;
   const healthWidth = unit ? Math.min(100, Math.max(0, (unit.health / unit.maxHealth) * 100)) : 0;

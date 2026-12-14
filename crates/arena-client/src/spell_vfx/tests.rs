@@ -2559,6 +2559,9 @@ mod riftcaller;
 // --- the Bloodbinder (Phase 3 step e) ---
 mod bloodbinder;
 
+// --- the Tidesinger (Phase 3 step e) ---
+mod tidesinger;
+
 // --- the PlagueDoctor's looks, its strains and clips (Phase 3 step e) ---
 
 const PLAGUEDOCTOR: Class = Class::PlagueDoctor;

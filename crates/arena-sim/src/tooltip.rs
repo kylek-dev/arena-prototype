@@ -105,6 +105,14 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     // (ADR 0102), `750`.
     ("health_cost", Scope::Ability),
     ("zone_heal", Scope::Ability),
+    // The Tidesinger's (step f): a lasting zone's rule numbers (ADR 0102):
+    // how long the first rule slow lasts once laid, after its bearer
+    // leaves (`1 second`), how far the first rule move takes a unit
+    // (`3 m`), and the dispel type of what it lays, the ability's
+    // (`Magic`).
+    ("zone_linger", Scope::Ability),
+    ("zone_pull", Scope::Ability),
+    ("zone_dispel", Scope::Ability),
     // An effect's numbers.
     ("damage", Scope::Effect),
     ("category", Scope::Effect),
@@ -219,6 +227,16 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     ("pay_rate", Scope::Effect),
     ("cleanse_max", Scope::Effect),
     ("transfer", Scope::Effect),
+    // The Tidesinger's numbers (step f): what a shield lays used up
+    // (`on_depleted`): the percent of the first of its effects that has
+    // one, without its sign (`30%`), and how long the first lasting one
+    // lasts (`3 seconds`); and what a cleanse gives for each effect it
+    // removes (`on_each`): its heal (`900`) and its resource gain
+    // (`5 Cadence`).
+    ("depleted_percent", Scope::Effect),
+    ("depleted_time", Scope::Effect),
+    ("cleanse_heal", Scope::Effect),
+    ("cleanse_gain", Scope::Effect),
 ];
 
 /// How long an effect lasts, if it has a time above 0: an aura's duration,
@@ -476,12 +494,36 @@ fn carries(
             }
         ),
         "cleanse_max" => matches!(effect, EffectData::Cleanse { max: Some(n), .. } if *n > 0),
+        "depleted_percent" => depleted(effect).any(has_percent),
+        "depleted_time" => depleted(effect).any(|e| duration_ms(e).is_some()),
+        "cleanse_heal" => cleansed(effect).any(|e| matches!(e, EffectData::Heal { .. })),
+        "cleanse_gain" => cleansed(effect).any(|e| matches!(e, EffectData::GainResource { .. })),
         "transfer" => matches!(
             effect,
             EffectData::Cleanse { transfer_percent: Some(p), .. } if *p > 0
         ),
         _ => false,
     }
+}
+
+/// The effects a shield lays when used up (`on_depleted`); none for any
+/// other effect.
+fn depleted(effect: &EffectData) -> impl Iterator<Item = &EffectData> {
+    let trigger = match effect {
+        EffectData::Shield { on_depleted, .. } => on_depleted.as_ref(),
+        _ => None,
+    };
+    trigger.into_iter().flat_map(|trigger| &trigger.effects)
+}
+
+/// The effects a cleanse fires for each effect it removes (`on_each`);
+/// none for any other effect.
+fn cleansed(effect: &EffectData) -> impl Iterator<Item = &EffectData> {
+    let each: &[crate::data::ShieldTriggerData] = match effect {
+        EffectData::Cleanse { on_each, .. } => on_each,
+        _ => &[],
+    };
+    each.iter().flat_map(|trigger| &trigger.effects)
 }
 
 /// Whether an effect has the percentage `{percent}` reads: a modifier's,
@@ -685,6 +727,15 @@ fn ability_has(name: &str, ability: &AbilityData, class: Option<&ClassData>) -> 
         "zone_heal" => {
             zone_effects(ability).any(|effect| matches!(effect, EffectData::Heal { .. }))
         }
+        "zone_linger" => zone_effects(ability).any(|effect| {
+            matches!(effect, EffectData::MovementSpeed { percent, duration_ms, .. }
+                if *percent < 0 && *duration_ms > 0)
+        }),
+        "zone_pull" => zone_effects(ability).any(|effect| {
+            matches!(effect, EffectData::Pull { distance_mm, .. }
+                | EffectData::Knockback { distance_mm, .. } if *distance_mm > 0)
+        }),
+        "zone_dispel" => ability.dispel.is_some() && zone_effects(ability).any(EffectData::lasts),
         "spread" => ability.spread.is_some(),
         "copy" => ability
             .spread

@@ -226,6 +226,7 @@ mod tests {
             Class::Bloodbinder,
             Class::PlagueDoctor,
             Class::Riftcaller,
+            Class::Tidesinger,
             Class::Test,
         ] {
             assert_eq!(model(registry, Some(caster)), None, "{caster:?}");
@@ -259,6 +260,10 @@ mod tests {
         assert!(!file.classes.contains_key("bloodbinder"));
         assert_eq!(model(registry, Some(Class::Bloodbinder)), None);
         assert!(registry.swing(Class::Bloodbinder).is_none());
+        // And the Tidesinger: its kit names no held item.
+        assert!(!file.classes.contains_key("tidesinger"));
+        assert_eq!(model(registry, Some(Class::Tidesinger)), None);
+        assert!(registry.swing(Class::Tidesinger).is_none());
         // Every model the registry names is a source asset that
         // prepare_weapon.py ships (assets/weapons/<name>/<name>.glb).
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
