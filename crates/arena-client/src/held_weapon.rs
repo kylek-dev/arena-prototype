@@ -237,6 +237,11 @@ mod tests {
         assert_eq!(file.classes["sunwarden"].weapon, None);
         assert_eq!(model(registry, Some(Class::Sunwarden)), None);
         assert!(registry.swing(Class::Sunwarden).is_some());
+        // The Necromancer is a caster with no weapon of its own: it holds
+        // nothing and never swings (its Ghouls claw in their own look).
+        assert!(!file.classes.contains_key("necromancer"));
+        assert_eq!(model(registry, Some(Class::Necromancer)), None);
+        assert!(registry.swing(Class::Necromancer).is_none());
         // Every model the registry names is a source asset that
         // prepare_weapon.py ships (assets/weapons/<name>/<name>.glb).
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");

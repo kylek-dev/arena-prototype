@@ -90,3 +90,18 @@ Proposed, Phase 3 Sunwarden step f (`auto/sunwarden-visuals`). Five placeholders
 - `{splash}` (effect): a `ModifyAbilities`' splash: `50% of its damage to up to 2 more enemies within 3 m of its target` (Molten Vigil's Searbrand).
 
 This answers "proc effects other than a gain" for a proc's shield, and "passive texts" for a passive ability's own tooltip (the spellbook shows Sun Tithe and White Heat with their texts). Still deferred: count scalings, other proc effects, other zone rule numbers (Hearthring's 0.5 s after leaving), and a number another ability's aura changes (Molten Vigil's 30% tithe is stated in Sun Tithe's tooltip, the splash in Molten Vigil's, not in Searbrand's). `tests/domain/sunwarden-tooltips.test.ts` snapshots every Sunwarden tooltip as filled, and `the_sunwarden_guide_matches_its_data` checks the guide's typed numbers (and Burn Clean's named categories) against the data.
+
+## Amendment: placeholders for the Necromancer's summons (2026-12-14)
+
+Proposed, Phase 3 Necromancer step f (`auto/necromancer-visuals`). Nine placeholders, on both sides (`tooltip.rs` and `tooltip-template.ts`) and in [ABILITIES.md](../ABILITIES.md) §3.3, so the Ghoul abilities' tooltips state their numbers instead of "two", "faster" or "after a moment":
+
+- `{consume}` (ability): the summons it eats, `summons.consume` (`3`; `all` for `consume_all`): Ossuary Mantle.
+- `{delay}` (ability): a telegraph's `delay_ms` before it acts (`0.5 seconds`): Carrion Bloom, Gravemire.
+- `{cap_raise}` (ability): how many more of its class's units its aura lets the caster hold, from the unit's `cap_raised_by` (`2`): Gravetide. The generated `UnitRow` carries `capRaisedBy`.
+- `{count}` (effect): a `Summon`'s `count`, or a `CommandSummons`' `max` (`2`): Gravetide's Ghouls, Grave Wardens' guards.
+- `{summon_cost}` and `{least}` (effect): what each unit a `Summon` raises costs, its resource singular for one (`1 Soul`), and its `min_total` (`2`): Reaper's Crescent.
+- `{swing}` (effect): a `CommandSummons`' `swing_percent` (`50%`): Unleash the Starved.
+- `{within}` (effect): a `CommandSummons`' `within_mm` or a `Conditional`'s `SummonWithin` distance (`5 m`): Clutching Dead.
+- `{guard}` (effect): a `Guard` order's share of each blow, the unit's `guard.percent` (`40%`): Grave Wardens.
+
+`{then}` and `{else}` also read a branch's crowd control time when the branch has no damage, healing or gain (Clutching Dead's `3 seconds` or `2.5 seconds`), and a `CommandSummons` with a guard's `mark` counts as lasting on the page as it does in the loader, so Grave Wardens' facts show "Dispel: Magic" (only the Necromancer's snapshot changed). A per-summon shield's share now reads `2,400 per summon consumed, up to 7,200 more` (it read `at most 7,200`, which looked like a cap on the whole shield; the cap is on the share, ADR 0103). Still deferred: a passive's gain rule numbers (Soulwither's "every second pulse" is the Ledger of Souls' `every_pulse` in words). `tests/domain/necromancer-tooltips.test.ts` snapshots every Necromancer tooltip as filled, and `the_necromancer_guide_matches_its_data` checks the guide's typed numbers against the data.

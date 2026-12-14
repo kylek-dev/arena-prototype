@@ -168,6 +168,15 @@ describe("the template filler", () => {
         "proc_duration",
         "splash",
         "refund",
+        "consume",
+        "delay",
+        "cap_raise",
+        "count",
+        "summon_cost",
+        "least",
+        "swing",
+        "within",
+        "guard",
       ].sort(),
     );
   });
@@ -633,6 +642,103 @@ describe("the template filler", () => {
       fillTooltip("{refund}", spell({ spendAll: { resource: "Dread", min: 40 } })),
     ).toThrow(/no value/);
     expect(() => fillTooltip("{refund}", spell({}))).toThrow(/no value/);
+  });
+
+  it("reads summons' numbers, a telegraph's delay and a branch's control time (Necromancer step f)", () => {
+    // A Ghoul of the registry: a guard share and a cap Gravetide raises.
+    const ghoul = UNITS.find((unit) => unit.id === "ghoul");
+    expect(ghoul?.guard?.percent).toBeGreaterThan(0);
+    const raise = ghoul?.capRaisedBy?.[0];
+    expect(raise?.ability).toBe("gravetide");
+    const row = spell({
+      class: "necromancer",
+      summons: { unit: "ghoul", atLeast: 0, consume: 3 },
+      area: {
+        shape: { type: "AroundSummon", unit: "ghoul", radiusMm: 5000 },
+        affects: "Enemies",
+        maxTargets: 3,
+        delayMs: 500,
+      },
+      effects: [
+        {
+          type: "Summon",
+          unit: "ghoul",
+          count: 2,
+          at: "Target",
+          cost: { resource: "Souls", amount: 1 },
+          minTotal: 2,
+        },
+        {
+          type: "CommandSummons",
+          unit: "ghoul",
+          order: "Guard",
+          durationMs: 8000,
+          swingPercent: 50,
+          max: 2,
+          withinMm: 4000,
+          mark: true,
+        },
+        {
+          type: "Conditional",
+          condition: { type: "SummonWithin", unit: "ghoul", withinMm: 5000 },
+          then: [
+            {
+              type: "ApplyCC",
+              category: "Stun",
+              durationMs: 3000,
+              breaks: { type: "Never" },
+              dr: "Stun",
+            },
+          ],
+          else: [
+            {
+              type: "ApplyCC",
+              category: "Stun",
+              durationMs: 2500,
+              breaks: { type: "Never" },
+              dr: "Stun",
+            },
+          ],
+        },
+      ],
+    });
+    expect(
+      fillTooltip(
+        "{consume}, {delay}, {count.1}, {count.2}, {summon_cost}, {least}, {swing}, {within.2}, {within.3}, {guard}, {then}, {else}",
+        row,
+      ),
+    ).toBe(
+      `3, 0.5 seconds, 2, 2, 1 Soul, 2, 50%, 4 m, 5 m, ${ghoul?.guard?.percent}%, 3 seconds, 2.5 seconds`,
+    );
+    expect(fillTooltip("{cap_raise}", spell({ id: "gravetide", class: "necromancer" }))).toBe(
+      String(raise?.add),
+    );
+    // Two Souls read plural; every-summon consumption reads "all".
+    const paid = spell({
+      summons: { unit: "ghoul", atLeast: 0, consume: "all" },
+      effects: [
+        {
+          type: "Summon",
+          unit: "ghoul",
+          count: 1,
+          at: "Caster",
+          cost: { resource: "Souls", amount: 2 },
+        },
+      ],
+    });
+    expect(fillTooltip("{consume}: {summon_cost}", paid)).toBe("all: 2 Souls");
+    for (const token of [
+      "consume",
+      "delay",
+      "cap_raise",
+      "count",
+      "summon_cost",
+      "least",
+      "swing",
+      "within",
+      "guard",
+    ])
+      expect(() => fillTooltip(`{${token}}`, spell({})), token).toThrow(/no value/);
   });
 
   it("reads a summoned unit's lifetime, mirror share and leash from the registry", () => {

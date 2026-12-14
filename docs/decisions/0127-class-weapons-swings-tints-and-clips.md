@@ -1,6 +1,6 @@
 # ADR 0127: Class weapons, swing arcs, look tints and clips in the visuals registry
 
-Date: 2026-12-13. **Status: proposed (implemented on `auto/gladiator-visuals`, Phase 3 Gladiator step e, extended for the Nightblade on `auto/nightblade-visuals`, its step e, and for the Sunwarden on `auto/sunwarden-visuals`, its step e, of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)); the looks are pending the user's review ([UI-REVIEW.md](../UI-REVIEW.md)); two points were decided by the user on 2026-12-13 (see "Decided").** Extends [ADR 0122](0122-spell-visuals-registry.md) (the visuals registry). Builds on [ADR 0053](0053-finished-character-kits.md) (finished kits, the greatsword in `socket_weapon_r`), [ADR 0099](0099-melee-auto-attacks.md) (weapon swings), [ADR 0104](0104-immunity-break-free-and-parry.md) (parries), [ADR 0106](0106-movement.md) (displacements) and [ADR 0125](0125-attack-input-per-class.md) (the attack input).
+Date: 2026-12-13. **Status: proposed (implemented on `auto/gladiator-visuals`, Phase 3 Gladiator step e, extended for the Nightblade on `auto/nightblade-visuals`, its step e, for the Sunwarden on `auto/sunwarden-visuals`, its step e, and for the Necromancer and its Ghouls on `auto/necromancer-visuals`, its step e, of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)); the looks are pending the user's review ([UI-REVIEW.md](../UI-REVIEW.md)); two points were decided by the user on 2026-12-13 (see "Decided").** Extends [ADR 0122](0122-spell-visuals-registry.md) (the visuals registry). Builds on [ADR 0053](0053-finished-character-kits.md) (finished kits, the greatsword in `socket_weapon_r`), [ADR 0099](0099-melee-auto-attacks.md) (weapon swings), [ADR 0104](0104-immunity-break-free-and-parry.md) (parries), [ADR 0106](0106-movement.md) (displacements) and [ADR 0125](0125-attack-input-per-class.md) (the attack input).
 
 ## Context
 
@@ -87,6 +87,72 @@ The weapon was already in hand: every finished kit held the Gladiator's greatswo
 - **Hiding is unchanged.** Every look goes through the same gates: a
   thread needs both its ends shown, motes their bearer, and a hidden
   Sunwarden draws no flash, arc or clip.
+
+## The Necromancer (Phase 3 Necromancer step e, 2026-12-14, proposed)
+
+- **Its looks are data.** 21 looks of its own, one per ability. Shadow
+  arts are bone over grave violet (`obsidian-12`/`-11` cores, `arcane-1`
+  to `-3` glows: greyer than the Nightblade's violet), Necromancy
+  soul-light teal (`teal-3` to `-5`, or bone over teal), Rend the Ward the
+  pale gold of the ward it tears. Reaper's Crescent sweeps a 90° scythe arc
+  3.2 m out and plays the strike clip; Choir of the Unburied a pale ring at
+  head height through its 8 m; every other spell plays the cast gesture
+  but Ashen Flight and Funeral March (no dash or sprint clip). Gravetide
+  crowns the head with drifting ash for 15 s (told apart from the
+  Nightblade's still halo by its drift and colour); Gravemire and Carrion
+  Bloom draw glyphs in their circles, brightest in the warning. The
+  Necromancer is a caster with no weapon of its own: no `[classes]`
+  entry, so it holds nothing and swings nothing.
+- **The palette rule is tested, and so are look-alikes.** Every Shadow
+  ability but Rend the Ward has an obsidian core and an arcane glow, and
+  every Necromancy ability a teal core or an obsidian core over a teal
+  glow. After review (2026-12-14: Soulwither read like the Nightblade's
+  Hollow Rend, Choir of the Unburied's fear like its Hiltfall stun), no
+  lasting mark of the Necromancer's may be near another class's in both
+  colour (each swatch within 90 of 255 in sRGB) and motion (fewer than
+  two of mote count, radius, height, spin and bob apart). Soulwither is
+  now a narrow rising column of bone over violet, Choir a wide, loose
+  ring of wailing faces turning backwards. The same measure finds older
+  pairs among the other classes (left to their review, UI-REVIEW.md).
+- **Summoned units may name looks** (new: the registry's `units` table,
+  keyed by the combat data's unit id). `swing` is the look each of the
+  unit's swings draws (its arc on the unit, its burst on the target, its
+  clip on the unit), `rise` the burst drawn on it as it rises (on
+  `Summoned`, now passed to the client's visuals), and `body` a look whose
+  motes circle it for as long as it stands (its mark until it has a
+  model). It takes an aura slot only after every unit's real auras have
+  theirs, its own unit's and the frame's, so a Ghoul's eyes never hide a
+  curse or a shield. A unit without an entry draws
+  none of these, so the Nightblade's shade still swings nothing of its
+  own. Each is checked: the unit exists, the look exists and has the part
+  it needs (every unit swings: the combat data refuses a unit whose
+  `attack.swing_ms` is 0). The Ghoul: a short claw arc in bone and teal,
+  a soul-light burst as it rises, two faint teal eyes. Its body stays the placeholder summon body (no Ghoul
+  model; a Meshy model is the user's call).
+- **A summon's blow restarting its owner's aura draws no cast.** The
+  Hollow Host restarts Hollow Brand on each Ghoul claw (`AuraRefreshed`
+  from the Necromancer). Drawn as a laid aura, that made the Necromancer
+  flash, gesture and fly a projectile for every claw. A refresh of
+  `actor`'s spell on a unit one of `actor`'s summons swung at in the same
+  tick now only bursts on the bearer at the look's `periodic` scale (once a
+  tick), and only if the look has one; any other refresh draws as before.
+  So the client tells refreshes from new auras (`Shown::Applied`'s
+  `refreshed`). A recast on an already branded unit in a tick a Ghoul
+  claws it draws the same small flare (the brand needs no recast while
+  Ghouls claw).
+- **Summons an ability eats fly to its caster.** On `Despawned` with
+  `Consumed` (now passed to the client's visuals), a unit whose owner cast
+  an ability with `summons.consume` this tick streaks from where it was
+  last drawn to its owner along that ability's `trail` (Ossuary Mantle's
+  bone ribbon), when the viewer sees the owner. A unit an area spends
+  (Carrion Bloom's burst) draws nothing more than the area's own look.
+- **Data version.** The class file changes its `vfx_id`s and tooltips
+  (hashed with combat data, so the data version moves); tints, clips and
+  the unit looks stay in the client-only visuals file. No protocol
+  change: `Summoned` and `Despawned` were already sent.
+- **Hiding is unchanged.** A hidden Ghoul draws no claw arc, gesture,
+  rising burst or eyes; its target still bursts; a streak needs its owner
+  shown.
 
 ## Alternatives considered
 

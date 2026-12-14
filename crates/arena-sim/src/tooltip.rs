@@ -17,8 +17,8 @@
 //! shipped template, so the two lists stay one.
 
 use crate::data::{
-    AbilityData, ClassData, ConditionData, EffectData, ShapeData, ShieldScaleData, UnitData,
-    ZoneData,
+    AbilityData, ClassData, ConditionData, EffectData, OrderKind, ShapeData, ShieldScaleData,
+    UnitData, ZoneData,
 };
 
 /// The longest template, in bytes.
@@ -66,6 +66,13 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     // A finisher's refund (`spend_all.refund`, the user's decision
     // 2026-12-14): `1 Energy per 4 Dread spent`.
     ("refund", Scope::Ability),
+    // The summons an ability eats (`summons.consume`, ADR 0110): `3`; a
+    // telegraph's delay before it acts (`area.delay_ms`, ADR 0102):
+    // `0.5 seconds`; how many more of its class's units its aura lets the
+    // caster hold (a unit's `cap_raised_by` naming it): `2`.
+    ("consume", Scope::Ability),
+    ("delay", Scope::Ability),
+    ("cap_raise", Scope::Ability),
     // An effect's numbers.
     ("damage", Scope::Effect),
     ("category", Scope::Effect),
@@ -92,7 +99,8 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     ("purge", Scope::Effect),
     // A `Conditional`'s amount when its condition holds, and otherwise:
     // its branch's damage, else its healing, else its resource gain with
-    // the resource's name (`40 Dread`).
+    // the resource's name (`40 Dread`), else its crowd control's time
+    // (`3 seconds`).
     ("then", Scope::Effect),
     ("else", Scope::Effect),
     // A finisher's growth (ADR 0108): what a `Damage`, `Heal` or over-time
@@ -133,6 +141,19 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     // An ability change's splash (`ModifyAbilities`' `splash`, ADR 0114):
     // `50% of its damage to up to 2 more enemies within 3 m of its target`.
     ("splash", Scope::Effect),
+    // Summons' numbers (ADR 0110): how many a `Summon` raises, or the most
+    // a `CommandSummons` orders (`2`); what each raised costs (`1 Soul`);
+    // the fewest an area's `Summon` raises (`min_total`, `2`); how much
+    // faster ordered units swing (`swing_percent`, `50%`); how near the
+    // target a unit must stand (a `SummonWithin` condition's or an order's
+    // `within_mm`, `5 m`); and a guard order's share of each blow its units
+    // take (the unit's `guard.percent`, `40%`).
+    ("count", Scope::Effect),
+    ("summon_cost", Scope::Effect),
+    ("least", Scope::Effect),
+    ("swing", Scope::Effect),
+    ("within", Scope::Effect),
+    ("guard", Scope::Effect),
 ];
 
 /// How long an effect lasts, if it has a time above 0: an aura's duration,
@@ -300,6 +321,35 @@ fn carries(
                 ..
             }
         ),
+        "count" => matches!(
+            effect,
+            EffectData::Summon { .. } | EffectData::CommandSummons { max: Some(_), .. }
+        ),
+        "summon_cost" => matches!(effect, EffectData::Summon { cost: Some(_), .. }),
+        "least" => matches!(effect, EffectData::Summon { min_total, .. } if *min_total > 0),
+        "swing" => {
+            matches!(effect, EffectData::CommandSummons { swing_percent, .. } if *swing_percent > 0)
+        }
+        "within" => match effect {
+            EffectData::CommandSummons { within_mm, .. } => within_mm.is_some_and(|mm| mm > 0),
+            EffectData::Conditional { condition, .. } => {
+                matches!(condition, ConditionData::SummonWithin { .. })
+            }
+            _ => false,
+        },
+        "guard" => match effect {
+            EffectData::CommandSummons {
+                unit,
+                order: OrderKind::Guard,
+                ..
+            } => class.is_some_and(|class| {
+                class
+                    .units
+                    .iter()
+                    .any(|u| u.id == *unit && u.guard.is_some())
+            }),
+            _ => false,
+        },
         _ => false,
     }
 }
@@ -332,13 +382,16 @@ fn has_blow(effect: &EffectData) -> bool {
     }
 }
 
-/// Whether a conditional branch deals damage, heals or gains a resource:
-/// what `{then}` and `{else}` read.
+/// Whether a conditional branch deals damage, heals, gains a resource or
+/// lays a crowd control (its time): what `{then}` and `{else}` read.
 fn has_amount(branch: &[EffectData]) -> bool {
     branch.iter().any(|e| {
         matches!(
             e,
-            EffectData::Damage { .. } | EffectData::Heal { .. } | EffectData::GainResource { .. }
+            EffectData::Damage { .. }
+                | EffectData::Heal { .. }
+                | EffectData::GainResource { .. }
+                | EffectData::ApplyCC { .. }
         )
     })
 }
@@ -419,6 +472,18 @@ fn ability_has(name: &str, ability: &AbilityData, class: Option<&ClassData>) -> 
             .spend_all
             .as_ref()
             .is_some_and(|spend| spend.refund.is_some()),
+        "consume" => ability
+            .summons
+            .as_ref()
+            .is_some_and(|summons| summons.consume > 0 || summons.consume_all),
+        "delay" => ability.area.as_ref().is_some_and(|area| area.delay_ms > 0),
+        "cap_raise" => class.is_some_and(|class| {
+            class.units.iter().any(|unit| {
+                unit.cap_raised_by
+                    .iter()
+                    .any(|raise| raise.ability == ability.id)
+            })
+        }),
         _ => false,
     }
 }

@@ -30,8 +30,8 @@ use std::sync::OnceLock;
 use arena_protocol::prediction::{InterpDelay, Pacer, Predictor, TickRate};
 use arena_protocol::{
     ClientMessage, ErrorCode, FighterScore, FighterState, Handle, InputFrame, Member,
-    ServerMessage, Snapshot, Tags, TickEvent, WireAction, WireAppearance, WireDisplacement,
-    WireEvent,
+    ServerMessage, Snapshot, Tags, TickEvent, WireAction, WireAppearance, WireDespawn,
+    WireDisplacement, WireEvent,
 };
 use arena_sim::arena::{
     ActorInput, Axes, CastAction, Combatant, InterruptReason, Interrupter, MAX_ROUND_TICKS,
@@ -137,6 +137,8 @@ pub enum Shown {
         actor: usize,
         target: usize,
         spell: SpellId,
+        /// Started over (`AuraRefreshed`) rather than laid.
+        refreshed: bool,
     },
     /// `actor`'s `spell` moved `target` from `from` to `to` (ADR 0106): a
     /// `teleport` (or swap) draws its streak (ADR 0122); a timed move's
@@ -165,6 +167,16 @@ pub enum Shown {
         target: usize,
         source: Source,
         parried: bool,
+    },
+    /// The summon `unit` rose (ADR 0110), for its rising look (ADR 0127).
+    Summoned {
+        unit: usize,
+    },
+    /// The summon `actor` is gone without being killed (ADR 0110): one
+    /// its owner's cast ate flies to it (ADR 0127).
+    Despawned {
+        actor: usize,
+        why: arena_sim::arena::Despawn,
     },
 }
 
@@ -1182,13 +1194,18 @@ impl Session {
             } if arena_sim::stealth::is_stealth_aura(spell.into(), effect) => Shown::Veiled {
                 target: local(target)?,
             },
-            WireEvent::AuraApplied {
+            WireEvent::AuraRefreshed {
                 actor,
                 target,
                 spell,
                 ..
-            }
-            | WireEvent::AuraRefreshed {
+            } => Shown::Applied {
+                actor: local(actor)?,
+                target: local(target)?,
+                spell: spell.into(),
+                refreshed: true,
+            },
+            WireEvent::AuraApplied {
                 actor,
                 target,
                 spell,
@@ -1203,6 +1220,7 @@ impl Session {
                 actor: local(actor)?,
                 target: local(target)?,
                 spell: spell.into(),
+                refreshed: false,
             },
             WireEvent::Displaced {
                 actor,
@@ -1222,6 +1240,16 @@ impl Session {
                 },
                 to: Position { x: to[0], z: to[1] },
             },
+            WireEvent::Summoned { unit, .. } => Shown::Summoned { unit: local(unit)? },
+            WireEvent::Despawned { actor, why } => Shown::Despawned {
+                actor: local(actor)?,
+                why: match why {
+                    WireDespawn::Expired => arena_sim::arena::Despawn::Expired,
+                    WireDespawn::Replaced => arena_sim::arena::Despawn::Replaced,
+                    WireDespawn::Consumed => arena_sim::arena::Despawn::Consumed,
+                    WireDespawn::OwnerDied => arena_sim::arena::Despawn::OwnerDied,
+                },
+            },
             WireEvent::Finished(result) => Shown::Finished {
                 outcome: match RoundResult::from(result) {
                     RoundResult::Won { team } if team == my_team => Outcome::Won,
@@ -1239,9 +1267,8 @@ impl Session {
             | WireEvent::Dispelled { .. }
             // Moves show in the fighters' positions (ADR 0106).
             | WireEvent::DisplacementResisted { .. }
-            // Summons show in the roster (ADR 0110).
-            | WireEvent::Summoned { .. }
-            | WireEvent::Despawned { .. }
+            // Summons show in the roster (ADR 0110); their rising and
+            // their eating are drawn above.
             | WireEvent::Regrown { .. }
             // Links show in the receivers' own hits and heals (ADR 0113).
             | WireEvent::Transferred { .. }

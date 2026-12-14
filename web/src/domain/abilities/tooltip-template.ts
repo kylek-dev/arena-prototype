@@ -104,6 +104,9 @@ function lasts(effect: Effect): boolean {
       return true;
     case "Proc":
       return effect.durationMs !== undefined;
+    // A guard order's mark on the ally (Grave Wardens' Magic guard).
+    case "CommandSummons":
+      return effect.mark === true;
     default:
       return false;
   }
@@ -135,7 +138,7 @@ function absorbText(effect: Of<"Shield">, context: TooltipContext): string {
       : scale.type === "CasterMissingHealth"
         ? `${scale.percent}% of your missing health`
         : scale.type === "PerSummon"
-          ? `${formatAmount(Math.floor((context.pool * scale.percentPer) / 100))} per summon consumed, at most ${formatAmount(Math.floor((context.pool * scale.maxPercent) / 100))}`
+          ? `${formatAmount(Math.floor((context.pool * scale.percentPer) / 100))} per summon consumed, up to ${formatAmount(Math.floor((context.pool * scale.maxPercent) / 100))} more`
           : `${scale.percent}% of the amount that triggered it`;
   return effect.amount > 0 ? `${formatAmount(effect.amount)} plus ${share}` : share;
 }
@@ -273,9 +276,17 @@ function branchAmount(branch: readonly SpellEffectData[]): string | undefined {
   }
   // Else its resource gain, named (a builder's Dread, Moonless Hour's).
   const gain = branch.find((e) => e.type === "GainResource");
-  return gain?.type === "GainResource"
-    ? `${formatAmount(gain.amount)} ${resourceLabel(gain.resource)}`
-    : undefined;
+  if (gain?.type === "GainResource")
+    return `${formatAmount(gain.amount)} ${resourceLabel(gain.resource)}`;
+  // Else its crowd control's time (Clutching Dead's longer stun).
+  const control = branch.find((e) => e.type === "ApplyCC");
+  return control?.type === "ApplyCC" ? formatTime(control.durationMs) : undefined;
+}
+
+/** An amount of a resource, its name singular for one (`1 Soul`). */
+function amountOf(amount: number, resource: string): string {
+  const label = resourceLabel(resource);
+  return `${formatAmount(amount)} ${amount === 1 && label.endsWith("s") ? label.slice(0, -1) : label}`;
 }
 
 /** What a purge's priority tier takes, one and many (ADR 0105). */
@@ -403,6 +414,21 @@ const ABILITY: Record<string, Reader> = {
     const refund = spell.spendAll?.refund;
     if (!spell.spendAll || !refund) return undefined;
     return `${formatAmount(refund.amount)} ${resourceLabel(refund.resource)} per ${formatAmount(refund.per)} ${resourceLabel(spell.spendAll.resource)} spent`;
+  },
+  /** The summons it eats (ADR 0110): `3`, or `all`. */
+  consume: (spell) => {
+    const consume = spell.summons?.consume;
+    return consume === "all" ? "all" : consume ? String(consume) : undefined;
+  },
+  /** A telegraph's delay before it acts (ADR 0102): `0.5 seconds`. */
+  delay: (spell) => (spell.area?.delayMs ? formatTime(spell.area.delayMs) : undefined),
+  /** How many more of its class's units its aura lets the caster hold
+   * (ADR 0110): `2`. */
+  cap_raise: (spell) => {
+    for (const unit of UNITS)
+      for (const raise of unit.capRaisedBy ?? [])
+        if (raise.ability === spell.id && unit.class === spell.class) return String(raise.add);
+    return undefined;
   },
 };
 
@@ -573,6 +599,35 @@ const EFFECT: Record<string, EffectReader> = {
     e.type === "ModifyAbilities" && e.splash
       ? `${e.splash.percent}% of its damage to up to ${counted(e.splash.maxTargets, "more enemy", "more enemies")} within ${formatDistance(e.splash.radiusMm)} of its target`
       : undefined,
+  /** How many a summon raises, or the most an order commands (ADR 0110):
+   * `2`. */
+  count: (e) =>
+    e.type === "Summon"
+      ? String(e.count)
+      : e.type === "CommandSummons" && e.max !== undefined
+        ? String(e.max)
+        : undefined,
+  /** What each unit a summon raises costs: `1 Soul`. */
+  summon_cost: (e) =>
+    e.type === "Summon" && e.cost ? amountOf(e.cost.amount, e.cost.resource) : undefined,
+  /** The fewest an area's summon raises when it picks anyone: `2`. */
+  least: (e) => (e.type === "Summon" && e.minTotal ? String(e.minTotal) : undefined),
+  /** How much faster ordered units swing: `50%`. */
+  swing: (e) => (e.type === "CommandSummons" && e.swingPercent ? `${e.swingPercent}%` : undefined),
+  /** How near the target a unit must stand: a condition's or an order's
+   * `5 m`. */
+  within: (e) => {
+    if (e.type === "CommandSummons" && e.withinMm) return formatDistance(e.withinMm);
+    if (e.type === "Conditional" && e.condition.type === "SummonWithin")
+      return formatDistance(e.condition.withinMm);
+    return undefined;
+  },
+  /** A guard order's share of each blow its units take (ADR 0113): `40%`. */
+  guard: (e) => {
+    if (e.type !== "CommandSummons" || e.order !== "Guard") return undefined;
+    const unit = UNITS.find((row) => row.id === e.unit);
+    return unit?.guard ? `${unit.guard.percent}%` : undefined;
+  },
 };
 
 /** A shield an effect is, or the first one a proc lays. */

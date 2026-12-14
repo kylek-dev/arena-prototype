@@ -379,6 +379,13 @@ its look with `vfx_id` in its class file
   Attack punch; a pull-back for the hauls), and a **sprint** for Kindled
   Stride (no clip; the run plays from the movement). Its Radiant self arts,
   Ember Mend and Hearthring play the cast gesture.
+  The Necromancer's step e adds: a **scythe sweep** for Reaper's Crescent
+  (it plays the Attack punch), a **two-handed raising gesture** for
+  Gravetide and Grave Wardens, an **ash dash** for Ashen Flight and a
+  **march** for Funeral March (both play no clip). Every other spell plays
+  the cast gesture. Its Ghouls play the Attack punch on the placeholder
+  summon body; a **ghoul claw** and a **crouched run** come with a Ghoul
+  model.
 - **Weapons the classes lack** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
   The Nightblade fights with **a pair of short curved one-handed blades**
   (docs/classes/nightblade.md), and no such model exists: the shipped
@@ -395,6 +402,14 @@ its look with `vfx_id` in its class file
   names one model for the right hand only, so a second hand needs a
   `weapon_left` key and its attach path in `held_weapon.rs` (a small code
   change, ADR 0127).
+- **The Necromancer's Ghoul** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md),
+  [ADR 0110](decisions/0110-summons-and-pet-ai.md)). The Ghoul is drawn as
+  the placeholder summon body (its team's colour at 0.75 scale) with two
+  faint teal eye motes (`[units.ghoul]` in `assets/data/visuals.toml`). A
+  model of its own (a crouched, starved, pale ghoul, ribs showing, palette
+  greys and bone, no brown; rigged to the kits' skeleton or its own) would
+  be a paid Meshy generation and rig: **ask the user first**. The
+  Necromancer itself holds nothing: a caster with no weapon of its own.
 - **The Sunwarden's hammer and chain** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
   It fights with **a short one-handed forge hammer** in one hand and **a
   long, heat-blackened chain** in the other (docs/classes/sunwarden.md);

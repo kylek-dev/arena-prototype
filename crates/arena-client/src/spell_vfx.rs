@@ -18,7 +18,9 @@
 //!
 //! A look may also sweep a weapon's arc around its caster, tint itself
 //! apart from its school and ask the caster's character for a clip
-//! (ADR 0127); a class's weapon swings draw their own look the same way.
+//! (ADR 0127); a class's weapon swings draw their own look the same way,
+//! and so do a summoned unit's (its claw), with a burst as it rises and
+//! motes marking its body while it stands (the registry's `units`).
 //!
 //! Hiding (ADR 0109, 0112): nothing is drawn for a unit this player must
 //! not see. The server already drops events naming a hidden unit; here a
@@ -32,10 +34,10 @@ pub(crate) mod registry;
 mod tests;
 
 use arena_sim::{
-    arena::{Interrupter, Position, Source},
+    arena::{Despawn, Interrupter, Position, Source},
     auras::AuraEffect,
     classes::Class,
-    spells::{SpellId, SpellType},
+    spells::{SpellId, SpellType, SummonId},
     zones::Phase,
 };
 use bevy::{
@@ -71,19 +73,25 @@ const ARC_POINTS: usize = 12;
 /// Share of a swing's life its leading edge takes to cross the arc.
 const SWING_SWEEP: f32 = 0.45;
 
-/// Whose look an effect draws: a spell's, or a class's weapon swings'.
+/// Whose look an effect draws: a spell's, a class's weapon swings', or a
+/// summoned unit's own (its swings or its rising).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Of {
     Spell(SpellId),
     Weapon(Class),
+    Claw(SummonId),
+    Rise(SummonId),
 }
 
 impl Registry {
-    /// The look `of` draws (a class without a swing look draws nothing).
+    /// The look `of` draws (a class without a swing look, or a unit
+    /// without the look, draws nothing).
     pub(crate) fn look_of(&self, of: Of) -> Option<&Look> {
         match of {
             Of::Spell(spell) => Some(self.look(spell)),
             Of::Weapon(class) => self.swing(class),
+            Of::Claw(kind) => self.unit(kind).and_then(|unit| unit.swing.as_ref()),
+            Of::Rise(kind) => self.unit(kind).and_then(|unit| unit.rise.as_ref()),
         }
     }
 }
@@ -183,6 +191,16 @@ pub(crate) struct Effects {
     arrived: Vec<Impact>,
     /// Projectiles that arrived this frame and fly back, still to start.
     returning: Vec<Projectile>,
+    /// This tick's swings of a summon (its owner, its target) and casts
+    /// (caster, spell: a timed one completed, an instant one flashing),
+    /// with their tick: a summon's blow that starts its owner's aura over
+    /// draws no cast (The Hollow Host), and a cast that eats summons draws
+    /// each flying to its caster.
+    claws: Vec<(u64, usize, usize)>,
+    completed: Vec<(u64, usize, SpellId)>,
+    /// Where each unit was last drawn, by actor: a summon eaten this tick
+    /// is gone from the drawing.
+    seen: Vec<Option<Vec3>>,
 }
 
 impl Default for Effects {
@@ -214,7 +232,33 @@ impl Effects {
             struck: Vec::with_capacity(limits.projectiles + limits.flashes),
             arrived: Vec::with_capacity(limits.projectiles),
             returning: Vec::with_capacity(limits.projectiles),
+            claws: Vec::with_capacity(crate::MAX_ACTORS),
+            completed: Vec::with_capacity(crate::MAX_ACTORS),
+            seen: vec![None; crate::MAX_ACTORS],
         }
+    }
+
+    /// Notes a swing of `owner`'s summon at `target` on `tick`; older
+    /// ticks' are forgotten.
+    fn note_claw(&mut self, tick: u64, owner: usize, target: usize) {
+        self.claws.retain(|seen| seen.0 == tick);
+        if !self.claws.contains(&(tick, owner, target)) {
+            push_capped(&mut self.claws, crate::MAX_ACTORS, (tick, owner, target));
+        }
+    }
+
+    /// Notes `actor`'s cast of `spell` on `tick`; older ticks' are
+    /// forgotten.
+    fn note_completed(&mut self, tick: u64, actor: usize, spell: SpellId) {
+        self.completed.retain(|seen| seen.0 == tick);
+        if !self.completed.contains(&(tick, actor, spell)) {
+            push_capped(&mut self.completed, crate::MAX_ACTORS, (tick, actor, spell));
+        }
+    }
+
+    /// Whether a summon of `owner` struck `target` on `tick`.
+    fn clawed(&self, tick: u64, owner: usize, target: usize) -> bool {
+        self.claws.contains(&(tick, owner, target))
     }
 
     /// Whether `key` is new this tick, remembering it; older ticks' keys
@@ -332,6 +376,33 @@ pub(crate) fn on_applied(practice: &mut Practice, actor: usize, target: usize, s
     }
 }
 
+/// What an aura started over draws (`AuraRefreshed`): as one laid
+/// ([`on_applied`]), except one that a swing of its caster's summon
+/// started over this tick (The Hollow Host's claw on Hollow Brand): that
+/// only flares on its bearer at its look's `periodic` scale, once a tick.
+/// The claw draws its own look; its owner neither flashes nor gestures
+/// for each claw. (A recast of the same aura on that unit in a tick one of
+/// its claws lands draws so too: the brand needs no recast while Ghouls
+/// claw.)
+pub(crate) fn on_refreshed(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) {
+    let tick = practice.arena.tick();
+    if !practice.vfx.clawed(tick, actor, target) {
+        on_applied(practice, actor, target, spell);
+        return;
+    }
+    let look = Registry::embedded().look(spell);
+    if let Some(impact) = look.parts.impact
+        && impact.periodic > 0.0
+        && practice.shows(target)
+        && practice.vfx.first((tick, actor, target, spell))
+    {
+        let seed = seed(tick, actor, target, spell);
+        practice
+            .vfx
+            .impact(target, Of::Spell(spell), impact.periodic, seed);
+    }
+}
+
 /// A passive ability drawing only its school's default: its auras and
 /// procs draw nothing (a passive's state is no event to show). One that
 /// names a look of its own draws it like any ability (ADR 0127, the
@@ -350,9 +421,96 @@ pub(crate) fn on_interrupt(practice: &mut Practice, by: Interrupter, target: usi
 }
 
 /// What a completed cast draws: the flash of an instant one (a whiffed
-/// interrupt included); a timed cast's glow has just ended.
+/// interrupt included); a timed cast's glow has just ended. Noted for the
+/// tick, so the summons it eats draw as its own.
 pub(crate) fn on_completed(practice: &mut Practice, actor: usize, spell: SpellId) {
+    let tick = practice.arena.tick();
+    practice.vfx.note_completed(tick, actor, spell);
     flash(practice, actor, spell);
+}
+
+/// What a unit rising draws (`Summoned`, ADR 0110): its kind's rising
+/// burst on it, when the viewer sees it.
+pub(crate) fn on_summoned(practice: &mut Practice, unit: usize) {
+    let Some(kind) = practice
+        .arena
+        .fighters()
+        .get(unit)
+        .and_then(|fighter| fighter.unit)
+        .map(|summon| summon.kind)
+    else {
+        return;
+    };
+    if Registry::embedded().look_of(Of::Rise(kind)).is_none() || !practice.shows(unit) {
+        return;
+    }
+    let tick = practice.arena.tick();
+    let seed = hash(tick as u32, (unit as u32) ^ 0xa5_0000);
+    practice.vfx.impact(unit, Of::Rise(kind), 1.0, seed);
+}
+
+/// What a unit gone without being killed draws (`Despawned`, ADR 0110):
+/// one its owner's cast ate this tick (Ossuary Mantle) streaks from where
+/// it was last drawn to its owner along that cast's trail, when the viewer
+/// sees the owner. Any other end (expired, replaced, its owner fallen, or
+/// spent by an area, Carrion Bloom's burst) draws nothing of its own.
+pub(crate) fn on_despawned(practice: &mut Practice, unit: usize, why: Despawn) {
+    if why != Despawn::Consumed {
+        return;
+    }
+    let fighters = practice.arena.fighters();
+    let Some(owner) = fighters
+        .get(unit)
+        .and_then(|fighter| fighter.unit)
+        .map(|summon| summon.owner)
+    else {
+        return;
+    };
+    if !practice.shows(owner) {
+        return;
+    }
+    let tick = practice.arena.tick();
+    let data = arena_sim::data::CombatData::embedded();
+    let eater = practice
+        .vfx
+        .completed
+        .iter()
+        .filter(|&&(at, actor, _)| at == tick && actor == owner)
+        .map(|&(_, _, spell)| spell)
+        .find(|&spell| {
+            data.ability(spell)
+                .summons
+                .as_ref()
+                .is_some_and(|summons| summons.consume > 0 || summons.consume_all)
+        });
+    let Some(spell) = eater else {
+        return;
+    };
+    if Registry::embedded().look(spell).parts.trail.is_none() {
+        return;
+    }
+    let at = |actor: usize| {
+        practice
+            .vfx
+            .seen
+            .get(actor)
+            .copied()
+            .flatten()
+            .unwrap_or_else(|| world(fighters[actor].position))
+    };
+    let (from, to) = (at(unit), at(owner));
+    let limit = practice.vfx.limits.trails;
+    push_capped(
+        &mut practice.vfx.streaks,
+        limit,
+        Streak {
+            unit: owner,
+            spell,
+            from,
+            to,
+            age: 0.0,
+        },
+    );
 }
 
 /// What a parried blow draws (`Parried`, ADR 0104): the burst of the
@@ -393,23 +551,36 @@ pub(crate) fn on_parried(practice: &mut Practice, actor: usize, parrier: usize, 
 
 /// A weapon swing of `actor` (its auto attack) landing on `target`, or
 /// turned (`None`): its class's swing look sweeps its arc and asks its
-/// clip, and bursts on a shown target. A summoned unit's blows, and a
-/// class without a swing look, draw nothing.
+/// clip, and bursts on a shown target. A summoned unit's swing draws its
+/// unit's `swing` look the same way (a Ghoul's claw) and is noted for the
+/// tick; a summon or a class without one draws nothing.
 fn weapon_blow(practice: &mut Practice, actor: usize, target: Option<usize>) {
     let Some(fighter) = practice.arena.fighters().get(actor) else {
         return;
     };
-    if fighter.unit.is_some() {
-        return;
-    }
-    let class = fighter.class;
-    let Some(look) = Registry::embedded().swing(class) else {
-        return;
-    };
     let tick = practice.arena.tick();
+    let (of, look) = match fighter.unit {
+        Some(summon) => {
+            if let Some(target) = target {
+                practice.vfx.note_claw(tick, summon.owner, target);
+            }
+            let of = Of::Claw(summon.kind);
+            match Registry::embedded().look_of(of) {
+                Some(look) => (of, look),
+                None => return,
+            }
+        }
+        None => {
+            let class = fighter.class;
+            match Registry::embedded().swing(class) {
+                Some(look) => (Of::Weapon(class), look),
+                None => return,
+            }
+        }
+    };
     if practice.shows(actor) {
         if look.parts.swing.is_some() {
-            practice.vfx.swing(actor, Of::Weapon(class));
+            practice.vfx.swing(actor, of);
         }
         if let Some(clip) = look.parts.clip {
             practice.vfx.ask(actor, tick, clip);
@@ -423,7 +594,7 @@ fn weapon_blow(practice: &mut Practice, actor: usize, target: Option<usize>) {
             tick as u32,
             (actor as u32) ^ ((target as u32) << 8) ^ 0xff_0000,
         );
-        practice.vfx.impact(target, Of::Weapon(class), 1.0, seed);
+        practice.vfx.impact(target, of, 1.0, seed);
     }
 }
 
@@ -441,6 +612,8 @@ fn flash(practice: &mut Practice, actor: usize, spell: SpellId) {
     if spell.spell().cast_ticks > 0 || !practice.shows(actor) {
         return;
     }
+    let tick = practice.arena.tick();
+    practice.vfx.note_completed(tick, actor, spell);
     let parts = &Registry::embedded().look(spell).parts;
     if parts.cast.is_none() && parts.swing.is_none() && parts.clip.is_none() {
         return;
@@ -726,6 +899,13 @@ pub(crate) fn build(
     }
     let drawn = &*drawn;
     let shows = |actor: usize| drawn.at(actor).is_some();
+    // Where each shown unit stands this frame, for a summon eaten before
+    // the next (`on_despawned`).
+    for (actor, slot) in practice.vfx.seen.iter_mut().enumerate() {
+        if let Some(unit) = drawn.at(actor) {
+            *slot = Some(unit.translation());
+        }
+    }
     let fighters = practice.arena.fighters();
 
     // Cast glows: on the hand of each shown unit casting or channelling.
@@ -844,7 +1024,11 @@ pub(crate) fn build(
     });
 
     // Auras: motes circling each shown, standing unit, a few spells each.
+    // Real auras come first for every unit; a summon's own mark (the
+    // registry's `units` `body`, the Ghoul's eyes) takes a slot only from
+    // what is left, its unit's and the frame's.
     let mut auras = 0;
+    let mut marked: Vec<(usize, usize)> = Vec::new();
     for (actor, fighter) in fighters.iter().enumerate() {
         let Some(unit) = drawn.at(actor) else {
             continue;
@@ -871,6 +1055,31 @@ pub(crate) fn build(
             slot += 1;
             auras += 1;
         }
+        if fighter.unit.is_some() {
+            marked.push((actor, slot));
+        }
+    }
+    for (actor, slot) in marked {
+        if auras >= limits.auras {
+            break;
+        }
+        if slot >= limits.auras_per_unit.min(8) {
+            continue;
+        }
+        let (Some(unit), Some(look)) = (
+            drawn.at(actor),
+            fighters[actor]
+                .unit
+                .and_then(|summon| registry.unit(summon.kind))
+                .and_then(|unit| unit.body.as_ref()),
+        ) else {
+            continue;
+        };
+        let Some(part) = look.parts.aura else {
+            continue;
+        };
+        motes(out, look, &part, unit.translation(), slot, view, now);
+        auras += 1;
     }
 
     // Ground glyphs: inside each circle area, gated as the ground areas'

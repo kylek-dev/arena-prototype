@@ -42,9 +42,12 @@
 # movement), both spells: a silence stops every ability of the kit but
 # Break Free. Nothing is a weapon blow, so a disarm stops none.
 #
-# Presentation (ADR 0122, ADR 0127): the looks (`vfx_id`) come in slice 3
-# (step e); until then every ability draws its school's default look. The
-# icons (slice 2, step d) are named below.
+# Presentation (ADR 0122, ADR 0127): each `vfx_id` names the ability's own
+# look in assets/data/visuals.toml (the Necromancer section, step e): its
+# parts, palette tint and character clip. The Ghoul's claw, rising and
+# eyes are its unit's looks there (`[units.ghoul]`), so The Hollow Host's
+# hidden ability names none. Presentation only; the rules never read it.
+# The icons (slice 2, step d) are named below.
 
 id = "necromancer"
 name = "Necromancer"
@@ -61,16 +64,17 @@ attack = { spell = "pallid_bolt" }
 # The first sentence of the Identity section of docs/classes/necromancer.md.
 summary = "The Necromancer is a pale grave-scholar who keeps an account of every wound."
 # The in-game class guide (ADR 0124), shortened for the screen from
-# docs/classes/necromancer.md (Identity, Resource, Gameplay loop, and Strengths,
-# weaknesses and counterplay). It describes the planned kit until Phase 3
-# step f checks it against this file's abilities and sets `checked`.
+# docs/classes/necromancer.md (Identity, Resource, Gameplay loop, and
+# Strengths, weaknesses and counterplay). Checked against this file's
+# abilities in step f (`checked`); `the_necromancer_guide_matches_its_data`
+# fails when a retune leaves one of its typed numbers stale.
 [guide]
 role = "Long-range caster of death magic: its curses and its Ghouls are two sources of pressure that keep healing reduced and split the enemy's attention."
-resource = "Suffering (0–100) comes from Pallid Bolt, Soulwither, Ghoul claws and Ghouls the enemy kills; Requiem Spike, Reaper's Crescent and the curses spend it. Souls (0–5) come from Soulwither and Rend the Ward and raise Ghouls and heal."
-opener = "Soulwither the healer and the kill target, Pallid Bolt the kill target. At the first Soul tick, Ashen Flight in, Reaper's Crescent both enemies for two or three Ghouls, step back out and Hollow Brand the kill target."
-burst = "Every 2 minutes: Dread Visitation the healer, Crescent, Gravetide, Soulwither, a second Crescent to fill six Ghouls, Unleash the Starved and Requiem Spike. Between: Gravemire, Clutching Dead, Requiem Spike."
-defensive = "Ossuary Mantle eats Ghouls for an absorb against a mini-burst; Sealed Phylactery against a major burst. Grave Wardens sends Ghouls to soak for a partner; Choir of the Unburied fears up to three melee."
-reset = "Behind a pillar, Stitch the Vessel with two Souls, Funeral March across the floor and reapply Soulwither on the way back to rebuild Souls."
+resource = "Suffering 0–100: Pallid Bolt +15, Soulwither +10, Ghoul claw +2, Ghoul killed +10, Carrion Bloom +10 a hit; out of combat −5 a second. Souls 0–5, 2 at the start: every 2nd Soulwither pulse +1, Rend the Ward +1."
+opener = "Soulwither the healer and the kill target, Pallid Bolt the kill target. At the first Soul, Ashen Flight in, Reaper's Crescent both enemies for 2 or 3 Ghouls (1 Soul each), step back out and Hollow Brand the kill target."
+burst = "Every 2 minutes: Dread Visitation the healer, Crescent, Gravetide (+2 Ghouls, up to 6), Soulwither, a second Crescent, Unleash the Starved and Requiem Spike. Between: Gravemire, Clutching Dead (3 s beside a Ghoul), Requiem Spike."
+defensive = "Ossuary Mantle eats up to 3 Ghouls for an absorb against a mini-burst; Sealed Phylactery against a major burst. Grave Wardens sends 2 Ghouls to soak for a partner; Choir of the Unburied fears up to three melee."
+reset = "Behind a pillar, Stitch the Vessel with 2 Souls, Funeral March across the floor and reapply Soulwither on the way back to rebuild Souls."
 strengths = [
   "Healers and single-target classes: Hollow Brand keeps healing reduced",
   "Two sources of pressure; Ghouls walk around pillars",
@@ -83,11 +87,12 @@ weaknesses = [
   "No execute and a slow opener",
 ]
 counterplay = [
-  "At 0–1 Souls (violet flames) it is weak",
+  "At 0–1 Souls (its second bar) a Crescent raises few Ghouls: it is weak",
   "Gravetide's ash crown: defend or break sight for 15 s",
   "Punish it in the 15 s after Reaper's Crescent",
   "Interrupt Stitch the Vessel to lock out Necromancy",
 ]
+checked = true
 
 # Suffering, 0–100, starts at 0 (docs/classes/necromancer.md). Gained from
 # Pallid Bolt (+15) and Soulwither (+10) as they land (`GainResource` in
@@ -177,6 +182,7 @@ guard = { percent = 40, stage = "AfterReductions", range_mm = 10_000 }
 id = "pallid_bolt"
 name = "Pallid Bolt"
 icon_id = "pallid-bolt"
+vfx_id = "pallid-bolt"
 tooltip = "Loose a bone-white shard at an enemy within {range} for {damage} {category} damage. Builds {gain}."
 target_type = "Enemy"
 resource = "None"
@@ -199,7 +205,8 @@ effects = [
 id = "soulwither"
 name = "Soulwither"
 icon_id = "soulwither"
-tooltip = "Rot an enemy's soul: {per_tick} {category} damage {each} for {duration} ({total} in all). Every second pulse tears out a Soul, every pulse during Gravetide. Builds {gain}. A curse ({dispel})."
+vfx_id = "soulwither"
+tooltip = "Rot an enemy's soul: {per_tick} {category} damage {each} for {duration} ({total} in all; {dispel}). Every second pulse tears out a Soul, every pulse during Gravetide. Builds {gain}."
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -221,6 +228,7 @@ effects = [
 id = "requiem_spike"
 name = "Requiem Spike"
 icon_id = "requiem-spike"
+vfx_id = "requiem-spike"
 tooltip = "Drive a black-iron spike into an enemy for {else} {category} damage, or {then} if it bears your Soulwither."
 target_type = "Enemy"
 resource = "Suffering"
@@ -244,7 +252,8 @@ effects = [
 id = "reapers_crescent"
 name = "Reaper's Crescent"
 icon_id = "reapers-crescent"
-tooltip = "Sweep a spectral scythe through {area} for {damage} {category} damage each, then raise a Ghoul beside each enemy hit, at least two if any is hit, each for 1 Soul. A Ghoul lasts {lifetime}."
+vfx_id = "reapers-crescent"
+tooltip = "Sweep a spectral scythe through {area} for {damage} {category} damage each, then raise a Ghoul beside each enemy hit, at least {least} if any is hit, each for {summon_cost}; one you cannot pay for does not rise. A Ghoul lasts {lifetime}."
 target_type = "Self"
 resource = "Suffering"
 resource_cost = 30
@@ -272,7 +281,8 @@ max_targets = 3
 id = "gravetide"
 name = "Gravetide"
 icon_id = "gravetide"
-tooltip = "Raise two Ghouls at your side at no Soul cost. For {duration}, your Shadow damage is raised by {percent}, you may hold two more Ghouls, and every Soulwither pulse tears out a Soul. An ash crown marks it ({dispel}). Off the global cooldown."
+vfx_id = "gravetide"
+tooltip = "Raise {count} Ghouls at your side at no Soul cost. For {duration}, your Shadow damage is raised by {percent}, you may hold {cap_raise} more Ghouls, and every Soulwither pulse tears out a Soul. An ash crown marks it ({dispel}). Off the global cooldown."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -296,7 +306,8 @@ effects = [
 id = "unleash_the_starved"
 name = "Unleash the Starved"
 icon_id = "unleash-the-starved"
-tooltip = "Every Ghoul you control turns on an enemy within {range} for {duration.1}, clawing faster, and the enemy takes {percent} more Pet damage meanwhile. Needs a Ghoul. Off the global cooldown. A curse ({dispel})."
+vfx_id = "unleash-the-starved"
+tooltip = "Every Ghoul you control turns on an enemy within {range} for {duration.1}, clawing {swing} faster, and the enemy takes {percent} more Pet damage meanwhile ({dispel}). Needs a Ghoul. Off the global cooldown."
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -324,7 +335,8 @@ effects = [
 id = "carrion_bloom"
 name = "Carrion Bloom"
 icon_id = "carrion-bloom"
-tooltip = "Your Ghoul nearest an enemy swells and, after a moment, bursts for {damage} {category} damage to {area}. The Ghoul is spent; one killed while it swells does not burst. Builds {gain} for each enemy hit."
+vfx_id = "carrion-bloom"
+tooltip = "Your Ghoul nearest an enemy within {range} swells and, after {delay}, bursts for {damage} {category} damage to {area}. The Ghoul is spent; one killed while it swells does not burst. Builds {gain} for each enemy hit."
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -354,6 +366,7 @@ warn_ms = 500
 id = "hush_of_the_grave"
 name = "Hush of the Grave"
 icon_id = "hush-of-the-grave"
+vfx_id = "hush-of-the-grave"
 tooltip = "Press a grave's silence on an enemy within {range}: interrupts its cast and locks out that spell's school for {lockout}. Off the global cooldown."
 target_type = "Enemy"
 resource = "None"
@@ -376,7 +389,8 @@ effects = [{ type = "Interrupt", lockout_ms = 4_000 }]
 id = "clutching_dead"
 name = "Clutching Dead"
 icon_id = "clutching-dead"
-tooltip = "Hands erupt beneath an enemy within {range} and stun it; the stun lasts longer if one of your Ghouls stands beside it, and that Ghoul grapples instead of clawing. Damage never breaks it."
+vfx_id = "clutching-dead"
+tooltip = "Hands erupt beneath an enemy within {range} and stun it for {else}, or {then} if one of your Ghouls stands within {within} of it; that Ghoul grapples instead of clawing. Damage never breaks it."
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -399,6 +413,7 @@ effects = [
 id = "dread_visitation"
 name = "Dread Visitation"
 icon_id = "dread-visitation"
+vfx_id = "dread-visitation"
 tooltip = "Send a faceless visitor to an enemy within {range}: it is feared for {duration} and runs from you; {breaks}. Your Ghouls leave it alone ({dispel})."
 target_type = "Enemy"
 resource = "Suffering"
@@ -419,6 +434,7 @@ effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 6_000 }]
 id = "choir_of_the_unburied"
 name = "Choir of the Unburied"
 icon_id = "choir-of-the-unburied"
+vfx_id = "choir-of-the-unburied"
 tooltip = "Raise a wail of the unburied: {area} are feared for {duration}; {breaks} ({dispel})."
 target_type = "Self"
 resource = "None"
@@ -444,7 +460,8 @@ max_targets = 3
 id = "weight_of_years"
 name = "Weight of Years"
 icon_id = "weight-of-years"
-tooltip = "Chain the years to an enemy within {range}: its movement speed is lowered by {percent} for {duration}. A curse ({dispel})."
+vfx_id = "weight-of-years"
+tooltip = "Chain the years to an enemy within {range}: its movement speed is lowered by {percent} for {duration} ({dispel})."
 target_type = "Enemy"
 resource = "Suffering"
 resource_cost = 5
@@ -465,7 +482,8 @@ effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 8_000 }]
 id = "gravemire"
 name = "Gravemire"
 icon_id = "gravemire"
-tooltip = "Grasping hands rise around a point within {range}. After a moment, {area} are rooted for {duration}; then the ground stays a mire for {zone}, slowing up to {cap} enemies in it by {zone_percent} ({dispel})."
+vfx_id = "gravemire"
+tooltip = "Grasping hands rise around a point within {range}. After {delay}, {area} are rooted for {duration}; then the ground stays a mire for {zone}, slowing up to {cap} enemies in it by {zone_percent} ({dispel})."
 target_type = "Ground"
 resource = "None"
 resource_cost = 0
@@ -503,6 +521,7 @@ effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 1_000 }]
 id = "sealed_phylactery"
 name = "Sealed Phylactery"
 icon_id = "sealed-phylactery"
+vfx_id = "sealed-phylactery"
 tooltip = "Retreat into your phylactery for up to {duration}: immune to damage and new harmful effects, but you cannot move, cast or attack. Your Ghouls keep fighting. Usable while stunned; press it again to end it. Off the global cooldown ({dispel})."
 target_type = "Self"
 resource = "None"
@@ -524,7 +543,8 @@ effects = [{ type = "Immunity", duration_ms = 5_000, to = ["Damage", "Harmful"],
 id = "ossuary_mantle"
 name = "Ossuary Mantle"
 icon_id = "ossuary-mantle"
-tooltip = "Dissolve up to three of your nearest Ghouls into bone plates: an absorb shield of {absorb}, more for each Ghoul eaten, for {duration} ({dispel})."
+vfx_id = "ossuary-mantle"
+tooltip = "Dissolve up to {consume} of your nearest Ghouls into bone plates: an absorb shield of {absorb}, for {duration} ({dispel})."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -543,6 +563,7 @@ effects = [{ type = "Shield", amount = 3_000, duration_ms = 12_000, scale = { ty
 id = "stitch_the_vessel"
 name = "Stitch the Vessel"
 icon_id = "stitch-the-vessel"
+vfx_id = "stitch-the-vessel"
 tooltip = "Sew your wounds shut with soul-thread: heals you for {heal}. Costs {cost}."
 target_type = "Self"
 resource = "Souls"
@@ -564,6 +585,7 @@ effects = [{ type = "Heal", amount = 4_800 }]
 id = "ashen_flight"
 name = "Ashen Flight"
 icon_id = "ashen-flight"
+vfx_id = "ashen-flight"
 tooltip = "Become a cloud of grave ash and drift {distance} the way you are moving over {duration}, untargetable on the way. Usable while rooted, and frees you of roots."
 target_type = "Self"
 resource = "None"
@@ -587,6 +609,7 @@ effects = [
 id = "funeral_march"
 name = "Funeral March"
 icon_id = "funeral-march"
+vfx_id = "funeral-march"
 tooltip = "Lead a quick procession: frees you of roots and slows, then for {duration.3} you move {percent} faster and are immune to roots and slows. Your Ghouls march with you. Off the global cooldown ({dispel})."
 target_type = "Self"
 resource = "None"
@@ -614,6 +637,7 @@ effects = [
 id = "hollow_brand"
 name = "Hollow Brand"
 icon_id = "hollow-brand"
+vfx_id = "hollow-brand"
 tooltip = "Burn a hollow brand into an enemy within {range}: it receives {percent} less healing for {duration}. Each of your Ghouls' claws on it starts the brand over ({dispel})."
 target_type = "Enemy"
 resource = "Suffering"
@@ -634,6 +658,7 @@ effects = [{ type = "HealingTaken", percent = -30, duration_ms = 10_000 }]
 id = "rend_the_ward"
 name = "Rend the Ward"
 icon_id = "rend-the-ward"
+vfx_id = "rend-the-ward"
 tooltip = "Tear at an enemy's wards within {range}: removes {purge}. Tears out a Soul if it removes something."
 target_type = "Enemy"
 resource = "None"
@@ -657,7 +682,8 @@ effects = [{ type = "Purge", types = ["Magic"], priority = ["Shields", "HealsOve
 id = "grave_wardens"
 name = "Grave Wardens"
 icon_id = "grave-wardens"
-tooltip = "Send up to two of your Ghouls to guard an ally within {range} for {duration.2}: they take part of every blow on it between them and still claw enemies in reach ({dispel}). With no Ghoul, one rises beside the ally first. Off the global cooldown."
+vfx_id = "grave-wardens"
+tooltip = "Send up to {count} of your Ghouls to guard an ally within {range} for {duration.2}: they take {guard} of every blow on it between them and still claw enemies in reach ({dispel}). With no Ghoul, one rises beside the ally first. Off the global cooldown."
 target_type = "FriendlyNotSelf"
 resource = "None"
 resource_cost = 0

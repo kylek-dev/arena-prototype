@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use arena_sim::{
     classes::Class,
     data::{CombatData, Weapon},
-    spells::SpellId,
+    spells::{SpellId, SummonId},
 };
 use bevy::math::Vec3;
 use serde::Deserialize;
@@ -47,6 +47,9 @@ pub(crate) struct File {
     /// By class id of the combat data.
     #[serde(default)]
     pub classes: BTreeMap<String, ClassLook>,
+    /// By unit id of the combat data (ADR 0110): a summon's own looks.
+    #[serde(default)]
+    pub units: BTreeMap<String, UnitLook>,
     pub vfx: BTreeMap<String, Parts>,
 }
 
@@ -70,6 +73,31 @@ pub(crate) struct ClassLook {
     /// The look of each weapon swing (its auto attack, ADR 0099).
     #[serde(default)]
     pub swing: Option<String>,
+}
+
+/// A summoned unit's own looks (ADR 0110, 0127): each optional, each a
+/// look of `vfx` tinted by its own `tint` or else the unit's school.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct UnitLook {
+    /// The look of each of its swings (a Ghoul's claw).
+    #[serde(default)]
+    pub swing: Option<String>,
+    /// The burst drawn on it as it rises (its `impact`).
+    #[serde(default)]
+    pub rise: Option<String>,
+    /// Motes circling it for as long as it stands (its `aura`): its mark
+    /// until it has a model of its own.
+    #[serde(default)]
+    pub body: Option<String>,
+}
+
+/// A unit's resolved looks.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct UnitLooks {
+    pub swing: Option<Look>,
+    pub rise: Option<Look>,
+    pub body: Option<Look>,
 }
 
 /// Caps on effects drawn at once.
@@ -310,6 +338,8 @@ pub(crate) struct Registry {
     looks: Vec<Look>,
     /// By class index: its weapon model and its swings' look.
     classes: Vec<(Option<String>, Option<Look>)>,
+    /// By unit index (`SummonId`): its own looks.
+    units: Vec<UnitLooks>,
     held: Option<String>,
 }
 
@@ -350,11 +380,31 @@ impl Registry {
                 None => (None, None),
             })
             .collect();
+        let units = data
+            .units()
+            .iter()
+            .map(|unit| {
+                let Some(entry) = file.units.get(&unit.id) else {
+                    return UnitLooks::default();
+                };
+                let school = &file.schools[unit.school.as_str()];
+                let resolve = |id: &Option<String>| {
+                    id.as_deref()
+                        .map(|id| look_of(&file, id, false, (&school.core, &school.glow)))
+                };
+                UnitLooks {
+                    swing: resolve(&entry.swing),
+                    rise: resolve(&entry.rise),
+                    body: resolve(&entry.body),
+                }
+            })
+            .collect();
         Ok(Self {
             limits: file.limits,
             body: file.body,
             looks,
             classes,
+            units,
             held: file.held.default,
         })
     }
@@ -369,6 +419,11 @@ impl Registry {
         self.classes
             .get(usize::from(class.index()))
             .and_then(|(_, swing)| swing.as_ref())
+    }
+
+    /// The looks of units of `kind`: none for a unit without an entry.
+    pub(crate) fn unit(&self, kind: SummonId) -> Option<&UnitLooks> {
+        self.units.get(kind.index())
     }
 
     /// The weapon model a fighter of `class` holds: its own, else the
@@ -502,6 +557,48 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
             if class.auto_attack.weapon == Weapon::None {
                 errors.push(format!(
                     "{PATH}: `{at}.swing`: class `{key}` has no weapon swings (`auto_attack.weapon` is none)"
+                ));
+            }
+        }
+    }
+    for (key, entry) in &file.units {
+        let at = format!("units.{key}");
+        let Some(index) = data.unit_index(key) else {
+            errors.push(format!("{PATH}: `{at}` is not a unit of the combat data"));
+            continue;
+        };
+        let unit = &data.units()[index];
+        if entry.swing.is_none() && entry.rise.is_none() && entry.body.is_none() {
+            errors.push(format!(
+                "{PATH}: `{at}` names none of `swing`, `rise` or `body`"
+            ));
+        }
+        if !file.schools.contains_key(&unit.school) {
+            // Reported with the schools above.
+            continue;
+        }
+        for (which, id, part) in [
+            ("swing", &entry.swing, "swing"),
+            ("rise", &entry.rise, "impact"),
+            ("body", &entry.body, "aura"),
+        ] {
+            let Some(id) = id else {
+                continue;
+            };
+            let Some(parts) = file.vfx.get(id) else {
+                errors.push(format!(
+                    "{PATH}: `{at}.{which}` `{id}` is not a look of `vfx`"
+                ));
+                continue;
+            };
+            let has = match part {
+                "swing" => parts.swing.is_some() || parts.impact.is_some(),
+                "impact" => parts.impact.is_some(),
+                _ => parts.aura.is_some(),
+            };
+            if !has {
+                errors.push(format!(
+                    "{PATH}: `{at}.{which}` `{id}` has no `{part}` part to draw"
                 ));
             }
         }

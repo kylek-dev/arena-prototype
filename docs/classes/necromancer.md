@@ -1,8 +1,8 @@
 # Necromancer
 
 **Role:** Caster · **Status:** Built and playable, 2026-12-14 (Phase 3
-slice 1: data, behaviour tests, headless scenario, bots; looks, icons and
-the guide check follow)
+slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice; see
+[Status](#status))
 **Resource:** Suffering (primary, 0–100) and Souls (secondary, 0–5).
 Suffering is gained from Pallid Bolt, Soulwither and every ghoul claw that
 lands, and from each ghoul the enemy kills; it is spent by Requiem Spike,
@@ -19,6 +19,56 @@ summons.
 (Ghoul claws). Two interrupt schools: **Shadow** (bolts, curses, fear, the
 root field, the interrupt) and **Necromancy** (raising, commanding,
 bursting and consuming Ghouls, and the self-heal).
+
+## Status
+
+Built in Phase 3 of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)
+with the faster recipe (2026-12-14). What is implemented:
+
+- **Data** (step a): [`assets/data/classes/necromancer.toml`](../../assets/data/classes/necromancer.toml)
+  holds all 21 class abilities, Suffering and Souls, the passives Ledger of
+  Souls and The Hollow Host (with the hidden ability `hollow_host`), the
+  Ghoul unit, Pallid Bolt as its attack and the guide, with the user's
+  decisions of 2026-12-14 (dispel types, Clutching Dead 2.5 s or 3 s,
+  Unleash the Starved 50% faster, Weight of Years as written).
+- **Behaviour tests and scenario** (step b):
+  `crates/arena-sim/src/arena_necromancer_tests.rs` covers every ability
+  and the decided rules; a scripted headless scenario
+  (`crates/arena-headless/src/necromancer.rs`) uses every ability.
+- **Bots** (step c): [`assets/data/bots/necromancer.toml`](../../assets/data/bots/necromancer.toml)
+  ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with a
+  proof against the Sunwarden. The class is playable.
+- **Looks and clips** (step e): every ability draws a look of its own in
+  [`assets/data/visuals.toml`](../../assets/data/visuals.toml): Shadow arts
+  in bone over grave violet (greyer than the Nightblade's violet), Necromancy
+  in soul-light teal, Rend the Ward in the pale gold of the ward it tears.
+  Reaper's Crescent sweeps a scythe through its cone and plays the Attack
+  clip; Ashen Flight and Funeral March play none; every other spell plays
+  the Cast clip. The Ghoul has looks of its own (the registry's new
+  `units` table, [ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)'s
+  Necromancer section): a short claw arc with the Attack clip, a burst of
+  soul-light as it rises, and two faint teal eyes while it stands; it uses
+  the placeholder summon body. Ossuary Mantle draws each Ghoul it eats
+  streaking to the Necromancer as bone; a claw that starts Hollow Brand over
+  flares the brand small instead of making the Necromancer cast. The
+  Necromancer holds nothing (a caster with no weapon of its own). Pending
+  human review.
+- **Tooltips and guide** (step f): every tooltip is a template filled from
+  the data, its numbers included (nine placeholders added and `{then}` and
+  `{else}` reading a branch's control time,
+  [ADR 0121](../decisions/0121-tooltips-from-data.md)'s amendment); a page
+  test snapshots every filled tooltip
+  (`tests/domain/necromancer-tooltips.test.ts`). The in-game guide
+  ([ADR 0124](../decisions/0124-class-guide.md)) was checked against the
+  data (`checked = true`): its Resource line lists every Suffering and
+  Soul gain, and `the_necromancer_guide_matches_its_data` fails when a
+  retune leaves a typed number stale. Pending human review.
+- **Icons** (step d) are their own slice; the icon ids are set.
+
+Not built: a Ghoul model (the Ghoul is the smaller placeholder body with
+its soul-light eyes), the five Soul flames over the resource bar (Souls
+show on the second-resource bar), and the Necromancer's own clips (see
+Open questions).
 
 ## Identity
 
@@ -91,6 +141,16 @@ within the caster limits:**
 - **Team zone (0 of 0–1):** none.
 
 ## Abilities
+
+**Numbers:** the amounts below are the design intent, written as
+percentages of the 30,000 reference pool. The source of every number in
+play is [`assets/data/classes/necromancer.toml`](../../assets/data/classes/necromancer.toml)
+(the bots' thresholds in [`assets/data/bots/necromancer.toml`](../../assets/data/bots/necromancer.toml);
+shared rules such as the global cooldown, diminishing returns, control
+breaks and melee reach in [`combat.toml`](../../assets/data/combat.toml)):
+tune there, not here. The data matches this file as of 2026-12-14, with
+the differences listed under Open questions; where they ever differ, the
+data is what plays.
 
 ### Damage & Burst Kit
 
@@ -671,3 +731,38 @@ class has no execute and a slow opener.
   Gravemire's ring and Carrion Bloom's swell show for their whole delay.
   The bot list (assets/data/bots/necromancer.toml) and every threshold in
   it are proposed.
+- **Proposed defaults of slice 3 (2026-12-14, user to review):**
+  - *Palette.* Shadow arts are bone over grave violet (`obsidian-10` to `-12`
+    over `arcane-1` to `-3`), Necromancy soul-light teal (`teal-3` to `-5`
+    over `teal-2`/`-3`, or bone over teal), Rend the Ward pale gold. The
+    kit's icon briefs say violet for the Souls and the Ghouls' eyes; teal
+    keeps the Necromancer apart from the Nightblade's violet. Violet
+    everywhere instead?
+  - *Ghoul look.* No model: the Ghoul is the placeholder summon body (its
+    team's colour, 0.75 scale) with two faint teal eye motes, a short claw
+    arc in bone and teal, and a soul-light burst as it rises.
+    **Ghoul model (Meshy, ask):** a crouched, starved ghoul would need a
+    paid Meshy generation and rigging; not called.
+  - *Ghoul claw refreshing Hollow Brand.* The Hollow Host's refresh only
+    flares the brand small on its bearer (Hollow Brand's `periodic` burst);
+    the Necromancer does not flash or gesture for each claw. A recast of
+    Hollow Brand on an already branded target in a tick one of its Ghouls
+    claws it draws the same small flare instead of the cast.
+  - *Ossuary Mantle.* Each Ghoul it eats streaks to the Necromancer as a
+    bone ribbon, then bone plates circle the chest while the shield holds.
+    A Ghoul spent by Carrion Bloom draws only the burst on the enemies it
+    hits and its circle's glyph.
+  - *Ledger of Souls* draws no look of its own: Soulwither's small burst on
+    each pulse and the second-resource bar show the Souls.
+  - **Soul flames display:** the kit wants five violet Soul flames above
+    the resource bar, visible to enemies; Souls show on the existing
+    second-resource bar for now (no pip style was added).
+  - *Clips.* Every spell plays the cast gesture, Reaper's Crescent the
+    strike (a scythe sweep), Ashen Flight and Funeral March none. Missing:
+    a scythe sweep, a two-handed raising gesture (Gravetide, Grave Wardens),
+    an ash dash and a march.
+  - *Tooltips.* Soulwither's "every second pulse" names the Ledger of
+    Souls' rule in words (a passive's `every_pulse` has no placeholder);
+    Ossuary Mantle's shield reads "3,000 plus 2,400 per summon consumed,
+    up to 7,200 more" (the shared wording for a per-summon shield, which
+    read "at most 7,200" before review).

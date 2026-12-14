@@ -844,6 +844,9 @@ export type UnitRow = {
   };
   /** A mirror's share of its owner's damage it repeats (ADR 0111). */
   readonly mirrorPercent?: number;
+  /** Abilities that raise its cap by `add` while their aura is on its
+   * owner (ADR 0110): Gravetide's two more Ghouls. */
+  readonly capRaisedBy?: readonly { readonly ability: string; readonly add: number }[];
 };
 
 /** One spell school (ADR 0107); its index in `SCHOOLS` is its number on

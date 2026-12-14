@@ -816,3 +816,249 @@ aura = { motes = 3, radius = 0.55, height = 1.2, size = 0.06, spin = 0.2, bob = 
 [vfx.white-heat]
 tint = { core = "sand-8", glow = "gold-6" }
 aura = { motes = 2, radius = 0.25, height = 1.3, size = 0.08, spin = 1.0, bob = 0.02, brightness = 2.0 }
+
+# ---- The Necromancer (Phase 3 step e; docs/classes/necromancer.md) ------
+#
+# Shadow arts are bone and grave violet: a bone-white core (the pale
+# obsidian greys, obsidian-10 to -12) over a deep violet glow (arcane-1
+# to -3), darker and greyer than the Nightblade's violet smoke and
+# moonlight. Necromancy is soul-light: a cold grave teal (teal-4, -5) over
+# a deep teal glow (teal-2, -3), or bone over teal for the Ghouls' own
+# arts. Rend the Ward alone shows the pale gold of the ward it tears.
+# Every spell plays the cast gesture; Reaper's Crescent sweeps a scythe and
+# plays the strike; Ashen Flight and Funeral March play none (no dash or
+# sprint clip; the run plays from the movement). It holds nothing: a
+# caster with no weapon of its own (ADR 0127), and no weapon swings.
+# The Ghoul has looks of its own (the `units` table below): its claw, its
+# rising and the soul-light of its eyes; a Ghoul an ability eats flies to
+# its caster along that ability's trail (Ossuary Mantle).
+# Nothing here changes who sees what: a unit hidden from a viewer draws
+# no flash, arc, flight, motes or trail (spell_vfx.rs, ADR 0109, 0112).
+# Proposed, pending the user's review (docs/UI-REVIEW.md).
+
+# Pallid Bolt: the basic cast, a thin bone-white shard trailing grey-violet
+# smoke, a small cold burst.
+[vfx.pallid-bolt]
+tint = { core = "obsidian-12", glow = "arcane-3" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 2.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.15, speed = 32.0, max_flight_ms = 380, arc = 0.15, tail = 1.6, brightness = 2.2 }
+impact = { shards = 5, size = 0.4, duration_ms = 260, brightness = 1.8 }
+
+# Soulwither: a slow bone-and-violet wisp, then a soul pulled thread by
+# thread from the chest for the 12 s: a narrow column of bone-white wisps
+# rising and falling high over the chest (told apart from the Nightblade's
+# turning violet rings, Hollow Rend and Gloomscar) and a small burst on
+# each pulse (the Souls it tears out, Ledger of Souls).
+[vfx.soulwither]
+tint = { core = "obsidian-12", glow = "arcane-2" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 240, brightness = 1.6 }
+projectile = { shape = "orb", size = 0.1, speed = 20.0, max_flight_ms = 420, arc = 0.5, tail = 0.9, brightness = 1.7 }
+impact = { shards = 4, size = 0.35, duration_ms = 300, periodic = 0.7, brightness = 1.5 }
+aura = { motes = 7, radius = 0.16, height = 1.45, size = 0.045, spin = 0.05, bob = 0.5, brightness = 1.1 }
+
+# Requiem Spike: the hard cast, a long black-iron spike driven straight in
+# (the kit's biggest flight and burst), bone at its edge.
+[vfx.requiem-spike]
+tint = { core = "obsidian-11", glow = "arcane-1" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 3.0, flash_ms = 240, brightness = 2.4 }
+projectile = { shape = "shard", size = 0.36, speed = 24.0, max_flight_ms = 450, arc = 0.0, tail = 2.4, brightness = 2.8 }
+impact = { shards = 12, size = 0.9, duration_ms = 400, brightness = 2.6 }
+
+# Reaper's Crescent: a pale spectral scythe swept through the 90° cone in
+# bone and soul-light, a burst on each enemy cut; the Ghouls rising beside
+# them draw their own rising.
+[vfx.reapers-crescent]
+tint = { core = "obsidian-12", glow = "teal-3" }
+clip = "attack"
+swing = { arc = 90.0, radius = 3.2, width = 0.7, height = 1.1, tilt = 15.0, duration_ms = 340, brightness = 2.4 }
+impact = { shards = 8, size = 0.6, duration_ms = 300, brightness = 2.0 }
+
+# Gravetide: the burst tell, a crown of drifting ash over the head for the
+# 15 s, grey ash over grave teal (told apart from the Nightblade's still
+# violet halo by its drift and colour).
+[vfx.gravetide]
+tint = { core = "obsidian-10", glow = "teal-2" }
+clip = "cast"
+cast = { size = 0.34, pulse_hz = 0.0, flash_ms = 320, brightness = 2.6 }
+aura = { motes = 8, radius = 0.3, height = 2.05, size = 0.06, spin = 0.12, bob = 0.25, brightness = 1.6 }
+
+# Unleash the Starved: the pack's order, a fast soul-light streak to the
+# prey, and hunger circling its waist while it takes more Pet damage.
+[vfx.unleash-the-starved]
+tint = { core = "teal-4", glow = "arcane-2" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+projectile = { shape = "shard", size = 0.13, speed = 44.0, max_flight_ms = 300, arc = 0.0, tail = 2.4, brightness = 2.4 }
+impact = { shards = 6, size = 0.45, duration_ms = 260, brightness = 1.8 }
+aura = { motes = 5, radius = 0.55, height = 0.85, size = 0.06, spin = 1.0, bob = 0.06, brightness = 1.4 }
+
+# Carrion Bloom: the Ghoul's 5 m circle glows as it swells (its 0.5 s
+# telegraph), then a burst of violet petals and bone on each enemy caught.
+[vfx.carrion-bloom]
+tint = { core = "teal-4", glow = "arcane-3" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+impact = { shards = 14, size = 0.85, duration_ms = 380, brightness = 2.4 }
+ground = { points = 7, size = 0.9, width = 0.08, spin = 0.2, phases = [1.2, 1.8, 0.6], brightness = 1.6 }
+
+# Hush of the Grave: a thin, fast grey dart and a ring of silence
+# scattering from the throat (told apart from Pallid Bolt's bone shard by
+# its speed, its size and its darker grey).
+[vfx.hush-of-the-grave]
+tint = { core = "obsidian-10", glow = "arcane-2" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.09, speed = 50.0, max_flight_ms = 240, arc = 0.0, tail = 1.8, brightness = 2.0 }
+impact = { shards = 9, size = 0.45, duration_ms = 280, brightness = 2.0 }
+
+# Clutching Dead: hands bursting from the ground beneath the target (no
+# flight), bone-white motes gripping the feet while the stun lasts.
+[vfx.clutching-dead]
+tint = { core = "obsidian-12", glow = "teal-2" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+impact = { shards = 12, size = 0.7, duration_ms = 340, brightness = 2.2 }
+aura = { motes = 5, radius = 0.3, height = 0.1, size = 0.08, spin = 0.0, bob = 0.25, brightness = 1.6 }
+
+# Dread Visitation: a dim visitor drifting high and slow to the target
+# through the 1.8 s cast, then a guttering violet candle over its head
+# while the fear lasts.
+[vfx.dread-visitation]
+tint = { core = "obsidian-11", glow = "arcane-3" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 1.0, flash_ms = 240, brightness = 1.8 }
+projectile = { shape = "orb", size = 0.16, speed = 14.0, max_flight_ms = 520, arc = 1.0, tail = 1.2, brightness = 1.6 }
+impact = { shards = 6, size = 0.5, duration_ms = 320, brightness = 1.6 }
+aura = { motes = 3, radius = 0.2, height = 2.0, size = 0.07, spin = 0.2, bob = 0.08, brightness = 1.4 }
+
+# Choir of the Unburied: a pale wail, a wide ring at head height swept
+# around the Necromancer through the 8 m, a burst on each enemy feared and
+# a wide, loose ring of bone-and-violet faces wailing up and down about
+# its head while the fear lasts, turning backwards (told apart from Dread
+# Visitation's small slow candle, and from the Nightblade's Hiltfall: a
+# tight, quick pale ring of stun stars over the head).
+[vfx.choir-of-the-unburied]
+tint = { core = "obsidian-12", glow = "arcane-3" }
+clip = "cast"
+cast = { size = 0.3, pulse_hz = 0.0, flash_ms = 300, brightness = 2.2 }
+swing = { arc = 360.0, radius = 3.6, width = 0.45, height = 1.6, tilt = 0.0, duration_ms = 480, brightness = 1.8 }
+impact = { shards = 6, size = 0.5, duration_ms = 280, brightness = 1.8 }
+aura = { motes = 7, radius = 0.5, height = 1.75, size = 0.05, spin = -0.45, bob = 0.22, brightness = 1.4 }
+
+# Weight of Years: a slow grey grain sinking to the target, and grey sand
+# chained at its feet while the slow lasts.
+[vfx.weight-of-years]
+tint = { core = "obsidian-10", glow = "arcane-2" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 220, brightness = 1.6 }
+projectile = { shape = "orb", size = 0.11, speed = 18.0, max_flight_ms = 420, arc = 0.1, tail = 0.6, brightness = 1.6 }
+impact = { shards = 5, size = 0.35, duration_ms = 260, brightness = 1.4 }
+aura = { motes = 4, radius = 0.3, height = 0.05, size = 0.05, spin = -0.1, bob = 0.02, brightness = 1.2 }
+
+# Gravemire: a slow ten-pointed glyph of bone and grave violet in the 7 m
+# circle, brightest in its 1 s warning, dim while the mire lasts; still
+# pale motes thick about the feet of each enemy rooted or slowed.
+[vfx.gravemire]
+tint = { core = "obsidian-11", glow = "arcane-2" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+ground = { points = 10, size = 0.95, width = 0.07, spin = 0.02, phases = [0.8, 1.5, 0.6], brightness = 1.4 }
+aura = { motes = 8, radius = 0.42, height = 0.05, size = 0.06, spin = 0.0, bob = 0.12, brightness = 1.2 }
+
+# Sealed Phylactery: the life drawn into a crystal, a tight, bright shell
+# of soul-light motes about the whole body for up to 5 s.
+[vfx.sealed-phylactery]
+tint = { core = "teal-5", glow = "arcane-2" }
+clip = "cast"
+cast = { size = 0.36, pulse_hz = 0.0, flash_ms = 320, brightness = 2.8 }
+aura = { motes = 12, radius = 0.55, height = 1.0, size = 0.06, spin = 0.6, bob = 0.5, brightness = 1.8 }
+
+# Ossuary Mantle: each Ghoul it eats streaks to the Necromancer as bone
+# (its trail, from where the Ghoul stood), then large, slow bone plates
+# turn about the chest while the shield holds.
+[vfx.ossuary-mantle]
+tint = { core = "obsidian-12", glow = "teal-2" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 280, brightness = 2.2 }
+aura = { motes = 8, radius = 0.6, height = 1.1, size = 0.1, spin = 0.2, bob = 0.15, brightness = 1.4 }
+trail = { width = 0.3, duration_ms = 420, height = 1.0, brightness = 1.8 }
+
+# Stitch the Vessel: a needle of soul-light glowing through the 1.5 s
+# cast, a teal burst as the wound closes.
+[vfx.stitch-the-vessel]
+tint = { core = "teal-4", glow = "obsidian-11" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 1.5, flash_ms = 240, brightness = 2.0 }
+impact = { shards = 7, size = 0.6, duration_ms = 420, brightness = 1.8 }
+
+# Ashen Flight: a cloud of grave ash, a wide grey ribbon along the 14 m
+# with soul-light teal edges (no clip: the run plays from the movement).
+[vfx.ashen-flight]
+tint = { core = "obsidian-10", glow = "teal-2" }
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+trail = { width = 0.7, duration_ms = 520, height = 1.0, brightness = 1.6 }
+
+# Funeral March: quick grey motes at the feet of the Necromancer and each
+# of its Ghouls for the 4 s (no clip: the run plays from the movement).
+[vfx.funeral-march]
+tint = { core = "obsidian-11", glow = "teal-2" }
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+aura = { motes = 6, radius = 0.45, height = 0.08, size = 0.06, spin = 1.0, bob = 0.03, brightness = 1.4 }
+
+# Hollow Brand: a grey brand burned straight in (no flight), a slow tight
+# ring of dim motes at the chest while healing is lowered; a Ghoul's claw
+# that starts it over flares it small (its `periodic` scale).
+[vfx.hollow-brand]
+tint = { core = "obsidian-11", glow = "arcane-1" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+impact = { shards = 8, size = 0.5, duration_ms = 300, periodic = 0.35, brightness = 1.8 }
+aura = { motes = 6, radius = 0.22, height = 1.15, size = 0.05, spin = -0.08, bob = 0.0, brightness = 1.1 }
+
+# Rend the Ward: grey fingers flung at the target and a wide shatter of
+# pale gold turning grey, the ward it tore.
+[vfx.rend-the-ward]
+tint = { core = "gold-6", glow = "obsidian-10" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.18, speed = 36.0, max_flight_ms = 320, arc = 0.1, tail = 1.0, brightness = 2.2 }
+impact = { shards = 15, size = 0.9, duration_ms = 380, brightness = 2.4 }
+
+# Grave Wardens: a pale mote flying to the ally and two large shield-lights
+# turning about it while the guard lasts (its mark); the Ghouls run there.
+[vfx.grave-wardens]
+tint = { core = "obsidian-12", glow = "teal-3" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.12, speed = 22.0, max_flight_ms = 420, arc = 0.5, tail = 0.8, brightness = 1.8 }
+impact = { shards = 6, size = 0.5, duration_ms = 320, brightness = 1.6 }
+aura = { motes = 2, radius = 0.75, height = 1.0, size = 0.11, spin = 0.3, bob = 0.06, brightness = 1.6 }
+
+# The Ghoul's own looks (The Hollow Host): a short, low claw swipe in bone
+# and teal and a small burst on what it strikes; a burst of soul-light as
+# it rises; two faint soul-light eyes while it stands.
+[vfx.ghoul-claw]
+tint = { core = "obsidian-11", glow = "teal-2" }
+clip = "attack"
+swing = { arc = 75.0, radius = 0.7, width = 0.14, height = 0.8, tilt = 60.0, duration_ms = 180, brightness = 1.0 }
+impact = { shards = 3, size = 0.22, duration_ms = 160, brightness = 1.0 }
+
+[vfx.ghoul-rise]
+tint = { core = "teal-4", glow = "obsidian-11" }
+impact = { shards = 10, size = 0.75, duration_ms = 480, brightness = 2.0 }
+
+[vfx.ghoul-eyes]
+tint = { core = "teal-4", glow = "teal-2" }
+aura = { motes = 2, radius = 0.09, height = 1.2, size = 0.035, spin = 0.15, bob = 0.02, brightness = 1.4 }
+
+# Per summoned unit (ADR 0110, 0127): `swing`, the look each of its swings
+# draws (its claw); `rise`, the burst drawn on it as it rises; `body`, a
+# look whose motes circle it for as long as it stands (its own mark until
+# it has a model). A unit without an entry draws none of these.
+[units.ghoul]
+swing = "ghoul-claw"
+rise = "ghoul-rise"
+body = "ghoul-eyes"

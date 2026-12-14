@@ -1469,7 +1469,7 @@ fn table(data: &CombatData) -> String {
         for unit in &class.units {
             let _ = writeln!(
                 out,
-                "  {{ id: {}, index: {index}, name: {}, class: {}, maxHealth: {}, lifetimeMs: {}, cap: {}, leashMm: {}, model: {}{}{}{}{} }},",
+                "  {{ id: {}, index: {index}, name: {}, class: {}, maxHealth: {}, lifetimeMs: {}, cap: {}, leashMm: {}, model: {}{}{}{}{}{} }},",
                 quote(&unit.id),
                 quote(&unit.name),
                 quote(&class.id),
@@ -1504,7 +1504,25 @@ fn table(data: &CombatData) -> String {
                     .map_or_else(String::new, |mirror| format!(
                         ", mirrorPercent: {}",
                         mirror.percent
-                    ))
+                    )),
+                // ADR 0110: abilities raising its cap while their aura is
+                // on its owner (the tooltip's `{cap_raise}`, ADR 0121).
+                if unit.cap_raised_by.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        ", capRaisedBy: [{}]",
+                        unit.cap_raised_by
+                            .iter()
+                            .map(|raise| format!(
+                                "{{ ability: {}, add: {} }}",
+                                quote(&raise.ability),
+                                raise.add
+                            ))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                }
             );
             index += 1;
         }
@@ -2132,6 +2150,9 @@ export type UnitRow = {{
   }};
   /** A mirror's share of its owner's damage it repeats (ADR 0111). */
   readonly mirrorPercent?: number;
+  /** Abilities that raise its cap by `add` while their aura is on its
+   * owner (ADR 0110): Gravetide's two more Ghouls. */
+  readonly capRaisedBy?: readonly {{ readonly ability: string; readonly add: number }}[];
 }};
 
 /** One spell school (ADR 0107); its index in `SCHOOLS` is its number on

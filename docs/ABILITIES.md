@@ -410,7 +410,7 @@ A placeholder is `{name}` or `{name.N}`: `N` counts the ability's `effects` from
 | `{gain}` | a `GainResource`'s amount, or the one a `Proc` grants, with the resource's name | `15 Momentum` |
 | `{rate}` | a `ResourceRates`' `gain_percent` (not one changing only regeneration), without its sign | `100%` |
 | `{purge}` | a `Purge`'s count, types, what it takes (its `priority` tiers, in order) and its `order` | `1 Magic buff at random`, `2 Magic shields or buffs, in that order, newest first` |
-| `{then}`, `{else}` | a `Conditional`'s amount when its condition holds, and otherwise: its branch's damage, else its healing, else its `GainResource` with the resource's name | `5,400`, `4,200`, `40 Dread` |
+| `{then}`, `{else}` | a `Conditional`'s amount when its condition holds, and otherwise: its branch's damage, else its healing, else its `GainResource` with the resource's name, else its `ApplyCC`'s time | `5,400`, `4,200`, `40 Dread`, `3 seconds` |
 | `{per_spent}` | a finisher's (`spend_all`) growth per point spent on a `Damage`, `Heal` or `DamageOverTime` (all its pulses), with the resource's name | `60 per Dread spent` |
 | `{refund}` | a finisher's refund (`spend_all.refund`) | `1 Energy per 4 Dread spent` |
 | `{steps}` | a finisher's `ApplyCC` `per_spent_steps`: each step's whole duration and the points it needs | `4 seconds at 70 Dread and 5 seconds at 100 Dread` |
@@ -422,6 +422,9 @@ A placeholder is `{name}` or `{name.N}`: `N` counts the ability's `effects` from
 | `{share}`, `{reach}`, `{proc_duration}` | a `Proc`'s shield's `Trigger` share of the blow that fired it, the proc's `range_mm` and the time of the first lasting effect it lays | `20%`, `12 m`, `8 seconds` |
 | `{stack_cap}` | a stacking `Shield`'s `max_percent`, its own or a `Proc`'s | `20% of the bearer's maximum health` |
 | `{splash}` | a `ModifyAbilities`' `splash` | `50% of its damage to up to 2 more enemies within 3 m of its target` |
+| `{consume}`, `{delay}`, `{cap_raise}` | the ability's `summons.consume` (`all` for `consume_all`), its area's `delay_ms`, and the `add` of its class's unit whose `cap_raised_by` names it | `3`, `0.5 seconds`, `2` |
+| `{count}`, `{summon_cost}`, `{least}` | a `Summon`'s `count` (or a `CommandSummons`' `max`), its `cost` (singular for one) and its `min_total` | `2`, `1 Soul`, `2` |
+| `{swing}`, `{within}`, `{guard}` | a `CommandSummons`' `swing_percent`; its `within_mm` or a `SummonWithin` condition's; a `Guard` order's unit's `guard.percent` | `50%`, `5 m`, `40%` |
 
 Times show at most two decimals and whole minutes as minutes; distances one decimal; amounts with a comma between thousands; counts take a plural noun unless 1. Amounts in the data are absolute, written against the reference pool (ADR 0094), and show as written.
 

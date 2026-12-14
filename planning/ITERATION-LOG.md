@@ -2047,3 +2047,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** Important (fixed): the guard order's Magic dispel did nothing (no aura on the ally). Minor (fixed): Phylactery usable while stunned only; Rend the Ward's bot rule needs a purgeable target (used 29 times in the 1v1 proof); Carrion Bloom's range listed. 12 abilities and the Ghoul checked against the kit at 300 per 1%.
 - **Learnings:** an ability's dispel type is meaningless unless it leaves an aura; the dispel test now fails on that.
 - **Next Recommended Slice:** the Necromancer's slice 3 (looks, tooltips, guide, docs) and its icons; the Sunwarden's icons.
+
+## 2026-12-14 — Class kits Phase 3, Necromancer slice 3: looks, tooltips, guide and docs
+- **Branch / Commit:** `auto/necromancer-visuals` (worktree `/home/kskel/pitborn-sunwarden`)
+- **Base / PR:** `auto/necromancer-core` (#241), stacked
+- **Lane:** B
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 steps e, f and g for the Necromancer (faster recipe: one slice).
+- **Changes:** `visuals.toml` looks for 21 abilities and a `units` table (the Ghoul's claw arc, rise burst and eyes on the placeholder body, validated at load); clip mapping, empty-handed; a claw-refreshed Hollow Brand flares small; the Mantle draws eaten Ghouls flying in; nine placeholders, a tooltip snapshot; the guide checked against data; a test that a Necromancer aura look never matches another class's in colour and motion; kit file, ADRs 0121 and 0127, ABILITIES, ART-PRODUCTION, UI-REVIEW.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1629 Rust, 856 Vitest, headless winner 0, smoke, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass (Lane B). Important (fixed): the new unit checks untested; Soulwither and Choir read like the Nightblade's Hollow Rend and Hiltfall. Minor (fixed): palette slips, two tooltip wordings, Ghoul eyes drawn after real auras. 12 numbers checked against data.
+- **Learnings:** a look test across classes found older look-alike pairs; each new class should run it.
+- **Next Recommended Slice:** the PlagueDoctor's slice 1 (running in `/home/kskel/pitborn-plague`); the Sunwarden's and the Necromancer's icons.

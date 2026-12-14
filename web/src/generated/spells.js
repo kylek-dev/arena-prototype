@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "814f918cf71d04ee";
+export const DATA_VERSION = "6c08f94ca3368da8";
 
 /** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
 export const DEFAULT_CLASS = "test";
@@ -135,15 +135,15 @@ export const CLASSES = [
     passives: [{ id: "ledger_of_souls", name: "Ledger of Souls", icon: "ledger-of-souls" }, { id: "the_hollow_host", name: "The Hollow Host", icon: "the-hollow-host" }],
     guide: {
       role: "Long-range caster of death magic: its curses and its Ghouls are two sources of pressure that keep healing reduced and split the enemy's attention.",
-      resource: "Suffering (0–100) comes from Pallid Bolt, Soulwither, Ghoul claws and Ghouls the enemy kills; Requiem Spike, Reaper's Crescent and the curses spend it. Souls (0–5) come from Soulwither and Rend the Ward and raise Ghouls and heal.",
-      opener: "Soulwither the healer and the kill target, Pallid Bolt the kill target. At the first Soul tick, Ashen Flight in, Reaper's Crescent both enemies for two or three Ghouls, step back out and Hollow Brand the kill target.",
-      burst: "Every 2 minutes: Dread Visitation the healer, Crescent, Gravetide, Soulwither, a second Crescent to fill six Ghouls, Unleash the Starved and Requiem Spike. Between: Gravemire, Clutching Dead, Requiem Spike.",
-      defensive: "Ossuary Mantle eats Ghouls for an absorb against a mini-burst; Sealed Phylactery against a major burst. Grave Wardens sends Ghouls to soak for a partner; Choir of the Unburied fears up to three melee.",
-      reset: "Behind a pillar, Stitch the Vessel with two Souls, Funeral March across the floor and reapply Soulwither on the way back to rebuild Souls.",
+      resource: "Suffering 0–100: Pallid Bolt +15, Soulwither +10, Ghoul claw +2, Ghoul killed +10, Carrion Bloom +10 a hit; out of combat −5 a second. Souls 0–5, 2 at the start: every 2nd Soulwither pulse +1, Rend the Ward +1.",
+      opener: "Soulwither the healer and the kill target, Pallid Bolt the kill target. At the first Soul, Ashen Flight in, Reaper's Crescent both enemies for 2 or 3 Ghouls (1 Soul each), step back out and Hollow Brand the kill target.",
+      burst: "Every 2 minutes: Dread Visitation the healer, Crescent, Gravetide (+2 Ghouls, up to 6), Soulwither, a second Crescent, Unleash the Starved and Requiem Spike. Between: Gravemire, Clutching Dead (3 s beside a Ghoul), Requiem Spike.",
+      defensive: "Ossuary Mantle eats up to 3 Ghouls for an absorb against a mini-burst; Sealed Phylactery against a major burst. Grave Wardens sends 2 Ghouls to soak for a partner; Choir of the Unburied fears up to three melee.",
+      reset: "Behind a pillar, Stitch the Vessel with 2 Souls, Funeral March across the floor and reapply Soulwither on the way back to rebuild Souls.",
       strengths: ["Healers and single-target classes: Hollow Brand keeps healing reduced", "Two sources of pressure; Ghouls walk around pillars", "Long fights, where the Soul economy builds"],
       weaknesses: ["Area damage that wipes Ghouls", "Fast melee once Choir of the Unburied is spent", "Spread teams, and interrupts on Stitch the Vessel", "No execute and a slow opener"],
-      counterplay: ["At 0–1 Souls (violet flames) it is weak", "Gravetide's ash crown: defend or break sight for 15 s", "Punish it in the 15 s after Reaper's Crescent", "Interrupt Stitch the Vessel to lock out Necromancy"],
-      checked: false,
+      counterplay: ["At 0–1 Souls (its second bar) a Crescent raises few Ghouls: it is weak", "Gravetide's ash crown: defend or break sight for 15 s", "Punish it in the 15 s after Reaper's Crescent", "Interrupt Stitch the Vessel to lock out Necromancy"],
+      checked: true,
     },
   },
   {
@@ -2249,7 +2249,7 @@ export const SPELLS = [
     target: "Enemy",
     resource: "None",
     cost: 0,
-    tooltip: "Rot an enemy's soul: {per_tick} {category} damage {each} for {duration} ({total} in all). Every second pulse tears out a Soul, every pulse during Gravetide. Builds {gain}. A curse ({dispel}).",
+    tooltip: "Rot an enemy's soul: {per_tick} {category} damage {each} for {duration} ({total} in all; {dispel}). Every second pulse tears out a Soul, every pulse during Gravetide. Builds {gain}.",
     castMs: 0,
     cooldownMs: 0,
     gcd: "Normal",
@@ -2305,7 +2305,7 @@ export const SPELLS = [
     resource: "Suffering",
     cost: 30,
     area: { shape: { type: "Cone", radiusMm: 10000, angleDegrees: 90, aim: "Facing" }, affects: "Enemies", maxTargets: 3 },
-    tooltip: "Sweep a spectral scythe through {area} for {damage} {category} damage each, then raise a Ghoul beside each enemy hit, at least two if any is hit, each for 1 Soul. A Ghoul lasts {lifetime}.",
+    tooltip: "Sweep a spectral scythe through {area} for {damage} {category} damage each, then raise a Ghoul beside each enemy hit, at least {least} if any is hit, each for {summon_cost}; one you cannot pay for does not rise. A Ghoul lasts {lifetime}.",
     castMs: 0,
     cooldownMs: 15000,
     gcd: "Normal",
@@ -2333,7 +2333,7 @@ export const SPELLS = [
     target: "Self",
     resource: "None",
     cost: 0,
-    tooltip: "Raise two Ghouls at your side at no Soul cost. For {duration}, your Shadow damage is raised by {percent}, you may hold two more Ghouls, and every Soulwither pulse tears out a Soul. An ash crown marks it ({dispel}). Off the global cooldown.",
+    tooltip: "Raise {count} Ghouls at your side at no Soul cost. For {duration}, your Shadow damage is raised by {percent}, you may hold {cap_raise} more Ghouls, and every Soulwither pulse tears out a Soul. An ash crown marks it ({dispel}). Off the global cooldown.",
     castMs: 0,
     cooldownMs: 120000,
     gcd: "Off",
@@ -2362,7 +2362,7 @@ export const SPELLS = [
     resource: "None",
     cost: 0,
     summons: { unit: "ghoul", atLeast: 1, consume: 0 },
-    tooltip: "Every Ghoul you control turns on an enemy within {range} for {duration.1}, clawing faster, and the enemy takes {percent} more Pet damage meanwhile. Needs a Ghoul. Off the global cooldown. A curse ({dispel}).",
+    tooltip: "Every Ghoul you control turns on an enemy within {range} for {duration.1}, clawing {swing} faster, and the enemy takes {percent} more Pet damage meanwhile ({dispel}). Needs a Ghoul. Off the global cooldown.",
     castMs: 0,
     cooldownMs: 40000,
     gcd: "Off",
@@ -2391,7 +2391,7 @@ export const SPELLS = [
     resource: "None",
     cost: 0,
     area: { shape: { type: "AroundSummon", unit: "ghoul", radiusMm: 5000 }, affects: "Enemies", maxTargets: 3, delayMs: 500 },
-    tooltip: "Your Ghoul nearest an enemy swells and, after a moment, bursts for {damage} {category} damage to {area}. The Ghoul is spent; one killed while it swells does not burst. Builds {gain} for each enemy hit.",
+    tooltip: "Your Ghoul nearest an enemy within {range} swells and, after {delay}, bursts for {damage} {category} damage to {area}. The Ghoul is spent; one killed while it swells does not burst. Builds {gain} for each enemy hit.",
     castMs: 0,
     cooldownMs: 30000,
     gcd: "Normal",
@@ -2446,7 +2446,7 @@ export const SPELLS = [
     target: "Enemy",
     resource: "None",
     cost: 0,
-    tooltip: "Hands erupt beneath an enemy within {range} and stun it; the stun lasts longer if one of your Ghouls stands beside it, and that Ghoul grapples instead of clawing. Damage never breaks it.",
+    tooltip: "Hands erupt beneath an enemy within {range} and stun it for {else}, or {then} if one of your Ghouls stands within {within} of it; that Ghoul grapples instead of clawing. Damage never breaks it.",
     castMs: 0,
     cooldownMs: 45000,
     gcd: "Normal",
@@ -2528,7 +2528,7 @@ export const SPELLS = [
     target: "Enemy",
     resource: "Suffering",
     cost: 5,
-    tooltip: "Chain the years to an enemy within {range}: its movement speed is lowered by {percent} for {duration}. A curse ({dispel}).",
+    tooltip: "Chain the years to an enemy within {range}: its movement speed is lowered by {percent} for {duration} ({dispel}).",
     castMs: 0,
     cooldownMs: 0,
     gcd: "Normal",
@@ -2556,7 +2556,7 @@ export const SPELLS = [
     resource: "None",
     cost: 0,
     area: { shape: { type: "AtPoint", radiusMm: 7000 }, affects: "Enemies", maxTargets: 3, delayMs: 1000, zoneMs: 4000, zoneEffects: [{ type: "MovementSpeed", percent: -50, durationMs: 1000 }] },
-    tooltip: "Grasping hands rise around a point within {range}. After a moment, {area} are rooted for {duration}; then the ground stays a mire for {zone}, slowing up to {cap} enemies in it by {zone_percent} ({dispel}).",
+    tooltip: "Grasping hands rise around a point within {range}. After {delay}, {area} are rooted for {duration}; then the ground stays a mire for {zone}, slowing up to {cap} enemies in it by {zone_percent} ({dispel}).",
     castMs: 0,
     cooldownMs: 40000,
     gcd: "Normal",
@@ -2611,7 +2611,7 @@ export const SPELLS = [
     resource: "None",
     cost: 0,
     summons: { unit: "ghoul", atLeast: 0, consume: 3 },
-    tooltip: "Dissolve up to three of your nearest Ghouls into bone plates: an absorb shield of {absorb}, more for each Ghoul eaten, for {duration} ({dispel}).",
+    tooltip: "Dissolve up to {consume} of your nearest Ghouls into bone plates: an absorb shield of {absorb}, for {duration} ({dispel}).",
     castMs: 0,
     cooldownMs: 60000,
     gcd: "Normal",
@@ -2777,7 +2777,7 @@ export const SPELLS = [
     target: "FriendlyNotSelf",
     resource: "None",
     cost: 0,
-    tooltip: "Send up to two of your Ghouls to guard an ally within {range} for {duration.2}: they take part of every blow on it between them and still claw enemies in reach ({dispel}). With no Ghoul, one rises beside the ally first. Off the global cooldown.",
+    tooltip: "Send up to {count} of your Ghouls to guard an ally within {range} for {duration.2}: they take {guard} of every blow on it between them and still claw enemies in reach ({dispel}). With no Ghoul, one rises beside the ally first. Off the global cooldown.",
     castMs: 0,
     cooldownMs: 60000,
     gcd: "Off",
@@ -6808,8 +6808,8 @@ export const SPELLS = [
 /** The unit registry (ADR 0110), in wire order: what abilities summon. */
 export const UNITS = [
   { id: "umbral_shade", index: 0, name: "Umbral Shade", class: "nightblade", maxHealth: 3000, lifetimeMs: 8000, cap: 1, leashMm: 25000, model: "shade", untargetable: true, mirrorPercent: 40 },
-  { id: "ghoul", index: 1, name: "Ghoul", class: "necromancer", maxHealth: 6000, lifetimeMs: 20000, cap: 4, leashMm: 40000, model: "ghoul", guard: { percent: 40, stage: "AfterReductions", rangeMm: 10000 } },
-  { id: "test_ghoul", index: 2, name: "Test Ghoul", class: "test_melee", maxHealth: 6000, lifetimeMs: 20000, cap: 3, leashMm: 30000, model: "ghoul", guard: { percent: 40, stage: "AfterReductions", rangeMm: 10000 } },
+  { id: "ghoul", index: 1, name: "Ghoul", class: "necromancer", maxHealth: 6000, lifetimeMs: 20000, cap: 4, leashMm: 40000, model: "ghoul", guard: { percent: 40, stage: "AfterReductions", rangeMm: 10000 }, capRaisedBy: [{ ability: "gravetide", add: 2 }] },
+  { id: "test_ghoul", index: 2, name: "Test Ghoul", class: "test_melee", maxHealth: 6000, lifetimeMs: 20000, cap: 3, leashMm: 30000, model: "ghoul", guard: { percent: 40, stage: "AfterReductions", rangeMm: 10000 }, capRaisedBy: [{ ability: "test_command", add: 2 }] },
   { id: "test_hound", index: 3, name: "Test Hound", class: "test_melee", maxHealth: 30000, lifetimeMs: 0, cap: 1, leashMm: 40000, model: "hound", regrowMs: 25000, guard: { percent: 15, stage: "AfterReductions", rangeMm: 10000 } },
   { id: "test_shade", index: 4, name: "Test Shade", class: "test_melee", maxHealth: 3000, lifetimeMs: 8000, cap: 1, leashMm: 25000, model: "shade", untargetable: true, mirrorPercent: 40 },
 ];

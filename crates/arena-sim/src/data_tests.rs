@@ -7075,6 +7075,69 @@ fn tooltip_templates_read_procs_and_splashes() {
     }
 }
 
+/// The placeholders Necromancer step f added (ADR 0121, amended): the
+/// summons an ability eats, a telegraph's delay, the cap its aura lifts, a
+/// summon's count, cost and least, an order's swing, reach and guard
+/// share, and a branch's control time. Read from the shipped Necromancer's
+/// abilities with its class, refused on an ability without them; the
+/// page's filler has the same tests on synthetic spells.
+#[test]
+fn tooltip_templates_read_summons_delays_and_branch_controls() {
+    let data = CombatData::embedded();
+    let class = data.class_of(Class::Necromancer).unwrap();
+    let ability = |id: &str| class.abilities.iter().find(|a| a.id == id).unwrap();
+    for (id, template) in [
+        ("ossuary_mantle", "{consume}"),
+        ("carrion_bloom", "{delay}"),
+        ("gravemire", "{delay}"),
+        ("gravetide", "{cap_raise} {count} {count.2}"),
+        ("reapers_crescent", "{summon_cost} {least} {count.2}"),
+        ("unleash_the_starved", "{swing} {swing.1}"),
+        ("clutching_dead", "{within} {then} {else}"),
+        ("grave_wardens", "{count.2} {guard} {guard.2}"),
+    ] {
+        let errors = crate::tooltip::check(template, ability(id), Some(class));
+        assert!(errors.is_empty(), "{id}: {template}: {errors:?}");
+    }
+    // Without the class, a guard share and a cap have no unit to read.
+    for (id, template) in [("grave_wardens", "{guard}"), ("gravetide", "{cap_raise}")] {
+        assert!(
+            !crate::tooltip::check(template, ability(id), None).is_empty(),
+            "{id}: {template}"
+        );
+    }
+    let probe = ability("pallid_bolt");
+    for (template, expected) in [
+        ("{consume}", "the ability has no consume"),
+        ("{delay}", "the ability has no delay"),
+        ("{cap_raise}", "the ability has no cap_raise"),
+        ("{count}", "no effect of the ability has a"),
+        ("{summon_cost.1}", "effect 1 has no summon_cost"),
+        ("{least}", "no effect of the ability has a"),
+        ("{swing}", "no effect of the ability has a"),
+        ("{within}", "no effect of the ability has a"),
+        ("{guard}", "no effect of the ability has a"),
+        ("{then}", "no effect of the ability has a"),
+    ] {
+        let errors = crate::tooltip::check(template, probe, Some(class));
+        assert!(
+            errors.iter().any(|e| e.contains(expected)),
+            "{template}: {errors:?}"
+        );
+    }
+    // Gravetide raises with no cost or least; Crescent orders nothing.
+    for (id, template) in [
+        ("gravetide", "{summon_cost.2}"),
+        ("gravetide", "{least.2}"),
+        ("reapers_crescent", "{swing}"),
+    ] {
+        assert!(
+            !crate::tooltip::check(template, ability(id), Some(class)).is_empty(),
+            "{id}: {template}"
+        );
+    }
+}
+
 /// Every shipped template fills from its own ability (the embedded data
 /// loads, so the loader passed each one).
 #[test]
@@ -7194,8 +7257,8 @@ fn an_unbuilt_class_guide_may_wait_but_is_never_checked() {
 /// Every shipped roster class has its guide written from its class file
 /// (ADR 0124: authored ahead of the kits, so Phase 3 checks rather than
 /// writes it), and only the test classes and the kits whose step f checked
-/// their guide (the Gladiator and the Nightblade, 2026-12-13) say it was
-/// checked.
+/// their guide (the Gladiator and the Nightblade, 2026-12-13; the
+/// Sunwarden and the Necromancer, 2026-12-14) say it was checked.
 #[test]
 fn every_shipped_class_has_a_complete_guide() {
     let data = CombatData::embedded();
@@ -7211,7 +7274,8 @@ fn every_shipped_class_has_a_complete_guide() {
             || class.fixture
             || class.id == "gladiator"
             || class.id == "nightblade"
-            || class.id == "sunwarden";
+            || class.id == "sunwarden"
+            || class.id == "necromancer";
         assert_eq!(guide.checked, checked, "{}: guide.checked", class.id);
     }
 }
@@ -8337,7 +8401,7 @@ fn the_necromancer_data_holds_its_kit_file() {
     }
     assert!(file.playable && !file.fixture);
     assert!(data.is_playable(Class::Necromancer) && data.is_offered(Class::Necromancer));
-    assert!(!file.guide.checked);
+    assert!(file.guide.checked, "checked in step f");
 }
 
 /// The attack input of a class (ADR 0125, the user's decision 2026-12-13):
@@ -8527,5 +8591,232 @@ fn summons_swing_at_melee_reach() {
     for id in ["umbral_shade", "test_hound"] {
         let unit = &data.units()[data.unit_index(id).unwrap()];
         assert_eq!(unit.attack.reach_mm, reach, "{id}");
+    }
+}
+
+/// The Necromancer's guide (Phase 3 step f, ADR 0124) says what its data
+/// does: every Suffering and Soul gain, the decay, the Ghouls Reaper's
+/// Crescent and Gravetide raise and what they cost, the cap Gravetide
+/// raises, the Ghouls Ossuary Mantle eats and Grave Wardens sends, the
+/// stun Clutching Dead lengthens, Stitch the Vessel's Souls and the
+/// windows the counterplay names. A retune that leaves one of its typed
+/// numbers stale fails here.
+#[test]
+fn the_necromancer_guide_matches_its_data() {
+    let data = CombatData::embedded();
+    let class = data.class_of(Class::Necromancer).unwrap();
+    let guide = &class.guide;
+    assert!(guide.checked);
+    let ability = |id: &str| {
+        class
+            .abilities
+            .iter()
+            .find(|a| a.id == id)
+            .unwrap_or_else(|| panic!("{id}"))
+    };
+    // An ability's own Suffering (its `GainResource`).
+    let gain = |id: &str| {
+        ability(id)
+            .effects
+            .iter()
+            .find_map(|e| match e {
+                EffectData::GainResource {
+                    resource, amount, ..
+                } if resource == "Suffering" => Some(*amount),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{id}: Suffering"))
+    };
+    // The passives' gain rules.
+    let rules: Vec<(&str, &GainData)> = class
+        .passives
+        .iter()
+        .flat_map(|p| &p.effects)
+        .filter_map(|e| match e {
+            PassiveEffectData::ResourceGain { resource, gain } => Some((resource.as_str(), gain)),
+            _ => None,
+        })
+        .collect();
+    let rule = |resource: &str, trigger: GainTrigger| {
+        rules
+            .iter()
+            .find(|(r, g)| *r == resource && g.trigger == trigger && g.while_aura.is_none())
+            .map(|(_, g)| *g)
+            .unwrap_or_else(|| panic!("{resource} {trigger:?}"))
+    };
+    let claw = rule("Suffering", GainTrigger::OnPetHit).amount;
+    let killed = rule("Suffering", GainTrigger::OnPetDeath).amount;
+    let pulse = rule("Souls", GainTrigger::OnDotTick);
+    assert_eq!(pulse.abilities, ["soulwither"]);
+    let rend = rule("Souls", GainTrigger::OnDispel);
+    assert_eq!(rend.abilities, ["rend_the_ward"]);
+    let resource = |id: &str| class.resources.iter().find(|r| r.id == id).unwrap();
+    let (suffering, souls) = (resource("Suffering"), resource("Souls"));
+    let decay = suffering.decay.unwrap();
+    assert_eq!(decay.every_ms, 1_000, "the guide says a second");
+    assert_eq!(decay.when, DecayWhen::OutOfCombat);
+    for phrase in [
+        format!("Suffering 0–{}", suffering.max),
+        format!("Pallid Bolt +{}", gain("pallid_bolt")),
+        format!("Soulwither +{}", gain("soulwither")),
+        format!("Ghoul claw +{claw}"),
+        format!("Ghoul killed +{killed}"),
+        format!("Carrion Bloom +{} a hit", gain("carrion_bloom")),
+        format!("out of combat −{} a second", decay.amount),
+        format!("Souls 0–{}, {} at the start", souls.max, souls.start),
+        format!(
+            "every {}nd Soulwither pulse +{}",
+            pulse.every_pulse.unwrap(),
+            pulse.amount
+        ),
+        format!("Rend the Ward +{}", rend.amount),
+    ] {
+        assert!(
+            guide.resource.contains(&phrase),
+            "{phrase:?} in {:?}",
+            guide.resource
+        );
+    }
+    assert_eq!(pulse.every_pulse, Some(2), "the guide's \"2nd\"");
+    // Reaper's Crescent: at least two Ghouls, at most its area's cap, a
+    // Soul each.
+    let crescent = ability("reapers_crescent");
+    let (least, cost) = crescent
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::Summon {
+                min_total,
+                cost: Some(cost),
+                ..
+            } => Some((*min_total, cost.clone())),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(cost.resource, "Souls");
+    let most = crescent.area.as_ref().unwrap().max_targets;
+    assert!(
+        guide.opener.contains(&format!(
+            "for {least} or {most} Ghouls ({} Soul each)",
+            cost.amount
+        )),
+        "{:?}",
+        guide.opener
+    );
+    // Gravetide: the Ghouls it raises, the cap it lifts, every 2 minutes;
+    // Clutching Dead's stun beside a Ghoul.
+    let gravetide = ability("gravetide");
+    let raised = gravetide
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::Summon { count, .. } => Some(*count),
+            _ => None,
+        })
+        .unwrap();
+    let ghoul = class.units.iter().find(|u| u.id == "ghoul").unwrap();
+    let lift: u32 = ghoul
+        .cap_raised_by
+        .iter()
+        .filter(|raise| raise.ability == "gravetide")
+        .map(|raise| raise.add)
+        .sum();
+    assert_eq!(gravetide.cooldown_ms, 120_000, "the guide says 2 minutes");
+    let held = ability("clutching_dead")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::Conditional {
+                condition: ConditionData::SummonWithin { .. },
+                then,
+                ..
+            } => then.iter().find_map(|e| match e {
+                EffectData::ApplyCC { duration_ms, .. } => Some(*duration_ms),
+                _ => None,
+            }),
+            _ => None,
+        })
+        .unwrap();
+    let seconds = |ms: u32| format!("{}", f64::from(ms) / 1_000.0);
+    for phrase in [
+        "Every 2 minutes".to_owned(),
+        format!("Gravetide (+{raised} Ghouls, up to {})", ghoul.cap + lift),
+        format!("Clutching Dead ({} s beside a Ghoul)", seconds(held)),
+    ] {
+        assert!(
+            guide.burst.contains(&phrase),
+            "{phrase:?} in {:?}",
+            guide.burst
+        );
+    }
+    // The defensive trade: the Ghouls Mantle eats and Wardens sends, and
+    // the Choir's cap.
+    let eaten = ability("ossuary_mantle").summons.as_ref().unwrap().consume;
+    let wardens = ability("grave_wardens")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::CommandSummons { max, .. } => *max,
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(
+        ability("choir_of_the_unburied")
+            .area
+            .as_ref()
+            .unwrap()
+            .max_targets,
+        3,
+        "the guide says up to three"
+    );
+    for phrase in [
+        format!("eats up to {eaten} Ghouls"),
+        format!("sends {wardens} Ghouls"),
+        "fears up to three melee".to_owned(),
+    ] {
+        assert!(
+            guide.defensive.contains(&phrase),
+            "{phrase:?} in {:?}",
+            guide.defensive
+        );
+    }
+    // The reset: Stitch the Vessel's Souls.
+    let stitch = ability("stitch_the_vessel");
+    assert_eq!(stitch.resource, "Souls");
+    assert!(
+        guide.reset.contains(&format!(
+            "Stitch the Vessel with {} Souls",
+            stitch.resource_cost
+        )),
+        "{:?}",
+        guide.reset
+    );
+    // The counterplay: Gravetide's crown and the Crescent's cooldown, and
+    // Stitch's school.
+    let crown = gravetide
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::DamageDone { duration_ms, .. } => Some(*duration_ms),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(stitch.school, "Necromancy");
+    for phrase in [
+        format!("break sight for {} s", crown / 1_000),
+        format!(
+            "in the {} s after Reaper's Crescent",
+            crescent.cooldown_ms / 1_000
+        ),
+        "lock out Necromancy".to_owned(),
+    ] {
+        assert!(
+            guide
+                .counterplay
+                .iter()
+                .any(|point| point.contains(&phrase)),
+            "{phrase:?} in {:?}",
+            guide.counterplay
+        );
     }
 }
