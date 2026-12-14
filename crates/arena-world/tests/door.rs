@@ -188,6 +188,7 @@ async fn links_from_the_front_door_start_and_join_a_match() {
             protocol: PROTOCOL_VERSION,
             ticket: from_hex(&ticket).unwrap(),
             appearance: None,
+            class: None,
         };
         socket.send(Message::binary(hello.encode())).await.unwrap();
         let welcome = tokio::time::timeout(WAIT, socket.next())
@@ -418,6 +419,7 @@ mod queue {
             protocol: PROTOCOL_VERSION,
             ticket: from_hex(ticket).unwrap(),
             appearance: None,
+            class: None,
         };
         socket.send(Message::binary(hello.encode())).await.unwrap();
         let frame = tokio::time::timeout(WAIT, socket.next())
@@ -1073,6 +1075,7 @@ mod queue {
                 protocol: PROTOCOL_VERSION,
                 ticket: from_hex(&ticket).unwrap(),
                 appearance: None,
+                class: None,
             };
             socket.send(Message::binary(hello.encode())).await.unwrap();
             let welcome = tokio::time::timeout(WAIT, socket.next())
@@ -1100,6 +1103,7 @@ mod queue {
                 protocol: PROTOCOL_VERSION,
                 ticket: from_hex(&spec_ticket).unwrap(),
                 appearance: None,
+                class: None,
             };
             spec_socket
                 .send(Message::binary(hello.encode()))
@@ -1129,6 +1133,7 @@ mod queue {
                 protocol: PROTOCOL_VERSION,
                 ticket: code.as_bytes().to_vec(),
                 appearance: None,
+                class: None,
             };
             raw.send(Message::binary(forged.encode())).await.unwrap();
             let reply = tokio::time::timeout(WAIT, raw.next())

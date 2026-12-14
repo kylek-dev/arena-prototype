@@ -21,5 +21,5 @@ Since slice 0.5 every seat has a class, signed into its ticket by the server (`H
 
 - When Phase 3 removes `playable = false` from a class, it becomes choosable everywhere with no code change; until then only the Plague Doctor and the test kit can be chosen.
 - A choice made on one device does not follow an account to another device.
-- **Deferred:** practice in the browser still plays the default class (the local engine has no class input); the custom lobby does not show other members' classes; the class guide (slice 2.5) will open from the picker.
+- **Deferred:** practice in the browser still plays the default class (the local engine has no class input; since [ADR 0128](0128-class-choice-applies-at-once-outside-matches.md) it plays the chosen class, and a hub world swaps to it at once); the custom lobby does not show other members' classes; the class guide (slice 2.5) will open from the picker.
 - Proposed for the user: storing the choice per device; the "Testing" group label and "Test kit" name for the test class.

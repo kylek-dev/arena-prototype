@@ -238,7 +238,7 @@ export function countdownSeconds(deadline: number | null, now: number): number |
 }
 
 /** Must match `arena_protocol::PROTOCOL_VERSION`. */
-export const PROTOCOL_VERSION = 42;
+export const PROTOCOL_VERSION = 43;
 /** `ServerMessage::Error` codes in declaration order (`[3, index]`). */
 export const ERROR_CODES = [
   "VersionMismatch",
@@ -295,11 +295,14 @@ function encodeWireAppearance(look: Appearance): number[] | null {
   return out;
 }
 
-/** `ClientMessage::Hello { protocol, ticket, appearance }`: variant 0, then varints + Option<WireAppearance>. */
+/** `ClientMessage::Hello { protocol, ticket, appearance, class }`: variant
+ * 0, then varints, `Option<WireAppearance>` and `Option<WireClass>` (ADR
+ * 0128: the class to join a hub world as, its wire index; `null` for none). */
 export function encodeHello(
   ticketHex: string,
   protocolOrAppearance: number | Appearance | null = PROTOCOL_VERSION,
   protocolOverride?: number,
+  classIndex: number | null = null,
 ): Uint8Array {
   const appearance = typeof protocolOrAppearance === "object" ? protocolOrAppearance : null;
   const protocol =
@@ -308,11 +311,22 @@ export function encodeHello(
       : (protocolOverride ?? PROTOCOL_VERSION);
   const ticket = (ticketHex.match(/../g) ?? []).map((pair) => Number.parseInt(pair, 16));
   const prefix = [0, ...varint(protocol), ...varint(ticket.length), ...ticket];
+  const chosen =
+    classIndex !== null && Number.isInteger(classIndex) && classIndex >= 0 && classIndex <= 0xff
+      ? [1, classIndex]
+      : [0];
   const encodedLook = appearance ? encodeWireAppearance(appearance) : null;
-  if (encodedLook && prefix.length + 1 + encodedLook.length <= MAX_CLIENT_FRAME) {
-    return new Uint8Array([...prefix, 1, ...encodedLook]);
+  if (encodedLook && prefix.length + 1 + encodedLook.length + chosen.length <= MAX_CLIENT_FRAME) {
+    return new Uint8Array([...prefix, 1, ...encodedLook, ...chosen]);
   }
-  return new Uint8Array([...prefix, 0]);
+  return new Uint8Array([...prefix, 0, ...chosen]);
+}
+
+/** `ClientMessage::SetClass { class }` (variant 3, ADR 0128): the chosen
+ * class's wire index as one byte. A hub world swaps the player's fighter to
+ * it at once; a match ignores it. `null` for an index that is not a byte. */
+export function encodeSetClass(index: number): Uint8Array | null {
+  return Number.isInteger(index) && index >= 0 && index <= 0xff ? new Uint8Array([3, index]) : null;
 }
 
 /** The code of a `ServerMessage::Error` frame, or null for any other frame. */

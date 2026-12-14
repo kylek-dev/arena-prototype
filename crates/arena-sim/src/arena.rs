@@ -1899,6 +1899,47 @@ impl Arena {
         Some(events)
     }
 
+    /// The player in `actor`'s slot of this hub world changes class (ADR
+    /// 0128): they start over as a fresh fighter of `class` where they
+    /// stand, facing as they face, with full health, the class's starting
+    /// resources, nothing cooling down and no auras, cast, held spell or
+    /// move; a fallen player stands up at once. Their zones close (holders
+    /// let go of the inside auras), their ground anchors close (`Dropped`,
+    /// in the returned events) and their auras on others end, as when they
+    /// leave, so nothing of the old kit lingers. Casts others aim at them
+    /// go on. `None` (and no change) for a match, a slot without a player,
+    /// a class no seat may play, or the class they already play. Call
+    /// between ticks; the new class acts from the next one.
+    pub fn change_class(&mut self, actor: usize, class: Class) -> Option<Vec<ArenaEvent>> {
+        if self.rules != Rules::Hub
+            || self.slots.get(actor).map(|slot| slot.occupant) != Some(Occupant::Player)
+            || !class_kit(class).playable
+            || self.fighters[actor].class == class
+        {
+            return None;
+        }
+        let mut events: Vec<ArenaEvent> = self.fighters[actor]
+            .anchors
+            .iter()
+            .map(|anchor| ArenaEvent::Anchor {
+                actor,
+                kind: anchor.kind,
+                at: anchor.centre,
+                change: AnchorChange::Dropped,
+            })
+            .collect();
+        zone_step::drop_all(&mut self.fighters, actor, &mut events);
+        for fighter in &mut self.fighters {
+            fighter.auras.remove_where(|aura| aura.caster == actor);
+        }
+        self.forget_in_zones(actor);
+        let (position, facing) = (self.fighters[actor].position, self.fighters[actor].facing);
+        self.slots[actor].respawn_at = None;
+        self.fighters[actor] = Combatant::of_class(class, position, facing);
+        self.position_history.reset_actor(actor, position);
+        Some(events)
+    }
+
     /// Ends whatever `caster` has aimed at `target` in this hub world: a
     /// cast in progress (the returned event, reason `TargetDead`, as when
     /// the target leaves), a held spell, and `caster`'s auras on `target`.
@@ -1976,15 +2017,17 @@ impl Arena {
         }
     }
 
-    /// Hub worlds only: fallen occupants whose time is up stand up at home,
-    /// their telegraphs and zones gone (whoever held one of their zones
-    /// lets go of its inside auras, ADR 0102).
+    /// Hub worlds only: fallen occupants whose time is up stand up at home
+    /// as the class they play (ADR 0128), their telegraphs and zones gone
+    /// (whoever held one of their zones lets go of its inside auras, ADR
+    /// 0102).
     fn stand_up_the_fallen(&mut self, events: &mut Vec<ArenaEvent>) {
         for (actor, slot) in self.slots.iter_mut().enumerate() {
             if slot.respawn_at.is_some_and(|at| self.tick >= at) {
                 slot.respawn_at = None;
                 zone_step::drop_all(&mut self.fighters, actor, events);
-                self.fighters[actor] = Combatant::new(slot.home, slot.home_facing);
+                let class = self.fighters[actor].class;
+                self.fighters[actor] = Combatant::of_class(class, slot.home, slot.home_facing);
                 self.position_history.reset_actor(actor, slot.home);
             }
         }
@@ -12441,3 +12484,7 @@ mod gladiator_tests;
 #[cfg(test)]
 #[path = "arena_nightblade_tests.rs"]
 mod nightblade_tests;
+
+#[cfg(test)]
+#[path = "arena_class_change_tests.rs"]
+mod class_change_tests;

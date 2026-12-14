@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   backoffMs,
   encodeHello,
+  encodeSetClass,
   ERROR_CODES,
   isFinalError,
   isWelcome,
@@ -231,13 +232,16 @@ describe("network match identity", () => {
 
 describe("protocol corners the runtime speaks itself", () => {
   it("encodes Hello exactly as arena-protocol's golden frame", () => {
-    // arena-protocol: Hello { protocol: 42, ticket: [0xab, 0xcd], appearance: None }
-    expect([...encodeHello("abcd")]).toEqual([0, 42, 2, 0xab, 0xcd, 0]);
-    expect(PROTOCOL_VERSION).toBe(42);
+    // arena-protocol: Hello { protocol: 43, ticket: [0xab, 0xcd], appearance: None }
+    expect([...encodeHello("abcd")]).toEqual([0, 43, 2, 0xab, 0xcd, 0, 0]);
+    // Hello.class (ADR 0128): Some, then the class's wire index.
+    expect([...encodeHello("abcd", null, undefined, 1)]).toEqual([0, 43, 2, 0xab, 0xcd, 0, 1, 1]);
+    expect([...encodeHello("abcd", null, undefined, 256)]).toEqual([0, 43, 2, 0xab, 0xcd, 0, 0]);
+    expect(PROTOCOL_VERSION).toBe(43);
     // Lengths and versions past 127 use more varint bytes.
     const long = encodeHello("00".repeat(300), 300);
     expect([...long.slice(0, 5)]).toEqual([0, 0xac, 0x02, 0xac, 0x02]);
-    expect(long.length).toBe(5 + 300 + 1);
+    expect(long.length).toBe(5 + 300 + 2);
     expect(long[long.length - 1]).toBe(0);
 
     // Golden frame with WireAppearance matching arena-protocol::tests::the_wire_layout_is_pinned.
@@ -256,7 +260,7 @@ describe("protocol corners the runtime speaks itself", () => {
     const ascii = (s: string) => Array.from(s, (ch) => ch.charCodeAt(0));
     expect([...withLook]).toEqual([
       0,
-      42,
+      43,
       2,
       0xab,
       0xcd,
@@ -284,6 +288,7 @@ describe("protocol corners the runtime speaks itself", () => {
       ...ascii("Ranger"),
       5,
       ...ascii("green"),
+      0,
     ]);
 
     // Malformed identifiers in appearance safely omit appearance rather than sending invalid wire frames.
@@ -300,7 +305,14 @@ describe("protocol corners the runtime speaks itself", () => {
         groups: {},
         variants: {},
       }),
-    ]).toEqual([0, 42, 2, 0xab, 0xcd, 0]);
+    ]).toEqual([0, 43, 2, 0xab, 0xcd, 0, 0]);
+  });
+
+  it("encodes SetClass as arena-protocol's golden frame (ADR 0128)", () => {
+    // ClientMessage::SetClass { class }: variant 3, the class's wire index.
+    expect([...(encodeSetClass(1) ?? [])]).toEqual([3, 1]);
+    expect([...(encodeSetClass(0) ?? [])]).toEqual([3, 0]);
+    for (const bad of [-1, 1.5, 256, Number.NaN]) expect(encodeSetClass(bad)).toBeNull();
   });
 
   it("reads Error frames with arena-protocol's code order and nothing else", () => {
@@ -324,6 +336,41 @@ describe("protocol corners the runtime speaks itself", () => {
 });
 
 describe("network link", () => {
+  it("tells a hub world the chosen class in Hello and on each change, never a match", () => {
+    const sockets: FakeSocket[] = [];
+    let chosen: number | null = 1;
+    const link = createLink({
+      createSocket: (url) => {
+        const socket = new FakeSocket(url);
+        sockets.push(socket);
+        return socket;
+      },
+      now: () => NOW,
+      setTimer: () => 0,
+      clearTimer: () => {},
+      tab: memory(),
+      device: memory(),
+      playClass: () => chosen,
+    });
+    link.join({ ...ticket, world: true });
+    sockets[0].open();
+    expect(sockets[0].sent).toEqual([encodeHello("ab01", null, undefined, 1)]);
+    chosen = 0;
+    link.classChanged();
+    expect(sockets[0].sent.at(-1)).toEqual(new Uint8Array([3, 0]));
+    // No class known: nothing is sent.
+    chosen = null;
+    link.classChanged();
+    expect(sockets[0].sent).toHaveLength(2);
+
+    // A match plays the class its ticket names: it is never told.
+    chosen = 1;
+    link.join(ticket);
+    sockets[1].open();
+    link.classChanged();
+    expect(sockets[1].sent).toEqual([encodeHello("ab01")]);
+  });
+
   it("greets each socket itself and hands the engine its frames by generation", () => {
     const { link, latest } = harness();
     expect(link.read()).toEqual([]);

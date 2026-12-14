@@ -32,7 +32,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use arena_protocol::{
     ClientMessage, ErrorCode, InputFrame, PROTOCOL_VERSION, ServerMessage, WireAppearance,
-    peek_hello_protocol,
+    WireClass, peek_hello_protocol,
 };
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{Arena, MAX_ROUND_TICKS};
@@ -1045,15 +1045,20 @@ impl RateWindow {
     }
 }
 
+/// What a `Hello` asks for: its ticket bytes, optional appearance choice
+/// and optional class choice.
+pub type Hello = (Vec<u8>, Option<WireAppearance>, Option<WireClass>);
+
 /// Validates the first frame as a current-version `Hello` and returns its
-/// ticket bytes and optional appearance choice.
-pub fn read_hello(frame: &[u8]) -> Result<(Vec<u8>, Option<WireAppearance>), ErrorCode> {
+/// ticket bytes, optional appearance choice and optional class choice.
+pub fn read_hello(frame: &[u8]) -> Result<Hello, ErrorCode> {
     match ClientMessage::decode(frame) {
         Ok(ClientMessage::Hello {
             protocol,
             ticket,
             appearance,
-        }) if protocol == PROTOCOL_VERSION => Ok((ticket, appearance.map(|look| *look))),
+            class,
+        }) if protocol == PROTOCOL_VERSION => Ok((ticket, appearance.map(|look| *look), class)),
         Ok(ClientMessage::Hello { .. }) => Err(ErrorCode::VersionMismatch),
         Ok(_) => Err(ErrorCode::Malformed),
         Err(_) => match peek_hello_protocol(frame) {
@@ -1189,7 +1194,7 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
         outcome = tracing::field::Empty
     );
     let admitted = hello_span.in_scope(|| -> Result<_, ErrorCode> {
-        let (ticket, appearance) = read_hello(&frame)?;
+        let (ticket, appearance, class) = read_hello(&frame)?;
         let claims = app
             .config
             .key
@@ -1215,9 +1220,9 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
         } else {
             Link::Match(app.match_for(&claims)?)
         };
-        Ok((claims, appearance, link))
+        Ok((claims, appearance, class, link))
     });
-    let (claims, appearance, link) = match admitted {
+    let (claims, appearance, class, link) = match admitted {
         Ok(admitted) => {
             hello_span.record("outcome", "admitted");
             admitted
@@ -1246,6 +1251,11 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                     admin: claims.admin,
                 },
                 appearance: appearance.map(Box::new),
+                // Joins as the chosen class (ADR 0128) when the door would
+                // offer it; otherwise as the default class.
+                class: class
+                    .map(|class| class.0)
+                    .filter(|&class| arena_sim::data::CombatData::embedded().is_offered(class)),
                 out: out_sender,
             };
             world.send(attach).await.is_ok()
@@ -1320,11 +1330,13 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                         ClientMessage::Hello {
                             protocol,
                             appearance,
+                            class,
                             ..
                         } => ClientMessage::Hello {
                             protocol: *protocol,
                             ticket: Vec::new(),
                             appearance: appearance.clone(),
+                            class: *class,
                         }
                         .to_debug_json()
                         .replacen("\"ticket\":[]", "\"ticket\":\"<redacted>\"", 1),
@@ -1359,6 +1371,20 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                                     break;
                                 }
                             }
+                            break;
+                        }
+                    }
+                    // A class choice (ADR 0128) applies at once in a hub
+                    // world, when it is one the door would offer; a match
+                    // plays the class its ticket names, so there it waits
+                    // for the next match (the door has it).
+                    ClientMessage::SetClass { class } => {
+                        let Link::World(world) = &link else { continue };
+                        if !arena_sim::data::CombatData::embedded().is_offered(class.0) {
+                            continue;
+                        }
+                        let command = worlds::WorldCommand::SetClass { conn, class: class.0 };
+                        if world.send(command).await.is_err() {
                             break;
                         }
                     }
@@ -1586,10 +1612,14 @@ mod tests {
                 protocol,
                 ticket: vec![1, 2],
                 appearance: None,
+                class: None,
             }
             .encode()
         };
-        assert_eq!(read_hello(&hello(PROTOCOL_VERSION)), Ok((vec![1, 2], None)));
+        assert_eq!(
+            read_hello(&hello(PROTOCOL_VERSION)),
+            Ok((vec![1, 2], None, None))
+        );
         assert_eq!(
             read_hello(&hello(PROTOCOL_VERSION + 1)),
             Err(ErrorCode::VersionMismatch)

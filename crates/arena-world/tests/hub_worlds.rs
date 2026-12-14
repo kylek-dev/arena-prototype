@@ -20,12 +20,16 @@ const WAIT: Duration = Duration::from_secs(8);
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 async fn world_server(key: TicketKey) -> Running {
+    start(world_config(key)).await.unwrap()
+}
+
+fn world_config(key: TicketKey) -> Config {
     let mut config = Config::new(key);
     config.bind = SocketAddr::from(([127, 0, 0, 1], 0));
     config.tick = Duration::from_millis(5);
     config.connections_per_address = 0;
     config.world_limits.grace = 4;
-    start(config).await.unwrap()
+    config
 }
 
 async fn door_for(server: Option<&Running>, key: TicketKey) -> door::DoorRunning {
@@ -104,6 +108,7 @@ async fn enter(server: &str, ticket: &str) -> WorldSocket {
         protocol: PROTOCOL_VERSION,
         ticket: from_hex(ticket).unwrap(),
         appearance: None,
+        class: None,
     };
     socket.send(Message::binary(hello.encode())).await.unwrap();
     socket
@@ -492,4 +497,70 @@ async fn a_challenge_seats_each_player_in_the_class_they_chose() {
         Class::PlagueDoctor,
         "the accepter's choice"
     );
+}
+
+/// The class this player chooses applies in the hub at once (ADR 0128):
+/// the world swaps their fighter on `SetClass`, one the door would offer;
+/// a test fixture is ignored.
+#[tokio::test]
+async fn a_class_choice_in_the_hub_swaps_the_fighter_at_once() {
+    use arena_protocol::WireClass;
+    use arena_sim::classes::Class;
+    let key = TicketKey::random();
+    let mut config = world_config(key.clone());
+    // Every snapshot in full, so each one tells the class.
+    config.world_limits.keyframe_every = 1;
+    let server = start(config).await.unwrap();
+    let door = door_for(Some(&server), key).await;
+    let mut ann = connect(door.addr, 1).await;
+    let (_, play, ticket) = world_ticket(&mut ann).await;
+    // The Hello names the class to join as.
+    let (mut world, _) = connect_async(play.as_str()).await.unwrap();
+    let hello = ClientMessage::Hello {
+        protocol: PROTOCOL_VERSION,
+        ticket: from_hex(&ticket).unwrap(),
+        appearance: None,
+        class: Some(WireClass(Class::Nightblade)),
+    };
+    world.send(Message::binary(hello.encode())).await.unwrap();
+    let ServerMessage::Welcome(welcome) = next_world(&mut world).await else {
+        panic!("welcome first");
+    };
+    let actor = usize::from(welcome.actor);
+    loop {
+        if let ServerMessage::Snapshot(first) = next_world(&mut world).await {
+            assert_eq!(first.fighters[actor].class.0, Class::Nightblade);
+            break;
+        }
+    }
+    let choose = |class| {
+        Message::binary(
+            ClientMessage::SetClass {
+                class: WireClass(class),
+            }
+            .encode(),
+        )
+    };
+    // A fixture first (ignored), then the Gladiator.
+    world.send(choose(Class::TestMelee)).await.unwrap();
+    world.send(choose(Class::Gladiator)).await.unwrap();
+    loop {
+        let ServerMessage::Snapshot(snapshot) = next_world(&mut world).await else {
+            continue;
+        };
+        let fighter = &snapshot.fighters[actor];
+        assert_ne!(
+            fighter.class.0,
+            Class::TestMelee,
+            "a fixture is never played"
+        );
+        if fighter.class.0 == Class::Gladiator {
+            assert_eq!(
+                fighter.health,
+                arena_sim::arena::max_health(Class::Gladiator)
+            );
+            break;
+        }
+    }
+    drop(world);
 }

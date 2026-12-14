@@ -1905,3 +1905,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** no Critical or Important; every other `isValidAura` and snapshot check traced to a rules bound. Minor (left): stealth not in the fixture; a lengthened control's sweep stays full until its time falls to the data duration; a scaled DoT's real pulse is not shown.
 - **Learnings:** the bridge contract had no test from the rules' side, only from the page's; a shared fixture now ties both, and a new class's first real play found what bots in headless runs could not.
 - **Next Recommended Slice:** the class swap fixes, then the Sunwarden's icons and slice 3.
+
+## 2026-12-13 — The user's request: class choice applies at once outside matches
+- **Branch / Commit:** `auto/class-swap` (built in the worktree `/home/kskel/pitborn-classswap`)
+- **Base / PR:** `auto/fix-aura-amount` (#230), stacked
+- **Lane:** A
+- **Task:** the user: "even in the hub it should immediately swap to the class I pick so I can set up my bars/UI/keybinds".
+- **Changes:** protocol 43 (`SetClass`, `Hello.class`); the world swaps a hub player's unit at once (full reset; at most one a second, from server limits); a fallen hub player rises as their class; matches ignore it; rules 39; practice plays the chosen class; per-class action bars and slot keys with migration; Class tab text, BROWSER scenario, UI-REVIEW entry, ADR 0128.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1526 Rust, 70 Python plus 10 under uv, 76 node, 114 Vitest files / 839 tests; headless winner 0; smoke 1140 hash checks, 0 mismatches, 17/17 rejoins; `npm run build`; WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** Important (fixed): no server limit on swaps; a Test flash and bars flip on every hub entry (now joins as the chosen class). Minor (fixed or recorded in the ADR): a delta test, anchors and zones on a swap, preferences version kept at 1 with reasons.
+- **Learnings:** a client-side debounce is no limit; the hub's first snapshot is sent before any later message is read, so anything the first frame needs belongs in `Hello`.
+- **Next Recommended Slice:** the Sunwarden's slice 3 and icons.

@@ -206,7 +206,11 @@ use serde::{Deserialize, Serialize};
 ///     `CastAt` (a target, no spell: the server resolves the sender's
 ///     class's `attack`, engaging its weapon or casting its basic spell)
 ///     and the `NoSwings` rejection after `Preparation`.
-pub const PROTOCOL_VERSION: u16 = 42;
+/// 43: class choice outside matches (ADR 0128): `Hello.class` (an
+///     `Option<WireClass>` after `appearance`) and `ClientMessage::SetClass`
+///     (variant 3, a `WireClass`), which a hub world applies (a join as the
+///     class, then a swap at most once a cooldown) and a match ignores.
+pub const PROTOCOL_VERSION: u16 = 43;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -428,7 +432,11 @@ pub const PROTOCOL_VERSION: u16 = 42;
 ///    only on its cast's target (ADR 0111 amended); an ambush's damage
 ///    over time holds its pulse raised by the ambush bonus (ADR 0112
 ///    amended).
-pub const RULES_VERSION: u32 = 38;
+/// 39: a hub world's player may change class between ticks (ADR 0128):
+///    they start over as a fresh fighter of the new class where they
+///    stand, their zones, anchors and auras on others ending; a fallen hub
+///    fighter stands up as the class it plays, not the default class.
+pub const RULES_VERSION: u32 = 39;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -539,10 +547,19 @@ pub enum ClientMessage {
         /// Optional locked character look choice for this seat. Boxed so the
         /// per-tick `Input` messages stay small; the wire bytes are the same.
         appearance: Option<Box<WireAppearance>>,
+        /// The class the player chose (ADR 0128): a hub world seats them
+        /// as it when the door would offer it; a match ignores it.
+        class: Option<WireClass>,
     },
     Input(InputFrame),
     Ping {
         nonce: u32,
+    },
+    /// The class this player chose (ADR 0128): a hub world swaps their
+    /// fighter to it at once when a seat may play it (and not a test
+    /// fixture); a match plays the class its ticket names and ignores it.
+    SetClass {
+        class: WireClass,
     },
 }
 

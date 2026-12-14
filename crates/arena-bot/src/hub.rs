@@ -201,6 +201,7 @@ async fn wander(door: String, guest: u128, seed: u64, until: Instant) -> One {
         protocol: PROTOCOL_VERSION,
         ticket,
         appearance: None,
+        class: None,
     };
     if world.send(Message::binary(hello.encode())).await.is_err() {
         one.closed = true;

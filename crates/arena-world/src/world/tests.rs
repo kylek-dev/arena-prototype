@@ -10,6 +10,7 @@ const LIMITS: WorldLimits = WorldLimits {
     grace: 5,
     idle: 20,
     keyframe_every: 1,
+    class_cooldown: 6,
 };
 
 fn world() -> World {
@@ -38,6 +39,7 @@ fn join(world: &mut World, player: u64, conn: ConnId) -> Vec<Out> {
         conn,
         Handle::new("Rook", player as u16),
         Tags::default(),
+        None,
         None,
     )
 }
@@ -731,4 +733,160 @@ fn each_player_is_sent_only_their_own_kit_cooldowns_also_after_a_rejoin() {
         ServerMessage::decode(&ServerMessage::Snapshot(back.clone()).encode()),
         Ok(ServerMessage::Snapshot(back))
     );
+}
+
+#[test]
+fn a_class_choice_swaps_the_players_fighter_at_once() {
+    use arena_sim::classes::Class;
+    let mut world = world();
+    join(&mut world, 1, 10);
+    join(&mut world, 2, 20);
+    let (a, b) = (world.players[0].slot, world.players[1].slot);
+    // A lays healing over time on B, a neighbour, and is hurt.
+    world.receive(
+        10,
+        InputFrame {
+            action: WireAction::Cast {
+                spell: arena_protocol::WireSpell::named("wellspring"),
+                target: Some(b as u8),
+            },
+            ..input(1, 0)
+        },
+    );
+    world.tick();
+    assert!(
+        world.arena().fighters()[b]
+            .auras
+            .iter()
+            .any(|aura| aura.caster == a),
+        "neighbours in range"
+    );
+    let mut fighters = world.arena.fighters().to_vec();
+    fighters[a].health /= 2;
+    world.arena = Arena::restore_hub(
+        world.arena.tick(),
+        world.arena.slots().to_vec(),
+        fighters,
+        world.arena.next_id(),
+    )
+    .unwrap();
+
+    world.set_class(10, Class::Gladiator);
+    let out = world.tick();
+    // Everyone sees the new class from the next snapshot: full health, and
+    // nothing of the old kit on others.
+    for conn in [10, 20] {
+        let snapshot = snapshot_for(&out, conn);
+        let fighter = &snapshot.fighters[a];
+        assert_eq!(fighter.class.0, Class::Gladiator);
+        assert_eq!(
+            fighter.health,
+            arena_sim::arena::max_health(Class::Gladiator)
+        );
+        assert!(fighter.auras.0.is_empty());
+        assert!(snapshot.fighters[b].auras.0.is_empty());
+        assert!(snapshot.hub_arena().is_some());
+    }
+    // The world's training enemies and the other player keep their class.
+    assert_eq!(world.arena().fighters()[b].class, Class::DEFAULT);
+
+    // A choice from a connection that is no longer the player's changes
+    // nothing; nor does one for a class no seat may play.
+    join(&mut world, 1, 11);
+    for _ in 0..LIMITS.class_cooldown {
+        world.tick();
+    }
+    world.set_class(10, Class::DEFAULT);
+    assert_eq!(world.arena().fighters()[a].class, Class::Gladiator);
+    if let Some(unplayable) = Class::ALL
+        .into_iter()
+        .find(|&class| !arena_sim::spells::class_kit(class).playable)
+    {
+        world.set_class(11, unplayable);
+        assert_eq!(world.arena().fighters()[a].class, Class::Gladiator);
+    }
+    world.set_class(11, Class::DEFAULT);
+    assert_eq!(world.arena().fighters()[a].class, Class::DEFAULT);
+}
+
+#[test]
+fn class_changes_wait_out_their_cooldown_and_the_latest_choice_wins() {
+    use arena_sim::classes::Class;
+    let mut world = world();
+    join(&mut world, 1, 10);
+    let a = world.players[0].slot;
+    world.set_class(10, Class::Gladiator);
+    assert_eq!(world.arena().fighters()[a].class, Class::Gladiator);
+    // Sooner than the cooldown: the choices wait, the last one winning.
+    world.set_class(10, Class::Nightblade);
+    world.set_class(10, Class::DEFAULT);
+    world.set_class(10, Class::Nightblade);
+    for _ in 1..LIMITS.class_cooldown {
+        world.tick();
+        assert_eq!(world.arena().fighters()[a].class, Class::Gladiator);
+    }
+    let out = world.tick();
+    assert_eq!(world.arena().fighters()[a].class, Class::Nightblade);
+    assert_eq!(
+        snapshot_for(&out, 10).fighters[a].class.0,
+        Class::Nightblade
+    );
+    // Within the next cooldown, the latest choice again waits for it.
+    world.set_class(10, Class::Nightblade);
+    world.set_class(10, Class::Gladiator);
+    assert_eq!(world.arena().fighters()[a].class, Class::Nightblade);
+    for _ in 0..LIMITS.class_cooldown {
+        world.tick();
+    }
+    assert_eq!(world.arena().fighters()[a].class, Class::Gladiator);
+}
+
+#[test]
+fn an_arrival_joins_as_its_class_and_a_change_goes_out_as_a_delta() {
+    use arena_sim::classes::Class;
+    let mut world = World::new(
+        1,
+        Arc::default(),
+        None,
+        WorldLimits {
+            keyframe_every: 30,
+            ..LIMITS
+        },
+        Arc::default(),
+    );
+    let out = world.attach(
+        1,
+        10,
+        Handle::new("Rook", 1),
+        Tags::default(),
+        None,
+        Some(Class::Gladiator),
+    );
+    let a = world.players[0].slot;
+    // Its first snapshot already shows the class, at full health.
+    let mut client = snapshot_for(&out, 10);
+    assert_eq!(client.fighters[a].class.0, Class::Gladiator);
+    assert_eq!(
+        client.fighters[a].health,
+        arena_sim::arena::max_health(Class::Gladiator)
+    );
+    for _ in 0..LIMITS.class_cooldown {
+        world.tick();
+    }
+    world.resend_full(10);
+    let out = world.tick();
+    client = snapshot_for(&out, 10);
+    world.set_class(10, Class::Nightblade);
+    let out = world.tick();
+    let ServerMessage::WorldDelta(delta) = sent(&out, 10).pop().unwrap() else {
+        panic!("a delta between keyframes");
+    };
+    let next = delta.apply(&client).unwrap();
+    assert_eq!(next.fighters[a].class.0, Class::Nightblade);
+    assert_eq!(
+        next.fighters[a].health,
+        arena_sim::arena::max_health(Class::Nightblade)
+    );
+    assert_eq!(Some(&next), world.players[0].sent.as_ref());
+    assert!(next.hub_arena().is_some());
 }

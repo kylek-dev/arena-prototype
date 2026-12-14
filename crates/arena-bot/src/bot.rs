@@ -139,6 +139,7 @@ pub async fn spectate(spec: Spectator, deadline: Instant) -> SpectatorStats {
         protocol: PROTOCOL_VERSION,
         ticket: spec.ticket,
         appearance: None,
+        class: None,
     }
     .encode();
     if socket.send(Message::binary(hello)).await.is_err() {
@@ -301,6 +302,7 @@ async fn session(
         protocol: PROTOCOL_VERSION,
         ticket: seat.ticket.clone(),
         appearance: None,
+        class: None,
     });
 
     let mut tick_rate = 30u32;

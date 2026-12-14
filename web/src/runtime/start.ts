@@ -28,7 +28,10 @@ import { reconcileFocus } from "../domain/units/selection";
 import { focusableUnits } from "../domain/units/tags";
 import { installPointer } from "./pointer";
 import { installUnitHover } from "./unit-hover";
-import { interactUnit } from "./commands";
+import { input, interactUnit } from "./commands";
+import { classById } from "../domain/classes";
+import { classChoice } from "../state/class-choice";
+import { installPerClassBars } from "./class-bars";
 import { installInput } from "./input-router";
 import { installSpellDragging } from "./spell-drag";
 import { debugEnabled, measureFrames, metrics, recordError, recordState } from "./diagnostics";
@@ -63,6 +66,13 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   window.addEventListener("unhandledrejection", (e) => fail(String(e.reason?.message ?? e.reason)));
   const link = browserLink();
   networkLink.set(link);
+  // Practice plays the chosen class (ADR 0128): the engine restarts the
+  // round when it changes.
+  const practiceClass = () => input.setPracticeClass(classById(classChoice.get())?.index ?? null);
+  practiceClass();
+  const stopPracticeClass = classChoice.subscribe(practiceClass);
+  // Each class keeps its own action bars (ADR 0128).
+  const stopClassBars = installPerClassBars(engine);
   // A seat found by the queue is joined like any other, leaving the home
   // screen if the player is still there.
   const queue = browserQueue(
@@ -183,6 +193,8 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     fail(String(e.message ?? e), e);
   });
   return () => {
+    stopPracticeClass();
+    stopClassBars();
     stopJoinWatch();
     telemetry.stop();
     stopJoinLinks();

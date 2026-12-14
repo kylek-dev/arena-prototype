@@ -55,16 +55,19 @@ fn client_samples() -> Vec<ClientMessage> {
             protocol: PROTOCOL_VERSION,
             ticket: vec![7; MAX_TICKET],
             appearance: None,
+            class: None,
         },
         ClientMessage::Hello {
             protocol: PROTOCOL_VERSION,
             ticket: vec![7; 64],
             appearance: Some(Box::new(sample_appearance())),
+            class: None,
         },
         ClientMessage::Hello {
             protocol: 0,
             ticket: Vec::new(),
             appearance: None,
+            class: None,
         },
         ClientMessage::Input(input(u32::MAX)),
         ClientMessage::Input(InputFrame {
@@ -96,6 +99,10 @@ fn client_samples() -> Vec<ClientMessage> {
             ..InputFrame::default()
         }),
         ClientMessage::Ping { nonce: 0xDEAD_BEEF },
+        // A class choice (ADR 0128).
+        ClientMessage::SetClass {
+            class: WireClass(Class::Gladiator),
+        },
     ]
 }
 
@@ -984,16 +991,47 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 42);
+    assert_eq!(PROTOCOL_VERSION, 43);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 42,
+            protocol: 43,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
+            class: None,
         }
         .encode(),
-        [0, 42, 2, 0xAB, 0xCD, 0]
+        [0, 43, 2, 0xAB, 0xCD, 0, 0]
     );
+    // Hello.class (ADR 0128): an Option after the appearance, the class's
+    // wire index.
+    assert_eq!(
+        ClientMessage::Hello {
+            protocol: 43,
+            ticket: vec![0xAB, 0xCD],
+            appearance: None,
+            class: Some(WireClass(Class::Gladiator)),
+        }
+        .encode(),
+        [0, 43, 2, 0xAB, 0xCD, 0, 1, Class::Gladiator.index()]
+    );
+    // SetClass: variant 3, the class's wire index as one byte (ADR 0128);
+    // an index past the last class does not decode.
+    let index = Class::Nightblade.index();
+    assert_eq!(
+        ClientMessage::SetClass {
+            class: WireClass(Class::Nightblade),
+        }
+        .encode(),
+        [3, index]
+    );
+    assert_eq!(
+        ClientMessage::decode(&[3, index]),
+        Ok(ClientMessage::SetClass {
+            class: WireClass(Class::Nightblade),
+        })
+    );
+    assert!(ClientMessage::decode(&[3, Class::ALL.len() as u8]).is_err());
+    assert!(ClientMessage::decode(&[3]).is_err());
     // Countdown: variant 10, ticks as a varint (150 = 0x96 0x01).
     assert_eq!(
         ServerMessage::Countdown { ticks: 150 }.encode(),
@@ -1015,6 +1053,7 @@ fn the_wire_layout_is_pinned() {
             protocol: 39,
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact)),
+            class: None,
         }
         .encode(),
         [
@@ -1030,6 +1069,7 @@ fn the_wire_layout_is_pinned() {
             b'g', // groups
             1, 6, b'R', b'a', b'n', b'g', b'e', b'r', 5, b'g', b'r', b'e', b'e',
             b'n', // variants
+            0,    // class: None
         ]
     );
     assert_eq!(
@@ -1050,10 +1090,10 @@ fn the_wire_layout_is_pinned() {
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
         // round_ticks 600 (0xD8 0x04), preparation_ticks 450 (0xC2 0x03,
-        // protocol 40, ADR 0119), rules 38, data 300 (0xAC 0x02), map 1,
+        // protocol 40, ADR 0119), rules 39, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
         [
-            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 38, 0xAC, 0x02, 1, 1, 0
+            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 39, 0xAC, 0x02, 1, 1, 0
         ]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
@@ -1927,6 +1967,7 @@ fn malformed_frames_are_rejected_not_trusted() {
         protocol: PROTOCOL_VERSION,
         ticket: vec![0; MAX_TICKET + 1],
         appearance: None,
+        class: None,
     };
     assert_eq!(
         ClientMessage::decode(&long.encode()),
@@ -1988,6 +2029,7 @@ fn malformed_frames_are_rejected_not_trusted() {
             protocol: PROTOCOL_VERSION,
             ticket: vec![1, 2],
             appearance: Some(Box::new(bad.clone())),
+            class: None,
         };
         assert_eq!(
             ClientMessage::decode(&hello.encode()),
@@ -2017,6 +2059,7 @@ fn malformed_frames_are_rejected_not_trusted() {
                 .collect(),
             ..sample_appearance()
         })),
+        class: None,
     };
     assert_eq!(
         ClientMessage::decode(&huge_hello.encode()),
@@ -2041,6 +2084,7 @@ fn malformed_frames_are_rejected_not_trusted() {
             protocol: PROTOCOL_VERSION,
             ticket: vec![1, 2],
             appearance: Some(Box::new(bad_pair)),
+            class: None,
         };
         assert_eq!(
             ClientMessage::decode(&hello.encode()),
@@ -2253,6 +2297,7 @@ fn a_hello_reveals_its_version_even_from_a_future_client() {
         protocol: PROTOCOL_VERSION,
         ticket: vec![1, 2, 3],
         appearance: None,
+        class: None,
     };
     assert_eq!(
         peek_hello_protocol(&current.encode()),
@@ -3093,6 +3138,7 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                     protocol,
                     ticket,
                     appearance,
+                    ..
                 } => {
                     assert!(ticket.len() <= MAX_TICKET);
                     assert!(appearance.as_deref().is_none_or(WireAppearance::is_valid));

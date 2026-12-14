@@ -628,3 +628,13 @@ Automated Rust tests passed locally (every Nightblade ability's own look in pale
 - **Guide.** The Resource line (238 characters, the most the guide allows is 240) is readable at the guide's width: is a list of gains with `+` signs clear, or too dense? No "planned kit" note shows for the Nightblade.
 
 Automated tests passed locally (the loader and the page's filler on synthetic spells for each new placeholder, every shipped template filled at every playable pool, the Nightblade snapshot, the guide against its data). No browser was launched and no rendered pass is claimed.
+
+2026-12-13: **pending human review.** Class choice at once outside matches and action bars per class ([ADR 0128](decisions/0128-class-choice-applies-at-once-outside-matches.md), the user's request of 2026-12-13; [BROWSER.md](BROWSER.md) scenario 78). What to check:
+
+- **Class tab text.** "Your class changes at once in the hub and in practice, so you can set up its action bars and keys there: each class keeps its own. Queues, custom matches and challenges play it from your next match." Is it clear and short enough above the picker?
+- **Hub entry.** Entering the hub, you arrive as the chosen class (no Test kit first).
+- **Hub swap.** Choosing a class in the hub (at most one change a second; a quicker second choice follows when the second is up) changes your character, frames, spellbook and bars within a moment; the old class's auras and cooldowns are gone and health and resources are full (the proposed default: a full reset at any time, in combat with the training enemies or fallen too).
+- **Practice.** Choosing a class restarts the practice round with you as that class; opponents stay the Test kit.
+- **Bars per class.** A class's first bars (your current bars' places and keys with its kit, extra bars stacked above the first): is that a good start, or should a class start from the default layout? Each class keeps its own bars and slot keys afterwards; global keys stay shared.
+
+Automated tests passed locally (the rules' swap, the world server's swap over its connection and a match ignoring it, the wire's golden frame, practice classes in the engine, the per-class bars' switch, saving and migration, and the page's class message). No browser was launched and no rendered pass is claimed.

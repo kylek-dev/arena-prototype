@@ -1689,6 +1689,7 @@ async fn enter_world((server, ticket): &(String, String)) -> Socket {
         protocol: arena_protocol::PROTOCOL_VERSION,
         ticket: from_hex(ticket).unwrap(),
         appearance: None,
+        class: None,
     };
     socket.send(Message::binary(hello.encode())).await.unwrap();
     socket

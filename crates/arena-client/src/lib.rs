@@ -49,6 +49,7 @@ use arena_sim::arena::{
     ARENA_HASTE_PERCENTAGE, ActiveCastState, ActorInput, Arena, ArenaEvent, Axes, BufferedCast,
     CastAction, Combatant, Position, Source, attack_cooldown, attack_damage, attack_range,
 };
+use arena_sim::classes::Class;
 use arena_sim::spells::{Attack, GcdType, SpellId, SpellTarget, calculate_gcd_ticks};
 use bevy::{asset::AssetMetaCheck, core_pipeline::tonemapping::Tonemapping, prelude::*};
 
@@ -115,6 +116,10 @@ fn grow_fighter_visuals(
 #[derive(Resource)]
 struct Practice {
     arena: Arena,
+    /// The class the player plays in a practice round (ADR 0128): the
+    /// class they chose when it is one a seat may be offered, else the
+    /// default class; their teammates and opponents play the default class.
+    player_class: Class,
     previous: Vec<Vec3>,
     movement: Vec2,
     facing: f32,
@@ -172,14 +177,29 @@ impl Default for Practice {
     }
 }
 impl Practice {
-    /// A fresh round on `map`, which must already be valid.
+    /// A fresh round on `map`, which must already be valid, everyone
+    /// playing the default class.
     fn new(map: &MapFile, size: usize) -> Self {
-        let arena =
-            Arena::practice(map.layout.clone(), size).expect("validated map and practice size");
+        Self::playing(map, size, Class::DEFAULT)
+    }
+
+    /// A fresh round on `map` in which the player (actor 0) plays
+    /// `class` (ADR 0128) and everyone else the default class. A class the
+    /// picker may not offer (in development, or a test fixture) plays the
+    /// default class instead.
+    fn playing(map: &MapFile, size: usize, class: Class) -> Self {
+        let class = practice_class(class);
+        let mut classes = vec![Class::DEFAULT; size * 2];
+        if let Some(player) = classes.first_mut() {
+            *player = class;
+        }
+        let arena = Arena::seated(map.layout.clone(), &classes)
+            .expect("validated map, practice size and offered class");
         let facings = spawn_facings(arena.fighters());
         let previous = fighter_positions(&arena);
         Self {
             arena,
+            player_class: class,
             previous,
             movement: Vec2::ZERO,
             facing: facings[0],
@@ -727,10 +747,22 @@ fn rebuild_venue(
     // The previous eye may now be inside new geometry.
     orbit.eye = None;
 }
-/// Starts a fresh round on `map`, keeping the team size, with the camera
-/// behind the player's spawn heading.
+/// The class a practice round gives the player for the chosen `class`:
+/// that class when the picker may offer it, else the default class (ADR
+/// 0128).
+fn practice_class(class: Class) -> Class {
+    if arena_sim::data::CombatData::embedded().is_offered(class) {
+        class
+    } else {
+        Class::DEFAULT
+    }
+}
+
+/// Starts a fresh round on `map`, keeping the team size and the player's
+/// class, with the camera behind the player's spawn heading.
 fn restart(practice: &mut Practice, orbit: &mut Orbit, map: &MapFile, size: usize) {
-    *practice = Practice::new(map, size);
+    let class = practice.player_class;
+    *practice = Practice::playing(map, size, class);
     *orbit = Orbit {
         yaw: practice.facing,
         ..default()
@@ -759,6 +791,15 @@ fn read_controls(
     if net.session.is_some() {
         input.reset = false;
         input.team_size = None;
+        input.practice_class = None;
+    }
+    // Choosing another class restarts the practice round with it (ADR
+    // 0128); a choice it cannot offer plays the default class.
+    if let Some(class) = input.practice_class.map(practice_class)
+        && class != practice.player_class
+    {
+        practice.player_class = class;
+        input.reset = true;
     }
     if spectating {
         let actor_count = practice.arena.fighters().len();
@@ -2898,6 +2939,9 @@ struct Input {
     /// "Cast ground spells at the cursor" (field 23, ADR 0101): a ground
     /// spell's key casts at once instead of aiming.
     ground_at_cursor: bool,
+    /// The class the player chose (field 24, ADR 0128), for practice;
+    /// `None` from shells without the field.
+    practice_class: Option<Class>,
 }
 #[cfg(target_arch = "wasm32")]
 mod platform {
@@ -3070,6 +3114,8 @@ mod platform {
             // Field 23: cast ground spells at the cursor (ADR 0101); older
             // shells send nothing, which aims.
             ground_at_cursor: a.get(23).as_f64() == Some(1.0),
+            // Field 24: the chosen class's wire index plus one (0: none).
+            practice_class: super::practice_class_field(a.get(24).as_f64()),
         }
     }
     pub fn focus_unit(tag: &str) {
@@ -3078,6 +3124,15 @@ mod platform {
     pub fn publish(json: &str) {
         arena_state(json);
     }
+}
+
+/// Input field 24 (ADR 0128): a class's wire index plus one; anything
+/// else (0, missing, fractional, past the last class) is no choice.
+#[cfg(any(target_arch = "wasm32", test))]
+fn practice_class_field(value: Option<f64>) -> Option<Class> {
+    value
+        .filter(|n| n.fract() == 0.0 && *n >= 1.0 && *n <= f64::from(u8::MAX))
+        .and_then(|n| Class::from_index(n as u8 - 1))
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
@@ -4893,6 +4948,60 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn practice_plays_the_chosen_class_and_the_default_class_otherwise() {
+        // The player (actor 0) plays the chosen class; everyone else, the
+        // practice opponents included, the default class (ADR 0128).
+        for size in 1..=3 {
+            let practice = Practice::playing(&arena_map::colosseum(), size, Class::Gladiator);
+            let classes: Vec<Class> = practice.arena.fighters().iter().map(|f| f.class).collect();
+            assert_eq!(classes[0], Class::Gladiator);
+            assert!(classes[1..].iter().all(|&class| class == Class::DEFAULT));
+            assert_eq!(practice.player_class, Class::Gladiator);
+        }
+        // A class the picker does not offer (a test fixture, or one in
+        // development) falls back to the default class.
+        let fixture = Practice::playing(&arena_map::colosseum(), 1, Class::TestMelee);
+        assert_eq!(fixture.arena.fighters()[0].class, Class::DEFAULT);
+        if let Some(unplayable) = Class::ALL
+            .into_iter()
+            .find(|&class| !arena_sim::spells::class_kit(class).playable)
+        {
+            let practice = Practice::playing(&arena_map::colosseum(), 1, unplayable);
+            assert_eq!(practice.arena.fighters()[0].class, Class::DEFAULT);
+        }
+        // A restart keeps the round's class.
+        let mut practice = Practice::playing(&arena_map::colosseum(), 1, Class::Gladiator);
+        let mut orbit = Orbit::default();
+        restart(&mut practice, &mut orbit, &arena_map::colosseum(), 2);
+        assert_eq!(practice.arena.fighters()[0].class, Class::Gladiator);
+        assert_eq!(practice.arena.fighters().len(), 4);
+    }
+
+    #[test]
+    fn the_practice_class_field_is_a_class_index_plus_one() {
+        let gladiator = f64::from(Class::Gladiator.index()) + 1.0;
+        assert_eq!(
+            practice_class_field(Some(gladiator)),
+            Some(Class::Gladiator)
+        );
+        let last = Class::ALL.len() as f64;
+        assert_eq!(
+            practice_class_field(Some(last)),
+            Some(Class::ALL[Class::ALL.len() - 1])
+        );
+        for value in [
+            None,
+            Some(0.0),
+            Some(-1.0),
+            Some(1.5),
+            Some(last + 1.0),
+            Some(f64::NAN),
+        ] {
+            assert_eq!(practice_class_field(value), None, "{value:?}");
         }
     }
 

@@ -14,6 +14,7 @@ import type { Appearance } from "../domain/appearance";
 import {
   backoffMs,
   encodeHello,
+  encodeSetClass,
   endsLink,
   isAppearances,
   isMemberRelay,
@@ -36,6 +37,8 @@ import {
   enterArena,
   remoteAppearances,
 } from "../state/appearance";
+import { classById } from "../domain/classes";
+import { classChoice } from "../state/class-choice";
 import { remoteHandles, remoteTags } from "../state/network";
 import { createStore } from "../state/store";
 
@@ -63,6 +66,11 @@ export type LinkDeps = {
   appearance?: () => Appearance | null;
   /** Optional hook called synchronously whenever a match link ends or resets. */
   onReset?: () => void;
+  /** The wire index of the class this player chose (ADR 0128): sent to a
+   * hub world in each `Hello` and whenever the choice changes
+   * (`classChanged`), so the player plays it there at once. `null` sends
+   * nothing. */
+  playClass?: () => number | null;
 };
 
 const TAB_KEY = "arena.match";
@@ -164,7 +172,12 @@ export function createLink(deps: LinkDeps) {
       generation = opened;
       // Frames from an older socket are stale once a new one is open.
       queue = [];
-      if (ticket) next.send(encodeHello(ticket.ticket, lockedLook));
+      // A hub world seats the player as the chosen class from the start
+      // (ADR 0128); a match is never told.
+      if (ticket)
+        next.send(
+          encodeHello(ticket.ticket, lockedLook, undefined, ticket.world ? chosenClass() : null),
+        );
       update({ phase: "open", attempt: 0 });
     };
     next.onmessage = (event) => {
@@ -203,6 +216,15 @@ export function createLink(deps: LinkDeps) {
       else retry();
     };
     update({ phase: state.get().attempt ? "reconnecting" : "connecting" });
+  };
+  /** Tells a hub world the chosen class (ADR 0128); a match is never told
+   * (it plays the class its ticket names). */
+  const chosenClass = () => deps.playClass?.() ?? null;
+  const sendClass = (to: SocketLike) => {
+    if (!ticket?.world) return;
+    const index = chosenClass();
+    const frame = index === null ? null : encodeSetClass(index);
+    if (frame) to.send(frame);
   };
   const retry = () => {
     if (!ticket || timer !== null) return;
@@ -262,6 +284,10 @@ export function createLink(deps: LinkDeps) {
     send(frame: Uint8Array) {
       if (socket?.readyState === OPEN) socket.send(frame);
     },
+    /** The player chose another class: a hub world hears it at once. */
+    classChanged() {
+      if (socket?.readyState === OPEN) sendClass(socket);
+    },
     /** The engine's status report; a final error ends the link. */
     onStatus(raw: unknown) {
       const status = parseStatus(raw);
@@ -296,6 +322,9 @@ export function installJoinLinks(link: Link, win: Window = window) {
   return () => win.removeEventListener("hashchange", onHash);
 }
 
+/** How long a class choice must stand before a hub world is told it. */
+const CLASS_SETTLE_MS = 300;
+
 export function browserLink() {
   const safe = (get: () => Storage) => {
     try {
@@ -304,7 +333,7 @@ export function browserLink() {
       return null;
     }
   };
-  return createLink({
+  const link = createLink({
     createSocket: (url) => new WebSocket(url) as unknown as SocketLike,
     now: () => Date.now(),
     setTimer: (run, ms) => window.setTimeout(run, ms),
@@ -317,5 +346,22 @@ export function browserLink() {
       remoteHandles.set(null);
       remoteTags.set(null);
     },
+    playClass: () => classById(classChoice.get())?.index ?? null,
   });
+  // A hub world swaps the player's class as soon as it is chosen (ADR
+  // 0128). Arrow keys choose as they move (the radio pattern): tell it once
+  // the choice settles, so passing classes are not each played.
+  let settle: ReturnType<typeof setTimeout> | undefined;
+  const stopClass = classChoice.subscribe(() => {
+    clearTimeout(settle);
+    settle = setTimeout(() => link.classChanged(), CLASS_SETTLE_MS);
+  });
+  return {
+    ...link,
+    dispose() {
+      clearTimeout(settle);
+      stopClass();
+      link.dispose();
+    },
+  };
 }
