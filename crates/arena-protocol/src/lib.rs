@@ -474,7 +474,11 @@ pub const PROTOCOL_VERSION: u16 = 43;
 ///    and a ground zone of an ability with a health cost (its data cost,
 ///    however one cast was paid) gives its caster no place (Crimson Font);
 ///    a sixteenth school, Lifeblood (ADR 0107).
-pub const RULES_VERSION: u32 = 46;
+/// 47: the Tidesinger's kit (Phase 3 slice 1): its abilities fill its
+///    class file and it becomes playable, moving the test classes' spell
+///    indices; no rule changed (its channel, zone, displacement, cleanse
+///    and immunity shapes were built in Phase 1).
+pub const RULES_VERSION: u32 = 47;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub

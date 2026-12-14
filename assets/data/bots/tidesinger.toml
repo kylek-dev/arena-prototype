@@ -1,0 +1,355 @@
+# The Tidesinger's bot priority list (ADR 0126; format: docs/BOTS.md),
+# from its gameplay loop in docs/classes/tidesinger.md and the guide in
+# assets/data/classes/tidesinger.toml: Lilting Rill and Saltlash in turn,
+# keeping the beat (a Song spell, then a Tide one, Call and Response's
+# Cadence); the timed casts (Mounting Swell, Rolling Breaker, Shoalsleep
+# Air) only into a control or from distance, where a melee cannot
+# interrupt them; Sink Beneath when nearly dead; Drowned Note and
+# Saltmouth on casts; Spindrift Ring, Sunken Bell, Dragging Eddy and
+# Wavecrest Glide to peel; Nacre Mantle, Freshet and Flowing Stride for
+# itself; Drawn Ashore, Breakwater Veil, Hollow of the Wave and the
+# cleanses for a hurt or afflicted ally. Never a blow at a target asleep
+# in its own Shoalsleep Air (any damage would wake it). The first rule
+# that fires each tick wins. Every threshold is proposed, user to tune.
+
+class = "tidesinger"
+
+# With nobody in sight (enemies hidden in stealth or untargetable), the bot
+# walks to the middle of the floor and stops within this many millimetres
+# of it, inside a stealth's detection radius, so hidden teams meet.
+search_arrive_mm = 500
+
+# ---- Sink Beneath, loss of control and interrupts --------------------------
+
+# Sink Beneath when nearly dead.
+[[rules]]
+ability = "sink_beneath"
+when = [
+  { type = "HealthBelow", percent = 25 },
+  { type = "InCombat" },
+]
+
+# Beneath, it presses nothing (it cannot cast).
+[[rules]]
+hold = true
+when = [{ type = "HasAura", ability = "sink_beneath" }]
+
+# Break Free (ADR 0104) once a stun, incapacitate or fear has held a
+# reaction time (667 ms, 20 ticks).
+[[rules]]
+ability = "break_free"
+when = [{ type = "LostControlFor", at_least_ms = 667 }]
+
+# Drowned Note any enemy whose cast or channel has run a reaction time
+# (467 ms, 14 ticks); Saltmouth the same while Drowned Note cools.
+[[rules]]
+ability = "drowned_note"
+on = "AnyEnemy"
+when = [{ type = "TargetCasting", at_least_ms = 467 }]
+
+[[rules]]
+ability = "saltmouth"
+on = "AnyEnemy"
+when = [
+  { type = "TargetCasting", at_least_ms = 467 },
+  { type = "Cooling", ability = "drowned_note" },
+  { type = "TargetNotImmune" },
+]
+
+# ---- Its own defence -------------------------------------------------------
+
+# Nacre Mantle when hurt in combat.
+[[rules]]
+ability = "nacre_mantle"
+when = [
+  { type = "HealthBelow", percent = 60 },
+  { type = "InCombat" },
+]
+
+# Freshet, the instant heal, when hurt.
+[[rules]]
+ability = "freshet"
+when = [{ type = "HealthBelow", percent = 50 }]
+
+# Flowing Stride out of a root or slow.
+[[rules]]
+ability = "flowing_stride"
+when = [{ type = "Snared" }]
+
+# Spindrift Ring once an enemy stands within its 8 m.
+[[rules]]
+ability = "spindrift_ring"
+when = [{ type = "EnemiesWithin", range_of = "spindrift_ring", at_least = 1 }]
+
+# Or Sunken Bell a free melee on it while the ring cools.
+[[rules]]
+ability = "sunken_bell"
+when = [
+  { type = "TargetWithin", mm = 6_000 },
+  { type = "TargetFree" },
+  { type = "TargetNotImmune" },
+  { type = "TargetDrAllows", at_least_percent = 50 },
+  { type = "Cooling", ability = "spindrift_ring" },
+]
+
+# Or glide away (it moves away from a melee) when hurt with one on it.
+[[rules]]
+ability = "wavecrest_glide"
+when = [
+  { type = "HealthBelow", percent = 65 },
+  { type = "EnemiesWithin", within_mm = 5_000, at_least = 1 },
+  { type = "Cooling", ability = "spindrift_ring" },
+]
+
+# Hollow of the Wave on itself when hurt with an enemy near (its damage
+# cut and its hold against knockbacks and pulls).
+[[rules]]
+ability = "hollow_of_the_wave"
+on = "Self"
+when = [
+  { type = "HealthBelow", percent = 45 },
+  { type = "EnemiesWithin", within_mm = 10_000, at_least = 1 },
+]
+
+# Clearwater Rinse on itself when afflicted by what it takes.
+[[rules]]
+ability = "clearwater_rinse"
+on = "Self"
+when = [{ type = "Afflicted" }]
+
+# ---- An ally -------------------------------------------------------------
+
+# Drawn Ashore an ally below its gate (the ability's own condition: under
+# 30%), carried in and healed.
+[[rules]]
+ability = "drawn_ashore"
+on = "Ally"
+
+# Hollow of the Wave on a badly hurt ally.
+[[rules]]
+ability = "hollow_of_the_wave"
+on = "Ally"
+when = [{ type = "TargetHealthBelow", percent = 45 }]
+
+# Breakwater Veil on a hurt ally without it.
+[[rules]]
+ability = "breakwater_veil"
+on = "Ally"
+when = [
+  { type = "TargetHealthBelow", percent = 80 },
+  { type = "TargetLacksAura", ability = "breakwater_veil" },
+  { type = "InCombat" },
+]
+
+# Clearwater Rinse an afflicted ally; Clearing Refrain at its feet (it
+# rinses the singer too, within 8 m).
+[[rules]]
+ability = "clearwater_rinse"
+on = "Ally"
+when = [{ type = "TargetAfflicted" }]
+
+[[rules]]
+ability = "clearing_refrain"
+on = "Ally"
+when = [
+  { type = "TargetAfflicted" },
+  { type = "Cooling", ability = "clearwater_rinse" },
+]
+
+# Or at its own feet when afflicted while Rinse cools.
+[[rules]]
+ability = "clearing_refrain"
+on = "Self"
+when = [
+  { type = "Afflicted" },
+  { type = "Cooling", ability = "clearwater_rinse" },
+]
+
+# ---- Control for the timed casts -----------------------------------------
+
+# Shoalsleep Air the other enemy (the healer, or the second blade) while
+# it is free and 8 m off or more, out of melee reach of the cast.
+[[rules]]
+ability = "shoalsleep_air"
+on = "OtherEnemy"
+when = [
+  { type = "TargetFree" },
+  { type = "TargetBeyond", mm = 8_000 },
+  { type = "TargetNotImmune" },
+  { type = "TargetLacksAura", ability = "shoalsleep_air" },
+  { type = "TargetDrAllows", at_least_percent = 100 },
+  { type = "HealthAbove", percent = 35 },
+]
+
+# In a duel, Shoalsleep Air its target when hurt and 8 m off or more, to
+# heal in peace, while the sleep would last half its time or more.
+[[rules]]
+ability = "shoalsleep_air"
+when = [
+  { type = "HealthBelow", percent = 70 },
+  { type = "TargetFree" },
+  { type = "TargetBeyond", mm = 8_000 },
+  { type = "TargetNotImmune" },
+  { type = "TargetDrAllows", at_least_percent = 50 },
+]
+
+# Or after Sunken Bell, once the stun has held a moment, to keep it held.
+[[rules]]
+ability = "shoalsleep_air"
+when = [
+  { type = "HealthBelow", percent = 70 },
+  { type = "TargetHasAura", ability = "sunken_bell" },
+  { type = "TargetNotImmune" },
+  { type = "TargetDrAllows", at_least_percent = 50 },
+]
+
+# ---- Heals ---------------------------------------------------------------
+
+# Floodtide Canticle when hurt with the target held or 12 m off or more
+# (a 4 s channel, standing).
+[[rules]]
+ability = "floodtide_canticle"
+when = [
+  { type = "HealthBelow", percent = 65 },
+  { type = "TargetLostControl" },
+  { type = "InCombat" },
+]
+
+[[rules]]
+ability = "floodtide_canticle"
+when = [
+  { type = "HealthBelow", percent = 65 },
+  { type = "TargetBeyond", mm = 12_000 },
+  { type = "InCombat" },
+]
+
+# Brimwater at its own feet when hurt (before Mounting Swell: its
+# 10 s cooldown spares the Cadence). A control includes its own sleep:
+# the safest moment for both timed heals, into a control or from distance.
+[[rules]]
+ability = "brimwater"
+on = "Self"
+when = [
+  { type = "HealthBelow", percent = 70 },
+  { type = "TargetLostControl" },
+]
+
+[[rules]]
+ability = "brimwater"
+on = "Self"
+when = [
+  { type = "HealthBelow", percent = 70 },
+  { type = "TargetBeyond", mm = 12_000 },
+]
+
+# Mounting Swell on itself when hurt, into a control or from distance.
+[[rules]]
+ability = "mounting_swell"
+on = "Self"
+when = [
+  { type = "HealthBelow", percent = 75 },
+  { type = "TargetLostControl" },
+]
+
+[[rules]]
+ability = "mounting_swell"
+on = "Self"
+when = [
+  { type = "HealthBelow", percent = 75 },
+  { type = "TargetBeyond", mm = 12_000 },
+]
+
+# Or on a hurt ally, the singer clear of melee.
+[[rules]]
+ability = "mounting_swell"
+on = "Ally"
+when = [
+  { type = "TargetHealthBelow", percent = 65 },
+  { type = "HealthAbove", percent = 40 },
+]
+
+# Brimwater at a hurt ally's feet (heals the singer too within 8 m).
+[[rules]]
+ability = "brimwater"
+on = "Ally"
+when = [
+  { type = "TargetHealthBelow", percent = 70 },
+  { type = "HealthAbove", percent = 40 },
+]
+
+# Lilting Rill on a hurt ally without it.
+[[rules]]
+ability = "lilting_rill"
+on = "Ally"
+when = [
+  { type = "TargetHealthBelow", percent = 90 },
+  { type = "TargetLacksAura", ability = "lilting_rill" },
+]
+
+# ---- Never wake its own sleep ----------------------------------------------
+
+# While its target sleeps in its own Shoalsleep Air, no blow at it:
+# Lilting Rill on itself on the beat, else nothing but the heals above.
+[[rules]]
+ability = "lilting_rill"
+on = "Self"
+when = [
+  { type = "TargetHasAura", ability = "shoalsleep_air" },
+  { type = "LacksAura", ability = "lilting_rill" },
+]
+
+[[rules]]
+hold = true
+when = [{ type = "TargetHasAura", ability = "shoalsleep_air" }]
+
+# ---- Pressure ------------------------------------------------------------
+
+# Rolling Breaker into a control (not its own sleep, above) or from 10 m
+# off or more: its 1.5 s cast a melee cannot interrupt.
+[[rules]]
+ability = "rolling_breaker"
+when = [
+  { type = "TargetLostControl" },
+  { type = "TargetNotImmune" },
+]
+
+[[rules]]
+ability = "rolling_breaker"
+when = [
+  { type = "TargetBeyond", mm = 10_000 },
+  { type = "TargetNotImmune" },
+]
+
+# Dragging Eddy under a free target without its slow, within 15 m (it
+# holds it near the singer, then drags it to the middle).
+[[rules]]
+ability = "dragging_eddy"
+when = [
+  { type = "TargetWithin", mm = 15_000 },
+  { type = "TargetFree" },
+  { type = "TargetNotImmune" },
+]
+
+# ---- The beat ------------------------------------------------------------
+
+# Saltlash on the beat (after a Song spell), else Lilting Rill on itself
+# on the beat (after a Tide spell); Lilting Rill to start one.
+[[rules]]
+ability = "saltlash"
+when = [
+  { type = "OnBeat" },
+  { type = "TargetNotImmune" },
+]
+
+[[rules]]
+ability = "lilting_rill"
+on = "Self"
+when = [{ type = "OnBeat" }]
+
+[[rules]]
+ability = "lilting_rill"
+on = "Self"
+when = [{ type = "LacksAura", ability = "lilting_rill" }]
+
+# With no rule firing the bot presses its attack input, Saltlash, keeping
+# to 80% of its 25 m (20 m) and never at a target a pillar hides.

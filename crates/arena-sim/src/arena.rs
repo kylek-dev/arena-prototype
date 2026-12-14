@@ -12470,8 +12470,10 @@ mod tests {
     // unchanged) filled its file, moving the spell indices after it once
     // more. Rules 46: the Bloodbinder's kit (Phase 3 slice 1; the byte
     // layout unchanged) filled its file, moving the spell indices after it
-    // (the test classes' fixtures) again.
-    const GOLDEN_STATE_HASH: u64 = 15_983_130_835_872_598_466;
+    // (the test classes' fixtures) again. Rules 47: the Tidesinger's kit
+    // (Phase 3 slice 1; the byte layout unchanged) filled its file, moving
+    // the test classes' spell indices once more.
+    const GOLDEN_STATE_HASH: u64 = 15_269_279_979_521_055_366;
 }
 
 #[path = "arena_zones.rs"]
@@ -12605,6 +12607,10 @@ mod riftcaller_tests;
 #[cfg(test)]
 #[path = "arena_bloodbinder_tests.rs"]
 mod bloodbinder_tests;
+
+#[cfg(test)]
+#[path = "arena_tidesinger_tests.rs"]
+mod tidesinger_tests;
 
 #[cfg(test)]
 #[path = "arena_class_change_tests.rs"]

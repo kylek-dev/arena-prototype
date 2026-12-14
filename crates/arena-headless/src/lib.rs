@@ -34,4 +34,5 @@ pub mod stealth;
 pub mod summons;
 pub mod sunwarden;
 pub mod telemetry;
+pub mod tidesinger;
 pub mod zones;

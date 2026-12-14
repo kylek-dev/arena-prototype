@@ -47,7 +47,12 @@ pub const PROOF_SEEDS: [u64; 4] = [1, 2, 3, 4];
 /// the Necromancer: casts for Curdle, Ghouls that close to melee for
 /// Vertigo Bloom, Congealing Pool and Leaden Veins, curses for Shoulder
 /// the Wound to take, and steady damage on both partners for the heals.
-pub const PROOFS: [(Class, &[Class]); 7] = [
+/// The Tidesinger's is the Necromancer too: casts for Drowned Note and
+/// Saltmouth, Ghouls that close to melee for Spindrift Ring, Sunken Bell
+/// and Wavecrest Glide, Magic roots and slows, curses and damage over
+/// time for the cleanses, and steady damage on both partners for the
+/// heals and Drawn Ashore.
+pub const PROOFS: [(Class, &[Class]); 8] = [
     (Class::Gladiator, &[Class::Gladiator, Class::DEFAULT]),
     (
         Class::Nightblade,
@@ -58,6 +63,7 @@ pub const PROOFS: [(Class, &[Class]); 7] = [
     (Class::PlagueDoctor, &[Class::Necromancer]),
     (Class::Riftcaller, &[Class::Sunwarden, Class::DEFAULT]),
     (Class::Bloodbinder, &[Class::Necromancer]),
+    (Class::Tidesinger, &[Class::Necromancer]),
 ];
 
 /// What a proof found.
@@ -312,6 +318,11 @@ mod tests {
     #[test]
     fn bloodbinder_bots_use_every_ability_of_the_kit() {
         proves(Class::Bloodbinder);
+    }
+
+    #[test]
+    fn tidesinger_bots_use_every_ability_of_the_kit() {
+        proves(Class::Tidesinger);
     }
 
     /// Team 0 alone is counted: in the mirror, a team's uses are not the

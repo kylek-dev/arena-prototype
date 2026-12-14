@@ -33,7 +33,7 @@ const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
 const BALANCE_USAGE: &str = "usage: arena-headless balance [--classes A,B,...] [--pair A,B]... [--sizes 1,2] [--seeds 1-4] [--matches N] [--brief]\n       (bot vs bot matches of every pair of the classes, mirrors included, or of each --pair (team 0's class, team 1's); default every playable class, 1v1 and 2v2, seeds 1 to 4, 4 matches a seed; prints a summary table, then each side's detail unless --brief; docs/BALANCE.md)";
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation, Gladiator, Nightblade, Sunwarden, Necromancer, PlagueDoctor, Riftcaller and Bloodbinder scenarios and the bot proof; classes default to the test class)\n       arena-headless balance --help";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation, Gladiator, Nightblade, Sunwarden, Necromancer, PlagueDoctor, Riftcaller, Bloodbinder and Tidesinger scenarios and the bot proof; classes default to the test class)\n       arena-headless balance --help";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -178,6 +178,10 @@ fn main() -> ExitCode {
             }
             if let Err(message) = run_bloodbinder() {
                 eprintln!("arena-headless: Bloodbinder scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            if let Err(message) = run_tidesinger() {
+                eprintln!("arena-headless: Tidesinger scenario: {message}");
                 return ExitCode::FAILURE;
             }
             match run_bot_proof() {
@@ -981,6 +985,37 @@ fn run_bloodbinder() -> Result<(), String> {
     let again = bloodbinder::run(&layout)?;
     if again != report {
         return Err("the Bloodbinder scenario did not replay".into());
+    }
+    Ok(())
+}
+
+fn run_tidesinger() -> Result<(), String> {
+    use arena_headless::tidesinger;
+    println!("Tidesinger scenario (Phase 3 step b)");
+    let layout = arena_map::colosseum().layout;
+    let report = tidesinger::run(&layout)?;
+    for (tick, step) in &report.steps {
+        println!("tick={tick}: {step:?}");
+    }
+    tidesinger::check(&report)?;
+    println!(
+        "completed {:?}; healed {:?}; damage {:?}; controls {:?}; dispels {:?}; moved {:?}; Breakwater absorbed {}; drowned {}; sunk {}; Cadence peak {}; died {:?}; hash {:016x}",
+        report.completed,
+        report.healed,
+        report.damage,
+        report.controls,
+        report.dispels,
+        report.moved,
+        report.absorbed,
+        report.drowned,
+        report.sunk,
+        report.cadence_peak,
+        report.died,
+        report.hash
+    );
+    let again = tidesinger::run(&layout)?;
+    if again != report {
+        return Err("the Tidesinger scenario did not replay".into());
     }
     Ok(())
 }

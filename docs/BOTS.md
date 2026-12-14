@@ -169,6 +169,8 @@ fail without one).
 | `HasBond` / `LacksBond` | | A living ally does (not) bear the bot's own bond (its `one_per_caster` link: the Bloodbinder's Kinbond). Threadwalk's and Kinbond's rules. |
 | `PartnerBeyond` | `mm` | The bot's bond partner stands farther than `mm` (fails without one). |
 | `InCombat` / `OutOfCombat` | | The bot has (not) dealt or taken damage within `resources.out_of_combat_ms` (ADR 0112): Draw the Veil costs no cooldown out of combat. |
+| `OnBeat` | | The rule's ability, used now, would complete on the bot's beat (ADR 0108): it is on the global cooldown with a school, and a beat of another school runs with more left than its cast takes (the Tidesinger's Call and Response: Saltlash after Lilting Rill, Lilting Rill after a Tide spell). The rule's ability must keep the beat, in a class with one. |
+| `TargetDrAllows` | `at_least_percent` (1–100) | Each crowd control the rule's ability leaves would land on the target at that share of its full duration or more under the target's diminishing returns (ADR 0098): not into an immunity, nor (at 100) a shortened one. The rule's ability must leave a control. |
 
 Reaction times are milliseconds rounded to the nearest tick (667 ms is 20
 ticks at 30 Hz, 467 ms is 14).
@@ -408,3 +410,37 @@ on a target carrying its own bleeds (Bursting Vessels, Thinned Blood),
 which would break it: the Swoon and Vertigo Bloom rules check both, and
 the bleeds wait while its Swoon holds. The proof uses every ability that
 applies in 1v1 and 2v2 with no scripted exemption.
+
+## The Tidesinger
+
+`assets/data/bots/tidesinger.toml`, from its gameplay loop and guide; its
+proof opponent is the Necromancer (casts to drown, Ghouls to push off,
+curses, slows and damage over time to rinse, and pressure on the partner
+for the heals and Drawn Ashore). Sink Beneath below 25% in combat, then a
+hold while beneath (it cannot cast); Break Free; Drowned Note any cast past
+467 ms, Saltmouth one while it cools. Its own defence: Nacre Mantle below
+60% in combat, Freshet below 50%, Flowing Stride when snared, Spindrift
+Ring with an enemy within its 8 m, Sunken Bell a free melee while the ring
+cools (and its stun would last half its time), Wavecrest Glide away below 65% with a melee on it, Hollow of the
+Wave below 45% with an enemy within 10 m, Clearwater Rinse when afflicted.
+An ally: Drawn Ashore (its own gate, below 30%), Hollow of the Wave below
+45%, Breakwater Veil below 80% in combat, Clearwater Rinse and then
+Clearing Refrain when afflicted. The timed casts go only into a control or
+from distance, where a melee cannot interrupt them: Shoalsleep Air the
+other enemy (2v2) from 8 m off while it would land whole
+(`TargetDrAllows` 100), or the target from 8 m off below 70%, or after
+Sunken Bell, while it would last half its time (50); Floodtide Canticle below 65% with the target held or 12
+m off; Brimwater, then Mounting Swell, on itself below 70–75% the same
+way, or on an ally below 65–70% while itself above 40%; Lilting Rill on a
+hurt ally without it. Its own sleep is never woken: while the target
+sleeps in its Shoalsleep Air it sings Lilting Rill on itself and then
+holds (the heals above still fire). Its control includes its own
+sleep, the safest moment for Brimwater and Mounting Swell. Pressure:
+Rolling Breaker into a control or from 10 m off; Dragging Eddy under a
+free target within 15 m. Saltmouth only on a cast (a melee has none to
+silence). The beat:
+Saltlash `OnBeat` (after a Song spell), Lilting Rill on itself `OnBeat`
+(after a Tide spell) or without its own, and Saltlash, the attack input,
+as the filler. Breakwater Veil and Drawn Ashore (`FriendlyNotSelf`) are
+proved in 2v2 alone; the proof uses every other ability in 1v1 and 2v2
+with no scripted exemption.

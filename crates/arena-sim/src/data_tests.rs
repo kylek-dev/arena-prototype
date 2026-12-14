@@ -1527,8 +1527,8 @@ fn shipped_classes_have_their_kits() {
         assert!(file.health_pool > 0, "{class:?}");
         assert!(!file.resources.is_empty(), "{class:?}");
         // The Gladiator, the Nightblade, the Sunwarden, the Necromancer,
-        // the Riftcaller and the Bloodbinder since their bots play their
-        // kits (Phase 3c, ADR 0126).
+        // the Riftcaller, the Bloodbinder and the Tidesinger since their
+        // bots play their kits (Phase 3c, ADR 0126).
         let playable = matches!(
             class,
             Class::Gladiator
@@ -1537,6 +1537,7 @@ fn shipped_classes_have_their_kits() {
                 | Class::Necromancer
                 | Class::Riftcaller
                 | Class::Bloodbinder
+                | Class::Tidesinger
                 | Class::PlagueDoctor
                 | Class::Test
                 | Class::TestMelee
@@ -8987,6 +8988,199 @@ fn the_bloodbinder_data_holds_its_kit_file() {
     assert!(file.playable && !file.fixture);
     assert!(data.is_playable(Class::Bloodbinder) && data.is_offered(Class::Bloodbinder));
     assert!(file.guide.checked, "checked in step f");
+}
+
+/// The Tidesinger's kit file (Phase 3a).
+const TIDESINGER_KIT: &str = include_str!("../../../docs/classes/tidesinger.md");
+
+/// The Tidesinger's data holds every ability and passive of its kit file
+/// by name and nothing else (Phase 3 slice 1): an icon and a tooltip each,
+/// no weapon blow; Saltlash is the attack; Tide and Song schools as the
+/// kit file says, every damage effect Water; crowd control, slows and
+/// buffs Magic, Sink Beneath None (proposed, to confirm); Breakwater Veil
+/// and Drawn Ashore on allies only (decision 3); Rolling Breaker's damage
+/// on its cast target only (decision 5); Spindrift Ring pushes 2, the area
+/// heals and peels reach 3, Clearing Refrain 2; no cleanse lifts crowd
+/// control but roots; Floodtide Canticle a standing channel that cleanses
+/// and builds 20 Cadence on completion; Call and Response the passive.
+/// Playable (its bots play the kit, ADR 0126), its guide unchecked until
+/// step f. Names and shapes only, never numbers.
+#[test]
+fn the_tidesinger_data_holds_its_kit_file() {
+    use crate::dispel::DispelType;
+    let data = CombatData::embedded();
+    let file = data.class_of(Class::Tidesinger).unwrap();
+    let (abilities, passives) = kit_file_names(TIDESINGER_KIT);
+    assert_eq!(abilities.len(), 23, "{abilities:?}");
+    assert!(abilities.contains(&"Break Free (shared)"));
+    let own: Vec<&str> = file.abilities.iter().map(|a| a.name.as_str()).collect();
+    let expected: Vec<&str> = abilities
+        .iter()
+        .copied()
+        .filter(|name| *name != "Break Free (shared)")
+        .collect();
+    assert_eq!(own, expected);
+    assert_eq!(passives, ["Call and Response"]);
+    let names: Vec<&str> = file.passives.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, passives);
+    assert_eq!(file.auto_attack.weapon, Weapon::None);
+    assert_eq!(
+        file.attack
+            .as_ref()
+            .and_then(|attack| attack.spell.as_deref()),
+        Some("saltlash")
+    );
+    assert!(file.emblem.is_some());
+    for passive in &file.passives {
+        assert!(passive.icon_id.is_some(), "{}", passive.id);
+    }
+    let ability = |id: &str| {
+        file.abilities
+            .iter()
+            .find(|ability| ability.id == id)
+            .unwrap_or_else(|| panic!("{id}"))
+    };
+    let song = [
+        "lilting_rill",
+        "floodtide_canticle",
+        "drowned_note",
+        "sunken_bell",
+        "shoalsleep_air",
+        "flowing_stride",
+        "clearwater_rinse",
+        "clearing_refrain",
+    ];
+    for ability in &file.abilities {
+        assert!(ability.icon_id.is_some(), "{}", ability.id);
+        assert!(ability.tooltip.is_some(), "{}", ability.id);
+        assert!(!ability.weapon, "{}", ability.id);
+        let school = if song.contains(&ability.id.as_str()) {
+            "Song"
+        } else {
+            "Tide"
+        };
+        assert_eq!(ability.school, school, "{}", ability.id);
+        for leaf in ability.leaves() {
+            if let EffectData::Damage { categories, .. }
+            | EffectData::DamageOverTime { categories, .. } = leaf
+            {
+                assert_eq!(
+                    categories.to_vec(),
+                    [DamageCategory::Water],
+                    "{}",
+                    ability.id
+                );
+            }
+            if !leaf.lasts() {
+                continue;
+            }
+            let wanted = if ability.id == "sink_beneath" {
+                DispelType::Undispellable
+            } else {
+                DispelType::Magic
+            };
+            assert_eq!(
+                leaf.own_dispel().or(ability.dispel),
+                Some(wanted),
+                "{}",
+                ability.id
+            );
+        }
+        // No cleanse of hers lifts crowd control but roots.
+        let cleanses = ability.effects.iter().chain(
+            ability
+                .channel
+                .iter()
+                .flat_map(|channel| channel.on_complete.iter()),
+        );
+        for effect in cleanses {
+            if let EffectData::Cleanse {
+                include_control, ..
+            } = effect
+            {
+                assert!(!include_control, "{}", ability.id);
+            }
+        }
+    }
+    // Allies only (decision 3; the save's own gate).
+    for id in ["breakwater_veil", "drawn_ashore"] {
+        assert_eq!(ability(id).target_type, TargetType::FriendlyNotSelf, "{id}");
+    }
+    // Rolling Breaker: its damage on the cast target alone (decision 5).
+    assert!(
+        ability("rolling_breaker")
+            .effects
+            .iter()
+            .any(|effect| matches!(
+                effect,
+                EffectData::Conditional { condition, .. }
+                    if matches!(condition, ConditionData::IsCastTarget)
+            ))
+    );
+    // Area caps: the heals and peels 3, Spindrift Ring 2 (the kit's header
+    // fixed), Clearing Refrain 2.
+    for (id, cap) in [
+        ("brimwater", 3),
+        ("floodtide_canticle", 3),
+        ("dragging_eddy", 3),
+        ("rolling_breaker", 3),
+        ("spindrift_ring", 2),
+        ("clearing_refrain", 2),
+    ] {
+        assert_eq!(ability(id).area.as_ref().unwrap().max_targets, cap, "{id}");
+    }
+    // Floodtide Canticle: a standing channel that cleanses one effect each
+    // on completion and builds Cadence then.
+    let floodtide = ability("floodtide_canticle");
+    assert!(!floodtide.cast_while_moving);
+    assert!(floodtide.channel.as_ref().is_some_and(|channel| {
+        channel
+            .on_complete
+            .iter()
+            .any(|effect| matches!(effect, EffectData::Cleanse { max: Some(1), .. }))
+    }));
+    assert!(
+        file.resources[0]
+            .gains
+            .iter()
+            .any(|gain| gain.trigger == GainTrigger::OnSpellCompleted
+                && gain.abilities == ["floodtide_canticle"])
+    );
+    // Sink Beneath: immune to damage and control, no casting, Cadence held.
+    assert!(
+        ability("sink_beneath")
+            .effects
+            .iter()
+            .any(|effect| matches!(
+                effect,
+                EffectData::Immunity {
+                    cannot_cast: true,
+                    ..
+                }
+            ))
+    );
+    assert!(
+        ability("sink_beneath")
+            .effects
+            .iter()
+            .any(|effect| matches!(
+                effect,
+                EffectData::ResourceRates {
+                    gain_percent: -100,
+                    pause_decay: true,
+                    ..
+                }
+            ))
+    );
+    // Call and Response: the beat.
+    assert!(file.passives[0].effects.iter().any(|effect| matches!(
+        effect,
+        PassiveEffectData::ResourceGain { resource, gain }
+            if resource == "Cadence" && gain.trigger == GainTrigger::OnBeat
+    )));
+    assert!(file.playable && !file.fixture);
+    assert!(data.is_playable(Class::Tidesinger) && data.is_offered(Class::Tidesinger));
+    assert!(!file.guide.checked, "checked in step f");
 }
 
 /// The attack input of a class (ADR 0125, the user's decision 2026-12-13):

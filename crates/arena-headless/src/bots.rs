@@ -28,7 +28,7 @@ use crate::policy::Rng;
 /// Every bot file, embedded. A class with no file of its own plays the
 /// list of the first class it `includes` (the melee fixture plays the test
 /// class's); every class a seat may play must have one or the other.
-pub const BOT_FILES: [Source<'static>; 8] = [
+pub const BOT_FILES: [Source<'static>; 9] = [
     Source {
         path: "assets/data/bots/gladiator.toml",
         text: include_str!("../../../assets/data/bots/gladiator.toml"),
@@ -52,6 +52,10 @@ pub const BOT_FILES: [Source<'static>; 8] = [
     Source {
         path: "assets/data/bots/bloodbinder.toml",
         text: include_str!("../../../assets/data/bots/bloodbinder.toml"),
+    },
+    Source {
+        path: "assets/data/bots/tidesinger.toml",
+        text: include_str!("../../../assets/data/bots/tidesinger.toml"),
     },
     Source {
         path: "assets/data/bots/test.toml",
@@ -294,6 +298,17 @@ pub enum ConditionData {
     /// It has a bond partner standing farther than `mm` from it
     /// (Threadwalk to a partner who ran off).
     PartnerBeyond { mm: u32 },
+    /// The rule's ability would complete on the beat (ADR 0108, the
+    /// Tidesinger's Call and Response): it is on the global cooldown with
+    /// a school, and the bot's beat runs in another school with longer
+    /// left than the ability's cast. The rule's ability must keep the beat
+    /// and the class must have one.
+    OnBeat,
+    /// Each crowd control the rule's ability leaves would land on the
+    /// target at `at_least_percent` (1–100) of its full duration or more
+    /// under the target's diminishing returns (ADR 0098): not into an
+    /// immunity, nor a duration halved. The rule's ability must control.
+    TargetDrAllows { at_least_percent: u32 },
 }
 
 const fn own_by_default() -> bool {
@@ -401,6 +416,10 @@ pub enum Condition {
     LacksBond,
     PartnerBeyond {
         mm: u32,
+    },
+    OnBeat,
+    TargetDrAllows {
+        at_least_percent: u32,
     },
 }
 
@@ -956,6 +975,30 @@ fn resolve_condition(
         ConditionData::OutOfCombat => Condition::OutOfCombat,
         ConditionData::HasBond => Condition::HasBond,
         ConditionData::LacksBond => Condition::LacksBond,
+        ConditionData::OnBeat => {
+            let keeps = ability.is_some_and(|ability| {
+                let def = ability.spell();
+                def.school.is_some()
+                    && def.gcd != arena_sim::spells::GcdType::OffGcd
+                    && arena_sim::spells::class_kit(class).beat_window > 0
+            });
+            if !keeps {
+                errors.push(format!(
+                    "{at}: `OnBeat` needs a rule whose ability keeps the beat (on the global cooldown, with a school, in a class with a beat)"
+                ));
+            }
+            Condition::OnBeat
+        }
+        ConditionData::TargetDrAllows { at_least_percent } => {
+            if !ability.is_some_and(|ability| controls_of(ability).next().is_some()) {
+                errors.push(format!(
+                    "{at}: `TargetDrAllows` needs a rule whose ability leaves a crowd control"
+                ));
+            }
+            Condition::TargetDrAllows {
+                at_least_percent: percent(*at_least_percent, 1, 100, errors),
+            }
+        }
         ConditionData::PartnerBeyond { mm } => Condition::PartnerBeyond {
             mm: distance(Some(*mm), &None, errors)?,
         },
@@ -1405,7 +1448,49 @@ pub fn holds(
         Condition::PartnerBeyond { mm } => view
             .bond_partner()
             .is_some_and(|partner| !within(partner, *mm)),
+        Condition::OnBeat => ability.is_some_and(|ability| on_beat(me, ability)),
+        Condition::TargetDrAllows { at_least_percent } => ability
+            .is_some_and(|ability| target(&|them| dr_allows(them, ability, *at_least_percent))),
     }
+}
+
+/// The crowd controls `ability` leaves on its target.
+fn controls_of(ability: SpellId) -> impl Iterator<Item = Control> {
+    ability
+        .spell()
+        .leaves()
+        .into_iter()
+        .filter_map(|effect| match effect {
+            arena_sim::spells::SpellEffect::CrowdControl { control, .. } => Some(*control),
+            _ => None,
+        })
+}
+
+/// Whether each crowd control `ability` leaves would land on `them` at
+/// `at_least_percent` of its duration or more under their diminishing
+/// returns (ADR 0098).
+fn dr_allows(them: &Combatant, ability: SpellId, at_least_percent: u32) -> bool {
+    use arena_sim::diminishing::DrOutcome;
+    let rules = &CombatData::embedded().rules().diminishing_returns;
+    controls_of(ability).all(|control| {
+        matches!(
+            them.diminishing.outcome(rules.kinds.of(control), rules),
+            DrOutcome::Lands(percent) if percent >= at_least_percent
+        )
+    })
+}
+
+/// Whether `spell`, used now, would complete on `me`'s beat (ADR 0108):
+/// a spell on the global cooldown with a school, while a beat of another
+/// school runs with more ticks left than its cast takes.
+fn on_beat(me: &Combatant, spell: SpellId) -> bool {
+    let def = spell.spell();
+    def.gcd != arena_sim::spells::GcdType::OffGcd
+        && def.school.is_some_and(|school| {
+            me.tempo
+                .beat
+                .is_some_and(|beat| beat.school != school && beat.ticks_left > def.cast_ticks)
+        })
 }
 
 /// Whether `spell` at `index` passes the server's line of sight (always
@@ -2625,6 +2710,15 @@ mod tests {
         data.rules_for(Class::Necromancer).to_vec()
     }
 
+    fn tidesinger_list(text: &str) -> Vec<Rule> {
+        let data = with(Source {
+            path: "assets/data/bots/tidesinger.toml",
+            text: &format!("class = \"tidesinger\"\nsearch_arrive_mm = 500\n{text}"),
+        })
+        .unwrap();
+        data.rules_for(Class::Tidesinger).to_vec()
+    }
+
     fn nightblade(x: i32, z: i32) -> Combatant {
         Combatant::of_class(Class::Nightblade, Position { x, z }, 0)
     }
@@ -2817,6 +2911,145 @@ mod tests {
         assert!(!usable(&me, hiltfall));
         me.set_resource(dread, 40);
         assert!(usable(&me, hiltfall));
+    }
+
+    /// `OnBeat` reads the bot's beat (the Tidesinger's Call and Response):
+    /// after a Song spell a Tide spell is on the beat and another Song
+    /// spell is not, until the window runs out; a cast longer than what is
+    /// left is not; a rule whose ability cannot keep the beat (off the
+    /// global cooldown) is refused.
+    #[test]
+    fn on_beat_reads_the_bots_beat() {
+        use arena_sim::arena::{Arena, ArenaCommand};
+        let seats = [Class::Tidesinger, Class::Test];
+        let mut arena = Arena::trial(arena_map::colosseum().layout, &seats).unwrap();
+        fn v(arena: &Arena) -> View<'_> {
+            View {
+                actor: 0,
+                tick: arena.tick(),
+                fighters: arena.fighters(),
+                target: Some(1),
+                lost_control_ticks: None,
+                sight: None,
+            }
+        }
+        let check = |key: &str, v: &View<'_>| {
+            holds(&Condition::OnBeat, v, Some(SpellId::named(key)), Some(1))
+        };
+        assert!(!check("saltlash", &v(&arena)), "no beat yet");
+        let events = arena.step(&[ArenaCommand::Cast {
+            actor: 0,
+            spell: SpellId::named("lilting_rill"),
+            target: Some(0),
+        }]);
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, arena_sim::arena::ArenaEvent::Rejected { .. })),
+            "{events:?}"
+        );
+        assert!(check("saltlash", &v(&arena)));
+        assert!(check("mounting_swell", &v(&arena)), "a 2 s cast fits");
+        assert!(!check("lilting_rill", &v(&arena)), "the same school");
+        let left = arena.fighters()[0].tempo.beat.unwrap().ticks_left;
+        for _ in 0..left - SpellId::named("mounting_swell").spell().cast_ticks {
+            arena.step(&[]);
+        }
+        assert!(check("saltlash", &v(&arena)), "an instant still fits");
+        assert!(
+            !check("mounting_swell", &v(&arena)),
+            "the cast would end late"
+        );
+        for _ in 0..TICKS_PER_SECOND * 3 {
+            arena.step(&[]);
+        }
+        assert!(!check("saltlash", &v(&arena)), "the window ran out");
+        let errors = with(Source {
+            path: "assets/data/bots/tidesinger.toml",
+            text: "class = \"tidesinger\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"drowned_note\"\nwhen = [{ type = \"OnBeat\" }]\n",
+        })
+        .expect_err("refused");
+        assert!(
+            errors
+                .iter()
+                .any(|error| error.contains("`OnBeat` needs a rule whose ability keeps the beat")),
+            "{errors:#?}"
+        );
+    }
+
+    /// `TargetDrAllows` reads the target's diminishing returns for the
+    /// rule's own control (Shoalsleep Air's incapacitate): a fresh target
+    /// takes it whole, a second one within the window at the next step,
+    /// and past the last step none; another kind's counter does not count.
+    /// A rule whose ability leaves no control is refused.
+    #[test]
+    fn target_dr_allows_reads_the_rules_own_control() {
+        use arena_sim::diminishing::{DrEntry, DrKind};
+        let me = Combatant::of_class(Class::Tidesinger, Position { x: 0, z: 0 }, 0);
+        let mut enemy = Combatant::of_class(Class::Gladiator, Position { x: 0, z: -8_000 }, 1);
+        let sleep = SpellId::named("shoalsleep_air");
+        let check = |fighters: &[Combatant], at_least_percent: u32| {
+            holds(
+                &Condition::TargetDrAllows { at_least_percent },
+                &view(fighters, Some(1)),
+                Some(sleep),
+                Some(1),
+            )
+        };
+        let rules = &CombatData::embedded().rules().diminishing_returns;
+        let kind = rules.kinds.of(Control::Incapacitate);
+        assert!(check(&[me.clone(), enemy.clone()], 100), "fresh");
+        let other = DrKind::ALL
+            .into_iter()
+            .find(|other| *other != kind)
+            .unwrap();
+        enemy.diminishing.set(
+            other,
+            DrEntry {
+                applications: 1,
+                ticks_left: 30,
+            },
+        );
+        assert!(check(&[me.clone(), enemy.clone()], 100), "another kind");
+        enemy.diminishing.set(
+            kind,
+            DrEntry {
+                applications: 1,
+                ticks_left: 30,
+            },
+        );
+        let second = rules.steps_percent[1];
+        assert!(second < 100);
+        assert!(!check(&[me.clone(), enemy.clone()], 100));
+        assert_eq!(check(&[me.clone(), enemy.clone()], second), second > 0);
+        let last = rules.steps_percent.len() as u8;
+        enemy.diminishing.set(
+            kind,
+            DrEntry {
+                applications: last,
+                ticks_left: 30,
+            },
+        );
+        assert!(!check(&[me.clone(), enemy.clone()], 1), "immune");
+        let rules = tidesinger_list(
+            "[[rules]]\nability = \"shoalsleep_air\"\nwhen = [{ type = \"TargetDrAllows\", at_least_percent = 50 }]\n",
+        );
+        assert_eq!(
+            rules[0].when,
+            vec![Condition::TargetDrAllows {
+                at_least_percent: 50
+            }]
+        );
+        let errors = with(Source {
+            path: "assets/data/bots/tidesinger.toml",
+            text: "class = \"tidesinger\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"saltlash\"\nwhen = [{ type = \"TargetDrAllows\", at_least_percent = 50 }]\n",
+        })
+        .expect_err("refused");
+        assert!(
+            errors.iter().any(|error| error
+                .contains("`TargetDrAllows` needs a rule whose ability leaves a crowd control")),
+            "{errors:#?}"
+        );
     }
 
     /// The bond conditions read the bot's own Kinbond (the Bloodbinder's

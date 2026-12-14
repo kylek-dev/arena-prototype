@@ -2144,3 +2144,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** one pass (Lane B): no Critical or Important findings; 12 numbers checked against data; no hidden information leaked by the cost bleed. Minor (fixed): Vein Hook listed as a health cost, the pulse direction wording, the Blood bar matching a low health bar, an ADR overstatement; the Carapace timing edge recorded.
 - **Learnings:** check a new resource bar's colours against the health bar's low state, not only against other classes.
 - **Next Recommended Slice:** the Wildkeeper's slice 1 (review fixes), then a join, the Wildkeeper's slice 3 and the Tidesinger.
+
+## 2026-12-14 — Class kits Phase 3, Tidesinger slice 1: data, behaviour tests and bot
+- **Branch / Commit:** `auto/tidesinger-core` (worktree `/home/kskel/pitborn-sunwarden`)
+- **Base / PR:** `auto/bloodbinder-visuals` (#250), stacked
+- **Lane:** A
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 steps a–c for the Tidesinger; its kit questions answered with the scan's recommendations while the user slept (BACKLOG).
+- **Changes:** `tidesinger.toml` (22 abilities, Call and Response); bot conditions `OnBeat` and `TargetDrAllows` (reads diminishing returns for the rule's control; refused on an ability without control); `bots/tidesinger.toml` (beat weave, timed casts into a control or from distance, heals during its own sleep, Saltmouth only on a cast, Sink Beneath below 25%); 32 behaviour tests, a scenario, a proof against the Necromancer; rules version 47; golden hash re-pinned (spell indices moved, no rule changed).
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1808 Rust, 870 Vitest, headless winner 0 with every scenario and proof, smoke, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass. Data right (12 numbers). Important (fixed): Shoalsleep cast into full diminishing returns (45 starts a 2v2 match, now 15); the Sink Beneath test did not prove the decay pause. Minor (fixed): heals skipped during its own sleep, Saltmouth on melee, tests at exactly 30% and Floodtide's cap.
+- **Learnings:** without dampening or a tiebreak, two healers draw at the limit every time; a balance table needs a draws column.
+- **Next Recommended Slice:** the Tidesinger's slice 3; then join the Wildkeeper.
