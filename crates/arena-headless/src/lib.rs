@@ -33,4 +33,5 @@ pub mod stealth;
 pub mod summons;
 pub mod sunwarden;
 pub mod telemetry;
+pub mod wildkeeper;
 pub mod zones;

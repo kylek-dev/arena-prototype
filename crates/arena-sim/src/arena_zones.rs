@@ -114,6 +114,10 @@ fn release_all(
         for unit in units(area.holders) {
             release_inside_auras(fighters, owner, area.spell, unit, events);
         }
+        // The unit it sits on lets go of its `on_anchor` auras too.
+        if let Some(anchor) = area.anchor.filter(|&anchor| anchor != owner) {
+            release_inside_auras(fighters, owner, area.spell, anchor, events);
+        }
     }
 }
 
@@ -301,8 +305,25 @@ fn update_zone(
             }
         }
         if !ending && reaches {
-            keep_inside_auras(fighters, owner, def, zone, unit, before, out);
+            keep_inside_auras(fighters, owner, def, (zone, false), unit, before, out);
         }
+    }
+    // The unit the zone sits on (a relayed ring's companion, never its
+    // caster) bears its `on_anchor` auras while it stands under it (Pack
+    // Oath's hound, ADR 0111 amended); a ring carried on around its caster
+    // gives them to no one.
+    let anchor = area.anchor.filter(|&anchor| {
+        anchor != owner
+            && before
+                .pre_combat
+                .get(anchor)
+                .is_some_and(|unit| unit.health > 0)
+    });
+    if let Some(anchor) = anchor
+        && !ending
+        && reached(anchor)
+    {
+        keep_inside_auras(fighters, owner, def, (zone, true), anchor, before, out);
     }
     if zone.interval_ticks > 0 && area.remaining_ticks.is_multiple_of(zone.interval_ticks) {
         for &unit in holders.iter().filter(|&&unit| reached(unit)) {
@@ -318,6 +339,9 @@ fn update_zone(
             fire(owner, spell, zone, Trigger::End, unit, before, out);
         }
         release_inside_auras(fighters, owner, spell, unit, out.events);
+    }
+    if let Some(anchor) = area.anchor.filter(|&anchor| anchor != owner) {
+        release_inside_auras(fighters, owner, spell, anchor, out.events);
     }
     false
 }
@@ -339,7 +363,7 @@ fn fire(
     } else {
         Source::Spell(spell)
     };
-    for rule in rules_for(zone, when, owner, unit, before) {
+    for rule in rules_for((zone, false), when, owner, unit, before) {
         queue_effects_on(
             owner,
             spell,
@@ -353,17 +377,20 @@ fn fire(
 }
 
 /// `zone`'s rules for `when` that reach `unit` (its side as `owner` sees
-/// it).
+/// it): those for the zone's anchor when `on_anchor`, else those for its
+/// slot holders.
 fn rules_for<'z>(
-    zone: &'z Zone,
+    (zone, on_anchor): (&'z Zone, bool),
     when: Trigger,
     owner: usize,
     unit: usize,
     before: Before<'z>,
 ) -> impl Iterator<Item = &'z ZoneRule> {
-    zone.rules
-        .iter()
-        .filter(move |rule| rule.when == when && on_side(before.slots, owner, unit, rule.affects))
+    zone.rules.iter().filter(move |rule| {
+        rule.when == when
+            && rule.on_anchor == on_anchor
+            && on_side(before.slots, owner, unit, rule.affects)
+    })
 }
 
 /// Keeps `unit`'s inside auras of the zone from running out: one it holds
@@ -375,7 +402,7 @@ fn keep_inside_auras(
     fighters: &mut [Combatant],
     owner: usize,
     def: &Spell,
-    zone: &Zone,
+    zone: (&Zone, bool),
     unit: usize,
     before: Before,
     out: &mut Outcome,

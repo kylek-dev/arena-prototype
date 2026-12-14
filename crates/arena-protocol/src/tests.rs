@@ -1090,10 +1090,10 @@ fn the_wire_layout_is_pinned() {
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
         // round_ticks 600 (0xD8 0x04), preparation_ticks 450 (0xC2 0x03,
-        // protocol 40, ADR 0119), rules 45, data 300 (0xAC 0x02), map 1,
+        // protocol 40, ADR 0119), rules 46, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
         [
-            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 45, 0xAC, 0x02, 1, 1, 0
+            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 46, 0xAC, 0x02, 1, 1, 0
         ]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
@@ -3756,9 +3756,9 @@ fn seat_classes_decode_within_bounds() {
     }
     // A class without a kit cannot be seated, even with its own resources.
     let mut unbuilt = snapshot.clone();
-    let kit = arena_sim::spells::class_kit(Class::Wildkeeper);
+    let kit = arena_sim::spells::class_kit(Class::Bloodbinder);
     assert!(!kit.playable);
-    unbuilt.fighters[0].class = WireClass(Class::Wildkeeper);
+    unbuilt.fighters[0].class = WireClass(Class::Bloodbinder);
     unbuilt.fighters[0].health = kit.max_health;
     unbuilt.fighters[0].resources = WireResources(
         Resources::from_slice(&kit.resources.iter().map(|r| r.start).collect::<Vec<_>>()).unwrap(),
@@ -6168,5 +6168,46 @@ fn control_behaviour_events_and_auras_decode_as_the_rules_make_them() {
             source: WireSource::Periodic(spell("blight")),
         }
         .reveals(1)
+    );
+}
+
+/// A companion's leap at a unit crosses the wire mid-flight (rules 46):
+/// the Wildkeeper's Bowl Over, the hound leaping at an enemy. Before, the
+/// wire took a chase only as a charge, so the frame was refused.
+#[test]
+fn a_companions_leap_at_a_unit_round_trips() {
+    use arena_sim::classes::Class;
+    let mut arena = Arena::seated(
+        arena_map::colosseum().layout,
+        &[Class::Wildkeeper, Class::Necromancer],
+    )
+    .unwrap();
+    let hound = arena
+        .fighters()
+        .iter()
+        .position(|fighter| fighter.unit.is_some())
+        .unwrap();
+    // The enemy 25 m from the hound on the open floor.
+    let mut fighters = arena.fighters().to_vec();
+    fighters[0].position = arena_sim::arena::Position { x: 0, z: 20_000 };
+    fighters[hound].position = arena_sim::arena::Position { x: 0, z: 15_000 };
+    fighters[1].position = arena_sim::arena::Position { x: 0, z: -10_000 };
+    arena = Arena::restore(arena.layout().clone(), arena.tick(), fighters, None).unwrap();
+    let events = arena.step(&[ArenaCommand::Cast {
+        actor: 0,
+        spell: SpellId::named("bowl_over"),
+        target: Some(1),
+    }]);
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, ArenaEvent::Rejected { .. })),
+        "{events:?}"
+    );
+    assert!(arena.fighters()[hound].motion.is_some(), "mid-leap");
+    let snapshot = Snapshot::capture(&arena, 1, Vec::new(), &[true; 2]).view(Some(0));
+    assert_eq!(
+        ServerMessage::decode(&ServerMessage::Snapshot(snapshot.clone()).encode()),
+        Ok(ServerMessage::Snapshot(snapshot))
     );
 }

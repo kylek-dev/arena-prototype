@@ -28,7 +28,7 @@ use crate::policy::Rng;
 /// Every bot file, embedded. A class with no file of its own plays the
 /// list of the first class it `includes` (the melee fixture plays the test
 /// class's); every class a seat may play must have one or the other.
-pub const BOT_FILES: [Source<'static>; 7] = [
+pub const BOT_FILES: [Source<'static>; 8] = [
     Source {
         path: "assets/data/bots/gladiator.toml",
         text: include_str!("../../../assets/data/bots/gladiator.toml"),
@@ -56,6 +56,10 @@ pub const BOT_FILES: [Source<'static>; 7] = [
     Source {
         path: "assets/data/bots/riftcaller.toml",
         text: include_str!("../../../assets/data/bots/riftcaller.toml"),
+    },
+    Source {
+        path: "assets/data/bots/wildkeeper.toml",
+        text: include_str!("../../../assets/data/bots/wildkeeper.toml"),
     },
 ];
 
@@ -269,11 +273,34 @@ pub enum ConditionData {
     /// the rule's target, centre to centre (Misplace's Tear near the
     /// target).
     AnchorNearTarget { anchor: String, within_mm: u32 },
+    /// The bot's companion stands under `order` (ADR 0111): `Heel` (no
+    /// order), `Guard` of the rule's target (an ally, or the bot itself on
+    /// a `Self` rule) or `Harry` of the rule's target (an enemy). Fails
+    /// with no companion standing.
+    CompanionOrder { order: CompanionOrderData },
+    /// The bot's companion stands, but not under that order (at the rule's
+    /// target for `Guard` and `Harry`): "the hound is not guarding this
+    /// ally yet".
+    CompanionOrderNot { order: CompanionOrderData },
+    /// No enemy player that is free (not stunned, incapacitated or feared)
+    /// stands within `within_mm` of the bot: a timed cast here is not cut
+    /// short by a melee's interrupt (the Wildkeeper's heals and Drowsing
+    /// Pollen wait for a control or distance).
+    NoFreeEnemyWithin { within_mm: u32 },
     /// The bot is in combat (it dealt or took damage within
     /// `resources.out_of_combat_ms`, ADR 0112).
     InCombat,
     /// The bot is out of combat.
     OutOfCombat,
+}
+
+/// A companion's order, as bot conditions name it (ADR 0111: Send the
+/// Hound's Heel, Guard and Harry).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum CompanionOrderData {
+    Heel,
+    Guard,
+    Harry,
 }
 
 const fn own_by_default() -> bool {
@@ -343,6 +370,9 @@ pub enum Condition {
         within_mm: u32,
         at_least: u32,
         marked_with: Vec<SpellId>,
+        /// Counted around the bot's companion of this kind, not the bot:
+        /// `range_of` an area the companion carries (Bristling Howl).
+        around: Option<SummonId>,
     },
     EnemyUnitWithin {
         within_mm: u32,
@@ -372,6 +402,11 @@ pub enum Condition {
         kind: AnchorKind,
         within_mm: u32,
     },
+    CompanionOrder(CompanionOrderData),
+    CompanionOrderNot(CompanionOrderData),
+    NoFreeEnemyWithin {
+        within_mm: u32,
+    },
     InCombat,
     OutOfCombat,
 }
@@ -390,7 +425,10 @@ pub struct BotData {
 /// area) its area's radius (a circle's or cone's) or length (a line's).
 fn reach_of(spell: SpellId) -> u32 {
     let spell = spell.spell();
-    if spell.range > 0 {
+    // A relayed self area's range is how far its companion may stand (ADR
+    // 0111: Bristling Howl's 40 m); its reach is the area's, around the
+    // companion ([`carried_by`]).
+    if spell.range > 0 && carried_by(spell).is_none() {
         return u32::from(spell.range);
     }
     match spell.area.as_ref().map(|area| area.shape) {
@@ -401,6 +439,19 @@ fn reach_of(spell: SpellId) -> u32 {
         Some(arena_sim::area::Shape::Line { length, .. }) => length,
         _ => 0,
     }
+}
+
+/// The companion a `Self` ability's area sits on (ADR 0111): an `Always`
+/// relay's unit.
+fn carried_by(spell: &arena_sim::spells::Spell) -> Option<SummonId> {
+    spell
+        .relay
+        .filter(|relay| {
+            relay.mode == arena_sim::data::RelayMode::Always
+                && spell.target == SpellTarget::SelfTarget
+                && spell.area.is_some()
+        })
+        .map(|relay| relay.summon)
 }
 
 pub fn ms_to_ticks(ms: u32) -> u32 {
@@ -827,12 +878,14 @@ fn resolve_condition(
             at_least,
             marked_with,
         } => {
-            let reach = match (within_mm, range_of) {
-                (Some(mm), None) => within(*mm, errors),
-                (None, Some(id)) => known(id, at, "range_of", errors).map_or(0, reach_of),
+            let (reach, around) = match (within_mm, range_of) {
+                (Some(mm), None) => (within(*mm, errors), None),
+                (None, Some(id)) => known(id, at, "range_of", errors).map_or((0, None), |spell| {
+                    (reach_of(spell), carried_by(spell.spell()))
+                }),
                 _ => {
                     errors.push(format!("{at}: exactly one of `within_mm` and `range_of`"));
-                    0
+                    (0, None)
                 }
             };
             if !(1..=MAX_ENEMIES).contains(at_least) {
@@ -848,6 +901,7 @@ fn resolve_condition(
                 within_mm: reach,
                 at_least: *at_least,
                 marked_with: marked,
+                around,
             }
         }
         ConditionData::EnemyUnitWithin { within_mm } => Condition::EnemyUnitWithin {
@@ -905,6 +959,22 @@ fn resolve_condition(
         }
         ConditionData::AnchorNearTarget { anchor, within_mm } => Condition::AnchorNearTarget {
             kind: own_anchor(class, anchor, at, errors)?,
+            within_mm: within(*within_mm, errors),
+        },
+        ConditionData::CompanionOrder { order } | ConditionData::CompanionOrderNot { order } => {
+            let has_companion = CombatData::embedded()
+                .class_of(class)
+                .is_some_and(|file| file.units.iter().any(|unit| unit.companion.is_some()));
+            if !has_companion {
+                errors.push(format!("{at}: the `{}` class has no companion", class.id()));
+            }
+            if matches!(data, ConditionData::CompanionOrder { .. }) {
+                Condition::CompanionOrder(*order)
+            } else {
+                Condition::CompanionOrderNot(*order)
+            }
+        }
+        ConditionData::NoFreeEnemyWithin { within_mm } => Condition::NoFreeEnemyWithin {
             within_mm: within(*within_mm, errors),
         },
         ConditionData::InCombat => Condition::InCombat,
@@ -1011,6 +1081,31 @@ impl View<'_> {
                 && fighter
                     .unit
                     .is_some_and(|unit| unit.owner == self.actor && unit.kind == kind)
+        })
+    }
+
+    /// The bot's standing companion (ADR 0111), if any.
+    fn companion(&self) -> Option<usize> {
+        (0..self.fighters.len()).find(|&index| {
+            let fighter = &self.fighters[index];
+            fighter.health > 0
+                && fighter
+                    .unit
+                    .is_some_and(|unit| unit.owner == self.actor && unit.kind.unit().is_companion())
+        })
+    }
+
+    /// Whether the bot's companion stands under `order`, at `subject` for
+    /// a guard or a harry; `None` with no companion standing.
+    fn companion_order(&self, order: CompanionOrderData, subject: Option<usize>) -> Option<bool> {
+        use arena_sim::summons::Order;
+        let companion = self.companion()?;
+        let unit = self.fighters[companion].unit?;
+        Some(match (order, unit.order_at(self.tick)) {
+            (CompanionOrderData::Heel, Order::Free) => true,
+            (CompanionOrderData::Guard, Order::Guard { ally }) => Some(ally) == subject,
+            (CompanionOrderData::Harry, Order::Attack { target }) => Some(target) == subject,
+            _ => false,
         })
     }
 
@@ -1294,9 +1389,23 @@ pub fn holds(
             within_mm,
             at_least,
             marked_with,
+            around,
         } => {
+            // Around the bot, or the companion its area sits on (none
+            // standing: nobody is near it).
+            let centre = match around {
+                Some(kind) => match view.owned(*kind).next() {
+                    Some(unit) => view.fighters[unit].position,
+                    None => return false,
+                },
+                None => me.position,
+            };
+            let near = |index: usize| {
+                centre.distance_squared(view.fighters[index].position)
+                    <= i64::from(*within_mm).pow(2)
+            };
             let counted = (0..view.fighters.len())
-                .filter(|&index| view.targetable(index) && within(index, *within_mm))
+                .filter(|&index| view.targetable(index) && near(index))
                 .filter(|&index| {
                     marked_with.is_empty()
                         || Some(index) == subject
@@ -1341,6 +1450,16 @@ pub fn holds(
                 anchor.distance_squared(them.position) <= i64::from(*within_mm).pow(2)
             })
         }),
+        Condition::CompanionOrder(order) => view.companion_order(*order, subject) == Some(true),
+        Condition::CompanionOrderNot(order) => view.companion_order(*order, subject) == Some(false),
+        Condition::NoFreeEnemyWithin { within_mm } => !(0..view.fighters.len()).any(|index| {
+            let enemy = &view.fighters[index];
+            index % 2 != view.actor % 2
+                && enemy.health > 0
+                && enemy.unit.is_none()
+                && !enemy.auras.controls().lost_control()
+                && within(index, *within_mm)
+        }),
         Condition::InCombat => me.tempo.in_combat(),
         Condition::OutOfCombat => !me.tempo.in_combat(),
     }
@@ -1357,11 +1476,33 @@ fn in_sight(view: &View<'_>, spell: SpellId, index: usize) -> bool {
 }
 
 /// Whether `index` stands within `spell`'s range of the bot (and beyond
-/// its minimum).
+/// its minimum), as the server measures it (ADR 0111): an `Always`
+/// relay's from its companion in control, a `Fallback` one's from the bot
+/// or, past that, from the companion within the relay's own range.
 fn in_range(view: &View<'_>, spell: SpellId, index: usize) -> bool {
     let def = spell.spell();
-    let distance = view.distance_squared(index);
-    distance <= i64::from(def.range).pow(2) && distance >= i64::from(def.min_range).pow(2)
+    let from_me = || {
+        let distance = view.distance_squared(index);
+        distance <= i64::from(def.range).pow(2) && distance >= i64::from(def.min_range).pow(2)
+    };
+    let Some(relay) = def.relay else {
+        return from_me();
+    };
+    let companion = arena_sim::arena::relay_companion(view.fighters, view.actor, relay);
+    let from_companion = |range: u32| {
+        companion.is_some_and(|companion| {
+            companion == index
+                || view.fighters[companion]
+                    .position
+                    .distance_squared(view.fighters[index].position)
+                    <= i64::from(range).pow(2)
+        })
+    };
+    match relay.mode {
+        _ if index == view.actor => from_me(),
+        arena_sim::data::RelayMode::Always => from_companion(u32::from(def.range)),
+        arena_sim::data::RelayMode::Fallback => from_me() || from_companion(relay.range),
+    }
 }
 
 /// What the first rule that fires asks for.
@@ -1400,7 +1541,11 @@ pub fn pick(rules: &[Rule], view: &View<'_>, rng: &mut Rng) -> Option<Choice> {
             }
             continue;
         };
-        if !usable(me, ability) {
+        // An `Always` relay needs its companion standing in control (and
+        // on a self ability within its range): refused otherwise.
+        if !usable(me, ability)
+            || arena_sim::arena::companion_refusal(view.fighters, view.actor, ability).is_some()
+        {
             continue;
         }
         let def = ability.spell();
@@ -1518,7 +1663,7 @@ mod tests {
         assert!(!data.rules_for(Class::Sunwarden).is_empty());
         assert!(!data.rules_for(Class::Necromancer).is_empty());
         // No list for a class nobody may play.
-        assert!(data.rules_for(Class::Wildkeeper).is_empty());
+        assert!(data.rules_for(Class::Bloodbinder).is_empty());
     }
 
     /// `EnemiesWithin` reads an ability's reach with `range_of`: its range,
@@ -1670,8 +1815,8 @@ mod tests {
         );
         // A class nobody may play yet has no bots.
         let errors = with(Source {
-            path: "assets/data/bots/wildkeeper.toml",
-            text: "class = \"wildkeeper\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"break_free\"\n",
+            path: "assets/data/bots/bloodbinder.toml",
+            text: "class = \"bloodbinder\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"break_free\"\n",
         })
         .expect_err("refused");
         assert!(
@@ -1919,6 +2064,7 @@ mod tests {
                 within_mm: 4_000,
                 at_least: 1,
                 marked_with: vec![cutter],
+                around: None,
             },
             &v
         ));
@@ -1927,6 +2073,7 @@ mod tests {
                 within_mm: 4_000,
                 at_least: 2,
                 marked_with: vec![cutter],
+                around: None,
             },
             &v
         ));
@@ -2715,5 +2862,155 @@ mod tests {
         assert!(!usable(&me, hiltfall));
         me.set_resource(dread, 40);
         assert!(usable(&me, hiltfall));
+    }
+
+    fn wildkeeper(x: i32, z: i32) -> Combatant {
+        Combatant::of_class(Class::Wildkeeper, Position { x, z }, 0)
+    }
+
+    fn hound_at(x: i32, z: i32, order: arena_sim::summons::Order) -> Combatant {
+        let kind = SummonId::named("rootbound_hound").unwrap();
+        let mut hound = Combatant::summoned(kind, 0, Class::Wildkeeper, (Position { x, z }, 0), 0);
+        let unit = hound.unit.as_mut().unwrap();
+        unit.order = order;
+        unit.order_until = u64::MAX;
+        hound
+    }
+
+    fn wildkeeper_list(text: &str) -> Vec<Rule> {
+        let data = with(Source {
+            path: "assets/data/bots/wildkeeper.toml",
+            text: &format!("class = \"wildkeeper\"\nsearch_arrive_mm = 500\n{text}"),
+        })
+        .unwrap();
+        data.rules_for(Class::Wildkeeper).to_vec()
+    }
+
+    /// The Wildkeeper's hound conditions (Phase 3 step c): its order, at
+    /// the rule's target for Guard and Harry; with no hound standing
+    /// neither the order nor its absence holds. A class with no companion
+    /// may not name them.
+    #[test]
+    fn companion_order_conditions_read_the_hounds_order() {
+        use arena_sim::summons::Order;
+        let fighters = |order: Order| {
+            [
+                wildkeeper(0, 0),
+                gladiator(0, -10_000),
+                wildkeeper(2_000, 0),
+                gladiator(0, -12_000),
+                hound_at(1_000, -1_000, order),
+            ]
+        };
+        let check = |condition: Condition, fighters: &[Combatant], subject: Option<usize>| {
+            holds(&condition, &view(fighters, Some(1)), None, subject)
+        };
+        let order = |order| Condition::CompanionOrder(order);
+        let not = |order| Condition::CompanionOrderNot(order);
+        let harrying = fighters(Order::Attack { target: 1 });
+        assert!(check(order(CompanionOrderData::Harry), &harrying, Some(1)));
+        assert!(!check(order(CompanionOrderData::Harry), &harrying, Some(3)));
+        assert!(check(not(CompanionOrderData::Harry), &harrying, Some(3)));
+        assert!(check(not(CompanionOrderData::Heel), &harrying, Some(1)));
+        let guarding = fighters(Order::Guard { ally: 2 });
+        assert!(check(order(CompanionOrderData::Guard), &guarding, Some(2)));
+        assert!(check(not(CompanionOrderData::Guard), &guarding, Some(0)));
+        let heeling = fighters(Order::Free);
+        assert!(check(order(CompanionOrderData::Heel), &heeling, Some(0)));
+        // A dead hound: neither.
+        let mut down = fighters(Order::Free);
+        down[4].health = 0;
+        assert!(!check(order(CompanionOrderData::Heel), &down, Some(0)));
+        assert!(!check(not(CompanionOrderData::Heel), &down, Some(0)));
+        // The file form resolves; a class with no companion is refused.
+        let rules = wildkeeper_list(
+            "[[rules]]\nability = \"send_the_hound\"\nwhen = [{ type = \"CompanionOrder\", order = \"Heel\" }, { type = \"CompanionOrderNot\", order = \"Guard\" }]\n",
+        );
+        assert_eq!(
+            rules[0].when,
+            vec![
+                order(CompanionOrderData::Heel),
+                not(CompanionOrderData::Guard)
+            ]
+        );
+        assert_refused(
+            "class = \"gladiator\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"broadside\"\nwhen = [{ type = \"CompanionOrder\", order = \"Heel\" }]\n",
+            "the `gladiator` class has no companion",
+        );
+    }
+
+    /// `NoFreeEnemyWithin`: no enemy player within reach that is free to
+    /// act (a stunned one, a far one and the bot's ally do not count), so a
+    /// timed cast is not cut short.
+    #[test]
+    fn no_free_enemy_within_ignores_controlled_and_far_enemies() {
+        let condition = Condition::NoFreeEnemyWithin { within_mm: 10_000 };
+        let check =
+            |fighters: &[Combatant]| holds(&condition, &view(fighters, Some(1)), None, None);
+        let near = [wildkeeper(0, 0), gladiator(0, -5_000), wildkeeper(1_000, 0)];
+        assert!(!check(&near));
+        let mut stunned = near.clone();
+        stunned[1].auras = Auras::from_list(&[aura_of("bowl_over", &|effect| {
+            matches!(effect, AuraEffect::Control(Control::Stun))
+        })])
+        .unwrap();
+        assert!(check(&stunned));
+        let far = [
+            wildkeeper(0, 0),
+            gladiator(0, -15_000),
+            wildkeeper(1_000, 0),
+        ];
+        assert!(check(&far));
+    }
+
+    /// A relayed ability is in range as the server measures it (ADR 0111):
+    /// an `Always` relay's from the hound (Bowl Over at an enemy far from
+    /// the keeper, beside the hound), a `Fallback` one's from the keeper or
+    /// the hound within the relay's range (Seedbloom). A relayed self area
+    /// (Bristling Howl) counts enemies around the hound.
+    #[test]
+    fn relayed_abilities_are_measured_from_the_hound() {
+        use arena_sim::summons::Order;
+        let bowl = SpellId::named("bowl_over");
+        let bloom = SpellId::named("seedbloom");
+        // The enemy 50 m off, the hound 5 m from it.
+        let by_it = [
+            wildkeeper(0, 0),
+            gladiator(0, -50_000),
+            wildkeeper(0, -48_000),
+            gladiator(0, -60_000),
+            hound_at(0, -45_000, Order::Free),
+        ];
+        let v = view(&by_it, Some(1));
+        assert!(in_range(&v, bowl, 1));
+        assert!(in_range(&v, bloom, 2), "the ally by the hound");
+        // The hound back at the keeper's side.
+        let mut home = by_it.clone();
+        home[4].position = Position { x: 1_000, z: 0 };
+        let v = view(&home, Some(1));
+        assert!(!in_range(&v, bowl, 1));
+        assert!(!in_range(&v, bloom, 2));
+        // Bristling Howl's enemies are counted around the hound.
+        let rules = wildkeeper_list(
+            "[[rules]]\nability = \"bristling_howl\"\nwhen = [{ type = \"EnemiesWithin\", range_of = \"bristling_howl\", at_least = 1 }]\n",
+        );
+        let reach = reach_of(SpellId::named("bristling_howl"));
+        assert!(reach < u32::from(SpellId::named("bristling_howl").spell().range));
+        assert!(matches!(
+            rules[0].when[0],
+            Condition::EnemiesWithin { within_mm, around: Some(_), .. } if within_mm == reach
+        ));
+        assert!(holds(
+            &rules[0].when[0],
+            &view(&by_it, Some(1)),
+            None,
+            Some(1)
+        ));
+        assert!(!holds(
+            &rules[0].when[0],
+            &view(&home, Some(1)),
+            None,
+            Some(1)
+        ));
     }
 }

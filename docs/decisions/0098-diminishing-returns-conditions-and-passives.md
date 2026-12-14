@@ -59,3 +59,7 @@ Classes may list `[[passives]]` (`id`, `name`, one to four `effects`): `SpellDam
 ## Amendment: the PlagueDoctor (2026-12-14, proposed)
 
 - **`TargetAurasDamage`**, a new passive effect (`auras`, `percent`, optional `category`): the dealer's damage (of that category, if given) is raised by `percent` against a unit bearing the dealer's own auras of every listed ability (each in its kit and leaving an aura; not empty, not repeated; `percent` 1 to the largest damage modifier). It joins the dealer's damage bonuses like `CategoryDamage`, read against the target as the tick began, and applies to pulses of damage over time too (Virulent Load: +10% Poison damage against a target carrying both Sallow Fever and Wasting Ague, its ticks included; the user's proposed decision 4, to confirm). `RULES_VERSION` 44.
+
+## Amendment: a passive with no modifier (2026-12-14, proposed)
+
+The Wildkeeper's Through the Hound is a kit rule, not a modifier: its four single-target heals carry a `relay` through the hound (ADR 0111). A passive marked `kit_rule = true` lists no effects, so the class guide still shows it with its icon; any other passive still lists one to four, so one that lost its effects by mistake fails to load, and a `kit_rule` with effects is refused. `RULES_VERSION` 46.

@@ -83,6 +83,9 @@ pub struct ZoneRule {
     /// `Inside` only: the aura runs out its own duration after the unit
     /// leaves instead of ending at once.
     pub linger: bool,
+    /// `Inside` only: it acts on the unit the zone is centred on, not on
+    /// the units holding its slots (Pack Oath's hound).
+    pub on_anchor: bool,
     pub effects: Vec<SpellEffect>,
     /// The aura index of its first effect among the spell's leaves
     /// ([`crate::spells::Spell::leaves`]).

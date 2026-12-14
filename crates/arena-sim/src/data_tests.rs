@@ -1526,9 +1526,9 @@ fn shipped_classes_have_their_kits() {
         // each is its file's own.
         assert!(file.health_pool > 0, "{class:?}");
         assert!(!file.resources.is_empty(), "{class:?}");
-        // The Gladiator, the Nightblade, the Sunwarden, the Necromancer and
-        // the Riftcaller since their bots play their kits (Phase 3c, ADR
-        // 0126).
+        // The Gladiator, the Nightblade, the Sunwarden, the Necromancer,
+        // the PlagueDoctor, the Riftcaller and the Wildkeeper since their
+        // bots play their kits (Phase 3c, ADR 0126).
         let playable = matches!(
             class,
             Class::Gladiator
@@ -1537,6 +1537,7 @@ fn shipped_classes_have_their_kits() {
                 | Class::Necromancer
                 | Class::Riftcaller
                 | Class::PlagueDoctor
+                | Class::Wildkeeper
                 | Class::Test
                 | Class::TestMelee
         );
@@ -9037,4 +9038,208 @@ fn the_necromancer_guide_matches_its_data() {
             guide.counterplay
         );
     }
+}
+
+/// The Wildkeeper's kit file (Phase 3a).
+const WILDKEEPER_KIT: &str = include_str!("../../../docs/classes/wildkeeper.md");
+
+/// The Wildkeeper's data holds every ability and passive of its kit file
+/// by name and nothing else: Nature or Beast (the hound commands), an icon
+/// and a tooltip each, no weapon blow; Briarcut is the attack; the hound is
+/// a companion raised by The Rootbound Hound with Harry's bite its passive
+/// ability; Through the Hound holds no modifier (its rule is the relays on
+/// the four single-target heals); the hound commands are usable while
+/// silenced; the hound's effects, Sink to the Roots and Stand Over are
+/// undispellable and every other lasting Nature effect is Magic (decided
+/// 2026-12-14, proposed). Playable (its bots play the kit, ADR 0126), its
+/// guide unchecked until step f. Names and shapes only, never numbers.
+#[test]
+fn the_wildkeeper_data_holds_its_kit_file() {
+    use crate::dispel::DispelType;
+    let data = CombatData::embedded();
+    let file = data.class_of(Class::Wildkeeper).unwrap();
+    let (abilities, passives) = kit_file_names(WILDKEEPER_KIT);
+    assert_eq!(abilities.len(), 22, "{abilities:?}");
+    let own: Vec<&str> = file
+        .abilities
+        .iter()
+        .filter(|a| !a.passive)
+        .map(|a| a.name.as_str())
+        .collect();
+    let expected: Vec<&str> = abilities
+        .iter()
+        .copied()
+        .filter(|name| *name != "Break Free (shared)")
+        .collect();
+    assert_eq!(own, expected);
+    assert_eq!(passives, ["The Rootbound Hound", "Through the Hound"]);
+    let names: Vec<&str> = file.passives.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, passives);
+    let hidden: Vec<&str> = file
+        .abilities
+        .iter()
+        .filter(|a| a.passive)
+        .map(|a| a.name.as_str())
+        .collect();
+    assert_eq!(hidden, ["Harry"], "Harry's slowing bite");
+    assert!(
+        file.passives[1].kit_rule && file.passives[1].effects.is_empty(),
+        "Through the Hound"
+    );
+    assert_eq!(file.auto_attack.weapon, Weapon::None);
+    assert_eq!(
+        file.attack
+            .as_ref()
+            .and_then(|attack| attack.spell.as_deref()),
+        Some("briarcut")
+    );
+    assert_eq!(file.units.len(), 1);
+    assert!(file.units[0].companion.is_some() && file.units[0].guard.is_some());
+    assert!(file.emblem.is_some());
+    for passive in &file.passives {
+        assert!(passive.icon_id.is_some(), "{}", passive.id);
+    }
+    let undispellable = [
+        "stand_over",
+        "bowl_over",
+        "bristling_howl",
+        "send_the_hound",
+        "sink_to_the_roots",
+        "harry_bite",
+    ];
+    let commands = [
+        "sharp_bark",
+        "bowl_over",
+        "bristling_howl",
+        "send_the_hound",
+        "gnaw_away",
+    ];
+    for ability in &file.abilities {
+        assert_eq!(
+            ability.icon_id.is_some(),
+            !ability.passive,
+            "{}",
+            ability.id
+        );
+        assert!(ability.tooltip.is_some(), "{}", ability.id);
+        assert!(!ability.weapon, "{}", ability.id);
+        let command = commands.contains(&ability.id.as_str());
+        let school = if command || ability.id == "harry_bite" {
+            "Beast"
+        } else {
+            "Nature"
+        };
+        assert_eq!(ability.school, school, "{}", ability.id);
+        if command {
+            assert!(
+                ability
+                    .usable_while
+                    .iter()
+                    .any(|c| format!("{c:?}") == "Silence"),
+                "{}",
+                ability.id
+            );
+        }
+        if ability.leaves().iter().any(|leaf| leaf.lasts()) {
+            let wanted = if undispellable.contains(&ability.id.as_str()) {
+                DispelType::Undispellable
+            } else {
+                DispelType::Magic
+            };
+            assert_eq!(ability.dispel, Some(wanted), "{}", ability.id);
+        }
+    }
+    assert!(file.playable && !file.fixture);
+    assert!(data.is_playable(Class::Wildkeeper) && data.is_offered(Class::Wildkeeper));
+    assert!(!file.guide.checked, "checked in step f");
+}
+
+/// The shipped rules with the Wildkeeper's file alone, with one edit.
+fn wildkeeper_with(from: &str, to: &str) -> Result<CombatData, Vec<String>> {
+    let path = "assets/data/classes/wildkeeper.toml";
+    let edited = edit(
+        include_str!("../../../assets/data/classes/wildkeeper.toml"),
+        from,
+        to,
+    );
+    let classes: Vec<Source<'_>> = CLASSES
+        .iter()
+        .map(|source| Source {
+            path: source.path,
+            text: if source.path == path {
+                &edited
+            } else {
+                source.text
+            },
+        })
+        .collect();
+    CombatData::from_sources(COMBAT, &classes)
+}
+
+/// A zone rule `on_anchor` (Pack Oath's hound) is only for an `Inside`
+/// rule that does not linger, on a zone centred on a unit: an
+/// `AroundSummon` shape, or `AroundCaster` with a relay. Such a rule is no
+/// team zone (the kit keeps Sheltering Canopy as its one).
+#[test]
+fn on_anchor_rules_are_checked() {
+    assert!(wildkeeper_with("id = \"pack_oath\"", "id = \"pack_oath\"").is_ok());
+    let errors = wildkeeper_with(
+        "relay = { unit = \"rootbound_hound\", mode = \"Fallback\" }\neffects = []\n\n[abilities.area]\nshape = { type = \"AroundCaster\", radius_mm = 8_000 }\naffects = \"Allies\"",
+        "effects = []\n\n[abilities.area]\nshape = { type = \"AroundCaster\", radius_mm = 8_000 }\naffects = \"Allies\"",
+    )
+    .unwrap_err();
+    assert_error(
+        &errors,
+        &["pack_oath", "`on_anchor` needs a zone centred on a unit"],
+    );
+    let errors = wildkeeper_with(
+        "when = \"Inside\"\non_anchor = true",
+        "when = \"Inside\"\non_anchor = true\nlinger = true",
+    )
+    .unwrap_err();
+    assert_error(
+        &errors,
+        &["pack_oath", "`on_anchor` is only for an `Inside` rule"],
+    );
+    let errors = wildkeeper_with(
+        "when = \"Tick\"\neffects = [{ type = \"Heal\", amount = 750 }]",
+        "when = \"Tick\"\non_anchor = true\neffects = [{ type = \"Heal\", amount = 750 }]",
+    )
+    .unwrap_err();
+    assert_error(
+        &errors,
+        &["pack_oath", "`on_anchor` is only for an `Inside` rule"],
+    );
+}
+
+/// A passive may hold no modifier only when marked a `kit_rule` (Through
+/// the Hound, whose rule lives on the abilities that relay): an empty list
+/// without the flag, or the flag with effects, is refused.
+#[test]
+fn a_passive_is_empty_only_as_a_kit_rule() {
+    let data = wildkeeper_with("id = \"through_the_hound\"", "id = \"through_the_hound\"")
+        .expect("a kit rule loads");
+    let passive = &data.class("wildkeeper").unwrap().passives[1];
+    assert!(passive.kit_rule && passive.effects.is_empty());
+    let errors = wildkeeper_with("kit_rule = true\n", "").unwrap_err();
+    assert_error(
+        &errors,
+        &[
+            "through_the_hound",
+            "`effects` must list 1 to",
+            "`kit_rule = true`",
+        ],
+    );
+    let errors = wildkeeper_with(
+        "kit_rule = true\neffects = []",
+        "kit_rule = true\neffects = [{ type = \"Companion\", unit = \"rootbound_hound\" }]",
+    )
+    .unwrap_err();
+    assert_error(
+        &errors,
+        &[
+            "through_the_hound",
+            "a `kit_rule` passive lists no `effects`",
+        ],
+    );
 }

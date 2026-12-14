@@ -42,8 +42,12 @@ pub const PROOF_SEEDS: [u64; 4] = [1, 2, 3, 4];
 /// interrupt and Magic shields for Pare Away; with the default class
 /// beside it, because Fold Shut (an execute below 30% health) never fires
 /// against the Sunwarden alone: no Riftcaller bot run brings one that low,
-/// before or after the caster policy of 2026-12-14.
-pub const PROOFS: [(Class, &[Class]); 6] = [
+/// before or after the caster policy of 2026-12-14. The Wildkeeper's is
+/// the Necromancer alone (decided 2026-12-14, proposed): a caster with
+/// casts to bark at, Ghouls that close in to throw back and howl at,
+/// Magic buffs and shields for Gnaw Away, roots and slows to draw out,
+/// and stuns and fears to break.
+pub const PROOFS: [(Class, &[Class]); 7] = [
     (Class::Gladiator, &[Class::Gladiator, Class::DEFAULT]),
     (
         Class::Nightblade,
@@ -53,6 +57,7 @@ pub const PROOFS: [(Class, &[Class]); 6] = [
     (Class::Necromancer, &[Class::Sunwarden]),
     (Class::PlagueDoctor, &[Class::Necromancer]),
     (Class::Riftcaller, &[Class::Sunwarden, Class::DEFAULT]),
+    (Class::Wildkeeper, &[Class::Necromancer]),
 ];
 
 /// What a proof found.
@@ -293,6 +298,11 @@ mod tests {
     #[test]
     fn riftcaller_bots_use_every_ability_of_the_kit() {
         proves(Class::Riftcaller);
+    }
+
+    #[test]
+    fn wildkeeper_bots_use_every_ability_of_the_kit() {
+        proves(Class::Wildkeeper);
     }
 
     /// Team 0 alone is counted: in the mirror, a team's uses are not the

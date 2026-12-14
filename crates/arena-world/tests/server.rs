@@ -306,7 +306,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
             "seat class nobody may play",
             Message::binary(hello(seat_classes(
                 1,
-                arena_sim::classes::Class::Wildkeeper.index(),
+                arena_sim::classes::Class::Bloodbinder.index(),
             ))),
             ErrorCode::BadTicket,
         ),
@@ -561,7 +561,7 @@ async fn operations_endpoints_and_development_guards() {
         (400, true),
         "{body}"
     );
-    let (status, body) = http(addr, "POST", "/dev/match?classes=wildkeeper").await;
+    let (status, body) = http(addr, "POST", "/dev/match?classes=bloodbinder").await;
     assert_eq!(
         (status, body.contains("cannot be played")),
         (400, true),

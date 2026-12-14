@@ -468,7 +468,14 @@ pub const PROTOCOL_VERSION: u16 = 43;
 ///    amended); a unit's own damage neither breaks the controls on it
 ///    (ADR 0118 amended) nor is raised by its damage-done changes (ADR
 ///    0103 amended): Brimming's burn.
-pub const RULES_VERSION: u32 = 45;
+/// 46: the Wildkeeper's kit (Phase 3 slice 1): a zone rule for the unit
+///    the zone sits on (`on_anchor`, Pack Oath's 30% on the hound, ADR 0102
+///    amended); a passive marked `kit_rule` with no modifier (Through the Hound, ADR 0098
+///    amended); a companion's move to its owner (Stand Over on the keeper
+///    itself, ADR 0111 amended); a leap that chases a unit (the hound's
+///    Bowl Over and Stand Over) is a valid motion on the wire and in a
+///    restored state, as a charge was.
+pub const RULES_VERSION: u32 = 46;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub

@@ -33,7 +33,7 @@ const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
 const BALANCE_USAGE: &str = "usage: arena-headless balance [--classes A,B,...] [--pair A,B]... [--sizes 1,2] [--seeds 1-4] [--matches N] [--brief]\n       (bot vs bot matches of every pair of the classes, mirrors included, or of each --pair (team 0's class, team 1's); default every playable class, 1v1 and 2v2, seeds 1 to 4, 4 matches a seed; prints a summary table, then each side's detail unless --brief; docs/BALANCE.md)";
 
-const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation, Gladiator, Nightblade, Sunwarden, Necromancer, PlagueDoctor and Riftcaller scenarios and the bot proof; classes default to the test class)\n       arena-headless balance --help";
+const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation, Gladiator, Nightblade, Sunwarden, Necromancer, PlagueDoctor, Riftcaller and Wildkeeper scenarios and the bot proof; classes default to the test class)\n       arena-headless balance --help";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -174,6 +174,10 @@ fn main() -> ExitCode {
             }
             if let Err(message) = run_riftcaller() {
                 eprintln!("arena-headless: Riftcaller scenario: {message}");
+                return ExitCode::FAILURE;
+            }
+            if let Err(message) = run_wildkeeper() {
+                eprintln!("arena-headless: Wildkeeper scenario: {message}");
                 return ExitCode::FAILURE;
             }
             match run_bot_proof() {
@@ -936,6 +940,52 @@ fn run_riftcaller() -> Result<(), String> {
     Ok(())
 }
 
+fn run_wildkeeper() -> Result<(), String> {
+    use arena_headless::wildkeeper;
+    println!("Wildkeeper scenario (Phase 3 step b)");
+    let layout = arena_map::colosseum().layout;
+    let report = wildkeeper::run(&layout)?;
+    for (tick, step) in &report.steps {
+        println!("tick={tick}: {step:?}");
+    }
+    wildkeeper::check(&report)?;
+    println!(
+        "Briarcut {:?}; Brambles {:?}; orders {:?}; {} bite(s), {} Harry slow(s), {} with essence; Sharp Bark {} from {:?}; gnawed {}; Bowl Over {} ticks; Pollen {}; Howl {}; venom drawn {}; Loping Stride {:?}; Heaving Roots {:?}; Stand Over {:?}; Seedbloom {:?}; Heartwood Mend {}; Sap Draught {}; Mossguard {}; Lichen Mantle {}; Pack Oath {:?}; Canopy {}; Trade Ground {:?}; Sink {:?}; died {:?}; hash {:016x}",
+        report.briar,
+        report.brambles,
+        report.orders,
+        report.bites,
+        report.harried,
+        report.bite_essence,
+        report.barked,
+        report.bark_reach,
+        report.gnawed,
+        report.stun,
+        report.slept,
+        report.feared,
+        report.drawn,
+        report.loped,
+        report.heaved,
+        report.stood,
+        report.bloomed,
+        report.mended,
+        report.sapped,
+        report.mossguard,
+        report.mantle,
+        report.oath,
+        report.canopy,
+        report.traded,
+        report.sunk,
+        report.died,
+        report.hash
+    );
+    let again = wildkeeper::run(&layout)?;
+    if again != report {
+        return Err("the Wildkeeper scenario did not replay".into());
+    }
+    Ok(())
+}
+
 fn run_sunwarden() -> Result<(), String> {
     use arena_headless::sunwarden;
     println!("Sunwarden scenario (Phase 3 step b)");
@@ -1305,7 +1355,7 @@ mod tests {
             &["--classes", "test,paladin"][..],
             &["--classes", "test,test,test"][..],
             // Known but not playable yet.
-            &["--classes", "wildkeeper,test"][..],
+            &["--classes", "bloodbinder,test"][..],
         ] {
             assert!(parse_args(args(bad)).is_err(), "{bad:?}");
         }
@@ -1357,7 +1407,7 @@ mod tests {
         for bad in [
             &["balance", "--pair", "test"][..],
             &["balance", "--classes", "paladin"][..],
-            &["balance", "--classes", "wildkeeper"][..],
+            &["balance", "--classes", "bloodbinder"][..],
             &["balance", "--sizes", "4"][..],
             &["balance", "--seeds", "x"][..],
             &["balance", "--matches", "0"][..],

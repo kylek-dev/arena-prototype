@@ -6705,7 +6705,7 @@ pub fn companion_of(
 
 /// `owner`'s companion that can carry `relay` (ADR 0111): standing and in
 /// control (not stunned, incapacitated or feared).
-fn relay_companion(
+pub fn relay_companion(
     fighters: &[Combatant],
     owner: usize,
     relay: crate::spells::Relay,
@@ -6818,8 +6818,13 @@ fn summon_area_context<'a>(
 /// Why `actor` may not cast `spell` for want of its companion (ADR 0111):
 /// an `Always` relay with no companion standing in control
 /// (`NoCompanion`), or on a `Self` ability with a range, one farther than
-/// it (`OutOfRange`).
-fn companion_refusal(fighters: &[Combatant], actor: usize, spell: SpellId) -> Option<Rejection> {
+/// it (`OutOfRange`). Public for bots, which never press what the server
+/// would refuse.
+pub fn companion_refusal(
+    fighters: &[Combatant],
+    actor: usize,
+    spell: SpellId,
+) -> Option<Rejection> {
     let def = spell.spell();
     let relay = def
         .relay
@@ -8611,9 +8616,9 @@ fn queue_caster_move(
     let caster = &before.pre_combat[mover];
     let at = caster.position;
     let facing = crate::area::facing_direction(caster.facing);
-    let target = prepared
-        .target_id
-        .filter(|&target| target != actor && target != mover);
+    // Nothing moves to itself; a companion's move may go to its owner
+    // (Stand Over on the keeper, decided 2026-12-14, proposed).
+    let target = prepared.target_id.filter(|&target| target != mover);
     let what = match *effect {
         SpellEffect::SelfMove {
             kind,
@@ -12462,8 +12467,10 @@ mod tests {
     // same four from the test class (`include_tags`).
     // Rules 45: the Riftcaller's kit (Phase 3 slice 1; the byte layout
     // unchanged) filled its file, moving the spell indices after it once
-    // more.
-    const GOLDEN_STATE_HASH: u64 = 15_663_672_060_254_465_338;
+    // more. Rules 46: the Wildkeeper's kit (Phase 3 slice 1; the byte
+    // layout unchanged) filled its file, moving the spell indices after it
+    // again.
+    const GOLDEN_STATE_HASH: u64 = 3_259_797_617_984_271_566;
 }
 
 #[path = "arena_zones.rs"]
@@ -12593,6 +12600,10 @@ mod plaguedoctor_tests;
 #[cfg(test)]
 #[path = "arena_riftcaller_tests.rs"]
 mod riftcaller_tests;
+
+#[cfg(test)]
+#[path = "arena_wildkeeper_tests.rs"]
+mod wildkeeper_tests;
 
 #[cfg(test)]
 #[path = "arena_class_change_tests.rs"]

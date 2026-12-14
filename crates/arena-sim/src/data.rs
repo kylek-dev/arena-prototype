@@ -1006,8 +1006,14 @@ pub struct PassiveData {
     /// passive of a playable roster class, optional on the test classes'.
     #[serde(default)]
     pub icon_id: Option<String>,
-    /// One to four modifiers.
+    /// One to four modifiers; none only on a `kit_rule`.
     pub effects: Vec<PassiveEffectData>,
+    /// A rule its kit's abilities carry, with no modifier of its own (the
+    /// Wildkeeper's Through the Hound: the `relay` of its four heals). It
+    /// lists no effects; without the flag an empty list is refused, so a
+    /// passive that lost its effects by mistake still fails to load.
+    #[serde(default)]
+    pub kit_rule: bool,
 }
 
 /// What a passive changes.
@@ -1508,6 +1514,14 @@ pub struct ZoneRuleData {
     /// leaves or the zone ends, instead of ending at once. Default `false`.
     #[serde(default)]
     pub linger: bool,
+    /// `Inside` only: the rule acts on the unit the zone is centred on (a
+    /// relayed ring's companion, or an `AroundSummon` zone's summon) while
+    /// the zone sits on it, instead of on the units holding its slots,
+    /// which the anchor never is (the Wildkeeper's Pack Oath: the hound
+    /// takes 30% less damage under its ring, decided 2026-12-14, proposed).
+    /// Default `false`.
+    #[serde(default)]
+    pub on_anchor: bool,
     /// Plain effects (no `Conditional` or `Interrupt`); an `Inside` rule's
     /// are auras that modify (movement speed, damage done or taken).
     pub effects: Vec<EffectData>,
@@ -3054,7 +3068,10 @@ impl AbilityData {
     pub fn team_zone(&self) -> bool {
         self.area.as_ref().is_some_and(|area| {
             area.zone.iter().flat_map(|zone| &zone.rules).any(|rule| {
-                rule.affects.unwrap_or(area.affects) != Side::Enemies
+                // A rule for the unit the zone sits on shelters no team
+                // (Pack Oath's hound).
+                !rule.on_anchor
+                    && rule.affects.unwrap_or(area.affects) != Side::Enemies
                     && rule.effects.iter().any(|effect| {
                         matches!(effect, EffectData::DamageTaken { percent, .. } if *percent < 0)
                     })
@@ -5487,6 +5504,23 @@ fn validate_lingering(
         if rule.linger && rule.when != Trigger::Inside {
             errors.push(format!("{at}: `linger` is only for an `Inside` rule"));
         }
+        if rule.on_anchor {
+            if rule.when != Trigger::Inside || rule.linger {
+                errors.push(format!(
+                    "{at}: `on_anchor` is only for an `Inside` rule that does not linger"
+                ));
+            }
+            let centred_on_unit = match &area.shape {
+                ShapeData::AroundSummon { .. } => true,
+                ShapeData::AroundCaster { .. } => ability.relay.is_some(),
+                _ => false,
+            };
+            if !centred_on_unit {
+                errors.push(format!(
+                    "{at}: `on_anchor` needs a zone centred on a unit: an `AroundSummon` shape, or `AroundCaster` with a `relay`"
+                ));
+            }
+        }
         if rule.effects.is_empty() {
             errors.push(format!("{at}: `effects` is empty"));
         }
@@ -6799,10 +6833,17 @@ fn validate_references(
             if passive.name.trim().is_empty() {
                 errors.push(format!("{at}: `name` is empty"));
             }
-            if passive.effects.is_empty() || passive.effects.len() > crate::auras::MAX_SPELL_EFFECTS
+            // A kit rule (the Wildkeeper's Through the Hound: the `relay` of
+            // four heals) lists none; every other passive one to four.
+            if passive.kit_rule {
+                if !passive.effects.is_empty() {
+                    errors.push(format!("{at}: a `kit_rule` passive lists no `effects`"));
+                }
+            } else if passive.effects.is_empty()
+                || passive.effects.len() > crate::auras::MAX_SPELL_EFFECTS
             {
                 errors.push(format!(
-                    "{at}: `effects` must list 1 to {}",
+                    "{at}: `effects` must list 1 to {} (none only with `kit_rule = true`)",
                     crate::auras::MAX_SPELL_EFFECTS
                 ));
             }

@@ -1,6 +1,6 @@
 # Wildkeeper
 
-**Role:** Healer · **Status:** Proposal, 2026-12-12 (revised: area limits)
+**Role:** Healer · **Status:** Slice 1 built, 2026-12-14 (Phase 3 steps a–c: data in `assets/data/classes/wildkeeper.toml`, behaviour tests, a headless scenario, bots in `assets/data/bots/wildkeeper.toml`; playable; its guide unchecked until step f). Proposal 2026-12-12 (revised: area limits). Numbers and rules decided in slice 1 are listed under Open questions, proposed, to confirm.
 **Resource:** LifeEssence, 0 to 100. A round starts at 60. It regenerates
 1 per second at all times and does not decay. It is also gained by healing
 that lands: each Seedbloom tick that restores health gives 2 (ticks on a
@@ -32,7 +32,7 @@ best at sustained healing across line of sight and at peeling melee off
 allies without the keeper leaving cover. Its main heals have cast times,
 so a keeper who is chased and interrupted loses output fast.
 
-The weakness is the hound. It has 100% of the reference health pool, takes 30% less
+The weakness is the hound. It has 50% of the reference health pool (15,000; proposed, to confirm), takes 30% less
 damage and 50% less from area effects, and can be crowd controlled. While
 it is dead or controlled, the interrupt, stun, emergency save, heal relay
 and swap are gone. The signature mechanic, **Through the Hound**, lets the
@@ -97,6 +97,7 @@ healer limits:
 - **Area:** single target
 - **Effects:** Nature heal over time: 2% every 2 s for 12 s (12% total).
   One Seedbloom per ally from this keeper; recasting refreshes it.
+- **Dispel:** Magic.
 - **Use:** keep it on whoever is taking damage; it is the keeper's
   resource engine, so it pays only when it heals real damage.
 - **Icon brief:** a split seed husk with a pale green bud pushing out,
@@ -111,6 +112,7 @@ healer limits:
 - **Effects:** Nature heal for 28%. If the target has Seedbloom from this
   keeper, heals 4% more. Replaces the data-format example "Renewal" (see
   Open questions).
+- **Dispel:** None (nothing lasts).
 - **Use:** the answer to a burst window when the keeper is free to stand
   still; cast it from cover through the hound.
 - **Icon brief:** a cross-section of a living trunk, amber heartwood rings
@@ -130,6 +132,7 @@ healer limits:
 - **Effects:** every 1 s for 12 s, Nature heal of 2.5% to each of up to 3
   allies inside (up to 30% each). The hound takes 30% less damage for the
   duration instead of being healed.
+- **Dispel:** Magic (the ring's heal and the hound's 30%).
 - **Use:** traded against the enemy's major burst; send the hound to the
   ally being trained first so the ring sits on them. In 3v3 it covers the
   whole team only if all three stand within 8 m of the hound.
@@ -144,6 +147,7 @@ healer limits:
 - **Area:** single target
 - **Effects:** absorb shield of 15% for 10 s. If the shield is fully
   consumed, the keeper gains 5 LifeEssence.
+- **Dispel:** Magic.
 - **Use:** instant cover for the pressure between major cooldowns, or to
   buy time to finish a Heartwood Mend.
 - **Icon brief:** a shoulder draped in grey-green lichen like a cloak,
@@ -159,6 +163,7 @@ healer limits:
 - **Effects:** the hound leaps to the ally. On landing: Nature heal of 20%,
   then for 6 s the hound takes 40% of the damage the ally would take
   (damage transfer; the hound's own 30% reduction applies to its share).
+- **Dispel:** None: the hound's link cannot be dispelled (proposed, to confirm).
 - **Use:** the last-second save; it also puts the hound where the next
   heals can relay.
 - **Icon brief:** a bark-and-moss hound braced over a fallen figure,
@@ -171,6 +176,7 @@ healer limits:
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
 - **Effects:** Nature damage of 7%.
+- **Dispel:** None (nothing lasts).
 - **Use:** pressure when the team is stable, and the way to refill
   LifeEssence when nobody needs healing.
 - **Icon brief:** a whipping thorned briar stem slicing through the frame,
@@ -186,6 +192,7 @@ healer limits:
   2% each second for 6 s (12% total). No slow and no root. One Gnawing
   Brambles per target from this keeper; recasting refreshes it. The wrap
   is a visible aura on the target.
+- **Dispel:** Magic.
 - **Use:** instant pressure on one enemy while moving or between heals,
   for example on the enemy healer while the partner presses their target.
 - **Icon brief:** black brambles coiling tight around a forearm, thorns
@@ -201,7 +208,8 @@ healer limits:
   sight; hound command (Beast school), usable while the keeper is silenced
 - **Area:** single target
 - **Effects:** interrupts the target's cast and locks out that spell's
-  school for 3 s (the current default lockout is 2 s).
+  school for 3 s.
+- **Dispel:** None (the lockout is no aura).
 - **Use:** stop an enemy heal or control spell; keep the hound within
   20 m of the enemy healer to threaten it.
 - **Icon brief:** a hound's head mid-bark, a jagged white sound ring
@@ -217,6 +225,7 @@ healer limits:
 - **Effects:** the hound leaps to the target (visible arc, about 0.3 s)
   and knocks them flat: Stun 3 s, Pet damage of 3%. Fails if the hound
   is crowd controlled.
+- **Dispel:** None: a Pet effect (proposed, to confirm).
 - **Use:** on the kill target as the partner's burst starts, so they
   cannot press a defensive.
 - **Icon brief:** a hound in full leap slamming into a silhouette, dust
@@ -230,6 +239,7 @@ healer limits:
 - **Area:** single target
 - **Effects:** Nature Incapacitate for 6 s; any damage breaks it.
   Incapacitate diminishing returns.
+- **Dispel:** Magic.
 - **Use:** on the enemy healer during an offensive push, or on a melee
   player to reset a bad fight.
 - **Icon brief:** a cloud of heavy golden pollen drifting from a
@@ -245,6 +255,7 @@ healer limits:
   first; telegraphed (the hound rears and bristles for 0.4 s first)
 - **Effects:** Fear for 3 s, running away from the hound. Each enemy hit
   takes its own Fear diminishing returns.
+- **Dispel:** None: a Pet effect (proposed, to confirm).
 - **Use:** peel up to two melee off the ally the hound guards; against a
   bigger stack, place the hound so the right two are nearest.
 - **Icon brief:** a hound with raised mossy hackles howling upward,
@@ -261,9 +272,11 @@ healer limits:
   - On an enemy (**Harry**): the hound runs to them and bites every 2 s
     for 2% Pet damage; each bite slows the target by 50% for 3 s.
   - On an ally (**Guard**): the hound stays within 3 m of them, takes 15%
-    of the damage they take (damage transfer) and bites melee attackers
-    within 2 m of them.
+    of the damage they take (damage transfer, within 10 m of them, after
+    their reductions; it counts toward the 80% redirect cap) and bites
+    their attackers within melee reach (5 m).
   - On the keeper: the hound returns to **Heel**.
+- **Dispel:** None: the hound's orders are no aura to take.
 - **Use:** Guard the ally under pressure, or Harry the melee chasing the
   team to keep a constant snare on them.
 - **Icon brief:** a keeper's raised hand with a leather leash snapping
@@ -282,6 +295,7 @@ healer limits:
   Displacement kind for the knockback (the second displacement within the
   window throws 3.5 m, the third does not move them; the root still
   applies with its own diminishing returns).
+- **Dispel:** Magic (the root).
 - **Use:** the keeper's own peel when melee reaches them; it throws the
   two closest, so a third diver stays on the keeper.
 - **Icon brief:** thick roots heaving up in a ring, clods of earth and
@@ -310,6 +324,7 @@ healer limits:
   and crowd control, untargetable, cannot act. Nature heal of 3% each
   second (12%). When it ends, the keeper rises beside the hound if it is
   alive and within 40 m, otherwise where they sank.
+- **Dispel:** None (proposed, to confirm).
 - **Use:** traded against the enemy's major burst; rising at the hound
   also moves the keeper out of the fight or behind a pillar.
 - **Icon brief:** a figure half-sunk into dark soil, roots closing over
@@ -322,6 +337,7 @@ healer limits:
 - **Range / target:** Self; usable while stunned
 - **Area:** single target
 - **Effects:** the keeper takes 30% less damage for 8 s.
+- **Dispel:** Magic.
 - **Use:** traded against the enemy's mini-burst, even from inside a stun.
 - **Icon brief:** a forearm wrapped in thick living moss and bark plates,
   deep green, sturdy mood.
@@ -333,6 +349,7 @@ healer limits:
 - **Range / target:** Self
 - **Area:** single target
 - **Effects:** Nature heal of 12% on the keeper. Usable while moving.
+- **Dispel:** None (nothing lasts).
 - **Use:** stay alive while kiting without stopping to cast.
 - **Icon brief:** a small horn cup brimming with glowing amber sap,
   drops running down the side, warm light.
@@ -347,6 +364,7 @@ healer limits:
   controlled and within 40 m (line of sight not needed)
 - **Area:** single target
 - **Effects:** the keeper and the hound swap places instantly.
+- **Dispel:** None (nothing lasts).
 - **Use:** escape melee by taking the hound's spot behind a pillar, or
   drop the hound onto the chaser.
 - **Icon brief:** two silhouettes, a robed figure and a hound, linked by
@@ -360,6 +378,7 @@ healer limits:
 - **Area:** single target
 - **Effects:** removes roots and slows from the keeper and the hound; both
   move 60% faster and are immune to roots and slows for 4 s.
+- **Dispel:** Magic.
 - **Use:** cross the arena to a pillar or get the hound back in place.
 - **Icon brief:** a hound and a runner in mid-stride side by side, motion
   lines of blown leaves, bright green.
@@ -373,8 +392,13 @@ healer limits:
 - **Range / target:** Enemy within 6 m of the hound; hound command (Beast
   school)
 - **Area:** single target
-- **Effects:** the hound tears at the target and removes one absorb
-  shield, or if none, one beneficial aura (chosen at random).
+- **Effects:** the hound tears at the target and removes one Magic absorb
+  shield (at random if it bears several), or if it bears none, one Magic
+  buff at random (proposed, to confirm). The purge takes Magic auras only:
+  every dispellable shield in the game today is Magic, so this is "a
+  shield first"; a shield of another dispel type would stay, and like
+  every purge it never takes an undispellable (None) aura.
+- **Dispel:** None (nothing lasts).
 - **Use:** strip a shield or heal over time before the partner's burst.
 - **Icon brief:** hound jaws tearing a glowing shield into shards,
   splinters of blue light, aggressive mood.
@@ -389,6 +413,7 @@ healer limits:
   effects, roots and slows from the ally (it names Bleed, so it takes
   bleeds). It does not remove Shadow effects, curses or
   other magic (that is the Tidesinger's specialty).
+- **Dispel:** None (nothing lasts).
 - **Use:** answer poison and bleed pressure, or free a rooted ally.
 - **Icon brief:** a green leaf drawing dark droplets out of a wound,
   droplets turning clear, healing mood.
@@ -404,6 +429,7 @@ healer limits:
 - **Effects:** allies inside take 20% less damage while they stay inside.
   It does not heal and does not slow or affect enemies, so it is not area
   crowd control.
+- **Dispel:** Magic.
 - **Use:** group mitigation for the ally out of personal defensives, or for
   the whole team when both enemy damage dealers press at once.
 - **Icon brief:** broad leaves forming a dome over small figures, dappled
@@ -413,8 +439,8 @@ healer limits:
 
 ### The Rootbound Hound
 - **Category:** passive (companion)
-- **Effects:** the keeper always has one Rootbound Hound. It has 100%
-  of the reference health pool, takes 30% less damage (50% less from area effects), runs at
+- **Effects:** the keeper always has one Rootbound Hound. It has 50%
+  of the reference health pool (15,000; proposed, to confirm), takes 30% less damage (50% less from area effects), runs at
   7.2 m/s and can be healed and crowd controlled (its own diminishing
   returns). Orders: **Heel** (default; follows 3 m behind the keeper and
   bites enemies that hit the keeper in melee), **Guard** and **Harry**
@@ -497,7 +523,7 @@ keeper and the hound wastes less than it seems; focus one of them.
   Canopy), target caps (3 allies for Pack Oath, nearest to the hound and
   excluding it; 3 enemies for Bristling Howl and Heaving Roots, nearest
   first), and telegraph markers.
-- Persistent companion: one per keeper, 100% of the reference health pool, damage reduction
+- Persistent companion: one per keeper, 50% of the reference health pool (15,000), damage reduction
   (including a separate reduction against area effects), death and
   automatic regrowth after 25 s.
 - Companion AI and orders: Heel, Guard (follow an ally, bite their melee
@@ -516,7 +542,8 @@ keeper and the hound wastes less than it seems; focus one of them.
 - Knockback (Heaving Roots) with the shared Displacement diminishing
   returns kind.
 - Defensive cleanse by type (Poison and Blood effects, roots, slows) and
-  offensive purge of an absorb shield or one buff (Gnaw Away).
+  offensive purge of one Magic absorb shield, else one Magic buff at random
+  (Gnaw Away; `Purge` with `types = ["Magic"]`, `priority = ["Shields", "Buffs"]`, `max = 1`).
 - Root and slow immunity (Loping Stride).
 - Area aura while standing in a zone (Sheltering Canopy damage taken).
 - Fear that runs from a companion rather than the caster.
@@ -526,7 +553,7 @@ keeper and the hound wastes less than it seems; focus one of them.
   second, and generation only from heal ticks that restore health.
 - Conditional bonus when the target has the caster's aura (Heartwood
   Mend on Seedbloom; the condition type exists, a bonus amount may not).
-- A Beast lockout school and an interrupt lockout of 3 s (default is 2 s).
+- A Beast lockout school and an interrupt lockout of 3 s.
 - The shared Universal CC break (common ability).
 
 ## Open questions
@@ -553,3 +580,25 @@ keeper and the hound wastes less than it seems; focus one of them.
   a talent name in another game. The example now uses the new name.
 - Guard's 15% damage transfer runs all the time; check whether it makes
   Guard the only order anyone uses.
+
+Decided in slice 1 (2026-12-14, while the user slept), each proposed, to
+confirm:
+
+- Harry's bite slows at most once every 6 s (`harry_bite`'s proc
+  cooldown).
+- The hound has 50% of the reference pool (15,000), not 100%.
+- Heartwood Mend heals 5,880 (840 more on its Seedbloom) and Sap Draught
+  2,520: about 30% less than the kit's 28% (4%) and 12%.
+- Drowsing Pollen lasts 6 s, as written.
+- Stand Over can protect the keeper too (the hound leaps to its owner).
+- The bot proof's opponent is the Necromancer alone.
+- Defaults: health 30,000; area caps 3; Bowl Over stuns 3 s; Sharp Bark
+  locks out 3 s, off the global cooldown, from 20 m of the hound in its
+  sight; the keeper's Nature effects are Magic, the hound's (Pet) effects,
+  Sink to the Roots, Stand Over's link and the hound's orders None; hound
+  commands are Beast and usable while silenced; Gnaw Away takes a Magic
+  shield first (every dispellable shield is Magic), else one Magic buff at
+  random (never an undispellable one); Pack Oath's 30% on the hound adds
+  to its own 30% (the zone rule `on_anchor`); Guard's 15% counts toward the
+  80% redirect cap; Lichen Mantle absorbs 4,500 and may be cast on the
+  keeper; Briarcut 2,100 over a 1.5 s cast.

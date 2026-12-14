@@ -215,7 +215,8 @@ pub struct ForcedMotion {
 }
 impl ForcedMotion {
     /// Whether the rules could hold it for a unit in a roster of
-    /// `roster_len`: only a charge follows a unit, which is in the roster;
+    /// `roster_len`: only a charge or a leap follows a unit, which is in the
+    /// roster;
     /// its spell makes moves of its kind; only a leap or a dash makes its
     /// unit untargetable.
     pub fn is_valid(&self, roster_len: usize) -> bool {
@@ -223,8 +224,10 @@ impl ForcedMotion {
             && (1..=MAX_MOTION_TICKS).contains(&self.remaining_ticks)
             && match self.goal {
                 MotionGoal::Point(point) => crate::arena::ground_point_in_bounds(point),
+                // A charge, or a companion's leap at a unit (Bowl Over and
+                // Stand Over, ADR 0111 amended), chases its target.
                 MotionGoal::Unit { actor, stop_mm } => {
-                    self.kind == Displacement::Charge
+                    matches!(self.kind, Displacement::Charge | Displacement::Leap)
                         && actor < roster_len
                         && stop_mm <= crate::arena::MAX_GROUND_COORD as u32
                 }

@@ -2090,3 +2090,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** one pass. Important (fixed): Brimming's self-damage broke controls on the Riftcaller; the bot list put Rift Bolt above every spender. Minor (fixed): the 75% stack claim (needs two Riftcallers), six missing tests, each side's cap checked, Seamrend raising Brimming's burn, a misnamed test. Then a breakdown found the bot casting beside a free melee (Chainbite, Severed Word): fixed in the bot list.
 - **Learnings:** for a caster, measure completed casts against interrupts before reading a win rate; a 1.5 s cast next to a melee with an interrupt almost never lands.
 - **Next Recommended Slice:** the Riftcaller's slice 3 (looks, tooltips, docs); caster-versus-melee balance for the user.
+
+## 2026-12-14 — Class kits Phase 3, Wildkeeper slice 1: data, behaviour tests and bot
+- **Branch / Commit:** `auto/wildkeeper-core` (worktree `/home/kskel/pitborn-plague`)
+- **Base / PR:** `auto/riftcaller-core` (#245), stacked beside #247–#252
+- **Lane:** A
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 steps a–c for the Wildkeeper; its kit questions answered with the scan's recommendations while the user slept (BACKLOG).
+- **Changes:** `wildkeeper.toml` (the kit, the hound, both passives); `on_anchor` zone rule (Pack Oath's reduction on the hound alone); `kit_rule = true` passives may have no effects (typos still fail); the hound may leap to its owner (Stand Over on the keeper); `ForcedMotion::is_valid` accepts a companion leaping at a unit (snapshots with a hound mid-leap were refused); bots measure relayed abilities' range from the hound; `CompanionOrder`, `CompanionOrderNot`, `NoFreeEnemyWithin`; `bots/wildkeeper.toml`; 26 behaviour tests, a wire test, a scenario, a proof against the Necromancer; rules version 46; golden hash re-pinned (spell indices moved).
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1739 Rust, 856 Vitest, headless winner 0 with every scenario and proof, smoke, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass. Wire fix correct and at the shared check; data right (10 abilities). Important (fixed): Drowsing Pollen cast on enemies carrying the keeper's own Gnawing Brambles. Minor (fixed): a filter, empty passives allowed silently, hound health in docs, PROTOCOL's unit goals, Gnaw Away's wording. The first implementer stalled mid-fix with nothing running; a second finished it.
+- **Learnings:** if an implementer stops changing files and runs nothing for a long time, stop it and hand the state to a fresh one with a list of what to check.
+- **Next Recommended Slice:** join the Wildkeeper into the newest line, then its slice 3.
