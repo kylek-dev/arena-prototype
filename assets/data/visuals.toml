@@ -1146,7 +1146,7 @@ aura = { motes = 8, radius = 0.5, height = 1.15, size = 0.07, spin = 0.75, bob =
 tint = { core = "ember-5", glow = "gold-3" }
 clip = "cast"
 cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.2 }
-impact = { shards = 8, size = 0.55, duration_ms = 300, brightness = 2.0 }
+impact = { shards = 8, size = 0.55, duration_ms = 300, periodic = 0.45, brightness = 2.0 }
 ground = { points = 9, size = 0.92, width = 0.08, spin = 0.08, phases = [0.8, 1.6, 1.3], brightness = 1.6 }
 
 # Fold Shut: the execute, no flight; space snaps shut on the target in
@@ -2082,3 +2082,304 @@ aura = { motes = 8, radius = 0.95, height = 0.04, size = 0.05, spin = 0.3, bob =
 # fighter while its beat is open (the Tidesinger's Call and Response).
 [tempo]
 beat = "on-the-beat"
+
+# ---- The Wildkeeper (Phase 3 step e; docs/classes/wildkeeper.md) -------
+#
+# The deep woods: a pale lichen core (leaf-6, -7), pollen and sap gold
+# (gold-5, -6) or pale heartwood (sand-7) over a deep moss shade (leaf-1),
+# amber sap (gold-3) or black bark (night-5). Apart from the PlagueDoctor's
+# poison (bright green over the mid greens leaf-2 to -4, bile yellow over
+# green): no glow of the Wildkeeper is a mid green, and none of it
+# borrows the Necromancer's teal, the Tidesinger's sea or the Riftcaller's
+# sky. Nothing is brown: bark is drawn black (night-5), heartwood pale.
+# Its relayed heals keep the relay thread (relay_thread.rs) from the hound
+# to the ally; the hound's commands burst on their target with no flight
+# from the keeper (the hound acts, not the keeper's hand), and its leaps
+# (Bowl Over, Stand Over) leave a ribbon behind the hound. Stand Over's
+# link pulses from the friend to the hound each time it takes a share of a
+# blow (ADR 0113), along the same ribbon look. Every spell and command
+# plays the cast gesture (a call to the hound); Sink to the Roots, Trade
+# Ground and Loping Stride play none (no sink clip; the run plays from the
+# movement). It holds nothing: a caster with no weapon of its own (ADR
+# 0127), and no weapon swings.
+# The Rootbound Hound has looks of its own (the `units` entry below): its
+# bite, its regrowth, its lichen eyes on the placeholder body, and its
+# orders, which only its keeper sees: a ward ring on the ally it guards, a
+# snapping ring at the feet of the enemy it harries, and a burst on the
+# hound as it comes back to heel. Enemies see the hound's bites, leaps and
+# the controls it lays like anything else.
+# Nothing here changes who sees what: a unit hidden from a viewer draws
+# no flash, arc, flight, motes or trail (spell_vfx.rs, ADR 0109, 0112).
+# Proposed, pending the user's review (docs/UI-REVIEW.md).
+
+# Seedbloom: a small lichen seed lobbed to the ally, then four buds turning
+# slowly about the waist for the 12 s, a small bloom on each pulse.
+[vfx.seedbloom]
+tint = { core = "leaf-6", glow = "leaf-1" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "orb", size = 0.1, speed = 22.0, max_flight_ms = 420, arc = 0.7, tail = 0.6, brightness = 1.8 }
+impact = { shards = 4, size = 0.35, duration_ms = 320, periodic = 0.5, brightness = 1.6 }
+aura = { motes = 4, radius = 0.38, height = 0.65, size = 0.05, spin = 0.25, bob = 0.15, brightness = 1.2 }
+
+# Heartwood Mend: the big heal, a gold sap glow growing through the 2 s
+# cast, a heavy arcing drop of sap and the kit's largest healing burst.
+[vfx.heartwood-mend]
+tint = { core = "gold-6", glow = "gold-3" }
+clip = "cast"
+cast = { size = 0.28, pulse_hz = 1.5, flash_ms = 260, brightness = 2.2 }
+projectile = { shape = "orb", size = 0.18, speed = 18.0, max_flight_ms = 460, arc = 0.6, tail = 1.2, brightness = 2.2 }
+impact = { shards = 11, size = 0.85, duration_ms = 440, brightness = 2.2 }
+
+# Pack Oath: an eight-pointed glyph of moss turning slowly in the 8 m ring
+# that follows the hound, a small bloom on each ally it heals each second,
+# and a low ring of lichen motes about the hound while the ring is on it.
+[vfx.pack-oath]
+tint = { core = "leaf-7", glow = "leaf-1" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 300, brightness = 2.2 }
+impact = { shards = 4, size = 0.4, duration_ms = 320, periodic = 0.5, brightness = 1.6 }
+ground = { points = 8, size = 0.9, width = 0.08, spin = 0.05, phases = [1.0, 1.2, 1.0], brightness = 1.5 }
+aura = { motes = 6, radius = 0.72, height = 0.3, size = 0.06, spin = 0.15, bob = 0.05, brightness = 1.2 }
+
+# Lichen Mantle: pale lichen plates on black bark, nine large motes close
+# about the body, turning backwards, while the shield holds.
+[vfx.lichen-mantle]
+tint = { core = "leaf-7", glow = "night-5" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.13, speed = 24.0, max_flight_ms = 400, arc = 0.4, tail = 0.8, brightness = 1.8 }
+impact = { shards = 7, size = 0.55, duration_ms = 360, brightness = 1.8 }
+aura = { motes = 9, radius = 0.38, height = 1.0, size = 0.08, spin = -0.25, bob = 0.3, brightness = 1.2 }
+
+# Stand Over: the hound's leap to the friend leaves a pale heartwood
+# ribbon, a burst as they are healed, two guard-lights over them while
+# the link lasts, and a pulse from the friend to the hound along the link
+# for each share of a blow it takes.
+[vfx.stand-over]
+tint = { core = "sand-7", glow = "gold-3" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+impact = { shards = 9, size = 0.7, duration_ms = 400, brightness = 2.0 }
+aura = { motes = 2, radius = 0.85, height = 1.35, size = 0.1, spin = 0.9, bob = 0.05, brightness = 1.6 }
+trail = { width = 0.45, duration_ms = 420, height = 0.9, brightness = 1.8 }
+
+# Briarcut: the basic cast, a thorned pale-green shard on a black trail, a
+# small burst of thorns.
+[vfx.briarcut]
+tint = { core = "leaf-7", glow = "night-5" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 2.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.16, speed = 34.0, max_flight_ms = 380, arc = 0.05, tail = 1.8, brightness = 2.2 }
+impact = { shards = 6, size = 0.45, duration_ms = 280, brightness = 1.8 }
+
+# Gnawing Brambles: black brambles burst from the ground under the enemy
+# (no flight) and climb its legs for the 6 s, turning the other way, a
+# small burst of thorns on each pulse.
+[vfx.gnawing-brambles]
+tint = { core = "leaf-6", glow = "night-5" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 1.8 }
+impact = { shards = 7, size = 0.5, duration_ms = 300, periodic = 0.4, brightness = 1.8 }
+aura = { motes = 6, radius = 0.3, height = 0.45, size = 0.06, spin = -0.3, bob = 0.3, brightness = 1.2 }
+
+# Sharp Bark: a hound command; the keeper calls, the bark bursts on the
+# enemy whose cast it stops (no flight: the hound barks, not the hand).
+[vfx.sharp-bark]
+tint = { core = "gold-5", glow = "night-5" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
+impact = { shards = 10, size = 0.5, duration_ms = 280, brightness = 2.0 }
+
+# Bowl Over: the hound's leap leaves a ribbon of black bark, a heavy burst
+# as it knocks the enemy flat, and a tight quick ring of pale stars over
+# its head while the stun lasts.
+[vfx.bowl-over]
+tint = { core = "sand-7", glow = "night-5" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+impact = { shards = 12, size = 0.85, duration_ms = 380, brightness = 2.4 }
+aura = { motes = 5, radius = 0.18, height = 2.2, size = 0.05, spin = 0.8, bob = 0.15, brightness = 1.6 }
+trail = { width = 0.4, duration_ms = 380, height = 0.6, brightness = 1.8 }
+
+# Drowsing Pollen: a slow drift of gold pollen through the 1.7 s cast,
+# floating high to the enemy, then dim pollen rocking over its head
+# while it sleeps.
+[vfx.drowsing-pollen]
+tint = { core = "gold-5", glow = "leaf-1" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 1.0, flash_ms = 240, brightness = 1.8 }
+projectile = { shape = "orb", size = 0.15, speed = 12.0, max_flight_ms = 520, arc = 0.8, tail = 0.8, brightness = 1.6 }
+impact = { shards = 6, size = 0.5, duration_ms = 320, brightness = 1.6 }
+aura = { motes = 6, radius = 0.35, height = 1.95, size = 0.05, spin = 0.1, bob = 0.35, brightness = 0.9 }
+
+# Bristling Howl: a four-pointed glyph round the hound, brightest in its
+# 0.4 s warning (the telegraph enemies can read), a burst on each enemy
+# feared and a ring of gold motes whirling backwards about their heads
+# while the fear lasts.
+[vfx.bristling-howl]
+tint = { core = "gold-6", glow = "night-5" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+impact = { shards = 7, size = 0.55, duration_ms = 320, brightness = 1.8 }
+ground = { points = 4, size = 1.0, width = 0.1, spin = 0.0, phases = [1.4, 2.0, 0.6], brightness = 1.8 }
+aura = { motes = 5, radius = 0.45, height = 1.7, size = 0.06, spin = -0.6, bob = 0.2, brightness = 1.4 }
+
+# Send the Hound: the keeper's call, a brief gold flash; the order itself
+# is the hound's own mark (its `units` entry), seen by its keeper.
+[vfx.send-the-hound]
+tint = { core = "gold-5", glow = "leaf-1" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+
+# Heaving Roots: a ring of roots swept all round the keeper at the feet,
+# low ribbons behind each enemy thrown, and still root motes gripping the
+# feet while the root lasts.
+[vfx.heaving-roots]
+tint = { core = "sand-7", glow = "leaf-1" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+swing = { arc = 360.0, radius = 3.0, width = 0.5, height = 0.3, tilt = 0.0, duration_ms = 380, brightness = 1.8 }
+impact = { shards = 8, size = 0.6, duration_ms = 320, brightness = 1.8 }
+aura = { motes = 8, radius = 0.5, height = 0.05, size = 0.07, spin = 0.0, bob = 0.08, brightness = 1.3 }
+trail = { width = 0.35, duration_ms = 380, height = 0.4, brightness = 1.6 }
+
+# Sink to the Roots: a wide, still bed of lichen motes where the keeper
+# sank for the 4 s, and a streak from there to the hound as it rises
+# beside it (no clip: no sink clip exists).
+[vfx.sink-to-the-roots]
+tint = { core = "leaf-7", glow = "leaf-1" }
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 280, brightness = 2.0 }
+impact = { shards = 4, size = 0.35, duration_ms = 300, periodic = 0.4, brightness = 1.4 }
+aura = { motes = 10, radius = 0.75, height = 0.04, size = 0.07, spin = 0.08, bob = 0.0, brightness = 1.3 }
+trail = { width = 0.5, duration_ms = 520, height = 0.3, brightness = 1.6 }
+
+# Mossguard: moss and bark plates about the arms, eight motes turning
+# slowly at the chest for the 8 s.
+[vfx.mossguard]
+tint = { core = "leaf-6", glow = "night-5" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+aura = { motes = 8, radius = 0.6, height = 1.15, size = 0.09, spin = 0.5, bob = 0.1, brightness = 1.2 }
+
+# Sap Draught: a gold glint at the hand and a warm sap burst on the
+# keeper.
+[vfx.sap-draught]
+tint = { core = "gold-6", glow = "leaf-1" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 1.8 }
+impact = { shards = 7, size = 0.55, duration_ms = 360, brightness = 1.8 }
+
+# Trade Ground: a lichen streak each way as the keeper and the hound swap
+# (no clip: no swap clip exists).
+[vfx.trade-ground]
+tint = { core = "leaf-7", glow = "leaf-1" }
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+trail = { width = 0.4, duration_ms = 460, height = 1.0, brightness = 1.8 }
+
+# Loping Stride: quick gold motes at the feet of the keeper and the hound
+# for the 4 s (no clip: the run plays from the movement).
+[vfx.loping-stride]
+tint = { core = "gold-5", glow = "leaf-1" }
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+aura = { motes = 5, radius = 0.4, height = 0.08, size = 0.05, spin = 1.6, bob = 0.03, brightness = 1.4 }
+
+# Gnaw Away: the hound tears at the enemy, a wide shatter of heartwood and
+# sap, the ward it rips off (the kit's widest burst).
+[vfx.gnaw-away]
+tint = { core = "sand-7", glow = "gold-3" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+impact = { shards = 14, size = 0.9, duration_ms = 380, brightness = 2.2 }
+
+# Draw Out the Venom: a quick pale mote to the ally and a burst of lichen
+# and amber as the venom is drawn.
+[vfx.draw-out-the-venom]
+tint = { core = "leaf-7", glow = "gold-3" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 1.8 }
+projectile = { shape = "orb", size = 0.12, speed = 26.0, max_flight_ms = 380, arc = 0.4, tail = 0.8, brightness = 1.8 }
+impact = { shards = 8, size = 0.55, duration_ms = 340, brightness = 1.8 }
+
+# Sheltering Canopy: a broad nine-pointed leaf glyph in the 6 m circle,
+# shown while it is cast and while it stands, and five broad leaves
+# drifting wide and high over each ally inside.
+[vfx.sheltering-canopy]
+tint = { core = "leaf-6", glow = "leaf-1" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 1.0, flash_ms = 280, brightness = 2.0 }
+ground = { points = 9, size = 0.95, width = 0.07, spin = 0.02, phases = [1.0, 1.2, 0.9], brightness = 1.5 }
+aura = { motes = 5, radius = 0.85, height = 2.4, size = 0.09, spin = -0.1, bob = 0.15, brightness = 1.2 }
+
+# Harry (the hound's slowing bite while it harries): a small snap on the
+# bitten enemy and gold motes snapping at its feet while the slow lasts.
+[vfx.harry]
+tint = { core = "gold-5", glow = "night-5" }
+impact = { shards = 4, size = 0.35, duration_ms = 260, periodic = 0.6, brightness = 1.6 }
+aura = { motes = 7, radius = 0.3, height = 0.05, size = 0.05, spin = -1.2, bob = 0.05, brightness = 1.2 }
+
+# The Rootbound Hound's own looks: a short low bite in lichen and black
+# bark and a small burst on what it bites; a burst of lichen as it
+# regrows; two lichen-green eyes while it stands, low (a hound's head);
+# and its orders: a sign above it for everyone, a ring on the unit an
+# order marks for its keeper.
+[vfx.hound-bite]
+tint = { core = "leaf-6", glow = "night-5" }
+clip = "attack"
+swing = { arc = 65.0, radius = 0.8, width = 0.14, height = 0.7, tilt = 60.0, duration_ms = 180, brightness = 1.0 }
+impact = { shards = 3, size = 0.22, duration_ms = 160, brightness = 1.0 }
+
+[vfx.hound-regrow]
+tint = { core = "leaf-7", glow = "leaf-1" }
+impact = { shards = 10, size = 0.75, duration_ms = 480, brightness = 2.0 }
+
+[vfx.hound-eyes]
+tint = { core = "leaf-6", glow = "leaf-1" }
+aura = { motes = 2, radius = 0.09, height = 1.0, size = 0.035, spin = 0.15, bob = 0.02, brightness = 1.4 }
+
+# Guard: a slow ward ring of heartwood lights at the guarded ally's waist,
+# a burst as the order is given.
+[vfx.hound-guard]
+tint = { core = "sand-7", glow = "gold-3" }
+impact = { shards = 5, size = 0.45, duration_ms = 320, brightness = 1.6 }
+aura = { motes = 3, radius = 0.7, height = 0.5, size = 0.07, spin = 0.3, bob = 0.04, brightness = 1.3 }
+
+# Harry: a quick gold ring snapping at the harried enemy's feet, turning
+# backwards, a burst as the order is given.
+[vfx.hound-harry]
+tint = { core = "gold-5", glow = "night-5" }
+impact = { shards = 5, size = 0.4, duration_ms = 300, brightness = 1.6 }
+aura = { motes = 3, radius = 0.5, height = 0.15, size = 0.06, spin = -0.9, bob = 0.04, brightness = 1.3 }
+
+# Heel: a burst of lichen on the hound as its keeper calls it back.
+[vfx.hound-heel]
+tint = { core = "leaf-7", glow = "leaf-1" }
+impact = { shards = 4, size = 0.4, duration_ms = 300, brightness = 1.6 }
+
+# The order above the hound, for everyone (the kit's shield and fang, as
+# motes until it has icons): Guard, a steady square of four heartwood
+# lights turning slowly over its back; Harry, two gold points spinning
+# fast the other way, like bared teeth.
+[vfx.hound-guard-sign]
+tint = { core = "sand-7", glow = "gold-3" }
+aura = { motes = 4, radius = 0.13, height = 1.45, size = 0.06, spin = 0.2, bob = 0.03, brightness = 1.5 }
+
+[vfx.hound-harry-sign]
+tint = { core = "gold-5", glow = "night-5" }
+aura = { motes = 2, radius = 0.09, height = 1.4, size = 0.065, spin = -1.55, bob = 0.05, brightness = 1.5 }
+
+# Per summoned unit (ADR 0110, 0127; the Ghoul's above): and for a
+# companion (ADR 0111), its order as a sign above it for everyone
+# (`guard_sign`, `harry_sign`), and its orders' marks for its owner alone:
+# `guard`, motes on the ally it guards; `harry`, motes on the enemy it
+# harries (an `Attack` order); each bursting on that unit as the order is
+# given; `heel`, a burst on the companion as its owner calls it back.
+[units.rootbound_hound]
+swing = "hound-bite"
+rise = "hound-regrow"
+body = "hound-eyes"
+guard = "hound-guard"
+harry = "hound-harry"
+heel = "hound-heel"
+guard_sign = "hound-guard-sign"
+harry_sign = "hound-harry-sign"

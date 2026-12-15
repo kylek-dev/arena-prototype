@@ -2210,3 +2210,24 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** one pass: determinism and aggregations verified by recomputation for five classes; no data or bot file changed. Important (fixed): a report claim that the melee classes lead 2v2 (the Nightblade and the Necromancer do). Minor (fixed): notes could be overwritten, the printed build profile, win% definitions, overlapping control counted twice, worker panics, a stronger report test.
 - **Learnings:** a side-bias check needs many seeds: 10-21 at seeds 1–8 became 131-117 at 1–64.
 - **Next Recommended Slice:** the Wildkeeper's slice 3 (fixing review findings), then 4.3.
+
+## 2026-12-15 — Class kits Phase 3, Wildkeeper slice 3: looks, tooltips, guide and docs
+- **Branch / Commit:** `auto/wildkeeper-visuals` (worktree `/home/kskel/pitborn-plague`)
+- **Base / PR:** `auto/join-wildkeeper` (#254), stacked beside #257 and #258
+- **Lane:** B
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 steps e, f and g for the Wildkeeper (faster recipe: one slice).
+- **Changes:** `visuals.toml` looks for 21 abilities and Harry's bite; hound commands burst on their target with no flight; ribbons for Bowl Over and Stand Over, Stand Over's link pulse; glyphs for Pack Oath and Bristling Howl; a hound `units` entry (bite, regrowth, eyes; Guard and Harry signs above the hound for every viewer, a ring on the unit for the keeper; Heel bursts only on a command); an instant zone's first pulse plays the cast gesture and later pulses only burst (Pack Oath, Crimson Font, Ashfall Breach with a new `periodic`, Fume Flask); Essence bar leaf-6; the look-alike test covers the hound's marks; three placeholders, relayed areas named by the hound, a snapshot, the guide checked; kit file, ADRs 0108, 0111, 0121, 0127, ABILITIES, ART-PRODUCTION, UI-REVIEW. The first run stopped at the usage limit and resumed after it reset.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1865 Rust, 879 Vitest, headless winner 0, smoke, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass. Important (fixed): the zone-pulse change took the only gesture from four instant zone spells and Ashfall Breach's hit bursts; order marks were shown to the keeper only, against the kit's counterplay (a design change the run may not make). Minor (fixed): Heel bursting when an order lapsed, the Essence bar matching the friendly frame glow, the hound's marks outside the look-alike test. 12 numbers checked.
+- **Learnings:** when a kit file's counterplay names what enemies see, treat it as a requirement for the looks.
+- **Next Recommended Slice:** the final join (this branch with #258), then 4.3's summary.
+
+## 2026-12-15 — Join: the Wildkeeper's looks with Phase 4.1 and 4.2
+- **Branch / Commit:** `auto/join-final` (worktree `/home/kskel/pitborn-sunwarden`)
+- **Base / PR:** `auto/balance-all-classes` (#258), merging `auto/wildkeeper-visuals` (#259)
+- **Lane:** A (merge only)
+- **Task:** one line with every slice of the plan before 4.3's summary.
+- **Changes:** BACKLOG and ITERATION-LOG kept both sides; `spells.js` regenerated. Rules 48, protocol 44.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1875 Rust, 882 Vitest, headless winner 0 with all nine class proofs, smoke, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** none needed: conflicts only in planning files and a generated table.
+- **Next Recommended Slice:** 4.3, the summary for the user.

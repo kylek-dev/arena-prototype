@@ -447,3 +447,30 @@ it("a spend mark needs a beat on the resource and a cost inside the pool", () =>
   expect(spendMark("a", "Lilt", 0, classes, spells)).toBeNull();
   expect(spendMark("a", "Mana", 100, classes, spells)).toBeNull();
 });
+
+it("the Wildkeeper's Life Essence bar is its own (pale lichen) and bare: no finisher, threshold, health cost or beat", () => {
+  const wildkeeper = classRow("wildkeeper");
+  const [essence] = wildkeeper.resources;
+  expect(wildkeeper.resources.map((r) => r.id)).toEqual(["LifeEssence"]);
+  // It regenerates and spends as it goes; none of the marks' patterns
+  // applies, so the bar stays bare (proposed, docs/classes/wildkeeper.md).
+  expect(finisherMark("wildkeeper", "LifeEssence", essence.max)).toBeNull();
+  expect(thresholdMark("wildkeeper", "LifeEssence", essence.max)).toBeNull();
+  expect(costMark("wildkeeper", "LifeEssence", essence.max)).toBeNull();
+  expect(spendMark("wildkeeper", "LifeEssence", essence.max)).toBeNull();
+  const unit = {
+    id: "wk",
+    name: "Wildkeeper",
+    health: 20_000,
+    maxHealth: wildkeeper.healthPool,
+    resource: essence.start,
+    maxResource: essence.max,
+    resources: [{ id: essence.id, value: essence.start, max: essence.max }],
+    classId: "wildkeeper",
+  };
+  const { container } = render(<UnitFrame role="target" unit={unit} />);
+  expect(container.querySelector(".second-resource")).toBeNull();
+  const primary = screen.getByRole("meter", { name: "target resource" });
+  expect(primary.getAttribute("data-resource")).toBe("LifeEssence");
+  expect(primary.querySelector(".resource-mark")).toBeNull();
+});

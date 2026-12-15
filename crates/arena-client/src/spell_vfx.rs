@@ -30,7 +30,12 @@
 //! apart from its school and ask the caster's character for a clip
 //! (ADR 0127); a class's weapon swings draw their own look the same way,
 //! and so do a summoned unit's (its claw), with a burst as it rises and
-//! motes marking its body while it stands (the registry's `units`).
+//! motes marking its body while it stands (the registry's `units`); a
+//! companion's order shows as a sign above it to everyone, and to its
+//! owner also as motes on the unit the order marks and a burst as each
+//! order is given (ADR 0111). An instant zone spell that neither hits nor
+//! heals itself gestures on its zone's first pulse; each later pulse
+//! bursts like a pulse over time, with no flash or gesture from its caster.
 //!
 //! Hiding (ADR 0109, 0112): nothing is drawn for a unit this player must
 //! not see. The server already drops events naming a hidden unit; here a
@@ -50,6 +55,7 @@ use arena_sim::{
     auras::AuraEffect,
     classes::Class,
     spells::{SpellId, SpellType, SummonId},
+    summons::Order,
     zones::Phase,
 };
 use bevy::{
@@ -99,6 +105,21 @@ pub(crate) enum Of {
     /// A caster paying a spell's health cost, in the registry's
     /// `costs.health` look (ADR 0108: the Bloodbinder's Lifeprice).
     HealthCost,
+    /// A companion's order as its owner gives it (ADR 0111: the Rootbound
+    /// Hound's Guard, Harry and Heel), in its unit's look for that order.
+    Order(SummonId, Cue),
+}
+
+/// Which order of a companion a look marks (the registry's `units`
+/// `guard`, `harry` and `heel`, on the unit the order marks, and
+/// `guard_sign` and `harry_sign`, above the companion).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Cue {
+    Guard,
+    Harry,
+    Heel,
+    GuardSign,
+    HarrySign,
 }
 
 impl Registry {
@@ -112,6 +133,13 @@ impl Registry {
             Of::Rise(kind) => self.unit(kind).and_then(|unit| unit.rise.as_ref()),
             Of::Proc(spell) => self.proc_look(spell),
             Of::HealthCost => self.health_cost(),
+            Of::Order(kind, cue) => self.unit(kind).and_then(|unit| match cue {
+                Cue::Guard => unit.guard.as_ref(),
+                Cue::Harry => unit.harry.as_ref(),
+                Cue::Heel => unit.heel.as_ref(),
+                Cue::GuardSign => unit.guard_sign.as_ref(),
+                Cue::HarrySign => unit.harry_sign.as_ref(),
+            }),
         }
     }
 }
@@ -224,6 +252,11 @@ pub(crate) struct Effects {
     /// Where each unit was last drawn, by actor: a summon eaten this tick
     /// is gone from the drawing.
     seen: Vec<Option<Vec3>>,
+    /// The order each standing companion of this player last held, by
+    /// actor (its kind and owner too, so a place another unit takes
+    /// starts afresh), and the tick it held until: a change bursts its
+    /// order's look ([`note_orders`]).
+    orders: Vec<Option<(SummonId, usize, Order, u64)>>,
 }
 
 impl Default for Effects {
@@ -259,6 +292,7 @@ impl Effects {
             completed: Vec::with_capacity(crate::MAX_ACTORS),
             spreads: Vec::with_capacity(crate::MAX_ACTORS),
             seen: vec![None; crate::MAX_ACTORS],
+            orders: vec![None; crate::MAX_ACTORS],
         }
     }
 
@@ -325,6 +359,7 @@ impl Effects {
     /// replaced (a new match or hub, or a slot taken by someone else).
     pub(crate) fn forget_gestures(&mut self) {
         self.gestures.fill(None);
+        self.orders.fill(None);
     }
 
     fn ask(&mut self, actor: usize, tick: u64, clip: ClipName) {
@@ -370,7 +405,13 @@ pub(crate) fn on_blow(practice: &mut Practice, actor: usize, target: usize, sour
         return;
     };
     let look = Registry::embedded().look(spell);
-    if matches!(source, Source::Periodic(_)) {
+    // A pulse of a lasting zone (Pack Oath, Crimson Font, Ashfall Breach,
+    // Fume Flask: an instant spell whose own effects neither hit nor heal,
+    // so no `CastCompleted` shows it) is its cast's only gesture on its
+    // first pulse; every later one bursts like a pulse over time, with no
+    // flash or gesture from its caster each second.
+    let later_pulse = zone_pulse(spell) && !first_pulse(practice, actor, spell);
+    if matches!(source, Source::Periodic(_)) || later_pulse {
         if let Some(impact) = look.parts.impact
             && impact.periodic > 0.0
             && practice.shows(target)
@@ -392,6 +433,53 @@ pub(crate) fn on_blow(practice: &mut Practice, actor: usize, target: usize, sour
         practice.push_zap(lightning::Zap::new(actor, target, tick));
     }
     strike(practice, actor, target, spell);
+}
+
+/// Whether a direct blow of `spell` can only be a pulse of its lasting
+/// zone: its zone's rules hit or heal and its own effects do neither.
+fn zone_pulse(spell: SpellId) -> bool {
+    use arena_sim::spells::SpellEffect;
+    let blow = |effect: &SpellEffect| {
+        matches!(
+            effect,
+            SpellEffect::Damage { .. } | SpellEffect::Heal { .. }
+        )
+    };
+    let def = spell.spell();
+    def.zone_rules().flat_map(|rule| &rule.effects).any(&blow)
+        && !def.effects.iter().any(|effect| match effect {
+            SpellEffect::Conditional {
+                effects, otherwise, ..
+            } => effects.iter().chain(otherwise).any(&blow),
+            other => blow(other),
+        })
+}
+
+/// Whether a pulse of `actor`'s zone of `spell` comes within its first
+/// interval (its first `Tick`, or an `Enter` before it): the zone the arena
+/// holds now has run no longer than that, or, gone already, never could.
+fn first_pulse(practice: &Practice, actor: usize, spell: SpellId) -> bool {
+    let Some(zone) = spell
+        .spell()
+        .area
+        .as_ref()
+        .and_then(|area| area.zone.as_ref())
+    else {
+        return false;
+    };
+    let interval = zone.interval_ticks.max(1);
+    let mut held = practice
+        .arena
+        .fighters()
+        .get(actor)
+        .into_iter()
+        .flat_map(|fighter| &fighter.areas)
+        .filter(|area| area.spell == spell && area.stage == arena_sim::zones::Stage::Zone)
+        .peekable();
+    if held.peek().is_none() {
+        return zone.duration_ticks <= interval;
+    }
+    held.any(|area| zone.duration_ticks.saturating_sub(area.remaining_ticks) <= interval)
 }
 
 /// What an aura or a control `actor`'s `spell` laid on `target` draws
@@ -1165,6 +1253,135 @@ pub(crate) fn draw(
     }
 }
 
+/// The companion at `actor`, while it stands, if its kind has order looks
+/// (ADR 0111): its kind, its owner, its order now and the tick that order
+/// holds until.
+fn companion_order(
+    practice: &Practice,
+    registry: &Registry,
+    actor: usize,
+) -> Option<(SummonId, usize, Order, u64)> {
+    let fighter = practice.arena.fighters().get(actor)?;
+    let unit = fighter.unit?;
+    if fighter.health == 0 {
+        return None;
+    }
+    let looks = registry.unit(unit.kind)?;
+    let ordered = [
+        &looks.guard,
+        &looks.harry,
+        &looks.heel,
+        &looks.guard_sign,
+        &looks.harry_sign,
+    ];
+    if ordered.iter().all(|look| look.is_none()) {
+        return None;
+    }
+    let order = unit.order_at(practice.arena.tick());
+    Some((unit.kind, unit.owner, order, unit.order_until))
+}
+
+/// The look of `order` on a companion of `kind`, and the unit it marks:
+/// the ally guarded, the enemy harried, or the companion called to heel.
+fn order_mark(kind: SummonId, order: Order, companion: usize) -> Option<(Of, usize)> {
+    match order {
+        Order::Guard { ally } => Some((Of::Order(kind, Cue::Guard), ally)),
+        Order::Attack { target } => Some((Of::Order(kind, Cue::Harry), target)),
+        Order::Free => Some((Of::Order(kind, Cue::Heel), companion)),
+        Order::Hold { .. } => None,
+    }
+}
+
+/// The sign above a companion of `kind` holding `order`, for everyone:
+/// Guard's or Harry's; at heel or holding an enemy, none.
+const fn order_sign(kind: SummonId, order: Order) -> Option<Of> {
+    match order {
+        Order::Guard { .. } => Some(Of::Order(kind, Cue::GuardSign)),
+        Order::Attack { .. } => Some(Of::Order(kind, Cue::HarrySign)),
+        Order::Free | Order::Hold { .. } => None,
+    }
+}
+
+/// Whether `order`, held until `until` by a companion of `kind` owned by
+/// `owner`, has run out by itself now, the way the rules end it (ADR
+/// 0111): its time up, its unit fallen, gone or hidden, or a harried unit
+/// beyond the companion's leash from its owner. A companion back at heel
+/// after such an order was not called back.
+fn lapsed(
+    practice: &Practice,
+    kind: SummonId,
+    owner: usize,
+    (order, until): (Order, u64),
+    shows: &impl Fn(usize) -> bool,
+) -> bool {
+    let aim = match order {
+        Order::Attack { target } | Order::Hold { target } => target,
+        Order::Guard { ally } => ally,
+        Order::Free => return true,
+    };
+    let fighters = practice.arena.fighters();
+    let (Some(aimed), Some(owner)) = (fighters.get(aim), fighters.get(owner)) else {
+        return true;
+    };
+    let leash = u64::from(kind.unit().leash_mm);
+    practice.arena.tick() >= until
+        || aimed.health == 0
+        || !shows(aim)
+        || (matches!(order, Order::Attack { .. })
+            && owner
+                .position
+                .distance_squared(aimed.position)
+                .unsigned_abs()
+                > leash.pow(2))
+}
+
+/// Bursts the look of each new order this player gives its companions
+/// (ADR 0111) on the unit it marks, when the viewer sees it: Guard on the
+/// ally, Harry on the enemy, Heel on the companion. A companion back at
+/// heel because its order ran out ([`lapsed`]) was not called and does not
+/// burst. A companion first seen, one regrown or one in a place another
+/// unit held starts afresh, unburst.
+fn note_orders(practice: &mut Practice, registry: &Registry, shows: &impl Fn(usize) -> bool) {
+    let count = practice
+        .arena
+        .fighters()
+        .len()
+        .min(practice.vfx.orders.len());
+    for actor in 0..count {
+        let now = companion_order(practice, registry, actor).filter(|held| held.1 == 0);
+        let before = practice.vfx.orders[actor];
+        practice.vfx.orders[actor] = now;
+        let (Some((kind, owner, order, _)), Some((was, was_owner, was_order, was_until))) =
+            (now, before)
+        else {
+            continue;
+        };
+        if was != kind || was_owner != owner || was_order == order {
+            continue;
+        }
+        if order == Order::Free && lapsed(practice, kind, owner, (was_order, was_until), shows) {
+            continue;
+        }
+        let Some((of, unit)) = order_mark(kind, order, actor) else {
+            continue;
+        };
+        if registry
+            .look_of(of)
+            .and_then(|look| look.parts.impact)
+            .is_none()
+            || !shows(unit)
+        {
+            continue;
+        }
+        let tick = practice.arena.tick();
+        let seed = hash(
+            tick as u32,
+            (actor as u32) ^ ((unit as u32) << 8) ^ 0x0d_0000,
+        );
+        practice.vfx.impact(unit, of, 1.0, seed);
+    }
+}
+
 /// The hand a unit's cast glows in and its projectiles leave from.
 fn hand(registry: &Registry, unit: &GlobalTransform) -> Vec3 {
     let [right, up, forward] = registry.body.hand;
@@ -1203,6 +1420,7 @@ pub(crate) fn build(
             *slot = Some(unit.translation());
         }
     }
+    note_orders(practice, registry, &shows);
     let fighters = practice.arena.fighters();
 
     // Cast glows: on the hand of each shown unit casting or channelling.
@@ -1326,6 +1544,16 @@ pub(crate) fn build(
     // what is left, its unit's and the frame's.
     let mut auras = 0;
     let mut marked: Vec<(usize, usize)> = Vec::new();
+    // The units this player's companions' orders mark (ADR 0111), seen by
+    // their owner alone: (the unit, its order's look, its slot once its
+    // own auras are drawn).
+    let mut ordered: Vec<(usize, Of, usize)> = (0..fighters.len())
+        .filter_map(|actor| {
+            let (kind, owner, order, _) = companion_order(practice, registry, actor)?;
+            let (of, unit) = order_mark(kind, order, actor)?;
+            (owner == 0 && unit != actor).then_some((unit, of, usize::MAX))
+        })
+        .collect();
     for (actor, fighter) in fighters.iter().enumerate() {
         let Some(unit) = drawn.at(actor) else {
             continue;
@@ -1355,6 +1583,9 @@ pub(crate) fn build(
         if fighter.unit.is_some() {
             marked.push((actor, slot));
         }
+        for mark in ordered.iter_mut().filter(|mark| mark.0 == actor) {
+            mark.2 = slot;
+        }
     }
     for (actor, slot) in marked {
         if auras >= limits.auras {
@@ -1370,6 +1601,45 @@ pub(crate) fn build(
                 .and_then(|summon| registry.unit(summon.kind))
                 .and_then(|unit| unit.body.as_ref()),
         ) else {
+            continue;
+        };
+        let Some(part) = look.parts.aura else {
+            continue;
+        };
+        motes(out, look, &part, unit.translation(), slot, view, now);
+        auras += 1;
+    }
+    // Every companion's order as a sign above it, for everyone (ADR 0111:
+    // anyone may read it), at its own height whatever its auras.
+    for actor in 0..fighters.len() {
+        if auras >= limits.auras {
+            break;
+        }
+        let Some((kind, _, order, _)) = companion_order(practice, registry, actor) else {
+            continue;
+        };
+        let (Some(unit), Some(look)) = (
+            drawn.at(actor).filter(|_| shows(actor)),
+            order_sign(kind, order).and_then(|of| registry.look_of(of)),
+        ) else {
+            continue;
+        };
+        let Some(part) = look.parts.aura else {
+            continue;
+        };
+        motes(out, look, &part, unit.translation(), 0, view, now);
+        auras += 1;
+    }
+    // Then the orders' marks on the units they mark, from what slots are
+    // left (a unit not drawn above, hidden or fallen, has none).
+    for (actor, of, slot) in ordered {
+        if auras >= limits.auras {
+            break;
+        }
+        if slot >= limits.auras_per_unit.min(8) {
+            continue;
+        }
+        let (Some(unit), Some(look)) = (drawn.at(actor), registry.look_of(of)) else {
             continue;
         };
         let Some(part) = look.parts.aura else {

@@ -421,6 +421,16 @@
   --bar-color: var(--pal-cerulean-1);
   --spark: var(--pal-teal-5);
 }
+/* Life Essence is pale lichen (the Wildkeeper, ADR 0127): a light
+   green-grey with a pollen-gold spark, far lighter than a healthy health
+   bar's leaf green (leaf-4) above it, and apart from a low one's ember,
+   the primary's sky, the friendly frame glow's teal and the cast bar's
+   gold beneath (the Wildkeeper never channels, so the channel bar's teal
+   never sits under it). */
+.resource-track[data-resource="LifeEssence"] .resource-fill {
+  --bar-color: var(--pal-leaf-6);
+  --spark: var(--pal-gold-5);
+}
 /* Each second resource's colour, by its data id; one not named here is
    teal, never the primary's sky or health's leaf. */
 .second-resource-track {
@@ -487,6 +497,9 @@
 }
 .resource-track[data-resource="Cadence"] .resource-mark {
   --spark: var(--pal-teal-5);
+}
+.resource-track[data-resource="LifeEssence"] .resource-mark {
+  --spark: var(--pal-gold-5);
 }
 
 /* The spark on a fill's leading edge: a short tapered streak, a small

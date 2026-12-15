@@ -1373,8 +1373,30 @@ fn resource_row(indent: &str, resource: &data::ResourceData) -> String {
     } else {
         format!(", castGains: [{}]", cast_gains.join(", "))
     };
+    // Gains as each pulse of a named ability's heal over time restores
+    // health (`OnHealTick`, for `{tick_gain}`, ADR 0121): Seedbloom's 2
+    // Life Essence.
+    let tick_gains: Vec<String> = resource
+        .gains
+        .iter()
+        .filter(|gain| {
+            gain.trigger == data::GainTrigger::OnHealTick
+                && gain.while_aura.is_none()
+                && gain.unless_aura.is_none()
+        })
+        .flat_map(|gain| {
+            gain.abilities.iter().map(move |ability| {
+                format!("{{ ability: {}, amount: {} }}", quote(ability), gain.amount)
+            })
+        })
+        .collect();
+    let tick_gains = if tick_gains.is_empty() {
+        String::new()
+    } else {
+        format!(", tickGains: [{}]", tick_gains.join(", "))
+    };
     format!(
-        "{indent}{{ id: {}, max: {}, start: {}{aura_gains}{cast_gains} }},\n",
+        "{indent}{{ id: {}, max: {}, start: {}{aura_gains}{cast_gains}{tick_gains} }},\n",
         quote(&resource.id),
         resource.max,
         resource.start
@@ -2278,6 +2300,10 @@ export type ResourceRow = {{
    * naming it, ADR 0108): Score the Air's 10 Flux. Tooltips name them
    * (`{{cast_gain}}`, ADR 0121). */
   readonly castGains?: readonly {{ readonly ability: SpellKey; readonly amount: number }}[];
+  /** Gains as each pulse of one of its class's heals over time restores
+   * health (`OnHealTick` naming it, ADR 0108): Seedbloom's 2 Life
+   * Essence. Tooltips name them (`{{tick_gain}}`, ADR 0121). */
+  readonly tickGains?: readonly {{ readonly ability: SpellKey; readonly amount: number }}[];
 }};
 
 /** One class (docs/ABILITIES.md, ADR 0095); `index` is its number on the wire. */
@@ -2764,6 +2790,11 @@ fn the_table_lists_every_anchor_kind_and_the_cast_gains() {
     // Score the Air's Flux, given as it is cast.
     assert!(table.contains(
         "{ id: \"Flux\", max: 100, start: 0, castGains: [{ ability: \"score_the_air\", amount: 10 }] }"
+    ));
+    // Seedbloom's Life Essence, given by each pulse that restores health
+    // (`{tick_gain}`).
+    assert!(table.contains(
+        "{ id: \"LifeEssence\", max: 100, start: 60, tickGains: [{ ability: \"seedbloom\", amount: 2 }] }"
     ));
 }
 

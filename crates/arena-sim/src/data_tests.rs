@@ -7334,6 +7334,186 @@ fn tooltip_templates_read_zone_pulls_shield_breaks_and_cleanse_rewards() {
     }
 }
 
+/// The placeholders Wildkeeper step f added (ADR 0121, amended): a
+/// relayed ability's reach from the companion, a heal over time's pulse
+/// gain, a proc's internal cooldown, and `{guard}` on a companion's order
+/// by target. Read from the shipped Wildkeeper's abilities, refused on an
+/// ability without them; the page's filler has the same tests on
+/// synthetic spells.
+#[test]
+fn tooltip_templates_read_relays_pulse_gains_proc_cooldowns_and_companion_guards() {
+    let data = CombatData::embedded();
+    let class = data.class_of(Class::Wildkeeper).unwrap();
+    let ability = |id: &str| class.abilities.iter().find(|a| a.id == id).unwrap();
+    for (id, template) in [
+        ("seedbloom", "{relay} {tick_gain}"),
+        ("heartwood_mend", "{relay}"),
+        ("harry_bite", "{proc_cooldown} {proc_cooldown.1}"),
+        ("send_the_hound", "{guard} {guard.1}"),
+    ] {
+        let errors = crate::tooltip::check(template, ability(id), Some(class));
+        assert!(errors.is_empty(), "{id}: {template}: {errors:?}");
+    }
+    let probe = ability("briarcut");
+    for (template, expected) in [
+        ("{relay}", "the ability has no relay"),
+        ("{tick_gain}", "the ability has no tick_gain"),
+        ("{proc_cooldown}", "no effect of the ability has a"),
+        ("{guard}", "no effect of the ability has a"),
+    ] {
+        let errors = crate::tooltip::check(template, probe, Some(class));
+        assert!(
+            errors.iter().any(|e| e.contains(expected)),
+            "{template}: {errors:?}"
+        );
+    }
+    // An `Always` relay has no reach of its own (Bowl Over goes wherever
+    // the hound reaches); a heal over time no gain rule names (Sink to the
+    // Roots') gives nothing per pulse; without a class, no gain rule.
+    for (id, template) in [
+        ("bowl_over", "{relay}"),
+        ("sink_to_the_roots", "{tick_gain}"),
+    ] {
+        assert!(
+            !crate::tooltip::check(template, ability(id), Some(class)).is_empty(),
+            "{id}: {template}"
+        );
+    }
+    assert!(!crate::tooltip::check("{tick_gain}", ability("seedbloom"), None).is_empty());
+}
+
+/// The Wildkeeper's guide (Phase 3 step f, ADR 0124) says what its data
+/// does: Life Essence's bounds, start and regeneration, Seedbloom's pulse
+/// gain, Briarcut's and each bite's; Heartwood Mend's cast and Stand
+/// Over's gate; Mossguard's reduction and time, Sink to the Roots' time
+/// and the peels' caps; Pack Oath's cap and ring. A retune that leaves one
+/// of its typed numbers stale fails here.
+#[test]
+fn the_wildkeeper_guide_matches_its_data() {
+    let data = CombatData::embedded();
+    let class = data.class_of(Class::Wildkeeper).unwrap();
+    let guide = &class.guide;
+    assert!(guide.checked);
+    let ability = |id: &str| {
+        class
+            .abilities
+            .iter()
+            .find(|a| a.id == id)
+            .unwrap_or_else(|| panic!("{id}"))
+    };
+    let seconds = |ms: u32| format!("{}", f64::from(ms) / 1_000.0);
+    let contains = |text: &str, phrase: &str| {
+        assert!(text.contains(phrase), "{phrase:?} in {text:?}");
+    };
+    // Resource: Life Essence's bounds, start and regeneration, the gains.
+    let essence = &class.resources[0];
+    assert_eq!(essence.id, "LifeEssence");
+    let regen = essence.regen.unwrap();
+    assert_eq!(regen.every_ms, 1_000, "the guide says a second");
+    let gain = |trigger: GainTrigger| {
+        essence
+            .gains
+            .iter()
+            .find(|gain| gain.trigger == trigger)
+            .unwrap()
+    };
+    let pulse = gain(GainTrigger::OnHealTick);
+    assert_eq!(pulse.abilities, ["seedbloom"]);
+    let bite = gain(GainTrigger::OnPetHit).amount;
+    let briarcut = ability("briarcut")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::GainResource { amount, .. } => Some(*amount),
+            _ => None,
+        })
+        .unwrap();
+    for phrase in [
+        format!(
+            "Life Essence 0–{}, {} at the start, +{} a second",
+            essence.max, essence.start, regen.amount
+        ),
+        format!("Seedbloom pulses that heal +{}", pulse.amount),
+        format!("Briarcut +{briarcut}"),
+        format!("each hound bite +{bite}"),
+    ] {
+        contains(&guide.resource, &phrase);
+    }
+    // The burst: Heartwood Mend's cast, Stand Over's gate.
+    let mend = seconds(ability("heartwood_mend").cast_time_ms);
+    let below = ability("stand_over")
+        .conditions
+        .iter()
+        .find_map(|c| match c {
+            ConditionData::TargetHealthBelow { percent } => Some(*percent),
+            _ => None,
+        })
+        .unwrap();
+    for phrase in [
+        format!("Heartwood Mend ({mend} s)"),
+        format!("Stand Over below {below}%"),
+    ] {
+        contains(&guide.burst, &phrase);
+    }
+    // The defensive trade: Mossguard, Sink to the Roots, the peels' caps.
+    let (moss, moss_ms) = ability("mossguard")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::DamageTaken {
+                percent,
+                duration_ms,
+                ..
+            } => Some((percent.unsigned_abs(), *duration_ms)),
+            _ => None,
+        })
+        .unwrap();
+    let sink = ability("sink_to_the_roots")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::Immunity { duration_ms, .. } => Some(*duration_ms),
+            _ => None,
+        })
+        .unwrap();
+    let cap = |id: &str| ability(id).area.as_ref().unwrap().max_targets;
+    assert_eq!(cap("bristling_howl"), cap("heaving_roots"));
+    for phrase in [
+        format!("Mossguard ({moss}%, {} s)", seconds(moss_ms)),
+        format!("Sink to the Roots ({} s)", seconds(sink)),
+        format!(
+            "Bristling Howl and Heaving Roots each peel up to {}",
+            cap("heaving_roots")
+        ),
+    ] {
+        contains(&guide.defensive, &phrase);
+    }
+    // Pack Oath's cap and ring, Heartwood Mend's cast in the counterplay.
+    let oath = ability("pack_oath").area.as_ref().unwrap();
+    let ring = crate::tooltip::radius_mm(&oath.shape).unwrap() / 1_000;
+    let said = |points: &[String], phrase: &str| {
+        assert!(
+            points.iter().any(|point| point.contains(phrase)),
+            "{phrase:?} in {points:?}"
+        );
+    };
+    said(
+        &guide.counterplay,
+        &format!(
+            "Pack Oath heals {} inside the hound's {ring} m ring",
+            oath.max_targets
+        ),
+    );
+    said(
+        &guide.counterplay,
+        &format!("Interrupt Heartwood Mend's {mend} s cast"),
+    );
+    said(
+        &guide.strengths,
+        &format!("a group heal for {}", oath.max_targets),
+    );
+}
+
 /// The placeholders Riftcaller step f added (ADR 0121, amended): an
 /// anchor kind's lifetime, cap (raised, on the ability raising it) and
 /// reach, a cast gain, a zone's rule damage, pulse and slow, a passive
@@ -7563,7 +7743,8 @@ fn every_shipped_class_has_a_complete_guide() {
             || class.id == "riftcaller"
             || class.id == "plaguedoctor"
             || class.id == "bloodbinder"
-            || class.id == "tidesinger";
+            || class.id == "tidesinger"
+            || class.id == "wildkeeper";
         assert_eq!(guide.checked, checked, "{}: guide.checked", class.id);
     }
 }
@@ -10664,7 +10845,7 @@ const WILDKEEPER_KIT: &str = include_str!("../../../docs/classes/wildkeeper.md")
 /// silenced; the hound's effects, Sink to the Roots and Stand Over are
 /// undispellable and every other lasting Nature effect is Magic (decided
 /// 2026-12-14, proposed). Playable (its bots play the kit, ADR 0126), its
-/// guide unchecked until step f. Names and shapes only, never numbers.
+/// guide checked in step f. Names and shapes only, never numbers.
 #[test]
 fn the_wildkeeper_data_holds_its_kit_file() {
     use crate::dispel::DispelType;
@@ -10763,7 +10944,7 @@ fn the_wildkeeper_data_holds_its_kit_file() {
     }
     assert!(file.playable && !file.fixture);
     assert!(data.is_playable(Class::Wildkeeper) && data.is_offered(Class::Wildkeeper));
-    assert!(!file.guide.checked, "checked in step f");
+    assert!(file.guide.checked, "checked in step f");
 }
 
 /// The shipped rules with the Wildkeeper's file alone, with one edit.

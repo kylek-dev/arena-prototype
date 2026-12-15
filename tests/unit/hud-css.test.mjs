@@ -386,3 +386,17 @@ test('a unit frame is the same size with and without a second resource (ADR 0094
   assert.match(css, /\.unit-frame > :is\(\.cast-track, \.cast-ending\)\s*\{[^}]*top:\s*calc\(100% \+ 2px \+ var\(--second-extra, 0px\)\);/);
   assert.match(css, /\.opponent-list \.unit-frame\s*\{\s*margin-bottom:\s*calc\(33px \+ var\(--second-room\)\);/);
 });
+
+test("the Wildkeeper's Life Essence bar has a swatch of its own, not another bar's or the friendly frame glow's (ADR 0108)", () => {
+  // Declarations only: comments may name other swatches.
+  const css = readFileSync(new URL('../../web/src/features/unit-frames/unit-frames.css', import.meta.url), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+  const fill = css.match(/\.resource-track\[data-resource="LifeEssence"\] \.resource-fill\s*\{([^}]*)\}/)[1];
+  const essence = fill.match(/--bar-color:\s*var\(--pal-([a-z]+-\d+)\)/)[1];
+  assert.equal(essence, 'leaf-6');
+  const bars = [...css.matchAll(/--bar-color:\s*var\(--pal-([a-z]+-\d+)\)/g)].map((m) => m[1]);
+  assert.equal(bars.filter((bar) => bar === essence).length, 1);
+  assert.notEqual(css.match(/--side:\s*var\(--pal-([a-z]+-\d+)\)/)[1], essence);
+});
