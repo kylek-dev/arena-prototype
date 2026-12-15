@@ -56,7 +56,7 @@ import { partyDropText, rewardChatLines } from "../domain/rewards";
 import { ratingChangeText } from "../domain/ranked";
 import { loadRanked } from "../state/ranked";
 import { HUB_REFUSALS, OUT_OF_HUB, hubRequests, type HubState } from "../domain/hub";
-import { classChoice } from "../state/class-choice";
+import { classChoice, customChoice, customClass, leaveCustomClass } from "../state/class-choice";
 
 type TextSocket = {
   readyState: number;
@@ -82,8 +82,14 @@ export type QueueDeps = {
   onWorldLeft?(): void;
   /** The class this player chose (a data id, ADR 0097): sent with every
    * queue, lobby and challenge request and to each new connection. Without
-   * it the door plays the default class. */
+   * it the door plays the player default. */
   classChoice?(): string | null;
+  /** The class a custom lobby plays (slice 4.1): a class kept for custom
+   * matches chosen there, else `classChoice`. Sent with lobby requests and
+   * as the standing choice while in a lobby. */
+  customClass?(): string | null;
+  /** The player is out of their custom lobby: its own choice ends. */
+  onLobbyLeft?(): void;
 };
 
 const GUEST_KEY = "arena.guest";
@@ -110,12 +116,18 @@ function loadGuest(deps: QueueDeps) {
 export function createQueue(deps: QueueDeps) {
   const state = createStore<QueueState>(IDLE_QUEUE);
   const playClass = () => deps.classChoice?.() ?? undefined;
+  /** The class for a custom lobby (slice 4.1). */
+  const lobbyClass = () => deps.customClass?.() ?? playClass();
+  /** The standing choice the door holds: the lobby's while in one. */
+  const heldClass = () => (state.get().lobby ? lobbyClass() : playClass());
   /** A request written while offline, carrying the class chosen now rather
    * than then (ADR 0097): a newer choice is never overridden by an old one. */
   const withCurrentClass = (message: string) => {
-    const chosen = playClass();
-    if (!chosen || !message.includes('"class"')) return message;
+    if (!message.includes('"class"')) return message;
     const parsed = JSON.parse(message) as Record<string, unknown>;
+    const chosen =
+      parsed.type === "create_lobby" || parsed.type === "join_lobby" ? lobbyClass() : playClass();
+    if (!chosen) return message;
     return parsed.type !== "set_class" && "class" in parsed
       ? JSON.stringify({ ...parsed, class: chosen })
       : message;
@@ -209,8 +221,9 @@ export function createQueue(deps: QueueDeps) {
       next.send(requests.hello(guest));
       update({ connection: "online" });
       // The class goes first, so a party member's choice counts when the
-      // leader queues; requests below carry it too.
-      const chosen = playClass();
+      // leader queues; requests below carry it too. The lobby's own choice
+      // while in one, as `classChanged` sends (slice 4.1).
+      const chosen = heldClass();
       if (chosen) next.send(requests.setClass(chosen));
       // An ignore sent on the old connection gets no answer here; one still
       // waiting to be sent does, and comes before the replays below.
@@ -431,6 +444,7 @@ export function createQueue(deps: QueueDeps) {
           lobby: null,
           notice: message.reason === "kicked" ? "kicked" : null,
         });
+        deps.onLobbyLeft?.();
         break;
       case "invite": {
         // One prompt per friend, the newest kept; a few at most.
@@ -581,7 +595,7 @@ export function createQueue(deps: QueueDeps) {
     /** Hosts a new private custom lobby. */
     createLobby(mode: QueueMode = "1v1") {
       update({ notice: null });
-      request(requests.createLobby(mode, playClass()));
+      request(requests.createLobby(mode, lobbyClass()));
     },
     /** Joins a friend's private custom lobby; `false` when the code cannot be one. */
     joinLobby(text: string) {
@@ -591,7 +605,7 @@ export function createQueue(deps: QueueDeps) {
         return false;
       }
       update({ notice: null });
-      request(requests.joinLobby(code, playClass()));
+      request(requests.joinLobby(code, lobbyClass()));
       return true;
     },
     leaveLobby() {
@@ -658,7 +672,7 @@ export function createQueue(deps: QueueDeps) {
     /** Tells an open connection the class chosen now (ADR 0097); a new
      * connection is told when it opens. */
     classChanged() {
-      const chosen = playClass();
+      const chosen = heldClass();
       // Sent as is: a choice is not a request that makes a listening
       // connection's end news to the player.
       if (chosen && socket?.readyState === OPEN && state.get().connection === "online")
@@ -779,14 +793,18 @@ export function browserQueue(onMatch: (ticket: MatchTicket) => void, onWorldLeft
     onMatch,
     onWorldLeft,
     classChoice: () => classChoice.get(),
+    customClass: customChoice,
+    onLobbyLeft: leaveCustomClass,
   });
   // Arrow keys choose as they move (the radio pattern): tell the door once
   // the choice settles, well inside its message budget.
   let settle: ReturnType<typeof setTimeout> | undefined;
-  classChoice.subscribe(() => {
+  const changed = () => {
     clearTimeout(settle);
     settle = setTimeout(() => queue.classChanged(), 300);
-  });
+  };
+  classChoice.subscribe(changed);
+  customClass.subscribe(changed);
   return queue;
 }
 

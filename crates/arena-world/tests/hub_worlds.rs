@@ -446,6 +446,13 @@ async fn a_challenge_seats_each_player_in_the_class_they_chose() {
     )
     .await;
     assert_eq!(refusal(&mut ann).await, "class_unavailable");
+    // Nor is the test class, kept for custom matches (slice 4.1).
+    say(
+        &mut ann,
+        r#"{"type":"challenge","handle":"Guest#0033","class":"test"}"#.into(),
+    )
+    .await;
+    assert_eq!(refusal(&mut ann).await, "class_custom_only");
     // The refused requests challenged nobody: the next one is the first.
     say(
         &mut ann,
@@ -459,7 +466,11 @@ async fn a_challenge_seats_each_player_in_the_class_they_chose() {
     // The challenger changes class while the challenge waits: the newer
     // choice is the one the match plays. A refused `set_class` after it
     // proves the door has taken it (one connection's requests keep order).
-    say(&mut ann, r#"{"type":"set_class","class":"test"}"#.into()).await;
+    say(
+        &mut ann,
+        r#"{"type":"set_class","class":"nightblade"}"#.into(),
+    )
+    .await;
     say(&mut ann, r#"{"type":"set_class","class":"nope"}"#.into()).await;
     assert_eq!(refusal(&mut ann).await, "unknown_class");
     say(
@@ -468,6 +479,21 @@ async fn a_challenge_seats_each_player_in_the_class_they_chose() {
     )
     .await;
     assert_eq!(refusal(&mut bo).await, "unknown_class");
+    // Nor may an accepter holding the test class (slice 4.1), with the
+    // answer naming it or not.
+    say(
+        &mut bo,
+        r#"{"type":"answer_challenge","from":"Guest#0032","accept":true,"class":"test"}"#.into(),
+    )
+    .await;
+    assert_eq!(refusal(&mut bo).await, "class_custom_only");
+    say(&mut bo, r#"{"type":"set_class","class":"test"}"#.into()).await;
+    say(
+        &mut bo,
+        r#"{"type":"answer_challenge","from":"Guest#0032","accept":true}"#.into(),
+    )
+    .await;
+    assert_eq!(refusal(&mut bo).await, "class_custom_only");
     // Still open: a refused answer did not answer it.
     say(
         &mut bo,
@@ -489,7 +515,7 @@ async fn a_challenge_seats_each_player_in_the_class_they_chose() {
     let classes = seat_classes(&key, &tickets[0].1);
     assert_eq!(
         classes[tickets[0].0],
-        Class::Test,
+        Class::Nightblade,
         "the challenger's latest choice, made after challenging"
     );
     assert_eq!(
@@ -501,7 +527,8 @@ async fn a_challenge_seats_each_player_in_the_class_they_chose() {
 
 /// The class this player chooses applies in the hub at once (ADR 0128):
 /// the world swaps their fighter on `SetClass`, one the door would offer;
-/// a test fixture is ignored.
+/// a class it does not offer (the test class, kept for custom matches;
+/// slice 4.1) is refused with `ClassNotOffered`, in the `Hello` or later.
 #[tokio::test]
 async fn a_class_choice_in_the_hub_swaps_the_fighter_at_once() {
     use arena_protocol::WireClass;
@@ -541,19 +568,12 @@ async fn a_class_choice_in_the_hub_swaps_the_fighter_at_once() {
             .encode(),
         )
     };
-    // A fixture first (ignored), then the Gladiator.
-    world.send(choose(Class::TestMelee)).await.unwrap();
     world.send(choose(Class::Gladiator)).await.unwrap();
     loop {
         let ServerMessage::Snapshot(snapshot) = next_world(&mut world).await else {
             continue;
         };
         let fighter = &snapshot.fighters[actor];
-        assert_ne!(
-            fighter.class.0,
-            Class::TestMelee,
-            "a fixture is never played"
-        );
         if fighter.class.0 == Class::Gladiator {
             assert_eq!(
                 fighter.health,
@@ -562,5 +582,35 @@ async fn a_class_choice_in_the_hub_swaps_the_fighter_at_once() {
             break;
         }
     }
+    // The test class is refused, and the connection closed (slice 4.1).
+    world.send(choose(Class::Test)).await.unwrap();
+    loop {
+        match next_world(&mut world).await {
+            ServerMessage::Error(code) => {
+                assert_eq!(code, arena_protocol::ErrorCode::ClassNotOffered);
+                break;
+            }
+            ServerMessage::Snapshot(snapshot) => {
+                assert_eq!(snapshot.fighters[actor].class.0, Class::Gladiator);
+            }
+            _ => {}
+        }
+    }
     drop(world);
+    // So is a `Hello` naming it, or a fixture (the same hub ticket).
+    for refused in [Class::Test, Class::TestMelee] {
+        let (mut world, _) = connect_async(play.as_str()).await.unwrap();
+        let hello = ClientMessage::Hello {
+            protocol: PROTOCOL_VERSION,
+            ticket: from_hex(&ticket).unwrap(),
+            appearance: None,
+            class: Some(WireClass(refused)),
+        };
+        world.send(Message::binary(hello.encode())).await.unwrap();
+        assert_eq!(
+            next_world(&mut world).await,
+            ServerMessage::Error(arena_protocol::ErrorCode::ClassNotOffered),
+            "{refused:?}"
+        );
+    }
 }

@@ -664,6 +664,13 @@ pub struct ClassData {
     /// bots never pick. Not the default class. Default `false`.
     #[serde(default)]
     pub fixture: bool,
+    /// Kept for custom matches (slice 4.1 of the class kits plan, ADR 0095
+    /// amendment): a playable class that custom lobbies (and development
+    /// matches) seat but queued, ranked and challenge matches, hub worlds,
+    /// practice and bots never offer. The test class says so. Not the
+    /// player default. Default `false`.
+    #[serde(default)]
+    pub custom_only: bool,
     /// Classes whose abilities open this class's kit, in order, defined
     /// once in their own files (ADR 0095). An included class may not
     /// include others. Default none.
@@ -3400,12 +3407,26 @@ impl CombatData {
         self.class_of(class).is_some_and(|class| class.playable)
     }
 
-    /// Whether `class` is offered to players and bots: playable and not a
-    /// test fixture (ADR 0099). The class picker lists only these, and bots
-    /// pick only these.
+    /// Whether `class` is offered to players and bots everywhere outside
+    /// custom matches (queued, ranked and challenge matches, hub worlds,
+    /// practice): playable, not a test fixture (ADR 0099) and not
+    /// custom-only (slice 4.1). The class picker lists only these outside
+    /// a custom lobby, and bots pick only these.
     pub fn is_offered(&self, class: Class) -> bool {
         self.class_of(class)
+            .is_some_and(|class| class.playable && !class.fixture && !class.custom_only)
+    }
+
+    /// Whether a player may choose `class` for a custom match: playable and
+    /// not a test fixture, so a custom-only class (the test class) too.
+    pub fn is_offered_in_custom(&self, class: Class) -> bool {
+        self.class_of(class)
             .is_some_and(|class| class.playable && !class.fixture)
+    }
+
+    /// Whether `class` is kept for custom matches (`custom_only`, slice 4.1).
+    pub fn is_custom_only(&self, class: Class) -> bool {
+        self.class_of(class).is_some_and(|class| class.custom_only)
     }
 
     /// The ability `spell` is: one of a class file's, or a shared one of
@@ -4199,6 +4220,16 @@ fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
             "{at}: `fixture`: a test fixture is a class a seat may play; it cannot say `playable = false`"
         ));
     }
+    if class.custom_only && !class.playable {
+        errors.push(format!(
+            "{at}: `custom_only`: a class kept for custom matches is one a seat may play; it cannot say `playable = false`"
+        ));
+    }
+    if class.custom_only && class.fixture {
+        errors.push(format!(
+            "{at}: `custom_only`: a test fixture is never offered, so it needs no `custom_only`"
+        ));
+    }
     if class.abilities.is_empty() && class.includes.is_empty() && class.playable {
         errors.push(format!(
             "{at}: `abilities` is empty; a class without a kit says `playable = false`"
@@ -4549,6 +4580,18 @@ fn build_kits(
         Some((path, class)) if class.fixture => errors.push(format!(
             "{path}: class `{default}`: the default class cannot be a test fixture"
         )),
+        Some(_) => {}
+    }
+    // Players and bots who choose nothing play this one (slice 4.1). A
+    // data set without its file (a loader test's) seats no players.
+    let player = Class::PLAYER_DEFAULT.id();
+    match classes.iter().find(|(_, class)| class.id == player) {
+        None => {}
+        Some((path, class)) if !class.playable || class.fixture || class.custom_only => {
+            errors.push(format!(
+                "{path}: class `{player}`: the player default class must be offered (playable, not `fixture`, not `custom_only`)"
+            ))
+        }
         Some(_) => {}
     }
     kits

@@ -1027,6 +1027,9 @@ export type ClassRow = {
   /** A test fixture (ADR 0099): playable, but not offered in the class
    * picker. */
   readonly fixture: boolean;
+  /** Kept for custom matches (slice 4.1): the custom lobby's picker
+   * offers it; queues, challenges, the hub and practice do not. */
+  readonly customOnly: boolean;
   readonly healthPool: number;
   readonly resources: readonly ResourceRow[];
   /** Classes whose abilities open its kit. */
@@ -1097,6 +1100,7 @@ export type ClassGuide = {
 
 export declare const DATA_VERSION: string;
 export declare const DEFAULT_CLASS: string;
+export declare const PLAYER_DEFAULT_CLASS: string;
 export declare const MAX_AMOUNT: number;
 export declare const DEFAULT_HEALTH: number;
 export declare const DEFAULT_RESOURCES: readonly ResourceRow[];

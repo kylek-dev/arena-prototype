@@ -170,6 +170,8 @@ export const CHALLENGE_REFUSALS: ReadonlySet<string> = new Set([
   "challenge_gone",
   "unknown_class",
   "class_unavailable",
+  "class_custom_only",
+  "party_class_custom_only",
 ]);
 /** ... and those no other request gets. */
 export const CHALLENGE_ONLY_REFUSALS: ReadonlySet<string> = new Set([
@@ -677,9 +679,17 @@ const NOTICES: Record<string, string> = {
     "You left a ranked match, so ranked is closed to you for a few minutes. Unranked queues are open.",
   unknown_class: "The server does not know that class. Choose another class.",
   class_unavailable: "That class is in development and cannot be played yet. Choose another class.",
+  class_custom_only:
+    "The test kit is for custom matches only. Choose another class for queues and challenges.",
+  party_class_custom_only:
+    "A party member has the test kit chosen, which is for custom matches only. They need another class before the party can queue.",
 };
-/** The door's refusals of a class choice (ADR 0097). */
-export const CLASS_REFUSALS: ReadonlySet<string> = new Set(["unknown_class", "class_unavailable"]);
+/** The door's refusals of a class choice (ADR 0097, slice 4.1). */
+export const CLASS_REFUSALS: ReadonlySet<string> = new Set([
+  "unknown_class",
+  "class_unavailable",
+  "class_custom_only",
+]);
 /** What to tell about a challenge between this player and `with`: one's own
  * (`mine`) or another's. */
 export function challengeText({ with: other, code, mine }: ChallengeNotice) {
@@ -718,6 +728,7 @@ export function challengeText({ with: other, code, mine }: ChallengeNotice) {
       return "Too many challenges. Please wait a moment and try again.";
     case "unknown_class":
     case "class_unavailable":
+    case "class_custom_only":
       return NOTICES[code];
     default:
       return "The challenge could not be made.";

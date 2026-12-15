@@ -45,6 +45,7 @@ const LOBBY_NOTICES = new Set([
   "spectators_occupied",
   "unknown_class",
   "class_unavailable",
+  "class_custom_only",
 ]);
 
 /** This member's class (ADR 0097): shown in one line, with the picker
@@ -57,7 +58,7 @@ function LobbyClass() {
     <section className="custom-lobby-class" aria-label="Your class">
       <div className="custom-lobby-class-row">
         <span className="custom-lobby-code-label">Your class</span>
-        <ChosenClass />
+        <ChosenClass custom />
         <Button
           size="1"
           variant="soft"
@@ -71,7 +72,7 @@ function LobbyClass() {
       </div>
       {/* Kept in the page while closed, so the toggle always names it. */}
       <div id={picker} hidden={!open}>
-        <ClassPicker label="Your class" />
+        <ClassPicker label="Your class" custom />
       </div>
     </section>
   );

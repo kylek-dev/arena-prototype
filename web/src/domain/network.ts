@@ -94,6 +94,7 @@ const ENDED: Record<string, string> = {
   MatchFull: "That seat is taken.",
   expired: "The match link has expired.",
   Replaced: "This seat is now playing in another tab or window.",
+  ClassNotOffered: "That class cannot be played here.",
 };
 export function matchMessage(
   state: LinkState,
@@ -200,7 +201,14 @@ export function matchMessage(
 }
 
 /** Errors after which retrying cannot help: the seat is gone for good. */
-const FINAL_ERRORS = new Set(["MatchOver", "BadTicket", "VersionMismatch", "MatchFull"]);
+const FINAL_ERRORS = new Set([
+  "MatchOver",
+  "BadTicket",
+  "VersionMismatch",
+  "MatchFull",
+  // Retrying with the same class cannot help (protocol 44).
+  "ClassNotOffered",
+]);
 export function isFinalError(error: string | null) {
   return !!error && FINAL_ERRORS.has(error);
 }
@@ -238,7 +246,7 @@ export function countdownSeconds(deadline: number | null, now: number): number |
 }
 
 /** Must match `arena_protocol::PROTOCOL_VERSION`. */
-export const PROTOCOL_VERSION = 43;
+export const PROTOCOL_VERSION = 44;
 /** `ServerMessage::Error` codes in declaration order (`[3, index]`). */
 export const ERROR_CODES = [
   "VersionMismatch",
@@ -250,6 +258,7 @@ export const ERROR_CODES = [
   "HelloTimeout",
   "ServerShutdown",
   "Replaced",
+  "ClassNotOffered",
 ] as const;
 
 function varint(value: number): number[] {

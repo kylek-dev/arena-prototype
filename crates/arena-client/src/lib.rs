@@ -117,8 +117,9 @@ fn grow_fighter_visuals(
 struct Practice {
     arena: Arena,
     /// The class the player plays in a practice round (ADR 0128): the
-    /// class they chose when it is one a seat may be offered, else the
-    /// default class; their teammates and opponents play the default class.
+    /// class they chose when it is one practice offers, else the player
+    /// default (slice 4.1); their teammates and opponents play the player
+    /// default too, never the test class.
     player_class: Class,
     previous: Vec<Vec3>,
     movement: Vec2,
@@ -176,27 +177,37 @@ struct Practice {
     turned: Option<f32>,
 }
 impl Default for Practice {
+    /// The first practice round: everyone the player default class (slice
+    /// 4.1) until the page names the chosen class.
     fn default() -> Self {
-        Self::new(&arena_map::colosseum(), 1)
+        Self::playing(&arena_map::colosseum(), 1, Class::PLAYER_DEFAULT)
     }
 }
 impl Practice {
     /// A fresh round on `map`, which must already be valid, everyone
-    /// playing the default class.
+    /// playing the rules' default class (the test kit): tests play its
+    /// spells. Players never get it ([`Self::playing`]).
+    #[cfg(test)]
     fn new(map: &MapFile, size: usize) -> Self {
-        Self::playing(map, size, Class::DEFAULT)
+        Self::seated(map, vec![Class::DEFAULT; size * 2])
     }
 
     /// A fresh round on `map` in which the player (actor 0) plays
-    /// `class` (ADR 0128) and everyone else the default class. A class the
-    /// picker may not offer (in development, or a test fixture) plays the
-    /// default class instead.
+    /// `class` (ADR 0128) and everyone else the player default class. A
+    /// class practice does not offer (in development, a test fixture, or
+    /// kept for custom matches like the test class; slice 4.1) plays the
+    /// player default instead.
     fn playing(map: &MapFile, size: usize, class: Class) -> Self {
-        let class = practice_class(class);
-        let mut classes = vec![Class::DEFAULT; size * 2];
+        let mut classes = vec![Class::PLAYER_DEFAULT; size * 2];
         if let Some(player) = classes.first_mut() {
-            *player = class;
+            *player = practice_class(class);
         }
+        Self::seated(map, classes)
+    }
+
+    /// A fresh round on `map` seating `classes` (the player first).
+    fn seated(map: &MapFile, classes: Vec<Class>) -> Self {
+        let class = classes[0];
         let arena = Arena::seated(map.layout.clone(), &classes)
             .expect("validated map, practice size and offered class");
         let facings = spawn_facings(arena.fighters());
@@ -759,13 +770,13 @@ fn rebuild_venue(
     orbit.eye = None;
 }
 /// The class a practice round gives the player for the chosen `class`:
-/// that class when the picker may offer it, else the default class (ADR
-/// 0128).
+/// that class when practice offers it, else the player default (ADR 0128,
+/// slice 4.1): never a fixture or the test class, kept for custom matches.
 fn practice_class(class: Class) -> Class {
     if arena_sim::data::CombatData::embedded().is_offered(class) {
         class
     } else {
-        Class::DEFAULT
+        Class::PLAYER_DEFAULT
     }
 }
 
@@ -3484,7 +3495,7 @@ mod tests {
         // Practice: a second Mend on self pressed 12 ticks before the first
         // lands is held, not rejected.
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .add_systems(FixedUpdate, simulate);
         {
@@ -3517,7 +3528,7 @@ mod tests {
     #[test]
     fn stop_casting_cancels_the_active_cast_and_is_harmless_when_idle() {
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .add_systems(FixedUpdate, simulate);
         // Mend on self (no target needed); the pool is not spent at start.
@@ -3601,7 +3612,7 @@ mod tests {
         let build = || {
             let mut app = App::new();
             app.add_plugins(MinimalPlugins)
-                .init_resource::<Practice>()
+                .insert_resource(Practice::new(&arena_map::colosseum(), 1))
                 .init_resource::<Net>()
                 .insert_resource(Time::<Fixed>::from_hz(TICKS_PER_SECOND as f64))
                 .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
@@ -3714,7 +3725,7 @@ mod tests {
         );
         // Local practice keeps TimeLimitDraw feedback on subsequent idle ticks.
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .add_systems(FixedUpdate, simulate);
         {
@@ -3896,7 +3907,7 @@ mod tests {
     #[test]
     fn practice_rosters_present_all_active_actors_and_hide_unused_models() {
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Orbit>()
             .init_resource::<SpectatorCamera>()
             .init_resource::<appearance::Preview>()
@@ -3975,7 +3986,7 @@ mod tests {
     fn network_matches_show_the_servers_state_from_this_seat_and_send_only_intent() {
         use arena_protocol::{ClientMessage, ServerMessage, Snapshot, Welcome};
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .init_resource::<Orbit>()
             .init_resource::<SpectatorCamera>()
@@ -4229,7 +4240,7 @@ mod tests {
             "rounding wraps, never saturates"
         );
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .add_systems(FixedUpdate, simulate);
         app.world_mut().resource_mut::<Practice>().facing = -FRAC_PI_2;
@@ -4388,7 +4399,7 @@ mod tests {
     #[test]
     fn combat_numbers_come_from_successful_hits_not_attempts_and_reset_clears_them() {
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .add_systems(FixedUpdate, simulate);
         {
@@ -4428,7 +4439,7 @@ mod tests {
             app.world().resource::<Practice>().combat_text.entries.len(),
             1
         );
-        *app.world_mut().resource_mut::<Practice>() = Practice::default();
+        *app.world_mut().resource_mut::<Practice>() = Practice::new(&arena_map::colosseum(), 1);
         assert!(
             app.world()
                 .resource::<Practice>()
@@ -4585,7 +4596,7 @@ mod tests {
         // A caster's attack key presses its basic spell.
         let mut caster = Practice {
             selected: Some(1),
-            ..default()
+            ..Practice::new(&arena_map::colosseum(), 1)
         };
         let mut pulse = Input {
             attack: true,
@@ -4732,7 +4743,7 @@ mod tests {
         // A class without the spell stops aiming it.
         let mut practice = ground_practice();
         practice.aim.press(blast, false);
-        practice.arena = Practice::default().arena;
+        practice.arena = Practice::new(&arena_map::colosseum(), 1).arena;
         update_aim(&mut practice, &mut Input::default(), |_| Some(near), None);
         assert_eq!(practice.aim.spell(), None);
     }
@@ -4881,7 +4892,7 @@ mod tests {
     #[test]
     fn presentation_retracts_and_recovers_without_changing_requested_zoom() {
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .init_resource::<SpectatorCamera>()
             .insert_resource(Orbit {
@@ -4941,7 +4952,7 @@ mod tests {
     #[test]
     fn first_person_sits_at_eye_level_hides_the_player_and_looks_along_the_boom() {
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .init_resource::<SpectatorCamera>()
             .insert_resource(Orbit {
@@ -4989,7 +5000,7 @@ mod tests {
             .init_resource::<MapEdits>()
             .init_resource::<props::PropModels>()
             .init_asset::<WorldAsset>()
-            .init_resource::<Practice>()
+            .insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .init_resource::<Orbit>()
             .init_resource::<SpectatorCamera>()
@@ -5119,24 +5130,40 @@ mod tests {
     #[test]
     fn practice_plays_the_chosen_class_and_the_default_class_otherwise() {
         // The player (actor 0) plays the chosen class; everyone else, the
-        // practice opponents included, the default class (ADR 0128).
+        // practice opponents included, the player default (ADR 0128, slice
+        // 4.1).
         for size in 1..=3 {
-            let practice = Practice::playing(&arena_map::colosseum(), size, Class::Gladiator);
+            let practice = Practice::playing(&arena_map::colosseum(), size, Class::Nightblade);
             let classes: Vec<Class> = practice.arena.fighters().iter().map(|f| f.class).collect();
-            assert_eq!(classes[0], Class::Gladiator);
-            assert!(classes[1..].iter().all(|&class| class == Class::DEFAULT));
-            assert_eq!(practice.player_class, Class::Gladiator);
+            assert_eq!(classes[0], Class::Nightblade);
+            assert!(
+                classes[1..]
+                    .iter()
+                    .all(|&class| class == Class::PLAYER_DEFAULT)
+            );
+            assert_eq!(practice.player_class, Class::Nightblade);
         }
-        // A class the picker does not offer (a test fixture, or one in
-        // development) falls back to the default class.
+        // A class practice does not offer (a test fixture, the test class
+        // kept for custom matches, or one in development) falls back to
+        // the player default.
         let fixture = Practice::playing(&arena_map::colosseum(), 1, Class::TestMelee);
-        assert_eq!(fixture.arena.fighters()[0].class, Class::DEFAULT);
+        assert_eq!(fixture.arena.fighters()[0].class, Class::PLAYER_DEFAULT);
+        assert!(
+            Practice::default()
+                .arena
+                .fighters()
+                .iter()
+                .all(|f| f.class == Class::PLAYER_DEFAULT)
+        );
+        let test = Practice::playing(&arena_map::colosseum(), 1, Class::Test);
+        assert_eq!(test.arena.fighters()[0].class, Class::PLAYER_DEFAULT);
+        assert!(test.arena.fighters().iter().all(|f| f.class != Class::Test));
         if let Some(unplayable) = Class::ALL
             .into_iter()
             .find(|&class| !arena_sim::spells::class_kit(class).playable)
         {
             let practice = Practice::playing(&arena_map::colosseum(), 1, unplayable);
-            assert_eq!(practice.arena.fighters()[0].class, Class::DEFAULT);
+            assert_eq!(practice.arena.fighters()[0].class, Class::PLAYER_DEFAULT);
         }
         // A restart keeps the round's class.
         let mut practice = Practice::playing(&arena_map::colosseum(), 1, Class::Gladiator);
@@ -5173,7 +5200,7 @@ mod tests {
     #[test]
     fn queued_jump_drains_once_and_presentation_uses_rule_height() {
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .add_systems(FixedUpdate, simulate);
         {
@@ -5200,7 +5227,7 @@ mod tests {
 
     #[test]
     fn frame_selection_supports_self_without_authorizing_self_damage() {
-        let mut practice = Practice::default();
+        let mut practice = Practice::new(&arena_map::colosseum(), 1);
         update_selection(
             &mut practice,
             &Input {
@@ -5283,7 +5310,7 @@ mod tests {
 
     #[test]
     fn movement_after_camera_orbit_and_stopping_uses_character_heading() {
-        let mut practice = Practice::default();
+        let mut practice = Practice::new(&arena_map::colosseum(), 1);
         let orbit = Orbit {
             yaw: 1.0,
             ..default()
@@ -5305,7 +5332,7 @@ mod tests {
 
     #[test]
     fn steering_turns_character_and_subsequent_movement() {
-        let mut practice = Practice::default();
+        let mut practice = Practice::new(&arena_map::colosseum(), 1);
         let orbit = Orbit {
             yaw: 1.0,
             ..default()

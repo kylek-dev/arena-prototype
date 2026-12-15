@@ -2,7 +2,7 @@ import { useId, useRef, type CSSProperties, type KeyboardEvent } from "react";
 import type { ClassRow } from "../../generated/spells.js";
 import { classEmblem } from "../../domain/class-icons";
 import { classById, classGroups, classLabel, isSelectable, roleLine } from "../../domain/classes";
-import { chooseClass, classChoice, classSaveError } from "../../state/class-choice";
+import { chooseClass, classChoice, classSaveError, customClass } from "../../state/class-choice";
 import { useStore } from "../../state/store";
 import { ClassGuideButton } from "../class-guide/ClassGuide";
 import { ClassEmblem } from "../class-guide/ClassEmblem";
@@ -14,8 +14,17 @@ function colourStyle(row: Pick<ClassRow, "colour">) {
   return { "--class-colour": `var(--pal-${row.colour})` } as CSSProperties;
 }
 
-/** The class picker (ADR 0097): the nine roster classes by role, then the
- * test kit, each name in its class colour with its role, resources and one
+/** The chosen class's id: in a custom lobby (`custom`), its own choice of a
+ * class kept for custom matches when there is one (slice 4.1). */
+function useChosen(custom: boolean) {
+  const chosen = useStore(classChoice, (c) => c);
+  const forCustom = useStore(customClass, (c) => c);
+  return (custom && forCustom) || chosen;
+}
+
+/** The class picker (ADR 0097): the roster classes by role, then in a
+ * custom lobby (`custom`) the test kit, kept for custom matches (slice
+ * 4.1), each name in its class colour with its role, resources and one
  * line on who it is, beside its emblem once prepared (ADR 0120). A class whose kit is not built yet is listed but "In
  * development" and cannot be chosen.
  *
@@ -24,15 +33,24 @@ function colourStyle(row: Pick<ClassRow, "colour">) {
  * and choose it, skipping those in development; a click chooses too. The
  * choice is saved on this device and sent with the next queue, lobby or
  * challenge request; the server checks it. */
-export function ClassPicker({ label = "Class", id }: { label?: string; id?: string }) {
-  const chosen = useStore(classChoice, (c) => c);
+export function ClassPicker({
+  label = "Class",
+  id,
+  custom = false,
+}: {
+  label?: string;
+  id?: string;
+  custom?: boolean;
+}) {
+  const chosen = useChosen(custom);
   const saveError = useStore(classSaveError, (e) => e);
-  const groups = classGroups();
+  const groups = classGroups(undefined, custom);
   const entries = groups.flatMap((group) => group.classes);
   const base = useId();
   const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const selectable = (row: ClassRow) => isSelectable(row, custom);
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
-    const choosable = entries.filter(isSelectable);
+    const choosable = entries.filter(selectable);
     if (choosable.length === 0) return;
     // From the focused entry (a click may have focused one in development).
     const from = (event.target as HTMLElement).dataset?.class ?? chosen;
@@ -40,7 +58,7 @@ export function ClassPicker({ label = "Class", id }: { label?: string; id?: stri
     const after = (step: 1 | -1) => {
       for (let n = 1; n <= entries.length; n += 1) {
         const row = entries[(at + step * n + entries.length * n) % entries.length];
-        if (isSelectable(row)) return row;
+        if (selectable(row)) return row;
       }
       return choosable[0];
     };
@@ -56,7 +74,7 @@ export function ClassPicker({ label = "Class", id }: { label?: string; id?: stri
               : null;
     if (!row) return;
     event.preventDefault();
-    chooseClass(row.id);
+    chooseClass(row.id, custom);
     buttons.current.get(row.id)?.focus();
   };
   return (
@@ -69,7 +87,7 @@ export function ClassPicker({ label = "Class", id }: { label?: string; id?: stri
             </h3>
             <div className="class-picker-list">
               {group.classes.map((row) => {
-                const selectable = isSelectable(row);
+                const choosable = selectable(row);
                 const id = `${base}-${row.id}`;
                 return (
                   <button
@@ -83,19 +101,19 @@ export function ClassPicker({ label = "Class", id }: { label?: string; id?: stri
                     className={`class-picker-entry${classEmblem(row) ? " has-emblem" : ""}`}
                     data-class={row.id}
                     aria-checked={row.id === chosen}
-                    aria-disabled={selectable ? undefined : true}
-                    aria-label={`${classLabel(row)}${selectable ? "" : ", in development"}`}
+                    aria-disabled={choosable ? undefined : true}
+                    aria-label={`${classLabel(row)}${choosable ? "" : ", in development"}`}
                     aria-describedby={`${id}-role ${id}-summary`}
                     tabIndex={row.id === chosen ? 0 : -1}
                     style={colourStyle(row)}
                     onClick={() => {
-                      if (selectable) chooseClass(row.id);
+                      if (choosable) chooseClass(row.id, custom);
                     }}
                   >
                     <ClassEmblem row={row} className="class-picker-emblem" />
                     <span className="class-picker-title">
                       <span className="class-picker-name">{classLabel(row)}</span>
-                      {!selectable && <span className="class-picker-status">In development</span>}
+                      {!choosable && <span className="class-picker-status">In development</span>}
                     </span>
                     <span className="class-picker-role" id={`${id}-role`}>
                       {roleLine(row)}
@@ -125,9 +143,10 @@ export function ClassPicker({ label = "Class", id }: { label?: string; id?: stri
 }
 
 /** The chosen class in one line: its name in the class colour and its role
- * and resources (`Caster · Mana and Toxicity`). */
-export function ChosenClass() {
-  const chosen = useStore(classChoice, (c) => c);
+ * and resources (`Caster · Mana and Toxicity`); in a custom lobby
+ * (`custom`), the class that lobby plays. */
+export function ChosenClass({ custom = false }: { custom?: boolean }) {
+  const chosen = useChosen(custom);
   const row = classById(chosen);
   if (!row) return null;
   return (

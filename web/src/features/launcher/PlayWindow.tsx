@@ -53,6 +53,8 @@ const REFUSALS = new Set([
   "ranked_locked",
   "unknown_class",
   "class_unavailable",
+  "class_custom_only",
+  "party_class_custom_only",
 ]);
 
 /** The chosen class, with a way to the Class tab (ADR 0097). */

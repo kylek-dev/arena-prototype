@@ -33,6 +33,10 @@ fn closed(out: &[Out], to: ConnId) -> Option<Option<ErrorCode>> {
     })
 }
 
+/// `player` joins as the test class: these tests play its kit (Pulse, Rift
+/// Bolt and its test spells), an explicit setup the server never offers a
+/// player (slice 4.1). A join naming no class plays the player default
+/// (`an_arrival_naming_no_class_plays_the_player_default`).
 fn join(world: &mut World, player: u64, conn: ConnId) -> Vec<Out> {
     world.attach(
         player,
@@ -40,7 +44,7 @@ fn join(world: &mut World, player: u64, conn: ConnId) -> Vec<Out> {
         Handle::new("Rook", player as u16),
         Tags::default(),
         None,
-        None,
+        Some(arena_sim::classes::Class::DEFAULT),
     )
 }
 
@@ -791,8 +795,9 @@ fn a_class_choice_swaps_the_players_fighter_at_once() {
     assert_eq!(world.arena().fighters()[b].class, Class::DEFAULT);
 
     // A choice from a connection that is no longer the player's changes
-    // nothing; nor does one for a class no seat may play.
-    join(&mut world, 1, 11);
+    // nothing; nor does one for a class no seat may play. (The new
+    // connection names no class, so joining changes nothing either.)
+    world.attach(1, 11, Handle::new("Rook", 1), Tags::default(), None, None);
     for _ in 0..LIMITS.class_cooldown {
         world.tick();
     }
@@ -862,6 +867,23 @@ fn every_offered_class_is_one_a_hub_player_may_change_to() {
         assert_eq!(fighter.class, class);
         assert_eq!(fighter.health, arena_sim::arena::max_health(class));
     }
+}
+
+/// A player whose `Hello` names no class joins as the player default
+/// (slice 4.1), never the test class.
+#[test]
+fn an_arrival_naming_no_class_plays_the_player_default() {
+    use arena_sim::classes::Class;
+    let mut world = world();
+    let out = world.attach(1, 10, Handle::new("Rook", 1), Tags::default(), None, None);
+    let a = world.players[0].slot;
+    let snapshot = snapshot_for(&out, 10);
+    assert_eq!(snapshot.fighters[a].class.0, Class::PLAYER_DEFAULT);
+    assert_ne!(Class::PLAYER_DEFAULT, Class::DEFAULT);
+    assert_eq!(
+        snapshot.fighters[a].health,
+        arena_sim::arena::max_health(Class::PLAYER_DEFAULT)
+    );
 }
 
 #[test]

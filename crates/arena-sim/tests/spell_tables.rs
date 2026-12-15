@@ -1396,12 +1396,21 @@ fn table(data: &CombatData) -> String {
     );
     let _ = writeln!(
         out,
-        "/** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */"
+        "/** The class the rules seat when a setup names none (`Class::DEFAULT`, ADR 0095): the test class; players start as `PLAYER_DEFAULT_CLASS`. */"
     );
     let _ = writeln!(
         out,
         "export const DEFAULT_CLASS = {};\n",
         quote(Class::DEFAULT.id())
+    );
+    let _ = writeln!(
+        out,
+        "/** The class a player plays until they choose one (`Class::PLAYER_DEFAULT`, slice 4.1; proposed). */"
+    );
+    let _ = writeln!(
+        out,
+        "export const PLAYER_DEFAULT_CLASS = {};\n",
+        quote(Class::PLAYER_DEFAULT.id())
     );
     let default = data
         .class_of(Class::DEFAULT)
@@ -1442,7 +1451,7 @@ fn table(data: &CombatData) -> String {
         };
         let _ = writeln!(
             out,
-            "  {{\n    id: {},\n    index: {},\n    name: {},\n    role: \"{role}\",\n    colour: {},\n    emblem: {},\n    summary: {},\n    playable: {},\n    fixture: {},\n    healthPool: {},\n    resources: [",
+            "  {{\n    id: {},\n    index: {},\n    name: {},\n    role: \"{role}\",\n    colour: {},\n    emblem: {},\n    summary: {},\n    playable: {},\n    fixture: {},\n    customOnly: {},\n    healthPool: {},\n    resources: [",
             quote(&file.id),
             class.index(),
             quote(&file.name),
@@ -1453,6 +1462,7 @@ fn table(data: &CombatData) -> String {
             quote(&file.summary),
             file.playable,
             file.fixture,
+            file.custom_only,
             file.health_pool,
         );
         for resource in &file.resources {
@@ -2288,6 +2298,9 @@ export type ClassRow = {{
   /** A test fixture (ADR 0099): playable, but not offered in the class
    * picker. */
   readonly fixture: boolean;
+  /** Kept for custom matches (slice 4.1): the custom lobby's picker
+   * offers it; queues, challenges, the hub and practice do not. */
+  readonly customOnly: boolean;
   readonly healthPool: number;
   readonly resources: readonly ResourceRow[];
   /** Classes whose abilities open its kit. */
@@ -2358,6 +2371,7 @@ export type ClassGuide = {{
 
 export declare const DATA_VERSION: string;
 export declare const DEFAULT_CLASS: string;
+export declare const PLAYER_DEFAULT_CLASS: string;
 export declare const MAX_AMOUNT: number;
 export declare const DEFAULT_HEALTH: number;
 export declare const DEFAULT_RESOURCES: readonly ResourceRow[];

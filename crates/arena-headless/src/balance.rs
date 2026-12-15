@@ -55,8 +55,9 @@ impl Default for BalanceConfig {
     }
 }
 
-/// Every class offered to players and bots (playable and not a test
-/// fixture), in roster order.
+/// Every class offered to players and bots (playable, not a test fixture
+/// and not kept for custom matches like the test class, slice 4.1), in
+/// roster order.
 pub fn playable() -> Vec<Class> {
     let data = arena_sim::data::CombatData::embedded();
     Class::ALL
@@ -738,7 +739,10 @@ mod tests {
                 [Class::Nightblade, Class::Nightblade]
             ]
         );
-        assert!(playable().contains(&Class::DEFAULT));
+        // Real classes only: the test class is for custom matches.
+        assert!(playable().contains(&Class::PLAYER_DEFAULT));
+        assert!(!playable().contains(&Class::DEFAULT));
+        assert!(playable().iter().all(|class| class.on_roster()));
         assert_eq!(parse_seeds("1-4"), Ok(vec![1, 2, 3, 4]));
         assert_eq!(parse_seeds("1-2,9"), Ok(vec![1, 2, 9]));
         for bad in ["", "a", "4-1", "1-", "0-5000"] {

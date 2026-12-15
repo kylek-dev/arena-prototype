@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use arena_protocol::ErrorCode;
 use arena_sim::arena::RoundResult;
 
-const CODES: [ErrorCode; 9] = [
+const CODES: [ErrorCode; 10] = [
     ErrorCode::VersionMismatch,
     ErrorCode::BadTicket,
     ErrorCode::MatchFull,
@@ -16,6 +16,7 @@ const CODES: [ErrorCode; 9] = [
     ErrorCode::HelloTimeout,
     ErrorCode::ServerShutdown,
     ErrorCode::Replaced,
+    ErrorCode::ClassNotOffered,
 ];
 
 /// Upper bounds of `arena_tick_duration_microseconds`. Ticks usually take

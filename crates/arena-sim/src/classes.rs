@@ -16,7 +16,8 @@ pub enum Class {
     Bloodbinder,
     Tidesinger,
     /// The effect test spells plus the shared 4-spell kit, for custom
-    /// matches; the class of a seat given none ([`Self::DEFAULT`]).
+    /// matches only (its data says `custom_only = true`, slice 4.1); the
+    /// class the rules seat when a setup names none ([`Self::DEFAULT`]).
     Test,
     /// A test fixture (slice 1.2, ADR 0099): the shared 4-spell kit with a
     /// melee weapon, so auto attacks can be played before any melee kit is
@@ -41,9 +42,20 @@ impl Class {
         Self::TestMelee,
     ];
 
-    /// The class a seat plays when its match names none (ADR 0095): the
+    /// The class the rules seat when a setup names none (ADR 0095): the
     /// test class, whose kit is every spell a fighter knew before classes.
+    /// Tests, the headless runner, development matches (`/dev/match`) and
+    /// hub training enemies use it; players and bots never get it by
+    /// default ([`Self::PLAYER_DEFAULT`]).
     pub const DEFAULT: Self = Self::Test;
+
+    /// The class a player or bot plays until they choose one (slice 4.1 of
+    /// the class kits plan, ADR 0095 amendment): the door's seats, hub
+    /// worlds and browser practice. **Proposed:** the Gladiator, the first
+    /// roster class and the pilot kit; the user may choose another. The
+    /// data loader checks it is offered (playable, not a fixture and not
+    /// custom-only).
+    pub const PLAYER_DEFAULT: Self = Self::Gladiator;
 
     /// The class's id in combat data files (`assets/data/classes/<id>.toml`).
     pub const fn id(self) -> &'static str {
@@ -166,6 +178,8 @@ mod tests {
         assert_eq!(Class::from_index(u8::MAX), None);
         assert_eq!(Class::from_id("paladin"), None);
         assert_eq!(Class::DEFAULT, Class::Test);
+        assert_eq!(Class::PLAYER_DEFAULT, Class::Gladiator);
+        assert!(Class::PLAYER_DEFAULT.on_roster());
         // Nine roster classes; the two test classes are not on it.
         assert_eq!(Class::ALL.iter().filter(|c| c.on_roster()).count(), 9);
         assert!(!Class::Test.on_roster() && !Class::TestMelee.on_roster());

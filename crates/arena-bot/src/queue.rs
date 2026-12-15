@@ -180,17 +180,23 @@ mod tests {
             .filter(|&class| data.is_offered(class))
             .collect();
         let picks: Vec<Class> = (0..64).map(crate::pick_class).collect();
-        // Only classes a seat may play, never a test fixture (ADR 0099),
-        // the same for the same seed, and every such class for some seed.
+        // Only classes a seat may play, never a test fixture (ADR 0099) or
+        // the test class (slice 4.1), the same for the same seed, and every
+        // such class for some seed.
         assert!(picks.iter().all(|class| playable.contains(class)));
         assert!(!picks.contains(&Class::TestMelee));
+        assert!(!picks.contains(&Class::Test));
+        assert!(picks.iter().all(|class| class.on_roster()));
         assert_eq!(picks, (0..64).map(crate::pick_class).collect::<Vec<_>>());
         for class in &playable {
             assert!(picks.contains(class), "{class:?} never picked");
         }
-        // The door's own check takes every pick.
+        // The door's own check for a queue takes every pick.
         for class in picks {
-            assert_eq!(arena_world::ticket::seat_class(Some(class.id())), Ok(class));
+            assert_eq!(
+                arena_world::ticket::offered_class(Some(class.id())),
+                Ok(class)
+            );
         }
     }
 

@@ -22,7 +22,13 @@ import {
   roleLine,
   saveClassChoice,
 } from "../../web/src/domain/classes";
-import { CLASSES, DEFAULT_CLASS, SPELLS, type ClassRow } from "../../web/src/generated/spells.js";
+import {
+  CLASSES,
+  DEFAULT_CLASS,
+  PLAYER_DEFAULT_CLASS,
+  SPELLS,
+  type ClassRow,
+} from "../../web/src/generated/spells.js";
 import { requests } from "../../web/src/domain/matchmaking";
 
 /** A synthetic class row: tests never depend on which classes are built. */
@@ -43,6 +49,7 @@ function row(
     summary: `Who ${id} is.`,
     playable,
     fixture: false,
+    customOnly: id === "test",
     healthPool: 30_000,
     resources: [{ id: "LifeEssence", max: 100, start: 0 }],
     includes: [],
@@ -80,8 +87,8 @@ const SYNTHETIC: readonly ClassRow[] = [
 ];
 
 describe("the class picker (ADR 0097)", () => {
-  it("groups the roster by role, melee then caster then healer, with the test kit last", () => {
-    const groups = classGroups(SYNTHETIC);
+  it("groups the roster by role, melee then caster then healer, with the test kit last in a custom lobby", () => {
+    const groups = classGroups(SYNTHETIC, true);
     expect(groups.map((group) => group.label)).toEqual(["Melee", "Caster", "Healer", "Testing"]);
     expect(groups.map((group) => group.classes.map((entry) => entry.id))).toEqual([
       ["melee_a", "melee_b"],
@@ -90,13 +97,32 @@ describe("the class picker (ADR 0097)", () => {
       ["test"],
     ]);
     // Empty roles are left out.
-    expect(classGroups([row("test", "caster", true, 0)]).map((group) => group.id)).toEqual([
+    expect(classGroups([row("test", "caster", true, 0)], true).map((group) => group.id)).toEqual([
       "test",
     ]);
   });
 
+  it("offers the test kit in custom lobbies only (slice 4.1)", () => {
+    const groups = classGroups(SYNTHETIC);
+    expect(groups.map((group) => group.label)).toEqual(["Melee", "Caster", "Healer"]);
+    expect(groups.flatMap((group) => group.classes.map((entry) => entry.id))).not.toContain("test");
+    const test = SYNTHETIC[4];
+    expect(isSelectable(test)).toBe(false);
+    expect(isSelectable(test, true)).toBe(true);
+    // A saved test kit (the old default) is not kept outside custom lobbies.
+    expect(initialClass("test", SYNTHETIC)).toBe(PLAYER_DEFAULT_CLASS);
+    // The shipped table: the test class is custom-only, the player default
+    // an offered roster class.
+    expect(CLASSES.filter((entry) => entry.customOnly).map((entry) => entry.id)).toEqual(["test"]);
+    const player = CLASSES.find((entry) => entry.id === PLAYER_DEFAULT_CLASS);
+    expect(player && isSelectable(player)).toBe(true);
+    expect(PLAYER_DEFAULT_CLASS).not.toBe(DEFAULT_CLASS);
+  });
+
   it("lists every class of the generated table once, but no test fixture", () => {
-    const listed = classGroups().flatMap((group) => group.classes.map((entry) => entry.id));
+    const listed = classGroups(undefined, true).flatMap((group) =>
+      group.classes.map((entry) => entry.id),
+    );
     expect([...listed].sort()).toEqual(
       CLASSES.filter((entry) => !entry.fixture)
         .map((entry) => entry.id)
@@ -115,7 +141,8 @@ describe("the class picker (ADR 0097)", () => {
       "melee_fixture",
     );
     expect(isSelectable(melee)).toBe(false);
-    expect(initialClass("melee_fixture", [...SYNTHETIC, melee])).toBe(DEFAULT_CLASS);
+    expect(isSelectable(melee, true)).toBe(false);
+    expect(initialClass("melee_fixture", [...SYNTHETIC, melee])).toBe(PLAYER_DEFAULT_CLASS);
   });
 
   it("names the test class the Test kit and writes the role and resources", () => {
@@ -140,22 +167,24 @@ describe("the class picker (ADR 0097)", () => {
   });
 
   it("lets a player choose only a class a seat may play", () => {
-    expect(SYNTHETIC.filter(isSelectable).map((entry) => entry.id)).toEqual([
+    expect(SYNTHETIC.filter((entry) => isSelectable(entry)).map((entry) => entry.id)).toEqual([
       "caster_a",
       "melee_b",
-      "test",
     ]);
+    expect(SYNTHETIC.filter((entry) => isSelectable(entry, true)).map((entry) => entry.id)).toEqual(
+      ["caster_a", "melee_b", "test"],
+    );
   });
 
-  it("starts from the saved choice while it can be played, else the default class", () => {
+  it("starts from the saved choice while it can be played, else the player default", () => {
     expect(initialClass("caster_a", SYNTHETIC)).toBe("caster_a");
     // Saved, then marked in development, or never a class: the default.
-    expect(initialClass("melee_a", SYNTHETIC)).toBe(DEFAULT_CLASS);
-    expect(initialClass("nope", SYNTHETIC)).toBe(DEFAULT_CLASS);
-    expect(initialClass(null, SYNTHETIC)).toBe(DEFAULT_CLASS);
-    expect(initialClass(4, SYNTHETIC)).toBe(DEFAULT_CLASS);
-    // The default class itself is always a choice.
-    expect(initialClass(DEFAULT_CLASS)).toBe(DEFAULT_CLASS);
+    expect(initialClass("melee_a", SYNTHETIC)).toBe(PLAYER_DEFAULT_CLASS);
+    expect(initialClass("nope", SYNTHETIC)).toBe(PLAYER_DEFAULT_CLASS);
+    expect(initialClass(null, SYNTHETIC)).toBe(PLAYER_DEFAULT_CLASS);
+    expect(initialClass(4, SYNTHETIC)).toBe(PLAYER_DEFAULT_CLASS);
+    // The player default itself is always a choice.
+    expect(initialClass(PLAYER_DEFAULT_CLASS)).toBe(PLAYER_DEFAULT_CLASS);
   });
 
   it("restores the choice saved on this device", () => {
@@ -164,7 +193,7 @@ describe("the class picker (ADR 0097)", () => {
       getItem: (key: string) => values.get(key) ?? null,
       setItem: (key: string, value: string) => void values.set(key, value),
     };
-    expect(loadClassChoice(storage, SYNTHETIC)).toBe(DEFAULT_CLASS);
+    expect(loadClassChoice(storage, SYNTHETIC)).toBe(PLAYER_DEFAULT_CLASS);
     expect(saveClassChoice(storage, "caster_a")).toBe(true);
     expect(values.get(CLASS_KEY)).toBe("caster_a");
     expect(loadClassChoice(storage, SYNTHETIC)).toBe("caster_a");
@@ -177,9 +206,9 @@ describe("the class picker (ADR 0097)", () => {
         throw new Error("blocked");
       },
     };
-    expect(loadClassChoice(broken, SYNTHETIC)).toBe(DEFAULT_CLASS);
+    expect(loadClassChoice(broken, SYNTHETIC)).toBe(PLAYER_DEFAULT_CLASS);
     expect(saveClassChoice(broken, "caster_a")).toBe(false);
-    expect(loadClassChoice(null, SYNTHETIC)).toBe(DEFAULT_CLASS);
+    expect(loadClassChoice(null, SYNTHETIC)).toBe(PLAYER_DEFAULT_CLASS);
     expect(saveClassChoice(null, "caster_a")).toBe(false);
   });
 
@@ -245,8 +274,9 @@ describe("the class guide (ADR 0124)", () => {
 
   it("lists the classes the picker shows, in its order, never a test fixture", () => {
     const listed = guideClasses(WITH_FIXTURE).map((entry) => entry.id);
+    // A custom lobby's picker: the test kit too.
     expect(listed).toEqual(
-      classGroups(WITH_FIXTURE).flatMap((group) => group.classes.map((entry) => entry.id)),
+      classGroups(WITH_FIXTURE, true).flatMap((group) => group.classes.map((entry) => entry.id)),
     );
     expect(listed).toEqual(["melee_a", "melee_b", "caster_a", "healer_a", "test"]);
     expect(hasGuide("test_fixture", WITH_FIXTURE)).toBe(false);
@@ -254,7 +284,7 @@ describe("the class guide (ADR 0124)", () => {
     expect(hasGuide(null, WITH_FIXTURE)).toBe(false);
     // The shipped table: every class but the fixtures.
     expect(guideClasses().map((entry) => entry.id)).toEqual(
-      classGroups().flatMap((group) => group.classes.map((entry) => entry.id)),
+      classGroups(undefined, true).flatMap((group) => group.classes.map((entry) => entry.id)),
     );
     expect(guideClasses().some((entry) => entry.fixture)).toBe(false);
     for (const entry of CLASSES.filter((c) => c.fixture)) expect(hasGuide(entry.id)).toBe(false);

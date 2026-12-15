@@ -23,3 +23,4 @@ Since slice 0.5 every seat has a class, signed into its ticket by the server (`H
 - A choice made on one device does not follow an account to another device.
 - **Deferred:** practice in the browser still plays the default class (the local engine has no class input; since [ADR 0128](0128-class-choice-applies-at-once-outside-matches.md) it plays the chosen class, and a hub world swaps to it at once); the custom lobby does not show other members' classes; the class guide (slice 2.5) will open from the picker.
 - Proposed for the user: storing the choice per device; the "Testing" group label and "Test kit" name for the test class.
+- Since slice 4.1 ([ADR 0095](0095-classes-and-per-player-kits.md) amendment) the test kit is listed only in the custom lobby's picker (a choice there lasts while in the lobby, unsaved), the door refuses it for queues and challenges (`class_custom_only`), and a player who chose nothing starts as the Gladiator (proposed), not the test kit.

@@ -5,6 +5,7 @@
 import {
   CLASSES,
   DEFAULT_CLASS,
+  PLAYER_DEFAULT_CLASS,
   SPELLS,
   type AttackRow,
   type ClassRow,
@@ -31,22 +32,25 @@ export type ClassGroup = {
 };
 
 /** The picker's groups: Melee, Caster and Healer with the roster classes
- * of each in data order, then the test kit on its own. Empty groups are
- * left out, and so are test fixtures (ADR 0099): seats may play them, but
- * the picker does not offer them. */
-export function classGroups(classes: readonly ClassRow[] = CLASSES): ClassGroup[] {
+ * of each in data order, then, for a custom lobby (`custom`), the classes
+ * kept for custom matches (`customOnly`: the test kit) on their own. Empty
+ * groups are left out, and so are test fixtures (ADR 0099): seats may play
+ * them, but the picker does not offer them. Outside a custom lobby the
+ * custom-only classes are left out too (slice 4.1). */
+export function classGroups(classes: readonly ClassRow[] = CLASSES, custom = false): ClassGroup[] {
   const offered = classes.filter((row) => !row.fixture);
-  const roster = offered.filter((row) => row.id !== TEST_CLASS);
+  const roster = offered.filter((row) => !row.customOnly);
   const groups: ClassGroup[] = ROLE_ORDER.map((role) => ({
     id: role,
     label: ROLE_LABELS[role],
     classes: roster.filter((row) => row.role === role),
   }));
-  groups.push({
-    id: "test",
-    label: "Testing",
-    classes: offered.filter((row) => row.id === TEST_CLASS),
-  });
+  if (custom)
+    groups.push({
+      id: "test",
+      label: "Testing",
+      classes: offered.filter((row) => row.customOnly),
+    });
   return groups.filter((group) => group.classes.length > 0);
 }
 
@@ -71,10 +75,15 @@ export function roleLine(row: Pick<ClassRow, "role" | "resources">) {
 }
 
 /** Whether the picker lets a player choose the class: only a class a seat
- * may play that is not a test fixture (ADR 0099); the others show as "In
- * development". */
-export function isSelectable(row: Pick<ClassRow, "playable" | "fixture">) {
-  return row.playable && !row.fixture;
+ * may play that is not a test fixture (ADR 0099), and outside a custom
+ * lobby (`custom` false) not one kept for custom matches either (slice
+ * 4.1); the unplayable ones show as "In development". The server checks
+ * the same (`CombatData::is_offered`, `is_offered_in_custom`). */
+export function isSelectable(
+  row: Pick<ClassRow, "playable" | "fixture" | "customOnly">,
+  custom = false,
+) {
+  return row.playable && !row.fixture && (custom || !row.customOnly);
 }
 
 /** The class with data id `id`, if the table has it. */
@@ -82,17 +91,19 @@ export function classById(id: string | null | undefined, classes: readonly Class
   return id ? classes.find((row) => row.id === id) : undefined;
 }
 
-/** The choice to start from: the saved one while it is still a class a
- * seat may play, else the default class (ADR 0095). */
+/** The choice to start from: the saved one while it is still a class the
+ * picker offers outside custom lobbies, else the player default (the
+ * Gladiator, proposed; slice 4.1). A saved test kit, the old default, is
+ * not kept: it plays in custom lobbies only. */
 export function initialClass(saved: unknown, classes: readonly ClassRow[] = CLASSES): string {
   const row = typeof saved === "string" ? classById(saved, classes) : undefined;
-  return row && isSelectable(row) ? row.id : DEFAULT_CLASS;
+  return row && isSelectable(row) ? row.id : PLAYER_DEFAULT_CLASS;
 }
 
 /** Where the choice is kept on this device (ADR 0097). */
 export const CLASS_KEY = "arena.class.v1";
 
-/** The saved choice, checked; the default class without one. */
+/** The saved choice, checked; the player default without one. */
 export function loadClassChoice(
   storage: Pick<Storage, "getItem"> | null,
   classes: readonly ClassRow[] = CLASSES,
@@ -101,7 +112,7 @@ export function loadClassChoice(
     return initialClass(storage?.getItem(CLASS_KEY) ?? null, classes);
   } catch {
     // Storage can be unavailable (private modes).
-    return DEFAULT_CLASS;
+    return PLAYER_DEFAULT_CLASS;
   }
 }
 
@@ -156,7 +167,8 @@ export function ownKit(state: { playerClass?: string } | null | undefined): Read
  * picker shows (the roster, in development or not, and the test kit),
  * never a test fixture (ADR 0099). */
 export function guideClasses(classes: readonly ClassRow[] = CLASSES): readonly ClassRow[] {
-  return classGroups(classes).flatMap((group) => group.classes);
+  // Every class a seat may be offered, the test kit (custom lobbies) too.
+  return classGroups(classes, true).flatMap((group) => group.classes);
 }
 
 /** Whether the guide lists the class with data id `id`. */

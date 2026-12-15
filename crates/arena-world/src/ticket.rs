@@ -154,6 +154,9 @@ pub enum ClassError {
     /// A test fixture (ADR 0099): seated only by id on development and
     /// custom paths, never chosen at the door.
     NotOffered(Class),
+    /// Kept for custom matches (`custom_only`, slice 4.1): a custom lobby
+    /// may seat it; a queue, a challenge or the hub may not.
+    CustomOnly(Class),
 }
 
 impl std::fmt::Display for ClassError {
@@ -162,6 +165,9 @@ impl std::fmt::Display for ClassError {
             Self::Unknown(id) => write!(f, "unknown class {id:?}"),
             Self::NotPlayable(class) => write!(f, "class {} cannot be played yet", class.id()),
             Self::NotOffered(class) => write!(f, "class {} is a test fixture", class.id()),
+            Self::CustomOnly(class) => {
+                write!(f, "class {} is kept for custom matches", class.id())
+            }
         }
     }
 }
@@ -183,13 +189,32 @@ pub fn seat_class(id: Option<&str>) -> Result<Class, ClassError> {
     }
 }
 
-/// The class a player chose at the door (`set_class`, queues, lobbies,
-/// challenges; ADR 0097): as [`seat_class`], and a test fixture is refused
-/// too (ADR 0099), so no client, modified or not, plays one in a public or
-/// custom match it formed there.
+/// The class a player chose at the door for a queued, ranked or challenge
+/// match (ADR 0097): as [`custom_class`], and a class kept for custom
+/// matches (the test class, slice 4.1) is refused too. None is the player
+/// default ([`Class::PLAYER_DEFAULT`]).
 pub fn offered_class(id: Option<&str>) -> Result<Class, ClassError> {
-    let class = seat_class(id)?;
-    if arena_sim::data::CombatData::embedded().is_offered(class) {
+    let class = custom_class(id)?;
+    if arena_sim::data::CombatData::embedded().is_custom_only(class) {
+        Err(ClassError::CustomOnly(class))
+    } else {
+        Ok(class)
+    }
+}
+
+/// The class a player chose at the door for a custom lobby or as their
+/// standing choice (`set_class`; ADR 0097): as [`seat_class`], and a test
+/// fixture is refused too (ADR 0099), so no client, modified or not, plays
+/// one in a match it formed there. A class kept for custom matches is
+/// allowed; each queue, challenge and its match check it again
+/// ([`offered_class`], the door's queue task). None is the player default
+/// ([`Class::PLAYER_DEFAULT`]).
+pub fn custom_class(id: Option<&str>) -> Result<Class, ClassError> {
+    let Some(id) = id else {
+        return Ok(Class::PLAYER_DEFAULT);
+    };
+    let class = seat_class(Some(id))?;
+    if arena_sim::data::CombatData::embedded().is_offered_in_custom(class) {
         Ok(class)
     } else {
         Err(ClassError::NotOffered(class))
@@ -972,7 +997,19 @@ mod tests {
             offered_class(Some("test_melee")),
             Err(ClassError::NotOffered(Class::TestMelee))
         );
-        assert_eq!(offered_class(None), Ok(Class::DEFAULT));
+        assert_eq!(
+            custom_class(Some("test_melee")),
+            Err(ClassError::NotOffered(Class::TestMelee))
+        );
+        // A player who chose none plays the player default (slice 4.1).
+        assert_eq!(offered_class(None), Ok(Class::PLAYER_DEFAULT));
+        assert_eq!(custom_class(None), Ok(Class::PLAYER_DEFAULT));
+        // The test class: custom lobbies only (slice 4.1).
+        assert_eq!(custom_class(Some("test")), Ok(Class::Test));
+        assert_eq!(
+            offered_class(Some("test")),
+            Err(ClassError::CustomOnly(Class::Test))
+        );
         assert_eq!(offered_class(Some("plaguedoctor")), Ok(Class::PlagueDoctor));
         // Playable since its bots play its kit (ADR 0126).
         assert_eq!(offered_class(Some("gladiator")), Ok(Class::Gladiator));

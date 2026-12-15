@@ -8,6 +8,20 @@ networked bots (`arena-bot`) use. Bot data is not combat data: it never
 changes the rules or the combat data version, and the server never reads
 it.
 
+## Which class a bot plays
+
+A networked bot (`arena-bot`, queue bots and `/dev/match` bots) plays the
+class `arena_bot::pick_class` picks from its seed among the classes the
+data offers outside custom matches (`CombatData::is_offered`: playable, not
+a test fixture and not `custom_only`), so it never plays the test kit,
+which is kept for custom matches since slice 4.1 of the class kits plan
+([ADR 0095](decisions/0095-classes-and-per-player-kits.md) amendment); the
+door checks it as a queued player's (`ticket::offered_class`). The headless
+runner (`arena-headless`) is a test harness, not a match players form: its
+scenarios and batches still seat the rules' default class (`test`) unless
+`--classes` names others, and its proofs name their opponents (the test
+class among them where a proof needs it, below).
+
 ## How a bot decides
 
 Every tick a standing bot outside the preparation phase:

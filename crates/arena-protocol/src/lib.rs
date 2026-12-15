@@ -210,7 +210,12 @@ use serde::{Deserialize, Serialize};
 ///     `Option<WireClass>` after `appearance`) and `ClientMessage::SetClass`
 ///     (variant 3, a `WireClass`), which a hub world applies (a join as the
 ///     class, then a swap at most once a cooldown) and a match ignores.
-pub const PROTOCOL_VERSION: u16 = 43;
+/// 44: the test kit leaves normal play (slice 4.1 of the class kits plan,
+///     ADR 0095 amendment): the `ClassNotOffered` error code after
+///     `Replaced`, with which a hub world refuses a `Hello.class` or
+///     `SetClass` naming a class it does not offer (custom-only, a test
+///     fixture or not playable) and closes the connection.
+pub const PROTOCOL_VERSION: u16 = 44;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -602,7 +607,8 @@ pub enum ClientMessage {
         /// per-tick `Input` messages stay small; the wire bytes are the same.
         appearance: Option<Box<WireAppearance>>,
         /// The class the player chose (ADR 0128): a hub world seats them
-        /// as it when the door would offer it; a match ignores it.
+        /// as it, and refuses a class it does not offer with
+        /// `ClassNotOffered` (protocol 44); a match ignores it.
         class: Option<WireClass>,
     },
     Input(InputFrame),
@@ -610,8 +616,9 @@ pub enum ClientMessage {
         nonce: u32,
     },
     /// The class this player chose (ADR 0128): a hub world swaps their
-    /// fighter to it at once when a seat may play it (and not a test
-    /// fixture); a match plays the class its ticket names and ignores it.
+    /// fighter to it at once when it offers the class, and otherwise
+    /// closes the connection with `ClassNotOffered` (protocol 44); a match
+    /// plays the class its ticket names and ignores it.
     SetClass {
         class: WireClass,
     },
@@ -4175,6 +4182,10 @@ pub enum ErrorCode {
     ServerShutdown,
     /// A newer connection with the same ticket took this seat.
     Replaced,
+    /// A hub world was asked to seat the player as a class it does not
+    /// offer (`Hello.class` or `SetClass`; protocol 44): one kept for custom
+    /// matches (the test class), a test fixture, or one not playable yet.
+    ClassNotOffered,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

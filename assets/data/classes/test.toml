@@ -1,6 +1,10 @@
 # Test class: one test spell per kind of effect (ADR 0064), kept for custom
-# matches (CLASS-KITS-PLAN "Decisions the run may not make"). It is the
-# default class: a seat given no class plays it (ADR 0095). Its kit is
+# matches (CLASS-KITS-PLAN "Decisions the run may not make"): since slice
+# 4.1 it is `custom_only`, so custom lobbies offer it but queued, ranked
+# and challenge matches, hub worlds, practice and bots never do. It is the
+# rules' default class: a setup naming none (tests, the headless runner,
+# development matches) seats it (ADR 0095); players and bots who choose
+# nothing play the Gladiator (`Class::PLAYER_DEFAULT`). Its kit is
 # today's shared 4-spell arena kit (ADR 0048: Pulse, Rift Bolt, Quell and
 # Mend, defined here once; until the PlagueDoctor's own kit replaced them
 # in its Phase 3 slice 1 they were the PlagueDoctor's, which the test
@@ -15,6 +19,8 @@
 id = "test"
 name = "Test"
 role = "caster"
+# Custom matches only (slice 4.1, ADR 0095 amendment).
+custom_only = true
 # proposed: a neutral grey for the test class, the user may choose another
 colour = "night-11"
 # Health (ADR 0094): the reference pool. Amounts below are the old ones
@@ -29,7 +35,7 @@ summary = "The shared 4-spell kit plus one test spell per kind of effect."
 # The in-game class guide (ADR 0124): a minimal one for this test class,
 # checked against its kit (`checked`).
 [guide]
-role = "The test kit: the shared four spells (Pulse, Rift Bolt, Quell, Mend) plus one test spell per kind of effect, for custom matches and practice."
+role = "The test kit: the shared four spells (Pulse, Rift Bolt, Quell, Mend) plus one test spell per kind of effect, for custom matches."
 resource = "Mana (0–100) starts full, regenerates and pays for the spells. Toxicity is carried but nothing spends it yet."
 opener = "Open with Pulse and Rift Bolt; the combat log names every hit."
 burst = "There is no burst plan: each test spell shows one kind of effect. Read its tooltip, then cast it."

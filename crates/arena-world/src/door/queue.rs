@@ -759,6 +759,25 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                         .in_scope(|| mm.join_party(conn, &code, now))
                 }
                 Some(Command::LeaveParty { conn }) => mm.leave_party(conn, now),
+                // A party whose member holds a class kept for custom
+                // matches does not queue (slice 4.1): `class_custom_only`
+                // when it is the requester's own class,
+                // `party_class_custom_only` when another member's.
+                Some(Command::Queue { conn, .. })
+                    if holds_custom_only(&holders, conn)
+                        || mm
+                            .party_members(conn)
+                            .iter()
+                            .any(|&member| holds_custom_only(&holders, member)) =>
+                {
+                    let code = if holds_custom_only(&holders, conn) {
+                        "class_custom_only"
+                    } else {
+                        "party_class_custom_only"
+                    };
+                    send(&conns, conn, ToClient::Refused { code: code.into() });
+                    Vec::new()
+                }
                 Some(Command::Queue { conn, mode }) => {
                     queued_conn = Some(conn);
                     // Ranked takes logged-in parties only, matched by rating
@@ -1058,6 +1077,17 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                     if worlds.leave(conn) {
                         send(&conns, conn, ToClient::HubLeft { reason: hub::Left::Left.id().into() });
                     }
+                    Vec::new()
+                }
+                // Nor does a challenge, sent or accepted (slice 4.1).
+                Some(Command::Challenge { conn, .. }) if holds_custom_only(&holders, conn) => {
+                    send(&conns, conn, ToClient::Refused { code: "class_custom_only".into() });
+                    Vec::new()
+                }
+                Some(Command::AnswerChallenge {
+                    conn, accept: true, ..
+                }) if holds_custom_only(&holders, conn) => {
+                    send(&conns, conn, ToClient::Refused { code: "class_custom_only".into() });
                     Vec::new()
                 }
                 Some(Command::Challenge { conn, handle }) => {
@@ -2535,7 +2565,7 @@ fn start_match(
     let expires = unix_now() + door.config.ticket_ttl.as_secs();
     let seat_accounts: Vec<Holder> = seats
         .iter()
-        .map(|conn| holders.get(conn).copied().unwrap_or_default())
+        .map(|conn| door_seat(holders.get(conn).copied().unwrap_or_default(), false))
         .collect();
     let created = ticket::issue_seats(
         &door.config.key,
@@ -2620,7 +2650,10 @@ fn start_custom_match(
         &door.config.key,
         mode.team_size(),
         Some(settings),
-        &seats.iter().map(account_of).collect::<Vec<_>>(),
+        &seats
+            .iter()
+            .map(|conn| door_seat(account_of(conn), true))
+            .collect::<Vec<_>>(),
         &spectators.iter().map(account_of).collect::<Vec<_>>(),
         expires,
     )
@@ -2856,13 +2889,55 @@ fn requested_class(message: &FromClient) -> Option<&str> {
 
 /// The refusal for a class nobody may play: `unknown_class` for an id no
 /// class has, `class_unavailable` for a class whose kit is not built yet or
-/// a test fixture (ADR 0099).
+/// a test fixture (ADR 0099), `class_custom_only` for a class kept for
+/// custom matches (the test class, slice 4.1) asked for a queue or a
+/// challenge.
 fn class_refusal(error: &ticket::ClassError) -> &'static str {
     match error {
         ticket::ClassError::Unknown(_) => "unknown_class",
         ticket::ClassError::NotPlayable(_) | ticket::ClassError::NotOffered(_) => {
             "class_unavailable"
         }
+        ticket::ClassError::CustomOnly(_) => "class_custom_only",
+    }
+}
+
+/// The class a request may ask for (slice 4.1): a custom lobby request and
+/// the standing choice (`set_class`) may name a class kept for custom
+/// matches; a queue or challenge request may not.
+fn checked_class(message: &FromClient, id: &str) -> Result<Class, ticket::ClassError> {
+    match message {
+        FromClient::SetClass { .. }
+        | FromClient::CreateLobby { .. }
+        | FromClient::JoinLobby { .. } => ticket::custom_class(Some(id)),
+        _ => ticket::offered_class(Some(id)),
+    }
+}
+
+/// Whether `conn`'s held class is kept for custom matches (slice 4.1), so
+/// it may not enter a queue or a challenge with it.
+fn holds_custom_only(holders: &HashMap<QueueConn, Holder>, conn: QueueConn) -> bool {
+    holders
+        .get(&conn)
+        .and_then(|holder| holder.class)
+        .is_some_and(|class| arena_sim::data::CombatData::embedded().is_custom_only(class))
+}
+
+/// The class a seat of a door-formed match plays (slice 4.1): the held
+/// choice, or the player default ([`Class::PLAYER_DEFAULT`]) for a player
+/// who chose none. Outside a custom match (`custom` false) a class kept for
+/// custom matches is never played: the queue and challenge requests refuse
+/// it first, and a choice changed to it after them plays the player default.
+fn door_seat(holder: Holder, custom: bool) -> Holder {
+    let class = match holder.class {
+        Some(class) if custom || !arena_sim::data::CombatData::embedded().is_custom_only(class) => {
+            class
+        }
+        _ => Class::PLAYER_DEFAULT,
+    };
+    Holder {
+        class: Some(class),
+        ..holder
     }
 }
 
@@ -3131,13 +3206,15 @@ async fn connection(socket: &mut WebSocket, door: Arc<Door>, address: IpAddr, ho
                     other => other,
                 };
                 // A class to play is checked here (ADR 0097): one nobody may
-                // play, or a test fixture (ADR 0099), refuses the whole
-                // request, which then changes nothing; an offered one is the
-                // player's before the request runs.
+                // play, a test fixture (ADR 0099), or a class kept for
+                // custom matches with a queue or challenge request (slice
+                // 4.1) refuses the whole request, which then changes
+                // nothing; an offered one is the player's before the
+                // request runs.
                 if let Ok(asked) = &message
                     && let Some(id) = requested_class(asked)
                 {
-                    match ticket::offered_class(Some(id)) {
+                    match checked_class(asked, id) {
                         Err(error) => {
                             let code = class_refusal(&error);
                             if !say(socket, &ToClient::Refused { code: code.into() }).await {

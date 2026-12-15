@@ -991,28 +991,28 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 43);
+    assert_eq!(PROTOCOL_VERSION, 44);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 43,
+            protocol: 44,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
             class: None,
         }
         .encode(),
-        [0, 43, 2, 0xAB, 0xCD, 0, 0]
+        [0, 44, 2, 0xAB, 0xCD, 0, 0]
     );
     // Hello.class (ADR 0128): an Option after the appearance, the class's
     // wire index.
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 43,
+            protocol: 44,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
             class: Some(WireClass(Class::Gladiator)),
         }
         .encode(),
-        [0, 43, 2, 0xAB, 0xCD, 0, 1, Class::Gladiator.index()]
+        [0, 44, 2, 0xAB, 0xCD, 0, 1, Class::Gladiator.index()]
     );
     // SetClass: variant 3, the class's wire index as one byte (ADR 0128);
     // an index past the last class does not decode.
@@ -1898,6 +1898,7 @@ fn the_wire_layout_is_pinned() {
         ErrorCode::HelloTimeout,
         ErrorCode::ServerShutdown,
         ErrorCode::Replaced,
+        ErrorCode::ClassNotOffered,
     ];
     for (index, code) in codes.into_iter().enumerate() {
         assert_eq!(ServerMessage::Error(code).encode(), [3, index as u8]);
@@ -3031,7 +3032,8 @@ fn adversarial_postcard_wire_corpus_never_panics_or_ooms() {
 
     // Invalid ServerMessage and ErrorCode discriminants.
     assert_eq!(ServerMessage::decode(&[4]), Err(DecodeError::Malformed));
-    assert_eq!(ServerMessage::decode(&[3, 9]), Err(DecodeError::Malformed));
+    // Index 9 is `ClassNotOffered` (protocol 44); 10 is past the last code.
+    assert_eq!(ServerMessage::decode(&[3, 10]), Err(DecodeError::Malformed));
     assert_eq!(
         ServerMessage::decode(&[3, 0xFF, 0x01]),
         Err(DecodeError::Malformed)

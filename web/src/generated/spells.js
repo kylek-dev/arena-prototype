@@ -1,10 +1,13 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "5b46ff49d1ae7f67";
+export const DATA_VERSION = "b8ef9ad461fa0be1";
 
-/** The class a seat given none plays (`Class::DEFAULT`, ADR 0095). */
+/** The class the rules seat when a setup names none (`Class::DEFAULT`, ADR 0095): the test class; players start as `PLAYER_DEFAULT_CLASS`. */
 export const DEFAULT_CLASS = "test";
+
+/** The class a player plays until they choose one (`Class::PLAYER_DEFAULT`, slice 4.1; proposed). */
+export const PLAYER_DEFAULT_CLASS = "gladiator";
 
 /** The largest pool or amount the data may hold (`data::MAX_AMOUNT`, ADR 0094). */
 export const MAX_AMOUNT = 4000000;
@@ -30,6 +33,7 @@ export const CLASSES = [
     summary: "The Gladiator is the arena's champion: a fighter in scarred plate swinging a two-handed greatsword, playing to the stands.",
     playable: true,
     fixture: false,
+    customOnly: false,
     healthPool: 33000,
     resources: [
       { id: "Momentum", max: 100, start: 0, auraGains: [{ ability: "grit", amount: 5 }, { ability: "champions_challenge", amount: 5 }] },
@@ -62,6 +66,7 @@ export const CLASSES = [
     summary: "The Nightblade is a shadow skirmisher who fights with a pair of short curved blades and the dark itself.",
     playable: true,
     fixture: false,
+    customOnly: false,
     healthPool: 30000,
     resources: [
       { id: "Energy", max: 100, start: 100 },
@@ -95,6 +100,7 @@ export const CLASSES = [
     summary: "The Sunwarden is a zealot of the kiln: someone who believes the sun is a furnace and that a fighter is metal to be tempered in it.",
     playable: true,
     fixture: false,
+    customOnly: false,
     healthPool: 30000,
     resources: [
       { id: "Zeal", max: 100, start: 0, auraGains: [{ ability: "slagskin", amount: 3 }] },
@@ -127,6 +133,7 @@ export const CLASSES = [
     summary: "The Necromancer is a pale grave-scholar who keeps an account of every wound.",
     playable: true,
     fixture: false,
+    customOnly: false,
     healthPool: 30000,
     resources: [
       { id: "Suffering", max: 100, start: 0 },
@@ -160,6 +167,7 @@ export const CLASSES = [
     summary: "A masked physician who carries the sickness instead of curing it.",
     playable: true,
     fixture: false,
+    customOnly: false,
     healthPool: 30000,
     resources: [
       { id: "Mana", max: 100, start: 100 },
@@ -193,6 +201,7 @@ export const CLASSES = [
     summary: "The Riftcaller cuts the air open.",
     playable: true,
     fixture: false,
+    customOnly: false,
     healthPool: 30000,
     resources: [
       { id: "Flux", max: 100, start: 0, castGains: [{ ability: "score_the_air", amount: 10 }] },
@@ -225,6 +234,7 @@ export const CLASSES = [
     summary: "The Wildkeeper is a warden of the deep woods who fights beside the Rootbound Hound, a long-legged hound of black bark and moss with lichen-green eyes.",
     playable: true,
     fixture: false,
+    customOnly: false,
     healthPool: 30000,
     resources: [
       { id: "LifeEssence", max: 100, start: 60 },
@@ -257,6 +267,7 @@ export const CLASSES = [
     summary: "The Bloodbinder heals with its own life.",
     playable: true,
     fixture: false,
+    customOnly: false,
     healthPool: 30000,
     resources: [
       { id: "Blood", max: 100, start: 20 },
@@ -289,6 +300,7 @@ export const CLASSES = [
     summary: "The Tidesinger is a sea-chanter who sings the water into motion.",
     playable: true,
     fixture: false,
+    customOnly: false,
     healthPool: 30000,
     resources: [
       { id: "Cadence", max: 100, start: 30, castGains: [{ ability: "floodtide_canticle", amount: 20 }] },
@@ -321,6 +333,7 @@ export const CLASSES = [
     summary: "The shared 4-spell kit plus one test spell per kind of effect.",
     playable: true,
     fixture: false,
+    customOnly: true,
     healthPool: 30000,
     resources: [
       { id: "Mana", max: 100, start: 100 },
@@ -332,7 +345,7 @@ export const CLASSES = [
     attack: { spell: "pulse" },
     passives: [{ id: "test_keen_verdict", name: "Keen Verdict", icon: null }],
     guide: {
-      role: "The test kit: the shared four spells (Pulse, Rift Bolt, Quell, Mend) plus one test spell per kind of effect, for custom matches and practice.",
+      role: "The test kit: the shared four spells (Pulse, Rift Bolt, Quell, Mend) plus one test spell per kind of effect, for custom matches.",
       resource: "Mana (0–100) starts full, regenerates and pays for the spells. Toxicity is carried but nothing spends it yet.",
       opener: "Open with Pulse and Rift Bolt; the combat log names every hit.",
       burst: "There is no burst plan: each test spell shows one kind of effect. Read its tooltip, then cast it.",
@@ -354,6 +367,7 @@ export const CLASSES = [
     summary: "A test fixture: the shared 4-spell kit, a sap, and the area, ground, zone, shield, modifier, immunity, parry, dispel, movement, school and resource test spells, with a one-handed weapon.",
     playable: true,
     fixture: true,
+    customOnly: false,
     healthPool: 30000,
     resources: [
       { id: "Mana", max: 100, start: 100 },

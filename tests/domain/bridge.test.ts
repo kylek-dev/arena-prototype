@@ -440,6 +440,7 @@ describe("engine snapshot boundary", () => {
       summary: "A synthetic class.",
       playable: true,
       fixture: false,
+      customOnly: false,
       healthPool,
       resources: resources.map((kind) => ({ ...kind, start: 0 })),
       includes: [],

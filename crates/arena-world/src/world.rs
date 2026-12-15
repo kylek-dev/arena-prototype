@@ -333,11 +333,13 @@ impl World {
                     class_changed_at: None,
                     class_waiting: None,
                 });
-                // An arrival joins as the class it chose (ADR 0128), seen
+                // An arrival joins as the class it chose (ADR 0128), or
+                // the player default when it names none (slice 4.1), seen
                 // so from its first snapshot.
-                if let Some(class) = class {
-                    self.arena.change_class(slot, class);
-                }
+                self.arena.change_class(
+                    slot,
+                    class.unwrap_or(arena_sim::classes::Class::PLAYER_DEFAULT),
+                );
                 self.empty_since = None;
                 // Everyone who may see the newcomer hears who they are
                 // before the snapshot that first shows them.

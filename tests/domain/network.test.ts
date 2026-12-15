@@ -232,12 +232,12 @@ describe("network match identity", () => {
 
 describe("protocol corners the runtime speaks itself", () => {
   it("encodes Hello exactly as arena-protocol's golden frame", () => {
-    // arena-protocol: Hello { protocol: 43, ticket: [0xab, 0xcd], appearance: None }
-    expect([...encodeHello("abcd")]).toEqual([0, 43, 2, 0xab, 0xcd, 0, 0]);
+    // arena-protocol: Hello { protocol: 44, ticket: [0xab, 0xcd], appearance: None }
+    expect([...encodeHello("abcd")]).toEqual([0, 44, 2, 0xab, 0xcd, 0, 0]);
     // Hello.class (ADR 0128): Some, then the class's wire index.
-    expect([...encodeHello("abcd", null, undefined, 1)]).toEqual([0, 43, 2, 0xab, 0xcd, 0, 1, 1]);
-    expect([...encodeHello("abcd", null, undefined, 256)]).toEqual([0, 43, 2, 0xab, 0xcd, 0, 0]);
-    expect(PROTOCOL_VERSION).toBe(43);
+    expect([...encodeHello("abcd", null, undefined, 1)]).toEqual([0, 44, 2, 0xab, 0xcd, 0, 1, 1]);
+    expect([...encodeHello("abcd", null, undefined, 256)]).toEqual([0, 44, 2, 0xab, 0xcd, 0, 0]);
+    expect(PROTOCOL_VERSION).toBe(44);
     // Lengths and versions past 127 use more varint bytes.
     const long = encodeHello("00".repeat(300), 300);
     expect([...long.slice(0, 5)]).toEqual([0, 0xac, 0x02, 0xac, 0x02]);
@@ -260,7 +260,7 @@ describe("protocol corners the runtime speaks itself", () => {
     const ascii = (s: string) => Array.from(s, (ch) => ch.charCodeAt(0));
     expect([...withLook]).toEqual([
       0,
-      43,
+      44,
       2,
       0xab,
       0xcd,
@@ -305,7 +305,7 @@ describe("protocol corners the runtime speaks itself", () => {
         groups: {},
         variants: {},
       }),
-    ]).toEqual([0, 43, 2, 0xab, 0xcd, 0, 0]);
+    ]).toEqual([0, 44, 2, 0xab, 0xcd, 0, 0]);
   });
 
   it("encodes SetClass as arena-protocol's golden frame (ADR 0128)", () => {
@@ -326,6 +326,7 @@ describe("protocol corners the runtime speaks itself", () => {
       "HelloTimeout",
       "ServerShutdown",
       "Replaced",
+      "ClassNotOffered",
     ]);
     expect(serverError(new Uint8Array([3, 99]))).toBeNull();
     expect(serverError(new Uint8Array([1, 3]))).toBeNull();

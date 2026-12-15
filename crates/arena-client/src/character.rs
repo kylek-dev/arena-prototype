@@ -994,7 +994,8 @@ mod tests {
             app.world().get::<Transform>(fighter).unwrap().translation.y,
             0.22
         );
-        *app.world_mut().resource_mut::<crate::Practice>() = crate::Practice::default();
+        *app.world_mut().resource_mut::<crate::Practice>() =
+            crate::Practice::new(&arena_map::colosseum(), 1);
         app.world_mut()
             .get_mut::<Transform>(fighter)
             .unwrap()

@@ -1187,6 +1187,24 @@ fn every_rule_rejects_its_bad_value() {
             "role = \"caster\"\nfixture = true",
             &["class `test`", "cannot be a test fixture"],
         ),
+        // A custom-only class is one a seat may play, and no fixture
+        // (slice 4.1).
+        (
+            PD,
+            "role = \"caster\"",
+            "role = \"caster\"\nplayable = false\ncustom_only = true",
+            &[
+                "class `plaguedoctor`",
+                "`custom_only`",
+                "`playable = false`",
+            ],
+        ),
+        (
+            TEST,
+            "role = \"caster\"",
+            "role = \"caster\"\ncustom_only = true\nfixture = true",
+            &["class `test`", "`custom_only`", "needs no `custom_only`"],
+        ),
         // The weapon tag is a boolean.
         (
             PD,
@@ -1546,13 +1564,27 @@ fn shipped_classes_have_their_kits() {
         );
         assert_eq!(data.is_playable(class), playable, "{class:?}");
         assert_eq!(file.playable, playable, "{class:?}");
-        // Only the test fixture is kept from players and bots (ADR 0099).
+        // The test fixture is kept from players and bots (ADR 0099), and
+        // the test class from everything but custom matches (slice 4.1).
         assert_eq!(file.fixture, class == Class::TestMelee, "{class:?}");
+        assert_eq!(file.custom_only, class == Class::Test, "{class:?}");
+        assert_eq!(
+            data.is_custom_only(class),
+            class == Class::Test,
+            "{class:?}"
+        );
         assert_eq!(
             data.is_offered(class),
+            playable && class.on_roster(),
+            "{class:?}"
+        );
+        assert_eq!(
+            data.is_offered_in_custom(class),
             playable && class != Class::TestMelee,
             "{class:?}"
         );
+        // Players and bots who choose nothing play an offered class.
+        assert!(data.is_offered(Class::PLAYER_DEFAULT));
         if !playable {
             // A kit built ahead of play (Phase 3a) is its own abilities,
             // without the shared ones; the others' are empty.

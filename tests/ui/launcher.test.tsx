@@ -16,7 +16,7 @@ import { humanKit } from "../domain/kit-fixture";
 import { fakeQueue } from "./fake-queue";
 import { snapshot } from "./fixtures";
 import { classChoice } from "../../web/src/state/class-choice";
-import { CLASSES, DEFAULT_CLASS } from "../../web/src/generated/spells.js";
+import { CLASSES, PLAYER_DEFAULT_CLASS } from "../../web/src/generated/spells.js";
 
 let router: ReturnType<typeof installInput>;
 
@@ -56,7 +56,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   router.dispose();
-  classChoice.set(DEFAULT_CLASS);
+  classChoice.set(PLAYER_DEFAULT_CLASS);
   cleanup();
   matchQueue.set(null);
   accountService.set(null);
@@ -307,8 +307,9 @@ it("choosing a class with the mouse hands the keys back to the game (ADR 0097)",
   await user.click(launcher().getByRole("button", { name: "Play" }));
   const play = screen.getByRole("dialog", { name: "Play" });
   await user.click(within(play).getByRole("tab", { name: /^Class/ }));
-  await user.click(within(play).getByRole("radio", { name: "Test kit" }));
-  expect(classChoice.get()).toBe(DEFAULT_CLASS);
+  const name = CLASSES.find((entry) => entry.id === PLAYER_DEFAULT_CLASS)?.name ?? "";
+  await user.click(within(play).getByRole("radio", { name }));
+  expect(classChoice.get()).toBe(PLAYER_DEFAULT_CLASS);
   // The game has the keys again: W walks.
   await waitFor(() => expect(document.activeElement?.id).toBe("arena"));
   await user.keyboard("{w>}");
@@ -326,8 +327,11 @@ it("choosing a class on a challenge card hands the keys back to the game (ADR 00
   fake.say({ type: "challenged", from: "Wren#0007", remaining_ms: 30_000 });
   const card = screen.getByRole("group", { name: "Challenge from Wren#0007" });
   const list = within(card).getByRole("combobox", { name: "Your class" });
-  const pick = CLASSES.find((entry) => entry.playable && entry.id !== DEFAULT_CLASS) ?? CLASSES[0];
-  await user.selectOptions(list, pick.playable ? pick.id : DEFAULT_CLASS);
+  const pick =
+    CLASSES.find(
+      (entry) => entry.playable && !entry.customOnly && entry.id !== PLAYER_DEFAULT_CLASS,
+    ) ?? CLASSES[0];
+  await user.selectOptions(list, pick.playable ? pick.id : PLAYER_DEFAULT_CLASS);
   await waitFor(() => expect(document.activeElement?.id).toBe("arena"));
   await user.keyboard("{w>}");
   expect(router.sample()[1]).toBe(-1);

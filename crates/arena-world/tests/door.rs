@@ -153,7 +153,7 @@ async fn links_from_the_front_door_start_and_join_a_match() {
     let server = start(server_config).await.unwrap();
 
     let play = format!("ws://{}/play", server.addr);
-    let mut config = DoorConfig::new(key, play.clone(), PAGE.into());
+    let mut config = DoorConfig::new(key.clone(), play.clone(), PAGE.into());
     config.bind = SocketAddr::from(([127, 0, 0, 1], 0));
     config.origins = Origins::Only(vec!["https://arena.example.com".into()]);
     config.creation_burst = 2;
@@ -183,6 +183,18 @@ async fn links_from_the_front_door_start_and_join_a_match() {
     for (seat, link) in created.seats.iter().enumerate() {
         let (server_url, ticket) = fragment(&link.link);
         assert_eq!(server_url, play);
+        // Link matches are not custom matches: every seat plays the player
+        // default, never the test class (slice 4.1).
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let classes = key
+            .verify(&from_hex(&ticket).unwrap(), now)
+            .unwrap()
+            .seat_classes()
+            .unwrap();
+        assert_eq!(classes, [Class::PLAYER_DEFAULT; 2]);
         let (mut socket, _) = connect_async(&server_url).await.unwrap();
         let hello = ClientMessage::Hello {
             protocol: PROTOCOL_VERSION,
@@ -490,6 +502,15 @@ mod queue {
         assert_eq!(ann.next_event().await, refused("class_unavailable"));
         bo.say(r#"{"type":"set_class","class":"test_melee"}"#).await;
         assert_eq!(bo.next_event().await, refused("class_unavailable"));
+        // The test class is kept for custom matches (slice 4.1): a queue
+        // request naming it is refused, and so is queueing while holding
+        // it (a standing choice may name it, for a custom lobby).
+        ann.say(r#"{"type":"queue","mode":"1v1","class":"test"}"#)
+            .await;
+        assert_eq!(ann.next_event().await, refused("class_custom_only"));
+        bo.say(r#"{"type":"set_class","class":"test"}"#).await;
+        bo.queue("1v1").await;
+        assert_eq!(bo.next_event().await, refused("class_custom_only"));
         // Bo picks a class first, then queues without naming one: the
         // refused requests left Ann out of the queue, so Bo waits alone.
         bo.say(r#"{"type":"set_class","class":"plaguedoctor"}"#)
@@ -506,11 +527,11 @@ mod queue {
                 None => panic!("the connection closed"),
             }
         }
-        // Ann chose the Plague Doctor too, then names the test class with
+        // Ann chose the Plague Doctor too, then names the Nightblade with
         // the queue request: the latest choice counts.
         ann.say(r#"{"type":"set_class","class":"plaguedoctor"}"#)
             .await;
-        ann.say(r#"{"type":"queue","mode":"1v1","class":"test"}"#)
+        ann.say(r#"{"type":"queue","mode":"1v1","class":"nightblade"}"#)
             .await;
         ann.confirm().await;
         bo.confirm().await;
@@ -518,14 +539,102 @@ mod queue {
         let (bo_seat, _, bo_ticket) = bo.seat().await;
         let classes = seat_classes(&key, &ann_ticket);
         assert_eq!(classes, seat_classes(&key, &bo_ticket), "one match");
-        assert_eq!(classes[ann_seat], Class::Test);
+        assert_eq!(classes[ann_seat], Class::Nightblade);
+        assert_eq!(classes[bo_seat], Class::PlagueDoctor);
+        door.stop().await.unwrap();
+        server.stop().await.unwrap();
+    }
+
+    /// A party whose other member holds the test class (kept for custom
+    /// matches, slice 4.1) does not queue: the leader is told a member's
+    /// class is the trouble, not their own. Once the member chooses a
+    /// queued class, the party queues.
+    #[tokio::test]
+    async fn a_party_member_holding_the_test_class_keeps_the_party_out_of_the_queue() {
+        let (door, server) = door_and_server(Duration::from_secs(5)).await;
+        let mut leader = Player::hello(door.addr, 221).await;
+        leader.say(r#"{"type":"create_party"}"#).await;
+        let QueueMessage::Party {
+            code: Some(code), ..
+        } = leader.party().await
+        else {
+            panic!("expected an invite code");
+        };
+        let mut friend = Player::hello(door.addr, 222).await;
+        friend.say(r#"{"type":"set_class","class":"test"}"#).await;
+        friend
+            .say(&format!(r#"{{"type":"join_party","code":"{code}"}}"#))
+            .await;
+        let QueueMessage::Party { members: 2, .. } = leader.party().await else {
+            panic!("expected the friend in the party");
+        };
+        leader
+            .say(r#"{"type":"queue","mode":"2v2","class":"gladiator"}"#)
+            .await;
+        assert_eq!(
+            leader.next_event().await,
+            refused("party_class_custom_only")
+        );
+        // The member's own queue attempt names their own class.
+        friend.queue("2v2").await;
+        assert_eq!(friend.next_event().await, refused("class_custom_only"));
+        friend
+            .say(r#"{"type":"set_class","class":"nightblade"}"#)
+            .await;
+        leader.queue("2v2").await;
+        loop {
+            match leader.next().await {
+                Some(QueueMessage::Queued { .. }) => break,
+                Some(QueueMessage::Refused { code }) => panic!("refused: {code}"),
+                Some(_) => {}
+                None => panic!("the connection closed"),
+            }
+        }
+        door.stop().await.unwrap();
+        server.stop().await.unwrap();
+    }
+
+    /// The backstop (slice 4.1): a player who changes to the test class
+    /// after queueing (a modified page; `set_class` may name it for a
+    /// custom lobby) plays the player default in the queued match, never
+    /// the test class.
+    #[tokio::test]
+    async fn a_test_class_chosen_after_queueing_is_signed_as_the_player_default() {
+        let key = TicketKey::random();
+        let (door, server) = door_server_and_key(Duration::from_secs(5), key.clone()).await;
+        let mut ann = Player::hello(door.addr, 231).await;
+        let mut bo = Player::hello(door.addr, 232).await;
+        ann.say(r#"{"type":"queue","mode":"1v1","class":"nightblade"}"#)
+            .await;
+        loop {
+            match ann.next().await {
+                Some(QueueMessage::Queued { .. }) => break,
+                Some(QueueMessage::Refused { code }) => panic!("refused: {code}"),
+                Some(_) => {}
+                None => panic!("the connection closed"),
+            }
+        }
+        ann.say(r#"{"type":"set_class","class":"test"}"#).await;
+        // A refused request after it proves the door took the choice.
+        ann.say(r#"{"type":"set_class","class":"nope"}"#).await;
+        assert_eq!(ann.next_event().await, refused("unknown_class"));
+        bo.say(r#"{"type":"queue","mode":"1v1","class":"plaguedoctor"}"#)
+            .await;
+        ann.confirm().await;
+        bo.confirm().await;
+        let (ann_seat, _, ann_ticket) = ann.seat().await;
+        let (bo_seat, _, _) = bo.seat().await;
+        let classes = seat_classes(&key, &ann_ticket);
+        assert_eq!(classes[ann_seat], Class::PLAYER_DEFAULT);
+        assert_ne!(classes[ann_seat], Class::Test);
         assert_eq!(classes[bo_seat], Class::PlagueDoctor);
         door.stop().await.unwrap();
         server.stop().await.unwrap();
     }
 
     /// Custom lobbies take the class with `create_lobby` and `join_lobby`
-    /// (ADR 0097), refused like the queue's.
+    /// (ADR 0097), refused like the queue's, but the test class, kept for
+    /// custom matches (slice 4.1), plays there.
     #[tokio::test]
     async fn custom_lobby_seats_play_the_class_each_member_chose() {
         let key = TicketKey::random();

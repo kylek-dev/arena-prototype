@@ -2188,3 +2188,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** one pass: no Critical or Important findings; no lost hunks (counts match both sides); the wire fix minimal and at the shared check. Minor: a leech on a zone tick would still be refused (no data uses it); log spacing and the doc comment fixed here.
 - **Learnings:** the network bots in `check.sh` are the only gate that sends every class's events over the wire; a class line that never ran them with that class's bots can hide a wire refusal.
 - **Next Recommended Slice:** the Wildkeeper's slice 3; slice 4.1 restacked on this line.
+
+## 2026-12-14 — Class kits Phase 4.1: retire the shared test kit from normal matches
+- **Branch / Commit:** `auto/retire-test-kit` (worktree `/home/kskel/pitborn-sunwarden`)
+- **Base / PR:** `auto/join-wildkeeper` (#254), stacked (built on #252, restacked onto the join)
+- **Lane:** A
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 4.1.
+- **Changes:** `custom_only` on `test.toml`; offered classes read from data (outside custom lobbies: playable, not a fixture, not custom-only); the door refuses the test kit in queue, challenge and answer requests (`class_custom_only`) and for a party member holding it (`party_class_custom_only`), and `door_seat` seats the Gladiator as a backstop; link matches seat the Gladiator; the hub refuses `Hello.class` and `SetClass` for a class it does not offer (`ClassNotOffered`, final); the page offers the test kit only in the custom lobby, turns a saved test choice into the Gladiator, and sends the held class on reconnect; bots and the balance tool use real classes only; protocol version 44; ADR 0095 amended, ADRs 0097 and 0128 noted, PROTOCOL, BOTS, ABILITIES, BALANCE, BROWSER scenario 80.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1855 Rust, 878 Vitest, headless winner 0 with all nine class proofs, smoke 1136 hash checks, 0 mismatches, 17/17 rejoins, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass: no Critical or Important findings; no path puts the test kit into a queued, ranked or challenge match; a stale saved class cannot loop disconnects. Minor (fixed): link matches seated the test kit, the party refusal blamed the leader, three missing tests, the reconnect sent the wrong class.
+- **Learnings:** keep one server-side backstop (seat a default) behind every request-time refusal, so a path nobody thought of still cannot carry a retired class into a match.
+- **Next Recommended Slice:** the Wildkeeper's slice 3 (running), then 4.2 across all nine classes, then 4.3.

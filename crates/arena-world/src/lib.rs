@@ -1239,6 +1239,15 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                 "hello"
             );
         }
+        // A hub world seats only a class it offers (slice 4.1): the test
+        // class is kept for custom matches, and a fixture or a class not
+        // playable yet is no one's to join as. A match ignores the field.
+        if claims.is_hub()
+            && class
+                .is_some_and(|class| !arena_sim::data::CombatData::embedded().is_offered(class.0))
+        {
+            return Err(ErrorCode::ClassNotOffered);
+        }
         let link = if claims.is_hub() {
             Link::World(app.world_for(&claims)?)
         } else {
@@ -1275,11 +1284,8 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                     admin: claims.admin,
                 },
                 appearance: appearance.map(Box::new),
-                // Joins as the chosen class (ADR 0128) when the door would
-                // offer it; otherwise as the default class.
-                class: class
-                    .map(|class| class.0)
-                    .filter(|&class| arena_sim::data::CombatData::embedded().is_offered(class)),
+                // Joins as the chosen class (ADR 0128), checked above.
+                class: class.map(|class| class.0),
                 out: out_sender,
             };
             world.send(attach).await.is_ok()
@@ -1399,13 +1405,16 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                         }
                     }
                     // A class choice (ADR 0128) applies at once in a hub
-                    // world, when it is one the door would offer; a match
-                    // plays the class its ticket names, so there it waits
-                    // for the next match (the door has it).
+                    // world; one it does not offer (kept for custom
+                    // matches, a fixture, not playable yet; slice 4.1) is
+                    // refused and the connection closed. A match plays the
+                    // class its ticket names, so there it waits for the
+                    // next match (the door has it).
                     ClientMessage::SetClass { class } => {
                         let Link::World(world) = &link else { continue };
                         if !arena_sim::data::CombatData::embedded().is_offered(class.0) {
-                            continue;
+                            reject(socket, &app, ErrorCode::ClassNotOffered).await;
+                            break;
                         }
                         let command = worlds::WorldCommand::SetClass { conn, class: class.0 };
                         if world.send(command).await.is_err() {

@@ -161,7 +161,7 @@ function GuideNavigation({ id }: { id: string }) {
           event.currentTarget.blur();
         }}
       >
-        {classGroups().map((group) => (
+        {classGroups(undefined, true).map((group) => (
           <optgroup key={group.id} label={group.label}>
             {group.classes.map((entry) => (
               <option key={entry.id} value={entry.id}>

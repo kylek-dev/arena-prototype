@@ -27,7 +27,7 @@ the Colosseum with a 180 s round limit, each match seeded from the seed as
 `--simulate` seeds it, so the defaults reproduce the proof's wins and
 match lengths. Every run is deterministic: the same data, bot lists and
 flags print the same numbers. The run prints the combat data version
-first; the default sweep takes every class offered to players (playable and not a test fixture), each pair in 1v1 and 2v2, and takes a few seconds per pair.
+first; the default sweep takes every class offered to players (playable, not a test fixture and, since slice 4.1, not the test class, kept for custom matches), each pair in 1v1 and 2v2, and takes a few seconds per pair.
 
 ## What it prints
 
