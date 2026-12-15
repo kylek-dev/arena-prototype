@@ -2302,10 +2302,31 @@ fn marks(class: &arena_sim::data::ClassData) -> Vec<Mark> {
             marks.push((look.id.clone(), (tint.core, tint.glow), aura));
         }
     }
+    // Its units' motes too: a summon's body (the Ghoul's eyes), and a
+    // companion's order signs and rings (the hound's, ADR 0111).
+    for unit in &class.units {
+        let Some(looks) = SummonId::named(&unit.id).and_then(|kind| registry().unit(kind)) else {
+            continue;
+        };
+        let worn = [
+            &looks.body,
+            &looks.guard,
+            &looks.harry,
+            &looks.guard_sign,
+            &looks.harry_sign,
+        ];
+        for look in worn.into_iter().flatten() {
+            let (Some(aura), Some(tint)) = (look.parts.aura, look.parts.tint.clone()) else {
+                continue;
+            };
+            marks.push((look.id.clone(), (tint.core, tint.glow), aura));
+        }
+    }
     marks
 }
 
-/// `class`'s lasting marks (at least `least` of them) against every other
+/// `class`'s lasting marks (its abilities' and procs' auras and its units'
+/// motes; at least `least` of them) against every other
 /// playable class's. Two motes look alike when both colours are near (each
 /// sRGB distance under 90 of 255) and their motion differs in fewer than
 /// two of count, radius, height, spin and bob; such a pair must not
@@ -2561,6 +2582,9 @@ mod bloodbinder;
 
 // --- the Tidesinger (Phase 3 step e) ---
 mod tidesinger;
+
+// --- the Wildkeeper (Phase 3 step e) ---
+mod wildkeeper;
 
 // --- the PlagueDoctor's looks, its strains and clips (Phase 3 step e) ---
 

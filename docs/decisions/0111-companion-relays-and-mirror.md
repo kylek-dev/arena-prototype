@@ -77,3 +77,9 @@ A mirror's `categories` are now applied: each copy is a blow of the mirror's own
 
 - A companion's move may go to its owner: Stand Over cast on the keeper itself (the decision taken while the user slept, proposed, to confirm) has the hound leap to the keeper, heal it and take 40% of its blows for 6 s. Before, a move to the caster was dropped, so the hound stayed where it was. The caster itself still never moves to itself. A leap that chases a unit (the hound's Bowl Over and Stand Over) is now a valid motion on the wire and in a restored state, as a charge was: before, a snapshot with the hound mid-leap was refused (found by the network bot test once the Wildkeeper became playable). `RULES_VERSION` 48 (46 on its first branch, renumbered when it joined the Tidesinger's line).
 - Bots now use relays (Phase 3 step c, ADR 0126): a rule's range is measured as the server does (an `Always` relay's from the companion in control, a `Fallback` one's from the bot or else the companion within the relay's range), a relayed self area counts enemies around the companion, and bot conditions read the companion's order (`CompanionOrder`, docs/BOTS.md). Bots may aim at enemy summons and companions (`EnemyUnit`), so the Wildkeeper's bot sometimes brambles an enemy hound or Ghoul.
+
+## Amendment (2026-12-15, Phase 3 Wildkeeper slice 3, proposed)
+
+- A companion's order is drawn above it for everyone who sees it (ADR 0127, its Wildkeeper section): a sign while it guards or harries, none at heel. Its owner also sees a ring on the ally it guards or the enemy it harries, a burst as each order is given and a burst on it as it is called to heel (not when an order runs out by itself). Presentation only, from each unit's order already on the wire.
+- Tooltips name a `Fallback` relay's reach (`{relay}`, ADR 0121), and an area around the caster of a relayed spell reads as round the companion.
+

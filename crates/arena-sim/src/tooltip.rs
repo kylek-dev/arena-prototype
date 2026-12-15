@@ -113,6 +113,12 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     ("zone_linger", Scope::Ability),
     ("zone_pull", Scope::Ability),
     ("zone_dispel", Scope::Ability),
+    // The Wildkeeper's (step f): how near its companion a relayed
+    // ability's target may be (`relay.range_mm`, ADR 0111), `15 m`; and
+    // the class resource gain each pulse of its heal over time gives (a
+    // gain rule `OnHealTick` naming it, ADR 0108), `2 Life Essence`.
+    ("relay", Scope::Ability),
+    ("tick_gain", Scope::Ability),
     // An effect's numbers.
     ("damage", Scope::Effect),
     ("category", Scope::Effect),
@@ -237,6 +243,10 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     ("depleted_time", Scope::Effect),
     ("cleanse_heal", Scope::Effect),
     ("cleanse_gain", Scope::Effect),
+    // The Wildkeeper's numbers (step f): a proc's internal cooldown
+    // (`cooldown_ms`, ADR 0114), `6 seconds`. (`{guard}` also reads a
+    // companion's `ByTarget` order, which guards an ally.)
+    ("proc_cooldown", Scope::Effect),
 ];
 
 /// How long an effect lasts, if it has a time above 0: an aura's duration,
@@ -450,7 +460,7 @@ fn carries(
         "guard" => match effect {
             EffectData::CommandSummons {
                 unit,
-                order: OrderKind::Guard,
+                order: OrderKind::Guard | OrderKind::ByTarget,
                 ..
             } => class.is_some_and(|class| {
                 class
@@ -470,6 +480,13 @@ fn carries(
         "cost_cut" => {
             matches!(effect, EffectData::ModifyAbilities { cost_percent, .. } if *cost_percent != 0)
         }
+        "proc_cooldown" => matches!(
+            effect,
+            EffectData::Proc {
+                cooldown_ms: Some(ms),
+                ..
+            } if *ms > 0
+        ),
         "proc_percent" => match effect {
             EffectData::Proc { effects, .. } => effects.iter().any(has_percent),
             _ => false,
@@ -736,6 +753,17 @@ fn ability_has(name: &str, ability: &AbilityData, class: Option<&ClassData>) -> 
                 | EffectData::Knockback { distance_mm, .. } if *distance_mm > 0)
         }),
         "zone_dispel" => ability.dispel.is_some() && zone_effects(ability).any(EffectData::lasts),
+        "relay" => ability.relay.as_ref().is_some_and(|relay| relay.range_mm > 0),
+        "tick_gain" => class.is_some_and(|class| {
+            class.resources.iter().any(|resource| {
+                resource.gains.iter().any(|gain| {
+                    gain.trigger == GainTrigger::OnHealTick
+                        && gain.while_aura.is_none()
+                        && gain.unless_aura.is_none()
+                        && gain.abilities.contains(&ability.id)
+                })
+            })
+        }),
         "spread" => ability.spread.is_some(),
         "copy" => ability
             .spread

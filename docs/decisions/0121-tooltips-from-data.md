@@ -156,3 +156,14 @@ Proposed, Phase 3 Tidesinger step f (`auto/tidesinger-visuals`). Seven placehold
 - `{cleanse_heal}` and `{cleanse_gain}` (effect): the `Heal` and the resource gain a `Cleanse`'s `on_each` gives for each effect it removes (`900`, `5 Cadence`): Clearwater Rinse ("Each one washed away heals them 900 and builds 5 Cadence").
 
 Wording fix: Floodtide Canticle read "8 pulses pulses" (`{pulses}` carries its noun). Still in words: Floodtide Canticle's completion rinse ("washes one harmful effect off each of them"; a channel's `on_complete` has no placeholder) and Call and Response's beat (a passive has no tooltip; the guide's Resource line names its 3 s and +8, checked by `the_tidesinger_guide_matches_its_data`). `tests/domain/tidesinger-tooltips.test.ts` snapshots every Tidesinger tooltip as filled.
+
+## Amendment: placeholders for the Wildkeeper's relays, pulse gains and proc cooldowns (2026-12-15)
+
+Proposed, Phase 3 Wildkeeper step f (`auto/wildkeeper-visuals`). Three placeholders, on both sides (`tooltip.rs` and `tooltip-template.ts`) and in [ABILITIES.md](../ABILITIES.md) §3.3, so the numbers slice 1 typed in its tooltips come from data:
+
+- `{relay}` (ability): a `Fallback` relay's `range_mm`, how near its companion the target may be (`15 m`): Seedbloom, Heartwood Mend, Lichen Mantle and Draw Out the Venom ("or one within 15 m of your hound that it sees"). An `Always` relay has no reach of its own and fills none.
+- `{tick_gain}` (ability): the class resource gain each pulse of the ability's heal over time gives (an `OnHealTick` gain rule naming it, without `while_aura` or `unless_aura`), with the resource's name (`2 Life Essence`): Seedbloom. The generated class table's resource rows carry these as `tickGains`.
+- `{proc_cooldown}` (effect): a `Proc`'s internal `cooldown_ms` (`6 seconds`): Harry's bite ("at most once every 6 seconds").
+
+`{guard}` now also reads a companion's order by target (`ByTarget`, which guards an ally): Send the Hound ("takes 15% of every blow on them"). Lichen Mantle names its refund with `{depleted_gain}`, Pack Oath its heal and dispel with `{zone_heal}`, `{zone_each}` and `{zone_dispel}`, Sheltering Canopy its dispel with `{zone_dispel}`. An area around the caster of a spell relayed through a companion reads "of your <unit>" (`areaText` with the spell's `relay`), in the template and the facts block: Bristling Howl and Pack Oath ("up to 3 enemies within 8 m of your Rootbound Hound"). `tests/domain/wildkeeper-tooltips.test.ts` snapshots every Wildkeeper tooltip as filled, and `the_wildkeeper_guide_matches_its_data` checks the guide's typed numbers against the data.
+

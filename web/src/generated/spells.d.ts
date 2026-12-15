@@ -1007,6 +1007,10 @@ export type ResourceRow = {
    * naming it, ADR 0108): Score the Air's 10 Flux. Tooltips name them
    * (`{cast_gain}`, ADR 0121). */
   readonly castGains?: readonly { readonly ability: SpellKey; readonly amount: number }[];
+  /** Gains as each pulse of one of its class's heals over time restores
+   * health (`OnHealTick` naming it, ADR 0108): Seedbloom's 2 Life
+   * Essence. Tooltips name them (`{tick_gain}`, ADR 0121). */
+  readonly tickGains?: readonly { readonly ability: SpellKey; readonly amount: number }[];
 };
 
 /** One class (docs/ABILITIES.md, ADR 0095); `index` is its number on the wire. */

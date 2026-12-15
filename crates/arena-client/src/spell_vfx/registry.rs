@@ -127,6 +127,25 @@ pub(crate) struct UnitLook {
     /// until it has a model of its own.
     #[serde(default)]
     pub body: Option<String>,
+    /// A companion's orders (ADR 0111) on the units they mark, drawn for
+    /// its owner alone: the motes on the ally it guards (`aura`), bursting
+    /// on that ally as the order is given (`impact`, optional).
+    #[serde(default)]
+    pub guard: Option<String>,
+    /// The same on the enemy it harries (an `Attack` order).
+    #[serde(default)]
+    pub harry: Option<String>,
+    /// The burst on the companion as its owner calls it back to heel
+    /// (`impact`).
+    #[serde(default)]
+    pub heel: Option<String>,
+    /// The sign above the companion while it guards (`aura`), drawn for
+    /// everyone: anyone may read its order.
+    #[serde(default)]
+    pub guard_sign: Option<String>,
+    /// The same while it harries.
+    #[serde(default)]
+    pub harry_sign: Option<String>,
 }
 
 /// A ground anchor kind's look (ADR 0117, 0127): `look`, a look of `vfx`
@@ -144,6 +163,11 @@ pub(crate) struct UnitLooks {
     pub swing: Option<Look>,
     pub rise: Option<Look>,
     pub body: Option<Look>,
+    pub guard: Option<Look>,
+    pub harry: Option<Look>,
+    pub heel: Option<Look>,
+    pub guard_sign: Option<Look>,
+    pub harry_sign: Option<Look>,
 }
 
 /// Caps on effects drawn at once.
@@ -451,6 +475,11 @@ impl Registry {
                     swing: resolve(&entry.swing),
                     rise: resolve(&entry.rise),
                     body: resolve(&entry.body),
+                    guard: resolve(&entry.guard),
+                    harry: resolve(&entry.harry),
+                    heel: resolve(&entry.heel),
+                    guard_sign: resolve(&entry.guard_sign),
+                    harry_sign: resolve(&entry.harry_sign),
                 }
             })
             .collect();
@@ -688,10 +717,27 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
             // Reported with the schools above.
             continue;
         }
+        let orders = [
+            &entry.guard,
+            &entry.harry,
+            &entry.heel,
+            &entry.guard_sign,
+            &entry.harry_sign,
+        ];
+        if unit.companion.is_none() && orders.iter().any(|id| id.is_some()) {
+            errors.push(format!(
+                "{PATH}: `{at}`: only a companion takes orders by target (`guard`, `harry`, `heel`, `guard_sign`, `harry_sign`)"
+            ));
+        }
         for (which, id, part) in [
             ("swing", &entry.swing, "swing"),
             ("rise", &entry.rise, "impact"),
             ("body", &entry.body, "aura"),
+            ("guard", &entry.guard, "aura"),
+            ("harry", &entry.harry, "aura"),
+            ("heel", &entry.heel, "impact"),
+            ("guard_sign", &entry.guard_sign, "aura"),
+            ("harry_sign", &entry.harry_sign, "aura"),
         ] {
             let Some(id) = id else {
                 continue;

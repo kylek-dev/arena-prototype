@@ -2188,3 +2188,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** one pass: no Critical or Important findings; no lost hunks (counts match both sides); the wire fix minimal and at the shared check. Minor: a leech on a zone tick would still be refused (no data uses it); log spacing and the doc comment fixed here.
 - **Learnings:** the network bots in `check.sh` are the only gate that sends every class's events over the wire; a class line that never ran them with that class's bots can hide a wire refusal.
 - **Next Recommended Slice:** the Wildkeeper's slice 3; slice 4.1 restacked on this line.
+
+## 2026-12-15 — Class kits Phase 3, Wildkeeper slice 3: looks, tooltips, guide and docs
+- **Branch / Commit:** `auto/wildkeeper-visuals` (worktree `/home/kskel/pitborn-plague`)
+- **Base / PR:** `auto/join-wildkeeper` (#254), stacked beside #257 and #258
+- **Lane:** B
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 steps e, f and g for the Wildkeeper (faster recipe: one slice).
+- **Changes:** `visuals.toml` looks for 21 abilities and Harry's bite; hound commands burst on their target with no flight; ribbons for Bowl Over and Stand Over, Stand Over's link pulse; glyphs for Pack Oath and Bristling Howl; a hound `units` entry (bite, regrowth, eyes; Guard and Harry signs above the hound for every viewer, a ring on the unit for the keeper; Heel bursts only on a command); an instant zone's first pulse plays the cast gesture and later pulses only burst (Pack Oath, Crimson Font, Ashfall Breach with a new `periodic`, Fume Flask); Essence bar leaf-6; the look-alike test covers the hound's marks; three placeholders, relayed areas named by the hound, a snapshot, the guide checked; kit file, ADRs 0108, 0111, 0121, 0127, ABILITIES, ART-PRODUCTION, UI-REVIEW. The first run stopped at the usage limit and resumed after it reset.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1865 Rust, 879 Vitest, headless winner 0, smoke, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass. Important (fixed): the zone-pulse change took the only gesture from four instant zone spells and Ashfall Breach's hit bursts; order marks were shown to the keeper only, against the kit's counterplay (a design change the run may not make). Minor (fixed): Heel bursting when an order lapsed, the Essence bar matching the friendly frame glow, the hound's marks outside the look-alike test. 12 numbers checked.
+- **Learnings:** when a kit file's counterplay names what enemies see, treat it as a requirement for the looks.
+- **Next Recommended Slice:** the final join (this branch with #258), then 4.3's summary.

@@ -258,7 +258,7 @@ function percentOf(effect: Effect | SpellEffectData): number | undefined {
 }
 
 /** An area as a phrase (ADR 0100): how many of whom, and where. */
-export function areaText(area: SpellArea): string {
+export function areaText(area: SpellArea, relay?: SpellRow["relay"]): string {
   const noun =
     area.affects === "Enemies"
       ? counted(area.maxTargets, "enemy", "enemies")
@@ -271,7 +271,11 @@ export function areaText(area: SpellArea): string {
     to === "Facing" ? "in front of you" : "toward the target";
   switch (shape.type) {
     case "AroundCaster":
-      return `${who} within ${formatDistance(shape.radiusMm)} of you`;
+      // Relayed through a companion, the area is round it (ADR 0111:
+      // Bristling Howl, Pack Oath while the hound stands).
+      return relay
+        ? `${who} within ${formatDistance(shape.radiusMm)} of your ${unitName(relay.unit)}`
+        : `${who} within ${formatDistance(shape.radiusMm)} of you`;
     case "AroundTarget":
       return `${who} within ${formatDistance(shape.radiusMm)} of the target`;
     case "AtPoint":
@@ -335,6 +339,17 @@ function castGainOf(spell: SpellRow): string | undefined {
   const row = CLASSES.find((entry) => entry.id === spell.class);
   for (const resource of row?.resources ?? []) {
     const gain = resource.castGains?.find((entry) => entry.ability === spell.id);
+    if (gain) return `${formatAmount(gain.amount)} ${resourceLabel(resource.id)}`;
+  }
+  return undefined;
+}
+
+/** A class resource gain each pulse of its heal over time gives
+ * (`OnHealTick` naming it): `2 Life Essence`. */
+function tickGainOf(spell: SpellRow): string | undefined {
+  const row = CLASSES.find((entry) => entry.id === spell.class);
+  for (const resource of row?.resources ?? []) {
+    const gain = resource.tickGains?.find((entry) => entry.ability === spell.id);
     if (gain) return `${formatAmount(gain.amount)} ${resourceLabel(resource.id)}`;
   }
   return undefined;
@@ -457,7 +472,7 @@ const ABILITY: Record<string, Reader> = {
   /** The area's cap: `3`. */
   cap: (spell) => (spell.area ? String(spell.area.maxTargets) : undefined),
   /** The area as a phrase: `up to 3 enemies within 5 m of the point`. */
-  area: (spell) => (spell.area ? areaText(spell.area) : undefined),
+  area: (spell) => (spell.area ? areaText(spell.area, spell.relay) : undefined),
   /** A cast gate's target health thresholds (ADR 0098): `80%`. */
   above: (spell) => {
     const percent = thresholdOf(spell.conditions, "TargetHealthAbove");
@@ -587,6 +602,12 @@ const ABILITY: Record<string, Reader> = {
     spell.dispel && spell.area?.zoneEffects?.some((e) => lasts(e as Effect))
       ? dispelWord(spell.dispel)
       : undefined,
+  /** How near its companion a relayed ability's target may be (ADR 0111):
+   * `15 m`. */
+  relay: (spell) => (spell.relay?.rangeMm ? formatDistance(spell.relay.rangeMm) : undefined),
+  /** A class resource gain each pulse of its heal over time gives (ADR
+   * 0108): `2 Life Essence`. */
+  tick_gain: (spell) => tickGainOf(spell),
 };
 
 /** An effect's numbers: `{name.N}` reads effect N; bare `{name}` the first
@@ -803,6 +824,8 @@ const EFFECT: Record<string, EffectReader> = {
   /** An ability change's cost change, without its sign: `50%`. */
   cost_cut: (e) =>
     e.type === "ModifyAbilities" && e.costPercent ? `${Math.abs(e.costPercent)}%` : undefined,
+  /** A proc's internal cooldown (ADR 0114): `6 seconds`. */
+  proc_cooldown: (e) => (e.type === "Proc" && e.cooldownMs ? formatTime(e.cooldownMs) : undefined),
   /** The percent of the first effect a proc lays that has one, without
    * its sign: `20%`. */
   proc_percent: (e) => {
@@ -813,9 +836,11 @@ const EFFECT: Record<string, EffectReader> = {
     }
     return undefined;
   },
-  /** A guard order's share of each blow its units take (ADR 0113): `40%`. */
+  /** A guard order's share of each blow its units take (ADR 0113): `40%`;
+   * a companion's order by target guards an ally too (ADR 0111). */
   guard: (e) => {
-    if (e.type !== "CommandSummons" || e.order !== "Guard") return undefined;
+    if (e.type !== "CommandSummons" || (e.order !== "Guard" && e.order !== "ByTarget"))
+      return undefined;
     const unit = UNITS.find((row) => row.id === e.unit);
     return unit?.guard ? `${unit.guard.percent}%` : undefined;
   },
@@ -1140,7 +1165,7 @@ export function describeSpell(
     .filter((text): text is string => text !== undefined);
   if (spell.area) {
     const delay = spell.area.delayMs ? ` after ${formatTime(spell.area.delayMs)}` : "";
-    parts.push(`Reaches ${areaText(spell.area)}${delay}.`);
+    parts.push(`Reaches ${areaText(spell.area, spell.relay)}${delay}.`);
     if (spell.area.zoneMs) parts.push(`Leaves a zone for ${formatTime(spell.area.zoneMs)}.`);
   }
   return parts.join(" ");
@@ -1255,7 +1280,7 @@ export function spellFacts(spell: SpellRow): SpellFact[] {
     { label: "School", value: spell.school ?? "None" },
   ];
   if (spell.area && !opensAnchorOnly(spell))
-    facts.push({ label: "Area", value: capital(areaText(spell.area)) });
+    facts.push({ label: "Area", value: capital(areaText(spell.area, spell.relay)) });
   // Every aura names its type (ADR 0105): the effects' own, else the
   // ability's.
   // Every effect, a conditional branch's included; an aura a proc lays

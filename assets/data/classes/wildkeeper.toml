@@ -29,8 +29,10 @@
 # Roots, Stand Over's link and the hound's orders are None. Nothing is a
 # weapon blow, so a disarm stops none.
 #
-# Presentation (ADR 0122, ADR 0127): the looks (`vfx_id`) come with step e;
-# the icons (slice 2, step d) are named below.
+# Presentation (ADR 0122, ADR 0127): each `vfx_id` names the ability's own
+# look in assets/data/visuals.toml (the Wildkeeper section, slice 3, step
+# e; the hound's bite, regrowth, eyes and order marks are its `units`
+# entry there); the icons (slice 2, step d) are named below.
 
 id = "wildkeeper"
 name = "Wildkeeper"
@@ -48,20 +50,21 @@ attack = { spell = "briarcut" }
 summary = "The Wildkeeper is a warden of the deep woods who fights beside the Rootbound Hound, a long-legged hound of black bark and moss with lichen-green eyes."
 # The in-game class guide (ADR 0124), shortened for the screen from
 # docs/classes/wildkeeper.md (Identity, Resource, Gameplay loop, and
-# Strengths, weaknesses and counterplay). Step f checks it against this
-# file's abilities and sets `checked`.
+# Strengths, weaknesses and counterplay). Checked against this file's
+# abilities in Phase 3 step f (slice 3, `checked`): every typed number is
+# the data's (`the_wildkeeper_guide_matches_its_data`).
 [guide]
 role = "Healer with a hound companion: heals around line of sight through the hound, peels hard, and gives commands even while silenced."
-resource = "Life Essence (0–100) starts at 60 and regenerates 1 a second. Healing that lands, Briarcut hits and the hound's bites add more. Heals, most control and the bramble attack spend it: pre-healing full allies builds nothing."
+resource = "Life Essence 0–100, 60 at the start, +1 a second. Seedbloom pulses that heal +2, Briarcut +10, each hound bite +1. Heals, most control and the brambles spend it: pre-healing full allies builds nothing."
 opener = "Send the hound to Guard the ally likely to be opened on and stay near a pillar. Seedbloom damaged allies, Briarcut the enemy healer, Gnawing Brambles while moving; Drowsing Pollen the healer for your partner's push."
-burst = "Your push: Bowl Over the kill target, Sharp Bark the healer's answer, Gnaw Away their shield. Their push: Lichen Mantle, Heartwood Mend through the hound, Pack Oath near it, Stand Over below 30%."
-defensive = "Mossguard meets a mini-burst; Sink to the Roots meets a major burst and lifts you out beside the hound. Bristling Howl and Heaving Roots each peel up to three; Send the Hound to Harry snares one."
+burst = "Your push: Bowl Over the kill target, Sharp Bark the healer's answer, Gnaw Away their shield. Their push: Lichen Mantle, Heartwood Mend (2 s) through the hound, Pack Oath near it, Stand Over below 30%."
+defensive = "Mossguard (30%, 8 s) meets a mini-burst; Sink to the Roots (4 s) meets a major one and lifts you out beside the hound. Bristling Howl and Heaving Roots each peel up to 3; Send the Hound to Harry snares one."
 reset = "Trade Ground or Loping Stride back behind cover; Seedbloom and Briarcut refill essence while cooldowns return. Move the hound to a pillar's edge so the next heals can relay."
 strengths = [
   "Heals around line of sight through the hound",
   "Strong peel: Guard, Harry, Howl, Roots, Stand Over",
   "Hound commands work through silence and Nature lockout",
-  "Steady heal over time and a group heal for three",
+  "Steady heal over time and a group heal for 3",
 ]
 weaknesses = [
   "Main heals have casts and can be interrupted",
@@ -71,10 +74,11 @@ weaknesses = [
 ]
 counterplay = [
   "Stun, fear or kill the hound before a burst",
-  "A green thread is a relayed heal: break the hound's sight or control it",
+  "A thread from the hound is a relayed heal: break its sight or control it",
   "Interrupt Heartwood Mend's 2 s cast",
-  "Spread out: Pack Oath heals three inside the hound's 8 m ring",
+  "Spread out: Pack Oath heals 3 inside the hound's 8 m ring",
 ]
+checked = true
 
 # LifeEssence, 0–100, a round starts at 60 (docs/classes/wildkeeper.md).
 # Regenerates 1 a second at all times and never decays. Also gained by
@@ -157,7 +161,8 @@ guard = { percent = 15, stage = "AfterReductions", range_mm = 10_000 }
 id = "seedbloom"
 name = "Seedbloom"
 icon_id = "seedbloom"
-tooltip = "Plant a seed in an ally within {range}, or one within 15 m of your hound that it sees: it heals {per_tick} {each} for {duration}, {total} in all ({dispel}). Each pulse that restores health gives 2 Life Essence."
+vfx_id = "seedbloom"
+tooltip = "Plant a seed in an ally within {range}, or one within {relay} of your hound that it sees: it heals {per_tick} {each} for {duration}, {total} in all ({dispel}). Each pulse that restores health gives {tick_gain}."
 target_type = "Friendly"
 resource = "None"
 resource_cost = 0
@@ -178,7 +183,8 @@ effects = [{ type = "HealOverTime", amount = 600, duration_ms = 12_000, tick_int
 id = "heartwood_mend"
 name = "Heartwood Mend"
 icon_id = "heartwood-mend"
-tooltip = "Pour heartwood sap into an ally within {range}, or one within 15 m of your hound that it sees: it heals {heal.1}, and {then.2} more if it bears your Seedbloom. Costs {cost}."
+vfx_id = "heartwood-mend"
+tooltip = "Pour heartwood sap into an ally within {range}, or one within {relay} of your hound that it sees: it heals {heal.1}, and {then.2} more if it bears your Seedbloom. Costs {cost}."
 target_type = "Friendly"
 resource = "LifeEssence"
 resource_cost = 25
@@ -204,7 +210,8 @@ effects = [
 id = "pack_oath"
 name = "Pack Oath"
 icon_id = "pack-oath"
-tooltip = "Swear the pack oath: for {zone} a ring of moss follows your hound (you, while it is down), and each second {area} are healed 750 (Magic). The hound takes {zone_percent} less damage while the ring is on it. Costs {cost}."
+vfx_id = "pack-oath"
+tooltip = "Swear the pack oath: for {zone} a ring of moss follows your hound, and {zone_each} {area} (you, while it is down) are healed {zone_heal} ({zone_dispel}). The hound takes {zone_percent} less damage while the ring is on it. Costs {cost}."
 target_type = "Self"
 resource = "LifeEssence"
 resource_cost = 30
@@ -243,7 +250,8 @@ effects = [{ type = "DamageTaken", percent = -30, duration_ms = 500 }]
 id = "lichen_mantle"
 name = "Lichen Mantle"
 icon_id = "lichen-mantle"
-tooltip = "Drape lichen over an ally within {range}, or one within 15 m of your hound that it sees, or yourself: an absorb shield of {absorb} for {duration} ({dispel}). Drained in full, it gives you 5 Life Essence. Costs {cost}."
+vfx_id = "lichen-mantle"
+tooltip = "Drape lichen over an ally within {range}, or one within {relay} of your hound that it sees, or yourself: an absorb shield of {absorb} for {duration} ({dispel}). Drained in full, it gives you {depleted_gain}. Costs {cost}."
 target_type = "Friendly"
 resource = "LifeEssence"
 resource_cost = 15
@@ -268,6 +276,7 @@ effects = [
 id = "stand_over"
 name = "Stand Over"
 icon_id = "stand-over"
+vfx_id = "stand-over"
 tooltip = "Your hound leaps to a friend below {below} health within {range} of it, you included: they are healed {heal}, and for {duration} {redirect} of every blow on them goes to the hound ({dispel}). Costs {cost}."
 target_type = "Friendly"
 resource = "LifeEssence"
@@ -293,6 +302,7 @@ effects = [
 id = "briarcut"
 name = "Briarcut"
 icon_id = "briarcut"
+vfx_id = "briarcut"
 tooltip = "Lash an enemy within {range} with a thorned briar for {damage} {category} damage. Builds {gain}."
 target_type = "Enemy"
 resource = "None"
@@ -315,6 +325,7 @@ effects = [
 id = "gnawing_brambles"
 name = "Gnawing Brambles"
 icon_id = "gnawing-brambles"
+vfx_id = "gnawing-brambles"
 tooltip = "Wrap an enemy within {range} in black brambles: {per_tick} {category} damage {each} for {duration}, {total} in all ({dispel}). Costs {cost}."
 target_type = "Enemy"
 resource = "LifeEssence"
@@ -339,6 +350,7 @@ effects = [
 id = "sharp_bark"
 name = "Sharp Bark"
 icon_id = "sharp-bark"
+vfx_id = "sharp-bark"
 tooltip = "Your hound barks at an enemy within {range} of it that it sees: interrupts its cast and locks out that spell's school for {lockout}. A hound command, usable while silenced; off the global cooldown."
 target_type = "Enemy"
 resource = "None"
@@ -361,6 +373,7 @@ effects = [{ type = "Interrupt", lockout_ms = 3_000 }]
 id = "bowl_over"
 name = "Bowl Over"
 icon_id = "bowl-over"
+vfx_id = "bowl-over"
 tooltip = "Your hound leaps at an enemy within {range} of it that it sees and knocks it flat: a {control} for {duration} and {damage} {category} damage ({dispel}). A hound command, usable while silenced. Costs {cost}."
 target_type = "Enemy"
 resource = "LifeEssence"
@@ -386,6 +399,7 @@ effects = [
 id = "drowsing_pollen"
 name = "Drowsing Pollen"
 icon_id = "drowsing-pollen"
+vfx_id = "drowsing-pollen"
 tooltip = "Blow heavy pollen over an enemy within {range}: it is incapacitated for {duration}; {breaks} ({dispel}). Costs {cost}."
 target_type = "Enemy"
 resource = "LifeEssence"
@@ -407,7 +421,8 @@ effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 6_000 }]
 id = "bristling_howl"
 name = "Bristling Howl"
 icon_id = "bristling-howl"
-tooltip = "Your hound rears and howls; after {delay}, {area} of it flee from it in {control} for {duration}; {breaks} ({dispel}). A hound command, usable while silenced. Costs {cost}."
+vfx_id = "bristling-howl"
+tooltip = "Your hound rears and howls; after {delay}, {area} flee from it in {control} for {duration}; {breaks} ({dispel}). A hound command, usable while silenced. Costs {cost}."
 target_type = "Self"
 resource = "LifeEssence"
 resource_cost = 10
@@ -438,7 +453,8 @@ warn_ms = 400
 id = "send_the_hound"
 name = "Send the Hound"
 icon_id = "send-the-hound"
-tooltip = "Order your hound at a unit within {range}. On an enemy it harries: it chases and bites it, each bite slowing it. On an ally it guards: it stays beside them, takes 15% of every blow on them and bites their attackers. On you it returns to heel. A hound command, usable while silenced; off the global cooldown."
+vfx_id = "send-the-hound"
+tooltip = "Order your hound at a unit within {range}. On an enemy it harries: it chases and bites it, each bite slowing it. On an ally it guards: it stays beside them, takes {guard} of every blow on them and bites their attackers. On you it returns to heel. A hound command, usable while silenced; off the global cooldown."
 target_type = "EnemyOrFriendly"
 resource = "None"
 resource_cost = 0
@@ -459,6 +475,7 @@ effects = [{ type = "CommandSummons", unit = "rootbound_hound", order = "ByTarge
 id = "heaving_roots"
 name = "Heaving Roots"
 icon_id = "heaving-roots"
+vfx_id = "heaving-roots"
 tooltip = "Roots burst from the ground around you: {area} are thrown {distance} away and rooted for {duration.2} where they land ({dispel}). Costs {cost}."
 target_type = "Self"
 resource = "LifeEssence"
@@ -491,6 +508,7 @@ max_targets = 3
 id = "sink_to_the_roots"
 name = "Sink to the Roots"
 icon_id = "sink-to-the-roots"
+vfx_id = "sink-to-the-roots"
 tooltip = "Sink into the ground for {duration.1}: immune to damage and harmful effects, untargetable, and unable to act, you heal {per_tick} {each}. As it ends you rise beside your hound if it is within {reach.3}, else where you sank ({dispel}). Off the global cooldown."
 target_type = "Self"
 resource = "None"
@@ -515,6 +533,7 @@ effects = [
 id = "mossguard"
 name = "Mossguard"
 icon_id = "mossguard"
+vfx_id = "mossguard"
 tooltip = "Living moss and bark plate your arms: you take {percent} less damage for {duration} ({dispel}). Usable while stunned; off the global cooldown."
 target_type = "Self"
 resource = "None"
@@ -536,6 +555,7 @@ effects = [{ type = "DamageTaken", percent = -30, duration_ms = 8_000 }]
 id = "sap_draught"
 name = "Sap Draught"
 icon_id = "sap-draught"
+vfx_id = "sap-draught"
 tooltip = "Drink a draught of glowing sap: you heal {heal}. Usable on the move; off the global cooldown. Costs {cost}."
 target_type = "Self"
 resource = "LifeEssence"
@@ -556,6 +576,7 @@ effects = [{ type = "Heal", amount = 2_520 }]
 id = "trade_ground"
 name = "Trade Ground"
 icon_id = "trade-ground"
+vfx_id = "trade-ground"
 tooltip = "You and your hound, within {range} of you, swap places at once. It needs no sight of the hound. Off the global cooldown."
 target_type = "Self"
 resource = "None"
@@ -576,6 +597,7 @@ effects = [{ type = "Swap", with = "Companion" }]
 id = "loping_stride"
 name = "Loping Stride"
 icon_id = "loping-stride"
+vfx_id = "loping-stride"
 tooltip = "You and your hound break into a lope: roots and slows come off you both, and for {duration.2} you both move {percent.2} faster and are immune to roots and slows ({dispel})."
 target_type = "Self"
 resource = "None"
@@ -603,6 +625,7 @@ effects = [
 id = "gnaw_away"
 name = "Gnaw Away"
 icon_id = "gnaw-away"
+vfx_id = "gnaw-away"
 tooltip = "Your hound tears at an enemy within {range} of it: removes {purge}. A hound command, usable while silenced. Costs {cost}."
 target_type = "Enemy"
 resource = "LifeEssence"
@@ -625,7 +648,8 @@ effects = [{ type = "Purge", types = ["Magic"], priority = ["Shields", "Buffs"],
 id = "draw_out_the_venom"
 name = "Draw Out the Venom"
 icon_id = "draw-out-the-venom"
-tooltip = "Draw the venom from an ally within {range}, or one within 15 m of your hound that it sees, or yourself: removes every Poison and Blood damage over time, every bleed, and every root and slow. Costs {cost}."
+vfx_id = "draw-out-the-venom"
+tooltip = "Draw the venom from an ally within {range}, or one within {relay} of your hound that it sees, or yourself: removes every Poison and Blood damage over time, every bleed, and every root and slow. Costs {cost}."
 target_type = "Friendly"
 resource = "LifeEssence"
 resource_cost = 10
@@ -648,7 +672,8 @@ effects = [
 id = "sheltering_canopy"
 name = "Sheltering Canopy"
 icon_id = "sheltering-canopy"
-tooltip = "Raise a canopy of broad leaves over a point within {range} for {zone}: allies within {radius} of it take {zone_percent} less damage while inside (Magic). Costs {cost}."
+vfx_id = "sheltering-canopy"
+tooltip = "Raise a canopy of broad leaves over a point within {range} for {zone}: allies within {radius} of it take {zone_percent} less damage while inside ({zone_dispel}). Costs {cost}."
 target_type = "Ground"
 resource = "LifeEssence"
 resource_cost = 20
@@ -682,7 +707,8 @@ effects = [{ type = "DamageTaken", percent = -20, duration_ms = 500 }]
 [[abilities]]
 id = "harry_bite"
 name = "Harry"
-tooltip = "While your hound harries an enemy, its bite slows them by 50% for {proc_duration}, at most once every 6 seconds (undispellable)."
+vfx_id = "harry"
+tooltip = "While your hound harries an enemy, its bite slows them by {proc_percent} for {proc_duration}, at most once every {proc_cooldown} (undispellable)."
 target_type = "Self"
 resource = "None"
 resource_cost = 0

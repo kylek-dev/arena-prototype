@@ -413,6 +413,14 @@ its look with `vfx_id` in its class file
   Wavecrest Glide and a **splashing run start** for Flowing Stride (the
   last three play no clip today). Every other spell plays the cast
   gesture.
+  The Wildkeeper's step e adds: a **call or point** (an arm flung toward
+  the target, or a whistle) for the hound commands (Sharp Bark, Bowl Over,
+  Bristling Howl, Send the Hound, Gnaw Away, Stand Over), a **two-handed
+  lift** (palms rising from the ground) for Heaving Roots, a **sinking
+  crouch** for Sink to the Roots and a **drink** for Sap Draught (Sink to
+  the Roots, Trade Ground and Loping Stride play no clip today). The
+  hound needs its own **bite**, **leap**, **rear and howl**, **run** and
+  **idle** once it has a model. Every other spell plays the cast gesture.
 - **Weapons the classes lack** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
   The Nightblade fights with **a pair of short curved one-handed blades**
   (docs/classes/nightblade.md), and no such model exists: the shipped
@@ -471,6 +479,21 @@ its look with `vfx_id` in its class file
   brown); a held item, if wanted, could be a conch or a pearl-strung
   charm, which no existing prop provides: a Meshy model would be a paid
   generation, so **ask the user first**.
+- **The Wildkeeper's Rootbound Hound and empty hands** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md),
+  [ADR 0111](decisions/0111-companion-relays-and-mirror.md)). The hound
+  is drawn as the placeholder summon body (its team's colour at 0.75
+  scale) with two lichen-green eye motes, low (`[units.rootbound_hound]`
+  in `assets/data/visuals.toml`); its bite, leaps, regrowth, the order
+  signs above it and the order marks its keeper sees are effects (shield
+  and fang icons over it would replace the signs). Proposed, not made: **a hound
+  model**, a long-legged hound of black bark and moss with lichen-green
+  eyes (docs/classes/wildkeeper.md; palette `night`/`obsidian` for the
+  bark, `leaf-1` to `-3` for the moss, `leaf-6` eyes, no brown), four-legged
+  and rigged to its own skeleton (the kits' skeleton is a biped), with
+  the clips above. A Meshy model and rig would be a paid generation:
+  **ask the user first**. The Wildkeeper itself names no weapon or held
+  item: empty-handed (a staff of living wood, if wanted, would also be a
+  new model).
 - **The PlagueDoctor's flask, censer and bell** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
   The kit throws flasks, swings a brass censer and rings a hand bell
   (docs/classes/plaguedoctor.md); no such held model is shipped, so it

@@ -212,6 +212,9 @@ describe("the template filler", () => {
         "depleted_time",
         "cleanse_heal",
         "cleanse_gain",
+        "relay",
+        "tick_gain",
+        "proc_cooldown",
       ].sort(),
     );
   });
@@ -395,6 +398,13 @@ describe("the template filler", () => {
         area({ type: "AroundCaster", radiusMm: 8000 }, { affects: "Allies", maxTargets: 5 }),
       ),
     ).toBe("up to 5 allies within 8 m of you");
+    // Relayed through a companion, it is round the companion (ADR 0111).
+    expect(
+      areaText(area({ type: "AroundCaster", radiusMm: 8000 }, { maxTargets: 3 }), {
+        unit: "rootbound_hound",
+        mode: "Always",
+      }),
+    ).toBe("up to 3 enemies within 8 m of your Rootbound Hound");
     expect(areaText(area({ type: "AroundTarget", radiusMm: 4000 }, { maxTargets: 1 }))).toBe(
       "1 enemy within 4 m of the target",
     );
@@ -1197,6 +1207,50 @@ describe("the template filler", () => {
       "cleanse_gain",
     ])
       expect(() => fillTooltip(`{${token}}`, bare), token).toThrow(/no value/);
+  });
+
+  it("reads relays, pulse gains, proc cooldowns and a companion's guard (Wildkeeper step f)", () => {
+    // A fallback relay's reach from the companion; an `Always` one has
+    // none of its own.
+    const relayed = spell({
+      relay: { unit: "rootbound_hound", mode: "Fallback", rangeMm: 15_000 },
+    });
+    expect(fillTooltip("{relay}", relayed)).toBe("15 m");
+    expect(() =>
+      fillTooltip("{relay}", spell({ relay: { unit: "rootbound_hound", mode: "Always" } })),
+    ).toThrow(/no value/);
+    // The pulse gain the class's rules name for the ability (Seedbloom's,
+    // from the tables), none for another ability of the class.
+    const essence = CLASSES.find((row) => row.id === "wildkeeper")?.resources[0];
+    const gain = essence?.tickGains?.[0];
+    expect(gain?.ability).toBe("seedbloom");
+    expect(fillTooltip("{tick_gain}", spell({ id: "seedbloom", class: "wildkeeper" }))).toBe(
+      `${gain?.amount} Life Essence`,
+    );
+    expect(() =>
+      fillTooltip("{tick_gain}", spell({ id: "briarcut", class: "wildkeeper" })),
+    ).toThrow(/no value/);
+    // A proc's internal cooldown; a guard share on a companion's order by
+    // target, as on a guard order.
+    const hound = UNITS.find((unit) => unit.id === "rootbound_hound");
+    expect(hound?.guard?.percent).toBeGreaterThan(0);
+    const procs = spell({
+      effects: [
+        {
+          type: "Proc",
+          on: "OnPetHit",
+          to: "Other",
+          cooldownMs: 6000,
+          effects: [{ type: "MovementSpeed", percent: -50, durationMs: 3000 }],
+        },
+        { type: "CommandSummons", unit: "rootbound_hound", order: "ByTarget" },
+      ] as Effect[],
+    });
+    expect(fillTooltip("{proc_cooldown}; {guard}; {guard.2}", procs)).toBe(
+      `6 seconds; ${hound?.guard?.percent}%; ${hound?.guard?.percent}%`,
+    );
+    for (const token of ["relay", "tick_gain", "proc_cooldown", "guard"])
+      expect(() => fillTooltip(`{${token}}`, spell({})), token).toThrow(/no value/);
   });
 
   it("reads a summoned unit's lifetime, mirror share and leash from the registry", () => {

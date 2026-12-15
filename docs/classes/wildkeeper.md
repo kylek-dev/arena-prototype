@@ -1,6 +1,6 @@
 # Wildkeeper
 
-**Role:** Healer · **Status:** Slice 1 built, 2026-12-14 (Phase 3 steps a–c: data in `assets/data/classes/wildkeeper.toml`, behaviour tests, a headless scenario, bots in `assets/data/bots/wildkeeper.toml`; playable; its guide unchecked until step f). Proposal 2026-12-12 (revised: area limits). Numbers and rules decided in slice 1 are listed under Open questions, proposed, to confirm.
+**Role:** Healer · **Status:** Built and playable, 2026-12-14 (Phase 3 slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice; see [Status](#status)). Proposal 2026-12-12 (revised: area limits). Numbers and decisions proposed while the user slept are listed under Open questions, to confirm.
 **Resource:** LifeEssence, 0 to 100. A round starts at 60. It regenerates
 1 per second at all times and does not decay. It is also gained by healing
 that lands: each Seedbloom tick that restores health gives 2 (ticks on a
@@ -15,6 +15,80 @@ Briarcut, Gnawing Brambles, Drowsing Pollen) and Pet (the hound's bites
 and leaps). Lockout schools: **Nature** for the keeper's spells and
 **Beast** for hound commands. Commands are not spells: a silenced keeper
 can still give them, and a Nature lockout does not stop them.
+
+## Status
+
+Built in two slices of Phase 3 (planning/CLASS-KITS-PLAN.md), with the
+faster recipe. What is implemented:
+
+- **Data** (step a): [`assets/data/classes/wildkeeper.toml`](../../assets/data/classes/wildkeeper.toml)
+  holds all 21 class abilities, Harry's bite (a passive ability), Life
+  Essence, the passives The Rootbound Hound (the hound, `[[units]]`
+  `rootbound_hound`) and Through the Hound (a kit rule: the relays on its
+  four single-target heals), Briarcut as its attack and the guide, with
+  the defaults taken while the user slept (see Open questions).
+- **Behaviour tests and scenario** (step b): 26 behaviour tests, a wire
+  test and a scripted headless scenario.
+- **Bot play** (step c): [`assets/data/bots/wildkeeper.toml`](../../assets/data/bots/wildkeeper.toml)
+  ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with a
+  proof against the Necromancer. The class is playable.
+- **Looks and clips** (step e): every ability and Harry's bite draws a look
+  of its own in [`assets/data/visuals.toml`](../../assets/data/visuals.toml)
+  (its Wildkeeper section, [ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)),
+  in the deep woods' colours: a pale lichen (`leaf-6`, `-7`), pollen and
+  sap gold (`gold-5`, `-6`) or pale heartwood (`sand-7`) core over a deep
+  moss shade (`leaf-1`), amber sap (`gold-3`) or black bark (`night-5`);
+  never the PlagueDoctor's mid-green glows, teal, sky or violet. The hound
+  commands burst on their target with no flight from the keeper (the hound
+  acts); Bowl Over's and Stand Over's leaps leave a ribbon behind the
+  hound; Stand Over's link pulses from the friend to the hound each time
+  it takes a share of a blow (the Bloodbinder's link pulse); Heaving Roots
+  sweeps a ring of roots round the keeper with a ribbon behind each enemy
+  thrown; Pack Oath turns a moss glyph in its ring round the hound; its
+  first pulse is the cast's gesture and each later one a small bloom with
+  no gesture (for every class: an instant zone spell that neither hits
+  nor heals itself, Crimson Font, Ashfall Breach and Fume Flask too);
+  Bristling Howl's telegraph lies round the hound with a four-pointed
+  glyph, brightest in its 0.4 s warning; Sheltering Canopy's 6 m circle
+  shows while it is cast (the timed-cast footprint, from data). **The
+  hound** has a `units` look like the Necromancer's Ghoul: its bite, its
+  regrowth, two lichen eyes on the placeholder body, and its **order shown
+  above it to everyone**: a slow square of four heartwood lights while it
+  guards (the kit's shield) and two fast gold points while it harries (the
+  fang). Its **keeper** also sees a ring of heartwood lights on the ally
+  it guards or a gold ring snapping at the feet of the enemy it harries,
+  each bursting as the order is given, and a burst on the hound called
+  back to heel (not when an order runs out by itself) (`guard_sign`,
+  `harry_sign`, `guard`, `harry`, `heel`, new for companions).
+  **Life Essence's bar** is pale lichen (`leaf-6`, its spark the pollen
+  `gold-5`) on the first bar, with no notch. Every spell and command plays the cast gesture but Sink to the
+  Roots, Trade Ground and Loping Stride (no clip). The Wildkeeper holds
+  nothing. Pending human review.
+- **Tooltips and guide** (step f): every tooltip is a template filled from
+  the data, its numbers included (three placeholders added, `{relay}`,
+  `{tick_gain}` and `{proc_cooldown}`, and `{guard}` reads Send the
+  Hound's order by target; [ADR 0121](../decisions/0121-tooltips-from-data.md)'s
+  amendment); an area relayed through the hound reads "of your Rootbound
+  Hound". A page test snapshots every filled tooltip
+  (`tests/domain/wildkeeper-tooltips.test.ts`). The in-game guide
+  ([ADR 0124](../decisions/0124-class-guide.md)) was checked against the
+  data (`checked = true`), and `the_wildkeeper_guide_matches_its_data`
+  fails when a retune leaves a typed number stale. Pending human review.
+- **Icons** (step d) are their own slice; the icon ids are set.
+
+Not built: the hound's model (a grey placeholder body at three quarters of
+a fighter's size), the Wildkeeper's own clips and a held item (see Open
+questions).
+
+**Numbers:** the amounts below are the design intent, written as
+percentages of the 30,000 reference pool. The source of every number in
+play is [`assets/data/classes/wildkeeper.toml`](../../assets/data/classes/wildkeeper.toml)
+(the bots' thresholds in [`assets/data/bots/wildkeeper.toml`](../../assets/data/bots/wildkeeper.toml);
+shared rules such as the global cooldown, diminishing returns and control
+breaks in [`combat.toml`](../../assets/data/combat.toml)): tune there, not
+here. The data matches this file as of 2026-12-14, with the differences
+listed under Open questions; where they ever differ, the data is what
+plays.
 
 ## Identity
 
@@ -456,9 +530,10 @@ healer limits:
   Venom may target an ally the keeper cannot reach or see, if that ally is
   within 15 m of the hound and in its line of sight and the hound is not
   crowd controlled. Range and line of sight are then checked from the
-  hound at cast start and completion. A green thread runs from the keeper
-  to the hound to the ally during a relayed cast, and the hound's muzzle
-  glows. Only these single-target spells relay; the keeper's one area
+  hound at cast start and completion. During a relayed cast a thread runs
+  from the hound to the ally (built: the relay thread, teal for your side's
+  casts and ember for the enemy's; the keeper-to-hound leg and the muzzle
+  glow are not drawn). Only these single-target spells relay; the keeper's one area
   heal, Pack Oath, is already centred on the hound.
 - **Icon brief:** a glowing green thread looping from an open hand through
   a hound to a distant figure.
@@ -505,8 +580,9 @@ diminishing returns.
 
 **Counterplay.** The hound is the key read and the key target. Stun, fear
 or kill it before a burst and the keeper loses the interrupt, stun,
-emergency save, relay and swap. Its order is shown above it (shield for
-Guard, fang for Harry). A green thread shows a relayed cast: break the
+emergency save, relay and swap. Its order is shown above it to everyone
+(shield for Guard, fang for Harry; built as mote signs until there are
+icons, see Open questions). A thread from the hound shows a relayed cast: break the
 hound's line of sight or control it to stop the heal. Interrupt Heartwood
 Mend (2 s cast bar). The hound rears before Bristling Howl and arcs before
 Bowl Over, so both can be dodged by stepping away. Spread out against Pack
@@ -602,3 +678,47 @@ confirm:
   to its own 30% (the zone rule `on_anchor`); Guard's 15% counts toward the
   80% redirect cap; Lichen Mantle absorbs 4,500 and may be cast on the
   keeper; Briarcut 2,100 over a 1.5 s cast.
+
+Proposed in slice 3 (2026-12-15, steps e–g, while the user slept), to
+confirm:
+
+- **Palette:** lichen, pollen and heartwood over deep moss, amber sap and
+  black bark (bark drawn black, never brown). Is it told apart from the
+  PlagueDoctor's poison greens at a glance?
+- **The hound's order shows above it to everyone** (the kit's
+  counterplay), as mote signs: a slow square of four heartwood lights for
+  Guard (the shield) and two fast gold points spinning the other way for
+  Harry (the fang); nothing at heel. Its keeper also sees the ring on the
+  guarded ally or the harried enemy, a burst on each new order and a
+  burst on the hound called to heel. Read from each unit's order, already
+  on the wire. Real shield and fang icons over the hound instead?
+- **Heel bursts only when the keeper calls it**: an order that runs out
+  by itself (its time up, its unit fallen, hidden or beyond the leash)
+  returns the hound to heel without a burst. The client tells the two
+  apart from the order it last saw, as the rules end orders.
+- **A hound model** (proposed, not made): a long-legged hound of black
+  bark and moss with lichen-green eyes (docs/ART-PRODUCTION.md); until
+  then the placeholder body. A Meshy model is a paid generation: ask
+  first.
+- **Life Essence's bar** is pale lichen (`leaf-6`, spark `gold-5`), no
+  other bar's swatch and not the friendly frame glow's teal (`teal-4`),
+  far lighter than the health bar's `leaf-4`. Too close to health's green
+  even so? It has no notch: none of the notch patterns applies (no finisher, threshold, health cost
+  or beat), and Essence regenerates. A notch at 25 (Heartwood Mend) or 10
+  (the cheapest spend) instead?
+- **Hound commands play the keeper's cast gesture** (a call); a whistle or
+  pointing clip would read better (missing clips below).
+- **Missing clips** (docs/ART-PRODUCTION.md): a call or point for the hound
+  commands, a two-handed lift for Heaving Roots, a sinking crouch for
+  Sink to the Roots, a drink for Sap Draught, and the hound's own bite,
+  leap, rear-and-howl and run.
+- **Pack Oath's pulses gesture only once** (for every class's instant
+  zone that neither hits nor heals as it is cast: Crimson Font, Ashfall
+  Breach and Fume Flask too): such a spell sends no cast event, so its
+  zone's first pulse is the cast's gesture (the flash and clip, about a
+  second after the cast); each later pulse bursts small on the units it
+  reaches. Ashfall Breach's embers burst on each enemy every second. A
+  gesture at the moment of the cast would need a rules event.
+- ~~Some tooltips typed their numbers (the relay's 15 m, Seedbloom's 2
+  Life Essence, Lichen Mantle's 5, Guard's 15%, Harry's 50% and 6 s, Pack
+  Oath's 750).~~ Done in slice 3: placeholders name them.
