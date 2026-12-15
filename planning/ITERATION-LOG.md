@@ -2231,3 +2231,135 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Checks Observed:** `run-critics.sh --auto` exit 0 (1875 Rust, 882 Vitest, headless winner 0 with all nine class proofs, smoke, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
 - **Fresh-Eyes Review:** none needed: conflicts only in planning files and a generated table.
 - **Next Recommended Slice:** 4.3, the summary for the user.
+
+## 2026-12-15 — Class kits 4.3: summary for the user
+
+While you slept, the run took the defaults its kit scans recommended. Every one is marked "proposed" in data and docs. Nothing is merged. Rules version 48, protocol 44.
+
+### 1. What shipped
+
+All nine classes are playable: their kits are in data, bots play them, and each has looks, tooltips and a checked guide.
+
+| Class | Done | PRs | Behaviour tests |
+| --- | --- | --- | --: |
+| Gladiator | a–g | #212–#217, #219, #220 | 24 |
+| Nightblade | a–g | #221–#226 | 37 |
+| Sunwarden | slices 1, 3 (icons 13 of 26) | #228, #229, #232 | 32 |
+| Necromancer | slices 1, 3 | #241, #242 | 30 |
+| PlagueDoctor | slices 1, 3 | #243, #246 | 25 |
+| Riftcaller | slices 1, 3 | #245, #247 | 33 |
+| Wildkeeper | slices 1, 3 | #253, #259 | 26 |
+| Bloodbinder | slices 1, 3 | #249, #250 | 30 |
+| Tidesinger | slices 1, 3 | #251, #252 | 31 |
+
+Changes that affect every class:
+
+- **Caster bot policy (#243).** Bots stand still for timed casts and keep 80% of their basic spell's range. They walk round pillars to regain sight, don't cast under loss of control, and skip hidden targets and casts into immunity. Later classes added `close_in` and `TargetDrAllows`.
+- **Own damage (#245).** A unit's own damage never breaks its own controls and never takes its own damage bonuses.
+- **Looks:**
+  - Cast footprints for timed area casts (#252).
+  - Zone, proc and jumped auras flare only on their bearer (#246).
+  - Health-cost spells draw a small self-bleed (#250).
+  - An instant zone's first pulse plays the cast gesture (#259).
+- **Test kit retired (#257).** The Gladiator is the default class for players, bots, browser practice and link matches. The test kit is offered in custom lobbies only.
+- **Balance tool (#227, #258).** It plays every pair from both sides and reports win and draw matrices.
+- **Your requests:**
+  - Class swap in hub and practice (#231).
+  - The second-resource bar with notches (#235, #247).
+  - Melee reach 5 m (#236).
+  - Staggered loading (#239).
+  - The Hollow Rend crash (#230).
+  - Your three bug reports (#234).
+  - Crossed Blades 15 s (#238).
+  - Your balance changes (#227, #229, #233).
+
+**Merge order** (bottom up; a join PR brings in its side PRs):
+- #177–#183 Phase 0 → #184–#206 Phase 1 → #207–#211 Phase 2
+- #212–#220 Gladiator → #221–#226 Nightblade → #227 balance tool
+- #228, #229, #232, #233, #236 → #237 (joins #230, #231, #234, #235) → #238 → #240 (joins #239)
+- #241, #242 → #244 (joins #243) → #245, #247 → #248 (joins #246)
+- #249–#252 → #254 (joins #253) → #257 → #258 → #260 (joins #259) → this summary
+- Dependabot #169, #174, #255 and #256 are separate, on `main`.
+
+### 2. Decisions waiting for you
+
+Each item below is a proposed default. Where the run recorded an alternative, it follows "alt".
+
+**Every class**
+- A unit's own damage never breaks or wears down its own controls, and its own damage bonuses don't raise damage it deals itself.
+- Health costs are not damage. A heal paid in health never lands on its caster.
+- The Gladiator is the class for anyone who hasn't chosen one. Tests, headless runs and the hub's training enemies keep the test class.
+- Class swap: allowed any time in the hub, even in combat or fallen, as a full reset. At most one swap a second. Each class keeps its own bars.
+- Older engine defaults from slices 1.10b–1.16 and 2.2 are listed in BACKLOG line 21. For example: fears and roots break at 15% after 0.5 s; 18 summons per team; an 80% redirect cap.
+
+**Gladiator:** health 33,000; it may switch its weapon's target while stunned; Headlong 30 m/s; the bot's Vaulting Strike closes a 6–8 m gap; bot thresholds.
+
+**Nightblade:** Energy starts full; only Twinfang Cut and Crescent Toss count as builders (Twilight Reel and Nightburst give their 10 Dread but no ambush, Moonless Hour or rear bonus); the shade has 10% health and rises beside its target, not behind; Shadeslip lands behind allies too; bot thresholds.
+
+**Sunwarden:** Witness capped at 5 Zeal a second; Sun Tithe may shield a summon (alt: players only); Kiln Flash catches 3; a parry stops only damage; the chains pull up to 22 m; White Heat can't be purged; Sun Tithe's drawn thread (keep, dim or drop?).
+
+**Necromancer:** "beside" for Clutching Dead means 5 m, not 3 m; Dread Visitation 1.8 s; Grave Wardens' 8 s purgeable mark; Ghouls fight on during Phylactery and count toward area caps; proof opponent the Sunwarden; teal souls (alt: violet).
+
+**PlagueDoctor:** cleansing Wasting Ague leaves its healing cut; Rigor Dart 3 s (was 4); Theriac 3,000 (was 15%); Bile Needle free (alt: 3 Mana with 5 a second regen); a Toxicity notch at 40? Not applied, offered: Slumber Phial 6 s, Numbroot a 12 s cooldown, Mercy Dose capped at 5,000.
+
+**Riftcaller:** Rift Bolt 2,100 (was 3,000); Stretched Mile a 12 s cooldown and 6 s slow; Elsewhere 4 s (was 6); Pocket Fold 3 s (was 4); Reknit −30%; Fold Shut 5,000 (was 6,000); enemies can't close Tears; Bent Haven holds 3 a side; white-blue rifts (alt: violet). **Second proof opponent:** against the Sunwarden alone, Fold Shut never fires in 2v2, so the proof also plays the default class. Confirm or replace.
+
+**Wildkeeper:** hound 15,000; Heartwood Mend 5,880 + 840 and Sap Draught 2,520 (about 30% under the kit); Harry's slow once every 6 s; Stand Over can protect the keeper; Bowl Over 3 s; Pet effects undispellable; Lichen Mantle 4,500; Gnaw Away takes a Magic shield first; Essence bar `leaf-6` with no notch; everyone sees the order above the hound, as the kit says, and the keeper also sees a ring on the unit.
+
+**Bloodbinder:** Blood from enemy damage 0.5 per 1%; two schools, Lifeblood for heals and bonds and Blood for damage and control; Kinbond purgeable; Exchanged Hearts and Opened Artery share a cooldown; Heartseize 3 s (was 4); Leaden Veins a 12 s cooldown; Reclaim 3,780; Vein Hook 1,800 with 50% leech; bond line in team colours (alt: crimson); Blood notch at 10 (alt: 25 or 40).
+
+**Tidesinger:** Shoalsleep Air 6 s (was 7), 1.7 s cast; Freshet 3,000 and Breakwater Veil allies only; Saltlash's slow 2 s (was 3); Rolling Breaker damages only its target; Spindrift Ring pushes 2; cleanses never lift crowd control; Nacre Mantle can't be used mid-cast (allowing it needs an engine change); footprints in side colours (alt: foam); Cadence notch at 10 (alt: 25).
+
+### 3. Balance
+
+From `docs/balance/2026-12-15-all-classes.md` (seeds 1–8, 5,184 matches, a 180 s limit). Each cell is W-L-D (win %).
+
+| Class | 1v1 | 2v2 |
+| --- | --- | --- |
+| Gladiator | 461-50-1 (90%) | 389-121-2 (76%) |
+| Nightblade | 432-79-1 (84%) | 412-100-0 (80%) |
+| Sunwarden | 387-124-1 (76%) | 350-160-2 (68%) |
+| Necromancer | 206-250-56 (40%) | 407-53-52 (79%) |
+| Wildkeeper | 239-208-65 (47%) | 148-250-114 (29%) |
+| PlagueDoctor | 147-365-0 (29%) | 126-386-0 (25%) |
+| Tidesinger | 127-197-188 (25%) | 132-196-184 (26%) |
+| Riftcaller | 67-440-5 (13%) | 17-495-0 (3%) |
+| Bloodbinder | 47-400-65 (9%) | 89-309-114 (17%) |
+
+The clearest questions:
+- **Casters vs melee.** The PlagueDoctor and the Riftcaller go 0-64 in 1v1 against the Gladiator and the Nightblade, and almost the same against the Sunwarden. Do casters need more range safety, protection from interrupts, or more damage?
+- **Healer draws.** The Tidesinger draws 37% of its 1v1 matches and 36% of its 2v2. Its mirror and its games against the Wildkeeper and the Bloodbinder always draw. There is no dampening and no tiebreak. Options: dampening, a health tiebreak at the limit, or more healer damage.
+- **Necromancer in 2v2.** It wins 40% of 1v1 matches but 79% of 2v2. Against the Gladiator it goes 20-44 in 1v1 and 57-7 in 2v2; against the Sunwarden it goes 62-2 in 2v2.
+- **Riftcaller in 2v2.** It wins 3%, going 0-64 against six classes.
+- There is no side bias: side 0 takes 49% of decided matches.
+
+### 4. Human review
+
+- **Looks, per class (UI-REVIEW).** Each class has a "spell looks" entry and a "tooltips and guide" entry. The Gladiator and the Nightblade also have icon entries. Engine looks from Phases 1 and 2 are still pending too.
+- **Spots to check:**
+  - The Gladiator's Two-Handed Arc and Sweeping Cut at 40 px.
+  - The older cross-class look-alike pairs.
+  - The PlagueDoctor's two strain marks and the double puff inside a Fume Flask cloud.
+  - The Wildkeeper's Essence bar next to the health bar.
+- **BROWSER scenarios.** 76 (loading), 78 (class swap and per-class bars), 79 (second-resource bar) and 80 (test kit only in custom lobbies).
+- **Icons are blocked on the Gemini quota.**
+  - The Sunwarden has 13 of 26. The masters are copied to the gitignored `assets/icons/source/sunwarden/` in the main worktree.
+  - The Necromancer (24), PlagueDoctor (24), Riftcaller (25), Wildkeeper (24), Bloodbinder (26) and Tidesinger (24) have none, so 160 icons are missing.
+  - Options: the Gemini web app, the quota reset (around 2026-12-19), or another source.
+- **Meshy models to ask about (paid).** The Ghoul, a Riftcaller Tear, the hound and the Nightblade's paired blades. Free CC0 props could become held items: a potion for the PlagueDoctor, a chalice or knife for the Bloodbinder.
+- **Missing animation clips.** The two-handed swing comes first. Every class file lists the rest. Until then, casters play the cast gesture and melee the 1.3× punch.
+
+### 5. Earlier open questions
+
+- **Hollow Rend.** 12 → 13 per Dread point is +8.3% after rounding. Keep 13, or use 13.2 for an exact +10%?
+- **Class menu fix (#234).** Does it show after a hard reload (Ctrl+Shift+R)?
+- **Loading change (#239).** Did it fix your audio glitch?
+
+### Checks for this slice
+
+`run-critics.sh --auto` exit 0 and `./scripts/build-web.sh` pass, run fresh after the final edit (counts in the PR). One fresh-eyes fact check: the balance table, PR numbers, versions and icon counts were confirmed; six behaviour-test counts, a Nightblade line and the balance PR list were corrected.
+
+### 6. What's left in the plan
+
+- **Step d (icons)** for seven classes. The per-class boxes from the Sunwarden to the Tidesinger and the Phase 3 step boxes stay unchecked until their icons land.
+- **Still open in BACKLOG:** showing diminishing returns on unit frames (the follow-up from slice 1.1).

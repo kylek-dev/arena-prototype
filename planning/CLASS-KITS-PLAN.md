@@ -444,7 +444,7 @@ abilities yet beyond fixtures. Each slice also builds every row that
   taken, on nearby ally damaged, on DoT tick, on unit moved), decay after
   idle, spend-all finishers that scale, health costs that cannot kill,
   thresholds that change abilities, out-of-combat drain.
-- [ ] **1.10 Summons and companions.** Unit registry in data, pet AI
+- [x] **1.10 Summons and companions.** Unit registry in data, pet AI
   (follow, attack, guard), lifetime and caps, pet commands, a persistent
   companion that regrows (Wildkeeper hound), heals and range checks relayed
   through a companion, consuming own summons, damage transfer to pets.
@@ -690,7 +690,7 @@ Per-class boxes (check when a–g are done):
   every class pair bot vs bot and reports win rates, match length and
   damage per class, so the user can tune data. No balance changes without
   the user.
-- [ ] **4.3 Summary for the user.** A short report in
+- [x] **4.3 Summary for the user.** (Done 2026-12-15: the last entry of planning/ITERATION-LOG.md.) A short report in
   `planning/ITERATION-LOG.md`: what shipped, every pending human review item,
   every proposed default, and the open questions collected from the class
   files.
