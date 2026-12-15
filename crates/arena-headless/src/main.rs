@@ -31,7 +31,7 @@ use arena_sim::{Command, Duel, TICKS_PER_SECOND};
 
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
-const BALANCE_USAGE: &str = "usage: arena-headless balance [--classes A,B,...] [--pair A,B]... [--sizes 1,2] [--seeds 1-4] [--matches N] [--brief]\n       (bot vs bot matches of every pair of the classes, mirrors included, or of each --pair (team 0's class, team 1's); default every playable class, 1v1 and 2v2, seeds 1 to 4, 4 matches a seed; prints a summary table, then each side's detail unless --brief; docs/BALANCE.md)";
+const BALANCE_USAGE: &str = "usage: arena-headless balance [--classes A,B,...] [--pair A,B]... [--sizes 1,2] [--seeds 1-4] [--matches N] [--jobs N] [--one-side] [--brief] [--out FILE.md] [--csv FILE.csv]\n       (bot vs bot matches of every pair of the classes from both sides, mirrors once (--one-side: the earlier class as team 0 only), or of each --pair (team 0's class, team 1's); default every playable class, 1v1 and 2v2, seeds 1 to 4, 4 matches a seed, one thread a core; prints a summary table per matchup, a table per class and a win matrix per format, then each side's detail unless --brief; --out writes them as Markdown, --csv one row per matchup; docs/BALANCE.md)";
 
 const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation, Gladiator, Nightblade, Sunwarden, Necromancer, PlagueDoctor, Riftcaller, Wildkeeper, Bloodbinder and Tidesinger scenarios and the bot proof; classes default to the test class)\n       arena-headless balance --help";
 
@@ -43,6 +43,8 @@ enum Mode {
     Balance {
         config: arena_headless::balance::BalanceConfig,
         brief: bool,
+        out: Option<PathBuf>,
+        csv: Option<PathBuf>,
     },
     Simulate {
         config: HeadlessConfig,
@@ -65,7 +67,12 @@ fn main() -> ExitCode {
             println!("{BALANCE_USAGE}");
             ExitCode::SUCCESS
         }
-        Ok(Mode::Balance { config, brief }) => run_balance(&config, brief),
+        Ok(Mode::Balance {
+            config,
+            brief,
+            out,
+            csv,
+        }) => run_balance(&config, brief, out.as_deref(), csv.as_deref()),
         Ok(Mode::ScriptedDuel) => {
             run_scripted_duel();
             if let Err(message) = run_mechanics() {
@@ -230,18 +237,59 @@ fn main() -> ExitCode {
     }
 }
 
-fn run_balance(config: &arena_headless::balance::BalanceConfig, brief: bool) -> ExitCode {
-    use arena_headless::balance;
+fn run_balance(
+    config: &arena_headless::balance::BalanceConfig,
+    brief: bool,
+    out: Option<&Path>,
+    csv: Option<&Path>,
+) -> ExitCode {
+    use arena_headless::{balance, balance_report};
+    let version = arena_sim::data::CombatData::embedded().version_hex();
     println!(
-        "balance batch: combat data {}, seeds {:?}, {} matches a seed, round limit {} s",
-        arena_sim::data::CombatData::embedded().version_hex(),
+        "balance batch: combat data {version}, seeds {:?}, {} matches a seed, round limit {} s",
         config.seeds,
         config.matches,
         config.round_ticks / TICKS_PER_SECOND
     );
+    let started = std::time::Instant::now();
     match balance::run(&arena_map::colosseum().layout, config) {
         Ok(matchups) => {
+            // The run time goes to stderr only: the output stays the same
+            // for the same batch.
+            eprintln!(
+                "arena-headless: balance: {} matchups in {:.1} s",
+                matchups.len(),
+                started.elapsed().as_secs_f64()
+            );
             print!("{}", balance::summary(&matchups));
+            print!(
+                "{}",
+                balance_report::class_report(&matchups, &config.team_sizes)
+            );
+            // The profile this binary was built with: release has no
+            // debug assertions.
+            let profile = if cfg!(debug_assertions) {
+                ""
+            } else {
+                " --release"
+            };
+            let command = format!(
+                "cargo run{profile} -p arena-headless --locked -- {}",
+                std::env::args().skip(1).collect::<Vec<_>>().join(" ")
+            );
+            let mut written = Ok(());
+            if let Some(path) = out {
+                let report =
+                    balance_report::markdown(config, &version, &command, &matchups, !brief);
+                written = written.and_then(|()| write_file(path, &report));
+            }
+            if let Some(path) = csv {
+                written = written.and_then(|()| write_file(path, &balance_report::csv(&matchups)));
+            }
+            if let Err(message) = written {
+                eprintln!("arena-headless: balance: {message}");
+                return ExitCode::FAILURE;
+            }
             if !brief {
                 for matchup in &matchups {
                     println!();
@@ -257,6 +305,10 @@ fn run_balance(config: &arena_headless::balance::BalanceConfig, brief: bool) -> 
     }
 }
 
+fn write_file(path: &Path, text: &str) -> Result<(), String> {
+    std::fs::write(path, text).map_err(|error| format!("cannot write {}: {error}", path.display()))
+}
+
 fn parse_balance(args: impl Iterator<Item = String>) -> Result<Mode, String> {
     use arena_headless::balance::{BalanceConfig, every_pair, parse_seeds};
     use arena_sim::classes::Class;
@@ -264,6 +316,9 @@ fn parse_balance(args: impl Iterator<Item = String>) -> Result<Mode, String> {
     let mut classes: Option<Vec<Class>> = None;
     let mut pairs: Vec<[Class; 2]> = Vec::new();
     let mut brief = false;
+    let mut one_side = false;
+    let mut out = None;
+    let mut csv = None;
     let mut iter = args;
     let class = |id: &str| -> Result<Class, String> {
         Class::from_id(id)
@@ -310,17 +365,33 @@ fn parse_balance(args: impl Iterator<Item = String>) -> Result<Mode, String> {
                     _ => return Err(format!("--matches must be 1 to 1000\n{BALANCE_USAGE}")),
                 };
             }
+            "--jobs" => {
+                config.jobs = match value("--jobs")?.parse::<usize>() {
+                    Ok(jobs) if (1..=256).contains(&jobs) => jobs,
+                    _ => return Err(format!("--jobs must be 1 to 256\n{BALANCE_USAGE}")),
+                };
+            }
+            "--out" => out = Some(PathBuf::from(value("--out")?)),
+            "--csv" => csv = Some(PathBuf::from(value("--csv")?)),
             "--brief" => brief = true,
+            "--one-side" => one_side = true,
             other => return Err(format!("unknown argument {other}\n{BALANCE_USAGE}")),
         }
     }
     if let Some(classes) = classes {
-        pairs.extend(every_pair(&classes));
+        pairs.extend(every_pair(&classes, !one_side));
     }
     if !pairs.is_empty() {
         config.pairs = pairs;
+    } else if one_side {
+        config.pairs = every_pair(&arena_headless::balance::playable(), false);
     }
-    Ok(Mode::Balance { config, brief })
+    Ok(Mode::Balance {
+        config,
+        brief,
+        out,
+        csv,
+    })
 }
 
 fn load_map(map_path: Option<&Path>) -> Result<arena_map::MapFile, String> {
@@ -1451,10 +1522,31 @@ mod tests {
             parse_args(args(&["balance"])),
             Ok(Mode::Balance {
                 config: BalanceConfig::default(),
-                brief: false
+                brief: false,
+                out: None,
+                csv: None,
             })
         );
         assert_eq!(parse_args(args(&["balance", "-h"])), Ok(Mode::BalanceHelp));
+        // Both sides by default; --one-side keeps each cross pair once.
+        let pairs_of = |list: &[&str]| match parse_args(args(list)).unwrap() {
+            Mode::Balance { config, .. } => config.pairs,
+            other => panic!("expected Balance, got {other:?}"),
+        };
+        assert_eq!(
+            pairs_of(&["balance", "--classes", "gladiator,nightblade"]).len(),
+            4
+        );
+        assert_eq!(
+            pairs_of(&["balance", "--one-side", "--classes", "gladiator,nightblade"]),
+            [
+                [Class::Gladiator, Class::Gladiator],
+                [Class::Gladiator, Class::Nightblade],
+                [Class::Nightblade, Class::Nightblade]
+            ]
+        );
+        let n = arena_headless::balance::playable().len();
+        assert_eq!(pairs_of(&["balance", "--one-side"]).len(), n * (n + 1) / 2);
         match parse_args(args(&[
             "balance",
             "--pair",
@@ -1467,12 +1559,26 @@ mod tests {
             "3-4",
             "--matches",
             "2",
+            "--jobs",
+            "3",
+            "--out",
+            "report.md",
+            "--csv",
+            "report.csv",
             "--brief",
         ]))
         .unwrap()
         {
-            Mode::Balance { config, brief } => {
+            Mode::Balance {
+                config,
+                brief,
+                out,
+                csv,
+            } => {
                 assert!(brief);
+                assert_eq!(out, Some(PathBuf::from("report.md")));
+                assert_eq!(csv, Some(PathBuf::from("report.csv")));
+                assert_eq!(config.jobs, 3);
                 assert_eq!(
                     config.pairs,
                     [
@@ -1492,6 +1598,8 @@ mod tests {
             &["balance", "--sizes", "4"][..],
             &["balance", "--seeds", "x"][..],
             &["balance", "--matches", "0"][..],
+            &["balance", "--jobs", "0"][..],
+            &["balance", "--out"][..],
             &["balance", "--json"][..],
         ] {
             assert!(parse_args(args(bad)).is_err(), "{bad:?}");

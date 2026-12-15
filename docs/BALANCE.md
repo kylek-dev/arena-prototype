@@ -7,19 +7,25 @@ nothing in it passes or fails, and `cargo run -p arena-headless` with no
 arguments (the headless scenarios and the bot proof) does not run it.
 
 ```sh
-cargo run -p arena-headless --locked -- balance                       # every pair of playable classes
+cargo run --release -p arena-headless --locked -- balance             # every pair of playable classes
+cargo run --release -p arena-headless --locked -- balance --seeds 1-8 --brief \
+  --out docs/balance/2026-12-15-all-classes.md --csv /tmp/balance.csv  # a report to keep
 cargo run -p arena-headless --locked -- balance --classes nightblade,gladiator,test
 cargo run -p arena-headless --locked -- balance --pair nightblade,gladiator --brief
 ```
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
-| `--classes A,B,...` | every playable class | Every pair of these classes, mirrors included (`A vs A`, `A vs B`, `B vs B`). |
+| `--classes A,B,...` | every playable class | Every pair of these classes from both sides, mirrors once (`A vs A`, `A vs B`, `B vs A`, `B vs B`). |
+| `--one-side` | | Each cross pair from one side only: the earlier class as side 0 (the batch before 2026-12-15). |
 | `--pair A,B` (repeatable) | | One pair: `A` is team 0 (side 0), `B` team 1. Added to `--classes`' pairs. |
 | `--sizes 1,2` | `1,2` | Team sizes (1v1, 2v2, 3v3). |
 | `--seeds 1-4` | `1-4` | Seeds: a range, a list or both (`1-3,9`). |
 | `--matches N` | 4 | Matches per seed. |
-| `--brief` | | The summary table only. |
+| `--jobs N` | one per core | Threads, each playing whole matchups. Never changes the numbers: each matchup plays alone and they print in pair order. |
+| `--brief` | | The tables only, no per-side detail. |
+| `--out FILE` | | Also writes the tables as Markdown (with the detail unless `--brief`): the data version, the command, the settings, the per-class tables, the win matrices and every matchup. The same batch writes the same bytes. |
+| `--csv FILE` | | Also writes one CSV row per matchup with the raw numbers (wins, draws, length, time to kill, DPS, HPS, damage, healing, control taken), for a spreadsheet. |
 
 Each pair and team size plays the bot proof's matches
 ([BOTS.md](BOTS.md), `arena_headless::bot_proof`): `N` matches per seed on
@@ -27,7 +33,21 @@ the Colosseum with a 180 s round limit, each match seeded from the seed as
 `--simulate` seeds it, so the defaults reproduce the proof's wins and
 match lengths. Every run is deterministic: the same data, bot lists and
 flags print the same numbers. The run prints the combat data version
-first; the default sweep takes every class offered to players (playable, not a test fixture and, since slice 4.1, not the test class, kept for custom matches), each pair in 1v1 and 2v2, and takes a few seconds per pair.
+first; the default sweep takes every class offered to players (playable, not a test fixture and, since slice 4.1, not the test class, kept for custom matches), each pair in 1v1 and 2v2. The time it took goes to stderr, so the output stays the same.
+
+Each cross pair plays from both sides, each class once as side 0 and once
+as side 1, so a side bias cancels out of a class's numbers. Mirrors play
+once. `--one-side` keeps the earlier class as side 0 only, and `--pair A,B`
+plays exactly that order. The per-class tables and matrices add up
+whatever sides were played, and the sides table shows side 0 against
+side 1.
+
+Run it in release. Measured 2026-12-15 on the 16-thread dev machine (WSL),
+all nine classes (81 ordered pairs, 162 matchups): seeds 1 to 8 (5,184
+matches) took 29 s with a thread a core. The default seeds 1 to 4 take
+about 14 s. One side only (90 matchups, seeds 1 to 8) took 18 s with a
+thread a core and 142 s with `--jobs 1`. Matches that run to the 180 s limit (the
+healers' mirrors and pairings) cost the most.
 
 ## What it prints
 
@@ -40,6 +60,30 @@ A summary table, one row per pair and format:
 | `A kill s`, `B kill s` | Mean time of the side's first kill of an enemy player, over the matches where it got one (`-` if never): the time to kill. |
 | `A DPS`, `B DPS` | The side's damage to enemies per player per second, over whole matches. |
 | `A heal/m`, `B heal/m` | Healing done per match. |
+
+Then a sides table and, per format, a table per class and a win matrix
+(also Markdown tables, padded to read as text). The sides table gives
+side 0's W-L-D against side 1 per format, cross-class and in mirrors, and
+side 0's share of the decided matches (side 0's wins / side 0's and
+side 1's wins, draws left out). About 50% means no side bias.
+
+| Column | Meaning |
+| --- | --- |
+| `games`, `W-L-D`, `win`, `draw` | The class's matches against other classes (mirrors apart): wins, losses, draws (mutual or at the time limit), and the win and draw rates over every match, draws included (wins / W+L+D). |
+| `len s` | Mean length of those matches. |
+| `DPS`, `HPS` | Its damage to enemies and its healing, per player per second over whole matches (summons count for their owner). |
+| `hard cc dealt s`, `hard cc taken s` | Seconds an enemy player spent under its stuns, incapacitates and fears a match, and its own player under the enemy's. A tick under several of them at once counts once. |
+| `other cc dealt s`, `other cc taken s` | The same for silences, roots and disarms, overlaps counted once. |
+| `mirror W-L-D` | The mirror: side 0's wins, side 1's, draws. |
+
+The win matrix gives each row class's `W-L-D (win %)` against each column
+class from both sides, with the win % counted over every match, draws
+included. The diagonal is the mirror, marked `(mirror)`, from side 0's
+view.
+
+The report holds only what the batch prints, so re-running its command
+rewrites it. Keep hand-written analysis in a separate notes file next to
+it.
 
 Then, unless `--brief`, each side of each matchup, per match:
 
@@ -72,7 +116,22 @@ for control, the Veil, combat time and kills.
 `arena_headless::balance` watches the runner's matches through
 `runner::MatchObserver` (`run_matches_observed`); it never steers them. Its
 tests check that a small batch is deterministic, matches the bot proof's
-wins and uses, and that its sums add up.
+wins and uses, that its sums add up, that threads play the same batch
+in the same order, that every pair plays from both sides unless
+`--one-side`, and that overlapping controls count once. `arena_headless::balance_report` builds the per-class
+tables, the win matrices, the Markdown report and the CSV from the
+matchups alone; its tests use hand-made matchups (each class's record and
+rates from both sides, the matrix adding both orders of a pair, side 0
+against side 1 with mirrors apart, the expected rows of a known batch,
+stable report bytes).
+
+## Reports
+
+- [2026-12-15, all nine classes](balance/2026-12-15-all-classes.md): seeds
+  1 to 8, 1v1 and 2v2, both sides, data `b8ef9ad461fa0be1`.
+  [Its notes](balance/2026-12-15-notes.md) list the clearest outliers and
+  look at side bias: no bias shows between the sides cross-class, and
+  mirrors lean both ways.
 
 ## Measurements
 

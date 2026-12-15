@@ -686,7 +686,7 @@ Per-class boxes (check when a–g are done):
 
 - [x] **4.1 Retire the shared test kit** (done 2026-12-14: a `custom_only` class flag; the offered classes come from data; the door refuses the test kit in queues, challenges and parties, and seats the Gladiator as a backstop; the hub refuses a class it does not offer (`ClassNotOffered`); the page offers the test kit only in custom lobbies; the Gladiator is the default for players, bots and link matches (proposed); no code reads `ARENA_CLASS`; protocol 44) from normal matches (keep the test
   class for custom matches) and remove the old `ARENA_CLASS` paths.
-- [ ] **4.2 Balance pass tooling (Lane A).** (Started 2026-12-13 in the balance slice: `cargo run -p arena-headless --locked -- balance`, docs/BALANCE.md; it still needs every class.) A headless batch that plays
+- [x] **4.2 Balance pass tooling (Lane A).** (Done 2026-12-15: all nine classes, every cross-class pair from both sides, per-class summaries and 1v1/2v2 win matrices with draws, `--out` Markdown and `--csv`, deterministic parallel runs (seeds 1–8 in about 30 s); the first full report is docs/balance/2026-12-15-all-classes.md with notes beside it.) (Started 2026-12-13 in the balance slice: `cargo run -p arena-headless --locked -- balance`, docs/BALANCE.md; it still needs every class.) A headless batch that plays
   every class pair bot vs bot and reports win rates, match length and
   damage per class, so the user can tune data. No balance changes without
   the user.

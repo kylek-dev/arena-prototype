@@ -2199,3 +2199,14 @@ See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/
 - **Fresh-Eyes Review:** one pass: no Critical or Important findings; no path puts the test kit into a queued, ranked or challenge match; a stale saved class cannot loop disconnects. Minor (fixed): link matches seated the test kit, the party refusal blamed the leader, three missing tests, the reconnect sent the wrong class.
 - **Learnings:** keep one server-side backstop (seat a default) behind every request-time refusal, so a path nobody thought of still cannot carry a retired class into a match.
 - **Next Recommended Slice:** the Wildkeeper's slice 3 (running), then 4.2 across all nine classes, then 4.3.
+
+## 2026-12-15 — Class kits Phase 4.2: balance tooling for all nine classes
+- **Branch / Commit:** `auto/balance-all-classes` (worktree `/home/kskel/pitborn-sunwarden`)
+- **Base / PR:** `auto/retire-test-kit` (#257), stacked
+- **Lane:** A
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice 4.2. No balance changes.
+- **Changes:** `balance` runs pairs on one thread per core with results in order (`--jobs`; identical to one thread); every cross-class pair from both sides (`--one-side` keeps the old); `balance_report.rs`: per-class summaries per format (win and draw rates, length, damage and healing per second, control dealt and taken counted once when controls overlap), 1v1 and 2v2 matrices `W-L-D (win%)`, a sides table; `--out` Markdown, `--csv`; docs/BALANCE.md, docs/DEVELOPMENT.md; the first full report `docs/balance/2026-12-15-all-classes.md` and hand-written notes `docs/balance/2026-12-15-notes.md`.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1862 Rust, 878 Vitest, headless winner 0, smoke, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass: determinism and aggregations verified by recomputation for five classes; no data or bot file changed. Important (fixed): a report claim that the melee classes lead 2v2 (the Nightblade and the Necromancer do). Minor (fixed): notes could be overwritten, the printed build profile, win% definitions, overlapping control counted twice, worker panics, a stronger report test.
+- **Learnings:** a side-bias check needs many seeds: 10-21 at seeds 1–8 became 131-117 at 1–64.
+- **Next Recommended Slice:** the Wildkeeper's slice 3 (fixing review findings), then 4.3.

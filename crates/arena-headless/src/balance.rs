@@ -11,6 +11,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt::{self, Write as _};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{Arena, ArenaEvent, Combatant, RoundResult, Source};
@@ -39,18 +40,23 @@ pub struct BalanceConfig {
     pub seeds: Vec<u64>,
     pub matches: usize,
     pub round_ticks: u64,
+    /// Worker threads, each playing whole matchups (0: one per core). The
+    /// results never depend on it: each matchup plays alone and they are
+    /// reported in `pairs` × `team_sizes` order.
+    pub jobs: usize,
 }
 
 impl Default for BalanceConfig {
-    /// Every pair of playable classes (mirrors included), 1v1 and 2v2,
-    /// seeds 1 to 4, the bot proof's matches.
+    /// Every pair of playable classes from both sides (mirrors once), 1v1
+    /// and 2v2, seeds 1 to 4, the bot proof's matches.
     fn default() -> Self {
         Self {
-            pairs: every_pair(&playable()),
+            pairs: every_pair(&playable(), true),
             team_sizes: DEFAULT_TEAM_SIZES.to_vec(),
             seeds: DEFAULT_SEEDS.to_vec(),
             matches: PROOF_MATCHES,
             round_ticks: PROOF_ROUND_TICKS,
+            jobs: 0,
         }
     }
 }
@@ -66,12 +72,17 @@ pub fn playable() -> Vec<Class> {
         .collect()
 }
 
-/// Each unordered pair of `classes`, mirrors included, in list order.
-pub fn every_pair(classes: &[Class]) -> Vec<[Class; 2]> {
+/// Each pair of `classes`, mirrors included once, in list order: the
+/// earlier class as team 0 and, with `both_sides`, then as team 1 (so a
+/// side bias of the rules or the map cancels out of a class's numbers).
+pub fn every_pair(classes: &[Class], both_sides: bool) -> Vec<[Class; 2]> {
     let mut pairs = Vec::new();
     for (index, &first) in classes.iter().enumerate() {
         for &second in &classes[index..] {
             pairs.push([first, second]);
+            if both_sides && first != second {
+                pairs.push([second, first]);
+            }
         }
     }
     pairs
@@ -129,6 +140,12 @@ pub struct Side {
     /// Ticks this side's players spent under each control, in
     /// [`Control::ALL`] order.
     pub controlled: [u64; 6],
+    /// Ticks this side's players spent under any hard control (stun,
+    /// incapacitate, fear: [`Control::loses_control`]) and under any other
+    /// (silence, root, disarm), each tick counted once however many
+    /// controls overlap.
+    pub hard_controlled: u64,
+    pub other_controlled: u64,
     /// Ticks this side's players spent in the Veil (any stealth), how often
     /// they drew it, and the ambushes (a hostile ability breaking it) with
     /// the damage those dealt that tick.
@@ -144,15 +161,78 @@ pub struct Side {
     pub first_resource: BTreeMap<u32, u64>,
 }
 
-/// Plays `config`, each pair at each team size in turn.
-pub fn run(layout: &Layout, config: &BalanceConfig) -> Result<Vec<Matchup>, String> {
-    let mut matchups = Vec::new();
-    for &classes in &config.pairs {
-        for &team_size in &config.team_sizes {
-            matchups.push(run_matchup(layout, config, classes, team_size)?);
+impl Side {
+    /// Ticks its players spent under hard control, or unless `hard` under
+    /// the others, overlaps counted once.
+    pub const fn control_ticks(&self, hard: bool) -> u64 {
+        if hard {
+            self.hard_controlled
+        } else {
+            self.other_controlled
         }
     }
-    Ok(matchups)
+}
+
+/// Plays `config`: each pair at each team size, spread over
+/// [`BalanceConfig::jobs`] threads, returned in `pairs` × `team_sizes`
+/// order whatever the thread count.
+pub fn run(layout: &Layout, config: &BalanceConfig) -> Result<Vec<Matchup>, String> {
+    let work: Vec<([Class; 2], usize)> = config
+        .pairs
+        .iter()
+        .flat_map(|&classes| config.team_sizes.iter().map(move |&size| (classes, size)))
+        .collect();
+    let jobs = match config.jobs {
+        0 => std::thread::available_parallelism().map_or(1, usize::from),
+        jobs => jobs,
+    }
+    .min(work.len());
+    if jobs <= 1 {
+        return work
+            .iter()
+            .map(|&(classes, size)| run_matchup(layout, config, classes, size))
+            .collect();
+    }
+    let next = AtomicUsize::new(0);
+    let mut slots: Vec<Option<Result<Matchup, String>>> = work.iter().map(|_| None).collect();
+    std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..jobs)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    loop {
+                        let index = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(&(classes, size)) = work.get(index) else {
+                            break done;
+                        };
+                        done.push((index, run_matchup(layout, config, classes, size)));
+                    }
+                })
+            })
+            .collect();
+        // Join every worker before reporting a panic.
+        let joined: Vec<_> = workers.into_iter().map(|worker| worker.join()).collect();
+        let mut panicked = false;
+        for result in joined {
+            match result {
+                Ok(done) => {
+                    for (index, result) in done {
+                        slots[index] = Some(result);
+                    }
+                }
+                Err(_) => panicked = true,
+            }
+        }
+        if panicked {
+            Err("a balance worker thread panicked".to_owned())
+        } else {
+            Ok(())
+        }
+    })?;
+    slots
+        .into_iter()
+        .map(|slot| slot.unwrap_or_else(|| Err("a matchup was not played".to_owned())))
+        .collect()
 }
 
 /// One pair at one team size over every seed of `config`.
@@ -220,11 +300,19 @@ impl MatchObserver for Watch {
                 continue;
             }
             let side = &mut self.matchup.sides[actor % 2];
+            let (mut hard, mut other) = (false, false);
             for (slot, control) in Control::ALL.into_iter().enumerate() {
                 if fighter.auras.controls().has(control) {
                     side.controlled[slot] += 1;
+                    if control.loses_control() {
+                        hard = true;
+                    } else {
+                        other = true;
+                    }
                 }
             }
+            side.hard_controlled += u64::from(hard);
+            side.other_controlled += u64::from(other);
             if self.stealthed[actor] {
                 side.veil_ticks += 1;
             }
@@ -421,6 +509,24 @@ impl Matchup {
         )
     }
 
+    /// A side's healing per player per second over whole matches.
+    pub fn hps(&self, team: usize) -> f64 {
+        ratio(
+            self.sides[team].healing as f64,
+            seconds((self.ticks * self.team_size as u64) as f64),
+        )
+    }
+
+    /// Seconds a side's player spent under control a match: the controls
+    /// that take it out of its player's hands (stun, incapacitate, fear)
+    /// when `hard`, else the others (silence, root, disarm).
+    pub fn controlled_seconds(&self, team: usize, hard: bool) -> f64 {
+        ratio(
+            seconds(self.sides[team].control_ticks(hard) as f64),
+            (self.matches * self.team_size as u64) as f64,
+        )
+    }
+
     /// A side's damage per player per second from its first damage on.
     pub fn dps_engaged(&self, team: usize) -> f64 {
         let side = &self.sides[team];
@@ -477,7 +583,7 @@ pub fn summary(matchups: &[Matchup]) -> String {
     let mut out = String::new();
     let _ = writeln!(
         out,
-        "{:<24} {:<4} {:>5} {:>7} {:>5} {:>6} {:>8} {:>8} {:>6} {:>6} {:>9} {:>9}",
+        "{:<28} {:<4} {:>5} {:>7} {:>5} {:>6} {:>8} {:>8} {:>6} {:>6} {:>9} {:>9}",
         "matchup (A vs B)",
         "fmt",
         "games",
@@ -499,7 +605,7 @@ pub fn summary(matchups: &[Matchup]) -> String {
         let per = |value: u64| ratio(value as f64, m.matches as f64);
         let _ = writeln!(
             out,
-            "{:<24} {:<4} {:>5} {:>7} {:>5} {:>6.1} {:>8} {:>8} {:>6.0} {:>6.0} {:>9.0} {:>9.0}",
+            "{:<28} {:<4} {:>5} {:>7} {:>5} {:>6.1} {:>8} {:>8} {:>6.0} {:>6.0} {:>9.0} {:>9.0}",
             format!("{} vs {}", m.classes[0], m.classes[1]),
             m.format(),
             m.matches,
@@ -719,6 +825,29 @@ mod tests {
             assert!(side.damage > 0 && m.dps(team) > 0.0, "side {team}");
             assert!(side.combat_ticks > 0 && side.melee_ticks <= side.combat_ticks);
             assert_eq!(side.first_resource.values().sum::<u64>(), side.combat_ticks);
+            // Overlapping controls count once: never more than the sum,
+            // never less than the longest one.
+            let sum = |hard: bool| -> u64 {
+                Control::ALL
+                    .into_iter()
+                    .zip(side.controlled)
+                    .filter(|(control, _)| control.loses_control() == hard)
+                    .map(|(_, ticks)| ticks)
+                    .sum()
+            };
+            let longest = |hard: bool| -> u64 {
+                Control::ALL
+                    .into_iter()
+                    .zip(side.controlled)
+                    .filter(|(control, _)| control.loses_control() == hard)
+                    .map(|(_, ticks)| ticks)
+                    .max()
+                    .unwrap_or(0)
+            };
+            for hard in [true, false] {
+                let ticks = side.control_ticks(hard);
+                assert!(longest(hard) <= ticks && ticks <= sum(hard), "side {team}");
+            }
         }
         // The Gladiator swings and uses its kit; the test class casts.
         assert!(m.sides[0].damage_by.contains_key("swing"));
@@ -728,17 +857,75 @@ mod tests {
         assert!(Detail(m).to_string().contains("-- side 1 test"));
     }
 
+    /// Threads never change a batch: the matchups come back the same and
+    /// in `pairs` × `team_sizes` order.
+    #[test]
+    fn threads_play_the_same_batch_in_order() {
+        let layout = arena_map::colosseum().layout;
+        let config = BalanceConfig {
+            pairs: vec![
+                [Class::Gladiator, Class::Nightblade],
+                [Class::Nightblade, Class::Gladiator],
+            ],
+            team_sizes: vec![1, 2],
+            seeds: vec![2],
+            matches: 1,
+            jobs: 1,
+            ..BalanceConfig::default()
+        };
+        let alone = run(&layout, &config).unwrap();
+        let order: Vec<_> = alone
+            .iter()
+            .map(|m| (m.classes[0].as_str(), m.team_size))
+            .collect();
+        assert_eq!(
+            order,
+            [
+                ("gladiator", 1),
+                ("gladiator", 2),
+                ("nightblade", 1),
+                ("nightblade", 2)
+            ]
+        );
+        for jobs in [3, 0] {
+            assert_eq!(
+                run(
+                    &layout,
+                    &BalanceConfig {
+                        jobs,
+                        ..config.clone()
+                    }
+                )
+                .unwrap(),
+                alone
+            );
+        }
+    }
+
     #[test]
     fn pairs_and_seeds_parse() {
-        let pairs = every_pair(&[Class::Gladiator, Class::Nightblade]);
+        let classes = [Class::Gladiator, Class::Nightblade];
         assert_eq!(
-            pairs,
+            every_pair(&classes, false),
             [
                 [Class::Gladiator, Class::Gladiator],
                 [Class::Gladiator, Class::Nightblade],
                 [Class::Nightblade, Class::Nightblade]
             ]
         );
+        // Both sides: each cross pair again swapped, mirrors once.
+        assert_eq!(
+            every_pair(&classes, true),
+            [
+                [Class::Gladiator, Class::Gladiator],
+                [Class::Gladiator, Class::Nightblade],
+                [Class::Nightblade, Class::Gladiator],
+                [Class::Nightblade, Class::Nightblade]
+            ]
+        );
+        let all = playable();
+        let n = all.len();
+        assert_eq!(BalanceConfig::default().pairs.len(), n * n);
         // Real classes only: the test class is for custom matches.
         assert!(playable().contains(&Class::PLAYER_DEFAULT));
         assert!(!playable().contains(&Class::DEFAULT));
