@@ -837,6 +837,96 @@ mod tests {
         assert!(moved_by_shove);
     }
 
+    /// ADR 0106 (changed 2026-12-15): Shadeslip cast mid-jump lands the
+    /// server's fighter on the ground. The cast is never predicted, so the
+    /// prediction learns the landing from the snapshot (height and rise or
+    /// fall 0) and replays the inputs since from there: a jump pressed
+    /// right after the cast is predicted from the ground, as the server
+    /// steps it.
+    #[test]
+    fn a_grounded_teleport_mid_jump_is_replayed_from_the_ground() {
+        use arena_sim::arena::{CastAction, Combatant, Position};
+        use arena_sim::classes::Class;
+        use arena_sim::spells::SpellId;
+        let server = Arena::seated(layout(), &[Class::TestMelee, Class::TestMelee]).unwrap();
+        let at = server.fighters()[0].position;
+        let mut fighters = server.fighters().to_vec();
+        fighters[0] = Combatant::of_class(Class::Nightblade, at, 0);
+        fighters[1].position = Position {
+            x: at.x,
+            z: at.z + 5_000,
+        };
+        let mut server = Arena::restore(layout(), 0, fighters, None).unwrap();
+        server.set_auto_attacks(false);
+        let shadeslip = SpellId::named("shadeslip");
+        // Jump, rise for two ticks, Shadeslip mid-air, then jump again.
+        let input = |seq: u32| ActorInput {
+            jump: seq == 1 || seq == 5,
+            action: (seq == 4).then_some(CastAction::Cast {
+                spell: shadeslip,
+                target: Some(1),
+            }),
+            ..ActorInput::default()
+        };
+        let mut predictor = Predictor::default();
+        predictor.reconcile(&layout(), 0, server.fighters().to_vec(), None, 0, 0);
+        let mut sent = Vec::new();
+        let mut slipped = false;
+        for seq in 1..=30 {
+            predictor.apply(seq, input(seq)).unwrap();
+            sent.push(input(seq));
+            if seq > 2 {
+                let acked = seq - 2;
+                let before = server.fighters()[0].position;
+                server.advance(&[sent[(acked - 1) as usize], ActorInput::default()]);
+                if acked == 4 {
+                    let me = &server.fighters()[0];
+                    assert_ne!(me.position, before, "Shadeslip landed");
+                    assert_eq!((me.height, me.vertical_velocity), (0, 0));
+                    slipped = true;
+                }
+                predictor.reconcile(
+                    &layout(),
+                    server.tick(),
+                    server.fighters().to_vec(),
+                    None,
+                    0,
+                    acked,
+                );
+                // The replay matches the server stepping the inputs not yet
+                // acknowledged (as sent, casts dropped as the replay drops
+                // them).
+                let mut ahead = server.clone();
+                for input in &sent[acked as usize..] {
+                    let input = ActorInput {
+                        action: None,
+                        ..*input
+                    };
+                    ahead.advance(&[input, ActorInput::default()]);
+                }
+                let predicted = predictor.predicted().unwrap();
+                let expected = &ahead.fighters()[0];
+                assert_eq!(predicted.position, expected.position, "seq {seq}");
+                assert_eq!(predicted.height, expected.height, "seq {seq}");
+                assert_eq!(
+                    predicted.vertical_velocity, expected.vertical_velocity,
+                    "seq {seq}"
+                );
+                // Once the landing is known, the jump after it is predicted
+                // from the ground: two ticks into a fresh jump.
+                if acked == 4 {
+                    use arena_sim::arena::{GRAVITY, JUMP_SPEED};
+                    assert_eq!(
+                        (predicted.height, predicted.vertical_velocity),
+                        (2 * JUMP_SPEED - GRAVITY, JUMP_SPEED - 2 * GRAVITY),
+                        "jumped again: {predicted:?}"
+                    );
+                }
+            }
+        }
+        assert!(slipped);
+    }
+
     /// ADR 0115: walking while channelling a channel that slows its
     /// caster is replayed at the channel's pace, so once the server's
     /// channel is known the prediction never rubber-bands, through to the

@@ -207,7 +207,7 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "Range: 25 m",
       "School: Umbral",
     ],
-    "text": "Enemy or friendly target, not yourself. Step through the dark and reappear 1.5 m behind an enemy or an ally within 25 m, facing it. It keeps you Veiled. Off the global cooldown. Ignores its cooldown once at a target under your Shade Pact.",
+    "text": "Enemy or friendly target, not yourself. Step through the dark and reappear 1.5 m behind an enemy or an ally within 25 m, facing it, on your feet even mid-jump. It keeps you Veiled. Off the global cooldown. Ignores its cooldown once at a target under your Shade Pact.",
   },
   "Shroud the Eyes": {
     "facts": [

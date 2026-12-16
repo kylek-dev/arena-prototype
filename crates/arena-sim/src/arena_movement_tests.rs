@@ -783,6 +783,70 @@ fn behind_the_target_facing_it() {
     ));
 }
 
+/// A teleport without `grounded` (pinned when Shadeslip gained it, the
+/// user's request 2026-12-15) keeps the caster's jump: it reappears at the
+/// height it had, rising and falling on exactly as a jump it never left,
+/// only its momentum cleared; it lands when that jump would have.
+#[test]
+fn a_teleport_mid_jump_keeps_the_jump_unless_it_is_grounded() {
+    assert!(
+        SpellId::named("test_shadestep")
+            .spell()
+            .effects
+            .iter()
+            .any(|effect| matches!(
+                effect,
+                SpellEffect::Teleport {
+                    grounded: false,
+                    ..
+                }
+            ))
+    );
+    let setup = || {
+        let mut arena = fixture_match(1, &[(0, 0), (0, 10_000)]);
+        arena.step(&[
+            ArenaCommand::Move {
+                actor: 0,
+                x: 1_000,
+                z: 0,
+            },
+            ArenaCommand::Jump { actor: 0 },
+        ]);
+        idle(&mut arena, 3);
+        arena
+    };
+    let mut arena = setup();
+    let mut jumper = setup();
+    let events = cast(&mut arena, 0, "test_shadestep", 1);
+    jumper.step(&[]);
+    assert_eq!(displaced(&events).len(), 1);
+    let (me, still) = (&arena.fighters[0], &jumper.fighters[0]);
+    assert!(me.height > 0);
+    assert_eq!(me.height, still.height);
+    assert_eq!(me.vertical_velocity, still.vertical_velocity);
+    assert_eq!(me.momentum, Position { x: 0, z: 0 });
+    let landed = me.position;
+    // It falls where it appeared (no momentum carries it), and lands on
+    // the jump's tick; a jump meanwhile is refused.
+    let mut ticks = 0;
+    while jumper.fighters[0].motion().airborne() {
+        let events = arena.step(&[ArenaCommand::Jump { actor: 0 }]);
+        jumper.step(&[]);
+        ticks += 1;
+        assert!(ticks < 60);
+        assert_eq!(arena.fighters[0].height, jumper.fighters[0].height);
+        if jumper.fighters[0].motion().airborne() {
+            assert!(events.contains(&ArenaEvent::Rejected {
+                actor: 0,
+                reason: Rejection::Airborne
+            }));
+        }
+    }
+    assert!(ticks > 0);
+    assert_eq!(arena.fighters[0].position, landed);
+    assert_eq!(arena.fighters[0].vertical_velocity, 0);
+}
+
 #[test]
 fn behind_a_target_with_its_back_to_a_wall_lands_beside_it_never_on_it() {
     let offset = reach("test_shadestep");

@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "e8faca3910136e35";
+export const DATA_VERSION = "a9aa0cb9d8126e76";
 
 /** The class the rules seat when a setup names none (`Class::DEFAULT`, ADR 0095): the test class; players start as `PLAYER_DEFAULT_CLASS`. */
 export const DEFAULT_CLASS = "test";
@@ -1410,7 +1410,7 @@ export const SPELLS = [
     cost: 20,
     keepsStealth: true,
     freeAtAura: "shade_pact",
-    tooltip: "Step through the dark and reappear {offset} behind an enemy or an ally within {range}, facing it. It keeps you Veiled. Off the global cooldown.",
+    tooltip: "Step through the dark and reappear {offset} behind an enemy or an ally within {range}, facing it, on your feet even mid-jump. It keeps you Veiled. Off the global cooldown.",
     castMs: 0,
     cooldownMs: 20000,
     gcd: "Off",
@@ -1425,7 +1425,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "Teleport", to: "BehindTarget", offsetMm: 1500 },
+      { type: "Teleport", to: "BehindTarget", offsetMm: 1500, grounded: true },
     ],
   },
   {

@@ -722,6 +722,8 @@ export type SpellEffectData = (
       readonly offsetMm?: number;
       /** true: refused while rooted. */
       readonly blockedByRoot?: true;
+      /** true: lands on the floor, ending a jump. */
+      readonly grounded?: true;
     }
   | {
       readonly type: "TeleportTarget";

@@ -440,7 +440,9 @@ is what plays.
 - **Range / target:** 25 m, Enemy or Friendly (not self)
 - **Area:** single target
 - **Effects:** steps through the dark and reappears 1.5 m behind the target,
-  facing it. Needs line of sight. Does not break the Veil. School: Umbral.
+  facing it, on the ground: cast mid-jump, the jump ends there (the user's
+  request, 2026-12-15). Needs line of sight. Does not break the Veil.
+  School: Umbral.
 - **Dispel:** None (a teleport, nothing lasts).
 - **Use:** close on a caster, get behind a target for From the Dark, or
   slip to an ally to escape or to peel.

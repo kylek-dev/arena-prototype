@@ -6154,7 +6154,12 @@ impl Arena {
                     to,
                 });
             }
-            Moving::Teleport { to, face, used } => {
+            Moving::Teleport {
+                to,
+                face,
+                used,
+                grounded,
+            } => {
                 let full = distance(from, to);
                 let Some(share) = allowed(full, &mut self.fighters, events) else {
                     return;
@@ -6180,6 +6185,16 @@ impl Arena {
                 fighter.position = to;
                 fighter.momentum = Position { x: 0, z: 0 };
                 fighter.motion = None;
+                // A grounded teleport lands on the floor there (the user's
+                // request, 2026-12-15: Shadeslip): a jump ends as on any
+                // landing, so the unit may jump again on the next tick.
+                // Otherwise it keeps its height and rise or fall. One still
+                // on the floor keeps a jump pressed this tick (its rise
+                // starts in this tick's fall step).
+                if grounded && fighter.height > 0 {
+                    fighter.height = 0;
+                    fighter.vertical_velocity = 0;
+                }
                 if let Some(face) = face {
                     fighter.facing = face;
                 }
@@ -7636,11 +7651,13 @@ enum Moving {
     /// An instant move to `to` (reached from where it starts or from its
     /// anchor, so never inside a wall), turning to `face`. Onto `used`,
     /// `(owner, anchor as the tick began)`, a ground anchor its spell may
-    /// consume once the unit has moved (ADR 0117).
+    /// consume once the unit has moved (ADR 0117). `grounded`: it lands
+    /// on the floor, out of any jump (the user's request, 2026-12-15).
     Teleport {
         to: Position,
         face: Option<u16>,
         used: Option<(usize, crate::anchors::Anchor)>,
+        grounded: bool,
     },
     /// The unit and `with` trade places.
     Swap { with: usize },
@@ -8635,6 +8652,7 @@ fn forced_move(
                 to: used.1.centre,
                 face: None,
                 used: Some(used),
+                grounded: false,
             })
         }
         SpellEffect::TeleportTarget { offset_mm, .. } => {
@@ -8644,6 +8662,7 @@ fn forced_move(
                 to,
                 face: None,
                 used: None,
+                grounded: false,
             })
         }
         _ => None,
@@ -8744,6 +8763,7 @@ fn queue_caster_move(
             to,
             distance_mm,
             offset_mm,
+            grounded,
             ..
         } => match to {
             TeleportTo::Point => {
@@ -8754,12 +8774,14 @@ fn queue_caster_move(
                     to: point,
                     face: None,
                     used: None,
+                    grounded,
                 }
             }
             TeleportTo::Forward => Moving::Teleport {
                 to: travel(before.layout, at, along(at, facing, i64::from(distance_mm))),
                 face: None,
                 used: None,
+                grounded,
             },
             // To the newest anchor found (ADR 0117: Stepthrough), else
             // forward as far as walls let it, if the data says how far.
@@ -8778,12 +8800,14 @@ fn queue_caster_move(
                             to: used.1.centre,
                             face: None,
                             used: Some(used),
+                            grounded,
                         }
                     }
                     None if distance_mm > 0 => Moving::Teleport {
                         to: travel(before.layout, at, along(at, facing, i64::from(distance_mm))),
                         face: None,
                         used: None,
+                        grounded,
                     },
                     None => return,
                 }
@@ -8808,6 +8832,7 @@ fn queue_caster_move(
                     to: landing,
                     face,
                     used: None,
+                    grounded,
                 }
             }
             // Beside the caster's companion (ADR 0111), as beside an ally.
@@ -8825,6 +8850,7 @@ fn queue_caster_move(
                     to: landing,
                     face: None,
                     used: None,
+                    grounded,
                 }
             }
         },

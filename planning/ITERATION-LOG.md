@@ -2473,3 +2473,22 @@ The clearest questions:
   - **Unit tooltip:** it took the facts well. The well is now on spell cards only.
   - **Import:** a duplicate import is merged.
 - **Next Recommended Slice:** Phase 3 step d (icons) when a source is chosen.
+
+## 2026-12-15 — Shadeslip lands on the ground
+- **Branch / Commit:** `auto/shadeslip-grounds` (worktree `/home/kskel/pitborn-plague`)
+- **Base / PR:** `auto/tooltip-sections` (#267)
+- **Lane:** A (rules)
+- **Task:** the user's request: "I want shadeslip to put you on the ground if you press it mid jump."
+- **Changes:**
+  - **Data:** a `Teleport` effect gains `grounded` (default false). With it, the caster lands on the floor at the landing point: height 0, no rise or fall, momentum cleared as before. The jump is over, so it may jump again on the next tick. Shadeslip sets it; its tooltip says "on your feet even mid-jump". No other teleport changes.
+  - **Rules:** the instant move (`Moving::Teleport`) carries the flag from the effect, a proc's teleport to the companion included. A teleport without it keeps the jump as before: the caster reappears at its height and rises or falls on, landing where it appeared on the tick the jump would have.
+  - **Client:** no change. Casts are never predicted, so the prediction takes the landing from the snapshot (height and vertical velocity are on the wire) and replays the inputs since from the ground.
+  - **Docs:** ADR 0106 amended (the user's request, 2026-12-15), ABILITIES §4.8 and the effect table, the Nightblade's design doc, BROWSER scenario 83 (pending human review); generated spell data regenerated. Rules version 50.
+  - **Tests:** Shadeslip mid running jump lands on the ground where a cast from the ground lands, stays put and jumps again the next tick; the same at a hub training enemy; an ungrounded teleport (`test_shadestep`) keeps the jump tick for tick; `grounded` parses; the prediction replays a jump after the landing from the ground.
+- **Checks Observed:** `run-critics.sh --auto --base auto/tooltip-sections` exit 0 (1879 Rust, 893 Vitest, headless, smoke 1138 cross-seat hash checks with 0 mismatches and 17/17 rejoins, web build, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass found no blocking bugs, two low findings and one doc inaccuracy, all fixed.
+  - **Swallowed jump:** jump and Shadeslip pressed together from the ground lost the jump but still sent `Jumped`. A caster still on the floor now keeps its jump, and this is tested.
+  - **BROWSER scenario:** it promised no bob online, but a cast is not predicted. It is reworded.
+  - **ADR text:** the ADR's sentence on a same-tick jump is corrected.
+  - **Checked and found fine:** flat floors everywhere (`height` is above the floor), no other airborne state, `grounded` only on `Teleport`, and the generated data matching.
+- **Next Recommended Slice:** ask whether Threadwalk, Stepthrough and Sink to the Roots' teleport to the companion should land on the ground too; then Phase 3 step d (icons) when a source is chosen.

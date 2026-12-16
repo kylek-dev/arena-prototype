@@ -550,14 +550,15 @@ effects = [{ type = "Heal", amount = 0, per_spent = 36 }]
 # ---- Mobility & Positioning --------------------------------------------
 
 # Gap Closer / Escape: 1.5 m behind an enemy or an ally within 25 m, facing
-# it; keeps the Veil; one slip to the ally under the Nightblade's Shade
+# it, on the ground even when cast mid-jump (the user's request,
+# 2026-12-15); keeps the Veil; one slip to the ally under the Nightblade's Shade
 # Pact ignores the cooldown (ADR 0114 `free_at_aura`).
 [[abilities]]
 id = "shadeslip"
 name = "Shadeslip"
 icon_id = "shadeslip"
 vfx_id = "shadeslip"
-tooltip = "Step through the dark and reappear {offset} behind an enemy or an ally within {range}, facing it. It keeps you Veiled. Off the global cooldown."
+tooltip = "Step through the dark and reappear {offset} behind an enemy or an ally within {range}, facing it, on your feet even mid-jump. It keeps you Veiled. Off the global cooldown."
 target_type = "EnemyOrFriendlyNotSelf"
 resource = "Energy"
 resource_cost = 20
@@ -569,7 +570,7 @@ cast_while_moving = true
 school = "Umbral"
 keeps_stealth = true
 free_at_aura = "shade_pact"
-effects = [{ type = "Teleport", to = "BehindTarget", offset_mm = 1_500 }]
+effects = [{ type = "Teleport", to = "BehindTarget", offset_mm = 1_500, grounded = true }]
 
 # Gap Closer / Escape (secondary: opener): the Veil (ADR 0112). Enemies
 # beyond 2.5 m cannot see or target the Nightblade; 15% slower; until

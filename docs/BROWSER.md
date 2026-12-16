@@ -563,3 +563,4 @@ The user approved the completed model right-click focus change, including shared
     - **Footer:** the drag hint sits below a line.
     - **Fit:** no tooltip scrolls sideways, at 800×600 and 1280×720 and at the largest interface scale.
 
+83. **Shadeslip lands on the ground (pending human review, [ADR 0106](decisions/0106-movement.md) amended 2026-12-15, the user's request, rules 50):** rebuild the client (`./scripts/build-web.sh`) and the world server. Play the Nightblade in the hub or practice. Jump, and at the top of the jump Shadeslip to a training enemy or an enemy: you appear behind it standing on the ground, facing it, with no fall afterwards, and pressing jump at once jumps again. Shadeslip from the ground works as before. Online, your own fighter keeps its arc for a moment (a cast is not predicted) and then lands there on the ground; another player sees you land there on the ground. Pressing jump and Shadeslip together from the ground still jumps.

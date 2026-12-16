@@ -499,7 +499,11 @@ pub const PROTOCOL_VERSION: u16 = 44;
 ///    one to 0 health leaves it 1, and one out of combat (ADR 0112) heals
 ///    to full (the user's request of 2026-12-15; they fell and stood up at
 ///    full 5 s later before).
-pub const RULES_VERSION: u32 = 49;
+/// 50: Shadeslip lands on the ground: a `Teleport` with `grounded = true`
+///    ends the caster's jump where it lands (height and rise or fall 0),
+///    so it may jump again on the next tick (the user's request of
+///    2026-12-15; cast mid-jump it reappeared in the air before).
+pub const RULES_VERSION: u32 = 50;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub

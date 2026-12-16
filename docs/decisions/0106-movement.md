@@ -86,3 +86,13 @@ On `test_melee` only (test values, no cost): `test_shove` (knockback around the 
 - **Teleports and swaps still move a rooted unit**, an enemy's included (`TeleportTarget`, `Swap`), with Displacement DR as before.
 - **With `after_move`** (ADR 0106 above): a pull whose own cast also roots is not refused by that root, because the check reads the state as the tick began and the cast's root lands in the same tick; that root still waits out the move and lasts its time from the landing. A pull refused by an earlier root leaves the cast's own root its plain time, as a resisted pull always did. A root that lands while a knockback or pull is under way does not stop it.
 - `RULES_VERSION` 26, `PROTOCOL_VERSION` 34 (`WireResisted::Rooted` after `Immune`; decoding accepts it only in a `DisplacementResisted` from a spell that knocks back or pulls).
+
+## Changed by the user, 2026-12-15: Shadeslip lands on the ground
+
+The user: "I want shadeslip to put you on the ground if you press it mid jump." A teleport cleared momentum and any timed move but kept the caster's height and rise or fall, so Shadeslip cast mid-jump reappeared in the air behind its target and finished the jump there.
+
+- **`grounded`** (a `Teleport` field, default false) lands the caster on the floor at the landing point: height 0, no rise or fall, momentum cleared as before. The jump is over, as on any landing, so the caster may jump again on the next tick (a jump key pressed on the cast's own tick is read before casts, in phase 3: refused mid-air; from the floor it is kept, since a caster still on the floor is not moved off its jump). The arena and hub floors are flat, so "the floor there" is height 0. Shadeslip is the only teleport that sets it.
+- **Without it** a teleport keeps the jump: the caster reappears at its height, rising or falling on exactly as the jump it left, landing on the tick that jump would have, where it appeared (no momentum carries it). Pinned by a test. Other teleports that might want it later (left unchanged): the Bloodbinder's Threadwalk (beside an ally), the Riftcaller's Stepthrough (to an anchor), and Sink to the Roots' proc beside the Wildkeeper's companion. A swap or a `TeleportTarget` never changes height.
+- **A proc's** `Teleport { to = "Companion" }` honours the field too, though none sets it.
+- **Client.** Casts are never predicted (ADR 0048), so the local prediction learns the landing from the snapshot, which carries height and vertical velocity, and replays the inputs since from there: a jump pressed after the landing is predicted from the ground. A teleport snaps the drawn fighter as before.
+- `RULES_VERSION` 50 (no wire change: `grounded` is data, the effect is state already on the wire).

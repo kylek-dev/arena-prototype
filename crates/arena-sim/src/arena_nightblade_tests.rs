@@ -1162,6 +1162,138 @@ fn shadeslip_lands_behind_an_enemy_or_an_ally_facing_it() {
     assert!(gap(landed, behind_of(ally, 0, offset)) <= 50, "{landed:?}");
 }
 
+/// Shadeslip is a grounded teleport (the user's request, 2026-12-15):
+/// cast mid-jump, even a running one, it lands on the ground behind the
+/// target, the jump over (no height, no rise or fall, no momentum), so
+/// the Nightblade may jump again on the next tick. It lands where a cast
+/// from the ground lands.
+#[test]
+fn shadeslip_cast_mid_jump_lands_on_the_ground_and_may_jump_again() {
+    assert!(
+        effects("shadeslip")
+            .iter()
+            .any(|effect| matches!(effect, SpellEffect::Teleport { grounded: true, .. })),
+        "Shadeslip is grounded in the data"
+    );
+    // From the ground, as before.
+    let mut standing = duel(1);
+    cast(&mut standing, 0, "shadeslip", 1);
+    let from_ground = standing.fighters[0].position;
+    assert_eq!(standing.fighters[0].height, 0);
+    assert_eq!(standing.fighters[0].vertical_velocity, 0);
+
+    // A running jump, a few ticks up.
+    let mut arena = duel(1);
+    let events = arena.step(&[
+        ArenaCommand::Move {
+            actor: 0,
+            x: 1_000,
+            z: 0,
+        },
+        ArenaCommand::Jump { actor: 0 },
+    ]);
+    assert!(events.contains(&ArenaEvent::Jumped { actor: 0 }));
+    idle(&mut arena, 3);
+    let flying = &arena.fighters[0];
+    assert!(
+        flying.height > 0 && flying.vertical_velocity > 0,
+        "{flying:?}"
+    );
+    assert_ne!(flying.momentum, Position { x: 0, z: 0 });
+
+    let events = cast(&mut arena, 0, "shadeslip", 1);
+    assert!(events.iter().any(|event| matches!(
+        event,
+        ArenaEvent::Displaced {
+            actor: 0,
+            target: 0,
+            kind: Displacement::Teleport,
+            ..
+        }
+    )));
+    let landed = &arena.fighters[0];
+    assert_eq!(
+        landed.position, from_ground,
+        "behind the target as from the ground"
+    );
+    assert_eq!(landed.height, 0, "on the ground");
+    assert_eq!(landed.vertical_velocity, 0);
+    assert_eq!(landed.momentum, Position { x: 0, z: 0 });
+    assert!(!landed.motion().airborne());
+    // Nothing carries it on: it stands where it landed.
+    idle(&mut arena, 1);
+    assert_eq!(arena.fighters[0].position, from_ground);
+    assert_eq!(arena.fighters[0].height, 0);
+    // And it may jump again at once.
+    let events = arena.step(&[ArenaCommand::Jump { actor: 0 }]);
+    assert!(
+        events.contains(&ArenaEvent::Jumped { actor: 0 }),
+        "{events:?}"
+    );
+    assert!(arena.fighters[0].height > 0);
+
+    // Jump and Shadeslip pressed together from the ground: the jump is
+    // kept (the caster is still on the floor when it lands), so the
+    // `Jumped` it sends is a real jump.
+    let mut both = duel(1);
+    let fighter = &mut both.fighters[0];
+    fighter.gcd_remaining = 0;
+    let full = crate::spells::max_resource(NIGHTBLADE, Resource::Energy);
+    fighter.set_resource(Resource::Energy, full);
+    let events = both.step(&[
+        ArenaCommand::Jump { actor: 0 },
+        ArenaCommand::Cast {
+            actor: 0,
+            spell: spell("shadeslip"),
+            target: Some(1),
+        },
+    ]);
+    assert!(events.contains(&ArenaEvent::Jumped { actor: 0 }));
+    assert_eq!(both.fighters[0].position, from_ground);
+    assert!(
+        both.fighters[0].height > 0 && both.fighters[0].vertical_velocity > 0,
+        "it rises from its landing: {:?}",
+        both.fighters[0]
+    );
+}
+
+/// The same at a hub's training enemy (ADR 0075), where the user tries
+/// it: the dummy stays on its post and the Nightblade lands on the floor
+/// behind it, out of its jump.
+#[test]
+fn shadeslip_mid_jump_at_a_training_enemy_lands_on_the_ground() {
+    let mut world = Arena::hub();
+    let player = world.join().unwrap();
+    let dummy = (0..world.slots().len())
+        .find(|&slot| world.slots()[slot].occupant == Occupant::TrainingEnemy)
+        .unwrap();
+    let post = world.fighters[dummy].position;
+    let spot = [(0, 6_000), (0, -6_000), (6_000, 0), (-6_000, 0)]
+        .into_iter()
+        .map(|(x, z)| Position {
+            x: post.x + x,
+            z: post.z + z,
+        })
+        .find(|&spot| world.layout.walkable(spot) && world.layout.line_of_sight(spot, post))
+        .expect("open floor near the post");
+    world.fighters[player] = Combatant::of_class(NIGHTBLADE, spot, 0);
+    let mut inputs = vec![ActorInput::default(); world.fighters.len()];
+    inputs[player].jump = true;
+    world.advance(&inputs);
+    inputs[player].jump = false;
+    for _ in 0..3 {
+        world.advance(&inputs);
+    }
+    assert!(world.fighters[player].height > 0);
+    let events = try_cast(&mut world, player, "shadeslip", dummy);
+    assert_eq!(rejected(&events), None, "{events:?}");
+    let landed = &world.fighters[player];
+    assert_ne!(landed.position, spot, "it teleported");
+    assert_eq!(landed.height, 0);
+    assert_eq!(landed.vertical_velocity, 0);
+    assert_eq!(world.fighters[dummy].position, post);
+}
+
 /// Draw the Veil out of combat: no cooldown, it lasts past its in-combat
 /// time, slows its bearer, and hides it from enemies beyond its detection
 /// radius (their casts at it refused) while nearer ones see it; entering it

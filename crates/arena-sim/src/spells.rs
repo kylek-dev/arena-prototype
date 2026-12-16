@@ -1593,11 +1593,13 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             distance_mm,
             offset_mm,
             blocked_by_root,
+            grounded,
         } => SpellEffect::Teleport {
             to,
             distance_mm,
             offset_mm,
             blocked_by_root,
+            grounded,
         },
         EffectData::TeleportTarget { offset_mm, to } => {
             SpellEffect::TeleportTarget { offset_mm, to }
@@ -2541,12 +2543,14 @@ pub enum SpellEffect {
         companion: bool,
     },
 
-    /// Teleports the caster at once (ADR 0106).
+    /// Teleports the caster at once (ADR 0106); `grounded` lands it on
+    /// the floor, ending a jump (the user's request, 2026-12-15).
     Teleport {
         to: crate::forced::TeleportTo,
         distance_mm: u32,
         offset_mm: u32,
         blocked_by_root: bool,
+        grounded: bool,
     },
 
     /// Teleports the target at once to `offset_mm` in front of the caster
