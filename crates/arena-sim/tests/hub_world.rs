@@ -4,8 +4,8 @@
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{
     ActorInput, Arena, ArenaCommand, ArenaEvent, Axes, BufferedCast, CastAction, HUB_PLAYER_CAP,
-    HUB_RESPAWN_TICKS, InterruptReason, MAX_LAG_COMP_TICKS, MAX_ROSTER, MAX_ROUND_TICKS, Occupant,
-    Position, Rejection, Rules, Slot, Source, max_cast_buffer_ticks, max_health, vacant_fighter,
+    InterruptReason, MAX_LAG_COMP_TICKS, MAX_ROSTER, MAX_ROUND_TICKS, Occupant, Position,
+    Rejection, Rules, Slot, Source, max_cast_buffer_ticks, max_health, vacant_fighter,
 };
 use arena_sim::hub::{TRAINING_POSTS, plaza};
 use arena_sim::spells::SpellId;
@@ -253,36 +253,64 @@ fn training_enemies_and_vacant_slots_never_act() {
 }
 
 #[test]
-fn a_world_never_ends_and_the_fallen_stand_up_at_home() {
+fn a_world_never_ends_and_training_enemies_never_fall_but_heal_to_full_at_rest() {
     let (mut arena, players) = world(1, &[NEAR_DUMMY]);
     let a = players[0];
-    let mut fell_at = None;
-    for _ in 0..30 * TICKS_PER_SECOND {
+    let full = max_health(arena_sim::classes::Class::DEFAULT);
+    // Spammed for long enough to bring it down many times over: it stops
+    // at 1 health and never falls, so the rotation is never cut off.
+    let mut floored = false;
+    let mut full_hits_at_one = 0;
+    for _ in 0..60 * TICKS_PER_SECOND {
+        let at_one = arena.fighters()[0].health == 1;
         let events = arena.advance(&inputs(&[(a, cast(SpellId::named("pulse"), 0))]));
+        // A blow on it at its last health still shows its whole amount.
+        full_hits_at_one += events
+            .iter()
+            .filter(
+                |e| matches!(e, ArenaEvent::Hit { target: 0, damage, .. } if at_one && *damage > 1),
+            )
+            .count();
         assert!(!events.iter().any(|e| matches!(e, ArenaEvent::Finished(_))));
-        if arena.fighters()[0].health == 0 {
-            fell_at = Some(arena.tick() - 1);
-            break;
+        assert!(
+            !events
+                .iter()
+                .any(|e| matches!(e, ArenaEvent::Died { actor: 0, .. })),
+            "a training enemy never falls"
+        );
+        assert!(
+            !rejected(&events, a)
+                .iter()
+                .any(|r| matches!(r, Rejection::InvalidTarget)),
+            "it stays a target"
+        );
+        assert!(arena.fighters()[0].health >= 1);
+        floored |= arena.fighters()[0].health == 1;
+    }
+    assert!(floored, "the pulses bring it to its last health");
+    assert!(full_hits_at_one > 0, "hits at 1 health keep their numbers");
+    assert_eq!(arena.result(), None);
+    assert_eq!(arena.slots()[0].respawn_at, None);
+    assert!(arena.fighters()[0].tempo.in_combat());
+
+    // Left alone, it heals to full on the tick it leaves combat, and not
+    // before: until then it stays hurt.
+    let rest = arena_sim::resources::combat_ticks();
+    let mut healed = false;
+    for _ in 0..=rest + 1 {
+        let hurt = arena.fighters()[0].health < full;
+        arena.advance(&[]);
+        let enemy = &arena.fighters()[0];
+        if enemy.tempo.in_combat() {
+            assert!(enemy.health < full, "still hurt while in combat");
+        } else {
+            assert_eq!(enemy.health, full, "full once out of combat");
+            healed |= hurt;
         }
     }
-    let fell_at = fell_at.expect("the training enemy falls");
-    assert_eq!(arena.result(), None);
-    assert_eq!(
-        arena.slots()[0].respawn_at,
-        Some(fell_at + HUB_RESPAWN_TICKS)
-    );
-
-    // Down for the wait: no target, no regeneration.
-    while arena.tick() < fell_at + HUB_RESPAWN_TICKS {
-        let events = arena.advance(&inputs(&[(a, cast(SpellId::named("pulse"), 0))]));
-        assert!(!rejected(&events, a).is_empty());
-        assert_eq!(arena.fighters()[0].health, 0);
-    }
-    arena.advance(&[]);
+    assert!(healed, "it healed from hurt to full at rest");
     let enemy = arena.fighters()[0].clone();
-    assert_eq!(enemy.health, max_health(arena_sim::classes::Class::DEFAULT));
     assert_eq!(enemy.position, TRAINING_POSTS[0].0);
-    assert_eq!(arena.slots()[0].respawn_at, None);
     assert_eq!(arena.slots()[0].occupant, Occupant::TrainingEnemy);
 }
 

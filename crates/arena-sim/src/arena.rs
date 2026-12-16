@@ -2054,6 +2054,30 @@ impl Arena {
         }
     }
 
+    /// Hub worlds only: a training enemy brought to 0 health this tick
+    /// keeps 1, so it never falls, gives no kill and never stands up again
+    /// (the user's request of 2026-12-15). Blows already stop at 1 where
+    /// they land (`spared` in the damage step); this catches any other
+    /// loss of health before deaths are counted.
+    fn spare_training_enemies(&mut self) {
+        for (slot, fighter) in self.slots.iter().zip(&mut self.fighters) {
+            if slot.occupant == Occupant::TrainingEnemy && fighter.health == 0 {
+                fighter.health = 1;
+            }
+        }
+    }
+
+    /// Hub worlds only: a training enemy out of combat (ADR 0112: no blow
+    /// given or taken for `resources.out_of_combat_ms`) heals to full, as
+    /// it did by falling and standing up before it was spared.
+    fn heal_resting_training_enemies(&mut self) {
+        for (slot, fighter) in self.slots.iter().zip(&mut self.fighters) {
+            if slot.occupant == Occupant::TrainingEnemy && !fighter.tempo.in_combat() {
+                fighter.health = fighter.max_health();
+            }
+        }
+    }
+
     /// Hub worlds only: occupants who fell this tick start their wait.
     fn count_the_fallen(&mut self) {
         let back = self.tick.saturating_add(HUB_RESPAWN_TICKS);
@@ -4450,6 +4474,16 @@ impl Arena {
             .shields
             .consume_order;
         let mut incoming_damage = [0u32; MAX_ROSTER];
+        // A hub world's training enemies never fall (the user's request of
+        // 2026-12-15): each blow's number is its whole amount, as on a
+        // unit with health to spare, and their health stops at 1 below.
+        let spared: [bool; MAX_ROSTER] = std::array::from_fn(|actor| {
+            self.rules == Rules::Hub
+                && self
+                    .slots
+                    .get(actor)
+                    .is_some_and(|slot| slot.occupant == Occupant::TrainingEnemy)
+        });
         // The first unit whose blow struck each target, absorbed or not.
         let mut struck = [None::<usize>; MAX_ROSTER];
         // Whether an enemy's blow struck each target (stealth, ADR 0112:
@@ -4525,7 +4559,11 @@ impl Arena {
                 });
                 fired.push((aura, target, Fired::Depleted));
             }
-            let damage = left.min(pre_combat[target].health);
+            let damage = if spared[target] {
+                left
+            } else {
+                left.min(pre_combat[target].health)
+            };
             incoming_damage[target] = incoming_damage[target].saturating_add(damage);
             drained.push(ArenaEvent::Hit {
                 actor,
@@ -4662,8 +4700,19 @@ impl Arena {
                 &mut out,
             );
         }
-        for (fighter, &damage) in self.fighters.iter_mut().zip(&incoming_damage[..count]) {
+        for ((fighter, &damage), &spare) in self
+            .fighters
+            .iter_mut()
+            .zip(&incoming_damage[..count])
+            .zip(&spared[..count])
+        {
             fighter.health = fighter.health.saturating_sub(damage);
+            // A training enemy keeps its last health (see `spared`), so it
+            // is never taken for fallen later in the tick: its auras still
+            // land and its consumes and procs still run.
+            if spare && damage > 0 {
+                fighter.health = fighter.health.max(1);
+            }
         }
         // Heals, in the order queued; each one's overflow and echoes
         // (ADR 0113) land right after it and never move again.
@@ -5188,6 +5237,13 @@ impl Arena {
         for command in &queued.commands {
             self.command(command);
         }
+        // A hub world's training enemies never fall (the user's request of
+        // 2026-12-15: a fall broke a rotation spammed on one): once every
+        // blow of the tick has landed, before anyone is counted dead, they
+        // keep their last health. They heal to full out of combat.
+        if self.rules == Rules::Hub {
+            self.spare_training_enemies();
+        }
         // Resources (ADR 0108), once everything else of the tick's combat
         // has landed: beats, gains earned by the tick's events and the
         // spells' own gains, then the holds of waiting decays.
@@ -5473,6 +5529,11 @@ impl Arena {
         // The gates open with the next tick (ADR 0119): the round starts.
         if preparing && next_tick == self.preparation_ticks {
             self.start_round(&mut events);
+        }
+        // After the combat timers counted down: a training enemy that has
+        // just left combat is full as the tick ends.
+        if self.rules == Rules::Hub {
+            self.heal_resting_training_enemies();
         }
         self.tick = next_tick;
         events

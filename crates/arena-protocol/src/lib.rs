@@ -495,7 +495,11 @@ pub const PROTOCOL_VERSION: u16 = 44;
 ///    restored state, as a charge was; a blow's leech heal (Vein Hook) is a
 ///    valid `Healed` under its spell (refused before, found by the network
 ///    bot test once the Bloodbinder was picked).
-pub const RULES_VERSION: u32 = 48;
+/// 49: a hub world's training enemies never fall: a blow that would bring
+///    one to 0 health leaves it 1, and one out of combat (ADR 0112) heals
+///    to full (the user's request of 2026-12-15; they fell and stood up at
+///    full 5 s later before).
+pub const RULES_VERSION: u32 = 49;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
