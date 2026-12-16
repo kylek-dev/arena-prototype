@@ -1,8 +1,8 @@
 # PlagueDoctor
 
 **Role:** Caster · **Status:** Built and playable, 2026-12-14 (Phase 3
-slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice; see
-[Status](#status)). The changes below marked "proposed, to confirm" were
+slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice,
+2026-12-16; see [Status](#status)). The changes below marked "proposed, to confirm" were
 taken as recommended while the user was away; see Open questions.
 **Resource:** Mana + Toxicity.
 - **Mana** (0–100) pays for utility, crowd control, defensives and the
@@ -71,7 +71,14 @@ with the faster recipe (2026-12-14). What is implemented:
   data (`checked = true`): its lines carry the data's numbers, and
   `the_plaguedoctor_guide_matches_its_data` fails when a retune leaves a
   typed number stale. Pending human review.
-- **Icons** (step d) are their own slice; the icon ids are set.
+- **Icons** (step d): 24 of 24 painted, none pending: the 21 abilities,
+  the passives Catching Fever and Virulent Load and the class emblem (an
+  alchemist's still dripping bile-green distillate), which the class picker
+  and the guide header show. All were made with Meshy's image-to-image
+  (nano-banana-2-1) from prompts written to the style brief, with the same
+  three style references as the other classes' icons
+  ([assets/README.md](../../assets/README.md), PlagueDoctor icons). Pending
+  human review.
 
 Not built: the faint 5 m ground ring under infected enemies and the
 Plague Bell's toll sound (both in the kit's Readability text), a held
