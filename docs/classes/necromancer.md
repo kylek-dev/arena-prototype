@@ -1,8 +1,8 @@
 # Necromancer
 
 **Role:** Caster · **Status:** Built and playable, 2026-12-14 (Phase 3
-slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice; see
-[Status](#status))
+slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice,
+2026-12-16; see [Status](#status))
 **Resource:** Suffering (primary, 0–100) and Souls (secondary, 0–5).
 Suffering is gained from Pallid Bolt, Soulwither and every ghoul claw that
 lands, and from each ghoul the enemy kills; it is spent by Requiem Spike,
@@ -63,7 +63,14 @@ with the faster recipe (2026-12-14). What is implemented:
   data (`checked = true`): its Resource line lists every Suffering and
   Soul gain, and `the_necromancer_guide_matches_its_data` fails when a
   retune leaves a typed number stale. Pending human review.
-- **Icons** (step d) are their own slice; the icon ids are set.
+- **Icons** (step d): 24 of 24 painted, none pending: the 21 abilities,
+  the passives Ledger of Souls and The Hollow Host and the class emblem (a
+  bone quill dripping violet soul-ink), which the class picker and the
+  guide header show. All were made with Meshy's image-to-image
+  (nano-banana-2-1) from prompts written to the style brief, with the same
+  three style references as the other classes' icons
+  ([assets/README.md](../../assets/README.md), Necromancer icons). Pending
+  human review.
 
 Not built: a Ghoul model (the Ghoul is the smaller placeholder body with
 its soul-light eyes), the five Soul flames over the resource bar (Souls
