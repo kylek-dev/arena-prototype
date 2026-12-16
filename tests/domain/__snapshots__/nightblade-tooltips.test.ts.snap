@@ -197,7 +197,7 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "School: Umbral",
       "Dispel: Cannot be dispelled",
     ],
-    "text": "Bind your shadow to an ally for 6 seconds: 30% of the damage it takes, after its own reductions, is moved to you. While it lasts, one Shadeslip to that ally ignores Shadeslip's cooldown.",
+    "text": "Bind your shadow to an ally for 6 seconds: 30% of the damage it takes, after its own reductions, is moved to you. While it lasts, one Shadeslip to that ally is free of Shadeslip's cooldown: it neither waits for nor starts it.",
   },
   "Shadeslip": {
     "facts": [

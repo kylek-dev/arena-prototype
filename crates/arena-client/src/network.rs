@@ -372,6 +372,11 @@ pub struct Session {
     /// Hub worlds: the last snapshot received in full or rebuilt from a
     /// delta, which the next `WorldDelta` applies to.
     last_world: Option<Snapshot>,
+    /// The free casts (ADR 0114) this player spent: a spell, the local
+    /// unit it was cast at and the tick that unit's aura would end. The
+    /// wire carries no ledger, so the client keeps this record itself,
+    /// for its action bar.
+    free_spent: Vec<(SpellId, usize, u64)>,
     pub stats: Stats,
 }
 
@@ -567,6 +572,7 @@ impl Session {
             self.members.clear();
             self.newest_world = None;
             self.last_world = None;
+            self.free_spent.clear();
             if !self.appearances.is_empty() {
                 self.appearances.clear();
                 self.appearances_version += 1;
@@ -599,6 +605,7 @@ impl Session {
                             .is_some_and(|newest| newest.tick > welcome.tick)
                     {
                         self.snapshots.clear();
+                        self.free_spent.clear();
                         self.events.clear();
                         self.logged.clear();
                         self.log_health = None;
@@ -607,8 +614,11 @@ impl Session {
                         self.heading_taken = false;
                     }
                     // Every Welcome starts the member list afresh: the
-                    // server sends it whole right after.
+                    // server sends it whole right after. Free casts spent
+                    // before it are forgotten (the server's ledger is not
+                    // the client's to keep across a join).
                     self.members.clear();
+                    self.free_spent.clear();
                     self.handles.clear();
                     self.tags.clear();
                     if !self.appearances.is_empty() {
@@ -628,10 +638,12 @@ impl Session {
                     self.phase = Phase::Waiting;
                 }
                 ServerMessage::Welcome(welcome) => {
+                    self.free_spent.clear();
                     // From a hub world into a match: nothing buffered applies.
                     let was_hub = std::mem::take(&mut self.hub);
                     if was_hub {
                         self.snapshots.clear();
+                        self.free_spent.clear();
                         self.events.clear();
                         self.logged.clear();
                         self.log_health = None;
@@ -665,6 +677,7 @@ impl Session {
                     {
                         // A different role, seat, match, finished round, or tick rewind: nothing buffered applies.
                         self.snapshots.clear();
+                        self.free_spent.clear();
                         self.events.clear();
                         self.logged.clear();
                         self.log_health = None;
@@ -847,6 +860,21 @@ impl Session {
                             .local(&self.order, server)
                     };
                     let teleported = teleported(&snapshot.events, local);
+                    if !self.spectator {
+                        let before = self
+                            .snapshots
+                            .back()
+                            .filter(|before| before.tick + 1 == snapshot.tick)
+                            .and_then(|before| before.fighters.first());
+                        let spent = free_casts_spent(
+                            snapshot.tick,
+                            &snapshot.events,
+                            &fighters,
+                            before,
+                            local,
+                        );
+                        note_free_casts(&mut self.free_spent, snapshot.tick, spent);
+                    }
                     if !self.spectator && turned_own(&snapshot.events, local) {
                         self.turned = fighters.first().map(|own| yaw(own.facing));
                     }
@@ -1706,11 +1734,24 @@ impl Session {
             .collect();
         let teleported = teleported(&snapshot.events, local);
         let turned = !self.spectator && turned_own(&snapshot.events, local);
+        let before = self
+            .snapshots
+            .back()
+            .filter(|before| before.tick + 1 == snapshot.tick)
+            .and_then(|before| before.fighters.first());
+        let spent = free_casts_spent(snapshot.tick, &snapshot.events, &fighters, before, local);
+        note_free_casts(&mut self.free_spent, snapshot.tick, spent);
         let local_slots: Vec<Slot> = self.order.iter().map(|&actor| slots[actor]).collect();
+        // Only a player can be disconnected: the server marks every slot no
+        // socket holds unattached, practice posts and pets among them, and
+        // a healing dummy showed "Disconnected" (the user's report of
+        // 2026-12-16).
         let connected = self
             .order
             .iter()
-            .map(|&actor| snapshot.fighters[actor].connected)
+            .map(|&actor| {
+                slots[actor].occupant != Occupant::Player || snapshot.fighters[actor].connected
+            })
             .collect();
         let hidden = self
             .order
@@ -1814,6 +1855,28 @@ impl Session {
             self.appearances = looks;
             self.appearances_version += 1;
         }
+    }
+
+    /// The free casts this player spent (ADR 0114) as its ledger would
+    /// hold them at `tick`: the client puts them on its rebuilt fighter,
+    /// so the rules' own query ([`Arena::is_free_cast`]) and checks see a
+    /// spent one as the server does.
+    pub fn spent_free_casts(&self, tick: u64) -> Vec<arena_sim::procs::Entry> {
+        self.free_spent
+            .iter()
+            .filter(|&&(_, _, ends)| ends > tick)
+            .map(|&(spell, target, ends)| arena_sim::procs::Entry {
+                mark: arena_sim::procs::Mark::FreeCast,
+                spell,
+                leaf: 0,
+                caster: target,
+                other: target,
+                ticks: u32::try_from(ends - tick)
+                    .unwrap_or(u32::MAX)
+                    .min(arena_sim::data::ticks(arena_sim::data::MAX_TIME_MS)),
+                amount: 0,
+            })
+            .collect()
     }
 
     /// The runtime's status line, as JSON for `onNetwork`.
@@ -1939,6 +2002,75 @@ fn teleported(events: &[TickEvent], local: impl Fn(usize) -> Option<usize>) -> u
         })
         .filter(|&index| index < 64)
         .fold(0, |bits, index| bits | (1 << index))
+}
+
+/// Keeps the free casts spent at `tick` in `kept` and forgets those whose
+/// aura has ended.
+fn note_free_casts(
+    kept: &mut Vec<(SpellId, usize, u64)>,
+    tick: u64,
+    spent: Vec<(SpellId, usize, u64)>,
+) {
+    kept.retain(|&(_, _, ends)| ends > tick);
+    kept.extend(spent);
+    // A ledger holds no more (ADR 0114); the oldest go first.
+    let excess = kept.len().saturating_sub(arena_sim::procs::MAX_ENTRIES);
+    kept.drain(..excess);
+}
+
+/// The free casts (ADR 0114) the local player (local 0) spent in a tick,
+/// as (spell, local target, the tick after the target's aura ends): the
+/// server's ledger is never sent. A `free_at_aura` spell the player cast
+/// (seen by its teleport: Shadeslip, the only one) that left its cooldown
+/// where it was was free, since a free cast neither waits for the
+/// cooldown nor starts it (ADR 0114 amended 2026-12-16); it spent the free
+/// cast at the unit bearing the player's aura (Shade Pact holds one at a
+/// time). `before` is the player's fighter on the tick before: with none
+/// (a gap, or the first snapshot) nothing is recorded, as the evidence is
+/// not certain then. With it, a cast that kept the cooldown where it was
+/// (ready, or cooling down: an ordinary cast could not have been made) was
+/// free; an ordinary one restarts it from its full length.
+fn free_casts_spent(
+    tick: u64,
+    events: &[TickEvent],
+    fighters: &[Combatant],
+    before: Option<&Combatant>,
+    local: impl Fn(usize) -> Option<usize>,
+) -> Vec<(SpellId, usize, u64)> {
+    let mut spent = Vec::new();
+    let Some(own) = fighters.first() else {
+        return spent;
+    };
+    for event in events {
+        let WireEvent::Displaced { actor, spell, .. } = event.event else {
+            continue;
+        };
+        let spell = SpellId::from(spell);
+        let Some(aura) = spell.spell().free_at_aura else {
+            continue;
+        };
+        if local(usize::from(actor)) != Some(0) {
+            continue;
+        }
+        let Some(before) = before else {
+            continue;
+        };
+        if own.cooldown_remaining(spell) > before.cooldown_remaining(spell) {
+            continue;
+        }
+        for (target, fighter) in fighters.iter().enumerate() {
+            for held in fighter
+                .auras
+                .iter()
+                .filter(|held| held.spell == aura && held.caster == 0)
+            {
+                // A tick to spare: the server marks it as the cast
+                // resolves, before this tick's count down.
+                spent.push((spell, target, tick + u64::from(held.remaining_ticks) + 1));
+            }
+        }
+    }
+    spent
 }
 
 /// Whether `events` teleported the local player (local 0, by `local` from

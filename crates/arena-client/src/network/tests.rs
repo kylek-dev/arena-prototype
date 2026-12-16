@@ -1,5 +1,7 @@
 use super::*;
-use arena_protocol::{PROTOCOL_VERSION, Snapshot, TickEvent, Welcome, WireRejection, WireResult};
+use arena_protocol::{
+    PROTOCOL_VERSION, Snapshot, TickEvent, Welcome, WireEvent, WireRejection, WireResult,
+};
 use arena_sim::arena::{ActorInput, Arena, ArenaCommand, ArenaEvent, Axes};
 
 fn layout() -> Layout {
@@ -1702,6 +1704,232 @@ fn a_reused_slot_is_drawn_where_its_new_holder_stands() {
             }
         }
     }
+}
+
+/// The user's report of 2026-12-16: healing dummies showed "Disconnected"
+/// and the latency "…". A hub player sits past the eight practice posts;
+/// its round trip is measured and reported with its seat, and only a
+/// player is ever unattached.
+#[test]
+fn a_hub_player_measures_its_round_trip_and_posts_are_never_disconnected() {
+    let mut world = Arena::hub();
+    let me = world.join().unwrap();
+    world.advance(&[]);
+    assert!(me >= arena_sim::hub::POSTS, "a player sits past the posts");
+    // The server marks only attached players connected.
+    let mut connected = vec![false; world.fighters().len()];
+    connected[me] = true;
+    let mut session = Session::default();
+    session.receive(
+        &feed(
+            1,
+            vec![
+                hub_welcome(me as u8),
+                snapshot(&world, 0, Vec::new(), &connected),
+            ],
+        ),
+        0.0,
+        &layout(),
+    );
+    let frame = session.ping(0.0).expect("a hub player pings");
+    let Ok(ClientMessage::Ping { nonce }) = ClientMessage::decode(&frame) else {
+        panic!("a ping");
+    };
+    session.receive(
+        &feed(1, vec![ServerMessage::Pong { nonce }.encode()]),
+        0.02,
+        &layout(),
+    );
+    let status: serde_json::Value = serde_json::from_str(&session.status_json()).unwrap();
+    assert_eq!(status["seat"].as_u64(), Some(me as u64));
+    assert!(
+        (status["rttMs"].as_f64().unwrap() - 20.0).abs() < 0.5,
+        "{status}"
+    );
+    let newest = session.snapshots.back().unwrap();
+    let (slots, _) = newest.world.as_ref().unwrap();
+    let mut posts = 0;
+    for (local, slot) in slots.iter().enumerate() {
+        if slot.occupant == Occupant::Player {
+            continue;
+        }
+        posts += usize::from(slot.occupant != Occupant::Vacant);
+        assert!(newest.connected[local], "{local}: {:?}", slot.occupant);
+    }
+    assert_eq!(posts, arena_sim::hub::POSTS);
+    // A player whose socket is gone still shows as such.
+    let other = world.join().unwrap();
+    world.advance(&[]);
+    let mut connected = vec![false; world.fighters().len()];
+    connected[me] = true;
+    session.receive(
+        &feed(1, vec![snapshot(&world, 0, Vec::new(), &connected)]),
+        0.05,
+        &layout(),
+    );
+    let newest = session.snapshots.back().unwrap();
+    let (slots, _) = newest.world.as_ref().unwrap();
+    let local = slots
+        .iter()
+        .position(|slot| slot.id == world.slots()[other].id)
+        .unwrap();
+    assert!(!newest.connected[local]);
+}
+
+/// A Nightblade's hub world for the free cast tests (ADR 0114): the
+/// player near the first healing dummy, welcomed and sent the world.
+fn nightblade_hub() -> (Arena, usize, usize, Session) {
+    let mut world = Arena::hub();
+    let me = world.join().unwrap();
+    world
+        .change_class(me, arena_sim::classes::Class::Nightblade)
+        .unwrap();
+    let (post, _) = arena_sim::hub::HEALING_POSTS[0];
+    let mut fighters = world.fighters().to_vec();
+    fighters[me].position = arena_sim::arena::Position {
+        x: post.x,
+        z: post.z + 3_000,
+    };
+    let world = Arena::restore_hub(
+        world.tick(),
+        world.slots().to_vec(),
+        fighters,
+        world.next_id(),
+    )
+    .unwrap();
+    let mut session = Session::default();
+    session.receive(
+        &feed(1, vec![hub_welcome(me as u8), world_snapshot(&world, 0)]),
+        0.0,
+        &layout(),
+    );
+    (world, me, arena_sim::hub::TRAINING_POSTS.len(), session)
+}
+
+/// One server tick, `spell` cast at `target` (if any), sent to `session`.
+fn hub_tick(world: &mut Arena, session: &mut Session, me: usize, cast: Option<(SpellId, usize)>) {
+    let mut inputs = vec![ActorInput::default(); world.fighters().len()];
+    inputs[me].action = cast.map(|(spell, target)| arena_sim::arena::CastAction::Cast {
+        spell,
+        target: Some(target),
+    });
+    let events = world.advance(&inputs);
+    let wire = events
+        .iter()
+        .filter_map(|event| WireEvent::for_recipient(event, me))
+        .map(|event| TickEvent {
+            tick: world.tick(),
+            event,
+        })
+        .collect();
+    let at = world.tick() as f64 / 30.0;
+    session.receive(
+        &feed(
+            1,
+            vec![snapshot(
+                world,
+                0,
+                wire,
+                &vec![true; world.fighters().len()],
+            )],
+        ),
+        at,
+        &layout(),
+    );
+}
+
+/// Whether the client, with its record of spent free casts on its rebuilt
+/// fighter, takes `spell` at the dummy as free now.
+fn free_for_client(
+    world: &Arena,
+    session: &Session,
+    me: usize,
+    spell: SpellId,
+    dummy: usize,
+) -> bool {
+    let order = world_order(me, world.fighters().len());
+    let local = |server: usize| order.iter().position(|&a| a == server).unwrap();
+    let slots: Vec<_> = order.iter().map(|&slot| world.slots()[slot]).collect();
+    let mut fighters: Vec<Combatant> = order
+        .iter()
+        .map(|&slot| {
+            let mut fighter = world.fighters()[slot].clone();
+            fighter.ledger = Default::default();
+            fighter.auras.remap_casters(&local);
+            fighter
+        })
+        .collect();
+    fighters[0].ledger.entries = session.spent_free_casts(world.tick());
+    Arena::restore_hub(world.tick(), slots, fighters, world.next_id())
+        .unwrap()
+        .is_free_cast(0, spell, Some(local(dummy)))
+}
+
+/// ADR 0114 amended 2026-12-16: a free Shadeslip while Shadeslip is ready
+/// leaves its cooldown at 0, and the client still records it spent; a
+/// fresh pact makes it free again; a new Welcome or connection forgets the
+/// record.
+#[test]
+fn a_ready_free_cast_is_recorded_spent_until_a_fresh_pact_or_a_new_connection() {
+    let slip = SpellId::named("shadeslip");
+    let pact = SpellId::named("shade_pact");
+    let (mut world, me, dummy, mut session) = nightblade_hub();
+    hub_tick(&mut world, &mut session, me, Some((pact, dummy)));
+    assert!(free_for_client(&world, &session, me, slip, dummy));
+    hub_tick(&mut world, &mut session, me, Some((slip, dummy)));
+    assert_eq!(
+        world.fighters()[me].cooldown_remaining(slip),
+        0,
+        "free: not started"
+    );
+    assert_eq!(session.spent_free_casts(world.tick()).len(), 1);
+    assert!(!world.is_free_cast(me, slip, Some(dummy)));
+    assert!(!free_for_client(&world, &session, me, slip, dummy), "spent");
+    // A fresh pact (its cooldown cleared for the test) is free again.
+    for _ in 0..45 {
+        hub_tick(&mut world, &mut session, me, None);
+    }
+    let mut fighters = world.fighters().to_vec();
+    fighters[me].cooldowns[pact.index()] = 0;
+    world = Arena::restore_hub(
+        world.tick(),
+        world.slots().to_vec(),
+        fighters,
+        world.next_id(),
+    )
+    .unwrap();
+    hub_tick(&mut world, &mut session, me, Some((pact, dummy)));
+    assert!(world.is_free_cast(me, slip, Some(dummy)));
+    assert!(
+        free_for_client(&world, &session, me, slip, dummy),
+        "a fresh pact"
+    );
+    // Spent again, then a Welcome forgets the record, as does a new socket.
+    hub_tick(&mut world, &mut session, me, Some((slip, dummy)));
+    assert!(!session.spent_free_casts(world.tick()).is_empty());
+    session.receive(&feed(1, vec![hub_welcome(me as u8)]), 10.0, &layout());
+    assert!(session.spent_free_casts(world.tick()).is_empty());
+    let (mut world, me, dummy, mut session) = nightblade_hub();
+    hub_tick(&mut world, &mut session, me, Some((pact, dummy)));
+    hub_tick(&mut world, &mut session, me, Some((slip, dummy)));
+    assert!(!session.spent_free_casts(world.tick()).is_empty());
+    session.receive(&feed(2, vec![]), 10.0, &layout());
+    assert!(session.spent_free_casts(world.tick()).is_empty());
+}
+
+/// Without the snapshot of the tick before, the evidence is not certain:
+/// nothing is recorded (the fresh-eyes review of 2026-12-16).
+#[test]
+fn a_free_cast_seen_across_a_gap_is_not_recorded() {
+    let slip = SpellId::named("shadeslip");
+    let pact = SpellId::named("shade_pact");
+    let (mut world, me, dummy, mut session) = nightblade_hub();
+    hub_tick(&mut world, &mut session, me, Some((pact, dummy)));
+    // A tick the client never hears of.
+    world.advance(&[]);
+    hub_tick(&mut world, &mut session, me, Some((slip, dummy)));
+    assert_eq!(world.fighters()[me].cooldown_remaining(slip), 0);
+    assert!(session.spent_free_casts(world.tick()).is_empty());
 }
 
 #[test]

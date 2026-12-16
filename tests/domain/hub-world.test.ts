@@ -46,13 +46,17 @@ describe("hub worlds at the engine boundary", () => {
     expect(s.hub).toBe(true);
     expect(s.roster?.map((u) => [u.actor, u.tag, u.name])).toEqual([
       [0, "Player", "Player"],
-      [1, "Opponent1", "Training Dummy 1"],
-      [2, "Opponent2", "Training Dummy 2"],
-      [3, "Opponent3", "Training Dummy 3"],
-      [4, "Opponent4", "Training Dummy 4"],
+      [1, "Opponent1", "Training Dummy"],
+      [2, "Opponent2", "Training Dummy"],
+      [3, "Opponent3", "Training Dummy"],
+      [4, "Opponent4", "Training Dummy"],
       [6, "Team1", "Player 1"],
       [9, "Team2", "Player 2"],
     ]);
+    // One name for every post, but each its own id (the user's request of
+    // 2026-12-16: no numbers).
+    const posts = s.roster?.filter((u) => u.name === "Training Dummy") ?? [];
+    expect(new Set(posts.map((u) => u.id)).size).toBe(4);
     // Only players are ever shown as disconnected.
     expect(s.roster?.find((u) => u.actor === 9)?.disconnected).toBe(true);
     expect(s.roster?.find((u) => u.actor === 1)?.disconnected).toBeUndefined();
@@ -170,10 +174,28 @@ describe("pets and healing dummies in a hub world (ADR 0110 and 0075 amended)", 
     );
     expect(s.roster?.map((u) => [u.actor, u.tag, u.name])).toEqual([
       [0, "Player", "Player"],
-      [1, "Opponent1", "Training Dummy 1"],
-      [5, "Team1", "Healing Dummy 1"],
-      [6, "Team2", "Healing Dummy 2"],
+      [1, "Opponent1", "Training Dummy"],
+      [5, "Team1", "Healing Dummy"],
+      [6, "Team2", "Healing Dummy"],
       [9, "Team3", "Player 3"],
+    ]);
+    // A post is never disconnected, even should an engine say so (the
+    // user's report of 2026-12-16): no "Disconnected" plate, frame or line.
+    const posts = adaptSnapshot(
+      world({
+        roster: [
+          unit(0, "Player", { connected: true }),
+          unit(1, "Opponent1", { connected: false }),
+          unit(5, "Team1", { healingDummy: true, health: 1, connected: false }),
+          unit(9, "Team2", { connected: false }),
+        ],
+      }),
+    );
+    expect(posts.roster?.map((u) => [u.name, u.disconnected ?? false])).toEqual([
+      ["Player", false],
+      ["Training Dummy", false],
+      ["Healing Dummy", false],
+      ["Player 2", true],
     ]);
     // Only a friend's tag may be a healing dummy.
     expect(() =>

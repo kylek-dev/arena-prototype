@@ -578,6 +578,25 @@ fn a_free_cast_ignores_the_cooldown_once_per_aura() {
     assert_eq!(rejection(&press(&mut arena, 0, "test_lunge", 1)), None);
 }
 
+/// ADR 0114 amended 2026-12-16 (the user's decision): a free cast neither
+/// waits for its cooldown nor starts it, so a ready one at a marked unit
+/// leaves it ready; the next at the same aura starts it.
+#[test]
+fn a_ready_free_cast_starts_no_cooldown() {
+    let mut arena = fixture_match(1);
+    let lunge = spell("test_lunge");
+    cast(&mut arena, 0, "test_challenge", 1);
+    assert_eq!(arena.fighters[0].cooldowns[lunge.index()], 0);
+    assert!(arena.is_free_cast(0, lunge, Some(1)));
+    assert_eq!(rejection(&press(&mut arena, 0, "test_lunge", 1)), None);
+    assert_eq!(arena.fighters[0].cooldowns[lunge.index()], 0);
+    assert!(!arena.is_free_cast(0, lunge, Some(1)));
+    idle(&mut arena, 5);
+    arena.fighters[0].gcd_remaining = 0;
+    assert_eq!(rejection(&press(&mut arena, 0, "test_lunge", 1)), None);
+    assert!(arena.fighters[0].cooldowns[lunge.index()] > 0);
+}
+
 #[test]
 fn a_full_ledger_spends_no_free_cast() {
     let mut arena = fixture_match(1);

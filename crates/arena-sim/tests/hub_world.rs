@@ -1328,3 +1328,75 @@ fn a_healing_dummys_slot_is_checked() {
     moved[dummy].position.x += 10;
     assert!(!valid_hub_roster(&slots, &moved, next));
 }
+
+/// Whether `events` show `actor`'s Shadeslip landing it (its teleport).
+fn slipped(events: &[ArenaEvent], actor: usize) -> bool {
+    events.iter().any(|event| {
+        matches!(*event, ArenaEvent::Displaced { actor: a, target, spell, .. }
+            if a == actor && target == actor && spell == SpellId::named("shadeslip"))
+    })
+}
+
+/// Shade Pact's free Shadeslip at a healing dummy (ADR 0114 amended
+/// 2026-12-16, the user's decision): one Shadeslip to the pacted unit
+/// neither waits for Shadeslip's cooldown nor starts it, whether or not it
+/// was cooling down; a second to the same pact pays as ever.
+#[test]
+fn shade_pact_on_a_healing_dummy_frees_one_shadeslip_from_its_cooldown() {
+    let dummy = DUMMIES;
+    let slip = SpellId::named("shadeslip");
+    let pact = SpellId::named("shade_pact");
+    let full = slip.spell().cooldown_ticks;
+    let wait = |arena: &mut Arena, ticks: usize| {
+        for _ in 0..ticks {
+            arena.advance(&[]);
+        }
+    };
+
+    // Ready: the free one leaves its cooldown at 0; the next starts it.
+    let (mut arena, players) = world_of(1, &[NEAR_HEALING], &[Class::Nightblade]);
+    let blade = players[0];
+    assert!(!arena.is_free_cast(blade, slip, Some(dummy)), "no pact yet");
+    let events = arena.advance(&inputs(&[(blade, cast(pact, dummy))]));
+    assert_eq!(rejected(&events, blade), vec![]);
+    assert!(arena.is_free_cast(blade, slip, Some(dummy)));
+    assert!(
+        !arena.is_free_cast(blade, slip, Some(0)),
+        "a unit without the pact"
+    );
+    let events = arena.advance(&inputs(&[(blade, cast(slip, dummy))]));
+    assert_eq!(rejected(&events, blade), vec![]);
+    assert!(slipped(&events, blade));
+    assert_eq!(arena.fighters()[blade].cooldown_remaining(slip), 0);
+    assert!(!arena.is_free_cast(blade, slip, Some(dummy)), "spent");
+    let events = arena.advance(&inputs(&[(blade, cast(slip, dummy))]));
+    assert_eq!(rejected(&events, blade), vec![]);
+    assert!(slipped(&events, blade));
+    let started = arena.fighters()[blade].cooldown_remaining(slip);
+    assert!(
+        started + 1 >= full && started <= full,
+        "{started} of {full}"
+    );
+
+    // Cooling down: the free one ignores it and its time left runs on.
+    let (mut arena, players) = world_of(1, &[NEAR_HEALING], &[Class::Nightblade]);
+    let blade = players[0];
+    let events = arena.advance(&inputs(&[(blade, cast(slip, dummy))]));
+    assert_eq!(rejected(&events, blade), vec![]);
+    wait(&mut arena, 40);
+    let events = arena.advance(&inputs(&[(blade, cast(slip, dummy))]));
+    assert_eq!(rejected(&events, blade), vec![Rejection::Cooldown]);
+    let events = arena.advance(&inputs(&[(blade, cast(pact, dummy))]));
+    assert_eq!(rejected(&events, blade), vec![]);
+    let cooling = arena.fighters()[blade].cooldown_remaining(slip);
+    assert!(cooling > 0);
+    let events = arena.advance(&inputs(&[(blade, cast(slip, dummy))]));
+    assert_eq!(rejected(&events, blade), vec![]);
+    assert!(slipped(&events, blade));
+    assert_eq!(
+        arena.fighters()[blade].cooldown_remaining(slip),
+        cooling - 1
+    );
+    let events = arena.advance(&inputs(&[(blade, cast(slip, dummy))]));
+    assert_eq!(rejected(&events, blade), vec![Rejection::Cooldown]);
+}

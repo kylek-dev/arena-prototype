@@ -106,22 +106,48 @@ export function UnitFrame({
   // The most severe crowd control holding the unit shows in its portrait
   // (ADR 0064), over a lockout.
   const control = unit?.disconnected ? null : priorityControl(unit?.auras);
-  const status = unit?.disconnected ? (
-    <span className="unit-status">Disconnected</span>
-  ) : unit?.hidden ? (
-    // A stealthed enemy beyond its detection radius (ADR 0112).
-    <span className="unit-status unseen">Unseen</span>
+  const controlTime = control ? formatAuraTime(auraSeconds(control, tickRate)) : null;
+  const lockTime =
+    lockedOut && unit
+      ? formatAuraTime(auraSeconds({ remainingTicks: unit.lockoutRemaining ?? 0 }, tickRate))
+      : null;
+  // The status in words: one line across the health bar in place of its
+  // number while it lasts (the user's request of 2026-12-16: no words in
+  // the round socket, where they wrapped).
+  const statusText = unit?.disconnected
+    ? "Disconnected"
+    : unit?.hidden
+      ? // A stealthed enemy beyond its detection radius (ADR 0112).
+        "Unseen"
+      : control?.control
+        ? `${controlLabel(control.control)} ${controlTime}`
+        : lockedOut
+          ? `${unit?.lockoutSchool ? `${unit.lockoutSchool} locked` : "Locked out"} ${lockTime}`
+          : null;
+  const statusKind = unit?.disconnected
+    ? "disconnected"
+    : unit?.hidden
+      ? "unseen"
+      : control?.control
+        ? "control"
+        : lockedOut
+          ? "locked"
+          : null;
+  // Its badge: an icon with a short number, in the socket (or beside the
+  // name in a bare frame). A disconnected unit has none: its bars say it.
+  const badge = unit?.disconnected ? null : unit?.hidden ? (
+    <span className="unit-status unseen" aria-hidden="true">
+      <StatusGlyph kind="unseen" />
+    </span>
   ) : control?.control ? (
-    <span className="unit-status crowd-control" data-control={control.control}>
+    <span className="unit-status crowd-control" data-control={control.control} aria-hidden="true">
       <SpellIcon spell={SPELLS[control.spell]} />
-      <span>
-        <span className="control-label">{controlLabel(control.control)}</span>{" "}
-        {formatAuraTime(auraSeconds(control, tickRate))}
-      </span>
+      <span className="status-time">{controlTime}</span>
     </span>
   ) : lockedOut ? (
-    <span className="unit-status locked-out">
-      {unit?.lockoutSchool ? `${unit.lockoutSchool} locked` : "Locked out"}
+    <span className="unit-status locked-out" aria-hidden="true">
+      <StatusGlyph kind="locked" />
+      <span className="status-time">{lockTime}</span>
     </span>
   ) : null;
   return (
@@ -139,11 +165,11 @@ export function UnitFrame({
         <span className="unit-name">
           <strong title={unit?.name}>{unit?.name ?? "—"}</strong>
         </span>
-        {!portrait && status}
+        {!portrait && badge}
       </div>
       {/* The art's round socket: a glow in the unit's side's colour, and its
-          status when it has one. */}
-      {portrait && <span className="unit-socket">{status}</span>}
+          status's badge when it has one. */}
+      {portrait && <span className="unit-socket">{badge}</span>}
       <div
         className="health-track"
         role="meter"
@@ -151,7 +177,16 @@ export function UnitFrame({
         aria-valuemin={0}
         aria-valuemax={unit?.maxHealth ?? 0}
         aria-valuenow={unit?.health ?? 0}
-        aria-valuetext={unit ? barText(unit.health, unit.maxHealth, text.style) : undefined}
+        aria-valuetext={
+          !unit
+            ? undefined
+            : unit.disconnected
+              ? // Its bars are empty: no health is shown.
+                "Disconnected"
+              : statusText
+                ? `${statusText}, health ${barText(unit.health, unit.maxHealth, text.style)}`
+                : barText(unit.health, unit.maxHealth, text.style)
+        }
       >
         <div className="health-fill" style={{ width: `${healthWidth}%` }}>
           {heal !== null && <span key={heal} className="health-heal-wave" />}
@@ -172,8 +207,11 @@ export function UnitFrame({
             style={{ left: `${shield.left}%`, width: `${shield.width}%` }}
           />
         )}
-        <span className="bar-value">
-          {unit ? barText(unit.health, unit.maxHealth, text.style) : "—"}
+        <span
+          className={`bar-value${statusText ? " status" : ""}`}
+          data-status={statusKind ?? undefined}
+        >
+          {statusText ?? (unit ? barText(unit.health, unit.maxHealth, text.style) : "—")}
         </span>
       </div>
       <div
@@ -236,5 +274,30 @@ export function UnitFrame({
         />
       )}
     </section>
+  );
+}
+
+/** A status's icon where no spell names it (a lockout, an unseen unit):
+ * a small line glyph in the status's own colour. Decorative. */
+export function StatusGlyph({ kind }: { kind: "locked" | "unseen" }) {
+  return (
+    <svg className={`status-glyph ${kind}`} viewBox="0 0 16 16" aria-hidden="true">
+      {kind === "locked" ? (
+        <>
+          <path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          <rect x="3.5" y="7" width="9" height="7" rx="1" fill="currentColor" />
+        </>
+      ) : (
+        <>
+          <path
+            d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+          />
+          <path d="M3 13L13 3" stroke="currentColor" strokeWidth="1.6" />
+        </>
+      )}
+    </svg>
   );
 }

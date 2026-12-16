@@ -174,7 +174,7 @@ it("puts the spark on partly filled bars only", () => {
   expect(sparks({ health: 100, resource: 0 })).toEqual([false, false]);
 });
 
-it("mirrors the frame art for the units you face and shows status in its socket", () => {
+it("mirrors the frame art for the units you face and shows a status's badge in its socket", () => {
   const mirrored = (role: Parameters<typeof UnitFrame>[0]["role"]) => {
     const { container, unmount } = render(<UnitFrame role={role} unit={unit()} />);
     const result = container.querySelector(".unit-frame")!.classList.contains("mirrored");
@@ -185,24 +185,60 @@ it("mirrors the frame art for the units you face and shows status in its socket"
     ["player", "teammate", "target", "focus", "opponent"].map((r) => mirrored(r as never)),
   ).toEqual([false, false, true, true, true]);
   const { container } = render(<UnitFrame role="target" unit={unit({ lockoutRemaining: 20 })} />);
-  expect(container.querySelector(".unit-socket")?.textContent).toBe("Locked out");
+  // The socket holds no words (the user's request of 2026-12-16): an icon
+  // and its seconds; the words go across the health bar, on one line.
+  const socket = container.querySelector(".unit-socket")!;
+  expect(socket.querySelector(".status-glyph.locked")).not.toBeNull();
+  expect(socket.textContent).toBe("0.7");
+  const words = container.querySelector(".health-track .bar-value.status")!;
+  expect(words.textContent).toBe("Locked out 0.7");
+  expect(words.getAttribute("data-status")).toBe("locked");
+  // The badge is decorative and a meter's children are not read: the
+  // meter's own text says the status, then the health.
+  expect(container.querySelector(".health-track")?.getAttribute("aria-valuetext")).toMatch(
+    /^Locked out 0\.7, health 80/,
+  );
 });
 
-it("draws the frame without its portrait when hidden, the status in the name plaque", () => {
+it("draws the frame without its portrait when hidden, the status's badge in the name plaque", () => {
   const { container } = render(
     <UnitFrame role="target" unit={unit({ lockoutRemaining: 20 })} portrait={false} />,
   );
   const frame = container.querySelector(".unit-frame")!;
   expect(frame.classList).toContain("bare");
   expect(frame.querySelector(".unit-socket")).toBeNull();
-  expect(frame.querySelector(".unit-heading .unit-status")?.textContent).toBe("Locked out");
+  expect(frame.querySelector(".unit-heading .unit-status")?.textContent).toBe("0.7");
+  expect(frame.querySelector(".health-track .bar-value")?.textContent).toBe("Locked out 0.7");
 });
 
 it("names the school of the longest lockout when the engine says it (ADR 0107)", () => {
   const { container } = render(
     <UnitFrame role="target" unit={unit({ lockoutRemaining: 20, lockoutSchool: "Arcane" })} />,
   );
-  expect(container.querySelector(".unit-socket")?.textContent).toBe("Arcane locked");
+  expect(container.querySelector(".health-track .bar-value")?.textContent).toBe(
+    "Arcane locked 0.7",
+  );
+});
+
+it("shows a disconnected unit with empty bars and the word across its health bar", () => {
+  const { container } = render(
+    <UnitFrame role="teammate" unit={unit({ disconnected: true, lockoutRemaining: 20 })} />,
+  );
+  const frame = container.querySelector(".unit-frame")!;
+  expect(frame.classList).toContain("disconnected");
+  // No badge in the socket, no words in it either.
+  expect(frame.querySelector(".unit-socket")?.textContent).toBe("");
+  const words = frame.querySelector(".health-track .bar-value.status")!;
+  expect(words.textContent).toBe("Disconnected");
+  expect(words.getAttribute("data-status")).toBe("disconnected");
+  // Its bars are empty, so the meter reads out the status alone.
+  expect(frame.querySelector(".health-track")?.getAttribute("aria-valuetext")).toBe("Disconnected");
+});
+
+it("names an unseen unit across its health bar, an icon in the socket", () => {
+  const { container } = render(<UnitFrame role="target" unit={unit({ hidden: true })} />);
+  expect(container.querySelector(".unit-socket .status-glyph.unseen")).not.toBeNull();
+  expect(container.querySelector(".health-track .bar-value")?.textContent).toBe("Unseen");
 });
 
 it("draws what shields absorb past the health they guard (ADR 0103)", () => {

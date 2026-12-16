@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "96985ee34d95fd68";
+export const DATA_VERSION = "0e4ba2e1ba325caa";
 
 /** The class the rules seat when a setup names none (`Class::DEFAULT`, ADR 0095): the test class; players start as `PLAYER_DEFAULT_CLASS`. */
 export const DEFAULT_CLASS = "test";
@@ -1522,7 +1522,7 @@ export const SPELLS = [
     target: "FriendlyNotSelf",
     resource: "Energy",
     cost: 20,
-    tooltip: "Bind your shadow to an ally for {duration}: {redirect} of the damage it takes, after its own reductions, is moved to you. While it lasts, one Shadeslip to that ally ignores Shadeslip's cooldown.",
+    tooltip: "Bind your shadow to an ally for {duration}: {redirect} of the damage it takes, after its own reductions, is moved to you. While it lasts, one Shadeslip to that ally is free of Shadeslip's cooldown: it neither waits for nor starts it.",
     castMs: 0,
     cooldownMs: 60000,
     gcd: "Normal",

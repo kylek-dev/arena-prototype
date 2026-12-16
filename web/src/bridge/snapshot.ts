@@ -587,7 +587,6 @@ function worldRoster(
   const roster: RosterEntry[] = [];
   const tags = new Set<string>();
   let previous = -1;
-  let healers = 0;
   for (const unit of raw as Record<string, unknown>[]) {
     const actor = unit?.actor;
     const tag = unit?.tag;
@@ -617,17 +616,23 @@ function worldRoster(
       ...validatePosition(unit),
       ...(classId ? { classId } : {}),
       id: actor === 0 ? "practice-player" : `world-actor-${actor}`,
-      // Players are named by the relayed handles (`withHandles`).
-      // Healing dummies (ADR 0075 amended) are named in their own count.
+      // Players are named by the relayed handles (`withHandles`). The
+      // practice posts (ADR 0075 amended) share one name each, no numbers
+      // (the user's request of 2026-12-16); their ids stay apart.
       name:
         actor === 0
           ? "Player"
           : tag.startsWith("Opponent")
-            ? `Training Dummy ${number}`
+            ? "Training Dummy"
             : unit.healingDummy === true
-              ? `Healing Dummy ${(healers += 1)}`
+              ? "Healing Dummy"
               : `Player ${number}`,
-      ...(unit.connected === false && tag.startsWith("Team") ? { disconnected: true } : {}),
+      // Only a player is ever disconnected: a healing dummy is a post with
+      // no socket (the user's report of 2026-12-16), as are the training
+      // dummies (Opponent tags) and pets (their own list).
+      ...(unit.connected === false && tag.startsWith("Team") && unit.healingDummy !== true
+        ? { disconnected: true }
+        : {}),
     });
   }
   return roster;

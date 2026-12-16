@@ -135,15 +135,15 @@ function PartyMate({ handle, portrait }: { handle: string | null; portrait: bool
         <span className="unit-name">
           <strong title={handle ?? undefined}>{handle ?? "Party member"}</strong>
         </span>
-        {!portrait && <span className="unit-status">Not in this match</span>}
       </div>
-      {portrait && (
-        <span className="unit-socket">
-          <span className="unit-status">Not in this match</span>
+      {portrait && <span className="unit-socket" />}
+      {/* Empty bars fill the art's troughs; the words go across the health
+          bar, on one line (the user's request of 2026-12-16). */}
+      <div className="health-track">
+        <span className="bar-value status" data-status="away">
+          Not in this match
         </span>
-      )}
-      {/* Empty bars fill the art's troughs. */}
-      <div className="health-track" aria-hidden="true" />
+      </div>
       <div className="resource-track" aria-hidden="true" />
     </section>
   );

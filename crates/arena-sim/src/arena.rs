@@ -3145,6 +3145,16 @@ impl Arena {
     pub fn result(&self) -> Option<RoundResult> {
         self.result
     }
+    /// Whether `actor`'s cast of `spell` at `target` would be free of its
+    /// cooldown now (ADR 0114: `free_at_aura`, Shade Pact's Shadeslip),
+    /// neither waiting for it nor starting it. An action bar shows such a
+    /// spell ready. The ledger is never on the wire (ADR 0114): a network
+    /// client puts the free casts it saw spent on its rebuilt fighter
+    /// (`Session::spent_free_casts`), or this cannot see them.
+    pub fn is_free_cast(&self, actor: usize, spell: SpellId, target: Option<usize>) -> bool {
+        free_cast(&self.fighters, actor, spell, target).is_some()
+    }
+
     /// Read-only validation of `actor` casting `spell` at `target` (standing still).
     pub fn can_cast(
         &self,
@@ -6979,10 +6989,13 @@ pub fn valid_engagements(fighters: &[Combatant]) -> bool {
     })
 }
 
-/// Whether `actor`'s cast of `spell` at `target` ignores its cooldown
-/// (ADR 0114, M58): the spell is cooling down, the target bears the
-/// caster's aura of the spell's `free_at_aura`, and no free cast was spent
-/// on that aura yet. `Some((target, the aura's time left))`.
+/// Whether `actor`'s cast of `spell` at `target` is free of its cooldown
+/// (ADR 0114, M58): the target bears the caster's aura of the spell's
+/// `free_at_aura`, and no free cast was spent on that aura yet. A free
+/// cast neither waits for the cooldown nor starts it, so it is free
+/// whether or not the spell is cooling down (amended 2026-12-16, the
+/// user's decision: a ready Shadeslip to a pacted ally started it).
+/// `Some((target, the aura's time left))`.
 fn free_cast(
     fighters: &[Combatant],
     actor: usize,
@@ -6993,9 +7006,7 @@ fn free_cast(
     let target = target?;
     let fighter = fighters.get(actor)?;
     // A ledger that cannot remember the free cast spends none.
-    if fighter.cooldown_remaining(spell) == 0
-        || fighter.ledger.entries.len() >= crate::procs::MAX_ENTRIES
-    {
+    if fighter.ledger.entries.len() >= crate::procs::MAX_ENTRIES {
         return None;
     }
     let remaining = fighters

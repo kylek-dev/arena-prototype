@@ -46,3 +46,13 @@ The user: "I need healing dummies, that are friendly and health acts opposite of
 - **Look.** The same wooden dummy, its materials shaded toward the palette's `leaf-4` swatch (the palette family for friendly health and healing). The HUD shows it friendly, named Healing Dummy 1–4.
 - **Roster check.** `valid_hub_roster` refuses a healing dummy with a cast or held spell, off its post, at 0 health, or with `respawn_at` while not full.
 - **Wire.** `WireOccupant::HealingDummy` (4). Rules version 51, protocol 45.
+
+## Changed by the user, 2026-12-16: the rows face each other, unnumbered
+
+The user: "place the enemy dummies in opposite positions to the healing dummies so they are lined up and clean, also don't number them, they all can have the same names", then "also make the enemy dummies face the healing dummies". **Status: proposed** (built on `auto/hub-fixes`, for the user's browser check, BROWSER.md scenario 61).
+
+- **Posts.** `TRAINING_POSTS` move to the south edge of the sand yard, each under its healing dummy: x −12, −6, 6, 12 m at z −20 m (west to east), 2 m inside the yard's south edge as the healing dummies stand 2 m inside its north edge (the client draws the yard from z −31 to −18 m, x ±14 m). They stood in a row north of the fountain at x −9, −3, 3, 9 m, z −24 m before.
+- **Facing.** The training enemies face north (facing 0, toward −z), at the healing row; the healing dummies keep facing south, so the two rows face each other. The client turns the dummy model with its fighter, so it needs no change.
+- **Names.** Every training enemy is "Training Dummy" and every healing post "Healing Dummy", no numbers; ids stay apart, and nothing on the page finds a unit by its name.
+- **Never disconnected.** A post (or a pet) has no socket, and the server marks every slot no player holds unattached. The client now counts only a player as disconnected (`Session::receive_world`), and the page never marks a healing dummy so: it showed "Disconnected" on its plate and frame and in the system lines (the user's report of 2026-12-16).
+- Rules version 52 (where units stand); no wire change.

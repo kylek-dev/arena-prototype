@@ -36,7 +36,7 @@ Kits react to events (Grit and Champion's Guard build Momentum from blows taken 
 - `charges` (2 to 5): the cooldown slot holds the time until every charge is back; a cast adds a full cooldown; the spell waits only while no charge is left (`Combatant::cooldown_remaining`), and `Combatant::charges` counts what is held. Charges need `cooldown_ms` and no `combat_cooldown_ms`.
 - `shared_cooldown = { abilities, ms }`: as the ability is cast those abilities wait at least `ms` (one with charges has none for that long). Exchanged Hearts and Opened Artery is a kit question; the mechanism is tested on fixtures only.
 - `ReduceCooldown { abilities, by_ms | reset }` on a `Self` ability or in a proc, landing after the tick's auras; `reset` returns every charge.
-- `free_at_aura = "id"`: on cooldown, a cast at a unit bearing the caster's aura of that ability ignores it once per aura, the cooldown running on (Shade Pact's Shadeslip). Instant, unit-targeted, no charges. A full ledger spends no free cast (the cast waits for its cooldown).
+- `free_at_aura = "id"`: on cooldown, a cast at a unit bearing the caster's aura of that ability ignores it once per aura, the cooldown running on (Shade Pact's Shadeslip). Since 2026-12-16 also when ready, starting no cooldown (amended below). Instant, unit-targeted, no charges. A full ledger spends no free cast: the cast is an ordinary one, waiting for its cooldown if it is cooling down and starting it if it is ready.
 - `refund_on_kill = { within_ms }`: the cast's first resource cost comes back if its enemy target dies within that time (Score the Air, Fold Shut), unscaled, clamped to the maximum.
 
 ### Gains and passives
@@ -69,3 +69,13 @@ The unwired passive variants of `spells.rs` (`RemoveTargetHealthRestriction`, `I
 - **Procs fire every level until quiet**: more general, but needs a loop through the shield step and a cap; no kit needs it.
 - **Ledger on the wire for the owner**: no client prediction reads it, and each entry would be more owner-only state; a missing ledger only changes what a client predicts for internal cooldowns, which the server corrects.
 - **Charges as a separate counter**: a second per-spell list on the wire; the cooldown slot already counts the time until every charge is back.
+
+## Changed by the user, 2026-12-16: a free cast never starts the cooldown
+
+The user: "my shadeslip still has a cooldown after using shade pact on them - shouldn't it skip the cd?", then "the cooldown starts when I shadeslip the shade pacted dummy, even though the cooldown should not start". A free cast (`free_at_aura`) applied only while its spell was cooling down, so a ready Shadeslip to the unit under the caster's Shade Pact paid its full cooldown.
+
+- **Rule.** A cast at a unit bearing the caster's `free_at_aura` aura is free of the cooldown whether or not the spell is cooling down: it neither waits for it nor starts it. The cooldown stays as it was (0 if ready, its time left if cooling down). Still once per aura, by the `FreeCast` ledger mark; a full ledger still spends none (the cast is then ordinary: it waits for the cooldown, or starts it when ready).
+- **Query.** `Arena::is_free_cast(actor, spell, target)` answers whether a cast would be free now, for the action bar.
+- **The bar.** While the free cast is there at the current target, the slot shows no cooldown sweep or number and reads ready. The ledger is still never on the wire (above), so a network client keeps its own record of the free casts it spent: a `free_at_aura` spell it cast (seen by its teleport, Shadeslip being the only one) whose cooldown did not start was free, spent at the unit bearing its aura (`Session::spent_free_casts`), and the client puts those marks on its rebuilt fighter so the rules' own checks see them as the server does. The client records a spent free cast only from certain evidence, the snapshot of the tick before; across a gap in snapshots it records none, and the bar may then show a spent one ready until the pact ends (the server still refuses the press).
+- **Tooltip.** Shade Pact: "While it lasts, one Shadeslip to that ally is free of Shadeslip's cooldown: it neither waits for nor starts it."
+- Rules version 52; no wire change.

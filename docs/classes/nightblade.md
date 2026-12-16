@@ -510,7 +510,10 @@ is what plays.
 - **Area:** single target
 - **Effects:** binds the Nightblade's shadow to an ally for 6 s: 30% of the
   damage the ally takes is redirected to the Nightblade. While it lasts,
-  one Shadeslip to that ally ignores Shadeslip's cooldown. School: Umbral.
+  one Shadeslip to that ally is free of Shadeslip's cooldown: it neither
+  waits for it nor starts it, cast ready or cooling down (ADR 0114 amended
+  2026-12-16, the user's decision; the action bar shows Shadeslip ready at
+  the pacted ally until it is spent). School: Umbral.
 - **Dispel:** None (no Nightblade buff can be purged).
 - **Use:** save a teammate who has spent their defensives, then slip to
   them to peel with Nightburst or Pinned Shadows.

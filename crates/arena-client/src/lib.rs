@@ -1755,6 +1755,19 @@ fn network_receive(
             view.fighters[0].momentum = predicted.momentum;
             view.fighters[0].facing = predicted.facing;
         }
+        // The free casts this player spent (ADR 0114): the wire carries no
+        // ledger, so the rebuilt fighter takes the session's record, and
+        // the action bar shows a spent one cooling down as the server has.
+        if !session.is_spectator() && !view.fighters.is_empty() {
+            // Only units still on the roster (a summon there may be gone).
+            let len = view.fighters.len();
+            let own = &mut view.fighters[0];
+            own.ledger.entries = session
+                .spent_free_casts(view.tick)
+                .into_iter()
+                .filter(|entry| entry.other < len)
+                .collect();
+        }
         if let Some((slots, next_id)) = view.world.clone() {
             // A hub world (ADR 0057): its own rules and plaza.
             if practice.arena.tick() != view.tick
@@ -2583,13 +2596,21 @@ fn write_scoreboard_json(json: &mut String, scoreboard: Option<&[arena_protocol:
 /// While the global cooldown outlasts the spell's own cooldown, the GCD is the
 /// timer shown, so its full length (not the spell's cooldown) scales the sweep;
 /// otherwise every button would sweep a different fraction of the same GCD.
+/// A `free` cast (ADR 0114: Shadeslip to the unit under the player's Shade
+/// Pact) neither waits for its cooldown nor starts it, so none shows: the
+/// slot is ready (the user's report of 2026-12-16).
 fn effective_cooldown(
     player: &Combatant,
     spell: SpellId,
     spell_cooldown_ticks: u32,
     uses_gcd: bool,
+    free: bool,
 ) -> (u32, u32) {
-    let raw_cd = player.cooldown_remaining(spell);
+    let raw_cd = if free {
+        0
+    } else {
+        player.cooldown_remaining(spell)
+    };
     if uses_gcd && player.gcd_remaining > raw_cd {
         let gcd_ticks = calculate_gcd_ticks(ARENA_HASTE_PERCENTAGE, 100);
         (player.gcd_remaining, gcd_ticks.max(player.gcd_remaining))
@@ -2651,11 +2672,15 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, 
             .next()
             .is_some();
         let cost: u32 = def.resource_costs.iter().map(|cost| cost.amount).sum();
+        // Free at the target it would go to (ADR 0114), as the rules say.
+        let free = !spell.targets_ground()
+            && arena.is_free_cast(0, spell, resolve_cast_target(arena, spell, selected));
         let (effective_cd, max_cd_ticks) = effective_cooldown(
             player,
             spell,
             def.cooldown_ticks,
             !matches!(def.gcd, GcdType::OffGcd),
+            free,
         );
         let status = spell_status(arena, spell, selected);
         // The lock on the spell's school, if one stops it (ADR 0107): the
@@ -3453,7 +3478,7 @@ mod tests {
             ),
         ] {
             assert_eq!(
-                effective_cooldown(&player, spell, own, true),
+                effective_cooldown(&player, spell, own, true, false),
                 (gcd - 5, gcd)
             );
         }
@@ -3463,6 +3488,7 @@ mod tests {
                 &player,
                 SpellId::named("quell"),
                 SpellId::named("quell").spell().cooldown_ticks,
+                false,
                 false
             ),
             (0, SpellId::named("quell").spell().cooldown_ticks)
@@ -3475,13 +3501,138 @@ mod tests {
                 &player,
                 SpellId::named("mend"),
                 SpellId::named("mend").spell().cooldown_ticks,
-                true
+                true,
+                false
             ),
             (
                 SpellId::named("mend").spell().cooldown_ticks - 1,
                 SpellId::named("mend").spell().cooldown_ticks
             )
         );
+    }
+
+    /// The user's report of 2026-12-16: Shadeslip at the healing dummy under
+    /// their Shade Pact showed its cooldown. In a network hub session the
+    /// slot shows no cooldown and is ready while the free cast is there
+    /// (ADR 0114), and shows it again once the free cast is spent, which
+    /// the client tells from the server's events (no ledger on the wire).
+    #[test]
+    fn a_free_shadeslip_shows_ready_until_spent_in_a_network_hub() {
+        use arena_protocol::{ServerMessage, Snapshot, TickEvent, Welcome, WireEvent};
+        use arena_sim::arena::{ActorInput, CastAction, Position};
+        let slip = SpellId::named("shadeslip");
+        let pact = SpellId::named("shade_pact");
+        let dummy = arena_sim::hub::TRAINING_POSTS.len();
+        let (post, _) = arena_sim::hub::HEALING_POSTS[0];
+        let mut world = Arena::hub();
+        let me = world.join().unwrap();
+        world
+            .change_class(me, arena_sim::classes::Class::Nightblade)
+            .unwrap();
+        let mut fighters = world.fighters().to_vec();
+        fighters[me].position = Position {
+            x: post.x,
+            z: post.z + 3_000,
+        };
+        let mut world = Arena::restore_hub(
+            world.tick(),
+            world.slots().to_vec(),
+            fighters,
+            world.next_id(),
+        )
+        .unwrap();
+        let order = network::world_order(me, world.fighters().len());
+        let local_of = |server: usize| order.iter().position(|&a| a == server).unwrap();
+        let mut session = network::Session::default();
+        let welcome = ServerMessage::Welcome(Welcome {
+            protocol: arena_protocol::PROTOCOL_VERSION,
+            actor: me as u8,
+            team_size: 0,
+            tick: 0,
+            tick_rate: 30,
+            round_ticks: arena_sim::arena::MAX_ROUND_TICKS,
+            preparation_ticks: 0,
+            rules: arena_protocol::RULES_VERSION,
+            data: arena_protocol::data_version(),
+            map: 7,
+            spectator: false,
+            hub: true,
+        })
+        .encode();
+        let layout = arena_map::colosseum().layout;
+        let mut frames = vec![welcome];
+        let mut now = 0.0;
+        // One server tick, `spell` cast at the dummy (if any), sent.
+        let mut step =
+            |world: &mut Arena, session: &mut network::Session, spell: Option<SpellId>| {
+                let mut inputs = vec![ActorInput::default(); world.fighters().len()];
+                inputs[me].action = spell.map(|spell| CastAction::Cast {
+                    spell,
+                    target: Some(dummy),
+                });
+                let events = world.advance(&inputs);
+                let wire: Vec<TickEvent> = events
+                    .iter()
+                    .filter_map(|event| WireEvent::for_recipient(event, me))
+                    .map(|event| TickEvent {
+                        tick: world.tick(),
+                        event,
+                    })
+                    .collect();
+                let connected = vec![true; world.fighters().len()];
+                frames.push(
+                    ServerMessage::Snapshot(Snapshot::capture(world, 0, wire, &connected)).encode(),
+                );
+                now += 1.0 / 30.0;
+                session.receive(
+                    &network::Feed {
+                        generation: 1,
+                        frames: std::mem::take(&mut frames),
+                    },
+                    now,
+                    &layout,
+                );
+            };
+        // The bar as the client builds it: the world in local order, the
+        // player's spent free casts on its rebuilt fighter.
+        let bar = |world: &Arena, session: &network::Session| {
+            let slots: Vec<_> = order.iter().map(|&slot| world.slots()[slot]).collect();
+            let mut fighters: Vec<Combatant> = order
+                .iter()
+                .map(|&slot| {
+                    let mut fighter = world.fighters()[slot].clone();
+                    fighter.ledger = Default::default();
+                    fighter.auras.remap_casters(&local_of);
+                    fighter
+                })
+                .collect();
+            fighters[0].ledger.entries = session.spent_free_casts(world.tick());
+            let local = Arena::restore_hub(world.tick(), slots, fighters, world.next_id()).unwrap();
+            let mut json = String::from("{");
+            write_spells_json(&mut json, &local, Some(local_of(dummy)), 30.0);
+            json.push('}');
+            let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+            (
+                value["shadeslip"]["cooldown"].as_f64().unwrap(),
+                value["shadeslip"]["status"].as_str().unwrap().to_owned(),
+            )
+        };
+        // Shadeslip at the dummy with no pact: it cools down.
+        step(&mut world, &mut session, Some(slip));
+        let (cooldown, status) = bar(&world, &session);
+        assert!(cooldown > 0.0);
+        assert_eq!(status, "Recharging");
+        // Shade Pact on the dummy: Shadeslip to it is free, so ready.
+        step(&mut world, &mut session, Some(pact));
+        assert!(world.fighters()[me].cooldown_remaining(slip) > 0);
+        assert_eq!(bar(&world, &session), (0.0, "Ready".to_owned()));
+        // The free one spent: the cooldown shows again, as the server
+        // would refuse the next.
+        step(&mut world, &mut session, Some(slip));
+        assert!(!world.is_free_cast(me, slip, Some(dummy)));
+        let (cooldown, status) = bar(&world, &session);
+        assert!(cooldown > 0.0);
+        assert_eq!(status, "Recharging");
     }
 
     #[test]

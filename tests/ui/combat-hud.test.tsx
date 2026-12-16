@@ -99,7 +99,8 @@ it("renders live unit resources, active cast bars, and lockout badges when prese
   expect(screen.getAllByRole("progressbar")).toHaveLength(1);
   const targetResource = screen.getByRole("meter", { name: "target resource" });
   expect(within(targetResource).getByText("40/100")).toBeTruthy();
-  expect(screen.getAllByText("Locked out").length).toBeGreaterThanOrEqual(1);
+  // The lockout's words run across the health bar, its icon in the socket.
+  expect(screen.getAllByText(/^Locked out /).length).toBeGreaterThanOrEqual(1);
 });
 
 it("shows errors only after an attempted cast, refreshes repeated errors and expires them", () => {

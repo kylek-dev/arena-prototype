@@ -132,7 +132,7 @@ it("a resource the class never uses shows no second bar: the Test kit's Toxicity
   expect(classUses("test", "Toxicity")).toBe(false);
   const dummy = {
     id: "dummy",
-    name: "Training Dummy 1",
+    name: "Training Dummy",
     health: 30_000,
     maxHealth: test.healthPool,
     resource: 100,
@@ -310,7 +310,7 @@ it("a threshold mark needs a passive keyed on the resource and a threshold insid
   expect(thresholdMark("gladiator", "Momentum", 100)).toBeNull();
 });
 
-it("a crowd control icon sits in the socket under its label (auras.css clips it round)", () => {
+it("a crowd control icon sits in the socket under its seconds (auras.css clips it round)", () => {
   const stunned = {
     ...nightbladeUnit(10),
     auras: [
@@ -327,10 +327,11 @@ it("a crowd control icon sits in the socket under its label (auras.css clips it 
   };
   const { container } = render(<UnitFrame role="target" unit={stunned} />);
   const status = container.querySelector(".unit-socket > .unit-status.crowd-control")!;
-  // The selectors auras.css sizes: the icon and the label are the status's
-  // own children.
+  // The selectors auras.css sizes: the icon and the seconds are the
+  // status's own children; the control's name is on the health bar.
   expect(status.querySelector(":scope > img.spell-icon")).not.toBeNull();
-  expect(status.querySelector(":scope > span")?.textContent).toMatch(/^Stunned /);
+  expect(status.querySelector(":scope > span")?.textContent).toBe("2.1");
+  expect(container.querySelector(".health-track .bar-value")?.textContent).toBe("Stunned 2.1");
 });
 
 it("the PlagueDoctor's frame shows Toxicity on its second bar, with no mark (no spend-all finisher)", () => {

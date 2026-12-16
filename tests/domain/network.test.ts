@@ -174,10 +174,16 @@ describe("network match identity", () => {
     expect(
       parseStatus(status({ phase: "closed", error: "MatchOver", rttMs: null })),
     ).not.toBeNull();
+    // A hub world's player sits past its eight practice posts: its status,
+    // and with it the latency, is read (the user's report of 2026-12-16).
+    expect(parseStatus(status({ seat: 8, rttMs: 12.5 }))?.rttMs).toBe(12.5);
+    expect(parseStatus(status({ seat: 63 }))).not.toBeNull();
     for (const bad of [
       null,
       status({ phase: "lost" }),
-      status({ seat: 6 }),
+      status({ seat: 64 }),
+      status({ seat: -1 }),
+      status({ seat: 1.5 }),
       status({ rttMs: Number.NaN }),
       status({ underruns: -1 }),
       status({ mapDiffers: "no" }),

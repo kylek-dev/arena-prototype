@@ -1432,7 +1432,8 @@ fn gloomscar_lowers_the_healing_its_target_receives() {
 }
 
 /// Shade Pact: part of each blow on the ally moves to the Nightblade; while
-/// it lasts, one Shadeslip to that ally ignores Shadeslip's cooldown.
+/// it lasts, one Shadeslip to that ally is free of Shadeslip's cooldown:
+/// it neither waits for nor starts it.
 #[test]
 fn shade_pact_takes_part_of_the_allys_damage_and_frees_one_shadeslip() {
     let share = effects("shade_pact")

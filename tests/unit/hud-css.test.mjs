@@ -351,24 +351,29 @@ test('the Play window keeps its tab row while a tall tab scrolls under it', () =
   assert.match(tsx, /<Tabs\.Content [^>]*className="play-tab-panel"/);
 });
 
-test('a crowd control icon fits inside the round portrait socket, under its label', () => {
+test('a crowd control icon fits inside the round portrait socket, above its seconds', () => {
   const css = readFileSync(new URL('../../web/src/features/auras/auras.css', import.meta.url), 'utf8');
   const icon = css.match(/\.unit-socket \.unit-status\.crowd-control \.spell-icon\s*\{([^}]*)\}/)[1];
   assert.match(icon, /position:\s*absolute;/);
   assert.match(icon, /border-radius:\s*50%;/);
   assert.match(icon, /object-fit:\s*cover;/);
-  // A share of the socket, inset from every edge so the stone rim stays clear.
-  for (const side of ['left', 'top']) {
-    const value = Number(icon.match(new RegExp(`\\b${side}:\\s*([\\d.]+)%;`))[1]);
-    assert.ok(value >= 4 && value <= 8, `${side} ${value}%`);
-  }
-  for (const [size, start] of [['width', 'left'], ['height', 'top']]) {
-    const value = Number(icon.match(new RegExp(`\\b${size}:\\s*([\\d.]+)%;`))[1]);
-    const from = Number(icon.match(new RegExp(`\\b${start}:\\s*([\\d.]+)%;`))[1]);
-    assert.ok(from + value <= 97, `${size} ends at ${from + value}%`);
-  }
-  // The label and time are drawn over the icon.
-  assert.match(css, /\.unit-socket \.unit-status\.crowd-control > span\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*1;/);
+  const share = (rule, name) => Number(rule.match(new RegExp(`\\b${name}:\\s*([\\d.]+)%;`))[1]);
+  // A share of the socket, inset from every edge so the stone rim stays
+  // clear, centred across it.
+  assert.ok(share(icon, 'left') >= 4 && share(icon, 'top') >= 4);
+  assert.ok(Math.abs(share(icon, 'left') * 2 + share(icon, 'width') - 100) < 0.5, 'centred');
+  // The seconds sit on a tablet at the socket's foot, below the icon, never
+  // over it (the user's request of 2026-12-16).
+  const units = readFileSync(new URL('../../web/src/features/unit-frames/unit-frames.css', import.meta.url), 'utf8');
+  const time = units.match(/\.unit-socket \.unit-status \.status-time\s*\{([^}]*)\}/)[1];
+  assert.match(time, /position:\s*absolute;/);
+  assert.match(time, /white-space|background:/);
+  const iconBottom = share(icon, 'top') + share(icon, 'height');
+  // The tablet: its bottom offset plus at most about a quarter of the
+  // socket's height (13 px text, padding and border; measured in a
+  // headless render of the frame on 2026-12-16, where the two never met).
+  assert.ok(iconBottom <= 100 - share(time, 'bottom') - 26, `icon ends at ${iconBottom}%`);
+  assert.doesNotMatch(css, /\.unit-socket \.unit-status\.crowd-control > span\s*\{[^}]*position:\s*relative/);
 });
 
 test('a unit frame is the same size with and without a second resource (ADR 0094)', () => {

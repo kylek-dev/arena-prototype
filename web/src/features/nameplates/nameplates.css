@@ -120,6 +120,11 @@ button.nameplate[aria-pressed="true"]::before {
   animation: none;
 }
 
+/* A disconnected unit's "Name · Disconnected" runs past its plate on one
+   line rather than lose the word to the ellipsis (2026-12-16). */
+button.nameplate.disconnected .nameplate-name {
+  max-width: none;
+}
 .nameplate-name {
   position: absolute;
   left: 0;

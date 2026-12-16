@@ -203,9 +203,29 @@
   box-sizing: border-box;
   text-shadow: 1px 1px 0 var(--pal-night-1);
 }
-.unit-frame.disconnected {
-  filter: grayscale(1);
-  opacity: 0.6;
+/* Disconnected (the user's request of 2026-12-16): the frame art at full
+   strength, its bars empty troughs, the word across the health bar and the
+   name dimmed. A party member away from the match looks the same. */
+.unit-frame:is(.disconnected, .party-away) .unit-heading strong {
+  opacity: 0.5;
+}
+.unit-frame:is(.disconnected, .party-away)
+  :is(
+    .health-fill,
+    .health-trail,
+    .health-absorb,
+    .resource-fill,
+    .resource-mark,
+    .second-resource-fill,
+    .second-resource .resource-mark
+  ) {
+  visibility: hidden;
+}
+.unit-frame:is(.disconnected, .party-away) :is(.resource-track, .second-resource-track) .bar-value {
+  visibility: hidden;
+}
+.unit-frame:is(.disconnected, .party-away) .unit-socket {
+  background: none;
 }
 /* Stealth (ADR 0112): an enemy hidden from the player fades out of its
    frame; a stealthed unit it sees is a little translucent. */
@@ -245,20 +265,116 @@
     filter: brightness(1.4);
   }
 }
+/* A status's badge (the user's request of 2026-12-16): an icon with a
+   short number, never words (they wrapped in the round socket); the words
+   go across the health bar (`.bar-value.status`). */
 .unit-status {
-  max-width: 80%;
+  position: relative;
+  display: grid;
+  place-items: center;
   color: var(--gray-11);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
-  line-height: 1.15;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   text-shadow: 0 1px 2px var(--pal-night-1);
 }
 .unit-status.locked-out {
   color: var(--pal-ember-5);
 }
 .unit-status.unseen {
+  color: var(--pal-night-11);
+}
+.status-glyph {
+  display: block;
+  width: 22px;
+  height: 22px;
+  filter: drop-shadow(0 1px 1px var(--pal-night-1));
+}
+/* In the socket the badge fills it: the icon in the upper part of the
+   opening, the number below it on a small black stone tablet at the
+   socket's foot, never over the icon. Sizes are shares of the socket, so
+   they hold at every scale and in mirrored frames. */
+.unit-socket .unit-status {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.unit-socket .status-glyph {
+  position: absolute;
+  left: 31%;
+  top: 17%;
+  width: 38%;
+  height: 38%;
+}
+.unit-socket .unit-status .status-time {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 6%;
+  translate: -50% 0;
+  min-width: 20px;
+  padding: 2px 4px 1px;
+  box-sizing: border-box;
+  font-size: 13px;
+  line-height: 1;
+  text-align: center;
+  background: linear-gradient(180deg, var(--pal-obsidian-4), var(--pal-obsidian-1));
+  border: 1px solid var(--pal-night-1);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--pal-obsidian-9) 45%, transparent),
+    0 1px 2px var(--pal-night-1);
+  text-shadow:
+    -1px 0 0 var(--pal-night-1),
+    1px 0 0 var(--pal-night-1),
+    0 -1px 0 var(--pal-night-1),
+    0 1px 0 var(--pal-night-1);
+}
+/* Beside the name (a bare frame): the icon small, the number after it. */
+.unit-heading .unit-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.unit-heading .status-glyph {
+  width: 13px;
+  height: 13px;
+}
+/* The status in words, on one line across the health bar in place of its
+   number, sized to fit the bar at the smallest frame scale; shown even
+   when the bar text waits for the mouse. */
+/* Health bar text sits above the fill's edge and spark, outlined so it
+   reads on the fill and on the empty trough alike. */
+.health-track .bar-value {
+  z-index: 6;
+  text-shadow:
+    -1px 0 0 var(--pal-night-1),
+    1px 0 0 var(--pal-night-1),
+    0 -1px 0 var(--pal-night-1),
+    0 1px 0 var(--pal-night-1),
+    0 0 3px var(--pal-night-1);
+}
+.health-track .bar-value.status {
+  overflow: hidden;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.unit-frame.bar-text-hover .health-track .bar-value.status {
+  opacity: 1;
+}
+.health-track .bar-value.status[data-status="control"] {
+  color: var(--pal-arcane-6);
+}
+.health-track .bar-value.status[data-status="locked"] {
+  color: var(--pal-ember-5);
+}
+.health-track .bar-value.status[data-status="unseen"] {
   color: var(--pal-night-11);
 }
 .unit-heading strong {
@@ -1081,9 +1197,5 @@
 .placed > div > .row {
   margin-top: 7px;
 }
-/* A party member who is not in this match: with the team, greyed out. */
-.unit-frame.party-away {
-  /* Greyed like a disconnected frame. */
-  filter: grayscale(1);
-  opacity: 0.6;
-}
+/* A party member who is not in this match: with the team, drawn like a
+   disconnected frame (above). */

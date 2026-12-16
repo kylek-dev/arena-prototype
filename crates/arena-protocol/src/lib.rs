@@ -520,7 +520,14 @@ pub const PROTOCOL_VERSION: u16 = 45;
 ///    posts at 1 health that drop back to 1 a second after heals fill
 ///    them (`hub.healing_dummy_reset_ms`). A hub world holds 20 players
 ///    (was 40) and 64 fighters (was 44).
-pub const RULES_VERSION: u32 = 51;
+/// 52: a free cast (ADR 0114 amended, the user's decision of 2026-12-16)
+///    neither waits for its cooldown nor starts it, so one Shadeslip to
+///    the unit under the caster's Shade Pact is free whether or not
+///    Shadeslip was cooling down (a ready one started it before); and a
+///    hub world's training enemies stand along the south edge of the
+///    training yard, each under its healing dummy, facing it (ADR 0075
+///    amended, the user's request of 2026-12-16).
+pub const RULES_VERSION: u32 = 52;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub

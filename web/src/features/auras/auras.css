@@ -167,7 +167,7 @@
 }
 
 /* Crowd control in a unit's portrait socket: the spell's symbol over an
-   arcane glow, what holds them and for how long. */
+   arcane glow, and its seconds; the control's name is on the health bar. */
 /* Crowd control outranks the low health pulse in the socket (the health
    bar keeps its own); decided here, not by stylesheet order. */
 .unit-frame.crowd-controlled .unit-socket,
@@ -175,14 +175,7 @@
   --side: var(--pal-arcane-4);
 }
 .unit-status.crowd-control {
-  display: grid;
-  justify-items: center;
-  gap: 1px;
   color: var(--pal-arcane-6);
-  /* "Incapacitated" is wider than the socket. */
-  font-size: 8px;
-  letter-spacing: 0;
-  overflow-wrap: anywhere;
 }
 .unit-status.crowd-control .spell-symbol {
   font-size: 18px;
@@ -190,29 +183,28 @@
   color: var(--pal-stone-7);
   text-transform: none;
 }
-/* A painted control icon fills the socket's round inner opening (about 5%
-   in from the socket box on each side, measured on the art), clipped to an
-   ellipse and dimmed, so the stone rim stays clear around it; the label and
-   time sit over it. Its size is a share of the socket, so it holds at every
-   scale and in mirrored frames. */
+/* A painted control icon sits in the upper part of the socket's round
+   opening, clipped to it, so the stone rim stays clear around it and the
+   seconds' tablet below it never covers it (unit-frames.css). Its size is
+   a share of the socket, so it holds at every scale and in mirrored
+   frames. */
 .unit-socket .unit-status.crowd-control .spell-icon {
   position: absolute;
   z-index: 0;
   inset: auto;
-  left: 5%;
-  top: 5%;
-  width: 90%;
-  height: 91%;
+  left: 23%;
+  top: 9%;
+  width: 54%;
+  height: 54%;
   border-radius: 50%;
   object-fit: cover;
-  filter: brightness(0.7);
 }
-.unit-socket .unit-status.crowd-control > span {
-  position: relative;
-  z-index: 1;
-  text-shadow:
-    0 1px 2px var(--pal-night-1),
-    0 0 3px var(--pal-night-1);
+.unit-socket .unit-status.crowd-control .spell-symbol {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 22%;
+  text-align: center;
 }
 .unit-heading .unit-status.crowd-control {
   display: inline-flex;
@@ -222,12 +214,8 @@
 .unit-heading .unit-status.crowd-control .spell-symbol {
   font-size: 11px;
 }
-/* Without the portrait, the name keeps the room: the status shows a small
-   square icon and the time, not the control's name (the frame's button and
-   the tooltip say it). */
-.unit-heading .unit-status.crowd-control .control-label {
-  display: none;
-}
+/* Without the portrait, the name keeps the room: a small square icon and
+   the time (the health bar, the frame's button and the tooltip name it). */
 .unit-heading .unit-status.crowd-control .spell-icon {
   position: static;
   width: 14px;

@@ -428,6 +428,12 @@ export function isExpired(ticket: MatchTicket, nowMs: number) {
 }
 
 const PHASES = new Set(["connecting", "waiting", "playing", "finished", "closed"]);
+/** A seat is the player's engine actor: under 6 in a match (3v3), but
+ * anywhere in a hub world of 64 (ADR 0057), whose first eight places are
+ * its practice posts (ADR 0075 amended), so a hub player is seat 8 or
+ * more. Bounding it by a match's six refused every hub status, and the
+ * page showed no latency (the user's report of 2026-12-16). */
+const MAX_SEATS = 64;
 export function parseStatus(value: unknown): NetworkStatus | null {
   if (!value || typeof value !== "object") return null;
   const v = value as NetworkStatus;
@@ -437,7 +443,7 @@ export function parseStatus(value: unknown): NetworkStatus | null {
   if (
     !PHASES.has(v.phase) ||
     (v.error !== null && typeof v.error !== "string") ||
-    (v.seat !== null && !(Number.isInteger(v.seat) && v.seat >= 0 && v.seat < 6)) ||
+    (v.seat !== null && !(Number.isInteger(v.seat) && v.seat >= 0 && v.seat < MAX_SEATS)) ||
     (v.spectator !== undefined && typeof v.spectator !== "boolean") ||
     typeof v.mapDiffers !== "boolean" ||
     !optionalNumber(v.rttMs) ||
