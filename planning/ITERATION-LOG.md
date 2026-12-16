@@ -2363,3 +2363,13 @@ The clearest questions:
 
 - **Step d (icons)** for seven classes. The per-class boxes from the Sunwarden to the Tidesinger and the Phase 3 step boxes stay unchecked until their icons land.
 - **Still open in BACKLOG:** showing diminishing returns on unit frames (the follow-up from slice 1.1).
+
+## 2026-12-15 — Fix: the second resource bar on units that do not use it, and its gap
+- **Branch / Commit:** `auto/fix-second-bar` (worktree `/home/kskel/pitborn-sunwarden`)
+- **Base / PR:** `auto/class-kits-summary` (#261)
+- **Lane:** B (UI)
+- **Task:** the user's report: the Dread-style bar showed on every unit (the training dummies' 0/100) and hung below the frame with a gap.
+- **Changes:** a frame shows its second bar only when the class does something with the resource (an ability of its kit costs, spends, gains or reads it, a passive keys on it, or an aura, cast or heal pulse builds it). The hub's training dummies play the Test kit, which has carried an unused Toxicity since slice 0.5. Layout samples, whose class is unknown, keep the bar. The trough's stone tucks 4 px up under the frame's lower edge, behind its art and shadow, while the bar stays in front of them; the room below each frame shrinks by those 4 px plus the old 2 px gap, so frames and a two-resource frame's cast bar sit 6 px closer, with the same gaps as before. Checked in a headless screenshot of a static frame mock.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1875 Rust, 885 Vitest, headless, smoke, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass. The tucked trough first sat behind the frame's shadow and glows, so they washed over the bar's top edge; now only the stone goes behind. The log's claim of unchanged spacing corrected. Classes, `classId` and tests checked with no issue.
+- **Next Recommended Slice:** Phase 3 step d (icons) when a source is chosen.

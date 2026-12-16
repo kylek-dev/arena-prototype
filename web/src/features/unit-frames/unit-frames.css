@@ -116,8 +116,12 @@
   /* The band of the art shown: from the stone above the trough's rim
      (58.5%) to the art's lower edge (97.5%). */
   --second-band-h: calc(var(--second-art-h) * 0.39);
+  /* The trough tucks this far up under the frame's lower edge, behind its
+     art, so the frame's ragged stone overlaps it and the two read as one
+     piece (the user's report of 2026-12-15: a gap showed between them). */
+  --second-tuck: 4px;
   --second-gap: 2px;
-  --second-room: calc(var(--second-band-h) + 2 * var(--second-gap));
+  --second-room: calc(var(--second-band-h) - var(--second-tuck) + var(--second-gap));
   margin-bottom: var(--second-room);
 }
 .unit-frame.two-resources {
@@ -125,12 +129,12 @@
 }
 .second-resource {
   position: absolute;
-  top: calc(100% + var(--second-gap));
+  top: calc(100% - var(--second-tuck));
   left: var(--resource-x);
   width: var(--resource-w);
   height: var(--second-band-h);
-  /* The art's ends reach past the bar: clip above and below only. */
-  clip-path: inset(0 -40px);
+  /* No stacking context of its own (no z-index, clip or filter here): its
+     stone goes behind the frame's art and the bar in front of it. */
   pointer-events: none;
 }
 .unit-frame.mirrored .second-resource {
@@ -142,6 +146,12 @@
   width: calc(100% / 0.83951);
   top: calc(var(--second-art-h) * -0.585);
   height: var(--second-art-h);
+  /* Only the band from the stone above the trough's rim (58.5%) to the
+     art's lower edge (97.5%) shows. */
+  clip-path: inset(58.5% 0 2.5% 0);
+  /* Behind the frame's art and its shadow copy (z-index 0 and -1), so the
+     frame's edge overlaps the tucked stone. */
+  z-index: -2;
   /* The bare art at the size frame-art.ts picks for the frame, else a
      middle size. */
   background:
@@ -159,6 +169,8 @@
 }
 .unit-frame .second-resource-track {
   position: absolute;
+  /* In front of the frame's art, its shadow and its glows. */
+  z-index: 1;
   margin: 0;
   left: 0;
   width: 100%;

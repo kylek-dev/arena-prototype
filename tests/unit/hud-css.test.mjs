@@ -381,8 +381,20 @@ test('a unit frame is the same size with and without a second resource (ADR 0094
   assert.match(css, /\.unit-frame\s*\{[^}]*--second-room:[^}]*margin-bottom:\s*var\(--second-room\);/);
   for (const [, block] of css.matchAll(/\.two-resources[^{]*\{([^}]*)\}/g))
     assert.doesNotMatch(block, /(^|[\s;])(margin|padding|height|width|min-height|aspect-ratio)[\w-]*:/);
-  // The trough hangs in that room, outside the frame's box.
-  assert.match(css, /\.second-resource\s*\{[^}]*position:\s*absolute;[^}]*top:\s*calc\(100% \+ var\(--second-gap\)\);/);
+  // The trough hangs in that room, tucked a little under the frame's lower
+  // edge and behind its art, so no gap shows between them (the user's
+  // report of 2026-12-15).
+  const block = (selector) => css.match(new RegExp(`(?:^|\\})\\s*${selector}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+  const trough = block('\\.second-resource');
+  assert.match(trough, /position:\s*absolute;/);
+  assert.match(trough, /top:\s*calc\(100% - var\(--second-tuck\)\);/);
+  // No stacking context of its own, so its stone sits behind the frame's
+  // art and shadow while its bar sits in front of them.
+  assert.doesNotMatch(trough, /(^|[\s;])(z-index|clip-path|filter|opacity|transform|isolation):/);
+  assert.match(block('\\.second-resource-stone'), /z-index:\s*-2;/);
+  assert.match(block('\\.unit-frame \\.second-resource-track'), /z-index:\s*1;/);
+  assert.match(css, /--second-tuck:\s*[1-9]\d*px;/);
+  assert.match(css, /--second-room:\s*calc\(var\(--second-band-h\) - var\(--second-tuck\) \+ var\(--second-gap\)\);/);
   assert.match(css, /\.unit-frame > :is\(\.cast-track, \.cast-ending\)\s*\{[^}]*top:\s*calc\(100% \+ 2px \+ var\(--second-extra, 0px\)\);/);
   assert.match(css, /\.opponent-list \.unit-frame\s*\{\s*margin-bottom:\s*calc\(33px \+ var\(--second-room\)\);/);
 });

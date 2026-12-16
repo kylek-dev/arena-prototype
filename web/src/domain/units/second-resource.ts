@@ -12,9 +12,62 @@ import { CLASSES, SPELLS, type ClassRow } from "../../generated/spells.js";
 import type { UnitResource } from "./selection";
 
 /** The resource a unit frame's second bar shows: the second its class
- * lists, or none for a unit with one resource (or an older engine). */
-export function secondResource(unit: { resources?: UnitResource[] } | null) {
-  return unit?.resources && unit.resources.length >= 2 ? unit.resources[1] : null;
+ * lists, or none for a unit with one resource (or an older engine), and
+ * none when its class does nothing with it: no ability of its kit costs,
+ * spends, gains or reads it, no passive keys on it and no aura or cast
+ * builds it (the Test kit carries Toxicity unused, and the hub's training
+ * dummies play it: the user's report of 2026-12-15). A unit whose class is
+ * not known (a layout sample) keeps the bar. */
+export function secondResource(
+  unit: { resources?: UnitResource[]; classId?: string } | null,
+  classes: readonly ClassRow[] = CLASSES,
+  spells: typeof SPELLS = SPELLS,
+) {
+  if (!unit?.resources || unit.resources.length < 2) return null;
+  const second = unit.resources[1];
+  if (!unit.classId) return second;
+  return classUses(unit.classId, second.id, classes, spells) ? second : null;
+}
+
+/** Whether any value in `value` (a spell or passive row, however deep)
+ * names `resource` as its `resource`. */
+function names(value: unknown, resource: string): boolean {
+  if (Array.isArray(value)) return value.some((item) => names(item, resource));
+  if (!value || typeof value !== "object") return false;
+  for (const [key, inner] of Object.entries(value))
+    if ((key === "resource" && inner === resource) || names(inner, resource)) return true;
+  return false;
+}
+
+/** The shipped tables' answers, by class and resource. */
+const USES = new Map<string, boolean>();
+
+/** Whether the class does anything with `resource` (see
+ * [`secondResource`]); true for a class the tables do not know. */
+export function classUses(
+  classId: string,
+  resource: string,
+  classes: readonly ClassRow[] = CLASSES,
+  spells: typeof SPELLS = SPELLS,
+): boolean {
+  const shipped = classes === CLASSES && spells === SPELLS;
+  const key = `${classId}|${resource}`;
+  if (shipped && USES.has(key)) return USES.get(key) as boolean;
+  const row = classes.find((candidate) => candidate.id === classId);
+  let uses = true;
+  if (row) {
+    const kind = row.resources.find((candidate) => candidate.id === resource);
+    const kit = new Set(row.kit);
+    uses =
+      !!kind &&
+      ((kind.auraGains?.length ?? 0) > 0 ||
+        (kind.castGains?.length ?? 0) > 0 ||
+        (kind.tickGains?.length ?? 0) > 0 ||
+        names(row.passives, resource) ||
+        spells.some((spell) => kit.has(spell.index) && names(spell, resource)));
+  }
+  if (shipped) USES.set(key, uses);
+  return uses;
 }
 
 /** The class a resource belongs to: the unit's own when the engine names
