@@ -237,7 +237,7 @@ test('low resource keeps a steady cue when motion is reduced', () => {
     'utf8',
   ).replace(/\/\*[\s\S]*?\*\//g, '');
   const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
-  assert.match(reduced, /\.unit-frame\.low-resource \.resource-track\s*\{[^}]*border-color:\s*var\(--pal-sky-5\)/);
+  assert.match(reduced, /\.unit-frame\.low-resource \.resource-track\s*\{[^}]*border-color:\s*var\(--spark\)/);
 });
 
 test('nameplate settings reach the plates through the layer: scale, colours, target marks', () => {
@@ -476,6 +476,10 @@ test("the thin resource bars' text is sized from the bar's own height, inside it
   // A share of the bar's height, never a fixed size that spills over thin troughs.
   assert.match(text, /font-size:\s*\d+cqh;/);
   assert.doesNotMatch(text, /font-size:\s*[\d.]+px/);
+  // Centred by the digits' own height (cap to baseline), whatever the
+  // system font, with no fixed nudge that suits one font only.
+  assert.match(text, /text-box:\s*trim-both cap alphabetic;/);
+  assert.doesNotMatch(text, /padding/);
   // The finisher notch keeps to the rims.
   assert.match(
     css,

@@ -88,7 +88,7 @@
 }
 
 .custom-lobby-code {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 16px;
   letter-spacing: 0.12em;
   color: var(--pal-gold-5);

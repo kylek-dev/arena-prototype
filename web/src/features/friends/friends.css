@@ -28,7 +28,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
 }
 .friend-status {
@@ -144,7 +144,7 @@
   font-size: 13px;
 }
 .friend-add-field input {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
 }
 .friend-add-actions {
   display: flex;

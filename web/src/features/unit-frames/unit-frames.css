@@ -469,11 +469,13 @@
 }
 .second-resource-track .bar-value,
 .unit-frame.two-resources .resource-track .bar-value {
-  /* The digits (about 0.72 em tall in the HUD's sans-serif) fill the
-     trough's inside; the font's descender room sits below them, so they
-     are nudged down to the middle. */
-  font-size: 136cqh;
-  padding-top: 0.1em;
+  /* The text's box is trimmed to its digits (cap height to baseline), so
+     they are centred in the trough by their own height whatever font the
+     system gives (Inter, Segoe UI...: each puts its digits at a different
+     height in the line; the user's report of 2026-12-15). They fill about
+     nine tenths of the trough's inside. */
+  font-size: 125cqh;
+  text-box: trim-both cap alphabetic;
   font-weight: 700;
   letter-spacing: 0.03em;
   text-shadow:
@@ -1068,10 +1070,11 @@
   .unit-entry[aria-pressed="true"] .unit-frame:is(.teammate, .opponent)::after {
     animation: none;
   }
-  /* Without the pulse, low resource keeps a steady blue edge. */
+  /* Without the pulse, low resource keeps a steady edge in its bar's
+     colour. */
   .unit-frame.low-resource .resource-track {
-    border-color: var(--pal-sky-5);
-    box-shadow: 0 0 6px color-mix(in srgb, var(--pal-sky-5) 50%, transparent);
+    border-color: var(--spark);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--spark) 50%, transparent);
   }
 }
 .placed > div > .rt-Button,
