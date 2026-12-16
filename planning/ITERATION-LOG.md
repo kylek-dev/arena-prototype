@@ -2383,3 +2383,11 @@ The clearest questions:
 - **Checks Observed:** `run-critics.sh --auto` exit 0 (1875 Rust, 885 Vitest, headless, `npm run build`); `./scripts/build-web.sh` pass (315 resources).
 - **Fresh-Eyes Review:** none: a colour change in data-keyed CSS, checked by the new test and the screenshot.
 - **Next Recommended Slice:** Phase 3 step d (icons) when a source is chosen.
+
+## 2026-12-15 — The low resource warning only for pools spent down, in the bar's colour
+- **Branch / Commit:** `auto/resource-colours` (worktree `/home/kskel/pitborn-sunwarden`), a second commit on #263
+- **Lane:** B (UI)
+- **Task:** the user's report: the Gladiator's empty Momentum pulsed the low resource warning, in sky blue.
+- **Changes:** the warning now fires only for a first resource its class starts full and spends down (Mana, Energy). Builders that start empty or part-full (Momentum, Zeal, Flux, Suffering, Blood, Cadence, Life Essence) never warn. A class or resource the tables don't know keeps the old behaviour. The pulse glows in the bar's own spark and colour, not sky. Proposed, to confirm with the user.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1875 Rust, 886 Vitest, headless, `npm run build`); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** none: a small rule with a test for every class.

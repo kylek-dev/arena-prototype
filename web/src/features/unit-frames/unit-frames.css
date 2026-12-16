@@ -699,6 +699,8 @@
 
 /* Low resource (an alert in Settings → Interface): the resource bar's edge
    pulses a cold blue, slower than low health's heartbeat. */
+/* The low resource pulse glows in the bar's own colour (its track's
+   spark), not one colour for every resource. */
 .unit-frame.low-resource .resource-track {
   animation: resource-low-pulse 1.6s ease-in-out infinite;
 }
@@ -709,12 +711,12 @@
     border-color: var(--pal-night-1);
   }
   20% {
-    box-shadow: 0 0 10px 1px color-mix(in srgb, var(--pal-sky-5) 70%, transparent);
-    border-color: var(--pal-sky-5);
+    box-shadow: 0 0 10px 1px color-mix(in srgb, var(--spark) 70%, transparent);
+    border-color: var(--spark);
   }
   45% {
-    box-shadow: 0 0 4px 0 color-mix(in srgb, var(--pal-sky-5) 35%, transparent);
-    border-color: var(--pal-sky-3);
+    box-shadow: 0 0 4px 0 color-mix(in srgb, var(--spark) 35%, transparent);
+    border-color: var(--bar-color);
   }
 }
 

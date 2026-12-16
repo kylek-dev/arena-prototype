@@ -60,3 +60,29 @@ describe("low alerts", () => {
     });
   });
 });
+
+it("only a pool the class spends down alerts when low: Energy does, an empty Momentum or Zeal does not", () => {
+  const at = (classId: string, id: string, resource: number) => ({
+    health: 100,
+    maxHealth: 100,
+    resource,
+    maxResource: 100,
+    classId,
+    resources: [{ id }],
+  });
+  const on = { enabled: true, threshold: 20 };
+  expect(isLowResource(at("nightblade", "Energy", 10), on)).toBe(true);
+  expect(isLowResource(at("plaguedoctor", "Mana", 0), on)).toBe(true);
+  for (const [classId, id] of [
+    ["gladiator", "Momentum"],
+    ["sunwarden", "Zeal"],
+    ["riftcaller", "Flux"],
+    ["necromancer", "Suffering"],
+    ["bloodbinder", "Blood"],
+    ["tidesinger", "Cadence"],
+    ["wildkeeper", "LifeEssence"],
+  ])
+    expect([classId, isLowResource(at(classId, id, 0), on)]).toEqual([classId, false]);
+  // A class or resource the tables do not know keeps the alert.
+  expect(isLowResource(at("unknown", "Ire", 0), on)).toBe(true);
+});
