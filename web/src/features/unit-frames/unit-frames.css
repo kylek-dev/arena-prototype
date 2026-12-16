@@ -99,83 +99,41 @@
   width: var(--resource-w);
   height: var(--resource-h);
 }
-/* A class's second resource (ADR 0094: Dread, Toxicity...): its own stone
-   trough under the frame, cut from the bare frame art's resource trough
-   (its rim, its ends and the stone around it) and drawn at about 60% of
-   that trough's height, with the bars' insets. Every unit frame keeps the
-   trough's room below it (`--second-room`, a bottom margin the layout
-   measures), whether its unit has a second resource or not: a frame's
-   place is a fraction of the free space, so its size must not change with
-   the unit it shows. A frame with one draws its trough there, and its cast
-   bar hangs below the trough (`--second-extra`). The fractions are the bare art's resource trough
-   (unit-frame-art.css, `.bare`): x 8.025%, w 83.951%, y 65.517%, h 15.915%. */
+/* A class's second resource (ADR 0094: Dread, Toxicity...): a unit with
+   one wears the frame painted with a third trough (the user's art of
+   2026-12-15; unit-frame-art.css, `.two-resources`), as wide as the
+   one-resource frame and nearly as tall. Every unit frame keeps room below
+   it for the difference between its form and the tallest of its kind
+   (`--second-room`, a bottom margin the layout measures): a frame's place
+   is a fraction of the free space, so its size must not change with the
+   unit it shows. */
 .unit-frame {
-  /* The fill's height; the bare art drawn so its trough is this tall. */
-  --second-fill-h: 8px;
-  --second-art-h: calc(var(--second-fill-h) / 0.15915);
-  /* The band of the art shown: from the stone above the trough's rim
-     (58.5%) to the art's lower edge (97.5%). */
-  --second-band-h: calc(var(--second-art-h) * 0.39);
-  /* The trough tucks this far up under the frame's lower edge, behind its
-     art, so the frame's ragged stone overlaps it and the two read as one
-     piece (the user's report of 2026-12-15: a gap showed between them). */
-  --second-tuck: 4px;
-  --second-gap: 2px;
-  --second-room: calc(var(--second-band-h) - var(--second-tuck) + var(--second-gap));
+  --second-room: calc(272px * var(--art-share) * (var(--frame-tall) - var(--art-tall)));
   margin-bottom: var(--second-room);
 }
-.unit-frame.two-resources {
-  --second-extra: var(--second-room);
+.unit-frame.two-resources::before,
+.unit-frame.two-resources::after {
+  background-image: var(--frame-art, url("../../../../assets/ui/unit-frame-two.webp"));
+}
+.unit-frame.bare.two-resources::before,
+.unit-frame.bare.two-resources::after {
+  background-image: var(--frame-art, url("../../../../assets/ui/unit-frame-bare-two.webp"));
 }
 .second-resource {
   position: absolute;
-  top: calc(100% - var(--second-tuck));
-  left: var(--resource-x);
-  width: var(--resource-w);
-  height: var(--second-band-h);
-  /* No stacking context of its own (no z-index, clip or filter here): its
-     stone goes behind the frame's art and the bar in front of it. */
+  left: var(--second-x);
+  top: var(--second-y);
+  width: var(--second-w);
+  height: var(--second-h);
   pointer-events: none;
 }
 .unit-frame.mirrored .second-resource {
-  left: calc(100% - var(--resource-x) - var(--resource-w));
-}
-.second-resource-stone {
-  position: absolute;
-  left: calc(-0.08025 / 0.83951 * 100%);
-  width: calc(100% / 0.83951);
-  top: calc(var(--second-art-h) * -0.585);
-  height: var(--second-art-h);
-  /* Only the band from the stone above the trough's rim (58.5%) to the
-     art's lower edge (97.5%) shows. */
-  clip-path: inset(58.5% 0 2.5% 0);
-  /* Behind the frame's art and its shadow copy (z-index 0 and -1), so the
-     frame's edge overlaps the tucked stone. */
-  z-index: -2;
-  /* The bare art at the size frame-art.ts picks for the frame, else a
-     middle size. */
-  background:
-    var(--trough-art, url("../../../../assets/ui/frame/unit-frame-bare-544.webp")) 0 0 / 100% 100%
-    no-repeat;
-  filter: var(--frame-shadow);
-  transition: filter 160ms ease;
-}
-/* The trough lights with its frame (hover, focus, the targeted list frame). */
-:is(.unit-entry, .spectator-unit-entry):is(:hover, :focus-visible) .second-resource-stone {
-  filter: var(--frame-shadow) drop-shadow(0 0 3px var(--accent-9));
-}
-.unit-entry[aria-pressed="true"] .unit-frame:is(.teammate, .opponent) .second-resource-stone {
-  filter: var(--frame-shadow) drop-shadow(0 0 2px var(--pal-gold-4));
+  left: calc(100% - var(--second-x) - var(--second-w));
 }
 .unit-frame .second-resource-track {
   position: absolute;
-  /* In front of the frame's art, its shadow and its glows. */
-  z-index: 1;
   margin: 0;
-  left: 0;
-  width: 100%;
-  top: calc(var(--second-art-h) * (0.65517 - 0.585));
-  height: var(--second-fill-h);
+  inset: 0;
 }
 .unit-frame.mirrored .unit-heading {
   left: calc(100% - var(--plaque-x) - var(--plaque-w));
@@ -499,9 +457,11 @@
   --bar-color: var(--pal-leaf-6);
   --spark: var(--pal-gold-5);
 }
-/* The resource bar's text, only as much smaller as the shorter trough
-   needs. */
-.second-resource-track .bar-value {
+/* The resource bars' text, only as much smaller as the shorter troughs
+   need: the second bar's, and the first's in a frame painted with both
+   (its trough is about half as tall). */
+.second-resource-track .bar-value,
+.unit-frame.two-resources .resource-track .bar-value {
   font-size: 8px;
 }
 /* Where the class's finishers open (the least one spends), where a
@@ -1051,7 +1011,7 @@
    less a small margin. */
 .unit-frame > :is(.cast-track, .cast-ending) {
   position: absolute;
-  top: calc(100% + 2px + var(--second-extra, 0px));
+  top: calc(100% + 2px);
   left: var(--cast-x);
   width: var(--cast-w);
   margin: 0;

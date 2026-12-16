@@ -25,11 +25,11 @@ const number = (source, pattern) => {
 const width = number(frames, /width:\s*calc\((\d+)px \* var\(--art-share\)\)/);
 const [, ratioW, ratioH] = art.match(/--art-ratio:\s*(\d+)\s*\/\s*(\d+);/).map(Number);
 const frameHeight = width / (ratioW / ratioH);
-const fill = number(frames, /--second-fill-h:\s*([\d.]+)px;/);
-const trough = number(frames, /--second-art-h:\s*calc\(var\(--second-fill-h\) \/ ([\d.]+)\);/);
-const band = number(frames, /--second-band-h:\s*calc\(var\(--second-art-h\) \* ([\d.]+)\);/);
-const gap = number(frames, /--second-gap:\s*([\d.]+)px;/);
-const room = (fill / trough) * band + 2 * gap;
+// The tallest form of the portrait frame (with or without a second
+// resource's trough, the user's art of 2026-12-15): every frame keeps room
+// below it up to that height.
+const tallest = number(art, /--frame-tall:\s*([\d.]+);/);
+const room = width * tallest - frameHeight;
 const listMargin = number(
   frames,
   /\.opponent-list \.unit-frame\s*\{\s*margin-bottom:\s*calc\((\d+)px \+ var\(--second-room\)\);/,
@@ -42,9 +42,9 @@ const layout = (role) => {
 };
 
 const castHeight = number(frames, /--cast-h:\s*(\d+)px;/);
-/** A unit frame's placed height (its box and the trough's room), and how
- * far its cast bar hangs below that: 2 px, the trough when its unit has a
- * second resource (already in the room), and the bar. */
+/** A unit frame's placed height (its box and the room up to its kind's
+ * tallest form), and how far its cast bar hangs below that: 2 px and the
+ * bar. */
 const placed = frameHeight + room;
 const castHang = 2 + castHeight;
 /** A list of `count` frames, each with room for its cast bar. */
@@ -52,7 +52,8 @@ const list = (count) => count * (frameHeight + listMargin + room) + (count - 1) 
 
 test('every unit frame keeps the second resource trough\'s room, whatever its unit (ADR 0094)', () => {
   assert.match(frames, /\.unit-frame\s*\{[^}]*--second-room:[^}]*margin-bottom:\s*var\(--second-room\);/);
-  assert.ok(room > 15 && room < 30, `room ${room}`);
+  // The two forms are painted nearly alike in shape: a few px at most.
+  assert.ok(room >= 0 && room < 5, `room ${room}`);
 });
 
 const overlap = (a, b) =>

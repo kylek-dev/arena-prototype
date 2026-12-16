@@ -6,14 +6,19 @@ export type FrameArtLadder = { width: number; url: string }[];
 
 /** The ladder's entries for one frame kind, from Vite's glob of the
  * prepared files (`unit-frame-<width>.webp`, `unit-frame-bare-<width>.webp`,
- * both named by the portrait frame's width), narrowest first. A bare
- * frame's files are `share` (its `--art-share`) as wide as their names say. */
+ * and with a second resource's trough `unit-frame-two-<width>.webp` and
+ * `unit-frame-bare-two-<width>.webp`, all named by the portrait frame's
+ * width), narrowest first. A bare frame's files are `share` (its
+ * `--art-share`) as wide as their names say. */
 export function frameLadder(
   files: Record<string, string>,
   bare: boolean,
   share = 1,
+  two = false,
 ): FrameArtLadder {
-  const pattern = bare ? /unit-frame-bare-(\d+)\.webp$/ : /unit-frame-(\d+)\.webp$/;
+  const pattern = new RegExp(
+    `(?:^|/)unit-frame-${bare ? "bare-" : ""}${two ? "two-" : ""}(\\d+)\\.webp$`,
+  );
   return Object.entries(files)
     .map(([path, url]) => ({ match: path.match(pattern), url }))
     .filter((entry): entry is { match: RegExpMatchArray; url: string } => !!entry.match)

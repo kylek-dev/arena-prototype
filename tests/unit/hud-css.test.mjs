@@ -125,7 +125,7 @@ test('a unit frame keeps its size when a cast bar appears, so it never moves', (
   assert.match(hung, /position:\s*absolute/);
   // Below the box, and below a second resource's trough (ADR 0094), which
   // a frame shows for as long as its unit has the class, not per cast.
-  assert.match(hung, /top:\s*calc\(100% \+ 2px \+ var\(--second-extra, 0px\)\)/);
+  assert.match(hung, /top:\s*calc\(100% \+ 2px\);/);
 });
 
 test('frame glows never filter the visible frame art (a filter blurs a scaled frame)', () => {
@@ -376,26 +376,49 @@ test('a unit frame is the same size with and without a second resource (ADR 0094
     /\/\*[\s\S]*?\*\//g,
     '',
   );
-  // Every frame keeps the trough's room; the two-resource state sets only
-  // where its cast bar hangs, never a size.
-  assert.match(css, /\.unit-frame\s*\{[^}]*--second-room:[^}]*margin-bottom:\s*var\(--second-room\);/);
+  const art = readFileSync(new URL('../../web/src/features/unit-frames/unit-frame-art.css', import.meta.url), 'utf8');
+  // Every frame keeps room below it for the difference between its form's
+  // height and the tallest form of its kind, so frame plus room is the same
+  // with and without a second resource's trough (the user's art of
+  // 2026-12-15, `.two-resources`).
+  assert.match(
+    css,
+    /\.unit-frame\s*\{[^}]*--second-room:\s*calc\(272px \* var\(--art-share\) \* \(var\(--frame-tall\) - var\(--art-tall\)\)\);[^}]*margin-bottom:\s*var\(--second-room\);/,
+  );
+  const vars = (selector) => {
+    const body = art.match(new RegExp(`(?:^|\\}|\\*/)\\s*${selector}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+    return Object.fromEntries([...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, k, v]) => [k, v.trim()]));
+  };
+  for (const [one, two] of [
+    ['\\.unit-frame', '\\.unit-frame\\.two-resources'],
+    ['\\.unit-frame\\.bare', '\\.unit-frame\\.bare\\.two-resources'],
+  ]) {
+    const a = vars(one);
+    const b = { ...a, ...vars(two) };
+    // As wide (the same share), and each form's height plus its room is the
+    // kind's tallest.
+    assert.equal(b['art-share'], a['art-share']);
+    const tallest = Number(a['frame-tall']);
+    assert.ok(tallest >= Number(a['art-tall']) && tallest >= Number(b['art-tall']));
+    assert.equal(tallest, Math.max(Number(a['art-tall']), Number(b['art-tall'])));
+    // The art's height is its ratio's.
+    for (const v of [a, b]) {
+      const [w, h] = v['art-ratio'].split('/').map(Number);
+      assert.ok(Math.abs(h / w - Number(v['art-tall'])) < 1e-4);
+    }
+    // The two-resource form places the second trough's bar.
+    for (const part of ['x', 'y', 'w', 'h']) assert.match(b[`second-${part}`] ?? '', /^\d+\.\d+%$/);
+  }
+  // The two-resource state sets no size of its own in the frame styles.
   for (const [, block] of css.matchAll(/\.two-resources[^{]*\{([^}]*)\}/g))
     assert.doesNotMatch(block, /(^|[\s;])(margin|padding|height|width|min-height|aspect-ratio)[\w-]*:/);
-  // The trough hangs in that room, tucked a little under the frame's lower
-  // edge and behind its art, so no gap shows between them (the user's
-  // report of 2026-12-15).
+  // The bar sits in the art's third trough, mirrored with its frame.
   const block = (selector) => css.match(new RegExp(`(?:^|\\})\\s*${selector}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
   const trough = block('\\.second-resource');
   assert.match(trough, /position:\s*absolute;/);
-  assert.match(trough, /top:\s*calc\(100% - var\(--second-tuck\)\);/);
-  // No stacking context of its own, so its stone sits behind the frame's
-  // art and shadow while its bar sits in front of them.
-  assert.doesNotMatch(trough, /(^|[\s;])(z-index|clip-path|filter|opacity|transform|isolation):/);
-  assert.match(block('\\.second-resource-stone'), /z-index:\s*-2;/);
-  assert.match(block('\\.unit-frame \\.second-resource-track'), /z-index:\s*1;/);
-  assert.match(css, /--second-tuck:\s*[1-9]\d*px;/);
-  assert.match(css, /--second-room:\s*calc\(var\(--second-band-h\) - var\(--second-tuck\) \+ var\(--second-gap\)\);/);
-  assert.match(css, /\.unit-frame > :is\(\.cast-track, \.cast-ending\)\s*\{[^}]*top:\s*calc\(100% \+ 2px \+ var\(--second-extra, 0px\)\);/);
+  assert.match(trough, /left:\s*var\(--second-x\);[^]*top:\s*var\(--second-y\);[^]*width:\s*var\(--second-w\);[^]*height:\s*var\(--second-h\);/);
+  assert.match(block('\\.unit-frame\\.mirrored \\.second-resource'), /left:\s*calc\(100% - var\(--second-x\) - var\(--second-w\)\);/);
+  assert.match(css, /\.unit-frame > :is\(\.cast-track, \.cast-ending\)\s*\{[^}]*top:\s*calc\(100% \+ 2px\);/);
   assert.match(css, /\.opponent-list \.unit-frame\s*\{\s*margin-bottom:\s*calc\(33px \+ var\(--second-room\)\);/);
 });
 

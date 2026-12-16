@@ -56,9 +56,13 @@ it("the data gives the Nightblade Energy then Dread, and its finishers open at 4
 
 it("a frame shows a second bar for a two-resource unit, with its values and a mark from the data", () => {
   const { container } = render(<UnitFrame role="target" unit={nightbladeUnit(25)} />);
-  // Its own stone trough, and the frame grows by it (unit-frames.css).
+  // The frame painted with a third trough (unit-frame-art.css, `.two-resources`).
   expect(container.querySelector(".unit-frame")!.classList.contains("two-resources")).toBe(true);
-  expect(container.querySelector(".second-resource > .second-resource-stone")).not.toBeNull();
+  expect(
+    container.querySelector(
+      ".unit-frame.two-resources > .second-resource > .second-resource-track",
+    ),
+  ).not.toBeNull();
   const second = screen.getByRole("meter", { name: "target Dread" });
   expect(second.classList.contains("second-resource-track")).toBe(true);
   expect(second.getAttribute("data-resource")).toBe("Dread");

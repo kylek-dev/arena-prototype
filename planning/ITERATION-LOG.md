@@ -2391,3 +2391,13 @@ The clearest questions:
 - **Changes:** the warning now fires only for a first resource its class starts full and spends down (Mana, Energy). Builders that start empty or part-full (Momentum, Zeal, Flux, Suffering, Blood, Cadence, Life Essence) never warn. A class or resource the tables don't know keeps the old behaviour. The pulse glows in the bar's own spark and colour, not sky. Proposed, to confirm with the user.
 - **Checks Observed:** `run-critics.sh --auto` exit 0 (1875 Rust, 886 Vitest, headless, `npm run build`); `./scripts/build-web.sh` pass (315 resources).
 - **Fresh-Eyes Review:** none: a small rule with a test for every class.
+
+## 2026-12-15 — The user's two-resource frame art
+- **Branch / Commit:** `auto/frame-two-troughs` (worktree `/home/kskel/pitborn-sunwarden`)
+- **Base / PR:** `auto/resource-colours` (#263)
+- **Lane:** B (UI art)
+- **Task:** the user supplied frame art with a third trough for a class with two resources, with and without the portrait. Use it instead of the separate stone trough hung under the frame.
+- **Changes:** the masters are in the gitignored `assets/ui/source/` (`unit-frame-two.png`, `unit-frame-bare-two.png`). `scripts/prepare_ui_art.py` prepares both: each is drawn as wide as its one-resource form, with its own pre-shrunk ladder and measured troughs (`.two-resources` blocks in `unit-frame-art.css`). The existing frame files come out byte-identical. A unit with a second resource wears that art, and its bar sits in the painted third trough. The trough cut from the bare art under the frame is gone. The forms are painted nearly alike in shape (2.862 against 2.851 for the portrait frame), so every frame now keeps only the fraction of a pixel between its form and the tallest of its kind, not the old 17.6 px of room. Frames and lists sit tighter, and the cast bar hangs 2 px below any frame. In a two-resource frame, the first bar's text is 8 px like the second's, since its trough is about half as tall. Checked in a headless screenshot of all four forms.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1875 Rust, 886 Vitest, headless, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass.
+- **Fresh-Eyes Review:** one pass, no bugs found. It checked the removed variables, frame sizes, mirrored frames, the ladder pattern, the bare width and the measured troughs against the masters. ADR 0094, UI-REVIEW, BROWSER scenario 79 and a test comment still described the old trough; all updated.
+- **Next Recommended Slice:** Phase 3 step d (icons) when a source is chosen.

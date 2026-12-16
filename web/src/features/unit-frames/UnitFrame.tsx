@@ -101,10 +101,7 @@ export function UnitFrame({
   const { trail, heal, endTrail } = useHealthChanges(unit);
   // The art pre-shrunk to about the size this frame is drawn (frame-art.ts).
   const frame = useRef<HTMLElement>(null);
-  const art = useFrameArt(frame, !portrait);
-  // The second resource's trough is cut from the bare art, at the size the
-  // frame is drawn.
-  const troughArt = useFrameArt(frame, true);
+  const art = useFrameArt(frame, !portrait, !!second);
   const tickRate = useStore(engine, (s) => s?.tickRate ?? 30);
   // The most severe crowd control holding the unit shows in its portrait
   // (ADR 0064), over a lockout.
@@ -133,7 +130,6 @@ export function UnitFrame({
       style={
         {
           ...(art ? { "--frame-art": `url("${art}")` } : {}),
-          ...(troughArt ? { "--trough-art": `url("${troughArt}")` } : {}),
         } as CSSProperties
       }
       className={`unit-frame ${role}${MIRRORED.has(role) ? " mirrored" : ""}${portrait ? "" : " bare"}${unit?.disconnected ? " disconnected" : ""}${unit?.hidden ? " unseen" : ""}${unit?.stealthed ? " stealthed" : ""}${low ? " low-health" : ""}${lowResource ? " low-resource" : ""}${heal !== null ? " healing" : ""}${control ? " crowd-controlled" : ""}${text.show === "hover" ? " bar-text-hover" : ""}${second ? " two-resources" : ""}`}
@@ -208,7 +204,6 @@ export function UnitFrame({
       </div>
       {second && (
         <div className="second-resource">
-          <span className="second-resource-stone" aria-hidden="true" />
           <div
             className={`second-resource-track${mark && second.value >= mark.min ? " ready" : ""}`}
             data-resource={second.id}
