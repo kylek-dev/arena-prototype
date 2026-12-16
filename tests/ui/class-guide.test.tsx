@@ -121,6 +121,8 @@ describe("one class's guide", () => {
       expect(
         item.querySelector(".class-guide-icon .spell-icon, .class-guide-icon .spell-symbol"),
       ).not.toBeNull();
+      // Once: the card leaves the icon to the row.
+      expect(item.querySelector(".tooltip-icon")).toBeNull();
       expect(item.querySelector(".tooltip-heading")?.textContent).toContain(spell.name);
       expect(item.querySelector(".tooltip-description")?.textContent).toBe(
         spellDescription(spell, context),

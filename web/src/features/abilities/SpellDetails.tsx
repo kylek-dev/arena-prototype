@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { SpellSnapshot, Snapshot } from "../../bridge/snapshot";
 import type { AbilityId } from "../../domain/action-bars/model";
-import { availability } from "../../domain/abilities/catalog";
+import { SPELLS, availability } from "../../domain/abilities/catalog";
 import {
   contextFor,
   type SpellFact,
@@ -12,7 +12,28 @@ import {
 import { type SpellRow, spellRow } from "../../domain/casting";
 import { resourceLabel } from "../../domain/classes";
 import { formatAmount } from "../../domain/numbers";
-import { TooltipCard } from "../../ui/Tooltip";
+import { type TooltipFact, TooltipCard } from "../../ui/Tooltip";
+import { SpellIcon } from "./SpellIcon";
+
+/** The facts with their colours: the cost in its resource's (health for a
+ * spell paid only in health), the school in its own. */
+function toned(spell: SpellRow, facts: readonly SpellFact[]): TooltipFact[] {
+  const resource =
+    spell.cost > 0 && spell.resource !== "None"
+      ? spell.resource
+      : spell.spendAll
+        ? spell.spendAll.resource
+        : spell.healthCost
+          ? "Health"
+          : undefined;
+  return facts.map((fact) =>
+    fact.label === "Cost" && resource
+      ? { ...fact, tone: { resource } }
+      : fact.label === "School" && spell.school && spell.school !== "None"
+        ? { ...fact, tone: { school: spell.school } }
+        : fact,
+  );
+}
 
 /** The facts as the player casts the spell now: a buff of theirs that
  * changes it (ADR 0114) shows its live cost, cast time and cooldown from
@@ -41,6 +62,7 @@ export function SpellTooltip({
   shortcut,
   status,
   footer,
+  icon = true,
 }: {
   spell: SpellRow;
   context: TooltipContext;
@@ -48,18 +70,32 @@ export function SpellTooltip({
   shortcut?: ReactNode;
   status?: ReactNode;
   footer?: ReactNode;
+  /** Whether the card shows the icon (false where its row already does). */
+  icon?: boolean;
 }) {
+  const meta = icon ? SPELLS[spell.id] : undefined;
   return (
     <TooltipCard
       variant="spell"
       title={spell.name}
+      icon={meta ? <SpellIcon spell={meta} /> : undefined}
+      school={spell.school && spell.school !== "None" ? spell.school : undefined}
       shortcut={shortcut}
       description={spellDescription(spell, context)}
-      facts={facts}
+      facts={toned(spell, facts)}
       status={status}
+      ready={readiness(status)}
       footer={footer}
     />
   );
+}
+
+/** A status's badge: ready, or blocked; none for a moment's wait (the
+ * global cooldown, a cast of the player's own), which every cast brings. */
+function readiness(status: ReactNode): boolean | undefined {
+  if (typeof status !== "string") return undefined;
+  if (status === "Ready") return true;
+  return /^(Global cooldown|Casting)/.test(status) ? undefined : false;
 }
 
 // Shared by spellbook and slotted spells: the text and facts come from the

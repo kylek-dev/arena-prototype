@@ -2451,3 +2451,25 @@ The clearest questions:
   - **Cosmetic:** the dead `title` on the key label is gone.
   - **Palette nit:** a CSS comment is reworded.
 - **Next Recommended Slice:** Phase 3 step d (icons) when a source is chosen.
+
+## 2026-12-15 — Tooltip sections and colour
+- **Branch / Commit:** `auto/tooltip-sections` (worktree `/home/kskel/pitborn-tooltips`)
+- **Base / PR:** `auto/mouse-binds` (#266)
+- **Lane:** B (UI)
+- **Task:** the user's request: "the UI for the tooltips needs to be improved, needs to show the icon and color sections of the tooltip to be very clear."
+- **Changes:**
+  - **`TooltipCard`:** takes an `icon`, a `school` that tints the heading, per-fact tones (a resource or a school) and a `ready` status. It now orders heading, facts, description, status, footer.
+  - **`markNumbers`:** marks the description's numbers.
+  - **Spell tooltips:** show the spell's icon. The cost is in its resource's colour and the school in its own.
+  - **Aura tooltips:** show their icon.
+  - **Styles (`tooltip.css`):** sections, school and resource tones from the palette, and the spell card fitted to the tooltip so it never scrolls sideways.
+  - **Docs:** ADR 0121 amended, BROWSER scenario 82 and UI-REVIEW.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1875 Rust, 893 Vitest, web build); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** one pass found two bugs and four minor issues, all fixed. The first two are tested.
+  - **Class guide:** it showed each icon twice, since its row already draws one. The card now takes `icon={false}` there.
+  - **Number marking:** `markNumbers` coloured the comma or full stop after a number, and a digit inside a word such as "1v1". It now marks whole numbers only.
+  - **Status case:** the status's uppercase spelled units as "3.2 S". It now keeps its case.
+  - **Red flash:** the global cooldown and a cast of the player's own flashed red after every cast. They now show plain text with no badge.
+  - **Unit tooltip:** it took the facts well. The well is now on spell cards only.
+  - **Import:** a duplicate import is merged.
+- **Next Recommended Slice:** Phase 3 step d (icons) when a source is chosen.

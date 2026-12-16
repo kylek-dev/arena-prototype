@@ -108,7 +108,7 @@ export function ClassGuide({ row }: { row: ClassRow }) {
                 <span className="class-guide-icon" aria-hidden="true">
                   <SpellIcon spell={SPELLS[key]} />
                 </span>
-                <SpellTooltip spell={spellRow(key)} context={context} />
+                <SpellTooltip spell={spellRow(key)} context={context} icon={false} />
               </li>
             ))}
           </ol>

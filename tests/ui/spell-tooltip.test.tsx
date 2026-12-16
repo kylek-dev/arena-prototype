@@ -4,6 +4,7 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import type { SpellRow } from "../../web/src/domain/casting";
 import { SpellTooltip } from "../../web/src/features/abilities/SpellDetails";
+import { markNumbers } from "../../web/src/ui/Tooltip";
 
 afterEach(cleanup);
 
@@ -153,4 +154,61 @@ it("renders a shield sized by the caster's health at the reader's pool, without 
     "School: None",
     "Dispel: Cannot be dispelled",
   ]);
+});
+
+it("shows the icon, colours the cost and school, marks numbers and badges the status", () => {
+  const { container } = render(
+    <SpellTooltip
+      spell={spell({
+        id: "pulse",
+        name: "Fixture Bolt",
+        school: "Rift",
+        resource: "Flux",
+        cost: 40,
+      })}
+      context={{ pool: 30_000 }}
+      status="On cooldown"
+      footer="Drag to place."
+    />,
+  );
+  const root = container.querySelector(".tooltip-card")!;
+  expect(root.getAttribute("data-school")).toBe("rift");
+  expect(root.querySelector(".tooltip-heading .tooltip-icon")).not.toBeNull();
+  const fact = (label: string) =>
+    [...root.querySelectorAll(".tooltip-facts > div")].find(
+      (row) => row.querySelector("dt")?.textContent === label,
+    )!;
+  expect(fact("Cost").querySelector("dd")?.getAttribute("data-resource")).toBe("Flux");
+  expect(fact("School").querySelector("dd")?.getAttribute("data-school")).toBe("rift");
+  expect(fact("Cast").querySelector("dd")?.hasAttribute("data-resource")).toBe(false);
+  expect(root.querySelector(".tooltip-status")?.getAttribute("data-ready")).toBe("false");
+  // The heading, then the facts, then the status.
+  const order = [...root.children].map((child) => child.className);
+  expect(order[0]).toBe("tooltip-heading");
+  expect(order.indexOf("tooltip-facts")).toBeLessThan(order.indexOf("tooltip-status"));
+});
+
+it("marks a description's numbers and leaves the words", () => {
+  const { container } = render(
+    <p>{markNumbers("Deals 2,100 damage over 6 s within 30 m, 50% more.")}</p>,
+  );
+  expect([...container.querySelectorAll(".tooltip-number")].map((n) => n.textContent)).toEqual([
+    "2,100",
+    "6 s",
+    "30 m",
+    "50%",
+  ]);
+  expect(container.textContent).toBe("Deals 2,100 damage over 6 s within 30 m, 50% more.");
+  expect(markNumbers("No numbers here.")).toBe("No numbers here.");
+  // Never the sentence's punctuation, nor a digit inside a word.
+  const marked = (text: string) => {
+    const { container: c } = render(<p>{markNumbers(text)}</p>);
+    return [...c.querySelectorAll(".tooltip-number")].map((n) => n.textContent);
+  };
+  expect(marked("Heal yourself for 3,780. Then 4,500, and 2.5 s.")).toEqual([
+    "3,780",
+    "4,500",
+    "2.5 s",
+  ]);
+  expect(marked("A 1v1 duel, x2 damage, 30 more.")).toEqual(["30"]);
 });

@@ -809,3 +809,13 @@ Automated tests passed locally (the loader and the page's filler on each new pla
 
 2026-12-15: **pending human review.** Clearer slot keys and mouse bindings (the user's requests). Action slots show their key in bold sans-serif (Inter), light with a dark outline and sized with the slot (24% of its size, at least 12 px; 15 px at the default 64 px), in place of the browser's 10 px monospace; long names are shortened (`SE`, `N5`, `M3`, `WU`). The middle and side mouse buttons and the wheel up and down can be bound like keys, plain or with Shift; a bound wheel direction replaces the camera zoom for that direction. Check scenario 81 in `docs/BROWSER.md`. The agent looked at a headless Chromium mock of the old and new labels over eight spell icons; no browser was launched on the game.
 
+2026-12-15: **pending human review.** Tooltip sections ([ADR 0121](decisions/0121-tooltips-from-data.md) amended, the user's request). Spell and aura tooltips show:
+- the icon beside the name;
+- a heading tinted by the spell's school;
+- the facts in a well before the description, with the cost in its resource's colour and the school in its own;
+- the description's numbers in gold;
+- the status as a READY (green) or reason (red) badge;
+- the footer below a rule.
+
+The spell card now fits the tooltip's 320 px exactly. Before, it was 2 px too wide and could scroll sideways. Check scenario 82 in `docs/BROWSER.md`. The agent rendered real spell and aura tooltips (Shadeslip, Pallid Bolt, Vein Hook, Rift Bolt, an aura) to static markup with the real stylesheets in headless Chromium. That check caught the icon escaping its socket and the sideways scroll, and both are fixed. No browser was launched on the game.
+

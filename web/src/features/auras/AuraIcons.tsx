@@ -111,6 +111,7 @@ export function AuraIcon({
       text={
         <TooltipCard
           title={meta.name}
+          icon={<SpellIcon spell={meta} />}
           description={meta.description}
           facts={[
             { label: aura.debuff ? "Debuff" : "Buff", value: effect },

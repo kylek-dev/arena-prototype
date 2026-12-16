@@ -167,3 +167,14 @@ Proposed, Phase 3 Wildkeeper step f (`auto/wildkeeper-visuals`). Three placehold
 
 `{guard}` now also reads a companion's order by target (`ByTarget`, which guards an ally): Send the Hound ("takes 15% of every blow on them"). Lichen Mantle names its refund with `{depleted_gain}`, Pack Oath its heal and dispel with `{zone_heal}`, `{zone_each}` and `{zone_dispel}`, Sheltering Canopy its dispel with `{zone_dispel}`. An area around the caster of a spell relayed through a companion reads "of your <unit>" (`areaText` with the spell's `relay`), in the template and the facts block: Bristling Howl and Pack Oath ("up to 3 enemies within 8 m of your Rootbound Hound"). `tests/domain/wildkeeper-tooltips.test.ts` snapshots every Wildkeeper tooltip as filled, and `the_wildkeeper_guide_matches_its_data` checks the guide's typed numbers against the data.
 
+## Changed at the user's request, 2026-12-15: sections and colour
+
+The user: "the UI for the tooltips needs to be improved, needs to show the icon and color sections of the tooltip to be very clear." The card now reads top to bottom as distinct sections (proposed look, pending the user's review):
+- **Heading:** the spell's (or aura's) icon in a square stone socket, the name, and the key as a small chip. On a spell, the heading is tinted by the spell's school.
+- **Facts:** in a well of their own, before the description. The cost is in its resource's colour (the bars' colours, a shade lighter; health for a spell paid only in health), and the school is in its school's colour.
+- **Description:** every number in it (amounts, times, distances, percentages) is marked in gold.
+- **Status:** a badge, leaf when ready and ember otherwise.
+- **Footer:** below a rule.
+
+The facts' rows and order are unchanged.
+
