@@ -2401,3 +2401,11 @@ The clearest questions:
 - **Checks Observed:** `run-critics.sh --auto` exit 0 (1875 Rust, 886 Vitest, headless, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass.
 - **Fresh-Eyes Review:** one pass, no bugs found. It checked the removed variables, frame sizes, mirrored frames, the ladder pattern, the bare width and the measured troughs against the masters. ADR 0094, UI-REVIEW, BROWSER scenario 79 and a test comment still described the old trough; all updated.
 - **Next Recommended Slice:** Phase 3 step d (icons) when a source is chosen.
+
+## 2026-12-15 — The thin resource bars' text fitted to their troughs
+- **Branch / Commit:** `auto/frame-two-troughs` (worktree `/home/kskel/pitborn-sunwarden`), a second commit on #264
+- **Lane:** B (UI)
+- **Task:** the user's report: in the two-resource frame, the resource text overlapped the thin bars.
+- **Changes:** each thin resource bar (both bars in a two-resource frame) is a size container. Its text is 136% of the bar's inner height, so the digits (about 0.72 em) fill the trough's inside, nudged down past the font's descender room. A tight dark outline replaces the drop shadow. The finisher notch keeps to the rims (2 px, 1 px out). At the frame's base size the digits are about 4.5 px tall, the most a 6.5 px trough holds; a larger layout scale enlarges them with the frame. Checked in headless screenshots at 1× and 3×.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1875 Rust, 886 Vitest, headless, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass.
+- **Fresh-Eyes Review:** none: CSS sizing checked by screenshot and a test.

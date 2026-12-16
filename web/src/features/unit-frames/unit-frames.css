@@ -457,12 +457,35 @@
   --bar-color: var(--pal-leaf-6);
   --spark: var(--pal-gold-5);
 }
-/* The resource bars' text, only as much smaller as the shorter troughs
-   need: the second bar's, and the first's in a frame painted with both
-   (its trough is about half as tall). */
+/* In a frame painted with both resources the two resource troughs are
+   thin (about 6.5 px at the frame's base size). Their text is sized from
+   the bar's own height (each track is a size container), so its digits sit
+   inside the trough at any scale instead of spilling over its rims (the
+   user's report of 2026-12-15), and a tight dark outline, not a drop
+   shadow, keeps them clear over any fill colour. */
+.second-resource-track,
+.unit-frame.two-resources .resource-track {
+  container-type: size;
+}
 .second-resource-track .bar-value,
 .unit-frame.two-resources .resource-track .bar-value {
-  font-size: 8px;
+  /* The digits (about 0.72 em tall in the HUD's sans-serif) fill the
+     trough's inside; the font's descender room sits below them, so they
+     are nudged down to the middle. */
+  font-size: 136cqh;
+  padding-top: 0.1em;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-shadow:
+    0 0 1px var(--pal-night-1),
+    0 0 1px var(--pal-night-1),
+    0 0 2px var(--pal-night-1);
+}
+/* Their notches keep to the rims, clear of the text between. */
+:is(.second-resource-track, .unit-frame.two-resources .resource-track) .resource-mark {
+  --notch: 2px;
+  top: -1px;
+  bottom: -1px;
 }
 /* Where the class's finishers open (the least one spends), where a
    threshold passive turns on (Brimming at 80 Flux, on either bar), where

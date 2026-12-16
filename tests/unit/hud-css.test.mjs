@@ -409,9 +409,12 @@ test('a unit frame is the same size with and without a second resource (ADR 0094
     // The two-resource form places the second trough's bar.
     for (const part of ['x', 'y', 'w', 'h']) assert.match(b[`second-${part}`] ?? '', /^\d+\.\d+%$/);
   }
-  // The two-resource state sets no size of its own in the frame styles.
-  for (const [, block] of css.matchAll(/\.two-resources[^{]*\{([^}]*)\}/g))
-    assert.doesNotMatch(block, /(^|[\s;])(margin|padding|height|width|min-height|aspect-ratio)[\w-]*:/);
+  // The two-resource state sets no size of its own on the frame (rules for
+  // parts inside it, such as its bars' text, may).
+  for (const [, selectors, block] of css.matchAll(/(?:^|\})\s*([^{}]*)\{([^}]*)\}/g)) {
+    const onFrame = selectors.split(',').some((selector) => /\.two-resources(::?[\w-]+)?$/.test(selector.trim().split(/\s+/).pop()));
+    if (onFrame) assert.doesNotMatch(block, /(^|[\s;])(margin|padding|height|width|min-height|aspect-ratio)[\w-]*:/);
+  }
   // The bar sits in the art's third trough, mirrored with its frame.
   const block = (selector) => css.match(new RegExp(`(?:^|\\})\\s*${selector}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
   const trough = block('\\.second-resource');
@@ -457,4 +460,25 @@ test("every shipped class's resources have a bar colour of their own (the user's
   // No two different resources share a colour.
   const used = [...colour.values()];
   assert.equal(new Set(used).size, used.length);
+});
+
+test("the thin resource bars' text is sized from the bar's own height, inside its trough (the user's report of 2026-12-15)", () => {
+  const css = readFileSync(new URL('../../web/src/features/unit-frames/unit-frames.css', import.meta.url), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+  const thin = ':is\\(|\\.second-resource-track,\\s*\\.unit-frame\\.two-resources \\.resource-track';
+  assert.match(css, new RegExp(`${thin.split('|')[1]}\\s*\\{[^}]*container-type:\\s*size;`));
+  const text = css.match(
+    /\.second-resource-track \.bar-value,\s*\.unit-frame\.two-resources \.resource-track \.bar-value\s*\{([^}]*)\}/,
+  )?.[1];
+  assert.ok(text, 'no rule for the thin bars\' text');
+  // A share of the bar's height, never a fixed size that spills over thin troughs.
+  assert.match(text, /font-size:\s*\d+cqh;/);
+  assert.doesNotMatch(text, /font-size:\s*[\d.]+px/);
+  // The finisher notch keeps to the rims.
+  assert.match(
+    css,
+    /:is\(\.second-resource-track, \.unit-frame\.two-resources \.resource-track\) \.resource-mark\s*\{[^}]*--notch:\s*2px;[^}]*top:\s*-1px;[^}]*bottom:\s*-1px;/,
+  );
 });
