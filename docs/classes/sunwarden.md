@@ -1,8 +1,8 @@
 # Sunwarden
 
 **Role:** Melee · **Status:** Built and playable, 2026-12-13 (Phase 3
-slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice; see
-[Status](#status))
+slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice,
+2026-12-16; see [Status](#status))
 **Resource:** Zeal (new), 0–100, starts each round at 0. Gained by landing
 hammer and chain blows and by *witnessing* allies get hurt nearby; spent on
 Radiant strikes, the off-heal and the purge. Decays: after 5 s with no Zeal
@@ -59,8 +59,13 @@ with the faster recipe (2026-12-13). What is implemented:
   data (`checked = true`): its Resource line now lists every Zeal gain,
   and `the_sunwarden_guide_matches_its_data` fails when a retune leaves a
   typed number stale. Pending human review.
-- **Icons** (step d) are their own slice, in progress; the icon ids are
-  set.
+- **Icons** (step d): 26 of 26 painted, none pending: the 22 abilities,
+  the weapon attack (the forge hammer), the passives White Heat and Sun
+  Tithe and the class emblem (an anvil under a plume of sunfire), which the
+  class picker and the guide header show. Thirteen were made with `agy` and
+  thirteen by the user in the Gemini web app, all from prompts written to
+  the style brief ([assets/README.md](../../assets/README.md), Sunwarden
+  icons). Pending human review.
 
 Not built: a hammer and chain model (the Sunwarden is empty-handed) and
 its own clips, and a few words that stay without a number (see Open

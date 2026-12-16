@@ -2512,3 +2512,13 @@ The clearest questions:
   - **Test gap:** a world-server test now checks that a blocked owner's pets are hidden with them and that another pet's order and focus at the hidden player are scrubbed.
   - **Low, documented:** a replaced pet's slot is reused within the tick, and client prediction in local order may place a predicted pet in another slot than the server. Both are noted in ADR 0110 as a pop the next snapshot corrects.
 - **Next Recommended Slice:** the user's browser check of scenarios 35 and 61 (pets in the hub, healing dummies); then Phase 3 step d (icons) when a source is chosen.
+
+## 2026-12-16 — Class kits Phase 3, Sunwarden step d: icons
+- **Branch / Commit:** `auto/sunwarden-icons`
+- **Base / PR:** `auto/hub-summons` (#269), stacked
+- **Lane:** B (icons pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 step d for the Sunwarden (slice 2 of the faster recipe), its last step.
+- **Changes:** 26 icons (22 abilities, the forge hammer, White Heat, Sun Tithe, the emblem): 13 painted with `agy` on 2026-12-14 before the quota ran out, 13 made by the user in the Gemini web app on 2026-12-15 from the same prompts and references, Gemini's auto-named files matched to abilities by content, Sun Tithe regenerated once from a tightened prompt; 52 WebPs, provenance with hashes, ADR 0120's class list, a UI-REVIEW entry, the kit file's Status and header, the plan's step d note and the Sunwarden's per-class box ticked (a–g done), the BACKLOG icon note.
+- **Checks Observed:** `run-critics.sh --auto --base auto/hub-summons` exit 0 (1894 Rust, 896 Vitest, headless, WASM clippy; smoke and web build not selected for an asset change); `./scripts/build-web.sh` pass (315 resources; the Sunwarden WebPs are in `dist/assets`).
+- **Fresh-Eyes Review:** the orchestrator checked the contact sheet: all 26 icons sit on their abilities; weaker spots (Chainsweep faint at 40 px, Searbrand near a symmetric star, White Heat reading as an ingot, Chainbite's jaws closing round, Shackle Wrap's rust-red chain, Rescue Chain's gold chain, Hobbling Chain and Chain Haul busy at 40 px) are listed for the user's review, not regenerated.
+- **Next Recommended Slice:** the next class's icons: the Necromancer's (24), whose masters don't exist yet.
