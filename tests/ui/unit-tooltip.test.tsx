@@ -165,6 +165,14 @@ it("only publishes unpressed canvas coordinates and clears on exit, blur, escape
   expect(hover.read()).toEqual([]);
   fireEvent.mouseMove(canvas, { buttons: 1 });
   expect(hover.read()).toEqual([]);
+  // A middle or side button (a binding's, which may aim a ground spell at
+  // the cursor) keeps it.
+  move();
+  fireEvent.mouseDown(canvas, { button: 1 });
+  fireEvent.mouseMove(canvas, { clientX: 25, clientY: 35, buttons: 4 });
+  expect(hover.read()).toEqual([25, 35]);
+  fireEvent.mouseDown(canvas, { button: 3 });
+  expect(hover.read()).toEqual([25, 35]);
   move();
   fireEvent.blur(window);
   expect(hover.read()).toEqual([]);

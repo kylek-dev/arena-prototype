@@ -30,7 +30,22 @@ export function actionList(bars: Bar[]) {
   return [...actions, ...bars.flatMap((b) => b.slots.map((s) => `slot:${s.id}`))];
 }
 const codes =
-  /^(Key[A-Z]|Digit[0-9]|Numpad[0-9]|F([1-9]|1[0-2])|Arrow(Up|Down|Left|Right)|Space|Tab|Escape|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|Home|End|PageUp|PageDown|Insert|Delete|NumLock)$/;
+  /^(Key[A-Z]|Digit[0-9]|Numpad[0-9]|F([1-9]|1[0-2])|Arrow(Up|Down|Left|Right)|Space|Tab|Escape|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|Home|End|PageUp|PageDown|Insert|Delete|NumLock|MouseMiddle|Mouse4|Mouse5|WheelUp|WheelDown)$/;
+// Mouse bindings (the user's request of 2026-12-15): the middle and side
+// buttons and the wheel, as codes of their own beside the keys. The left
+// and right buttons stay with clicking and the camera.
+const mouseButtons: Record<number, string> = { 1: "MouseMiddle", 3: "Mouse4", 4: "Mouse5" };
+/** The binding code of mouse button `button`, or null for one never bound. */
+export function mouseButtonCode(button: number): string | null {
+  return mouseButtons[button] ?? null;
+}
+/** The binding code of a wheel turn: up or down (a Shift turn some browsers
+ * send sideways counts the same), or null for none. */
+export function wheelCode(e: { deltaX: number; deltaY: number }): string | null {
+  const delta = e.deltaY || e.deltaX;
+  return delta < 0 ? "WheelUp" : delta > 0 ? "WheelDown" : null;
+}
+export const isMouseCode = (code: string) => /^(Mouse|Wheel)/.test(code);
 export function chord(e: {
   code: string;
   ctrlKey?: boolean;
@@ -60,10 +75,56 @@ export const same = (a: Chord | null, b: Chord | null) =>
   a.alt === b.alt &&
   a.shift === b.shift &&
   a.meta === b.meta;
+const names: Record<string, string> = {
+  MouseMiddle: "Middle mouse",
+  Mouse4: "Mouse 4",
+  Mouse5: "Mouse 5",
+  WheelUp: "Wheel up",
+  WheelDown: "Wheel down",
+};
 export function label(c: Chord | null) {
   return c
-    ? `${c.shift ? "Shift+" : ""}${c.code.replace("Key", "").replace("Digit", "")}`
+    ? `${c.shift ? "Shift+" : ""}${names[c.code] ?? c.code.replace("Key", "").replace("Digit", "")}`
     : "Unbound";
+}
+// The few characters an action slot has room for, so its key reads at a
+// glance (the user's request of 2026-12-15): `S` for Shift, `N` for the
+// numpad, `M3`-`M5` for the mouse buttons, `WU`/`WD` for the wheel.
+const short: Record<string, string> = {
+  MouseMiddle: "M3",
+  Mouse4: "M4",
+  Mouse5: "M5",
+  WheelUp: "WU",
+  WheelDown: "WD",
+  Backquote: "`",
+  Minus: "-",
+  Equal: "=",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Backslash: "\\",
+  Semicolon: ";",
+  Quote: "'",
+  Comma: ",",
+  Period: ".",
+  Slash: "/",
+  Space: "Spc",
+  Escape: "Esc",
+  ArrowUp: "Up",
+  ArrowDown: "Dn",
+  ArrowLeft: "Lt",
+  ArrowRight: "Rt",
+  Home: "Hm",
+  PageUp: "PU",
+  PageDown: "PD",
+  Insert: "Ins",
+  Delete: "Del",
+  NumLock: "NL",
+};
+/** A chord as the few characters shown on an action slot ("" unbound). */
+export function shortLabel(c: Chord | null) {
+  if (!c) return "";
+  const key = short[c.code] ?? c.code.replace(/^(Key|Digit)/, "").replace(/^Numpad/, "N");
+  return `${c.shift ? "S" : ""}${key}`;
 }
 export function defaults(bars: Bar[]): Bindings {
   const result: Bindings = Object.fromEntries(actionList(bars).map((a) => [a, [null, null]]));

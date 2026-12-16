@@ -271,6 +271,125 @@ describe("production input routing", () => {
     expect(router.sample().slice(0, 6)).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
+  it("casts from bound mouse buttons and wheel turns; unbound, the wheel still zooms", () => {
+    vi.useFakeTimers();
+    render(
+      <Tooltip.Provider>
+        <ActionSlot slot={{ id: "bar-1-s1", ability: "pulse" }} number={1} />
+      </Tooltip.Provider>,
+    );
+    const slot = screen.getByRole("button", { name: "Slot 1 Pulse" });
+    const button = (type: string, which: number, target: EventTarget = canvas) => {
+      const event = new MouseEvent(type, { button: which, bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event;
+    };
+    const turn = (deltaY: number, options: WheelEventInit = {}) => {
+      const event = new WheelEvent("wheel", {
+        deltaY,
+        bubbles: true,
+        cancelable: true,
+        ...options,
+      });
+      canvas.dispatchEvent(event);
+      return event;
+    };
+    // The camera's zoom (pointer.ts) listens on the canvas.
+    const zoom = vi.fn();
+    canvas.addEventListener("wheel", zoom);
+    // Unbound: the middle button does nothing, the wheel zooms.
+    expect(button("mousedown", 1).defaultPrevented).toBe(false);
+    turn(-100);
+    expect(zoom).toHaveBeenCalledTimes(1);
+    act(() => {
+      updateConfig((c) => ({
+        ...c,
+        bindings: bind(
+          bind(c.bindings, "slot:bar-1-s1", 1, chord({ code: "MouseMiddle" })),
+          "jump",
+          1,
+          chord({ code: "WheelUp" }),
+        ),
+      }));
+    });
+    // The middle button holds the slot as a key does.
+    act(() => {
+      expect(button("mousedown", 1).defaultPrevented).toBe(true);
+    });
+    expect(slot.classList.contains("key-held")).toBe(true);
+    expect(router.sample()[19]).toBe(PULSE);
+    act(() => {
+      button("mouseup", 1);
+    });
+    expect(slot.classList.contains("key-held")).toBe(false);
+    // Bound, the wheel presses its binding once, not the zoom.
+    const jumped = () => router.sample()[14];
+    act(() => {
+      expect(turn(-100).defaultPrevented).toBe(true);
+    });
+    expect(zoom).toHaveBeenCalledTimes(1);
+    expect(jumped()).toBe(1);
+    // A second turn of the same gesture, even after held input is cancelled
+    // (a panel opening), waits its time.
+    act(() => {
+      window.dispatchEvent(new Event("blur"));
+      expect(turn(-100).defaultPrevented).toBe(true);
+    });
+    expect(jumped()).toBe(0);
+    act(() => {
+      vi.advanceTimersByTime(150);
+      turn(-100);
+    });
+    expect(jumped()).toBe(1);
+    // Down is not bound: it zooms.
+    turn(100);
+    expect(zoom).toHaveBeenCalledTimes(2);
+    // Over a window, a bound button is the window's.
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    document.body.append(dialog);
+    act(() => {
+      expect(button("mousedown", 1, dialog).defaultPrevented).toBe(false);
+    });
+    expect(slot.classList.contains("key-held")).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    canvas.removeEventListener("wheel", zoom);
+    vi.useRealTimers();
+  });
+
+  it("the menu's own mouse button closes it", () => {
+    updateConfig((c) => ({
+      ...c,
+      bindings: bind(c.bindings, "menu", 1, chord({ code: "Mouse4" })),
+    }));
+    canvas.dispatchEvent(
+      new MouseEvent("mousedown", { button: 3, bubbles: true, cancelable: true }),
+    );
+    expect(interaction.get().panel).toBe("menu");
+    canvas.dispatchEvent(new MouseEvent("mouseup", { button: 3, bubbles: true, cancelable: true }));
+    canvas.dispatchEvent(
+      new MouseEvent("mousedown", { button: 3, bubbles: true, cancelable: true }),
+    );
+    expect(interaction.get().panel).toBeNull();
+  });
+
+  it("capture takes a mouse button or a wheel turn; left and right stay clicks", () => {
+    interaction.set({ ...interaction.get(), capture: { action: "clearFocus", entry: 0 } });
+    canvas.dispatchEvent(new MouseEvent("mousedown", { button: 0, bubbles: true }));
+    expect(interaction.get().capture).not.toBeNull();
+    canvas.dispatchEvent(new MouseEvent("mousedown", { button: 3, bubbles: true }));
+    expect(config().bindings.clearFocus[0]).toEqual(chord({ code: "Mouse4" }));
+    interaction.set({ ...interaction.get(), quick: true, hovered: "bar-1-s1" });
+    canvas.dispatchEvent(
+      new WheelEvent("wheel", { deltaY: 100, shiftKey: true, bubbles: true, cancelable: true }),
+    );
+    expect(config().bindings["slot:bar-1-s1"][0]).toEqual(
+      chord({ code: "WheelDown", shiftKey: true }),
+    );
+  });
+
   it("capture consumes keys before movement, casting, targeting and reset", () => {
     key("KeyW");
     interaction.set({ ...interaction.get(), capture: { action: "clearFocus", entry: 0 } });

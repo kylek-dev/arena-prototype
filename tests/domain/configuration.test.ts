@@ -15,6 +15,10 @@ import {
   conflicts,
   defaults,
   unsupported,
+  label,
+  shortLabel,
+  mouseButtonCode,
+  wheelCode,
 } from "../../web/src/domain/bindings/model";
 import { layout, move, position } from "../../web/src/domain/layout/model";
 import { initial, parsePreferences, validateConfig } from "../../web/src/domain/preferences/schema";
@@ -48,6 +52,46 @@ describe("bindings", () => {
     migrated.bindings.autorun = [null, null];
     expect(validateConfig(migrated).bindings.autorun).toEqual([null, null]);
     expect(unsupported(chord({ code: "NumLock" }))).toBeNull();
+  });
+  it("binds the middle and side mouse buttons and the wheel, never left or right", () => {
+    expect([0, 1, 2, 3, 4].map(mouseButtonCode)).toEqual([
+      null,
+      "MouseMiddle",
+      null,
+      "Mouse4",
+      "Mouse5",
+    ]);
+    expect(wheelCode({ deltaX: 0, deltaY: -100 })).toBe("WheelUp");
+    expect(wheelCode({ deltaX: 0, deltaY: 100 })).toBe("WheelDown");
+    // Shift turns the wheel sideways in some browsers.
+    expect(wheelCode({ deltaX: -100, deltaY: 0 })).toBe("WheelUp");
+    expect(wheelCode({ deltaX: 0, deltaY: 0 })).toBeNull();
+    for (const code of ["MouseMiddle", "Mouse4", "Mouse5", "WheelUp", "WheelDown"])
+      expect(unsupported(chord({ code }))).toBeNull();
+    expect(unsupported(chord({ code: "WheelUp", ctrlKey: true }))).toContain("Reserved");
+    const config = initial().profiles[0].config;
+    config.bindings["slot:bar-1-s2"] = [chord({ code: "WheelUp", shiftKey: true }), null];
+    expect(validateConfig(config).bindings["slot:bar-1-s2"][0]).toEqual(
+      chord({ code: "WheelUp", shiftKey: true }),
+    );
+    expect(label(chord({ code: "MouseMiddle" }))).toBe("Middle mouse");
+    expect(label(chord({ code: "WheelDown", shiftKey: true }))).toBe("Shift+Wheel down");
+  });
+  it("shortens a slot's key to a few characters", () => {
+    expect(
+      [
+        chord({ code: "Digit1" }),
+        chord({ code: "KeyE", shiftKey: true }),
+        chord({ code: "Numpad5" }),
+        chord({ code: "Backquote" }),
+        chord({ code: "MouseMiddle" }),
+        chord({ code: "Mouse4" }),
+        chord({ code: "WheelUp" }),
+        chord({ code: "WheelDown", shiftKey: true }),
+        chord({ code: "Space" }),
+        null,
+      ].map(shortLabel),
+    ).toEqual(["1", "SE", "N5", "`", "M3", "M4", "WU", "SWD", "Spc", ""]);
   });
   it("requires explicit conflict replacement and preserves the original", () => {
     const bindings = defaults([newBar("one")]);

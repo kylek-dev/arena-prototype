@@ -8,7 +8,7 @@ import {
   spellLockout,
   spellSchool,
 } from "../../domain/abilities/catalog";
-import { label } from "../../domain/bindings/model";
+import { label, shortLabel } from "../../domain/bindings/model";
 import { useConfigSelector } from "../../state/config";
 import { engine, heldSlots, interaction, spellDragPreview } from "../../state/session";
 import { useStore } from "../../state/store";
@@ -115,7 +115,7 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
         }}
         onDragStart={(event) => event.preventDefault()}
       >
-        <kbd>{pair?.filter(Boolean).map(label).join(" / ")}</kbd>
+        <kbd>{shortLabel(pair?.find(Boolean) ?? null)}</kbd>
         {weapon && weaponIcon ? (
           <img
             className="spell-icon"

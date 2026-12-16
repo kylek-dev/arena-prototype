@@ -68,13 +68,31 @@
   outline-offset: 2px;
   filter: none;
 }
+/* The slot's key, readable over any icon (the user's request of
+   2026-12-15): bold sans-serif scaled with the slot, the bars' text tone
+   with their outline; only the first binding, shortened (the tooltip
+   names both in full). */
 .action-slot kbd {
   display: block;
   position: absolute;
-  top: 2px;
-  right: 3px;
-  font-size: 10px;
+  top: 3px;
+  right: 4px;
   z-index: 2;
+  max-width: calc(100% - 8px);
+  overflow: hidden;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  font-size: max(12px, calc(var(--action-slot-size, 64px) * 0.24));
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--pal-night-12);
+  text-shadow:
+    0 0 1px var(--pal-night-1),
+    0 0 1px var(--pal-night-1),
+    0 0 2px var(--pal-night-1),
+    1px 1px 1px var(--pal-night-1);
+  pointer-events: none;
 }
 .spell-symbol {
   font-size: 33px;

@@ -806,3 +806,6 @@ Automated Rust tests passed locally (every Wildkeeper ability's own look in its 
 - **Guide.** The Opener (215 of 240 characters) and Defensive (206) lines: still readable? The passives have no tooltips of their own; the guide's Resource line carries the gains.
 
 Automated tests passed locally (the loader and the page's filler on each new placeholder, every shipped template filled at every playable pool, the Wildkeeper snapshot, the guide against its data). No browser was launched and no rendered pass is claimed.
+
+2026-12-15: **pending human review.** Clearer slot keys and mouse bindings (the user's requests). Action slots show their key in bold sans-serif (Inter), light with a dark outline and sized with the slot (24% of its size, at least 12 px; 15 px at the default 64 px), in place of the browser's 10 px monospace; long names are shortened (`SE`, `N5`, `M3`, `WU`). The middle and side mouse buttons and the wheel up and down can be bound like keys, plain or with Shift; a bound wheel direction replaces the camera zoom for that direction. Check scenario 81 in `docs/BROWSER.md`. The agent looked at a headless Chromium mock of the old and new labels over eight spell icons; no browser was launched on the game.
+

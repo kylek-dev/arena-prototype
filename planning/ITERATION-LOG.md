@@ -2428,3 +2428,26 @@ The clearest questions:
 - **Checks Observed:** `run-critics.sh --auto` exit 0 (1875 Rust, 886 Vitest, headless, smoke 1139 cross-seat hash checks with 0 mismatches and 17/17 rejoins, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
 - **Fresh-Eyes Review:** one pass, one High finding, fixed. The first version floored health only at the end of the tick, so within a tick that hit a dummy at 1 health it read 0. Auras landing with the blow, consumes and procs skipped it, and each hit's number was capped at 1. Health now stops at 1 where blows land, and hit numbers on a training enemy are their whole amount (tested). It found nothing after the floor that could leave a dummy at 0, no client divergence from the end-of-tick heal, and nothing that relies on dummies dying.
 - **Next Recommended Slice:** Phase 3 step d (icons) when a source is chosen.
+
+## 2026-12-15 — Clearer slot keys and mouse bindings
+- **Branch / Commit:** `auto/mouse-binds` (worktree `/home/kskel/pitborn-sunwarden`)
+- **Base / PR:** `auto/dummy-never-dies` (#265)
+- **Lane:** B (UI)
+- **Task:** the user's requests: "I can't really see the keybinds well on the action bar, can you make them clearer" and "I need to be able to use mouse keybinds, scroll up/down middle click".
+- **Changes:**
+  - **Slot keys:** each action slot's key is bold Inter, light with a dark outline, scaled with the slot (24%, at least 12 px). Before, it was the browser's 10 px monospace.
+  - **Short labels:** `shortLabel` shortens the key: `SE`, `N5`, `M3`, `M4`, `M5`, `WU`, `WD`, `` ` ``. Only the first binding shows, and the tooltip names both.
+  - **New binding codes:** `MouseMiddle`, `Mouse4`, `Mouse5`, `WheelUp` and `WheelDown`, plain or with Shift. Saved profiles keep them.
+  - **Mouse buttons:** the input router takes the middle and side buttons as held keys, anywhere but a text field or a window. A bound button suppresses autoscroll and page back/forward.
+  - **Wheel:** over the game canvas, a bound wheel turn is one press (at most one every 100 ms) instead of zoom. An unbound direction still zooms.
+  - **Capture:** the bindings editor and quick binding capture mouse buttons and wheel turns. Left and right clicks never bind.
+  - **Docs:** BROWSER scenario 81 is new, and the controls note and UI-REVIEW are updated.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1875 Rust, 891 Vitest, web build); `./scripts/build-web.sh` pass (315 resources).
+- **Human Review:** the user approved the clearer keys ("much better approved", 2026-12-15) after testing on the local stack.
+- **Fresh-Eyes Review:** one pass found three bugs, a cosmetic issue and a palette nit, all fixed. Each fix is tested except the dead `title`, which was removed.
+  - **Hover cursor:** any mouse press cleared it, so a ground spell on a mouse button lost its aim point. Now only the camera's left and right buttons clear it.
+  - **Wheel limit:** it relied on held state, which an action opening a panel cancels, so one gesture could fire twice. It is now counted by time, and its timers are cleared on dispose.
+  - **Menu button:** the menu's own mouse button could not close it. It now does, as its key does.
+  - **Cosmetic:** the dead `title` on the key label is gone.
+  - **Palette nit:** a CSS comment is reworded.
+- **Next Recommended Slice:** Phase 3 step d (icons) when a source is chosen.

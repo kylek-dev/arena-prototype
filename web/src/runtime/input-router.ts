@@ -1,4 +1,12 @@
-import { BindingResolver, chord, same, unsupported } from "../domain/bindings/model";
+import {
+  BindingResolver,
+  chord,
+  mouseButtonCode,
+  same,
+  unsupported,
+  wheelCode,
+  type Chord,
+} from "../domain/bindings/model";
 import { config, preferences } from "../state/config";
 import { captureMessage, acceptBinding, pendingBinding } from "../state/binding-capture";
 import {
@@ -106,6 +114,123 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
     cancel();
     focusPolicy.restore();
   });
+  // Binding capture (the bindings editor's or quick binding's): `c` goes
+  // to the action being bound, or to the hovered slot.
+  // Whether it took the event (false with nothing to bind).
+  function captureChord(c: Chord, e: Event & { repeat?: boolean }) {
+    const mode = interaction.get();
+    const destination =
+      mode.capture ?? (mode.hovered ? { action: `slot:${mode.hovered}`, entry: 0 as const } : null);
+    if (!destination) return false;
+    const problem = unsupported(c);
+    if (problem) {
+      captureMessage.set(problem);
+      return true;
+    }
+    e.preventDefault();
+    if (!e.repeat) acceptBinding(destination.action, destination.entry, c);
+    return true;
+  }
+  // Whether a mouse binding may act on `target` now: as for a key, but never
+  // inside a text field or a window (a click there is the window's own).
+  function mouseRoutes(target: EventTarget | null) {
+    const element = target instanceof Element ? target : null;
+    return (
+      !draggingSpell.get() &&
+      !pressingSpell.get() &&
+      !pendingBinding.get() &&
+      !blocksGameplay() &&
+      !error.get() &&
+      focusPolicy.canRoute() &&
+      isEngineReady(engine.get()) &&
+      !isTextEntry(element) &&
+      !element?.closest('[role="dialog"]')
+    );
+  }
+  const capturing = () => {
+    const mode = interaction.get();
+    return !pendingBinding.get() && (!!mode.capture || mode.quick);
+  };
+  const mouseChord = (code: string, e: MouseEvent): Chord => ({
+    code,
+    ctrl: e.ctrlKey,
+    alt: e.altKey,
+    shift: e.shiftKey,
+    meta: e.metaKey,
+  });
+  const bound = (c: Chord) =>
+    Object.values(config().bindings).some((pair) => pair.some((v) => same(v, c)));
+  // The middle and side buttons press and release as a key does.
+  function mousedown(e: MouseEvent) {
+    const code = mouseButtonCode(e.button);
+    if (!code) return;
+    const c = mouseChord(code, e);
+    if (capturing()) {
+      if (captureChord(c, e)) e.stopImmediatePropagation();
+      return;
+    }
+    // The menu's own button closes it, as its key does.
+    if (interaction.get().panel === "menu" && config().bindings.menu?.some((v) => same(v, c))) {
+      e.preventDefault();
+      dispatch("menu");
+      return;
+    }
+    if (!mouseRoutes(e.target) || !bound(c)) return;
+    // No autoscroll, and no page back or forward on a side button.
+    e.preventDefault();
+    const action = resolver.down(c, config().bindings);
+    if (!action) return;
+    syncHeldSlots();
+    dispatch(action);
+  }
+  function mouseup(e: MouseEvent) {
+    const code = mouseButtonCode(e.button);
+    if (!code) return;
+    if (resolver.held.has(code) || bound(mouseChord(code, e))) e.preventDefault();
+    resolver.up(code);
+    syncHeldSlots();
+  }
+  // A wheel turn over the game is one press of its binding, in place of the
+  // camera's zoom; unbound, it zooms as before. One press per notch, at
+  // most one every `WHEEL_PRESS_MS` (a touchpad sends many small turns),
+  // counted by time: an action that cancels held input (a panel opening)
+  // never lets the next turn of the same gesture through early.
+  const WHEEL_PRESS_MS = 100;
+  const lastWheel = new Map<string, number>();
+  const wheelReleases = new Map<string, ReturnType<typeof setTimeout>>();
+  function wheel(e: WheelEvent) {
+    const code = wheelCode(e);
+    if (!code) return;
+    const c = mouseChord(code, e);
+    if (capturing()) {
+      if (captureChord(c, e)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+      return;
+    }
+    if (e.target !== canvas || !bound(c)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!mouseRoutes(e.target)) return;
+    const now = performance.now();
+    if (now - (lastWheel.get(code) ?? Number.NEGATIVE_INFINITY) < WHEEL_PRESS_MS) return;
+    lastWheel.set(code, now);
+    clearTimeout(wheelReleases.get(code));
+    resolver.up(code);
+    const action = resolver.down(c, config().bindings);
+    if (!action) return;
+    syncHeldSlots();
+    dispatch(action);
+    wheelReleases.set(
+      code,
+      setTimeout(() => {
+        wheelReleases.delete(code);
+        resolver.up(code);
+        syncHeldSlots();
+      }, WHEEL_PRESS_MS),
+    );
+  }
   function keydown(e: KeyboardEvent) {
     // Select-all outside a text field highlights the whole page, and the
     // highlight stays over the game (the user's report of 2026-12-12). A
@@ -157,18 +282,7 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
         captureMessage.set("Capture cancelled.");
         return;
       }
-      const destination =
-        mode.capture ??
-        (mode.hovered ? { action: `slot:${mode.hovered}`, entry: 0 as const } : null);
-      if (!destination) return;
-      const c = chord(e),
-        problem = unsupported(c);
-      if (problem) {
-        captureMessage.set(problem);
-        return;
-      }
-      e.preventDefault();
-      if (!e.repeat) acceptBinding(destination.action, destination.entry, c);
+      captureChord(chord(e), e);
       return;
     }
     // An open menu over the game (which leaves the keys with the game)
@@ -302,6 +416,19 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
       holdTab(() => resolver.active(action));
   }
   window.addEventListener("keydown", keydown, { ...options, capture: true });
+  window.addEventListener("mousedown", mousedown, { ...options, capture: true });
+  window.addEventListener("mouseup", mouseup, { ...options, capture: true });
+  window.addEventListener("wheel", wheel, { ...options, capture: true, passive: false });
+  // A side button's page back or forward comes on its own event in some
+  // browsers: never while it is bound.
+  window.addEventListener(
+    "auxclick",
+    (e) => {
+      const code = mouseButtonCode(e.button);
+      if (code && bound(mouseChord(code, e))) e.preventDefault();
+    },
+    { ...options, capture: true },
+  );
   window.addEventListener(
     "keyup",
     (e) => {
@@ -332,6 +459,8 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
     },
     dispose() {
       events.abort();
+      for (const timer of wheelReleases.values()) clearTimeout(timer);
+      wheelReleases.clear();
       unsubscribe();
       unconfig();
       unDrag();
